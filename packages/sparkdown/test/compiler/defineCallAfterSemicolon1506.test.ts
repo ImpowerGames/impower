@@ -80,9 +80,9 @@ describe("a call after a `;` in a define body is a statement of the body (I-1506
 
 const HEADER_LINE_METHODS: [text: string, readings: string[]][] = [
   ["define X { f() return 1 end }\n", ["f:method"]],
-  ["define Y.X { f(a) return a end }\n", ["f:method"]],
-  ["define X with --[[c]] f() return 1 end end\n", ["f:method"]],
-  ["define X with --[====[a]b]====] f() return 1 end end\n", ["f:method"]],
+  ["define character.X { f(a) return a end }\n", ["f:method"]],
+  ["define X { --[[c]] f() return 1 end }\n", ["f:method"]],
+  ["define X { --[====[a]b]====] f() return 1 end }\n", ["f:method"]],
   ["define X { f() return 1 end\n  g()\n    return 2\n  end\n}\n", ["f:method", "g:method"]],
   ["define --[[a]] X { f() return 1 end }\n", ["f:method"]],
   ["define X as Y as Z with f() return 1 end end\n", ["f:method"]],

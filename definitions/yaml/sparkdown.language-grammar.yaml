@@ -1112,6 +1112,15 @@ variables:
   STYLE_PROPERTY_NAME: (?:[a-zA-Z_][a-zA-Z0-9_-]*)
   INTEGER: "[0-9]+"
   NUMBER: (?:[-]?(?:\d*[.])?\d+)
+  # lookaround: a number the config lowering reads as one (its
+  # `NUMBER_TEXT`, exponent and sign included) is `ConfigValueNumber`
+  # only where no letter, `%` or `.` follows; its rival is `UnitValue`,
+  # tried after it, which reads `2em` and `50%` as amount and unit. The
+  # character after the digits decides, and `1e3` and `2em` share their
+  # prefix, so only the lookahead can tell them apart.
+  CONFIG_VALUE_NUMBER: (?:[-+]?{{CONFIG_VALUE_NUMBER_DIGITS}}{{CONFIG_VALUE_NUMBER_EXPONENT}}?(?![\w%.]))
+  CONFIG_VALUE_NUMBER_DIGITS: (?:\d+(?:[.]\d*)?|[.]\d+)
+  CONFIG_VALUE_NUMBER_EXPONENT: (?:[eE][-+]?\d+)
   DOUBLE_QUOTED_CHAR: (?:\\.|[^"\r\n])
   SINGLE_QUOTED_CHAR: (?:\\.|[^'\r\n])
   IMAGE_COMMAND_CHAR: (?:\\.|[^\]\r\n])
@@ -7020,6 +7029,79 @@ repository:
       - { include: "#PunctuationComma" }
       - { include: "#StylingFunction" }
       - { include: "#StylingAccessPath" }
+
+  ConfigValueShape:
+    patterns:
+      - { include: "#Color" }
+      - { include: "#ConfigValueFunction" }
+      - { include: "#ConfigValueNumber" }
+      - { include: "#UnitValue" }
+      - { include: "#ConfigValueWord" }
+
+  ConfigValueNumber:
+    tag: number
+    name: constant.numeric.sd
+    match: ({{CONFIG_VALUE_NUMBER}})
+
+  ConfigValueWord:
+    tag: content
+    name: markup.raw.text.sd
+    match: ({{IDENTIFIER}})
+
+  # lookaround: a name that a `(` follows is a function's; the rival is
+  # `PlainText`, which reads the name as a word. The end takes nothing and
+  # holds once the parameters have closed, as `StylingFunction`'s does.
+  ConfigValueFunction:
+    begin: ({{IDENTIFIER}})({{WS}}*)(?=[(])
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#StylingFunctionName" }
+      2:
+        patterns:
+          - { include: "#ExtraWhitespace" }
+    patterns:
+      - { include: "#ConfigValueFunctionParameters" }
+    applyEndPatternLast: true
+    end: (?=$|.)
+
+  # lookaround: the parameters end before the quote that closes their value,
+  # so a call left without its `)` leaves that quote to the string.
+  ConfigValueFunctionParameters:
+    brackets: true
+    begin: ([(])({{WS}}*)
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#PunctuationParenOpen" }
+      2:
+        patterns:
+          - { include: "#ExtraWhitespace" }
+    patterns:
+      - { include: "#LuauStringEscape" }
+      - { include: "#Separator" }
+      - { include: "#Color" }
+      - { include: "#ConfigValueFunction" }
+      - { include: "#ConfigValueFunctionParameters" }
+      - { include: "#ConfigValueNumber" }
+      - { include: "#UnitValue" }
+      - { include: "#PunctuationComma" }
+      - { include: "#CalcOperator" }
+      - { include: "#ParameterStringIdentifier" }
+      - { include: "#ConfigValueFunctionChar" }
+    end: (?=["]|$)|({{WS}}*)([)])
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#ExtraWhitespace" }
+      2:
+        patterns:
+          - { include: "#PunctuationParenClose" }
+
+  ConfigValueFunctionChar:
+    tag: string
+    name: string.unquoted.char.sd
+    match: ([^"()\s])
 
   StylingStringIdentifier:
     tag: string

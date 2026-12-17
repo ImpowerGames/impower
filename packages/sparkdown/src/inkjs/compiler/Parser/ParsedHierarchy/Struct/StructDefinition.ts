@@ -18,6 +18,8 @@ export class StructDefinition extends ParsedObject {
 
   public type: Identifier | null = null;
 
+  public asParent: Identifier | null = null;
+
   public name: Identifier | null = null;
 
   public variableAssignment: VariableAssignment | null = null;

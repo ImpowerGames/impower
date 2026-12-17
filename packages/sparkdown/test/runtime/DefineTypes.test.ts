@@ -55,7 +55,7 @@ define character.N {
 `;
 
 describe("define type/instance/namespace model", () => {
-  test("members are accessed through their type (companion.O)", () => {
+  test("members are reached through their kind, not their as parent", () => {
     const { errors, recorded } = compileAndCapture(`${COMPANION_PRELUDE}
 scene start
   & run()
@@ -63,16 +63,17 @@ scene start
 end
 
 function run()
-host_record(companion.O.name)
-host_record(companion.O.color)
+host_record(character.O.name)
+host_record(character.O.color)
 host_record(character.N.name)
+host_record(rawget(character.companion, "O") == nil)
 end
 `);
     expect(errors).toEqual([]);
-    expect(recorded).toEqual(["Orion", "teal", "Nova"]);
+    expect(recorded).toEqual(["Orion", "teal", "Nova", true]);
   });
 
-  test("members are also reachable through the grandparent type", () => {
+  test("the kind holds every define, as parents included", () => {
     const { errors, recorded } = compileAndCapture(`${COMPANION_PRELUDE}
 scene start
   & run()
@@ -97,11 +98,11 @@ scene start
 end
 
 function run()
-host_record(companion.O.trust)
-host_record(rawget(companion.O, "trust"))
-companion.O.trust = companion.O.trust + 1
-host_record(companion.O.trust)
-host_record(companion.trust)
+host_record(character.O.trust)
+host_record(rawget(character.O, "trust"))
+character.O.trust = character.O.trust + 1
+host_record(character.O.trust)
+host_record(character.companion.trust)
 end
 `);
     expect(errors).toEqual([]);
@@ -126,7 +127,7 @@ end
 
 function run()
 local count = 0
-for k, v in instances(companion) do
+for k, v in instances(character.companion) do
   count = count + 1
   host_record(k)
   host_record(v.name)
@@ -173,11 +174,11 @@ scene start
 end
 
 function run()
-companion.O.trust = 5
-for k, v in instances(companion) do
+character.O.trust = 5
+for k, v in instances(character.companion) do
   v.trust = 0
 end
-host_record(companion.O.trust)
+host_record(character.O.trust)
 end
 `);
     expect(errors).toEqual([]);
@@ -185,7 +186,16 @@ end
   });
 
   test("new T() mints fresh anonymous instances of a define-type", () => {
-    const { errors, recorded } = compileAndCapture(`${COMPANION_PRELUDE}
+    const { errors, recorded } = compileAndCapture(`external host_record(v)
+
+define companion {
+  store trust = 0
+}
+
+define companion.O {
+  name = "Orion"
+}
+
 scene start
   & run()
   done
@@ -225,7 +235,7 @@ end
 
 function run()
 local seen = {}
-for k, v in props(Actor.Hero) do
+for k, v in props(character.Hero) do
   seen[k] = v
 end
 -- own prop + inherited store default; the greet() METHOD and the
@@ -260,9 +270,9 @@ scene start
 end
 
 function run()
-host_record(Actor.Hero.name)
-Actor.Hero:greet()
-host_record(Actor.Hero.hp)
+host_record(character.Hero.name)
+character.Hero:greet()
+host_record(character.Hero.hp)
 host_record(character.Hero.name)
 end
 `);

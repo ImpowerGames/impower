@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { expandGrammarVariants } from "../../../../definitions/src/grammarVariants";
 import { readGrammarSource } from "./grammarSource";
 
 const SOURCE = readGrammarSource() as {
@@ -7,6 +8,7 @@ const SOURCE = readGrammarSource() as {
   repository: Record<string, unknown>;
   variables: Record<string, unknown>;
 };
+expandGrammarVariants(SOURCE.repository);
 
 const KNOWN_UNREACHABLE_RULES = [] as string[];
 

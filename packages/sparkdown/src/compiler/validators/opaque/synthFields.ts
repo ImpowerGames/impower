@@ -24,16 +24,8 @@ export function checkSynthFields(host: SynthFieldsHost, program: SparkProgram): 
   const uri = program.uri;
   profile("start", host.profilerId, "validateSynthFields", uri);
   const bindings = program.defineBindings;
-  const reachesSynth = (parent: string) => {
-    const visited = new Set<string>();
-    for (let type: string | undefined = parent; type && !visited.has(type); type = bindings?.get(type)?.parent) {
-      if (type === SYNTH_TYPE) return true;
-      visited.add(type);
-    }
-    return false;
-  };
   host.passWork.pass("validateSynthFields", "keys").evaluated += bindings?.size ?? 0;
-  const sites = [...(bindings?.values() ?? [])].filter(({ parent }) => reachesSynth(parent)).map(({ site }) => site);
+  const sites = [...(bindings?.values() ?? [])].filter(({ kind }) => kind === SYNTH_TYPE).map(({ site }) => site);
   const declarations: { declaration: SynthDeclaration; document: SparkdownDocument; tree: Tree }[] = [];
   for (const site of [program.authoredDefaultSynth, ...sites]) {
     if (!site || site.uri === host.preludeUri) continue;
@@ -54,7 +46,7 @@ export function checkSynthFields(host: SynthFieldsHost, program: SparkProgram): 
       const synth = binding ? resolve(binding) : undefined;
       const message = synth ? invalidSynth(host, synth) : undefined;
       if (!message) continue;
-      const parentBinding = declaration.defaultSynth ? undefined : synthParentBinding(declaration.parent!, program);
+      const parentBinding = declaration.defaultSynth ? undefined : synthParentBinding(declaration.parent, program);
       const parentSynth = parentBinding ? resolve(parentBinding) : undefined;
       if (parentSynth && invalidSynth(host, parentSynth) === message) continue;
       const header = defineNodeAt(tree, document, declaration.range.start.line)?.getChild("LuauDefine_begin");

@@ -70,7 +70,7 @@ describe("LSP and runtime define channels agree (the channel contract)", () => {
     }
     for (const expected of [
       "animation.pan_right",
-      "companion.O",
+      "character.O",
       "synth.raffles",
       "typewriter.narrator",
     ]) {

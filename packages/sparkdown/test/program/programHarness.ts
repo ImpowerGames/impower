@@ -30,10 +30,10 @@ export const scriptFiles = (texts: Record<string, string>) =>
     uri,
     type: "script",
     name: uri.split("/").at(-1)!.split(".")[0]!,
-    ext: "sd",
+    ext: uri.endsWith(".luau") ? "luau" : "sd",
     text,
     version: 1,
-    languageId: "sparkdown",
+    languageId: uri.endsWith(".luau") ? "luau" : "sparkdown",
   }));
 
 export function assertNoSilentNoProgram(program: SparkProgram): void {

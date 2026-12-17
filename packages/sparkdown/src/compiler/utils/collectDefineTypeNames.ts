@@ -42,9 +42,10 @@ export function collectDefineTypeNameOccurrences(
         stats.nodes += 1;
       }
       if (
-        nodeRef.name === "LuauDefineParentName" ||
         nodeRef.name === "LuauDefineKindName" ||
-        nodeRef.name === "LuauNewClassName"
+        nodeRef.name === "LuauNewKindName" ||
+        (nodeRef.name === "LuauNewClassName" &&
+          nodeRef.node.prevSibling?.name !== "LuauNewKindPrefix")
       ) {
         occurrences.push({
           from: nodeRef.from,

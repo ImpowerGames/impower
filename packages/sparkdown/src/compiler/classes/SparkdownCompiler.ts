@@ -2,7 +2,7 @@
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { configDefineKind, headerTypeNode } from "../utils/defineParts";
+import { configDefineKind, headerKindNode } from "../utils/defineParts";
 import { ASSET_TYPES } from "../constants/assetTypes";
 import { fingerprintSource } from "../utils/fingerprintSource";
 import {
@@ -146,7 +146,7 @@ import { unreachableBranches } from "../utils/unreachableBranches";
 import type { SparkdownCompilerConfig } from "../types/SparkdownCompilerConfig";
 import type { SparkdownCompilerState } from "../types/SparkdownCompilerState";
 import type { ProgramChangeSummary } from "../types/ProgramChangeSummary";
-import type { DefineSite, SparkProgram } from "../types/SparkProgram";
+import type { DefineBinding, SparkProgram } from "../types/SparkProgram";
 import { cloneBuiltinStructs } from "../utils/cloneBuiltinStructs";
 import { propSpan } from "../utils/propSpan";
 import { scopeDefineInstances } from "../utils/scopeDefineInstances";
@@ -154,7 +154,7 @@ import { DefineScopeRecord, type DefineScopeStats } from "../utils/DefineScopeRe
 import { profile } from "../utils/profile";
 import { getImageThing } from "../utils/getImageThing";
 import { resolveFileUsingImpliedExtension } from "../utils/resolveFileUsingImpliedExtension";
-import { evaluatedIn, PassWorkCounter, topLevelNodeCount, TreeIndex, type PassWorkReading } from "../utils/passWork";
+import { evaluatedIn, FLOW_RUNS, PassWorkCounter, topLevelNodeCount, TreeIndex, type PassWorkReading } from "../utils/passWork";
 import { topLevelNodes } from "../utils/topLevelNodes";
 import { collectInlineImages, collectStyleImages } from "../utils/styleImageConditions";
 import {
@@ -628,6 +628,56 @@ interface KeptResults {
   styleImages?: { styles: object | undefined; variables: string; roots: readonly unknown[]; found: ReturnType<typeof collectStyleImages> };
 }
 
+interface ContextKeySpan {
+  uri: string;
+  from: number;
+  to: number;
+}
+
+function commonPrefixLength(a: string | undefined, b: string | undefined): number {
+  if (a === undefined || b === undefined) {
+    return 0;
+  }
+  if (a === b) {
+    return a.length;
+  }
+  const length = Math.min(a.length, b.length);
+  let i = 0;
+  while (i < length && a.charCodeAt(i) === b.charCodeAt(i)) {
+    i++;
+  }
+  return i;
+}
+
+function sameNameReads(a: ReadonlyMap<string, boolean> | undefined, b: ReadonlyMap<string, boolean> | undefined): boolean {
+  if ((a?.size ?? 0) !== (b?.size ?? 0)) {
+    return false;
+  }
+  for (const [name, found] of a ?? []) {
+    if (b!.get(name) !== found) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function sameLoweringReads(a: CompiledBlock, b: CompiledBlock): boolean {
+  const readsA = a.reads ?? [];
+  const readsB = b.reads ?? [];
+  return (
+    sameNameReads(a.globalCallableReads, b.globalCallableReads) &&
+    sameNameReads(a.defineTypeReads, b.defineTypeReads) &&
+    readsA.length === readsB.length &&
+    readsA.every(
+      (read, i) =>
+        read.kind === readsB[i]!.kind &&
+        read.value === readsB[i]!.value &&
+        read.node === readsB[i]!.node &&
+        read.at === readsB[i]!.at,
+    )
+  );
+}
+
 export class SparkdownCompiler {
   protected _profilerId?: string;
   get profilerId() {
@@ -674,6 +724,8 @@ export class SparkdownCompiler {
   protected _contextBase?: {
     uri: string;
     ids: object[];
+    spans: ContextKeySpan[];
+    sources: Map<string, string>;
     filesEpoch: number;
     configKey: string;
     hasDefineBindings: boolean;
@@ -683,6 +735,7 @@ export class SparkdownCompiler {
   };
   protected _contextContributions?: Array<{ [type: string]: { [name: string]: any } }>;
   protected _contextKeyIds?: object[];
+  protected _contextKeySpans?: ContextKeySpan[];
   protected _contextLayerTypes?: Set<string>;
   protected _preludeSparkle = new WeakMap<object, object>();
   protected _authoredContexts = new WeakMap<object, { [type: string]: { [name: string]: any } }>();
@@ -830,11 +883,8 @@ export class SparkdownCompiler {
     object,
     { line: number; from: number }
   >();
-  protected _prevFlowSignatures?: Map<string, string>;
-  protected _lastRootBlocksByUri?: Map<string, string[]>;
   protected _flowReuseDisabled = true;
   protected _disableFlowReuseNextCompile = false;
-  protected _reusedFlowsThisCompile?: Set<FlowBase>;
   protected _chunkReuseScan?: WeakMap<
     object,
     {
@@ -844,7 +894,6 @@ export class SparkdownCompiler {
     }
   >;
   protected _censusEntries?: string[];
-  protected _prevCensusKey?: string;
   protected _synthFreeSubtrees = new WeakMap<object, number>();
   protected _syntheticNamesLastRun: ReadonlyMap<string, string> = new Map();
 
@@ -1161,17 +1210,6 @@ export class SparkdownCompiler {
     return id;
   }
 
-  protected reachesOtherDefinitionType(parent: string | undefined, programs: readonly SparkProgram[]) {
-    const visited = new Set<string>();
-    for (let type = parent; type && type !== SYNTH_TYPE && !visited.has(type);) {
-      if (definitionInspection(type)) return true;
-      visited.add(type);
-      const current: string = type;
-      type = programs.map((program) => program.defineBindings?.get(current)?.parent).find((next) => next != null);
-    }
-    return false;
-  }
-
   protected noteDocumentEdits(
     uri: string,
     contentChanges: readonly TextDocumentContentChangeEvent[],
@@ -1192,7 +1230,6 @@ export class SparkdownCompiler {
     this._filesEpoch++;
     this.files.remove(params);
     const file = params.file;
-    this._lastRootBlocksByUri?.delete(file.uri);
     this._definitionDeclarationIds.delete(file.uri);
     const removed = this.documents.remove({ textDocument: { uri: file.uri } });
     this._events[RemovedCompilerFileMessage.method].forEach((l) => {
@@ -1275,7 +1312,7 @@ export class SparkdownCompiler {
     const document = this.documents.get(uri);
     const tree = this.documents.tree(uri);
     const found = document && tree ? defineDeclarationAt(document, tree, line) : null;
-    if (!found || found.parent != null || found.name === SYNTH_TYPE) return response;
+    if (!found || found.kind != null || found.name === SYNTH_TYPE) return response;
     const declarationId = this.definitionDeclarationId(SYNTH_TYPE, uri, found.range.start, false);
     if (declarationId == null) return response;
     return { target: { ...found, declarationId, diagnostic: "The synth definition is incomplete.", unresolved: true } };
@@ -1295,7 +1332,7 @@ export class SparkdownCompiler {
     if (!selection) return { target: null };
     const owners = Array.from(programs).filter(candidate => Object.hasOwn(candidate.scripts, uri));
     const current = this.currentPrograms(uri, owners);
-    if (this.reachesOtherDefinitionType(selection.parent, current)) return { target: null };
+    if (selection.kind && selection.kind !== SYNTH_TYPE && definitionInspection(selection.kind)) return { target: null };
     const defines = (candidate: SparkProgram) => declarationKind(selection, candidate) !== "missing";
     const program = current.find(defines) ?? current[0];
     const resolving = owners.find(defines);
@@ -1303,8 +1340,8 @@ export class SparkdownCompiler {
     const declaration = asSynthDeclaration(selection, program);
     if (!declaration) {
       const missing = !program || !defines(program);
-      if (selection.parent && missing && (!program || (resolving && resolving !== program))) return { target: null, compileUri };
-      if (selection.parent && missing && program) {
+      if (selection.kind && missing && (!program || (resolving && resolving !== program))) return { target: null, compileUri };
+      if (selection.kind && missing && program) {
         const diagnostic = defineError(this.synthHost, selection, document, program)?.message ??
           `The parent "${selection.parent}" does not resolve to a synth.`;
         return { target: { ...selection, diagnostic, unresolved: true } };
@@ -1324,7 +1361,7 @@ export class SparkdownCompiler {
     const hint = !diagnostic && declaration.property === "frequency" && typeof frequency === "number" && Number.isFinite(frequency)
       ? `Set pitch = { frequency = ${frequency} } to change the base pitch.` : undefined;
     const define = defineNodeAt(tree, document, declaration.range.start.line);
-    const inheritedBinding = defaultSynth || diagnostic ? undefined : synthParentBinding(parent!, program);
+    const inheritedBinding = defaultSynth || diagnostic ? undefined : synthParentBinding(parent, program);
     const defaults = getContextEntry(getCompiledPrelude().context, "synth", "$default") as Record<string, unknown> | undefined;
     const inherited = defaultSynth ? defaults : inheritedBinding ? resolve(program, inheritedBinding) : undefined;
     const dialogue = getContextEntry(program.context, "typewriter", "dialogue") ??
@@ -1705,6 +1742,7 @@ export class SparkdownCompiler {
     this._memoCandidates = new Map();
     this._contextContributions = [];
     this._contextKeyIds = [];
+    this._contextKeySpans = [];
     this._variableLiterals = new Map();
     this._styleVariables = new Map();
     this._contextLayerTypes = new Set();
@@ -1713,35 +1751,12 @@ export class SparkdownCompiler {
     this._changeHazard = false;
     let compileThrew = false;
     let thrown: unknown;
-    const lastRootBlocks = this._lastRootBlocksByUri;
-    const baseline = {
-      lastRootBlocks: lastRootBlocks?.get(uri),
-      census: this._prevCensusKey,
-      signatures: this._prevFlowSignatures,
-      disableReuse: this._disableFlowReuseNextCompile,
-    };
-    this._flowReuseDisabled = this._disableFlowReuseNextCompile;
+    const disableReuse = this._disableFlowReuseNextCompile;
+    this._flowReuseDisabled =
+      disableReuse ||
+      this._lastCompileResult?.uri !== uri ||
+      this._lastCompileResult.filesEpoch !== this._filesEpoch;
     this._disableFlowReuseNextCompile = false;
-    if (
-      this._lastCompileResult &&
-      this._lastCompileResult.uri === uri &&
-      this._lastCompileResult.filesEpoch === this._filesEpoch
-    ) {
-      for (const [scriptUri, scriptVersion] of Object.entries(
-        this._lastCompileResult.scripts,
-      )) {
-        if (
-          scriptUri !== uri &&
-          this.documents.get(scriptUri)?.version !== scriptVersion
-        ) {
-          this._flowReuseDisabled = true;
-          break;
-        }
-      }
-    } else {
-      this._flowReuseDisabled = true;
-    }
-    this._reusedFlowsThisCompile = new Set();
     this._nextFlowRuns = new Map();
     this._censusEntries = [];
     let restoreWatch: StatementWatch | null | undefined;
@@ -1766,18 +1781,6 @@ export class SparkdownCompiler {
       enter("resolve");
       profile("end", this._profilerId, "ink/parse", uri);
       profile("start", this._profilerId, "scopeDefineInstances", uri);
-      const collectTypeNamesFor = (uris: Iterable<string>): Set<string> => {
-        const names = new Set<string>();
-        for (const scanUri of uris) {
-          if (!this.documents.has(scanUri)) {
-            continue;
-          }
-          for (const name of this.documents.defineTypeNames(scanUri)) {
-            names.add(name);
-          }
-        }
-        return names;
-      };
       let preludeVAs = new Set<ParsedObject>();
       const preludeStory = this._cachedPreludeParsedStory;
       this._renamedNames = this._namesRolledBack.slice();
@@ -1785,40 +1788,26 @@ export class SparkdownCompiler {
         if (this._scopedPrelude?.story === preludeStory) {
           preludeVAs = this._scopedPrelude.declarations;
         } else {
-          const preludeTypeNames = collectTypeNamesFor([BUILTINS_PRELUDE_URI]);
-          scopeDefineInstances([preludeStory], preludeTypeNames, {
+          scopeDefineInstances([preludeStory], {
             collect: preludeVAs,
             renamed: this._renamedNames,
           });
           this._scopedPrelude = { story: preludeStory, declarations: preludeVAs };
         }
       }
-      const userUris = new Set<string>(Object.keys(program.scripts));
-      userUris.add(uri);
-      userUris.delete(BUILTINS_PRELUDE_URI);
-      const userTypeNames = collectTypeNamesFor(userUris);
       const previewUndo = this._previewing ? this._previewUndo : undefined;
       const userVAs = this._defineScope.scope(
         this._defineScopeBlocks ?? [],
-        userTypeNames,
         this._renamedNames,
         previewUndo
           ? { undo: previewUndo, rolledBack: () => this._namesRolledBack }
           : undefined,
       );
       if (DefineScopeRecord.verify) {
-        DefineScopeRecord.check(parsedStory, userVAs, preludeVAs, userTypeNames);
+        DefineScopeRecord.check(parsedStory, userVAs, preludeVAs);
       }
       this.applyBuiltinOverrides(preludeVAs);
       profile("end", this._profilerId, "scopeDefineInstances", uri);
-      const censusKey = (this._censusEntries ?? []).sort().join("");
-      if (
-        this._prevCensusKey !== undefined &&
-        this._prevCensusKey !== censusKey
-      ) {
-        this._flowReuseDisabled = true;
-      }
-      this._prevCensusKey = censusKey;
       const watch = this._chunkStore?.watch;
       if (this._memoAttempt === 0) {
         watch?.changed.clear();
@@ -1828,26 +1817,6 @@ export class SparkdownCompiler {
       this.canonicalizeSyntheticFlowNames(parsedStory);
       profile("end", this._profilerId, "ink/canonicalizeSyntheticNames", uri);
       this.dropNumberedMemos();
-      const flowSignatures = this.collectFlowSignatures(parsedStory);
-      if (this._prevFlowSignatures) {
-        const prev = this._prevFlowSignatures;
-        let signaturesChanged = flowSignatures.size !== prev.size;
-        if (!signaturesChanged) {
-          for (const [name, sig] of flowSignatures) {
-            if (prev.get(name) !== sig) {
-              signaturesChanged = true;
-              break;
-            }
-          }
-        }
-        if (signaturesChanged) {
-          this._flowReuseDisabled = true;
-        }
-      }
-      this._prevFlowSignatures = flowSignatures;
-      if (this._flowReuseDisabled && this._reusedFlowsThisCompile?.size) {
-        this._reusedFlowsThisCompile.clear();
-      }
       if (
         this._config.useBuiltinsPrelude !== false &&
         !this._config.seedBuiltinsIntoStory
@@ -1948,15 +1917,7 @@ export class SparkdownCompiler {
           profile("end", this._profilerId, phase, uri);
         }
         this._memoCandidates = new Map();
-        if (baseline.lastRootBlocks) {
-          lastRootBlocks!.set(uri, baseline.lastRootBlocks);
-        } else {
-          lastRootBlocks?.delete(uri);
-        }
-        this._lastRootBlocksByUri = lastRootBlocks;
-        this._prevCensusKey = baseline.census;
-        this._prevFlowSignatures = baseline.signatures;
-        this._disableFlowReuseNextCompile = baseline.disableReuse;
+        this._disableFlowReuseNextCompile = disableReuse;
         return {
           textDocument: { uri, version: this.documents.get(uri)?.version ?? -1 },
           program,
@@ -1975,8 +1936,6 @@ export class SparkdownCompiler {
       }
       console.error(e instanceof StatementFailure ? e.error : e);
       this._prevFlowRuns = undefined;
-      this._lastRootBlocksByUri = undefined;
-      this._prevCensusKey = undefined;
       this._disableFlowReuseNextCompile = true;
     }
     this._memoCandidates = new Map();
@@ -2441,52 +2400,24 @@ export class SparkdownCompiler {
       return cached;
     };
 
-    {
-      const rootDescriptors: string[] = [];
-      for (const rec of chunkRecords) {
-        const block = rec.block as any;
-        for (const run of [
-          ...(block.run ? [block.run] : []),
-          ...scanChunkForReuse(block).runCalls.map((call) => call.operand),
-        ]) {
-          rootDescriptors.push(
-            `run:${run.quote ? JSON.stringify(run.path) : run.path}`,
-          );
-        }
-        if (chunkFlowKind(block) === "external") {
-          const ext = block.content?.[0] as ExternalDeclaration | undefined;
-          rootDescriptors.push(
-            `ext:${ext?.identifier?.name ?? "?"}/${
-              ext?.argumentNames?.length ?? 0
-            }`,
-          );
-        }
-        if (block.content) {
-          const scan = scanChunkForReuse(block);
-          if (!this._injectingPrelude) {
-            for (const name of scan.declaredNames) {
-              this._censusEntries?.push(`${uri}|${name}`);
-            }
-            if (scan.disqualifies) {
-              this._contextKeyIds?.push(block);
-            }
+    for (const rec of chunkRecords) {
+      const block = rec.block as any;
+      if (block.content) {
+        const scan = scanChunkForReuse(block);
+        if (!this._injectingPrelude) {
+          for (const name of scan.declaredNames) {
+            this._censusEntries?.push(`${uri}|${name}`);
           }
-          if (this._prevCompilationIds && !this._prevCompilationIds.has(block)) {
-            if (scan.disqualifies) {
-              this._changeHazard = true;
-            }
+          if (scan.disqualifies) {
+            this.noteContextKey(block, uri, rec.from, rec.to);
+          }
+        }
+        if (this._prevCompilationIds && !this._prevCompilationIds.has(block)) {
+          if (scan.disqualifies) {
+            this._changeHazard = true;
           }
         }
       }
-      const prevRootDescriptors = this._lastRootBlocksByUri?.get(uri);
-      if (
-        !prevRootDescriptors ||
-        prevRootDescriptors.length !== rootDescriptors.length ||
-        rootDescriptors.some((d, i) => prevRootDescriptors[i] !== d)
-      ) {
-        this._flowReuseDisabled = true;
-      }
-      (this._lastRootBlocksByUri ??= new Map()).set(uri, rootDescriptors);
     }
 
     const holdsRun = (block: any): boolean =>
@@ -2495,10 +2426,12 @@ export class SparkdownCompiler {
     const reuseSkipBlocks = new Set<object>();
     type FlowRun = { flow: FlowBase; contentChunks: object[] };
     const runsByFlow = new Map<ParsedObject, FlowRun>();
+    const flowRuns = this._passWork.pass(FLOW_RUNS, "flow runs");
     const startRun = (flow: FlowBase, declBlock: object) => {
       const run: FlowRun = { flow, contentChunks: [declBlock] };
       runsByFlow.set(flow, run);
       this._nextFlowRuns?.set(declBlock, run);
+      evaluatedIn(flowRuns, uri);
     };
     const continueRun = (flow: ParsedObject | undefined, block: object) => {
       if (flow) {
@@ -2557,7 +2490,7 @@ export class SparkdownCompiler {
         reuseSkipBlocks.add(c);
       }
       this._nextFlowRuns?.set(declBlock, prevRun);
-      this._reusedFlowsThisCompile?.add(prevRun.flow);
+      flowRuns.reused += 1;
       return prevRun.flow;
     };
 
@@ -2927,10 +2860,10 @@ export class SparkdownCompiler {
         if (!sparkleCollides) {
           this._contextContributions?.push(context);
         }
-        this._contextKeyIds?.push(compiledBlock);
+        this.noteContextKey(compiledBlock, uri, rec.from, rec.to);
       }
       if (sparkle && !this._injectingPrelude) {
-        this._contextKeyIds?.push(compiledBlock);
+        this.noteContextKey(compiledBlock, uri, rec.from, rec.to);
         const stamped = this._sparkleSpanOffset.get(sparkle) ?? {
           line: 0,
           from: 0,
@@ -2956,7 +2889,7 @@ export class SparkdownCompiler {
         }
       }
       if (defaultDefinitions && !this._injectingPrelude) {
-        this._contextKeyIds?.push(compiledBlock);
+        this.noteContextKey(compiledBlock, uri, rec.from, rec.to);
         for (const [type, struct] of Object.entries(defaultDefinitions)) {
           state.defaultDefinitions ??= {};
           state.defaultDefinitions[type] ??= struct;
@@ -3020,28 +2953,6 @@ export class SparkdownCompiler {
     );
 
     return combinedParsedStory;
-  }
-
-  protected collectFlowSignatures(
-    flow: FlowBase,
-    into: Map<string, string> = new Map(),
-  ): Map<string, string> {
-    for (const sub of flow.subFlowsByName.values()) {
-      const name = sub.identifier?.name;
-      if (name) {
-        const args = (sub.args ?? [])
-          .map(
-            (a) =>
-              `p${a.isVararg ? "*" : ""}${a.isByReference ? "&" : ""}${
-                a.isDivertTarget ? ">" : ""
-              }`,
-          )
-          .join(",");
-        into.set(name, `${sub.isFunction ? "fn" : "knot"}(${args})`);
-      }
-      this.collectFlowSignatures(sub, into);
-    }
-    return into;
   }
 
   protected canonicalizeSyntheticFlowNames(root: ParsedObject): void {
@@ -3658,7 +3569,7 @@ export class SparkdownCompiler {
     this._unsupported = unsupported;
     if (!unsupported) {
       program.chunks = build.root;
-      const defineBindings = new Map<string, { parent: string; site?: DefineSite }>();
+      const defineBindings = new Map<string, DefineBinding>();
       const literals = new Map<string, VariableLiteral | null>();
       const styleVariables = new Map<string, VariableFields>();
       for (const [key, value] of parsedStory.variableDeclarations) {
@@ -3667,13 +3578,15 @@ export class SparkdownCompiler {
         const variables = defineVariablesOf(value);
         if (variables?.type === "style") styleVariables.set(variables.name, variables.fields);
         const struct = value.structDefinition;
-        const parent = struct?.type?.name;
+        const kind = struct?.type?.name;
+        const name = struct?.name?.name;
+        const parent = struct?.asParent?.name;
         const position = struct?.name?.debugMetadata ?? value.identifier?.debugMetadata;
         const uri = position?.filePath;
         const site = uri && Object.hasOwn(program.scripts, uri) && position.startLineNumber > 0
           ? { uri, line: position.startLineNumber - 1 } : undefined;
-        if (parent) {
-          defineBindings.set(key, { parent, site });
+        if (kind && name) {
+          defineBindings.set(key, { kind, name, ...(parent ? { parent } : {}), ...(site ? { site } : {}) });
         } else if (site && !struct && value.isDefineDeclaration && value.variableName === SYNTH_TYPE) {
           program.authoredDefaultSynth = site;
         }
@@ -4072,7 +3985,7 @@ export class SparkdownCompiler {
     const spans: [number, number][] = [];
     const defineType = (define: SyntaxNode) => {
       const header = getDescendent("LuauDefineNameAndInheritance", define);
-      const type = headerTypeNode(header);
+      const type = headerKindNode(header);
       return type ? doc.read(type.from, type.to).trim() : "";
     };
     const ui = (node: SyntaxNode) =>
@@ -4210,9 +4123,40 @@ export class SparkdownCompiler {
     const uri = program.uri;
     profile("start", this._profilerId, "buildContext", uri);
     const ids = this._contextKeyIds ?? [];
+    const spans = this._contextKeySpans ?? [];
+    const sources = new Map<string, string>();
+    for (const span of spans) {
+      if (!sources.has(span.uri)) {
+        const text = this.documents.get(span.uri)?.getText();
+        if (text !== undefined) {
+          sources.set(span.uri, text);
+        }
+      }
+    }
     const configKey = `${!!this._config.useBuiltinsPrelude}|${!!this._config
       .stripImageData}`;
     const cached = this._contextBase;
+    const unchangedBefore = new Map<string, number>();
+    const recompiledAlike = (i: number) => {
+      const before = cached!.spans[i];
+      const after = spans[i];
+      if (
+        before === undefined ||
+        after === undefined ||
+        before.uri !== after.uri ||
+        before.from !== after.from ||
+        before.to !== after.to ||
+        !sameLoweringReads(cached!.ids[i] as CompiledBlock, ids[i] as CompiledBlock)
+      ) {
+        return false;
+      }
+      let unchanged = unchangedBefore.get(after.uri);
+      if (unchanged === undefined) {
+        unchanged = commonPrefixLength(cached!.sources.get(after.uri), sources.get(after.uri));
+        unchangedBefore.set(after.uri, unchanged);
+      }
+      return after.to <= unchanged;
+    };
     const reusable =
       cached !== undefined &&
       cached.uri === uri &&
@@ -4220,9 +4164,9 @@ export class SparkdownCompiler {
       cached.configKey === configKey &&
       (cached.hasDefineBindings || program.defineBindings === undefined) &&
       cached.ids.length === ids.length &&
-      cached.ids.every((id, i) => id === ids[i]);
+      cached.ids.every((id, i) => id === ids[i] || recompiledAlike(i));
     if (!reusable) {
-      this.buildContextBase(state, program, ids, configKey);
+      this.buildContextBase(state, program, ids, spans, sources, configKey);
     }
     const base = this._contextBase!;
     const contextWork = this._passWork.pass("buildContext", "keys");
@@ -4267,6 +4211,11 @@ export class SparkdownCompiler {
     profile("end", this._profilerId, "buildContext", uri);
   }
 
+  protected noteContextKey(block: object, uri: string, from: number, to: number) {
+    this._contextKeyIds?.push(block);
+    this._contextKeySpans?.push({ uri, from, to });
+  }
+
   protected keepLayeredTypes(
     base: { [type: string]: { [name: string]: any } },
     layer: { [type: string]: { [name: string]: any } },
@@ -4300,6 +4249,8 @@ export class SparkdownCompiler {
     state: SparkdownCompilerState,
     program: SparkProgram,
     ids: object[],
+    spans: ContextKeySpan[],
+    sources: Map<string, string>,
     configKey: string,
   ) {
     const uri = program.uri;
@@ -4335,8 +4286,8 @@ export class SparkdownCompiler {
     }
     this.populateAssets(state, staging);
     this.populateImplicitImageDefs(staging);
+    this.inheritParentEntries(context, program.defineBindings);
     this.populateDefinedDefaultProperties(state, staging);
-    this.populateAncestorEntries(context, program.defineBindings);
     const baseBefore = this._contextBase;
     const implicitBefore = this._implicitDefCache;
     this._previewUndo?.push(() => {
@@ -4347,6 +4298,8 @@ export class SparkdownCompiler {
     this._contextBase = {
       uri,
       ids: ids.slice(),
+      spans: spans.slice(),
+      sources,
       filesEpoch: this._filesEpoch,
       configKey,
       hasDefineBindings: program.defineBindings !== undefined,
@@ -4891,20 +4844,14 @@ export class SparkdownCompiler {
     profile("end", this._profilerId, "populateImplicitDefs", uri);
   }
 
-  populateAncestorEntries(
+  inheritParentEntries(
     context: { [type: string]: { [name: string]: any } },
     bindings: SparkProgram["defineBindings"],
   ) {
     const parentOf = new Map<string, string>();
-    for (const [type, binding] of bindings ?? []) {
-      const parent = binding.parent;
-      if (
-        parent !== type &&
-        Object.hasOwn(context, type) &&
-        Object.hasOwn(context, parent) &&
-        !Object.hasOwn(context[type] ?? {}, "$default")
-      ) {
-        parentOf.set(type, parent);
+    for (const { kind, name, parent } of bindings?.values() ?? []) {
+      if (parent && Object.hasOwn(context[kind] ?? {}, name)) {
+        parentOf.set(`${kind}/${name}`, parent);
       }
     }
     if (parentOf.size === 0) return;
@@ -4912,44 +4859,26 @@ export class SparkdownCompiler {
       value != null && typeof value === "object" && !Array.isArray(value);
     const effective = new Map<string, any>();
     const resolving = new Set<string>();
-    const effectiveEntry = (type: string, name: string): any => {
-      const key = `${type}/${name}`;
+    const effectiveEntry = (kind: string, name: string): any => {
+      const key = `${kind}/${name}`;
       if (effective.has(key)) return effective.get(key);
-      const own = context[type]?.[name];
-      const parent = parentOf.get(type);
+      const own = context[kind]?.[name];
+      const parent = parentOf.get(key);
       if (!isStruct(own) || parent === undefined || resolving.has(key)) {
         return own;
       }
       resolving.add(key);
-      const base = effectiveEntry(parent, type);
+      const base = effectiveEntry(kind, parent);
       resolving.delete(key);
       const result = isStruct(base) ? this.inheritDefaults(base, own) : own;
       effective.set(key, result);
       return result;
     };
-    const registrations: [string, string, any][] = [];
-    for (const type of parentOf.keys()) {
-      for (const name of Object.keys(context[type] ?? {})) {
-        if (name.startsWith("$")) continue;
-        const struct = effectiveEntry(type, name);
-        registrations.push([type, name, struct]);
-        const seen = new Set([type]);
-        for (
-          let ancestor = parentOf.get(type);
-          ancestor !== undefined && !seen.has(ancestor);
-          ancestor = parentOf.get(ancestor)
-        ) {
-          seen.add(ancestor);
-          registrations.push([ancestor, name, struct]);
-        }
-      }
-    }
-    for (const [type, name, struct] of registrations) {
-      const existing = getContextEntry(context, type, name);
-      if (existing?.$type !== undefined && existing.$type !== struct?.$type) {
-        continue;
-      }
-      setContextEntry(context, type, name, struct);
+    for (const key of parentOf.keys()) {
+      const at = key.indexOf("/");
+      const kind = key.slice(0, at);
+      const name = key.slice(at + 1);
+      setContextEntry(context, kind, name, effectiveEntry(kind, name));
     }
   }
 

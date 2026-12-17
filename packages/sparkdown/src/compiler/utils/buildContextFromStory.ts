@@ -112,11 +112,8 @@ export function readProgramDefine(
   binding: string,
   defaults: unknown,
 ): Record<string, unknown> | undefined {
-  const parent = program.defineBindings?.get(binding)?.parent;
-  if (parent === undefined) return undefined;
-  const qualified = `$${parent}_`;
-  const name = binding.startsWith(qualified) ? binding.slice(qualified.length) : binding;
-  return readRuntimeDefine(defines, name, parent, defaults);
+  const found = program.defineBindings?.get(binding);
+  return found ? readRuntimeDefine(defines, found.name, found.kind, defaults) : undefined;
 }
 
 function listAnimationKeyframes(

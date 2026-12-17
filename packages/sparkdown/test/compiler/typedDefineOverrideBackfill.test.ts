@@ -56,6 +56,9 @@ end
       const program = compileWith(
         `store k = "z"
 
+define thing {
+}
+
 define thing.foo {
   [k .. "1"] = "mine"
 }

@@ -622,7 +622,7 @@ function lowerNew(
   ctx: LowerContext,
 ): Expression {
   return new FunctionCall(new Identifier("__new"), [
-    new VariableReference([new Identifier(expr.className)]),
+    new VariableReference((expr.kindName ? [expr.kindName, expr.className] : [expr.className]).map((name) => new Identifier(name))),
     ...callArguments(expr.args, source, ctx),
   ]);
 }

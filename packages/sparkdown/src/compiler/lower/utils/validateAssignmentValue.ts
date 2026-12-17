@@ -146,7 +146,7 @@ export function validateAssignmentValue(
   const got = nextTokenAfter(opNode, range.to, ctx);
   const atKeyword =
     got !== null &&
-    LUAU_STATEMENT_KEYWORDS.has(got.text) &&
+    (LUAU_STATEMENT_KEYWORDS.has(got.text) || got.text === "}") &&
     ctx.lineNumber(got.from) > ctx.lineNumber(range.to) &&
     !checkerReadsOnTo(opNode, got.from, read);
   ctx.diagnostics.push({

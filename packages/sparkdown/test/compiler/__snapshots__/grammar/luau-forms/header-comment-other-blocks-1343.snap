@@ -161,9 +161,10 @@ sparkdown [0..438]
  │   │       │   │   ├─ LuauPropertyDefinition_content [79..121]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [79..121]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [79..89]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [79..88]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 79
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [79..88]
  │   │       │   │   │       │   │   └─ LuauVariableName [79..88]: "keyframes"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [88..89]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [88..89]
  │   │       │   │   │       │       └─ OptionalWhitespace [88..89]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [89..121]
  │   │       │   │   │       │   └─ LuauDefineBlock [89..121]
@@ -179,7 +180,8 @@ sparkdown [0..438]
  │   │       │   │   │       │       │   │   ├─ LuauPropertyDefinition_content [95..117]
  │   │       │   │   │       │       │   │   │   └─ LuauDefineBlockAssignment [95..117]
  │   │       │   │   │       │       │   │   │       ├─ LuauDefineBlockAssignment_begin [95..102]
- │   │       │   │   │       │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [95..101]
+ │   │       │   │   │       │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 95
+ │   │       │   │   │       │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [95..101]
  │   │       │   │   │       │       │   │   │       │   │   └─ LuauDefineParenKey [95..101]
  │   │       │   │   │       │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [95..96]
  │   │       │   │   │       │       │   │   │       │   │       │   └─ PunctuationParenOpen [95..96]: "("
@@ -189,7 +191,7 @@ sparkdown [0..438]
  │   │       │   │   │       │       │   │   │       │   │       │           └─ LuauKeyframeSelector [96..100]: "from"
  │   │       │   │   │       │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [100..101]
  │   │       │   │   │       │       │   │   │       │   │           └─ PunctuationParenClose [100..101]: ")"
- │   │       │   │   │       │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [101..102]
+ │   │       │   │   │       │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [101..102]
  │   │       │   │   │       │       │   │   │       │       └─ OptionalWhitespace [101..102]: " "
  │   │       │   │   │       │       │   │   │       ├─ LuauDefineBlockAssignment_content [102..117]
  │   │       │   │   │       │       │   │   │       │   └─ LuauDefineBlock [102..117]
@@ -314,9 +316,10 @@ sparkdown [0..438]
  │   │       │   │   ├─ LuauPropertyDefinition_content [155..181]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [155..181]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [155..162]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [155..161]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 155
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [155..161]
  │   │       │   │   │       │   │   └─ LuauVariableName [155..161]: "colors"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [161..162]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [161..162]
  │   │       │   │   │       │       └─ OptionalWhitespace [161..162]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [162..181]
  │   │       │   │   │       │   └─ LuauDefineBlock [162..181]
@@ -498,9 +501,10 @@ sparkdown [0..438]
  │   │       │   │   ├─ LuauPropertyDefinition_content [241..358]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [241..358]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [241..251]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [241..250]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 241
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [241..250]
  │   │       │   │   │       │   │   └─ LuauVariableName [241..250]: "keyframes"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [250..251]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [250..251]
  │   │       │   │   │       │       └─ OptionalWhitespace [250..251]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [251..358]
  │   │       │   │   │       │   └─ LuauDefineBlock [251..358]
@@ -558,9 +562,10 @@ sparkdown [0..438]
  │   │       │   │   │       │       │   │   │   │   ├─ LuauPropertyDefinition_content [271..299]
  │   │       │   │   │       │       │   │   │   │   │   └─ LuauDefineBlockAssignment [271..299]
  │   │       │   │   │       │       │   │   │   │   │       ├─ LuauDefineBlockAssignment_begin [271..276]
- │   │       │   │   │       │       │   │   │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [271..275]
+ │   │       │   │   │       │       │   │   │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 271
+ │   │       │   │   │       │       │   │   │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [271..275]
  │   │       │   │   │       │       │   │   │   │   │       │   │   └─ LuauVariableName [271..275]: "eyes"
- │   │       │   │   │       │       │   │   │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [275..276]
+ │   │       │   │   │       │       │   │   │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [275..276]
  │   │       │   │   │       │       │   │   │   │   │       │       └─ OptionalWhitespace [275..276]: " "
  │   │       │   │   │       │       │   │   │   │   │       ├─ LuauDefineBlockAssignment_content [276..299]
  │   │       │   │   │       │       │   │   │   │   │       │   └─ LuauDefineBlock [276..299]
@@ -667,9 +672,10 @@ sparkdown [0..438]
  │   │       │   │   │       │       │   │   │   │   ├─ LuauPropertyDefinition_content [322..352]
  │   │       │   │   │       │       │   │   │   │   │   └─ LuauDefineBlockAssignment [322..352]
  │   │       │   │   │       │       │   │   │   │   │       ├─ LuauDefineBlockAssignment_begin [322..327]
- │   │       │   │   │       │       │   │   │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [322..326]
+ │   │       │   │   │       │       │   │   │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 322
+ │   │       │   │   │       │       │   │   │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [322..326]
  │   │       │   │   │       │       │   │   │   │   │       │   │   └─ LuauVariableName [322..326]: "eyes"
- │   │       │   │   │       │       │   │   │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [326..327]
+ │   │       │   │   │       │       │   │   │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [326..327]
  │   │       │   │   │       │       │   │   │   │   │       │       └─ OptionalWhitespace [326..327]: " "
  │   │       │   │   │       │       │   │   │   │   │       ├─ LuauDefineBlockAssignment_content [327..352]
  │   │       │   │   │       │       │   │   │   │   │       │   └─ LuauDefineBlock [327..352]

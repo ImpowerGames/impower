@@ -14,6 +14,11 @@ export const EXEMPT: readonly { names: RegExp; reason: string }[] = [
     reason:
       "the outermost body of Luau code, a function's, a method's, a define's, a type function's or a sparkle handler's, which takes only its own closer and reads any other as `LuauStrayCloser`, so a stray `until` stays in it instead of ending the function",
   },
+  {
+    names: /^LuauDefineBody$/,
+    reason:
+      "a brace define's body, the define's outermost body, which reads a stray `else`, `elseif` or `until` as `LuauStrayCloser` as a define written with `with` does, and ends before an `end`, `)` or `]` only so the block or bracket around a define left without its `}` takes it",
+  },
 ];
 
 export function exemption(name: string): string | undefined {

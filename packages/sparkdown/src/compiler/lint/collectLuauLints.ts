@@ -1087,7 +1087,7 @@ function similar(a: AstExpr, b: AstExpr): boolean {
   if (a instanceof AstExprSparkdownRegex && b instanceof AstExprSparkdownRegex) return a.pattern === b.pattern && a.flags === b.flags;
   if (a instanceof AstExprSparkdownStoryText && b instanceof AstExprSparkdownStoryText) return false;
   if (a instanceof AstExprSparkdownNew && b instanceof AstExprSparkdownNew) {
-    if (a.className !== b.className || a.hasArgs !== b.hasArgs || a.args.length !== b.args.length) return false;
+    if (a.className !== b.className || a.kindName !== b.kindName || a.hasArgs !== b.hasArgs || a.args.length !== b.args.length) return false;
     return a.args.every((arg, i) => similar(arg, b.args[i]!));
   }
   return false;

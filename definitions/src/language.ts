@@ -2,6 +2,7 @@ import * as chokidar from "chokidar";
 import fs from "fs";
 import path from "path";
 import YAML from "yaml";
+import { expandGrammarVariants } from "./grammarVariants";
 
 const outPaths = process.argv.slice(2).filter((path) => !path.startsWith("--"));
 const WATCH = process.argv.includes("--watch");
@@ -672,6 +673,7 @@ const readGrammarSource = async () => {
     }
     story[section] = { ...story[section], ...luau?.[section] };
   }
+  expandGrammarVariants(story.repository);
   return story;
 };
 

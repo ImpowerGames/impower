@@ -150,9 +150,9 @@ describe("a define's store fields", () => {
       "define character.O as companion {",
       '  name = "Orion"',
       "}",
-      "store pal = new companion()",
+      "store pal = new character.companion()",
       "scene s",
-      "  Trust {companion.O.trust} {pal.trust}.",
+      "  Trust {character.O.trust} {pal.trust}.",
       "end",
     ];
     const listed = routeTo(lines, 9).game.startingValueListing("s");
@@ -161,13 +161,13 @@ describe("a define's store fields", () => {
         .filter((i: any) => i.group === "stores")
         .map((i: any) => [i.key, i.first]),
     ).toEqual([
-      [storeKey("companion.trust"), "5"],
-      [storeKey("companion.O.trust"), "5"],
+      [storeKey("character.companion.trust"), "5"],
+      [storeKey("character.O.trust"), "5"],
       [storeKey("pal.trust"), "5"],
     ]);
     const { game } = routeTo(lines, 9, {
       s: {
-        [storeKey("companion.O.trust")]: "7",
+        [storeKey("character.O.trust")]: "7",
         [storeKey("pal.trust")]: "8",
       },
     });

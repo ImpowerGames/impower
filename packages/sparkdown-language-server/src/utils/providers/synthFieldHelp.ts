@@ -2,7 +2,7 @@ import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/
 import { type SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types/SparkdownCompilerConfig";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { type DefinitionDeclaration } from "@impower/sparkdown/src/compiler/utils/definitionDeclarationAt";
-import { defineTypeNode } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import { defineKindNode, defineParentNode } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
 import { declarationKind, SYNTH_TYPE } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
 import { readLuauTrivia } from "@impower/sparkdown/src/compiler/typecheck/readLuauAst";
@@ -130,11 +130,13 @@ const synthFieldDocumentation =(field: SynthField): string => {
 const enclosingSynthDefine = (node: SyntaxNode | null, read: (from: number, to: number) => string, program: SparkProgram | undefined) => {
   for (let cursor = node; cursor; cursor = cursor.parent) {
     if (cursor.name === "LuauDefine") {
-      const parentNode = defineTypeNode(cursor);
+      const kindNode = defineKindNode(cursor);
+      const parentNode = defineParentNode(cursor);
       const nameNode = getDescendent("LuauDefineName", cursor);
+      const kind = kindNode ? read(kindNode.from, kindNode.to).trim() : undefined;
       const parent = parentNode ? read(parentNode.from, parentNode.to).trim() : undefined;
       const name = nameNode ? read(nameNode.from, nameNode.to).trim() : "";
-      const declaration = { name, ...(parent ? { parent } : {}) } as DefinitionDeclaration;
+      const declaration = { name, ...(kind ? { kind } : {}), ...(parent ? { parent } : {}) } as DefinitionDeclaration;
       return declarationKind(declaration, program) === "synth" ? cursor : null;
     }
   }

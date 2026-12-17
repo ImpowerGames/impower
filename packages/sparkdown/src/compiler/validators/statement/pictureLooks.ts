@@ -5,7 +5,7 @@ import { resolvePictureLook } from "../../../morph/look";
 import { MORPH_PICK_NONE, type MorphProgramChannel } from "../../../morph/types";
 import type { Reference } from "../../classes/annotators/ReferenceAnnotator";
 import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { defineHeader, headerTypeNode } from "../../utils/defineParts";
+import { defineHeader, headerKindNode } from "../../utils/defineParts";
 import { resolveImageAttributes } from "../../utils/filterImage";
 import { getContextEntry } from "../../utils/getContextEntry";
 import type {
@@ -195,7 +195,7 @@ export const PICTURE_DEFINES: StatementValidator<NodeView, PictureCycleFact> = {
     const header = defineHeader(define) as NodeView | null;
     const node = header && getDescendent("LuauDefineName", header);
     if (!header || !node) return [];
-    const typeNode = headerTypeNode(header) as NodeView | null;
+    const typeNode = headerKindNode(header) as NodeView | null;
     const type = typeNode ? typeNode.text().trim() : "";
     if (!PICTURE_TYPES.includes(type)) return [];
     const name = node.text();

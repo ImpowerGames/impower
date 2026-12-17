@@ -40,9 +40,10 @@ sparkdown [0..118]
  │   │       │   │   ├─ LuauPropertyDefinition_content [23..57]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [23..57]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [23..30]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [23..29]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 23
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [23..29]
  │   │       │   │   │       │   │   └─ LuauVariableName [23..29]: "timing"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [29..30]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [29..30]
  │   │       │   │   │       │       └─ OptionalWhitespace [29..30]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [30..57]
  │   │       │   │   │       │   └─ LuauDefineBlock [30..57]
@@ -130,9 +131,10 @@ sparkdown [0..118]
  │   │       │   │   ├─ LuauPropertyDefinition_content [60..115]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [60..115]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [60..67]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [60..66]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 60
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [60..66]
  │   │       │   │   │       │   │   └─ LuauVariableName [60..66]: "layers"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [66..67]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [66..67]
  │   │       │   │   │       │       └─ OptionalWhitespace [66..67]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [67..115]
  │   │       │   │   │       │   └─ LuauDefineBlock [67..115]

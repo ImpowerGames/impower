@@ -1,0 +1,12 @@
+define animation.spin {
+  timing {
+    repeat = "infinite"
+    ease = "ease-in-out"
+  }
+}
+define character.hero {
+  name = "0.3s"
+  title = "cubic-bezier(0.4, 0, 0.2, 1)"
+  color = "#fff"
+}
+store duration = "0.3s"

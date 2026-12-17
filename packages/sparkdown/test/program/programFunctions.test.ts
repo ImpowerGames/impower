@@ -625,6 +625,8 @@ describe("the write barrier", () => {
 
   it("marks the tables the defines change as the declarations run", () => {
     const text = [
+      "define thing {",
+      "}",
       "define thing.base {",
       "  store hp = 3",
       "}",
@@ -659,9 +661,9 @@ describe("the write barrier", () => {
     const table = (name: string) =>
       story.variablesState.GetVariableWithName(name) as ObjectValue;
     for (const name of [
-      "base",
       "thing",
-      "$base_hero",
+      "$thing_base",
+      "$thing_hero",
       "lonely",
       "animation",
       "$animation_child",

@@ -40,7 +40,8 @@ sparkdown [0..97]
  │   │       │   │   ├─ LuauPropertyDefinition_content [23..41]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [23..41]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [23..32]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [23..31]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 23
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [23..31]
  │   │       │   │   │       │   │   └─ LuauDefineParenKey [23..31]
  │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [23..24]
  │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [23..24]: "("
@@ -52,7 +53,7 @@ sparkdown [0..97]
  │   │       │   │   │       │   │       │           └─ BuiltinComponentName [26..30]: "text"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [30..31]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [30..31]: ")"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [31..32]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [31..32]
  │   │       │   │   │       │       └─ OptionalWhitespace [31..32]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [32..41]
  │   │       │   │   │       │   └─ LuauDefineBlock [32..41]
@@ -193,7 +194,8 @@ sparkdown [0..97]
  │   │       │   │   ├─ LuauPropertyDefinition_content [77..94]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [77..94]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [77..85]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [77..84]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 77
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [77..84]
  │   │       │   │   │       │   │   └─ LuauTableIndexDeclaration [77..84]
  │   │       │   │   │       │   │       ├─ LuauTableIndexDeclaration_begin [77..78]
  │   │       │   │   │       │   │       │   └─ LuauTableIndexDeclaration_begin_c1 [77..78]
@@ -214,7 +216,7 @@ sparkdown [0..97]
  │   │       │   │   │       │   │       └─ LuauTableIndexDeclaration_end [83..84]
  │   │       │   │   │       │   │           └─ LuauTableIndexDeclaration_end_c1 [83..84]
  │   │       │   │   │       │   │               └─ PunctuationBracketClose [83..84]: "]"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [84..85]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [84..85]
  │   │       │   │   │       │       └─ OptionalWhitespace [84..85]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [85..94]
  │   │       │   │   │       │   └─ LuauDefineBlock [85..94]

@@ -165,8 +165,8 @@ describe("completion in a brace define header", () => {
         $default: {},
         companion: { $type: "character", $name: "companion" },
         hero: { $type: "character", $name: "hero" },
+        O: { $type: "character", $name: "O", $extends: "companion" },
       },
-      companion: { O: { $type: "companion", $name: "O" } },
       animation: { $default: {}, pulse: { $type: "animation", $name: "pulse" } },
       style: { $default: {}, card: { $type: "style", $name: "card" } },
       layout: { $default: {}, main: { $type: "layout", $name: "main" } },
@@ -177,7 +177,8 @@ describe("completion in a brace define header", () => {
     const { items } = complete("define @0\n", { program });
     const character = items.find((item) => item.label === "character");
     expect(character?.insertText).toBe("character.${1:name}");
-    expect(items.map((item) => item.label)).toEqual(expect.arrayContaining(["character", "companion"]));
+    expect(items.map((item) => item.label)).toContain("character");
+    expect(items.map((item) => item.label)).not.toContain("companion");
   });
 
   test("leaves out the kinds declared with their own keyword and offers the config kinds", () => {

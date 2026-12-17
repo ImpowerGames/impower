@@ -966,6 +966,7 @@ export class AstExprSparkdownNew extends AstExpr {
     public classNameLocation: Location,
     public args: AstExpr[],
     public hasArgs: boolean,
+    public kindName: string = "",
   ) {
     super(location);
   }

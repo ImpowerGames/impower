@@ -113,7 +113,7 @@ describe("text the grammar cannot read is reported where it is written (I-2055)"
   });
 
   test.each([
-    ["define bad.name.more {\n  x = 1\n}\nscene start\n  Hello!\nend\n", "define bad.name"],
+    ["define character.name.more {\n  x = 1\n}\nscene start\n  Hello!\nend\n", "define character.name"],
     ["define bad ! {\n  x = 1\n}\nscene start\n  Hello!\nend\n", "define bad"],
     ["define bad ! with\n  x = 1\nend\nscene start\n  Hello!\nend\n", "define bad"],
   ])("a define header %j the grammar cannot read is reported on its readable part", (text, readable) => {

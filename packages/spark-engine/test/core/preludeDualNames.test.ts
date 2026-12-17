@@ -71,14 +71,14 @@ end
     expect(narrator!.levels[1]).toEqual(root[0]!.levels[0]);
   });
 
-  test("the chain carries pacing AND the tuned voice payload", () => {
+  test("the chain carries the typewriter pacing and no synth voice fields", () => {
     const story = compileStory(SOURCE);
     const struct: any = convertDefine(story.find((define) => define.name === "narrator")!);
     expect(struct.letter_pause).toBe(0.05);
     expect(struct.phrase_pause_scale).toBe(5);
     expect(struct.em_dash_pause_scale).toBe(16);
-    expect(struct.shape).toBe("tangent");
-    expect(struct.envelope?.attack).toBe(0.01);
+    expect(struct.shape).toBeUndefined();
+    expect(struct.envelope).toBeUndefined();
   });
 });
 
