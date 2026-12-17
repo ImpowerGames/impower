@@ -1,6 +1,6 @@
 import { effectiveMorph, morphAncestorsThrough, type MorphLayer, type MorphLookups } from "../../morph/collectMorphDiagnostics";
 import type { DerivedTable, InputTable, ProjectReadView, WrittenMorphInput } from "../contracts";
-import { sameJson } from "../inputTables";
+import { sameJson, sameStrings } from "../inputTables";
 
 type Inherit = (base: any, override: any) => any;
 
@@ -13,9 +13,17 @@ export const WRITTEN_MORPH: InputTable<string, WrittenMorphInput | undefined> = 
   equal: (a, b) => a === b || (!!a && !!b && a.parent === b.parent && sameJson(a.own, b.own)),
 };
 
+const NO_TYPES: readonly string[] = Object.freeze([]);
+
+export const CONTEXT_TYPE_ORDER: InputTable<"", readonly string[]> = {
+  name: "contextTypeOrder",
+  input: (_, inputs) => inputs.contextTypeOrder ?? NO_TYPES,
+  equal: sameStrings,
+};
+
 const morphLookups = (read: ProjectReadView): MorphLookups => ({
   written: (name) => read.get(WRITTEN_MORPH, name),
-  types: () => read.types(),
+  typeOrder: () => read.get(CONTEXT_TYPE_ORDER, ""),
   has: (type, name) => read.has(type, name),
   entry: (type, name) => read.entry(type, name),
 });

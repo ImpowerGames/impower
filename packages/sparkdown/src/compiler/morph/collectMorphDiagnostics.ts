@@ -74,10 +74,15 @@ export interface MorphLayer {
 
 export interface MorphLookups {
   written(name: string): { own: Record<string, unknown>; parent: string } | undefined;
-  types(): Iterable<string>;
+  typeOrder(): Iterable<string>;
   has(type: string, name: string): boolean;
   entry(type: string, name: string): unknown;
 }
+
+export const contextTypeOrder = (context: object | undefined): readonly string[] =>
+  Object.freeze(
+    Object.keys(context ?? {}).filter((type) => isRecord((context as Record<string, unknown>)[type])),
+  );
 
 export const contextMorphLookups = (
   context: Context,
@@ -90,7 +95,7 @@ export const contextMorphLookups = (
       const own = written?.get(name);
       return own ? { own, parent: parents?.get(name) ?? "" } : undefined;
     },
-    types: () => (types ??= Object.keys(context).filter((type) => isRecord(context[type])).sort()),
+    typeOrder: () => (types ??= contextTypeOrder(context)),
     has: (type, name) => getContextEntry(context, type, name) !== undefined,
     entry: (type, name) => getContextEntry(context, type, name),
   };
@@ -103,7 +108,7 @@ export function compiledAncestorThrough(
   if (name.startsWith("$")) return undefined;
   const direct = lookups.entry("morph", name);
   if (isRecord(direct)) return { struct: plainPoseStates(direct) };
-  for (const type of lookups.types()) {
+  for (const type of lookups.typeOrder()) {
     if (type === "morph" || !lookups.has(type, name)) continue;
     const struct = lookups.entry(type, name);
     if (isRecord(struct) && struct["$type"] === type) {

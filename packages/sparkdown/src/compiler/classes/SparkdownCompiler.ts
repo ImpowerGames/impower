@@ -6,6 +6,7 @@ import { configDefineKind, headerTypeNode } from "../utils/defineParts";
 import { ASSET_TYPES } from "../constants/assetTypes";
 import { fingerprintSource } from "../utils/fingerprintSource";
 import {
+  contextTypeOrder,
   findMorphNodes,
   type MorphScript,
   readWrittenMorphs,
@@ -5186,6 +5187,7 @@ export class SparkdownCompiler {
       sparkle: program.sparkle,
       morphs: program.morphs,
       context: this.authoredContext(program),
+      contextTypeOrder: contextTypeOrder(program.context),
       definitions: this._config.definitions,
       declaredParentTypes: this.declaredParentTypes(program),
       implicitNames: this.implicitNames(),
