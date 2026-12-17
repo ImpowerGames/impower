@@ -1,8 +1,7 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
 import { type ConfigDefineValueAt, readConfigDefine } from "@impower/sparkdown/src/compiler/lower/lowerers/configDefineReading";
-import { type ConfigField } from "@impower/sparkdown/src/compiler/lower/lowerers/lowerConfigDefine";
-import { MORPH_LITERAL_KEYS, MORPH_LITERAL_LIST_KEYS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
+import { MORPH_LITERAL_KEYS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
 import { ancestorMatching } from "@impower/sparkdown/src/compiler/utils/ancestorMatching";
 import { getLocalScope, insideConstScope } from "@impower/sparkdown/src/compiler/utils/localScopes";
 import { VARIABLE_DEFINITION_NAMES } from "@impower/sparkdown/src/compiler/utils/variableDefinitionNames";
@@ -18,6 +17,7 @@ import {
 } from "vscode-languageserver";
 import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
 import { valueSpacing } from "./configCursor";
+import { insideString, NAME_AFTER, NAME_BEFORE, scalarAt } from "./defineValueAt";
 
 interface DefineVariable {
   name: string;
@@ -52,40 +52,6 @@ const defineVariables = (scripts: Map<string, AnnotatedScript>): Map<string, Def
   return variables;
 };
 
-const STRING_NODES = new Set([
-  "LuauString",
-  "LuauDoubleQuotedString",
-  "LuauSingleQuotedString",
-  "LuauInterpolatedString",
-  "LuauMultilineString",
-]);
-
-const NAME_BEFORE = /[\p{L}\p{N}_]*$/u;
-
-const NAME_AFTER = /^[\p{L}\p{N}_]*/u;
-
-const readsLiteral = (kind: string, field: ConfigField, containerKey: string) =>
-  kind === "morph" && (field.kind === "item" ? MORPH_LITERAL_LIST_KEYS.has(containerKey) : field.kind === "field" && MORPH_LITERAL_KEYS.has(field.key));
-
-const scalarAt = (
-  kind: string,
-  fields: ConfigField[],
-  offset: number,
-  containerKey: string,
-): { from: number; to: number; literal: boolean } | null => {
-  for (const field of fields) {
-    if (field.kind === "pending") continue;
-    const value = field.value;
-    if (value.kind === "table") {
-      const inner = scalarAt(kind, value.fields, offset, field.kind === "field" ? field.key : "");
-      if (inner) return inner;
-    } else if (value.span.from <= offset && offset <= value.span.to) {
-      return { from: value.span.from, to: value.span.to, literal: readsLiteral(kind, field, containerKey) };
-    }
-  }
-  return null;
-};
-
 export const addDefineVariableCompletions = (
   completions: Map<string, CompletionItem>,
   scripts: Map<string, AnnotatedScript>,
@@ -97,7 +63,7 @@ export const addDefineVariableCompletions = (
   value: ConfigDefineValueAt,
 ) => {
   if (kind === "morph" && MORPH_LITERAL_KEYS.has(key)) return;
-  if (getStack<SparkdownNodeName>(tree, offset, -1).some((node) => STRING_NODES.has(node.name))) return;
+  if (insideString(tree, offset)) return;
   const position = document.positionAt(offset);
   const line = document.getLineText(position.line);
   const from = offset - NAME_BEFORE.exec(line.slice(0, position.character))![0].length;

@@ -24,7 +24,7 @@ type Context = { [type: string]: { [name: string]: any } };
 
 export const layeredMorphSource = (context: () => Context | undefined): MorphSourceReader => async (ref) => {
   const current = context();
-  const artwork = layeredMorphArtwork(current, own(current?.["layered_image"], ref.image));
+  const artwork = layeredMorphArtwork(current, own(current?.["layeredimage"], ref.image));
   return artwork ? { text: artwork.text, ...(artwork.uri === undefined ? {} : { uri: artwork.uri }) } : undefined;
 };
 

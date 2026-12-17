@@ -26,7 +26,7 @@ const morph = (from: string, to: string) => `define morph.lid_rest {
 
 const compile = (overlayKey: string, from: string, to: string) => {
   const compiler = new SparkdownCompiler();
-  const text = `${morph(from, to)}\ndefine layered_image.kit {\n  assets = {\n    ["${overlayKey}"] = overlay,\n  }\n}\n\nscene start\n  [[kit]]\nend\n`;
+  const text = `${morph(from, to)}\ndefine layeredimage.kit {\n  assets = {\n    ["${overlayKey}"] = overlay,\n  }\n}\n\nscene start\n  [[kit]]\nend\n`;
   compiler.configure({
     files: [
       { uri: MAIN, name: "main", type: "script", ext: "sd", text, languageId: "sparkdown", version: 1 },
@@ -43,7 +43,7 @@ const compile = (overlayKey: string, from: string, to: string) => {
 describe("previews of a picture whose look and rest differ in being empty (#2629)", () => {
   it("a hover shows nothing when the morph's rest hides the picture's only layer", async () => {
     const { context, options } = compile("lids.on default", "on", "off");
-    const kit = context["layered_image"]!["kit"];
+    const kit = context["layeredimage"]!["kit"];
     expect(await getImagePreviewComposited(context, kit, options)).toBeUndefined();
     expect(await getVariantPicture(context, { image: "kit", attributes: [] }, options)).toEqual({ src: "", layers: [] });
   });

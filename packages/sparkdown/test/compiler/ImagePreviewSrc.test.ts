@@ -55,9 +55,9 @@ describe("image preview src resolution", () => {
     );
   });
 
-  it("resolves a layered_image through its first layer reference", () => {
+  it("resolves a layeredimage through its first layer reference", () => {
     const program = compile(
-      `define layered_image.bg_danbys {
+      `define layeredimage.bg_danbys {
   assets = {
     bg_danbys__base,
     bg_danbys__prop,
@@ -70,18 +70,18 @@ describe("image preview src resolution", () => {
       ],
     );
     expect(
-      program.context?.["layered_image"]?.["bg_danbys"]?.["assets"]?.[0]?.[
+      program.context?.["layeredimage"]?.["bg_danbys"]?.["assets"]?.[0]?.[
         "src"
       ],
     ).toBeUndefined();
-    expect(previewOf(program, "layered_image", "bg_danbys")).toBe(
+    expect(previewOf(program, "layeredimage", "bg_danbys")).toBe(
       "/file:/local/assets/bg_danbys__base.png?v=1",
     );
   });
 
-  it("resolves a layered_image whose assets are a keyed table, not an array", () => {
+  it("resolves a layeredimage whose assets are a keyed table, not an array", () => {
     const program = compile(
-      `define layered_image.bg_shop {
+      `define layeredimage.bg_shop {
   assets = {
     base = bg_shop__base,
     prop = bg_shop__prop,
@@ -93,44 +93,44 @@ describe("image preview src resolution", () => {
         assetFile("file://proj/a/bg_shop__prop.png"),
       ],
     );
-    expect(previewOf(program, "layered_image", "bg_shop")).toBe(
+    expect(previewOf(program, "layeredimage", "bg_shop")).toBe(
       "/file:/local/assets/bg_shop__base.png?v=1",
     );
   });
 
-  it("resolves an svg's implicit filtered_image to its filtered source", () => {
+  it("resolves an svg's implicit filteredimage to its filtered source", () => {
     const program = compile("", [
       assetFile("file://proj/a/portrait.svg", SVG),
     ]);
-    const src = previewOf(program, "filtered_image", "portrait");
+    const src = previewOf(program, "filteredimage", "portrait");
     expect(src).toMatch(/^data:image\/svg\+xml,/);
   });
 
-  it("falls back to the root image when a filtered_image filters to no source", () => {
+  it("falls back to the root image when a filteredimage filters to no source", () => {
     const program = compile(
-      `define layered_image.bg_town {
+      `define layeredimage.bg_town {
   assets = {
     bg_town__base,
   }
 }
 
-define filtered_image.bg_town_dim {
+define filteredimage.bg_town_dim {
   image = bg_town
 }
 `,
       [assetFile("file://proj/a/bg_town__base.png")],
     );
     expect(
-      filterImage(program.context!, program.context?.["filtered_image"]?.["bg_town_dim"]).src,
+      filterImage(program.context!, program.context?.["filteredimage"]?.["bg_town_dim"]).src,
     ).toBeUndefined();
-    expect(previewOf(program, "filtered_image", "bg_town_dim")).toBe(
+    expect(previewOf(program, "filteredimage", "bg_town_dim")).toBe(
       "/file:/local/assets/bg_town__base.png?v=1",
     );
   });
 
   it("skips missing layers instead of giving up on the whole image", () => {
     const program = compile(
-      `define layered_image.bg_partial {
+      `define layeredimage.bg_partial {
   assets = {
     bg_missing_layer,
     bg_partial__real,
@@ -139,24 +139,24 @@ define filtered_image.bg_town_dim {
 `,
       [assetFile("file://proj/a/bg_partial__real.png")],
     );
-    expect(previewOf(program, "layered_image", "bg_partial")).toBe(
+    expect(previewOf(program, "layeredimage", "bg_partial")).toBe(
       "/file:/local/assets/bg_partial__real.png?v=1",
     );
   });
 
   it("terminates on a circular reference chain", () => {
     const program = compile(
-      `define filtered_image.loop_a {
+      `define filteredimage.loop_a {
   image = loop_b
 }
 
-define filtered_image.loop_b {
+define filteredimage.loop_b {
   image = loop_a
 }
 `,
       [],
     );
-    expect(previewOf(program, "filtered_image", "loop_a")).toBeUndefined();
+    expect(previewOf(program, "filteredimage", "loop_a")).toBeUndefined();
   });
 
   it("does not chase a non-image struct that shares an image's name", () => {
@@ -190,13 +190,13 @@ describe("image preview markup height", () => {
 
   it("states the height inline for a filtered image over a viewBox-only svg", () => {
     const program = compile(
-      `define filtered_image.portrait_angry {
+      `define filteredimage.portrait_angry {
   image = portrait
 }
 `,
       [assetFile("file://proj/a/portrait.svg", VIEWBOX_ONLY_SVG)],
     );
-    const markup = markupFor(program, "filtered_image", "portrait_angry");
+    const markup = markupFor(program, "filteredimage", "portrait_angry");
     expect(markup).toBeDefined();
     expect(markup).toContain(`style="height:${IMAGE_PREVIEW_HEIGHT}px"`);
     expect(markup).toContain(`height="${IMAGE_PREVIEW_HEIGHT}"`);
@@ -210,7 +210,7 @@ describe("image preview markup height", () => {
 
   it("states the height inline for a layered image", () => {
     const program = compile(
-      `define layered_image.bg {
+      `define layeredimage.bg {
   assets = {
     bg__base,
     bg__prop,
@@ -222,7 +222,7 @@ describe("image preview markup height", () => {
         assetFile("file://proj/a/bg__prop.png"),
       ],
     );
-    const markup = markupFor(program, "layered_image", "bg");
+    const markup = markupFor(program, "layeredimage", "bg");
     expect(markup).toContain(`style="height:${IMAGE_PREVIEW_HEIGHT}px"`);
   });
 

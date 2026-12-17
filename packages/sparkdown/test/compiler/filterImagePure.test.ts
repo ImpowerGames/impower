@@ -25,9 +25,9 @@ const svgContext = () =>
         attribute_vocabulary: buildSVGAttributeVocabulary(SVG),
       },
     },
-    filtered_image: {
+    filteredimage: {
       p: {
-        $type: "filtered_image",
+        $type: "filteredimage",
         $name: "p",
         image: { $type: "image", $name: "portrait" },
         attributes: ["hat.off"],
@@ -49,9 +49,9 @@ const layeredContext = () =>
         src: "/file:/local/assets/portrait__body.png?v=1",
       },
     },
-    layered_image: {
+    layeredimage: {
       portrait: {
-        $type: "layered_image",
+        $type: "layeredimage",
         $name: "portrait",
         assets: {
           "hat.on": { $type: "image", $name: "portrait__hat" },
@@ -59,11 +59,11 @@ const layeredContext = () =>
         },
       },
     },
-    filtered_image: {
+    filteredimage: {
       p: {
-        $type: "filtered_image",
+        $type: "filteredimage",
         $name: "p",
-        image: { $type: "layered_image", $name: "portrait" },
+        image: { $type: "layeredimage", $name: "portrait" },
         attributes: ["hat.off"],
       },
     },
@@ -72,7 +72,7 @@ const layeredContext = () =>
 describe("filterImage on a frozen struct", () => {
   it("filters an svg look without touching its argument", () => {
     const context = svgContext();
-    const look = context.filtered_image.p;
+    const look = context.filteredimage.p;
     const result = filterImage(context, look);
     expect(result.src).toMatch(/&attributes=/);
     expect(result.layers).toBeUndefined();
@@ -85,7 +85,7 @@ describe("filterImage on a frozen struct", () => {
 
   it("filters a layered look without touching its argument", () => {
     const context = layeredContext();
-    const look = context.filtered_image.p;
+    const look = context.filteredimage.p;
     const result = filterImage(context, look);
     expect(result.src).toBeUndefined();
     expect(result.layers).toEqual([{ $type: "image", $name: "portrait__body" }]);
@@ -100,8 +100,8 @@ describe("filterImage on a frozen struct", () => {
 
   it("returns a fresh layers array on every call", () => {
     const context = layeredContext();
-    const first = filterImage(context, context.filtered_image.p);
-    const second = filterImage(context, context.filtered_image.p);
+    const first = filterImage(context, context.filteredimage.p);
+    const second = filterImage(context, context.filteredimage.p);
     expect(second.layers).toEqual(first.layers);
     expect(second.layers).not.toBe(first.layers);
   });

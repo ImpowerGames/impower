@@ -1,10 +1,10 @@
 import type { Reference } from "../../../core/types/Reference";
 
-export interface FilteredImage extends Reference<"filtered_image"> {
+export interface FilteredImage extends Reference<"filteredimage"> {
   image:
     | Reference<"image">
-    | Reference<"filtered_image">
-    | Reference<"layered_image">
+    | Reference<"filteredimage">
+    | Reference<"layeredimage">
     | null;
   attributes: string[];
 }

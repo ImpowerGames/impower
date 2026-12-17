@@ -24,9 +24,9 @@ const FILES = ["base", "closed", "open", "lids"];
 
 const CONTEXT = {
   image: Object.fromEntries(FILES.map((name) => [name, { $type: "image", $name: name, src: `${name}.png`, uri: `file:///${name}.png` }])),
-  layered_image: {
+  layeredimage: {
     kit: {
-      $type: "layered_image",
+      $type: "layeredimage",
       $name: "kit",
       assets: {
         base: { $name: "base" },

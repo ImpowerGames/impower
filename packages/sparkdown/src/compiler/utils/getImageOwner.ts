@@ -28,7 +28,7 @@ export const getImageOwner = (
   imageOwnerThrough(
     {
       isCharacter: (thing) => Boolean(getContextEntry(context, "character", thing)),
-      filteredImage: (look) => getContextEntry(context, "filtered_image", look),
+      filteredImage: (look) => getContextEntry(context, "filteredimage", look),
     },
     name,
   );

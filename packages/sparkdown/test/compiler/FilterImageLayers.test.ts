@@ -37,7 +37,7 @@ const compile = (text: string, assets: string[]) => {
 const source = (
   layers: Record<string, string>,
   excludes: string[],
-) => `define layered_image.portrait {
+) => `define layeredimage.portrait {
   assets = {
 ${Object.entries(layers)
   .map(([key, asset]) => `    ["${key}"] = ${asset},`)
@@ -45,20 +45,20 @@ ${Object.entries(layers)
   }
 }
 
-define filtered_image.p {
+define filteredimage.p {
   image = portrait,
   attributes = { ${excludes.map((e) => `"${e}.off"`).join(", ")} }
 }
 `;
 
 const drawnLayers = (program: any) => {
-  const filteredImage = program.context?.filtered_image?.p;
+  const filteredImage = program.context?.filteredimage?.p;
   return (filterImage(program.context!, filteredImage).layers ?? []).map(
     (l: { $name: string }) => l.$name,
   );
 };
 
-describe("filterImage over a layered_image root", () => {
+describe("filterImage over a layeredimage root", () => {
   it("keeps every layer the filter does not remove, not just one", () => {
     const program = compile(
       source(
@@ -99,14 +99,14 @@ describe("filterImage over a layered_image root", () => {
 
   it("draws every default layer when the filter removes nothing", () => {
     const program = compile(
-      `define layered_image.portrait {
+      `define layeredimage.portrait {
   assets = {
     ["hat.on"] = portrait__hat,
     ["body"] = portrait__body,
   }
 }
 
-define filtered_image.p {
+define filteredimage.p {
   image = portrait
 }
 `,
@@ -129,7 +129,7 @@ define filtered_image.p {
     expect(
       resolveImageLayers(
         program.context,
-        program.context?.["filtered_image"]?.["p"],
+        program.context?.["filteredimage"]?.["p"],
       ).map((l) => l.src),
     ).toEqual(["/file:/local/assets/portrait__body.png?v=1"]);
   });
@@ -145,7 +145,7 @@ define filtered_image.p {
       ),
       ["portrait__hat", "portrait__body"],
     );
-    const filteredImage = program.context?.["filtered_image"]?.["p"];
+    const filteredImage = program.context?.["filteredimage"]?.["p"];
     filterImage(program.context!, filteredImage);
     expect(getImagePreviewSrc(program.context, filteredImage)).toBe(
       "/file:/local/assets/portrait__body.png?v=1",
@@ -154,16 +154,16 @@ define filtered_image.p {
 
   it("previews default attributes when passed a layered image directly", () => {
     const program = compile(source({ "hat.on": "portrait__hat", body: "portrait__body" }, []), ["portrait__hat", "portrait__body"]);
-    expect(getImagePreviewSrc(program.context, program.context?.["layered_image"]?.["portrait"])).toBe("/file:/local/assets/portrait__body.png?v=1");
+    expect(getImagePreviewSrc(program.context, program.context?.["layeredimage"]?.["portrait"])).toBe("/file:/local/assets/portrait__body.png?v=1");
   });
 
-  it("survives a layered_image that has no assets yet", () => {
+  it("survives a layeredimage that has no assets yet", () => {
     const program = compile(
-      `define layered_image.portrait {
+      `define layeredimage.portrait {
   scale = 1
 }
 
-define filtered_image.p {
+define filteredimage.p {
   image = portrait
 }
 `,
@@ -173,21 +173,21 @@ define filtered_image.p {
     expect(drawnLayers(program)).toEqual(["none"]);
   });
 
-  it("survives a HAND-BUILT layered_image with no assets at all", () => {
+  it("survives a HAND-BUILT layeredimage with no assets at all", () => {
     const context: any = {
-      layered_image: {
-        portrait: { $type: "layered_image", $name: "portrait" },
+      layeredimage: {
+        portrait: { $type: "layeredimage", $name: "portrait" },
       },
-      filtered_image: {
+      filteredimage: {
         p: {
-          $type: "filtered_image",
+          $type: "filteredimage",
           $name: "p",
-          image: { $type: "layered_image", $name: "portrait" },
+          image: { $type: "layeredimage", $name: "portrait" },
           attributes: [],
         },
       },
     };
-    expect(filterImage(context, context.filtered_image.p).layers ?? []).toEqual([]);
+    expect(filterImage(context, context.filteredimage.p).layers ?? []).toEqual([]);
   });
 
   it("re-derives the same set when called again on the same struct", () => {

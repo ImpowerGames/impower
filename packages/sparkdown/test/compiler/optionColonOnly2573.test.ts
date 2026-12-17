@@ -31,7 +31,7 @@ describe("only the colon marks an option in a directive", () => {
     const missing = messages(program).filter((entry) => entry.message.startsWith("Cannot find image"));
     expect(missing).toEqual([{ line: 0, message: expect.stringContaining("`mia~hat`") }]);
     expect(missing[0]!.message).not.toMatch(/:/);
-    expect(Object.keys(program.context?.["filtered_image"] ?? {}).filter((name) => name.includes("hat"))).toEqual([]);
+    expect(Object.keys(program.context?.["filteredimage"] ?? {}).filter((name) => name.includes("hat"))).toEqual([]);
     expect(shown(program, "mia~hat")).toEqual([]);
     expect(resolveImageItems(program, ["mia~hat"])).toEqual([]);
   });
@@ -64,7 +64,7 @@ describe("only the colon marks an option in a directive", () => {
     const program = compile("scene start\n  [[mia:happy:hat]]\nend\n");
     expect(messages(program)).toEqual([]);
     const look = resolveImageReference(program.context, { $type: "", $name: sortFilteredName("mia:happy:hat") });
-    expect(look).toMatchObject({ $type: "filtered_image", image: { $name: "mia" }, attributes: ["happy", "hat"] });
+    expect(look).toMatchObject({ $type: "filteredimage", image: { $name: "mia" }, attributes: ["happy", "hat"] });
     expect(shown(program, "mia:happy:hat").length).toBeGreaterThan(0);
   });
 });

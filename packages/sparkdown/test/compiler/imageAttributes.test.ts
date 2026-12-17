@@ -20,7 +20,7 @@ describe("image attributes in scripts", () => {
   });
   it("preserves ordered attributes and clauses", () => {
     const program = compile("[[mia:happy:hat:look.far-left with dissolve]]");
-    expect(program.context?.["filtered_image"]?.["mia:happy:hat:look.far-left"]?.attributes).toEqual(["happy", "hat", "look.far-left"]);
+    expect(program.context?.["filteredimage"]?.["mia:happy:hat:look.far-left"]?.attributes).toEqual(["happy", "hat", "look.far-left"]);
   });
   it("canonicalizes the name without sorting competing choices", () => {
     expect(sortFilteredName("mia: sad :happy")).toBe("mia:sad:happy");
@@ -28,12 +28,12 @@ describe("image attributes in scripts", () => {
     expect(sortFilteredName("mia:happy:sad")).not.toBe(sortFilteredName("mia:sad:happy"));
   });
   it("applies a named look before the directive override", () => {
-    const program = compile(`define filtered_image.mia_party {
+    const program = compile(`define filteredimage.mia_party {
   image = mia
   attributes = { "happy" }
 }
 [[mia_party:sad]]`);
-    const look = program.context?.["filtered_image"]?.["mia_party:sad"];
+    const look = program.context?.["filteredimage"]?.["mia_party:sad"];
     const src = decodeURIComponent(filterImage(program.context!, look).src ?? "");
     expect(src).toMatch(/id=['"]sad['"]/);
     expect(src).not.toMatch(/id=['"]happy['"]/);
@@ -54,7 +54,7 @@ describe("image attributes in scripts", () => {
   });
   it("recomputes a look after its ordered attributes change", () => {
     const program = compile("[[mia:happy]]");
-    const look = program.context?.["filtered_image"]?.["mia:happy"];
+    const look = program.context?.["filteredimage"]?.["mia:happy"];
     filterImage(program.context!, look);
     look.attributes = ["sad"];
     const src = decodeURIComponent(filterImage(program.context!, look).src!);

@@ -114,7 +114,7 @@ describe("the one file-name rule for pictures and their layers (#2201)", () => {
 describe("layer files beside a picture compose into it (#2201)", () => {
   it("makes each picture with layer files a layered picture of its own name, its file at the bottom", () => {
     const program = compile(AVA, REFERENCES);
-    expect(Object.keys(program.context?.["layered_image"] ?? {}).filter((name) => !name.startsWith("$")).sort()).toEqual(["ava", "ava@night"]);
+    expect(Object.keys(program.context?.["layeredimage"] ?? {}).filter((name) => !name.startsWith("$")).sort()).toEqual(["ava", "ava@night"]);
     expect(drawn(program, "ava")).toEqual(["ava.png", "ava 30 mouth.closed default.png"]);
     expect(drawn(program, "ava:happy:hat")).toEqual([
       "ava.png",
@@ -154,7 +154,7 @@ describe("layer files beside a picture compose into it (#2201)", () => {
   });
 
   it("lets a define name the composed picture as image.ava@night and choose its options", () => {
-    const text = `define filtered_image.ava@party {
+    const text = `define filteredimage.ava@party {
   image = image.ava@night
   attributes = { "face.happy" }
 }
@@ -166,7 +166,7 @@ ${scene("[[ava@party]]")}`;
   });
 
   it("lets a define name a folder portrait as image.mia, by the same rule", () => {
-    const text = `define filtered_image.mia_party {
+    const text = `define filteredimage.mia_party {
   image = image.mia
   attributes = { "face.happy" }
 }
@@ -178,7 +178,7 @@ ${scene("[[mia_party]]")}`;
   });
 
   it("still warns for image.X when no picture of that name exists", () => {
-    const text = `define filtered_image.nobody_party {
+    const text = `define filteredimage.nobody_party {
   image = image.nobody
 }
 
@@ -186,8 +186,8 @@ ${scene("[[nobody_party]]")}`;
     expect(warnings(compile(AVA, text)).map(({ message }) => message)).toContain("Cannot find image named `nobody`");
   });
 
-  it("lets an explicit layered_image of that name override the composed picture", () => {
-    const text = `define layered_image.ava {
+  it("lets an explicit layeredimage of that name override the composed picture", () => {
+    const text = `define layeredimage.ava {
   assets = { office }
 }
 
@@ -197,8 +197,8 @@ ${scene("[[ava]]")}`;
     expect(collisions(program)).toEqual([]);
   });
 
-  it("lets an explicit layered_image of that name still compose the picture's own file as image.ava", () => {
-    const text = `define layered_image.ava {
+  it("lets an explicit layeredimage of that name still compose the picture's own file as image.ava", () => {
+    const text = `define layeredimage.ava {
   assets = { image.ava, image.office }
 }
 
@@ -207,13 +207,13 @@ ${scene("[[ava]]")}`;
     expect(drawn(program, "ava")).toEqual(["ava.png", "office.png"]);
   });
 
-  it("keeps a layered_image define's bare member naming its own file as that file, with or without layer files", () => {
-    const text = `define layered_image.ava {
+  it("keeps a layeredimage define's bare member naming its own file as that file, with or without layer files", () => {
+    const text = `define layeredimage.ava {
   assets = { ava, office }
 }
 
-define filtered_image.poster {
-  image = layered_image.ava
+define filteredimage.poster {
+  image = layeredimage.ava
 }
 
 ${scene("[[ava]]", "[[poster]]")}`;
@@ -253,7 +253,7 @@ ${scene("[[ava]]", "[[poster]]")}`;
 ${scene("[[ava]]", "[[ava@night:face.happy]]")}`;
     const program = compile(AVA, text);
     expect(program.context?.["image"]?.["ava"]?.src).toBe("override.png");
-    expect(program.context?.["layered_image"]?.["ava"]).toBeUndefined();
+    expect(program.context?.["layeredimage"]?.["ava"]).toBeUndefined();
     expect(drawn(program, "ava")).toEqual(["override.png"]);
     expect(drawn(program, "ava@night:face.happy")).toEqual(["ava@night.png", "ava@night face.happy.png"]);
   });

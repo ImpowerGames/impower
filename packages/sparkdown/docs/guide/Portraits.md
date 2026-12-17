@@ -293,7 +293,7 @@ Press Enter to keep the option you are looking at, or Escape to leave the line a
 When you use the same combination often, give it a name:
 
 ```
-define filtered_image.mia_party {
+define filteredimage.mia_party {
   image = image.mia
   attributes = { "happy", "hat", "look.left" }
 }
@@ -306,7 +306,7 @@ define filtered_image.mia_party {
 A name may hold `@` after its first character. The part before the first `@` says whose picture it is, and the part after it says which picture: an image file named `mia@night.svg` is the image `mia@night`, a picture of `mia`.
 
 ```
-define filtered_image.mia@party {
+define filteredimage.mia@party {
   image = image.mia@night
   attributes = { "happy", "hat" }
 }
@@ -419,7 +419,7 @@ The rules:
 
 Folders beside a picture are not read this way: `ava face.happy/` next to `ava.png` stays an ordinary folder.
 
-An explicit `layered_image` definition with the same name overrides the folder convention.
+An explicit `layeredimage` definition with the same name overrides the folder convention.
 
 Portrait names are shared by the whole project: two folders named `mia` anywhere in one project, or a folder named `mia` beside `mia.png`, produce a name-collision warning. A sub-project (a subfolder with its own `main.sd`) has names of its own, in a folder layout such as VS Code's; the web editor's layout migration currently moves a sub-project's assets out of its folder ([Scripts and projects](./Structure.md#28-scripts-and-projects)). Rename one to make each image addressable. A file such as `01_intro.png` is not a layer, so `[[01_intro]]` names it. Repeated filenames such as `90 body.png` in different portrait folders are private layers; refer to their portrait instead.
 
@@ -482,13 +482,13 @@ What shows when the script chooses nothing:
 
 A group with no `default` layer shows none of its layers until the script picks one. Beside a picture that is not a mistake and raises no warning: the picture is already a complete look. A picture may also be all layers with no file of its own, such as `cy body.png` and `cy face.happy.png` with no `cy.png`.
 
-A picture with layer files is still named `image.ava` in a define, so a named look can start from it: `image = image.ava@night` with `attributes = { "face.happy" }`. The same holds for a portrait folder: `image.mia` names the folder's portrait. An explicit `layered_image` or `image` definition with the picture's name replaces the picture built from its files. Its own file stays `image.ava`, so a `layered_image` definition can list it: `assets = { image.ava, image.office }`.
+A picture with layer files is still named `image.ava` in a define, so a named look can start from it: `image = image.ava@night` with `attributes = { "face.happy" }`. The same holds for a portrait folder: `image.mia` names the folder's portrait. An explicit `layeredimage` or `image` definition with the picture's name replaces the picture built from its files. Its own file stays `image.ava`, so a `layeredimage` definition can list it: `assets = { image.ava, image.office }`.
 
 `ava.png` beside a portrait folder `ava/` is one picture stacked two ways and gives a name-collision warning naming both. So do two files that are the same layer of one picture, such as `ava face.happy.png` and `ava face.happy.webp`. Two options of one group, `ava face.happy.png` and `ava face.sad.png`, are not a collision.
 
 ## How layer files are drawn
 
-A picture made of layer files, from a portrait folder, from layer files beside a picture, or from a `layered_image`, is drawn by stacking its files on a canvas inside the element that shows it. So is a picture that is an SVG file, and a layered picture with an SVG layer file: its rest pose is drawn on a canvas inside its element, on a backdrop, a portrait or an element you lay out yourself. A single image file (PNG, WebP, JPEG, GIF) keeps its usual drawing. A picture used as a `mask` takes its outline from that drawing ([How a mask is drawn](#how-a-mask-is-drawn)).
+A picture made of layer files, from a portrait folder, from layer files beside a picture, or from a `layeredimage`, is drawn by stacking its files on a canvas inside the element that shows it. So is a picture that is an SVG file, and a layered picture with an SVG layer file: its rest pose is drawn on a canvas inside its element, on a backdrop, a portrait or an element you lay out yourself. A single image file (PNG, WebP, JPEG, GIF) keeps its usual drawing. A picture used as a `mask` takes its outline from that drawing ([How a mask is drawn](#how-a-mask-is-drawn)).
 
 Export every layer at the size of the whole document, so the files line up. The empty part of a layer costs nothing: as the player loads a layer file it cuts it to the box of its painted pixels, plus a 2-pixel margin, and draws it back at its place. Only a pixel that is fully transparent counts as empty. A layer counts against the [loading budgets](./Loading.md#91-what-happens-on-its-own) at its cut size, so a prop that covers a tenth of the backdrop costs about a tenth of a whole file. The picture looks the same either way. `trim_layers = false` in `define config.assets` turns the cutting off.
 
@@ -578,7 +578,7 @@ The old include/exclude `filter` definitions have been replaced by attributes. A
 | Old construct | New construct |
 | --- | --- |
 | A `filter` definition matching expression tags | Conditions such as `face.happy` on the artwork, with a resting `default` where needed |
-| `filtered_image.filters = { happy }` | `filtered_image.attributes = { "happy" }`, using the options the image actually contains |
+| `filteredimage.filters = { happy }` | `filteredimage.attributes = { "happy" }`, using the options the image actually contains |
 | A script suffix naming an include/exclude filter | An option, switch, or qualified attribute, for example `:happy`, `:hat`, or `:look.left` |
 | Selection tags in SVG IDs | Layer names in `data-name`; IDs remain SVG reference targets |
 

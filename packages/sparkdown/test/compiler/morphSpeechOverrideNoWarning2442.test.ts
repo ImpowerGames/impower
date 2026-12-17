@@ -99,8 +99,8 @@ function warnings(text: string) {
 }
 
 describe("a speech morph's override is never warned, on any line; other morphs are (I-2442)", () => {
-  const PAIR = "define layered_image.pair {\n  assets = { image.bunny, image.raffles }\n}\n";
-  const SHUT = 'define filtered_image.bunny_shut {\n  image = image.bunny\n  attributes = { "mouth.teeth" }\n}\n';
+  const PAIR = "define layeredimage.pair {\n  assets = { image.bunny, image.raffles }\n}\n";
+  const SHUT = 'define filteredimage.bunny_shut {\n  image = image.bunny\n  attributes = { "mouth.teeth" }\n}\n';
   test.each([
     ["narration", "  [[bunny:mouth.teeth]]\n  This is Bunny.", ""],
     ["another character's line", "  RAFFLES:\n    [[bunny:mouth.teeth]]\n    Look at him.", ""],
@@ -129,10 +129,10 @@ describe("a speech morph's override is never warned, on any line; other morphs a
   test("a named look choosing a state a morph that is not a speech morph rests over still warns on its declaration", () => {
     const text = story(
       "  [[bunny_lidded]]",
-      'define filtered_image.bunny_lidded {\n  image = image.bunny\n  attributes = { "eyes.closed" }\n}\n',
+      'define filteredimage.bunny_lidded {\n  image = image.bunny\n  attributes = { "eyes.closed" }\n}\n',
     );
     const found = warnings(text);
-    expect(found.map((d) => d.line)).toEqual(["define filtered_image.bunny_lidded {"]);
+    expect(found.map((d) => d.line)).toEqual(["define filteredimage.bunny_lidded {"]);
     expect(found[0]!.message).toContain("`blink` plays on this look");
   });
 });

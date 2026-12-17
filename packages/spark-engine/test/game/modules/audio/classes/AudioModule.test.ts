@@ -45,7 +45,7 @@ describe("AudioModule synth resolution (#268)", () => {
   it.each(["ordinary", "toString", "constructor", "hasOwnProperty", "__proto__"])("resolves a synth named %s past empty audio tables", name => {
     const synth = { ...PRELUDE_SYNTH["character"], $type: "synth", $name: name };
     const m = new ProbeAudioModule({
-      context: { system: {}, config: {}, audio: {}, layered_audio: {}, synth: { [name]: synth } },
+      context: { system: {}, config: {}, audio: {}, layeredaudio: {}, synth: { [name]: synth } },
     } as unknown as Game);
     expect(m.resolveName(name).map(data => data.synth?.$name)).toEqual([name]);
   });
