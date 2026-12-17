@@ -75,7 +75,9 @@ const ordered = (value: unknown): unknown => {
   return value;
 };
 
-const filled = (program: SparkProgram) => Object.fromEntries(FILLED.map((field) => [field, ordered(program[field])]));
+const ACCEPTED: readonly (keyof SparkProgram)[] = [...FILLED, "diagnostics"];
+
+const filled = (program: SparkProgram, fields = FILLED) => Object.fromEntries(fields.map((field) => [field, ordered(program[field])]));
 
 const compilerOf = (files: readonly object[]) => {
   const compiler = new SparkdownCompiler();
@@ -107,8 +109,8 @@ const session = () => {
     }
     return { after, contentChanges };
   };
-  const fresh = (after: ReadonlyMap<string, string>) =>
-    filled(compileMain(compilerOf(fixtureFiles().map((file) => (file.type === "script" ? { ...file, text: after.get(file.uri)! } : file)))));
+  const fresh = (after: ReadonlyMap<string, string>, fields = FILLED) =>
+    filled(compileMain(compilerOf(fixtureFiles().map((file) => (file.type === "script" ? { ...file, text: after.get(file.uri)! } : file)))), fields);
   const update = (changes: readonly Change[]) => {
     const { after, contentChanges } = edited(changes);
     for (const [uri, list] of contentChanges) {
@@ -135,7 +137,7 @@ const session = () => {
         return { incremental: filled(program), fresh: fresh(after) };
       }
       const after = update(step.compile);
-      return { incremental: filled(compileMain(compiler)), fresh: fresh(after) };
+      return { incremental: filled(compileMain(compiler), ACCEPTED), fresh: fresh(after, ACCEPTED) };
     },
   };
 };
@@ -195,6 +197,11 @@ const SEQUENCES: Record<string, Step[]> = {
   "a filtered image's picture swapped under its looks": [
     { compile: [{ uri: PORTRAITS, find: "  image = image.hero_calm\n", by: "  image = image.rival_calm\n" }] },
     { preview: { uri: MAIN, find: "[[hero_calm:young:mouth.teeth]]", by: "[[hero_calm_gloved]]" } },
+  ],
+  "the picture swapped under a filtered image another filtered image filters": [
+    { compile: [{ uri: DEFINITIONS, find: "  image = image.rival_calm\n", by: "  image = filteredimage.hero_calm_gloved\n" }] },
+    { compile: [{ uri: PORTRAITS, find: "  image = image.hero_calm\n", by: "  image = image.rival_calm\n" }] },
+    { preview: { uri: PORTRAITS, find: "  image = image.rival_calm\n", by: "  image = image.hero_calm\n" } },
   ],
 };
 
