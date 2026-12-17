@@ -62,6 +62,7 @@ import {
 } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/utils/selectorRefusal";
 import { type ConfigDefineCursor, configCursorAt, textAfterCursor, valueSpacing, wordAfterCursor } from "./configCursor";
+import { addDefineNumberCompletions } from "./defineNumberFormHelp";
 import { addDefineVariableCompletions } from "./defineVariableHelp";
 import {
   type ConfigDefineFieldAt,
@@ -3305,6 +3306,18 @@ const completionsAt = (
       );
       if (!quote) {
         addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset, braceDefine.type, key, valueTyping);
+        addDefineNumberCompletions(
+          completions,
+          program,
+          config,
+          document,
+          tree,
+          documentCursorOffset,
+          braceDefine.type,
+          braceDefine.name,
+          [...bodyCursor.path, key],
+          valueTyping,
+        );
       }
       return buildCompletions();
     }

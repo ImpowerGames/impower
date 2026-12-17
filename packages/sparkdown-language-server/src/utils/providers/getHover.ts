@@ -43,6 +43,7 @@ import { getPresenceBlockHover, SHOWING_DOCUMENTATION } from "./presenceBlockHel
 import { getSelectorAttributeHover } from "./selectorAttributeHelp";
 import { getVariantPropHover } from "./variantPropHelp";
 import { getSynthFieldHover } from "./synthFieldHelp";
+import { getDefineNumberHover } from "./defineNumberFormHelp";
 import { getDefineVariableHover } from "./defineVariableHelp";
 import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
 import {
@@ -541,6 +542,10 @@ export const getHover = async (
     const kindLayoutHover = getKindLayoutHover(document, tree, position, program);
     if (kindLayoutHover) {
       return kindLayoutHover;
+    }
+    const defineNumberHover = getDefineNumberHover(document, tree, position);
+    if (defineNumberHover) {
+      return defineNumberHover;
     }
     const defineVariableHover = annotations
       ? getDefineVariableHover(
