@@ -8,16 +8,14 @@ const KINDS = [
   {
     keyword: "animation",
     lines: ["define animation.wobble {", "  duration = 7", "}"],
-    keywordLines: ["animation wobble {", "  duration = 7", "}"],
-    sibling: "animation still {\n  duration = 1\n}",
+    sibling: "define animation.still {\n  duration = 1\n}",
     path: "animation.wobble",
     value: "animation.wobble.duration",
   },
   {
     keyword: "theme",
     lines: ["define theme.dusk {", "  g = 7", "}"],
-    keywordLines: ["theme dusk {", "  g = 7", "}"],
-    sibling: "theme dawn {\n  g = 1\n}",
+    sibling: "define theme.dawn {\n  g = 1\n}",
     path: "theme.dusk",
     value: "theme.dusk.g",
   },
@@ -44,11 +42,11 @@ const SHAPES: Record<string, { source: (decl: readonly string[]) => string; call
     call: "f()",
   },
   "a define's `function` method": {
-    source: (decl) => `define thing with\n  function go()\n${indent(decl, 4)}\n    return 0\n  end\nend`,
+    source: (decl) => `define thing {\n  function go()\n${indent(decl, 4)}\n    return 0\n  end\n}`,
     call: "thing:go()",
   },
   "a define's method": {
-    source: (decl) => `define thing with\n  go()\n${indent(decl, 4)}\n    return 0\n  end\nend`,
+    source: (decl) => `define thing {\n  go()\n${indent(decl, 4)}\n    return 0\n  end\n}`,
     call: "thing:go()",
   },
 };
@@ -58,7 +56,7 @@ describe("an animation or theme written inside a function (I-1405)", () => {
     for (const [where, shape] of Object.entries(SHAPES)) {
       test(`\`${kind.keyword}\` in ${where} is not registered when it runs`, (context) => {
         const ctx = makeRuntimeStoryFromSource(
-          `${kind.sibling}\n${shape.source(kind.keywordLines)}\nscene start\n  Go {${shape.call}}. Registered {${kind.path} ~= nil}.\nend\n`, context,
+          `${kind.sibling}\n${shape.source(kind.lines)}\nscene start\n  Go {${shape.call}}. Registered {${kind.path} ~= nil}.\nend\n`, context,
         );
         const text = ctx.story.Continue();
         expect([...ctx.errorMessages]).toEqual([MISPLACED(kind.keyword)]);
