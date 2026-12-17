@@ -1294,7 +1294,13 @@ repository:
     replace:
       LuauDefineBlockAssignment: LuauConfigDefineBlockAssignment
       LuauBracketKeyAssignment: LuauConfigBracketKeyAssignment
+      LuauHyphenatedKeyAssignment: LuauConfigHyphenatedKeyAssignment
       LuauVariableAssignment: LuauConfigVariableAssignment
+      LuauAssignmentOperation: LuauConfigAssignmentOperation
+
+  LuauConfigHyphenatedKeyAssignment:
+    variantOf: LuauHyphenatedKeyAssignment
+    replace:
       LuauAssignmentOperation: LuauConfigAssignmentOperation
 
   LuauConfigDefineBlockAssignment:
@@ -1337,7 +1343,7 @@ repository:
 
   LuauConfigTableEntry:
     patterns:
-      - { include: "#LuauHyphenatedKeyAssignment" }
+      - { include: "#LuauConfigHyphenatedKeyAssignment" }
       - { include: "#LuauConfigQuotedValue" }
       - { include: "#LuauConfigTable" }
       - { include: "#LuauConfigAssignmentOperation" }

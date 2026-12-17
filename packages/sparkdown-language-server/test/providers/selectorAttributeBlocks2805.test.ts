@@ -2,7 +2,9 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
 import { beforeAll, describe, expect, it } from "vitest";
+import { type CompletionItem } from "vscode-languageserver";
 import { getHover } from "../../src/utils/providers/getHover";
+import { complete } from "./completionHarness";
 
 const MAIN = "file:///proj/main.sd";
 
@@ -35,6 +37,82 @@ let program: ReturnType<typeof compile>;
 beforeAll(() => {
   program = compile(`${DEFS}${SCENE}`);
 }, 60_000);
+
+const styled = (body: string) => `${DEFS}
+define style.text {
+${body}
+}
+${SCENE}`;
+
+const completeIn = (body: string, trigger?: string) => complete(styled(body), { program, trigger });
+
+const accepted = (body: string, item: CompletionItem) => {
+  const text = styled(body).replace("@1", "");
+  const edit = item.textEdit as {
+    range: { start: { line: number; character: number }; end: { line: number; character: number } };
+    newText: string;
+  };
+  const lines = text.split("\n");
+  const at = (p: { line: number; character: number }) =>
+    lines.slice(0, p.line).reduce((n, l) => n + l.length + 1, 0) + p.character;
+  return text.slice(0, at(edit.range.start)) + edit.newText.replace(/\$\d/g, "") + text.slice(at(edit.range.end));
+};
+
+describe("completing attribute selectors in a style's parenthesised key (#2805)", () => {
+  it.each(["  (#@1", "  (#var@1)", "  (@hovered) {\n    (#@1\n  }"])("offers the selectable props after # in %j", (body) => {
+    const { labels } = completeIn(body, "#");
+    expect(labels).toEqual(expect.arrayContaining(["#variant", "#speaker", "#tooltip"]));
+  });
+
+  it("writes the prop's selector at the #", () => {
+    const body = "  (#var@1) { opacity = 1 }";
+    const item = completeIn(body, "#").items.find((i) => i.label === "#variant")!;
+    expect(item.documentation).toMatchObject({ value: expect.stringContaining("`#variant=name`") });
+    expect(accepted(body, item)).toBe(styled("  (#variant=) { opacity = 1 }"));
+  });
+
+  it("writes a boolean prop with no value", () => {
+    const body = "  (#dis@1) { opacity = 1 }";
+    const item = completeIn(body, "#").items.find((i) => i.label === "#disabled")!;
+    expect(accepted(body, item)).toBe(styled("  (#disabled) { opacity = 1 }"));
+  });
+
+  it.each(["  ([@1", "  ([data-@1"])("offers the attributes the props write after [ in %j", (body) => {
+    const { labels } = completeIn(body, "[");
+    expect(labels).toEqual(expect.arrayContaining(["[data-variant]", "[data-speaker]", "[data-tooltip]", "[aria-busy]"]));
+  });
+
+  it.each([
+    ["  ([data-sp@1]) { opacity = 1 }", "[", "[data-speaker]", "  ([data-speaker=]) { opacity = 1 }"],
+    ["  (#var@1iant=left) { opacity = 1 }", "#", "#variant", "  (#variant=left) { opacity = 1 }"],
+    ["  (#sp@1=bunny) { opacity = 1 }", "#", "#speaker", "  (#speaker=bunny) { opacity = 1 }"],
+    ["  ([data-sp@1eaker=bunny]) { opacity = 1 }", "[", "[data-speaker]", "  ([data-speaker=bunny]) { opacity = 1 }"],
+    ["  ([dis@1]) { opacity = 1 }", "[", "[disabled]", "  ([disabled]) { opacity = 1 }"],
+    ["  (#var@1 @hovered) { opacity = 1 }", "#", "#variant", "  (#variant= @hovered) { opacity = 1 }"],
+    ["  (#var@1, #variant=right) { opacity = 1 }", "#", "#variant", "  (#variant=, #variant=right) { opacity = 1 }"],
+    ['  (#var@1 [title="a -- b"]) { opacity = 1 }', "#", "#variant", '  (#variant= [title="a -- b"]) { opacity = 1 }'],
+  ])("accepting in %j writes the selector and leaves the text after the caret", (body, trigger, label, expected) => {
+    const item = completeIn(body, trigger).items.find((i) => i.label === label)!;
+    expect(accepted(body, item)).toBe(styled(expected));
+  });
+
+  it.each(["  (#variant=@1", "  (#variant=sh@1)", "  ([data-variant=@1", "  ([data-variant=@1])"])("offers the script's variants in %j", (body) => {
+    const { items, labels } = completeIn(body, "=");
+    expect(labels).toEqual(expect.arrayContaining(["left", "shout"]));
+    expect(labels).not.toContain("#variant");
+    expect(items.find((item) => item.label === "shout")?.labelDetails?.description).toBe("variant");
+  });
+
+  it.each(["  (#speaker=@1", "  ([data-speaker=b@1])"])("offers the characters' define names in %j", (body) => {
+    const { labels } = completeIn(body, "=");
+    expect(labels).toEqual(expect.arrayContaining(["bunny", "raffles"]));
+  });
+
+  it("offers no selector in a property's value", () => {
+    const { labels } = completeIn("  text_color = #@1", "#");
+    expect(labels).not.toContain("#variant");
+  });
+});
 
 describe("hovering an attribute selector block in a style (#2805)", () => {
   const SOURCE = `${DEFS}

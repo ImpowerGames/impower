@@ -37,6 +37,7 @@ interface Pair {
   kind: string;
   name: string;
   define: string[];
+  lowered: Record<string, unknown>;
 }
 
 const PAIRS: Pair[] = [
@@ -57,6 +58,18 @@ const PAIRS: Pair[] = [
       '  (@screen_size(sm)) { corner = "4px" }',
       "}",
     ],
+    lowered: {
+      $type: "style",
+      $name: "card",
+      $extends: "panel",
+      text_color: "white",
+      corner: "8px",
+      text_weight: "400",
+      "> text": { text_size: "24px" },
+      "@hovered": { opacity: "0.5" },
+      "@hovered @before, @focused @before": { opacity: "1" },
+      "@screen_size(sm)": { corner: "4px" },
+    },
   },
   {
     kind: "animation",
@@ -72,16 +85,29 @@ const PAIRS: Pair[] = [
       '  timing { duration = 0.8, iterations = "infinite" }',
       "}",
     ],
+    lowered: {
+      $type: "animation",
+      $name: "pulse",
+      target: { $type: "layer", $name: "self" },
+      keyframes: [
+        { opacity: 0.4, offset: 0 },
+        { opacity: 1, offset: 0.5 },
+        { opacity: 0.4, offset: 1 },
+      ],
+      timing: { duration: 0.8, iterations: "infinite" },
+    },
   },
   {
     kind: "theme",
     name: "dusk",
     define: ["define theme.dusk {", '  color = "#112233"', '  radius = "8px"', "  scale = 2", "}"],
+    lowered: { $type: "theme", $name: "dusk", color: "#112233", radius: "8px", scale: 2 },
   },
   {
     kind: "framing",
     name: "sofa",
     define: ["define framing.sofa {", '  x = "60%"', '  y = "100%"', "  zoom = 1.2", "}"],
+    lowered: { $type: "framing", $name: "sofa", x: "60%", y: "100%", zoom: 1.2 },
   },
   {
     kind: "stream",
@@ -94,6 +120,7 @@ const PAIRS: Pair[] = [
       '  stack = "bottom"',
       "}",
     ],
+    lowered: { $type: "stream", $name: "phone", advance: "auto", pause: "0.6s", carry: 1, stack: "bottom" },
   },
   {
     kind: "morph",
@@ -109,6 +136,17 @@ const PAIRS: Pair[] = [
       '  clips { { between { "eyelash-right", "eyelash-top-right" }, targets { "a", "b" } } }',
       "}",
     ],
+    lowered: {
+      $type: "morph",
+      $name: "blink",
+      method: "match",
+      keyframes: [
+        { eyes: { state: "open", translate: "0 8px" }, offset: 0 },
+        { eyes: { state: "closed" }, offset: 1 },
+      ],
+      timing: { duration: 1, delay: 0.5 },
+      clips: [{ between: ["eyelash-right", "eyelash-top-right"], targets: ["a", "b"] }],
+    },
   },
 ];
 
@@ -117,10 +155,10 @@ describe("define KIND.NAME { … } declares each of the six config kinds", () =>
     it(`\`define ${pair.kind}.${pair.name} { … }\``, () => {
       const define = compiled(...pair.define);
       expect(define.errors).toEqual([]);
-      expect(define.program.context?.[pair.kind]?.[pair.name]).toBeDefined();
+      expect(define.program.context?.[pair.kind]?.[pair.name]).toMatchObject(pair.lowered);
       if (pair.kind === "style") {
-        expect(define.program.styles?.[pair.name]).toBeDefined();
-        expect(define.program.styles?.["panel"]).toBeDefined();
+        expect(define.program.styles?.[pair.name]).toMatchObject(pair.lowered);
+        expect(define.program.styles?.["panel"]).toEqual({ $type: "style", $name: "panel", opacity: "1" });
       }
     });
   }

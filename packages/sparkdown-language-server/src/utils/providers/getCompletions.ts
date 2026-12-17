@@ -1081,7 +1081,7 @@ const addSelectorAttributeCompletions = (
   range: Range,
   scripts: Map<string, AnnotatedScript>,
   program: SparkProgram | undefined,
-  written: "nothing" | "text" | "value",
+  written: "text" | "value",
 ) => {
   const [, opener, name = "", operator] = typed;
   if (operator) {
@@ -1101,8 +1101,7 @@ const addSelectorAttributeCompletions = (
       filterText: `${opener}${attribute}`,
       textEdit: {
         range,
-        newText:
-          written === "nothing" ? `${key}${opener === "[" ? "]" : ""} { $0 }` : key,
+        newText: key,
       },
       insertTextFormat: InsertTextFormat.Snippet,
       sortText: `${DATA_ATTRIBUTE_PROPS.has(prop) ? 0 : 1}${prop}`,
@@ -3088,11 +3087,7 @@ const completionsAt = (
         .slice(position.character)
         .replace(/[\r\n]+$/, "");
       const nameRest = /^[\p{L}\p{N}_-]*/u.exec(after)![0];
-      const written = /^\s*[~|^$*]?=/.test(after.slice(nameRest.length))
-        ? "value"
-        : after.trim() || parenKey
-          ? "text"
-          : "nothing";
+      const written = /^\s*[~|^$*]?=/.test(after.slice(nameRest.length)) ? "value" : "text";
       addSelectorAttributeCompletions(
         completions,
         typedSelector,

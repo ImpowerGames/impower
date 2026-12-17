@@ -47,7 +47,7 @@ describe("the player's selector writer (#2502)", () => {
     const cards = [...list.children];
     expect(cards.map((e) => e.matches(write("card @first_child")))).toEqual([true, false, false]);
     expect(cards.map((e) => e.matches(write("card @nth_child(2n)")))).toEqual([false, true, false]);
-    expect(cards.map((e) => e.matches(write("card @last-of-type")))).toEqual([false, false, true]);
+    expect(cards.map((e) => e.matches(write("card @last_of_type")))).toEqual([false, false, true]);
   });
 
   it("finds and excludes components by name inside selector functions", () => {

@@ -72,6 +72,17 @@ describe("an authored name holds no hyphen (I-3308)", () => {
     ["my-", "my-"],
     ["-my", "-my"],
     ["--my", "--my"],
+    ["-text", "-text"],
+    ["--text", "--text"],
+    ["> -text", "-text"],
+    [".card -text", "-text"],
+    ["@not(-text)", "-text"],
+    ["@not(--my)", "--my"],
+    ["@has(a --c)", "--c"],
+    ["@nth_child(2 of -my)", "-my"],
+    ["@nth_child(2 of -text)", "-text"],
+    ["@nth_child(2 of --my)", "--my"],
+    ["@nth_child(2 of a, -b)", "-b"],
     ["#text-color=white", "text-color"],
     ["#my-prop=1", "my-prop"],
     ['#my-prop="a"', "my-prop"],
@@ -103,6 +114,23 @@ describe("an authored name holds no hyphen (I-3308)", () => {
   test("a hyphen-joined key in a config table is a name error on the key", () => {
     const { errors } = compile('define theme.dark {\n  colors = {\n    accent-primary = "sky60"\n  }\n}\n');
     expect(errors).toContainEqual({ line: 2, text: "accent-primary" });
+  });
+
+  for (const [label, text, line] of [
+    ["the body", 'define style.plaque {\n  my-block = { text-color = "white" }\n}\n', 1],
+    ["a selector key's table", 'define style.plaque {\n  (@hovered) = {\n    sub-block = { text-color = "white" }\n  }\n}\n', 2],
+  ] as [string, string, number][]) {
+    test(`a hyphen-joined key holding a table in ${label} is an error, and so is a hyphen-joined key inside it`, () => {
+      expect(compile(text).errors).toEqual([
+        { line, text: line === 1 ? "my-block" : "sub-block" },
+        { line, text: "text-color" },
+      ]);
+    });
+  }
+
+  test("an underscore selector name in `@nth_child`'s list and an `-n` formula are error-free", () => {
+    const { program } = compile("define style.plaque {\n  (@nth_child(-n+3 of my)) { opacity = 0.5 }\n  (@nth_child(2 of text)) { opacity = 0.5 }\n  (text) { opacity = 0.5 }\n}\n");
+    expect(program.diagnostics?.[URI] ?? []).toEqual([]);
   });
 
   test("a hyphen-joined label in a morph's or a theme's parenthesised key is not a name error", () => {
@@ -166,6 +194,22 @@ describe("an authored name holds no hyphen (I-3308)", () => {
     expect(children).toHaveLength(1);
     expect(children[0].tag).toBeFalsy();
     expect(errors).toEqual([{ line: 1, text: "my-box" }]);
+  });
+
+  for (const [element, name] of [
+    ["box- {}", "box-"],
+    ['text- "hi"', "text-"],
+    ["column- #width=1 {}", "column-"],
+  ] as [string, string][]) {
+    test(`an element name ending in a hyphen, \`${element}\`, is one error and names no element`, () => {
+      const { program, errors } = compile(`layout hud {\n  ${element}\n}\n`);
+      expect(column(program)?.tag).toBeFalsy();
+      expect(errors).toEqual([{ line: 1, text: name }]);
+    });
+  }
+
+  test("a define key ending in a hyphen is one error on the name", () => {
+    expect(compile("define style.plaque {\n  text- = 1\n}\n").errors).toEqual([{ line: 1, text: "text-" }]);
   });
 
   test("a hyphen-joined class is one error and adds no class", () => {
