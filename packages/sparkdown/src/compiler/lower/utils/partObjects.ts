@@ -1,7 +1,7 @@
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
-import type { StoryPart } from "../../../display/storyParts";
+import { appendPart, type StoryPart } from "../../../display/storyParts";
 import type { ProgramEmitter } from "../../../program/ProgramEmitter";
 import { Op, RunKind, STRING_RUNS } from "../../../program/ProgramInstructions";
 import type { PartPiece } from "./displaySpans";
@@ -84,6 +84,16 @@ export function pieceObjects(pieces: readonly PartPiece[]): ParsedObject[] {
     if (piece.kind === "text") return piece.text ? [new Text(piece.text)] : [];
     return [new PartObject(piece)];
   });
+}
+
+export function staticStoryParts(expression: PartsExpression): StoryPart[] | undefined {
+  const parts: StoryPart[] = [];
+  for (const obj of expression.content) {
+    if (obj instanceof Text) appendPart(parts, { kind: "text", text: obj.text });
+    else if (obj instanceof PartObject && typeof obj.part !== "string") appendPart(parts, obj.part);
+    else return undefined;
+  }
+  return parts;
 }
 
 export function valueObjects(obj: ParsedObject): ParsedObject[] {

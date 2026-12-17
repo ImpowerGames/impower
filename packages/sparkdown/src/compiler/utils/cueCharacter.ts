@@ -1,7 +1,7 @@
 import {
   shorthandParts,
   shownText,
-  storyTextOf,
+  storyTextValueOf,
   withoutDirectives,
   writtenParts,
   type StoryCue,
@@ -12,7 +12,7 @@ export type CharacterNames = Record<string, string>;
 
 export const nameText = (name: unknown): string | undefined => {
   if (typeof name === "string") return name;
-  const parts = storyTextOf(name);
+  const parts = storyTextValueOf(name);
   return parts ? shownText(parts) : undefined;
 };
 

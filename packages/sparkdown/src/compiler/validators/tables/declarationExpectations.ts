@@ -6,6 +6,7 @@ import {
   schemaOptionsAt,
 } from "../../utils/getExpectedSelectorTypes";
 import { readProperty } from "../../utils/readProperty";
+import { storyTextOf } from "../../../display/storyParts";
 import type { DerivedTable } from "../contracts";
 import { sameStrings } from "../inputTables";
 
@@ -29,6 +30,7 @@ export const EXPECTED_SELECTOR_TYPES: DerivedTable<DeclarationKey, readonly stri
 export interface AssignedValueType {
   typeOf: string;
   holdsNumber: boolean;
+  storyText: boolean;
 }
 
 const holdsNumber = (value: string) => value.trim() !== "" && Number.isFinite(Number(value));
@@ -40,15 +42,20 @@ export const ASSIGNED_VALUE_TYPE: DerivedTable<DeclarationKey, AssignedValueType
     const value: any = readProperty(property, read.entry(type, name || "$default"));
     if (value === undefined) return undefined;
     if (typeof value === "object" && value !== null && "$name" in value && !value.$type) return undefined;
-    return { typeOf: typeof value, holdsNumber: typeof value === "string" && holdsNumber(value) };
+    return {
+      typeOf: typeof value,
+      holdsNumber: typeof value === "string" && holdsNumber(value),
+      storyText: storyTextOf(value) !== undefined,
+    };
   },
-  equal: (a, b) => a?.typeOf === b?.typeOf && a?.holdsNumber === b?.holdsNumber,
+  equal: (a, b) => a?.typeOf === b?.typeOf && a?.holdsNumber === b?.holdsNumber && a?.storyText === b?.storyText,
 };
 
 export const satisfiesExpectedType = (assigned: AssignedValueType, expected: ExpectedPropertyValue) =>
   assigned.typeOf === expected.typeOf ||
   (expected.named && assigned.typeOf === "string") ||
-  (expected.typeOf === "number" && assigned.holdsNumber);
+  (expected.typeOf === "number" && assigned.holdsNumber) ||
+  (expected.typeOf === "string" && assigned.storyText);
 
 const definedRecursive = (recursive: unknown) => recursive != null;
 

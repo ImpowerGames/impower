@@ -80,29 +80,31 @@ describe("a story-text literal's type is StoryText (I-3276)", () => {
 });
 
 describe("a define field written as a literal is story text in the program's context (I-3276)", () => {
-  test("a static literal is its parts under $parts, and one with an interpolation is left to the story", () => {
+  const MIA_NAME = [
+    { kind: "tag", tag: { name: "color", argument: "red", look: { "text-color": "red" } } },
+    { kind: "text", text: "MIA" },
+    { kind: "tag", tag: { name: "color", closes: true } },
+  ];
+  const nameOf = (program: SparkProgram, key: string) =>
+    (program.context as Record<string, Record<string, { name?: unknown }>>)["character"]![key]!.name;
+  const errorsOf = (program: SparkProgram) =>
+    (program.diagnostics?.[URI] ?? []).filter((d) => d.severity === 1).map(messageOf);
+
+  test.each([
+    ["with", ["define mia as character with", "  name = @`<color=red>MIA</color>`", "end"]],
+    ["braces", ["define character.mia {", "  name = @`<color=red>MIA</color>`", "}"]],
+  ])("a static literal in a %s define is its parts under $parts, with no error", (_form, lines) => {
+    const program = compile([...lines, "scene start", "  MIA:", "    Hi.", "end", ""].join("\n"));
+    expect(errorsOf(program)).toEqual([]);
+    expect(storyTextOf(nameOf(program, "mia"))).toEqual(MIA_NAME);
+  });
+
+  test("a literal with an interpolation in a define is refused, as a string with one is", () => {
     const program = compile(
-      [
-        "define mia as character with",
-        "  name = @`<color=red>MIA</color>`",
-        "end",
-        "define lee as character with",
-        '  name = @`LEE {"x"}`',
-        "end",
-        "scene start",
-        "  MIA:",
-        "    Hi.",
-        "end",
-        "",
-      ].join("\n"),
+      ["define lee as character with", '  name = @`LEE {"x"}`', "end", "scene start", "  Hi.", "end", ""].join("\n"),
     );
-    const characters = (program.context as Record<string, Record<string, { name?: unknown }>>)["character"]!;
-    expect(storyTextOf(characters["mia"]!.name)).toEqual([
-      { kind: "tag", tag: { name: "color", argument: "red", look: { "text-color": "red" } } },
-      { kind: "text", text: "MIA" },
-      { kind: "tag", tag: { name: "color", closes: true } },
-    ]);
-    expect(storyTextOf(characters["lee"]!.name)).toBeUndefined();
+    expect(errorsOf(program)).toContain("Property story text cannot contain any logic.");
+    expect(storyTextOf(nameOf(program, "lee"))).toBeUndefined();
   });
 });
 

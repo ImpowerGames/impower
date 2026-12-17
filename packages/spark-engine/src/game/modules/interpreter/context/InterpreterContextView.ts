@@ -9,7 +9,7 @@ import {
 } from "@impower/sparkdown/src/compiler/utils/cueCharacter";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
 import {
-  storyTextOf,
+  storyTextValueOf,
   valuePart,
   type StoryCue,
   type StoryPart,
@@ -135,7 +135,7 @@ export class InterpreterContextView {
       !spellings.some(
         (spelling) => spelling === characterObj.$name || spelling === shownName,
       );
-    const nameParts = storyTextOf(characterObj?.name);
+    const nameParts = storyTextValueOf(characterObj?.name);
     const name: StoryPart[] =
       !written.speaker &&
       !namedByAlias &&

@@ -3,6 +3,6 @@
   "layer": "story",
   "recordedFrom": {
     "file": "packages/sparkdown/test/display-transport/lowerSynthesis.test.ts",
-    "test": "lowerer synthesis: display() from authored prose > an interpolation inside a span is a value run that keeps the span's marks"
+    "test": "lowerer synthesis: display() from authored prose > an interpolation inside a span is text that keeps the span's marks"
   }
 }

@@ -4,7 +4,6 @@ import { tagMarks } from "../../src/display/shorthandTags";
 export interface StyleSegment {
   text: string;
   marks?: string[];
-  value?: true;
 }
 
 const contentOf = (tag: CompiledTag): string =>
@@ -14,13 +13,12 @@ export function styleSegments(runs: readonly StoryPart[]): StyleSegment[] {
   const out: StyleSegment[] = [];
   const marks: { mark: string; tag?: string }[] = [];
   let current: StyleSegment | null = null;
-  const write = (text: string, value: boolean, extra?: string) => {
+  const write = (text: string, extra?: string) => {
     for (const char of text) {
-      if (!current || Boolean(current.value) !== value) {
+      if (!current) {
         current = { text: "" };
         const shown = [...marks.map((entry) => entry.mark), ...(extra ? [extra] : [])];
         if (shown.length > 0) current.marks = shown;
-        if (value) current.value = true;
         out.push(current);
       }
       current.text += char;
@@ -46,11 +44,11 @@ export function styleSegments(runs: readonly StoryPart[]): StyleSegment[] {
     if (run.kind === "directive") continue;
     if (run.kind === "raw") {
       current = null;
-      write(run.text, false, "`");
+      write(run.text, "`");
       current = null;
       continue;
     }
-    write(run.text, false);
+    write(run.text);
   }
   return out;
 }

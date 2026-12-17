@@ -62,6 +62,11 @@ export function storyTextOf(value: unknown): StoryText | undefined {
   return Array.isArray(parts) ? canonicalParts(parts) : undefined;
 }
 
+export function storyTextValueOf(value: unknown): StoryText | undefined {
+  if (Array.isArray(value)) return value.length > 0 ? canonicalParts(value) : undefined;
+  return storyTextOf(value);
+}
+
 export function canonicalParts(values: readonly unknown[]): StoryPart[] | undefined {
   const parts: StoryPart[] = [];
   for (const value of values) {

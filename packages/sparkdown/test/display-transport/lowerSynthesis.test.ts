@@ -40,9 +40,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
     expect(instructions).toHaveLength(1);
     expect(field(instructions[0]!, "target")).toBe("action");
     expect(styleSegments(field(instructions[0]!, "text") as StoryPart[])).toEqual([
-      { text: "You have " },
-      { text: "5", value: true },
-      { text: " gold." },
+      { text: "You have 5 gold." },
     ]);
     expect((story.currentText ?? "").trim()).toBe("You have 5 gold.");
   });
@@ -84,9 +82,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
     const instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
     expect(styleSegments(field(instructions[0]!, "text") as StoryPart[])).toEqual([
-      { text: "You feel " },
-      { text: "great", value: true },
-      { text: " today." },
+      { text: "You feel great today." },
     ]);
   });
 
@@ -155,8 +151,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
     expect(segmentsOf(context, "A */a/ {x}* end", `store x = "v"\n`).segments).toEqual([
       { text: "A " },
       { text: "a", marks: ["*", "/"] },
-      { text: " ", marks: ["*"] },
-      { text: "v", marks: ["*"], value: true },
+      { text: " v", marks: ["*"] },
       { text: " end" },
     ]);
   });
@@ -173,12 +168,10 @@ describe("lowerer synthesis: display() from authored prose", () => {
     expect(segmentsOf(context, "A *rest of line").segments).toEqual([{ text: "A *rest of line" }]);
   });
 
-  test("an interpolation inside a span is a value run that keeps the span's marks", (context) => {
+  test("an interpolation inside a span is text that keeps the span's marks", (context) => {
     expect(segmentsOf(context, "*far {x} away* now", `store x = "a* b"\n`)).toEqual({
       segments: [
-        { text: "far ", marks: ["*"] },
-        { text: "a* b", marks: ["*"], value: true },
-        { text: " away", marks: ["*"] },
+        { text: "far a* b away", marks: ["*"] },
         { text: " now" },
       ],
       text: "<b=1>far a* b away</b> now",
@@ -240,9 +233,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
     const instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
     expect(styleSegments(field(instructions[0]!, "text") as StoryPart[])).toEqual([
-      { text: "The light " },
-      { text: "flickers", value: true },
-      { text: " now." },
+      { text: "The light flickers now." },
     ]);
   });
 });
