@@ -27,9 +27,9 @@ const DIALOGUE_FIRST = `scene start
 end
 `;
 
-const EXTENDED_CAPTION = `define HERO as character with
+const EXTENDED_CAPTION = `define character.HERO {
   name = "HERO"
-end
+}
 
 scene start
   choose

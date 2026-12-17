@@ -6,9 +6,9 @@ import { compileUI, createHarness } from "../../spark-engine/test/ui/harness/uiT
 
 const SCENE = "\nscene start\n  A line.\nend\n";
 
-const OVERRIDE = `define ui as config with
+const OVERRIDE = `define config.ui {
   breakpoints = { sm = 500, md = 900 }
-end
+}
 `;
 
 const projectBreakpoints = (source: string) =>

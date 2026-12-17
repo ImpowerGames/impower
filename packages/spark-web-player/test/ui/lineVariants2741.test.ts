@@ -39,13 +39,13 @@ describe("@variant(name) and @speaker(name) compile to marks on the game's root 
   });
 });
 
-const SOURCE = `define bunny as character with
+const SOURCE = `define character.bunny {
   name = "BUNNY"
-end
+}
 
-define ui as config with
+define config.ui {
   layouts_initial = { "textbox", "hud" }
-end
+}
 
 layout hud {
   frame {
@@ -53,11 +53,11 @@ layout hud {
   }
 }
 
-style frame {
-  @variant(shout) {
-    background-color = neutral_95
+define style.frame {
+  (@variant(shout)) {
+    background_color = "neutral_95"
   }
-  @speaker(bunny) {
+  (@speaker(bunny)) {
     opacity = 0.5
   }
 }

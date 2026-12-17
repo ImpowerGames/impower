@@ -89,9 +89,9 @@ const shows = (frame: unknown, text: string) => JSON.stringify(frame).includes(t
 
 function coupledScreenplay(): string {
   const L: string[] = [];
-  L.push("define hero as character with");
+  L.push("define character.hero {");
   L.push(`  name = "Hero"`);
-  L.push("end");
+  L.push("}");
   L.push("");
   L.push("store trust = 0");
   L.push("");
@@ -165,13 +165,13 @@ describe("the preview displayed from the worker's game", () => {
 
   it("shows each step's beat while an image name is typed with the list open", async () => {
     const text = [
-      `define SPRITE_A as image with`,
+      `define image.SPRITE_A {`,
       `  src = "https://example.com/a.png"`,
-      `end`,
+      `}`,
       ``,
-      `define SPRITE_B as image with`,
+      `define image.SPRITE_B {`,
       `  src = "https://example.com/b.png"`,
-      `end`,
+      `}`,
       ``,
       ``,
       ``,

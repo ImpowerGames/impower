@@ -13,13 +13,13 @@ const PICTURES = ["mia@happy", "sam@calm"].map((name) => ({
   src: `https://example.com/${name}.png`,
 }));
 
-const STORY = `define mia as character with
+const STORY = `define character.mia {
   name = "MIA"
-end
+}
 
-define sam as character with
+define character.sam {
   name = "SAM"
-end
+}
 
 layout main {
   stage {
@@ -38,10 +38,10 @@ layout main {
   }
 }
 
-style shadow {
+define style.shadow {
   opacity = 0.3
-  > * {
-    background_color = black
+  (> *) {
+    background_color = "black"
   }
 }
 

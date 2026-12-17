@@ -23,7 +23,7 @@ async function played(source: string, line: number, compose = false) {
 describe("movies in a beat played in the stopped preview (#2256)", () => {
   test("a cutscene starts playing, unmuted unless its author muted it", async () => {
     const { h, media } = await played(
-      'define intro as video with\n  src = "intro.webm"\nend\nscene start\n  [[play intro]]\n  After.\nend\n',
+      'define video.intro {\n  src = "intro.webm"\n}\nscene start\n  [[play intro]]\n  After.\nend\n',
       4,
       true,
     );
@@ -41,7 +41,7 @@ describe("movies in a beat played in the stopped preview (#2256)", () => {
 
   test("a movie on a layer starts playing, unmuted unless its author muted it", async () => {
     const { h, media } = await played(
-      'define wave as video with\n  src = "wave.webm"\nend\nscene start\n  [[show portrait wave]]\n  Waving.\nend\n',
+      'define video.wave {\n  src = "wave.webm"\n}\nscene start\n  [[show portrait wave]]\n  Waving.\nend\n',
       4,
     );
     try {

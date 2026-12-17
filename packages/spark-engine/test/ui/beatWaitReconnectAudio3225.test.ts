@@ -18,21 +18,21 @@ const SPRITE: File = {
   src: "/file:/proj/sprite.png?v=1",
 } as File;
 
-const STORY = `define HERO as character with
+const STORY = `define character.HERO {
   name = "HERO"
-end
+}
 
-define beep as audio with
+define audio.beep {
   src = "https://example.com/beep.wav"
-end
+}
 
-define boop as audio with
+define audio.boop {
   src = "https://example.com/boop.wav"
-end
+}
 
-define SPRITE as image with
+define image.SPRITE {
   src = "${SPRITE.src}"
-end
+}
 
 layout main {
   textbox {

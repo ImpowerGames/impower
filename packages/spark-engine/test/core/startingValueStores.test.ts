@@ -121,9 +121,9 @@ describe("a store's value set by its path", () => {
 
   test("lists and applies a typed define's store field by the name the script reads it by", () => {
     const lines = [
-      "define hero as character with",
+      "define character.hero {",
       "  store mood = 1",
-      "end",
+      "}",
       "scene s",
       "  Mood {character.hero.mood}.",
       "end",
@@ -144,12 +144,12 @@ describe("a store's value set by its path", () => {
 describe("a define's store fields", () => {
   test("are listed and applied for a type, a leaf two levels down and an instance made with new", () => {
     const lines = [
-      "define companion as character with",
+      "define character.companion {",
       "  store trust = 5",
-      "end",
-      "define O as companion with",
+      "}",
+      "define character.O as companion {",
       '  name = "Orion"',
-      "end",
+      "}",
       "store pal = new companion()",
       "scene s",
       "  Trust {companion.O.trust} {pal.trust}.",

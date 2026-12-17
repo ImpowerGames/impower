@@ -11,7 +11,7 @@ const ASSETS: File[] = [
   { uri: "inmemory:///mia.png", type: "image", name: "mia", ext: "png", src: "/file:/proj/mia.png?v=1" },
 ];
 
-const STORY = `animation quickflash {
+const STORY = `define animation.quickflash {
   target = layer.screen
   keyframes {
     {
@@ -26,11 +26,11 @@ const STORY = `animation quickflash {
   }
 }
 
-define slowfade as transition with
+define transition.slowfade {
   on_hide = animation.fadeout
   on_show = animation.fadein
   screen = animation.quickflash
-end
+}
 
 scene start
   Hi.
@@ -134,7 +134,7 @@ describe("`using` plays its transition in place of a picture line's own show or 
   });
 
   it("a typewriter's `fade_duration` does not stretch the transition, and the line's own `over` still does", async () => {
-    const h = createHarness(`define portrait as typewriter with\n  fade_duration = 5\nend\n${STORY}`, 0, { assets: ASSETS });
+    const h = createHarness(`define typewriter.portrait {\n  fade_duration = 5\n}\n${STORY}`, 0, { assets: ASSETS });
     await h.ready;
     h.jumpToFlow("start");
     const write = async (line: string) => {

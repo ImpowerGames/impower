@@ -12,7 +12,7 @@ vi.mock("../../src/main/workers/workspace.worker", () => ({ default: "" }));
 
 const root = "file:///library/main.sd";
 const uri = "file:///library/voices.sd";
-const source = (hz: number) => `define bell as synth with\n  pitch = { frequency = ${hz} }\nend\n`;
+const source = (hz: number) => `define synth.bell {\n  pitch = { frequency = ${hz} }\n}\n`;
 
 function gate() {
   let release!: () => void;

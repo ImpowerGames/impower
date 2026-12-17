@@ -2,13 +2,13 @@ import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks, settle } from "./harness/uiTestHarness";
 import { clickToContinue } from "./harness/reactiveDrivers";
 
-const DEFS = `define MARA as character with
+const DEFS = `define character.MARA {
   name = "MARA"
-end
+}
 
-define sky as image with
+define image.sky {
   src = "https://example.com/sky.png"
-end
+}
 `;
 
 type Harness = ReturnType<typeof createHarness>;

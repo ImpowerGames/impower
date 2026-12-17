@@ -17,18 +17,18 @@ const LAYOUT = `layout phone {
   }
 }
 
-style handset { width = 220px }
+define style.handset { width = "220px" }
 
-style draft {
-  transition = opacity 0.2s
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+define style.draft {
+  transition = "opacity 0.2s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 `;
 
-const AUTO = `stream phone {
-  advance = auto
-  pause = 0.6s
+const AUTO = `define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
 }
 `;
 
@@ -85,7 +85,7 @@ ${EXAMPLE.replace(
 )}`;
 
 const PROTO = EXAMPLE.replace("layout phone {", "layout __proto__ {")
-  .replace("stream phone {", "stream __proto__ {")
+  .replace("define stream.phone {", "define stream.__proto__ {")
   .replace("[[open phone]]", "[[open __proto__]]");
 
 const SWAPPED = `store expanded = true
@@ -183,13 +183,13 @@ layout phone in handset_screen {
   "",
 );
 
-const EXCHANGE = `define raffles as character with
+const EXCHANGE = `define character.raffles {
   name = "RAFFLES"
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
-end
+}
 
 scene start
   RAFFLES [left]:

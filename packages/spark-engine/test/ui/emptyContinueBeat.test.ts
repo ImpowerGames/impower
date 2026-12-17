@@ -6,13 +6,13 @@ import { createHarness } from "./harness/uiTestHarness";
 import { requireChunks } from "../harness/compileProgram";
 import { partsOf } from "../harness/markedParts";
 
-const DEFS = `define HERO as character with
+const DEFS = `define character.HERO {
   name = "HERO"
-end
+}
 
-define VILLAIN as character with
+define character.VILLAIN {
   name = "VILLAIN"
-end
+}
 
 layout main {
   textbox {

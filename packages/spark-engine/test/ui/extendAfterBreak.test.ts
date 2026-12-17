@@ -10,25 +10,25 @@ import {
   type UIHarness,
 } from "./harness/uiTestHarness";
 
-const DEFS = `define HERO as character with
+const DEFS = `define character.HERO {
   name = "HERO"
-end
+}
 
-define ALICE as character with
+define character.ALICE {
   name = "ALICE"
-end
+}
 
-define BOB as character with
+define character.BOB {
   name = "BOB"
-end
+}
 
-define a as image with
+define image.a {
   src = "https://example.com/a.png"
-end
+}
 
-define b as image with
+define image.b {
   src = "https://example.com/b.png"
-end
+}
 
 layout main {
   stage {

@@ -62,6 +62,7 @@ import { CHARACTER_ALIAS_ID } from "../../utils/characterAliasOwners";
 import { cueNameSpellings } from "../../utils/cueCharacter";
 import { readCueNode } from "../../lower/utils/cueSource";
 import { processLuauEscapes } from "../../utils/stringLiteralValue";
+import { isColorKeyword, isHexColor } from "../../../morph/color";
 
 export interface Reference {
   usage?: "divert" | "handler";
@@ -88,6 +89,7 @@ export interface Reference {
   prop?: boolean;
   linkable?: boolean;
   castTarget?: boolean;
+  colorKeyword?: boolean;
   asset?: { types: string[]; name: string; typed?: boolean };
   otherKind?: { word: string; kind: string; refusal?: Exclude<UsingRefusal, "sound">; beside?: string };
   root?: number;
@@ -666,8 +668,9 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
         ? pictures.map((prop) => ({ value: prop.value, declaresFiltered: true }))
         : [{ value: readImageElementContent(nodeRef.node, read, this.continuationOwners), declaresFiltered: false }];
     for (const { value, declaresFiltered } of shownValues) {
-      if (value && value.text && value.text !== "none") {
+      if (value && value.text && value.text !== "none" && !value.text.includes("(") && !isHexColor(value.text.trim())) {
         const { base } = pictureNameParts(value.text);
+        const colorKeyword = isColorKeyword(value.text.trim());
         const shown = (from: number, to: number, types: string[], name: string) =>
           annotations.push(
             SparkdownAnnotation.mark<Reference>({
@@ -675,6 +678,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
               symbolIds: types.map((type) => `${type}.${name}`),
               kind: "read",
               linkable: true,
+              ...(colorKeyword ? { colorKeyword } : {}),
             }).range(from, to),
           );
         if (declaresFiltered && value.text.includes(":")) {

@@ -34,12 +34,12 @@ describe("@initial, @show and @hide in a style (#2733)", () => {
   });
 
   test("a style's three blocks hold their own properties beside the settled look", async () => {
-    const out = await css(`style frame {
+    const out = await css(`define style.frame {
   opacity = 1
-  transition-duration = 80ms
-  @initial { opacity = 0 }
-  @show { transition-duration = 280ms }
-  @hide { opacity = 0; transition-duration = 0s }
+  transition_duration = "80ms"
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "280ms" }
+  (@hide) { opacity = 0, transition_duration = "0s" }
 }
 layout main {
   frame
@@ -76,17 +76,17 @@ layout main {
   });
 
   test("an animation may be set inside each block", async () => {
-    const out = await css(`animation pop {
+    const out = await css(`define animation.pop {
   keyframes {
-    from { opacity = "0" }
-    to { opacity = "1" }
+    (from) { opacity = "0" }
+    (to) { opacity = "1" }
   }
   timing { duration = 0.3 }
 }
-style bubble {
-  @initial { animation = pop; animation-duration = 0.3s }
-  @show { animation = pop; animation-duration = 0.3s }
-  @hide { animation = pop; animation-duration = 0.3s }
+define style.bubble {
+  (@initial) { animation = "pop", animation_duration = "0.3s" }
+  (@show) { animation = "pop", animation_duration = "0.3s" }
+  (@hide) { animation = "pop", animation_duration = "0.3s" }
 }
 layout main {
   bubble

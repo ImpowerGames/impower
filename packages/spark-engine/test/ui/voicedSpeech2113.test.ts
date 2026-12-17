@@ -12,17 +12,17 @@ const pointerDown = {
   params: { type: "pointerdown", button: 0 },
 } as any;
 
-const DEFS = `define mia as character with
+const DEFS = `define character.mia {
   name = "MIA"
-end
+}
 
-define mia_hello as audio with
+define audio.mia_hello {
   src = "https://example.com/mia_hello.wav"
-end
+}
 
-define door as audio with
+define audio.door {
   src = "https://example.com/door.wav"
-end
+}
 `;
 
 async function beatOf(body: string): Promise<Instructions> {

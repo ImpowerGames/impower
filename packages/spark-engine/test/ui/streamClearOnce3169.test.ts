@@ -4,13 +4,13 @@ import { EventMessage } from "../../src/game/core/classes/messages/EventMessage"
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 
-const DEFS = `define RAFFLES as character with
+const DEFS = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
-define BUNNY as character with
+define character.BUNNY {
   name = "BUNNY"
-end
+}
 
 layout phone {
   thread {
@@ -20,18 +20,18 @@ layout phone {
   }
 }
 
-style bubble {
-  transition = layout 0.38s
-  @initial { opacity = 0 }
-  @hide { opacity = 0; transition-duration = 0.22s }
+define style.bubble {
+  transition = "layout 0.38s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0, transition_duration = "0.22s" }
 }
 `;
 
 const story = (settings: string, lines: string) => `${DEFS}
-stream phone {
-  advance = auto
-  pause = 0.2s
-  stack = bottom
+define stream.phone {
+  advance = "auto"
+  pause = "0.2s"
+  stack = "bottom"
 ${settings}
 }
 
@@ -43,7 +43,7 @@ end
 
 const RUNS = (carry: number) =>
   story(
-    `  clear = run\n  carry = ${carry}`,
+    `  clear = "run"\n  carry = ${carry}`,
     "  RAFFLES: one\n  RAFFLES: two >\n  BUNNY: three\n  BUNNY: four >",
   );
 
@@ -250,7 +250,7 @@ describe("a clear in a stream with `stack = bottom` (I-3169)", () => {
 
   test("with `carry = 2` both carried entries sit above the first line's room, in line order", async () => {
     const h = await clearFrom(
-      story("  clear = run\n  carry = 2", "  RAFFLES: zero\n  RAFFLES: one\n  RAFFLES: two >\n  BUNNY: three\n  BUNNY: four >"),
+      story('  clear = "run"\n  carry = 2', "  RAFFLES: zero\n  RAFFLES: one\n  RAFFLES: two >\n  BUNNY: three\n  BUNNY: four >"),
     );
     expect(placed(h)).toEqual(["(four)", "one", "two", "three"]);
     h.releasePresence();
@@ -264,8 +264,8 @@ describe("a clear in a stream with `stack = bottom` (I-3169)", () => {
 
   test("with `stack = top` the next run's entries also enter in the swap that removes the leaving ones", async () => {
     const h = await clearFrom(
-      story("  clear = run\n  carry = 1\n  stack = top", "  RAFFLES: one\n  RAFFLES: two >\n  BUNNY: three\n  BUNNY: four >").replace(
-        "  stack = bottom\n",
+      story('  clear = "run"\n  carry = 1\n  stack = "top"', "  RAFFLES: one\n  RAFFLES: two >\n  BUNNY: three\n  BUNNY: four >").replace(
+        '  stack = "bottom"\n',
         "",
       ),
     );
@@ -316,7 +316,7 @@ describe("a clear whose first line continues the carried entry, in a stream with
 
 describe("a bottom-stacking stream that clears, in saves, a step back and the preview (I-3169)", () => {
   const SOURCE = story(
-    "  clear = run\n  carry = 1",
+    '  clear = "run"\n  carry = 1',
     "  RAFFLES: one\n  RAFFLES: two >\n  BUNNY: three\n  BUNNY: four\n  BUNNY: five >",
   );
 
@@ -398,13 +398,13 @@ describe("a bottom-stacking stream that clears, in saves, a step back and the pr
 });
 
 describe("a clear's leave, with entries that remount, a line that is abandoned and a second clear (I-3169)", () => {
-  const BOUNDARIES = `define RAFFLES as character with
+  const BOUNDARIES = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
-define BUNNY as character with
+define character.BUNNY {
   name = "BUNNY"
-end
+}
 
 store alternate = false
 
@@ -428,15 +428,15 @@ layout phone {
   }
 }
 
-style bubble {
-  transition = layout 0.38s
-  @hide { opacity = 0; transition-duration = 0.22s }
+define style.bubble {
+  transition = "layout 0.38s"
+  (@hide) { opacity = 0, transition_duration = "0.22s" }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.2s
-  stack = bottom
+define stream.phone {
+  advance = "auto"
+  pause = "0.2s"
+  stack = "bottom"
   carry = 1
 }
 

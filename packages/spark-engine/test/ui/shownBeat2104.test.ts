@@ -6,9 +6,9 @@ import {
   flushMicrotasks,
 } from "./harness/uiTestHarness";
 
-const SLOW = `define action as typewriter with
+const SLOW = `define typewriter.action {
   letter_pause = 1
-end
+}
 `;
 
 const STORY = `scene start

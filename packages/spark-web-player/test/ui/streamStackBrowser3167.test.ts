@@ -31,9 +31,9 @@ interface Line {
   settled: Sample;
 }
 
-const PHONE = `define RAFFLES as character with
+const PHONE = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 layout phone {
   thread {
@@ -43,22 +43,22 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.6s
-  stack = bottom
+define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
+  stack = "bottom"
 }
 
-style messages {
-  gap = 6px
+define style.messages {
+  gap = "6px"
 }
 
-style bubble {
-  transition-property = opacity, translate, layout
-  transition-duration = 0.38s
-  transition-timing-function = linear
-  @initial { opacity = 0; translate = 0 12px }
-  @nth-child(2) { text-color = #ff0000 }
+define style.bubble {
+  transition_property = "opacity, translate, layout"
+  transition_duration = "0.38s"
+  transition_timing_function = "linear"
+  (@initial) { opacity = 0, translate = "0 12px" }
+  (@nth_child(2)) { text_color = "#ff0000" }
 }
 
 scene start
@@ -69,9 +69,9 @@ scene start
 end
 `;
 
-const LOG = (align: string) => `define RAFFLES as character with
+const LOG = (align: string) => `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 layout log {
   stream.lines #height=300px {
@@ -79,11 +79,11 @@ layout log {
   }
 }
 
-stream log {
-  stack = bottom
+define stream.log {
+  stack = "bottom"
 }
 
-style lines {
+define style.lines {
   ${align}
 }
 
@@ -196,7 +196,7 @@ describe("in Chromium, a gathered run in a stream with `stack = bottom` (I-3167)
 
 describe("in Chromium, entries whose style sets their own `order` (I-3167)", () => {
   test("still keep the reserved room above the shown entry", async () => {
-    const page = await open(PHONE.replace("  @initial {", "  order = -2\n  @initial {"));
+    const page = await open(PHONE.replace("  (@initial) {", "  order = -2\n  (@initial) {"));
     try {
       const one = await call<Sample>(page, "finish");
       const shown = entry(one, "slight problem");
@@ -259,9 +259,9 @@ describe("in Chromium, a hidden element outside any stream (I-3167)", () => {
   }, 120_000);
 });
 
-const SWAPPED = (stack: "top" | "bottom", loop = false) => `define RAFFLES as character with
+const SWAPPED = (stack: "top" | "bottom", loop = false) => `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 ${
   loop
@@ -301,10 +301,10 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.6s
-  stack = ${stack}
+define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
+  stack = "${stack}"
 }
 
 scene start
@@ -394,9 +394,9 @@ describe("in Chromium, a reserved entry whose template's content is replaced (I-
   }, 120_000);
 });
 
-const SELECTIVE = (stack: "top" | "bottom", kind: "two" | "steady") => `define RAFFLES as character with
+const SELECTIVE = (stack: "top" | "bottom", kind: "two" | "steady") => `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 ${
   kind === "steady"
@@ -457,10 +457,10 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.6s
-  stack = ${stack}
+define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
+  stack = "${stack}"
 }
 
 scene start
@@ -533,7 +533,7 @@ const OLDEST_THEN_RUN = (stack: "top" | "bottom") =>
 const CARRIED_SWAP = SWAPPED("bottom")
   .replace("box.first { slot }", "dialogue.first { text }")
   .replace("box.second { slot }", 'box.second { text "placeholder" }')
-  .replace("  stack = bottom", "  clear = run\n  carry = 1\n  stack = bottom")
+  .replace('  stack = "bottom"', '  clear = "run"\n  carry = 1\n  stack = "bottom"')
   .replace("RAFFLES: doors locked", "RAFFLES: doors locked >")
   .replace("RAFFLES: any ideas", "RAFFLES: any ideas\n  RAFFLES: maybe\n  RAFFLES: later >");
 
@@ -597,10 +597,10 @@ describe("in Chromium, replaced content and the entries around it (I-3167)", () 
       .replaceAll(/box\.(first|second) \{ slot \}/g, "dialogue.$1 { text }")
       .replace(SWAP_TEMPLATE, ALTERNATE)
       .replace("RAFFLES: slight problem", "RAFFLES [alternate]: slight problem")}
-style steady {
-  transition-property = opacity, translate, layout
-  transition-duration = 2s
-  @initial { opacity = 0; translate = 0 12px }
+define style.steady {
+  transition_property = "opacity, translate, layout"
+  transition_duration = "2s"
+  (@initial) { opacity = 0, translate = "0 12px" }
 }
 `;
     const page = await open(story);
@@ -630,10 +630,10 @@ style steady {
 const ARRIVING_SWAP = (stack: "top" | "bottom") => `${SWAPPED(stack)
   .replaceAll(/box\.(first|second) \{ slot \}/g, "dialogue.$1 { text }")
   .replace("RAFFLES: any ideas", "RAFFLES: any ideas\n  RAFFLES: maybe")}
-style bubble {
-  transition-property = opacity, translate, layout
-  transition-duration = 0.38s
-  @initial { opacity = 0; translate = 0 12px }
+define style.bubble {
+  transition_property = "opacity, translate, layout"
+  transition_duration = "0.38s"
+  (@initial) { opacity = 0, translate = "0 12px" }
 }
 `;
 
@@ -680,9 +680,9 @@ describe("in Chromium, a line whose template's content is replaced while it arri
   );
 });
 
-const OPACITY_ONLY = (stack: "top" | "bottom") => `define RAFFLES as character with
+const OPACITY_ONLY = (stack: "top" | "bottom") => `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 layout phone {
   thread {
@@ -692,16 +692,16 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.6s
-  stack = ${stack}
+define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
+  stack = "${stack}"
 }
 
-style bubble {
-  transition-property = opacity
-  transition-duration = 0.38s
-  @initial { opacity = 0 }
+define style.bubble {
+  transition_property = "opacity"
+  transition_duration = "0.38s"
+  (@initial) { opacity = 0 }
 }
 
 scene start
@@ -712,9 +712,9 @@ scene start
 end
 `;
 
-const BADGED = `define RAFFLES as character with
+const BADGED = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 store expanded = true
 
@@ -739,17 +739,17 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.6s
-  stack = bottom
+define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
+  stack = "bottom"
 }
 
-style steady {
-  transition-property = opacity, translate
-  transition-duration = 3s
-  transition-timing-function = linear
-  @initial { opacity = 0; translate = 0 12px }
+define style.steady {
+  transition_property = "opacity, translate"
+  transition_duration = "3s"
+  transition_timing_function = "linear"
+  (@initial) { opacity = 0, translate = "0 12px" }
 }
 
 scene start
@@ -760,9 +760,9 @@ scene start
 end
 `;
 
-const ROOTLESS = `define RAFFLES as character with
+const ROOTLESS = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 store expanded = true
 
@@ -794,10 +794,10 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.6s
-  stack = bottom
+define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
+  stack = "bottom"
 }
 
 scene start
@@ -892,9 +892,9 @@ describe("in Chromium, stream arrivals that the stream plays itself (I-3167)", (
   }, 120_000);
 });
 
-const SUCCESSIVE_BADGES = `define RAFFLES as character with
+const SUCCESSIVE_BADGES = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 store badge = 0
 
@@ -921,24 +921,24 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.6s
-  stack = bottom
+define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
+  stack = "bottom"
 }
 
-style steady {
-  transition-property = opacity, translate
-  transition-duration = 20s
-  transition-timing-function = linear
-  @initial { opacity = 0; translate = 0 12px }
+define style.steady {
+  transition_property = "opacity, translate"
+  transition_duration = "20s"
+  transition_timing_function = "linear"
+  (@initial) { opacity = 0, translate = "0 12px" }
 }
 
-style slow {
-  transition-property = opacity, translate
-  transition-duration = 20s
-  transition-timing-function = linear
-  @initial { opacity = 0; translate = 0 12px }
+define style.slow {
+  transition_property = "opacity, translate"
+  transition_duration = "20s"
+  transition_timing_function = "linear"
+  (@initial) { opacity = 0, translate = "0 12px" }
 }
 
 scene start
@@ -1016,7 +1016,7 @@ describe("in Chromium, a fixed-height stream that is not gathered (I-3167)", () 
   }, 120_000);
 
   test("holds them at its top edge when the stream's own style aligns them there", async () => {
-    const page = await open(LOG("justify-content = flex-start"));
+    const page = await open(LOG('justify_content = "flex-start"'));
     try {
       const one = await call<Sample>(page, "finish");
       near(entry(one, "slight problem").top, one.stream.top, "the first line at the top edge");

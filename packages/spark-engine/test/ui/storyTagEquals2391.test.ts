@@ -3,9 +3,9 @@ import type { Instructions } from "../../src/game/core/types/Instructions";
 import { renderedBeat, script } from "./harness/displayStyleHarness";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const MIA = `define mia as character with
+const MIA = `define character.mia {
   name = "MIA"
-end
+}
 `;
 
 async function spokenBeat(line: string): Promise<Instructions> {

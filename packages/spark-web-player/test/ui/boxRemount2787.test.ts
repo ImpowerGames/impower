@@ -7,9 +7,9 @@ import { BEAT_LEAD_MS } from "../../../spark-engine/src/game/core/utils/sharedCl
 import { AudioClock } from "../../src/app/AudioClock";
 import { advanceTo, timeline, useTimedAnimations } from "./timedAnimation";
 
-const source = (body: string) => `define RAFFLES as character with
+const source = (body: string) => `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 store expanded = true
 
@@ -645,7 +645,7 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
     ${BRANCH}
   }`).replace(
         "layout main {",
-        "style dialogue {\n  opacity = 1\n  @initial { opacity = 0 }\n  @show { transition-duration = 280ms }\n}\n\nlayout main {",
+        "define style.dialogue {\n  opacity = 1\n  (@initial) { opacity = 0 }\n  (@show) { transition_duration = \"280ms\" }\n}\n\nlayout main {",
       ),
       0,
       { reactive: true, autoOpenAll: false },
@@ -872,7 +872,7 @@ describe("a replayed line resumes where a line never replayed has got to (#2787)
     end
   }`).replace(
         "layout main {",
-        "style dialogue {\n  opacity = 1\n  @initial { opacity = 0 }\n  @show { transition-duration = 280ms }\n}\n\nlayout main {",
+        "define style.dialogue {\n  opacity = 1\n  (@initial) { opacity = 0 }\n  (@show) { transition_duration = \"280ms\" }\n}\n\nlayout main {",
       ),
       0,
       { reactive: true, autoOpenAll: false },
@@ -905,7 +905,7 @@ describe("a replayed line resumes where a line never replayed has got to (#2787)
   }`)
         .replace(
           "store expanded = true",
-          "define dialogue as typewriter with\n  letter_pause = 0.005\nend\n\nstore expanded = true",
+          "define typewriter.dialogue {\n  letter_pause = 0.005\n}\n\nstore expanded = true",
         )
         .replace("RAFFLES: slight problem", `RAFFLES: ${alphabet}`),
       0,

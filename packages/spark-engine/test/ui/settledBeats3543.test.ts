@@ -29,20 +29,20 @@ layout action in textbox {
   action #clear { text }
 }
 
-style frame {
-  @showing(action) { width = 300px }
+define style.frame {
+  (@showing(action)) { width = "300px" }
 }
 
-style dialogue {
+define style.dialogue {
   opacity = 1
-  transition = opacity 0.2s
-  @hide { opacity = 0 }
+  transition = "opacity 0.2s"
+  (@hide) { opacity = 0 }
 }
 
-style action {
+define style.action {
   opacity = 1
-  transition = opacity 0.2s
-  @hide { opacity = 0 }
+  transition = "opacity 0.2s"
+  (@hide) { opacity = 0 }
 }
 
 scene start

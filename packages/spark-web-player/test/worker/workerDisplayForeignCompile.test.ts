@@ -7,9 +7,9 @@ import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
 const LOOSE_URI = "file:///other/loose.sd";
 
-const SOURCE = `define SPRITE_A as image with
+const SOURCE = `define image.SPRITE_A {
   src = "https://example.com/a.png"
-end
+}
 
 
 
