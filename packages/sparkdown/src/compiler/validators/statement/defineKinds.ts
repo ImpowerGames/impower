@@ -1,13 +1,11 @@
 import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
 import { defineKindNode, defineParentNode, isConfigDefineKind, OWN_KEYWORD_KINDS } from "../../utils/defineParts";
-import type { NodeView, StatementValidator } from "../contracts";
+import type { NodeView, ProjectReadView, StatementValidator } from "../contracts";
 import { KIND_REACHED, TYPES_OF_NAME } from "../tables/defineKinds";
 
 export const DEFINE_PARENT_CODE = "define-parent";
 
-type TableReader = Parameters<StatementValidator<NodeView>["check"]>[1];
-
-const hasParentOfKind = (read: TableReader, kind: string, parent: string): boolean =>
+const hasParentOfKind = (read: ProjectReadView, kind: string, parent: string): boolean =>
   read.has(kind, parent) ||
   read.get(TYPES_OF_NAME, parent).some((type) => type === kind || read.get(KIND_REACHED, [type, kind]) === true);
 
