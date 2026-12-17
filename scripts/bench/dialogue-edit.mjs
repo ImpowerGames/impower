@@ -39,7 +39,7 @@ export function dialogueShown(stream) {
     if (typeof value.text === "string") letters.push(value.text);
     for (const child of Object.values(value)) read(child);
   };
-  for (const m of stream.map((text) => JSON.parse(text))) if (m.method === "ui/beat") read(m.params);
+  for (const m of stream.map((text) => JSON.parse(text))) if (m.method === "ui/batch" && m.params?.beat !== undefined) read(m.params);
   return letters.join("");
 }
 

@@ -68,8 +68,8 @@ await check("a message that arrived before the click is not its answer", () => {
 });
 
 await check("an answer that does not touch a choice is a failure, not a sample", () => {
-  const sample = attributeInputSample(record(105, { messages: [{ t: 105, method: "audio/update", answersChoice: false }] }));
-  assert.match(sample.failure, /audio\/update\) does not touch a choice/);
+  const sample = attributeInputSample(record(105, { messages: [{ t: 105, method: "audio/batch", answersChoice: false }] }));
+  assert.match(sample.failure, /audio\/batch\) does not touch a choice/);
   assert.equal(sample.ms, 1);
 });
 
@@ -92,7 +92,7 @@ await check("with the game in the worker, the time divides at the worker posting
 
 await check("the worker's answer is its first post of the answer's method, not some other message", () => {
   const sent = [
-    { at: 1_000_104.3, method: "audio/update" },
+    { at: 1_000_104.3, method: "audio/batch" },
     { at: 1_000_104.9, method: "ui/batch" },
   ];
   const sample = attributeInputSample(record(112, { posted: [{ at: 1_000_104.2, type: "click" }], sent }));
@@ -242,8 +242,8 @@ await check("the onset is the first unpaired report near its beat, not an earlie
 await check("with the game in the worker, each beat's post is found by its stamp", () => {
   const beats = [played(0), played(1)];
   const sends = [
-    { at: beats[1].stamp - 15, method: "audio/update", time: beats[1].stamp, channel: "sound" },
-    { at: beats[0].stamp - 15, method: "audio/update", time: beats[0].stamp, channel: "sound" },
+    { at: beats[1].stamp - 15, method: "audio/batch", time: beats[1].stamp, channel: "sound" },
+    { at: beats[0].stamp - 15, method: "audio/batch", time: beats[0].stamp, channel: "sound" },
   ];
   const rows = pairMetronome({ keys: [5_000, 5_500], beats, writes: beats.map(writeOf), anims: beats.map(enterOf), onsets: beats.map(onsetOf), sends, timeOrigin, requireWorker: true });
   assert.deepEqual(rows.map((r) => [r.failure, r.sentMinusStamp]), [

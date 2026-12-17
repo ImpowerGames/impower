@@ -136,7 +136,7 @@ export function metronomeRow(beat, onset, timeOrigin, { requireWorker = false } 
     row.sentMinusStamp = round(beat.sentAt - beat.stamp);
     row.transit = round(timeOrigin + beat.arrivedAt - beat.sentAt);
   } else if (requireWorker) {
-    row.failure = "the worker probe recorded no post of the beat's audio/update";
+    row.failure = "the worker probe recorded no post of the beat's audio/batch";
   }
   if (onset) {
     const at = heard(onset.contextTime);
@@ -169,7 +169,7 @@ export function pairMetronome({ keys, beats, writes, anims, onsets, sends = [], 
       const anim = anims.find((a) => a.fresh && a.setAt >= write.t && a.setAt < end);
       if (anim) flash = { startTime: anim.startTime, setAt: anim.setAt };
     }
-    const sent = sends.find((s) => s.method === "audio/update" && s.time === beat.stamp);
+    const sent = sends.find((s) => s.method === "audio/batch" && s.time === beat.stamp);
     return { beat: { ...beat, flash, sentAt: sent?.at }, extra: mine.length - 1 };
   });
   const played = paired.filter((p) => p.beat);
@@ -262,9 +262,9 @@ function installProbe() {
       return receive(m);
     };
     const audio = app.audio;
-    const onUpdate = audio.onUpdateAudioPlayers.bind(audio);
+    const onUpdate = audio.onBatchAudioPlayers.bind(audio);
     let current = null;
-    audio.onUpdateAudioPlayers = (params) => {
+    audio.onBatchAudioPlayers = (params) => {
       current = params.time != null && params.channel === "sound" ? { stamp: params.time, arrivedAt: performance.now() } : null;
       try {
         return onUpdate(params);

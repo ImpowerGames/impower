@@ -449,7 +449,7 @@ export function attributeStructuralSample(events, versionBefore, target, directi
 
 const pressedAt = (click) => click.ts ?? click.t;
 const reachedLine = (events, from, target) => events.find((e) => e.kind === "state" && e.t >= from && e.position?.uri === target.uri && e.position?.line === target.line);
-const paintPhase = (name) => phaseName(name).replace(/^beat wait .*/, "beat wait");
+const paintPhase = (name) => phaseName(name).replace(/^batch wait .*/, "batch wait");
 const beatLine = (label) => Number(/:(\d+) #\d+$/.exec(label)?.[1]);
 
 function timePaint(events, from, received, shown) {
