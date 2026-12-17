@@ -2611,7 +2611,7 @@ export default class UIManager extends Manager {
       (op): op is RequestMessage<string, WriteImageParams> =>
         WriteImageMessage.type.isRequest(op as RequestMessage) && (op as RequestMessage<string, WriteImageParams>).params.instructions.some(drawsPicture),
     );
-    if (!morphs || !overlay?.parentElement || (later.length === 0 && choices.length === 0)) {
+    if (!morphs || !overlay?.parentElement || (later.length === 0 && choices.length === 0 && settling.length === 0)) {
       return undefined;
     }
     const targets = new Map<WriteImageInstruction, string>(
@@ -2645,12 +2645,23 @@ export default class UIManager extends Manager {
       const mounted = rehearsal.rehearsed.mounts
         .filter((mount) => mount.instruction && targets.has(mount.instruction) && mount.span.isConnected && !rehearsal.rehearsed.releases(mount.span))
         .map((mount) => ({ mount, zoom: pictureZoomReach(mount.span), moves: scheduledTravelPreviews(mount.span) }));
+      const shown =
+        settling.length > 0
+          ? morphs.layersIn(overlay).flatMap((layer) => {
+              const twin = rehearsal.replica.of(layer.span);
+              const args = mountArgs.get(layer);
+              return twin?.isConnected && args && !rehearsal.rehearsed.releases(twin)
+                ? [{ layer, twin, args, zoom: pictureZoomReach(twin), moves: scheduledTravelPreviews(twin) }]
+                : [];
+            })
+          : [];
       rehearsal.settle();
-      for (const { mount } of mounted) {
-        rehearsal.reveal(mount.span);
+      for (const span of [...mounted.map(({ mount }) => mount.span), ...shown.map(({ twin }) => twin)]) {
+        rehearsal.reveal(span);
       }
       replica.align();
-      if (mounted.length === 0 || !frame.settled()) {
+      const resized = shown.filter(({ layer, twin }) => twin.offsetWidth !== layer.span.offsetWidth || twin.offsetHeight !== layer.span.offsetHeight);
+      if ((mounted.length === 0 && resized.length === 0) || !frame.settled()) {
         return undefined;
       }
       const notes = new Set<string>();
@@ -2659,11 +2670,22 @@ export default class UIManager extends Manager {
         const layer = mountHeld(morphs, mount, { zoom, scale: rehearsal.scaleOf(mount.span) }, moves, { base: `later:${mount.base}`, notes, quiet: true });
         pictures.set(layer, pictureKey(targets.get(mount.instruction!)!, mount.instruction!.content!));
       }
+      const redrawn = resized.map(({ twin, args, zoom, moves }) => {
+        const [, content, background, kind, base, , drawn, , ahead] = args;
+        removeMorphHosts(twin);
+        const layer = mountPicture(morphs, twin, content, background, kind, `later:${base}`, new MorphGroup(), drawn, true, {
+          reach: { zoom: Math.max(zoom, ahead?.reach?.zoom ?? 1), scale: Math.max(rehearsal.scaleOf(twin), ahead?.reach?.scale ?? 1) },
+          notes,
+          quiet: true,
+        });
+        layer.prepareHeld(moves);
+        return layer;
+      });
       const kept = replica;
       replica = undefined;
       let released = false;
       return {
-        layers: [...pictures.keys()],
+        layers: [...pictures.keys(), ...redrawn],
         pictures,
         srcs: [...new Set([...targets.keys()].flatMap((instruction) => (instruction.content?.srcs ?? []).filter((src): src is string => typeof src === "string" && !!src)))],
         notes,
@@ -2671,8 +2693,8 @@ export default class UIManager extends Manager {
         release: () => {
           if (!released) {
             released = true;
-            for (const { mount } of mounted) {
-              this.discardPrepared(mount.span);
+            for (const span of [...mounted.map(({ mount }) => mount.span), ...resized.map(({ twin }) => twin)]) {
+              this.discardPrepared(span);
             }
             kept.dispose();
             sheets?.settleSheets();
