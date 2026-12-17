@@ -95,6 +95,7 @@ export interface Reference {
   asset?: { types: string[]; name: string; typed?: boolean };
   otherKind?: { word: string; kind: string; refusal?: Exclude<UsingRefusal, "sound">; beside?: string };
   root?: number;
+  look?: string;
 }
 
 export const DEFINE_ASSET_TYPES = ["image", "layered_image", "filtered_image"];
@@ -286,7 +287,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
           continue;
         }
         if (filtered) shown(name, ["filtered_image", "layered_image", "image", "graphic"], "image", filtered);
-        shown(baseWord, ["filtered_image", "layered_image", "image", "graphic", "video"], "image");
+        shown(baseWord, ["filtered_image", "layered_image", "image", "graphic", "video"], "image", baseWord.text, filtered ? { look: filtered } : {});
       }
     }
     const refusal = usingRefusalOf(directive);
@@ -737,22 +738,24 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
       if (value && value.text && value.text !== "none" && !value.text.includes("(") && !isHexColor(value.text.trim())) {
         const { base } = pictureNameParts(value.text);
         const colorKeyword = isColorKeyword(value.text.trim());
-        const shown = (from: number, to: number, types: string[], name: string) =>
+        const shown = (from: number, to: number, types: string[], name: string, look?: string) =>
           annotations.push(
             SparkdownAnnotation.mark<Reference>({
               selectors: [{ types, name, displayType: "image" }],
               symbolIds: types.map((type) => `${type}.${name}`),
               kind: "read",
               linkable: true,
+              ...(look ? { look } : {}),
               ...(colorKeyword ? { colorKeyword } : {}),
             }).range(from, to),
           );
-        if (declaresFiltered && value.text.includes(":")) {
-          shown(value.from, value.to, ["filtered_image", "layered_image", "image"], value.text);
+        const look = declaresFiltered && value.text.includes(":") ? value.text : undefined;
+        if (look) {
+          shown(value.from, value.to, ["filtered_image", "layered_image", "image"], look);
         }
         const raw = this.read(value.from, value.to);
         const baseFrom = value.from + (raw.length - raw.trimStart().length);
-        shown(baseFrom, baseFrom + raw.trimStart().split(":")[0]!.trimEnd().length, ["filtered_image", "layered_image", "image"], base);
+        shown(baseFrom, baseFrom + raw.trimStart().split(":")[0]!.trimEnd().length, ["filtered_image", "layered_image", "image"], base, look);
       }
     }
     if (
