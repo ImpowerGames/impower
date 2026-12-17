@@ -954,7 +954,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     }
     if (nodeRef.name === "LuauDefineParentName") {
       const parent = this.read(nodeRef.from, nodeRef.to).trim();
-      if (this.inStructural || this.oopKind) {
+      if (this.inStructural) {
         annotations.push(
           SparkdownAnnotation.mark<Reference>({
             symbolIds: [`${this.defineType}.${parent}`],
@@ -964,7 +964,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
         );
         return annotations;
       }
-      this.defineType = parent;
+      if (!this.oopKind) this.defineType = parent;
       annotations.push(
         SparkdownAnnotation.mark<Reference>({
           declaration: "define_type_name",

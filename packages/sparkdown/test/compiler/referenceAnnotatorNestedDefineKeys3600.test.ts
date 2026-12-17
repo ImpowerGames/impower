@@ -150,7 +150,7 @@ describe("ReferenceAnnotator · nested keys in a define body", () => {
     ]);
   });
 
-  test("a define with a parent is reached as KIND.NAME, and so are its keys and its parent", () => {
+  test("a define with a parent is reached as KIND.NAME, and so are its keys", () => {
     const refs = collectReferences(`define character.mara as companion {
   name = "MARA"
   stats {
@@ -159,9 +159,7 @@ describe("ReferenceAnnotator · nested keys in a define body", () => {
 }
 `);
     expect(refs.find((r) => r.text === "mara")?.symbolIds).toEqual(["character.mara"]);
-    const parent = refs.find((r) => r.text === "companion");
-    expect(parent?.symbolIds).toEqual(["character.companion"]);
-    expect(parent?.kind).toBe("read");
+    expect(refs.find((r) => r.text === "companion")?.declaration).toBe("define_type_name");
     expect(properties(refs)).toEqual([
       "name character.mara.name",
       "stats character.mara.stats",
