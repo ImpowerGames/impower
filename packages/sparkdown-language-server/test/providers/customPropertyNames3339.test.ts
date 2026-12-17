@@ -151,6 +151,11 @@ describe("custom property and theme names hover (I-3339)", () => {
     const value = await hoverAt(text, "__theme-color-sky40", 12);
     expect(value).toContain("`sky40`");
     expect(value).toContain("rgb(3,105,161)");
+
+    const underscoredText = `define color.my_brand {\n  value = "#123456"\n}\ndefine style.panel {\n  border_color = "var(__theme-color-my-brand)"\n}\n`;
+    const underscoredValue = await hoverAt(underscoredText, "__theme-color-my-brand", 12);
+    expect(underscoredValue).toContain("`my_brand`");
+    expect(underscoredValue).toContain("#123456");
   });
 
   it("gives no custom-property hover for a key outside a style", async () => {

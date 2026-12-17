@@ -73,7 +73,7 @@ const resolveRole = (css: string, style: string, property: string, scheme: strin
   return variant ?? declaration(body, property);
 };
 
-const paletteVariable = (value: string | undefined) => /--theme-color-[a-z]+-\d+/.exec(value ?? "")?.[0];
+const paletteVariable = (value: string | undefined) => /--theme-color-[a-z]+\d+/.exec(value ?? "")?.[0];
 
 afterEach(() => {
   vi.unstubAllGlobals();

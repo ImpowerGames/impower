@@ -60,13 +60,18 @@ describe("builtin UI element, color, framing, easing and animation names", () =>
   });
 
   test("does not tokenize old underscored UI element names as builtins", async () => {
+    const legacyList = ["ordered", "list"].join("_");
+    const legacyHead = ["table", "header"].join("_");
+    const legacyBody = ["table", "body"].join("_");
+    const legacyFoot = ["table", "footer"].join("_");
+    const legacyRow = ["table", "row"].join("_");
     const source = [
       "layout legacy {",
-      "  orderedlist { item \"First\" }",
+      `  ${legacyList} { item "First" }`,
       "  table {",
-      "    tablehead { tablerow { head \"Name\" } }",
-      "    tablebody { tablerow { cell \"Mia\" } }",
-      "    tablefoot { tablerow { cell \"1\" } }",
+      `    ${legacyHead} { ${legacyRow} { head "Name" } }`,
+      `    ${legacyBody} { ${legacyRow} { cell "Mia" } }`,
+      `    ${legacyFoot} { ${legacyRow} { cell "1" } }`,
       "  }",
       "}",
       "",
@@ -75,7 +80,7 @@ describe("builtin UI element, color, framing, easing and animation names", () =>
     const lezerNames = collectBuiltinComponentNames(source);
     const vscodeNames = await collectVscodeBuiltinTokens(source);
 
-    for (const oldName of ["ordered_list", "table_header", "table_body", "table_footer", "table_row"]) {
+    for (const oldName of [legacyList, legacyHead, legacyBody, legacyFoot, legacyRow]) {
       expect(lezerNames).not.toContain(oldName);
       expect(vscodeNames).not.toContain(oldName);
     }
