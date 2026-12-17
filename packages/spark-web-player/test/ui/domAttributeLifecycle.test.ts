@@ -73,12 +73,25 @@ describe("an authored #id does not destroy its own element", () => {
     expect(h.overlay.querySelector("#name_field")?.tagName).toBe("INPUT");
   });
 
-  test("removing an authored #id reverts to the structural id, not to none", async () => {
+  test("unauthored elements omit the DOM id attribute", async () => {
+    const h = await render(`layout main {
+  input
+}
+`);
+    const input = h.overlay.querySelector("input") as HTMLInputElement;
+    expect(input).toBeTruthy();
+    expect(input.hasAttribute("id")).toBe(false);
+    expect(input.id).toBe("");
+    expect((input as any).__sdId).toBeTruthy();
+  });
+
+  test("removing an authored #id removes the DOM id attribute", async () => {
     const h = await render(`layout main {
   input #id="name_field"
 }
 `);
     const before = h.overlay.querySelector("input") as HTMLInputElement;
+    const sdId = (before as any).__sdId;
 
     await h.rerender(`layout main {
   input
@@ -86,8 +99,9 @@ describe("an authored #id does not destroy its own element", () => {
 `);
     const after = h.overlay.querySelector("input") as HTMLInputElement;
     expect(after).toBe(before);
-    expect(after.id).not.toBe("");
-    expect(after.id).not.toBe("name_field");
+    expect(after.hasAttribute("id")).toBe(false);
+    expect(after.id).toBe("");
+    expect((after as any).__sdId).toBe(sdId);
   });
 });
 

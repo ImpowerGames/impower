@@ -502,7 +502,7 @@ define morph.child as base {
       morph: { grand: { $type: "morph", $name: "grand", rest: { mouth: { $type: "mouth", $name: "closed" } } } },
       grand: { base: { $type: "grand", $name: "base", rest: { mouth: { state: "teeth" } } } },
     };
-    const text = "morph child as base {\n  blend = cut\n  keyframes {\n    from { mouth { state = closed } }\n    to { mouth { state = open } }\n  }\n}\n";
+    const text = "define morph.child as base {\n  blend = cut\n  keyframes {\n    from { mouth { state = closed } }\n    to { mouth { state = open } }\n  }\n}\n";
     expect(parseMorphRecipe(compile(text, undefined, undefined, builtins).morphs!.recipes["child"]!)?.rest).toEqual({ mouth: "teeth" });
     expect(diagnosticsOf(text, undefined, undefined, builtins).filter((d) => d.severity === 1).map((d) => d.message)).toEqual([]);
   });

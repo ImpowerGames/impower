@@ -739,13 +739,6 @@ function applyAttribute(element: Element, k: string, v: string | null): void {
     }
     return;
   }
-  if (k === "id" && v == null) {
-    const structural = (element as any).__sdId;
-    if (structural) {
-      element.setAttribute("id", structural);
-      return;
-    }
-  }
   if (v == null) {
     element.removeAttribute(k);
   } else {
@@ -3997,10 +3990,6 @@ export default class UIManager extends Manager {
       }
       if (id) {
         (el as any).__sdId = id;
-        const domId = params.attributes?.["id"] ?? id;
-        if (el.id !== domId) {
-          el.id = domId;
-        }
         this._elements.set(id, el);
         this._staleIds.delete(id);
       }
