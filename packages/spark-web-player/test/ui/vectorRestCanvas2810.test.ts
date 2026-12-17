@@ -102,21 +102,21 @@ const raster = (src: string, width: number, height: number): SvgLayerRaster => (
 
 let cleanup: (() => void) | undefined;
 
-const clearBeatEntries = () => {
+const clearBatchEntries = () => {
   for (const entry of [...performance.getEntriesByType("mark"), ...performance.getEntriesByType("measure")]) {
-    if (entry.name.startsWith("beat ")) {
+    if (entry.name.startsWith("batch ")) {
       performance.clearMarks(entry.name);
       performance.clearMeasures(entry.name);
     }
   }
 };
 
-beforeEach(clearBeatEntries);
+beforeEach(clearBatchEntries);
 
 afterEach(() => {
   cleanup?.();
   cleanup = undefined;
-  clearBeatEntries();
+  clearBatchEntries();
 });
 
 async function until(check: () => boolean, what: string) {
