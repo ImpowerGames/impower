@@ -398,3 +398,100 @@ describe("a line whose pictures wait for its motion tells the player about them 
     ]);
   });
 });
+
+const BOX_ART = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+<g data-name="rim.dialogue default"><path data-name="rim" d="M0,0 L100,0 L100,100 L0,100Z" fill="#000"/></g>
+<g data-name="rim.action"><path data-name="rim" d="M10,10 L90,10 L90,90 L10,90Z" fill="#000"/></g>
+</svg>`;
+
+const BOX_ASSETS = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX_ART }];
+
+const BOX_SWAP = `define hero as character with
+  name = "HERO"
+end
+
+screen textbox {
+  frame {
+    box { image }
+    slot
+  }
+}
+
+layout dialogue in textbox {
+  character_name #clear { text }
+  dialogue #clear { text }
+}
+
+layout action in textbox {
+  action #clear { text }
+}
+
+style frame {
+  transition-property = layout
+  transition-duration = 0.2s
+}
+
+style box {
+  image = ui_box
+  @showing(action) {
+    image = ui_box:rim.action
+  }
+}
+
+style dialogue {
+  opacity = 1
+  @initial { opacity = 0 }
+  @hide { opacity = 0 }
+}
+
+style action {
+  opacity = 1
+  @initial { opacity = 0 }
+  @hide { opacity = 0 }
+  @speaker(hero) { opacity = 1 }
+}
+
+scene start
+  The doors shut.
+  HERO: Come on.
+end
+`;
+
+describe("a line whose layout change gives a styled box another picture names that picture in its first beat (#3546)", () => {
+  async function swap() {
+    const h = createHarness(BOX_SWAP, 0, { reactive: true, autoOpenAll: false, holdPresence: true, beforeConnect: playing, assets: BOX_ASSETS as never });
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    const clock = { now: 0 };
+    h.game.context.system.now = () => clock.now;
+    h.game.module.ui.setMotion(true);
+    h.jumpToFlow("start");
+    const action = new Coordinator(h.game, h.nextBeat()! as any);
+    await tick(action);
+    for (let i = 0; i < 3; i += 1) {
+      clock.now += 300;
+      h.releasePresence();
+      await flushMicrotasks(40);
+      await tick(action, 1);
+    }
+    h.reset();
+    const dialogue = new Coordinator(h.game, h.nextBeat()! as any);
+    await tick(dialogue);
+    return { h };
+  }
+
+  test("the first beat of the line into the dialogue box carries the box's dialogue picture among its settled pictures, and settles to a stage that no longer shows the action layout", async () => {
+    const { h } = await swap();
+    const [opening] = beats(h);
+    const pictures = (opening.params.settledPictures ?? []) as any[];
+    expect(pictures.map((m: any) => [m.method, m.params.target, m.params.instructions.find((i: any) => i.control === "show")?.content?.imageNames])).toContainEqual([
+      "ui/write-image",
+      "box",
+      "ui_box",
+    ]);
+    const settles = wire(opening.params.settledBy ?? []);
+    const showing = settles.find((m: any) => m.method === "ui/showing");
+    expect(showing?.params).toMatchObject({ reset: true });
+    expect(showing?.params.changes).toEqual({});
+  });
+});

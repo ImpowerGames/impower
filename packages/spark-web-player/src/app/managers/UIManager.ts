@@ -2606,25 +2606,38 @@ export default class UIManager extends Manager {
       (op): op is RequestMessage<string, WriteImageParams> =>
         WriteImageMessage.type.isRequest(op as RequestMessage) && (op as RequestMessage<string, WriteImageParams>).params.instructions.some(drawsPicture),
     );
-    if (!morphs || !overlay?.parentElement || later.length === 0) {
+    const settling = params.settledBy ?? [];
+    const choices = (params.settledPictures ?? []).filter(
+      (op): op is RequestMessage<string, WriteImageParams> =>
+        WriteImageMessage.type.isRequest(op as RequestMessage) && (op as RequestMessage<string, WriteImageParams>).params.instructions.some(drawsPicture),
+    );
+    if (!morphs || !overlay?.parentElement || (later.length === 0 && choices.length === 0)) {
       return undefined;
     }
     const targets = new Map<WriteImageInstruction, string>(
       later.flatMap((op) => op.params.instructions.filter(drawsPicture).map((instruction): [WriteImageInstruction, string] => [instruction, op.params.target])),
     );
-    const instructions = [...targets.keys()];
-    const letGo = morphs.request(instructions.map((instruction) => instruction.content!));
+    const letGo = [morphs.request([...targets.keys()].map((instruction) => instruction.content!))];
     let replica: Replica | undefined;
     try {
       const frame = MeasureFrame.for(overlay);
-      const all = [...ops, ...later];
+      const all = [...ops, ...settling, ...later];
       const decisions = this.planBeat(all);
       for (const [op, decision] of plan) {
         if (decision === "skip") {
           decisions.set(op, "skip");
         }
       }
-      const rehearsal = this.rehearse(frame, params, all, decisions);
+      const rehearsal = this.rehearse(frame, params, all, decisions, (rehearsed) => {
+        const styled = this.settledStylePictures(rehearsed, choices);
+        for (const op of styled) {
+          for (const instruction of op.params.instructions) {
+            targets.set(instruction, op.params.target);
+          }
+        }
+        letGo.push(morphs.request(styled.flatMap((op) => op.params.instructions.map((instruction) => instruction.content!))));
+        return styled;
+      });
       if (!rehearsal) {
         return undefined;
       }
@@ -2652,7 +2665,7 @@ export default class UIManager extends Manager {
       return {
         layers: [...pictures.keys()],
         pictures,
-        srcs: [...new Set(instructions.flatMap((instruction) => (instruction.content?.srcs ?? []).filter((src): src is string => typeof src === "string" && !!src)))],
+        srcs: [...new Set([...targets.keys()].flatMap((instruction) => (instruction.content?.srcs ?? []).filter((src): src is string => typeof src === "string" && !!src)))],
         notes,
         late: new Set(),
         release: () => {
@@ -2669,8 +2682,31 @@ export default class UIManager extends Manager {
     } finally {
       replica?.dispose();
       sheets?.settleSheets();
-      letGo();
+      for (const release of letGo) {
+        release();
+      }
     }
+  }
+
+  protected settledStylePictures(
+    rehearsal: BeatRehearsal,
+    choices: readonly RequestMessage<string, WriteImageParams>[],
+  ): RequestMessage<string, WriteImageParams>[] {
+    const chosen = new Map<string, string>();
+    return choices.filter((choice) => {
+      const id = choice.params.elements?.[0];
+      const twin = id !== undefined ? rehearsal._elements.get(id) : undefined;
+      if (!twin?.isConnected) {
+        return false;
+      }
+      let picture = chosen.get(id!);
+      if (picture === undefined) {
+        const view = twin.ownerDocument.defaultView;
+        picture = view ? readCssPictureName(view.getComputedStyle(twin).getPropertyValue("--image")) : "";
+        chosen.set(id!, picture);
+      }
+      return !!picture && choice.params.instructions.some((instruction) => instruction.content?.imageNames === picture);
+    });
   }
 
   protected noteLate(later: LaterDrawing | undefined): void {
@@ -2949,7 +2985,13 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected rehearse(frame: MeasureFrame, params: BeatParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): BeatRehearsal | undefined {
+  protected rehearse(
+    frame: MeasureFrame,
+    params: BeatParams,
+    ops: IMessage[],
+    plan: Map<IMessage, WriteDecision>,
+    then?: (rehearsal: BeatRehearsal) => IMessage[],
+  ): BeatRehearsal | undefined {
     const overlay = this.app.overlay;
     if (!overlay?.parentElement) {
       return undefined;
@@ -3007,6 +3049,10 @@ export default class UIManager extends Manager {
     } as unknown as DrawAhead;
     try {
       rehearsal.applyBeat(params, ops, plan);
+      const more = then?.(rehearsal) ?? [];
+      if (more.length > 0) {
+        rehearsal.applyBeat(params, more, this.planBeat(more));
+      }
       inert(replica.root);
       replica.settleSheets();
     } catch (error) {
