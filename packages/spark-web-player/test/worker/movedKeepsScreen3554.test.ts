@@ -767,7 +767,7 @@ async function walk(
   text: string,
   beats: readonly string[],
   refuse: boolean,
-  prepare?: (game: any) => void,
+  prepare?: (game: any, h: Harness) => void | Promise<void>,
 ): Promise<Shown[]> {
   const h = await createPlayerHarness({
     files: [{ uri: MAIN_URI, text }],
@@ -781,7 +781,7 @@ async function walk(
   if (refuse) {
     game.beatOnlyRefusal = () => "refused";
   }
-  prepare?.(game);
+  await prepare?.(game, h);
   const out: Shown[] = [];
   for (const beat of beats.slice(1)) {
     await h.select(lineIn(text, beat));
@@ -803,7 +803,7 @@ async function walk(
 async function walksAlike(
   text: string,
   beats: readonly string[],
-  prepare?: (game: any) => void,
+  prepare?: (game: any, h: Harness) => void | Promise<void>,
 ): Promise<Shown[]> {
   const own = await walk(text, beats, false, prepare);
   const full = await walk(text, beats, true, prepare);
@@ -1018,7 +1018,80 @@ const markTense = (game: any) => {
   };
 };
 
+const OWN_CHOICE = `store open = true
+
+layout main {
+  choices {
+    choice.0 {
+      text "Default option"
+    }
+    choice.1 {
+      text
+    }
+  }
+  textbox {
+    action #clear {
+      text
+    }
+  }
+}
+
+scene start
+  Action zero.
+  Action before.
+  if open then
+    choose
+      * Go left
+        Went left.
+      * Go right
+        Went right.
+    end
+  end
+  The end.
+end
+`;
+
+const OWN_CLEARED = `layout main {
+  textbox {
+    action #clear {
+      text
+    }
+    title #clear {
+      text "Meanwhile"
+    }
+  }
+}
+
+scene start
+  Action zero.
+  Action one.
+  ^: Later.
+end
+`;
+
+const editing = (text: string, from: string, to: string) => async (_game: any, h: Harness) => {
+  const offset = text.indexOf(from);
+  expect(offset, from).toBeGreaterThanOrEqual(0);
+  const before = text.slice(0, offset).split("\n");
+  const start = { line: before.length - 1, character: before.at(-1)!.length };
+  await h.edit([{ range: { start, end: { line: start.line, character: start.character + from.length } }, text: to }]);
+  await h.compile();
+  await settle(40);
+};
+
 describe("a click that compares the content records (I-3632)", () => {
+  it("builds the screen again on a click after an edit emptied an element marked #clear whose layout gives it words", async () => {
+    const beats = ["^: Later.", "Action one."];
+    const shown = await walksAlike(OWN_CLEARED, beats, editing(OWN_CLEARED, "^: Later.", "Action two."));
+    expect(pathsOf(shown)).toEqual(["checkpoint"]);
+  }, 240_000);
+
+  it("builds the screen again on a click after an edit took off a menu whose choice has words of its own", async () => {
+    const beats = ["if open then", "Action before."];
+    const shown = await walk(OWN_CHOICE, beats, false, editing(OWN_CHOICE, "if open then", "if not open then"));
+    expect(pathsOf(shown)).not.toEqual(["beat"]);
+  }, 240_000);
+
   it("builds the screen again after an element update that no record covers", async () => {
     const shown = await walksAlike(TENSE, ["Action zero.", "Action one.", "Action two."], markTense);
     expect(JSON.stringify(shown[0]!.frame)).toContain("tense");

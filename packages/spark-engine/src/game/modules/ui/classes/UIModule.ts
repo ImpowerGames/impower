@@ -1243,6 +1243,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _showingContent = new WeakSet<Element>();
 
+  protected _overwrittenText = new WeakSet<Element>();
+
   protected _lineWatched: ReadonlySet<string> = new Set();
 
   protected _lineSent?: string;
@@ -1826,6 +1828,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       image: Object.keys(shown.image ?? {}),
     });
     const ownHeld = { text: ownOf(held.text, "text"), image: ownOf(held.image, "image") };
+    if (this._ownPaths.text.size > 0) {
+      const lost = (el: Element): boolean =>
+        (this._overwrittenText.has(el) &&
+          !ownHeld.text.has(el) &&
+          this._ownPaths.text.has(this.elementPath(el) ?? "")) ||
+        el.children.some(lost);
+      if (lost(this.getOrCreateRootLayoutElement())) {
+        return false;
+      }
+    }
     const changed = this.changedContent(shown);
     const checked = {
       text: new Set([...changed.text, ...ownHeld.text]),
@@ -5196,9 +5208,26 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   hide(target: string): void {
     for (const targetEl of this.findElements(target)) {
       this.noteHidden(targetEl, true);
-      this.updateElementUncounted(targetEl, {
+      this.updateElement(targetEl, {
         style: { display: "none" },
       });
+    }
+  }
+
+  clearChoices(reason: TextClearReason, targets: string[]): void {
+    void this.text.change(reason, targets);
+    void this.image.clearAll(targets);
+    for (const target of targets) {
+      for (const targetEl of this.findElements(target)) {
+        const path = this.elementPath(targetEl) ?? "";
+        const hidden = { style: { display: "none" } };
+        this.noteHidden(targetEl, true);
+        if (this._ownPaths.text.has(path) || this._ownPaths.image.has(path)) {
+          this.updateElement(targetEl, hidden);
+        } else {
+          this.updateElementUncounted(targetEl, hidden);
+        }
+      }
     }
   }
 
@@ -10736,6 +10765,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         if (!sequence && $.knownEmpty("text", targetEls)) {
           return;
+        }
+        if (sequence) {
+          for (const el of targetEls) {
+            $._overwrittenText.add(el);
+          }
         }
         const moving = !instant && $.moving();
         const arriving: Element[] = [];
