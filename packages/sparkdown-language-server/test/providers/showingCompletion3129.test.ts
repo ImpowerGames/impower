@@ -27,7 +27,7 @@ describe("@showing is offered beside @show (#3129)", () => {
     const { items, labels } = complete("define style.box {\n  (@sho@1\n}\n");
     expect(labels).toEqual(expect.arrayContaining(["@show", "@showing(…)"]));
     const showing = items.find((item) => item.label === "@showing(…)");
-    expect((showing?.textEdit as { newText: string }).newText).toBe("@showing($0)");
+    expect((showing?.textEdit as { newText: string }).newText).toBe("@showing($0)) {  }");
     expect((showing?.documentation as { value: string }).value).toContain(
       "`@showing(name)` applies while a layout or an element named `name` is on screen",
     );
