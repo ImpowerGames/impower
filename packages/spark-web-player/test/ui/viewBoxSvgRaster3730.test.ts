@@ -249,11 +249,34 @@ describe("viewBox-only SVGs rasterize at their viewBox bounds instead of browser
     await until(() => Boolean(portraitLayer()?.drawn), "portrait morph to prepare poses");
 
     const layer = portraitLayer();
-    layer.sizing.style = 2;
     const verdict = readSvgLayer(PORTRAIT_SVG, new DOMParser(), { natural: { width: 150, height: 150 } });
     if ("reason" in verdict) throw new Error("expected portrait SVG source");
+    const smallVerdict = readSvgLayer(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 12h14"/></svg>`, new DOMParser(), {
+      natural: { width: 150, height: 150 },
+    });
+    if ("reason" in smallVerdict) throw new Error("expected small SVG source");
+
+    expect(layer.vectorRasterSize({ width: 150, height: 150, vector: smallVerdict.source })).toEqual({ width: 1080, height: 1080 });
+
     const files = { width: 150, height: 150, bitmaps: new Map([[0, { width: 150, height: 150, vector: verdict.source }]]) };
-    const backing = layer.canvasBacking({ files }, 500, 500, 1);
-    expect(backing).toEqual({ w: 1000, h: 1000 });
+    const outline = layer.readyOutline(
+      { files: [{ src: "inmemory:///portrait.svg" }], vector: true },
+      files,
+      [{ bitmap: { width: 150, height: 150, vector: verdict.source }, raster: { image: {}, width: 1080, height: 1080 } }],
+    );
+    expect({ width: outline.width, height: outline.height }).toEqual({ width: 1080, height: 1080 });
+
+    const still = { picture: { vector: true }, files };
+    const plans = [{ tiles: [{ width: 500, height: 500 }] }];
+
+    layer.sizing.style = 2;
+    layer.sizing.zoom = 1;
+    expect(layer.canvasBacking({ files }, 500, 500, 1)).toEqual({ w: 1000, h: 1000 });
+    expect(layer.stillBacking(still, plans, { width: 500, height: 500 }, 1)).toEqual({ w: 1000, h: 1000 });
+
+    layer.sizing.style = 1;
+    layer.sizing.zoom = 2;
+    expect(layer.canvasBacking({ files }, 500, 500, 1)).toEqual({ w: 1000, h: 1000 });
+    expect(layer.stillBacking(still, plans, { width: 500, height: 500 }, 1)).toEqual({ w: 1000, h: 1000 });
   });
 });
