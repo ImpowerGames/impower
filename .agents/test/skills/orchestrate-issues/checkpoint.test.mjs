@@ -294,7 +294,7 @@ try {
   const cplanFile = write("cplan.json", cplan);
   mutate(rec500d, "local_dst", (r) => run.claim(r, { plan: cplanFile, ticket: 503, worktree: path.join(tmp, "dst-wt-503"), branch: "feat/503-gamma", artifactParent: dstPrivate, operation: "continue", evidence: "released after the maintainer's observation on src-host", host: DST }));
   const brief503 = run.brief(run.readRecord(rec500d), cplanFile, 503, [], defaults);
-  assert.match(brief503, /PR #603, which has started 1 review rounds; the count continues from there and never resets/);
+  assert.match(brief503, /branch feat\/503-gamma and its PR #603\./);
   assert.ok(!brief503.includes("local_w503"), "the new writer is never given the old writer's session as its own");
 
   const reconciled = (pr) => { const r = structuredClone(run.readRecord(rec500d)); return cp.reconcileOperations(r, { snapshot: { observedAt: "now", tickets: [{ number: 504, prs: [pr] }] } })[0]; };

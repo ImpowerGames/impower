@@ -36,7 +36,7 @@ A snapshot is shaped like a stash: its parents are the worktree's head and a com
 3. Recreate the periodic check-in with the `schedule` command the record carries, as [starting a run](start.md) describes: the job was session-scoped and ended with the previous coordinator. The takeover keeps the parent issue's session title; rename your session to the title. The id, mode and `--slug` are checked as `init` checks them; a checkpoint that carries a title keeps it, and the slug gives the title to one that carries none.
 4. Snapshot GitHub and plan as usual, and read the writer reports as [writer reports](writer-reports.md) describes.
 
-A review continuation belongs to the writer session that submitted it. Never claim it from another session or present another session as its originator. Once that writer is observed to have ended on its host, its job is cancelled and released there as the review supervisor describes, and a new writer continues the PR: the round count continues from the PR's posted rounds, and the review journals' planned and completed reviewers and their latest launched attempt, carried in the inventory, show which reviewers a round still owes. A change of model, account, session or machine never resets rounds or makes an earlier acceptance apply to a new head.
+A review continuation belongs to the writer session that submitted it. Never claim it from another session or present another session as its originator. Once that writer is observed to have ended on its host, its job is cancelled and released there as the review supervisor describes, and a new writer continues the PR. Review rounds and acceptance of unreviewed corrections are the coordinator's decision; an earlier acceptance applies only to the head it names.
 
 ## Limits
 
