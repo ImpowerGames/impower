@@ -439,10 +439,15 @@ const event = (tool_name, tool_input) => ({ session_id: "policy-test", tool_name
     assert.equal(kind("--[[ workaround(chromium): layout quirk ]]", "src/a.sd"), "workaround");
     assert.equal(kind("-- SPDX-License-Identifier: MPL-2.0", "src/a.sd"), "licence");
     assert.equal(kind("--[[ Copyright (c) 2024 Example Holder ]]", "src/a.sd"), "licence");
-    for (const directive of ["--!strict", "--!nonstrict", "--!nocheck", "--!native", "--!optimize 2", "--!nolint", "--!nolint LocalUnused"]) {
-      assert.equal(kind(directive, "src/a.sd"), "directive", `${directive} is a Luau hot-comment directive`);
+    for (const directive of ["--!strict", "--!strict   ", "--!nonstrict\t", "--!nocheck", "--!native", "--!optimize 2  ", "--!nolint  ", "--!nolint LocalUnused"]) {
+      assert.equal(kind(directive, "src/a.sd"), "directive", `${JSON.stringify(directive)} is a Luau hot-comment directive`);
     }
     assert.equal(kind("--!unknown", "src/a.sd"), "refused");
+    assert.deepEqual(
+      scanComments("function f(a)\n  local x = if a then 1 else 2\n  a:end()\n  if a then\n    return if b then 3 else 4\n  end\n  return x\nend\n-- top-level dialogue\n// top-level comment\n", "src/a.sd").map((c) => c.text),
+      ["// top-level comment"],
+      "Luau if-expressions and :end() method calls inside function ... end do not prevent exiting back to story mode",
+    );
     for (const exemptSd of [
       "corpus/story.sd",
       "docs/guide.sd",

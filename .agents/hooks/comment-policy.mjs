@@ -760,7 +760,7 @@ function scanSd(text) {
         }
         if (SD_LUAU_BLOCK_KEYWORD.test(slice)) {
           const m = SD_LUAU_BLOCK_KEYWORD.exec(slice);
-          frames.push({ mode: "luauBlock", depth: 1 });
+          frames.push({ mode: "luauBlock", depth: 1, expectExpr: false });
           i = j + m[0].length;
           continue;
         }
@@ -809,32 +809,62 @@ function scanSd(text) {
       i = end;
     } else if (c === '"' || c === "'") {
       i = skipQuoted(text, i, c);
+      if (frame.mode === "luauBlock") frame.expectExpr = false;
     } else if (c === "`") {
+      if (frame.mode === "luauBlock") frame.expectExpr = false;
       frames.push({ mode: "luauInterp" });
       i++;
     } else if (c === "[") {
       const lb = longBracketLevel(text, i);
-      i = lb ? skipLongBracket(text, lb.contentStart, lb.level) : i + 1;
+      if (lb) {
+        i = skipLongBracket(text, lb.contentStart, lb.level);
+        if (frame.mode === "luauBlock") frame.expectExpr = false;
+      } else {
+        if (frame.mode === "luauBlock") frame.expectExpr = true;
+        i++;
+      }
     } else if (c === "{") {
+      if (frame.mode === "luauBlock") frame.expectExpr = false;
       frames.push({ mode: "luauBrace" });
       i++;
     } else if (c === "}") {
       if (frame.mode === "luauBrace") frames.pop();
       i++;
     } else if (c === "(") {
+      if (frame.mode === "luauBlock") frame.expectExpr = false;
       frames.push({ mode: "luauParen" });
       i++;
     } else if (c === ")") {
       if (frame.mode === "luauParen") frames.pop();
       i++;
-    } else if (frame.mode === "luauBlock" && /[A-Za-z_]/.test(c) && (i === 0 || !/[A-Za-z0-9_.]/.test(text[i - 1]))) {
+    } else if (frame.mode === "luauBlock" && /[A-Za-z_]/.test(c)) {
       const { word, end } = wordAt(i);
-      if (word === "function" || word === "if" || word === "do" || word === "repeat") frame.depth++;
-      else if (word === "end" || word === "until") {
+      const standalone = i === 0 || !/[A-Za-z0-9_.:]/.test(text[i - 1]);
+      if (standalone && (word === "function" || word === "do" || word === "repeat")) {
+        frame.depth++;
+        frame.expectExpr = false;
+      } else if (standalone && word === "if") {
+        if (!frame.expectExpr) frame.depth++;
+        frame.expectExpr = true;
+      } else if (standalone && (word === "end" || word === "until")) {
         frame.depth--;
+        frame.expectExpr = false;
         if (frame.depth <= 0) frames.pop();
+      } else if (standalone && (word === "return" || word === "and" || word === "or" || word === "not" || word === "elseif")) {
+        frame.expectExpr = true;
+      } else {
+        frame.expectExpr = false;
       }
       i = end;
+    } else if (frame.mode === "luauBlock") {
+      if (c === "." && n === ".") {
+        frame.expectExpr = true;
+        i += 2;
+      } else {
+        if (/[=,+*/%^<>~#:?-]/.test(c)) frame.expectExpr = true;
+        else if (/[0-9;\]]/.test(c)) frame.expectExpr = false;
+        i++;
+      }
     } else {
       i++;
     }
