@@ -220,4 +220,33 @@ ${SCENE}`;
     expect(hover?.marked).toBe("[type=submit]");
     expect(hover?.value).toContain("whose `type` attribute is `submit`");
   });
+
+  it("offers presence, attribute, and stream hover inside dotless `define style { … }`", async () => {
+    const text = `${DEFS}
+define style {
+  (@show) { opacity = 1 }
+  (#variant=left) { opacity = 1 }
+  (@latest) { opacity = 1 }
+}
+${SCENE}`;
+    const documents = new SparkdownDocumentRegistry(["references"]);
+    documents.set({ textDocument: { uri: MAIN, text, version: 1, languageId: "sparkdown" } });
+    const document = documents.get(MAIN)!;
+    const hoverAt = async (word: string) =>
+      getHover(
+        document,
+        documents.tree(MAIN),
+        documents.annotations(MAIN),
+        program,
+        undefined,
+        document.positionAt(text.indexOf(word) + 2),
+      );
+    expect(await hoverAt("@show")).not.toBeNull();
+    expect((await hoverAt("#variant=left"))?.contents).toMatchObject({
+      value: expect.stringContaining("selects the elements written with `#variant=left`"),
+    });
+    expect((await hoverAt("@latest"))?.contents).toMatchObject({
+      value: expect.stringContaining("`@latest`"),
+    });
+  });
 });

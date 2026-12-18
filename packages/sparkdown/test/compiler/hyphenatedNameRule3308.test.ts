@@ -148,6 +148,11 @@ describe("one rule reports a hyphen in every authored name (I-3308)", () => {
     const dotlessBadState = compileMessages("define style {\n  (@bad_state) { opacity = 1 }\n}");
     expect(dotlessBadState).toEqual(compileMessages("define style.card {\n  (@bad_state) { opacity = 1 }\n}"));
     expect(dotlessBadState.join("\n")).toContain("is not a known state");
+    const dotlessShowingPos = compileMessages("define style {\n  (> text @showing(a)) { opacity = 1 }\n}");
+    expect(dotlessShowingPos).toEqual(compileMessages("define style.card {\n  (> text @showing(a)) { opacity = 1 }\n}"));
+    expect(dotlessShowingPos.length).toBeGreaterThan(0);
+    const dotlessThemeHint = compileMessages("define style {\n  (@theme(sepia)) { opacity = 1 }\n}").join("\n");
+    expect(dotlessThemeHint).toContain('(@theme(dark)) { text_color = "slate90" }');
     expect(compileMessages('define style {\n  (@theme(dark ")) { opacity = 1 }\n}')).toContain(
       "Missing ')' to close the selector's parameter list",
     );

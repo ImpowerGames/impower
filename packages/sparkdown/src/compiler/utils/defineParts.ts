@@ -29,7 +29,7 @@ export function configKindAt(
   read: (from: number, to: number) => string,
 ): ConfigDefineKind | null {
   for (const node of stack) {
-    if (node.name === "LuauDefine") return configDefineKind(node, read);
+    if (node.name === "LuauDefine") return configDefineBodyKind(node, read);
   }
   return null;
 }

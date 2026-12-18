@@ -172,9 +172,16 @@ export const HYPHENATED_NAMES: LocalSyntaxRule = {
   name: "hyphenatedNames",
   nodes: Object.keys(AUTHORED_NAME_NODES),
   check(node) {
+    const place = AUTHORED_NAME_NODES[node.name as SparkdownNodeName];
+    if (!place) return [];
+    const key = ancestorNamed(node, "LuauDefineParenKeyText");
+    if (!key && place !== "anywhere") return [];
     const root = rootOf(node);
     const read = viewReader(root);
-    if (!isAuthoredName(node, read)) return [];
+    if (key) {
+      const kind = configDefineBodyKindAround(key, read);
+      if (place === "anywhere" ? kind === null : kind !== "style") return [];
+    }
     const run = nameRun(node, root, read);
     if (!read(run.from, run.to).includes("-")) return [];
     const first = authoredNamesWithin(root, run.from, run.to, []).find((other) => isAuthoredName(other, read));
