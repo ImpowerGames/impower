@@ -14,7 +14,7 @@ Review rounds, extensions and acceptance of unreviewed corrections are the coord
 | --- | --- | --- |
 | `finish` | Ordinary review-pr readiness decides the PR. | Head and reason. |
 | `repair` | Findings call for a broader or simpler repair before continuing. | Head and reason. Holds the merge until a later decision replaces it. |
-| `extend` | Another review round is needed past the default cap. | Head, reason, `--limit <N>` (1..10) and the run's invocation as authority. The writer launches its next round with `reviewRoundLimit` and `extendedReviewAuthorization` matching the published decision. |
+| `extend` | Another review round is needed past the default cap. | Head, reason, `--limit <N>` (4..10) and the run's invocation as authority. The writer launches its next round with `reviewRoundLimit` and `extendedReviewAuthorization` matching the published decision. |
 | `accept-unreviewed` | Remaining unreviewed corrections on the current head are accepted without another independent round. | Head, reason and the run's invocation as authority. Applies to that head only; any later push invalidates it. |
 | `maintainer` | A material concern, agreed-behavior change or architectural commitment needs the maintainer. | Head, reason, `--question` and `--maintainer-request R`. Holds the merge until a later decision releases R with its recorded answer, fallback or withdrawal. |
 

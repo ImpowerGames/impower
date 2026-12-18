@@ -56,7 +56,8 @@ assert.ok(closedEv.blockers.some((b) => /CLOSED/.test(b)), "closed PR is blocked
 const record = run.readRecord(recordFile);
 assert.throws(() => rc.decide(record, { ticket: 42, kind: "bogus", reason: "x", evidence: ev }), /--kind must be one of/);
 assert.throws(() => rc.decide(record, { ticket: 42, kind: "finish", reason: "", evidence: ev }), /--reason/);
-assert.throws(() => rc.decide(record, { ticket: 42, kind: "extend", reason: "more", limit: 11, evidence: ev }), /1 through 10/);
+assert.throws(() => rc.decide(record, { ticket: 42, kind: "extend", reason: "more", limit: 3, evidence: ev }), /4 through 10/, "extend refuses limit <= 3 because reviewRoundLimit <= 3 rejects extendedReviewAuthorization");
+assert.throws(() => rc.decide(record, { ticket: 42, kind: "extend", reason: "more", limit: 11, evidence: ev }), /4 through 10/);
 assert.throws(() => rc.decide(record, { ticket: 42, kind: "finish", reason: "done", evidence: closedEv }), /CLOSED/);
 
 const selfWriter = structuredClone(record);
@@ -99,6 +100,22 @@ assert.equal(rc.acceptanceApplies(finRestored, head1).applies, false, "later dec
 
 rc.trustPredecessor(record, { ticket: 42, session: "prev_coord", source: "status comment 1" });
 assert.ok(rc.trustedCoordinators(record, 42).includes("prev_coord"));
+
+run.assertExtensionPublished(record, 42, "Continue with reviewRoundLimit 3");
+assert.throws(() => run.assertExtensionPublished(record, 42, "Continue with reviewRoundLimit 5"), /not a published extension/, "finish replaced extend so reviewRoundLimit 5 is refused");
+const ext6 = rc.decide(record, { ticket: 42, kind: "extend", reason: "Up to 6.", limit: 6, evidence: ev });
+rc.published(record, { ticket: 42, id: ext6.id, comment: 104, readBack: ext6.body, head: head1 });
+run.assertExtensionPublished(record, 42, "Continue with reviewRoundLimit 5");
+run.assertExtensionPublished(record, 42, "Continue with reviewRoundLimit 6");
+assert.throws(() => run.assertExtensionPublished(record, 42, "Continue with reviewRoundLimit 7"), /not a published extension/);
+
+const edited = rc.restore([{ id: 104, body: ext6.body, created_at: "2026-12-17T04:00:00Z", updated_at: "2026-12-17T04:05:00Z" }], { trusted: ["local_coord"] });
+assert.equal(edited[0].trusted, false, "edited comment is untrusted");
+assert.match(edited[0].untrusted, /was edited/);
+
+const rep = rc.decide(record, { ticket: 42, kind: "repair", reason: "Fix root cause first.", evidence: ev });
+rc.published(record, { ticket: 42, id: rep.id, comment: 105, readBack: rep.body, head: head1 });
+assert.equal(rc.checkpointEvidence({ pr: 500, pull: pull(), comments: [...finComments, { id: 104, body: ext6.body, created_at: "2026-12-17T04:00:00Z" }, { id: 105, body: rep.body, created_at: "2026-12-17T05:00:00Z" }], trusted: ["local_coord"], record }).inForce.kind, "repair");
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log("PASS: coordinator decisions without journal/round-count gating, extend launch admission, acceptance, abandon, restore and trust");

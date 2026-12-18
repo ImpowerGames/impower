@@ -58,7 +58,7 @@ function malformed(d) {
   if (!d || typeof d !== "object" || !KINDS.includes(d.kind)) return "unknown kind";
   if (typeof d.id !== "string" || !d.id || typeof d.coordinator !== "string" || !d.coordinator) return "no id or coordinator";
   if (!isSha(d.head)) return "no head";
-  if (d.kind === "extend" && (!Number.isSafeInteger(d.limit) || d.limit < 1 || d.limit > MAX_REVIEW_ROUNDS || !present(d.authority))) return "an extension outside the ten-round bound or without its authority";
+  if (d.kind === "extend" && (!Number.isSafeInteger(d.limit) || d.limit < 4 || d.limit > MAX_REVIEW_ROUNDS || !present(d.authority))) return "an extension outside the 4..10 round bound or without its authority";
   if (d.kind === "accept-unreviewed" && !present(d.authority)) return "an acceptance without its authority";
   return null;
 }
@@ -161,7 +161,7 @@ export function decide(record, { ticket: number, kind, reason, limit, question, 
   const extra = {};
   if (kind === "extend") {
     const chosenLimit = limit ?? assessment?.limit;
-    if (!Number.isSafeInteger(chosenLimit) || chosenLimit < 1 || chosenLimit > MAX_REVIEW_ROUNDS) throw new Error(`An extension's limit must be an integer from 1 through ${MAX_REVIEW_ROUNDS}`);
+    if (!Number.isSafeInteger(chosenLimit) || chosenLimit < 4 || chosenLimit > MAX_REVIEW_ROUNDS) throw new Error(`An extension's limit must be an integer from 4 through ${MAX_REVIEW_ROUNDS}`);
     if (!present(record.invocation?.text)) throw new Error("The run record holds no invocation to authorize an extension");
     Object.assign(extra, { limit: chosenLimit, authority: record.invocation.text });
   }
@@ -314,8 +314,8 @@ function readMainRuns(client) {
   if (!client.mainRuns) return null;
   let runs;
   try { runs = client.mainRuns(MAIN_BRANCH); } catch { return null; }
-  return runs.map((r) => {
-    if (r.status !== "completed" || r.conclusion !== "failure") return r;
+  return [...runs].sort((a, b) => Date.parse(b.createdAt ?? 0) - Date.parse(a.createdAt ?? 0)).map((r) => {
+    if (r.status !== "completed" || r.conclusion === "cancelled") return r;
     try { return { ...r, jobs: client.mainRunJobs(r.id) }; } catch { return r; }
   });
 }

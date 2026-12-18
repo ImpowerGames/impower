@@ -1229,7 +1229,7 @@ export function remainingFor(record, complete) {
   return [
     `Review rounds, extensions and acceptance of unreviewed corrections are the coordinator's decision; the coordinator publishes each decision with review-checkpoint.mjs on ${repositoriesOf(record).split ? "the slice's ticket, its review thread" : "the PR"}.`,
     coordinatorMerges(record)
-      ? "A PR ready and approved at its current head merges only through integration.mjs's merge gate; a ready PR without that approval is still under review. The head must be the last independently reviewed head or the head covered by a valid published coordinator acceptance, with only clean merges of main and tree-identical commits allowed on top. Every reviewer must exit, every report must be adjudicated, and required CI must pass. Current main's relevant push Test Suite state must not be red. The PR head need only contain current main if branch protection requires it. Main's post-merge push run checks the combination that lands. Dependent tickets become eligible once a blocker's merge commit is on origin/main."
+      ? "A PR ready and approved at its current head merges only through integration.mjs's merge gate; a ready PR without that approval is still under review. Required CI must pass, current main's relevant push Test Suite state must not be red, and no coordinator maintainer or repair hold may be in force. The PR head need only contain current main if branch protection requires it. Main's post-merge push run checks the combination that lands. Dependent tickets become eligible once a blocker's merge commit is on origin/main."
       : "PRs ready and approved at their current head wait for the maintainer to merge them, since the invocation stops at finished pull requests; a ready PR without that approval is still under review; dependent tickets become eligible only once a blocker's merged deliverable is on origin/main.",
     "The run record is local to this coordinator's machine; another machine, account or harness continues only from a checkpoint saved on the parent issue's state branch, and work a writer has not pushed or snapshotted stays on its own host.",
     "Once every slice is delivered (merged on main, or recorded with external-delivery), the parent issue's own acceptance criteria are verified on main with integration.mjs verify-issue; the parent issue is complete only when that verification passes, never from merged PRs alone. A parent whose body has no \"Acceptance criteria\" section is refused there, with the section to add named, and stays open.",
@@ -1536,12 +1536,12 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
     if (open.length > 1) { holdPlace(t.number, own); add(t, "decision-needed", `open PRs ${open.map((p) => `#${p.number}`).join(", ")} all belong to this ticket`, { decides: "maintainer" }); continue; }
     if (open.length === 1) {
       const pr = open[0];
-      const ready = readyAction(record, pr, ` after ${pr.rounds} review rounds`);
+      const ready = readyAction(record, pr);
       if (ready) {
         const reserves = !writerKnownEnded(own);
         if (reserves) holdPlace(t.number, own);
         const [action, reason] = ready;
-        add(t, action, `${reason}${reserves ? "; its writer is not settled in the record and may still be running, so find it and record it with adopt, then release it once it ends" : ""}`, { pr: pr.number, rounds: pr.rounds, branch: pr.branch, worktrees: t.worktrees, ...(reserves && { reserves: true }) });
+        add(t, action, `${reason}${reserves ? "; its writer is not settled in the record and may still be running, so find it and record it with adopt, then release it once it ends" : ""}`, { pr: pr.number, branch: pr.branch, worktrees: t.worktrees, ...(reserves && { reserves: true }) });
         continue;
       }
       const reserves = !writerKnownEnded(own);
@@ -1968,7 +1968,7 @@ export function assertExtensionPublished(record, number, text) {
   if (limit <= 3) return;
   const decisions = (record.tickets[number]?.checkpoints ?? []).filter((d) => d.state === "published" || d.state === "intent");
   const latest = decisions.at(-1);
-  if (latest?.state === "published" && latest.kind === "extend" && latest.limit === limit) return;
+  if (latest?.state === "published" && latest.kind === "extend" && latest.limit >= limit) return;
   throw new Error(`This message to #${number}'s writer sets reviewRoundLimit ${limit}, and the latest decision for #${number} is ${latest ? `${latest.id}, ${latest.kind}${latest.kind === "extend" ? ` to ${latest.limit}` : ""}, ${latest.state}` : "none"}, not a published extension to ${limit}. An extension past round 3 exists only as a published checkpoint decision: run review-checkpoint.mjs decide --kind extend, post it, record published, then send the writer the decision's text`);
 }
 
