@@ -1000,7 +1000,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
         if (run) {
           annotations.push(
             SparkdownAnnotation.mark<Reference>({
-              declaration: "character_name",
+              declaration: "speakername",
               symbolIds: ["character.?.name=" + run.text],
               kind: "write",
             }).range(run.from, run.to),
