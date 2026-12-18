@@ -315,6 +315,7 @@ export async function renameAntigravitySession(title, env = process.env) {
       body: JSON.stringify({ conversationId, annotations: { title } }),
       signal: AbortSignal.timeout(5000),
     });
+    await response.body?.cancel();
     if (!response.ok) return { status: "failed", reason: `HTTP ${response.status}` };
     return { status: "renamed" };
   } catch (error) {

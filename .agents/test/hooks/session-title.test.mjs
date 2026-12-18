@@ -449,10 +449,20 @@ assert.equal(out.stdout.trim(), "");
     assert.equal(requests.length, 1);
     assert.equal(requests[0].method, "POST");
     assert.equal(requests[0].url, "/product.v1.ConversationService/UpdateConversation");
+    assert.equal(requests[0].headers["content-type"], "application/json");
     assert.equal(requests[0].headers["connect-protocol-version"], "1");
     assert.equal(requests[0].headers["x-antigravity-csrf-token"], "test-csrf");
     assert.deepEqual(requests[0].body, { conversationId: "agy-rename", annotations: { title: "FIX #302: filterimage layers" } });
     assert.equal(runAgy(agyPre, agyEvent("agy-rename", "git status", wt302)).stdout.trim(), "", "renamed session clears the gate");
+
+    out = runAgy(agyPost, { ...agyEvent("agy-mismatch", create, repo, "PostToolUse"), error: "", result: "Command exited with code 0." });
+    assert.equal(out.status, 0, out.stderr);
+    const mismatchResult = await runConfirm(sessionKey("agy-mismatch"), worktreeId(wt302), { ...process.env, ANTIGRAVITY_LS_ADDRESS: address, ANTIGRAVITY_CSRF_TOKEN: "test-csrf", ANTIGRAVITY_CONVERSATION_ID: "different-session" });
+    assert.equal(mismatchResult.status, 0, mismatchResult.stderr);
+    assert.match(mismatchResult.stdout, /acknowledged/);
+    assert.doesNotMatch(mismatchResult.stdout, /renamed/);
+    assert.equal(requests.length, 1, "mismatched ANTIGRAVITY_CONVERSATION_ID does not call UpdateConversation");
+    assert.equal(runAgy(agyPre, agyEvent("agy-mismatch", "git status", wt302)).stdout.trim(), "", "mismatched confirm still clears the gate");
 
     out = runAgy(agyPost, { ...agyEvent("agy-headless", create, repo, "PostToolUse"), error: "", result: "Command exited with code 0." });
     assert.equal(out.status, 0, out.stderr);
@@ -466,6 +476,16 @@ assert.equal(out.stdout.trim(), "");
     assert.equal(requests.length, 1, "headless confirm does not call UpdateConversation");
     assert.equal(runAgy(agyPre, agyEvent("agy-headless", "git status", wt302)).stdout.trim(), "", "headless confirm clears the gate");
 
+    out = runAgy(agyPost, { ...agyEvent("agy-no-csrf", create, repo, "PostToolUse"), error: "", result: "Command exited with code 0." });
+    assert.equal(out.status, 0, out.stderr);
+    const noCsrfEnv = { ...process.env, ANTIGRAVITY_LS_ADDRESS: address, ANTIGRAVITY_CONVERSATION_ID: "agy-no-csrf" };
+    delete noCsrfEnv.ANTIGRAVITY_CSRF_TOKEN;
+    const noCsrfResult = await runConfirm(sessionKey("agy-no-csrf"), worktreeId(wt302), noCsrfEnv);
+    assert.equal(noCsrfResult.status, 0, noCsrfResult.stderr);
+    assert.match(noCsrfResult.stdout, /acknowledged/);
+    assert.doesNotMatch(noCsrfResult.stdout, /renamed/);
+    assert.equal(requests.length, 1, "missing CSRF token skips UpdateConversation");
+
     statusToReturn = 500;
     out = runAgy(agyPost, { ...agyEvent("agy-fail", create, repo, "PostToolUse"), error: "", result: "Command exited with code 0." });
     assert.equal(out.status, 0, out.stderr);
@@ -473,10 +493,44 @@ assert.equal(out.stdout.trim(), "");
     assert.equal(failResult.status, 0, failResult.stderr);
     assert.match(failResult.stderr, /UpdateConversation failed/);
     assert.match(failResult.stdout, /acknowledged/);
+    assert.doesNotMatch(failResult.stdout, /renamed/);
+    assert.equal(requests.length, 2, "HTTP 500 attempt sent UpdateConversation");
     assert.equal(runAgy(agyPre, agyEvent("agy-fail", "git status", wt302)).stdout.trim(), "", "failed UpdateConversation degrades cleanly and clears the gate");
+
+    statusToReturn = 200;
+    const agyRecords = fs.mkdtempSync(path.join(tmp, "impower-title-agy-orch-"));
+    const agyRecord = path.join(agyRecords, "run.json");
+    const agyOrchTitle = "ORCH #3720: antigravity rename";
+    fs.writeFileSync(agyRecord, JSON.stringify({ version: 2, revision: 1, issue: 3720, title: agyOrchTitle, coordinator: { session: "agy-orch" } }));
+    const agyInit = `node .agents/skills/orchestrate-issues/issue-run.mjs init --record "${agyRecord}" --checkout "${repo}" --repo acme/widgets --issue 3720`;
+    out = runAgy(agyPost, { ...agyEvent("agy-orch", agyInit, repo, "PostToolUse"), error: "", result: "Command exited with code 0." });
+    assert.equal(out.status, 0, out.stderr);
+    out = runAgy(agyPre, agyEvent("agy-orch", "git status", repo));
+    const orchDenied = JSON.parse(out.stdout);
+    assert.equal(orchDenied.decision, "deny");
+    assert.match(orchDenied.reason, /ORCH #3720: antigravity rename/);
+    assert.match(orchDenied.reason, /UpdateConversation/);
+    const orchConfirmArgs = orchDenied.reason.match(/`node "[^"]+" confirm ([0-9a-f]{64}) ([0-9a-f]{16})`/)?.slice(1);
+    assert.ok(orchConfirmArgs, orchDenied.reason);
+    const orchResult = await runConfirm(orchConfirmArgs[0], orchConfirmArgs[1], { ...process.env, ANTIGRAVITY_LS_ADDRESS: address, ANTIGRAVITY_CSRF_TOKEN: "test-csrf", ANTIGRAVITY_CONVERSATION_ID: "agy-orch" });
+    assert.equal(orchResult.status, 0, orchResult.stderr);
+    assert.match(orchResult.stdout, /renamed and acknowledged/);
+    assert.equal(requests.length, 3);
+    assert.deepEqual(requests[2].body, { conversationId: "agy-orch", annotations: { title: agyOrchTitle } });
+    assert.equal(runAgy(agyPre, agyEvent("agy-orch", "git status", repo)).stdout.trim(), "", "ORCH confirm clears the gate");
+    fs.rmSync(agyRecords, { recursive: true, force: true });
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+
+  out = runAgy(agyPost, { ...agyEvent("agy-neterr", create, repo, "PostToolUse"), error: "", result: "Command exited with code 0." });
+  assert.equal(out.status, 0, out.stderr);
+  const netErrResult = await runConfirm(sessionKey("agy-neterr"), worktreeId(wt302), { ...process.env, ANTIGRAVITY_LS_ADDRESS: address, ANTIGRAVITY_CSRF_TOKEN: "test-csrf", ANTIGRAVITY_CONVERSATION_ID: "agy-neterr" });
+  assert.equal(netErrResult.status, 0, netErrResult.stderr);
+  assert.match(netErrResult.stderr, /UpdateConversation failed/);
+  assert.match(netErrResult.stdout, /acknowledged/);
+  assert.doesNotMatch(netErrResult.stdout, /renamed/);
+  assert.equal(runAgy(agyPre, agyEvent("agy-neterr", "git status", wt302)).stdout.trim(), "", "network error degrades cleanly and clears the gate");
 }
 
 fs.rmSync(stateDir, { recursive: true });
