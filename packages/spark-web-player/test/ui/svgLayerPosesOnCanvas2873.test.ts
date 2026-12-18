@@ -33,8 +33,8 @@ end
 `;
 
 const BOX = { width: 400, height: 300 };
-const SIZE = `${BOX.width}x${BOX.height}`;
 const NATURAL = { width: 160, height: 120 };
+const SIZE = `${NATURAL.width}x${NATURAL.height}`;
 const FACE = "/src/nova.svg";
 const BODY = "/src/body.svg";
 const BASE = "/src/base.png";
@@ -177,7 +177,7 @@ function liveOffsets(playback: MorphPlayback): Record<string, number> {
   return offsets;
 }
 
-async function setup(recipes: Record<string, MorphRecipe> = RECIPES) {
+async function setup(recipes: Record<string, MorphRecipe> = RECIPES, natural = NATURAL) {
   const h = createDOMHarness(SOURCE, 0, { compose: true });
   await h.ready;
   await h.rerender(SOURCE, 0);
@@ -236,8 +236,8 @@ async function setup(recipes: Record<string, MorphRecipe> = RECIPES) {
     },
     loadPicture: async (src): Promise<PictureBitmap> =>
       src.endsWith(".png")
-        ? { image: { src } as never, ...NATURAL }
-        : { image: { src } as never, ...NATURAL, vector: { text: src === BODY ? BODY_ART : ART, viewBox: true, src } as never },
+        ? { image: { src } as never, ...natural }
+        : { image: { src } as never, ...natural, vector: { text: src === BODY ? BODY_ART : ART, viewBox: true, src } as never },
     rasterizeSvgLayer: (source, _natural, w, h) => {
       const src = (source as unknown as { src?: string }).src;
       const image: Drawn = src ? { src } : { src: `pose ${rasterized.length}`, text: source.text };
@@ -466,7 +466,7 @@ describe("an SVG layer with its own morphs inside a picture its own morph drives
       [pictureShow, "nova-inner-zoom"],
       [layeredShow, "nova-layered-zoom"],
     ] as const) {
-      const t = await setup();
+      const t = await setup(RECIPES, BOX);
       const shown = write(key);
       t.batch([{ ...shown, instructions: [{ ...shown.instructions[0]!, framing: { x: 0.5, y: 0.5, zoom: 2 } }] }], 47);
       await until(() => t.events.includes("applied"), "the beat");
@@ -494,7 +494,7 @@ describe("an SVG layer with its own morphs inside a picture its own morph drives
         definition: "glide",
       },
     ];
-    const frame = BOX.width * BOX.height * 4;
+    const frame = NATURAL.width * NATURAL.height * 4;
     const t = await setup({ ...RECIPES, blink: blink({ clips: [] }) });
     t.playback.frameBudget = () => 16 * frame;
     t.batch([twinShow("nova-twin-budget", tween)], 26);

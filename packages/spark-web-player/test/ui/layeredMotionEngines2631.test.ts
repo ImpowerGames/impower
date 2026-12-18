@@ -51,8 +51,8 @@ const WEBKIT_STRETCHED_FIT_ALLOWANCE = 0.025;
 const SVG_ROOT = (attributes: string, inside = "") => `<svg xmlns="http://www.w3.org/2000/svg" ${attributes}>${inside}<rect x="10" y="20" width="70" height="50"/></svg>`;
 
 const ALLOWED_ROOT_STYLES = [
-  "width:100px",
-  "height:100px",
+  "width:200px",
+  "height:200px",
   "fill:#c03030",
   "fill-opacity:0.5",
   "fill-rule:evenodd",
@@ -79,8 +79,8 @@ const ALLOWED_ROOT_STYLES = [
   "flood-opacity:0.5",
   "lighting-color:red",
   "fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2",
-  "width:100px;height:100px;/*",
-  "width:100px;height:100px;fill:url(&quot;x",
+  "width:200px;height:200px;/*",
+  "width:200px;height:200px;fill:url(&quot;x",
 ];
 
 const REFUSED_ROOT_STYLES = [

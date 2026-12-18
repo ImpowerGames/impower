@@ -33,7 +33,7 @@ const BOX = { width: 400, height: 225 };
 
 const SCREEN = { width: 800, height: 450 };
 
-const DRAWN = { width: 800, height: 450 };
+const DRAWN = { width: 160, height: 90 };
 
 const SVG = { text: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"/>', viewBox: true };
 
