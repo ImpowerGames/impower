@@ -37,6 +37,8 @@ export class VisualNovelPresenter implements Presenter {
 
   protected _transientLayers: string[];
 
+  protected _finished = false;
+
   constructor(game: Game, instructions: Instructions, options: PresentOptions) {
     this._game = game;
     this._instructions = instructions;
@@ -45,6 +47,7 @@ export class VisualNovelPresenter implements Presenter {
   }
 
   present(time?: number): void {
+    this._finished = false;
     const game = this._game;
     const presentation = game.module.ui.beginPresentation();
     const composed = game.module.ui.beginCompose("beat", this._options.beat);
@@ -57,6 +60,7 @@ export class VisualNovelPresenter implements Presenter {
   }
 
   finish(): void {
+    this._finished = true;
     const indicatorStyle: Record<string, string | null> = {};
     indicatorStyle["transition"] = null;
     indicatorStyle["opacity"] = "1";
@@ -220,7 +224,7 @@ export class VisualNovelPresenter implements Presenter {
       if (composed) {
         ui.joinBeat();
       }
-      this.writeIndicator(true);
+      this.writeIndicator(Boolean(this._options.instant || this._finished));
       this.bindChoices();
       for (const { target, added } of arrivals) {
         void ui.text.restoreOnto(target, added);
