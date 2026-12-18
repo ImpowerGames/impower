@@ -69,16 +69,6 @@ export function configDefineBodyKind(
   return isConfigDefineKind(text) ? text : null;
 }
 
-export function configDefineKindAround(
-  node: SyntaxNodeLike,
-  read: (from: number, to: number) => string,
-): ConfigDefineKind | null {
-  for (let parent = node.parent; parent; parent = parent.parent) {
-    if (parent.name === "LuauDefine") return configDefineKind(parent, read);
-  }
-  return null;
-}
-
 export function configDefineBodyKindAround(
   node: SyntaxNodeLike,
   read: (from: number, to: number) => string,

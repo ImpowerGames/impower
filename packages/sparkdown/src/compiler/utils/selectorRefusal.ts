@@ -5,7 +5,7 @@ import {
   type SparkleSelectorOptions,
   writeSparkleSelectorChecked,
 } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
-import { configDefineKindAround } from "./defineParts";
+import { configDefineBodyKindAround } from "./defineParts";
 import { findChildByName } from "./findChildByName";
 
 const KEY = "LuauDefineParenKeyText";
@@ -18,7 +18,7 @@ const ownerKey = (node: LinkedNode): LinkedNode | null => {
 
 export const inPlainDefineKey = (node: SyntaxNodeLike, read: (from: number, to: number) => string): boolean => {
   for (let key = node.parent; key; key = key.parent) {
-    if (key.name === KEY) return !configDefineKindAround(key, read);
+    if (key.name === KEY) return !configDefineBodyKindAround(key, read);
   }
   return false;
 };

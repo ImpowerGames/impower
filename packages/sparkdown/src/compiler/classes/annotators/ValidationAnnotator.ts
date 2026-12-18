@@ -55,7 +55,7 @@ import { propClosureHoldsExpression } from "../../utils/propClosureHoldsExpressi
 import { luauNameAtStart, LUAU_NAME_SOURCE } from "../../utils/luauName";
 import { usingRefusalOf, type UsingRefusal } from "../../utils/clauseWordKind";
 import { isPictureWithOptions, readStylePictureProps, STYLE_PICTURE_HOSTS } from "../../utils/stylePictureProp";
-import { configDefineKindAround, isDefineMemberContent } from "../../utils/defineParts";
+import { configDefineBodyKindAround, isDefineMemberContent } from "../../utils/defineParts";
 import {
   DIRECTIVE_CLAUSE_WORDS,
   DIRECTIVE_FLAG_WORDS,
@@ -1485,7 +1485,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     if (nodeRef.from < this.plainKeyTo) {
       return annotations;
     }
-    if (nodeRef.name === "LuauDefineParenKeyText" && !configDefineKindAround(nodeRef.node, (from, to) => this.read(from, to) ?? "")) {
+    if (nodeRef.name === "LuauDefineParenKeyText" && !configDefineBodyKindAround(nodeRef.node, (from, to) => this.read(from, to) ?? "")) {
       this.plainKeyTo = nodeRef.to;
       return annotations;
     }

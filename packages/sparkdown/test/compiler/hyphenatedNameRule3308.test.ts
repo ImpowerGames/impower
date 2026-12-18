@@ -2,6 +2,7 @@ import type { SyntaxNode } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import GRAMMAR from "../../language/sparkdown.language-grammar.json";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
 import {
   AUTHORED_NAME_NODES,
   HYPHENATED_NAME,
@@ -134,4 +135,44 @@ describe("one rule reports a hyphen in every authored name (I-3308)", () => {
       expect(hyphenErrors(script)).toEqual(expected);
     });
   }
+
+  test("dotless default config define validates selector states, unclosed selector parens, colors, and semantic refs", () => {
+    const compileMessages = (text: string) => {
+      const compiler = new SparkdownCompiler();
+      compiler.configure({
+        files: [{ uri: URI, type: "script", name: "main", ext: "sd", text: `${text}\nscene start\nend\n`, version: 1, languageId: "sparkdown" }],
+      } as any);
+      const program = compiler.compile({ textDocument: { uri: URI } }).program;
+      return (program.diagnostics?.[URI] ?? []).map((d) => (typeof d.message === "string" ? d.message : (d.message as any).value));
+    };
+    const dotlessBadState = compileMessages("define style {\n  (@bad_state) { opacity = 1 }\n}");
+    expect(dotlessBadState).toEqual(compileMessages("define style.card {\n  (@bad_state) { opacity = 1 }\n}"));
+    expect(dotlessBadState.join("\n")).toContain("is not a known state");
+    expect(compileMessages('define style {\n  (@theme(dark ")) { opacity = 1 }\n}')).toContain(
+      "Missing ')' to close the selector's parameter list",
+    );
+
+    const colorText = 'define style {\n  text_color = "white"\n}\n';
+    const colorDocs = new SparkdownDocumentRegistry(["colors"]);
+    colorDocs.set({ textDocument: { uri: URI, text: colorText, languageId: "sparkdown", version: 1 } });
+    const colorSpans: string[] = [];
+    const colorIter = colorDocs.annotations(URI).colors.iter();
+    while (colorIter.value) {
+      colorSpans.push(colorText.slice(colorIter.from, colorIter.to));
+      colorIter.next();
+    }
+    expect(colorSpans).toContain("white");
+
+    const refText = "define style {\n  text_color = color.white\n}\n";
+    const refDocs = new SparkdownDocumentRegistry(["semantics"]);
+    refDocs.set({ textDocument: { uri: URI, text: refText, languageId: "sparkdown", version: 1 } });
+    const refTokens: [string, string | undefined][] = [];
+    const semIter = refDocs.annotations(URI).semantics.iter();
+    while (semIter.value) {
+      refTokens.push([refText.slice(semIter.from, semIter.to), semIter.value.type.tokenType]);
+      semIter.next();
+    }
+    expect(refTokens).toContainEqual(["color", "type"]);
+    expect(refTokens).toContainEqual(["white", "variable"]);
+  });
 });
