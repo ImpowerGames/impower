@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import { getCSSSelector } from "@impower/spark-dom/src/utils/getStyleContent";
-import { sparkleSelectorToCssSelector } from "../../../sparkle-screen-renderer/src/runtime/css";
 import { getSparkleAttribute, getSparklePropName } from "../../../sparkle-style-transformer/src/utils/generateSparkleAttributesAndStyles";
 import {
   isAtRuleState,
@@ -12,11 +11,6 @@ import { CSS_ALIASES } from "../../../sparkle-style-transformer/src/constants/CS
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
 const BREAKPOINTS = { sm: 640 };
-
-const previewed = (source: string) => {
-  const written = sparkleSelectorToCssSelector(source, BREAKPOINTS);
-  return written && [...written.atRules, written.css].filter(Boolean).join(" ");
-};
 
 const layout = (names: { gap: string; margin: string; role: string; label: string }) => `
 layout hud {
@@ -125,7 +119,6 @@ describe("the selector writer maps underscore attribute and state names (#3302)"
     ["@starting_style", "@starting-style"],
   ])("%s writes %s", (underscore, css) => {
     expect(getCSSSelector(underscore, BREAKPOINTS)).toBe(css);
-    expect(previewed(underscore)).toBeTruthy();
   });
 
   test("#data_ui_handler=x keeps its value and maps only its name", () => {

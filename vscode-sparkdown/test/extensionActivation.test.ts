@@ -65,9 +65,6 @@ vi.mock("../src/utils/activateRuntimeDiagnostics", () => ({
   activateRuntimeDiagnostics: () =>
     state.activated.push("activateRuntimeDiagnostics"),
 }));
-vi.mock("../src/utils/activateScreenPreview", () => ({
-  activateScreenPreview: () => state.activated.push("activateScreenPreview"),
-}));
 vi.mock("../src/utils/activateVirtualDeclarations", () => ({
   activateVirtualDeclarations: () =>
     state.activated.push("activateVirtualDeclarations"),

@@ -16,7 +16,7 @@
 > `[[navigate SCREEN to LAYOUT]]`. That navigation feature postdates this reactive spec and
 > is not covered here; this doc has been swept so every old "screen" that meant the
 > element-tree block now reads "layout". (Genuine non-keyword uses kept: the
-> `sparkle-screen-renderer` package, the `screen` structural-overlay builtin style, CSS
+> `sparkle-screen-renderer` package (archived at commit `b4a21638d9`), the `screen` structural-overlay builtin style, CSS
 > `@screen_size`/`@container`.)
 
 > **Brace bodies ([#1222](https://github.com/ImpowerGames/impower/issues/1222)).** Bodies
@@ -94,7 +94,7 @@ path and migrates to runtime Luau objects only after reactivity is verified.
 | L2 | `layout` / `screen` / `component` are top-level keywords. Written inside a function's body, at any depth (a nested function, a block, a define's method), one is a compile error on its keyword, `'layout' is a top-level declaration and cannot be written inside a function`, and registers nothing. | grammar; I-1405 |
 | L3 | Reactivity is **engine-side**, emitting the `ElementMessage` protocol. | this session |
 | L4 | Expressions evaluate through **Luau**, not JS. | this session |
-| L5 | Build grammar + lowerer **from scratch**; the `sparkle-screen-renderer` prototype is **reference only**. | user, this session |
+| L5 | Build grammar + lowerer **from scratch**; the `sparkle-screen-renderer` prototype (archived at commit `b4a21638d9`) is **reference only**. | user, this session |
 | L6 | **One-way** binding (`{expr}` → UI). Form controls write back only via explicit `@input` / `@change`. | user, this session |
 | L7 | `@event=` accepts a **named fn**, a **call with args**, **and an inline closure** `{ … }`. | user, this session |
 | L8 | Reactive runtime is a **full rewrite** of the prototype runtime (see audit). | review verdict, this session |

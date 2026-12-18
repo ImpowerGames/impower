@@ -4,12 +4,6 @@ import { getAnimationContent } from "../../../spark-dom/src/utils/getAnimationCo
 import { getStyleContent } from "../../../spark-dom/src/utils/getStyleContent";
 import breakpoints from "../../../spark-engine/src/game/modules/ui/builtinBreakpoints.json";
 import {
-  getComponents,
-  parseSparkle,
-  renderCssVDOM,
-  renderHtmlVDOM,
-} from "../../../sparkle-screen-renderer/src";
-import {
   CSS_ALIASES,
   SPARKLE_TO_CSS_NAME_MAP,
 } from "../../../sparkle-style-transformer/src/constants/CSS_ALIASES";
@@ -21,7 +15,6 @@ import { getCssEquivalent } from "../../../sparkle-style-transformer/src/utils/g
 import { getCssPropertyNames } from "../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import { getThemeVariables } from "../../../sparkle-style-transformer/src/utils/getThemeVariables";
 import { getThemeVariableName } from "../../../sparkle-style-transformer/src/utils/themeVariableName";
-import { getScreenTheme } from "../../../sparkle-screen-preview/src/utils/getScreenTheme";
 
 const ALIASES: Record<string, string> = { ...STYLE_ALIASES, ...CSS_ALIASES };
 
@@ -393,33 +386,6 @@ describe("a bare word becomes a theme variable only when the theme defines it", 
       ).toEqual([["background-image", css]]);
     },
   );
-});
-
-describe("the screen preview's theme is its shared sheets and theme blocks", () => {
-  test("a style rule's or text's --theme-* is not a theme token", () => {
-    const parsed = parseSparkle(
-      [
-        "theme dark",
-        "  color-brand = red",
-        "style card",
-        "  --theme-color-rule = red",
-        "screen main",
-        '  text "--theme-color-text: red;"',
-      ].join("\n"),
-    );
-    const screenTheme = getScreenTheme(
-      parsed,
-      getComponents(parsed),
-      {},
-      {
-        shared: ":root { --theme-color-shared: red; }",
-      },
-    );
-    expect([...screenTheme].sort()).toEqual([
-      "--theme-color-brand",
-      "--theme-color-shared",
-    ]);
-  });
 });
 
 describe("the CSS grammar decides which words are theme colours", () => {
@@ -960,42 +926,20 @@ describe("an animation player keyframe resolves through the same table", () => {
   });
 });
 
-describe("a screen element attribute resolves through the same table", () => {
-  const renderStyle = (attributes: string) => {
-    const parsed = parseSparkle(`screen main\n  box ${attributes}`);
-    const html = JSON.stringify(
-      renderHtmlVDOM(parsed, {
-        components: {},
-        state: {},
-        options: { breakpoints, theme },
-      }),
-    );
-    return /"style":"([^"]*)"/.exec(html)?.[1] ?? "";
-  };
-
+describe("an element attribute resolves through the same table", () => {
   test("a camelCase name", () => {
-    expect(renderStyle("backgroundColor=sky60")).toContain(
-      "background-color:var(--theme-color-sky60);",
-    );
+    expect(getCssEquivalent("backgroundColor", "sky60", theme)).toEqual([
+      ["background-color", "var(--theme-color-sky60)"],
+    ]);
   });
 
   test("an animation name", () => {
-    expect(renderStyle("duration=2")).toContain("animation-duration:2s;");
-  });
-
-  test("an animation name in a screen style", () => {
-    const css = JSON.stringify(
-      renderCssVDOM(
-        parseSparkle("style fade\n  duration = 2\n  easing = ease-in"),
-        {
-          components: {},
-          state: {},
-          options: { breakpoints, theme },
-        },
-      ),
-    );
-    expect(css).toContain("animation-duration:2s;");
-    expect(css).toContain("animation-timing-function:ease-in;");
+    expect(getCssEquivalent("duration", "2", theme)).toEqual([
+      ["animation-duration", "2s"],
+    ]);
+    expect(getCssEquivalent("easing", "ease-in", theme)).toEqual([
+      ["animation-timing-function", "ease-in"],
+    ]);
   });
 });
 
