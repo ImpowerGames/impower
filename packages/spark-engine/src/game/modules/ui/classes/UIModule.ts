@@ -2385,11 +2385,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected flushUIBatch(lineMarks = true): void {
+  protected flushUIBatch(lineMarks = true, composing = false): void {
     this._uiBatchScheduled = false;
     this.markDisplayTargets();
     this.noteShowing();
-    if (lineMarks) {
+    if (lineMarks && (composing || !this._compose)) {
       this.noteLine();
     }
     if (this._uiBatch.length === 0) {
@@ -3882,13 +3882,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected sendCompose(c: Composition, lineMarks = true) {
-    if (this._compose === c) {
-      this.flushUIBatch(lineMarks);
-      this._compose = undefined;
-    }
     const beat = this.beatOf(c);
     const holder = beat ?? this.adoptedBeat(c);
     const waits = holder != null && holder.motions.length > 0;
+    const leaves =
+      beat != null && waits && beat.motions.some((m) => m.phase === "leave" && !m.late);
+    if (this._compose === c) {
+      this.flushUIBatch(lineMarks && !leaves, true);
+      this._compose = undefined;
+    }
     const swaps = beat != null && waits && this.swapsAfterLeave(beat);
     const pictures = waits
       ? c.messages.filter((m) => holder.held.includes(m) && WriteImageMessage.type.isRequest(m as RequestMessage))
@@ -4942,6 +4944,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.runAfterLeave(beat);
     if (removes && !swaps) {
       this.composeRemovals(beat, false);
+    } else if (!removes && !swaps) {
+      this.flushUIBatch();
     }
     if ((removes || beat.motions.some((m) => m.phase === "move")) && !(await play("move"))) {
       return;
