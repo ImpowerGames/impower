@@ -119,4 +119,19 @@ describe("one rule reports a hyphen in every authored name (I-3308)", () => {
       expect(hyphenErrors(template.replace("NAME", hyphen))).toEqual([hyphen]);
     });
   }
+
+  for (const [label, script, expected] of [
+    ["style default element", "define style {\n  (> my-el) { opacity = 1 }\n}", ["my-el"]],
+    ["style default builtin prefix", "define style {\n  (> -text) { opacity = 1 }\n}", ["-text"]],
+    ["style default prop", "define style {\n  (#child-gap=16) { opacity = 1 }\n}", ["child-gap"]],
+    ["style default state", "define style {\n  (@my-state) { opacity = 1 }\n}", ["my-state"]],
+    ["animation default prop", "define animation {\n  (#my-prop=1) { opacity = 1 }\n}", ["my-prop"]],
+    ["style raw CSS pseudo-classes", "define style.s {\n  (> button:first-child) { opacity = 1 }\n  (:not(my-el)) { opacity = 1 }\n  (::part(my-part)) { opacity = 1 }\n}", []],
+    ["non-config define paren key", "define character.hero {\n  (my-key) { hp = 1 }\n  (#my-prop=1) { hp = 1 }\n}", []],
+    ["component and screen bodies", "component card {\n  column #child-gap=16 .my-cls @on-click=go {\n    my-box {}\n  }\n}\nscreen hud {\n  column #row-gap=8 {\n    other-box {}\n  }\n}", ["child-gap", "my-cls", "on-click", "my-box", "row-gap", "other-box"]],
+  ] as [string, string, string[]][]) {
+    test(`default defines, raw CSS and tree bodies: ${label}`, () => {
+      expect(hyphenErrors(script)).toEqual(expected);
+    });
+  }
 });

@@ -1,8 +1,8 @@
 import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
 import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { configDefineKindAround } from "../../utils/defineParts";
+import { configDefineBodyKindAround } from "../../utils/defineParts";
 import type { LocalSyntaxRule, NodeView, Outcome } from "../contracts";
-import { statementReader } from "../viewReader";
+import { viewReader } from "../viewReader";
 
 export const HYPHENATED_NAME_CODE = "hyphenated-name";
 
@@ -110,7 +110,14 @@ const insideComment = (root: NodeView, pos: number): boolean => {
   let node: NodeView | null = root;
   while (node) {
     if (COMMENT_NODES.has(node.name)) return true;
-    node = node.children().find((child) => child.from <= pos && pos < child.to) ?? null;
+    let next: NodeView | null = null;
+    for (let child: NodeView | null = node.firstChild; child; child = child.nextSibling) {
+      if (child.from <= pos && pos < child.to) {
+        next = child;
+        break;
+      }
+    }
+    node = next;
   }
   return false;
 };
@@ -127,16 +134,23 @@ const isAuthoredName = (node: NodeView, read: (from: number, to: number) => stri
   if (!place) return false;
   const key = ancestorNamed(node, "LuauDefineParenKeyText");
   if (!key) return place === "anywhere";
-  const kind = configDefineKindAround(key, read);
+  const kind = configDefineBodyKindAround(key, read);
   return place === "anywhere" ? kind !== null : kind === "style";
 };
 
 const nameRun = (node: NodeView, root: NodeView, read: (from: number, to: number) => string) => {
   const joins = (pos: number) => {
-    if (pos < root.from || pos >= root.to || insideComment(root, pos)) return false;
+    if (pos < root.from || pos >= root.to) return false;
     const char = read(pos, pos + 1);
-    if (char === "-" || NAME_CHAR.test(char)) return true;
-    return char === "@" && NAME_CHAR.test(read(pos - 1, pos)) && NAME_CHAR.test(read(pos + 1, pos + 2));
+    const candidate =
+      char === "-" ||
+      NAME_CHAR.test(char) ||
+      (char === "@" &&
+        pos > root.from &&
+        pos + 1 < root.to &&
+        NAME_CHAR.test(read(pos - 1, pos)) &&
+        NAME_CHAR.test(read(pos + 1, pos + 2)));
+    return candidate && !insideComment(root, pos);
   };
   let from = node.from;
   while (joins(from - 1)) from -= 1;
@@ -146,7 +160,7 @@ const nameRun = (node: NodeView, root: NodeView, read: (from: number, to: number
 };
 
 const authoredNamesWithin = (node: NodeView, from: number, to: number, found: NodeView[]) => {
-  for (const child of node.children()) {
+  for (let child: NodeView | null = node.firstChild; child; child = child.nextSibling) {
     if (child.to <= from || child.from >= to) continue;
     if (AUTHORED_NAME_NODES[child.name as SparkdownNodeName]) found.push(child);
     authoredNamesWithin(child, from, to, found);
@@ -158,13 +172,18 @@ export const HYPHENATED_NAMES: LocalSyntaxRule = {
   name: "hyphenatedNames",
   nodes: Object.keys(AUTHORED_NAME_NODES),
   check(node) {
-    const read = statementReader(node);
-    if (!isAuthoredName(node, read)) return [];
     const root = rootOf(node);
+    const read = viewReader(root);
+    if (!isAuthoredName(node, read)) return [];
     const run = nameRun(node, root, read);
     if (!read(run.from, run.to).includes("-")) return [];
     const first = authoredNamesWithin(root, run.from, run.to, []).find((other) => isAuthoredName(other, read));
-    if (first && first.from < node.from) return [];
+    if (
+      first &&
+      (first.from < node.from || (first.from === node.from && (first.to !== node.to || first.name !== node.name)))
+    ) {
+      return [];
+    }
     const outcome: Outcome = {
       kind: "diagnostic",
       from: run.from,

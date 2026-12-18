@@ -56,12 +56,35 @@ export function configDefineKind(
   return isConfigDefineKind(text) ? text : null;
 }
 
+export function configDefineBodyKind(
+  define: SyntaxNodeLike,
+  read: (from: number, to: number) => string,
+): ConfigDefineKind | null {
+  const explicit = configDefineKind(define, read);
+  if (explicit) return explicit;
+  const header = defineHeader(define);
+  if (!header || writtenKindOf(header) || getDescendent("LuauDefineParentName", header)) return null;
+  const name = getDescendent("LuauDefineName", header);
+  const text = name ? read(name.from, name.to).trim() : "";
+  return isConfigDefineKind(text) ? text : null;
+}
+
 export function configDefineKindAround(
   node: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): ConfigDefineKind | null {
   for (let parent = node.parent; parent; parent = parent.parent) {
     if (parent.name === "LuauDefine") return configDefineKind(parent, read);
+  }
+  return null;
+}
+
+export function configDefineBodyKindAround(
+  node: SyntaxNodeLike,
+  read: (from: number, to: number) => string,
+): ConfigDefineKind | null {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (parent.name === "LuauDefine") return configDefineBodyKind(parent, read);
   }
   return null;
 }
