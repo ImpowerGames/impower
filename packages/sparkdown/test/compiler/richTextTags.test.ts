@@ -43,7 +43,7 @@ const layout = (line: string) => `layout main {\n  ${line}\n}\n`;
 describe("rich text tags · tokenization", () => {
   test("recognized tags are their own nodes, not string characters", () => {
     const names = nodeNames(
-      layout('text "a <b>bold</b> and <color=sky_60>tint</color>"'),
+      layout('text "a <b>bold</b> and <color=sky60>tint</color>"'),
     );
     expect(names.filter((n) => n === "SparkleRichTextTag").length).toBe(4);
     expect(names).not.toContain("SparkleRichTextTagUnknown");
@@ -80,7 +80,7 @@ describe("rich text tags · diagnostics", () => {
   test("recognized tags do not warn", () => {
     const msgs = diagnose(
       layout(
-        'text "<b>a</b><i>b</i><u>c</u><s>d</s><sub>e</sub><sup>f</sup><mark=amber_60>g</mark><color=sky_60>h</color><size=2rem>i</size><br><noparse>x</noparse>"',
+        'text "<b>a</b><i>b</i><u>c</u><s>d</s><sub>e</sub><sup>f</sup><mark=amber60>g</mark><color=sky60>h</color><size=2rem>i</size><br><noparse>x</noparse>"',
       ),
     );
     expect(msgs).toEqual([]);

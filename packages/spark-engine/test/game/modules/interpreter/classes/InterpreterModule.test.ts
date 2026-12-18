@@ -400,7 +400,7 @@ describe("InterpreterModule text tags", () => {
 
     const values: [tag: string, value: string, style: Record<string, string>][] = [
       ["color", "red", { "text-color": "red" }],
-      ["mark", "amber_60", { "background-color": "amber_60" }],
+      ["mark", "amber60", { "background-color": "amber60" }],
       ["size", "2rem", { "text-size": "2rem" }],
       ["align", "center", { "text-align": "center" }],
       ["alpha", "#80", { filter: `opacity(${0x80 / 255})` }],
