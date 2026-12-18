@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import "../../src/compiler/lower/lower";
+import { getCompiledPrelude } from "../../src/compiler/classes/builtinsPrelude";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { defineMemberContent } from "../../src/compiler/utils/defineParts";
 
@@ -83,6 +84,7 @@ const compiled = (text: string) => {
 
 describe("a compile reads each config define's body once, the lowering included (#3533)", () => {
   test("the first compile reads every config define once, with or without a picture", () => {
+    getCompiledPrelude();
     vi.mocked(defineMemberContent).mockClear();
     const program = quiet(() => compiled(SCRIPT).compile({ textDocument: { uri: MAIN } }).program);
     const counts = readsPerDefine();
