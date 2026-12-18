@@ -2536,7 +2536,16 @@ export default class UIManager extends Manager {
       return undefined;
     }
     return new BatchPage(
-      { overlay, element: (id) => this.peekElement(id) ?? undefined, cursors: this._placeCursor },
+      {
+        overlay,
+        element: (id) => this.peekElement(id) ?? undefined,
+        cursors: this._placeCursor,
+        stale: this._staleIds,
+        passBegun: this._passBegun,
+        themeKey: this._themeKey,
+        themeKeyOf: getThemeKey,
+        signature: createSignature,
+      },
       () => (this._inert ??= overlay.ownerDocument.implementation.createHTMLDocument("")),
     );
   }
@@ -2649,7 +2658,14 @@ export default class UIManager extends Manager {
     });
     return page
       .targets(target, elements)
-      .reduce((most, targetEl) => Math.max(most, animated.reduce((product, { el, scale }) => (el.contains(targetEl) ? product * scale : product), 1)), 1);
+      .reduce((most, targetEl) => {
+        const slots = Array.from(targetEl.children).filter((child) => child.classList.contains("image") || child.classList.contains("mask"));
+        const nodes = slots.length > 0 ? slots : [targetEl];
+        return Math.max(
+          most,
+          ...nodes.map((slot) => animated.reduce((product, { el, scale }) => (el.contains(slot) ? product * scale : product), 1)),
+        );
+      }, 1);
   }
 
   protected slotScale(target: string, instruction: WriteImageInstruction, elements: string[] | undefined, page: BatchPage | undefined): number {
@@ -2726,6 +2742,9 @@ export default class UIManager extends Manager {
           pictures.set(layer, pictureKey(target, content));
         }
       }
+    }
+    if (params.sweep) {
+      page?.sweep();
     }
     const staged = new Set<string>();
     for (const op of waiting) {

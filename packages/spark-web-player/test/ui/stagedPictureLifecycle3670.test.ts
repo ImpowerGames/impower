@@ -621,6 +621,23 @@ describe("the stage follows a batch's elements in the order the batch makes, rem
     expect(named(t)).toEqual([`held ${p0}:background_image:0`, `held ${p0}:mask_image:0`]);
   });
 
+  test("an element sent again unchanged keeps the class an earlier update gave it", async () => {
+    const t = await setup();
+    const made = [
+      { method: "ui/create", params: { parent: t.idOf(".stage"), element: "p1", type: "div", name: "portrait", breakpoints: {} } },
+      { method: "ui/create", params: { parent: "p1", element: "p1-image", type: "div", name: "image", breakpoints: {} } },
+    ];
+    t.batch([], 20, made);
+    await until(() => t.events.length === 1, "the element made");
+    t.batch([], 21, [{ method: "ui/update", params: { element: "p1", attributes: { class: "portrait active" }, breakpoints: {} } }]);
+    await until(() => t.events.length === 2, "the element renamed");
+    t.mounted.length = 0;
+    t.batch([showNova("portrait active")], 22, made);
+    await until(() => t.events.length === 3, "the beat");
+    expect(t.h.overlay.querySelector('[class="portrait active"]')).not.toBeNull();
+    expect(named(t)).toEqual(["held p1:background_image:0"]);
+  });
+
   test("a made element with no slots stages no picture", async () => {
     const t = await setup();
     t.batch([showNova("empty")], 22, [{ method: "ui/create", params: { parent: t.idOf(".stage"), element: "empty", type: "div", name: "empty", breakpoints: {} } }]);
@@ -673,5 +690,110 @@ describe("the stage follows a batch's elements in the order the batch makes, rem
     t.batch([write], 22);
     await until(() => t.events.length === 1, "the beat");
     expect(order).toEqual(["hold auto 160 / 90"]);
+  });
+
+  test("a settled batch finishes transitions before fitting its adopted pictures", async () => {
+    const t = await setup();
+    const order: string[] = [];
+    let transitioned = true;
+    const overlay = t.h.overlay;
+    const priorGetAnimations = overlay.getAnimations?.bind(overlay);
+    overlay.getAnimations = (() => [
+      {
+        transitionProperty: "mask-size",
+        finish: () => {
+          transitioned = false;
+          order.push("finish");
+        },
+      },
+    ]) as unknown as typeof overlay.getAnimations;
+    const ui = t.h.ui as unknown as { refitAdopted: () => void };
+    const refit = ui.refitAdopted.bind(t.h.ui);
+    ui.refitAdopted = () => {
+      order.push(`refit transitioning=${transitioned}`);
+      refit();
+    };
+    try {
+      t.batch([showNova("portrait")], 22, [], { settled: true });
+      await until(() => t.events.length === 1, "the settled beat");
+      expect(order).toEqual(["finish", "refit transitioning=false"]);
+    } finally {
+      overlay.getAnimations = priorGetAnimations;
+    }
+  });
+
+  test("an element re-sent without the class attribute its earlier create wrote drops that class on the stage too", async () => {
+    const t = await setup();
+    const p0 = t.idOf(".portrait");
+    t.batch([], 20, [
+      { method: "ui/create", params: { parent: t.idOf(".stage"), before: p0, element: "p1", type: "div", name: "portrait", attributes: { class: "portrait featured" }, breakpoints: {} } },
+      { method: "ui/create", params: { parent: "p1", element: "p1-image", type: "div", name: "image", breakpoints: {} } },
+    ]);
+    await until(() => t.events.length === 1, "the element made with class attribute");
+    t.mounted.length = 0;
+    const atApply: (boolean | undefined)[] = [];
+    t.afterApply.push(() => atApply.push(firstDrawn(t)));
+    t.batch([showNova("portrait#0")], 22, [
+      { method: "ui/create", params: { parent: t.idOf(".stage"), before: p0, element: "p1", type: "div", name: "portrait", breakpoints: {} } },
+    ]);
+    await until(() => t.events.length === 2, "the beat");
+    expect(t.h.overlay.querySelector('[class="portrait"]')).toBe(t.h.overlay.querySelector(".portrait"));
+    expect({ atApply, mounted: named(t) }).toEqual({ atApply: [true], mounted: [`held ${p0}:background_image:0`, `held ${p0}:mask_image:0`] });
+  });
+
+  test("an element made after the parent's previous cursor was destroyed appends at the end, matching target#0", async () => {
+    const t = await setup();
+    const stage = t.idOf(".stage");
+    t.batch([], 20, [
+      { method: "ui/create", params: { parent: stage, element: "p1", type: "div", name: "portrait", breakpoints: {} } },
+      { method: "ui/create", params: { parent: "p1", element: "p1-image", type: "div", name: "image", breakpoints: {} } },
+    ]);
+    await until(() => t.events.length === 1, "p1 placed as cursor");
+    t.mounted.length = 0;
+    const atApply: (boolean | undefined)[] = [];
+    t.afterApply.push(() => atApply.push(firstDrawn(t)));
+    t.batch([showNova("portrait#0")], 22, [
+      { method: "ui/destroy", params: { element: "p1" } },
+      { method: "ui/create", params: { parent: stage, element: "p2", type: "div", name: "portrait", breakpoints: {} } },
+      { method: "ui/create", params: { parent: "p2", element: "p2-image", type: "div", name: "image", breakpoints: {} } },
+    ]);
+    await until(() => t.events.length === 2, "the beat");
+    const portraits = Array.from(t.h.overlay.querySelectorAll(".portrait")).map((el) => (el as HTMLElement & { __sdId?: string }).__sdId);
+    expect(portraits).toEqual([t.idOf(".portrait"), "p2"]);
+    expect({ atApply, mounted: named(t) }).toEqual({ atApply: [true], mounted: [`held ${t.idOf(".portrait")}:background_image:0`, `held ${t.idOf(".portrait")}:mask_image:0`] });
+  });
+
+  test("a reconcile sweep inside a batch removes stale elements before a later write resolves target#0", async () => {
+    const t = await setup();
+    await secondPortrait(t, false);
+    const keep: string[] = ["p1-image"];
+    for (let el: HTMLElement | null = t.h.overlay.querySelectorAll(".portrait")[1] as HTMLElement | null; el && el !== t.h.overlay; el = el.parentElement) {
+      const id = (el as HTMLElement & { __sdId?: string }).__sdId;
+      if (id) keep.push(id);
+    }
+    const atApply: (boolean | undefined)[] = [];
+    t.afterApply.push(() => atApply.push(firstDrawn(t)));
+    t.batch([showNova("portrait#0")], 22, [
+      { notification: true, method: "ui/reconcile-begin", params: {} },
+      ...keep.map((element) => ({ method: "ui/update", params: { element, attributes: {}, breakpoints: {} } })),
+      { notification: true, method: "ui/reconcile-sweep", params: {} },
+    ]);
+    await until(() => t.events.length === 2, "the swept beat");
+    expect({ atApply, mounted: named(t) }).toEqual({ atApply: [true], mounted: ["held p1:background_image:0"] });
+  });
+
+  test("a ui/animate effect on a target's image slot scales the picture's fixed raster", async () => {
+    const t = await setup({ screen: { width: 400, height: 400 }, square: true });
+    const slot = t.idOf(".sigil > .image");
+    t.batch([showNova("sigil")], 22, [
+      {
+        method: "ui/animate",
+        params: {
+          effects: [{ element: slot, animations: [{ keyframes: [{ scale: 1 }, { scale: 3 }], timing: { duration: 100 } }] }],
+        },
+      },
+    ]);
+    await until(() => t.events.length === 1, "the animated beat");
+    expect(t.rasters.map((entry) => `${entry.width}x${entry.height}`)).toEqual(["1200x1200"]);
   });
 });
