@@ -16,6 +16,7 @@ const FAMILIES = {
   ".ts": "js", ".tsx": "js", ".js": "js", ".mjs": "js", ".cjs": "js",
   ".css": "css", ".html": "html",
   ".yaml": "yaml", ".yml": "yaml", ".sh": "sh", ".py": "py", ".ps1": "ps1",
+  ".sd": "sd",
 };
 
 export const rule =
@@ -41,7 +42,9 @@ export function generatedFile(file) {
 
 export function exemptPath(file) {
   const rel = posix(file);
-  return generatedFile(rel) || config.exempt.some((prefix) => (prefix.endsWith("/") ? rel.startsWith(prefix) : rel === prefix));
+  if (generatedFile(rel) || config.exempt.some((prefix) => (prefix.endsWith("/") ? rel.startsWith(prefix) : rel === prefix))) return true;
+  const segments = config.exemptSegments?.[path.posix.extname(rel).toLowerCase()];
+  return Boolean(segments && rel.split("/").slice(0, -1).some((dir) => segments.includes(dir)));
 }
 
 function familyOf(file) {
@@ -699,7 +702,147 @@ function scanPs1(text, indent = 0, literals = null) {
   return comments;
 }
 
-const SCANNERS = { js: scanJs, css: scanCss, html: scanHtml, py: scanPy, sh: scanSh, yaml: scanYaml, ps1: scanPs1 };
+function longBracketLevel(text, i) {
+  if (text[i] !== "[") return null;
+  let j = i + 1;
+  while (j < text.length && text[j] === "=") j++;
+  return text[j] === "[" ? { level: j - i - 1, contentStart: j + 1 } : null;
+}
+
+function skipLongBracket(text, contentStart, level) {
+  const close = `]${"=".repeat(level)}]`;
+  const end = text.indexOf(close, contentStart);
+  return end < 0 ? text.length : end + close.length;
+}
+
+const SD_LUAU_LINE_KEYWORD = /^(?:var|const|temp|local|external|type|export[ \t]+type)(?![A-Za-z0-9_])/;
+const SD_LUAU_BLOCK_KEYWORD = /^(?:local[ \t]+)?function(?![A-Za-z0-9_])/;
+const SD_HOT_COMMENT = /^--!(?:strict|nonstrict|nocheck|native|optimize|nolint)(?![A-Za-z0-9_])/;
+
+function scanSd(text) {
+  const comments = [];
+  const frames = [{ mode: "story" }];
+  let lineStart = 0;
+  let i = 0;
+  const wordAt = (pos) => {
+    let j = pos;
+    while (j < text.length && /[A-Za-z0-9_]/.test(text[j])) j++;
+    return { word: text.slice(pos, j), end: j };
+  };
+  while (i < text.length) {
+    const frame = frames[frames.length - 1];
+    const c = text[i], n = text[i + 1];
+    if (frame.mode === "luauInterp") {
+      if (c === "\\") i += 2;
+      else if (c === "`") {
+        frames.pop();
+        i++;
+      } else if (c === "{") {
+        frames.push({ mode: "luauBrace" });
+        i++;
+      } else i++;
+      continue;
+    }
+    if (frame.mode === "story") {
+      if (c === "\n") {
+        i++;
+        lineStart = i;
+        continue;
+      }
+      if (i === lineStart) {
+        let j = i;
+        while (j < text.length && (text[j] === " " || text[j] === "\t")) j++;
+        const slice = text.slice(j, j + 32);
+        if (text[j] === "~") {
+          frames.push({ mode: "luauLine" });
+          i = j + 1;
+          continue;
+        }
+        if (SD_LUAU_BLOCK_KEYWORD.test(slice)) {
+          const m = SD_LUAU_BLOCK_KEYWORD.exec(slice);
+          frames.push({ mode: "luauBlock", depth: 1 });
+          i = j + m[0].length;
+          continue;
+        }
+        if (SD_LUAU_LINE_KEYWORD.test(slice)) {
+          const m = SD_LUAU_LINE_KEYWORD.exec(slice);
+          frames.push({ mode: "luauLine" });
+          i = j + m[0].length;
+          continue;
+        }
+        if (SD_HOT_COMMENT.test(slice)) {
+          const end = lineEnd(text, j);
+          comments.push({ start: j, end });
+          i = end;
+          continue;
+        }
+      }
+      if (c === "\\" && n && n !== "\r" && n !== "\n") {
+        i += 2;
+      } else if (c === "/" && n === "/" && (i + 2 >= text.length || /[ \t\r\n]/.test(text[i + 2]))) {
+        const end = lineEnd(text, i);
+        comments.push({ start: i, end });
+        i = end;
+      } else if (c === "/" && n === "*") {
+        const close = text.indexOf("*/", i + 2);
+        const end = close < 0 ? text.length : close + 2;
+        comments.push({ start: i, end });
+        i = end;
+      } else if (c === "{") {
+        frames.push({ mode: "luauBrace" });
+        i++;
+      } else {
+        i++;
+      }
+      continue;
+    }
+    if (c === "\n") {
+      i++;
+      lineStart = i;
+      if (frame.mode === "luauLine") frames.pop();
+      continue;
+    }
+    if (c === "-" && n === "-") {
+      const lb = longBracketLevel(text, i + 2);
+      const end = lb ? skipLongBracket(text, lb.contentStart, lb.level) : lineEnd(text, i);
+      comments.push({ start: i, end });
+      i = end;
+    } else if (c === '"' || c === "'") {
+      i = skipQuoted(text, i, c);
+    } else if (c === "`") {
+      frames.push({ mode: "luauInterp" });
+      i++;
+    } else if (c === "[") {
+      const lb = longBracketLevel(text, i);
+      i = lb ? skipLongBracket(text, lb.contentStart, lb.level) : i + 1;
+    } else if (c === "{") {
+      frames.push({ mode: "luauBrace" });
+      i++;
+    } else if (c === "}") {
+      if (frame.mode === "luauBrace") frames.pop();
+      i++;
+    } else if (c === "(") {
+      frames.push({ mode: "luauParen" });
+      i++;
+    } else if (c === ")") {
+      if (frame.mode === "luauParen") frames.pop();
+      i++;
+    } else if (frame.mode === "luauBlock" && /[A-Za-z_]/.test(c) && (i === 0 || !/[A-Za-z0-9_.]/.test(text[i - 1]))) {
+      const { word, end } = wordAt(i);
+      if (word === "function" || word === "if" || word === "do" || word === "repeat") frame.depth++;
+      else if (word === "end" || word === "until") {
+        frame.depth--;
+        if (frame.depth <= 0) frames.pop();
+      }
+      i = end;
+    } else {
+      i++;
+    }
+  }
+  return comments;
+}
+
+const SCANNERS = { js: scanJs, css: scanCss, html: scanHtml, py: scanPy, sh: scanSh, yaml: scanYaml, ps1: scanPs1, sd: scanSd };
 
 const defaultRoot = path.resolve(here, "../..");
 const moduleCaches = { typescript: new Map(), yaml: new Map() };
@@ -796,7 +939,10 @@ export function scanComments(text, file, options = {}) {
 }
 
 export function bodyLines(comment) {
-  const delimited = [["/*", "*/"], ["<!--", "-->"], ["<#", "#>"], ["//", ""], ["#", ""]].find(([open]) => comment.startsWith(open));
+  const longLuau = /^--\[(=*)\[/.exec(comment);
+  const delimited = longLuau
+    ? [longLuau[0], `]${longLuau[1]}]`]
+    : [["/*", "*/"], ["<!--", "-->"], ["<#", "#>"], ["//", ""], ["--", ""], ["#", ""]].find(([open]) => comment.startsWith(open));
   let body = comment.slice(delimited[0].length);
   if (delimited[1] && body.endsWith(delimited[1])) body = body.slice(0, -delimited[1].length);
   return body.split(/\r?\n/).map((line) => line.trim().replace(/^\*+(?!\/)\s*/, "").trim()).filter(Boolean);
@@ -989,7 +1135,7 @@ function throughBlockLine(line, extension) {
 
 export function judgeComments(text, file, options = {}) {
   const comments = scanComments(text, file, options);
-  const single = (c) => !c.text.startsWith("/*") && !c.text.startsWith("<") && c.line === c.endLine && !text.slice(c.lineStart, c.start).trim();
+  const single = (c) => !c.text.startsWith("/*") && !c.text.startsWith("<") && !/^--\[=*\[/.test(c.text) && c.line === c.endLine && !text.slice(c.lineStart, c.start).trim();
   const extension = path.posix.extname(posix(file)).toLowerCase();
   let previous = null, block = null, structure = null;
   for (const comment of comments) {
@@ -1115,7 +1261,7 @@ export function stripComments(text, file, options = {}) {
       let from = c.start;
       while (from > c.lineStart && /[ \t]/.test(text[from - 1])) from--;
       cuts.push({ from, to: c.end });
-    } else if (family !== "js" && leading) {
+    } else if (family !== "js" && family !== "sd" && leading) {
       cuts.push({ from: c.start, to: c.end });
     } else {
       let from = c.start, to = c.end;
