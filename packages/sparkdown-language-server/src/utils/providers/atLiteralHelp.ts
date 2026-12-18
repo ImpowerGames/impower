@@ -30,7 +30,6 @@ const EXPRESSION_CONTAINER_NODES: ReadonlySet<string> = new Set([
   "LuauCompareOperation",
   "LuauConcatOperation",
   "LuauConditionalAlternatorCondition",
-  "LuauConfigTableEntry",
   "LuauConfigValue",
   "LuauDoubleQuotedFunctionCallShorthand",
   "LuauDoubleQuotedStringInterpolation",
@@ -114,12 +113,31 @@ const NON_EXPRESSION_STOP_NODES: ReadonlySet<string> = new Set([
   "LuauSparkdownExplicitAccessPath",
   "LuauStoryTextLiteral",
   "LuauString",
-  "LuauTypeAnnotation",
   "Run",
   "SelectorStateName",
   "SimpleSelectorFunction",
   "StylingAccessPath",
   "WriteTarget",
+]);
+
+const DEFINE_CONTAINER_NODES: ReadonlySet<string> = new Set([
+  "LuauAnimation",
+  "LuauComponent",
+  "LuauDefine",
+  "LuauFraming",
+  "LuauLayout",
+  "LuauMorph",
+  "LuauScreen",
+  "LuauStream",
+  "LuauStyle",
+  "LuauTheme",
+]);
+
+const DEFINE_VALUE_NODES: ReadonlySet<string> = new Set([
+  "LuauAssignmentOperation",
+  "LuauConfigValue",
+  "LuauSparkdownAssignmentOperation",
+  "LuauSparkdownExplicitAssignmentOperation",
 ]);
 
 const BLOCK_BODY_NODES: ReadonlySet<string> = new Set([
@@ -166,18 +184,24 @@ const canStartExpressionBeforeAt = (beforeAt: string): boolean => {
 };
 
 const inExpressionContext = (stack: readonly SyntaxNode[], hasLinePrefix: boolean): boolean => {
+  let matched = false;
   for (const node of stack) {
-    if (node.name.includes("Comment") || NON_EXPRESSION_STOP_NODES.has(node.name)) {
+    if (!matched && (node.name.includes("Comment") || NON_EXPRESSION_STOP_NODES.has(node.name))) {
+      return false;
+    }
+    if (DEFINE_VALUE_NODES.has(node.name)) {
+      return true;
+    }
+    if (DEFINE_CONTAINER_NODES.has(node.name)) {
       return false;
     }
     if (EXPRESSION_CONTAINER_NODES.has(node.name)) {
-      return true;
-    }
-    if (hasLinePrefix && BLOCK_BODY_NODES.has(node.name)) {
-      return true;
+      matched = true;
+    } else if (hasLinePrefix && BLOCK_BODY_NODES.has(node.name)) {
+      matched = true;
     }
   }
-  return false;
+  return matched;
 };
 
 export const getAtLiteralCompletions = (
