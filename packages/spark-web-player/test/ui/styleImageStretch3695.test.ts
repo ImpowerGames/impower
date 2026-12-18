@@ -142,8 +142,9 @@ describe("a style's image picture fills its element's box (#3695)", () => {
       files: [{ src: "card.svg", name: "card.svg" }],
     };
 
-    const mountWith = async (backgroundSize: string) => {
+    const mountWith = async (backgroundSize: string, fit?: { width: number; height: number; alignX: number; alignY: number; slice: boolean }) => {
       canvas.frames.length = 0;
+      cardBitmap.vector = { text: CARD_SVG, viewBox: true, ...(fit ? { fit } : {}) };
       const span = env.overlay.ownerDocument.createElement("span");
       span.style.setProperty("width", "400px");
       span.style.setProperty("height", "200px");
@@ -152,7 +153,7 @@ describe("a style's image picture fills its element's box (#3695)", () => {
       span.style.setProperty("background-repeat", "no-repeat");
       span.style.setProperty("background-image", 'url("card.svg")');
       env.overlay.appendChild(span);
-      playback.mount(span, { plays: [], epoch: 0 }, 'url("card.svg")', "background", `box:${backgroundSize}`, undefined, [picture]);
+      playback.mount(span, { plays: [], epoch: 0 }, 'url("card.svg")', "background", `box:${backgroundSize}:${fit ? "meet" : "none"}`, undefined, [picture]);
       await flushMicrotasks(10);
       for (const callback of frames.splice(0)) callback(0);
       await flushMicrotasks(10);
@@ -161,6 +162,12 @@ describe("a style's image picture fills its element's box (#3695)", () => {
     };
 
     expect(await mountWith("100% 100%")).toEqual({ x: 0, y: 0, width: 400, height: 200 });
+    expect(await mountWith("100% 100%", { width: 400, height: 100, alignX: 0.5, alignY: 0.5, slice: false })).toEqual({
+      x: 0,
+      y: 50,
+      width: 400,
+      height: 100,
+    });
     expect(await mountWith("auto 100%")).toEqual({ x: -200, y: 0, width: 800, height: 200 });
   });
 });
