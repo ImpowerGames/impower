@@ -23,7 +23,7 @@ const byMethod = (messages: any[], method: string) =>
   messages.filter((m) => m?.method === method);
 
 const musicUpdates = (messages: any[], channel = "music") =>
-  byMethod(messages, "audio/update").filter(
+  byMethod(messages, "audio/batch").filter(
     (m) => m.params?.channel === channel,
   );
 
@@ -378,7 +378,7 @@ describe("a cutscene: the builtins", () => {
     expect(authored).toEqual({ stop_music: true });
   });
 
-  test("`style cutscene` and `style cutscene_video` exist above the loading screen", async () => {
+  test("`style cutscene` and `style cutscenevideo` exist above the loading screen", async () => {
     const h = createHarness(story("  A line."), 0, { assets: ASSETS });
     await h.ready;
     const styles = (h.game.context as any)?.style;
@@ -392,14 +392,14 @@ describe("a cutscene: the builtins", () => {
       background_color: "black",
       pointer_events: "auto",
     });
-    expect(styles.cutscene_video).toMatchObject({
+    expect(styles.cutscenevideo).toMatchObject({
       position: "absolute",
       inset: "0",
       width: "100%",
       height: "100%",
       object_fit: "contain",
     });
-    expect(styles.cutscene_video.pointer_events).toBeUndefined();
+    expect(styles.cutscenevideo.pointer_events).toBeUndefined();
   });
 
   test("an author restyles the cutscene with `define style.cutscene { … }`", async () => {

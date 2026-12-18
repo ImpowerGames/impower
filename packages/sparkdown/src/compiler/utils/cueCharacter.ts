@@ -1,5 +1,7 @@
 import {
   shorthandParts,
+  shownText,
+  storyTextValueOf,
   withoutDirectives,
   writtenParts,
   type StoryCue,
@@ -7,6 +9,12 @@ import {
 } from "../../display/storyParts";
 
 export type CharacterNames = Record<string, string>;
+
+export const nameText = (name: unknown): string | undefined => {
+  if (typeof name === "string") return name;
+  const parts = storyTextValueOf(name);
+  return parts ? shownText(parts) : undefined;
+};
 
 export const characterNames = (
   context: Record<string, any> | undefined,
@@ -25,8 +33,8 @@ export const characterNames = (
     }
   }
   for (const [key, character] of characters) {
-    const name = character?.name;
-    if (typeof name === "string" && name) {
+    const name = nameText(character?.name);
+    if (name) {
       names[name] = key;
     }
   }
@@ -56,7 +64,7 @@ export const cueCharacter = (
   };
   const named = (spelling: string) => {
     const key = names[spelling] || "";
-    return characters?.[key]?.name === spelling ? own(key) : undefined;
+    return nameText(characters?.[key]?.name) === spelling ? own(key) : undefined;
   };
   return firstOf(own) ?? firstOf(named) ?? firstOf((spelling) => own(names[spelling] || ""));
 };

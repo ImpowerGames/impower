@@ -9,12 +9,12 @@ const ERROR = 'scene start\n  Hello.\n  & error("boom")\n  Goodbye.\nend\n';
 const shownFrame = (h: any) => {
   const copy = h.overlay.cloneNode(true) as HTMLElement;
   copy.querySelectorAll("style").forEach((style) => style.remove());
-  const indicator = h.overlay.querySelector(".continue_indicator") as HTMLElement | null;
+  const indicator = h.overlay.querySelector(".continuemark") as HTMLElement | null;
   const badge = h.bar("#ending-status");
   return {
     text: copy.textContent ?? "",
     indicatorHidden: indicator?.style.display === "none",
-    endMark: h.overlay.querySelector(".end_mark") !== null,
+    endMark: h.overlay.querySelector(".endmark") !== null,
     badge: badge.hidden ? null : badge.textContent,
   };
 };

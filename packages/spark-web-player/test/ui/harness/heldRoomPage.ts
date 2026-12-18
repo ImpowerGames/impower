@@ -39,7 +39,7 @@ const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 async function tick(ms: number) {
   coordinator()?.onUpdate({ deltaMS: ms });
   await flush();
-  ui.flushPendingBeat();
+  ui.flushPendingBatch();
   await frame();
 }
 
@@ -84,8 +84,8 @@ function sample(): Sample {
       marker: draft?.getAttribute("data-held-room") ?? null,
       text: text?.textContent ?? "",
       lines: text ? Math.round(text.getBoundingClientRect().height / lineHeight) : 0,
-      letters: draft?.querySelectorAll(".text_letter").length ?? 0,
-      typed: Array.from(draft?.querySelectorAll<HTMLElement>(".text_letter") ?? []).filter(
+      letters: draft?.querySelectorAll(".textletter").length ?? 0,
+      typed: Array.from(draft?.querySelectorAll<HTMLElement>(".textletter") ?? []).filter(
         (letter) => Number(getComputedStyle(letter).opacity) > 0,
       ).length,
     },
@@ -99,7 +99,7 @@ function sample(): Sample {
     messages: Array.from(root.querySelectorAll<HTMLElement>(".thread > *"))
       .filter((el) => getComputedStyle(el).visibility === "visible")
       .map((el) => {
-        const letters = Array.from(el.querySelectorAll<HTMLElement>(".text_letter"));
+        const letters = Array.from(el.querySelectorAll<HTMLElement>(".textletter"));
         return {
           ...boxOf(el),
           text: el.querySelector(":scope > .text")?.textContent ?? "",
@@ -108,7 +108,7 @@ function sample(): Sample {
         };
       }),
     entries: Array.from(root.querySelectorAll<HTMLElement>(".thread > *")).map((el) => {
-      const letters = Array.from(el.querySelectorAll<HTMLElement>(".text_letter"));
+      const letters = Array.from(el.querySelectorAll<HTMLElement>(".textletter"));
       return {
         text: el.querySelector(":scope > .text")?.textContent ?? "",
         visibility: getComputedStyle(el).visibility,

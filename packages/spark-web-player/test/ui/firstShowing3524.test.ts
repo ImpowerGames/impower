@@ -7,9 +7,10 @@ import { blink, talk, talkingPortrait } from "@impower/sparkdown/test/morph/fixt
 import type { WriteImageParams } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { pictureViewOf } from "../../../spark-dom/src/utils/placePicture";
 import UIManager from "../../src/app/managers/UIManager";
-import { MorphLayer, MorphPlayback, type PictureBitmap } from "../../src/app/morph/MorphPlayback";
-import { MeasureFrame } from "../../src/app/utils/replicate";
+import { MorphPlayback, type PictureBitmap } from "../../src/app/morph/MorphPlayback";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
+
+let beatNumber = 0;
 
 vi.setConfig({ testTimeout: 120_000 });
 
@@ -123,7 +124,7 @@ async function setup(onPose?: () => void) {
       return { x: 0, y: 0, left: 0, top: 0, right: across, bottom: down, width: across, height: down, toJSON() {} };
     },
   });
-  const work = { rest: 0, pose: 0, outline: 0, rehearsed: 0, replicated: 0, applied: 0 };
+  const work = { rest: 0, pose: 0, outline: 0, staged: 0, applied: 0 };
   const kept = new Set<{ look: number }>();
   let sent = -1;
   const order: string[] = [];
@@ -166,27 +167,22 @@ async function setup(onPose?: () => void) {
   });
   playback.setEnabled(true);
   (h.ui as unknown as { app: { previewing?: boolean } }).app.previewing = true;
-  const target = UIManager.prototype as unknown as { applyBeat: (...args: unknown[]) => void; applyBeatOps: (...args: unknown[]) => boolean };
-  const apply = target.applyBeat;
-  const applyOps = target.applyBeatOps;
-  vi.spyOn(target, "applyBeat").mockImplementation(function (this: unknown, ...args) {
-    work[this === ui ? "applied" : "rehearsed"] += 1;
+  const target = UIManager.prototype as unknown as { applyBatch: (...args: unknown[]) => void; applyBatchOps: (...args: unknown[]) => boolean; stageLayers: (...args: unknown[]) => unknown[] };
+  const apply = target.applyBatch;
+  const applyOps = target.applyBatchOps;
+  vi.spyOn(target, "applyBatch").mockImplementation(function (this: unknown, ...args) {
+    work.applied += 1;
     return apply.apply(this, args);
   });
-  vi.spyOn(target, "applyBeatOps").mockImplementation(function (this: unknown, ...args) {
+  vi.spyOn(target, "applyBatchOps").mockImplementation(function (this: unknown, ...args) {
     if (this === ui) order.push("write");
     return applyOps.apply(this, args);
   });
-  const replicate = MeasureFrame.prototype.replicate;
-  vi.spyOn(MeasureFrame.prototype, "replicate").mockImplementation(function (this: MeasureFrame, ...args) {
-    work.replicated += 1;
-    order.push("rehearse");
-    return replicate.apply(this, args);
-  });
-  const holdArea = MorphLayer.prototype.holdArea;
-  vi.spyOn(MorphLayer.prototype, "holdArea").mockImplementation(function (this: MorphLayer) {
-    order.push("measure");
-    return holdArea.call(this);
+  const stageLayers = target.stageLayers;
+  vi.spyOn(target, "stageLayers").mockImplementation(function (this: unknown, ...args) {
+    work.staged += 1;
+    order.push("stage");
+    return stageLayers.apply(this, args);
   });
   const ui = h.ui;
   cleanups.push(() => ui.onDispose());
@@ -196,8 +192,8 @@ async function setup(onPose?: () => void) {
     sent = look;
     ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
-      params: {
+      method: "ui/batch",
+      params: { beat: ++beatNumber,
         messages: [{ jsonrpc: "2.0", id: `write-${++id}`, method: "ui/write-image", params: show(look, morphs) }],
         source: { uri: "file:///main.sd", range: { start: { line: look, character: 0 }, end: { line: look, character: 1 } } },
       },
@@ -219,7 +215,7 @@ describe("the stopped preview draws each look it shows and keeps nothing of the 
   test("once the next look is shown, no drawing of an earlier look is held, and an earlier look shown again is drawn again", async () => {
     const t = await setup();
     const first = await t.pass();
-    expect(first).toMatchObject({ rest: LOOKS, outline: LOOKS, rehearsed: LOOKS, replicated: LOOKS, applied: LOOKS });
+    expect(first).toMatchObject({ rest: LOOKS, outline: LOOKS, staged: LOOKS, applied: LOOKS });
     expect(first.pose).toBeGreaterThanOrEqual(LOOKS);
     expect(t.shown()).toBe(1);
     expect([...new Set([...t.kept].map(({ look }) => look))]).toEqual([LOOKS - 1]);
@@ -227,12 +223,13 @@ describe("the stopped preview draws each look it shows and keeps nothing of the 
     expect(t.kept.size).toBe(1 + first.pose / LOOKS);
   });
 
-  test("a look's picture and artifact are asked for before its beat is measured, once each, and only the shown look holds its artifact", async () => {
+  test("a look's picture and artifact are asked for when its beat stages it, once each, and only the shown look holds its artifact", async () => {
     const t = await setup();
     await t.beat(0);
     t.order.length = 0;
     await t.beat(1);
-    expect(t.order.slice(0, 3)).toEqual(["picture", "artifact", "rehearse"]);
+    expect(t.order[0]).toBe("stage");
+    expect(t.order.slice(1, 3).sort()).toEqual(["artifact", "picture"]);
     expect(t.order.filter((step) => step === "picture" || step === "artifact")).toHaveLength(2);
     expect(t.service.stats()).toMatchObject({ referenced: 1, inFlight: 0 });
   });
@@ -261,12 +258,12 @@ describe("the stopped preview draws each look it shows and keeps nothing of the 
     expect(drawn).not.toContain(true);
   });
 
-  test("the areas of a beat's prepared pictures are measured before its first write", async () => {
+  test("a beat's pictures are staged before its first write", async () => {
     const t = await setup();
     await t.beat(0);
     t.order.length = 0;
     await t.beat(1);
-    expect(t.order.filter((step) => step === "measure").length).toBeGreaterThan(0);
-    expect(t.order.lastIndexOf("measure")).toBeLessThan(t.order.indexOf("write"));
+    expect(t.order.filter((step) => step === "stage")).toHaveLength(1);
+    expect(t.order.indexOf("stage")).toBeLessThan(t.order.indexOf("write"));
   });
 });

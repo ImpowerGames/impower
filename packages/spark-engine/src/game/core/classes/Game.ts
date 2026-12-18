@@ -1,4 +1,4 @@
-import { plainText, type StoryPart } from "@impower/sparkdown/src/display/storyParts";
+import { plainText, shownText, type StoryPart } from "@impower/sparkdown/src/display/storyParts";
 import type { Message } from "@impower/jsonrpc/src/common/types/Message";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
@@ -4384,12 +4384,10 @@ export class Game<T extends M = {}> {
   clearChoices(reason: "leave choices" | "rollback cleanup") {
     const targets = this._shownChoices;
     this._shownChoices = [];
-    void this.module.ui.text.change(reason, targets);
     for (const target of targets) {
-      this.module.ui.image.clear(target);
       this.module.ui.unobserve("click", target);
-      this.module.ui.hide(target);
     }
+    this.module.ui.clearChoices(reason, targets);
   }
 
   protected noteShownChoices(instructions: Instructions | null) {
@@ -4552,7 +4550,7 @@ export class Game<T extends M = {}> {
       ...(error ? { error } : {}),
     };
     this._announcedStop = true;
-    this.module.ui.style.update("continue_indicator", { display: "none" });
+    this.module.ui.style.update("continuemark", { display: "none" });
     closeMenuAtEnd(this, this.module.ui.still);
     this.module.ui.streams.end();
     this.showEndingOnPage(kind);
@@ -4980,6 +4978,9 @@ export class Game<T extends M = {}> {
     if (ref.kind === "value") {
       return ref.value;
     }
+    if (ref.kind === "text") {
+      return shownText(ref.text);
+    }
     if (ref.kind === "function") {
       return this._vm.functionName(ref.function) ?? undefined;
     }
@@ -5327,6 +5328,9 @@ export class Game<T extends M = {}> {
     if (ref.kind === "value") {
       return this.getVariableInfo(name, ref.value, presentationHint, scopePath);
     }
+    if (ref.kind === "text") {
+      return this.getVariableInfo(name, shownText(ref.text), presentationHint, scopePath);
+    }
     if (ref.kind === "function") {
       return {
         scopePath,
@@ -5666,7 +5670,7 @@ export class Game<T extends M = {}> {
     if (superseded()) {
       return false;
     }
-    this.module.ui.style.update("continue_indicator", { display: "none" });
+    this.module.ui.style.update("continuemark", { display: "none" });
     this.module.ui.reveal();
     this.module.ui.sweepReconcile();
     this.notifyExecuted();
@@ -5705,7 +5709,7 @@ export class Game<T extends M = {}> {
     if (!ending) {
       return;
     }
-    this.module.ui.style.update("continue_indicator", { display: "none" });
+    this.module.ui.style.update("continuemark", { display: "none" });
     closeMenuAtEnd(this, true);
     this.module.ui.streams.end();
     if (ending.kind === "fin") {

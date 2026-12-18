@@ -1,7 +1,4 @@
-import {
-  TEXT_COMMAND,
-  TEXT_COMMAND_CONTENT,
-} from "../../language/sparkdown.text-command";
+import { TEXT_COMMAND_CONTENT } from "../../language/sparkdown.text-command";
 
 export const DELIVERY_TAGS: readonly string[] = [
   "speed",
@@ -41,8 +38,6 @@ export const LOOK_TAGS: readonly string[] = [
   "sup",
   "br",
 ];
-
-const TEXT_COMMAND_AT = new RegExp(TEXT_COMMAND, "y");
 
 const TAG_CONTENT = new RegExp(TEXT_COMMAND_CONTENT);
 
@@ -97,14 +92,4 @@ export function storyTagLevel(tag: StoryTag): TagLevel | undefined {
   if (tag.name === "s") return levelOf(tag, 1, 0, true);
   if (EFFECT_TAGS.includes(tag.name)) return levelOf(tag, 1, 0, false);
   return undefined;
-}
-
-export function readTextCommandAt(
-  text: string,
-  index: number,
-): { content: string; next: number } | undefined {
-  TEXT_COMMAND_AT.lastIndex = index;
-  const match = TEXT_COMMAND_AT.exec(text);
-  if (!match) return undefined;
-  return { content: match[2] ?? "", next: index + match[0].length };
 }

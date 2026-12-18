@@ -26,7 +26,7 @@ export const getVariantPicture = async (
     return null;
   }
   const struct = {
-    $type: "filtered_image",
+    $type: "filteredimage",
     $name: [variant.image, ...variant.attributes].join(":"),
     image: { $name: variant.image },
     attributes: [...variant.attributes],

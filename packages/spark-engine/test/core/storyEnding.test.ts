@@ -31,7 +31,7 @@ const finished = (messages: any[]) =>
   messages.filter((m) => m?.method === "game/finished").map((m) => m.params);
 
 const indicatorHidden = (game: any) =>
-  (game.module.ui as any)._state?.style?.continue_indicator?.display === "none";
+  (game.module.ui as any)._state?.style?.continuemark?.display === "none";
 
 const endingActive = (game: any): unknown => {
   const table = game.story.variablesState.GetVariableWithName("game");

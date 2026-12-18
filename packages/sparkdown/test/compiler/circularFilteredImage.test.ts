@@ -16,13 +16,13 @@ const circularDiagnostics = (program: ReturnType<typeof compile>) =>
     /circular/i.test(typeof diagnostic.message === "string" ? diagnostic.message : diagnostic.message.value),
   );
 
-describe("circular filtered_image chains", () => {
+describe("circular filteredimage chains", () => {
   it("reports one error at the declaration that closes the cycle", () => {
-    const program = compile(`define filtered_image.loop_a {
+    const program = compile(`define filteredimage.loop_a {
   image = loop_b
 }
 
-define filtered_image.loop_b {
+define filteredimage.loop_b {
   image = loop_a
 }
 `);
@@ -37,7 +37,7 @@ define filtered_image.loop_b {
   });
 
   it("reports a look that names itself", () => {
-    const program = compile(`define filtered_image.selfie {
+    const program = compile(`define filteredimage.selfie {
   image = selfie
 }
 `);
@@ -47,15 +47,15 @@ define filtered_image.loop_b {
   });
 
   it("reports the cycle once, not at a look that only leads into it", () => {
-    const program = compile(`define filtered_image.loop_a {
+    const program = compile(`define filteredimage.loop_a {
   image = loop_b
 }
 
-define filtered_image.loop_b {
+define filteredimage.loop_b {
   image = loop_a
 }
 
-define filtered_image.entry {
+define filteredimage.entry {
   image = loop_a
 }
 `);
@@ -65,8 +65,8 @@ define filtered_image.entry {
   });
 
   it("reports at the look, not at a later define of another type with its name", () => {
-    const program = compile(`define filtered_image.selfie {
-  image = filtered_image.selfie
+    const program = compile(`define filteredimage.selfie {
+  image = filteredimage.selfie
 }
 define character.selfie {
   name = "Selfie"
@@ -79,7 +79,7 @@ define character.selfie {
   });
 
   it("puts a look's attribute warning on the look, not on a define of another type with its name", () => {
-    const program = compile(`define filtered_image.mia_look {
+    const program = compile(`define filteredimage.mia_look {
   image = mia
   attributes = { "nowhere" }
 }
@@ -97,12 +97,12 @@ define character.mia_look {
   });
 
   it("says nothing about a chain that reaches an image", () => {
-    const program = compile(`define filtered_image.happy_mia {
+    const program = compile(`define filteredimage.happy_mia {
   image = mia
   attributes = { "happy" }
 }
 
-define filtered_image.sad_mia {
+define filteredimage.sad_mia {
   image = happy_mia
   attributes = { "sad" }
 }

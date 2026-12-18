@@ -21,7 +21,7 @@ const source = (blocks: string) => `define config.ui {
 screen textbox {
   textbox {
     box { image }
-    textbox_content {
+    textboxcontent {
       slot
     }
   }

@@ -48,7 +48,7 @@ screen textbox {
 }
 
 layout dialogue in textbox {
-  character_name #clear { text }
+  speakername #clear { text }
   dialogue #clear {
     stroke
     text
@@ -183,7 +183,7 @@ describe("a click that shows a started line whole leaves its picture writes as t
         await update(h);
       }
       expect(h.heldLayout().length).toBeGreaterThan(0);
-      expect(coordinator(h)._lineStartedMS).toBeNull();
+      expect(coordinator(h)._beatStartedMS).toBeNull();
       expect(pictureWrites()).toHaveLength(0);
       const line = "The new picture, on a line long enough to still be typing when the click lands.";
       const lineWrites = () =>
@@ -239,16 +239,16 @@ describe("a click that shows a started line whole leaves its picture writes as t
       release = resolve;
     });
     const ui = h.game.module.ui;
-    const closeLine = ui.closeLine.bind(ui);
-    vi.spyOn(ui, "closeLine").mockImplementationOnce(() => {
+    const closeBeat = ui.closeBeat.bind(ui);
+    vi.spyOn(ui, "closeBeat").mockImplementationOnce(() => {
       ui.composeWait(realization);
-      closeLine();
+      closeBeat();
     });
     await press(h);
-    for (let i = 0; i < 20 && coordinator(h)._lineStartedMS !== null; i++) {
+    for (let i = 0; i < 20 && coordinator(h)._beatStartedMS !== null; i++) {
       await update(h, 100);
     }
-    expect(coordinator(h)._lineStartedMS).toBeNull();
+    expect(coordinator(h)._beatStartedMS).toBeNull();
     expect(pictureWrites()).toEqual([]);
     await press(h);
     release();
@@ -312,7 +312,7 @@ describe("a click that shows a started line whole leaves its picture writes as t
     await update(h, 100);
     expect(coordinator(h)._finishedExecution).toBe(false);
     const ui = h.game.module.ui as any;
-    const recorded = (ui._linePictures ?? []).flatMap((picture: any) => picture.elements);
+    const recorded = (ui._beatPictures ?? []).flatMap((picture: any) => picture.elements);
     expect(recorded.length).toBeGreaterThan(0);
     await h.reconnect();
     await flushMicrotasks(30);

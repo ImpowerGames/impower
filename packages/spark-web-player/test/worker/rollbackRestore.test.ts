@@ -50,12 +50,12 @@ const playing = async () => {
     }
   };
   const letters = () =>
-    Array.from(h.overlay.querySelectorAll<HTMLElement>(".text_letter"));
+    Array.from(h.overlay.querySelectorAll<HTMLElement>(".textletter"));
   const shown = () => letters().map((l) => l.textContent).join("");
   const audio = (from: number) =>
     h.toRouter
       .slice(from)
-      .filter((m: any) => m.method === "audio/update")
+      .filter((m: any) => m.method === "audio/batch")
       .flatMap((m: any) =>
         (m.params.updates ?? []).map((u: any) => `${m.params.channel} ${u.control} ${u.key}`),
       );

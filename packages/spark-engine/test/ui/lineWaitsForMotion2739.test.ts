@@ -62,7 +62,7 @@ const playing = (game: Game) => {
 
 const wire = (messages: any[]): any[] =>
   messages.flatMap((m: any) =>
-    (m?.method === "ui/batch" || m?.method === "ui/beat") &&
+    m?.method === "ui/batch" &&
     Array.isArray(m.params?.messages)
       ? wire(m.params.messages)
       : [m],
@@ -615,7 +615,7 @@ define style.bubble {
 
   const said = (text: string, extra: Record<string, unknown> = {}) => ({
     text: {
-      character_name: [{ text: "RAFFLES" }],
+      speakername: [{ text: "RAFFLES" }],
       dialogue: typed(text),
     },
     ...extra,

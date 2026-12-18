@@ -5,6 +5,7 @@ import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { configKindAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { type ConfigDefineCursor, configCursorAt, configDefineKeyAt } from "./configCursor";
+import { readDefineValue } from "./defineValueAt";
 import {
   CompletionItemKind,
   MarkupKind,
@@ -69,7 +70,7 @@ const VALUE_CONTEXT = /Closure|Interpolat|CallArguments|Parens|Expression|String
 const ENGINE_THEME_KINDS: { kind: string; contexts: string[]; value: (entry: any) => unknown }[] = [
   { kind: "color", contexts: ["color"], value: (entry) => entry?.value },
   { kind: "font", contexts: ["font"], value: (entry) => entry?.font_family },
-  { kind: "image", contexts: ["image", "layered_image"], value: (entry) => entry?.src },
+  { kind: "image", contexts: ["image", "layeredimage"], value: (entry) => entry?.src },
   { kind: "ease", contexts: ["ease"], value: () => undefined },
   { kind: "animation", contexts: ["animation"], value: () => undefined },
 ];
@@ -308,7 +309,10 @@ export const getCustomPropertyHover = (
   if (inDefine(stack)) {
     const cursor = configCursorAt(tree, offset, read);
     const key = cursor?.reading.kind === "style" ? configDefineKeyAt(cursor, offset, read) : null;
-    const value = cursor && VALUE_HOST_KINDS.has(cursor.reading.kind) ? cursor.value : null;
+    const value =
+      cursor?.value && VALUE_HOST_KINDS.has(cursor.reading.kind)
+        ? readDefineValue(tree, offset, cursor.value, read).value
+        : null;
     if (key?.field.key.startsWith(PREFIX)) {
       span = { from: key.from, to: key.to };
     } else if (value?.quote) {

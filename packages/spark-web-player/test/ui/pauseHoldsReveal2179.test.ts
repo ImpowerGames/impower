@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { BeatMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BeatMessage";
+import { BatchElementsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import { WriteImageMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { WriteTextMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
 import { AnimateElementsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/AnimateElementsMessage";
@@ -56,7 +56,7 @@ const makePage = () => {
     }
   };
   const letters = () =>
-    Array.from(overlay.querySelectorAll(".dialogue .text .text_letter"));
+    Array.from(overlay.querySelectorAll(".dialogue .text .textletter"));
   const revealed = () =>
     letters().filter((letter) => {
       const reveal = (letter as any).__sdReveal as TimedAnimation | undefined;
@@ -95,6 +95,8 @@ import {
   restoreProperty,
   type SavedProperty,
 } from "./domGlobalsRegistry";
+
+let beatNumber = 0;
 
 let savedCSS: SavedProperty | undefined;
 
@@ -335,8 +337,8 @@ describe("pausing PLAY holds the typewriter (#2179)", () => {
   const NEXT = "klmnopqrst";
   const dialogue = (page: ReturnType<typeof makePage>) =>
     page.overlay.querySelector(".dialogue .text")?.textContent ?? "";
-  const beat = (time: number) =>
-    BeatMessage.type.notification({
+  const batch = (time: number) =>
+    BatchElementsMessage.type.notification({ beat: ++beatNumber,
       messages: [
         WriteTextMessage.type.request({ target: "dialogue", instructions: [], instant: true }),
         line(false, time, NEXT),
@@ -349,7 +351,7 @@ describe("pausing PLAY holds the typewriter (#2179)", () => {
     const page = makePage();
     await page.write(true);
     page.frame(1_000);
-    page.ui.onReceiveNotification(beat(1_100));
+    page.ui.onReceiveNotification(batch(1_100));
     page.frame(50);
     page.pause();
     page.frame(1_000);
@@ -376,7 +378,7 @@ describe("pausing PLAY holds the typewriter (#2179)", () => {
     page.frame(1_000);
     page.pause();
     page.frame(50);
-    page.ui.onReceiveNotification(beat(1_100));
+    page.ui.onReceiveNotification(batch(1_100));
     page.frame(2_000);
     await realWait(150);
     page.frame(0);

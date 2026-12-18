@@ -24,7 +24,7 @@ const compile = (text: string) => {
 
 const program = compile(SOFA);
 
-const BUILT_INS = ["bottom", "bottom_left", "bottom_right", "center", "left", "right", "top", "top_left", "top_right"];
+const BUILT_INS = ["bottom", "bottomleft", "bottomright", "center", "left", "right", "top", "topleft", "topright"];
 
 const labels = (source: string) =>
   complete(source, { program }).labels.filter((label) => !label.startsWith("$")).sort();
@@ -82,8 +82,8 @@ describe("framing names hover (I-2479)", () => {
   });
 
   it("hovers a built-in framing after at", async () => {
-    const value = await hoverAt(`scene start\n  [[show backdrop bg at top_right]]\nend\n`, 1, 30);
-    expect(value).toContain("**framing** `top_right`");
+    const value = await hoverAt(`scene start\n  [[show backdrop bg at topright]]\nend\n`, 1, 30);
+    expect(value).toContain("**framing** `topright`");
     expect(value).toContain("`x = 100%` · `y = 0%` · `zoom = 1`");
   });
 });

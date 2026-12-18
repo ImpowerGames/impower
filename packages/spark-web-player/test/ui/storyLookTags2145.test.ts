@@ -9,20 +9,20 @@ async function letterStyles(line: string): Promise<[string, CSSStyleDeclaration]
   await h.rerender(src, at);
   await flushMicrotasks(10);
   const text = h.overlay.querySelector(".dialogue > .text") as HTMLElement | null;
-  return ([...(text?.querySelectorAll(".text_letter") ?? [])] as HTMLElement[]).map(
+  return ([...(text?.querySelectorAll(".textletter") ?? [])] as HTMLElement[]).map(
     (el) => [el.textContent ?? "", el.style],
   );
 }
 
 async function letters(line: string) {
-  const src = `store nickname = "<b>Ace"\n\nscene start\n  HERO: ${line}\nend\n`;
+  const src = `store nickname = @\`<b>Ace\`\n\nscene start\n  HERO: ${line}\nend\n`;
   const at = src.split("\n").findIndex((l) => l.includes(line));
   const h = createDOMHarness(src, at, { compose: true });
   await h.ready;
   await h.rerender(src, at);
   await flushMicrotasks(10);
   const text = h.overlay.querySelector(".dialogue > .text") as HTMLElement | null;
-  const shown = [...(text?.querySelectorAll(".text_letter") ?? [])] as HTMLElement[];
+  const shown = [...(text?.querySelectorAll(".textletter") ?? [])] as HTMLElement[];
   return {
     text: text?.textContent ?? "",
     bold: shown

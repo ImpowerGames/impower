@@ -3,6 +3,7 @@ import { UNRESOLVED_VARIABLE_CODE } from "../types/DiagnosticCode";
 import { DiagnosticSeverity } from "../types/SparkDiagnostic";
 import type { SparkSelector } from "../types/SparkSelector";
 import { CHARACTER_ALIAS_ID } from "../utils/characterAliasOwners";
+import { nameText } from "../utils/cueCharacter";
 import {
   clauseWordKindMessage,
   transitionBesideUsingMessage,
@@ -94,7 +95,7 @@ const checkReference = (item: AnnotationItem<Reference>, read: ProjectReadView):
     if (!alias) return outcomes;
     const owner = reference.assigned?.name ?? "";
     const own = read.entry("character", owner) as { name?: unknown; aliases?: unknown } | undefined;
-    if (alias === owner || alias === own?.name) {
+    if (alias === owner || alias === nameText(own?.name)) {
       report(
         REFERENCE_CODES.aliasConflict,
         DiagnosticSeverity.Error,

@@ -16,7 +16,7 @@ import { markAlternativeRows } from "../utils/alternativeMarks";
 import { isHiddenIdentifier } from "../utils/isHiddenIdentifier";
 import { styleText } from "../utils/styleText";
 import { sliceParts, styledLength, textParts } from "../utils/styledParts";
-import { joinParts, plainText, type StoryPart } from "../../../sparkdown/src/display/storyParts";
+import { joinParts, plainText, type PrintedPart } from "../../../sparkdown/src/display/storyParts";
 
 export default class ScreenplayTypesetter {
   getInfo(spans: DocumentSpan[]) {
@@ -357,7 +357,7 @@ export default class ScreenplayTypesetter {
 
   protected format(
     tag: ScreenplayTokenType,
-    text: string | readonly StoryPart[] = "",
+    text: string | readonly PrintedPart[] = "",
     profile?: PrintProfile,
     affixOptions: { prefix?: string; suffix?: string } = {},
     textOptions: TextOptions = {},
@@ -375,7 +375,7 @@ export default class ScreenplayTypesetter {
 
   protected formatLines(
     tag: ScreenplayTokenType,
-    text: string | readonly StoryPart[] = "",
+    text: string | readonly PrintedPart[] = "",
     profile?: PrintProfile,
     affixOptions: { prefix?: string; suffix?: string } = {},
     textOptions: TextOptions = {},
@@ -405,7 +405,7 @@ export default class ScreenplayTypesetter {
 
   protected line(
     tag: ScreenplayTokenType,
-    text: readonly StoryPart[] = [],
+    text: readonly PrintedPart[] = [],
     profile?: PrintProfile,
     textOptions: TextOptions = {},
     lineOptions: LineOptions = {},
@@ -422,7 +422,7 @@ export default class ScreenplayTypesetter {
 
   protected style(
     tag: ScreenplayTokenType,
-    text: string | readonly StoryPart[] | undefined,
+    text: string | readonly PrintedPart[] | undefined,
     textOptions: TextOptions = {},
     profile?: PrintProfile,
     at?: number[],

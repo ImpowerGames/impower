@@ -34,11 +34,11 @@ const harness = async () => {
   const c = h.controller as any;
   const page = () =>
     Array.from(
-      h.overlay.querySelectorAll<HTMLElement>(".textstream_column > *"),
+      h.overlay.querySelectorAll<HTMLElement>(".textstreamcolumn > *"),
     ).map((el) => el.textContent?.trim() ?? "");
   const box = () =>
     Array.from(
-      h.overlay.querySelectorAll<HTMLElement>(".screen_textbox .text_letter"),
+      h.overlay.querySelectorAll<HTMLElement>(".screentextbox .textletter"),
     )
       .map((l) => l.textContent)
       .join("");

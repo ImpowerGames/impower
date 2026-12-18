@@ -61,7 +61,7 @@ class FilledAnimation {
 
 const makePage = (previewing: boolean) => {
   const overlay = document.createElement("div");
-  overlay.innerHTML = `<style>.layout_textbox { opacity: 1; }</style><div class="layout_textbox"></div>`;
+  overlay.innerHTML = `<style>.layouttextbox { opacity: 1; }</style><div class="layouttextbox"></div>`;
   document.body.appendChild(overlay);
   const ui = new UIManager({
     previewing,
@@ -69,7 +69,7 @@ const makePage = (previewing: boolean) => {
     audioClock: new AudioClock(0, () => 0),
     emit: () => {},
   } as any);
-  const box = overlay.querySelector(".layout_textbox") as HTMLElement;
+  const box = overlay.querySelector(".layouttextbox") as HTMLElement;
   (ui as any)._elements.set("box", box);
   const animate = (keyframes: Record<string, unknown>[]) =>
     ui.onReceiveRequest(

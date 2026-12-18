@@ -90,32 +90,11 @@ interface Travel extends PlayedTravel {
   startsAt: number;
 }
 
-export interface TravelMove {
-  write: object;
-  index: number;
-}
-
-interface ScheduledTravelWatcher {
-  started: (el: Element, move: TravelMove) => void;
-  stopped: (el: Element, move: TravelMove) => void;
-}
-
-const watchers = new Set<ScheduledTravelWatcher>();
-
-export const watchScheduledTravels = (watcher: ScheduledTravelWatcher) => {
-  watchers.add(watcher);
-};
-
-export const sameTravelMove = (a: TravelMove | undefined, b: TravelMove | undefined): boolean =>
-  !!a && !!b && a.write === b.write && a.index === b.index;
-
 interface ScheduledTravel {
   to: PictureView;
   write: object;
-  index: number;
   startsAt: () => number;
   stop: () => void;
-  played?: PlayedTravel;
 }
 
 const travels = new WeakMap<Element, Travel>();
@@ -123,6 +102,14 @@ const travels = new WeakMap<Element, Travel>();
 const scheduled = new WeakMap<Element, ScheduledTravel[]>();
 
 const resting = new WeakMap<Element, PictureView>();
+
+const movedTo = new WeakMap<Element, HTMLElement>();
+
+const currentOf = (el: HTMLElement): HTMLElement => {
+  let at = el;
+  for (let next = movedTo.get(at); next && next !== el; next = movedTo.get(at)) at = next;
+  return at;
+};
 
 const startOf = (el: Element, travel: PlayedTravel): number => {
   const start = travel.animation.startTime ?? el.ownerDocument.timeline?.currentTime ?? 0;
@@ -238,27 +225,23 @@ export const placePicture = (
   writePlacement(el, getPicturePlacement(framing));
 };
 
-export const copyPictureState = (from: Element, to: Element) => {
+export const movePictureState = (from: HTMLElement, to: HTMLElement) => {
   const view = resting.get(from);
   if (view) {
     resting.set(to, view);
   }
+  const travel = travels.get(from);
+  if (travel) {
+    travels.delete(from);
+    travels.set(to, travel);
+  }
   const pending = scheduled.get(from);
   if (pending) {
-    scheduled.set(
-      to,
-      pending.map((travel) => {
-        const at = travel.startsAt();
-        return { to: travel.to, write: travel.write, index: travel.index, startsAt: () => at, stop: () => {} };
-      }),
-    );
+    scheduled.delete(from);
+    scheduled.set(to, pending);
   }
+  movedTo.set(from, to);
 };
-
-export const travelAnimations = (el: Element): Animation[] => [
-  ...(travels.has(el) ? [travels.get(el)!.animation] : []),
-  ...(scheduled.get(el) ?? []).flatMap((travel) => (travel.played ? [travel.played.animation] : [])),
-];
 
 export const haltPicture = (el: HTMLElement) => {
   if (!travels.has(el) && !scheduled.has(el)) {
@@ -293,37 +276,6 @@ const beginTravel = (
   }
 };
 
-export interface TravelPreview {
-  move: TravelMove;
-  apply: () => () => void;
-}
-
-export const scheduledTravelPreviews = (el: HTMLElement): TravelPreview[] => {
-  const moves = (scheduled.get(el) ?? [])
-    .map((travel, order) => ({ travel, at: travel.startsAt(), order }))
-    .sort((a, b) => a.at - b.at || a.order - b.order)
-    .map(({ travel }) => travel);
-  return moves.map(({ to, write, index }) => ({
-    move: { write, index },
-    apply: () => {
-      const view = resting.get(el);
-      const framed = el.classList.contains("framed");
-      const translate = el.style.getPropertyValue("translate") || null;
-      const scale = el.style.getPropertyValue("scale") || null;
-      frameAt(el, to);
-      return () => {
-        if (view) {
-          resting.set(el, view);
-        } else {
-          resting.delete(el);
-        }
-        el.classList.toggle("framed", framed);
-        writePlacement(el, { translate, scale });
-      };
-    },
-  }));
-};
-
 export const travelPicture = (
   el: HTMLElement,
   framing: PictureFramingValues | undefined,
@@ -341,20 +293,15 @@ export const scheduleTravel = (
   write: object,
 ): (() => void) => {
   endScheduledTravels(el, write);
-  const move: TravelMove = { write, index: (scheduled.get(el) ?? []).filter((other) => other.write === write).length };
   const pending: ScheduledTravel = {
     to: getPictureView(framing),
     write,
-    index: move.index,
     startsAt: () => startOf(el, travel),
-    stop: () => {
-      stop(travel);
-      for (const watcher of watchers) watcher.stopped(el, move);
-    },
-    played: travel,
+    stop: () => stop(travel),
   };
   scheduled.set(el, [...(scheduled.get(el) ?? []), pending]);
   return () => {
+    el = currentOf(el);
     const waiting = scheduled.get(el) ?? [];
     if (!waiting.includes(pending)) {
       return;
@@ -389,6 +336,5 @@ export const scheduleTravel = (
       },
       startsAt,
     );
-    for (const watcher of watchers) watcher.started(el, move);
   };
 };

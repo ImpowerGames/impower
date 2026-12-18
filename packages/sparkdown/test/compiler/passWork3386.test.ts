@@ -70,16 +70,19 @@ const EDITS: Record<EditName, Edit> = {
     touched: { statements: 1, "top-level nodes": 1, marks: 1, keys: 1, files: 1, "flow runs": 1 },
     scenes: 1,
     declarations: 0,
-    readers: { validateMorphs: 3 },
     lowered: { topLevel: ["choose"], nested: ["HERO:"] },
   },
 };
 
+const TALK_RENAMED = { uri: DEFINITIONS, find: "define morph.talk {", by: "define morph.chat {" };
+
 const OPAQUE_PASS_CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
   "validateLints:names": { "story word": 13, "unread definition": 12, "scene heading": 12, function: 13, "portrait look": 12 },
-  typecheckGlobalNames: { "story word": 853, "unread definition": 852, "scene heading": 853, function: 853, "portrait look": 852 },
+  typecheckGlobalNames: { "story word": 854, "unread definition": 853, "scene heading": 854, function: 854, "portrait look": 853 },
   validateTypes: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   validateSynthFields: { "story word": 12, "unread definition": 11, "scene heading": 11, function: 11, "portrait look": 11 },
+  uiSpans: { "unread definition": 3, "scene heading": 4, function: 4 },
+  morphSources: { "unread definition": 3, "scene heading": 4, function: 4 },
 };
 
 const SCENE_KEYED: ReadonlySet<string> = new Set(["sceneAssetCaptures", "populateSceneAssets"]);
@@ -91,9 +94,7 @@ const EDITED_SCRIPT_ONLY: ReadonlySet<string> = new Set([
   "topLevelStatements",
   "sceneStatementsAfterBranches",
   "populateDeclarationLocations",
-  "morphSources",
   SCRIPT_LINTS,
-  "uiSpans",
   FAST_TIER_COPY,
 ]);
 
@@ -114,6 +115,8 @@ const COUNTED_PASSES = [
   "populateMorphChannel",
   "copyFastTier",
   "morphBindings",
+  "morphImpliedRows",
+  "implicitTables",
   "sceneAssetTexts",
   "sceneAssetCaptures",
   "uiSpans",
@@ -158,13 +161,25 @@ const positionOf = (text: string, offset: number) => {
   return { line: before.length - 1, character: before.at(-1)!.length };
 };
 
+const compilerOf = (files: ReturnType<typeof fixtureFiles>) => {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({ files: structuredClone(files) as never });
+  return compiler;
+};
+
+const diagnosticsOf = (program: ReturnType<SparkdownCompiler["compile"]>["program"]) =>
+  Object.fromEntries(
+    Object.entries(program?.diagnostics ?? {})
+      .filter(([, list]) => list.length > 0)
+      .map(([uri, list]) => [uri, list.map((d) => JSON.stringify(d)).sort()]),
+  );
+
 const session = () => {
   const files = fixtureFiles();
-  const compiler = new SparkdownCompiler();
-  compiler.configure({ files: files as never });
+  const compiler = compilerOf(files);
   const compile = () => quiet(() => compiler.compile({ textDocument: { uri: MAIN } }).program);
   compile();
-  const changeOf = (edit: Edit) => {
+  const changeOf = (edit: Pick<Edit, "uri" | "find" | "by">) => {
     const text = (files.find((file) => file.uri === edit.uri) as { text: string }).text;
     const from = text.lastIndexOf(edit.find);
     expect(from).toBeGreaterThanOrEqual(0);
@@ -174,10 +189,14 @@ const session = () => {
     compiler,
     compile,
     changeOf,
-    apply(edit: Edit) {
+    apply(edit: Pick<Edit, "uri" | "find" | "by">) {
       compiler.updateDocument({ textDocument: { uri: edit.uri, version: 2 }, contentChanges: [changeOf(edit)] } as never);
-      compile();
+      const file = files.find((candidate) => candidate.uri === edit.uri) as { text: string };
+      const from = file.text.lastIndexOf(edit.find);
+      file.text = file.text.slice(0, from) + edit.by + file.text.slice(from + edit.find.length);
+      return compile();
     },
+    cold: () => quiet(() => compilerOf(files).compile({ textDocument: { uri: MAIN } }).program),
   };
 };
 
@@ -343,6 +362,26 @@ describe("each compile pass counts the rows it evaluated and reused (#3386)", ()
       reused: cold.evaluated,
     });
   });
+
+  test("after a morph is renamed, no picture line outside the edit is checked again and only the renamed morph is (#3663)", () => {
+    const run = session();
+    run.apply(TALK_RENAMED);
+    const reading = run.compiler.validationWorkStats;
+    const outside = (pass: string) =>
+      Object.entries(reading[pass]!.evaluatedIn).filter(([uri, rows]) => uri !== DEFINITIONS && rows > 0);
+    expect(outside("picture-references")).toEqual([]);
+    expect(outside("picture-defines")).toEqual([]);
+    expect(reading["validateMorphs"]).toMatchObject({ evaluated: 1, evaluatedIn: { [DEFINITIONS]: 1 } });
+  });
+
+  test.each([...(Object.keys(EDITS) as EditName[]), "morph rename" as const])(
+    "after %s, the diagnostics equal a cold compile of the same text (#3663)",
+    (name) => {
+      const run = session();
+      const program = run.apply(name === "morph rename" ? TALK_RENAMED : EDITS[name]);
+      expect(diagnosticsOf(program)).toEqual(diagnosticsOf(run.cold()));
+    },
+  );
 
   test("every ceiling names a pass the compiler reports", () => {
     const { compiler } = session();

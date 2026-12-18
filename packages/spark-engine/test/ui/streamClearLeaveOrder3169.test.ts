@@ -53,7 +53,7 @@ const uiOf = (h: Harness) => h.game.module.ui as any;
 const storyText = (h: Harness) =>
   coordinator(h)?._instructions?.text?.dialogue?.map((entry: any) => entry.text).join("");
 const wire = (messages: any[]): any[] => messages.flatMap((message) =>
-  ["ui/beat", "ui/batch"].includes(message.method) ? wire(message.params.messages) : [message],
+  message.method === "ui/batch" ? wire(message.params.messages) : [message],
 );
 const destroys = (h: Harness) => wire(h.messages).filter((message) => message.method === "ui/destroy")
   .map((message) => message.params.element);
@@ -122,12 +122,12 @@ test.each([false, true])("two streams on the cleared layout swap together, and t
   const leave = hides(h);
   expect(leave.map((request) => request.params.effects[0].element)).toEqual([first, second]);
   const swapped = h.messages
-    .filter((message) => message.method === "ui/beat" && message.params?.swap === true)
+    .filter((message) => (message.method === "ui/batch" && message.params?.beat !== undefined) && message.params?.swap === true)
     .flatMap((message) => wire(message.params.messages))
     .filter((message) => message.method === "ui/destroy")
     .map((message) => message.params.element);
   expect(swapped).toEqual(expect.arrayContaining([first, second]));
-  if (abandon) void uiOf(h).beginLine(h.game.context.system.now());
+  if (abandon) void uiOf(h).beginBeat(h.game.context.system.now());
   complete(h, leave[0]);
   h.releaseLayout();
   await flushMicrotasks(100);
@@ -205,7 +205,7 @@ test.each(["click", "settle", "abandon"] as const)("a late retirement is destroy
   const { h, kept } = await lateRetirement();
   if (action === "click") await press(h);
   else if (action === "settle") uiOf(h).setMotion(false);
-  else void uiOf(h).beginLine(h.game.context.system.now());
+  else void uiOf(h).beginBeat(h.game.context.system.now());
   await flushMicrotasks(100);
   expect(destroys(h).filter((id) => id === kept)).toHaveLength(action === "abandon" ? 0 : 1);
   h.releasePresence();

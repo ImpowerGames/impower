@@ -34,11 +34,11 @@ const TYPE_READER = { [DEFINITIONS]: "\ndefine style.odd_panel as hero_calm {\n}
 const CHARACTER_DEFAULT = '\ndefine character.$default {\n  color = "red"\n}\n';
 const CHARACTER_DEFAULT_CHANGED: Edit = { uri: CHARACTERS, find: '  color = "red"', by: '  color = "blue"' };
 const WRAPPED = {
-  [PORTRAITS]: '\ndefine filtered_image.hero_wrapped {\n  image = image.hero_calm\n  attributes = { "gloves" }\n}\n',
+  [PORTRAITS]: '\ndefine filteredimage.hero_wrapped {\n  image = image.hero_calm\n  attributes = { "gloves" }\n}\n',
   [SURFACE]: "\nscene WRAPPED\n  [[hero_wrapped]]\n  Fine.\n  [[hero_wrapped]]\n  Still fine.\n  [[hero_wrapped:hat]]\nend\n",
 };
 const WRAPPED_LOOK: Edit = { uri: PORTRAITS, find: '  attributes = { "gloves" }', by: '  attributes = { "hat" }' };
-const WRAPPED_RENAMED: Edit = { uri: PORTRAITS, find: "define filtered_image.hero_wrapped {", by: "define filtered_image.hero_wrapt {" };
+const WRAPPED_RENAMED: Edit = { uri: PORTRAITS, find: "define filteredimage.hero_wrapped {", by: "define filteredimage.hero_wrapt {" };
 
 const quiet = <T>(fn: () => T): T => {
   const { warn, error, log } = console;

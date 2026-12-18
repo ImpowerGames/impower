@@ -2299,18 +2299,15 @@ export class ProgramStory implements StoryEngine {
         if (state.evaluationStack.length > 0) {
           const output = state.PopEvaluationStack();
           if (!(output instanceof Void)) {
-            const text = luauToString(this, oneValue(output));
-            const core = text.trim();
-            if (state.inStringEvaluation || !core) {
-              state.PushToOutputStream(new StringValue(text));
+            const one = oneValue(output);
+            if (one instanceof PartsValue) {
+              state.PushToOutputStream(one);
+            } else if (state.inStringEvaluation) {
+              state.PushToOutputStream(new StringValue(luauToString(this, one)));
             } else {
-              const at = text.indexOf(core);
-              if (at > 0) state.PushToOutputStream(new StringValue(text.slice(0, at)));
               state.PushToOutputStream(VALUE_OPEN);
-              state.PushToOutputStream(new StringValue(core));
+              state.PushToOutputStream(new StringValue(luauToString(this, one)));
               state.PushToOutputStream(VALUE_CLOSE);
-              const after = text.slice(at + core.length);
-              if (after) state.PushToOutputStream(new StringValue(after));
             }
           }
         }

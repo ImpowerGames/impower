@@ -26,7 +26,7 @@ const SPAN_NODES: ReadonlySet<string> = nodeNameSet(
       `ChoiceStart${name}`,
       `ChoiceOnly${name}`,
       `ChoiceInner${name}`,
-      ...(span === "Raw" ? [] : [`Arm${name}`, `GluedArm${name}`]),
+      ...(span === "Raw" ? [] : [`Arm${name}`, `GluedArm${name}`, `StoryText${name}`]),
     ]),
   ) as SparkdownNodeName[],
 );
@@ -241,4 +241,37 @@ export function readStoryParts(
   ctx: SourceReader,
 ): PartPiece[] {
   return writePartRange(collectStoryParts(root, from, to, ctx), from, to, ctx);
+}
+
+export function applyDisplayEscapes(raw: string): string {
+  // value-level: a text piece the grammar isolated, whose line endings this normalizes
+  const input = raw.replace(/\r\n?/g, "\n");
+  let out = "";
+  let i = 0;
+  while (i < input.length) {
+    const c = input[i]!;
+    if (c === "\\") {
+      const next = input[i + 1];
+      if (next === undefined) {
+        out += "\\";
+        i++;
+      } else if (next === " " || next === "\t" || next === "\n") {
+        out += "\n";
+        i += 2;
+        while (i < input.length && (input[i] === " " || input[i] === "\t")) {
+          i++;
+        }
+      } else {
+        out += "\\" + next;
+        i += 2;
+      }
+    } else if (c === "\n") {
+      out += "\n";
+      i++;
+    } else {
+      out += c;
+      i++;
+    }
+  }
+  return out;
 }

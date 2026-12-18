@@ -176,7 +176,7 @@ export const writtenText = (sent: any[]): string => {
   };
   for (const m of sent) {
     if (m.method === "ui/write-text") collect(m.params);
-    if (m.method === "ui/beat") {
+    if ((m.method === "ui/batch" && m.params?.beat !== undefined)) {
       for (const op of m.params?.messages ?? []) {
         if (op.method === "ui/write-text") collect(op.params);
       }
@@ -192,7 +192,7 @@ export const lettersIn = (root: SnapshotNode, cls: string): string => {
   const walk = (n: SnapshotNode, inside: boolean) => {
     const classes = (n.class ?? "").split(/\s+/);
     const now = inside || classes.includes(cls);
-    if (now && classes.includes("text_letter")) {
+    if (now && classes.includes("textletter")) {
       out += n.text ?? "";
     }
     for (const c of n.children ?? []) {

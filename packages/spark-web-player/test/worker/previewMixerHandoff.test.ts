@@ -21,7 +21,7 @@ it.each([true, false])(
       await manager.loadAudioPlayer({ channel: "music", key, loop: true });
     }
     const update = (...updates: AudioPlayerUpdate[]) =>
-      manager.updateAudioPlayers({ channel: "music", updates });
+      manager.batchAudioPlayers({ channel: "music", updates });
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       manager.setOutputOpen(true);
@@ -63,7 +63,7 @@ it("retires a held source once when releasing stopped preview audio", async () =
   manager.setPlaysAudio(true);
   await manager.loadAudioPlayer({ channel: "music", key: outgoingKey, loop: true });
   const update = (...updates: AudioPlayerUpdate[]) =>
-    manager.updateAudioPlayers({ channel: "music", updates });
+    manager.batchAudioPlayers({ channel: "music", updates });
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     manager.setOutputOpen(true);

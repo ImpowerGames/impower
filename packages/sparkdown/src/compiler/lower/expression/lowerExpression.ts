@@ -61,6 +61,7 @@ import {
   AstExprSparkdownInterpString,
   AstExprSparkdownNew,
   AstExprSparkdownRegex,
+  AstExprSparkdownStoryText,
   AstExprSparkdownSequentialAlternator,
   AstExprTable,
   AstExprTypeAssertion,
@@ -99,6 +100,7 @@ import { lowerFunctionExpression, reportReadingErrors, type ReadingErrorScope } 
 import { lowerTable } from "./lowerTable";
 import { lowerAlternatorValue, soleLocalAlternators } from "../utils/alternatorValue";
 import { numberLiteralValue } from "../../utils/numberLiteralValue";
+import { lowerStoryText } from "./lowerStoryText";
 import {
   luauEscapedBytes,
   stringLiteralBytes,
@@ -303,6 +305,16 @@ export function lowerExpression(
         ctx.read(expr.source.from, expr.source.to).trim().replace(/^@/, ""),
       ),
     ]);
+  }
+  if (expr instanceof AstExprSparkdownStoryText) {
+    return lowerStoryText(
+      expr,
+      (inner) => {
+        const lowered = lowerExpression(inner, source, ctx);
+        return lowered ? asOneValue(lowered) : null;
+      },
+      ctx,
+    );
   }
   if (expr instanceof AstExprSparkdownNew) return lowerNew(expr, source, ctx);
   if (expr instanceof AstExprSparkdownCallShorthand) {

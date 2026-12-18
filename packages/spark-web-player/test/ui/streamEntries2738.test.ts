@@ -352,7 +352,7 @@ describe("a reactive change while an entry is typing (#2738)", () => {
     }
     await flushMicrotasks(40);
     const letters = () => [
-      ...h.overlay.querySelectorAll<HTMLElement>(".phone .bubble:last-child .text .text_letter"),
+      ...h.overlay.querySelectorAll<HTMLElement>(".phone .bubble:last-child .text .textletter"),
     ];
     const visible = () =>
       letters().filter((letter) => {

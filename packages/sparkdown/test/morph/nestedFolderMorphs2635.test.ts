@@ -41,7 +41,7 @@ const compile = (paths: readonly string[], text = "") => {
 
 const artworkOf = (paths: readonly string[]): LayeredMorphArtwork => {
   const context = compile(paths).context!;
-  return layeredMorphArtwork(context as never, context["layered_image"]!["mia"])!;
+  return layeredMorphArtwork(context as never, context["layeredimage"]!["mia"])!;
 };
 
 const bake = (artwork: LayeredMorphArtwork, morph: Record<string, unknown>, selection: Record<string, string> = {}) =>

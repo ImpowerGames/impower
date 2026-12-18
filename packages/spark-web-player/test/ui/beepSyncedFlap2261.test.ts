@@ -206,7 +206,7 @@ const makePage = () => {
     heard: () => (morphs as any).speech as { character?: string; spans: [number, number][]; beeps?: number[] } | undefined,
     async clip(key: string) {
       (audio as any).getAudioChannel("voice").set(key, new AudioPlayer({ duration: 3 } as AudioBuffer, context as any));
-      await audio.updateAudioPlayers({ channel: "voice", updates: [{ control: "start", key }] as any });
+      await audio.batchAudioPlayers({ channel: "voice", updates: [{ control: "start", key }] as any });
     },
     say(params: Record<string, unknown>) {
       ui.onReceiveNotification({ jsonrpc: "2.0", method: "morph/speech", params } as any);

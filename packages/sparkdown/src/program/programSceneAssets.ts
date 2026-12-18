@@ -4,9 +4,10 @@ import {
   type SceneBeat,
 } from "../compiler/types/SceneAssets";
 import { evaluatedIn, type PassWork } from "../compiler/utils/passWork";
-import { scanAssetDirectives, scanCompiledDirective, showsText, type ScannedTexts } from "../compiler/utils/scanAssetDirectives";
-import { CALL_TUNNEL, Op, RunKind, STRING_RUNS, auxOf, flagsOf, opOf } from "./ProgramInstructions";
+import { scanCompiledDirective, type ScannedTexts } from "../compiler/utils/scanAssetDirectives";
+import { CALL_TUNNEL, Op, RunKind, auxOf, flagsOf, opOf } from "./ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
+import type { CompiledDirective } from "../display/storyParts";
 import { SymbolKind } from "./ProgramSymbols";
 import {
   HEADER_WORDS,
@@ -44,8 +45,80 @@ interface DisplayValue {
   table?: [string | undefined, DisplayValue][];
 }
 
-const textShows = (text: string | undefined, runs: boolean): boolean =>
-  text !== undefined && (runs ? /\S/.test(text) : showsText(text));
+const textShows = (text: string | undefined): boolean => text !== undefined && /\S/.test(text);
+
+interface DeclaredStore {
+  readonly name: number;
+  readonly directives: readonly number[];
+  readonly reads: readonly number[];
+}
+
+const DECLARED_DIRECTIVES = new WeakMap<ProgramChunk, readonly DeclaredStore[]>();
+
+const declaredDirectivesOf = (chunk: ProgramChunk): readonly DeclaredStore[] => {
+  let declared = DECLARED_DIRECTIVES.get(chunk);
+  if (!declared) {
+    const found: DeclaredStore[] = [];
+    let directives: number[] = [];
+    let reads: number[] = [];
+    let assigning = false;
+    const words = codeWords(chunk);
+    for (let offset = 0; offset < words; offset += 2) {
+      const word0 = chunk[HEADER_WORDS + offset]!;
+      const arg = chunk[HEADER_WORDS + offset + 1]!;
+      const op = opOf(word0);
+      if (op === Op.SetVar) {
+        if (directives.length > 0 || reads.length > 0) found.push({ name: arg, directives, reads });
+        assigning = true;
+        continue;
+      }
+      if (assigning || op === Op.LineStart) {
+        directives = [];
+        reads = [];
+        assigning = false;
+      }
+      if (op === Op.Run && auxOf(word0) === RunKind.Directive) directives.push(arg);
+      else if (op === Op.GetVar) reads.push(arg);
+    }
+    declared = found;
+    DECLARED_DIRECTIVES.set(chunk, declared);
+  }
+  return declared;
+};
+
+const declaredDirectives = (root: ProgramRoot, uris: Iterable<string>): Map<string, CompiledDirective[]> => {
+  const strings = root.table.strings;
+  const own = new Map<string, { directives: number[]; reads: string[] }>();
+  for (const uri of uris) {
+    for (const chunk of root.declarations(uri)?.arrays.chunks ?? []) {
+      for (const store of declaredDirectivesOf(chunk)) {
+        const name = strings[store.name];
+        if (!name) continue;
+        const entry = own.get(name) ?? { directives: [], reads: [] };
+        entry.directives.push(...store.directives);
+        entry.reads.push(...store.reads.flatMap((read) => (strings[read] ? [strings[read]!] : [])));
+        own.set(name, entry);
+      }
+    }
+  }
+  const directives = root.table.directives;
+  const declared = new Map<string, CompiledDirective[]>();
+  for (const name of own.keys()) {
+    const indices = new Set<number>();
+    const seen = new Set<string>();
+    const visit = (store: string) => {
+      const entry = own.get(store);
+      if (!entry || seen.has(store)) return;
+      seen.add(store);
+      for (const index of entry.directives) indices.add(index);
+      for (const read of entry.reads) visit(read);
+    };
+    visit(name);
+    const found = [...indices].flatMap((index) => (directives[index] ? [directives[index]!] : []));
+    if (found.length > 0) declared.set(name, found);
+  }
+  return declared;
+};
 
 class DisplayCallReader {
   private readonly stack: DisplayValue[] = [];
@@ -55,7 +128,7 @@ class DisplayCallReader {
   private unknown = false;
   private result: boolean | undefined;
 
-  read(op: number, aux: number, flags: number, arg: number, text: string | undefined): boolean {
+  read(op: number, aux: number, arg: number, text: string | undefined): boolean {
     if (this.depth > 0) {
       if (op === Op.BeginString) {
         this.depth += 1;
@@ -68,11 +141,11 @@ class DisplayCallReader {
         }
       } else if (op === Op.Str || op === Op.Text) {
         this.built += text ?? "";
-        this.builtShows ||= textShows(text, op === Op.Text || Boolean(flags & STRING_RUNS));
+        this.builtShows ||= textShows(text);
       } else if (op === Op.Out) {
         this.builtShows = true;
       } else if (op === Op.Run && aux === RunKind.Raw) {
-        this.builtShows ||= textShows(text, true);
+        this.builtShows ||= textShows(text);
       }
       return true;
     }
@@ -81,7 +154,7 @@ class DisplayCallReader {
         this.depth = 1;
         return true;
       case Op.Str:
-        this.stack.push({ text, shows: textShows(text, Boolean(flags & STRING_RUNS)) });
+        this.stack.push({ text, shows: textShows(text) });
         return true;
       case Op.Int:
       case Op.Const:
@@ -140,7 +213,19 @@ interface CaptureWork {
 interface CapturedFlow {
   readonly rows: readonly SequenceRow[];
   readonly bodies: ReadonlyMap<number, SequenceRow | undefined>;
+  readonly stores: ReadonlyMap<string, readonly CompiledDirective[] | undefined>;
 }
+
+const sameStoreDirectives = (
+  stores: ReadonlyMap<string, readonly CompiledDirective[] | undefined>,
+  declared: ReadonlyMap<string, readonly CompiledDirective[]>,
+): boolean => {
+  for (const [name, directives] of stores) {
+    const now = declared.get(name);
+    if (now?.length !== directives?.length || now?.some((directive, index) => directive !== directives![index])) return false;
+  }
+  return true;
+};
 
 export interface CapturedProgramAssets {
   readonly root: ProgramRoot;
@@ -238,6 +323,8 @@ export const captureProgramAssets = (
     return scanned;
   };
   let bodies = new Map<number, SequenceRow | undefined>();
+  let stores = new Map<string, readonly CompiledDirective[] | undefined>();
+  const declaredByName = new Map<string, CompiledDirective[]>();
   const visitChunk = (chunk: ProgramChunk, capture: SceneAssetCapture) => {
     const id = chunkId(chunk);
     const words = codeWords(chunk);
@@ -293,7 +380,7 @@ export const captureProgramAssets = (
         call = new DisplayCallReader();
         continue;
       }
-      if (call && !call.read(op, auxOf(word0), flagsOf(word0), arg, strings[arg])) {
+      if (call && !call.read(op, auxOf(word0), arg, strings[arg])) {
         shown = call.shows();
         call = undefined;
       }
@@ -304,14 +391,6 @@ export const captureProgramAssets = (
         case Op.EndString:
           if (directed) firstSegment = false;
           break;
-        case Op.Str: {
-          const text = flagsOf(word0) & STRING_RUNS ? undefined : strings[arg];
-          if (text && (text.includes("[[") || text.includes("(("))) {
-            const address = addressOf(id, beat >= 0 ? beat : offset);
-            lineBeat = placeBeat(capture, address, scanAssetDirectives(text, address, capture, texts, scannedTexts), false) ?? lineBeat;
-          }
-          break;
-        }
         case Op.Run: {
           const kind = auxOf(word0);
           const directive = kind === RunKind.Directive ? directives[arg] : undefined;
@@ -322,6 +401,18 @@ export const captureProgramAssets = (
             directed = true;
           } else if (kind === RunKind.ValueOpen && directed) {
             firstSegment = false;
+          }
+          break;
+        }
+        case Op.GetVar: {
+          const declared = declaredByName.get(strings[arg] ?? "");
+          stores.set(strings[arg] ?? "", declared);
+          if (declared) {
+            const address = addressOf(id, beat >= 0 ? beat : offset);
+            for (const directive of declared) {
+              const scanned = scanCompiledDirective(directive, address, capture, texts, scannedTexts);
+              lineBeat = placeBeat(capture, address, scanned, false) ?? lineBeat;
+            }
           }
           break;
         }
@@ -371,6 +462,7 @@ export const captureProgramAssets = (
   for (const row of root.flowSequences()) {
     uris.add(row.uri);
   }
+  for (const [name, list] of declaredDirectives(root, root.parts.declarations.keys())) declaredByName.set(name, list);
   for (const uri of uris) {
     for (const row of root.flows(uri)) {
       let symbol = row.flow;
@@ -395,10 +487,10 @@ export const captureProgramAssets = (
   const scripts = new Map<string, number>();
   for (const [name, rows] of rowsByFlow) {
     const captured = known?.flows.get(name);
-    if (captured && sameFlow(root, rows, captured)) {
+    if (captured && sameFlow(root, rows, captured) && sameStoreDirectives(captured.stores, declaredByName)) {
       const capture = known!.captures.get(name)!;
       captures.set(name, capture);
-      flows.set(name, { rows, bodies: captured.bodies });
+      flows.set(name, { rows, bodies: captured.bodies, stores: captured.stores });
       if (capture.beats.length > 0 && !scripts.has(rows[0]!.uri)) {
         scripts.set(rows[0]!.uri, scripts.size);
       }
@@ -409,11 +501,12 @@ export const captureProgramAssets = (
     }
     const capture = createSceneAssetCapture();
     bodies = new Map();
+    stores = new Map();
     for (const row of rows) {
       visitSequence(row, capture);
     }
     captures.set(name, capture);
-    flows.set(name, { rows, bodies });
+    flows.set(name, { rows, bodies, stores });
     if (scenes) {
       evaluatedIn(scenes, rows[0]!.uri);
     }

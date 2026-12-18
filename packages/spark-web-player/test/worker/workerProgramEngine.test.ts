@@ -66,7 +66,7 @@ async function authorSteps() {
       .filter(
         (m) =>
           m?.method === "audio/load" ||
-          (m?.method === "audio/update" && m.params?.updates?.length !== 0),
+          (m?.method === "audio/batch" && m.params?.updates?.length !== 0),
       )
       .map((m) => `${m.method} ${JSON.stringify(m.params)}`);
     heard = h.toPage.length;

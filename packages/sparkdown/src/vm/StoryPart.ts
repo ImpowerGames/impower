@@ -28,7 +28,6 @@ export interface CompiledDirective {
 export type StoryPart =
   | { readonly kind: "text"; readonly text: string }
   | { readonly kind: "raw"; readonly text: string }
-  | { readonly kind: "value"; readonly text: string }
   | { readonly kind: "tag"; readonly tag: CompiledTag }
   | { readonly kind: "directive"; readonly directive: CompiledDirective };
 

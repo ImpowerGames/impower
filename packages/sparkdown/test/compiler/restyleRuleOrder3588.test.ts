@@ -25,7 +25,7 @@ const compileContext = (text: string): Record<string, any> => {
 
 describe("restyling a builtin style keeps the author's rule order", () => {
   it("places the author's nested rule after the author's base declarations", () => {
-    const style = compileContext(`define style.character_info {
+    const style = compileContext(`define style.speakerinfo {
   top = "22%"
   margin_left = "11%"
   (@screen_size(sm)) {
@@ -33,7 +33,7 @@ describe("restyling a builtin style keeps the author's rule order", () => {
     margin_left = "5%"
   }
 }
-`)["style"]["character_info"];
+`)["style"]["speakerinfo"];
     const keys = Object.keys(style);
     expect(keys.indexOf("@screen_size(sm)")).toBeGreaterThan(keys.indexOf("top"));
     expect(keys.indexOf("@screen_size(sm)")).toBeGreaterThan(keys.indexOf("margin_left"));
@@ -78,19 +78,19 @@ describe("restyling a builtin style keeps the author's rule order", () => {
   it("overlays a declared style over the compiled one in the declared order at every depth", () => {
     const styles = overlayStructs(
       {
-        character_info: {
+        speakerinfo: {
           font_size: "1.875rem",
           "@screen_size(sm)": { ":hover": { top: "1%" }, font_size: "1.5rem" },
         },
       },
       {
-        character_info: {
+        speakerinfo: {
           top: "22%",
           "@screen_size(sm)": { top: "19%", ":hover": { top: "18%" } },
         },
       },
     );
-    const style = styles["character_info"] as Record<string, any>;
+    const style = styles["speakerinfo"] as Record<string, any>;
     expect(Object.keys(style)).toEqual(["font_size", "top", "@screen_size(sm)"]);
     expect(Object.keys(style["@screen_size(sm)"])).toEqual(["font_size", "top", ":hover"]);
     expect(style["@screen_size(sm)"]).toEqual({

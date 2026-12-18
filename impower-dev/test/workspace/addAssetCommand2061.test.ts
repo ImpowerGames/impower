@@ -82,7 +82,7 @@ describe("the web editor's sparkdown.addAsset", () => {
 
   it.each([
     { command: "sparkdown.other", arguments: [{ name: "boom", type: "audio" }] },
-    { command: "sparkdown.addAsset", arguments: [{ name: "warm", type: "filtered_image" }] },
+    { command: "sparkdown.addAsset", arguments: [{ name: "warm", type: "filteredimage" }] },
     { command: "sparkdown.addAsset" },
   ])("does nothing for %j", async (command) => {
     expect(await runEditorCommand(command)).toBe(false);

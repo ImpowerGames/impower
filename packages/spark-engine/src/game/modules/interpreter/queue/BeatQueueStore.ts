@@ -4,6 +4,7 @@ import {
   sameParts,
   splitPartLines,
   trimParts,
+  valuePart,
   withoutDirectives,
   type StoryCue,
   type StoryPart,
@@ -85,7 +86,7 @@ const tableParts = (table: Value | undefined): readonly StoryPart[] => {
   return Array.isArray(text)
     ? (text as readonly StoryPart[])
     : typeof text === "string" && text
-      ? [{ kind: "value", text }]
+      ? [valuePart(text)]
       : [];
 };
 
@@ -118,7 +119,7 @@ const withoutDirectiveLineBreaks = (runs: readonly StoryPart[]): StoryPart[] => 
       out.push(run);
       continue;
     }
-    if (run.kind !== "text" && run.kind !== "value") {
+    if (run.kind !== "text") {
       scanning = false;
       out.push(run);
       continue;
@@ -126,25 +127,6 @@ const withoutDirectiveLineBreaks = (runs: readonly StoryPart[]): StoryPart[] => 
     let text = "";
     let i = 0;
     while (i < run.text.length) {
-      const closer =
-        run.kind !== "value"
-          ? null
-          : run.text.startsWith("[[", i)
-            ? "]]"
-            : run.text.startsWith("((", i)
-              ? "))"
-              : null;
-      if (closer) {
-        const end = run.text.indexOf(closer, i + 2);
-        if (end < 0) {
-          scanning = false;
-          break;
-        }
-        text += run.text.slice(i, end + 2);
-        directive = true;
-        i = end + 2;
-        continue;
-      }
       const char = run.text[i]!;
       if (char === "\n") {
         if (!directive) {
@@ -553,12 +535,12 @@ export class BeatQueueStore {
       cueOptions.character = cue.character;
       cueOptions.variant = cue.variant;
       if (cue.name.length > 0) {
-        characterNameInstructions = this.parseInstructions(cue.name, "character_name", cueOptions);
+        characterNameInstructions = this.parseInstructions(cue.name, "speakername", cueOptions);
       }
       if (cue.parenthetical.length > 0) {
         characterParentheticalInstructions = this.parseInstructions(
           cue.parenthetical,
-          "character_parenthetical",
+          "speakerparen",
           cueOptions,
         );
       }
@@ -604,16 +586,16 @@ export class BeatQueueStore {
         [textTarget]: contentInstructions.extended?.[textTarget] ?? 0,
       };
       if (cue?.name.length && box.cue && sameParts(withoutDirectives(cue.name), box.cue.name)) {
-        extended["character_name"] =
-          resolved.characterNameInstructions?.text?.["character_name"]?.length ?? 0;
+        extended["speakername"] =
+          resolved.characterNameInstructions?.text?.["speakername"]?.length ?? 0;
       }
       if (
         cue?.parenthetical.length &&
         box.cue &&
         sameParts(withoutDirectives(cue.parenthetical), box.cue.parenthetical)
       ) {
-        extended["character_parenthetical"] =
-          resolved.characterParentheticalInstructions?.text?.["character_parenthetical"]?.length ??
+        extended["speakerparen"] =
+          resolved.characterParentheticalInstructions?.text?.["speakerparen"]?.length ??
           0;
       }
       contentInstructions.extended = extended;

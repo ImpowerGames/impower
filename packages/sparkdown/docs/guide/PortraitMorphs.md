@@ -1078,7 +1078,7 @@ A speech morph plays beside the face's other morphs, each on its own clock, unde
 
 ## Portraits made of image files
 
-A morph also plays on a painted portrait kept as image files (PNG, WebP, JPEG): a portrait folder, a picture with layer files beside it, or a `layered_image` written in the script. It binds by the rule a drawn portrait uses ([Which portraits a morph plays on](#which-portraits-a-morph-plays-on)): the picture has every group and state the keyframes and `rest` name, and `when` and `unless` admit the look.
+A morph also plays on a painted portrait kept as image files (PNG, WebP, JPEG): a portrait folder, a picture with layer files beside it, or a `layeredimage` written in the script. It binds by the rule a drawn portrait uses ([Which portraits a morph plays on](#which-portraits-a-morph-plays-on)): the picture has every group and state the keyframes and `rest` name, and `when` and `unless` admit the look.
 
 A painted face usually has open eyes in its base picture and one overlay file for the closed lids. Name the overlay as a switch, and a morph between `off` and `on` blinks it:
 
@@ -1135,10 +1135,10 @@ end
 
 Ava blinks on her own, and her mouth flaps while her line types and rests between lines. `lids.off` needs no file of its own: `off` shows none of the group's `on` layers.
 
-Files with names of their own become the same picture through a `layered_image` whose `assets` are keyed by each layer's name, read as a layer file's name is, bottom layer first:
+Files with names of their own become the same picture through a `layeredimage` whose `assets` are keyed by each layer's name, read as a layer file's name is, bottom layer first:
 
 ```sparkdown
-define layered_image.kit {
+define layeredimage.kit {
   assets = {
     ["base"] = kit_base,
     ["mouth.closed default"] = kit_closed,

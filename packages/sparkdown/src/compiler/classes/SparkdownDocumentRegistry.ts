@@ -16,6 +16,7 @@ import { sharedSparkdownParser } from "../utils/createSparkdownParser";
 import { documentString, documentText, editedDocumentText } from "../utils/documentString";
 import { profile } from "../utils/profile";
 import { carryRootLocals } from "../utils/rootLocals";
+import { noteTreeEdit } from "../utils/treeEdits";
 import {
   type SparkdownAnnotatorConfigs,
   type SparkdownAnnotators,
@@ -309,6 +310,7 @@ export class SparkdownDocumentRegistry {
         const treeBeforeChange = state.tree;
         state.tree = this.parserFor(afterDocument.uri).parse(changeDocument, state.treeFragments);
         carryRootLocals(treeBeforeChange, state.tree, treeChange, (from, to) => text.sliceString(from, to));
+        noteTreeEdit(treeBeforeChange, state.tree, treeChange);
         state.treeFragments = TreeFragment.addTree(
           state.tree,
           state.treeFragments,

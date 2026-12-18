@@ -79,7 +79,7 @@ describe("InterpreterContextView, StoryLineParser, BeatTimelineCompiler and Beat
     expect(implicitName.name).toEqual(partsOf(scanned("HERO")));
   });
 
-  it("scans tags, value marks and [[...]] / ((...)) directives purely, returning noticedImages and noticedAudio as plain data", () => {
+  it("reads tags and [[...]] / ((...)) directives purely, shows a value's marks as written, and returns noticedImages and noticedAudio as plain data", () => {
     const { parser } = createPurePipeline();
     const parsed = parser.parse(
       partsOf(`[[show backdrop courtyard]] [[hide portrait]] [[play intro_clip]] ((play music theme loop)) ((stop sound)) Hello ${scanned("*world*")} ${tagCode("speed=0.5")}slow!`),
@@ -93,7 +93,7 @@ describe("InterpreterContextView, StoryLineParser, BeatTimelineCompiler and Beat
       .filter((phrase) => phrase.target === "dialogue")
       .map((phrase) => phrase.text ?? "")
       .join("");
-    expect(visibleText).toBe("Hello world slow!");
+    expect(visibleText).toBe("Hello *world* slow!");
   });
 
   it("compiles prosody, punctuated interjections, speech spans and typewriter synth tones into Instructions", () => {
@@ -189,7 +189,7 @@ describe("InterpreterContextView, StoryLineParser, BeatTimelineCompiler and Beat
     expect(textOf(continued.text?.["dialogue"])).toBe(
       "First part.. second part.",
     );
-    expect(textOf(continued.text?.["character_parenthetical"])).toBe(
+    expect(textOf(continued.text?.["speakerparen"])).toBe(
       "(quietly)",
     );
     expect(continued.speaker).toEqual({

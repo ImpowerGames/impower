@@ -98,7 +98,7 @@ describe("a stream adds an entry for each line that goes to it (#2738)", () => {
       "Anything you can do about it?",
     ]);
     expect(h.entries().every((entry) => entry.template === 0)).toBe(true);
-    expect(h.entries()[0]!.text["character_name"]?.map((e) => e.text).join("")).toBe("RAFFLES");
+    expect(h.entries()[0]!.text["speakername"]?.map((e) => e.text).join("")).toBe("RAFFLES");
   });
 
   test("clear removes every entry and the next line is the first; close then open starts empty", () => {
@@ -324,7 +324,7 @@ define style.bubble {
 
   const wire = (messages: any[]): any[] =>
     messages.flatMap((m: any) =>
-      (m?.method === "ui/batch" || m?.method === "ui/beat") &&
+      m?.method === "ui/batch" &&
       Array.isArray(m.params?.messages)
         ? wire(m.params.messages)
         : [m],
@@ -342,7 +342,7 @@ define style.bubble {
 
   const line = (text: string, extra: Record<string, unknown> = {}) => ({
     text: {
-      character_name: [{ text: "RAFFLES" }],
+      speakername: [{ text: "RAFFLES" }],
       dialogue: [{ text }],
     },
     ...extra,
@@ -405,7 +405,7 @@ define style.bubble {
       ]),
     );
     expect(motions(h)).toHaveLength(2);
-    const swap = h.messages.find((m: any) => m?.method === "ui/beat" && m.params?.swap === true);
+    const swap = h.messages.find((m: any) => (m?.method === "ui/batch" && m?.params?.beat !== undefined) && m.params?.swap === true);
     expect(swap?.params.after).toEqual(expect.arrayContaining([first, added[0]]));
     const swapped = (swap?.params.messages ?? []).flatMap((m: any) => (m?.method === "ui/batch" ? m.params.messages : [m]));
     expect(swapped.filter((m: any) => m?.method === "ui/destroy").map((m: any) => m.params.element)).toEqual(
@@ -436,7 +436,7 @@ define style.bubble {
   const NESTED = `${LAYOUT.replace(
     "dialogue.bubble { text }",
     `dialogue.bubble {
-        character_name { text }
+        speakername { text }
         dialogue { text }
       }`,
   )}
@@ -447,7 +447,7 @@ define style.bubble {
 define style.dialogue {
   (@initial) { opacity = 0 }
 }
-define style.character_name {
+define style.speakername {
   (@initial) { opacity = 0 }
 }
 `;

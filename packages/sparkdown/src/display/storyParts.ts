@@ -19,7 +19,11 @@ import type {
 
 export type { CompiledDirective, CompiledWith, ClauseValue, CompiledTag, StoryCue, StoryPart, StoryText };
 
-export type TextPart = Extract<StoryPart, { text: string }>;
+export type SourcePart = { readonly kind: "source"; readonly text: string };
+
+export type PrintedPart = StoryPart | SourcePart;
+
+export type TextPart = Extract<PrintedPart, { text: string }>;
 
 export function deepFreeze<T>(value: T): T {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
@@ -29,13 +33,72 @@ export function deepFreeze<T>(value: T): T {
   return value;
 }
 
-export const isTextPart = (part: StoryPart): part is TextPart =>
-  part.kind === "text" || part.kind === "raw" || part.kind === "value";
+export const isTextPart = <P extends PrintedPart>(part: P): part is Extract<P, TextPart> =>
+  part.kind === "text" || part.kind === "raw" || part.kind === "source";
 
-export function plainText(parts: StoryText): string {
+export const valuePart = (text: string): Extract<StoryPart, { kind: "text" }> => ({ kind: "text", text: text.replaceAll("\\", "\\\\") });
+
+export function plainText(parts: readonly PrintedPart[]): string {
   let text = "";
   for (const part of parts) {
     if (isTextPart(part)) text += part.text;
+  }
+  return text;
+}
+
+export const STORY_TEXT_KEY = "$parts";
+
+export interface StoryTextData {
+  readonly [STORY_TEXT_KEY]: StoryText;
+}
+
+export const storyTextData = (parts: StoryText): StoryTextData => ({ [STORY_TEXT_KEY]: parts });
+
+export function storyTextOf(value: unknown): StoryText | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const keys = Object.keys(value);
+  if (keys.length !== 1 || keys[0] !== STORY_TEXT_KEY) return undefined;
+  const parts = (value as Record<string, unknown>)[STORY_TEXT_KEY];
+  return Array.isArray(parts) ? canonicalParts(parts) : undefined;
+}
+
+export function storyTextValueOf(value: unknown): StoryText | undefined {
+  if (Array.isArray(value)) return value.length > 0 ? canonicalParts(value) : undefined;
+  return storyTextOf(value);
+}
+
+export function canonicalParts(values: readonly unknown[]): StoryPart[] | undefined {
+  const parts: StoryPart[] = [];
+  for (const value of values) {
+    const part = canonicalPart(value);
+    if (!part) return undefined;
+    parts.push(part);
+  }
+  return parts;
+}
+
+function canonicalPart(value: unknown): StoryPart | undefined {
+  if (!isRecord(value)) return undefined;
+  const kind = value["kind"];
+  if (kind === "text" || kind === "raw") {
+    return typeof value["text"] === "string" ? { kind, text: value["text"] } : undefined;
+  }
+  if (kind === "tag") {
+    const tag = canonicalTag(value["tag"]);
+    return tag ? { kind, tag } : undefined;
+  }
+  if (kind === "directive") {
+    const directive = canonicalDirective(value["directive"]);
+    return directive ? { kind, directive } : undefined;
+  }
+  return undefined;
+}
+
+export function shownText(parts: StoryText): string {
+  let text = "";
+  for (const part of parts) {
+    if (part.kind === "raw") text += part.text;
+    else if (part.kind === "text") text += withoutEscapes(part.text);
   }
   return text;
 }
@@ -62,20 +125,35 @@ export function sameParts(a: StoryText, b: StoryText): boolean {
   return a.length === b.length && JSON.stringify(a) === JSON.stringify(b);
 }
 
-export function appendPart(parts: StoryPart[], part: StoryPart): void {
+const shownParts = (parts: StoryText): StoryPart[] => {
+  const shown: StoryPart[] = [];
+  for (const part of parts) {
+    appendPart(shown, isTextPart(part) ? { kind: "text", text: part.kind === "raw" ? part.text : withoutEscapes(part.text) } : part);
+  }
+  return shown;
+};
+
+export function sameShownParts(a: StoryText, b: StoryText): boolean {
+  return sameParts(shownParts(a), shownParts(b));
+}
+
+const withText = <P extends PrintedPart>(part: Extract<P, TextPart>, text: string): P =>
+  ({ kind: part.kind, text }) as P;
+
+export function appendPart<P extends PrintedPart>(parts: P[], part: P): void {
   if (isTextPart(part)) {
     if (!part.text) return;
     const last = parts.at(-1);
-    if (last && last.kind === part.kind && part.kind !== "value") {
-      parts[parts.length - 1] = { kind: part.kind, text: last.text + part.text };
+    if (last && isTextPart(last) && last.kind === part.kind) {
+      parts[parts.length - 1] = withText<P>(part, last.text + part.text);
       return;
     }
   }
   parts.push(part);
 }
 
-export function joinParts(...texts: readonly StoryText[]): StoryPart[] {
-  const parts: StoryPart[] = [];
+export function joinParts<P extends PrintedPart>(...texts: readonly (readonly P[])[]): P[] {
+  const parts: P[] = [];
   for (const text of texts) {
     for (const part of text) appendPart(parts, part);
   }
@@ -93,23 +171,23 @@ const mapPartText = (
   return out;
 };
 
-export function trimParts(
-  parts: StoryText,
+export function trimParts<P extends PrintedPart>(
+  parts: readonly P[],
   {
     start = true,
     end = true,
     throughDirectives = false,
   }: { start?: boolean; end?: boolean; throughDirectives?: boolean } = {},
-): StoryPart[] {
+): P[] {
   const out = [...parts];
-  const passes = (part: StoryPart) => part.kind === "tag" || (throughDirectives && part.kind === "directive");
+  const passes = (part: P) => part.kind === "tag" || (throughDirectives && part.kind === "directive");
   if (start) {
     for (let i = 0; i < out.length; i += 1) {
       const part = out[i]!;
       if (passes(part)) continue;
       if (!isTextPart(part) || part.kind === "raw") break;
       const text = part.text.replace(/^\s+/, "");
-      out[i] = { kind: part.kind, text };
+      out[i] = withText<P>(part, text);
       if (text) break;
     }
   }
@@ -119,7 +197,7 @@ export function trimParts(
       if (passes(part)) continue;
       if (!isTextPart(part) || part.kind === "raw") break;
       const text = part.text.replace(/\s+$/, "");
-      out[i] = { kind: part.kind, text };
+      out[i] = withText<P>(part, text);
       if (text) break;
     }
   }
@@ -127,10 +205,10 @@ export function trimParts(
 }
 
 export function trimmedCounts(
-  parts: StoryText,
+  parts: readonly PrintedPart[],
   { start = true, end = true }: { start?: boolean; end?: boolean } = {},
 ): { lead: number; trail: number } {
-  const count = (ordered: StoryText, edge: RegExp): number => {
+  const count = (ordered: readonly PrintedPart[], edge: RegExp): number => {
     let trimmed = 0;
     for (const part of ordered) {
       if (part.kind === "tag") continue;
@@ -147,8 +225,8 @@ export function trimmedCounts(
   return { lead, trail };
 }
 
-export function splitPartLines(parts: StoryText): StoryPart[][] {
-  const lines: StoryPart[][] = [[]];
+export function splitPartLines<P extends PrintedPart>(parts: readonly P[]): P[][] {
+  const lines: P[][] = [[]];
   for (const part of parts) {
     if (!isTextPart(part) || !part.text.includes("\n")) {
       appendPart(lines.at(-1)!, part);
@@ -157,7 +235,7 @@ export function splitPartLines(parts: StoryText): StoryPart[][] {
     const pieces = part.text.split("\n");
     pieces.forEach((piece, index) => {
       if (index > 0) lines.push([]);
-      appendPart(lines.at(-1)!, { kind: part.kind, text: piece });
+      appendPart(lines.at(-1)!, withText<P>(part, piece));
     });
   }
   return lines;
@@ -195,7 +273,7 @@ export function cleanParts(
     appendPart(out, { kind: "text", text: " " });
   };
   for (const part of escaped) {
-    if (part.kind !== "text" && part.kind !== "value") {
+    if (part.kind !== "text") {
       if (part.kind === "raw" && !part.text) continue;
       if (spaced && !lineStart) spaceBefore();
       spaced = false;
@@ -255,6 +333,9 @@ export function compileTag(content: string): CompiledTag | undefined {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
+const recordOf = (value: unknown): Record<string, unknown> | undefined =>
+  isRecord(value) ? value : Array.isArray(value) && value.length === 0 ? {} : undefined;
+
 const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
 const DIRECTIVE_KINDS: ReadonlySet<unknown> = new Set(["image", "layout", "load", "cutscene", "audio"]);
@@ -263,11 +344,12 @@ export function canonicalTag(value: unknown): CompiledTag | undefined {
   if (!isRecord(value) || typeof value["name"] !== "string") return undefined;
   const name = value["name"];
   if (value["closes"] !== undefined) return value["closes"] === true ? { name, closes: true } : undefined;
-  const { argument, level, value: number, look } = value;
+  const { argument, level, value: number } = value;
+  const look = value["look"] === undefined ? undefined : recordOf(value["look"]);
   if (argument !== undefined && typeof argument !== "string") return undefined;
   if (level !== undefined && !isFiniteNumber(level)) return undefined;
   if (number !== undefined && !isFiniteNumber(number)) return undefined;
-  if (look !== undefined && !(isRecord(look) && Object.values(look).every((entry) => typeof entry === "string"))) {
+  if (value["look"] !== undefined && !(look && Object.values(look).every((entry) => typeof entry === "string"))) {
     return undefined;
   }
   return {
@@ -280,8 +362,9 @@ export function canonicalTag(value: unknown): CompiledTag | undefined {
 }
 
 const canonicalClauses = (value: unknown): Record<string, ClauseValue> | undefined => {
-  if (!isRecord(value)) return undefined;
-  const entries = Object.entries(value);
+  const record = recordOf(value);
+  if (!record) return undefined;
+  const entries = Object.entries(record);
   return entries.every(([, entry]) => typeof entry === "string" || entry === true || isFiniteNumber(entry))
     ? Object.fromEntries(entries as [string, ClauseValue][])
     : undefined;
@@ -337,7 +420,7 @@ const writtenRaw = (text: string): string => {
   return `${fence}${text}${fence}`;
 };
 
-export function writtenParts(parts: StoryText): string {
+export function writtenParts(parts: readonly PrintedPart[]): string {
   let text = "";
   for (const part of parts) {
     if (part.kind === "raw") text += writtenRaw(part.text);

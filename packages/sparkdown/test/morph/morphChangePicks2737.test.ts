@@ -5,10 +5,10 @@ import { MORPH_PICK_NONE } from "../../src/morph/types";
 
 const data =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g data-name="mouth.smile default"><path data-name="lip" d="M0 0 L10 5 L20 0Z"/></g><g data-name="mouth.frown"><path data-name="lip" d="M0 5 L10 0 L20 5Z"/></g></svg>';
-const look = (name: string, attribute: string) => ({ $type: "filtered_image", $name: name, image: { $type: "image", $name: "mia" }, attributes: [attribute] });
+const look = (name: string, attribute: string) => ({ $type: "filteredimage", $name: name, image: { $type: "image", $name: "mia" }, attributes: [attribute] });
 const smile = look("smile", "mouth.smile");
 const frown = look("frown", "mouth.frown");
-const context = { image: { mia: { $type: "image", $name: "mia", data } }, filtered_image: { smile, frown } };
+const context = { image: { mia: { $type: "image", $name: "mia", data } }, filteredimage: { smile, frown } };
 const bend = { method: "match", timing: { trigger: "change" } };
 const talk = {
   blend: "cut",

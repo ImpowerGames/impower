@@ -5,7 +5,7 @@ import { PresenceElementsMessage } from "../../../../spark-engine/src/game/modul
 import { StyleImagesMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImagesMessage";
 import { WriteImageMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 
-export const answeredInBeat = (op: unknown): boolean => {
+export const answeredInBatch = (op: unknown): boolean => {
   const request = op as RequestMessage;
   return (
     AnimateElementsMessage.type.isRequest(request) ||

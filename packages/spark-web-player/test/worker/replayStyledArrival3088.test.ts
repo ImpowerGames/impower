@@ -189,7 +189,7 @@ const seen = (started: Transition[]) =>
 const sweeps = (player: Harness, from: number) =>
   player.toRouter
     .slice(from)
-    .filter((m: any) => m?.method === "ui/reconcile-sweep" || (m?.method === "ui/beat" && m.params?.sweep === true))
+    .filter((m: any) => m?.method === "ui/reconcile-sweep" || ((m?.method === "ui/batch" && m?.params?.beat !== undefined) && m.params?.sweep === true))
     .length;
 
 const endAll = (started: Transition[]) => started.forEach((transition) => transition.end());

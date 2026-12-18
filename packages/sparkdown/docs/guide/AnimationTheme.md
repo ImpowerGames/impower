@@ -30,8 +30,8 @@ Built-in animations, which follow `with`:
 - The structural `show` and `hide`: a `show` or `hide` line plays them as its
   own motion unless it names a transition with `using` (see
   [The line's own motion beside every `with`](#the-lines-own-motion-beside-every-with)).
-- For the built-in components: `tooltip_slide`, `tooltip_caret_slide` and
-  `progress_indeterminate`.
+- For the built-in components: `tooltipin`, `caretin` and
+  `progresssweep`.
 
 Built-in transitions, which follow `using`:
 
@@ -306,6 +306,37 @@ define animation.pulse {
 - **`fill`** says whether the frame the animation ends on stays after it ends, which is the last keyframe for a whole forward play and the frame where a reversed, alternating or part play stops otherwise: `"both"` and `"forwards"` keep it, and `"none"` lets the element go back to how it was. An animation that names no `fill` takes `"both"`. In a [cast](./Streams.md#hiding-and-animating-one-character), an animation that holds a frame different from the one its play starts on, or that stops partway, is a pose, which the character holds through later pictures that write no `with`.
 - Fields are separated by a new line or a `,`.
 - Refer to it by name (`pulse`) in a transition clause or the `animation` prop.
+
+### Writing a number
+
+A number in any `define KIND.NAME { … }` body, such as `iterations` or `duration`
+here, can be written in more ways than a plain number:
+
+| Form | Example | Reads as |
+| --- | --- | --- |
+| A plain number | `iterations = 3` | `3` |
+| `Infinity` | `iterations = Infinity` | positive infinity: the animation repeats forever |
+| `NaN` | `delay = NaN` | not a number |
+| `math.huge` | `iterations = math.huge` | positive infinity, the same as `Infinity` |
+| `math.pi`, and the other `math.` constants (`math.tau`, `math.e`, `math.sqrt2`, `math.phi`, `math.nan`) | `duration = math.pi` | `3.141592653589793` |
+| Arithmetic on numbers and these names | `duration = 0.25 * 3` | `0.75` |
+
+```sparkdown
+define animation.flicker {
+  keyframes {
+    { opacity = "1" }
+    { opacity = "0.5" }
+  }
+  timing {
+    duration = 0.25 * 3
+    iterations = Infinity
+  }
+}
+```
+
+In the editor, typing in a number field offers these names, typing `math.`
+offers its constants, and hovering one of them, or an arithmetic value, says
+which number it reads as.
 
 ### Writing keyframes by position
 

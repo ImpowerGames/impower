@@ -2,9 +2,11 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import type { DrawAheadPicture } from "@impower/spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
 import type { LayeredPicture, WriteImageParams } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { pictureViewOf } from "../../../spark-dom/src/utils/placePicture";
-import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
+import { fixedSize, MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
 import type { SvgLayerRaster } from "../../src/app/morph/svgLayerFile";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
+
+let beatNumber = 0;
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -35,6 +37,7 @@ end
 const BOX = { width: 400, height: 225 };
 const STYLE_SCALE = 1.5;
 const DPR = 2;
+const SCREEN = { width: 800, height: 450 };
 
 const SVG = { text: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"/>', viewBox: true };
 
@@ -75,10 +78,7 @@ const ahead = (target: string, name: string, src: string, distance: number, zoom
   content: content(name, src),
 });
 
-const size = (reach = 1) => ({
-  width: Math.round(BOX.width * DPR * STYLE_SCALE * reach),
-  height: Math.round(BOX.height * DPR * STYLE_SCALE * reach),
-});
+const size = (reach = 1) => fixedSize({ width: 160, height: 90 }, { devicePixelRatio: DPR, screen: SCREEN } as Window & typeof globalThis, reach);
 
 interface Asked {
   src: string;
@@ -133,6 +133,7 @@ async function setup(options: { holdRasters?: boolean } = {}) {
   effect["getTiming"] ??= () => ({ delay: 0, duration: 0 });
   effect["getComputedTiming"] ??= () => ({ progress: 0, endTime: 0 });
   Object.defineProperty(win, "devicePixelRatio", { configurable: true, value: DPR });
+  Object.defineProperty(win, "screen", { configurable: true, value: SCREEN });
   const sheet = win.document.createElement("style");
   sheet.textContent = `.instance { width: ${BOX.width}px !important; height: ${BOX.height}px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; }`;
   win.document.head.appendChild(sheet);
@@ -193,18 +194,18 @@ async function setup(options: { holdRasters?: boolean } = {}) {
   playback.reportStill = reports;
   let animations: FakeAnimation[] = [];
   (h.overlay as unknown as { getAnimations: () => FakeAnimation[] }).getAnimations = () => animations;
-  const ui = h.ui as unknown as { applyBeat: (...args: unknown[]) => void };
-  const apply = ui.applyBeat.bind(h.ui);
-  ui.applyBeat = (...args: unknown[]) => {
+  const ui = h.ui as unknown as { applyBatch: (...args: unknown[]) => void };
+  const apply = ui.applyBatch.bind(h.ui);
+  ui.applyBatch = (...args: unknown[]) => {
     events.push("applied");
     apply(...args);
   };
   let id = 0;
-  const beat = (writes: WriteImageParams[], line = 20) => {
+  const batch = (writes: WriteImageParams[], line = 20) => {
     h.ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
-      params: {
+      method: "ui/batch",
+      params: { beat: ++beatNumber,
         messages: writes.map((params) => ({ jsonrpc: "2.0", id: `write-${++id}`, method: "ui/write-image", params })),
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
       },
@@ -213,8 +214,9 @@ async function setup(options: { holdRasters?: boolean } = {}) {
   const drawAhead = (pictures: DrawAheadPicture[]) => {
     h.ui.onReceiveNotification({ jsonrpc: "2.0", method: "assets/draw", params: { pictures } } as never);
   };
-  const spans = (target: string) => Array.from(h.overlay.querySelectorAll(`.${target} > .image > .instance`)) as HTMLElement[];
-  const idle = () => (h.overlay as HTMLElement & { __sdBeat?: unknown }).__sdBeat === undefined;
+  const spans = (name?: string) =>
+    Array.from(h.overlay.ownerDocument.documentElement.querySelectorAll(":scope > div[inert] > .instance")).filter((span) => name === undefined || span.getAttribute("image") === name) as HTMLElement[];
+  const idle = () => (h.overlay as HTMLElement & { __sdBatch?: unknown }).__sdBatch === undefined;
   cleanup = () => {
     h.ui.onDispose();
     if (width) Object.defineProperty(proto, "offsetWidth", width);
@@ -231,7 +233,7 @@ async function setup(options: { holdRasters?: boolean } = {}) {
     released,
     reports,
     raster,
-    beat,
+    batch,
     drawAhead,
     spans,
     idle,
@@ -240,8 +242,7 @@ async function setup(options: { holdRasters?: boolean } = {}) {
   };
 }
 
-const settledAhead = (t: Awaited<ReturnType<typeof setup>>, targets: string[]) =>
-  until(() => targets.every((target) => t.spans(target).length === 0), "the pictures drawn ahead to be put away");
+const settledAhead = (t: Awaited<ReturnType<typeof setup>>) => until(() => t.spans().length === 0, "the pictures drawn ahead to be put away");
 
 describe("the next beat's pictures are drawn while the current beat is settled, sized from the beats ahead (#2813)", () => {
   test("a picture is drawn ahead once at the largest size the beats ahead reach, and neither its beat nor the zoom after it draws it again", async () => {
@@ -250,17 +251,19 @@ describe("the next beat's pictures are drawn while the current beat is settled, 
     await until(() => t.asked.length === 1, "the drawing ahead");
     const big = size(1.5);
     expect(t.asked.map(({ src, width, height }) => ({ src, width, height }))).toEqual([{ src: "/src/dusk.svg", ...big }]);
-    await settledAhead(t, ["backdrop"]);
+    await settledAhead(t);
     expect(t.playback.drawnAheadBytes()).toBe(big.width * big.height * 4);
     t.events.length = 0;
-    t.beat([show("backdrop", "dusk", "/src/dusk.svg")], 30);
+    t.batch([show("backdrop", "dusk", "/src/dusk.svg")], 30);
     await until(() => t.events.includes("applied"), "the beat");
-    expect(t.events).toEqual([`paint ${big.width}x${big.height}`, "applied"]);
-    t.beat([zoomTo("backdrop", 1.5)], 32);
+    const shown = `paint ${Math.round(BOX.width * STYLE_SCALE * DPR * 1.5)}x${Math.round(BOX.height * STYLE_SCALE * DPR * 1.5)}`;
+    const fromBeat = () => t.events.slice(t.events.indexOf("applied"));
+    expect(fromBeat()).toEqual(["applied", shown]);
+    t.batch([zoomTo("backdrop", 1.5)], 32);
     await until(() => t.events.filter((event) => event === "applied").length === 2, "the zoom");
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(t.asked).toHaveLength(1);
-    expect(t.events).toEqual([`paint ${big.width}x${big.height}`, "applied", "applied"]);
+    expect(fromBeat()).toEqual(["applied", shown, "applied"]);
     expect(t.playback.drawnAheadBytes()).toBe(0);
     expect(t.reports).not.toHaveBeenCalled();
   });
@@ -269,14 +272,14 @@ describe("the next beat's pictures are drawn while the current beat is settled, 
     const t = await setup();
     t.drawAhead([ahead("backdrop", "dusk", "/src/dusk.svg", 2, 1.5)]);
     await until(() => t.asked.length === 1, "the drawing ahead");
-    await settledAhead(t, ["backdrop"]);
+    await settledAhead(t);
     const paints = t.events.length;
     const bytes = t.playback.drawnAheadBytes();
     let mounted = 0;
     const observer = new t.win.MutationObserver((records) => {
       mounted += records.reduce((count, record) => count + Array.from(record.addedNodes).filter((node) => (node as HTMLElement).classList?.contains("instance")).length, 0);
     });
-    observer.observe(t.h.overlay, { childList: true, subtree: true });
+    observer.observe(t.h.overlay.ownerDocument.documentElement, { childList: true, subtree: true });
     t.drawAhead([ahead("backdrop", "dusk", "/src/dusk.svg", 1, 1.5)]);
     await new Promise((resolve) => setTimeout(resolve, 200));
     observer.disconnect();
@@ -284,7 +287,7 @@ describe("the next beat's pictures are drawn while the current beat is settled, 
     expect(t.asked).toHaveLength(1);
     expect(t.events).toHaveLength(paints);
     expect(t.playback.drawnAheadBytes()).toBe(bytes);
-    t.beat([show("backdrop", "dusk", "/src/dusk.svg")], 30);
+    t.batch([show("backdrop", "dusk", "/src/dusk.svg")], 30);
     await until(() => t.events.includes("applied"), "the beat");
     expect(t.asked).toHaveLength(1);
   });
@@ -323,31 +326,31 @@ describe("the next beat's pictures are drawn while the current beat is settled, 
     const t = await setup({ holdRasters: true });
     t.drawAhead([ahead("sigil", "emblem", "/src/emblem.svg", 1), ahead("badge", "hall", "/src/hall.svg", 2)]);
     await until(() => t.asked.length === 1, "the first drawing ahead");
-    expect(t.spans("sigil")).toHaveLength(1);
+    expect(t.spans("emblem")).toHaveLength(1);
     t.h.overlay.ownerDocument.dispatchEvent(new t.win.Event("pointerdown"));
-    expect(t.spans("sigil")).toHaveLength(0);
+    expect(t.spans("emblem")).toHaveLength(0);
     const first = t.asked[0]!;
     first.resolve(t.raster(first.src, first.width, first.height));
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(t.asked).toHaveLength(1);
-    expect(t.spans("badge")).toHaveLength(0);
+    expect(t.spans("hall")).toHaveLength(0);
     t.events.length = 0;
-    t.beat([show("sigil", "emblem", "/src/emblem.svg")], 40);
+    t.batch([show("sigil", "emblem", "/src/emblem.svg")], 40);
     await until(() => t.events.includes("applied"), "the beat");
     expect(t.asked).toHaveLength(1);
   });
 
   test("both branches of a choice have their pictures drawn while the choice is on screen, and either branch's beat fires from them", async () => {
     const t = await setup();
-    t.beat([show("backdrop", "dusk", "/src/dusk.svg")], 50);
+    t.batch([show("backdrop", "dusk", "/src/dusk.svg")], 50);
     await until(() => t.events.includes("applied"), "the choice");
     const before = t.asked.length;
     t.drawAhead([ahead("sigil", "emblem", "/src/emblem.svg", 1), ahead("badge", "hall", "/src/hall.svg", 3)]);
     await until(() => t.asked.length === before + 2, "both branches drawn ahead");
     expect(t.asked.slice(before).map((entry) => entry.src)).toEqual(["/src/emblem.svg", "/src/hall.svg"]);
-    await settledAhead(t, ["sigil", "badge"]);
+    await settledAhead(t);
     t.events.length = 0;
-    t.beat([show("badge", "hall", "/src/hall.svg")], 60);
+    t.batch([show("badge", "hall", "/src/hall.svg")], 60);
     await until(() => t.events.includes("applied"), "the second branch's beat");
     expect(t.asked).toHaveLength(before + 2);
   });
@@ -364,7 +367,7 @@ describe("the next beat's pictures are drawn while the current beat is settled, 
       ahead("badge", "hall", "/src/hall.svg", 3),
     ]);
     await until(() => t.asked.length === 2, "the drawings that fit");
-    await settledAhead(t, ["backdrop", "sigil", "badge"]);
+    await settledAhead(t);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(t.asked.map((entry) => entry.src)).toEqual(["/src/dusk.svg", "/src/emblem.svg"]);
     expect(t.playback.drawnAheadBytes()).toBe(bytes * 2);
@@ -374,17 +377,17 @@ describe("the next beat's pictures are drawn while the current beat is settled, 
       ahead("sigil", "emblem", "/src/emblem.svg", 3),
     ]);
     await until(() => t.asked.length === 3, "the nearer drawing");
-    await settledAhead(t, ["backdrop", "sigil", "badge"]);
+    await settledAhead(t);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(t.asked.map((entry) => entry.src)).toEqual(["/src/dusk.svg", "/src/emblem.svg", "/src/dawn.svg"]);
     expect(t.released).toEqual([drawn("/src/emblem.svg")]);
     expect(t.playback.drawnAheadBytes()).toBe(bytes * 2);
-    t.beat([show("backdrop", "dusk", "/src/dusk.svg")], 70);
+    t.batch([show("backdrop", "dusk", "/src/dusk.svg")], 70);
     await until(() => t.idle() && t.events.includes("applied"), "the beat showing the drawing");
     expect(t.asked).toHaveLength(3);
     t.drawAhead([ahead("sigil", "far", "/src/far.svg", 1), ahead("badge", "farther", "/src/farther.svg", 2)]);
     await until(() => t.asked.length === 5, "the next drawings");
-    await settledAhead(t, ["sigil", "badge"]);
+    await settledAhead(t);
     expect(t.released).toEqual([drawn("/src/emblem.svg"), drawn("/src/dawn.svg")]);
     expect(t.released).not.toContain(drawn("/src/dusk.svg"));
     expect(t.playback.drawnAheadBytes()).toBe(bytes * 2);

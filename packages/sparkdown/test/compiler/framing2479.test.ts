@@ -24,7 +24,7 @@ function compiled(text: string) {
         message: typeof d.message === "string" ? d.message : d.message.value,
       };
     })
-    .filter((d) => !/^Cannot find (?:image|audio|channel|layered_audio)/.test(d.message) && !d.message.startsWith(NO_END));
+    .filter((d) => !/^Cannot find (?:image|audio|channel|layeredaudio)/.test(d.message) && !d.message.startsWith(NO_END));
   return { program, found };
 }
 
@@ -61,10 +61,10 @@ describe("the framing keyword (I-2479)", () => {
       right: ["100%", "50%", 1],
       top: ["50%", "0%", 1],
       bottom: ["50%", "100%", 1],
-      top_left: ["0%", "0%", 1],
-      top_right: ["100%", "0%", 1],
-      bottom_left: ["0%", "100%", 1],
-      bottom_right: ["100%", "100%", 1],
+      topleft: ["0%", "0%", 1],
+      topright: ["100%", "0%", 1],
+      bottomleft: ["0%", "100%", 1],
+      bottomright: ["100%", "100%", 1],
     });
   });
 
@@ -73,14 +73,14 @@ describe("the framing keyword (I-2479)", () => {
   target = layer.self
 }
 
-define framing.top_left {
+define framing.topleft {
   x = "10%"
 }
 ` + scene());
     const shake = program.context?.["animation"]?.["shake"];
     expect(shake.target).toMatchObject({ $name: "self" });
     expect(shake.keyframes.length).toBeGreaterThan(0);
-    expect(program.context?.["framing"]?.["top_left"]).toMatchObject({ x: "10%", y: "0%", zoom: 1 });
+    expect(program.context?.["framing"]?.["topleft"]).toMatchObject({ x: "10%", y: "0%", zoom: 1 });
     expect(found).toEqual([]);
   });
 

@@ -25,7 +25,7 @@ const presenterFor = (
         getTransientTargets: () => [],
         style: {
           updateWaiting: (target: string, style: IndicatorStyle) => {
-            if (target === "continue_indicator") {
+            if (target === "continuemark") {
               updates.push(style);
             }
           },
