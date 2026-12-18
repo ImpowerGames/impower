@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
+import { FastTier } from "../../src/compiler/classes/FastTier";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/SparkDiagnostic";
+import { BUILTINS_PRELUDE_URI } from "../../src/compiler/utils/preludeTypes";
 
 const URI = "file:///proj/main.sd";
 const BUILTINS_PATH = resolve(__dirname, "../../src/compiler/builtins/builtins.sd");
@@ -307,5 +309,35 @@ describe("static config.ui scaling validation (#3718)", () => {
         expect(diagnosticsOf(source)).toEqual([]);
       }
     }
+  });
+
+  test("FastTier skips script rules on the builtins prelude URI to match SparkdownCompiler", () => {
+    const source = [
+      "define config.ui {",
+      '  root_text_size = "100%"',
+      "}",
+      "",
+    ].join("\n");
+    const tier = new FastTier();
+    tier.documents.add({
+      textDocument: {
+        uri: BUILTINS_PRELUDE_URI,
+        languageId: "sparkdown",
+        version: 1,
+        text: source,
+      },
+    });
+    tier.documents.add({
+      textDocument: {
+        uri: URI,
+        languageId: "sparkdown",
+        version: 1,
+        text: source,
+      },
+    });
+    const preludeDiags = tier.diagnostics(BUILTINS_PRELUDE_URI)?.diagnostics ?? [];
+    const userDiags = tier.diagnostics(URI)?.diagnostics ?? [];
+    expect(preludeDiags.filter((d) => d.code === "InvalidUIScaleConfig")).toEqual([]);
+    expect(userDiags.filter((d) => d.code === "InvalidUIScaleConfig")).toHaveLength(1);
   });
 });

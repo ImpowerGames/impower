@@ -1,7 +1,8 @@
 import { scriptLintDiagnostics } from "../lint/scriptLints";
 import { topLevelStatements } from "../utils/declarationOnly";
-import { fastTierDiagnostics, type FastTierDiagnostics } from "../utils/fastTierDiagnostics";
+import { fastTierDiagnostics, NO_RULE_DIAGNOSTICS, type FastTierDiagnostics } from "../utils/fastTierDiagnostics";
 import { loweringDiagnostics } from "../utils/loweringDiagnostics";
+import { BUILTINS_PRELUDE_URI } from "../utils/preludeTypes";
 import { hasLuauExtension } from "../utils/projectMembership";
 import { NO_NAMES, type NameSet } from "../utils/scriptFacts";
 import { topLevelNodes } from "../utils/topLevelNodes";
@@ -74,9 +75,12 @@ export class FastTier {
       return undefined;
     }
     const annotations = this.documents.annotations(uri);
+    const isPrelude = uri === BUILTINS_PRELUDE_URI;
     return fastTierDiagnostics(uri, document, tree, annotations.validations, {
-      luau: true,
-      rules: this._scriptRules.diagnostics(document, tree, { uri, ...this._names }),
+      luau: !isPrelude,
+      rules: isPrelude
+        ? NO_RULE_DIAGNOSTICS
+        : this._scriptRules.diagnostics(document, tree, { uri, ...this._names }),
       lowering: hasLuauExtension(uri)
         ? []
         : loweringDiagnostics(uri, document, {

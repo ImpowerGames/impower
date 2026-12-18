@@ -3778,11 +3778,10 @@ export default class UIManager extends Manager {
     };
   }
 
-  protected applyScaleStyles(
-    target: HTMLElement,
+  protected resolveUIScale(
     host: HTMLElement | null,
     config: UIScalingConfig | undefined,
-  ): boolean {
+  ): { width: number; height: number; scale: number; scaled: boolean } {
     const width = host?.clientWidth ?? 0;
     const height = host?.clientHeight ?? 0;
     const scale = config ? computeUIScale(width, height, config) : 1;
@@ -3792,10 +3791,17 @@ export default class UIManager extends Manager {
       scale > 0 &&
       Number.isFinite(scale) &&
       Math.abs(scale - 1) >= 1e-9;
-    if (scaled) {
-      const logicalWidth = `${width / scale}px`;
-      const logicalHeight = `${height / scale}px`;
-      const transform = `scale(${scale})`;
+    return { width, height, scale, scaled };
+  }
+
+  protected applyResolvedScaleStyles(
+    target: HTMLElement,
+    resolved: { width: number; height: number; scale: number; scaled: boolean },
+  ): boolean {
+    if (resolved.scaled) {
+      const logicalWidth = `${resolved.width / resolved.scale}px`;
+      const logicalHeight = `${resolved.height / resolved.scale}px`;
+      const transform = `scale(${resolved.scale})`;
       const origin = target.style.transformOrigin;
       const originSet = origin === "0 0" || origin === "0px 0px";
       const changed =
@@ -3825,24 +3831,23 @@ export default class UIManager extends Manager {
     return changed;
   }
 
+  protected applyScaleStyles(
+    target: HTMLElement,
+    host: HTMLElement | null,
+    config: UIScalingConfig | undefined,
+  ): boolean {
+    return this.applyResolvedScaleStyles(target, this.resolveUIScale(host, config));
+  }
+
   protected applyUIScale() {
     const overlay = this.app.overlay as (HTMLElement & { __sdScaleOwner?: UIManager }) | undefined;
     if (!overlay) {
       return;
     }
-    const host = overlay.parentElement;
-    const width = host?.clientWidth ?? 0;
-    const height = host?.clientHeight ?? 0;
-    const scale = this._scaling ? computeUIScale(width, height, this._scaling) : 1;
-    const scaled =
-      width > 0 &&
-      height > 0 &&
-      scale > 0 &&
-      Number.isFinite(scale) &&
-      Math.abs(scale - 1) >= 1e-9;
-    if (scaled) {
+    const resolved = this.resolveUIScale(overlay.parentElement, this._scaling);
+    if (resolved.scaled) {
       overlay.__sdScaleOwner = this;
-      if (this.applyScaleStyles(overlay, host, this._scaling)) {
+      if (this.applyResolvedScaleStyles(overlay, resolved)) {
         this.morphs?.requestRelayout();
       }
       return;
@@ -3853,7 +3858,7 @@ export default class UIManager extends Manager {
     if (overlay.__sdScaleOwner === this) {
       delete overlay.__sdScaleOwner;
     }
-    if (this.applyScaleStyles(overlay, host, undefined)) {
+    if (this.applyResolvedScaleStyles(overlay, resolved)) {
       this.morphs?.requestRelayout();
     }
   }
