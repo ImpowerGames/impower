@@ -1,270 +1,350 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import {
+  type AstExpr,
+  AstExprConstantBool,
+  AstExprConstantNil,
+  AstExprConstantNumber,
+  AstExprConstantString,
+  AstExprGroup,
+  AstExprTable,
+  AstExprUnary,
+  TableItemKind,
+  UnaryOp,
+} from "../../typecheck/Ast";
+import { luauPositionOffset, readLuauExpressionAfter } from "../../typecheck/readLuauAst";
 import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
 import { defineHeader, defineKindNode, defineMemberContent } from "../../utils/defineParts";
+import { findChildByName } from "../../utils/findChildByName";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
 
 export const INVALID_UI_SCALE_CONFIG_CODE = "InvalidUIScaleConfig";
 
 const VALID_SCREEN_MATCH_MODES = new Set(["match", "expand", "shrink"]);
 
-interface TextSpan {
-  text: string;
-  from: number;
-  to: number;
+const REMOVED_ROOT_TEXT_SIZE_MESSAGE =
+  "config.ui.root_text_size was removed; use reference_resolution, scale_with_screen_size, screen_match_mode, and match instead";
+
+function exprRange(expr: AstExpr, docText: string): { from: number; to: number } {
+  return {
+    from: luauPositionOffset(expr.location.begin, docText),
+    to: luauPositionOffset(expr.location.end, docText),
+  };
 }
 
-type ParsedLiteral =
-  | { kind: "string"; value: string }
-  | { kind: "number"; value: number }
-  | { kind: "boolean"; value: boolean };
-
-function descendant<N extends SyntaxNodeLike>(node: N, name: string): N | undefined {
-  for (let child = node.firstChild; child; child = child.nextSibling) {
-    if (child.name === name) return child as N;
-    const found = descendant(child as N, name);
-    if (found) return found;
-  }
-  return undefined;
-}
-
-function trimmedSpan(read: (from: number, to: number) => string, from: number, to: number): TextSpan {
-  const raw = read(from, to);
-  const lead = raw.length - raw.trimStart().length;
-  const text = raw.trim();
-  return { text, from: from + lead, to: from + lead + text.length };
-}
-
-function parseScalarLiteral(text: string): ParsedLiteral | undefined {
-  if (text === "true") return { kind: "boolean", value: true };
-  if (text === "false") return { kind: "boolean", value: false };
-  if (
-    (text.startsWith('"') && text.endsWith('"') && text.length >= 2) ||
-    (text.startsWith("'") && text.endsWith("'") && text.length >= 2)
-  ) {
-    const quote = text[0]!;
-    const inner = text.slice(1, -1);
-    for (let i = 0; i < inner.length; i += 1) {
-      if (inner[i] === "\\") {
-        i += 1;
-        continue;
-      }
-      if (inner[i] === quote) return undefined;
-    }
-    return { kind: "string", value: inner };
-  }
-  const numMatch = /^([+-]?)\s*(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.exec(text);
-  if (numMatch) {
-    const value = Number(text.replace(/\s+/g, ""));
-    if (Number.isFinite(value)) return { kind: "number", value };
-  }
-  return undefined;
-}
-
-function warning(span: TextSpan, message: string): Outcome {
+function warning(from: number, to: number, message: string): Outcome {
   return {
     kind: "diagnostic",
-    from: span.from,
-    to: span.to,
+    from,
+    to,
     code: INVALID_UI_SCALE_CONFIG_CODE,
     severity: DiagnosticSeverity.Warning,
     message,
   };
 }
 
-function parseTableLiteralEntries(span: TextSpan): Map<string, TextSpan> | undefined {
-  if (!span.text.startsWith("{") || !span.text.endsWith("}")) return undefined;
-  const inner = span.text.slice(1, -1);
-  const base = span.from + 1;
-  const entries = new Map<string, TextSpan>();
-  let index = 0;
-  const len = inner.length;
-  const skipSpacesAndSeparators = () => {
-    while (index < len && /[\s,;]/.test(inner[index]!)) index += 1;
-  };
-  while (index < len) {
-    skipSpacesAndSeparators();
-    if (index >= len) break;
-    if (inner.startsWith("--", index)) {
-      const nl = inner.indexOf("\n", index);
-      index = nl < 0 ? len : nl + 1;
-      continue;
-    }
-    const keyMatch = /^([A-Za-z_]\w*)\s*=/.exec(inner.slice(index));
-    if (!keyMatch) {
-      let depth = 0;
-      let quote = "";
-      while (index < len) {
-        const ch = inner[index]!;
-        if (quote) {
-          if (ch === "\\") index += 2;
-          else {
-            if (ch === quote) quote = "";
-            index += 1;
-          }
-        } else if (ch === '"' || ch === "'") {
-          quote = ch;
-          index += 1;
-        } else if (ch === "{" || ch === "(" || ch === "[") {
-          depth += 1;
-          index += 1;
-        } else if (ch === "}" || ch === ")" || ch === "]") {
-          depth = Math.max(0, depth - 1);
-          index += 1;
-        } else if (depth === 0 && (ch === "," || ch === ";" || ch === "\n")) {
-          index += 1;
-          break;
-        } else {
-          index += 1;
-        }
-      }
-      continue;
-    }
-    const key = keyMatch[1]!;
-    index += keyMatch[0].length;
-    while (index < len && /[ \t]/.test(inner[index]!)) index += 1;
-    const valStart = index;
-    let depth = 0;
-    let quote = "";
-    while (index < len) {
-      const ch = inner[index]!;
-      if (quote) {
-        if (ch === "\\") index += 2;
-        else {
-          if (ch === quote) quote = "";
-          index += 1;
-        }
-      } else if (ch === '"' || ch === "'") {
-        quote = ch;
-        index += 1;
-      } else if (ch === "{" || ch === "(" || ch === "[") {
-        depth += 1;
-        index += 1;
-      } else if (ch === "}" || ch === ")" || ch === "]") {
-        depth = Math.max(0, depth - 1);
-        index += 1;
-      } else if (depth === 0 && (ch === "," || ch === ";" || ch === "\n" || inner.startsWith("--", index))) {
-        break;
-      } else {
-        index += 1;
-      }
-    }
-    const rawVal = inner.slice(valStart, index);
-    const trimmed = rawVal.trim();
-    const lead = rawVal.length - rawVal.trimStart().length;
-    if (trimmed.length > 0) {
-      entries.set(key, {
-        text: trimmed,
-        from: base + valStart + lead,
-        to: base + valStart + lead + trimmed.length,
-      });
-    }
+function unwrapGroup(expr: AstExpr): AstExpr {
+  let current = expr;
+  while (current instanceof AstExprGroup) {
+    current = current.expr;
   }
-  return entries;
+  return current;
 }
 
-function validateDimension(axis: "width" | "height", span: TextSpan, outcomes: Outcome[]): void {
-  const literal = parseScalarLiteral(span.text);
+type ScalarLiteral =
+  | { kind: "string"; value: string }
+  | { kind: "number"; value: number }
+  | { kind: "boolean"; value: boolean }
+  | { kind: "nil" };
+
+function scalarLiteralOf(expr: AstExpr): ScalarLiteral | undefined {
+  const unwrapped = unwrapGroup(expr);
+  if (unwrapped instanceof AstExprConstantString) {
+    return { kind: "string", value: unwrapped.value };
+  }
+  if (unwrapped instanceof AstExprConstantNumber) {
+    return Number.isFinite(unwrapped.value)
+      ? { kind: "number", value: unwrapped.value }
+      : undefined;
+  }
+  if (unwrapped instanceof AstExprConstantBool) {
+    return { kind: "boolean", value: unwrapped.value };
+  }
+  if (unwrapped instanceof AstExprConstantNil) {
+    return { kind: "nil" };
+  }
+  if (unwrapped instanceof AstExprUnary && unwrapped.op === UnaryOp.Minus) {
+    const inner = scalarLiteralOf(unwrapped.expr);
+    if (inner?.kind === "number" && Number.isFinite(-inner.value)) {
+      return { kind: "number", value: -inner.value };
+    }
+  }
+  return undefined;
+}
+
+function validateDimensionExpr(
+  axis: "width" | "height",
+  expr: AstExpr,
+  docText: string,
+  outcomes: Outcome[],
+): void {
+  const unwrapped = unwrapGroup(expr);
+  if (unwrapped instanceof AstExprTable) {
+    const { from, to } = exprRange(expr, docText);
+    outcomes.push(
+      warning(from, to, `config.ui.reference_resolution.${axis} must be a positive number`),
+    );
+    return;
+  }
+  const literal = scalarLiteralOf(expr);
   if (!literal) return;
   if (literal.kind !== "number" || literal.value <= 0) {
+    const { from, to } = exprRange(expr, docText);
     outcomes.push(
-      warning(span, `config.ui.reference_resolution.${axis} must be a positive number`),
+      warning(from, to, `config.ui.reference_resolution.${axis} must be a positive number`),
     );
   }
 }
 
-function validateProperty(key: string, span: TextSpan, outcomes: Outcome[]): void {
+function validatePropertyExpr(
+  key: string,
+  keySpan: { from: number; to: number },
+  expr: AstExpr,
+  docText: string,
+  outcomes: Outcome[],
+): void {
+  if (key === "root_text_size") {
+    outcomes.push(warning(keySpan.from, keySpan.to, REMOVED_ROOT_TEXT_SIZE_MESSAGE));
+    return;
+  }
+  const unwrapped = unwrapGroup(expr);
   if (key === "screen_match_mode") {
-    const literal = parseScalarLiteral(span.text);
+    if (unwrapped instanceof AstExprTable) {
+      const { from, to } = exprRange(expr, docText);
+      outcomes.push(
+        warning(from, to, 'config.ui.screen_match_mode must be "match", "expand", or "shrink"'),
+      );
+      return;
+    }
+    const literal = scalarLiteralOf(expr);
     if (!literal) return;
     if (literal.kind !== "string" || !VALID_SCREEN_MATCH_MODES.has(literal.value)) {
+      const { from, to } = exprRange(expr, docText);
       outcomes.push(
-        warning(span, 'config.ui.screen_match_mode must be "match", "expand", or "shrink"'),
+        warning(from, to, 'config.ui.screen_match_mode must be "match", "expand", or "shrink"'),
       );
     }
     return;
   }
   if (key === "match") {
-    const literal = parseScalarLiteral(span.text);
+    if (unwrapped instanceof AstExprTable) {
+      const { from, to } = exprRange(expr, docText);
+      outcomes.push(warning(from, to, "config.ui.match must be a number between 0 and 1"));
+      return;
+    }
+    const literal = scalarLiteralOf(expr);
     if (!literal) return;
     if (literal.kind !== "number" || literal.value < 0 || literal.value > 1) {
-      outcomes.push(
-        warning(span, "config.ui.match must be a number between 0 and 1"),
-      );
+      const { from, to } = exprRange(expr, docText);
+      outcomes.push(warning(from, to, "config.ui.match must be a number between 0 and 1"));
     }
     return;
   }
   if (key === "scale_with_screen_size") {
-    const literal = parseScalarLiteral(span.text);
+    if (unwrapped instanceof AstExprTable) {
+      const { from, to } = exprRange(expr, docText);
+      outcomes.push(warning(from, to, "config.ui.scale_with_screen_size must be a boolean"));
+      return;
+    }
+    const literal = scalarLiteralOf(expr);
     if (!literal) return;
     if (literal.kind !== "boolean") {
-      outcomes.push(
-        warning(span, "config.ui.scale_with_screen_size must be a boolean"),
-      );
+      const { from, to } = exprRange(expr, docText);
+      outcomes.push(warning(from, to, "config.ui.scale_with_screen_size must be a boolean"));
     }
     return;
   }
   if (key === "reference_resolution") {
-    const entries = parseTableLiteralEntries(span);
-    if (entries) {
-      const width = entries.get("width");
-      if (width) validateDimension("width", width, outcomes);
-      const height = entries.get("height");
-      if (height) validateDimension("height", height, outcomes);
+    if (unwrapped instanceof AstExprTable) {
+      for (const item of unwrapped.items) {
+        if (item.kind !== TableItemKind.Record || !(item.key instanceof AstExprConstantString)) {
+          continue;
+        }
+        const axis = item.key.value;
+        if (axis === "width" || axis === "height") {
+          validateDimensionExpr(axis, item.value, docText, outcomes);
+        }
+      }
       return;
     }
-    const literal = parseScalarLiteral(span.text);
-    if (literal) {
+    if (scalarLiteralOf(expr)) {
+      const { from, to } = exprRange(expr, docText);
       outcomes.push(
-        warning(span, "config.ui.reference_resolution must be a table with positive width and height"),
+        warning(
+          from,
+          to,
+          "config.ui.reference_resolution must be a table with positive width and height",
+        ),
       );
     }
   }
 }
 
-function checkBlockProperties(block: SyntaxNodeLike, read: (from: number, to: number) => string, outcomes: Outcome[]): void {
-  for (let child = block.firstChild; child; child = child.nextSibling) {
-    if (child.name === "LuauPropertyDefinition") {
-      const variable = descendant(child, "LuauVariableName");
-      const assignment = descendant(child, "LuauAssignmentOperation");
-      if (!variable || !assignment) continue;
-      const key = read(variable.from, variable.to).trim();
-      if (key !== "width" && key !== "height") continue;
-      const operator = descendant(assignment, "LuauAssignmentOperator");
-      const span = trimmedSpan(read, operator ? operator.to : assignment.from, assignment.to);
-      validateDimension(key, span, outcomes);
+function validateUiTable(table: AstExprTable, docText: string, outcomes: Outcome[]): void {
+  for (const item of table.items) {
+    if (item.kind !== TableItemKind.Record || !(item.key instanceof AstExprConstantString)) {
       continue;
     }
-    checkBlockProperties(child, read, outcomes);
+    const keySpan = exprRange(item.key, docText);
+    validatePropertyExpr(item.key.value, keySpan, item.value, docText, outcomes);
   }
 }
 
-function checkConfigUi(node: NodeView, read: (from: number, to: number) => string): Outcome[] {
-  const header = defineHeader(node);
-  const name = header ? descendant(header, "LuauDefineName") : undefined;
-  const kind = defineKindNode(node);
-  if (!name || !kind || read(kind.from, kind.to).trim() !== "config" || read(name.from, name.to).trim() !== "ui") {
-    return [];
+function blockAssignmentParts(property: SyntaxNodeLike): {
+  keyNode: SyntaxNodeLike;
+  blockContent: SyntaxNodeLike;
+} | null {
+  const content = findChildByName(property, "LuauPropertyDefinition_content");
+  const blockAssignment = content ? findChildByName(content, "LuauDefineBlockAssignment") : null;
+  if (!blockAssignment) return null;
+  const begin = findChildByName(blockAssignment, "LuauDefineBlockAssignment_begin");
+  const keyNode = begin ? getDescendent("LuauVariableName", begin) : null;
+  const assigned = findChildByName(blockAssignment, "LuauDefineBlockAssignment_content");
+  const block = assigned ? findChildByName(assigned, "LuauDefineBlock") : null;
+  const blockContent = block ? findChildByName(block, "LuauDefineBlock_content") : null;
+  if (!keyNode || !blockContent) return null;
+  return { keyNode, blockContent };
+}
+
+function assignmentParts(property: SyntaxNodeLike): {
+  keyNode: SyntaxNodeLike;
+  valueFrom: number;
+  valueTo: number;
+} | null {
+  const content = findChildByName(property, "LuauPropertyDefinition_content");
+  if (!content) return null;
+  const variable = getDescendent("LuauVariableName", content);
+  const assignment = getDescendent("LuauAssignmentOperation", content);
+  if (!variable || !assignment) return null;
+  const operator = getDescendent("LuauAssignmentOperator", assignment);
+  return {
+    keyNode: variable,
+    valueFrom: operator ? operator.to : assignment.from,
+    valueTo: assignment.to,
+  };
+}
+
+function validateReferenceResolutionBlock(
+  blockContent: SyntaxNodeLike,
+  read: (from: number, to: number) => string,
+  docText: string,
+  outcomes: Outcome[],
+): void {
+  for (let child = blockContent.firstChild; child; child = child.nextSibling) {
+    if (child.name !== "LuauPropertyDefinition") continue;
+    if (blockAssignmentParts(child)) continue;
+    const assigned = assignmentParts(child);
+    if (!assigned) continue;
+    const key = read(assigned.keyNode.from, assigned.keyNode.to).trim();
+    if (key !== "width" && key !== "height") continue;
+    const { expr, errors } = readLuauExpressionAfter(assigned.valueFrom, docText, assigned.valueTo);
+    if (errors.length === 0) {
+      validateDimensionExpr(key, expr, docText, outcomes);
+    }
   }
-  const outcomes: Outcome[] = [];
-  const members = defineMemberContent(node);
+}
+
+function validateUiMembers(
+  members: SyntaxNodeLike | null | undefined,
+  read: (from: number, to: number) => string,
+  docText: string,
+  outcomes: Outcome[],
+): void {
   for (let property = members?.firstChild ?? null; property; property = property.nextSibling) {
     if (property.name !== "LuauPropertyDefinition") continue;
-    const blockAssignment = descendant(property, "LuauDefineBlockAssignment");
-    if (blockAssignment) {
-      const keyNode = descendant(blockAssignment, "LuauVariableName");
-      if (keyNode && read(keyNode.from, keyNode.to).trim() === "reference_resolution") {
-        const block = descendant(blockAssignment, "LuauDefineBlock");
-        if (block) checkBlockProperties(block, read, outcomes);
+    const blockParts = blockAssignmentParts(property);
+    if (blockParts) {
+      const key = read(blockParts.keyNode.from, blockParts.keyNode.to).trim();
+      if (key === "reference_resolution") {
+        validateReferenceResolutionBlock(blockParts.blockContent, read, docText, outcomes);
+      } else if (key === "root_text_size") {
+        outcomes.push(
+          warning(blockParts.keyNode.from, blockParts.keyNode.to, REMOVED_ROOT_TEXT_SIZE_MESSAGE),
+        );
       }
       continue;
     }
-    const variable = descendant(property, "LuauVariableName");
-    const assignment = descendant(property, "LuauAssignmentOperation");
-    if (!variable || !assignment) continue;
-    const key = read(variable.from, variable.to).trim();
-    const operator = descendant(assignment, "LuauAssignmentOperator");
-    const span = trimmedSpan(read, operator ? operator.to : assignment.from, assignment.to);
-    validateProperty(key, span, outcomes);
+    const assigned = assignmentParts(property);
+    if (!assigned) continue;
+    const key = read(assigned.keyNode.from, assigned.keyNode.to).trim();
+    if (key === "root_text_size") {
+      outcomes.push(
+        warning(assigned.keyNode.from, assigned.keyNode.to, REMOVED_ROOT_TEXT_SIZE_MESSAGE),
+      );
+      continue;
+    }
+    if (
+      key !== "screen_match_mode" &&
+      key !== "match" &&
+      key !== "scale_with_screen_size" &&
+      key !== "reference_resolution"
+    ) {
+      continue;
+    }
+    const { expr, errors } = readLuauExpressionAfter(assigned.valueFrom, docText, assigned.valueTo);
+    if (errors.length === 0) {
+      validatePropertyExpr(
+        key,
+        { from: assigned.keyNode.from, to: assigned.keyNode.to },
+        expr,
+        docText,
+        outcomes,
+      );
+    }
+  }
+}
+
+function checkConfigDefine(
+  node: NodeView,
+  read: (from: number, to: number) => string,
+  docText: string,
+): Outcome[] {
+  const header = defineHeader(node);
+  const nameNode = header ? getDescendent("LuauDefineName", header) : null;
+  if (!nameNode) return [];
+  const kindNode = defineKindNode(node);
+  const name = read(nameNode.from, nameNode.to).trim();
+  const kind = kindNode ? read(kindNode.from, kindNode.to).trim() : "";
+  const outcomes: Outcome[] = [];
+  if (kind === "config" && name === "ui") {
+    validateUiMembers(defineMemberContent(node), read, docText, outcomes);
+    return outcomes;
+  }
+  if (!kindNode && name === "config") {
+    const members = defineMemberContent(node);
+    for (let property = members?.firstChild ?? null; property; property = property.nextSibling) {
+      if (property.name !== "LuauPropertyDefinition") continue;
+      const blockParts = blockAssignmentParts(property);
+      if (blockParts) {
+        if (read(blockParts.keyNode.from, blockParts.keyNode.to).trim() === "ui") {
+          validateUiMembers(blockParts.blockContent, read, docText, outcomes);
+        }
+        continue;
+      }
+      const assigned = assignmentParts(property);
+      if (!assigned || read(assigned.keyNode.from, assigned.keyNode.to).trim() !== "ui") continue;
+      const { expr, errors } = readLuauExpressionAfter(
+        assigned.valueFrom,
+        docText,
+        assigned.valueTo,
+      );
+      if (errors.length === 0) {
+        const unwrapped = unwrapGroup(expr);
+        if (unwrapped instanceof AstExprTable) {
+          validateUiTable(unwrapped, docText, outcomes);
+        }
+      }
+    }
   }
   return outcomes;
 }
@@ -272,10 +352,15 @@ function checkConfigUi(node: NodeView, read: (from: number, to: number) => strin
 export const CONFIG_UI_SCALING: ScriptRule = {
   name: "configUiScaling",
   check(statements, _script, { read }) {
+    const first = statements[0];
+    if (!first) return [];
+    let top: SyntaxNodeLike = first;
+    while (top.parent) top = top.parent;
+    const docText = read(0, top.to);
     const outcomes: Outcome[] = [];
     for (const node of statements) {
       if (node.name !== "LuauDefine") continue;
-      outcomes.push(...checkConfigUi(node, read));
+      outcomes.push(...checkConfigDefine(node, read, docText));
     }
     return outcomes;
   },

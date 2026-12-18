@@ -129,6 +129,97 @@ describe("static config.ui scaling validation (#3718)", () => {
     expect(warnings.map((d) => sliceRange(source, d))).toEqual(["0", "-1080"]);
   });
 
+  test("warns on removed root_text_size, non-boolean scale_with_screen_size, and scalar reference_resolution", () => {
+    const source = [
+      "define config.ui {",
+      "  root_text_size = 16",
+      '  scale_with_screen_size = "yes"',
+      '  reference_resolution = "1920x1080"',
+      "}",
+      "scene start",
+      "  Hello.",
+      "end",
+      "",
+    ].join("\n");
+    const warnings = diagnosticsOf(source).filter((d) => d.severity === DiagnosticSeverity.Warning);
+    expect(warnings).toHaveLength(3);
+    expect(warnings.map((d) => sliceRange(source, d))).toEqual([
+      "root_text_size",
+      '"yes"',
+      '"1920x1080"',
+    ]);
+    expect(warnings[0]!.message).toContain("reference_resolution");
+  });
+
+  test("validates block-form reference_resolution direct properties only", () => {
+    const source = [
+      "define config.ui {",
+      "  reference_resolution {",
+      "    width = 0",
+      "    height = -1080",
+      "    nested {",
+      "      width = 0",
+      "    }",
+      "  }",
+      "}",
+      "scene start",
+      "  Hello.",
+      "end",
+      "",
+    ].join("\n");
+    const warnings = diagnosticsOf(source).filter((d) => d.severity === DiagnosticSeverity.Warning);
+    expect(warnings).toHaveLength(2);
+    expect(warnings.map((d) => sliceRange(source, d))).toEqual(["0", "-1080"]);
+  });
+
+  test("validates nested define config { ui = { ... } } and define config { ui { ... } } overrides", () => {
+    const tableForm = [
+      "define config {",
+      '  ui = { screen_match_mode = "stretch", match = 2, scale_with_screen_size = "yes", reference_resolution = { width = 0 }, root_text_size = 16 }',
+      "}",
+      "scene start",
+      "  Hello.",
+      "end",
+      "",
+    ].join("\n");
+    const tableWarnings = diagnosticsOf(tableForm).filter(
+      (d) => d.severity === DiagnosticSeverity.Warning,
+    );
+    expect(tableWarnings).toHaveLength(5);
+    expect(tableWarnings.map((d) => sliceRange(tableForm, d))).toEqual([
+      '"stretch"',
+      "2",
+      '"yes"',
+      "0",
+      "root_text_size",
+    ]);
+
+    const blockForm = [
+      "define config {",
+      "  ui {",
+      '    screen_match_mode = "stretch"',
+      "    match = -0.5",
+      '    reference_resolution = "1920x1080"',
+      "    root_text_size = 16",
+      "  }",
+      "}",
+      "scene start",
+      "  Hello.",
+      "end",
+      "",
+    ].join("\n");
+    const blockWarnings = diagnosticsOf(blockForm).filter(
+      (d) => d.severity === DiagnosticSeverity.Warning,
+    );
+    expect(blockWarnings).toHaveLength(4);
+    expect(blockWarnings.map((d) => sliceRange(blockForm, d))).toEqual([
+      '"stretch"',
+      "-0.5",
+      '"1920x1080"',
+      "root_text_size",
+    ]);
+  });
+
   test("valid scaling overrides and explicit web CSS units in styles compile cleanly", () => {
     for (const mode of ["match", "expand", "shrink"]) {
       for (const match of [0, 0.5, 1]) {

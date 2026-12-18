@@ -1,5 +1,5 @@
 import { EventMessage } from "../../../../spark-engine/src/game/core/classes/messages/EventMessage";
-import { bootPlayer, flush } from "./playerBoot";
+import { bootPlayer, flush, uiScale } from "./playerBoot";
 
 interface Rect {
   top: number;
@@ -185,20 +185,6 @@ async function finish() {
   }
   await settle();
   return sample();
-}
-
-function uiScale(): number {
-  const overlay = document.getElementById("game-ui");
-  const host = document.getElementById("game");
-  if (!overlay || overlay.offsetHeight <= 0) {
-    return 1;
-  }
-  const overlayScale = overlay.getBoundingClientRect().height / overlay.offsetHeight;
-  const hostScale =
-    host && host.offsetHeight > 0
-      ? host.getBoundingClientRect().height / host.offsetHeight
-      : 1;
-  return hostScale > 0 && overlayScale > 0 ? overlayScale / hostScale : 1;
 }
 
 function sample(): Sample {

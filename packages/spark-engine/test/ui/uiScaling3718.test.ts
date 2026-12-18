@@ -147,6 +147,32 @@ describe("ui/theme carries normalized UI scaling settings (#3718)", () => {
       expect(request.params.match).toBe(0);
     }
   });
+
+  test("scalar non-table reference_resolution logs once and falls back to 1920x1080", async () => {
+    const source = `${config('  reference_resolution = "1920x1080"')}\n${STORY}`;
+    const requests = await themeRequests(source);
+    expect(requests.length).toBeGreaterThan(0);
+    for (const request of requests) {
+      expect(request.params.reference_resolution).toEqual({ width: 1920, height: 1080 });
+    }
+    const h = play(source);
+    h.game.start();
+    h.tapTo("Two.");
+    h.game.module.ui.loadTheme({});
+    expect(
+      h.logged.filter(
+        (l) =>
+          l.message ===
+          "ui.reference_resolution width and height must be positive numbers. Using 1920x1080 fallback.",
+      ),
+    ).toEqual([
+      {
+        message:
+          "ui.reference_resolution width and height must be positive numbers. Using 1920x1080 fallback.",
+        severity: "warning",
+      },
+    ]);
+  });
 });
 
 describe("scaling config is presentation, never game state (#3718)", () => {

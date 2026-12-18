@@ -48,6 +48,20 @@ export interface BootedPlayer {
   ui: any;
 }
 
+export function uiScale(): number {
+  const overlay = document.getElementById("game-ui");
+  const host = document.getElementById("game");
+  if (!overlay || overlay.offsetHeight <= 0) {
+    return 1;
+  }
+  const overlayScale = overlay.getBoundingClientRect().height / overlay.offsetHeight;
+  const hostScale =
+    host && host.offsetHeight > 0
+      ? host.getBoundingClientRect().height / host.offsetHeight
+      : 1;
+  return hostScale > 0 && overlayScale > 0 ? overlayScale / hostScale : 1;
+}
+
 export async function bootPlayer(
   source: string,
   css: string,
