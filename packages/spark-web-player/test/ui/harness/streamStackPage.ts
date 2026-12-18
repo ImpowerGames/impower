@@ -600,7 +600,7 @@ function watchLayoutReads(note: (el: Element, read: string, geometry: boolean) =
 
 function measureReads() {
   const stream = document.querySelector<HTMLElement>("#game-ui .stream")!;
-  const typewritten = ["text_line", "text_space", "text_word", "text_letter"];
+  const typewritten = ["textline", "textspace", "textword", "textletter"];
   const reads = { entries: 0, inside: 0, typewriterGeometry: 0 };
   const watch = watchLayoutReads((el, _read, geometry) => {
     if (el.parentElement === stream) {

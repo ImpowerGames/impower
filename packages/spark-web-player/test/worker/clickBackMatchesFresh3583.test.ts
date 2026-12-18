@@ -121,7 +121,7 @@ layout main {
   textbox {
     dialogue #clear {
       dialogue_box {
-        character_name #clear {
+        speakername #clear {
           stroke
           text
         }

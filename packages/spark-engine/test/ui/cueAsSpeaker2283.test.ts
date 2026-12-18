@@ -23,8 +23,8 @@ define synth.raffles {
 
 layout main {
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -59,7 +59,7 @@ describe("a cue that names its speaker with `as` (#2283)", () => {
   test("`??? as raffles:` names raffles while the name box and the speaker show `???`", async () => {
     const [beat] = await beatsOf(`  ??? as raffles:\n    You don't remember me?\n`);
     expect(beat!.speaker).toEqual({ name: "???", parenthetical: "", character: "raffles" });
-    expect(beatText(beat!, "character_name")).toBe("???");
+    expect(beatText(beat!, "speakername")).toBe("???");
     expect(beatText(beat!, "dialogue")).toBe("You don't remember me?");
     expect(beat!.speech?.character).toBe("raffles");
   });
@@ -67,21 +67,21 @@ describe("a cue that names its speaker with `as` (#2283)", () => {
   test("an inline `??? as raffles: Hello` names raffles", async () => {
     const [beat] = await beatsOf(`  ??? as raffles: Hello there, my good friend\n`);
     expect(beat!.speaker).toEqual({ name: "???", parenthetical: "", character: "raffles" });
-    expect(beatText(beat!, "character_name")).toBe("???");
+    expect(beatText(beat!, "speakername")).toBe("???");
     expect(synthNames(beat!)).toEqual(["raffles"]);
   });
 
   test("`BUNNY as raffles:` names raffles and shows `BUNNY`", async () => {
     const [beat] = await beatsOf(`  BUNNY as raffles:\n    I can do his voice, you know.\n`);
     expect(beat!.speaker).toEqual({ name: "BUNNY", parenthetical: "", character: "raffles" });
-    expect(beatText(beat!, "character_name")).toBe("BUNNY");
+    expect(beatText(beat!, "speakername")).toBe("BUNNY");
   });
 
   test("a parenthetical and a position after the speaker are read as on any cue", async () => {
     const [beat] = await beatsOf(`  ??? as bunny (O.S.) [<]:\n    It can't be.\n`);
     expect(beat!.speaker).toEqual({ name: "???", parenthetical: "(O.S.)", character: "bunny" });
-    expect(beatText(beat!, "character_name")).toBe("???");
-    expect(beatText(beat!, "character_parenthetical")).toBe("(O.S.)");
+    expect(beatText(beat!, "speakername")).toBe("???");
+    expect(beatText(beat!, "speakerparen")).toBe("(O.S.)");
   });
 
   test("a word after `as` that names no character names nobody", async () => {
@@ -98,13 +98,13 @@ describe("a cue that names its speaker with `as` (#2283)", () => {
   test("a backslash before `as` keeps it part of the shown name", async () => {
     const [beat] = await beatsOf(`  Dressed \\as raffles:\n    Ho ho ho.\n`);
     expect(beat!.speaker?.character).toBeUndefined();
-    expect(beatText(beat!, "character_name")).toBe("Dressed as raffles");
+    expect(beatText(beat!, "speakername")).toBe("Dressed as raffles");
   });
 
   test("a line that continues the box keeps the speaker", async () => {
     const [, second] = await beatsOf(`  ??? as raffles: Bunny--? .. >\n  .. Is that you?\n`, 2);
     expect(second!.speaker).toEqual({ name: "???", parenthetical: "", character: "raffles" });
-    expect(beatText(second!, "character_name")).toBe("???");
+    expect(beatText(second!, "speakername")).toBe("???");
     expect(beatText(second!, "dialogue")).toBe("Bunny--? Is that you?");
     expect(second!.speech?.character).toBe("raffles");
   });
@@ -133,7 +133,7 @@ const playGame = (program: unknown) =>
 const speakerShown = (game: any) => {
   const beat = game._shownBeatOnScreen;
   const text = (target: string) => (beat?.text?.[target] ?? []).map((event: any) => event.text ?? "").join("");
-  return { dialogue: text("dialogue"), name: text("character_name"), speaker: beat?.speaker };
+  return { dialogue: text("dialogue"), name: text("speakername"), speaker: beat?.speaker };
 };
 
 const STYLED_CUE = `${DEFS}
@@ -151,12 +151,12 @@ end
 const cueShown = (game: any) => {
   const beat = game._shownBeatOnScreen;
   const text = (target: string) => (beat?.text?.[target] ?? []).map((event: any) => event.text ?? "").join("");
-  const styled = (beat?.text?.["character_name"] ?? []).map((event: any) => [event.text ?? "", event.style?.["text-weight"] ?? ""]);
+  const styled = (beat?.text?.["speakername"] ?? []).map((event: any) => [event.text ?? "", event.style?.["text-weight"] ?? ""]);
   return {
     dialogue: text("dialogue"),
-    name: text("character_name"),
+    name: text("speakername"),
     styled,
-    parenthetical: text("character_parenthetical"),
+    parenthetical: text("speakerparen"),
     speaker: beat?.speaker,
     variant: beat?.variant,
     images: Object.values(beat?.image ?? {}).flat().flatMap((event: any) => event.assets ?? []),

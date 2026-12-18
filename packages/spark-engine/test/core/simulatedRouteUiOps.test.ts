@@ -103,7 +103,7 @@ describe("a simulated route buffers no UI operation", { timeout: 30_000 }, () =>
       return JSON.parse(game.save() as string).modules;
     };
     const marked = search(true);
-    expect(marked.ui.style.continue_indicator).toBeDefined();
+    expect(marked.ui.style.continuemark).toBeDefined();
     expect(marked).toEqual(search(false));
   });
 

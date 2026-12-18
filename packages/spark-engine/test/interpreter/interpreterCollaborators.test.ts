@@ -189,7 +189,7 @@ describe("InterpreterContextView, StoryLineParser, BeatTimelineCompiler and Beat
     expect(textOf(continued.text?.["dialogue"])).toBe(
       "First part.. second part.",
     );
-    expect(textOf(continued.text?.["character_parenthetical"])).toBe(
+    expect(textOf(continued.text?.["speakerparen"])).toBe(
       "(quietly)",
     );
     expect(continued.speaker).toEqual({

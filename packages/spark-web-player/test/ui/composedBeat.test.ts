@@ -110,7 +110,7 @@ function controlTime(h: { overlay: HTMLElement }) {
     },
     firstReveal() {
       const letters = played.filter((a) =>
-        a.effect?.target?.classList?.contains("text_letter"),
+        a.effect?.target?.classList?.contains("textletter"),
       );
       return Math.min(
         ...letters.map((a) => (a.startTime ?? NaN) + (a.effect.timing?.delay ?? 0)),
@@ -165,14 +165,14 @@ describe("a composed beat on the page (#1820)", () => {
 
   test("an unchanged name does not move the commit ahead of the new dialogue's first letter", async () => {
     const { h, dialogue } = await showing();
-    const name = h.overlay.querySelector(".character_name") as any;
+    const name = h.overlay.querySelector(".speakername") as any;
     const shownName = JSON.parse(name.__sdTxt);
     const time = controlTime(h);
     try {
       h.ui.onReceiveNotification(
         batch({
           text: [
-            write("character_name", shownName, { instant: false, time: 1_100 }),
+            write("speakername", shownName, { instant: false, time: 1_100 }),
             write("dialogue", [{ text: "S", after: 0.1 }], { instant: false, time: 1_100 }),
           ],
           time: 1_100,
@@ -316,7 +316,7 @@ describe("a composed beat's dedupe against the live DOM (#1820)", () => {
     ["after a clear", true],
   ])("an identical text write %s, after a style change of a classed line element below a target with no leaf, keeps its letters (I-3367)", async (_, cleared) => {
     const { h, inner, writes } = await nestedShowing();
-    const letters = () => Array.from(h.overlay.querySelectorAll(".inner > .text .text_letter"));
+    const letters = () => Array.from(h.overlay.querySelectorAll(".inner > .text .textletter"));
     const rewrite = () => batch({ text: [writes(cleared)] });
     h.ui.onReceiveNotification(rewrite());
     await flushMicrotasks(10);
@@ -336,7 +336,7 @@ describe("a composed beat's dedupe against the live DOM (#1820)", () => {
     const { h, inner, writes } = await nestedShowing();
     h.ui.onReceiveNotification(batch({ text: [writes(false)] }));
     await flushMicrotasks(10);
-    const letters = () => Array.from(h.overlay.querySelectorAll(".inner > .text .text_letter"));
+    const letters = () => Array.from(h.overlay.querySelectorAll(".inner > .text .textletter"));
     const before = letters();
     expect(before.length).toBeGreaterThan(0);
 
@@ -469,8 +469,8 @@ describe("a composed beat on the page, round 1 of PR #1865", () => {
 
 const HUD = `layout main {
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -559,8 +559,8 @@ describe("a composed beat applies its ops in order, round 2 of PR #1865", () => 
 
 layout main {
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -645,8 +645,8 @@ end
 
 const TRANSITIONS = `layout main {
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -765,7 +765,7 @@ const rewrite = (h: { overlay: HTMLElement }) => {
 };
 
 const letters = (h: { overlay: HTMLElement }) =>
-  Array.from(h.overlay.querySelectorAll(".dialogue > .text .text_letter"));
+  Array.from(h.overlay.querySelectorAll(".dialogue > .text .textletter"));
 
 type Ids = { dialogue: string; leaf: string; tag: string };
 
@@ -962,7 +962,7 @@ describe("one decision per beat, round 4 of PR #1865", () => {
   const ids = (h: { overlay: HTMLElement }) => ({
     leaf: (h.overlay.querySelector(".dialogue > .text") as any).__sdId as string,
     shown: JSON.parse((h.overlay.querySelector(".dialogue") as any).__sdTxt),
-    name: JSON.parse((h.overlay.querySelector(".character_name") as any).__sdTxt),
+    name: JSON.parse((h.overlay.querySelector(".speakername") as any).__sdTxt),
   });
 
   const played = (instructions: { text?: string }[]) =>
@@ -971,7 +971,7 @@ describe("one decision per beat, round 4 of PR #1865", () => {
   test("the commit instant and the apply take the same decision for every write", async () => {
     const { h, dialogue } = await showing();
     const { leaf, shown, name } = ids(h);
-    const nameLeaf = h.overlay.querySelector(".character_name > .text")!;
+    const nameLeaf = h.overlay.querySelector(".speakername > .text")!;
     const nameLetters = Array.from(nameLeaf.childNodes);
     const line = dialogue();
     h.ui.onReceiveNotification(batch({ text: [write("dialogue", played(shown))] }));
@@ -981,7 +981,7 @@ describe("one decision per beat, round 4 of PR #1865", () => {
       h.ui.onReceiveNotification(
         batch({
           text: [
-            write("character_name", name, { instant: false, time: 1_100 }),
+            write("speakername", name, { instant: false, time: 1_100 }),
             [UpdateElementMessage.type.request({ element: leaf, style: { color: "red" } } as any)],
             write("dialogue", played(shown), { instant: false, time: 1_100 }),
           ],
@@ -1146,7 +1146,7 @@ describe("round 5 of PR #1865", () => {
 
 const NAMED = `layout main {
   textbox {
-    character_name {
+    speakername {
       text "Name:"
     }
     dialogue #clear {
@@ -1161,12 +1161,12 @@ const NAMED_LINE = NAMED.split("\n").findIndex((l) => l.includes("Do you underst
 
 describe("a layout's own text in a written target is a placeholder a write replaces (#1813)", () => {
   const nameText = (h: { overlay: HTMLElement }) =>
-    h.overlay.querySelector(".character_name > .text")?.textContent;
+    h.overlay.querySelector(".speakername > .text")?.textContent;
 
   for (const connect of [false, true]) {
     test(`a standing name the first write replaced is the same on the next played beat, which commits at its dialogue's first letter${connect ? ", after PLAY's connect" : ""}`, async () => {
       const { h, dialogue } = await showing(NAMED, NAMED_LINE);
-      const name = h.overlay.querySelector(".character_name") as any;
+      const name = h.overlay.querySelector(".speakername") as any;
       const shownName = JSON.parse(name.__sdTxt);
       if (connect) {
         h.ui.onReceiveNotification(BeginReconcileMessage.type.notification({}) as any);
@@ -1178,7 +1178,7 @@ describe("a layout's own text in a written target is a placeholder a write repla
             text: [
               [
                 WriteTextMessage.type.request({
-                  target: "character_name",
+                  target: "speakername",
                   instructions: shownName,
                   instant: false,
                   time: 1_100,
@@ -1208,7 +1208,7 @@ describe("a layout's own text in a written target is a placeholder a write repla
     h.ui.onReceiveNotification(
       batch({
         text: [
-          [WriteTextMessage.type.request({ target: "character_name", instructions: [], instant: true })],
+          [WriteTextMessage.type.request({ target: "speakername", instructions: [], instant: true })],
         ],
       }),
     );

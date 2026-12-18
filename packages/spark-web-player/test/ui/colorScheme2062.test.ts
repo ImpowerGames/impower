@@ -168,7 +168,7 @@ describe("the five page roles resolve from the setting and the scheme (#2062)", 
     const h = await mount(`${config("system")}${STORY}`, 4);
     expect(attribute(h)).toBe("light");
     expect(device.listeners.size).toBe(1);
-    const page = h.overlay.querySelector(".textstream_column")!;
+    const page = h.overlay.querySelector(".textstreamcolumn")!;
     expect(page.children.length).toBeGreaterThan(0);
     const nodes = [...h.overlay.querySelectorAll("*")];
     const entries = [...page.children].map((el) => el.textContent);
@@ -180,7 +180,7 @@ describe("the five page roles resolve from the setting and the scheme (#2062)", 
     expect(after.length).toBe(nodes.length);
     expect(after.filter((node, i) => node !== nodes[i]).length).toBe(0);
     expect(nodes.every((node) => node.isConnected)).toBe(true);
-    const current = h.overlay.querySelector(".textstream_column")!;
+    const current = h.overlay.querySelector(".textstreamcolumn")!;
     expect(current === page).toBe(true);
     expect([...current.children].map((el) => el.textContent)).toEqual(entries);
     expect(stylesheet(h)).toBe(cssBefore);

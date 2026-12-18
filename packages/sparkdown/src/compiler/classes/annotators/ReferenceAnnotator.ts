@@ -80,7 +80,7 @@ export interface Reference {
     | "define_variable_name"
     | "param"
     | "property"
-    | "character_name"
+    | "speakername"
     | "character_alias";
   kind?: "write" | "read";
   symbolIds?: string[];
@@ -988,7 +988,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
           const value = processLuauEscapes(this.read(contentNode.from, contentNode.to));
           annotations.push(
             SparkdownAnnotation.mark<Reference>({
-              declaration: "character_name",
+              declaration: "speakername",
               symbolIds: ["character.?.name=" + value],
               kind: "write",
             }).range(contentNode.from, contentNode.to),

@@ -28,8 +28,8 @@ const lineOf = (text: string) => SOURCE.split("\n").indexOf(`    ${text}`);
 const DUEL = SOURCE.replaceAll("[left]", "[west]").replaceAll("[right]", "[east]").replace(
   "scene start",
   `layout duel in textbox {
-  character_name.duel_name #variant=west { text }
-  character_name.duel_name #variant=east { text }
+  speakername.duel_name #variant=west { text }
+  speakername.duel_name #variant=east { text }
   stream {
     template.dialogue #variant=west { text }
     template.dialogue #variant=east { text }
@@ -53,7 +53,7 @@ function wire(messages: any[]): any[] {
 
 function names(
   h: Harness,
-  element = "character_name exchange_name",
+  element = "speakername exchangename",
   sides: readonly [string, string] = ["left", "right"],
 ): { left?: string; right?: string } {
   const all = wire(h.messages);
@@ -74,7 +74,7 @@ function names(
       .filter(
         (m: any) =>
           m?.method === "ui/write-text" &&
-          m.params?.target === "character_name" &&
+          m.params?.target === "speakername" &&
           (!m.params.elements || m.params.elements.includes(id)),
       )
       .map((m: any) => (m.params.instructions ?? []).map((i: any) => i.text ?? "").join(""))
@@ -159,7 +159,7 @@ describe("both names of an exchange stay until it closes (I-2744)", () => {
     expect(back.moved).toBe(true);
     await tick(h);
     expect(said(h)).toBe("Left two.");
-    expect(names(h, "character_name duel_name", ["west", "east"])).toEqual(BOTH);
+    expect(names(h, "speakername duel_name", ["west", "east"])).toEqual(BOTH);
   });
 
   test("after loading a save taken inside the exchange", async () => {
@@ -173,7 +173,7 @@ describe("both names of an exchange stay until it closes (I-2744)", () => {
     h.game.start();
     await tick(h);
     expect(said(h)).toBe("Left two.");
-    expect(names(h, "character_name duel_name", ["west", "east"])).toEqual(BOTH);
+    expect(names(h, "speakername duel_name", ["west", "east"])).toEqual(BOTH);
   });
 });
 

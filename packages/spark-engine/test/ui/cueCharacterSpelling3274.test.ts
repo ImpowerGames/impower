@@ -42,7 +42,7 @@ describe("a cue finds a declared character whose name it spells, in marks or in 
   ])("a cue that spells the name %s shows it styled as the cue is", async (name, shown) => {
     const cellsOf = await renderedBeat(script(`${name}: Hey`, declaring(name)));
     expect(cellsOf.beat.speaker?.character).toBe("nova");
-    expect(show(cellsOf("character_name"))).toBe(shown);
+    expect(show(cellsOf("speakername"))).toBe(shown);
   });
 });
 

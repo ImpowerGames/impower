@@ -12,8 +12,8 @@ define image.picture {
 
 layout main {
   illustration { image }
-  character_name #clear { text }
-  character_parenthetical #clear { text }
+  speakername #clear { text }
+  speakerparen #clear { text }
   dialogue #clear { text }
   action #clear { text }
 }`;
@@ -86,7 +86,7 @@ describe("display runs at the edges of arms, tags, raw spans and cues (I-3275)",
   ])("a directive in `%s` leaves the speaker and the shown cue the same on every beat", async (cue, speaker) => {
     const beats = await play(`scene start\n  ${cue}: First. > Second. >\nend\n`, 2);
     expect(beats.map((beat) => beat?.speaker)).toEqual([speaker, speaker]);
-    expect(beats.map((beat) => [text(beat, "character_name"), text(beat, "character_parenthetical")])).toEqual([
+    expect(beats.map((beat) => [text(beat, "speakername"), text(beat, "speakerparen")])).toEqual([
       [speaker.name, speaker.parenthetical],
       [speaker.name, speaker.parenthetical],
     ]);

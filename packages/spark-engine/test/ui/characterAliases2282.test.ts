@@ -20,8 +20,8 @@ define synth.raffles {
 
 layout main {
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -56,7 +56,7 @@ describe("a cue that is one of a character's aliases (#2282)", () => {
   test("names the alias's owner while the name box and the speaker show the cue as written", async () => {
     const [beat] = await beatsOf(`  STRANGER?:\n    Bunny--?\n`);
     expect(beat!.speaker).toEqual({ name: "STRANGER?", parenthetical: "", character: "raffles" });
-    expect(beatText(beat!, "character_name")).toBe("STRANGER?");
+    expect(beatText(beat!, "speakername")).toBe("STRANGER?");
     expect(beatText(beat!, "dialogue")).toBe("Bunny--?");
   });
 
@@ -75,7 +75,7 @@ describe("a cue that is one of a character's aliases (#2282)", () => {
   test("a line that continues the box keeps the character", async () => {
     const [, second] = await beatsOf(`  STRANGER?: Bunny--? .. >\n  .. Is that you?\n`, 2);
     expect(second!.speaker).toEqual({ name: "STRANGER?", parenthetical: "", character: "raffles" });
-    expect(beatText(second!, "character_name")).toBe("STRANGER?");
+    expect(beatText(second!, "speakername")).toBe("STRANGER?");
     expect(beatText(second!, "dialogue")).toBe("Bunny--? Is that you?");
     expect(second!.speech?.character).toBe("raffles");
   });
@@ -113,6 +113,6 @@ describe("a cue that is one of a character's aliases (#2282)", () => {
     const [byName, byDefine] = await beatsOf(`  RAFFLES:\n    Hello.\n  raffles:\n    Hello.\n`, 2);
     expect(byName!.speaker).toEqual({ name: "RAFFLES", parenthetical: "", character: "raffles" });
     expect(byDefine!.speaker).toEqual({ name: "RAFFLES", parenthetical: "", character: "raffles" });
-    expect(beatText(byDefine!, "character_name")).toBe("RAFFLES");
+    expect(beatText(byDefine!, "speakername")).toBe("RAFFLES");
   });
 });

@@ -130,7 +130,7 @@ export const CORPUS: Case[] = [
     label: "a dialogue line with a span around an interpolation",
     body: "NOVA: Hi *there {x}* now",
     parts: [
-      { target: "character_name", sources: ["NOVA"] },
+      { target: "speakername", sources: ["NOVA"] },
       { target: "dialogue", sources: ["Hi *there {x}* now"] },
     ],
   },
@@ -138,7 +138,7 @@ export const CORPUS: Case[] = [
     label: "a styled character name",
     body: "*NOVA*: Hey",
     parts: [
-      { target: "character_name", sources: ["*NOVA*"] },
+      { target: "speakername", sources: ["*NOVA*"] },
       { target: "dialogue", sources: ["Hey"] },
     ],
   },
@@ -146,8 +146,8 @@ export const CORPUS: Case[] = [
     label: "a styled cue parenthetical",
     body: "NOVA (*sad*): Hey",
     parts: [
-      { target: "character_name", sources: ["NOVA"] },
-      { target: "character_parenthetical", sources: ["(*sad*)"], aligned: true },
+      { target: "speakername", sources: ["NOVA"] },
+      { target: "speakerparen", sources: ["(*sad*)"], aligned: true },
       { target: "dialogue", sources: ["Hey"] },
     ],
   },
@@ -155,7 +155,7 @@ export const CORPUS: Case[] = [
     label: "a block dialogue with a styled parenthetical and an unclosed span on each line",
     body: "NOVA:\n    (*softly*)\n    Line *one\n    Line two* x",
     parts: [
-      { target: "character_name", sources: ["NOVA"] },
+      { target: "speakername", sources: ["NOVA"] },
       {
         target: "dialogue",
         sources: ["(*softly*)", "Line *one", "Line two* x"],

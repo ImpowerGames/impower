@@ -58,7 +58,7 @@ const script = (box: string) =>
 
 const TEXT = script("dialogue");
 
-const SHARED = script("dialogue.action.character_name");
+const SHARED = script("dialogue.action.speakername");
 
 const lineOf = (text: string, needle: string) =>
   text.split("\n").findIndex((l) => l.includes(needle));

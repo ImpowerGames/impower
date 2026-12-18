@@ -62,7 +62,7 @@ export class VisualNovelPresenter implements Presenter {
     indicatorStyle["opacity"] = "1";
     indicatorStyle["animation-play-state"] = "running";
     this._game.module.ui.style.updateWaiting(
-      "continue_indicator",
+      "continuemark",
       indicatorStyle,
     );
   }
@@ -154,7 +154,7 @@ export class VisualNovelPresenter implements Presenter {
       indicatorStyle["animation-play-state"] = instant ? "running" : "paused";
       indicatorStyle["display"] = null;
     }
-    game.module.ui.style.updateWaiting("continue_indicator", indicatorStyle);
+    game.module.ui.style.updateWaiting("continuemark", indicatorStyle);
   }
 
   protected bindChoices(): void {
