@@ -7,8 +7,7 @@ import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLoc
 import { expandLineRanges } from "../../src/game/core/utils/executedLineRanges";
 import {
   beatIndexIn,
-  previewWindow,
-} from "../../src/game/modules/assets/utils/previewWindow";
+} from "../../src/game/modules/assets/utils/predictedBeats";
 import {
   compileUI,
   createHarness,
@@ -1377,7 +1376,7 @@ end
     expect(between.written).toEqual([]);
   });
 
-  it("warms the beats around the cursor first, the rest of the scene behind them, then the next scene", async () => {
+  it("loads from the previewed beat forward when it enters a scene", async () => {
     const h = createHarness(
       `define config.assets {\n  predict_distance = 1\n}\n\n${STORY}`,
       5,
@@ -1391,16 +1390,11 @@ end
     await h.ready;
     h.reset();
     const assets: any = h.game.module.assets;
+    assets.forgetPrediction();
     assets.onEnterScene("A", null, []);
     const prefetches = byMethod(h.messages, "assets/prefetch");
-    expect(prefetches.map((m) => m.params.priority)).toEqual([2, 3, 3]);
-    expect(itemKeys(prefetches[0])).toEqual([src("bunny"), src("hat")]);
-    expect(itemKeys(prefetches[1])).toEqual([
-      src("cat"),
-      src("dog"),
-      src("room"),
-    ]);
-    expect(itemKeys(prefetches[2])).toEqual([src("room2")]);
+    expect(prefetches.map((m) => m.params.priority)).toEqual([1]);
+    expect(itemKeys(prefetches[0])).toEqual([src("hat")]);
   });
 
   it("enters a scene through the game's own path watcher", async () => {
@@ -1421,30 +1415,11 @@ end
     h.game.observeScene(inB);
     const prefetches = byMethod(h.messages, "assets/prefetch");
     expect(prefetches.length).toBeGreaterThan(0);
-    expect(prefetches[0].params.priority).toBe(2);
+    expect(prefetches[0].params.priority).toBe(1);
     expect(itemKeys(prefetches[0])).toEqual([src("room2")]);
   });
 
-  it("enters a scene the cursor is not in from that scene's first beat, whichever side of the cursor it lies", async () => {
-    const h = createHarness(
-      `define config.assets {\n  predict_distance = 1\n}\n\n${STORY}`,
-      18,
-      {
-        assets: ASSETS,
-        beforeConnect: (game) => {
-          game.markPreviewing(beatShowing(game, "B", "room2"));
-        },
-      },
-    );
-    await h.ready;
-    h.reset();
-    (h.game.module.assets as any).onEnterScene("A", "B", []);
-    const prefetches = byMethod(h.messages, "assets/prefetch");
-    expect(prefetches[0].params.priority).toBe(2);
-    expect(itemKeys(prefetches[0])).toEqual([src("room"), src("bunny")]);
-  });
-
-  it("sends the window around the cursor when the cursor leaves half of the last one", async () => {
+  it("replaces the last prediction with the beats after each one it displays", async () => {
     const h = createHarness(
       `define config.assets {\n  predict_distance = 2\n}\n\n${STORY}`,
       1,
@@ -1456,53 +1431,40 @@ end
       },
     );
     await h.ready;
-    h.reset();
-    new Coordinator(h.game, { text: { dialogue: [] }, end: 0 });
-    new Coordinator(h.game, { text: { dialogue: [] }, end: 0 });
-    expect(byMethod(h.messages, "assets/prefetch")).toHaveLength(0);
-    h.game.markPreviewing(beatShowing(h.game, "A", "bunny"));
-    new Coordinator(h.game, { text: { dialogue: [] }, end: 0 });
-    expect(byMethod(h.messages, "assets/prefetch")).toHaveLength(0);
-    h.game.markPreviewing(beatShowing(h.game, "A", "hat"));
-    new Coordinator(h.game, { text: { dialogue: [] }, end: 0 });
-    let prefetches = byMethod(h.messages, "assets/prefetch");
-    expect(prefetches.map((m) => m.params.priority)).toEqual([2]);
-    expect(itemKeys(prefetches[0])).toEqual([
-      src("room"),
-      src("bunny"),
-      src("hat"),
-    ]);
-    h.reset();
-    h.game.module.assets.onProgramUpdate();
-    new Coordinator(h.game, { text: { dialogue: [] }, end: 0 });
-    expect(byMethod(h.messages, "assets/prefetch")).toHaveLength(0);
-    h.game.module.assets.onSceneMapChanged();
-    new Coordinator(h.game, { text: { dialogue: [] }, end: 0 });
-    prefetches = byMethod(h.messages, "assets/prefetch");
-    expect(prefetches.map((m) => m.params.priority)).toEqual([2]);
+    const shownAfter = (image: string) => {
+      h.reset();
+      h.game.markPreviewing(beatShowing(h.game, "A", image));
+      new Coordinator(h.game, { text: { dialogue: [] }, end: 0 });
+      return byMethod(h.messages, "assets/prefetch").map((m) => [
+        m.params.replace,
+        m.params.priority,
+        itemKeys(m),
+      ]);
+    };
+    expect(shownAfter("room")).toEqual([[true, 1, [src("bunny")]]]);
+    expect(shownAfter("bunny")).toEqual([[true, 1, [src("hat")]]]);
+    expect(shownAfter("dog")).toEqual([[true, 1, [src("room2")]]]);
   });
 
-  it("re-sends the window when the cursor leaves half of its reach, not the whole of it", async () => {
+  it("clears the last prediction once when the beats ahead load nothing", async () => {
     const h = createHarness(
-      `define config.assets {\n  predict_distance = 6\n}\n\n${STORY}`,
+      `define config.assets {\n  predict_distance = 1\n}\n\n${STORY}`,
       1,
-      {
-        assets: ASSETS,
-        beforeConnect: (game) => {
-          game.markPreviewing(beatShowing(game, "A", "room"));
-        },
-      },
+      { assets: ASSETS },
     );
     await h.ready;
+    const at = (text: string) => STORY.split("\n").indexOf(`  ${text}`) + 4;
+    await h.preview(at("Line one."));
+    await flushMicrotasks(20);
     h.reset();
-    h.game.markPreviewing(beatShowing(h.game, "A", "hat"));
-    new Coordinator(h.game, { text: { dialogue: [] }, end: 0 });
-    expect(byMethod(h.messages, "assets/prefetch")).toHaveLength(0);
-    h.game.markPreviewing(beatShowing(h.game, "A", "cat"));
-    new Coordinator(h.game, { text: { dialogue: [] }, end: 0 });
-    const prefetches = byMethod(h.messages, "assets/prefetch");
-    expect(prefetches.map((m) => m.params.priority)).toEqual([2]);
-    expect(itemKeys(prefetches[0])).toHaveLength(5);
+    const sent = () =>
+      byMethod(h.messages, "assets/prefetch").map((m) => m.params);
+    await h.preview(at("Line three."));
+    await flushMicrotasks(20);
+    expect(sent()).toEqual([{ items: [], priority: 2, replace: true }]);
+    await h.preview(at("Line three, continued."));
+    await flushMicrotasks(20);
+    expect(sent()).toHaveLength(1);
   });
 
   it("keeps play's forward window unchanged", async () => {
@@ -1521,59 +1483,9 @@ end
     const beats = h.game.program.sceneAssets!["A"]!.beats;
     h.game.observeScene(beats[0]!.address);
     const prefetches = byMethod(h.messages, "assets/prefetch");
-    expect(prefetches).toHaveLength(1);
-    expect(prefetches[0].params.priority).toBe(2);
-    expect(itemKeys(prefetches[0])).toEqual([src("room"), src("bunny")]);
-  });
-
-  it("divides a scene around an index", () => {
-    const beats = [1, 2, 3, 4, 5, 6].map((address) => ({
-      address,
-      text: true as const,
-    }));
-    const entry = {
-      kind: "scene" as const,
-      beats,
-      image: [],
-      audio: [],
-      layouts: [],
-      loads: [],
-      successors: [],
-      calls: [],
-    };
-    const paths = (list: { address: ProgramAddress }[]) =>
-      list.map((b) => b.address);
-    let w = previewWindow(entry, 2, 1);
-    expect(paths(w.near)).toEqual([2, 3, 4]);
-    expect(paths(w.rest)).toEqual([5, 6, 1]);
-    w = previewWindow(entry, 0, 2);
-    expect(paths(w.near)).toEqual([1, 2, 3]);
-    expect(paths(w.rest)).toEqual([4, 5, 6]);
-    w = previewWindow(entry, 99, 1);
-    expect(paths(w.near)).toEqual([5, 6]);
-    w = previewWindow(entry, 3, 0);
-    expect(paths(w.near)).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(w.rest).toEqual([]);
-    expect(previewWindow({ ...entry, beats: [] }, 0, 3)).toEqual({
-      near: [],
-      rest: [],
-    });
-    const grouped = [
-      { address: 1 },
-      { address: 2, text: true as const },
-      { address: 3 },
-      { address: 4 },
-      { address: 5, text: true as const },
-      { address: 6, text: true as const },
-      { address: 7 },
-      { address: 8, text: true as const },
-    ];
-    w = previewWindow({ ...entry, beats: grouped }, 4, 1);
-    expect(paths(w.near)).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(paths(w.rest)).toEqual([7, 8]);
-    w = previewWindow({ ...entry, beats: grouped }, 7, 1);
-    expect(paths(w.near)).toEqual([6, 7, 8]);
-    expect(paths(w.rest)).toEqual([1, 2, 3, 4, 5]);
+    expect(prefetches.map((m) => m.params.priority)).toEqual([1, 2]);
+    expect(itemKeys(prefetches[0])).toEqual([src("room")]);
+    expect(itemKeys(prefetches[1])).toEqual([src("bunny")]);
   });
 
   it("finds the beat at or before an address", () => {

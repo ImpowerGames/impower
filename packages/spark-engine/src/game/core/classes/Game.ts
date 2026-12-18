@@ -103,7 +103,7 @@ import { rootLocator } from "@impower/sparkdown/src/compiler/utils/programLocato
 import { ErrorType as InkErrorType } from "@impower/sparkdown/src/runtime/Error";
 import { DEFAULT_MODULES } from "../../modules/DEFAULT_MODULES";
 import { loadingBeats } from "../../modules/assets/utils/loadingBeats";
-import { beatIndexIn } from "../../modules/assets/utils/previewWindow";
+import { beatIndexIn } from "../../modules/assets/utils/predictedBeats";
 import {
   pickImageRecords,
   pickStyleImageRecords,
@@ -1123,7 +1123,6 @@ export class Game<T extends M = {}> {
     this._sceneProgram = this._program;
     if (before && this.sceneMapChanged(before, cursor)) {
       this._sceneTracker.reset();
-      this.module.assets?.onSceneMapChanged();
     }
   }
 
@@ -5765,6 +5764,7 @@ export class Game<T extends M = {}> {
       return;
     }
     this.settleBeatPlay();
+    this.module.assets.onPreviewAudioChanged();
     if (!enabled) {
       this.module.audio.silence();
       return;

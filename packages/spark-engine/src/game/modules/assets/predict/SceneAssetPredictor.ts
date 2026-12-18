@@ -9,7 +9,7 @@ import {
 } from "@impower/sparkdown/src/compiler/types/SceneAssets";
 import { type ImageInstruction } from "../../../core/types/Instruction";
 import type { DrawAheadPicture } from "../classes/messages/DrawAheadMessage";
-import { type AssetItemResolver } from "../resolve/AssetItemResolver";
+import { type AssetItemResolver, type PredictedMedia } from "../resolve/AssetItemResolver";
 import { type AssetItem } from "../types/AssetItem";
 import {
   loads,
@@ -23,7 +23,7 @@ import {
   type PictureRun,
   type PredictedBeat,
 } from "../utils/pictureRuns";
-import { beatIndexIn, previewWindow } from "../utils/previewWindow";
+import { beatIndexIn, predictedBeats } from "../utils/predictedBeats";
 
 const MAX_PREDICTED_FLOWS = 16;
 
@@ -36,6 +36,7 @@ export interface PicturePreviewPort {
   readonly layerFallback: string | undefined;
   isSceneLoadPinned(flow: string): boolean;
   shown(target: string): { assets: string[]; at?: string } | undefined;
+  showing(): readonly { target: string; content: DrawAheadPicture["content"]; at?: string }[];
   stylePictures(): readonly { target: string; picture: string }[];
   getFraming(name: string | undefined): { readonly zoom?: number } | undefined;
   effectScale(event: ImageInstruction): number;
@@ -43,14 +44,8 @@ export interface PicturePreviewPort {
 }
 
 export interface PrefetchBatch {
-  priority: 2 | 3;
+  priority: 1 | 2 | 3;
   items: AssetItem[];
-}
-
-export interface DrawAheadOptions {
-  previewing: boolean;
-  previewAnchor?: ProgramAddress;
-  executingAddress?: ProgramAddress | null;
 }
 
 export class SceneAssetPredictor {
@@ -62,8 +57,6 @@ export class SceneAssetPredictor {
     program: object;
     byFlow: Map<string, Map<ProgramAddress, number>>;
   };
-
-  protected _previewWindow: { flow: string; index: number } | null = null;
 
   protected _effectScales?: { context: object; byWrite: Map<string, number> };
 
@@ -77,31 +70,19 @@ export class SceneAssetPredictor {
     this._port = port;
   }
 
-  get previewWindow(): { flow: string; index: number } | null {
-    return this._previewWindow;
-  }
-
-  set previewWindow(value: { flow: string; index: number } | null) {
-    this._previewWindow = value;
-  }
-
-  clearPreviewWindow(): void {
-    this._previewWindow = null;
-  }
-
   resetProgramCache(): void {
     this._beatIndex = undefined;
   }
 
   protected toPrefetchBatch(
     beats: readonly SceneBeat[],
-    priority: 2 | 3,
-    timed: boolean,
+    priority: 1 | 2 | 3,
+    media: PredictedMedia,
   ): PrefetchBatch | null {
     if (beats.length === 0) {
       return null;
     }
-    const items = this._resolver.itemsForBeats(beats, timed);
+    const items = this._resolver.itemsForBeats(beats, media);
     return items.length > 0 ? { priority, items } : null;
   }
 
@@ -135,144 +116,32 @@ export class SceneAssetPredictor {
     flow: string,
     address: ProgramAddress | null | undefined,
     inclusive: boolean,
-    timed: boolean,
+    media: PredictedMedia,
   ): PrefetchBatch[] {
-    const sceneAssets = this._port.program.sceneAssets;
-    const entry = sceneAssets?.[flow];
-    if (!sceneAssets || !entry) {
-      return [];
-    }
-    const distance = this._resolver.config.predict_distance;
-    const start = this.beatIndexFor(flow, address) + (inclusive ? 0 : 1);
-    let remaining = distance === 0 ? Number.POSITIVE_INFINITY : distance;
-    const primary: SceneBeat[] = [];
-    const beats = entry.beats;
-    for (let i = Math.max(0, start); i < beats.length && remaining > 0; i++) {
-      primary.push(beats[i]!);
-      if (showsText(beats[i]!)) {
-        remaining--;
-      }
-    }
-    const spill =
-      remaining > 0 && distance !== 0 ? this.spillBeats(flow, remaining) : [];
-    const batches: PrefetchBatch[] = [];
-    const primaryBatch = this.toPrefetchBatch(primary, 2, timed);
-    if (primaryBatch) {
-      batches.push(primaryBatch);
-    }
-    const spillBatch = this.toPrefetchBatch(spill, 3, timed);
-    if (spillBatch) {
-      batches.push(spillBatch);
-    }
-    return batches;
-  }
-
-  spillBeats(flow: string, remaining: number): SceneBeat[] {
-    const sceneAssets = this._port.program.sceneAssets;
-    const entry = sceneAssets?.[flow];
-    const spill: SceneBeat[] = [];
-    if (!sceneAssets || !entry) {
-      return spill;
-    }
-    const visited = new Set<string>([flow]);
-    const queue = [...entry.loads, ...entry.successors];
-    let flowsVisited = 0;
-    while (
-      queue.length > 0 &&
-      remaining > 0 &&
-      flowsVisited < MAX_PREDICTED_FLOWS
-    ) {
-      const next = queue.shift()!;
-      if (visited.has(next)) {
-        continue;
-      }
-      visited.add(next);
-      flowsVisited++;
-      const nextEntry: SceneAssets | undefined = sceneAssets[next];
-      if (!nextEntry) {
-        continue;
-      }
-      const beats = nextEntry.beats;
-      for (let i = 0; i < beats.length && remaining > 0; i++) {
-        spill.push(beats[i]!);
-        if (showsText(beats[i]!)) {
-          remaining--;
-        }
-      }
-      queue.push(...nextEntry.loads, ...nextEntry.successors);
-    }
-    return spill;
-  }
-
-  predictAround(
-    flow: string,
-    address: ProgramAddress | null | undefined,
-    wholeScene: boolean,
-    timed: boolean,
-  ): PrefetchBatch[] {
-    const entry = this._port.program.sceneAssets?.[flow];
-    if (!entry) {
-      return [];
-    }
-    const distance = this._resolver.config.predict_distance;
-    const index = Math.max(0, this.beatIndexFor(flow, address));
-    const shown = shownIndex(entry.beats)[index] ?? 0;
-    const last = this._previewWindow;
-    if (
-      !wholeScene &&
-      last &&
-      last.flow === flow &&
-      (distance === 0 ||
-        Math.abs(last.index - shown) <= Math.floor(distance / 2))
-    ) {
-      return [];
-    }
-    this._previewWindow = { flow, index: shown };
-    const { near, rest } = previewWindow(entry, index, distance);
-    const batches: PrefetchBatch[] = [];
-    const nearBatch = this.toPrefetchBatch(near, 2, timed);
-    if (nearBatch) {
-      batches.push(nearBatch);
-    }
-    if (!wholeScene) {
-      return batches;
-    }
-    const restBatch = this.toPrefetchBatch(rest, 3, timed);
-    if (restBatch) {
-      batches.push(restBatch);
-    }
-    if (distance > 0) {
-      const spillBatch = this.toPrefetchBatch(
-        this.spillBeats(flow, distance),
-        3,
-        timed,
-      );
-      if (spillBatch) {
-        batches.push(spillBatch);
-      }
-    }
-    return batches;
+    const { next, scene, successors } = predictedBeats(
+      this._port.program.sceneAssets,
+      flow,
+      this.beatIndexFor(flow, address) + (inclusive ? 0 : 1),
+      this._resolver.config.predict_distance,
+    );
+    return [
+      this.toPrefetchBatch(next, 1, media),
+      this.toPrefetchBatch(scene, 2, media),
+      this.toPrefetchBatch(successors, 3, media),
+    ].filter((batch) => batch !== null);
   }
 
   drawAheadPictures(
     flow: string,
     entry: SceneAssets,
-    options: DrawAheadOptions,
+    address: ProgramAddress | null | undefined,
+    previewing = false,
   ): DrawAheadPicture[] {
     const beats = entry.beats;
     const distance = this._resolver.config.predict_distance;
     const reach = distance === 0 ? Number.POSITIVE_INFINITY : distance;
     const fallback = this._port.layerFallback;
-    const runs = options.previewing
-      ? this.predictPreviewRuns(beats, reach, options.previewAnchor, fallback)
-      : this.predictPlayRuns(
-          flow,
-          beats,
-          distance,
-          reach,
-          options.executingAddress,
-          fallback,
-        );
+    const runs = this.predictRuns(flow, beats, distance, reach, address, fallback);
     for (const { target, picture } of this._port.stylePictures()) {
       runs.push({
         target,
@@ -283,36 +152,22 @@ export class SceneAssetPredictor {
         effects: [],
       });
     }
-    return this.mergeDrawAheadRuns(runs);
-  }
-
-  predictPreviewRuns(
-    beats: readonly SceneBeat[],
-    reach: number,
-    anchor: ProgramAddress | undefined,
-    fallback: string | undefined,
-  ): PictureRun[] {
-    const at = Math.max(0, beatIndexIn(beats, this._port.locator, anchor));
-    const order = shownIndex(beats);
-    const centre = order[at] ?? 0;
-    let from = at;
-    while (from > 0 && order[from - 1]! >= centre - reach) {
-      from -= 1;
+    const pictures = this.mergeDrawAheadRuns(runs);
+    for (const { target, content, at } of previewing ? this._port.showing() : []) {
+      if (content.video || !(content.pictures?.length || content.morph)) {
+        continue;
+      }
+      const zoom = Math.max(1, this._port.getFraming(at)?.zoom ?? 1);
+      const listed = pictures.find((p) => p.target === target && p.content.background === content.background);
+      if (listed) {
+        listed.distance = 1;
+        listed.zoom = Math.max(listed.zoom, zoom);
+        listed.content = content;
+        continue;
+      }
+      pictures.push({ target, distance: 1, zoom, scale: 1, content });
     }
-    let to = at + 1;
-    while (to < beats.length && order[to]! <= centre + reach) {
-      to += 1;
-    }
-    const around = (start: number, end: number): PredictedBeat[] =>
-      beats.slice(start, end).map((beat, offset) => ({
-        beat,
-        distance: Math.abs(order[start + offset]! - centre),
-      }));
-    const shown = (target: string) => this._port.shown(target);
-    return [
-      ...pictureRuns(around(from, at), () => undefined, fallback),
-      ...pictureRuns(around(at, to), shown, fallback),
-    ];
+    return pictures.sort((a, b) => a.distance - b.distance);
   }
 
   protected executingBeatScope(
@@ -335,16 +190,16 @@ export class SceneAssetPredictor {
     return undefined;
   }
 
-  predictPlayRuns(
+  predictRuns(
     flow: string,
     beats: readonly SceneBeat[],
     distance: number,
     reach: number,
-    executingAddress: ProgramAddress | null | undefined,
+    address: ProgramAddress | null | undefined,
     fallback: string | undefined,
   ): PictureRun[] {
-    const at = beatIndexIn(beats, this._port.locator, executingAddress);
-    const scope = this.executingBeatScope(beats[at], executingAddress);
+    const at = beatIndexIn(beats, this._port.locator, address);
+    const scope = this.executingBeatScope(beats[at], address);
     const order = shownIndex(beats);
     const base = at >= 0 ? order[at]! - (showsText(beats[at]!) ? 0 : 1) : -1;
     const ahead: PredictedBeat[] = [];

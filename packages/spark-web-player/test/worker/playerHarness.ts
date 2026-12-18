@@ -324,6 +324,10 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
   let held: Promise<void> = Promise.resolve();
   const link = new WorkerGameLink(page);
   const hangListeners = new Set<(hang: WorkerHang) => void>();
+  const selectionListeners = new Set<(selecting: boolean) => void>();
+  const selecting = (on: boolean) => {
+    for (const listener of selectionListeners) listener(on);
+  };
   const setAsidePoints = new SetAsidePoints((): string =>
     SetAsidePoints.revision(
       workspace.documentsRevision,
@@ -338,6 +342,12 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
       hangListeners.add(listener);
       return () => {
         hangListeners.delete(listener);
+      };
+    },
+    addSelectionListener: (listener: (selecting: boolean) => void) => {
+      selectionListeners.add(listener);
+      return () => {
+        selectionListeners.delete(listener);
       };
     },
     isSetAside: (point: PreviewPoint): boolean => setAsidePoints.has(point),
@@ -375,6 +385,9 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
   controller._mounted = true;
   controller._stopHearingHangs = workspace.addWorkerHangListener(
     controller.handleWorkerHang,
+  );
+  controller._stopHearingSelections = workspace.addSelectionListener(
+    (selecting: boolean) => controller.handleSelecting?.(selecting),
   );
   const createImage = (): ImageTarget => createFakeImage(options.holdImage);
   const toRouter: any[] = [];
@@ -572,17 +585,24 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
     version: () => versions.get(MAIN_URI)!,
     async selectWithoutWaiting(line: number): Promise<{ previewed: Promise<void> }> {
       selected = { file: MAIN_URI, line };
-      const result = await page.sendRequest(SelectCompilerDocumentMessage.type, {
-        textDocument: { uri: MAIN_URI },
-        selectedRange: { start: { line, character: 0 }, end: { line, character: 0 } },
-        docChanged: false,
-        userEvent: true,
-      });
-      return { previewed: controller.handleSelectedCompilerDocument({ params: result }) };
+      selecting(true);
+      try {
+        const result = await page.sendRequest(SelectCompilerDocumentMessage.type, {
+          textDocument: { uri: MAIN_URI },
+          selectedRange: { start: { line, character: 0 }, end: { line, character: 0 } },
+          docChanged: false,
+          userEvent: true,
+        });
+        return { previewed: controller.handleSelectedCompilerDocument({ params: result }) };
+      } finally {
+        selecting(false);
+      }
     },
     async select(line: number, uri = MAIN_URI): Promise<any> {
       selected = { file: uri, line };
       let result;
+      let handled: Promise<void>;
+      selecting(true);
       try {
         result = await page.sendRequest(SelectCompilerDocumentMessage.type, {
           textDocument: { uri },
@@ -590,10 +610,13 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
           docChanged: false,
           userEvent: true,
         });
+        handled = controller.handleSelectedCompilerDocument({ params: result });
       } catch (e) {
         return { error: String((e as Error)?.message ?? e) };
+      } finally {
+        selecting(false);
       }
-      await controller.handleSelectedCompilerDocument({ params: result });
+      await handled;
       await settle();
       return result;
     },

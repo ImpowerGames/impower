@@ -49,6 +49,7 @@ import { editedLines } from "../utils/editedLines";
 import {
   planPreviewCompileHint,
   planPreviewHint,
+  type PreviewHintItems,
   type PreviewHintState,
 } from "../utils/previewHint";
 import { workerBeatOnly, type StandingDisplay } from "./classifyDisplay";
@@ -99,6 +100,11 @@ interface DisplayableProgram {
   program: SparkProgram;
   log: RouteSearchLog;
   speculative?: true;
+}
+
+interface HintedSelection {
+  textDocument: { uri: string };
+  selectedRange: { start: { line: number } };
 }
 
 type StartPoint = { file: string; line: number; address?: ProgramAddress };
@@ -168,13 +174,17 @@ export function installPlayerWorker(connection: MessageConnection) {
       UpdateCompilerFileMessage.type.is(message) ||
       RemoveCompilerFileMessage.type.is(message)
     ) {
-      lastHint = undefined;
+      forgetHint();
+      gameState.running?.module.assets.forgetPrediction();
       return;
     }
     if (SelectCompilerDocumentMessage.type.is(message)) {
       sendPreviewHint(message.params);
     }
-    if (PreviewCompileProgramMessage.type.isRequest(message)) {
+    if (
+      PreviewCompileProgramMessage.type.isRequest(message) &&
+      !gameState.running
+    ) {
       sendPreviewCompileHint(message.params);
     }
     if (
@@ -407,14 +417,40 @@ export function installPlayerWorker(connection: MessageConnection) {
     });
   });
 
-  const sendPreviewHint = (params: {
-    textDocument: { uri: string };
-    selectedRange: { start: { line: number } };
-  }) => {
+  let hintedSelection: HintedSelection | undefined;
+  let hintedCursor: string | undefined;
+
+  const sendHint = ({ cursor, predicted }: PreviewHintItems) => {
+    const cursorList = JSON.stringify(cursor);
+    const replaces =
+      predicted != null &&
+      (gameState.game?.module.assets.acceptHint([
+        { items: predicted.next, priority: 1 },
+        { items: predicted.scene, priority: 2 },
+        { items: predicted.successors, priority: 3 },
+      ]) ??
+        true);
+    if (cursorList === hintedCursor && !replaces) {
+      return;
+    }
+    hintedCursor = cursorList;
+    connection.sendNotification(PreviewHintMessage.type, {
+      cursor,
+      predicted: replaces ? predicted : null,
+    });
+  };
+
+  const forgetHint = () => {
+    lastHint = undefined;
+    hintedCursor = undefined;
+    gameState.game?.module.assets.forgetPrediction();
+  };
+
+  const sendPreviewHint = (params: HintedSelection) => {
     try {
       const canonical = canonicalId ? displayable.get(canonicalId) : undefined;
       const program = canonical?.program;
-      if (!program?.sceneAssets) {
+      if (!program?.sceneAssets || gameState.running) {
         return;
       }
       const plan = planPreviewHint(
@@ -422,16 +458,14 @@ export function installPlayerWorker(connection: MessageConnection) {
         params.textDocument.uri,
         params.selectedRange.start.line,
         lastHint,
+        previewAudio,
       );
       if (!plan) {
         return;
       }
       lastHint = plan.state;
-      connection.sendNotification(PreviewHintMessage.type, {
-        cursor: plan.cursor,
-        near: plan.near,
-        rest: plan.rest,
-      });
+      hintedSelection = params;
+      sendHint(plan);
     } catch (e) {
       console.warn("Could not prefetch the selected scene's images:", e);
     }
@@ -449,13 +483,10 @@ export function installPlayerWorker(connection: MessageConnection) {
       const cursor = planPreviewCompileHint(
         program,
         editedLines(document, params.contentChanges),
+        previewAudio,
       );
       if (cursor.length > 0) {
-        connection.sendNotification(PreviewHintMessage.type, {
-          cursor,
-          near: [],
-          rest: null,
-        });
+        sendHint({ cursor, predicted: null });
       }
     } catch (e) {
       console.warn("Could not prefetch the suggestion's images:", e);
@@ -854,6 +885,7 @@ export function installPlayerWorker(connection: MessageConnection) {
 
   const beginRun = (running: Game, prefix: RunMenu[]): number => {
     gameState.running = running;
+    running.module.assets.forgetPrediction();
     let stop!: () => void;
     const stopped = new Promise<void>((resolve) => (stop = resolve));
     const run = ++runs;
@@ -1005,6 +1037,7 @@ export function installPlayerWorker(connection: MessageConnection) {
     lastRun = ending.game.runMenus(ending.prefix);
     current = undefined;
     gameState.running = undefined;
+    forgetHint();
     ending.game.destroy();
     ending.channel?.close();
     ending.stop();
@@ -1045,6 +1078,9 @@ export function installPlayerWorker(connection: MessageConnection) {
     if (SetPreviewAudioMessage.type.isRequest(message)) {
       connection.sendResponse(message, () => {
         previewAudio = message.params.enabled;
+        if (hintedSelection) {
+          sendPreviewHint(hintedSelection);
+        }
         gameState.game?.setPreviewAudio(previewAudio);
         return {};
       });

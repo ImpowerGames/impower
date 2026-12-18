@@ -137,14 +137,15 @@ describe("the preview's reads", () => {
     expect(on.undebug).toEqual({ answer: false, on: false });
   }, 120_000);
 
-  it("send the scene warm-up planned from the whole program", async () => {
+  it("send the files planned from the whole program once while they stay the same", async () => {
     const on = await reads();
-    const first = planPreviewHint(on.program, MAIN_URI, AFTER, undefined)!;
-    const second = planPreviewHint(on.program, MAIN_URI, UNREACHED, first.state);
-    const planned = [first, second]
-      .filter((plan) => plan != null)
-      .map(({ cursor, near, rest }) => ({ cursor, near, rest }));
-    expect(on.prefetches).toEqual(planned);
+    const first = planPreviewHint(on.program, MAIN_URI, AFTER, undefined, false)!;
+    const second = planPreviewHint(on.program, MAIN_URI, UNREACHED, first.state, false);
+    expect([first, second].map((plan) => plan?.predicted)).toEqual(
+      Array(2).fill({ next: [], scene: [], successors: [] }),
+    );
+    expect(second!.cursor).toEqual(first.cursor);
+    expect(on.prefetches).toEqual([{ cursor: first.cursor, predicted: first.predicted }]);
     expect(on.prefetches[0]!.cursor.map((item: any) => item.src).join(" ")).toContain("b.png");
   }, 120_000);
 });

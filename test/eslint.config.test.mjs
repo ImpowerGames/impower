@@ -635,11 +635,11 @@ test("pure asset collaborators cannot import Connection, Module or runtime messa
   );
 });
 
-test("AssetModule.ts reverse boundary forbids direct loadingBeats, pictureRuns and previewWindow imports", async () => {
+test("AssetModule.ts reverse boundary forbids direct loadingBeats, pictureRuns and predictedBeats imports", async () => {
   for (const spec of [
     "../utils/loadingBeats",
     "../utils/pictureRuns",
-    "../utils/previewWindow",
+    "../utils/predictedBeats",
     "../utils/loadingBeats.ts",
   ]) {
     for (const code of IMPORT_FORMS(spec)) {

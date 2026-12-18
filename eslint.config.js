@@ -133,8 +133,8 @@ const ASSETS_PURE_SYNTAX = [
 ];
 
 const ASSET_MODULE_REVERSE_SYNTAX = importFormSyntax(
-  "/(^|\\/)(loadingBeats|pictureRuns|previewWindow)(\\.[cm]?[jt]s)?$/",
-  "AssetModule.ts delegates preloading and lookahead math to AssetItemResolver, SceneAssetPredictor, and AssetPinCoordinator; do not import loadingBeats, pictureRuns, or previewWindow directly in AssetModule.ts.",
+  "/(^|\\/)(loadingBeats|pictureRuns|predictedBeats)(\\.[cm]?[jt]s)?$/",
+  "AssetModule.ts delegates preloading and lookahead math to AssetItemResolver, SceneAssetPredictor, and AssetPinCoordinator; do not import loadingBeats, pictureRuns, or predictedBeats directly in AssetModule.ts.",
 );
 
 const HOST_FREE_FILES = ["packages/spark-debug-adapter/**"];

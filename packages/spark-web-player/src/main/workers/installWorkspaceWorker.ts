@@ -67,6 +67,8 @@ export function installWorkspaceWorker(
 
     protected _hangListeners = new Set<(hang: WorkerHang) => void>();
 
+    protected _selectionListeners = new Set<(selecting: boolean) => void>();
+
     protected _documentsRevision = 0;
 
     protected _changeWaiters = new Set<() => void>();
@@ -121,6 +123,13 @@ export function installWorkspaceWorker(
       this.restartCompiler().catch((e) => console.error(e));
     };
 
+    addSelectionListener(listener: (selecting: boolean) => void) {
+      this._selectionListeners.add(listener);
+      return () => {
+        this._selectionListeners.delete(listener);
+      };
+    }
+
     addWorkerHangListener(listener: (hang: WorkerHang) => void) {
       this._hangListeners.add(listener);
       return () => {
@@ -162,6 +171,23 @@ export function installWorkspaceWorker(
     }
 
     override async selectTextDocument(params: {
+      textDocument: { uri: string };
+      selectedRange: Range;
+      docChanged: boolean;
+      userEvent?: boolean;
+    }) {
+      if (!params.userEvent) {
+        return this.selectPoint(params);
+      }
+      for (const listener of this._selectionListeners) listener(true);
+      try {
+        return await this.selectPoint(params);
+      } finally {
+        for (const listener of this._selectionListeners) listener(false);
+      }
+    }
+
+    protected async selectPoint(params: {
       textDocument: { uri: string };
       selectedRange: Range;
       docChanged: boolean;

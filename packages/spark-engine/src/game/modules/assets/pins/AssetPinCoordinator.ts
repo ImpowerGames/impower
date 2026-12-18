@@ -7,9 +7,8 @@ import { GiveUpAssetsMessage } from "../classes/messages/GiveUpAssetsMessage";
 import { LoadAssetsMessage } from "../classes/messages/LoadAssetsMessage";
 import { PrefetchAssetsMessage } from "../classes/messages/PrefetchAssetsMessage";
 import { ReleaseAssetsMessage } from "../classes/messages/ReleaseAssetsMessage";
-import { type AssetItemResolver } from "../resolve/AssetItemResolver";
+import { type AssetItemResolver, type PredictedMedia } from "../resolve/AssetItemResolver";
 import { assetItemKey, type AssetItem } from "../types/AssetItem";
-import { type AssetsConfig } from "../types/AssetsBuiltins";
 import { type AssetsProgressParams } from "../types/AssetsProgressParams";
 import { type LoadAssetsResult } from "../types/LoadAssetsResult";
 import { loadingBeats } from "../utils/loadingBeats";
@@ -21,6 +20,7 @@ export interface AssetTransportHost {
   readonly silent: boolean;
   readonly previewing: boolean;
   readonly timed: boolean;
+  readonly media: PredictedMedia;
   readonly sceneAssets: Record<string, SceneAssets> | undefined;
   hasWorld(name: string): boolean;
   loadWorld(name: string): Promise<unknown>;
@@ -48,6 +48,11 @@ interface CollectedLoadPlan {
   transition: string | undefined;
 }
 
+export interface PredictedBatch {
+  items: AssetItem[];
+  priority: 1 | 2 | 3;
+}
+
 export class AssetPinCoordinator {
   protected readonly _resolver: AssetItemResolver;
 
@@ -62,6 +67,16 @@ export class AssetPinCoordinator {
   protected _retiredLayouts = 0;
 
   protected readonly _pendingBeatPins = new Set<string>();
+
+  protected _reachedLoads: string[] = [];
+
+  protected _shownLoads: string[] = [];
+
+  protected _predicted: string | undefined = "[]";
+
+  protected _hinted: string | undefined;
+
+  protected _hintAnswer: string | undefined;
 
   protected _restorePending = false;
 
@@ -92,8 +107,13 @@ export class AssetPinCoordinator {
     this._host = host;
   }
 
-  hasLoadPin(flow: string): boolean {
-    return this._loadPins.has(flow);
+  isSceneLoaded(flow: string): boolean {
+    return this._loadPins.has(flow) || this._shownLoads.includes(flow);
+  }
+
+  showReachedLoads(): void {
+    this._shownLoads = this._reachedLoads;
+    this._reachedLoads = [];
   }
 
   get layoutPins(): Set<string> {
@@ -120,6 +140,69 @@ export class AssetPinCoordinator {
     void this._host.emit(
       PrefetchAssetsMessage.type.notification({ items, priority }),
     );
+  }
+
+  protected listed(
+    batches: readonly PredictedBatch[],
+  ): PredictedBatch[] {
+    return [
+      ...batches,
+      ...this._shownLoads.flatMap((name) => {
+        const entry = this._host.sceneAssets?.[name];
+        return entry
+          ? [{ items: this.sceneLoadItems(entry), priority: 2 as const }]
+          : [];
+      }),
+    ]
+      .filter(({ items }) => items.length > 0)
+      .map(({ items, priority }) => ({ items, priority }));
+  }
+
+  hasPredicted(batches: readonly PredictedBatch[]): boolean {
+    return JSON.stringify(this.listed(batches)) === this._predicted;
+  }
+
+  predict(batches: readonly PredictedBatch[]): void {
+    const predicted = this.listed(batches);
+    const list = JSON.stringify(predicted);
+    if (this._host.destroyed || list === this._predicted) {
+      return;
+    }
+    this._predicted = list;
+    if (predicted.length === 0) {
+      predicted.push({ items: [], priority: 2 });
+    }
+    predicted.forEach(({ items, priority }, index) => {
+      void this._host.emit(
+        PrefetchAssetsMessage.type.notification({
+          items,
+          priority,
+          replace: index === 0,
+        }),
+      );
+    });
+  }
+
+  acceptHint(batches: readonly PredictedBatch[]): boolean {
+    const hinted = JSON.stringify(batches);
+    const answered =
+      this._hintAnswer === undefined || this._hintAnswer === this._predicted;
+    if (this.hasPredicted(batches) || (hinted === this._hinted && answered)) {
+      return false;
+    }
+    this.forgetPrediction();
+    this._hinted = hinted;
+    return true;
+  }
+
+  answerHint(): void {
+    this._hintAnswer ??= this._predicted;
+  }
+
+  forgetPrediction(): void {
+    this._predicted = undefined;
+    this._hinted = undefined;
+    this._hintAnswer = undefined;
   }
 
   release(pins: string[], drop: boolean): void {
@@ -219,7 +302,7 @@ export class AssetPinCoordinator {
             return;
           }
           settled = true;
-          if (result.failed.length > 0) {
+          if (result.failed.length > 0 && wanted()) {
             this.warnOnce(
               `failed:${result.failed.join(",")}`,
               `${what}: could not load ${result.failed.join(", ")}`,
@@ -421,22 +504,26 @@ export class AssetPinCoordinator {
     }
   }
 
+  protected sceneLoadItems(entry: SceneAssets): AssetItem[] {
+    const { load_distance } = this._resolver.config;
+    const beats =
+      load_distance > 0
+        ? loadingBeats(entry).slice(0, load_distance)
+        : loadingBeats(entry);
+    return this._resolver.itemsForBeats(beats, this._host.media);
+  }
+
   protected enqueueSceneLoad(
     name: string,
     entry: SceneAssets,
-    config: AssetsConfig,
     pins: string[],
     tasks: Promise<unknown>[],
   ): void {
-    const beats =
-      config.load_distance > 0
-        ? loadingBeats(entry).slice(0, config.load_distance)
-        : loadingBeats(entry);
-    const items = this._resolver.itemsForBeats(beats, this._host.timed);
     if (this._host.previewing) {
-      this.prefetch(items, 2);
+      this._reachedLoads.push(name);
       return;
     }
+    const items = this.sceneLoadItems(entry);
     if (items.length === 0) {
       return;
     }
@@ -463,7 +550,6 @@ export class AssetPinCoordinator {
 
   protected collectLoadPlan(
     loads: readonly LoadInstruction[],
-    config: AssetsConfig,
   ): CollectedLoadPlan {
     const sceneAssets = this._host.sceneAssets ?? {};
     const tasks: Promise<unknown>[] = [];
@@ -487,7 +573,7 @@ export class AssetPinCoordinator {
       }
       names.push(name);
       if (entry) {
-        this.enqueueSceneLoad(name, entry, config, pins, tasks);
+        this.enqueueSceneLoad(name, entry, pins, tasks);
       }
       if (hasWorld && !this._host.previewing) {
         tasks.push(this._host.loadWorld(name));
@@ -545,13 +631,12 @@ export class AssetPinCoordinator {
       this._host.enableTrigger(id);
       return id;
     }
-    const config = this._resolver.config;
-    const plan = this.collectLoadPlan(loads, config);
+    const plan = this.collectLoadPlan(loads);
     if (this._host.previewing) {
       this._host.enableTrigger(id);
       return id;
     }
-    this.awaitLoadCompletion(id, plan, config.load_timeout);
+    this.awaitLoadCompletion(id, plan, this._resolver.config.load_timeout);
     return id;
   }
 
@@ -595,6 +680,8 @@ export class AssetPinCoordinator {
     this._previewPins.clear();
     this._abandonedPins.clear();
     this._loadPins.clear();
+    this._reachedLoads = [];
+    this._shownLoads = [];
     this._layoutPins.clear();
     this._retiringPins.clear();
     this._progress.clear();
