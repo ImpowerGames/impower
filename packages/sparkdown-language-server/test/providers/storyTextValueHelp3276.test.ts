@@ -233,6 +233,7 @@ describe("a string counts until its closing delimiter, and whole-value help need
   test.each([
     ["the space between two strings", '"ce" |.. "a"'],
     ["the space after a variable before a string", 'radius |.. "a"'],
+    ["a word after a variable", "radius .. ce|"],
   ])("variable names, not text_align options, in %s", (_where, value) => {
     const labels = labelsAt(style("text_align", value));
     expect(labels).toContain("radius");
