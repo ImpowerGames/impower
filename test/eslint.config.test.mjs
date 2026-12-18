@@ -442,6 +442,50 @@ test("the context builder's own imports, and the same forbidden imports outside 
   assert.deepEqual(await lint("packages/sparkdown/src/compiler/classes/probe.ts", 'import type { SyntaxNode } from "@lezer/common";\nexport type N = SyntaxNode;\n'), []);
 });
 
+const INSPECTOR_PROBE = "packages/sparkdown/src/compiler/inspector/probe.ts";
+
+const assertInspectorRefused = async (code, file = INSPECTOR_PROBE) => {
+  const messages = await lint(file, code);
+  assert.equal(messages.length, 1, `${code}: ${messages.join("; ")}`);
+  assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+  assert.match(messages[0], /inspects definitions from the host and programs it is handed/);
+};
+
+test("a file under the inspector directory that imports SparkdownCompiler, ProgramResolver, ChunkStore or compiler/validators fails in every import form", async () => {
+  for (const spec of [
+    "../classes/SparkdownCompiler",
+    "../classes/SparkdownCompiler.ts",
+    "../classes/ProgramResolver",
+    "../classes/ChunkStore",
+    "../../program/ChunkStore",
+    "../validators/registry",
+    "../validators/opaque/synthFields",
+  ]) {
+    for (const code of IMPORT_FORMS(spec)) await assertInspectorRefused(code);
+  }
+  await assertInspectorRefused(
+    'import { SparkdownCompiler } from "../../classes/SparkdownCompiler";\nexport const c = SparkdownCompiler;\n',
+    "packages/sparkdown/src/compiler/inspector/sub/probe.ts",
+  );
+  await assertInspectorRefused(
+    '// eslint-disable-next-line no-restricted-syntax\nimport { SparkdownCompiler } from "../classes/SparkdownCompiler";\nexport const c = SparkdownCompiler;\n',
+  );
+  await assertRefused(INSPECTOR_PROBE, PROBE, "no-restricted-syntax");
+});
+
+test("the inspector's own imports, and the same forbidden imports outside its directory, pass", async () => {
+  assert.deepEqual(await lint(INSPECTOR_PROBE, 'import { synthBinding } from "../utils/synthInspection";\nexport const b = synthBinding;\n'), []);
+  assert.deepEqual(await lint(INSPECTOR_PROBE, 'import type { SparkdownDocumentRegistry } from "../classes/SparkdownDocumentRegistry";\nexport type R = SparkdownDocumentRegistry;\n'), []);
+  assert.deepEqual(await lint(INSPECTOR_PROBE, 'import type { SparkProgram } from "../types/SparkProgram";\nexport type P = SparkProgram;\n'), []);
+  assert.deepEqual(await lint("packages/sparkdown/src/compiler/classes/probe.ts", 'import { SparkdownCompiler } from "./SparkdownCompiler";\nexport const c = SparkdownCompiler;\n'), []);
+  const results = await eslint().lintFiles(["packages/sparkdown/src/compiler/inspector/**/*.ts"]);
+  const violations = results.flatMap((result) =>
+    result.messages.map((m) => `${path.relative(ROOT, result.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`),
+  );
+  assert.ok(results.length >= 1, `only ${results.length} inspector files linted`);
+  assert.deepEqual(violations, []);
+});
+
 const INTERPRETER_COLLABORATOR_DIRS = ["context", "queue", "parse", "timeline"];
 const INTERPRETER_FACADE = "packages/spark-engine/src/game/modules/interpreter/classes/InterpreterModule.ts";
 
