@@ -120,12 +120,6 @@ const INDENTING_BLOCKS = nodeNameSet([
   "LuauSparkleBlockFor",
   "LuauSparkleBlockMatch",
   "LuauSparkleBlockCase",
-  "LuauSparkleIfBlock",
-  "LuauSparkleElseifBlock",
-  "LuauSparkleElseBlock",
-  "LuauSparkleForLoop",
-  "LuauSparkleMatchBlock",
-  "LuauSparkleCaseClause",
   "LuauDefine",
   "LuauDefineBody",
   "LuauDefineBlock",
@@ -144,8 +138,6 @@ const SIBLING_CLAUSES: Partial<Record<SparkdownNodeName, SparkdownNodeName[]>> =
   LuauIfBlock: ["LuauElseifBlock", "LuauElseBlock"],
   LuauSparkleBlockIf: ["LuauSparkleBlockElseif", "LuauSparkleBlockElse"],
   LuauSparkleBlockFor: ["LuauSparkleBlockElse"],
-  LuauSparkleIfBlock: ["LuauSparkleElseifBlock", "LuauSparkleElseBlock"],
-  LuauSparkleForLoop: ["LuauSparkleElseBlock"],
   LuauSparkdownChooseBlock: ["LuauSparkdownChooseThenClause"],
 };
 
@@ -464,21 +456,8 @@ function computeBlockIndent(
   return level;
 }
 
-const BRACE_LINES = nodeNameSet(["LuauSparkleBlockLine", "LuauStructBlockLine"]);
-
-function findBraceLine(stack: GrammarSyntaxNode<SparkdownNodeName>[]): number {
-  for (let i = stack.length - 1; i >= 0; i--) {
-    const node = stack[i];
-    if (node && BRACE_LINES.has(node.name)) return i;
-  }
-  return -1;
-}
-
 const BRACE_INDENTERS = nodeNameSet([
   "LuauSparkleElementBlock",
-  "LuauStructBlockBody",
-  "LuauStructListBlock",
-  "LuauStructBraceBody",
   "LuauSparkleBraceBody",
   "LuauSparkleHandlerClosure",
   "LuauSparklePropClosure",
@@ -601,7 +580,6 @@ export const getFormatting = (
   const endsSceneBody = (pos: number) => !sceneAt(pos)?.closed;
 
   let sparkleContentFrom: number | undefined = undefined;
-  let braceLineLevels = new Map<number, number>();
   let lastElementLevel: number | undefined = undefined;
   let commentRun: { start: number; end: number; continues: boolean } | null =
     null;
@@ -680,15 +658,9 @@ export const getFormatting = (
           ? stack.find(
               (n) =>
                 n &&
-                (n.name === "LuauStyle_content" ||
-                  n.name === "LuauLayout_content" ||
+                (n.name === "LuauLayout_content" ||
                   n.name === "LuauScreen_content" ||
-                  n.name === "LuauComponent_content" ||
-                  n.name === "LuauAnimation_content" ||
-                  n.name === "LuauTheme_content" ||
-                  n.name === "LuauFraming_content" ||
-                  n.name === "LuauMorph_content" ||
-                  n.name === "LuauStream_content"),
+                  n.name === "LuauComponent_content"),
             )
           : undefined;
       if (sparkleContentNode) {
@@ -713,7 +685,6 @@ export const getFormatting = (
           (branchActive ? 1 : 0);
         if (sparkleContentFrom !== sparkleContentNode.from) {
           sparkleContentFrom = sparkleContentNode.from;
-          braceLineLevels = new Map();
           lastElementLevel = undefined;
         }
         const trimmedLine = lineText.trimStart();
@@ -745,38 +716,10 @@ export const getFormatting = (
           );
           return;
         }
-        const braceLineIndex = findBraceLine(stack);
-        const braceLine =
-          braceLineIndex >= 0 ? stack[braceLineIndex] : undefined;
-        if (braceLine && braceLineIndex >= 0) {
-          const depth = braceDepth(stack, braceLineIndex, lineStart, listSource);
-          if (braceLine.from < lineStart) {
-            const base = braceLineLevels.get(braceLine.from);
-            if (base != null) {
-              emitLevel(base + depth + (commentsContinuation ? 1 : 0));
-            }
-            return;
-          }
-          if (
-            braceLine.name === "LuauSparkleBlockLine" &&
-            (lineText[firstNonWs] === "{" ||
-              stack.some(
-                (n, i) =>
-                  i < braceLineIndex &&
-                  n?.name === "LuauSparkleElementContinuation",
-              ))
-          ) {
-            const base = lastElementLevel ?? bodyLevel;
-            braceLineLevels.set(braceLine.from, base);
-            emitLevel(base + depth);
-            return;
-          }
-        }
         if (commentsContinuation && lastElementLevel != null) {
           emitLevel(lastElementLevel + 1);
           return;
         }
-        if (braceLine) braceLineLevels.set(braceLine.from, bodyLevel);
         if (!isCommentLine) lastElementLevel = bodyLevel;
         emitLevel(bodyLevel);
         return;

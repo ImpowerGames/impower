@@ -448,6 +448,7 @@ export function installPlayerWorker(connection: MessageConnection) {
       }
       const cursor = planPreviewCompileHint(
         program,
+        params.textDocument.uri,
         editedLines(document, params.contentChanges),
       );
       if (cursor.length > 0) {

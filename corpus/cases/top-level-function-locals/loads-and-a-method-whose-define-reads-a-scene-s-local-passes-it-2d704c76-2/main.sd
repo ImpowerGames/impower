@@ -1,11 +1,11 @@
-define thing with
+define thing {
   function get(p)
-    define child with
+    define child {
       function get() return a end
-    end
+    }
     return p
   end
-end
+}
 store held = nil
 scene start
   local a = 9

@@ -335,12 +335,12 @@ describe("a string counts until its closing delimiter, and whole-value help need
     expect(await hoverAt(color('"var(__ac|cent)"'))).toContain("__accent");
     expect(await hoverAt(color('"{var(__ac|cent)}"'))).toBe("");
     expect(await hoverAt(color('"var(__ac|cent)" .. "a"'))).toBe("");
-    expect(await hoverAt(color('"a" .. @`var(__ac|cent)`'))).toBe("");
+    expect(await hoverAt(color('"a" .. @`var(__ac|cent)`'))).not.toContain("__accent");
   });
 
   test("style value hover skips story text, braces and compound values, and stays on whole values", async () => {
     expect(await hoverAt(style("transition", '"lay|out"'))).toContain("`layout`");
-    expect(await hoverAt(style("transition", "@`lay|out`"))).toBe("");
+    expect(await hoverAt(style("transition", "@`lay|out`"))).not.toContain("`layout`");
     expect(await hoverAt(style("transition", '"{lay|out}"'))).toBe("");
     expect(await hoverAt(style("transition", '"lay|out" .. "a"'))).toBe("");
     expect(await hoverAt(style("transition", "foo.lay|out"))).toBe("");

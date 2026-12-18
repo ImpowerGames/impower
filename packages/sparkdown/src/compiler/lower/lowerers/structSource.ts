@@ -1,0 +1,174 @@
+import { ErrorType } from "../../../runtime/Error";
+import type { InkDiagnostic } from "../../classes/annotators/CompilationAnnotator";
+import { KEYFRAMES_MIXED_CODE } from "../../types/DiagnosticCode";
+import type { LowerContext } from "../context";
+import { statementSource } from "../utils/statementSource";
+
+export interface SourceSpan {
+  from: number;
+  to: number;
+}
+
+export interface StructSource {
+  line?: SourceSpan;
+  position?: string;
+  dropped?: { key: string; span: SourceSpan; position?: string; group?: true; item?: true }[];
+  mixed?: { span: SourceSpan; headers: { key: string; span: SourceSpan }[]; reported?: true };
+  keys: Map<string, SourceSpan>;
+  values: Map<string, SourceSpan>;
+  lines: Map<string, SourceSpan>;
+  items: SourceSpan[];
+  itemValues: (SourceSpan | null)[];
+}
+
+export function newSource(line?: SourceSpan): StructSource {
+  return {
+    line,
+    keys: new Map(),
+    values: new Map(),
+    lines: new Map(),
+    items: [],
+    itemValues: [],
+  };
+}
+
+export const KEYFRAMES_KEY = "keyframes";
+
+export function keyframesAsList(value: unknown): unknown {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? [value]
+    : value;
+}
+
+export interface HeaderEntry {
+  key: string;
+  node: SourceSpan;
+  keyNode: SourceSpan;
+  offset: number | null;
+  value: unknown;
+}
+
+function diagnose(
+  sink: InkDiagnostic[] | undefined,
+  ctx: LowerContext,
+  node: SourceSpan,
+  message: string,
+  code?: string,
+): void {
+  if (!sink) return;
+  sink.push({
+    message,
+    severity: ErrorType.Error,
+    source: statementSource(node, ctx),
+    ...(code ? { code } : {}),
+  });
+}
+
+const writtenItem = (item: unknown): string => {
+  if (typeof item === "string") return item;
+  const typed = item as { $type?: unknown; $name?: unknown } | null;
+  return typed && typeof typed.$type === "string" && typeof typed.$name === "string" ? `${typed.$type}.${typed.$name}` : "";
+};
+
+export const KEYFRAMES_MIXED_PROBLEM =
+  "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position (`(from) { … }`, `(40%) { … }`, `(to) { … }`) or every keyframe as a `{ … }` entry with an `offset`.";
+
+export function keyframesFromPositionKeys(
+  headers: HeaderEntry[],
+  hasArrayItems: boolean,
+  loose: { key: string; span: SourceSpan }[],
+  value: unknown,
+  ctx: LowerContext,
+  sink: InkDiagnostic[] | undefined,
+  sources?: WeakMap<object, StructSource>,
+): unknown[] | null {
+  if (headers.length === 0) return null;
+  const positioned = headers.every((h) => h.offset != null);
+  if (hasArrayItems) {
+    if (positioned) diagnose(sink, ctx, headers[0]!.node, KEYFRAMES_MIXED_PROBLEM, KEYFRAMES_MIXED_CODE);
+    const listSource = value && typeof value === "object" ? sources?.get(value) : undefined;
+    if (listSource) {
+      listSource.mixed = {
+        span: headers[0]!.node,
+        headers: headers.map((h) => ({ key: h.key, span: h.keyNode })),
+        ...(positioned ? { reported: true as const } : {}),
+      };
+      if (loose.length) listSource.dropped = [...loose];
+    }
+    return null;
+  }
+  if (!positioned) return null;
+
+  const seen = new Set<number>();
+  const frames: {
+    offset: number;
+    frame: Record<string, unknown>;
+    header: HeaderEntry;
+  }[] = [];
+  for (const h of headers) {
+    const offset = h.offset!;
+    if (offset < 0 || offset > 1) {
+      diagnose(
+        sink,
+        ctx,
+        h.node,
+        `Keyframe position \`(${h.key})\` must be between 0% and 100%.`,
+      );
+    }
+    if (seen.has(offset)) {
+      diagnose(
+        sink,
+        ctx,
+        h.node,
+        `Duplicate keyframe position \`(${h.key})\`. Each position may appear once in a \`keyframes { … }\` block (\`(from)\` is 0% and \`(to)\` is 100%).`,
+      );
+    }
+    seen.add(offset);
+    const body = h.value;
+    const props =
+      body && typeof body === "object" && !Array.isArray(body)
+        ? (body as Record<string, unknown>)
+        : {};
+    frames.push({ offset, frame: { ...props, offset }, header: h });
+  }
+
+  frames.sort((a, b) => a.offset - b.offset);
+  const result = frames.map((f) => f.frame);
+  if (sources) {
+    const list = newSource();
+    const dropped: NonNullable<StructSource["dropped"]> = [...loose];
+    for (const f of frames) {
+      const body = f.header.value;
+      const bodySource = body && typeof body === "object" && "offset" in body ? sources.get(body) : undefined;
+      const span = bodySource?.lines.get("offset");
+      if (span) dropped.push({ key: "offset", span, position: f.header.key, ...(bodySource!.values.has("offset") ? {} : { group: true as const }) });
+      if (Array.isArray(body)) {
+        const itemsSource = sources.get(body);
+        body.forEach((item, index) => {
+          const itemSpan = itemsSource?.items[index] ?? f.header.node;
+          dropped.push({ key: writtenItem(item), span: itemSpan, position: f.header.key, item: true });
+        });
+      }
+    }
+    if (dropped.length) list.dropped = dropped;
+    for (const f of frames) {
+      const body = f.header.value;
+      const bodySource =
+        body && typeof body === "object" ? sources.get(body) : undefined;
+      const frameSource: StructSource = {
+        ...(bodySource ?? newSource()),
+        keys: new Map(bodySource?.keys),
+        lines: new Map(bodySource?.lines),
+        line: f.header.node,
+        position: f.header.key,
+      };
+      frameSource.keys.set("offset", f.header.keyNode);
+      frameSource.lines.set("offset", f.header.node);
+      sources.set(f.frame, frameSource);
+      list.items.push(f.header.node);
+      list.itemValues.push(null);
+    }
+    sources.set(result, list);
+  }
+  return result;
+}

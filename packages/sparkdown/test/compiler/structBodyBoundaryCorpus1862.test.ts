@@ -13,7 +13,7 @@ import {
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
 
-const CORPUS_BODIES = 83;
+const CORPUS_BODIES = 77;
 
 const HEADER_SHAPED_ENTRIES = [
   "define theme.label {",
@@ -28,9 +28,6 @@ const HEADER_SHAPED_ENTRIES = [
   "store label",
   "store trust",
   "store trust: number = 5",
-  "style panel as base {",
-  "}",
-  "define hero as character with",
   "type K = number",
   "external message(x)",
   "& store x = 5",
@@ -40,7 +37,7 @@ const HEADER_SHAPED_ENTRIES = [
   "}",
 ];
 
-const PINNED = ["style", "animation", "theme", "morph", "layout", "component", "screen"].flatMap(
+const PINNED = ["layout", "component", "screen"].flatMap(
   (keyword) => [
     bodyProbe("header-shaped entries", keyword, HEADER_SHAPED_ENTRIES),
     ...HEADER_SHAPED_ENTRIES.filter((entry) => entry !== "}" && !entry.endsWith("{")).map(
@@ -61,7 +58,7 @@ beforeAll(() => {
 const described = (failures: { path: string; text: string }[]) =>
   failures.map((failure) => `${failure.path}\n${failure.text}`);
 
-describe("a struct keyword brace body whose entries all start at column 0", () => {
+describe("a layout, component or screen brace body whose entries all start at column 0", () => {
   test("the corpus supplies at least the closed bodies the repository holds today", () => {
     expect(corpusCount).toBeGreaterThanOrEqual(CORPUS_BODIES);
   });

@@ -24,9 +24,14 @@ function errorsOf(compiler: SparkdownCompiler): string[] {
 
 const errors = (text: string) => errorsOf(newCompiler(text));
 
-const official = (body: string) => officialErrorList(`do\n${body}end\n`);
+const official = (body: string) => {
+  const closer = body.split("\n").length;
+  return officialErrorList(`do\n${body}end\n`).map((error) =>
+    error.replace(new RegExp(`^${closer}:0-${closer}:3 (.*)'end'$`), `${closer}:0-${closer}:1 $1'}'`),
+  );
+};
 
-const define = (body: string) => `define X with\n${body}end\nscene start\nend\n`;
+const define = (body: string) => `define X {\n${body}}\nscene start\nend\n`;
 
 function positionAt(text: string, offset: number) {
   const lines = text.slice(0, offset).split("\n");
@@ -60,7 +65,6 @@ const BODIES: string[] = [
   "  y = (1 +)\n",
   "  y = print(1 +)\n  z = 2\n",
   "  y = print(1, 2\n",
-  "  y = {1, 2\n",
   "  y = print(1,\n    2 3)\n",
   "  y = 1 +\n    print(2 3)\n",
   "  y = `a {1 2}`\n",
@@ -78,6 +82,12 @@ describe("a define body property reports every Luau error of its value once (I-1
     });
   }
 
+  test("an unclosed table value takes the define's `}`, and the define reports its missing `}`", () => {
+    const text = define("  y = {1, 2\n");
+    expect(errors(text)).toEqual([expect.stringMatching(/^0:0-0:10 This define is missing its closing `}`/)]);
+    expectIncrementalEqualsCold(text);
+  });
+
   test("a property followed by a call on its line reports its value's error once", () => {
     const body = "  y = print(1 2); print(3 4)\n";
     const text = define(body);
@@ -91,7 +101,6 @@ describe("a define body property reports every Luau error of its value once (I-1
   const BROKEN: [form: string, text: string, header: string][] = [
     ["no name", `define {\n${BROKEN_BODY}}\n`, "This define has no name"],
     ["an unreadable name", `define 2hero {\n${BROKEN_BODY}}\n`, "`2` cannot be a define name"],
-    ["a missing end", `define X with\n${BROKEN_BODY}`, "Define is missing its closing `end` keyword"],
     ["a parent that cannot be read", `define X as true {\n${BROKEN_BODY}}\n`, "cannot be an `as` parent"],
     ["a missing `}`", `define X {\n${BROKEN_BODY}`, "missing its closing `}`"],
   ];

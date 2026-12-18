@@ -257,23 +257,6 @@ Hello.
   expectFormatsTo(source, source);
 });
 
-test("formatting settles the space after `with` in one pass", () => {
-  const source = `define Foo as list with { 1, 2 } end
-
-define Bar as list with (x) end
-Hello.
-`;
-  expectFormatsTo(source, source);
-  expectFormatsTo(
-    `define Foo as list with  {1, 2} end
-Hello.
-`,
-    `define Foo as list with { 1, 2 } end
-Hello.
-`,
-  );
-});
-
 test("formatting keeps the minus attached after an if expression's keywords", () => {
   const source = `local y = if c then -1 else -2
 local z = if c then 1 elseif d then -2 else 3

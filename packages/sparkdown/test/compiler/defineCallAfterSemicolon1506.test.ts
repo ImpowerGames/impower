@@ -85,7 +85,6 @@ const HEADER_LINE_METHODS: [text: string, readings: string[]][] = [
   ["define X { --[====[a]b]====] f() return 1 end }\n", ["f:method"]],
   ["define X { f() return 1 end\n  g()\n    return 2\n  end\n}\n", ["f:method", "g:method"]],
   ["define --[[a]] X { f() return 1 end }\n", ["f:method"]],
-  ["define X as Y as Z with f() return 1 end end\n", ["f:method"]],
   ["function outer() if true then define X { f() return 1 end } end end\n", ["f:method"]],
   ["function outer() define X { f() return 1 end } end\n", ["f:method"]],
 ];

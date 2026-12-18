@@ -12,12 +12,7 @@ const TOP_LEVEL_DECLARATIONS: Readonly<
 > = {
   LuauLayout: { keyword: "layout", node: "LuauLayoutKeyword" },
   LuauComponent: { keyword: "component", node: "LuauComponentKeyword" },
-  LuauStyle: { keyword: "style", node: "LuauStyleKeyword" },
   LuauScreen: { keyword: "screen", node: "LuauScreenKeyword" },
-  LuauAnimation: { keyword: "animation", node: "LuauAnimationKeyword" },
-  LuauTheme: { keyword: "theme", node: "LuauThemeKeyword" },
-  LuauFraming: { keyword: "framing", node: "LuauFramingKeyword" },
-  LuauStream: { keyword: "stream", node: "LuauStreamKeyword" },
 };
 
 const FUNCTIONS = new Set(["LuauFunctionDefinition", "LuauMethodDefinition"]);

@@ -145,6 +145,10 @@ export async function diagnostics(args, deps = liveDeps) {
           const text = await page.evaluate(lineOnPage, { line: options.line });
           return text == null ? null : normalizeMonacoText(text);
         },
+        peekLine: async () => {
+          const text = await page.evaluate(lineOnPage, { line: options.line });
+          return text == null ? null : normalizeMonacoText(text);
+        },
         selectToken: async (start, length) => {
           const status = page.locator('.statusbar-item[id*="status.editor.selection"]');
           const want = new RegExp(`^Ln ${options.line}, Col ${start + 1} \\(${length} selected\\)$`);
@@ -162,7 +166,14 @@ export async function diagnostics(args, deps = liveDeps) {
         dismiss: async () => {
           await page.keyboard.press("Escape");
         },
+        press: (key) => page.keyboard.press(key),
         type: (text) => page.keyboard.type(text),
+        screenshot: async (outPath) => {
+          const target = path.resolve(outPath);
+          fs.mkdirSync(path.dirname(target), { recursive: true });
+          await deadline(page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))), options.timeout, `the workbench page did not paint within ${options.timeout} ms`);
+          await page.screenshot({ path: target });
+        },
         progress: (line) => deps.log(line),
       };
       await waitServerQuiet(adapter, options.settle, options.timeout);

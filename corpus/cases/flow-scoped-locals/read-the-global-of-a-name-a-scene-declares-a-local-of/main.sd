@@ -1,11 +1,11 @@
 function get()
   return tostring(a)
 end
-define thing with
+define thing {
   function read()
     return tostring(a)
   end
-end
+}
 scene start
   local a = 1
   Got {get()} {thing.read()} {a}.

@@ -1,16 +1,16 @@
 function outer(v)
   local a = v
   function inner()
-    define thing with
+    define thing {
       function get()
-        define other with
+        define other {
           function get()
             return a
           end
-        end
+        }
         return other.get()
       end
-    end
+    }
     return thing.get()
   end
   return inner()

@@ -232,9 +232,7 @@ export const getStreamBlockHover = (
   const offset = document.offsetAt(position);
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
   const keyword = stack.find(
-    (node) =>
-      node.name === "LuauStreamKeyword" ||
-      (node.name === "LuauDefineKindName" && document.read(node.from, node.to) === STREAM_ELEMENT),
+    (node) => node.name === "LuauDefineKindName" && document.read(node.from, node.to) === STREAM_ELEMENT,
   );
   if (keyword) {
     return {

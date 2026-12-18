@@ -727,8 +727,8 @@ The lowerer (rewritten from scratch, L5) must:
    rules** (add `if/for/match/slot/fill`).
    Preserve `LuauStructBodyLine`'s leading-indent capture the formatter relies on. (Since
    [#1222](https://github.com/ImpowerGames/impower/issues/1222), brace bodies are read by
-   `LuauSparkleBlockLine` and `LuauStructBlockLine`, and the formatter indents them by
-   block depth.)
+   `LuauSparkleBraceBody` and its `LuauSparkleBlockEntries`, and the formatter indents them
+   by block depth.)
 2. Produce the typed AST (§6).
 3. Compile every `{expr}`, condition, iterable, `case` value, and `@event` handler into a
    Luau expression/closure (reuse the working display-text path

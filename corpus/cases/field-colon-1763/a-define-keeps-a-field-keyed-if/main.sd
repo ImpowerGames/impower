@@ -1,6 +1,6 @@
-define box with
+define box {
   if : 3
-end
+}
 
 -> start
 scene start

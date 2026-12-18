@@ -57,18 +57,18 @@ describe("busy spinner", () => {
     return el!.style.getPropertyValue("--spinner-color").trim();
   }
 
-  test("`#spinner-color` sets the custom property the spinner reads", async () => {
-    expect(await inlineSpinnerColor('#spinner-color="#8891a4"')).toBe("#8891a4");
+  test("`#spinner_color` sets the custom property the spinner reads", async () => {
+    expect(await inlineSpinnerColor('#spinner_color="#8891a4"')).toBe("#8891a4");
   });
 
   test("an explicit theme variable is passed through untouched", async () => {
     expect(
-      await inlineSpinnerColor('#spinner-color="var(--theme-color-sky60)"'),
+      await inlineSpinnerColor('#spinner_color="var(--theme-color-sky60)"'),
     ).toBe("var(--theme-color-sky60)");
   });
 
   test("a bare theme token resolves, like every other colour prop", async () => {
-    expect(await inlineSpinnerColor("#spinner-color=sky60")).toBe(
+    expect(await inlineSpinnerColor("#spinner_color=sky60")).toBe(
       "var(--theme-color-sky60)",
     );
   });

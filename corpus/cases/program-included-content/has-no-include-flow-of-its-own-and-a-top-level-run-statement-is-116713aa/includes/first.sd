@@ -2,9 +2,9 @@ store step = 1
 const big = 10
 type Point = { x: number, y: number }
 
-define hero as character with
+define character.hero {
   name = "Hero"
-end
+}
 
 function bump()
   counter += step

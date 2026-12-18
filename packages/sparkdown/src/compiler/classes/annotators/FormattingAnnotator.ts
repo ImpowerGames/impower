@@ -11,7 +11,7 @@ import {
 import {
   braceBodySpacing,
   endsParenValue,
-  isInStructBlockKey,
+  isInDefineParenKey,
   isSpacedBraceEdge,
   keepsSpaceBeforeClass,
   precedesKeywordBraceBody,
@@ -37,7 +37,6 @@ const KEYWORDS_REQUIRING_TRAILING_SPACE = nodeNameSet([
   "LuauControlKeyword",
   "LuauReturnKeyword",
   "LuauDoKeyword",
-  "LuauWithKeyword",
   "LuauNewKeyword",
   "LuauLocalKeyword",
   "LuauConstKeyword",
@@ -331,7 +330,6 @@ export class FormattingAnnotator extends SparkdownAnnotator<
       nodeRef.name === "LuauFunctionDefinition" ||
       nodeRef.name === "LuauFunctionTypeDeclaration" ||
       nodeRef.name === "LuauDefine" ||
-      nodeRef.name === "LuauStyle" ||
       nodeRef.name === "LuauLayout" ||
       nodeRef.name === "LuauScreen" ||
       nodeRef.name === "LuauComponent"
@@ -566,7 +564,7 @@ export class FormattingAnnotator extends SparkdownAnnotator<
       const read = (from: number, to: number) => this.read(from, to);
       if (isInsideInlineAlternator(nodeRef, read)) return annotations;
       if (followsLeadingGlue(nodeRef.node)) return annotations;
-      if (isInStructBlockKey(nodeRef.node)) return annotations;
+      if (isInDefineParenKey(nodeRef.node)) return annotations;
       if (nodeRef.name === "OptionalWhitespace" && inEventValueTop(nodeRef.node)) return annotations;
       if (
         nodeRef.name === "OptionalWhitespace" &&
@@ -625,7 +623,7 @@ export class FormattingAnnotator extends SparkdownAnnotator<
     if (nodeRef.name === "ExtraWhitespace") {
       if (isInsideInlineAlternator(nodeRef, (from, to) => this.read(from, to)))
         return annotations;
-      if (isInStructBlockKey(nodeRef.node)) return annotations;
+      if (isInDefineParenKey(nodeRef.node)) return annotations;
       if (
         ancestorNamed(nodeRef.node, "LuauSparkleValueOverflow") ||
         ancestorNamed(nodeRef.node, "LuauSparklePropParenOverflow") ||

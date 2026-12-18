@@ -122,12 +122,7 @@ export function activateScreenPreview(context: vscode.ExtensionContext) {
 
 const PREVIEWABLE_NODES = nodeNameSet(["LuauLayout", "LuauScreen"]);
 
-const DEPENDENCY_NODES = nodeNameSet([
-  "LuauComponent",
-  "LuauStyle",
-  "LuauAnimation",
-  "LuauTheme",
-]);
+const DEPENDENCY_NODES = nodeNameSet(["LuauComponent"]);
 
 const DEPENDENCY_KINDS: ReadonlySet<string> = new Set(["style", "animation", "theme"]);
 

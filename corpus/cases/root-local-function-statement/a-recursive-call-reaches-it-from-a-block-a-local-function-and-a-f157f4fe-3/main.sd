@@ -1,4 +1,4 @@
-define thing with
+define thing {
   function m()
     function type(n)
       if n == 0 then return 'replacement' end
@@ -6,7 +6,7 @@ define thing with
     end
     return type(1)
   end
-end
+}
 scene start
   M {thing.m()}.
 end

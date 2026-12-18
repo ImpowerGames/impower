@@ -1,55 +1,55 @@
 function outer(v)
   local a = v
-  define d0 with
+  define d0 {
     function get()
-      define d1 with
+      define d1 {
         function get()
-          define d2 with
+          define d2 {
             function get()
-              define d3 with
+              define d3 {
                 function get()
-                  define d4 with
+                  define d4 {
                     function get()
-                      define d5 with
+                      define d5 {
                         function get()
-                          define d6 with
+                          define d6 {
                             function get()
-                              define d7 with
+                              define d7 {
                                 function get()
-                                  define d8 with
+                                  define d8 {
                                     function get()
-                                      define d9 with
+                                      define d9 {
                                         function get()
                                           return a
                                         end
-                                      end
+                                      }
                                       return d9.get()
                                     end
-                                  end
+                                  }
                                   return d8.get()
                                 end
-                              end
+                              }
                               return d7.get()
                             end
-                          end
+                          }
                           return d6.get()
                         end
-                      end
+                      }
                       return d5.get()
                     end
-                  end
+                  }
                   return d4.get()
                 end
-              end
+              }
               return d3.get()
             end
-          end
+          }
           return d2.get()
         end
-      end
+      }
       return d1.get()
     end
-  end
+  }
   return d0.get()
 end
 scene start

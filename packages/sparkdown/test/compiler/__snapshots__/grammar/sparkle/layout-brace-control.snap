@@ -700,9 +700,5 @@ sparkdown [0..552]
  │   │           └─ LuauSparkleBraceBody_end_c1 [550..551]
  │   │               └─ LuauStructBlockClose [550..551]: "}"
  │   └─ LuauLayout_end 551
- │       ├─ LuauLayout_end_c1 551
- │       │   └─ LuauLayout_end_c1 551
- │       │       └─ OptionalWhitespace 551
- │       ├─ LuauLayout_end_c2 551
- │       └─ LuauLayout_end_c3 551
+ │       └─ LuauLayout_end_c1 551
  └─ Newline [551..552]: "\n"

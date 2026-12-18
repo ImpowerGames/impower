@@ -1,6 +1,6 @@
-define Box with
+define Box {
   store n = 1
-end
+}
 store box = new Box()
 scene start
   & table.freeze(box)

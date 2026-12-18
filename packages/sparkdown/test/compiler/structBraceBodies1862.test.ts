@@ -64,40 +64,11 @@ const PAIRS: {
   extra?: string;
 }[] = [
   {
-    label: "a style with a parent and nested blocks",
-    kind: "style",
-    name: "panel",
-    header: "style panel as base",
-    body: "  text-color = white\n  corner = 8px\n  background-color = rgb(0 0 0 / 40%)\n  > text { text-size = 24px }\n  @hovered { opacity = 0.5 }\n",
-    extra: "define style.base {\n}\n",
-  },
-  {
-    label: "an animation with `to { … }` keyframes",
-    kind: "animation",
-    name: "flip",
-    header: "animation flip",
-    body: "  keyframes {\n    from { transform = scaleX(1) }\n    40% { opacity = 0.5 } -- halfway\n    to { transform = scaleX(-1) }\n  }\n  timing { duration = 0.4 }\n",
-  },
-  {
-    label: "a theme with a list",
-    kind: "theme",
-    name: "dusk",
-    header: "theme dusk",
-    body: "  color = #112233\n  radius = 8px\n  links {\n    https://example.com\n    12:30\n  }\n",
-  },
-  {
-    label: "a morph",
-    kind: "morph",
-    name: "blink",
-    header: "morph blink",
-    body: "  method = bend\n  keyframes {\n    { offset = 0; eyes { state = eyes.open } }\n    { offset = 0.4; eyes { state = eyes.closed } }\n  }\n  clips {\n    { between { eyelash-left }; targets { eyeball-white-left; pupil-left } }\n  }\n",
-  },
-  {
     label: "a layout with `in` and `as` and control blocks",
     kind: "layout",
     name: "title",
     header: "layout title in menu as base",
-    body: '  column #child-gap=16 {\n    text "My Game"\n    button "Play" @click=start\n    if visible then\n      text "Shown"\n    end\n  }\n  for item in items do\n    text item\n  end\n  row.footer { text "v1" }\n',
+    body: '  column #child_gap=16 {\n    text "My Game"\n    button "Play" @click=start\n    if visible then\n      text "Shown"\n    end\n  }\n  for item in items do\n    text item\n  end\n  row.footer { text "v1" }\n',
     extra: "screen menu {\n}\nlayout base {\n}\n",
   },
   {
@@ -117,7 +88,7 @@ const PAIRS: {
   },
 ];
 
-describe("a struct keyword's brace body compiles", () => {
+describe("a brace body compiles", () => {
   for (const pair of PAIRS) {
     test(pair.label, () => {
       const extra = pair.extra ?? "";
@@ -156,24 +127,20 @@ describe("an unindented entry named like a declaration keyword", () => {
 
 describe("a closed brace body whose entries are shaped like declaration headers", () => {
   const ENTRIES = [
-    "theme label {",
+    "screen label {",
     "}",
     "function f()",
     "run x",
     "include shared.sd",
     "store label",
     "store trust: number = 5",
-    "style panel as base {",
-    "}",
-    "define hero as character with",
     "type K = number",
     "& store x = 5",
   ];
   const at = (indent: string) => ENTRIES.map((entry) => `${indent}${entry}`).join("\n");
   for (const [kind, name] of [
-    ["style", "panel"],
     ["layout", "main"],
-    ["theme", "dusk"],
+    ["component", "card"],
   ] as const) {
     test(`compiles the same in a ${kind} at column 0 as indented`, () => {
       const columnZero = compile(`${kind} ${name} {\n${at("")}\n}\n${SCENE}`);
@@ -214,71 +181,52 @@ describe("valid brace bodies report nothing", () => {
 
 describe("a brace body opened in the wrong place", () => {
   test("a `{` on the line after the header is an error at the brace, and the next block compiles on its own", () => {
-    const source = `style panel\n{\n  corner = 8px\n}\n\ndefine style.after {\n  corner = "4px"\n}\n${SCENE}`;
+    const source = `layout panel\n{\n  box {\n  }\n}\n\ndefine style.after {\n  corner = "4px"\n}\n${SCENE}`;
     const errs = errors(source);
     expect(errs.map((e) => [e.startLine, e.message])).toEqual([
-      [1, "A style's `{` goes at the end of its header line: `style NAME [as PARENT] {`."],
+      [1, "A layout's `{` goes at the end of its header line: `layout NAME [in SCREEN] [as PARENT] {`."],
     ]);
     const context = compile(source).program.context as any;
-    expect(context?.style?.panel?.corner).toBe("8px");
+    expect(context?.layout?.panel).toBeDefined();
     expect(context?.style?.after?.corner).toBe("4px");
   });
 
-  test("a header with both `with` and `{` is an error on the header", () => {
-    for (const [header, keyword, line] of [
-      ["style panel with {", "style", "corner = 8px"],
-      ["layout hud with {", "layout", 'text "x"'],
-    ]) {
-      const errs = errors(`${header}\n  ${line}\n}\n${SCENE}`);
-      expect(errs).toHaveLength(1);
-      expect(errs[0]!.startLine).toBe(0);
-      expect(errs[0]!.message).toBe(
-        `A ${keyword} body goes in braces: \`${keyword} NAME { … }\`.`,
-      );
-    }
-  });
-
   test("an unreadable header names the brace form", () => {
-    const errs = errors(`style panel: {\n  corner = 8px\n}\n${SCENE}`).filter((e) =>
+    const errs = errors(`layout panel: {\n  box {\n  }\n}\n${SCENE}`).filter((e) =>
       e.message.includes("cannot be read past"),
     );
     expect(errs).toHaveLength(1);
-    expect(errs[0]!.message).toContain("`style NAME [as PARENT] {`");
+    expect(errs[0]!.message).toContain("`layout NAME [in SCREEN] [as PARENT] {`");
   });
 });
 
 describe("an unclosed brace body", () => {
-  const MESSAGE = (keyword: string, closers: string) =>
-    `This ${keyword} is missing its closing \`}\`. Without it, every line up to the next \`scene\` or \`branch\`, line that starts with ${closers}, or the end of the file is read as part of this ${keyword}.`;
+  const MESSAGE = (keyword: string) =>
+    `This ${keyword} is missing its closing \`}\`. Without it, every line up to the next \`scene\` or \`branch\`, line that starts with \`end\`, \`else\`, \`elseif\` or \`case\`, or the end of the file is read as part of this ${keyword}.`;
   const missing = (source: string) =>
     errors(source).filter((e) => e.message.includes("missing its closing `}`"));
 
   test("is an error on its header line that says where the block runs to", () => {
-    const struct = missing(`style broken {\n  text-color = white\n${SCENE}`);
-    expect(struct.map((e) => [e.startLine, e.endLine, e.endCharacter, e.message])).toEqual([
-      [0, 0, "style broken {".length, MESSAGE("style", "`end`")],
-    ]);
     const sparkle = missing(`layout list {\n  row {\n    text "a"\n  }\n${SCENE}`);
-    expect(sparkle.map((e) => [e.startLine, e.message])).toEqual([
-      [0, MESSAGE("layout", "`end`, `else`, `elseif` or `case`")],
+    expect(sparkle.map((e) => [e.startLine, e.endLine, e.endCharacter, e.message])).toEqual([
+      [0, 0, "layout list {".length, MESSAGE("layout")],
     ]);
   });
 
   test("runs to the next scene, whatever the lines before it hold or how they are indented", () => {
     const source = [
-      "style broken {",
-      "  text-color = white",
+      "layout broken {",
+      '  text "a"',
       "",
-      "style after {",
-      "  corner = 8px",
+      "layout after {",
+      '  text "b"',
       "}",
-      "store trust: number = 5",
       "function f() end",
       SCENE,
     ].join("\n");
     const { program, diags } = compile(source);
-    expect(messages(diags)).toEqual([`1 0 ${MESSAGE("style", "`end`")}`]);
-    expect((program.context as any)?.style?.after).toBeUndefined();
+    expect(messages(diags)).toEqual([`1 0 ${MESSAGE("layout")}`]);
+    expect((program.context as any)?.layout?.after).toBeUndefined();
   });
 
   test("runs to the next branch", () => {
@@ -288,9 +236,9 @@ describe("an unclosed brace body", () => {
 
   test("runs to a line that starts with `end`, indented or not", () => {
     for (const end of ["end", "    end"]) {
-      const source = `theme open { color = red\n${end}\n${SCENE}`;
+      const source = `layout open { text "a"\n${end}\n${SCENE}`;
       expect(missing(source).map((e) => e.startLine), end).toEqual([0]);
-      expect((compile(source).program.context as any)?.theme?.open?.color, end).toBe("red");
+      expect((compile(source).program.context as any)?.layout?.open, end).toBeDefined();
     }
   });
 

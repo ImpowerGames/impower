@@ -91,20 +91,15 @@ const APPLIED: readonly [name: string, source: string, css: string][] = [
   ["bar", "@bar", "::-webkit-progress-bar"],
   ["fill", "@fill", "::-webkit-progress-value"],
   ["file_button", "@file_button", "::file-selector-button"],
-  ["file-button", "@file-button", "::file-selector-button"],
   ["picker", "@picker", "::-webkit-calendar-picker-indicator"],
   ["swatch", "@swatch", "::-webkit-color-swatch"],
   ["swatch_wrapper", "@swatch_wrapper", "::-webkit-color-swatch-wrapper"],
-  ["swatch-wrapper", "@swatch-wrapper", "::-webkit-color-swatch-wrapper"],
   ["busy", "@busy", '[aria-busy="true"]'],
   ["latest", "@latest", "[data-latest]"],
   ["carried", "@carried", "[data-carried]"],
   ["typing", "@typing", "[data-typing]"],
   ["speaker_repeated", "@speaker_repeated", "[data-speaker-repeated]"],
-  ["speaker-repeated", "@speaker-repeated", "[data-speaker-repeated]"],
-  ["container-size", "@container-size(sm)", "@container(max-width:640px)"],
   ["container_size", "@container_size(sm)", "@container(max-width:640px)"],
-  ["screen-size", "@screen-size(sm)", "@container screen (max-width:640px)"],
   ["screen_size", "@screen_size(sm)", "@container screen (max-width:640px)"],
   ["initial", "@initial", ':is([data-presence="initial"],[data-presence="initial"] *)'],
   ["show", "@show", ':is([data-presence="show"],[data-presence="show"] *)'],
@@ -113,20 +108,19 @@ const APPLIED: readonly [name: string, source: string, css: string][] = [
   ["layer", "@layer", "@layer"],
   ["media", "@media (min-width: 1px)", "@media(min-width:1px)"],
   ["scope", "@scope (#open)", "@scope([open])"],
-  ["starting-style", "@starting-style", "@starting-style"],
   ["starting_style", "@starting_style", "@starting-style"],
   ["supports", "@supports (display:grid)", "@supports(display:grid)"],
-  ...PLAIN_STANDARD_STATES.map((name): [string, string, string] => [name, `@${name}`, `:${name}`]),
+  ...PLAIN_STANDARD_STATES.map((name): [string, string, string] => [name.replaceAll("-", "_"), `@${name.replaceAll("-", "_")}`, `:${name}`]),
   ["has", "@has(icon)", ":has(.icon)"],
   ["not", "@not(@hovered)", ":not(:hover)"],
   ["is", "@is(@first, @last)", ":is(:first-child,:last-child)"],
   ["where", "@where(@checked)", ":where(:checked)"],
   ["host", "@host(card)", ":host(.card)"],
-  ["host-context", "@host-context(card)", ":host-context(.card)"],
-  ["nth-child", "@nth-child(2n of card)", ":nth-child(2n of .card)"],
-  ["nth-last-child", "@nth-last-child(-n + 3)", ":nth-last-child(-n + 3)"],
-  ["nth-of-type", "@nth-of-type(2n + 1)", ":nth-of-type(2n + 1)"],
-  ["nth-last-of-type", "@nth-last-of-type(2)", ":nth-last-of-type(2)"],
+  ["host_context", "@host_context(card)", ":host-context(.card)"],
+  ["nth_child", "@nth_child(2n of card)", ":nth-child(2n of .card)"],
+  ["nth_last_child", "@nth_last_child(-n + 3)", ":nth-last-child(-n + 3)"],
+  ["nth_of_type", "@nth_of_type(2n + 1)", ":nth-of-type(2n + 1)"],
+  ["nth_last_of_type", "@nth_last_of_type(2)", ":nth-last-of-type(2)"],
   ["dir", "@dir(rtl)", ":dir(rtl)"],
   ["lang", "@lang(en)", ":lang(en)"],
   ["state", "@state(open)", ":state(open)"],
@@ -175,7 +169,7 @@ describe("known selector states (#2154, #2502)", () => {
   });
 
   it("covers every accepted name in the table", () => {
-    expect(new Set(APPLIED.flatMap(([name]) => [name, name.replaceAll("-", "_")]))).toEqual(KNOWN_SELECTOR_STATES);
+    expect(new Set(APPLIED.map(([name]) => name))).toEqual(KNOWN_SELECTOR_STATES);
   });
 
   it.each(APPLIED.filter(([name]) => name !== "theme"))(

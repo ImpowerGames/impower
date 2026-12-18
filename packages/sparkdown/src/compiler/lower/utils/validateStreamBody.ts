@@ -2,7 +2,7 @@ import { ErrorType } from "../../../runtime/Error";
 import type { InkDiagnostic } from "../../classes/annotators/CompilationAnnotator";
 import { directiveValueKind } from "../../utils/readDirective";
 import type { LowerContext } from "../context";
-import type { SourceSpan, StructSource } from "../lowerers/lowerStructBodyTyped";
+import type { SourceSpan, StructSource } from "../lowerers/structSource";
 import { makeSource } from "./validateDefineStructure";
 import { ConfigVariable } from "./configVariable";
 

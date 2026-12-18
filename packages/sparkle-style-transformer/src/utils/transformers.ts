@@ -326,6 +326,9 @@ export const getCssBgFit = (value: string): string => {
   if (value === "") {
     return "contain";
   }
+  if (value === "fill") {
+    return "100% 100%";
+  }
   if (value === "contain-vertically") {
     return "auto 100%";
   }

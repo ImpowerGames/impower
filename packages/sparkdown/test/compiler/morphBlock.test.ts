@@ -322,16 +322,17 @@ describe("morph block lowering", () => {
 describe("literal state values", () => {
   const stateOf = (value: string) =>
     structOf(
-      `morph m {
+      `define morph.m {
+  method = "match"
   keyframes {
-    from {
+    (from) {
       eyes {
         state = ${value}
       }
     }
-    to {
+    (to) {
       eyes {
-        state = open
+        state = "open"
       }
     }
   }
@@ -341,15 +342,13 @@ describe("literal state values", () => {
     ).keyframes[0].eyes.state;
 
   test.each([
-    ["01", "01"],
-    ["closed", "closed"],
+    [`"01"`, "01"],
     [`"closed"`, "closed"],
-    ["eyes.closed", "closed"],
     [`"eyes.closed"`, "closed"],
-    ["true", "true"],
-    ["1.50", "1.50"],
-    ["open-wide", "open-wide"],
-    ["closed -- a note", "closed"],
+    [`"true"`, "true"],
+    [`"1.50"`, "1.50"],
+    [`"open-wide"`, "open-wide"],
+    [`"closed" -- a note`, "closed"],
   ])("`state = %s` is the literal state %j", (value, expected) => {
     expect(stateOf(value)).toBe(expected);
   });

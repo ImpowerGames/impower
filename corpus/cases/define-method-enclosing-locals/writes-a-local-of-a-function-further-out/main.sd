@@ -1,11 +1,11 @@
 function outer()
   local a = 1
   local function inner()
-    define thing with
+    define thing {
       function set()
         a = 9
       end
-    end
+    }
     thing.set()
   end
   inner()

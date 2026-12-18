@@ -8,8 +8,7 @@ sparkdown [0..193]
  │   │   ├─ LuauDefine_begin_c3 [6..7]
  │   │   │   └─ LuauDefine_begin_c3 [6..7]
  │   │   │       └─ OptionalWhitespace [6..7]: " "
- │   │   ├─ LuauDefine_begin_c9 7
- │   │   ├─ LuauDefine_begin_c12 [7..26]
+ │   │   ├─ LuauDefine_begin_c7 [7..26]
  │   │   │   └─ LuauDefineNameAndInheritance [7..26]
  │   │   │       ├─ LuauDefineNameAndInheritance_begin [7..17]
  │   │   │       │   └─ LuauDefineNameAndInheritance_begin_c1 [7..17]
@@ -34,10 +33,8 @@ sparkdown [0..193]
  │   │   │       │           └─ LuauInheritanceOperation_c5 [25..26]
  │   │   │       │               └─ OptionalWhitespace [25..26]: " "
  │   │   │       └─ LuauDefineNameAndInheritance_end 26
- │   │   │           ├─ LuauDefineNameAndInheritance_end_c1 26
- │   │   │           └─ LuauDefineNameAndInheritance_end_c2 26
- │   │   ├─ LuauDefine_begin_c13 26
- │   │   └─ LuauDefine_begin_c14 26
+ │   │   ├─ LuauDefine_begin_c8 26
+ │   │   └─ LuauDefine_begin_c9 26
  │   ├─ LuauDefine_content [26..118]
  │   │   └─ LuauDefineBody [26..118]
  │   │       ├─ LuauDefineBody_begin [26..27]
@@ -186,9 +183,7 @@ sparkdown [0..193]
  │   │           └─ LuauDefineBody_end_c1 [117..118]
  │   │               └─ LuauStructBlockClose [117..118]: "}"
  │   └─ LuauDefine_end 118
- │       ├─ LuauDefine_end_c1 118
- │       ├─ LuauDefine_end_c2 118
- │       └─ LuauDefine_end_c3 118
+ │       └─ LuauDefine_end_c1 118
  ├─ Newline [118..119]: "\n"
  ├─ Newline [119..120]: "\n"
  ├─ LuauDefine [120..170]
@@ -200,8 +195,7 @@ sparkdown [0..193]
  │   │   ├─ LuauDefine_begin_c3 [126..127]
  │   │   │   └─ LuauDefine_begin_c3 [126..127]
  │   │   │       └─ OptionalWhitespace [126..127]: " "
- │   │   ├─ LuauDefine_begin_c9 127
- │   │   ├─ LuauDefine_begin_c12 [127..139]
+ │   │   ├─ LuauDefine_begin_c7 [127..139]
  │   │   │   └─ LuauDefineNameAndInheritance [127..139]
  │   │   │       ├─ LuauDefineNameAndInheritance_begin [127..138]
  │   │   │       │   └─ LuauDefineNameAndInheritance_begin_c1 [127..138]
@@ -214,10 +208,8 @@ sparkdown [0..193]
  │   │   │       ├─ LuauDefineNameAndInheritance_content [138..139]
  │   │   │       │   └─ ExtraWhitespace [138..139]: " "
  │   │   │       └─ LuauDefineNameAndInheritance_end 139
- │   │   │           ├─ LuauDefineNameAndInheritance_end_c1 139
- │   │   │           └─ LuauDefineNameAndInheritance_end_c2 139
- │   │   ├─ LuauDefine_begin_c13 139
- │   │   └─ LuauDefine_begin_c14 139
+ │   │   ├─ LuauDefine_begin_c8 139
+ │   │   └─ LuauDefine_begin_c9 139
  │   ├─ LuauDefine_content [139..170]
  │   │   └─ LuauDefineBody [139..170]
  │   │       ├─ LuauDefineBody_begin [139..140]
@@ -302,9 +294,7 @@ sparkdown [0..193]
  │   │           └─ LuauDefineBody_end_c1 [169..170]
  │   │               └─ LuauStructBlockClose [169..170]: "}"
  │   └─ LuauDefine_end 170
- │       ├─ LuauDefine_end_c1 170
- │       ├─ LuauDefine_end_c2 170
- │       └─ LuauDefine_end_c3 170
+ │       └─ LuauDefine_end_c1 170
  ├─ Newline [170..171]: "\n"
  ├─ Newline [171..172]: "\n"
  ├─ LuauDefine [172..192]
@@ -316,8 +306,7 @@ sparkdown [0..193]
  │   │   ├─ LuauDefine_begin_c3 [178..179]
  │   │   │   └─ LuauDefine_begin_c3 [178..179]
  │   │   │       └─ OptionalWhitespace [178..179]: " "
- │   │   ├─ LuauDefine_begin_c9 179
- │   │   ├─ LuauDefine_begin_c12 [179..190]
+ │   │   ├─ LuauDefine_begin_c7 [179..190]
  │   │   │   └─ LuauDefineNameAndInheritance [179..190]
  │   │   │       ├─ LuauDefineNameAndInheritance_begin [179..189]
  │   │   │       │   └─ LuauDefineNameAndInheritance_begin_c1 [179..189]
@@ -330,10 +319,8 @@ sparkdown [0..193]
  │   │   │       ├─ LuauDefineNameAndInheritance_content [189..190]
  │   │   │       │   └─ ExtraWhitespace [189..190]: " "
  │   │   │       └─ LuauDefineNameAndInheritance_end 190
- │   │   │           ├─ LuauDefineNameAndInheritance_end_c1 190
- │   │   │           └─ LuauDefineNameAndInheritance_end_c2 190
- │   │   ├─ LuauDefine_begin_c13 190
- │   │   └─ LuauDefine_begin_c14 190
+ │   │   ├─ LuauDefine_begin_c8 190
+ │   │   └─ LuauDefine_begin_c9 190
  │   ├─ LuauDefine_content [190..192]
  │   │   └─ LuauDefineBody [190..192]
  │   │       ├─ LuauDefineBody_begin [190..191]
@@ -343,7 +330,5 @@ sparkdown [0..193]
  │   │           └─ LuauDefineBody_end_c1 [191..192]
  │   │               └─ LuauStructBlockClose [191..192]: "}"
  │   └─ LuauDefine_end 192
- │       ├─ LuauDefine_end_c1 192
- │       ├─ LuauDefine_end_c2 192
- │       └─ LuauDefine_end_c3 192
+ │       └─ LuauDefine_end_c1 192
  └─ Newline [192..193]: "\n"

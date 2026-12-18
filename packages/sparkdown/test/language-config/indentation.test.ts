@@ -197,7 +197,7 @@ describe("the division of entries between the two files", () => {
   });
 
   it("keeps the story Enter rules out of the Luau file", () => {
-    for (const before of ["  + Go left", "  * item", "  - item", "  -> next", "  RAFFLES:", "define Hero with"]) {
+    for (const before of ["  + Go left", "  * item", "  - item", "  -> next", "  RAFFLES:"]) {
       expect(enterRuleMatching(STORY, before), before).toBeDefined();
       expect(enterRuleMatching(LUAU, before), before).toBeUndefined();
     }
@@ -308,13 +308,9 @@ describe("the story increaseIndentPattern", () => {
       "  scene start",
       "scene name -- comment",
       "branch name",
-      "define Hero with",
-      "define companion as character with",
-      "define Hero with -- comment",
       "scene заголовок",
       "branch side-path",
       "scene ending",
-      "define end_state with",
       "define character.hero {",
       "define character.O as companion {",
       "define Lamp {",
@@ -330,14 +326,10 @@ describe("the story increaseIndentPattern", () => {
       "define character.hero",
       "  define",
       "define = 1, 2",
-      "define Hero, with",
       "scene a, b",
       "branch (x)",
-      "define Hero with x",
       "scene end",
       "branch if",
-      "define return with",
-      "define Hero as end with",
       "-- scene name",
       "The scene changes",
       'x = "scene name"',
@@ -434,36 +426,6 @@ describe("the Luau Enter rules on a line holding an anonymous function", () => {
     '  "local f = function()"',
   ])("indents after `%s` exactly when the story increaseIndentPattern does", (line) => {
     expect(enterIndents(line)).toBe(storyIncrease.test(line));
-  });
-});
-
-describe("the story define onEnterRule", () => {
-  const defineRule = STORY.onEnterRules.find(
-    (r) => r.action.indent === "indentOutdent" && /define/.test(r.beforeText),
-  )!;
-  const before = new RegExp(defineRule.beforeText, "u");
-  const after = new RegExp(defineRule.afterText!, "u");
-
-  it("splits a named define header from its end", () => {
-    for (const line of [
-      "define Hero with",
-      "  define companion as character with",
-    ]) {
-      expect(before.test(line), line).toBe(true);
-    }
-    expect(after.test("end")).toBe(true);
-  });
-
-  it("ignores a define closed on its own line", () => {
-    expect(before.test("define x { a = 1 }")).toBe(false);
-    expect(before.test("define Hero, with")).toBe(false);
-    expect(before.test("define end with")).toBe(false);
-  });
-
-  it("leaves a header without `with` to the brace rules", () => {
-    expect(before.test("define")).toBe(false);
-    expect(before.test("define Hero")).toBe(false);
-    expect(before.test("define character.hero {")).toBe(false);
   });
 });
 

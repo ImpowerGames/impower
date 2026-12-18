@@ -853,7 +853,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
   };
 
   /** Registers an authored ROOT define that overrides the prelude's root
-   *  define held under `key` (`define game with … end`, #454), and reports
+   *  define held under `key` (`define game { … }`, #454), and reports
    *  whether it did; a second authored override of the same root is reported
    *  as a duplicate. The prelude's root keeps its key and its place in the
    *  init order, so the prelude's members register into its table as they

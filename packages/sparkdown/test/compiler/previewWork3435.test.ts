@@ -78,19 +78,19 @@ describe("a host that skips validation does not walk the script for diagnostics 
 
 describe("finding declarations by their keyword finds what a walk of the whole tree finds (I-3435)", () => {
   const SOURCE = [
-    "morph blink {\n  method = bend\n  keyframes {\n    0% { eyes { state = open } }\n    100% { eyes { state = closed } }\n  }\n}",
-    "define hero as character with",
+    'define morph.blink {\n  method = "bend"\n  keyframes {\n    (0%) { eyes { state = "open" } }\n    (100%) { eyes { state = "closed" } }\n  }\n}',
+    "define character.hero {",
     '  name = "a morph, a style and a theme"',
-    "end",
-    "local stylish_theme = 1",
-    "define ui as config with",
-    '  root_text_size = "112.5%"',
-    "end",
-    "style card {",
-    "  background_color = black",
     "}",
-    "theme dusk {",
-    "  color = #112233",
+    "local stylish_theme = 1",
+    "define config.ui {",
+    '  root_text_size = "112.5%"',
+    "}",
+    "define style.card {",
+    '  background_color = "black"',
+    "}",
+    "define theme.dusk {",
+    '  color = "#112233"',
     "}",
     "scene start",
     "  A morph of styles, a theme, a stream of defines.",
@@ -103,22 +103,21 @@ describe("finding declarations by their keyword finds what a walk of the whole t
     const { compiler, compile } = session(SOURCE);
     compile();
     const tree = compiler.documents.tree(URI)!;
-    const names = new Set(["LuauMorph", "LuauStyle", "LuauTheme", "LuauDefine"]);
-    const matches = (node: SyntaxNode) => names.has(node.name);
+    const matches = (node: SyntaxNode) => node.name === "LuauDefine";
     const found = findKeywordNodes(tree, SOURCE, ["morph", "style", "theme", "define"], matches).map(
       (node) => `${node.name}@${node.from}-${node.to}`,
     );
     expect(found).toEqual(walked(tree, matches));
-    expect(found.map((entry) => entry.split("@")[0])).toEqual(["LuauMorph", "LuauDefine", "LuauDefine", "LuauStyle", "LuauTheme"]);
+    expect(found.map((entry) => entry.split("@")[0])).toEqual(["LuauDefine", "LuauDefine", "LuauDefine", "LuauDefine", "LuauDefine"]);
   });
 
   test("a declaration that is the whole document, with no newline after it, is found", () => {
-    const text = "theme dusk {\n  color = #112233\n}";
+    const text = 'define theme.dusk {\n  color = "#112233"\n}';
     const { compiler, compile } = session(text);
     compile();
     const tree = compiler.documents.tree(URI)!;
-    const matches = (node: SyntaxNode) => node.name === "LuauTheme";
-    const found = findKeywordNodes(tree, text, ["theme"], matches).map((node) => `${node.name}@${node.from}-${node.to}`);
+    const matches = (node: SyntaxNode) => node.name === "LuauDefine";
+    const found = findKeywordNodes(tree, text, ["define"], matches).map((node) => `${node.name}@${node.from}-${node.to}`);
     expect(found).toEqual(walked(tree, matches));
     expect(found).toHaveLength(1);
   });
