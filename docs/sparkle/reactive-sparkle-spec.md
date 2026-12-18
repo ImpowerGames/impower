@@ -490,11 +490,11 @@ defines structural styles used by the running game; the **prototype** defined wi
 templates. v1 builtins = the union the reactive layouts need.
 
 **Structural / text (exist as engine styles today):** `screen`, `stage`, `backdrop`,
-`portrait`, `choices`, `choice`, `textbox` (+ `textbox_background`, `textbox_content`),
-`character_info`/`character_name`/`character_parenthetical`, `title`, `heading`,
-`transitional`, `dialogue`, `action`, `continue_indicator`, `row`, `column`, `stack`,
-`overlay`, `text`, `stroke`, `image`, `mask`, `object`, `loading`/`loading_backdrop`/`loading_content`/`loading_bar`/`loading_fill`,
-`cutscene`/`cutscene_video` (the full-screen `[[play NAME]]` overlay, `z_index` 2000 above `loading`, and the video inside it).
+`portrait`, `choices`, `choice`, `textbox` (+ `textboxbackground`, `textboxcontent`),
+`speakerinfo`/`speakername`/`speakerparen`, `title`, `heading`,
+`transitional`, `dialogue`, `action`, `continuemark`, `row`, `column`, `stack`,
+`overlay`, `text`, `stroke`, `image`, `mask`, `object`, `loading`/`loadingbackdrop`/`loadingcontent`/`loadingbar`/`loadingfill`,
+`cutscene`/`cutscenevideo` (the full-screen `[[play NAME]]` overlay, `z_index` 2000 above `loading`, and the video inside it).
 
 **Layout/text generic:** `box` (generic container), `span`, `scroller`, `label`, `divider`.
 
@@ -630,8 +630,8 @@ tables — opportunistic cleanup, not a pre-reactive gate.
 #### 9.1.1 Text (and instructions) realized renderer-side — [D14]
 
 Today the engine (`UIModule.Text.process`, `UIModule.ts:941-1035`) turns a typewriter
-`TextInstruction[]` into hundreds of DOM spans (`text_line`/`text_word`/`text_space`/
-`text_letter`), emitting one `CreateElement` **per glyph** plus a per-glyph reveal animation —
+`TextInstruction[]` into hundreds of DOM spans (`textline`/`textword`/`textspace`/
+`textletter`), emitting one `CreateElement` **per glyph** plus a per-glyph reveal animation —
 the single highest-volume UI path and the source of the §9.2 inline-layout port risk.
 
 **Decision:** ship the `TextInstruction[]` over the wire and let each renderer realize it.

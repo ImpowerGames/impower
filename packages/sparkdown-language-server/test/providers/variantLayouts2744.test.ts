@@ -213,7 +213,7 @@ ${SCENE}`),
     expect(
       warningsIn(`layout main {
   box {
-    character_name #variant=left #clear { text }
+    speakername #variant=left #clear { text }
     dialogue #variant=left #clear { text }
   }
 }
@@ -224,7 +224,7 @@ ${SCENE}`),
   it("does not warn for two layouts that limit only their names to the same variant", () => {
     expect(
       warningsIn(`layout names {
-  character_name #variant=left { text }
+  speakername #variant=left { text }
 }
 ${SCENE}`),
     ).toEqual([]);
@@ -258,7 +258,7 @@ ${SCENE}`,
   it("does not claim a layout opens when only its names are limited", async () => {
     const hover = await hoverAt(
       `layout names {
-  character_name #variant=left { text }
+  speakername #variant=left { text }
 }
 ${SCENE}`,
       "#variant=left",

@@ -33,7 +33,7 @@ async function showBeats(h: DOMHarness, count: number) {
 }
 
 function scroller(h: DOMHarness): HTMLElement {
-  const el = h.overlay.querySelector<HTMLElement>(".layout_textstream .textstream");
+  const el = h.overlay.querySelector<HTMLElement>(".layouttextstream .textstream");
   expect(el, h.overlay.innerHTML).not.toBeNull();
   return el!;
 }
@@ -43,7 +43,7 @@ const domEvent = (el: HTMLElement, type: string) =>
 
 function fakeScroll(el: HTMLElement, clientHeight = 100) {
   let top = 0;
-  const content = () => el.querySelector(".textstream_column")?.children.length ?? 0;
+  const content = () => el.querySelector(".textstreamcolumn")?.children.length ?? 0;
   Object.defineProperty(el, "clientHeight", { configurable: true, get: () => clientHeight });
   Object.defineProperty(el, "scrollHeight", { configurable: true, get: () => 60 * content() });
   Object.defineProperty(el, "scrollTop", {
@@ -71,18 +71,18 @@ describe("the player renders the Interactive Fiction page (#1990)", () => {
     const h = createDOMHarness(STORY, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     await showBeats(h, 3);
-    const column = scroller(h).querySelector(".textstream_column")!;
+    const column = scroller(h).querySelector(".textstreamcolumn")!;
     const entries = [...column.children].map((el) => ({
       class: el.className,
-      name: el.querySelector(".textstream_name")?.textContent ?? null,
+      name: el.querySelector(".textstreamname")?.textContent ?? null,
       text: el.querySelector(":scope > .text")?.textContent ?? "",
     }));
     expect(entries).toEqual([
-      { class: "textstream_action", name: null, text: "The train rattles on." },
-      { class: "textstream_dialogue", name: "MARA", text: "Did you hear that?" },
-      { class: "textstream_dialogue", name: null, text: "Something is wrong." },
+      { class: "textstreamaction", name: null, text: "The train rattles on." },
+      { class: "textstreamdialogue", name: "MARA", text: "Did you hear that?" },
+      { class: "textstreamdialogue", name: null, text: "Something is wrong." },
     ]);
-    const emphasised = [...column.children[2]!.querySelectorAll<HTMLElement>(".text_letter")]
+    const emphasised = [...column.children[2]!.querySelectorAll<HTMLElement>(".textletter")]
       .filter((letter) => letter.style.fontStyle === "italic")
       .map((letter) => letter.textContent)
       .join("");
@@ -198,7 +198,7 @@ end
     });
     await h.ready;
     const shown = () =>
-      [...h.overlay.querySelectorAll(".textstream_column > div > .text")].map(
+      [...h.overlay.querySelectorAll(".textstreamcolumn > div > .text")].map(
         (el) => el.textContent,
       );
     (h.game.context.system as any).previewing = 1;

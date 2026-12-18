@@ -344,7 +344,7 @@ define config.ui {
 }
 
 layout box {
-  character_name #clear {
+  speakername #clear {
     text
   }
   dialogue #clear {

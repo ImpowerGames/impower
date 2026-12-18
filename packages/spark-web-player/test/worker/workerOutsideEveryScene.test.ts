@@ -51,7 +51,7 @@ describe("the preview at a line outside every scene", () => {
     });
     h.refs.routeButton = h.overlay.ownerDocument.createElement("div");
     const indicatorShown = () => {
-      const indicator = h.overlay.querySelector(".continue_indicator") as HTMLElement | null;
+      const indicator = h.overlay.querySelector(".continuemark") as HTMLElement | null;
       return indicator !== null && indicator.style.display !== "none";
     };
     try {

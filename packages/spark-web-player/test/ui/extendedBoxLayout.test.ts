@@ -8,8 +8,8 @@ const SCREEN = `define character.HERO {
 
 layout main {
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -26,8 +26,8 @@ function story(body: string) {
 
 function lines(overlay: HTMLElement): string[][] {
   const text = overlay.querySelector(".dialogue .text");
-  return [...(text?.querySelectorAll(".text_line") ?? [])].map((line) =>
-    [...line.querySelectorAll(".text_word")].map((word) => word.textContent ?? ""),
+  return [...(text?.querySelectorAll(".textline") ?? [])].map((line) =>
+    [...line.querySelectorAll(".textword")].map((word) => word.textContent ?? ""),
   );
 }
 
@@ -69,7 +69,7 @@ describe("a box carried on after a click", () => {
     const letters = [
       ...(harness.overlay
         .querySelector(".dialogue .text")
-        ?.querySelectorAll(".text_letter") ?? []),
+        ?.querySelectorAll(".textletter") ?? []),
     ] as any[];
     const starts = letters.map((letter) => letter.__sdReveal?.startTime);
     const carried = second.extended?.["dialogue"] ?? 0;

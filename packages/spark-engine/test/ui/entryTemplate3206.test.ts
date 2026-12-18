@@ -88,7 +88,7 @@ end
 
 const lineOf = (entry: StreamEntry) =>
   Object.entries(entry.text)
-    .filter(([target]) => target !== "character_name")
+    .filter(([target]) => target !== "speakername")
     .map(([target, events]) => `${target}: ${events.map((event) => event.text).join("")}`)
     .join(" | ");
 
@@ -867,7 +867,7 @@ end
       phone: mountedLayouts(h).includes("phone"),
       dialogue: mountedLayouts(h).includes("dialogue"),
       entries: phoneEntries(h),
-      roots: uiMessages(h).filter((m: any) => m?.method === "ui/create" && /^(layout_)?phone$/.test(m.params?.name)).length,
+      roots: uiMessages(h).filter((m: any) => m?.method === "ui/create" && /^(layout)?phone$/.test(m.params?.name)).length,
       frame: frameVisibility(h, "device") ?? null,
     }).toEqual({ phone: true, dialogue: false, entries: [["First line.", false]], roots: 1, frame: null });
   });

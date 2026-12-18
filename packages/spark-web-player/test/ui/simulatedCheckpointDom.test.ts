@@ -62,7 +62,7 @@ describe("a checkpoint saved during a simulated route", () => {
         "The line being previewed.",
       );
       expect(
-        h.overlay.querySelector(".character_name")?.textContent,
+        h.overlay.querySelector(".speakername")?.textContent,
       ).toContain("HERO");
       expect(h.snapshotDOM()).toMatchSnapshot();
     },

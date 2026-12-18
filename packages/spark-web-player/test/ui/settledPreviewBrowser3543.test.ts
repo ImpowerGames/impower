@@ -28,7 +28,7 @@ const SOURCE = `screen textbox {
 }
 
 layout dialogue in textbox {
-  character_name #clear { text }
+  speakername #clear { text }
   dialogue #clear { text }
 }
 
@@ -46,7 +46,7 @@ define style.frame {
   (@showing(action)) { background_color = "rgb(255, 0, 0)" }
 }
 
-define style.character_name {
+define style.speakername {
   opacity = 0.5
   transition = "opacity 0.4s linear"
   (@showing(dialogue)) { opacity = 1 }

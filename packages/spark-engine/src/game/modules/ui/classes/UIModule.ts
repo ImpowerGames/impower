@@ -733,7 +733,7 @@ export function writeStyleImageRecords(state: UIState, records: StyleImageRecord
   }
 }
 
-const PAGE_COLUMN = "textstream_column";
+const PAGE_COLUMN = "textstreamcolumn";
 
 const PAGE_SCROLLER = "textstream";
 
@@ -6064,7 +6064,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected layoutRootName(layoutName: string): string {
     return this._clearOnContinue.has(layoutName) ||
       this.layoutHolds(layoutName, [layoutName])
-      ? `layout_${layoutName}`
+      ? `layout${layoutName}`
       : layoutName;
   }
 
@@ -6366,7 +6366,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected screenRootName(screen: ScreenNode): string {
     return this._clearOnContinue.has(screen.name) ||
       this.treeHolds(screen.children, new Set([screen.name]))
-      ? `screen_${screen.name}`
+      ? `screen${screen.name}`
       : screen.name;
   }
 
@@ -11984,28 +11984,28 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         time?: number,
       ): Element {
         if (entry.kind === "rule") {
-          return $.createElement(column, { type: "hr", name: "textstream_rule" });
+          return $.createElement(column, { type: "hr", name: "textstreamrule" });
         }
         if (entry.kind === "ending") {
           const ending = entry.ending ?? "out";
           return $.createElement(column, {
             name:
               ending === "error"
-                ? "textstream_end alert"
-                : "textstream_end muted",
+                ? "textstreamend alert"
+                : "textstreamend muted",
             attributes: { role: "status" },
             content: { text: endingStatusText(ending) },
           });
         }
         if (entry.kind === "options") {
           const group = $.createElement(column, {
-            name: "textstream_options",
+            name: "textstreamoptions",
             attributes: { role: "group", "aria-label": "Choices" },
           });
           const buttons = (entry.options ?? []).map((option, index) => {
             const button = $.createElement(group, {
               type: "button",
-              name: "textstream_option",
+              name: "textstreamoption",
               attributes: { type: "button", ...(current ? {} : { disabled: "" }) },
             });
             $.createElement(button, { name: "text accent" });
@@ -12034,16 +12034,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return group;
         }
         const names: Record<string, string> = {
-          action: "textstream_action",
-          dialogue: "textstream_dialogue",
-          heading: "textstream_heading muted",
-          chosen: "textstream_chosen muted",
+          action: "textstreamaction",
+          dialogue: "textstreamdialogue",
+          heading: "textstreamheading muted",
+          chosen: "textstreamchosen muted",
         };
         const el = $.createElement(column, { name: names[entry.kind] });
         if (entry.name) {
           $.createElement(el, {
             type: "span",
-            name: "textstream_name accent",
+            name: "textstreamname accent",
             content: { text: entry.name },
           });
         }
@@ -12060,7 +12060,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ): void {
         if (entry.kind === "options") {
           const buttons = el.children.filter((child) =>
-            child.name.split(" ").includes("textstream_option"),
+            child.name.split(" ").includes("textstreamoption"),
           );
           buttons.forEach((button, index) => {
             const option = entry.options?.[index];

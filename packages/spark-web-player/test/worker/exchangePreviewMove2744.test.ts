@@ -31,7 +31,7 @@ test("moving the preview from an exchange's first line to its second shows the s
     await h.compile();
     await h.select(first);
     await settle(40);
-    const lines = () => [...h.overlay.querySelectorAll<HTMLElement>(".exchange_line")];
+    const lines = () => [...h.overlay.querySelectorAll<HTMLElement>(".exchangeline")];
     expect(lines().map((el) => el.style.visibility)).toEqual(["", "hidden"]);
     await h.select(second);
     await settle(60);

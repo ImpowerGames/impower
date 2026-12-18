@@ -88,7 +88,7 @@ describe("a tag before a continuation's parenthetical (#2145)", () => {
       2,
     );
     const text = (target: string) => second!(target).map((cell) => cell.char).join("");
-    expect(text("character_parenthetical")).toBe("(louder)");
+    expect(text("speakerparen")).toBe("(louder)");
     expect(text("dialogue")).toBe("Quiet now!");
   });
 });

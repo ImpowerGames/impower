@@ -37,8 +37,8 @@ describe("a literal directive opener prints as written in the screenplay (I-2337
 
 const LAYOUT = `layout main {
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -70,7 +70,7 @@ describe("a literal directive opener in a cue keeps the cue's speaker (I-2337)",
   ])("cue `%s:` speaks as the character named `%s`", async (cue, name) => {
     const beat = await firstBeat(name, cue, "Hey.");
     expect(beat.speaker?.character).toBe("nova");
-    expect(beatText(beat, "character_name")).toBe(name);
+    expect(beatText(beat, "speakername")).toBe(name);
   });
 
   test("an opener left open in the spoken line stays text", async () => {

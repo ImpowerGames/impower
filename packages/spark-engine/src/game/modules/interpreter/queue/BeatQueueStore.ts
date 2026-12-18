@@ -535,12 +535,12 @@ export class BeatQueueStore {
       cueOptions.character = cue.character;
       cueOptions.variant = cue.variant;
       if (cue.name.length > 0) {
-        characterNameInstructions = this.parseInstructions(cue.name, "character_name", cueOptions);
+        characterNameInstructions = this.parseInstructions(cue.name, "speakername", cueOptions);
       }
       if (cue.parenthetical.length > 0) {
         characterParentheticalInstructions = this.parseInstructions(
           cue.parenthetical,
-          "character_parenthetical",
+          "speakerparen",
           cueOptions,
         );
       }
@@ -586,16 +586,16 @@ export class BeatQueueStore {
         [textTarget]: contentInstructions.extended?.[textTarget] ?? 0,
       };
       if (cue?.name.length && box.cue && sameParts(withoutDirectives(cue.name), box.cue.name)) {
-        extended["character_name"] =
-          resolved.characterNameInstructions?.text?.["character_name"]?.length ?? 0;
+        extended["speakername"] =
+          resolved.characterNameInstructions?.text?.["speakername"]?.length ?? 0;
       }
       if (
         cue?.parenthetical.length &&
         box.cue &&
         sameParts(withoutDirectives(cue.parenthetical), box.cue.parenthetical)
       ) {
-        extended["character_parenthetical"] =
-          resolved.characterParentheticalInstructions?.text?.["character_parenthetical"]?.length ??
+        extended["speakerparen"] =
+          resolved.characterParentheticalInstructions?.text?.["speakerparen"]?.length ??
           0;
       }
       contentInstructions.extended = extended;

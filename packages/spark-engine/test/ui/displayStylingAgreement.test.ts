@@ -304,7 +304,7 @@ describe("a mark inside an inserted value is styled within the value only", () =
       ),
     );
     expect(cellsOf.beat.speaker?.character).toBe("nova");
-    expect(show(cellsOf("character_name"))).toBe("[bold: NOVA]");
+    expect(show(cellsOf("speakername"))).toBe("[bold: NOVA]");
   });
 
   test("a story-text value's animation adds to the script's animation around it", async () => {
