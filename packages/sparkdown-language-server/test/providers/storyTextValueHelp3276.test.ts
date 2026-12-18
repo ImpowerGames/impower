@@ -1,8 +1,10 @@
 // @vitest-environment node
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
 import { describe, expect, test, vi } from "vitest";
+import { getHover } from "../../src/utils/providers/getHover";
 import { compileProject, complete } from "./completionHarness";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -23,6 +25,23 @@ const compile = (text: string) => {
 const labelsAt = (source: string) => {
   const text = source.replace("|", "");
   return complete(source.replace("|", "@0"), { program: compile(text), config }).items.map((item) => String(item.label));
+};
+
+const hoverAt = async (source: string) => {
+  const offset = source.indexOf("|");
+  const text = source.replace("|", "");
+  const documents = new SparkdownDocumentRegistry(["references"]);
+  documents.set({ textDocument: { uri: MAIN, text, version: 1, languageId: "sparkdown" } });
+  const document = documents.get(MAIN)!;
+  const hover = await getHover(
+    document,
+    documents.tree(MAIN),
+    documents.annotations(MAIN),
+    compile(text),
+    config,
+    document.positionAt(offset),
+  );
+  return (hover?.contents as { value: string } | undefined)?.value ?? "";
 };
 
 const VARIABLES = 'const radius = "0px"\n\n';
@@ -262,6 +281,68 @@ describe("a string counts until its closing delimiter, and whole-value help need
     ["a scene call's unclosed quoted argument", 'scene start\n  & print "hello ra|\nend\n'],
   ])("no variable names in %s", (_where, source) => {
     expect(labelsAt(`${VARIABLES}${source}`)).not.toContain("radius");
+  });
+
+  test.each([
+    ["a method call on a bare word", "ce|:upper()"],
+    ["a function call argument", "f(ce|)"],
+    ["an index expression", "t[ce|]"],
+    ["a parenthesized string index", '("a")[|]'],
+    ["a unary not expression", "not ce|"],
+    ["a unary minus expression", "-ce|"],
+    ["a type assertion", "ce| :: string"],
+    ["a method name on a parenthesized string", '("a"):up|'],
+    ["a method name on a variable", "radius:up|"],
+  ])("no text_align options in %s", (_where, value) => {
+    expect(labelsAt(style("text_align", value))).not.toContain("center");
+  });
+
+  test.each([
+    ["a function call argument", "f(he|)"],
+    ["a method call on an asset path", "image.he|:x()"],
+  ])("no image names in %s", (_where, value) => {
+    expect(labelsAt(style("image", value))).not.toContain("hero");
+  });
+
+  test.each([
+    ["text_align with postfix method", style("text_align", '"ce|":upper()'), "center"],
+    ["text_align with postfix index", style("text_align", '"ce|"[1]'), "center"],
+    ["morph easing with postfix method", morph('"li|":upper()'), "linear"],
+    ["color custom property with postfix method", color('"var(__|)":upper()'), "__accent"],
+  ])("no whole-value help in %s", (_where, source, label) => {
+    expect(labelsAt(source)).not.toContain(label);
+  });
+
+  test.each([
+    ["a parenthesized call before concat", '("a"):upper() .. |'],
+    ["a quoted string before concat", '"a" .. |'],
+    ["a variable before concat", "radius .. |"],
+  ])("variable names, not property keys, after %s with trailing space", (_where, value) => {
+    const labels = labelsAt(style("text_align", value));
+    expect(labels).toContain("radius");
+    expect(labels).not.toContain("displayed");
+  });
+
+  test("no variable names or number forms in method-name positions", () => {
+    expect(labelsAt(style("text_align", "radius:up|"))).not.toContain("radius");
+    expect(labelsAt(style("text_align", '("a"):up|'))).not.toContain("radius");
+    const spinLabels = labelsAt(`${VARIABLES}${spin("radius:le|")}`);
+    expect(spinLabels).not.toContain("radius");
+    expect(spinLabels).not.toContain("Infinity");
+  });
+
+  test("custom property hover skips braces, compound values and story text, and stays on whole quoted values", async () => {
+    expect(await hoverAt(color('"var(__ac|cent)"'))).toContain("__accent");
+    expect(await hoverAt(color('"{var(__ac|cent)}"'))).toBe("");
+    expect(await hoverAt(color('"var(__ac|cent)" .. "a"'))).toBe("");
+    expect(await hoverAt(color('"a" .. @`var(__ac|cent)`'))).toBe("");
+  });
+
+  test("style value hover skips story text, braces and compound values, and stays on whole values", async () => {
+    expect(await hoverAt(style("transition", '"lay|out"'))).toContain("`layout`");
+    expect(await hoverAt(style("transition", "@`lay|out`"))).toBe("");
+    expect(await hoverAt(style("transition", '"{lay|out}"'))).toBe("");
+    expect(await hoverAt(style("transition", '"lay|out" .. "a"'))).toBe("");
   });
 });
 

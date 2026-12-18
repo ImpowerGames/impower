@@ -77,8 +77,14 @@ export interface DefineValueReading {
   value: ConfigDefineValueAt;
 }
 
+const POSTFIX_AFTER = /^[ \t]*[:\[(]/;
+
 export const readDefineValue = (tree: Tree, offset: number, value: ConfigDefineValueAt, read: Read): DefineValueReading => {
-  if (value.quote && inWholeQuotedText(tree, offset, value.from, (to) => read(to, Math.max(to, value.to)))) {
+  if (
+    value.quote &&
+    inWholeQuotedText(tree, offset, value.from, (to) => read(to, Math.max(to, value.to))) &&
+    !POSTFIX_AFTER.test(read(value.to, value.to + 64))
+  ) {
     return { part: undefined, value };
   }
   const part = stringPartAt(tree, offset) ?? (value.compound ? "code" : undefined);
