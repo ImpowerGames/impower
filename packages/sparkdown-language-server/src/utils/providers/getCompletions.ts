@@ -30,7 +30,7 @@ import {
   relativeRunPath,
 } from "@impower/sparkdown/src/compiler/utils/runOperand";
 import { resolveImageAttributes } from "@impower/sparkdown/src/compiler/utils/filterImage";
-import { MORPH_CLAUSE_DOC, morphKey } from "@impower/sparkdown/src/compiler/morph/morphSchema";
+import { MORPH_CLAUSE_DOC, MORPH_LITERAL_KEYS, morphKey } from "@impower/sparkdown/src/compiler/morph/morphSchema";
 import { ASSET_TYPES } from "@impower/sparkdown/src/compiler/constants/assetTypes";
 import { PRESENCE_STATES } from "@impower/sparkdown/src/compiler/constants/selectorStates";
 import { resolveImageReference, typedImageTypes } from "@impower/sparkdown/src/compiler/utils/resolveImageReference";
@@ -2166,7 +2166,9 @@ const completionsAt = (
     if (morphCursor && !defineEntry) {
       return [];
     }
-    const morphStringValue = morphCursor?.value && configValuePart ? morphCursor.value : null;
+    const morphLiteral =
+      morphCursor?.value?.key && MORPH_LITERAL_KEYS.has(morphCursor.value.key) && !stringPartAt(tree, documentCursorOffset);
+    const morphStringValue = morphCursor?.value && configValuePart && !morphLiteral ? morphCursor.value : null;
     if (morphStringValue) {
       const variables = new Map<string, CompletionItem>();
       if (configValuePart === "code" && morphStringValue.key) {
@@ -2346,7 +2348,7 @@ const completionsAt = (
     const image = program.context["filteredimage"]?.[attributeDefine.name];
     const vocabulary = resolveImageAttributes(program.context, image, { visibility: false }).vocabulary;
     if (literalList && vocabulary && open && close && documentCursorOffset >= open.to && documentCursorOffset <= close.from &&
-        inWholeQuotedText(tree, documentCursorOffset, quotedAttribute.from, () => "")) {
+        inWholeQuotedText(tree, documentCursorOffset, quotedAttribute.from, quotedAttribute.to, read)) {
       const before: string[] = [];
       const after: string[] = [];
       for (const entry of entries) {
@@ -2375,7 +2377,7 @@ const completionsAt = (
     const open = getDescendent(["PunctuationStringDoubleQuoteOpen", "PunctuationStringSingleQuoteOpen"], quotedAttribute);
     const close = getDescendent(["PunctuationStringDoubleQuoteClose", "PunctuationStringSingleQuoteClose"], quotedAttribute);
     if (open && documentCursorOffset >= open.to && (!close || documentCursorOffset <= close.from) &&
-        inWholeQuotedText(tree, documentCursorOffset, quotedAttribute.from, (to) => read(to, Math.max(to, attributeProperty.to)))) {
+        inWholeQuotedText(tree, documentCursorOffset, quotedAttribute.from, attributeProperty.to, read)) {
       const typing = { inline: false, typed: read(open.to, documentCursorOffset), start: open.to };
       for (const item of getStylePictureNameCompletions(program, typing, (from, to) => document.range(from, to), documentCursorOffset)) {
         if (item.label !== "none") {
@@ -3310,7 +3312,12 @@ const completionsAt = (
     if (bodyCursor && valueTyping?.key) {
       const { key, quote, closed, typedFrom, restTo } = valueTyping;
       const typed = read(typedFrom, documentCursorOffset);
-      if (!valuePart && !quote && DEFINE_VALUE_ASSET_TYPES.has(DEFINE_VALUE_REFERENCE.exec(typed)?.[1] ?? "")) {
+      if (
+        valuePart !== "text" &&
+        !quote &&
+        DEFINE_VALUE_ASSET_TYPES.has(DEFINE_VALUE_REFERENCE.exec(typed)?.[1] ?? "") &&
+        read(documentCursorOffset, Math.max(documentCursorOffset, valueTyping.to)).trim() === ""
+      ) {
         addStructAccessPathCompletions(completions, program, typed, typed.length);
         return buildCompletions();
       }

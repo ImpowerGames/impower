@@ -8,7 +8,6 @@ import {
   AstExprConstantString,
   AstExprError,
   AstExprGlobal,
-  AstExprIndexName,
   AstExprLocal,
   AstExprSparkdownInterpString,
 } from "../../typecheck/Ast";
@@ -156,20 +155,14 @@ function valueAt(field: ConfigField, offset: number, read: Read): ConfigDefineVa
   return scalarAt(field.key, value, offset, read);
 }
 
-const isSimpleValue = (expr: AstExpr): boolean => {
-  if (
-    expr instanceof AstExprConstantString ||
-    expr instanceof AstExprSparkdownInterpString ||
-    expr instanceof AstExprConstantNumber ||
-    expr instanceof AstExprConstantBool ||
-    expr instanceof AstExprConstantNil ||
-    expr instanceof AstExprGlobal ||
-    expr instanceof AstExprLocal
-  ) {
-    return true;
-  }
-  return expr instanceof AstExprIndexName && expr.op === "." && isSimpleValue(expr.expr);
-};
+const isSimpleValue = (expr: AstExpr): boolean =>
+  expr instanceof AstExprConstantString ||
+  expr instanceof AstExprSparkdownInterpString ||
+  expr instanceof AstExprConstantNumber ||
+  expr instanceof AstExprConstantBool ||
+  expr instanceof AstExprConstantNil ||
+  expr instanceof AstExprGlobal ||
+  expr instanceof AstExprLocal;
 
 function scalarAt(
   key: string,
@@ -255,9 +248,16 @@ export function configDefineCursor(reading: ConfigDefineReading, offset: number,
     if (field.kind === "field" && (field.value.kind === "table" || (written && !written.reported && !(written.expr instanceof AstExprError)))) {
       return { from: field.keySpan.from, to: field.line.to };
     }
-    const after = read(field.line.to, Math.min(field.line.to + 64, container.close));
-    // value-level: the text after a field that has no value yet
-    return { from: field.keySpan.from, to: field.line.to + /^[ \t]*/.exec(after)![0].length };
+    let to = field.line.to;
+    while (to < container.close) {
+      const chunk = read(to, Math.min(to + 64, container.close));
+      if (!chunk) break;
+      // value-level: the text after a field that has no value yet
+      const spaces = /^[ \t]*/.exec(chunk)![0].length;
+      to += spaces;
+      if (spaces < chunk.length) break;
+    }
+    return { from: field.keySpan.from, to };
   };
   const found = container.fields.find((field) => holds(spanOf(field), offset)) ?? null;
   const onLine = found && continuesPastEmptyValue(found, offset, read) ? fieldOnLine(offset, container.close, read) : undefined;

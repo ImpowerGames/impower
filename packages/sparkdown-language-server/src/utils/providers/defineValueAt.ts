@@ -61,14 +61,28 @@ const holdsCode = (node: SyntaxNode): boolean => {
   return false;
 };
 
-export const inWholeQuotedText = (tree: Tree, offset: number, from: number, rest: (to: number) => string) => {
+const POSTFIX_AFTER = new Set([":", "[", "("]);
+
+const nextNonSpaceAfter = (from: number, read: Read): string => {
+  for (let at = from; ; at += 64) {
+    const chunk = read(at, at + 64);
+    if (!chunk) return "";
+    const match = /[^ \t]/.exec(chunk);
+    if (match) return match[0]!;
+  }
+};
+
+export const inWholeQuotedText = (tree: Tree, offset: number, from: number, to: number, read: Read) => {
   const at = stringPartNodeAt(tree, offset);
+  if (!at) return false;
+  const end = Math.max(at.node.to, to);
   return (
-    at?.part === "text" &&
+    at.part === "text" &&
     QUOTED_STRING_NODES.has(at.node.name) &&
     at.node.from === from &&
     !holdsCode(at.node) &&
-    /^[\s,;]*$/.test(rest(at.node.to))
+    /^[\s,;]*$/.test(read(at.node.to, end)) &&
+    !POSTFIX_AFTER.has(nextNonSpaceAfter(end, read))
   );
 };
 
@@ -77,14 +91,8 @@ export interface DefineValueReading {
   value: ConfigDefineValueAt;
 }
 
-const POSTFIX_AFTER = /^[ \t]*[:\[(]/;
-
 export const readDefineValue = (tree: Tree, offset: number, value: ConfigDefineValueAt, read: Read): DefineValueReading => {
-  if (
-    value.quote &&
-    inWholeQuotedText(tree, offset, value.from, (to) => read(to, Math.max(to, value.to))) &&
-    !POSTFIX_AFTER.test(read(value.to, value.to + 64))
-  ) {
+  if (value.quote && inWholeQuotedText(tree, offset, value.from, value.to, read)) {
     return { part: undefined, value };
   }
   const part = stringPartAt(tree, offset) ?? (value.compound ? "code" : undefined);

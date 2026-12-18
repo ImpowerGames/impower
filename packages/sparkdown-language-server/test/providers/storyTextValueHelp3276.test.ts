@@ -343,6 +343,21 @@ describe("a string counts until its closing delimiter, and whole-value help need
     expect(await hoverAt(style("transition", "@`lay|out`"))).toBe("");
     expect(await hoverAt(style("transition", '"{lay|out}"'))).toBe("");
     expect(await hoverAt(style("transition", '"lay|out" .. "a"'))).toBe("");
+    expect(await hoverAt(style("transition", "foo.lay|out"))).toBe("");
+  });
+
+  test("no whole-value help on a dotted table field access, while asset accessors still complete", () => {
+    expect(labelsAt(style("text_align", "foo.ce|"))).not.toContain("center");
+    expect(labelsAt(style("image", "image.he|"))).toContain("hero");
+  });
+
+  test("whitespace longer than 64 characters before a postfix token or at the end of an unfinished value", () => {
+    const spaces = " ".repeat(70);
+    expect(labelsAt(style("text_align", `"ce|"${spaces}:upper()`))).not.toContain("center");
+    const trailing = labelsAt(style("text_align", `"a" .. ${spaces}|`));
+    expect(trailing).toContain("radius");
+    expect(trailing).not.toContain("displayed");
+    expect(labelsAt(`${VARIABLES}define style.card {\n  text_align = "ce|"\n  (@hovered) {\n    opacity = "1"\n  }\n}\n`)).toContain("center");
   });
 });
 
