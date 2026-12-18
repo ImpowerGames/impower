@@ -53,7 +53,6 @@ import type { LoweredStatements } from "../../utils/loweringDiagnostics";
 import {
   evaluatedIn,
   topLevelNodeCount,
-  type PassWorkCounter,
 } from "../../utils/passWork";
 import { profile } from "../../utils/profile";
 import { propSpan } from "../../utils/propSpan";
@@ -306,14 +305,6 @@ export class ProgramValidationStage {
 
   set profilerId(value: string | undefined) {
     this._profilerId = value;
-  }
-
-  get runner(): ProjectValidationRunner {
-    return this._runner;
-  }
-
-  get passWork(): PassWorkCounter {
-    return this._runner.work;
   }
 
   get typechecker(): SparkdownTypechecker {

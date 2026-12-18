@@ -68,6 +68,22 @@ const BOOTSTRAP_PRELUDE: PreludeProvider = {
 
 let _cachedPrelude: CachedPrelude | null = null;
 
+interface PreludeCompilerLike {
+  configure(config: Record<string, unknown>): unknown;
+  compile(params: { textDocument: { uri: string } }): { program: SparkProgram };
+  readonly documents: {
+    parsedText(uri: string): ParsedText | undefined;
+  };
+}
+
+let _preludeCompilerFactory: (() => PreludeCompilerLike) | undefined;
+
+export function setPreludeCompilerFactory(
+  factory: () => PreludeCompilerLike,
+): void {
+  _preludeCompilerFactory = factory;
+}
+
 export function getCompiledPrelude(): CompiledPrelude {
   if (_cachedPrelude) {
     return {
@@ -77,71 +93,71 @@ export function getCompiledPrelude(): CompiledPrelude {
       parsed: heldParse(_cachedPrelude.parsed),
     };
   }
-  const passWork = new PassWorkCounter();
-  const workspace = new CompilerWorkspace(BOOTSTRAP_PRELUDE, passWork);
-  const story = new StoryAssembler(workspace.createStoryHost(), BOOTSTRAP_PRELUDE);
-  const context = new IncrementalContextBuilder();
-  workspace.configure(
-    {
-      useBuiltinsPrelude: false,
-      skipValidation: true,
-      definitions: { builtins: {} as any },
-      files: [
-        {
-          uri: BUILTINS_PRELUDE_URI,
-          type: "script",
-          name: "__builtins__",
-          ext: "sd",
-          text: BUILTINS_PRELUDE,
-          version: 0,
-          languageId: LANGUAGE_NAME,
-        } as any,
-      ],
-    },
-    { statementMemo: story.memoHost },
-  );
-  const program: SparkProgram = {
-    uri: BUILTINS_PRELUDE_URI,
-    scripts: { [BUILTINS_PRELUDE_URI]: 0 },
-    files: {},
-    filesEpoch: workspace.filesEpoch,
+  const preludeConfig = {
+    useBuiltinsPrelude: false,
+    skipValidation: true,
+    definitions: { builtins: {} as any },
+    files: [
+      {
+        uri: BUILTINS_PRELUDE_URI,
+        type: "script",
+        name: "__builtins__",
+        ext: "sd",
+        text: BUILTINS_PRELUDE,
+        version: 0,
+        languageId: LANGUAGE_NAME,
+      } as any,
+    ],
   };
-  const assembly = story.assemble(BUILTINS_PRELUDE_URI, program, {
-    commit: true,
-    passWork,
-    onContextReset: () => context.begin(),
-    onContextContribution: (contribution) => context.contribute(contribution),
-  });
-  const built = context.build(
-    {
+  if (_preludeCompilerFactory) {
+    const compiler = _preludeCompilerFactory();
+    compiler.configure(preludeConfig);
+    const { program } = compiler.compile({
+      textDocument: { uri: BUILTINS_PRELUDE_URI },
+    });
+    _cachedPrelude = {
+      context: program.context ?? {},
+      root: program.chunks,
+      sparkle: program.sparkle ?? {},
+      parsed: weakParse(compiler.documents.parsedText(BUILTINS_PRELUDE_URI)),
+    };
+  } else {
+    const passWork = new PassWorkCounter();
+    const workspace = new CompilerWorkspace(BOOTSTRAP_PRELUDE, passWork);
+    const story = new StoryAssembler(
+      workspace.createStoryHost(),
+      BOOTSTRAP_PRELUDE,
+    );
+    const context = new IncrementalContextBuilder();
+    workspace.configure(preludeConfig, { statementMemo: story.memoHost });
+    const program: SparkProgram = {
       uri: BUILTINS_PRELUDE_URI,
-      seed: workspace.builtinStructs,
-      cloneSeed: false,
-      files: workspace.projectFilesOf(BUILTINS_PRELUDE_URI),
-      definitions: assembly.state.structDefinitions,
-      bindings: program.defineBindings,
-      stripImageData: false,
-      scripts: Object.keys(program.scripts).filter((scriptUri) =>
-        workspace.documents.get(scriptUri),
-      ),
-      implicits: (scriptUri) =>
-        workspace.documents.annotations(scriptUri).implicits.iter(),
-      read: (scriptUri, from, to) =>
-        workspace.documents.get(scriptUri)!.read(from, to),
-    },
-    {
+      scripts: { [BUILTINS_PRELUDE_URI]: 0 },
+      files: {},
+      filesEpoch: workspace.filesEpoch,
+    };
+    const assembly = story.assemble(BUILTINS_PRELUDE_URI, program, {
       commit: true,
-      work: passWork.pass("buildContext", "keys"),
-      implicitWork: passWork.pass("populateImplicitDefs", "marks"),
-      implicitTableWork: passWork.pass("implicitTables", "keys"),
-    },
-  );
-  _cachedPrelude = {
-    context: built.context ?? {},
-    root: program.chunks,
-    sparkle: program.sparkle ?? {},
-    parsed: weakParse(workspace.documents.parsedText(BUILTINS_PRELUDE_URI)),
-  };
+      passWork,
+      onContextReset: () => context.begin(),
+      onContextContribution: (contribution) => context.contribute(contribution),
+    });
+    const built = context.build(
+      workspace.contextSources(assembly.state.structDefinitions, program),
+      {
+        commit: true,
+        work: passWork.pass("buildContext", "keys"),
+        implicitWork: passWork.pass("populateImplicitDefs", "marks"),
+        implicitTableWork: passWork.pass("implicitTables", "keys"),
+      },
+    );
+    _cachedPrelude = {
+      context: built.context ?? {},
+      root: program.chunks,
+      sparkle: program.sparkle ?? {},
+      parsed: weakParse(workspace.documents.parsedText(BUILTINS_PRELUDE_URI)),
+    };
+  }
   return {
     context: _cachedPrelude.context,
     root: _cachedPrelude.root,

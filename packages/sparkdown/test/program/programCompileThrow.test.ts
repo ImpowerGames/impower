@@ -188,7 +188,6 @@ describe("a compile whose statement throws", () => {
         variableLiterals: new Map(),
         styleVariables: new Map(),
         censusEntries: [],
-        onDiagnostic: () => {},
         memoBlocks: new Set(),
       },
       memoRetry: new StatementMemoRetry([], "a test"),

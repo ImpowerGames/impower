@@ -17,7 +17,7 @@ import { invertContentChanges } from "../utils/invertContentChanges";
 import { profile } from "../utils/profile";
 import type { InspectSynthParams, InspectSynthResponse } from "../utils/synthInspection";
 import { ProgramValidationStage } from "../validators/opaque/ProgramValidationStage";
-import { declaredGlobalNames, lintBuiltinNames, PRELUDE_PROVIDER } from "./builtinsPrelude";
+import { declaredGlobalNames, lintBuiltinNames, PRELUDE_PROVIDER, setPreludeCompilerFactory } from "./builtinsPrelude";
 import type { AddCompilerFileParams } from "./messages/AddCompilerFileMessage";
 import { CompiledProgramMessage, type CompiledProgramParams } from "./messages/CompiledProgramMessage";
 import type { CompileProgramParams } from "./messages/CompileProgramMessage";
@@ -367,3 +367,5 @@ export class SparkdownCompiler {
     };
   }
 }
+
+setPreludeCompilerFactory(() => new SparkdownCompiler());

@@ -266,10 +266,6 @@ export class CompilerWorkspace {
     return this._filesEpoch;
   }
 
-  get builtinStructs(): { [type: string]: { [name: string]: any } } {
-    return this._builtinStructs;
-  }
-
   get validationConfig(): ValidationAnnotatorConfig {
     return this._validationConfig;
   }
@@ -279,10 +275,6 @@ export class CompilerWorkspace {
       throw new Error("Compiler has not been configured!");
     }
     return this._documents;
-  }
-
-  get hasDocuments(): boolean {
-    return this._documents !== undefined;
   }
 
   get synthHost(): SynthHost {

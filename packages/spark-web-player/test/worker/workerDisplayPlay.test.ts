@@ -70,10 +70,10 @@ describe("the program PLAY runs", () => {
           text: "The first line, edited.",
         },
       ]);
-      const compiler = h.workerState.compilerState.compiler as any;
-      const parseIncrementally = compiler.parseIncrementally;
-      compiler.parseIncrementally = () => {
-        compiler.parseIncrementally = parseIncrementally;
+      const story = (h.workerState.compilerState.compiler as any)._story;
+      const parseIncrementally = story.parseIncrementally;
+      story.parseIncrementally = () => {
+        story.parseIncrementally = parseIncrementally;
         throw new Error("A compile that fails partway");
       };
       const realError = console.error;

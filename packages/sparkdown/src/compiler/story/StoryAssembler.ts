@@ -253,14 +253,6 @@ export interface StoryAssembleResult {
   readonly variableLiterals: VariableLiterals;
   readonly styleVariables: ReadonlyMap<string, VariableFields>;
   readonly censusEntries: string[];
-  readonly onDiagnostic: (
-    message: string,
-    type: ErrorType,
-    source: SourceMetadata | null,
-    tags?: number[],
-    data?: unknown,
-    code?: string,
-  ) => void;
 }
 
 type FlowRun = { flow: FlowBase; contentChunks: object[] };
@@ -820,7 +812,6 @@ export class StoryAssembler {
             variableLiterals: ctx.variableLiterals,
             styleVariables: ctx.styleVariables,
             censusEntries: ctx.censusEntries,
-            onDiagnostic,
             memoBlocks: ctx.memoBlocks,
           },
           memoRetry,
@@ -850,7 +841,6 @@ export class StoryAssembler {
         variableLiterals: ctx.variableLiterals,
         styleVariables: ctx.styleVariables,
         censusEntries: ctx.censusEntries,
-        onDiagnostic,
         memoBlocks: ctx.memoBlocks,
       },
     };
