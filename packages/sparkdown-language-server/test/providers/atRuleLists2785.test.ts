@@ -75,7 +75,7 @@ describe("a comma list whose selectors hold different at-rule states is reported
     "@hovered @theme(dark)",
     "@media (min-width: 1px)",
     "@hovered, @focused",
-    "@hovered @container_size(sm), @focused @container_size(640px)",
+    "@hovered @container_size(sm), @focused @container_size(960px)",
     "@hovered @screen_size(sm) @screen_size(sm), @focused @screen_size(sm)",
   ])("does not warn on %s", (selector) => {
     expect(warnings(selector, "at-rule-list")).toEqual([]);

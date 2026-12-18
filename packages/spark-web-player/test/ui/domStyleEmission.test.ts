@@ -96,7 +96,7 @@ layout main {
     expect(block).toContain("&::before");
 
     expect(block).toContain("--spinner-color: var(--theme-color-white);");
-    expect(block).toContain("margin-right: 0.5rem;");
+    expect(block).toContain("margin-right: 12px;");
 
     expect(out).toContain('content: "";');
     expect(out).toContain("animation-name: spin;");
@@ -249,10 +249,10 @@ layout main {
     expect(ruleFor(".list")).toContain("list-style: none;");
     expect(ruleFor(".list")).toContain("padding-left: 0px;");
     expect(ruleFor(".orderedlist")).toContain("list-style: decimal;");
-    expect(ruleFor(".orderedlist")).toContain("padding-left: 40px;");
+    expect(ruleFor(".orderedlist")).toContain("padding-left: 60px;");
 
     expect(ruleFor(".bulleted")).toContain("list-style-type: disc;");
-    expect(ruleFor(".bulleted")).toContain("padding-left: 40px;");
+    expect(ruleFor(".bulleted")).toContain("padding-left: 60px;");
     expect(out.indexOf(".bulleted {")).toBeGreaterThan(out.indexOf(".list {"));
 
     const h = createDOMHarness(src, 0, { autoOpenAll: true });
@@ -336,7 +336,7 @@ layout main {
     expect(block).toContain("&::before");
     expect(block).toContain('content: "";');
     expect(block).toContain("&:checked");
-    expect(block).toContain("transform: translateX(1rem);");
+    expect(block).toContain("transform: translateX(24px);");
   });
 
   test("a colour prop takes a CSS function instead of mangling it into a token", async () => {

@@ -38,7 +38,7 @@ describe("restyling a builtin style keeps the author's rule order", () => {
     expect(keys.indexOf("@screen_size(sm)")).toBeGreaterThan(keys.indexOf("top"));
     expect(keys.indexOf("@screen_size(sm)")).toBeGreaterThan(keys.indexOf("margin_left"));
     expect(style["@screen_size(sm)"]).toMatchObject({
-      font_size: "1.5rem",
+      font_size: "36px",
       top: "19%",
       margin_left: "5%",
     });

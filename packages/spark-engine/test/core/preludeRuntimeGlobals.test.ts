@@ -30,7 +30,7 @@ describe("P5 prerequisite: the prelude's story carries builtin __def globals", (
       $type: "config",
       $name: "ui",
     });
-    expect(ui?.breakpoints).toMatchObject({ sm: 640, md: 768, lg: 1024 });
+    expect(ui?.breakpoints).toMatchObject({ sm: 960, md: 1152, lg: 1536 });
 
     const interpreter = ctx["config"]?.["interpreter"] as any;
     expect(interpreter?.directives).toMatchObject({ title: "^", heading: "$" });
@@ -130,7 +130,7 @@ describe("P5 P1: seedBuiltinsIntoStory source-injects the prelude", () => {
     const ctx = buildDefinesContext(programDefinesOf(on.program));
     expect(ctx["color"]?.["red"]).toMatchObject({ value: "rgb(220,38,38)" });
     expect((ctx["config"]?.["ui"] as any)?.breakpoints).toMatchObject({
-      sm: 640,
+      sm: 960,
     });
   });
 });

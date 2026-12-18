@@ -63,13 +63,28 @@ async function start(source: string, css: string, frameStyle: string, fontLoadMs
   return finish();
 }
 
+function uiScale(): number {
+  const overlay = document.getElementById("game-ui");
+  const host = document.getElementById("game");
+  if (!overlay || overlay.offsetHeight <= 0) {
+    return 1;
+  }
+  const overlayScale = overlay.getBoundingClientRect().height / overlay.offsetHeight;
+  const hostScale =
+    host && host.offsetHeight > 0
+      ? host.getBoundingClientRect().height / host.offsetHeight
+      : 1;
+  return hostScale > 0 && overlayScale > 0 ? overlayScale / hostScale : 1;
+}
+
 function sample(): Sample {
+  const scale = uiScale();
   const box = document.querySelector<HTMLElement>("#game-ui .frame");
   return {
     at: performance.now(),
     shown: shown(),
-    frame: box?.getBoundingClientRect().height ?? NaN,
-    width: box?.getBoundingClientRect().width ?? NaN,
+    frame: box ? box.getBoundingClientRect().height / scale : NaN,
+    width: box ? box.getBoundingClientRect().width / scale : NaN,
     layouts: Array.from(box?.children ?? []).map((child) => {
       const el = child as HTMLElement;
       const style = getComputedStyle(el);
@@ -78,7 +93,7 @@ function sample(): Sample {
         name: el.className,
         presence: el.getAttribute("data-presence"),
         inFlow: style.display !== "none" && style.position !== "absolute" && style.position !== "fixed",
-        height: el.getBoundingClientRect().height,
+        height: el.getBoundingClientRect().height / scale,
         letters: letters.length,
         typed: letters.filter((letter) => {
           for (let node: HTMLElement | null = letter; node && node !== box; node = node.parentElement) {
