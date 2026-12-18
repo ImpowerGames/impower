@@ -4859,7 +4859,7 @@ export default class UIManager extends Manager {
         lineWrapperEl = createEl(
           contentEl,
           "div",
-          "text_line",
+          "textline",
           alignStyle,
           undefined,
         );
@@ -4867,7 +4867,7 @@ export default class UIManager extends Manager {
         lineWrapperEl = createEl(
           contentEl,
           "div",
-          "text_line",
+          "textline",
           undefined,
           undefined,
         );
@@ -4884,7 +4884,7 @@ export default class UIManager extends Manager {
         wordWrapperEl = createEl(
           lineWrapperEl || contentEl,
           "span",
-          "text_space",
+          "textspace",
           alignStyle,
           undefined,
         );
@@ -4896,7 +4896,7 @@ export default class UIManager extends Manager {
         wordWrapperEl = createEl(
           lineWrapperEl || contentEl,
           "span",
-          "text_word",
+          "textword",
           alignStyle,
           undefined,
         );
@@ -4908,7 +4908,7 @@ export default class UIManager extends Manager {
       const newSpanEl = createEl(
         textParentEl,
         "span",
-        "text_letter",
+        "textletter",
         style,
         text === "\n" ? "" : text,
       );
@@ -5312,7 +5312,7 @@ export default class UIManager extends Manager {
       ...this.getContentElements(targetEl, "stroke"),
     ]) {
       for (const letter of Array.from(
-        contentEl.querySelectorAll(".text_letter"),
+        contentEl.querySelectorAll(".textletter"),
       )) {
         (letter as any).__sdReveal?.finish();
       }

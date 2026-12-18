@@ -82,7 +82,7 @@ const text = (h: DOMHarness) =>
   h.overlay.querySelector<HTMLElement>(".main .dialogue .text")?.textContent ?? "";
 
 const letters = (h: DOMHarness) => [
-  ...h.overlay.querySelectorAll<HTMLElement>(".main .dialogue .text .text_letter"),
+  ...h.overlay.querySelectorAll<HTMLElement>(".main .dialogue .text .textletter"),
 ];
 
 const visible = (h: DOMHarness) =>
@@ -262,7 +262,7 @@ describe("a remounted line replays on the story clock, whatever path writes it (
   }
 
   const shown = (h: DOMHarness, selector: string) =>
-    [...h.overlay.querySelectorAll<HTMLElement>(`${selector} .text_letter`)].filter((el) => {
+    [...h.overlay.querySelectorAll<HTMLElement>(`${selector} .textletter`)].filter((el) => {
       const reveal = (el as any).__sdReveal;
       return reveal
         ? reveal.currentTime != null &&
@@ -285,14 +285,14 @@ describe("a remounted line replays on the story clock, whatever path writes it (
 
   test("the textstream page reopened while its line types, after a pause", async () => {
     const h = await opened(
-      sourceWith("layout textstream {\n  textstream.paper.ink {\n    textstream_column\n  }\n}", "textstream"),
+      sourceWith("layout textstream {\n  textstream.paper.ink {\n    textstreamcolumn\n  }\n}", "textstream"),
     );
     await at(100);
     await beat(h);
     await pause(h, 200, 600);
     await at(650);
-    const column = h.overlay.querySelector(".textstream_column");
-    const live = shown(h, ".textstream_column");
+    const column = h.overlay.querySelector(".textstreamcolumn");
+    const live = shown(h, ".textstreamcolumn");
     expect(live).toBeGreaterThan(0);
     expect(live).toBeLessThan(LINES[0]!.length);
     const ui = h.game.module.ui;
@@ -300,9 +300,9 @@ describe("a remounted line replays on the story clock, whatever path writes it (
     await flushMicrotasks(40);
     await ui.applyLayoutInstructions([{ control: "open", name: "textstream" }], true);
     await flushMicrotasks(40);
-    expect(h.overlay.querySelector(".textstream_column")).not.toBe(column);
-    expect(h.overlay.querySelector(".textstream_column")?.textContent).toContain(LINES[0]);
-    expect(shown(h, ".textstream_column")).toBe(live);
+    expect(h.overlay.querySelector(".textstreamcolumn")).not.toBe(column);
+    expect(h.overlay.querySelector(".textstreamcolumn")?.textContent).toContain(LINES[0]);
+    expect(shown(h, ".textstreamcolumn")).toBe(live);
   });
 
   test.each([
@@ -416,8 +416,8 @@ describe("a line first presented during a pause keeps its time on every path (#2
     {
       kind: "the textstream page",
       name: "textstream",
-      selector: ".textstream_column",
-      layout: `layout textstream {\n  textstream.paper.ink {\n    textstream_column\n  }\n}`,
+      selector: ".textstreamcolumn",
+      layout: `layout textstream {\n  textstream.paper.ink {\n    textstreamcolumn\n  }\n}`,
     },
     {
       kind: "a stream entry",
@@ -458,7 +458,7 @@ end
   const shownIn = (h: DOMHarness, selector: string) =>
     [...h.overlay.querySelectorAll<HTMLElement>(selector)].map(
       (root) =>
-        [...root.querySelectorAll<HTMLElement>(".text_letter")].filter((el) => {
+        [...root.querySelectorAll<HTMLElement>(".textletter")].filter((el) => {
           const reveal = (el as any).__sdReveal;
           return reveal
             ? reveal.currentTime != null &&
@@ -517,7 +517,7 @@ end
   test("the textstream page, whose line the line wait released after a pause during its arrival, shows the letters of one never replayed after it reopens", async () => {
     const fixture = {
       ...fixtures[1]!,
-      style: "define style.textstream_dialogue {\n  opacity = 1\n  (@initial) { opacity = 0 }\n  (@show) { transition_duration = \"280ms\" }\n}",
+      style: "define style.textstreamdialogue {\n  opacity = 1\n  (@initial) { opacity = 0 }\n  (@show) { transition_duration = \"280ms\" }\n}",
     };
     const h = harness(sourceOf(fixture));
     await h.ready;

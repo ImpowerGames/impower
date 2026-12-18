@@ -4550,7 +4550,7 @@ export class Game<T extends M = {}> {
       ...(error ? { error } : {}),
     };
     this._announcedStop = true;
-    this.module.ui.style.update("continue_indicator", { display: "none" });
+    this.module.ui.style.update("continuemark", { display: "none" });
     closeMenuAtEnd(this, this.module.ui.still);
     this.module.ui.streams.end();
     this.showEndingOnPage(kind);
@@ -5664,7 +5664,7 @@ export class Game<T extends M = {}> {
     if (superseded()) {
       return false;
     }
-    this.module.ui.style.update("continue_indicator", { display: "none" });
+    this.module.ui.style.update("continuemark", { display: "none" });
     this.module.ui.reveal();
     this.module.ui.sweepReconcile();
     this.notifyExecuted();
@@ -5703,7 +5703,7 @@ export class Game<T extends M = {}> {
     if (!ending) {
       return;
     }
-    this.module.ui.style.update("continue_indicator", { display: "none" });
+    this.module.ui.style.update("continuemark", { display: "none" });
     closeMenuAtEnd(this, true);
     this.module.ui.streams.end();
     if (ending.kind === "fin") {

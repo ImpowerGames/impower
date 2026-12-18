@@ -27,11 +27,11 @@ const compile = (text: string, seed: boolean) => {
 };
 
 const LAYOUT = `layout loading {
-  loading_backdrop
-  loading_content {
+  loadingbackdrop
+  loadingcontent {
     text "Loading {game.loading.name}... {game.loading.percent}% ahead {config.assets.predict_distance}"
-    loading_bar {
-      loading_fill #transform="scaleX({game.loading.progress})"
+    loadingbar {
+      loadingfill #transform="scaleX({game.loading.progress})"
     }
   }
 }
@@ -43,7 +43,7 @@ end
 `;
 
 const BARE_INSTANCE = `layout loading {
-  loading_content {
+  loadingcontent {
     text "Ahead {assets.predict_distance}"
   }
 }

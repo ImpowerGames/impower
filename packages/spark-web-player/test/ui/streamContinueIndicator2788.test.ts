@@ -14,10 +14,10 @@ const STORY = `define character.RAFFLES {
 layout phone {
   thread {
     stream {
-      template.dialogue.bubble { text; continue_indicator }
+      template.dialogue.bubble { text; continuemark }
     }
   }
-  continue_indicator
+  continuemark
 }
 
 scene start
@@ -67,13 +67,13 @@ const indicator = (el: HTMLElement) =>
 const entryIndicators = (h: DOMHarness) =>
   [
     ...h.overlay.querySelectorAll<HTMLElement>(
-      ".phone .stream > * > .continue_indicator",
+      ".phone .stream > * > .continuemark",
     ),
   ].map(indicator);
 
 const outsideIndicator = (h: DOMHarness) =>
   indicator(
-    h.overlay.querySelector<HTMLElement>(".phone > .continue_indicator")!,
+    h.overlay.querySelector<HTMLElement>(".phone > .continuemark")!,
   );
 
 describe("the continue indicator in a stream entry (#2788)", () => {
@@ -141,7 +141,7 @@ describe("the continue indicator in a stream entry (#2788)", () => {
     const displays = (harness: DOMHarness) =>
       [
         ...harness.overlay.querySelectorAll<HTMLElement>(
-          ".phone .continue_indicator",
+          ".phone .continuemark",
         ),
       ].map((el) => el.style.display);
     expect(displays(h)).toEqual(["none", "none", "none"]);

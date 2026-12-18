@@ -491,6 +491,7 @@ export function carriedRun(prev, { file, record, defaults }) {
   return {
     ...(prev.checkIn && { checkIn: { ...prev.checkIn, interval: spec.interval, cron: spec.cron, prompt: spec.prompt, command: spec.command, job: null, state: "recreate on this coordinator's runner", since: null, expires: null, instance: null, tracked: null } }),
     ...(prev.title && { title: prev.title }),
+    ...(prev.lostHosts?.length && { lostHosts: structuredClone(prev.lostHosts) }),
   };
 }
 

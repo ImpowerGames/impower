@@ -341,12 +341,12 @@ layout main {
     expect(
       propWarnings(`${CHARACTERS}
 layout exchange {
-  character_name #variant=left { text }
-  character_name #speaker=mia { text }
+  speakername #variant=left { text }
+  speakername #speaker=mia { text }
   stream {
     template.bubble #variant=left #speaker=mia {
       dialogue #variant=right { text }
-      character_name #speaker=mia { text }
+      speakername #speaker=mia { text }
     }
   }
 }

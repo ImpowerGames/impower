@@ -6,11 +6,11 @@ const SCREEN = `layout main {
     text
   }
   dialogue #clear {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
-      character_parenthetical #clear {
+      speakerparen #clear {
         text
       }
     }

@@ -16,8 +16,8 @@ define character.VILLAIN {
 
 layout main {
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -47,7 +47,7 @@ const table = (fields: Record<string, string | boolean>): ValueMap => {
 };
 
 const cue = (beat: any): string =>
-  ((beat?.text?.character_name ?? []) as any[])
+  ((beat?.text?.speakername ?? []) as any[])
     .map((event: any) => event.text ?? "")
     .join("");
 

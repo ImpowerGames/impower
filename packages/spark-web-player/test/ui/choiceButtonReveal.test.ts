@@ -135,7 +135,7 @@ const shownAt = (el: HTMLElement, t: number) =>
   Number(styleAt(el, "opacity", t) || 1) > 0;
 
 const labelAt = (el: HTMLElement, t: number) =>
-  Array.from(el.querySelectorAll<HTMLElement>(".text_letter"))
+  Array.from(el.querySelectorAll<HTMLElement>(".textletter"))
     .filter((letter) => Number(styleAt(letter, "opacity", t)) > 0)
     .map((letter) => letter.textContent)
     .join("");
@@ -166,7 +166,7 @@ const play = async (h: DOMHarness, beat: Instructions) => {
 const beatStart = () => {
   const starts = new Set(
     played
-      .filter((a) => a.effect.target.classList.contains("text_letter"))
+      .filter((a) => a.effect.target.classList.contains("textletter"))
       .map((a) => a.startTime),
   );
   expect(starts.size).toBe(1);

@@ -650,14 +650,14 @@ spark-web-player #game .stroke {
     display: inline;
   }
 }
-spark-web-player #game .text_line {
+spark-web-player #game .textline {
   display: block;
   text-wrap: wrap;
 }
-spark-web-player #game .text_word {
+spark-web-player #game .textword {
   display: inline-block;
 }
-spark-web-player #game .text_space {
+spark-web-player #game .textspace {
   display: inline;
 }
 spark-web-player #game .image {
@@ -749,12 +749,12 @@ spark-web-player #game .loading {
   align-items: center;
   justify-content: center;
 }
-spark-web-player #game .loading_backdrop {
+spark-web-player #game .loadingbackdrop {
   position: absolute;
   inset: 0px;
   background-color: var(--theme-color-black);
 }
-spark-web-player #game .loading_content {
+spark-web-player #game .loadingcontent {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -763,14 +763,14 @@ spark-web-player #game .loading_content {
   width: min(60%, 320px);
   color: var(--theme-color-white);
 }
-spark-web-player #game .loading_bar {
+spark-web-player #game .loadingbar {
   position: relative;
   width: 100%;
   height: 4px;
   overflow: hidden;
   background-color: rgb(255 255 255 / 20%);
 }
-spark-web-player #game .loading_fill {
+spark-web-player #game .loadingfill {
   width: 100%;
   height: 100%;
   background-color: var(--theme-color-cyan60);
@@ -785,7 +785,7 @@ spark-web-player #game .cutscene {
   background-color: var(--theme-color-black);
   pointer-events: auto;
 }
-spark-web-player #game .cutscene_video {
+spark-web-player #game .cutscenevideo {
   position: absolute;
   inset: 0px;
   width: 100%;
@@ -803,31 +803,31 @@ spark-web-player #game .stage {
   display: flex;
   flex-direction: column;
 }
-spark-web-player #game .screen_textbox {
+spark-web-player #game .screentextbox {
   z-index: -1;
 }
-spark-web-player #game .layout_dialogue {
+spark-web-player #game .layoutdialogue {
   position: static;
 }
-spark-web-player #game .layout_action {
+spark-web-player #game .layoutaction {
   position: static;
 }
-spark-web-player #game .layout_title {
+spark-web-player #game .layouttitle {
   position: static;
 }
-spark-web-player #game .layout_heading {
+spark-web-player #game .layoutheading {
   position: static;
 }
-spark-web-player #game .layout_transitional {
+spark-web-player #game .layouttransitional {
   position: static;
 }
-spark-web-player #game .layout_choices {
+spark-web-player #game .layoutchoices {
   z-index: -1;
 }
-spark-web-player #game .layout_textbox {
+spark-web-player #game .layouttextbox {
   z-index: -1;
 }
-spark-web-player #game .layout_textstream {
+spark-web-player #game .layouttextstream {
   z-index: -1;
 }
 spark-web-player #game .backdrop {
@@ -2117,12 +2117,12 @@ spark-web-player #game .textbox {
   color: var(--theme-color-white);
   flex: 1;
 }
-spark-web-player #game .textbox_background {
+spark-web-player #game .textboxbackground {
   position: absolute;
   inset: 0px;
   background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.5) 25%, rgba(0, 0, 0, 1) 100%);
 }
-spark-web-player #game .textbox_content {
+spark-web-player #game .textboxcontent {
   position: relative;
   flex: 1;
   display: flex;
@@ -2137,7 +2137,7 @@ spark-web-player #game .textbox_content {
     padding: 16px;
   }
 }
-spark-web-player #game .character_info {
+spark-web-player #game .speakerinfo {
   display: flex;
   flex-direction: row;
   justify-content: center;
@@ -2149,14 +2149,14 @@ spark-web-player #game .character_info {
     font-size: 1.5rem;
   }
 }
-spark-web-player #game .character_name {
-  &:where([data-display-target~=character_name]) {
+spark-web-player #game .speakername {
+  &:where([data-display-target~=speakername]) {
     padding-bottom: 8px;
     font-weight: 600;
   }
 }
-spark-web-player #game .character_parenthetical {
-  &:where([data-display-target~=character_parenthetical]) {
+spark-web-player #game .speakerparen {
+  &:where([data-display-target~=speakerparen]) {
     padding-bottom: 8px;
     font-weight: 400;
     font-size: 1rem;
@@ -2230,19 +2230,19 @@ spark-web-player #game .action {
     text-align: center;
   }
 }
-spark-web-player #game .exchange_names {
+spark-web-player #game .exchangenames {
   display: flex;
   flex-direction: row;
   width: 100%;
   max-width: 640px;
   margin: 0px auto;
 }
-spark-web-player #game .exchange_name {
+spark-web-player #game .exchangename {
   &[data-variant=right] {
     margin-left: auto;
   }
 }
-spark-web-player #game .exchange_lines {
+spark-web-player #game .exchangelines {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2251,7 +2251,7 @@ spark-web-player #game .exchange_lines {
   margin: 0px auto;
   padding-bottom: 24px;
 }
-spark-web-player #game .exchange_line {
+spark-web-player #game .exchangeline {
   max-width: 60%;
   opacity: 0.5;
   >.dialogue {
@@ -2270,7 +2270,7 @@ spark-web-player #game .exchange_line {
     text-align: right;
   }
 }
-spark-web-player #game .chat_window {
+spark-web-player #game .chatwindow {
   position: absolute;
   inset: 0px;
   display: flex;
@@ -2283,7 +2283,7 @@ spark-web-player #game .chat_window {
   font-size: 1rem;
   line-height: 1.4;
 }
-spark-web-player #game .chat_thread {
+spark-web-player #game .chatthread {
   flex: 1;
   min-height: 0px;
   display: flex;
@@ -2293,7 +2293,7 @@ spark-web-player #game .chat_thread {
   overflow-y: auto;
   pointer-events: auto;
 }
-spark-web-player #game .chat_message {
+spark-web-player #game .chatmessage {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -2311,55 +2311,55 @@ spark-web-player #game .chat_message {
     transition-duration: 0.22s;
   }
   &[data-typing] {
-    >.chat_row>.chat_body>.chat_bubble>.chat_typing {
+    >.chatrow>.chatbody>.chatbubble>.chattyping {
       display: flex;
     }
-    >.chat_row>.chat_body>.chat_bubble>.chat_text {
+    >.chatrow>.chatbody>.chatbubble>.chattext {
       visibility: hidden;
     }
   }
   &[data-speaker-repeated] {
-    >.chat_row>.chat_body>.chat_name {
+    >.chatrow>.chatbody>.chatname {
       display: none;
     }
   }
   &[data-variant=send] {
     align-items: flex-end;
     align-self: flex-end;
-    >.chat_row>.chat_avatar {
+    >.chatrow>.chatavatar {
       display: none;
     }
-    >.chat_row>.chat_body {
+    >.chatrow>.chatbody {
       align-items: flex-end;
     }
-    >.chat_row>.chat_body>.chat_name {
+    >.chatrow>.chatbody>.chatname {
       display: none;
     }
-    >.chat_row>.chat_body>.chat_bubble {
+    >.chatrow>.chatbody>.chatbubble {
       background-color: var(--theme-color-sky40);
       color: var(--theme-color-white);
     }
   }
 }
-spark-web-player #game .chat_body {
+spark-web-player #game .chatbody {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   min-width: 0px;
 }
-spark-web-player #game .chat_name {
+spark-web-player #game .chatname {
   margin-bottom: 2px;
   font-size: 0.75rem;
   font-weight: 600;
   opacity: 0.7;
 }
-spark-web-player #game .chat_row {
+spark-web-player #game .chatrow {
   display: flex;
   flex-direction: row;
   align-items: flex-end;
   gap: 8px;
 }
-spark-web-player #game .chat_avatar {
+spark-web-player #game .chatavatar {
   position: relative;
   flex-shrink: 0;
   width: 36px;
@@ -2370,7 +2370,7 @@ spark-web-player #game .chat_avatar {
     background-size: cover;
   }
 }
-spark-web-player #game .chat_bubble {
+spark-web-player #game .chatbubble {
   position: relative;
   padding: 8px 12px;
   border-radius: 16px;
@@ -2378,7 +2378,7 @@ spark-web-player #game .chat_bubble {
   color: var(--theme-color-slate95);
   overflow-wrap: anywhere;
 }
-spark-web-player #game .chat_typing {
+spark-web-player #game .chattyping {
   display: none;
   position: absolute;
   inset: 0px;
@@ -2387,7 +2387,7 @@ spark-web-player #game .chat_typing {
   gap: 4px;
   padding: inherit;
 }
-spark-web-player #game .chat_dot {
+spark-web-player #game .chatdot {
   width: 0px;
   height: 0px;
   border: 3px solid;
@@ -2401,7 +2401,7 @@ spark-web-player #game .chat_dot {
     animation-delay: 0.3s;
   }
 }
-spark-web-player #game .chat_note {
+spark-web-player #game .chatnote {
   align-self: center;
   max-width: 80%;
   padding: 4px 0px;
@@ -2419,7 +2419,7 @@ spark-web-player #game .chat_note {
     transition-duration: 0.22s;
   }
 }
-spark-web-player #game .chat_replies {
+spark-web-player #game .chatreplies {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
@@ -2431,7 +2431,7 @@ spark-web-player #game .chat_replies {
   border-top: 1px solid slate30;
   pointer-events: auto;
 }
-spark-web-player #game .chat_reply {
+spark-web-player #game .chatreply {
   width: auto;
   max-width: 100%;
   padding: 8px 14px;
@@ -2446,7 +2446,7 @@ spark-web-player #game .chat_reply {
     color: var(--theme-color-white);
   }
 }
-spark-web-player #game .continue_indicator {
+spark-web-player #game .continuemark {
   opacity: 0;
   line-height: 1;
   width: 16px;
@@ -2462,7 +2462,7 @@ spark-web-player #game .continue_indicator {
 spark-web-player #game .ending {
   z-index: 900;
 }
-spark-web-player #game .end_mark {
+spark-web-player #game .endmark {
   line-height: 1;
   width: 16px;
   height: 16px;
@@ -2480,7 +2480,7 @@ spark-web-player #game .textstream {
   pointer-events: auto;
   container-type: inline-size;
 }
-spark-web-player #game .textstream_column {
+spark-web-player #game .textstreamcolumn {
   max-width: 36em;
   margin: 0px auto;
   padding: clamp(20px, 6cqi, 40px) clamp(16px, 6cqi, 40px) 56px;
@@ -2490,38 +2490,38 @@ spark-web-player #game .textstream_column {
   font-weight: 400;
   cursor: default;
 }
-spark-web-player #game .textstream_action {
+spark-web-player #game .textstreamaction {
   margin: 1.5em 0px;
   font-style: italic;
 }
-spark-web-player #game .textstream_dialogue {
+spark-web-player #game .textstreamdialogue {
   margin: 0px 4em;
 }
-spark-web-player #game .textstream_name {
+spark-web-player #game .textstreamname {
   display: block;
   margin-top: 1.5em;
   font-variant-caps: all-small-caps;
   letter-spacing: 0.05em;
   font-weight: 700;
 }
-spark-web-player #game .textstream_heading {
+spark-web-player #game .textstreamheading {
   margin: 0px;
   text-align: center;
   font-variant-caps: all-small-caps;
   letter-spacing: 0.1em;
 }
-spark-web-player #game .textstream_rule {
+spark-web-player #game .textstreamrule {
   margin: 1.5em 0px;
   border: 0;
   border-top: 1px solid;
   opacity: 0.3;
 }
-spark-web-player #game .textstream_options {
+spark-web-player #game .textstreamoptions {
   display: grid;
   gap: 6px;
   margin: 1em 0px 1.2em;
 }
-spark-web-player #game .textstream_option {
+spark-web-player #game .textstreamoption {
   min-height: 44px;
   padding: 8px 14px;
   text-align: left;
@@ -2540,7 +2540,7 @@ spark-web-player #game .textstream_option {
     outline-offset: 2px;
   }
 }
-spark-web-player #game .textstream_chosen {
+spark-web-player #game .textstreamchosen {
   display: flex;
   flex-direction: row;
   align-items: baseline;
@@ -2552,7 +2552,7 @@ spark-web-player #game .textstream_chosen {
     font-style: normal;
   }
 }
-spark-web-player #game .textstream_end {
+spark-web-player #game .textstreamend {
   margin: 1em 0px;
   text-align: center;
   font-size: 0.8em;
@@ -2569,7 +2569,7 @@ spark-web-player #game .textstream_end {
             {
               "children": [
                 {
-                  "class": "loading_backdrop",
+                  "class": "loadingbackdrop",
                   "tag": "div",
                 },
                 {
@@ -2577,16 +2577,16 @@ spark-web-player #game .textstream_end {
                     {
                       "children": [
                         {
-                          "class": "loading_fill",
+                          "class": "loadingfill",
                           "style": "transform: scaleX(0);",
                           "tag": "div",
                         },
                       ],
-                      "class": "loading_bar",
+                      "class": "loadingbar",
                       "tag": "div",
                     },
                   ],
-                  "class": "loading_content",
+                  "class": "loadingcontent",
                   "tag": "div",
                 },
               ],
@@ -2610,7 +2610,7 @@ spark-web-player #game .textstream_end {
                       "tag": "div",
                     },
                   ],
-                  "class": "end_mark",
+                  "class": "endmark",
                   "tag": "div",
                 },
               ],
@@ -2701,7 +2701,7 @@ spark-web-player #game .textstream_end {
                 {
                   "children": [
                     {
-                      "class": "textbox_background",
+                      "class": "textboxbackground",
                       "tag": "div",
                     },
                     {
@@ -2712,7 +2712,7 @@ spark-web-player #game .textstream_end {
                               "children": [
                                 {
                                   "attrs": {
-                                    "data-display-target": "character_name",
+                                    "data-display-target": "speakername",
                                     "text": "HERO",
                                   },
                                   "children": [
@@ -2723,17 +2723,17 @@ spark-web-player #game .textstream_end {
                                             {
                                               "children": [
                                                 {
-                                                  "class": "text_letter",
+                                                  "class": "textletter",
                                                   "style": "opacity: 0;",
                                                   "tag": "span",
                                                   "text": "HERO",
                                                 },
                                               ],
-                                              "class": "text_word",
+                                              "class": "textword",
                                               "tag": "span",
                                             },
                                           ],
-                                          "class": "text_line",
+                                          "class": "textline",
                                           "tag": "div",
                                         },
                                       ],
@@ -2747,17 +2747,17 @@ spark-web-player #game .textstream_end {
                                             {
                                               "children": [
                                                 {
-                                                  "class": "text_letter",
+                                                  "class": "textletter",
                                                   "style": "opacity: 0;",
                                                   "tag": "span",
                                                   "text": "HERO",
                                                 },
                                               ],
-                                              "class": "text_word",
+                                              "class": "textword",
                                               "tag": "span",
                                             },
                                           ],
-                                          "class": "text_line",
+                                          "class": "textline",
                                           "tag": "div",
                                         },
                                       ],
@@ -2765,12 +2765,12 @@ spark-web-player #game .textstream_end {
                                       "tag": "div",
                                     },
                                   ],
-                                  "class": "character_name",
+                                  "class": "speakername",
                                   "tag": "div",
                                 },
                                 {
                                   "attrs": {
-                                    "data-display-target": "character_parenthetical",
+                                    "data-display-target": "speakerparen",
                                   },
                                   "children": [
                                     {
@@ -2782,12 +2782,12 @@ spark-web-player #game .textstream_end {
                                       "tag": "div",
                                     },
                                   ],
-                                  "class": "character_parenthetical",
+                                  "class": "speakerparen",
                                   "style": "display: none;",
                                   "tag": "div",
                                 },
                               ],
-                              "class": "character_info",
+                              "class": "speakerinfo",
                               "tag": "div",
                             },
                             {
@@ -2803,18 +2803,18 @@ spark-web-player #game .textstream_end {
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0; text-align: center;",
                                               "tag": "span",
                                               "text": "(quietly)",
                                             },
                                           ],
-                                          "class": "text_word",
+                                          "class": "textword",
                                           "style": "text-align: center;",
                                           "tag": "span",
                                         },
                                       ],
-                                      "class": "text_line",
+                                      "class": "textline",
                                       "style": "text-align: center;",
                                       "tag": "div",
                                     },
@@ -2823,197 +2823,197 @@ spark-web-player #game .textstream_end {
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "T",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "h",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                           ],
-                                          "class": "text_word",
+                                          "class": "textword",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "display: inline; opacity: 0;",
                                               "tag": "span",
                                               "text": " ",
                                             },
                                           ],
-                                          "class": "text_space",
+                                          "class": "textspace",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "l",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "i",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "n",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                           ],
-                                          "class": "text_word",
+                                          "class": "textword",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "display: inline; opacity: 0;",
                                               "tag": "span",
                                               "text": " ",
                                             },
                                           ],
-                                          "class": "text_space",
+                                          "class": "textspace",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "b",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "i",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "n",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "g",
                                             },
                                           ],
-                                          "class": "text_word",
+                                          "class": "textword",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "display: inline; opacity: 0;",
                                               "tag": "span",
                                               "text": " ",
                                             },
                                           ],
-                                          "class": "text_space",
+                                          "class": "textspace",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "p",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "r",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "v",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "i",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "w",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "d",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": ".",
                                             },
                                           ],
-                                          "class": "text_word",
+                                          "class": "textword",
                                           "tag": "span",
                                         },
                                       ],
-                                      "class": "text_line",
+                                      "class": "textline",
                                       "tag": "div",
                                     },
                                   ],
@@ -3027,18 +3027,18 @@ spark-web-player #game .textstream_end {
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0; text-align: center;",
                                               "tag": "span",
                                               "text": "(quietly)",
                                             },
                                           ],
-                                          "class": "text_word",
+                                          "class": "textword",
                                           "style": "text-align: center;",
                                           "tag": "span",
                                         },
                                       ],
-                                      "class": "text_line",
+                                      "class": "textline",
                                       "style": "text-align: center;",
                                       "tag": "div",
                                     },
@@ -3047,197 +3047,197 @@ spark-web-player #game .textstream_end {
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "T",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "h",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                           ],
-                                          "class": "text_word",
+                                          "class": "textword",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "display: inline; opacity: 0;",
                                               "tag": "span",
                                               "text": " ",
                                             },
                                           ],
-                                          "class": "text_space",
+                                          "class": "textspace",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "l",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "i",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "n",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                           ],
-                                          "class": "text_word",
+                                          "class": "textword",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "display: inline; opacity: 0;",
                                               "tag": "span",
                                               "text": " ",
                                             },
                                           ],
-                                          "class": "text_space",
+                                          "class": "textspace",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "b",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "i",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "n",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "g",
                                             },
                                           ],
-                                          "class": "text_word",
+                                          "class": "textword",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "display: inline; opacity: 0;",
                                               "tag": "span",
                                               "text": " ",
                                             },
                                           ],
-                                          "class": "text_space",
+                                          "class": "textspace",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "p",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "r",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "v",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "i",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "w",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "d",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": ".",
                                             },
                                           ],
-                                          "class": "text_word",
+                                          "class": "textword",
                                           "tag": "span",
                                         },
                                       ],
-                                      "class": "text_line",
+                                      "class": "textline",
                                       "tag": "div",
                                     },
                                   ],
@@ -3249,7 +3249,7 @@ spark-web-player #game .textstream_end {
                               "tag": "div",
                             },
                           ],
-                          "class": "layout_dialogue",
+                          "class": "layoutdialogue",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -3274,7 +3274,7 @@ spark-web-player #game .textstream_end {
                               "tag": "div",
                             },
                           ],
-                          "class": "layout_action",
+                          "class": "layoutaction",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -3299,7 +3299,7 @@ spark-web-player #game .textstream_end {
                               "tag": "div",
                             },
                           ],
-                          "class": "layout_title",
+                          "class": "layouttitle",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -3324,7 +3324,7 @@ spark-web-player #game .textstream_end {
                               "tag": "div",
                             },
                           ],
-                          "class": "layout_heading",
+                          "class": "layoutheading",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -3349,7 +3349,7 @@ spark-web-player #game .textstream_end {
                               "tag": "div",
                             },
                           ],
-                          "class": "layout_transitional",
+                          "class": "layouttransitional",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -3374,7 +3374,7 @@ spark-web-player #game .textstream_end {
                                       "tag": "div",
                                     },
                                   ],
-                                  "class": "character_name exchange_name",
+                                  "class": "speakername exchangename",
                                   "style": "display: none;",
                                   "tag": "div",
                                 },
@@ -3392,19 +3392,19 @@ spark-web-player #game .textstream_end {
                                       "tag": "div",
                                     },
                                   ],
-                                  "class": "character_name exchange_name",
+                                  "class": "speakername exchangename",
                                   "style": "display: none;",
                                   "tag": "div",
                                 },
                               ],
-                              "class": "exchange_names",
+                              "class": "exchangenames",
                               "tag": "div",
                             },
                             {
                               "attrs": {
                                 "data-follow": "end",
                               },
-                              "class": "stream exchange_lines",
+                              "class": "stream exchangelines",
                               "tag": "div",
                             },
                           ],
@@ -3413,7 +3413,7 @@ spark-web-player #game .textstream_end {
                           "tag": "div",
                         },
                       ],
-                      "class": "textbox_content",
+                      "class": "textboxcontent",
                       "tag": "div",
                     },
                     {
@@ -3430,7 +3430,7 @@ spark-web-player #game .textstream_end {
                           "tag": "div",
                         },
                       ],
-                      "class": "continue_indicator",
+                      "class": "continuemark",
                       "style": "opacity: 1; animation-play-state: running;",
                       "tag": "div",
                     },
@@ -3439,7 +3439,7 @@ spark-web-player #game .textstream_end {
                   "tag": "div",
                 },
               ],
-              "class": "screen_textbox",
+              "class": "screentextbox",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
@@ -3536,7 +3536,7 @@ spark-web-player #game .textstream_end {
                   "tag": "div",
                 },
               ],
-              "class": "layout_choices",
+              "class": "layoutchoices",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
@@ -3548,7 +3548,7 @@ spark-web-player #game .textstream_end {
                   },
                   "children": [
                     {
-                      "class": "textstream_column",
+                      "class": "textstreamcolumn",
                       "tag": "div",
                     },
                   ],
@@ -3556,7 +3556,7 @@ spark-web-player #game .textstream_end {
                   "tag": "div",
                 },
               ],
-              "class": "layout_textstream",
+              "class": "layouttextstream",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },

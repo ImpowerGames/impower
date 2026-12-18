@@ -3,7 +3,7 @@ import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
 const firstText = (h: any): any =>
   [...h.overlay.querySelectorAll(".text")].find(
-    (el: Element) => !el.closest(".end_mark"),
+    (el: Element) => !el.closest(".endmark"),
   );
 
 async function render(src: string) {

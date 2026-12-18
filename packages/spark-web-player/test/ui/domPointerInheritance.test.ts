@@ -79,7 +79,7 @@ spark-web-player #viewport, spark-web-player #game { position: relative; width: 
 }
 
 describe("builtin pointer-events inheritance", () => {
-  test("display primitives, cutscene_video, option, stroke, screen, and fileinput drop obsolete pointer-events rules", async () => {
+  test("display primitives, cutscenevideo, option, stroke, screen, and fileinput drop obsolete pointer-events rules", async () => {
     const { h, css } = await renderHarness(`layout main {
   text "Plain"
   stroke "Outline"
@@ -97,10 +97,10 @@ describe("builtin pointer-events inheritance", () => {
     expect(styles?.text?.pointer_events).toBeUndefined();
     expect(styles?.image?.pointer_events).toBeUndefined();
     expect(styles?.mask?.pointer_events).toBeUndefined();
-    expect(styles?.cutscene_video?.pointer_events).toBeUndefined();
+    expect(styles?.cutscenevideo?.pointer_events).toBeUndefined();
     expect(styles?.cutscene?.pointer_events).toBe("auto");
 
-    for (const sel of [".text", ".image", ".mask", ".cutscene_video", ".stroke", ".screen", ".fileinput"]) {
+    for (const sel of [".text", ".image", ".mask", ".cutscenevideo", ".stroke", ".screen", ".fileinput"]) {
       const block = ruleBlock(css, sel);
       expect(block, sel).toBeDefined();
       expect(block, sel).not.toMatch(/pointer-events:/);
@@ -184,7 +184,7 @@ end
         const cutscene = document.createElement("div");
         cutscene.className = "cutscene";
         const video = document.createElement("video");
-        video.className = "object cutscene_video";
+        video.className = "object cutscenevideo";
         cutscene.appendChild(video);
         document.querySelector("#game-ui")!.appendChild(cutscene);
 
@@ -218,7 +218,7 @@ end
               ".enabled_dropdown",
               ".enabled_dropdown option",
               ".cutscene",
-              ".cutscene > .cutscene_video",
+              ".cutscene > .cutscenevideo",
             ].map((s) => [s, pe(s)]),
           ),
         };

@@ -7,7 +7,7 @@ const CONTROL_BOX = "&:where(:not(label)), > :where(.control)";
 const TINT_ALPHA = 0.1;
 
 const TEXTLESS: { name: string; holds: (path: string, alpha: number) => boolean }[] = [
-  ...["loading_backdrop", "loading_bar", "loading_fill", "cutscene", "progress", "progressfill"].map((style) => ({
+  ...["loadingbackdrop", "loadingbar", "loadingfill", "cutscene", "progress", "progressfill"].map((style) => ({
     name: style,
     holds: (path: string) => path === style || path.startsWith(`${style} `),
   })),
@@ -166,8 +166,8 @@ describe.each(SCHEMES)("builtin styles that set a background, in the %s scheme",
   });
 
   test("loading text reads against the loading backdrop", () => {
-    const ink = parseColor(inkOf(styles.loading_content ?? {}));
-    const backdrop = parseColor(prop(styles.loading_backdrop ?? {}, "background_color"));
+    const ink = parseColor(inkOf(styles.loadingcontent ?? {}));
+    const backdrop = parseColor(prop(styles.loadingbackdrop ?? {}, "background_color"));
     expect(ink && backdrop ? worstContrast(ink, backdrop) : 0).toBeGreaterThanOrEqual(4.5);
   });
 });

@@ -12,7 +12,7 @@ define image.picture {
 
 layout main {
   illustration { image }
-  character_name #clear { text }
+  speakername #clear { text }
   dialogue #clear { text }
 }`;
 
@@ -57,13 +57,13 @@ describe("a speaker after leading directives is named without them, and the line
       2,
     );
     expect(beats.map((beat) => readText(beat, "dialogue"))).toEqual(["First.", "First. again."]);
-    expect(beats[1]?.extended?.["character_name"]).toBeGreaterThan(0);
+    expect(beats[1]?.extended?.["speakername"]).toBeGreaterThan(0);
     expect(beats.map(effects)).toEqual([[["picture"], []], [["picture"], []]]);
   });
 
   test("a directive ending in a backslash before its closer shows the name the speaker is read from", async () => {
     const [beat] = await play(`  [[show illustration picture # x\\]]] ADA: Hello. >`, 1);
-    expect(readText(beat, "character_name")).toBe("] ADA");
+    expect(readText(beat, "speakername")).toBe("] ADA");
     expect(beat?.speaker?.name).toBe("] ADA");
     expect(effects(beat)).toEqual([["picture"], []]);
   });

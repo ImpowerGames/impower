@@ -50,7 +50,7 @@ const playing = async () => {
     }
   };
   const letters = () =>
-    Array.from(h.overlay.querySelectorAll<HTMLElement>(".text_letter"));
+    Array.from(h.overlay.querySelectorAll<HTMLElement>(".textletter"));
   const shown = () => letters().map((l) => l.textContent).join("");
   const audio = (from: number) =>
     h.toRouter

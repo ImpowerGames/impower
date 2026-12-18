@@ -376,7 +376,7 @@ describe("a define's fields annotate", () => {
       ["name", ["character.hero.sub.name"]],
       ["text", ["character.hero.text"]],
     ]);
-    expect(references.filter((r) => r.declaration === "character_name").map((r) => r.symbolIds)).toEqual([
+    expect(references.filter((r) => r.declaration === "speakername").map((r) => r.symbolIds)).toEqual([
       ["character.?.name=Hero"],
     ]);
     expect(references.filter((r) => r.text === "sub" && r.kind === "read")).toEqual([]);

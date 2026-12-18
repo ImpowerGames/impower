@@ -63,7 +63,7 @@ describe("ReferenceAnnotator · defines (D2)", () => {
     const colorProp = find(refs, "color", "property");
     expect(colorProp?.symbolIds).toContain("character.raffles.color");
 
-    const charName = find(refs, "RAFFLES", "character_name");
+    const charName = find(refs, "RAFFLES", "speakername");
     expect(charName?.symbolIds).toContain("character.?.name=RAFFLES");
   });
 
