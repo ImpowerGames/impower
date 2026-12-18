@@ -79,38 +79,38 @@ describe("STOP while PLAY in the worker is starting", () => {
       await h.select(PICTURED);
       expect(h.overlay.textContent).toContain("The beat with a picture.");
 
-      const heldAnswers: any[] = [];
-      let holdAnswers = false;
-      const receive = h.link.receive.bind(h.link);
-      (h.link as any).receive = (message: any) => {
-        if (holdAnswers && "id" in message && !("params" in message)) {
-          heldAnswers.push(message);
-          return;
-        }
-        receive(message);
-      };
+      const restoreGate = gate();
+      let waitingOnConnect = false;
       let connected = false;
       const request = h.link.request.bind(h.link);
       (h.link as any).request = (type: any, params: any) => {
-        const answer = request(type, params);
         if (type.method === ConnectPlayMessage.method) {
-          holdAnswers = true;
+          const running = h.workerState.gameState.running;
+          if (running) {
+            const origRestore = running.module.ui.onRestore.bind(running.module.ui);
+            running.module.ui.onRestore = async () => {
+              waitingOnConnect = true;
+              await restoreGate.opened;
+              return origRestore();
+            };
+          }
+          const answer = request(type, params);
           answer.then(
             () => (connected = true),
             () => (connected = true),
           );
+          return answer;
         }
-        return answer;
+        return request(type, params);
       };
       const started = h.controller.startGameAndApp();
-      for (let i = 0; i < 100 && heldAnswers.length === 0; i++) await settle(2);
-      expect(heldAnswers.length).toBeGreaterThan(0);
+      for (let i = 0; i < 100 && !waitingOnConnect; i++) await settle(2);
+      expect(waitingOnConnect).toBe(true);
       expect(connected).toBe(false);
 
       const stopped = h.controller.stopGame("quit");
       await settle(5);
-      holdAnswers = false;
-      for (const message of heldAnswers.splice(0)) receive(message);
+      restoreGate.open();
       expect(await settlesWithin(Promise.all([started, stopped]), 5000)).toBe("settled");
       expect(h.workerState.gameState.running == null).toBe(true);
 
