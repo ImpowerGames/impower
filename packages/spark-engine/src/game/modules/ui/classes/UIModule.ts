@@ -1710,8 +1710,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._sweptBeforePlay = true;
   }
 
-  async finishConnect(): Promise<void> {
-    if (!this._compose || this._compose.kind !== "display") {
+  async finishConnect(epoch?: number): Promise<void> {
+    if (
+      (epoch !== undefined && this.superseded(epoch)) ||
+      !this._compose ||
+      this._compose.kind !== "display"
+    ) {
       return;
     }
     this.reconcileRoutedLayouts();

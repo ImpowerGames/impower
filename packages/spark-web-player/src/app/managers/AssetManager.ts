@@ -98,7 +98,7 @@ export default class AssetManager extends Manager {
           };
           recordFont(overlay);
           for (const el of Array.from(overlay.querySelectorAll("*"))) {
-            const tag = el.tagName;
+            const tag = el.tagName.toUpperCase();
             if (tag === "STYLE" || tag === "SCRIPT") {
               continue;
             }
