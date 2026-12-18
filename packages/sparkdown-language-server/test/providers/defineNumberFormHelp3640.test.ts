@@ -85,6 +85,12 @@ describe("number forms complete in a numeric config define value (I-3640)", () =
   it("not inside a quoted value", () => {
     expect(labelsAt(spin('"Inf|"'))).not.toContain("Infinity");
   });
+
+  it("not in a story-text literal's text, but in its braces", () => {
+    expect(labelsAt(spin("@`Inf|`"))).not.toContain("Infinity");
+    expect(labelsAt(spin("@`|`"))).not.toContain("Infinity");
+    expect(labelsAt(spin("@`{Inf|}`"))).toContain("Infinity");
+  });
 });
 
 describe("number forms explain themselves on hover in a config define value (I-3640)", () => {

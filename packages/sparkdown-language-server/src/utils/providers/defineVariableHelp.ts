@@ -67,7 +67,8 @@ export const addDefineVariableCompletions = (
   const position = document.positionAt(offset);
   const line = document.getLineText(position.line);
   const from = offset - NAME_BEFORE.exec(line.slice(0, position.character))![0].length;
-  if (line[position.character - (offset - from) - 1] === ".") return;
+  const before = line[position.character - (offset - from) - 1];
+  if (before === "." || before === ":") return;
   const to = offset + NAME_AFTER.exec(line.slice(position.character))![0].length;
   const range = document.range(from, to);
   const spacing = valueSpacing(value, from, (start, end) => document.read(start, end));

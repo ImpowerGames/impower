@@ -33,6 +33,7 @@ import {
   AstExprSparkdownInterpString,
   AstExprSparkdownNew,
   AstExprSparkdownRegex,
+  AstExprSparkdownStoryText,
   AstExprSparkdownSequentialAlternator,
   AstExprTable,
   AstExprTypeAssertion,
@@ -498,6 +499,9 @@ export function readsNoTokens(node: SyntaxNode): boolean {
 }
 
 const DOUBLE_QUOTED_INTERPOLATION = "LuauDoubleQuotedStringInterpolation";
+const STORY_TEXT_LITERAL = "LuauStoryTextLiteral";
+const STORY_TEXT_INTERPOLATION = "LuauStoryTextInterpolation";
+const MISWRITTEN_STORY_TEXT = /^[ \t]*[`"']/;
 const BACKTICK_INTERPOLATION = "LuauBacktickStringInterpolation";
 const CALL_SHORTHANDS = new Set(["LuauDoubleQuotedFunctionCallShorthand", "LuauBacktickFunctionCallShorthand"]);
 
@@ -2121,6 +2125,11 @@ class Parser {
       this.next();
       if (at.kind === "attribute") {
         const text = at.text.slice(1);
+        if (text.length === 0 && MISWRITTEN_STORY_TEXT.test(this.ctx.text.slice(at.to, at.to + 80))) {
+          this.report(at.location, "Story text is written @`...`, with its backtick right after the @", "attribute");
+          attributes.push(new AstAttr(at.location, AstAttrType.Unknown, [], text));
+          continue;
+        }
         attributes.push(new AstAttr(at.location, this.validateAttribute(at.location, text, attributes, []) ?? AstAttrType.Unknown, [], text));
         continue;
       }
@@ -3337,6 +3346,7 @@ class Parser {
     if (this.is("if")) return this.parseIfElseExpr();
     if (token.kind === "sparkdown") {
       this.next();
+      if (token.node?.name === STORY_TEXT_LITERAL) return this.parseStoryText(token);
       return sparkdownExpression(token, this.visibleLocals());
     }
     if (token.kind === "flowArgument") {
@@ -3791,6 +3801,28 @@ class Parser {
       if (!isSection(next)) return this.reportStringError(section.location, expressions, `Malformed interpolated string, got ${describe(next)}`);
       if (next.text.startsWith("`")) nested = true;
     }
+  }
+
+  private parseStoryText(token: Token): AstExpr {
+    const node = token.node!;
+    const text = this.ctx.text;
+    const interpolations = stringPartNodes(node, STORY_TEXT_INTERPOLATION);
+    const open = interpolations.findIndex((child) => !this.interpolationTokens(child, false).closed);
+    const expressions = interpolations.slice(0, open < 0 ? undefined : open).map((child) => this.interpolation(child, false).expr);
+    const end = findChildByName(node, `${STORY_TEXT_LITERAL}_end`);
+    const unclosed = open < 0 ? undefined : interpolations[open]!;
+    const closed = (end !== null && end !== undefined && text.slice(end.from, end.to).includes("`")) || (unclosed !== undefined && text.slice(unclosed.from, node.to).includes("`"));
+    if (!closed) this.reportStringError(token.location, expressions, "Malformed story text; did you forget to add a '`'?");
+    if (unclosed) {
+      const written = text.slice(unclosed.from, unclosed.to);
+      const backtick = written.indexOf("`");
+      const to = unclosed.from + (backtick < 0 ? written : written.slice(0, backtick)).trimEnd().length;
+      this.reportStringError(this.locationOf(unclosed.from, to), expressions, "Malformed interpolated string; did you forget to add a '}'?");
+      return new AstExprError(token.location, expressions, this.errors.length - 1);
+    }
+    if (!closed) return new AstExprError(token.location, expressions, this.errors.length - 1);
+    const source: SparkdownSource = { name: node.name, from: node.from, to: node.to, node };
+    return new AstExprSparkdownStoryText(token.location, expressions, source);
   }
 
   private parseSparkdownString(token: Token): AstExpr {

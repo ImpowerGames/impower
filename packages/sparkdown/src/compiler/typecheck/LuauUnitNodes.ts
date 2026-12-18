@@ -73,10 +73,23 @@ export const SPARKDOWN_EXPRESSIONS = new Set([
   "LuauSequentialAlternatorLineStart",
   "LuauDivertTargetLiteral",
   "LuauRegexLiteral",
+  "LuauStoryTextLiteral",
 ].flatMap(explicitRuleNames));
 
 export function isSparkdownExpression(node: SyntaxNodeLike): boolean {
   return SPARKDOWN_EXPRESSIONS.has(node.name) && opensAlternator(node);
+}
+
+export function storyTextCodePath(): (node: SyntaxNodeLike) => boolean {
+  let interpolated = false;
+  return (node) => {
+    if (interpolated) {
+      if (isExplicitRuleName(node.name, "LuauStoryTextLiteral")) interpolated = false;
+      return true;
+    }
+    interpolated = isExplicitRuleName(node.name, "LuauStoryTextInterpolation");
+    return interpolated;
+  };
 }
 
 export const COMMENT = /^Luau(?!(?:SparkdownExplicit)?TargetTypeCastAfterComment$)\w*Comment(Close|Content|Mark|Tags)?$/;
@@ -90,7 +103,9 @@ export function isLuauNodeName(name: string): boolean {
 }
 
 export function isCheckedLuau(node: SyntaxNodeLike, read: (from: number, to: number) => string): boolean {
+  const inStoryTextCode = storyTextCodePath();
   for (let n: SyntaxNodeLike | null = node; n; n = n.parent) {
+    if (inStoryTextCode(n)) continue;
     if (SPARKDOWN_ONLY.has(n.name) || isSparkdownExpression(n)) return false;
     if (!isLuauNodeName(n.name) && !NEUTRAL.test(n.name)) return false;
     if (VARIABLE_DEFINITION_NAMES.has(n.name)) {
@@ -124,8 +139,9 @@ const METHOD_HEADER = new Set([
 ]);
 
 export function loweredLuauBodyOf<N extends SyntaxNodeLike>(node: N | null): NodeOf<N> | null {
+  const inStoryTextCode = storyTextCodePath();
   for (let n = node as LinkedNode | null; n?.parent; n = n.parent) {
-    if (SPARKDOWN_ONLY.has(n.name) || SPARKDOWN_EXPRESSIONS.has(n.name)) return null;
+    if (!inStoryTextCode(n) && (SPARKDOWN_ONLY.has(n.name) || SPARKDOWN_EXPRESSIONS.has(n.name))) return null;
     const content = n.parent;
     const method =
       content.name === "LuauMethodDefinition_content" ||
@@ -140,8 +156,9 @@ const DOUBLE_QUOTED_INTERPOLATION = "LuauDoubleQuotedStringInterpolation";
 
 export function storyStoreOf(node: SyntaxNodeLike | null, read: (from: number, to: number) => string): SyntaxNodeLike | null {
   let store: SyntaxNodeLike | null = null;
+  const inStoryTextCode = storyTextCodePath();
   for (let n = node; n; n = n.parent) {
-    if (SPARKDOWN_ONLY.has(n.name) || SPARKDOWN_EXPRESSIONS.has(n.name)) return null;
+    if (!inStoryTextCode(n) && (SPARKDOWN_ONLY.has(n.name) || SPARKDOWN_EXPRESSIONS.has(n.name))) return null;
     if (!store && n.name.startsWith(DOUBLE_QUOTED_INTERPOLATION)) return null;
     if (!store && VARIABLE_DEFINITION_NAMES.has(n.name)) {
       const modifier = findChild(findChildByName(n, `${n.name}_begin`)?.firstChild ?? null, "LuauScopeModifier");

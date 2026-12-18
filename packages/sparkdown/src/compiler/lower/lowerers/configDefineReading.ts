@@ -1,6 +1,16 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { AstExprConstantString, AstExprError, AstExprSparkdownInterpString } from "../../typecheck/Ast";
+import {
+  type AstExpr,
+  AstExprConstantBool,
+  AstExprConstantNil,
+  AstExprConstantNumber,
+  AstExprConstantString,
+  AstExprError,
+  AstExprGlobal,
+  AstExprLocal,
+  AstExprSparkdownInterpString,
+} from "../../typecheck/Ast";
 import { luauPositionOffset, readLuauExpressionAfter } from "../../typecheck/readLuauAst";
 import { configDefineKind, type ConfigDefineKind, defineBody } from "../../utils/defineParts";
 import type { LowerContext } from "../context";
@@ -97,6 +107,7 @@ export interface ConfigDefineValueAt {
   from: number;
   quote: '"' | "'" | null;
   closed: boolean;
+  compound: boolean;
   to: number;
   typedFrom: number;
   restTo: number;
@@ -139,10 +150,19 @@ function valueAt(field: ConfigField, offset: number, read: Read): ConfigDefineVa
   if (offset <= field.keySpan.to || !read(field.keySpan.to, offset).includes("=")) return null;
   const value = writtenValue(field, read);
   if (!value || offset < value.span.from) {
-    return { key: field.key, from: offset, to: offset, quote: null, closed: false, typedFrom: offset, restTo: offset };
+    return { key: field.key, from: offset, to: offset, quote: null, closed: false, compound: false, typedFrom: offset, restTo: offset };
   }
   return scalarAt(field.key, value, offset, read);
 }
+
+const isSimpleValue = (expr: AstExpr): boolean =>
+  expr instanceof AstExprConstantString ||
+  expr instanceof AstExprSparkdownInterpString ||
+  expr instanceof AstExprConstantNumber ||
+  expr instanceof AstExprConstantBool ||
+  expr instanceof AstExprConstantNil ||
+  expr instanceof AstExprGlobal ||
+  expr instanceof AstExprLocal;
 
 function scalarAt(
   key: string,
@@ -160,7 +180,8 @@ function scalarAt(
   const typedFrom = Math.min(offset, quote ? value.span.from + 1 : value.span.from);
   // value-level: the text of a read value after the cursor
   const rest = offset < end ? WORD_AFTER.exec(read(offset, end))![0].length : 0;
-  return { key, from: value.span.from, to: value.span.to, quote, closed, typedFrom, restTo: offset + rest };
+  const compound = !isSimpleValue(value.expr);
+  return { key, from: value.span.from, to: value.span.to, quote, closed, compound, typedFrom, restTo: offset + rest };
 }
 
 // value-level: the text between a read key and the cursor
@@ -193,9 +214,9 @@ function fieldOnLine(offset: number, close: number, read: Read): ConfigField | n
   const text = read(valueFrom, lineEnd);
   const lineSpan = { from: keyFrom, to: lineEnd };
   if (!text.trim()) return { kind: "pending", key: match[2]!, keySpan, line: lineSpan };
-  const { expr } = readLuauExpressionAfter(0, text);
+  const { expr, errors } = readLuauExpressionAfter(0, text);
   const span = { from: valueFrom, to: valueFrom + luauPositionOffset(expr.location.end, text) };
-  const value = { kind: "scalar" as const, expr, span, reported: false };
+  const value = { kind: "scalar" as const, expr, span, reported: errors.length > 0 };
   return { kind: "field", key: match[2]!, keySpan, line: { from: keyFrom, to: span.to }, value };
 }
 
@@ -223,12 +244,20 @@ export function configDefineCursor(reading: ConfigDefineReading, offset: number,
   }
   const spanOf = (field: ConfigField): SourceSpan => {
     if (field.kind === "item") return field.line;
-    if (field.kind === "field" && (field.value.kind === "table" || writtenValue(field, read))) {
+    const written = field.kind === "field" && field.value.kind !== "table" ? writtenValue(field, read) : null;
+    if (field.kind === "field" && (field.value.kind === "table" || (written && !written.reported && !(written.expr instanceof AstExprError)))) {
       return { from: field.keySpan.from, to: field.line.to };
     }
-    const after = read(field.line.to, Math.min(field.line.to + 64, container.close));
-    // value-level: the text after a field that has no value yet
-    return { from: field.keySpan.from, to: field.line.to + /^[ \t]*/.exec(after)![0].length };
+    let to = field.line.to;
+    while (to < container.close) {
+      const chunk = read(to, Math.min(to + 64, container.close));
+      if (!chunk) break;
+      // value-level: the text after a field that has no value yet
+      const spaces = /^[ \t]*/.exec(chunk)![0].length;
+      to += spaces;
+      if (spaces < chunk.length) break;
+    }
+    return { from: field.keySpan.from, to };
   };
   const found = container.fields.find((field) => holds(spanOf(field), offset)) ?? null;
   const onLine = found && continuesPastEmptyValue(found, offset, read) ? fieldOnLine(offset, container.close, read) : undefined;

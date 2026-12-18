@@ -62,6 +62,13 @@ const CONTEXT_BUILDER_SYNTAX = importFormSyntax(
   "A file under packages/sparkdown/src/compiler/context builds the context from the sources it is handed: import neither SparkdownCompiler, the document registry, @lezer/common nor Ink's Story there.",
 );
 
+const INSPECTOR_FILES = ["packages/sparkdown/src/compiler/inspector/**"];
+
+const INSPECTOR_SYNTAX = importFormSyntax(
+  "/(^|[\\\\/])(SparkdownCompiler|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])validators([\\\\/]|$)/",
+  "A file under packages/sparkdown/src/compiler/inspector inspects definitions from the host and programs it is handed: import neither SparkdownCompiler, ProgramResolver, ChunkStore nor compiler/validators there.",
+);
+
 const INTERPRETER_FILES = [
   "packages/spark-engine/src/game/modules/interpreter/**/*.ts",
 ];
@@ -255,6 +262,12 @@ export default [
     files: CONTEXT_BUILDER_FILES,
     rules: {
       "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...CONTEXT_BUILDER_SYNTAX],
+    },
+  },
+  {
+    files: INSPECTOR_FILES,
+    rules: {
+      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...INSPECTOR_SYNTAX],
     },
   },
   {

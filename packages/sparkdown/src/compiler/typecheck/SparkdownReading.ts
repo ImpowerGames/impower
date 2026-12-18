@@ -1,6 +1,7 @@
 import {
   AstExprSparkdownInterpString,
   AstExprSparkdownNew,
+  AstExprSparkdownStoryText,
   AstStatAssign,
   AstStatBlock,
   AstStatSparkdownChoose,
@@ -14,7 +15,7 @@ import {
 } from "./Ast";
 
 export interface SparkdownValue {
-  type: "any" | "string";
+  type: "any" | "string" | "storyText";
   operands: AstExpr[];
 }
 
@@ -22,6 +23,7 @@ export function sparkdownValue(expr: AstExpr): SparkdownValue | undefined {
   if (!isSparkdownNode(expr)) return undefined;
   if (expr instanceof AstExprSparkdownInterpString) return { type: "string", operands: [] };
   if (expr instanceof AstExprSparkdownNew) return { type: "any", operands: expr.args };
+  if (expr instanceof AstExprSparkdownStoryText) return { type: "storyText", operands: expr.expressions };
   return { type: "any", operands: [] };
 }
 

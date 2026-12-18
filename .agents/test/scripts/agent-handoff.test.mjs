@@ -380,7 +380,7 @@ write(); await assert.rejects(runHandoff(file, offline), /posted comment IDs/, "
 assert.ok(fs.readFileSync(config.journal, "utf8").includes('"event":"launching"'));
 config.journal = path.join(scratch, "uncovered-fourth-round.jsonl");
 const repairBlock = (thread) => [{ id: 7, created_at: "2026-12-08T00:00:00Z", issue_url: thread.issueUrl, body: `<!-- orchestrate-issues-checkpoint\n${JSON.stringify({ id: "rep00003", kind: "repair", round: 3 })}\n-->` }];
-write(); await assert.rejects(runHandoff(file, { listComments: repairBlock }), /Round 4 would launch .* the latest, rep00003 in comment 7, is repair after round 3, not an extension/);
+write(); await assert.rejects(runHandoff(file, { listComments: repairBlock }), /Round 4 would launch .* the latest, rep00003 in comment 7, is repair, not an extension/);
 assert.equal(fs.existsSync(config.journal), false, "a coordinated fourth round without a published extension must fail before launch");
 {
   const asked = [];

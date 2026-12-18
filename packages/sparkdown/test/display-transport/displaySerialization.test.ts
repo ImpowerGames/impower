@@ -65,7 +65,7 @@ end
     const table = restored[0]!;
     expect(table).toBeInstanceOf(ObjectValue);
     expect(field(table, "target")).toBe("action");
-    expect(field(table, "text")).toEqual([{ kind: "value", text: "Hi." }]);
+    expect(field(table, "text")).toEqual([{ kind: "text", text: "Hi." }]);
     expect(field(table, "value")).toBe(7);
     expect((storyB.currentText ?? "").trim()).toBe("Hi.");
   });
@@ -142,8 +142,7 @@ describe("a save made now", () => {
     }
     expect(loaded.canContinue).toBe(false);
     expect(loaded.currentParts).toEqual(story.currentParts);
-    const values = (loaded.currentParts as readonly StoryPart[]).filter((run) => run.kind === "value");
-    expect(values.map((run) => plainText([run]))).toEqual(["literal"]);
+    expect(plainText(loaded.currentParts as readonly StoryPart[])).toContain("A *literal* B");
   });
 
   test("on a dialogue beat keeps its cue's name and parenthetical runs", () => {

@@ -19,6 +19,7 @@ import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/Sp
 import { MORPH_CLAUSE_DOC, MORPH_FIELD_DOCS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
 import { configDeclarationAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { configCursorAt, configDefineKeyAt } from "./configCursor";
+import { readDefineValue } from "./defineValueAt";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/utils/selectorRefusal";
 import { own } from "@impower/sparkdown/src/morph/own";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
@@ -228,11 +229,12 @@ const getStyleValueHover = (
   if (!word) {
     return null;
   }
-  const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
-  const defineCursor = stack.some((node) => node.name === "LuauDefine")
-    ? configCursorAt(tree, document.offsetAt(position), (from, to) => document.read(from, to))
-    : null;
-  const key = defineCursor?.reading.kind === "style" ? defineCursor.value?.key : undefined;
+  const offset = document.offsetAt(position);
+  const read = (from: number, to: number) => document.read(from, to);
+  const stack = getStack<SparkdownNodeName>(tree, offset, 1);
+  const defineCursor = stack.some((node) => node.name === "LuauDefine") ? configCursorAt(tree, offset, read) : null;
+  const defineReading = defineCursor?.value ? readDefineValue(tree, offset, defineCursor.value, read) : undefined;
+  const key = defineCursor?.reading.kind === "style" && !defineReading?.part ? defineReading?.value.key : undefined;
   if (!key) {
     return null;
   }

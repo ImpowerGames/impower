@@ -1,6 +1,7 @@
 import type { SparkSelector } from "../types/SparkSelector";
 import type { ProjectReadView } from "../validators/contracts";
 import { CONTEXT_TYPE, DEFINITION_ORDER } from "../validators/inputTables";
+import { nameText } from "./cueCharacter";
 import { selectProperty } from "./selectProperty";
 
 const searchNames = (
@@ -102,7 +103,7 @@ export const resolveSelector = <T>(
           `${selectorType}.${name}.${selector.property}`,
           selector.fuzzy,
         );
-        if (propValue !== undefined && propValue === selector.value) {
+        if (propValue !== undefined && (propValue === selector.value || nameText(propValue) === selector.value)) {
           return [read.entry(selectorType, name) as T, `${selectorType}.${name}`];
         }
       }

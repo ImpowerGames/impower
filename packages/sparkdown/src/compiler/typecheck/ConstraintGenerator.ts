@@ -76,7 +76,7 @@ import {
   type AstVisitor,
 } from "./Ast";
 import { matchTypeGuard } from "./AstUtils";
-import { matchAssert, matchSetMetatable } from "./BuiltinDefinitions";
+import { matchAssert, matchSetMetatable, STORY_TEXT_TYPE } from "./BuiltinDefinitions";
 import { Constraint, ValueContext, type ConstraintSet, type ConstraintV } from "./Constraint";
 import type { ConstraintGraph } from "./ConstraintGraph";
 import { ControlFlow, doesCallError, isLValue, matches, shouldTypestateForFirstArgument, type DataFlowGraph } from "./DataFlowGraph";
@@ -2323,7 +2323,13 @@ export class ConstraintGenerator {
       } else if (sparkdownValue(expr)) {
         const value = sparkdownValue(expr)!;
         for (const operand of value.operands) this.check(scope, operand);
-        result = inference(value.type === "string" ? this.builtinTypes.stringType : this.builtinTypes.anyType);
+        result = inference(
+          value.type === "string"
+            ? this.builtinTypes.stringType
+            : value.type === "storyText"
+              ? (this.globalScope.lookupType(STORY_TEXT_TYPE)?.type ?? this.builtinTypes.anyType)
+              : this.builtinTypes.anyType,
+        );
       } else {
         result = inference(this.freshType(scope));
       }

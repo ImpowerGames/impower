@@ -1,6 +1,7 @@
 import {
   appendPart,
-  plainText,
+  shownText,
+  valuePart,
   type CompiledDirective,
   type CompiledTag,
   type StoryPart,
@@ -27,12 +28,12 @@ export class PartsValue extends Value<readonly StoryPart[]> {
 
   public Cast(newType: ValueType): Value<any> {
     if (newType === this.valueType) return this;
-    if (newType === ValueType.String) return new StringValue(plainText(this.parts));
+    if (newType === ValueType.String) return new StringValue(shownText(this.parts));
     throw this.BadCastException(newType);
   }
 
   public override toString(): string {
-    return plainText(this.parts);
+    return shownText(this.parts);
   }
 
   public override Copy(): InkObject {
@@ -104,7 +105,7 @@ export class PartsBuilder {
   }
 
   protected closeValue(): void {
-    if (this._value) appendPart(this._parts, { kind: "value", text: this._value });
+    if (this._value) appendPart(this._parts, valuePart(this._value));
     this._value = "";
   }
 }
@@ -112,7 +113,7 @@ export class PartsBuilder {
 export function tableParts(table: ObjectValue): readonly StoryPart[] {
   const text = table.value?.get("text");
   if (text instanceof PartsValue) return text.parts;
-  if (text instanceof StringValue && text.value) return [{ kind: "value", text: text.value }];
+  if (text instanceof StringValue && text.value) return [valuePart(text.value)];
   return [];
 }
 

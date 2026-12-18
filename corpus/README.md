@@ -140,7 +140,7 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `trackWrites` | `tracking`, `"on"` or `"off"` | `trackWrites(tracking)` |
 | `takeWriteSummary` | none | `takeWriteSummary()` |
 | `trackChanges` | `tracking` | `trackChanges(tracking)` |
-| `callTracked` | `name`; `args`, a list of `{ "kind": "value", "value": ... }` with a [value](#values), or a table or function by its name; and `as`, as `variables` | `callTracked(name, args)` |
+| `callTracked` | `name`; `args`, a list of `{ "kind": "value", "value": ... }` with a [value](#values), `{ "kind": "text", "text": [...] }` with a story-text value's parts, or a table or function by its name; and `as`, as `variables` | `callTracked(name, args)` |
 | `takeChanges` | `as`, the name the set takes | `takeChanges()` |
 | `restoreChanges` | `changes`, the name of a set an earlier `takeChanges` step took | `restoreChanges(changes)` with that set |
 
@@ -224,7 +224,7 @@ A save is compared by what it loads and never by its text: a case writes a save,
 | break | `{ "kind": "address", "address": <position> }` for a breakpoint, or `{ "kind": "write", "watch": <place in the watch list> }` |
 | frame | `kind` (`"tunnel"`, `"function"` or `"call"`), `name`, `scope` and `address` (a position or `null`) |
 | variable | `name` and `value`, a value reference |
-| value reference | `{ "kind": "value", "value": <value> }`, or a table or function by its [name](#running-a-case) |
+| value reference | `{ "kind": "value", "value": <value> }`, `{ "kind": "text", "text": [<part>, ...] }` for a story-text value, its parts as [values](#values), or a table or function by its [name](#running-a-case) |
 | site cursor | `site` (a position) and `taken` |
 | set of reads | `globals` (names, sorted in UTF-16 code units), `tables` (names, sorted) and `otherTables` |
 

@@ -112,6 +112,7 @@ async function setup(recipes: Record<string, MorphRecipe>, art = ART) {
   effect["getTiming"] ??= () => ({ delay: 0, duration: 0 });
   effect["getComputedTiming"] ??= () => ({ progress: 0, endTime: 0 });
   Object.defineProperty(win, "devicePixelRatio", { configurable: true, value: 1 });
+  Object.defineProperty(win, "screen", { configurable: true, value: { width: BOX.width, height: BOX.height } });
   const sheet = win.document.createElement("style");
   sheet.textContent = `.image > .instance { width: ${BOX.width}px !important; height: ${BOX.height}px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; }`;
   win.document.head.appendChild(sheet);

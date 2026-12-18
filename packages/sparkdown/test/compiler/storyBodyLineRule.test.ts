@@ -556,6 +556,7 @@ describe("the story statement rules", () => {
     "LuauTypeofFunctionParameters",
     "LuauAttributeList",
     "LuauString",
+    "LuauStoryTextLiteral",
     "LuauComment",
     "LuauValueTrailingBlockComment",
     "LuauTypeTrailingBlockComment",

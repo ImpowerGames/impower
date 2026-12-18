@@ -54,6 +54,7 @@ import {
   AstExprGroup,
   AstExprSparkdownInterpString,
   AstExprSparkdownRegex,
+  AstExprSparkdownStoryText,
   AstExprTable,
   AstExprUnary,
   BinaryOp,
@@ -99,6 +100,9 @@ import { KEYFRAMES_KEY } from "./structSource";
 import { functionBindings } from "../utils/functionBindings";
 import { reportErasedConstErrors } from "../utils/publishesConst";
 import { syntheticId } from "../utils/documentTag";
+import { staticStoryText } from "../expression/lowerStoryText";
+import { storyTextData, storyTextOf } from "../../../display/storyParts";
+import { PartsExpression, pieceObjects, staticStoryParts } from "../utils/partObjects";
 import {
   closeFunctionBody,
   openFunctionBody,
@@ -257,6 +261,10 @@ function coerceScalarLiteral(value: DefineValue | null, ctx: LowerContext): unkn
   if (expr instanceof AstExprSparkdownInterpString) {
     return processLuauEscapes(stripQuotes(text));
   }
+  if (expr instanceof AstExprSparkdownStoryText) {
+    const parts = staticStoryText(expr, ctx);
+    return parts && !parts.some((part) => part.kind === "directive") ? storyTextData(parts) : undefined;
+  }
   if (expr instanceof AstExprConstantBool) return expr.value;
   if (expr instanceof AstExprConstantNumber) {
     return expr.malformed ? text : expr.value;
@@ -310,6 +318,10 @@ function withStructRefs(expr: Expression | null): Expression | null {
   if (expr instanceof StringExpression) {
     return expr.isSingleString ? nameExpression(expr.toString(), expr.bytes ?? undefined) : null;
   }
+  if (expr instanceof PartsExpression) {
+    const parts = staticStoryParts(expr);
+    return parts ? new PartsExpression(pieceObjects(parts)) : null;
+  }
   if (expr instanceof VariableReference) {
     const path = structRefPath(expr);
     return (
@@ -342,6 +354,10 @@ function expressionToContextValue(expr: Expression | null): unknown {
   }
   if (expr instanceof StringExpression) {
     return expr.isSingleString ? expr.toString() : undefined;
+  }
+  if (expr instanceof PartsExpression) {
+    const parts = staticStoryParts(expr);
+    return parts && !parts.some((part) => part.kind === "directive") ? storyTextData(parts) : undefined;
   }
   if (expr instanceof VariableReference) {
     const path = structRefPath(expr);
@@ -404,6 +420,10 @@ export function contextValueToExpression(value: unknown): Expression {
   if (typeof value === "string") {
     return new StringExpression([new Text(value)]);
   }
+  const storyText = storyTextOf(value);
+  if (storyText) {
+    return new PartsExpression(pieceObjects(storyText));
+  }
   if (Array.isArray(value)) {
     return new ObjectExpression(
       value.map(
@@ -431,12 +451,40 @@ const METHOD_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
   "LuauComment",
 ]);
 
+const DEFINE_CODE: ReadonlySet<string> = nodeNameSet([
+  "LuauFunctionDefinition",
+  "LuauAttributedFunctionValue",
+  "LuauMethodDefinition",
+  "LuauFunctionCall",
+  "LuauChainedFunctionCall",
+  "LuauSparkdownExplicitFunctionCall",
+  "LuauSparkdownExplicitChainedFunctionCall",
+]);
+
+const DEFINE_STORY_TEXT_DIRECTIVE = "Property story text cannot hold a directive; write it on the line that shows the text.";
+
+function reportStoryTextDirectives(node: SyntaxNode, ctx: LowerContext): void {
+  if (DEFINE_CODE.has(node.name)) return;
+  if (node.name === "LuauStoryTextLiteral") {
+    if (getDescendent(["ImageCommand", "AudioCommand"], node)) {
+      ctx.diagnostics?.push({
+        message: DEFINE_STORY_TEXT_DIRECTIVE,
+        severity: ErrorType.Error,
+        source: makeSource(node.from, node.to, ctx),
+      });
+    }
+    return;
+  }
+  for (let child = node.firstChild; child; child = child.nextSibling) reportStoryTextDirectives(child, ctx);
+}
+
 export function lowerLuauDefine(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
 ): CompiledBlock {
   const structureErrors = validateDefineStructure(nodeRef.node, ctx);
   ctx.diagnostics?.push(...structureErrors);
+  reportStoryTextDirectives(nodeRef.node, ctx);
   const header = defineHeader(nodeRef.node);
   const nameNode = header ? getDescendent("LuauDefineName", header) : null;
 

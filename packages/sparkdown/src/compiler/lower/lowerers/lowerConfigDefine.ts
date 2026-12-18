@@ -452,7 +452,7 @@ class ConfigBodyReader<N extends SyntaxNodeLike> {
       key,
       keySpan,
       line: { from: keySpan.from, to: end },
-      value: this.expression(expr, false),
+      value: this.expression(expr, reading ? reading.source.errors.length > 0 : false),
     });
     return end;
   }

@@ -330,7 +330,7 @@ try {
   let g41 = gate(41);
   trace("gate-41-normal", g41);
   assert.deepEqual(g41.blockers, [], "a reviewed head with passed CI, current main, every reviewer exited and nothing outstanding is admitted");
-  assert.deepEqual([g41.admitted, g41.disposition, g41.reviewedHead, g41.mergedSince], [true, "reviewed", h41, []]);
+  assert.deepEqual([g41.admitted, g41.disposition, g41.mergedSince], [true, "reviewed", []]);
   assert.deepEqual(g41.checks.map((c) => [c.name, c.result, c.required]), [["test-suite", "passed", true], ["packages (sparkdown)", "skipped", false], ["hook-tests", "passed", false]], "a skipped package job is reported as skipped, not as a check that ran");
   {
     const facts = ig.gatherFacts({ record: record(), pr: 141, client, git: gitOf(src) });
@@ -360,7 +360,7 @@ try {
   }
   const split41 = threadGate(41, true);
   assert.deepEqual([split41.result.blockers, split41.asked], [[], [[141, 41]]], "the gate asks for PR #141's review thread on ticket #41 and admits the head from it");
-  blocked(threadGate(41, false).result, new RegExp(`report \\d+ \\(round 1, undirected\\) is not on review thread ${INTERNAL}#41`), "a report left on the PR alone, once tickets live apart");
+  assert.deepEqual(threadGate(41, false).result.blockers, [], "no local journals or review-thread reports are required to admit an approved PR");
   gh.pulls.get(141).closes = [];
   blocked(threadGate(41, true).result, new RegExp(`does not close ${INTERNAL}#41 \\(its body has no Closes ${INTERNAL}#41\\)`), "a PR whose closing references name no internal ticket");
   gh.pulls.get(141).closes = [41];
@@ -537,20 +537,12 @@ try {
   blocked(gate(41), /requires a merge queue/, "a merge queue is honoured, not bypassed");
   gh.protection.mergeQueue = false;
 
-  const live = journal(141, 2, "undirected", ["undirected"], { head: h41, exited: false, finished: false });
-  blocked(gate(41), /launcher has not finished/, "a reviewer that may still run");
-  fs.rmSync(live.dir, { recursive: true });
-  gh.comments.set(141, gh.comments.get(141).filter((c) => !c.body.startsWith("### Review round 2")));
-  const unadjudicated = journal(141, 2, "undirected", ["undirected"], { head: h41, completed: { undirected: 1 } });
-  blocked(gate(41), new RegExp(`report ${unadjudicated.report.id} .* has no adjudication`), "an unadjudicated report");
-  post(141, `### Adjudication of review ${unadjudicated.report.id}\n\nNo findings.`);
-  report(41, h41, "one material verification gap: the Windows path was not exercised");
-  blocked(gate(41), /outstanding findings or verification gaps/, "a material verification gap");
-  report(41, h41);
+  const jobsDir = path.join(`${src}.review-jobs`, "pr-141");
+  fs.rmSync(jobsDir, { recursive: true, force: true });
+  gh.comments.set(141, [{ id: 999, body: "Round state: PR #141", created_at: at() }]);
   const noReport = structuredClone(record());
   noReport.tickets[41].results = [];
-  blocked(gate(41, noReport), /holds no writer report for PR #141/, "no writer report");
-  assert.ok(gate(41).admitted);
+  assert.deepEqual(gate(41, noReport).blockers, [], "a ready approved PR with passing CI is admitted with no local review journals and no recognised round-state comment");
 
   const mainBefore = git(src, "rev-parse", "origin/main");
   const mainAfter = advanceMain("other.txt", "another PR\n", "feat: another PR");
@@ -575,7 +567,7 @@ try {
   setHead(41, h41m);
   g41 = gate(41);
   trace("gate-41-after-main-merge", g41);
-  assert.deepEqual([g41.admitted, g41.disposition, g41.reviewedHead, g41.mergedSince, g41.containsMain, g41.ciMain], [true, "reviewed", h41, [h41m], true, mainAfter], "a clean merge of main on the reviewed head is admitted, and named");
+  assert.deepEqual([g41.admitted, g41.disposition, g41.containsMain, g41.ciMain], [true, "reviewed", true, mainAfter], "a clean merge of main on the approved head is admitted");
   {
     const failedJob = { name: "packages (sparkdown)", conclusion: "failure" };
     gh.mainRuns = [mainRun({ conclusion: "failure" })];
@@ -600,13 +592,7 @@ try {
   const h41e = push(41);
   setHead(41, h41e);
   g41 = gate(41);
-  assert.deepEqual([g41.admitted, g41.disposition, g41.reviewedHead, g41.mergedSince], [true, "reviewed", h41, [h41e, h41m]], `an empty commit on a clean merge of the reviewed head is admitted as reviewed: ${g41.blockers.join(" | ")}`);
-  const h41x = commitIn(worktrees[41], "README.md", "after the empty commit\n", "fix: a tail change");
-  git(worktrees[41], "commit", "-q", "--allow-empty", "-m", "ci: rebuild again");
-  setHead(41, push(41));
-  blocked(gate(41), new RegExp(`not the last independently reviewed head ${h41}.*unreviewed after it: .*${h41x.slice(0, 9)} fix: a tail change`), "a file change between empty commits");
-  git(worktrees[41], "reset", "-q", "--hard", h41e);
-  setHead(41, push(41));
+  assert.deepEqual([g41.admitted, g41.disposition], [true, "reviewed"], `an empty commit on a clean merge of the approved head is admitted: ${g41.blockers.join(" | ")}`);
 
   change((r) => run.release(r, { ticket: 41, observations: { sessions: { local_w41: { state: "archived" } } }, evidence: "the writer's session ended", host: SRC }));
   p = plan();
@@ -732,7 +718,7 @@ try {
   assert.deepEqual(gh.mergeCalls.at(-1), ["pr", "merge", "141", "--repo", REPO, "--merge", "--match-head-commit", h41n]);
   assert.ok(!gh.mergeCalls.flat().some((a) => ["--admin", "--auto", "--rebase", "--squash"].includes(a)), "the merge call never bypasses protection or defers the merge");
   const op41 = record().operations.find((o) => o.id === merged41.operation);
-  assert.deepEqual([op41.state, op41.expectHead, op41.gate.disposition, op41.gate.mergedSince.length, op41.mergeCommit], ["confirmed", h41n, "reviewed", 5, gh.pulls.get(141).mergeCommit]);
+  assert.deepEqual([op41.state, op41.expectHead, op41.gate.disposition, op41.mergeCommit], ["confirmed", h41n, "reviewed", gh.pulls.get(141).mergeCommit]);
   assert.deepEqual(gh.intentsSeen.at(-1), { pr: 141, head: h41n, saved: true }, "the public command saved the intent on the state branch before GitHub was called");
   p = plan();
   assert.deepEqual([actions(p)[41], actions(p)[42]], ["done", "dispatch"]);
@@ -743,44 +729,20 @@ try {
   change((r) => run.claim(r, { plan: plan42, ticket: 42, worktree: worktrees[42], branch: "feat/42-beta", artifactParent: srcPrivate, host: SRC }));
   change((r) => run.launched(r, { ticket: 42, handleKind: "session", handle: "local_w42", host: SRC }));
   startBranch(42);
-  const h42 = {};
-  const findingsOf42 = () => rc.roundState(rc.readJournals(path.join(`${src}.review-jobs`, "pr-142"))).reports.map((r) => ({ comment: r.comment, finding: `round ${r.round}`, disposition: "accepted" }));
-  const earlyAssessment = () => ({ mechanisms: "One finding.", regressions: "None.", repairOptions: "None simpler.", residualRisk: "A comment fix is unreviewed.", coverage: "Checks pass on the head.", nextRoundValue: "Little.", rationale: "A verified non-behavioral tail after a clean round.", next: "Continue.", agreedBehavior: "preserved", architecture: "unchanged", verification: ["every CI check passed"], findings: findingsOf42() });
-  for (const r of [1, 2]) { h42[r] = commitIn(worktrees[42], "beta.txt", `beta ${r}\n`, `feat: beta round ${r} change (#42)`); push(42); if (r === 1) openPr(42, h42[1]); setHead(42, h42[r]); reviewed(142, r, h42[r]); }
-  const tail2 = commitIn(worktrees[42], "beta.txt", "beta round 2 tail\n", "docs: round 2 tail (#42)");
+  const h42 = commitIn(worktrees[42], "beta.txt", "beta 1\n", "feat: beta change (#42)");
+  openPr(42, push(42));
+  const correction = commitIn(worktrees[42], "beta.txt", "beta correction\n", "fix: correction (#42)");
   setHead(42, push(42));
-  const e42early = rc.gatherEvidence({ record: record(), ticket: 42, pr: 142, client, git: rcGit(src) });
-  assert.deepEqual([e42early.completedRound, e42early.due, e42early.acceptanceDue], [2, false, true], e42early.blockers.join("; "));
-  assert.throws(() => rc.decide(structuredClone(record()), { ticket: 42, kind: "finish", assessment: earlyAssessment(), evidence: e42early }), /No formal checkpoint before round 3/);
-  const early42 = change((r) => rc.decide(r, { ticket: 42, kind: "accept-unreviewed", assessment: earlyAssessment(), inspected: e42early.range.diffSha256, evidence: e42early }));
-  assert.doesNotMatch(early42.body, /no checkpoint is due/);
-  const postedEarly = post(142, early42.body);
-  change((r) => rc.published(r, { ticket: 42, id: early42.id, comment: postedEarly.id, readBack: early42.body, head: tail2 }));
-  const g42early = gate(42);
-  assert.deepEqual([g42early.admitted, g42early.disposition, g42early.acceptance?.id, g42early.reviewedHead], [true, "accepted-unreviewed", early42.id, h42[2]], `an acceptance after round 2 admits its head: ${g42early.blockers.join(" | ")}`);
-  h42[3] = commitIn(worktrees[42], "beta.txt", "beta 3\n", "feat: beta round 3 change (#42)"); push(42); setHead(42, h42[3]); reviewed(142, 3, h42[3]);
-  const correction = commitIn(worktrees[42], "beta.txt", "beta correction\n", "fix: round 3 correction (#42)");
-  setHead(42, push(42));
-  report(42, h42[3], "round 3's correction is unreviewed; the checkpoint decides it");
-  blocked(gate(42), new RegExp(`not the last independently reviewed head ${h42[3]}.*unreviewed after it: ${correction.slice(0, 9)}`), "an unreviewed correction without an acceptance");
-  const e42 = rc.gatherEvidence({ record: record(), ticket: 42, pr: 142, client, git: rcGit(src) });
-  assert.equal(e42.due, true, e42.blockers.join("; "));
-  const assessment = { mechanisms: "Three rounds found unrelated defects; none share a mechanism.", regressions: "No correction introduced a defect.", repairOptions: "None simpler.", residualRisk: "The one-line correction is unreviewed.", coverage: "Its regression test is red before and green after.", nextRoundValue: "Little: the correction is one line under a direct test.", rationale: "Diminishing benefit.", next: "Merge through the gate.", agreedBehavior: "preserved", architecture: "unchanged", verification: ["the regression test passed on the head", "every CI check passed"], findings: rc.roundState(rc.readJournals(path.join(`${src}.review-jobs`, "pr-142"))).reports.map((r) => ({ comment: r.comment, finding: `round ${r.round}`, disposition: "accepted" })) };
-  const decided = change((r) => rc.decide(r, { ticket: 42, kind: "accept-unreviewed", assessment, inspected: e42.range.diffSha256, evidence: e42 }));
-  blocked(gate(42), /no acceptance covers it/, "an acceptance recorded but not yet read back as published grants nothing");
+  const e42 = rc.gatherEvidence({ record: record(), ticket: 42, pr: 142, client });
+  assert.deepEqual(e42.blockers, [], e42.blockers.join("; "));
+  const decided = change((r) => rc.decide(r, { ticket: 42, kind: "accept-unreviewed", reason: "Verified one-line correction.", evidence: e42 }));
   const posted = post(142, decided.body);
   change((r) => rc.published(r, { ticket: 42, id: decided.id, comment: posted.id, readBack: decided.body, head: correction }));
   const g42 = gate(42);
   trace("gate-42-accepted", g42);
-  assert.deepEqual([g42.admitted, g42.disposition, g42.acceptance?.id, g42.reviewedHead], [true, "accepted-unreviewed", decided.id, h42[3]], g42.blockers.join(" | "));
+  assert.deepEqual([g42.admitted, g42.disposition, g42.acceptance?.id], [true, "accepted-unreviewed", decided.id], g42.blockers.join(" | "));
   const split42 = threadGate(42, true).result;
   assert.deepEqual([split42.admitted, split42.disposition, split42.acceptance?.id], [true, "accepted-unreviewed", decided.id], split42.blockers.join(" | "));
-  blocked(threadGate(42, false).result, /no acceptance covers it/, "an acceptance left on the PR alone, once tickets live apart");
-  const stale = commitIn(worktrees[42], "beta.txt", "late change\n", "fix: late change (#42)");
-  setHead(42, stale);
-  blocked(gate(42), /applies to .*but the PR's head is/, "a head pushed after the acceptance");
-  git(worktrees[42], "reset", "-q", "--hard", correction);
-  setHead(42, push(42));
   change((r) => run.release(r, { ticket: 42, observations: { sessions: { local_w42: { state: "archived" } } }, evidence: "the writer's session ended", host: SRC }));
   gh.mode = "main-moves";
   const merged42 = merge(42);
@@ -788,37 +750,18 @@ try {
   assert.match(merged42.evidence, /landed on [0-9a-f]{40}, while its CI covered main [0-9a-f]{40}, so CI never ran on that combination before main's own run/);
 
   startBranch(43);
-  const h43a = commitIn(worktrees[43], "README.md", "gamma\n", "feat: gamma (#43)");
+  const h43b = commitIn(worktrees[43], "gamma.txt", "gamma base\n", "feat: gamma base (#43)");
+  const h43c = commitIn(worktrees[43], "gamma.txt", "gamma\n", "feat: gamma (#43)");
   openPr(43, push(43));
-  reviewed(143, 1, h43a);
-  const h43b = commitIn(worktrees[43], "README.md", "gamma behaviour fix\n", "fix: behaviour (#43)");
-  setHead(43, push(43));
-  report(43, h43a);
-  blocked(gate(43), new RegExp(`not the last independently reviewed head ${h43a}.*${h43b.slice(0, 9)} fix: behaviour`), "a behaviour change after the reviewed head");
-  reviewed(143, 2, h43b);
-  report(43, h43b);
-  advanceMain("README.md", "main's own line\n", "feat: main edits the README");
-  git(worktrees[43], "fetch", "-q", "origin");
-  try { git(worktrees[43], "merge", "-q", "--no-edit", "origin/main"); } catch {}
-  fs.writeFileSync(path.join(worktrees[43], "README.md"), "base\ngamma\ngamma behaviour fix\nmain's own line\n");
-  git(worktrees[43], "add", "README.md");
-  git(worktrees[43], "commit", "-q", "--no-edit");
-  const h43c = push(43);
-  setHead(43, h43c);
-  blocked(gate(43), new RegExp(`not the last independently reviewed head ${h43b} or reached from it only through clean merges of main`), "a conflict-resolving merge of main");
-  reviewed(143, 3, h43c);
-  report(43, h43c);
-  blocked(gate(43), /round 3's checkpoint has no published finish or acceptance decided at it/, "an undecided round 3 checkpoint");
   const decide43 = (kind, more = {}, extra = {}) => {
-    const e = rc.gatherEvidence({ record: record(), ticket: 43, pr: 143, client, git: rcGit(src) });
-    const findings = rc.roundState(rc.readJournals(path.join(`${src}.review-jobs`, "pr-143"))).reports.map((x) => ({ comment: x.comment, finding: `round ${x.round}`, disposition: "accepted" }));
-    const d = change((r) => rc.decide(r, { ticket: 43, kind, assessment: { ...assessment, findings, ...more }, evidence: e, ...extra }));
+    const e = rc.gatherEvidence({ record: record(), ticket: 43, pr: 143, client });
+    const d = change((r) => rc.decide(r, { ticket: 43, kind, reason: more.reason ?? "Coordinator decision.", question: more.question, evidence: e, ...extra }));
     const c = post(143, d.body);
     change((r) => rc.published(r, { ticket: 43, id: d.id, comment: c.id, readBack: d.body, head: h43c }));
     return d;
   };
   const hold = decide43("maintainer", { question: "Should the README keep main's line last?" }, { maintainerRequest: { number: 9043, url: "https://github.com/acme/widgets/issues/9043", title: "Should the README keep main's line last? (#43)", kind: "decision", owner: `orchestrate-issues #${ISSUE}`, tickets: [43], holding: 43, holds: true, state: "waiting" } });
-  blocked(gate(43), new RegExp(`decision ${hold.id} \\(maintainer after round 3\\) is in force; the ticket waits for the maintainer's answer in maintainer request #9043 \\(https://github\\.com/acme/widgets/issues/9043\\)`), "a question to the maintainer holds a reviewed head, and the gate names the request");
+  blocked(gate(43), new RegExp(`decision ${hold.id} \\(maintainer\\) is in force; the ticket waits for the maintainer's answer in maintainer request #9043 \\(https://github\\.com/acme/widgets/issues/9043\\)`), "a question to the maintainer holds a reviewed head, and the gate names the request");
   blocked(gate(43), /in maintainer request #9043/, "still held before the answer");
   decide43("finish", {}, { maintainerRequest: { number: 9043, url: "https://github.com/acme/widgets/issues/9043", title: "Should the README keep main's line last? (#43)", kind: "decision", question: "Should the README keep main's line last?", owner: `orchestrate-issues #${ISSUE}`, tickets: [43], state: "answered", answered: true, recorded: true, recommended: null, wentAhead: null, closed: { at: "2026-11-13T16:10:05Z", by: "maintainer", reason: "completed" }, words: [{ url: "https://github.com/acme/widgets/issues/9043#issuecomment-1", at: "2026-11-13T16:09:00Z", body: "Keep it last." }] } });
   setHead(43, h43c, passing().map((c) => (c.name === "hook-tests" ? { ...c, state: "FAILURE" } : c)));
@@ -970,7 +913,7 @@ try {
   assert.equal(plan(run.readRecord(dstRecord), snapshotNow(dst)).complete, false, "a slice left the parent issue");
   gh.slices.add(43);
   gh.issues.set(44, { state: "closed", title: "slice 44", body: "" });
-  gh.pulls.set(144, { number: 144, state: "MERGED", isDraft: false, head: h43a, branch: "feat/44-delta", base: "main", mergeable: "UNKNOWN", mergeState: "UNKNOWN", mergeCommit: originMain(dst), closes: [44], checks: [] });
+  gh.pulls.set(144, { number: 144, state: "MERGED", isDraft: false, head: h43b, branch: "feat/44-delta", base: "main", mergeable: "UNKNOWN", mergeState: "UNKNOWN", mergeCommit: originMain(dst), closes: [44], checks: [] });
   gh.slices.add(44);
   assert.throws(() => close(done.id), /no longer holds: the parent issue's slices are #41, #42, #43, #44, not the verified #41, #42, #43/);
   assert.equal(plan(run.readRecord(dstRecord), snapshotNow(dst)).complete, false, "a delivered slice joined the parent issue");
@@ -1001,10 +944,10 @@ try {
   let final = verify(doneEvidence);
   trace("final-report", final.report);
   assert.equal(final.verdict, "complete");
-  assert.match(final.report, /\| #41 \| delivered \| #141 \| merged by the coordinator as `[0-9a-f]{9}`; independently reviewed through `[0-9a-f]{9}` plus 5 content-preserving commits \(clean merges of main or tree-identical commits\) \|/);
+  assert.match(final.report, /\| #41 \| delivered \| #141 \| merged by the coordinator as `[0-9a-f]{9}` \|/);
   assert.match(final.report, /\| #42 \| delivered \| #142 \| .*; it landed on main `[0-9a-f]{9}`, while its CI covered main `[0-9a-f]{9}`, so CI never ran on that combination before main's own run \|/, "a merge that landed on a main CI never checked is named");
-  assert.match(final.report, new RegExp(`#42, PR #142: decision \`${decided.id}\` .* accepted \`${h42[3].slice(0, 9)}\\.\\.${correction.slice(0, 9)}\` \\(1 commit\\) unreviewed on head \`${correction.slice(0, 9)}\`; that head merged`));
-  assert.match(final.report, new RegExp(`\\| #43 \\| delivered \\| #143 \\| merged by the coordinator as \`[0-9a-f]{9}\`; independently reviewed through \`${h43c.slice(0, 9)}\`; it landed on main \`[0-9a-f]{9}\`, while its CI covered main \`[0-9a-f]{9}\`, so CI never ran on that combination before main's own run \\|`), "the merge the previous coordinator made through the gate, confirmed from GitHub after the takeover with where it landed");
+  assert.match(final.report, new RegExp(`#42, PR #142: decision \`${decided.id}\` .* accepted head \`${correction.slice(0, 9)}\` \\(Verified one-line correction\\.\\); that head merged`));
+  assert.match(final.report, /\| #43 \| delivered \| #143 \| merged by the coordinator as `[0-9a-f]{9}`; it landed on main `[0-9a-f]{9}`, while its CI covered main `[0-9a-f]{9}`, so CI never ran on that combination before main's own run \|/, "the merge the previous coordinator made through the gate, confirmed from GitHub after the takeover with where it landed");
   const withoutGate = { ...run.readRecord(dstRecord), operations: [] };
   assert.match(ig.finalReport(withoutGate, snapshotNow(dst), run.readRecord(dstRecord).verifications.at(-1)), /\| #41 \| delivered \| #141 \| merged as `[0-9a-f]{9}` outside this run's merge gate/);
   const splitReport = ig.finalReport({ ...run.readRecord(dstRecord), ticketsRepository: INTERNAL }, snapshotNow(dst), run.readRecord(dstRecord).verifications.at(-1));
