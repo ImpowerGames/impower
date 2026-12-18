@@ -97,6 +97,69 @@ describe("a define value's interpolation braces offer code help, not whole-value
   });
 });
 
+describe("every string's code braces and text read alike in completion (I-3276)", () => {
+  const card = (key: string, value: string) => `${VARIABLES}define image.hero {\n}\n\ndefine style.card {\n  ${key} = ${value}\n}\n`;
+
+  test.each([
+    ["a backtick string's double braces", "`{{ ra| }}`"],
+    ["a backtick string's unclosed double braces", "`{{ ra|`"],
+    ["a quoted string's braces", '"{ra|}"'],
+    ["a literal after a leading quoted string", '"a" .. @`{ra|}`'],
+    ["a backtick string after a leading quoted string", "'a' .. `{ra|}`"],
+    ["an unclosed literal brace after a space", "@`{ |`"],
+    ["an unclosed literal brace after an operator", "@`{1 + |`"],
+  ])("variable names in %s", (_where, value) => {
+    const labels = labelsAt(card("margin", value));
+    expect(labels).toContain("radius");
+    expect(labels).not.toContain("margin");
+  });
+
+  test.each([
+    ["a backtick string's double braces", "`{{ Inf| }}`"],
+    ["a literal's braces after a leading quoted string", '"a" .. @`{Inf|}`'],
+    ["an unclosed literal brace after an operator", "@`{1 + Inf|`"],
+  ])("number forms in %s", (_where, value) => {
+    expect(labelsAt(spin(value))).toContain("Infinity");
+  });
+
+  test.each([
+    ["a literal's text after a leading quoted string", '"a" .. @`ce|`'],
+    ["a literal's braces after a leading quoted string", '"a" .. @`{ce|}`'],
+    ["a backtick string's text after a leading quoted string", '"a" .. `ce|`'],
+    ["a quoted string's braces", '"{ce|}"'],
+    ["a later quoted string", '"a" .. "ce|"'],
+  ])("no text_align options in %s", (_where, value) => {
+    expect(labelsAt(card("text_align", value))).not.toContain("center");
+  });
+
+  test.each([
+    ["a literal's text after a leading quoted string", '"a" .. @`he|`'],
+    ["a literal's braces after a leading quoted string", '"a" .. @`{he|}`'],
+  ])("no image names in %s", (_where, value) => {
+    expect(labelsAt(card("image", value))).not.toContain("hero");
+  });
+
+  test.each([
+    ["an open quoted value", '"ce|'],
+    ["a closed quoted value", '"ce|"'],
+  ])("text_align options in %s, as before", (_where, value) => {
+    expect(labelsAt(card("text_align", value))).toContain("center");
+  });
+
+  test.each([
+    ["a function", "function f()\n  local s = @`hello ret|`\nend\n", "return"],
+    ["a function's quoted string", 'function f()\n  local s = "hello ret|"\nend\n', "return"],
+    ["a function's if block", "function f()\n  if true then\n    local s = @`el|`\n  end\nend\n", "else"],
+    ["a scene's if block", "scene start\n  if true then\n    local s = @`el|`\n  end\nend\n", "else"],
+  ])("no keywords in story text in %s", (_where, source, keyword) => {
+    expect(labelsAt(`${VARIABLES}${source}`)).not.toContain(keyword);
+  });
+
+  test("keywords in a scene's if block outside strings, as before", () => {
+    expect(labelsAt(`${VARIABLES}scene start\n  if true then\n    Hi.\n  el|\nend\n`)).toContain("else");
+  });
+});
+
 describe("a directive opened in story text completes as on a story line (I-3276)", () => {
   test.each([
     ["[[", "show"],

@@ -64,10 +64,11 @@ import {
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/utils/selectorRefusal";
 import { type ConfigDefineCursor, configCursorAt, textAfterCursor, valueSpacing, wordAfterCursor } from "./configCursor";
 import { addDefineNumberCompletions } from "./defineNumberFormHelp";
-import { stringPartAt } from "./defineValueAt";
+import { stringPartAt, stringPartNodeAt } from "./defineValueAt";
 import { addDefineVariableCompletions } from "./defineVariableHelp";
 import {
   type ConfigDefineFieldAt,
+  type ConfigDefineValueAt,
   configDefineFields,
   readConfigDefine,
 } from "@impower/sparkdown/src/compiler/lower/lowerers/configDefineReading";
@@ -287,6 +288,8 @@ const getDefineContext = (
 };
 
 const DEFINE_VALUE_ASSET_TYPES: ReadonlySet<string> = new Set(ASSET_TYPES);
+
+const QUOTED_STRING_NODES: ReadonlySet<string> = new Set(["LuauDoubleQuotedString", "LuauSingleQuotedString"]);
 
 const DEFINE_VALUE_REFERENCE = /^([A-Za-z_]\w*)\.[^.]*$/;
 
@@ -2257,12 +2260,18 @@ const completionsAt = (
     }
   }
 
-  const valueStringPart = (value: { quote: string | null } | null | undefined) =>
-    value && !value.quote ? stringPartAt(tree, documentCursorOffset) : undefined;
+  const valueAtCursor = (value: ConfigDefineValueAt) => {
+    const at = stringPartNodeAt(tree, documentCursorOffset);
+    if (at?.part === "text" && value.quote && QUOTED_STRING_NODES.has(at.node.name) && at.node.from === value.from) {
+      return { part: undefined, value };
+    }
+    return { part: at?.part, value: value.quote ? { ...value, quote: null, closed: false, typedFrom: value.from } : value };
+  };
   const pictureCursor = leftStack.some((node) => node.name === "LuauDefine") ? configCursor() : null;
+  const pictureReading = pictureCursor?.value ? valueAtCursor(pictureCursor.value) : undefined;
   const pictureTyping = pictureCursor
-    ? pictureCursor.value && !valueStringPart(pictureCursor.value)
-      ? stylePictureTypingInDefine(pictureCursor.value, pictureCursor.reading.kind, documentCursorOffset, read)
+    ? pictureReading && !pictureReading.part
+      ? stylePictureTypingInDefine(pictureReading.value, pictureCursor.reading.kind, documentCursorOffset, read)
       : undefined
     : stylePictureTypingAt(
         leftStack,
@@ -2294,7 +2303,7 @@ const completionsAt = (
     for (const item of getStylePictureNameCompletions(program, pictureTyping, (from, to) => document.range(from, to), documentCursorOffset)) {
       completions.set(String(item.label), item);
     }
-    const pictureValue = pictureCursor?.value;
+    const pictureValue = pictureReading?.value;
     if (pictureCursor && pictureValue?.key && !pictureValue.quote) {
       addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset, pictureCursor.reading.kind, pictureValue.key, pictureValue);
     }
@@ -3284,8 +3293,10 @@ const completionsAt = (
       return buildCompletions();
     }
 
-    const valueTyping = bodyCursor && !insideElementValue(tree, documentCursorOffset) ? bodyCursor.value : null;
-    const valuePart = valueStringPart(valueTyping);
+    const valueReading =
+      bodyCursor?.value && !insideElementValue(tree, documentCursorOffset) ? valueAtCursor(bodyCursor.value) : undefined;
+    const valueTyping = valueReading?.value;
+    const valuePart = valueReading?.part;
     if (bodyCursor && valueTyping?.key && valuePart === "text") {
       return buildCompletions();
     }
@@ -3622,7 +3633,7 @@ const completionsAt = (
 
   const rootLevelNode = leftStack.at(-2);
 
-  if (rootLevelNode) {
+  if (rootLevelNode && stringPartAt(tree, documentCursorOffset) !== "text") {
     if (
       leftStack.some(
         (n) => n.name === "LuauIfBlock" || n.name === "LuauSparkdownIfBlock",

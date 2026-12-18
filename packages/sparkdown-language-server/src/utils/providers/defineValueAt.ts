@@ -18,21 +18,34 @@ export const NAME_BEFORE = /[\p{L}\p{N}_]*$/u;
 
 export const NAME_AFTER = /^[\p{L}\p{N}_]*/u;
 
-const INTERPOLATION_NODES = new Set(["LuauStoryTextInterpolation", "LuauBacktickStringInterpolation"]);
+const CODE_IN_STRING_NODES = new Set([
+  "LuauDoubleQuotedStringInterpolation",
+  "LuauDoubleQuotedFunctionCallShorthand",
+  "LuauBacktickStringInterpolation",
+  "LuauBacktickFunctionCallShorthand",
+  "LuauStoryTextInterpolation",
+]);
 
 const closedBefore = (node: SyntaxNode, offset: number) => {
   const end = node.lastChild;
   return end?.name === `${node.name}_end` && end.from < end.to && end.to <= offset;
 };
 
-const holdsCode = (node: SyntaxNode, offset: number) => INTERPOLATION_NODES.has(node.name) && !closedBefore(node, offset);
+const holdsCode = (node: SyntaxNode, offset: number) => CODE_IN_STRING_NODES.has(node.name) && !closedBefore(node, offset);
 
-export const stringPartAt = (tree: Tree, offset: number): "text" | "code" | undefined => {
+export interface StringPartAt {
+  part: "text" | "code";
+  node: SyntaxNode;
+}
+
+export const stringPartNodeAt = (tree: Tree, offset: number): StringPartAt | undefined => {
   const enclosing = getStack<SparkdownNodeName>(tree, offset, -1).find(
     (node) => STRING_NODES.has(node.name) || holdsCode(node, offset),
   );
-  return enclosing && (holdsCode(enclosing, offset) ? "code" : "text");
+  return enclosing && { part: holdsCode(enclosing, offset) ? "code" : "text", node: enclosing };
 };
+
+export const stringPartAt = (tree: Tree, offset: number) => stringPartNodeAt(tree, offset)?.part;
 
 export const insideString = (tree: Tree, offset: number) => stringPartAt(tree, offset) === "text";
 

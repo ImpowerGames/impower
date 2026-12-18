@@ -3818,7 +3818,8 @@ class Parser {
       const written = text.slice(unclosed.from, unclosed.to);
       const backtick = written.indexOf("`");
       const to = unclosed.from + (backtick < 0 ? written : written.slice(0, backtick)).trimEnd().length;
-      return this.reportStringError(this.locationOf(unclosed.from, to), expressions, "Malformed interpolated string; did you forget to add a '}'?");
+      this.reportStringError(this.locationOf(unclosed.from, to), expressions, "Malformed interpolated string; did you forget to add a '}'?");
+      return new AstExprError(token.location, expressions, this.errors.length - 1);
     }
     if (!closed) return new AstExprError(token.location, expressions, this.errors.length - 1);
     const source: SparkdownSource = { name: node.name, from: node.from, to: node.to, node };
