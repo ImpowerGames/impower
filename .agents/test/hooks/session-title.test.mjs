@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -406,7 +407,7 @@ assert.equal(out.stdout.trim(), "");
   const denied = JSON.parse(out.stdout);
   assert.equal(denied.decision, "deny");
   assert.match(denied.reason, /FIX #302: filterimage layers/);
-  assert.match(denied.reason, /no session rename/);
+  assert.match(denied.reason, /UpdateConversation/);
   const agyAck = denied.reason.match(/`(node [^`]+ confirm [^`]+)`/)?.[1];
   assert.ok(agyAck, denied.reason);
   assert.equal(runAgy(agyPre, agyEvent("agy-other", "git status", wt302)).stdout.trim(), "", "another conversation is not gated");
@@ -416,6 +417,66 @@ assert.equal(out.stdout.trim(), "");
   assert.equal(runAgy(agyPre, agyEvent("agy-2", "git status", wt302)).stdout.trim(), "", "the acknowledgement clears the gate");
   out = runAgy(agyPost, "{broken");
   assert.notEqual(out.status, 0, "a broken post event is reported through the exit code");
+
+  const requests = [];
+  let statusToReturn = 200;
+  const server = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (chunk) => { body += chunk; });
+    req.on("end", () => {
+      requests.push({ method: req.method, url: req.url, headers: req.headers, body: JSON.parse(body) });
+      res.writeHead(statusToReturn, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(statusToReturn === 200 ? { id: "agy-rename" } : { error: "boom" }));
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  const address = `127.0.0.1:${port}`;
+  const runConfirm = (key, id, env) => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [path.join(root, ".agents/hooks/session-title.mjs"), "confirm", key, id], { env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "", stderr = "";
+    child.stdout.on("data", (chunk) => { stdout += chunk; });
+    child.stderr.on("data", (chunk) => { stderr += chunk; });
+    child.on("error", reject);
+    child.on("close", (status) => resolve({ status, stdout, stderr }));
+  });
+  try {
+    out = runAgy(agyPost, { ...agyEvent("agy-rename", create, repo, "PostToolUse"), error: "", result: "Command exited with code 0." });
+    assert.equal(out.status, 0, out.stderr);
+    const renameResult = await runConfirm(sessionKey("agy-rename"), worktreeId(wt302), { ...process.env, ANTIGRAVITY_LS_ADDRESS: address, ANTIGRAVITY_CSRF_TOKEN: "test-csrf", ANTIGRAVITY_CONVERSATION_ID: "agy-rename" });
+    assert.equal(renameResult.status, 0, renameResult.stderr);
+    assert.match(renameResult.stdout, /renamed and acknowledged/);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].method, "POST");
+    assert.equal(requests[0].url, "/product.v1.ConversationService/UpdateConversation");
+    assert.equal(requests[0].headers["connect-protocol-version"], "1");
+    assert.equal(requests[0].headers["x-antigravity-csrf-token"], "test-csrf");
+    assert.deepEqual(requests[0].body, { conversationId: "agy-rename", annotations: { title: "FIX #302: filterimage layers" } });
+    assert.equal(runAgy(agyPre, agyEvent("agy-rename", "git status", wt302)).stdout.trim(), "", "renamed session clears the gate");
+
+    out = runAgy(agyPost, { ...agyEvent("agy-headless", create, repo, "PostToolUse"), error: "", result: "Command exited with code 0." });
+    assert.equal(out.status, 0, out.stderr);
+    const headlessEnv = { ...process.env, ANTIGRAVITY_CONVERSATION_ID: "agy-headless" };
+    delete headlessEnv.ANTIGRAVITY_LS_ADDRESS;
+    delete headlessEnv.ANTIGRAVITY_CSRF_TOKEN;
+    const headlessResult = await runConfirm(sessionKey("agy-headless"), worktreeId(wt302), headlessEnv);
+    assert.equal(headlessResult.status, 0, headlessResult.stderr);
+    assert.match(headlessResult.stdout, /acknowledged/);
+    assert.doesNotMatch(headlessResult.stdout, /renamed/);
+    assert.equal(requests.length, 1, "headless confirm does not call UpdateConversation");
+    assert.equal(runAgy(agyPre, agyEvent("agy-headless", "git status", wt302)).stdout.trim(), "", "headless confirm clears the gate");
+
+    statusToReturn = 500;
+    out = runAgy(agyPost, { ...agyEvent("agy-fail", create, repo, "PostToolUse"), error: "", result: "Command exited with code 0." });
+    assert.equal(out.status, 0, out.stderr);
+    const failResult = await runConfirm(sessionKey("agy-fail"), worktreeId(wt302), { ...process.env, ANTIGRAVITY_LS_ADDRESS: address, ANTIGRAVITY_CSRF_TOKEN: "test-csrf", ANTIGRAVITY_CONVERSATION_ID: "agy-fail" });
+    assert.equal(failResult.status, 0, failResult.stderr);
+    assert.match(failResult.stderr, /UpdateConversation failed/);
+    assert.match(failResult.stdout, /acknowledged/);
+    assert.equal(runAgy(agyPre, agyEvent("agy-fail", "git status", wt302)).stdout.trim(), "", "failed UpdateConversation degrades cleanly and clears the gate");
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 }
 
 fs.rmSync(stateDir, { recursive: true });

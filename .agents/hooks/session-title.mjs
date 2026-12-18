@@ -179,7 +179,7 @@ function instruction(entry, sessionId, harness) {
     const what = forSession(entry)
       ? `This session coordinates a parent issue as "${title}", the title its run record holds.`
       : `This session creates the worktree for "${title}" at ${entry.worktree}.`;
-    return `${what} This runner has no session rename, so acknowledge the title by running \`${ackFor(sessionId, entry.id)}\` before further shell commands${forSession(entry) ? "" : " in that worktree"}.`;
+    return `${what} Run \`${ackFor(sessionId, entry.id)}\` to rename the session via UpdateConversation (or acknowledge the title when headless) before further shell commands${forSession(entry) ? "" : " in that worktree"}.`;
   }
   const call = harness === "claude"
     ? `Load the set_session_title tool through tool search (its full name ends in __set_session_title), then call it with session_id "self" and title "${title}".`
@@ -299,6 +299,29 @@ export async function main(event, harness) {
   } else throw new Error("Supply the hook event: pre or post");
 }
 
+export async function renameAntigravitySession(title, env = process.env) {
+  const address = env.ANTIGRAVITY_LS_ADDRESS;
+  const csrf = env.ANTIGRAVITY_CSRF_TOKEN;
+  const conversationId = env.ANTIGRAVITY_CONVERSATION_ID;
+  if (!address || !csrf || !conversationId) return { status: "skipped" };
+  try {
+    const response = await fetch(`http://${address}/product.v1.ConversationService/UpdateConversation`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Connect-Protocol-Version": "1",
+        "x-antigravity-csrf-token": csrf,
+      },
+      body: JSON.stringify({ conversationId, annotations: { title } }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return { status: "failed", reason: `HTTP ${response.status}` };
+    return { status: "renamed" };
+  } catch (error) {
+    return { status: "failed", reason: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href.toLowerCase() === import.meta.url.toLowerCase()) {
   const [command, key, id] = process.argv.slice(2);
   if (command !== "confirm" || !/^[0-9a-f]{64}$/.test(key ?? "") || !/^[0-9a-f]{16}$/.test(id ?? "")) {
@@ -313,6 +336,16 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href.toLowerCase() === imp
     if (!match) {
       console.error(`No pending session title for ${key} ${id}.`);
       process.exitCode = 1;
-    } else console.log(`Session title "${match.title}" acknowledged.`);
+    } else {
+      const conversationId = process.env.ANTIGRAVITY_CONVERSATION_ID;
+      const renamed = conversationId && sessionKey(conversationId) === key
+        ? await renameAntigravitySession(match.title, process.env)
+        : { status: "skipped" };
+      if (renamed.status === "renamed") console.log(`Session title "${match.title}" renamed and acknowledged.`);
+      else {
+        if (renamed.status === "failed") console.error(`Warning: Antigravity UpdateConversation failed (${renamed.reason}); acknowledging without rename.`);
+        console.log(`Session title "${match.title}" acknowledged.`);
+      }
+    }
   }
 }
