@@ -45,7 +45,7 @@ const BOX = { width: 400, height: 225 };
 const STYLE_SCALE = 1.5;
 const DPR = 2;
 const SCREEN = { width: 960, height: 540 };
-const NATURAL = { width: 160, height: 90 };
+const NATURAL = { width: 960, height: 540 };
 
 const fixed = (reach = 1) => fixedSize(NATURAL, { devicePixelRatio: DPR, screen: SCREEN } as Window & typeof globalThis, reach);
 
@@ -54,10 +54,10 @@ const composed = (width: number, height: number, drawn = fixed()) => {
   return across <= drawn.width ? [across, Math.round(height * STYLE_SCALE * DPR)] : [drawn.width, Math.round((height * drawn.width) / width)];
 };
 
-const SVG = { text: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"/>', viewBox: true };
+const SVG = { text: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"/>', viewBox: true };
 
-const vector = (src: string): PictureBitmap => ({ image: { src } as never, width: 160, height: 90, vector: { ...SVG, src } as never });
-const bitmap = (src: string): PictureBitmap => ({ image: { src } as never, width: 160, height: 90 });
+const vector = (src: string): PictureBitmap => ({ image: { src } as never, width: 960, height: 540, vector: { ...SVG, src } as never });
+const bitmap = (src: string): PictureBitmap => ({ image: { src } as never, width: 960, height: 540 });
 
 const picture = (name: string, srcs: string[], vectorPicture = true): LayeredPicture => ({
   layer: 0,
