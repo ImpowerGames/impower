@@ -553,6 +553,7 @@ describe("a line whose layout change gives a styled box another picture names th
     const realWrites = imageWrites(batches(h), "box");
     expect(realWrites).toHaveLength(1);
     expect(morphDef(realWrites[0])).toBe(morphDef(secondCandidate));
+    expect(secondCandidate.params.instructions[0]?.targetAnimations).toEqual(realWrites[0].params.instructions[0]?.targetAnimations);
   });
 });
 
