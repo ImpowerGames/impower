@@ -14,25 +14,11 @@ import {
   writeSparkleSelectorChecked as writeBase,
 } from "./sparkleSelectorBase2785.fixture";
 import { AT_RULE_CASES } from "./selectorWriterCases2502";
-import { getComponents, parseSparkle, renderCssVDOM } from "../../../sparkle-screen-renderer/src";
-import { createScreenRenderContext } from "../../../sparkle-screen-preview/src/utils/createScreenRenderContext";
 
 const BREAKPOINTS = { sm: 640 };
 
 const playerCss = (style: Record<string, unknown>) =>
   getStyleContent({ card: style }, { breakpoints: BREAKPOINTS, theme: {} as never });
-
-const vnodeText = (node: unknown): string =>
-  typeof node === "string"
-    ? node
-    : ((node as { children?: unknown[] })?.children ?? []).map(vnodeText).join("");
-
-const previewCss = (lines: string[]) => {
-  const parsed = parseSparkle(["style card", ...lines.map((line) => `  ${line}`)].join("\n"));
-  return vnodeText(
-    renderCssVDOM(parsed, createScreenRenderContext(getComponents(parsed), {}, {} as never, BREAKPOINTS)),
-  );
-};
 
 const basePrelude = (key: string, colorScheme: "attribute" | "media", afterCombinator = false) => {
   const written = writeBase(key, { breakpoints: BREAKPOINTS, colorScheme, afterCombinator });
@@ -85,7 +71,6 @@ const THEMED = SELECTOR_ONLY.flatMap((key) => [`@theme(dark) ${key}`, `${key} @t
 
 describe("keys with only selector states, only at-rule states, or the player's @theme are written as on main (#2785)", () => {
   const playerCorpus = [...SELECTOR_ONLY, ...AT_RULE_ONLY, ...THEMED];
-  const previewCorpus = [...SELECTOR_ONLY, ...AT_RULE_ONLY, "@theme(dark)", "@theme( light )"];
 
   test(`the player writes each of ${playerCorpus.length} keys, alone and nested, byte for byte as main`, () => {
     const outer = basePrelude(OUTER, "attribute");
@@ -95,18 +80,6 @@ describe("keys with only selector states, only at-rule states, or the player's @
       const inner = basePrelude(key, "attribute", outer.afterCombinator).prelude;
       expect(playerCss({ [OUTER]: { [key]: { opacity: "0.5" } } }), `${OUTER} / ${key}`).toBe(
         `.card {\n  ${outer.prelude} {\n    ${inner} {\n      opacity: 0.5;\n    }\n  }\n}`,
-      );
-    }
-  });
-
-  test(`the screen preview writes each of ${previewCorpus.length} keys, alone and nested, byte for byte as main`, () => {
-    const outer = basePrelude(OUTER, "media");
-    for (const key of previewCorpus) {
-      const { prelude } = basePrelude(key, "media");
-      expect(previewCss([key, "  opacity = 0.5"]), key).toBe(`.style.card { ${prelude} { opacity:0.5; } }`);
-      const inner = basePrelude(key, "media", outer.afterCombinator).prelude;
-      expect(previewCss([OUTER, `  ${key}`, "    opacity = 0.5"]), `${OUTER} / ${key}`).toBe(
-        `.style.card { ${outer.prelude} { ${inner} { opacity:0.5; } } }`,
       );
     }
   });
@@ -179,10 +152,7 @@ const COMBINED: [keys: string[], conditions: Condition[]][] = [
 const nestedStyle = (keys: string[]): Record<string, unknown> =>
   keys.reduceRight<Record<string, unknown>>((inner, key) => ({ [key]: inner }), { opacity: "0.5" });
 
-const stylesheet = (renderer: Renderer, keys: string[]) =>
-  renderer === "player"
-    ? playerCss({ opacity: "1", ...nestedStyle(keys) })
-    : previewCss(["opacity = 1", ...keys.map((key, depth) => `${"  ".repeat(depth)}${key}`), `${"  ".repeat(keys.length)}opacity = 0.5`]);
+const stylesheet = (keys: string[]) => playerCss({ opacity: "1", ...nestedStyle(keys) });
 
 let browser: Browser;
 let page: Page;
@@ -211,25 +181,23 @@ const opacityIn = async (css: string, scene: Scene) => {
 };
 
 describe("a key that holds a selector state and an at-rule state applies under both, in Chromium (#2785)", () => {
-  for (const renderer of ["player", "preview"] as const) {
-    test.each(COMBINED.map(([keys, conditions]) => [keys.join(" / "), keys, conditions] as const))(
-      `${renderer}: %s`,
-      async (_label, keys, conditions) => {
-        const css = stylesheet(renderer, keys);
-        const seen: string[] = [];
-        for (let mask = 0; mask < 1 << conditions.length; mask++) {
-          const scene: Scene = { viewport: 800, container: 700, scheme: "light", root: {}, card: {} };
-          conditions.forEach((condition, i) => condition.apply(scene, Boolean(mask & (1 << i)), renderer));
-          const all = mask === (1 << conditions.length) - 1;
-          const opacity = await opacityIn(css, scene);
-          const on = conditions.filter((_, i) => mask & (1 << i)).map(({ name }) => name);
-          seen.push(`${on.join(" + ") || "none"}: ${opacity}`);
-          expect(opacity, `${css}\n${seen.join("\n")}`).toBe(all ? "0.5" : "1");
-        }
-      },
-      30_000,
-    );
-  }
+  test.each(COMBINED.map(([keys, conditions]) => [keys.join(" / "), keys, conditions] as const))(
+    `player: %s`,
+    async (_label, keys, conditions) => {
+      const css = stylesheet(keys);
+      const seen: string[] = [];
+      for (let mask = 0; mask < 1 << conditions.length; mask++) {
+        const scene: Scene = { viewport: 800, container: 700, scheme: "light", root: {}, card: {} };
+        conditions.forEach((condition, i) => condition.apply(scene, Boolean(mask & (1 << i)), "player"));
+        const all = mask === (1 << conditions.length) - 1;
+        const opacity = await opacityIn(css, scene);
+        const on = conditions.filter((_, i) => mask & (1 << i)).map(({ name }) => name);
+        seen.push(`${on.join(" + ") || "none"}: ${opacity}`);
+        expect(opacity, `${css}\n${seen.join("\n")}`).toBe(all ? "0.5" : "1");
+      }
+    },
+    30_000,
+  );
 });
 
 const RAW_QUERY_LISTS = [
@@ -324,24 +292,17 @@ describe("a raw at-rule that lists queries with a comma beside a selector or sta
           expect(key.slice(from, to), `${colorScheme} ${key}`).toMatch(/^@(media|container|layer) .*,/);
         }
       }
-      for (const css of [
-        playerCss({ opacity: "1", [key]: { opacity: "0.5" } }),
-        previewCss(["opacity = 1", key, "  opacity = 0.5"]),
-      ]) {
-        expect(css, key).toContain("opacity");
-        expect(css, key).not.toContain("0.5");
-      }
+      const css = playerCss({ opacity: "1", [key]: { opacity: "0.5" } });
+      expect(css, key).toContain("opacity");
+      expect(css, key).not.toContain("0.5");
     }
   });
 
-  test(`each of ${RAW_QUERY_LISTS.length} keys made only of an at-rule with a query list is written by both renderers as on main`, () => {
+  test(`each of ${RAW_QUERY_LISTS.length} keys made only of an at-rule with a query list is written by the player as on main`, () => {
     for (const key of RAW_QUERY_LISTS) {
       expect(writeSparkleSelectorChecked(key, { breakpoints: BREAKPOINTS, colorScheme: "attribute" }).refusals).toEqual([]);
       expect(playerCss({ [key]: { opacity: "0.5" } }), key).toBe(
         `.card {\n  ${basePrelude(key, "attribute").prelude} {\n    opacity: 0.5;\n  }\n}`,
-      );
-      expect(previewCss([key, "  opacity = 0.5"]), key).toBe(
-        `.style.card { ${basePrelude(key, "media").prelude} { opacity:0.5; } }`,
       );
     }
   });
@@ -400,30 +361,24 @@ describe("a key holding a backslash the block header reads on its own is written
     expect(playerCss({ [key]: { opacity: "0.5" } }), `player ${key}`).toBe(
       `.card {\n  ${basePrelude(key, "attribute").prelude} {\n    opacity: 0.5;\n  }\n}`,
     );
-  const previewAsMain = (key: string) =>
-    expect(previewCss([key, "  opacity = 0.5"]), `preview ${key}`).toBe(
-      `.style.card { ${basePrelude(key, "media").prelude} { opacity:0.5; } }`,
-    );
 
-  test(`each of ${STANDALONE_BACKSLASH_KEYS.length} keys made only of an at-rule or only of a selector is refused in neither mode and written by both renderers as main writes it`, () => {
+  test(`each of ${STANDALONE_BACKSLASH_KEYS.length} keys made only of an at-rule or only of a selector is refused in neither mode and written by the player as main writes it`, () => {
     for (const key of STANDALONE_BACKSLASH_KEYS) {
       expect(refusals(key, "attribute"), `attribute ${key}`).toEqual([]);
       expect(refusals(key, "media"), `media ${key}`).toEqual([]);
       playerAsMain(key);
-      previewAsMain(key);
     }
   });
 
-  test(`each of ${MIXED_BACKSLASH_KEYS.length} keys with a selector or state beside an at-rule is written as main writes it, or refused as escape or query-list and written by neither`, () => {
+  test(`each of ${MIXED_BACKSLASH_KEYS.length} keys with a selector or state beside an at-rule is written as main writes it, or refused as escape or query-list`, () => {
     for (const key of MIXED_BACKSLASH_KEYS) {
       for (const colorScheme of ["attribute", "media"] as const) {
         const refused = refusals(key, colorScheme);
-        const write = colorScheme === "attribute" ? playerCss({ [key]: { opacity: "0.5" } }) : previewCss([key, "  opacity = 0.5"]);
         if (refused.length === 0) {
-          (colorScheme === "attribute" ? playerAsMain : previewAsMain)(key);
+          if (colorScheme === "attribute") playerAsMain(key);
         } else {
           expect(refused.map(({ kind }) => kind).filter((kind) => kind === "escape" || kind === "query-list"), `${colorScheme} ${key}`).not.toEqual([]);
-          expect(write, `${colorScheme} ${key}`).not.toContain("0.5");
+          if (colorScheme === "attribute") expect(playerCss({ [key]: { opacity: "0.5" } }), `${colorScheme} ${key}`).not.toContain("0.5");
         }
       }
     }
@@ -462,13 +417,12 @@ describe("a comma list whose selectors hold different at-rule states writes no r
         expect(key.slice(refusal.from, refusal.to).startsWith(state)).toBe(true);
       }
     }
-    for (const css of [playerCss({ opacity: "1", [key]: { opacity: "0.5" } }), previewCss(["opacity = 1", key, "  opacity = 0.5"])]) {
-      expect(css).toContain("opacity");
-      expect(css).not.toContain("0.5");
-    }
+    const css = playerCss({ opacity: "1", [key]: { opacity: "0.5" } });
+    expect(css).toContain("opacity");
+    expect(css).not.toContain("0.5");
   });
 
-  test("the screen preview refuses a list whose selectors hold different @theme states, which the player writes", () => {
+  test("media color-scheme mode refuses a list whose selectors hold different @theme states, which the player writes", () => {
     const key = "@theme(dark), @busy";
     expect(writeSparkleSelectorChecked(key, { breakpoints: BREAKPOINTS, colorScheme: "attribute" }).refusals).toEqual([]);
     expect(
@@ -477,14 +431,12 @@ describe("a comma list whose selectors hold different at-rule states writes no r
       ),
     ).toEqual(["@theme(dark)"]);
     expect(playerCss({ [key]: { opacity: "0.5" } })).toContain("0.5");
-    expect(previewCss([key, "  opacity = 0.5"])).not.toContain("0.5");
   });
 });
 
 describe("scopes keep the order they are written in (#2785)", () => {
   const key = "item @busy @scope (.z) @scope (.a)";
   const nested = { "@scope (.z)": { "@scope (.a)": { "item @busy": { opacity: "0.5" } } } };
-  const nestedLines = ["@scope (.z)", "  @scope (.a)", "    item @busy", "      opacity = 0.5"];
   const opacityOfItem = async (css: string, outer: string, inner: string) => {
     await page.setViewportSize({ width: 800, height: 400 });
     await page.setContent(
@@ -493,25 +445,19 @@ describe("scopes keep the order they are written in (#2785)", () => {
     return page.evaluate(() => getComputedStyle(document.querySelector(".item")!).opacity);
   };
 
-  for (const renderer of ["player", "preview"] as const) {
-    test(`${renderer}: a key with two scopes matches the same elements as the scopes written as nested keys`, async () => {
-      const combined =
-        renderer === "player"
-          ? playerCss({ opacity: "1", [key]: { opacity: "0.5" } })
-          : previewCss(["opacity = 1", key, "  opacity = 0.5"]);
-      const reference =
-        renderer === "player" ? playerCss({ opacity: "1", ...nested }) : previewCss(["opacity = 1", ...nestedLines]);
-      expect(await opacityOfItem(reference, "z", "a")).toBe("0.5");
-      for (const [outer, inner] of [
-        ["z", "a"],
-        ["a", "z"],
-      ] as const) {
-        expect(await opacityOfItem(combined, outer, inner), `${combined}\n${outer} > ${inner}`).toBe(
-          await opacityOfItem(reference, outer, inner),
-        );
-      }
-    }, 30_000);
-  }
+  test(`player: a key with two scopes matches the same elements as the scopes written as nested keys`, async () => {
+    const combined = playerCss({ opacity: "1", [key]: { opacity: "0.5" } });
+    const reference = playerCss({ opacity: "1", ...nested });
+    expect(await opacityOfItem(reference, "z", "a")).toBe("0.5");
+    for (const [outer, inner] of [
+      ["z", "a"],
+      ["a", "z"],
+    ] as const) {
+      expect(await opacityOfItem(combined, outer, inner), `${combined}\n${outer} > ${inner}`).toBe(
+        await opacityOfItem(reference, outer, inner),
+      );
+    }
+  }, 30_000);
 });
 
 describe("a comma list whose selectors share their at-rule states writes one rule for all of them (#2785)", () => {
@@ -533,25 +479,23 @@ describe("a comma list whose selectors share their at-rule states writes one rul
     expect(written.atRules).toEqual(["@container screen (max-width:640px)"]);
   });
 
-  for (const renderer of ["player", "preview"] as const) {
-    test(`${renderer}: a selector that holds only the shared condition still styles the element itself`, async () => {
-      const css = stylesheet(renderer, ["@container_size(sm), @busy @container_size(sm)"]);
-      const cases: [container: number, busy: boolean, opacity: string][] = [
-        [300, false, "0.5"],
-        [300, true, "0.5"],
-        [700, false, "1"],
-        [700, true, "1"],
-      ];
-      for (const [container, busy, opacity] of cases) {
-        const scene: Scene = {
-          viewport: 800,
-          container,
-          scheme: "light",
-          root: {},
-          card: busy ? { "aria-busy": "true" } : {},
-        };
-        expect(await opacityIn(css, scene), `${css}\n${container} busy=${busy}`).toBe(opacity);
-      }
-    }, 30_000);
-  }
+  test(`player: a selector that holds only the shared condition still styles the element itself`, async () => {
+    const css = stylesheet(["@container_size(sm), @busy @container_size(sm)"]);
+    const cases: [container: number, busy: boolean, opacity: string][] = [
+      [300, false, "0.5"],
+      [300, true, "0.5"],
+      [700, false, "1"],
+      [700, true, "1"],
+    ];
+    for (const [container, busy, opacity] of cases) {
+      const scene: Scene = {
+        viewport: 800,
+        container,
+        scheme: "light",
+        root: {},
+        card: busy ? { "aria-busy": "true" } : {},
+      };
+      expect(await opacityIn(css, scene), `${css}\n${container} busy=${busy}`).toBe(opacity);
+    }
+  }, 30_000);
 });

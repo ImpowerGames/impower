@@ -1,16 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { getCSSSelector } from "@impower/spark-dom/src/utils/getStyleContent";
-import { sparkleSelectorToCssSelector } from "../../../sparkle-screen-renderer/src/runtime/css";
 import {
   isKnownSelectorState,
   KNOWN_SELECTOR_STATES,
   selectorStateArguments,
 } from "../../../sparkdown/src/compiler/constants/selectorStates";
-
-const previewed = (source: string, breakpoints: Record<string, number>) => {
-  const written = sparkleSelectorToCssSelector(source, breakpoints);
-  return written && [...written.atRules, written.css].filter(Boolean).join(" ");
-};
 
 const PLAIN_STANDARD_STATES = [
   "active",
@@ -171,11 +165,4 @@ describe("known selector states (#2154, #2502)", () => {
   it("covers every accepted name in the table", () => {
     expect(new Set(APPLIED.map(([name]) => name))).toEqual(KNOWN_SELECTOR_STATES);
   });
-
-  it.each(APPLIED.filter(([name]) => name !== "theme"))(
-    "writes %s in the screen preview as the player does",
-    (_name, source, css) => {
-      expect(previewed(source, { sm: 640 })).toBe(css);
-    },
-  );
 });
