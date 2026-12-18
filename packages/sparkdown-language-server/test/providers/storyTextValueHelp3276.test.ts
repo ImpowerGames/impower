@@ -160,6 +160,110 @@ describe("every string's code braces and text read alike in completion (I-3276)"
   });
 });
 
+describe("a string counts until its closing delimiter, and whole-value help needs the whole value (I-3276)", () => {
+  const HERO = "define image.hero {\n}\n\n";
+  const style = (key: string, value: string) => `${VARIABLES}${HERO}define style.card {\n  ${key} = ${value}\n}\n`;
+  const morph = (value: string) => `${VARIABLES}define morph.blink {\n  timing {\n    easing = ${value}\n  }\n}\n`;
+  const avatar = (value: string) => `${VARIABLES}${HERO}define character.alice {\n  avatar = ${value}\n}\n`;
+  const color = (value: string) => `${VARIABLES}define style.card {\n  __accent = "red"\n  color = ${value}\n}\n`;
+
+  test.each([
+    ["the first string of a compound value", '"ce|" .. "a"'],
+    ["a single-quoted first string", "'ce|' .. 'a'"],
+    ["a first string before a literal", '"ce|" .. @`a`'],
+    ["a first string before an unfinished operand", '"ce|" .. '],
+    ["a quoted string holding braces", '"ce|{radius}"'],
+    ["the space after a closed first string", '"ce" |.. "a"'],
+  ])("no text_align options in %s", (_where, value) => {
+    expect(labelsAt(style("text_align", value))).not.toContain("center");
+  });
+
+  test("no image names in the first string of a compound value", () => {
+    expect(labelsAt(style("image", '"he|" .. "a"'))).not.toContain("hero");
+  });
+
+  test.each([
+    ["an unclosed literal's brace", "@`{ |"],
+    ["an unclosed literal's brace after an operator", "@`{1 + |"],
+    ["an unclosed backtick string's brace", "`{ |"],
+    ["an unclosed backtick string's double brace", "`{{ |"],
+    ["an unclosed quoted string's brace", '"{ |'],
+    ["an unclosed quoted string's double brace", '"{{ |'],
+    ["a literal brace after a closed string", '@`{"a" |.. radius}`'],
+    ["a literal brace right after a closed string", '@`{"a"|}`'],
+    ["the space after a closed literal", "@`hi` |.. radius"],
+  ])("variable names, not property keys, in %s with spaces before the line end", (_where, value) => {
+    const labels = labelsAt(style("margin", value));
+    expect(labels).toContain("radius");
+    expect(labels).not.toContain("text_align");
+  });
+
+  test("no property keys in an unclosed quoted value's text before a space", () => {
+    expect(labelsAt(style("text_align", '"ce |'))).not.toContain("margin");
+  });
+
+  test.each([
+    ["an unclosed literal's brace after an operator", "@`{1 + |"],
+    ["the space after a closed literal", "@`hi` |+ 1"],
+  ])("number forms in %s", (_where, value) => {
+    expect(labelsAt(spin(value))).toContain("Infinity");
+  });
+
+  test.each([
+    ["a quoted string's braces", '"{ra|}"'],
+    ["a literal's braces after a leading quoted string", '"a" .. @`{ra|}`'],
+  ])("variable names in a morph value's %s", (_where, value) => {
+    expect(labelsAt(morph(value))).toContain("radius");
+  });
+
+  test("no easing options in the first string of a compound morph value", () => {
+    expect(labelsAt(morph('"li|" .. "a"'))).not.toContain("linear");
+  });
+
+  test("no picture names in the first string of a compound avatar value", () => {
+    expect(labelsAt(avatar('"he|" .. "a"'))).not.toContain("hero");
+  });
+
+  test("variable names, not quoted picture names, in an avatar's quoted braces", () => {
+    const items = complete(avatar('"{he|}"').replace("|", "@0"), { program: compile(avatar('"{he}"')), config }).items;
+    expect(items.map((item) => String(item.label))).toContain("radius");
+    expect(items.some((item) => /^["']/.test(String(item.insertText ?? (item as any).textEdit?.newText ?? "")))).toBe(false);
+  });
+
+  test.each([
+    ["the space between two strings", '"ce" |.. "a"'],
+    ["the space after a variable before a string", 'radius |.. "a"'],
+  ])("variable names, not text_align options, in %s", (_where, value) => {
+    const labels = labelsAt(style("text_align", value));
+    expect(labels).toContain("radius");
+    expect(labels).not.toContain("center");
+  });
+
+  test("picture names in a whole quoted avatar, as before", () => {
+    expect(labelsAt(avatar('"he|"'))).toContain("hero");
+  });
+
+  test.each([
+    ["a quoted string's braces", '"{var(__|)}"'],
+    ["a literal after a leading quoted string", '"a" .. @`var(__|`'],
+    ["the first string of a compound value", '"var(__|" .. "a"'],
+  ])("no custom properties in %s", (_where, value) => {
+    expect(labelsAt(color(value))).not.toContain("__accent");
+  });
+
+  test("custom properties in a whole quoted value, as before", () => {
+    expect(labelsAt(color('"var(__|)"'))).toContain("__accent");
+  });
+
+  test.each([
+    ["a function call's unclosed double-quoted argument", 'function f()\n  print "hello ra|\nend\n'],
+    ["a function call's unclosed single-quoted argument", "function f()\n  print 'hello ra|\nend\n"],
+    ["a scene call's unclosed quoted argument", 'scene start\n  & print "hello ra|\nend\n'],
+  ])("no variable names in %s", (_where, source) => {
+    expect(labelsAt(`${VARIABLES}${source}`)).not.toContain("radius");
+  });
+});
+
 describe("a directive opened in story text completes as on a story line (I-3276)", () => {
   test.each([
     ["[[", "show"],
