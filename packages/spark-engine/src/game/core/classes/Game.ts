@@ -1669,7 +1669,13 @@ export class Game<T extends M = {}> {
       return;
     }
     await this.restore();
+    if (this._connection.epoch !== epoch) {
+      return;
+    }
     this.module.ui.markRestored();
+    if (previewing == null || previewing === false) {
+      await this.module.ui.finishConnect(epoch);
+    }
   }
 
   async redisplay(
@@ -1701,6 +1707,9 @@ export class Game<T extends M = {}> {
       this.module.ui.onRestore(),
       this.module.assets.onRestore(),
     ]);
+    if (this._connection.epoch !== epoch) {
+      return;
+    }
     this.module.ui.markRestored();
   }
 

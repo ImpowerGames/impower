@@ -337,6 +337,32 @@ export class AssetCache {
     return this._entries.get(key)?.state === "resident";
   }
 
+  hasResidentFonts(): boolean {
+    for (const entry of this._entries.values()) {
+      if (entry.state === "resident" && entry.item.kind === "font") {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  residentFontKeysFor(families: ReadonlySet<string>): string[] {
+    if (families.size === 0) {
+      return [];
+    }
+    const keys: string[] = [];
+    for (const entry of this._entries.values()) {
+      if (
+        entry.state === "resident" &&
+        entry.item.kind === "font" &&
+        families.has(entry.item.family)
+      ) {
+        keys.push(entry.key);
+      }
+    }
+    return keys;
+  }
+
   has(key: string): boolean {
     return this._entries.has(key);
   }
