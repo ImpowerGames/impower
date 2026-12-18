@@ -145,8 +145,7 @@ describe("a change morph shows the right box style on its first frame (#3713)", 
     expect(visibleEdge()).toBeLessThan(100);
   });
 
-  test("scrubbing in preview mode between dialogue and action boxes renders the new box style immediately without flashing the previous style", async () => {
-    const previewSource = `define character.hero {
+  const PREVIEW_SOURCE = `define character.hero {
   name = "HERO"
 }
 
@@ -202,6 +201,9 @@ scene start
   Raffles springs up wearing a BAGGY WOOL CAP.
 end
 `;
+
+  test("scrubbing in preview mode between dialogue and action boxes renders the new box style immediately without flashing the previous style", async () => {
+    const previewSource = PREVIEW_SOURCE;
     const dialogueLine = previewSource.split("\n").findIndex((l) => l.includes("Why are the police here??"));
     const actionLine = previewSource.split("\n").findIndex((l) => l.includes("BAGGY WOOL CAP"));
 
@@ -279,5 +281,58 @@ end
     expect(shownOnDialogue.length).toBeGreaterThan(0);
     expect(shownOnDialogue).toEqual(shownOnDialogue.map(() => "ui_box"));
     expect(pictureOf()).toBe("ui_box");
+  });
+
+  test("applies settled style pictures when a queued settled batch is force-flushed", async () => {
+    const previewSource = PREVIEW_SOURCE;
+    const dialogueLine = previewSource.split("\n").findIndex((l) => l.includes("Why are the police here??"));
+    const actionLine = previewSource.split("\n").findIndex((l) => l.includes("BAGGY WOOL CAP"));
+
+    const h = createDOMHarness(previewSource, 0, { files: FILES, autoOpenAll: false, reactive: true, compose: true });
+    unlayOut = layOutPictures(h.overlay.ownerDocument);
+    await h.ready;
+    cascadeStyleImages(h.overlay, (el) => {
+      if (!el.classList.contains("box")) return "";
+      const showing = el.closest(`[${SHOWING_ATTRIBUTE}]`)?.getAttribute(SHOWING_ATTRIBUTE)?.split(/\s+/) ?? [];
+      return showing.includes("action") ? '"ui_box:rim.action"' : '"ui_box"';
+    });
+    let allowStyleReports = true;
+    const origReadStyleImages = (h.ui as unknown as { readStyleImages: (...args: unknown[]) => unknown }).readStyleImages.bind(h.ui);
+    vi.spyOn(h.ui as unknown as { readStyleImages: (...args: unknown[]) => unknown }, "readStyleImages").mockImplementation((...args) => {
+      if (!allowStyleReports) return {};
+      return origReadStyleImages(...args);
+    });
+
+    const pictureOf = () => {
+      const boxEl = h.overlay.querySelector(".box") as HTMLElement | null;
+      if (!boxEl || boxEl.style.display === "none") return "";
+      const spanEl = boxEl.querySelector(".image > .instance") as HTMLElement | null;
+      return spanEl?.getAttribute("image") ?? "";
+    };
+
+    await h.edit(previewSource, dialogueLine);
+    await untilShown(h.overlay);
+    origReadStyleImages();
+    await flushMicrotasks(40);
+    await untilShown(h.overlay);
+    expect(pictureOf()).toBe("ui_box");
+
+    allowStyleReports = false;
+    const uiInternal = h.ui as unknown as {
+      drawingPending: () => boolean;
+      flushPendingBatch: (force?: boolean) => void;
+    };
+    const drawingSpy = vi.spyOn(uiInternal, "drawingPending").mockReturnValue(true);
+
+    await h.edit(previewSource, actionLine);
+    await flushMicrotasks(40);
+    expect(pictureOf()).toBe("ui_box");
+
+    drawingSpy.mockRestore();
+    uiInternal.flushPendingBatch(true);
+    await flushMicrotasks(40);
+
+    expect(h.overlay.querySelector(".textbox")?.textContent ?? "").toContain("BAGGY WOOL CAP");
+    expect(pictureOf()).toBe("ui_box:rim.action");
   });
 });

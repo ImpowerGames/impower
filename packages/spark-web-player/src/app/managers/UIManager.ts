@@ -2310,7 +2310,14 @@ export default class UIManager extends Manager {
     const storyNow = now - (this.lag(now) - lag);
     const wait = params.swap ? 0 : this.waitToCommit(params, ops, plan, storyNow);
     const leaving = params.swap && !force ? this.leaveEnded(params.after ?? []) : undefined;
-    const later = overlay && !force ? this.drawBatch(params, ops, plan) : undefined;
+    let later: LaterDrawing | undefined;
+    if (overlay) {
+      if (force) {
+        this.appendSettledPictures(params, ops, plan);
+      } else {
+        later = this.drawBatch(params, ops, plan);
+      }
+    }
     const drawing = (later?.layers ?? []).filter((layer) => !layer.drawn);
     const late = this.latePicturesIn(params.beat, ops, plan);
     const lateLayers = drawing.filter((layer) => late.has(later?.pictures.get(layer) ?? ""));
@@ -2711,6 +2718,7 @@ export default class UIManager extends Manager {
   protected drawBatch(params: BatchElementsParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): LaterDrawing | undefined {
     const stage = this.stageSlot();
     if (!this.morphs || !stage) {
+      this.appendSettledPictures(params, ops, plan);
       return undefined;
     }
     const writeOf = (op: IMessage): RequestMessage<string, WriteImageParams> | undefined =>
@@ -2725,15 +2733,7 @@ export default class UIManager extends Manager {
     const notes = new Set<string>();
     const srcs = new Set<string>();
     const prepared: WriteImageInstruction[] = [];
-    for (const op of ops) {
-      if (plan.get(op) === "skip") {
-        continue;
-      }
-      page?.apply(op);
-      const write = plan.get(op) !== "same" ? writeOf(op) : undefined;
-      if (!write) {
-        continue;
-      }
+    const stagePrepared = (write: RequestMessage<string, WriteImageParams>) => {
       const { target, elements, instructions } = write.params;
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
@@ -2747,6 +2747,16 @@ export default class UIManager extends Manager {
         for (const { layer } of entries) {
           pictures.set(layer, pictureKey(target, content));
         }
+      }
+    };
+    for (const op of ops) {
+      if (plan.get(op) === "skip") {
+        continue;
+      }
+      page?.apply(op);
+      const write = plan.get(op) !== "same" ? writeOf(op) : undefined;
+      if (write) {
+        stagePrepared(write);
       }
     }
     if (params.sweep) {
@@ -2784,35 +2794,10 @@ export default class UIManager extends Manager {
       }
     }
     if (styled) {
-      const settledHidden = new Set<string>();
-      for (const op of params.settledBy ?? []) {
-        page?.apply(op);
-        const msg = op as RequestMessage;
-        if (UpdateElementMessage.type.isRequest(msg) && msg.params.style && "display" in msg.params.style) {
-          if (msg.params.style["display"] === "none") {
-            settledHidden.add(msg.params.element);
-          } else {
-            settledHidden.delete(msg.params.element);
-          }
-        }
-      }
-      for (const write of this.chooseSettledPictures(page, settled, settledHidden)) {
+      for (const write of this.settledWritesFor(page, params)) {
         if (params.settled) {
           ops.push(write);
-          const { target, elements, instructions } = write.params;
-          for (const instruction of instructions.filter(drawsPicture)) {
-            const content = instruction.content!;
-            const reach = this.pictureReach(target, instruction, instructions, page, all, elements);
-            const entries = this.stagedSlots(target, elements, page).flatMap((slots) => this.stageLayers(content, slots, reach));
-            if (entries.length === 0) {
-              continue;
-            }
-            this._prepared.set(instruction, entries);
-            prepared.push(instruction);
-            for (const { layer } of entries) {
-              pictures.set(layer, pictureKey(target, content));
-            }
-          }
+          stagePrepared(write);
         } else {
           stageWaiting(write);
         }
@@ -2848,6 +2833,55 @@ export default class UIManager extends Manager {
         }
       },
     };
+  }
+
+  protected appendSettledPictures(
+    params: BatchElementsParams,
+    ops: IMessage[],
+    plan: Map<IMessage, WriteDecision>,
+  ): void {
+    if (!params.settled || !params.settledPictures?.length) {
+      return;
+    }
+    const page = this.batchPage(true);
+    for (const op of ops) {
+      if (plan.get(op) === "skip") {
+        continue;
+      }
+      page?.apply(op);
+    }
+    if (params.sweep) {
+      page?.sweep();
+    }
+    for (const op of params.waitsForPictures ?? []) {
+      page?.apply(op);
+    }
+    for (const write of this.settledWritesFor(page, params)) {
+      ops.push(write);
+    }
+  }
+
+  protected settledWritesFor(
+    page: BatchPage | undefined,
+    params: BatchElementsParams,
+  ): RequestMessage<string, WriteImageParams>[] {
+    const settled = params.settledPictures ?? [];
+    if (settled.length === 0) {
+      return [];
+    }
+    const settledHidden = new Set<string>();
+    for (const op of params.settledBy ?? []) {
+      page?.apply(op);
+      const msg = op as RequestMessage;
+      if (UpdateElementMessage.type.isRequest(msg) && msg.params.style && "display" in msg.params.style) {
+        if (msg.params.style["display"] === "none") {
+          settledHidden.add(msg.params.element);
+        } else {
+          settledHidden.delete(msg.params.element);
+        }
+      }
+    }
+    return this.chooseSettledPictures(page, settled, settledHidden);
   }
 
   protected hiddenWithin(el: Element | null, root: Element, view: Window): boolean {

@@ -4012,68 +4012,51 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return [];
     }
     const hidden = new WeakSet(this.leaveHidden(beat));
-    const writes: IMessage[] = [];
-    const changes = this._morphChanges;
-    for (const element of this.styleImageElements()) {
-      if (this.settledHidden(element, hidden)) {
-        continue;
-      }
-      if (
-        !bent.has(element) &&
-        !this.styleImagesOf(element).some((conditions) => this.styleConditionKeys(conditions).some((key) => changed.has(key)))
-      ) {
-        continue;
-      }
-      const before = this._state.styleImage?.[element.id]?.shows ?? this.nameShownOn(element);
-      const shown = this.image.shownIn(before)?.assets.join(" ");
-      const pictures = new Set(
-        this.stylePictureSubjects().flatMap(({ subject, pictures }) =>
-          matchesStyleSubject(subject, element, ELEMENT_SUBJECT_TREE) ? pictures : [],
-        ),
-      );
-      for (const picture of pictures) {
-        if (picture !== shown) {
-          try {
-            writes.push(
-              WriteImageMessage.type.request({
-                target: this.styleImageTarget(element),
-                instructions: this.image.styleInstructions(element, picture, before, !this._styleImageSeen.has(element) || !this.moving()),
-                instant: false,
-                elements: [element.id],
-              }),
-            );
-          } finally {
-            this._morphChanges = changes;
-          }
-        }
-      }
-    }
-    return writes;
+    const elements = this.styleImageElements().filter(
+      (element) =>
+        !this.settledHidden(element, hidden) &&
+        (bent.has(element) ||
+          this.styleImagesOf(element).some((conditions) => this.styleConditionKeys(conditions).some((key) => changed.has(key)))),
+    );
+    return this.candidateStylePictures(elements, false);
   }
 
   protected settledStylePictures(elements: readonly Element[]): IMessage[] {
-    if (!this._game.program?.styleImages) {
+    return this.candidateStylePictures(
+      elements.filter((element) => this.attached(element)),
+      true,
+    );
+  }
+
+  protected candidateStylePictures(elements: readonly Element[], instant: boolean): IMessage[] {
+    if (!this._game.program?.styleImages || elements.length === 0) {
       return [];
     }
     const writes: IMessage[] = [];
     const changes = this._morphChanges;
     for (const element of elements) {
-      if (!this.attached(element)) {
-        continue;
-      }
       const before = this._state.styleImage?.[element.id]?.shows ?? this.nameShownOn(element);
+      const shown = instant ? undefined : this.image.shownIn(before)?.assets.join(" ");
       const pictures = new Set(
         this.stylePictureSubjects().flatMap(({ subject, pictures }) =>
           matchesStyleSubject(subject, element, ELEMENT_SUBJECT_TREE) ? pictures : [],
         ),
       );
       for (const picture of pictures) {
+        if (!instant && picture === shown) {
+          continue;
+        }
         try {
           writes.push(
             WriteImageMessage.type.request({
               target: this.styleImageTarget(element),
-              instructions: this.image.styleInstructions(element, picture, before, true),
-              instant: true,
+              instructions: this.image.styleInstructions(
+                element,
+                picture,
+                before,
+                instant || !this._styleImageSeen.has(element) || !this.moving(),
+              ),
+              instant,
               elements: [element.id],
             }),
           );
