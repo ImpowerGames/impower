@@ -135,9 +135,9 @@ A literal joins with `..`, `table.concat` and `:concat`, with strings and number
 A character's `name` can be a literal, and a cue that spells the name it shows finds that character. A literal in a `define` holds text, marks and tags but no directive, since a define's values show wherever they are used; write the directive on the line:
 
 ```sparkdown
-define mia as character with
+define character.mia {
   name = @`<color=red>MIA</color>`
-end
+}
 ```
 
 A literal also styles a layout's `text {x}`, and a stored literal is kept in a save.
