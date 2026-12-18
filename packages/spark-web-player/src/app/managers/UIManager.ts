@@ -2797,7 +2797,25 @@ export default class UIManager extends Manager {
         }
       }
       for (const write of this.chooseSettledPictures(page, settled, settledHidden)) {
-        stageWaiting(write);
+        if (params.settled) {
+          ops.push(write);
+          const { target, elements, instructions } = write.params;
+          for (const instruction of instructions.filter(drawsPicture)) {
+            const content = instruction.content!;
+            const reach = this.pictureReach(target, instruction, instructions, page, all, elements);
+            const entries = this.stagedSlots(target, elements, page).flatMap((slots) => this.stageLayers(content, slots, reach));
+            if (entries.length === 0) {
+              continue;
+            }
+            this._prepared.set(instruction, entries);
+            prepared.push(instruction);
+            for (const { layer } of entries) {
+              pictures.set(layer, pictureKey(target, content));
+            }
+          }
+        } else {
+          stageWaiting(write);
+        }
       }
     }
     const layers = [...pictures.keys(), ...this.stageRedraws()];

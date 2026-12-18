@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { createMorphHost, inlineMorphSource } from "@impower/sparkdown/src/morph/hosts";
 import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
+import { SHOWING_ATTRIBUTE } from "../../../spark-dom/src/utils/getStyleContent";
 import { MorphPlayback, type MorphLayer } from "../../src/app/morph/MorphPlayback";
 import { drawPosesOnCanvases, layOutPictures } from "./canvasPoses";
-import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
+import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
+import { cascadeStyleImages } from "./styleImageBridge";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -141,5 +143,141 @@ describe("a change morph shows the right box style on its first frame (#3713)", 
     playback.advance(0.02);
     expect(visibleEdge()).toBeGreaterThan(40);
     expect(visibleEdge()).toBeLessThan(100);
+  });
+
+  test("scrubbing in preview mode between dialogue and action boxes renders the new box style immediately without flashing the previous style", async () => {
+    const previewSource = `define character.hero {
+  name = "HERO"
+}
+
+screen textbox {
+  textbox {
+    box #clear {
+      image
+    }
+    slot
+  }
+}
+
+layout dialogue in textbox {
+  speakername #clear { text }
+  dialogue #clear { text }
+}
+
+layout action in textbox {
+  action #clear { text }
+}
+
+define style.box {
+  position = "absolute"
+  top = 0
+  left = 0
+  width = "240px"
+  height = "120px"
+  image = "ui_box"
+  (@showing(action)) {
+    image = "ui_box:rim.action"
+  }
+}
+
+define morph.box_rim_in {
+  method = "match"
+  keyframes {
+    (from) { rim { state = "dialogue" } }
+    (to) { rim { state = "action" } }
+  }
+  timing {
+    trigger = "change"
+    duration = 0.04
+    easing = "linear"
+  }
+}
+
+scene start
+  The room is quiet.
+
+  HERO:
+    Why are the police here??
+
+  Raffles springs up wearing a BAGGY WOOL CAP.
+end
+`;
+    const dialogueLine = previewSource.split("\n").findIndex((l) => l.includes("Why are the police here??"));
+    const actionLine = previewSource.split("\n").findIndex((l) => l.includes("BAGGY WOOL CAP"));
+
+    const h = createDOMHarness(previewSource, 0, { files: FILES, autoOpenAll: false, reactive: true, compose: true });
+    unlayOut = layOutPictures(h.overlay.ownerDocument);
+    await h.ready;
+    cascadeStyleImages(h.overlay, (el) => {
+      if (!el.classList.contains("box")) return "";
+      const showing = el.closest(`[${SHOWING_ATTRIBUTE}]`)?.getAttribute(SHOWING_ATTRIBUTE)?.split(/\s+/) ?? [];
+      return showing.includes("action") ? '"ui_box:rim.action"' : '"ui_box"';
+    });
+    let allowStyleReports = true;
+    const origReadStyleImages = (h.ui as unknown as { readStyleImages: (...args: unknown[]) => unknown }).readStyleImages.bind(h.ui);
+    vi.spyOn(h.ui as unknown as { readStyleImages: (...args: unknown[]) => unknown }, "readStyleImages").mockImplementation((...args) => {
+      if (!allowStyleReports) return {};
+      return origReadStyleImages(...args);
+    });
+
+    const pictureOf = () => {
+      const boxEl = h.overlay.querySelector(".box") as HTMLElement | null;
+      if (!boxEl || boxEl.style.display === "none") return "";
+      const spanEl = boxEl.querySelector(".image > .instance") as HTMLElement | null;
+      return spanEl?.getAttribute("image") ?? "";
+    };
+
+    await h.edit(previewSource, dialogueLine);
+    await untilShown(h.overlay);
+    origReadStyleImages();
+    await flushMicrotasks(40);
+    await untilShown(h.overlay);
+    expect(pictureOf()).toBe("ui_box");
+
+    allowStyleReports = false;
+    const seenOnAction: string[] = [];
+    const observer = new (h.overlay.ownerDocument.defaultView as any).MutationObserver(() => {
+      const text = h.overlay.querySelector(".textbox")?.textContent ?? "";
+      if (text.includes("BAGGY WOOL CAP")) {
+        seenOnAction.push(pictureOf());
+      }
+    });
+    observer.observe(h.overlay, { childList: true, subtree: true, attributes: true });
+
+    await h.edit(previewSource, actionLine);
+    await untilShown(h.overlay);
+    seenOnAction.push(pictureOf());
+    observer.disconnect();
+
+    const shownOnAction = seenOnAction.filter(Boolean);
+    expect(shownOnAction.length).toBeGreaterThan(0);
+    expect(shownOnAction).toEqual(shownOnAction.map(() => "ui_box:rim.action"));
+    expect(pictureOf()).toBe("ui_box:rim.action");
+
+    allowStyleReports = true;
+    origReadStyleImages();
+    await flushMicrotasks(40);
+    await untilShown(h.overlay);
+    expect(pictureOf()).toBe("ui_box:rim.action");
+
+    allowStyleReports = false;
+    const seenOnDialogue: string[] = [];
+    const observerBack = new (h.overlay.ownerDocument.defaultView as any).MutationObserver(() => {
+      const text = h.overlay.querySelector(".textbox")?.textContent ?? "";
+      if (text.includes("Why are the police here??")) {
+        seenOnDialogue.push(pictureOf());
+      }
+    });
+    observerBack.observe(h.overlay, { childList: true, subtree: true, attributes: true });
+
+    await h.edit(previewSource, dialogueLine);
+    await untilShown(h.overlay);
+    seenOnDialogue.push(pictureOf());
+    observerBack.disconnect();
+
+    const shownOnDialogue = seenOnDialogue.filter(Boolean);
+    expect(shownOnDialogue.length).toBeGreaterThan(0);
+    expect(shownOnDialogue).toEqual(shownOnDialogue.map(() => "ui_box"));
+    expect(pictureOf()).toBe("ui_box");
   });
 });
