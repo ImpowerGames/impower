@@ -64,8 +64,9 @@ describe("string-table reseeding", () => {
     const text = corpus("a");
     const c = quiet(() => makeCompiler(text));
     quiet(() => c.compile({ textDocument: { uri: URI } } as never));
-    const table = (c as never as { _binaryTable: { strings: string[] } })
-      ._binaryTable;
+    const table = (
+      c as never as { _story: { binaryTable: { strings: string[] } } }
+    )._story.binaryTable;
     const baseline = table.strings.length;
 
     const NL = String.fromCharCode(10);

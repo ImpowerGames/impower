@@ -62,7 +62,7 @@ function session(texts: Record<string, string>) {
     },
     renamedFlows(): string[] {
       const names = new Set<string>();
-      for (const obj of (compiler as any)._renamedNames as ParsedObject[]) {
+      for (const obj of (compiler as any)._story.renamedNamesLastRun as ParsedObject[]) {
         let at: ParsedObject | null = obj;
         while (at && !(at instanceof FlowBase && at.parent === at.story)) {
           at = at.parent;
@@ -72,7 +72,7 @@ function session(texts: Record<string, string>) {
       return [...names].sort();
     },
     resolvedForRenames(): number {
-      return (compiler as any)._programResolver
+      return (compiler.programResolver as any)
         .freshLastResolve()
         .filter((unit: { reason: string }) => unit.reason === "renamed").length;
     },
@@ -80,7 +80,7 @@ function session(texts: Record<string, string>) {
       return compiler.chunkStore!.emittedLastBuild;
     },
     numbered(): string[] {
-      return [...((compiler as any)._syntheticNamesLastRun as Map<string, string>).values()];
+      return [...((compiler as any)._story.syntheticNamesLastRun as Map<string, string>).values()];
     },
   };
 }

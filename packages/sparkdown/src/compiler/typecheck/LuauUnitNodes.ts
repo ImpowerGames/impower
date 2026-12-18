@@ -5,7 +5,7 @@ import { loweredDefinePropertyOf, loweredDefineStatementOf } from "../utils/defi
 import { explicitRuleNames, isExplicitRuleName } from "../utils/explicitRuleNames";
 import { findChildByName } from "../utils/findChildByName";
 import { REASSIGNMENT_NAMES } from "../utils/reassignmentNames";
-import { RUN_QUERY, runWrapperName } from "../utils/runWrapper";
+import { isLuauDocument, isLuauFile } from "../utils/runWrapper";
 import { VARIABLE_DEFINITION_NAMES } from "../utils/variableDefinitionNames";
 import { RESERVED } from "../utils/luauReservedWords";
 import { LUAU_NAME_SOURCE } from "../utils/luauName";
@@ -176,14 +176,7 @@ export function isReadLuau(node: SyntaxNode, read: (from: number, to: number) =>
   return isCheckedLuau(node, read) || loweredLuauBodyOf(node) !== null || loweredDefineStatementOf(node, read) !== null;
 }
 
-export function isLuauFile(uri: string): boolean {
-  const path = uri.split(/[?#]/, 1)[0]!;
-  return path.endsWith(".luau") && !uri.includes(RUN_QUERY);
-}
-
-export function isLuauDocument(uri: string): boolean {
-  return isLuauFile(uri) || runWrapperName(uri) !== undefined;
-}
+export { isLuauDocument, isLuauFile };
 
 export function isCheckedLuauAt(anyNode: SyntaxNode, position: number, read: (from: number, to: number) => string): boolean {
   let root = anyNode;

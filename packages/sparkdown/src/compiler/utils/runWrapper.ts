@@ -69,3 +69,12 @@ export function runWrapperName(uri: string): string | undefined {
   if (at < 0) return undefined;
   return uri.slice(at + RUN_QUERY.length);
 }
+
+export function isLuauFile(uri: string): boolean {
+  const path = uri.split(/[?#]/, 1)[0]!;
+  return path.endsWith(".luau") && !uri.includes(RUN_QUERY);
+}
+
+export function isLuauDocument(uri: string): boolean {
+  return isLuauFile(uri) || runWrapperName(uri) !== undefined;
+}

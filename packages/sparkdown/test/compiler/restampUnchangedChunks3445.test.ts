@@ -53,7 +53,10 @@ const editedSession = (find: string, by: string, first = false) => {
 };
 
 const restampedOffsets = (compiler: SparkdownCompiler, run: () => unknown): Set<number> => {
-  const spy = vi.spyOn(compiler, "offsetDebugMetadata");
+  const spy = vi.spyOn(
+    (compiler as unknown as { _story: { offsetDebugMetadata: (dm: unknown, offset: number, version: number) => void } })._story,
+    "offsetDebugMetadata",
+  );
   try {
     run();
     return new Set(spy.mock.calls.map(([, lineNumberOffset]) => lineNumberOffset));

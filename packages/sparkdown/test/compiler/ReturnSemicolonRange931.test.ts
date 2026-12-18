@@ -34,7 +34,7 @@ class ReturnSession extends SparkdownCompiler {
   check(text: string, version: number) {
     this.configure({ files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version, languageId: "sparkdown" }] });
     this.compile({ textDocument: { uri: URI } });
-    return this._typechecker.checksOf(URI).flatMap((check) =>
+    return this._validation.typechecker.checksOf(URI).flatMap((check) =>
       jsonNodes(printOfficialAst(check.sourceModule.root, checkerView(text, "_G")))
         .filter((node) => node["type"] === "AstStatReturn")
         .map((node) => {

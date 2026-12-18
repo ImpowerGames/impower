@@ -86,7 +86,7 @@ const started = () => {
 };
 
 const capturesOf = (compiler: SparkdownCompiler) =>
-  new Map<string, object>((compiler as any)._capturedSceneAssets?.captures);
+  new Map<string, object>((compiler as any)._story.lastCapturedSceneAssets?.captures);
 
 const keptScenes = (before: Map<string, object>, after: Map<string, object>) =>
   [...after].filter(([name, capture]) => name.startsWith("scene_") && before.get(name) === capture).map(([name]) => name);

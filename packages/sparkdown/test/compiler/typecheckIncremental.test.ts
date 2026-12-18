@@ -41,7 +41,7 @@ function newCompiler(text: string): SparkdownCompiler {
 }
 
 function typechecker(compiler: SparkdownCompiler): SparkdownTypechecker {
-  return (compiler as unknown as { _typechecker: SparkdownTypechecker })._typechecker;
+  return (compiler as unknown as { _validation: { typechecker: SparkdownTypechecker } })._validation.typechecker;
 }
 
 function unitTypes(check: LuauUnitCheck): string[] {

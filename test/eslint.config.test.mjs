@@ -486,6 +486,209 @@ test("the inspector's own imports, and the same forbidden imports outside its di
   assert.deepEqual(violations, []);
 });
 
+const WORKSPACE_PROBE = "packages/sparkdown/src/compiler/workspace/probe.ts";
+const STORY_PROBE = "packages/sparkdown/src/compiler/story/probe.ts";
+const VALIDATOR_OPAQUE_PROBE = "packages/sparkdown/src/compiler/validators/opaque/probe.ts";
+
+test("compiler/workspace refuses SparkdownCompiler, sibling stages, inkjs, lowering, morph, lint, typecheck, ProgramResolver and ChunkStore in every import form", async () => {
+  for (const spec of [
+    "../classes/SparkdownCompiler",
+    "../classes/SparkdownCompiler.ts",
+    "../story/StoryAssembler",
+    "../context/IncrementalContextBuilder",
+    "../classes/ProjectValidationRunner",
+    "../validators/registry",
+    "../validators/opaque/ProgramValidationStage",
+    "../inspector/DefinitionInspectorService",
+    "../../program/ProgramResolver",
+    "../../program/ChunkStore",
+    "../../inkjs/compiler/Parser/ParsedHierarchy/Story",
+    "../lower/statementMemo",
+    "../morph/collectMorphDiagnostics",
+    "../../morph/channel",
+    "../lint/collectLuauLints",
+    "../typecheck/SparkdownTypechecker",
+  ]) {
+    for (const code of IMPORT_FORMS(spec)) {
+      const messages = await lint(WORKSPACE_PROBE, code);
+      assert.equal(messages.length, 1, `${spec} (${code}): ${messages.join("; ")}`);
+      assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      assert.match(messages[0], /packages\/sparkdown\/src\/compiler\/workspace/);
+    }
+  }
+  const disabled = await lint(
+    WORKSPACE_PROBE,
+    '// eslint-disable-next-line no-restricted-syntax\nimport { SparkdownCompiler } from "../classes/SparkdownCompiler";\nexport const c = SparkdownCompiler;\n',
+  );
+  assert.equal(disabled.length, 1, disabled.join("; "));
+  await assertRefused(WORKSPACE_PROBE, PROBE, "no-restricted-syntax");
+  assert.deepEqual(
+    await lint(
+      WORKSPACE_PROBE,
+      'import type { Tree } from "@lezer/common";\nimport { SparkdownDocumentRegistry } from "../classes/SparkdownDocumentRegistry";\nexport type T = Tree;\nexport const r = SparkdownDocumentRegistry;\n',
+    ),
+    [],
+  );
+});
+
+test("compiler/story refuses SparkdownCompiler, sibling stages, morph, lint and typecheck in every import form", async () => {
+  for (const spec of [
+    "../classes/SparkdownCompiler",
+    "../classes/SparkdownCompiler.ts",
+    "../workspace/CompilerWorkspace",
+    "../context/IncrementalContextBuilder",
+    "../classes/ProjectValidationRunner",
+    "../validators/registry",
+    "../validators/opaque/ProgramValidationStage",
+    "../inspector/DefinitionInspectorService",
+    "../morph/collectMorphDiagnostics",
+    "../../morph/channel",
+    "../lint/collectLuauLints",
+    "../typecheck/SparkdownTypechecker",
+  ]) {
+    for (const code of IMPORT_FORMS(spec)) {
+      const messages = await lint(STORY_PROBE, code);
+      assert.equal(messages.length, 1, `${spec} (${code}): ${messages.join("; ")}`);
+      assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      assert.match(messages[0], /packages\/sparkdown\/src\/compiler\/story/);
+    }
+  }
+  const disabled = await lint(
+    STORY_PROBE,
+    '// eslint-disable-next-line no-restricted-syntax\nimport { SparkdownCompiler } from "../classes/SparkdownCompiler";\nexport const c = SparkdownCompiler;\n',
+  );
+  assert.equal(disabled.length, 1, disabled.join("; "));
+  await assertRefused(STORY_PROBE, PROBE, "no-restricted-syntax");
+  assert.deepEqual(
+    await lint(
+      STORY_PROBE,
+      'import { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";\nimport { ChunkStore } from "../../program/ChunkStore";\nimport { ProgramResolver } from "../../program/ProgramResolver";\nexport const probe = [Story, ChunkStore, ProgramResolver];\n',
+    ),
+    [],
+  );
+});
+
+test("cross-stage imports across workspace, story, context, validators (including opaque) and inspector are refused", async () => {
+  for (const [file, specs] of [
+    [
+      CONTEXT_BUILDER_PROBE,
+      [
+        "../workspace/CompilerWorkspace",
+        "../story/StoryAssembler",
+        "../validators/registry",
+        "../inspector/DefinitionInspectorService",
+        "../classes/ProjectValidationRunner",
+        "../../program/ProgramResolver",
+        "../../program/ChunkStore",
+      ],
+    ],
+    [
+      VALIDATOR_PROBE,
+      [
+        "../workspace/CompilerWorkspace",
+        "../story/StoryAssembler",
+        "../context/IncrementalContextBuilder",
+        "../inspector/DefinitionInspectorService",
+        "../../program/ProgramResolver",
+        "../../program/ChunkStore",
+        "../../inkjs/compiler/Parser/ParsedHierarchy/Story",
+      ],
+    ],
+    [
+      VALIDATOR_OPAQUE_PROBE,
+      [
+        "../../classes/SparkdownCompiler",
+        "../../workspace/CompilerWorkspace",
+        "../../story/StoryAssembler",
+        "../../context/IncrementalContextBuilder",
+        "../../inspector/DefinitionInspectorService",
+        "../../../program/ProgramResolver",
+        "../../../program/ChunkStore",
+        "../../../inkjs/compiler/Parser/ParsedHierarchy/Story",
+      ],
+    ],
+    [
+      INSPECTOR_PROBE,
+      [
+        "../workspace/CompilerWorkspace",
+        "../story/StoryAssembler",
+        "../context/IncrementalContextBuilder",
+        "../classes/ProjectValidationRunner",
+        "../../inkjs/compiler/Parser/ParsedHierarchy/Story",
+      ],
+    ],
+  ]) {
+    for (const spec of specs) {
+      for (const code of IMPORT_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file} (${spec}): ${messages.join("; ")}`);
+        assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      }
+    }
+  }
+});
+
+test("SparkdownCompiler.ts reverse boundary refuses syntax-tree, Ink-AST, lowering, morph, lint and typechecker imports and enforces max-lines 350 on SparkdownCompiler.ts alone", async () => {
+  for (const spec of [
+    "@lezer/common",
+    "@lezer/common/dist/index",
+    "@impower/textmate-grammar-tree",
+    "@impower/textmate-grammar-tree/src/tree/utils/getDescendent",
+    "../../inkjs/compiler/Parser/ParsedHierarchy/Story",
+    "../lower/statementMemo",
+    "@impower/sparkdown/src/compiler/lower/statementMemo",
+    "../morph/collectMorphDiagnostics",
+    "../../morph/channel",
+    "../lint/collectLuauLints",
+    "@impower/sparkdown/src/compiler/lint/collectLuauLints",
+    "../typecheck/SparkdownTypechecker",
+    "@impower/sparkdown/src/compiler/typecheck/SparkdownTypechecker",
+  ]) {
+    for (const code of IMPORT_FORMS(spec)) {
+      const messages = await lint(COMPILER_FILE, code);
+      assert.equal(messages.length, 1, `${spec} (${code}): ${messages.join("; ")}`);
+      assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      assert.match(messages[0], /SparkdownCompiler\.ts is a thin coordinator facade/);
+    }
+  }
+  const disabledImport = await lint(
+    COMPILER_FILE,
+    '// eslint-disable-next-line no-restricted-syntax\nimport type { Tree } from "@lezer/common";\nexport type T = Tree;\n',
+  );
+  assert.equal(disabledImport.length, 1, disabledImport.join("; "));
+  await assertRefused(COMPILER_FILE, PROBE, "no-restricted-syntax");
+
+  const atLimit = `${Array.from({ length: 350 }, (_, i) => `export const v${i} = ${i};`).join("\n")}\n\n// comment line\n`;
+  assert.deepEqual(await lint(COMPILER_FILE, atLimit), []);
+
+  const overLimit = `${Array.from({ length: 351 }, (_, i) => `export const v${i} = ${i};`).join("\n")}\n`;
+  const overMessages = await lint(COMPILER_FILE, overLimit);
+  assert.equal(overMessages.length, 1, overMessages.join("; "));
+  assert.ok(overMessages[0].startsWith("max-lines: "), overMessages[0]);
+
+  const disabledMaxLines = await lint(COMPILER_FILE, `// eslint-disable max-lines\n${overLimit}`);
+  assert.equal(disabledMaxLines.length, 1, disabledMaxLines.join("; "));
+  assert.ok(disabledMaxLines[0].startsWith("max-lines: "), disabledMaxLines[0]);
+
+  for (const stageProbe of [WORKSPACE_PROBE, STORY_PROBE, CONTEXT_BUILDER_PROBE, VALIDATOR_PROBE, VALIDATOR_OPAQUE_PROBE, INSPECTOR_PROBE]) {
+    assert.deepEqual(await lint(stageProbe, overLimit), [], `${stageProbe} should have no max-lines limit`);
+  }
+
+  const results = await eslint().lintFiles([
+    COMPILER_FILE,
+    "packages/sparkdown/src/compiler/workspace/**/*.ts",
+    "packages/sparkdown/src/compiler/story/**/*.ts",
+    "packages/sparkdown/src/compiler/context/**/*.ts",
+    "packages/sparkdown/src/compiler/validators/**/*.ts",
+    "packages/sparkdown/src/compiler/inspector/**/*.ts",
+  ]);
+  const violations = results.flatMap((result) =>
+    result.messages.map((m) => `${path.relative(ROOT, result.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`),
+  );
+  assert.ok(results.length >= 10, `only ${results.length} compiler files linted`);
+  assert.deepEqual(violations, []);
+});
+
 const INTERPRETER_COLLABORATOR_DIRS = ["context", "queue", "parse", "timeline"];
 const INTERPRETER_FACADE = "packages/spark-engine/src/game/modules/interpreter/classes/InterpreterModule.ts";
 

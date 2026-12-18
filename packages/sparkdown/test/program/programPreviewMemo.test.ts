@@ -66,13 +66,13 @@ function session() {
   const compiler = c.compiler as SparkdownCompiler;
   let previewUpdate: MemoStats | undefined;
   let previewMemos: ReturnType<typeof memosHeld> | undefined;
-  const compileStory = (compiler as any).compileStory;
-  (compiler as any).compileStory = function (...args: unknown[]) {
-    if ((compiler as any)._previewing) {
+  const compilePipeline = (compiler as any).compilePipeline;
+  (compiler as any).compilePipeline = function (params: unknown, commit: boolean) {
+    if (!commit) {
       previewUpdate = { ...compiler.memoStats(MAIN_URI)! };
       previewMemos = memosHeld(compiler);
     }
-    return compileStory.apply(this, args);
+    return compilePipeline.call(this, params, commit);
   };
   return {
     compiler,

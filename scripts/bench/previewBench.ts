@@ -565,7 +565,7 @@ async function main() {
     gameClock.reset();
     routeClock.reset();
     const runsBefore = compiler.chunkStore?.initializerRuns ?? 0;
-    if (config.noFlowReuse) (compiler as any)._disableFlowReuseNextCompile = true;
+    if (config.noFlowReuse) (compiler as any)._story.disableFlowReuseNextCompile = true;
     const t0 = performance.now();
     const c0 = cpuNow();
     let selected: { reached: boolean; failure?: unknown } | undefined;

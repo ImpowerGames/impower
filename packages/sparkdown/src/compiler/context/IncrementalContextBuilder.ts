@@ -6,6 +6,7 @@ import { createRasterImageDefinitions, isRasterLayerFile, rasterLayerOfFile } fr
 import type { File } from "../types/File";
 import type { DefineBinding } from "../types/SparkProgram";
 import { DiagnosticSeverity, type SparkDiagnostic } from "../types/SparkDiagnostic";
+import { assetCollisionDiagnostic } from "../utils/assetCollisionDiagnostic";
 import { sameContextEntry } from "../utils/contextReads";
 import { getContextEntry } from "../utils/getContextEntry";
 import { LANGUAGE_NAME } from "../utils/languageName";
@@ -138,19 +139,7 @@ const ensureTable = (context: Context, type: string): { [name: string]: any } =>
   return context[type]!;
 };
 
-export const assetCollisionDiagnostic = (otherUri: string, type: string, name: string): SparkDiagnostic => {
-  const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
-  return {
-    range,
-    severity: DiagnosticSeverity.Warning,
-    message: {
-      value: `Asset name collision: \`${name}\` (${type}) is provided by more than one file. Asset names are shared across the project, so a script that references \`${name}\` is ambiguous — rename or remove one of the files.`,
-      kind: "markdown",
-    },
-    relatedInformation: [{ location: { uri: otherUri, range }, message: `also provides \`${name}\`` }],
-    source: LANGUAGE_NAME,
-  };
-};
+export { assetCollisionDiagnostic };
 
 const fileWarning = (message: string): SparkDiagnostic => ({
   range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },

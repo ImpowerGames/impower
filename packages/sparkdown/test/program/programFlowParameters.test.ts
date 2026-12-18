@@ -418,11 +418,13 @@ describe("a flow's parameter list", () => {
       "",
     ].join("\n");
     const s = session(source, (compiler) => {
-      const internals = compiler as unknown as {
-        _binaryTable: ChunkStore["table"];
-        _chunkStore: ChunkStore;
-      };
-      internals._chunkStore = new RefStore(internals._binaryTable);
+      const story = (compiler as unknown as {
+        _story: {
+          binaryTable: ChunkStore["table"];
+          chunkStore: ChunkStore;
+        };
+      })._story;
+      story.chunkStore = new RefStore(story.binaryTable);
     });
     const first = s.first;
     expect(first.chunks).toBeDefined();

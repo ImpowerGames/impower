@@ -85,7 +85,7 @@ describe("compiler profiler phases close on every exit path", () => {
   it("emits an ink/parse measure even when parsing throws", async () => {
     try {
       const compiler = newCompiler();
-      (compiler as unknown as Record<string, unknown>)["parseIncrementally"] =
+      (compiler as unknown as { _story: Record<string, unknown> })._story["parseIncrementally"] =
         () => {
           throw new Error("boom");
         };
@@ -102,7 +102,7 @@ describe("compiler profiler phases close on every exit path", () => {
     try {
       const compiler = newCompiler();
       let threw = false;
-      (compiler as unknown as Record<string, unknown>)["maybeReseedBinaryTable"] =
+      (compiler as unknown as { _story: Record<string, unknown> })._story["maybeReseedBinaryTable"] =
         () => {
           threw = true;
           throw new Error("boom");

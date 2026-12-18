@@ -151,7 +151,6 @@ describe("program.sceneAssets", () => {
 
 class Probe extends SparkdownCompiler {
   build(captures: Record<string, SceneAssetCapture>, functionNames: string[]) {
-    this._flowAssetAccum = new Map(Object.entries(captures));
     const program: SparkProgram = {
       uri: URI,
       scripts: {},
@@ -160,7 +159,7 @@ class Probe extends SparkdownCompiler {
         functionNames.map((name) => [name, [0, 0, 0, 0, 0] as const]),
       ),
     } as SparkProgram;
-    this.populateSceneAssets(program);
+    this._validation.populateSceneAssets(program, true, new Map(Object.entries(captures)));
     return program.sceneAssets!;
   }
 }
