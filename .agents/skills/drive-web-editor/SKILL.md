@@ -63,8 +63,8 @@ Phone layouts are verified on an emulator, because the on-screen keyboard and na
 
 ## Evidence gate
 
-Check that the intended script/project loaded, the game or editor mounted and the requested action completed. Failed setup is not evidence of the product defect. Read the relevant report fields and failures in the selected reference; a plausible route or geometry does not prove rendered correctness.
+Check that the intended script/project loaded, the game or editor mounted, and the action completed; failed setup is not defect evidence, and a plausible route or geometry does not prove rendered correctness.
 
-Open and inspect the PNG, zooming for small details. Repeat after the fix and inspect that image too. For nonvisual fixes, measure the changed quantity before/after and still look for visual regressions. Disclose anything not seen. Do not present identical screenshots as proof of performance.
+Inspect the PNG before and after, zooming for detail. For nonvisual fixes, measure the changed quantity and check for visual regressions; never present identical shots as performance proof. For animations, transitions, or morphs, inspect a multi-frame transition strip (first, mid-transition, settled frames) across Preview and Play—not settled-only shots or `nonZeroAlpha > 0` proxies ([preview](references/preview.md)). Disclose anything not seen.
 
 The pinned browser origin retains OPFS and cursor state between runs; confirm the report identifies the intended script. Completion typing persists and must be restored before repeating a run requiring original text. Stop the servers you started after verification. Leave uncertain process ownership or failed shutdown state intact for recovery.

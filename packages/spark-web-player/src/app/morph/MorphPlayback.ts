@@ -1902,7 +1902,11 @@ export class MorphLayer {
         this.turnAgain(image, again);
       }
     }
-    if (this.active && !this.stale) this.startChanges();
+    if (this.active && !this.stale) {
+      this.startChanges();
+      this.render();
+      this.finishDepartures();
+    }
   }
 
   refit() {
@@ -2039,7 +2043,19 @@ export class MorphLayer {
     const image = this.underAt(still, index);
     if (!image || this.uncomposited(image)) return false;
     if (!image.plays.some((entry) => entry.play.timing.trigger === "change" && (!entry.started || !!entry.occurrence?.unpainted))) return false;
-    return image.picture ? !image.canvas : this.posed(still, image) && !this.shownPose(image.poses);
+    if (image.picture) return !image.canvas;
+    if (!this.posed(still, image) || this.shownPose(image.poses)) return false;
+    const poses = image.poses;
+    return !(poses && !this.held && !this.stale && poses.shown === REST_POSE && this.readyPoseSet(poses, this.poseShown(poses).want));
+  }
+
+  protected finishDepartures() {
+    for (const still of this.stills) {
+      const ended = [...(still.departs?.keys() ?? [])].filter((index) => !this.awaitingAt(still, index));
+      if (ended.length === 0) continue;
+      for (const index of ended) this.dropDeparture(still, index);
+      for (const view of still.canvases ?? []) if (view.still) this.paintStill(view, view.still, still);
+    }
   }
 
   protected startDepartures(still: StillPicture) {
@@ -2570,12 +2586,7 @@ export class MorphLayer {
       if (!this.changeShown(image)) continue;
       for (const { occurrence } of image.plays) if (occurrence) this.playback.painted(occurrence);
     }
-    for (const still of this.stills) {
-      const ended = [...(still.departs?.keys() ?? [])].filter((index) => !this.awaitingAt(still, index));
-      if (ended.length === 0) continue;
-      for (const index of ended) this.dropDeparture(still, index);
-      for (const view of still.canvases ?? []) if (view.still) this.paintStill(view, view.still, still);
-    }
+    this.finishDepartures();
   }
 
   holdsChange(): boolean {
@@ -3655,6 +3666,7 @@ export class MorphLayer {
     }
     if (drawing.length === 0) {
       this.wantPoses(owner);
+      this.finishDepartures();
       this.checkDrawn();
       return;
     }

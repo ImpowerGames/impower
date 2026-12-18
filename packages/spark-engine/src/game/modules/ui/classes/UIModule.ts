@@ -550,6 +550,7 @@ interface Composition {
   standing?: StandingScreen;
   empty?: { text: Set<Element>; image: Set<Element> };
   bending?: Element[];
+  settledStyleElements?: Element[];
 }
 
 interface UITree {
@@ -1478,6 +1479,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override onReset() {
     this._carriedStylePictures = undefined;
+    this._carriedStyleConditions = undefined;
     this._transientStyleImages?.clear();
     this.settleBeat();
     this._exits.clear();
@@ -1493,6 +1495,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override async onLoad() {
     this._carriedStylePictures = undefined;
+    this._carriedStyleConditions = undefined;
     this._transientStyleImages?.clear();
     this._morphEpoch += 1;
     this._clearedPictures = undefined;
@@ -1632,14 +1635,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   carryReportedStyleImages(): void {
     this._carriedStylePictures = new Map(this._reportedStylePictures);
+    this._carriedStyleConditions = this._reportedStyleConditions ? { ...this._reportedStyleConditions } : undefined;
   }
 
   protected replayCarriedStylePictures(): Promise<void>[] {
     const carried = this._carriedStylePictures;
+    const carriedConditions = this._carriedStyleConditions;
     this._carriedStylePictures = undefined;
+    this._carriedStyleConditions = undefined;
     if (!carried) {
       return [];
     }
+    const truth = this.styleConditionTruth();
     const parked = new Map<string, Record<string, ImageState[]>>();
     for (const shows of Object.values(this._clearedStyleShows ?? {})) {
       for (const id of Object.keys(shows)) {
@@ -1651,6 +1658,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const picture = carried.get(element.id);
       const record = this._state.styleImage?.[element.id];
       if (picture === undefined || record?.wrote !== undefined) {
+        continue;
+      }
+      const conditionKeys = this.styleImagesOf(element).flatMap((conditions) => this.styleConditionKeys(conditions));
+      const conditionsChanged =
+        conditionKeys.length > 0 &&
+        (!carriedConditions || conditionKeys.some((key) => Boolean(truth[key]) !== Boolean(carriedConditions[key])));
+      if (conditionsChanged) {
+        if (this._compose) {
+          (this._compose.settledStyleElements ??= []).push(element);
+        }
         continue;
       }
       const slot = parked.get(element.id);
@@ -2601,7 +2618,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _reportedStylePictures = new Map<string, string>();
 
+  protected _reportedStyleConditions?: Record<string, boolean>;
+
   protected _carriedStylePictures?: Map<string, string>;
+
+  protected _carriedStyleConditions?: Record<string, boolean>;
 
   protected _bends = new Set<StyleBend>();
 
@@ -3219,6 +3240,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.applyReceivedStyleImage(element, params);
     if (params.presence !== "show") {
       this._reportedStylePictures.set(element.id, params.image);
+      this._reportedStyleConditions = this.styleConditionTruth();
     }
     if (reports) {
       const after = durable();
@@ -3451,6 +3473,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         bend.queued.delete(element);
         if (!bend.presence) {
           this._reportedStylePictures.set(element.id, values[element.id]!);
+          this._reportedStyleConditions = this.styleConditionTruth();
         }
       }
       if (picture === undefined || !(bend.leaving || this.attached(element))) {
@@ -3860,25 +3883,51 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ? c.messages.filter((m) => holder.held.includes(m) && WriteImageMessage.type.isRequest(m as RequestMessage))
       : [];
     const settling = beat != null && waits && !swaps && !beat.settledBySent;
-    const settledPictures = settling ? this.settledPictures(beat, c.bending ?? []) : [];
+    const isSettled = c.settled ?? this.endsTransitions();
+    const uninitializedStyleElements =
+      !settling && isSettled
+        ? this.styleImageElements().filter((element) => {
+            const record = this._state.styleImage?.[element.id];
+            return record?.wrote === undefined && !record?.held;
+          })
+        : [];
+    const settledStyleElements = !settling && isSettled
+      ? [...new Set([...(c.settledStyleElements ?? []), ...(c.bending ?? []), ...uninitializedStyleElements])]
+      : [];
+    const settledStyleIds = new Set(settledStyleElements.map((element) => element.id));
+    const settledPictures = settling
+      ? this.settledPictures(beat, c.bending ?? [])
+      : settledStyleElements.length > 0
+        ? this.settledStylePictures(settledStyleElements)
+        : [];
     const settledBy = settling && settledPictures.length > 0 ? this.settledBy(beat) : undefined;
     if (beat != null && waits) {
       beat.settledBySent = true;
     }
+    const baseMessages =
+      settledStyleIds.size > 0
+        ? c.messages.filter((m) => {
+            if (!WriteImageMessage.type.isRequest(m as RequestMessage)) {
+              return true;
+            }
+            const elements = (m as RequestMessage<string, WriteImageParams>).params.elements;
+            return !(elements?.length === 1 && settledStyleIds.has(elements[0]!));
+          })
+        : c.messages;
     this.emitBatch({
         messages: waits
-          ? c.messages.flatMap((m) =>
+          ? baseMessages.flatMap((m) =>
               !holder.held.includes(m)
                 ? [m]
                 : WriteTextMessage.type.isRequest(m as RequestMessage)
                   ? [this.heldWrite(m as RequestMessage<string, WriteTextParams>)]
                   : [],
             )
-          : c.messages,
+          : baseMessages,
         ...(c.time != null ? { time: c.time } : {}),
         ...(c.sweep ? { sweep: true } : {}),
         ...(c.swap ? { swap: true } : {}),
-        ...((c.settled ?? this.endsTransitions()) ? { settled: true } : {}),
+        ...(isSettled ? { settled: true } : {}),
         ...(c.after ? { after: c.after } : {}),
         ...(swaps ? { waitsForSwap: true } : {}),
         ...(pictures.length > 0 ? { waitsForPictures: structuredClone(pictures) } : {}),
@@ -3978,39 +4027,56 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return [];
     }
     const hidden = new WeakSet(this.leaveHidden(beat));
+    const elements = this.styleImageElements().filter(
+      (element) =>
+        !this.settledHidden(element, hidden) &&
+        (bent.has(element) ||
+          this.styleImagesOf(element).some((conditions) => this.styleConditionKeys(conditions).some((key) => changed.has(key)))),
+    );
+    return this.candidateStylePictures(elements, false);
+  }
+
+  protected settledStylePictures(elements: readonly Element[]): IMessage[] {
+    return this.candidateStylePictures(
+      elements.filter((element) => this.attached(element)),
+      true,
+    );
+  }
+
+  protected candidateStylePictures(elements: readonly Element[], instant: boolean): IMessage[] {
+    if (!this._game.program?.styleImages || elements.length === 0) {
+      return [];
+    }
     const writes: IMessage[] = [];
     const changes = this._morphChanges;
-    for (const element of this.styleImageElements()) {
-      if (this.settledHidden(element, hidden)) {
-        continue;
-      }
-      if (
-        !bent.has(element) &&
-        !this.styleImagesOf(element).some((conditions) => this.styleConditionKeys(conditions).some((key) => changed.has(key)))
-      ) {
-        continue;
-      }
+    for (const element of elements) {
       const before = this._state.styleImage?.[element.id]?.shows ?? this.nameShownOn(element);
-      const shown = this.image.shownIn(before)?.assets.join(" ");
+      const shown = instant ? undefined : this.image.shownIn(before)?.assets.join(" ");
       const pictures = new Set(
         this.stylePictureSubjects().flatMap(({ subject, pictures }) =>
           matchesStyleSubject(subject, element, ELEMENT_SUBJECT_TREE) ? pictures : [],
         ),
       );
       for (const picture of pictures) {
-        if (picture !== shown) {
-          try {
-            writes.push(
-              WriteImageMessage.type.request({
-                target: this.styleImageTarget(element),
-                instructions: this.image.styleInstructions(element, picture, before, !this._styleImageSeen.has(element) || !this.moving()),
-                instant: false,
-                elements: [element.id],
-              }),
-            );
-          } finally {
-            this._morphChanges = changes;
-          }
+        if (!instant && picture === shown) {
+          continue;
+        }
+        try {
+          writes.push(
+            WriteImageMessage.type.request({
+              target: this.styleImageTarget(element),
+              instructions: this.image.styleInstructions(
+                element,
+                picture,
+                before,
+                instant || !this._styleImageSeen.has(element) || !this.moving(),
+              ),
+              instant,
+              elements: [element.id],
+            }),
+          );
+        } finally {
+          this._morphChanges = changes;
         }
       }
     }
