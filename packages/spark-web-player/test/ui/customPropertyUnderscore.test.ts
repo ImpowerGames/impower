@@ -94,11 +94,11 @@ describe("a var() naming a __ custom property in a value", () => {
     expect(
       getCssEquivalent(
         "border_top_color",
-        "var(__spinner_color, var(__theme_color_slate_65))",
+        "var(__spinner_color, var(__theme_color_brand_65))",
         theme,
       ),
     ).toEqual([
-      ["border-top-color", "var(--spinner-color, var(--theme-color-slate-65))"],
+      ["border-top-color", "var(--spinner-color, var(--theme-color-brand-65))"],
     ]);
   });
 
@@ -122,8 +122,8 @@ describe("a var() naming a __ custom property in a value", () => {
 });
 
 describe("a theme variable is named through the underscore mapping", () => {
-  test("the colour sky_40 is the variable --theme-color-sky-40", () => {
-    expect(getVarName("color", "sky_40")).toBe("--theme-color-sky-40");
+  test("the colour brand_40 is the variable --theme-color-brand-40", () => {
+    expect(getVarName("color", "brand_40")).toBe("--theme-color-brand-40");
   });
 
   test("a style naming an underscored colour resolves to its hyphenated variable, which an inline __ prop sets", async () => {
@@ -148,7 +148,7 @@ layout main {
 describe("a __ name with an uppercase letter keeps its case", () => {
   const theme = new Set<string>();
 
-  test.each(["skyBlue", "Brand", "brand_Dark", "sky_40"])(
+  test.each(["skyBlue", "Brand", "brand_Dark", "brand_40"])(
     "var(__theme_color_%s) reads the variable the colour publishes",
     (name) => {
       expect(
