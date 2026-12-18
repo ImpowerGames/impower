@@ -181,7 +181,11 @@ describe("a composed display (#1820)", () => {
     await flushMicrotasks(20);
 
     expect(JSON.stringify(h.messages)).not.toContain("ABANDONED");
-    expect(screenOps(h.messages).some((m) => m.method === "ui/create")).toBe(true);
+    expect(screenOps(h.messages)).toEqual([]);
+    const [batch, ...more] = batches(h.messages);
+    expect(more).toEqual([]);
+    expect(batch.sweep).toBe(true);
+    expect(opsOf(batch).some((m: any) => m.method === "ui/create")).toBe(true);
   });
 });
 

@@ -1670,6 +1670,9 @@ export class Game<T extends M = {}> {
     }
     await this.restore();
     this.module.ui.markRestored();
+    if (previewing == null || previewing === false) {
+      await this.module.ui.finishConnect();
+    }
   }
 
   async redisplay(

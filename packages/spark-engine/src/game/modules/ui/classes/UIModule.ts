@@ -1710,6 +1710,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._sweptBeforePlay = true;
   }
 
+  async finishConnect(): Promise<void> {
+    if (!this._compose || this._compose.kind !== "display") {
+      return;
+    }
+    this.reconcileRoutedLayouts();
+    this._compose.standing = this.standingScreen();
+    this._sweptBeforePlay = true;
+    await this.endCompose({ sweep: true });
+  }
+
   sweepReconcile() {
     const swept = this._sweptBeforePlay;
     this._sweptBeforePlay = false;
@@ -2206,10 +2216,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       computed: false,
       writes: false,
     };
-    const previewing = this.context?.system?.previewing;
-    if (previewing != null && previewing !== false) {
-      this.beginCompose("display");
-    }
+    this.beginCompose("display");
     this.flushUIBatch();
     this._sweptBeforePlay = false;
     this.emit(BeginReconcileMessage.type.notification({}));
