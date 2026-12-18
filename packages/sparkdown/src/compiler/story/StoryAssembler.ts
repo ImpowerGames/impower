@@ -968,6 +968,20 @@ export class StoryAssembler {
     const fileName = debugFileName(uri);
 
     const restamp = (metadata: DebugMetadata, lineNumberOffset: number) => {
+      if (ctx.previewUndo && metadata.version !== version) {
+        const prevStart = metadata.startLineNumber;
+        const prevEnd = metadata.endLineNumber;
+        const prevVersion = metadata.version;
+        const prevFileName = metadata.fileName;
+        const prevFilePath = metadata.filePath;
+        ctx.previewUndo.push(() => {
+          metadata.startLineNumber = prevStart;
+          metadata.endLineNumber = prevEnd;
+          metadata.version = prevVersion;
+          metadata.fileName = prevFileName;
+          metadata.filePath = prevFilePath;
+        });
+      }
       this.offsetDebugMetadata(metadata, lineNumberOffset, version);
       metadata.fileName = fileName;
       metadata.filePath = uri;
@@ -1500,7 +1514,9 @@ export class StoryAssembler {
           if (this._chunkStampOffset.get(compiledBlock) !== lineNumberOffset) {
             restampContent(content, lineNumberOffset);
           }
-          this._chunkStampOffset.set(compiledBlock, lineNumberOffset);
+          if (ctx.commit) {
+            this._chunkStampOffset.set(compiledBlock, lineNumberOffset);
+          }
         } else {
           if (
             content !== rec.block.content ||
@@ -1508,7 +1524,9 @@ export class StoryAssembler {
           ) {
             restampContent(content, lineNumberOffset);
           }
-          this._chunkStampOffset.set(compiledBlock, lineNumberOffset);
+          if (ctx.commit) {
+            this._chunkStampOffset.set(compiledBlock, lineNumberOffset);
+          }
           const flow = content[0];
           if (flow) {
             if (flow instanceof Knot) {

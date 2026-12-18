@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
 import { describeRoot } from "../program/describeRoot";
+import { divergedFields, fieldSig } from "./programSignature";
 
 const MAIN = "inmemory:///main.sd";
 const DEFS = "inmemory:///defs.sd";
@@ -304,5 +305,69 @@ describe("SparkdownCompiler stage isolation and transactional preview (#3395)", 
     expect(emitted === first).toBe(true);
     expect(findBindingSpan(first.sparkle?.layouts?.["hud"])).toEqual(spanBefore);
     expect(findBindingSpan(second.sparkle?.layouts?.["hud"])).toEqual(spanBefore);
+  });
+
+  it("rolls back chunk debugMetadata and stamp offsets after a line-shifting previewCompile", () => {
+    const script = [
+      "scene one",
+      "  First line.",
+      "  -> two",
+      "end",
+      "",
+      "scene two",
+      "  Second line.",
+      "  Another line in two.",
+      "  -> three",
+      "end",
+      "",
+      "scene three",
+      "  Third line.",
+      "  Final line in three.",
+      "end",
+      "",
+    ].join("\n");
+
+    const countRestampsAfterSameLineEdit = (withLineShiftPreview: boolean) => {
+      const compiler = new SparkdownCompiler();
+      compiler.configure({ files: filesOf({ [MAIN]: script }) } as never);
+      quiet(() => compiler.compile({ textDocument: { uri: MAIN } }));
+
+      if (withLineShiftPreview) {
+        const shift = changeOf(
+          script,
+          "  First line.",
+          "  First line.\n  Preview line 1.\n  Preview line 2.",
+        );
+        quiet(() =>
+          compiler.previewCompile({
+            root: { uri: MAIN },
+            textDocument: { uri: MAIN, version: 1 },
+            contentChanges: shift.contentChanges,
+          } as never),
+        );
+      }
+
+      const story = (compiler as unknown as { _story: { offsetDebugMetadata: (...args: unknown[]) => void } })._story;
+      const original = story.offsetDebugMetadata.bind(story);
+      let restampCalls = 0;
+      story.offsetDebugMetadata = (...args: unknown[]) => {
+        restampCalls += 1;
+        original(...args);
+      };
+
+      const edit = changeOf(script, "First line.", "First word.");
+      compiler.updateDocument({
+        textDocument: { uri: MAIN, version: 2 },
+        contentChanges: edit.contentChanges,
+      } as never);
+      const program = quiet(() => compiler.compile({ textDocument: { uri: MAIN } })).program;
+      const cold = coldCompile({ [MAIN]: edit.after });
+      expect(divergedFields(fieldSig(program), fieldSig(cold))).toEqual([]);
+      return restampCalls;
+    };
+
+    const withoutPreview = countRestampsAfterSameLineEdit(false);
+    const afterLineShiftPreview = countRestampsAfterSameLineEdit(true);
+    expect(afterLineShiftPreview).toBe(withoutPreview);
   });
 });

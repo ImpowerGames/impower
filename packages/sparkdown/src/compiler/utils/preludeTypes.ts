@@ -14,5 +14,4 @@ export interface PreludeProvider {
   compiled(): CompiledPrelude;
   globalNames(): ReadonlySet<string>;
   typeNames(): ReadonlySet<string>;
-  lintNames(): Set<string>;
 }

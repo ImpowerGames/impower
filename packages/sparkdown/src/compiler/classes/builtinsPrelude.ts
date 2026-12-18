@@ -63,7 +63,6 @@ const BOOTSTRAP_PRELUDE: PreludeProvider = {
   }),
   globalNames: () => EMPTY_SET,
   typeNames: () => EMPTY_SET,
-  lintNames: () => new Set(),
 };
 
 let _cachedPrelude: CachedPrelude | null = null;
@@ -216,5 +215,4 @@ export const PRELUDE_PROVIDER: PreludeProvider = {
   compiled: getCompiledPrelude,
   globalNames: getPreludeGlobalNames,
   typeNames: getPreludeTypeNames,
-  lintNames: lintBuiltinNames,
 };
