@@ -117,5 +117,18 @@ const rep = rc.decide(record, { ticket: 42, kind: "repair", reason: "Fix root ca
 rc.published(record, { ticket: 42, id: rep.id, comment: 105, readBack: rep.body, head: head1 });
 assert.equal(rc.checkpointEvidence({ pr: 500, pull: pull(), comments: [...finComments, { id: 104, body: ext6.body, created_at: "2026-12-17T04:00:00Z" }, { id: 105, body: rep.body, created_at: "2026-12-17T05:00:00Z" }], trusted: ["local_coord"], record }).inForce.kind, "repair");
 
+const unrelatedHead = sha("c");
+const mainRunsClient = {
+  mainRuns: () => [
+    { id: 1, headSha: unrelatedHead, status: "completed", conclusion: "failure", createdAt: "2026-12-17T02:00:00Z", url: "https://example.invalid/1" },
+    { id: 2, headSha: head1, status: "in_progress", conclusion: "", createdAt: "2026-12-17T01:00:00Z", url: "https://example.invalid/2" },
+  ],
+  mainRunJobs: () => [{ name: "packages (sparkdown)", conclusion: "failure" }],
+};
+const runsFiltered = rc.mainRunsOf(mainRunsClient, (a, b) => a === b, head1);
+assert.equal(runsFiltered.length, 1, "mainRunsOf filters out main commits not contained in pull.head");
+assert.equal(runsFiltered[0].id, 2, "in_progress run is retained with lazy jobs getter");
+assert.equal(Array.isArray(runsFiltered[0].jobs), true);
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log("PASS: coordinator decisions without journal/round-count gating, extend launch admission, acceptance, abandon, restore and trust");

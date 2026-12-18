@@ -291,6 +291,7 @@ export function localGit(checkout, { fetch = defaultFetch(checkout), base = () =
   const log = (...args) => git("log", "--format=%H%x09%P%x09%s", ...args).split("\n").filter(Boolean).map((l) => { const [sha, parents, ...s] = l.split("\t"); return { sha, parents: parents.split(" "), subject: s.join("\t") }; }).reverse();
   return {
     fetch,
+    contains: isAncestor,
     range(from, to) {
       for (const sha of [from, to]) if (spawnSync("git", ["cat-file", "-e", `${sha}^{commit}`], { cwd: checkout, windowsHide: true }).status !== 0) throw new Error(`Commit ${sha} is not in ${checkout}; fetch the PR head first`);
       const baseSha = base();
@@ -310,20 +311,25 @@ export function localGit(checkout, { fetch = defaultFetch(checkout), base = () =
   };
 }
 
-function readMainRuns(client) {
-  if (!client.mainRuns) return null;
+export function mainRunsOf(client, contains, head) {
   let runs;
   try { runs = client.mainRuns(MAIN_BRANCH); } catch { return null; }
-  return [...runs].sort((a, b) => Date.parse(b.createdAt ?? 0) - Date.parse(a.createdAt ?? 0)).map((r) => {
-    if (r.status !== "completed" || r.conclusion === "cancelled") return r;
-    try { return { ...r, jobs: client.mainRunJobs(r.id) }; } catch { return r; }
+  const newest = runs.filter((r) => r.headSha && contains(r.headSha, head)).sort((a, b) => (Date.parse(b.createdAt ?? "") || 0) - (Date.parse(a.createdAt ?? "") || 0));
+  return newest.map((r) => {
+    let jobs, done = false;
+    const read = () => {
+      try { return client.mainRunJobs(r.id); } catch (error) { return `the jobs of run ${r.id} could not be read: ${String(error.stderr || error.message).trim().split("\n")[0]}`; }
+    };
+    return { id: r.id, headSha: r.headSha, status: r.status, conclusion: r.conclusion, url: r.url ?? null, get jobs() { if (!done) { jobs = read(); done = true; } return jobs; } };
   });
 }
 
-export function gatherEvidence({ record, ticket, pr, client }) {
+export function gatherEvidence({ record, ticket, pr, client, git }) {
   const pull = client.pull(pr);
   if (branchTicket(pull.branch) !== ticket) throw new Error(`PR #${pr}'s branch ${pull.branch} is not #${ticket}'s`);
-  return checkpointEvidence({ pr, pull, comments: client.comments(pr, ticket), trusted: trustedCoordinators(record, ticket), record, mainRuns: readMainRuns(client) });
+  if (git?.fetch && client.mainRuns) git.fetch(pr);
+  const contains = git?.contains ?? (() => true);
+  return checkpointEvidence({ pr, pull, comments: client.comments(pr, ticket), trusted: trustedCoordinators(record, ticket), record, mainRuns: client.mainRuns ? mainRunsOf(client, contains, pull.head) : null });
 }
 
 function parse(argv) {
@@ -352,12 +358,12 @@ export function main(argv, { clientFor = checkpointClient, gitFor = localGit, re
   const mutate = (file, fn) => { const { record, output } = updateRecord(file, { expectRevision: Number(o.expectRevision), coordinator: o.coordinator }, fn); return { revision: record.revision, ...output }; };
   switch (command) {
     case "evidence": {
-      const { record, client } = withRecord();
-      return gatherEvidence({ record, ticket: int(o.ticket, "ticket"), pr: int(o.pr, "pr"), client });
+      const { record, client, git } = withRecord();
+      return gatherEvidence({ record, ticket: int(o.ticket, "ticket"), pr: int(o.pr, "pr"), client, git });
     }
     case "decide": {
-      const { file, record, client } = withRecord();
-      const evidence = gatherEvidence({ record, ticket: int(o.ticket, "ticket"), pr: int(o.pr, "pr"), client });
+      const { file, record, client, git } = withRecord();
+      const evidence = gatherEvidence({ record, ticket: int(o.ticket, "ticket"), pr: int(o.pr, "pr"), client, git });
       const assessment = o.assessment ? readJson(abs(o.assessment, "assessment")) : undefined;
       const limit = o.limit === undefined ? undefined : int(o.limit, "limit");
       const out = abs(o.out, "out");
