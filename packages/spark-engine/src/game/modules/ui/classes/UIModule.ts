@@ -3846,7 +3846,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       : [];
     const settling = beat != null && waits && !swaps && !beat.settledBySent;
     const settledPictures = settling ? this.settledPictures(beat, c.bending ?? []) : [];
-    const settledBy = settledPictures.length > 0 ? this.settledBy(beat) : undefined;
+    const settledBy = settling && settledPictures.length > 0 ? this.settledBy(beat) : undefined;
     if (beat != null && waits) {
       beat.settledBySent = true;
     }
