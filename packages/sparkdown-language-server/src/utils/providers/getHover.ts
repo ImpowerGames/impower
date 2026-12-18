@@ -45,6 +45,7 @@ import { getVariantPropHover } from "./variantPropHelp";
 import { getSynthFieldHover } from "./synthFieldHelp";
 import { getDefineNumberHover } from "./defineNumberFormHelp";
 import { getDefineVariableHover } from "./defineVariableHelp";
+import { getAtLiteralHover } from "./atLiteralHelp";
 import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
 import {
   MarkupKind,
@@ -567,7 +568,7 @@ export const getHover = async (
     }
   }
   if (!document || !annotations || !program) {
-    return null;
+    return document && tree ? getAtLiteralHover(document, tree, position) : null;
   }
   let match: { struct: any; range: Range } | null = null;
   const searchFrom = document.offsetAt(position);
@@ -621,7 +622,7 @@ export const getHover = async (
     return undefined;
   });
   if (!match) {
-    return null;
+    return tree ? getAtLiteralHover(document, tree, position) : null;
   }
   const { struct, range } = match as { struct: any; range: Range };
   if (struct.$type === "framing") {
@@ -650,7 +651,7 @@ export const getHover = async (
     ...(files.length ? [`Made from, bottom to top:\n\n${files.map((file) => `- \`${file}\``).join("\n")}`] : []),
   ];
   if (!sections.length) {
-    return null;
+    return tree ? getAtLiteralHover(document, tree, position) : null;
   }
   return {
     contents: { kind: MarkupKind.Markdown, value: sections.join("\n\n") },

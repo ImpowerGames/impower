@@ -140,10 +140,12 @@ export async function diagnostics(args, deps) {
         const settled = await step(`${options.file}'s diagnostics settled`, () => send(page, "textDocument/diagnosticsSettled", { textDocument: { uri: opened.uri }, version: opened.version }, settleMs), settleMs + 10_000);
         report.initialDiagnostics = settled?.diagnostics?.length ?? null;
         const bounded = (promise) => deadline(promise, options.timeout, `the editor page did not answer within ${options.timeout} ms`);
+        const readLine = async () => (await bounded(send(page, "editor/read"))).textDocument.text.split("\n")[options.line - 1] ?? null;
         const adapter = {
           evaluateServer: (fn) => bounded(worker.evaluate(fn)),
           evaluatePage: (fn) => bounded(page.evaluate(fn)),
-          readLine: async () => (await bounded(send(page, "editor/read"))).textDocument.text.split("\n")[options.line - 1] ?? null,
+          readLine,
+          peekLine: readLine,
           selectToken: async (start, length) => {
             const at = (character) => ({ line: options.line - 1, character });
             await bounded(notify(page, "editor/select", { textDocument: { uri: opened.uri }, range: { start: at(start), end: at(start + length) }, takeFocus: true, scrollIntoView: "center" }));
@@ -152,7 +154,14 @@ export async function diagnostics(args, deps) {
           dismiss: async () => {
             await page.keyboard.press("Escape");
           },
+          press: (key) => page.keyboard.press(key),
           type: (text) => page.keyboard.type(text),
+          screenshot: async (outPath) => {
+            const target = path.resolve(outPath);
+            fs.mkdirSync(path.dirname(target), { recursive: true });
+            await bounded(page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
+            await page.screenshot({ path: target });
+          },
           progress: (line) => deps.log(line),
         };
         await waitServerQuiet(adapter, options.settle, options.timeout);

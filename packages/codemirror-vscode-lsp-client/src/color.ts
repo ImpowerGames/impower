@@ -9,7 +9,11 @@ import {
 } from "@codemirror/state";
 import { Decoration, DecorationSet, EditorView } from "@codemirror/view";
 import type * as lsp from "vscode-languageserver-protocol";
-import { pullInBackground } from "./backgroundPull";
+import {
+  cancelBackgroundPull,
+  pullInBackground,
+  scheduleBackgroundPull,
+} from "./backgroundPull";
 import { LSPClient, LSPClientExtension } from "./client";
 import { colorValueOf, formatColorValue } from "./colorValue";
 import { LSPPlugin } from "./plugin";
@@ -437,6 +441,7 @@ export function serverColorDecorations(): LSPClientExtension {
         client,
         params: lsp.DidOpenTextDocumentParams,
       ) => {
+        cancelBackgroundPull(client, params.textDocument.uri, "documentColor");
         pullInBackground(client, params.textDocument.uri, () =>
           updateDocumentColors(client, params.textDocument.uri),
         );
@@ -445,15 +450,18 @@ export function serverColorDecorations(): LSPClientExtension {
         client,
         params: lsp.DidChangeTextDocumentParams,
       ) => {
-        pullInBackground(client, params.textDocument.uri, () =>
-          updateDocumentColors(client, params.textDocument.uri),
+        scheduleBackgroundPull(
+          client,
+          params.textDocument.uri,
+          "documentColor",
+          () => updateDocumentColors(client, params.textDocument.uri),
         );
       },
       "textDocument/publishDiagnostics": (
         client,
         params: lsp.PublishDiagnosticsParams,
       ) => {
-        pullInBackground(client, params.uri, () =>
+        scheduleBackgroundPull(client, params.uri, "documentColor", () =>
           updateDocumentColors(client, params.uri),
         );
       },
