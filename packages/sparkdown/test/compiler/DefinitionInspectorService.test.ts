@@ -160,14 +160,17 @@ describe("DefinitionInspectorService", () => {
     expect(afterStartEdit.target?.declarationId).not.toBe(initialId);
     const secondId = afterStartEdit.target?.declarationId;
 
-    f.replaceFile(MAIN_URI, "define synth.lead {\n  shape = \"sine\"\n}\n");
-    const afterReplace = f.service.inspectSynth({ uri: MAIN_URI, line: 0 }, [programAt(0)], resolve);
+    const shiftedText = "\n\ndefine synth.lead {\n  shape = \"sine\"\n}\n";
+    f.replaceFile(MAIN_URI, shiftedText);
+    const afterReplace = f.service.inspectSynth({ uri: MAIN_URI, line: 2 }, [programAt(2)], resolve);
+    expect(afterReplace.target?.declarationId).toEqual(expect.any(Number));
     expect(afterReplace.target?.declarationId).not.toBe(secondId);
     const thirdId = afterReplace.target?.declarationId;
 
     f.removeFile(MAIN_URI);
-    f.addFileWithoutReset(MAIN_URI, "define synth.lead {\n  shape = \"sine\"\n}\n");
-    const afterRemove = f.service.inspectSynth({ uri: MAIN_URI, line: 0 }, [programAt(0)], resolve);
+    f.addFileWithoutReset(MAIN_URI, shiftedText);
+    const afterRemove = f.service.inspectSynth({ uri: MAIN_URI, line: 2 }, [programAt(2)], resolve);
+    expect(afterRemove.target?.declarationId).toEqual(expect.any(Number));
     expect(afterRemove.target?.declarationId).not.toBe(thirdId);
   });
 
@@ -404,6 +407,7 @@ describe("DefinitionInspectorService", () => {
     );
     expect(afterUnchangedFile.target?.declarationId).toBe(firstId);
 
+    const changedText = "scene start\n  Hello.\nend\ndefine synth.lead {\n  volume = 0.5\n}\n";
     compiler.updateFile({
       file: {
         uri: MAIN_URI,
@@ -412,20 +416,62 @@ describe("DefinitionInspectorService", () => {
         ext: "sd",
         version: 3,
         languageId: "sparkdown",
-        text: `\n${text}`,
+        text: changedText,
       },
     });
     const afterChangedFile = compiler.inspectSynth(
-      { uri: MAIN_URI, line: 4 },
+      { uri: MAIN_URI, line: 3 },
       [compiler.compile({ textDocument: { uri: MAIN_URI } }).program],
       resolve,
     );
     const changedId = afterChangedFile.target?.declarationId;
+    expect(changedId).toEqual(expect.any(Number));
     expect(changedId).not.toBe(firstId);
+
+    compiler.removeFile({ file: { uri: MAIN_URI } });
+    compiler.addFile({
+      file: {
+        uri: MAIN_URI,
+        type: "script",
+        name: "main",
+        ext: "sd",
+        version: 4,
+        languageId: "sparkdown",
+        text: changedText,
+      },
+    });
+    const afterRemoveAndReadd = compiler.inspectSynth(
+      { uri: MAIN_URI, line: 3 },
+      [compiler.compile({ textDocument: { uri: MAIN_URI } }).program],
+      resolve,
+    );
+    const readdedId = afterRemoveAndReadd.target?.declarationId;
+    expect(readdedId).toEqual(expect.any(Number));
+    expect(readdedId).not.toBe(changedId);
+
+    compiler.addFile({
+      file: {
+        uri: MAIN_URI,
+        type: "script",
+        name: "main",
+        ext: "sd",
+        version: 5,
+        languageId: "sparkdown",
+        text: changedText,
+      },
+    });
+    const afterDirectAdd = compiler.inspectSynth(
+      { uri: MAIN_URI, line: 3 },
+      [compiler.compile({ textDocument: { uri: MAIN_URI } }).program],
+      resolve,
+    );
+    const directAddId = afterDirectAdd.target?.declarationId;
+    expect(directAddId).toEqual(expect.any(Number));
+    expect(directAddId).not.toBe(readdedId);
 
     expect(
       compiler.updateDocument({
-        textDocument: { uri: MAIN_URI, version: 4 },
+        textDocument: { uri: MAIN_URI, version: 6 },
         contentChanges: [
           {
             range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
@@ -435,40 +481,20 @@ describe("DefinitionInspectorService", () => {
       }),
     ).toBe(true);
     const afterDocumentEdit = compiler.inspectDefinition(
-      { type: "synth", uri: MAIN_URI, line: 5 },
+      { type: "synth", uri: MAIN_URI, line: 4 },
       [compiler.compile({ textDocument: { uri: MAIN_URI } }).program],
       (_type, program, binding) => resolve(program, binding),
     );
-    expect(afterDocumentEdit.target?.declarationId).toBe(changedId);
+    expect(afterDocumentEdit.target?.declarationId).toBe(directAddId);
 
     const plannedEdit = compiler.editDefinition({
       type: "synth",
       uri: MAIN_URI,
-      version: 4,
-      line: 5,
+      version: 6,
+      line: 4,
       name: "lead",
       operations: [{ kind: "set", path: ["volume"], value: 0.75 }],
     });
     expect("edits" in plannedEdit && plannedEdit.edits.length > 0).toBe(true);
-
-    compiler.removeFile({ file: { uri: MAIN_URI } });
-    compiler.addFile({
-      file: {
-        uri: MAIN_URI,
-        type: "script",
-        name: "main",
-        ext: "sd",
-        version: 5,
-        languageId: "sparkdown",
-        text,
-      },
-    });
-    const afterRemoveAndReadd = compiler.inspectSynth(
-      { uri: MAIN_URI, line: 3 },
-      [compiler.compile({ textDocument: { uri: MAIN_URI } }).program],
-      resolve,
-    );
-    expect(afterRemoveAndReadd.target?.declarationId).toEqual(expect.any(Number));
-    expect(afterRemoveAndReadd.target?.declarationId).not.toBe(changedId);
   });
 });
