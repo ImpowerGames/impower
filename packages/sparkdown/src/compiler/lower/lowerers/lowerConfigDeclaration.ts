@@ -13,6 +13,7 @@ import type {
 } from "../../classes/annotators/CompilationAnnotator";
 import type { LowerContext } from "../context";
 import { wrapInWeave } from "../utils/wrapInWeave";
+import { buildDebugMetadata } from "../utils/debugMetadata";
 import { contextValueToExpression } from "./lowerLuauDefine";
 import {
   KEYFRAMES_KEY,
@@ -72,8 +73,14 @@ export function lowerStructDeclaration(
     new StringExpression([new Text(type)]),
     new StringExpression([new Text(type === "style" ? "" : parent)]),
   ]);
+  const variableIdentifier = new Identifier(`$${type}_${name}`);
+  variableIdentifier.debugMetadata = buildDebugMetadata(
+    nameNode.from,
+    nameNode.to,
+    ctx,
+  );
   const declaration = new VariableAssignment({
-    variableIdentifier: new Identifier(`$${type}_${name}`),
+    variableIdentifier,
     assignedExpression: defineExpr,
     isGlobalDeclaration: true,
     isDefineDeclaration: true,
