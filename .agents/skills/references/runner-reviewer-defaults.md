@@ -18,7 +18,7 @@ Every launcher plan supplies `writer` and `writerEffort` read from the runner, n
 | --- | --- | --- | --- | --- |
 | top | `fable`: `claude-fable-5-2` | `carbon`: `gemini-4-carbon` | `astra`: `gpt-6.2-astra` | middle |
 | middle | `opus`: `claude-opus-5-5`, `claude-opus-4-8` | `neon`: `gemini-4-neon` | `sol`: `gpt-6.2-sol`, `gpt-5.6-sol` | light |
-| light | `sonnet`: `claude-sonnet-5-5` | `hydrogen`: `gemini-4-hydrogen` | `terra`: `gpt-6.1-terra` | middle |
+| light | `sonnet`: `claude-sonnet-5-5` | `hydrogen`: `gemini-4-hydrogen`, `gemini-helium` | `terra`: `gpt-6.1-terra` | middle |
 
 Claude families run at `low` through `max`; Carbon at `low` through `high`; Neon and Hydrogen at `low` through `xhigh`; Codex families write at `low` through `ultra` and review at `low` through `max`. The table also holds each writer vendor's reviewer vendor order (Claude: Gemini then Codex; Gemini: Claude then Codex; Codex: Claude then Gemini). The writer model used when the user names none is in `.claude/writer-defaults.json`, as [runner writing](runner-writing.md) describes.
 
