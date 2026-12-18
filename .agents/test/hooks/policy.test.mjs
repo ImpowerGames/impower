@@ -444,9 +444,9 @@ const event = (tool_name, tool_input) => ({ session_id: "policy-test", tool_name
     }
     assert.equal(kind("--!unknown", "src/a.sd"), "refused");
     assert.deepEqual(
-      scanComments("function f(a)\n  local x = if a then 1 else 2\n  a:end()\n  if a then\n    return if b then 3 else 4\n  end\n  return x\nend\n-- top-level dialogue\n// top-level comment\n", "src/a.sd").map((c) => c.text),
+      scanComments("function f(a, b, c)\n  local x = if a then 1 elseif b then 2 else if c then 3 else 4\n  local y = if a then if b then 1 else 2 else 3\n  a:end()\n  if if a then b else c then\n    return if b then 3 else 4\n  end\n  return x + y\nend\n-- top-level dialogue\n// top-level comment\n", "src/a.sd").map((c) => c.text),
       ["// top-level comment"],
-      "Luau if-expressions and :end() method calls inside function ... end do not prevent exiting back to story mode",
+      "Luau if-expressions (including nested then/else/condition forms) and :end() method calls inside function ... end do not prevent exiting back to story mode",
     );
     for (const exemptSd of [
       "corpus/story.sd",

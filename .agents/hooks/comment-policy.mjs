@@ -760,7 +760,7 @@ function scanSd(text) {
         }
         if (SD_LUAU_BLOCK_KEYWORD.test(slice)) {
           const m = SD_LUAU_BLOCK_KEYWORD.exec(slice);
-          frames.push({ mode: "luauBlock", depth: 1, expectExpr: false });
+          frames.push({ mode: "luauBlock", blocks: ["function"], expectExpr: false });
           i = j + m[0].length;
           continue;
         }
@@ -841,15 +841,30 @@ function scanSd(text) {
       const { word, end } = wordAt(i);
       const standalone = i === 0 || !/[A-Za-z0-9_.:]/.test(text[i - 1]);
       if (standalone && (word === "function" || word === "do" || word === "repeat")) {
-        frame.depth++;
+        frame.blocks.push(word);
         frame.expectExpr = false;
       } else if (standalone && word === "if") {
-        if (!frame.expectExpr) frame.depth++;
+        frame.blocks.push(frame.expectExpr ? "if-expr" : "if-stmt");
         frame.expectExpr = true;
-      } else if (standalone && (word === "end" || word === "until")) {
-        frame.depth--;
+      } else if (standalone && word === "then") {
+        frame.expectExpr = frame.blocks[frame.blocks.length - 1] === "if-expr";
+      } else if (standalone && word === "else") {
+        if (frame.blocks[frame.blocks.length - 1] === "if-expr") {
+          frame.blocks.pop();
+          frame.expectExpr = true;
+        } else {
+          frame.expectExpr = false;
+        }
+      } else if (standalone && word === "end") {
+        while (frame.blocks[frame.blocks.length - 1] === "if-expr") frame.blocks.pop();
+        frame.blocks.pop();
         frame.expectExpr = false;
-        if (frame.depth <= 0) frames.pop();
+        if (!frame.blocks.length) frames.pop();
+      } else if (standalone && word === "until") {
+        while (frame.blocks[frame.blocks.length - 1] === "if-expr") frame.blocks.pop();
+        if (frame.blocks[frame.blocks.length - 1] === "repeat") frame.blocks.pop();
+        frame.expectExpr = true;
+        if (!frame.blocks.length) frames.pop();
       } else if (standalone && (word === "return" || word === "and" || word === "or" || word === "not" || word === "elseif")) {
         frame.expectExpr = true;
       } else {
