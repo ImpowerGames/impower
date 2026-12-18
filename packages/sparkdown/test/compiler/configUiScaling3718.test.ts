@@ -1,0 +1,155 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, test } from "vitest";
+import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/SparkDiagnostic";
+
+const URI = "file:///proj/main.sd";
+const BUILTINS_PATH = resolve(__dirname, "../../src/compiler/builtins/builtins.sd");
+
+function compile(text: string) {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    useBuiltinsPrelude: true,
+    seedBuiltinsIntoStory: true,
+    files: [
+      {
+        uri: URI,
+        type: "script",
+        name: "main",
+        ext: "sd",
+        text,
+        version: 1,
+        languageId: "sparkdown",
+      },
+    ] as never,
+  });
+  return compiler.compile({ textDocument: { uri: URI } }).program;
+}
+
+function sliceRange(text: string, diagnostic: SparkDiagnostic): string {
+  const lines = text.split("\n");
+  const { start, end } = diagnostic.range;
+  if (start.line === end.line) {
+    return lines[start.line]!.slice(start.character, end.character);
+  }
+  return [
+    lines[start.line]!.slice(start.character),
+    ...lines.slice(start.line + 1, end.line),
+    lines[end.line]!.slice(0, end.character),
+  ].join("\n");
+}
+
+function diagnosticsOf(text: string): SparkDiagnostic[] {
+  return compile(text).diagnostics?.[URI] ?? [];
+}
+
+describe("builtins.sd 1920x1080 px migration and config.ui scaling defaults (#3718)", () => {
+  test("builtins.sd contains no rem lengths and no root_text_size", () => {
+    const builtins = readFileSync(BUILTINS_PATH, "utf8");
+    expect(/(?:^|[^\w.])\d*\.?\d+rem\b/i.test(builtins)).toBe(false);
+    expect(/\broot_text_size\b/.test(builtins)).toBe(false);
+  });
+
+  test("compiled prelude declares config.ui scaling defaults and 1920x1080 breakpoints", () => {
+    const program = compile("scene start\n  Hello.\nend\n");
+    const ui = (program.context?.["config"] as any)?.ui;
+    expect(ui?.scale_with_screen_size).toBe(true);
+    expect(ui?.reference_resolution).toMatchObject({ width: 1920, height: 1080 });
+    expect(ui?.screen_match_mode).toBe("match");
+    expect(ui?.match).toBe(1);
+    expect(ui?.root_text_size).toBeUndefined();
+    expect(ui?.breakpoints).toMatchObject({
+      xs: 600,
+      sm: 960,
+      md: 1152,
+      lg: 1536,
+      xl: 1920,
+    });
+    expect((program.context?.["style"] as any)?.layouts?.text_size).toBe("24px");
+  });
+});
+
+describe("static config.ui scaling validation (#3718)", () => {
+  test("warns at the offending value range for invalid screen_match_mode", () => {
+    const source = [
+      "define config.ui {",
+      '  screen_match_mode = "stretch"',
+      "}",
+      "scene start",
+      "  Hello.",
+      "end",
+      "",
+    ].join("\n");
+    const warnings = diagnosticsOf(source).filter((d) => d.severity === DiagnosticSeverity.Warning);
+    expect(warnings).toHaveLength(1);
+    expect(sliceRange(source, warnings[0]!)).toBe('"stretch"');
+  });
+
+  test("warns at the offending value range for match outside [0, 1]", () => {
+    const tooLow = [
+      "define config.ui {",
+      "  match = -0.25",
+      "}",
+      "scene start",
+      "  Hello.",
+      "end",
+      "",
+    ].join("\n");
+    const lowWarnings = diagnosticsOf(tooLow).filter((d) => d.severity === DiagnosticSeverity.Warning);
+    expect(lowWarnings).toHaveLength(1);
+    expect(sliceRange(tooLow, lowWarnings[0]!)).toBe("-0.25");
+
+    const tooHigh = [
+      "define config.ui {",
+      "  match = 1.5",
+      "}",
+      "scene start",
+      "  Hello.",
+      "end",
+      "",
+    ].join("\n");
+    const highWarnings = diagnosticsOf(tooHigh).filter((d) => d.severity === DiagnosticSeverity.Warning);
+    expect(highWarnings).toHaveLength(1);
+    expect(sliceRange(tooHigh, highWarnings[0]!)).toBe("1.5");
+  });
+
+  test("warns at the offending value ranges for non-positive reference_resolution dimensions", () => {
+    const source = [
+      "define config.ui {",
+      "  reference_resolution = { width = 0, height = -1080 }",
+      "}",
+      "scene start",
+      "  Hello.",
+      "end",
+      "",
+    ].join("\n");
+    const warnings = diagnosticsOf(source).filter((d) => d.severity === DiagnosticSeverity.Warning);
+    expect(warnings).toHaveLength(2);
+    expect(warnings.map((d) => sliceRange(source, d))).toEqual(["0", "-1080"]);
+  });
+
+  test("valid scaling overrides and explicit web CSS units in styles compile cleanly", () => {
+    for (const mode of ["match", "expand", "shrink"]) {
+      for (const match of [0, 0.5, 1]) {
+        const source = [
+          "define config.ui {",
+          "  scale_with_screen_size = true",
+          "  reference_resolution = { width = 1280, height = 720 }",
+          `  screen_match_mode = "${mode}"`,
+          `  match = ${match}`,
+          "}",
+          "define style.custom_box {",
+          '  font_size = "2.5cqh"',
+          '  padding = "1rem"',
+          "}",
+          "scene start",
+          "  Hello.",
+          "end",
+          "",
+        ].join("\n");
+        expect(diagnosticsOf(source)).toEqual([]);
+      }
+    }
+  });
+});

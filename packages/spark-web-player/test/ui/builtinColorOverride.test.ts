@@ -65,34 +65,34 @@ function themeColor(h: { overlay: HTMLElement }, name: string): string | null {
 }
 
 describe("overriding a builtin config value", () => {
-  test("a project define replaces the builtin's value", async () => {
+  test("a project define replaces the builtin's value without mutating root fontSize", async () => {
     const h = await render(
-      source(`define config.ui {\n  root_text_size = "112.5%"\n}\n`),
+      source(`define config.ui {\n  reference_resolution = { width = 1707, height = 960 }\n}\n`),
     );
     await flushMicrotasks();
-    expect(h.overlay.ownerDocument.documentElement.style.fontSize).toBe(
-      "112.5%",
-    );
+    const ui = (h.game as any)?.context?.config?.ui;
+    expect(ui?.reference_resolution).toMatchObject({ width: 1707, height: 960 });
+    expect(h.overlay.ownerDocument.documentElement.style.fontSize).toBe("");
   });
 
   test("a partial override keeps the builtin's other fields", async () => {
     const h = await render(
-      source(`define config.ui {\n  root_text_size = "112.5%"\n}\n`),
+      source(`define config.ui {\n  screen_match_mode = "expand"\n}\n`),
     );
     const ui = (h.game as any)?.context?.config?.ui;
-    expect(ui?.root_text_size).toBe("112.5%");
+    expect(ui?.screen_match_mode).toBe("expand");
     expect(ui?.layouts_element_name).toBe("layouts");
     expect(ui?.styles_element_name).toBe("styles");
-    expect(ui?.breakpoints?.md).toBe(768);
+    expect(ui?.breakpoints?.md).toBe(1152);
   });
 
   test("compile-time context and the runtime table agree", async () => {
     const h = await render(
-      source(`define config.ui {\n  root_text_size = "112.5%"\n}\n`),
+      source(`define config.ui {\n  screen_match_mode = "expand"\n}\n`),
     );
     const game = h.game as any;
-    expect(game?.program?.context?.config?.ui?.root_text_size).toBe("112.5%");
-    expect(game?.context?.config?.ui?.root_text_size).toBe("112.5%");
+    expect(game?.program?.context?.config?.ui?.screen_match_mode).toBe("expand");
+    expect(game?.context?.config?.ui?.screen_match_mode).toBe("expand");
   });
 });
 

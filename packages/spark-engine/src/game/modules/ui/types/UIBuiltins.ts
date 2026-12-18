@@ -18,7 +18,10 @@ export interface UIConfig {
   layouts_element_name: string;
   layouts_initial: string[];
   breakpoints: Record<string, number>;
-  root_text_size: string;
+  scale_with_screen_size: boolean;
+  reference_resolution: { width: number; height: number };
+  screen_match_mode: string;
+  match: number;
   color_scheme: string;
   ending_transition: string;
 }

@@ -12,8 +12,8 @@ const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 80"/>';
 
 const STAGE = `<style>
 body { margin: 0; }
-#game { position: relative; width: 640px; height: 360px; container-type: size; container-name: screen; overflow: clip; }
-spark-web-player #game-ui { position: absolute; inset: 0; }
+#game { position: relative; width: 640px; height: 360px; overflow: clip; }
+spark-web-player #game-ui { position: absolute; inset: 0; container-type: size; container-name: screen; }
 .card { position: absolute; left: 10.5px; top: 7.25px; width: 100px; height: 60px; background-color: red; visibility: visible; --reach: 2; }
 @keyframes pulse { from { scale: 1; } to { scale: 2; } }
 @keyframes reach { from { scale: 1; } to { scale: var(--reach); } }
@@ -93,12 +93,18 @@ async function measured(t: Staged, messages: unknown[]) {
   t.batch(messages);
   for (let i = 0; i < 100 && t.rasters.length <= asked; i++) await t.settle(10);
   await t.settle(30);
+  const canvasSize = () => {
+    const canvas = t.card.querySelector(".morph")?.shadowRoot?.querySelector("canvas") as HTMLCanvasElement | null | undefined;
+    return canvas ? [canvas.width, canvas.height] : null;
+  };
+  const overlay = document.getElementById("game-ui") as HTMLElement;
   const during = {
     asked: t.rasters.slice(asked).map(({ width, height }) => [width, height]),
     applied: t.applied() - applied,
     waiting: t.waiting(),
     look: t.look(),
     root: document.documentElement.style.fontSize,
+    overlayTransform: overlay.style.transform,
   };
   const seen = t.rasters.length;
   for (const raster of t.rasters.slice(asked)) raster.resolve({ image: document.createElement("canvas"), release: () => {} });
@@ -109,6 +115,8 @@ async function measured(t: Staged, messages: unknown[]) {
     later: t.rasters.slice(seen).map(({ width, height }) => [width, height]),
     look: t.look(),
     root: document.documentElement.style.fontSize,
+    overlayTransform: overlay.style.transform,
+    canvas: canvasSize(),
   };
   t.ui.onDispose();
   document.documentElement.style.removeProperty("font-size");
@@ -137,10 +145,19 @@ async function sheetEnabled() {
   return measured(t, [request("ui/update", { element: "sheet", attributes: { media: "all" }, breakpoints: {} }), t.show]);
 }
 
-async function rootTextSized() {
+async function uiScaledDown() {
   const t = await stage(false);
-  t.card.classList.add("rem");
-  return measured(t, [request("ui/theme", { breakpoints: {}, variables: [], root_text_size: "20px" }), t.show]);
+  return measured(t, [
+    request("ui/theme", {
+      breakpoints: {},
+      variables: [],
+      scale_with_screen_size: true,
+      reference_resolution: { width: 1920, height: 1080 },
+      screen_match_mode: "match",
+      match: 1,
+    }),
+    t.show,
+  ]);
 }
 
 async function ancestorSelector() {
@@ -192,10 +209,19 @@ async function sheetEnabledThenShown() {
   return { first, ...(await measured(t, [showOf("/other.svg")])) };
 }
 
-async function rootEmSized() {
+async function uiScaledUp() {
   const t = await stage(false);
-  t.card.classList.add("em");
-  return measured(t, [request("ui/theme", { breakpoints: {}, variables: [], root_text_size: "20px" }), t.show]);
+  return measured(t, [
+    request("ui/theme", {
+      breakpoints: {},
+      variables: [],
+      scale_with_screen_size: true,
+      reference_resolution: { width: 320, height: 180 },
+      screen_match_mode: "match",
+      match: 1,
+    }),
+    t.show,
+  ]);
 }
 
 async function structuralPlace() {
@@ -268,12 +294,12 @@ async function styledAnimation(kind: string) {
 (window as unknown as { measuredBeatProbe: unknown }).measuredBeatProbe = {
   sheetChanged,
   sheetEnabled,
-  rootTextSized,
+  uiScaledDown,
   ancestorSelector,
   structuralPlace,
   beatHandlers,
   sheetEnabledThenShown,
-  rootEmSized,
+  uiScaledUp,
   scaledAncestor,
   sheetRemoved,
   holdStyleChange,

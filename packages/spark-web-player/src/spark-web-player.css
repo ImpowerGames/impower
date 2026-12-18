@@ -1341,8 +1341,6 @@ spark-web-player #viewport {
 spark-web-player #game {
   position: relative;
   height: 100%;
-  container-type: size;
-  container-name: screen;
   resize: none;
   overflow: clip;
 }
@@ -1380,6 +1378,8 @@ spark-web-player #game-view:empty {
 spark-web-player #game-ui {
   position: absolute;
   inset: 0;
+  container-type: size;
+  container-name: screen;
   display: flex;
   flex-direction: column;
 }
