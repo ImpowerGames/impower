@@ -45,6 +45,7 @@ export function richTextWriter(): RichTextWriter {
   const runs: RichTextSegment[] = [];
   const open: { tag: string; style: Record<string, string> }[] = [];
   let buffer = "";
+  let inNoParse = false;
 
   const activeStyle = (): Record<string, string> | undefined => {
     if (open.length === 0) {
@@ -90,6 +91,19 @@ export function richTextWriter(): RichTextWriter {
   const write = (input: string): void => {
     let i = 0;
     while (i < input.length) {
+      if (inNoParse) {
+        const end = input.toLowerCase().indexOf("</noparse>", i);
+        if (end >= 0) {
+          buffer += input.slice(i, end);
+          i = end + "</noparse>".length;
+          inNoParse = false;
+          continue;
+        }
+        buffer += input.slice(i);
+        i = input.length;
+        continue;
+      }
+
       if (input[i] !== "<") {
         buffer += input[i];
         i += 1;
@@ -106,6 +120,7 @@ export function richTextWriter(): RichTextWriter {
           continue;
         }
         buffer += rest.slice("<noparse>".length);
+        inNoParse = true;
         i = input.length;
         continue;
       }

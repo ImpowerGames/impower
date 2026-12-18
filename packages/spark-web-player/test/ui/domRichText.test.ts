@@ -123,9 +123,13 @@ describe("inline rich text", () => {
 function plain()
   label = "plain"
 end
+function tagged()
+  label = "<i>slanted</i>"
+end
 layout main {
   text "x {label}"
   button "Go" @click=plain
+  button "Tag" @click=tagged
 }
 `);
     const before = runs(h);
@@ -137,9 +141,28 @@ layout main {
     ui.refreshLayouts();
     await flushMicrotasks(20);
 
+    const middle = runs(h);
+    expect(middle.map((x) => x[0])).toEqual(["x plain"]);
+    expect(middle.some((x) => x[1].includes("font-weight: 700"))).toBe(false);
+
+    (h.game as any).story.EvaluateFunction("tagged", []);
+    ui.refreshLayouts();
+    await flushMicrotasks(20);
+
     const after = runs(h);
-    expect(after.map((x) => x[0])).toEqual(["x plain"]);
-    expect(after.some((x) => x[1].includes("font-weight: 700"))).toBe(false);
+    expect(after.map((x) => x[0])).toEqual(["x <i>slanted</i>"]);
+    expect(after.some((x) => x[1].includes("font-style: italic"))).toBe(false);
+  });
+
+  test("`<noparse>` spanning a bound plain string keeps surrounding tags literal", async () => {
+    const h = await render(`store label = "x"
+layout main {
+  text "<noparse><b>{label}</b></noparse>"
+}
+`);
+    const r = runs(h);
+    expect(r.map((x) => x[0])).toEqual(["<b>x</b>"]);
+    expect(r.some((x) => x[1].includes("font-weight: 700"))).toBe(false);
   });
 
   test("a bound plain string inside a literal tag inherits the outer style without parsing its own tags", async () => {
