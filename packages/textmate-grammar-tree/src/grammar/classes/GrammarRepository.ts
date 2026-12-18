@@ -232,7 +232,11 @@ export class GrammarRepository {
         return existing;
       }
     }
-    const def = ruleId === obj.id ? obj : { ...obj, id: ruleId };
+    const named = ruleId === obj.id ? obj : { ...obj, id: ruleId };
+    const def =
+      isRepositoryRule && obj.node !== undefined
+        ? { ...named, node: nodeName(this.prefix, obj.node) }
+        : named;
 
     if (isMatchRuleDefinition(def)) {
       const rule = new MatchRule(this, def);
@@ -279,7 +283,7 @@ export class GrammarRepository {
       def,
       this.declarator,
     );
-    this.map.set(node.typeId, node);
+    this.map.set(ruleId ?? node.typeId, node);
     return node;
   }
 

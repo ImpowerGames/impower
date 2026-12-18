@@ -48,7 +48,7 @@ const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 async function tick(ms: number) {
   coordinator()?.onUpdate({ deltaMS: ms });
   await flush();
-  ui.flushPendingBeat();
+  ui.flushPendingBatch();
   await frame();
 }
 
@@ -600,7 +600,7 @@ function watchLayoutReads(note: (el: Element, read: string, geometry: boolean) =
 
 function measureReads() {
   const stream = document.querySelector<HTMLElement>("#game-ui .stream")!;
-  const typewritten = ["text_line", "text_space", "text_word", "text_letter"];
+  const typewritten = ["textline", "textspace", "textword", "textletter"];
   const reads = { entries: 0, inside: 0, typewriterGeometry: 0 };
   const watch = watchLayoutReads((el, _read, geometry) => {
     if (el.parentElement === stream) {
@@ -639,7 +639,7 @@ async function readsAfterFire(text: string) {
       (window.event?.type === "scroll" ? scrolling : reads).push(name);
     }
   };
-  const marks = ui._beatMarks;
+  const marks = ui._batchMarks;
   const fired = marks.fired;
   marks.fired = function (this: unknown, ...args: unknown[]) {
     fired.apply(this, args);
@@ -652,12 +652,12 @@ async function readsAfterFire(text: string) {
       firing = false;
     }, 0);
   };
-  const applyBeat = ui.applyBeat;
-  ui.applyBeat = function (this: unknown, ...args: unknown[]) {
+  const applyBatch = ui.applyBatch;
+  ui.applyBatch = function (this: unknown, ...args: unknown[]) {
     firing = false;
     applying = true;
     try {
-      return applyBeat.apply(this, args);
+      return applyBatch.apply(this, args);
     } finally {
       applying = false;
     }
@@ -685,7 +685,7 @@ async function readsAfterFire(text: string) {
     await new Promise((resolve) => setTimeout(resolve, 0));
   } finally {
     marks.fired = fired;
-    ui.applyBeat = applyBeat;
+    ui.applyBatch = applyBatch;
     motion.measure = measure;
     motion.play = play;
     watch.restore();

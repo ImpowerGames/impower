@@ -616,10 +616,7 @@ describe("the write barrier", () => {
     expect(story.Continue()).toBe("One.\n");
     expect(marked()).toEqual([]);
     expect(story.Continue()).toBe("Hello there\n");
-    expect(table("shown").value!.get("text")?.valueObject).toEqual([
-      { kind: "value", text: "Hello " },
-      { kind: "value", text: "there" },
-    ]);
+    expect(table("shown").value!.get("text")?.valueObject).toEqual([{ kind: "text", text: "Hello there" }]);
     expect(marked()).toEqual(["shown"]);
     expect(story.Continue()).toBe("Again\n");
     expect(table("unjoined").value!.has("continues")).toBe(false);
@@ -628,6 +625,8 @@ describe("the write barrier", () => {
 
   it("marks the tables the defines change as the declarations run", () => {
     const text = [
+      "define thing {",
+      "}",
       "define thing.base {",
       "  store hp = 3",
       "}",
@@ -662,9 +661,9 @@ describe("the write barrier", () => {
     const table = (name: string) =>
       story.variablesState.GetVariableWithName(name) as ObjectValue;
     for (const name of [
-      "base",
       "thing",
-      "$base_hero",
+      "$thing_base",
+      "$thing_hero",
       "lonely",
       "animation",
       "$animation_child",

@@ -31,7 +31,7 @@ const registerStub = () => unregister.push(registerDefinitionInspection("stub", 
     const document = documents.get(script);
     const tree = documents.tree(script);
     const found = document && tree ? defineDeclarationAt(document, tree, line) : null;
-    if (!found || found.parent !== "stub") return { target: null };
+    if (!found || found.kind !== "stub") return { target: null };
     return { target: { ...found, declarationId: declarationId(script, found.range.start, true) } };
   },
 }));

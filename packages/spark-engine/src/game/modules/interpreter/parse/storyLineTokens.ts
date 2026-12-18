@@ -7,13 +7,9 @@ import {
 import type { Chunk } from "../types/Chunk";
 
 export type Cell =
-  | { kind: "char"; char: string; raw: boolean; value: boolean }
+  | { kind: "char"; char: string; raw: boolean }
   | { kind: "tag"; tag: CompiledTag }
-  | { kind: "directive"; directive: CompiledDirective }
-  | { kind: "valueOpen" }
-  | { kind: "valueClose" };
-
-export const SCANNED_MARKS: readonly string[] = ["^", "*", "_", "~~", "::"];
+  | { kind: "directive"; directive: CompiledDirective };
 
 export const CHAR_REGEX =
   /\p{RI}\p{RI}|\p{Emoji}(\p{EMod}+|\u{FE0F}\u{20E3}?|[\u{E0020}-\u{E007E}]+\u{E007F})?(\u{200D}\p{Emoji}(\p{EMod}+|\u{FE0F}\u{20E3}?|[\u{E0020}-\u{E007E}]+\u{E007F})?)+|\p{EPres}(\p{EMod}+|\u{FE0F}\u{20E3}?|[\u{E0020}-\u{E007E}]+\u{E007F})?|\p{Emoji}(\p{EMod}+|\u{FE0F}\u{20E3}?|[\u{E0020}-\u{E007E}]+\u{E007F})|./gsu;
@@ -64,9 +60,9 @@ export const parentheticalText = (line: readonly StoryPart[]): string | undefine
 
 export const cellsOf = (line: readonly StoryPart[]): Cell[] => {
   const cells: Cell[] = [];
-  const chars = (text: string, raw: boolean, value: boolean) => {
+  const chars = (text: string, raw: boolean) => {
     for (const char of text.match(CHAR_REGEX) ?? []) {
-      cells.push({ kind: "char", char, raw, value });
+      cells.push({ kind: "char", char, raw });
     }
   };
   for (const run of line) {
@@ -74,25 +70,11 @@ export const cellsOf = (line: readonly StoryPart[]): Cell[] => {
       cells.push({ kind: "tag", tag: run.tag });
     } else if (run.kind === "directive") {
       cells.push({ kind: "directive", directive: run.directive });
-    } else if (run.kind === "value") {
-      cells.push({ kind: "valueOpen" });
-      chars(run.text, false, true);
-      cells.push({ kind: "valueClose" });
     } else {
-      chars(run.text, run.kind === "raw", false);
+      chars(run.text, run.kind === "raw");
     }
   }
   return cells;
-};
-
-export const valueText = (cells: readonly Cell[], from: number): string => {
-  let text = "";
-  for (let at = from; at < cells.length; at += 1) {
-    const cell = cells[at]!;
-    if (cell.kind !== "char" || !cell.value) break;
-    text += cell.char;
-  }
-  return text;
 };
 
 export const sameLook = (

@@ -13,6 +13,7 @@ import {
 } from "../compiler/morph/bindMorph";
 import { morphChangePoses, parseMorphConditions } from "../compiler/morph/morphSchema";
 import { resolveChain, resolveImageAttributes } from "../compiler/utils/filterImage";
+import { CONTEXT_ENTRY_READER, getContextEntry } from "../compiler/utils/getContextEntry";
 import { resolveImageReference } from "../compiler/utils/resolveImageReference";
 import { buildFilteredSrc, serializeImageFilterParam } from "../filters/filteredSvg";
 import { hashText } from "./hash";
@@ -59,7 +60,7 @@ interface MorphMember {
 }
 
 export const morphSourceToken = (context: Context | undefined, image: any): string | undefined =>
-  image?.$type === "layered_image" ? layeredToken(context, image) : sourceToken(image);
+  image?.$type === "layeredimage" ? layeredToken(context, image) : sourceToken(image);
 
 function makeRef(
   token: string,
@@ -78,7 +79,7 @@ function makeRef(
     selection: canonical,
     groups: members.flatMap((member) => member.groups),
   };
-  if (image?.$type === "layered_image") {
+  if (image?.$type === "layeredimage") {
     ref.layered = true;
   }
   const changes = members.filter((member) => member.change);
@@ -157,7 +158,7 @@ interface BoundLook {
 
 interface BoundPicture {
   name: string;
-  type: "image" | "layered_image";
+  type: "image" | "layeredimage";
   struct: any;
   vocabulary: AttributeVocabulary;
   fitting: BoundMember[];
@@ -178,11 +179,27 @@ interface MaterializedMorphs {
   imageSizeRequests: string[];
 }
 
+interface ImpliedRow {
+  name: string;
+  struct: any;
+  image: any;
+  key: string;
+  reads: readonly (readonly [type: string, name: string, value: unknown])[];
+}
+
+interface ImpliedRows {
+  filtered: unknown;
+  tables: ReadonlyMap<string, unknown>;
+  rows: readonly ImpliedRow[];
+  byName: ReadonlyMap<string, ImpliedRow>;
+}
+
 export interface MorphChannelBase {
   head: Omit<MorphProgramChannel, "variants" | "picks">;
   members: BoundMember[];
   pictures: BoundPicture[];
   results: { shown: ShownVariant[][]; result: MaterializedMorphs }[];
+  implied?: ImpliedRows[];
 }
 
 export const keepCompiledAndLatest = <T>(kept: readonly T[], used: T, previewing: boolean): T[] => {
@@ -194,6 +211,8 @@ export const keepCompiledAndLatest = <T>(kept: readonly T[], used: T, previewing
 export interface MorphChannelResult extends MaterializedMorphs {
   evaluatedLooks: number;
   reusedLooks: number;
+  evaluatedRows: number;
+  reusedRows: number;
 }
 
 export function prepareMorphChannelBase(
@@ -229,7 +248,7 @@ export function prepareMorphChannelBase(
     const fitting = members.filter(({ requirements }) => drawsEveryState(vocabulary, requirements));
     if (fitting.length === 0) return [];
     const token = morphSourceToken(context, struct);
-    const sizes = type === "layered_image" ? layeredSizeCheck(context, struct) : undefined;
+    const sizes = type === "layeredimage" ? layeredSizeCheck(context, struct) : undefined;
     return [{ name, type, struct, vocabulary, fitting, token, sizes, looks: new Map() }];
   });
   return { head, members, pictures, results: [] };
@@ -256,12 +275,61 @@ const shownAlike = (a: readonly ShownVariant[][], b: readonly ShownVariant[][]):
     return shown.length === other.length && shown.every(({ name, look }, i) => other[i]!.name === name && other[i]!.look === look);
   });
 
+const tableOf = (context: Context, type: string): unknown => (Object.hasOwn(context, type) ? context[type] : undefined);
+
+const impliedRows = (
+  base: MorphChannelBase,
+  context: Context,
+  previewing: boolean,
+): { rows: readonly ImpliedRow[]; evaluated: number; reused: number } => {
+  const kept = base.implied ?? [];
+  const filtered = context["filteredimage"];
+  let used = kept.find(
+    (rows) => rows.filtered === filtered && [...rows.tables].every(([type, table]) => tableOf(context, type) === table),
+  );
+  let evaluated = 0;
+  if (!used) {
+    const holds = (row: ImpliedRow | undefined, struct: unknown): row is ImpliedRow =>
+      row !== undefined && row.struct === struct && row.reads.every(([type, entry, value]) => getContextEntry(context, type, entry) === value);
+    const rows: ImpliedRow[] = [];
+    const byName = new Map<string, ImpliedRow>();
+    const tables = new Map<string, unknown>();
+    for (const [name, struct] of Object.entries(filtered ?? {})) {
+      if (name.startsWith("$")) continue;
+      let row: ImpliedRow | undefined;
+      for (const generation of kept) {
+        const candidate = generation.byName.get(name);
+        if (holds(candidate, struct)) {
+          row = candidate;
+          break;
+        }
+      }
+      if (!row) {
+        evaluated += 1;
+        const reads: [string, string, unknown][] = [];
+        const reader = (type: string, entry: string): unknown => {
+          const value = getContextEntry(context, type, entry);
+          reads.push([type, entry, value]);
+          return value;
+        };
+        const { image, attributes } = resolveChain({ [CONTEXT_ENTRY_READER]: reader } as unknown as Context, struct);
+        row = { name, struct, image, key: JSON.stringify(attributes), reads };
+      }
+      for (const [type] of row.reads) if (!tables.has(type)) tables.set(type, tableOf(context, type));
+      rows.push(row);
+      byName.set(name, row);
+    }
+    used = { filtered, tables, rows, byName };
+  }
+  base.implied = keepCompiledAndLatest(kept, used, previewing);
+  return { rows: used.rows, evaluated, reused: used.rows.length - evaluated };
+};
+
 export function materializeMorphChannel(base: MorphChannelBase, context: Context, previewing = false): MorphChannelResult {
   const implied = new Map<unknown, { name: string; struct: any; key: string }[]>(base.pictures.map((picture) => [picture.struct, []]));
-  for (const [name, struct] of Object.entries(context["filtered_image"] ?? {})) {
-    if (name.startsWith("$")) continue;
-    const { image, attributes } = resolveChain(context, struct);
-    if (image) implied.get(image)?.push({ name, struct, key: JSON.stringify(attributes) });
+  const { rows, evaluated: evaluatedRows, reused: reusedRows } = impliedRows(base, context, previewing);
+  for (const { name, struct, image, key } of rows) {
+    if (image) implied.get(image)?.push({ name, struct, key });
   }
   let evaluatedLooks = 0;
   let reusedLooks = 0;
@@ -291,7 +359,7 @@ export function materializeMorphChannel(base: MorphChannelBase, context: Context
   });
   const used = base.results.find((kept) => shownAlike(shown, kept.shown)) ?? { shown, result: channelOf(base, shown) };
   base.results = keepCompiledAndLatest(base.results, used, previewing);
-  return { ...used.result, evaluatedLooks, reusedLooks };
+  return { ...used.result, evaluatedLooks, reusedLooks, evaluatedRows, reusedRows };
 }
 
 function channelOf(base: MorphChannelBase, shown: readonly ShownVariant[][]): MaterializedMorphs {
@@ -397,8 +465,8 @@ export function channelRefs(channel: MorphProgramChannel | undefined): { variant
 }
 
 const rootImage = (context: Context, ref: any, depth = 0): any => {
-  const entry = ref?.$type === "filtered_image" && ref.image ? ref : resolveImageReference(context, ref);
-  return entry?.$type === "filtered_image" && entry.image && depth < 16 ? rootImage(context, entry.image, depth + 1) : entry;
+  const entry = ref?.$type === "filteredimage" && ref.image ? ref : resolveImageReference(context, ref);
+  return entry?.$type === "filteredimage" && entry.image && depth < 16 ? rootImage(context, entry.image, depth + 1) : entry;
 };
 
 const listedFor = (context: Context, struct: any, name: string): boolean => {
@@ -453,7 +521,7 @@ export function morphRefsForStruct(
   if (from === undefined || !context || !channel?.change || refs.length > 1) return refs;
   const resolved = resolveImageAttributes(context, struct, { visibility: false });
   const image = resolved.image;
-  if (!image || (image.$type !== "image" && image.$type !== "layered_image") || !resolved.vocabulary || typeof image.$name !== "string") {
+  if (!image || (image.$type !== "image" && image.$type !== "layeredimage") || !resolved.vocabulary || typeof image.$name !== "string") {
     return refs;
   }
   const members = refs[0] ? refMembers(channel, refs[0]) : [];
@@ -587,7 +655,7 @@ function playingMembers(
   const resolved = resolveImageAttributes(context, struct, { visibility: false });
   const image = resolved.image;
   const vocabulary = resolved.vocabulary;
-  if (!image || (image.$type !== "image" && image.$type !== "layered_image") || !vocabulary || typeof image.$name !== "string") {
+  if (!image || (image.$type !== "image" && image.$type !== "layeredimage") || !vocabulary || typeof image.$name !== "string") {
     return { selection: resolved.selection, members: [] };
   }
   const members: MorphMember[] = [];
@@ -672,5 +740,5 @@ export function shownLook(
 
 export function shownLookStruct(struct: any, attributes: readonly string[]): any {
   if (!attributes.length || !struct || typeof struct !== "object") return struct;
-  return { $type: "filtered_image", $name: struct.$name, image: { $type: struct.$type, $name: struct.$name }, attributes: [...attributes] };
+  return { $type: "filteredimage", $name: struct.$name, image: { $type: struct.$type, $name: struct.$name }, attributes: [...attributes] };
 }

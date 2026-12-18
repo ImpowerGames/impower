@@ -9,7 +9,7 @@ flowchart TD
   AM["AudioModule.ts: Thin Module facade and lifecycle hooks"]
   APT["AudioPlaybackTransport.ts: Audible loops, SynthBuffer PCM transfer, restoreChannel, carried triggers"]
   ACP["AudioChannelPlanner.ts: Pure AudioState reducer, play, queue, replace and fade planning, rollback"]
-  AAC["AudioAssetCatalog.ts: Pure audio, layered_audio, synth, cue and mixer context lookup"]
+  AAC["AudioAssetCatalog.ts: Pure audio, layeredaudio, synth, cue and mixer context lookup"]
 
   ALL["AudioLoadLimit.ts: Bounded waits and the sounds no later wait holds for"]
 
@@ -29,8 +29,8 @@ flowchart TD
 | `AudioAssetCatalog` | `packages/spark-engine/src/game/modules/audio/catalog/AudioAssetCatalog.ts` | Stateless read-only lookup over `AudioBuiltins` context: `getMixerName`, `getMixerGain`, `getCues`, `getData`, `getAudioData`, `getAllAudioData`, `resolveLoadParams`, `parseTones`, and `isSynth`. |
 | `AudioChannelPlanner` | `packages/spark-engine/src/game/modules/audio/plan/AudioChannelPlanner.ts` | Pure, host-portable reducer owning `AudioState` (`channels`), `_channelsCurrentlyPlaying`, `_pagePlaying`, and `_plans`; encapsulates `plan`, `process`, `setCurrentlyPlaying`, `saveChannelState`, `savedChannelCopy`, `savedLoops`, `savedChannels`, `loopsHeld`, `playingFromState`, `recordBeat`, `previewBeat`, `onReplay`, `onLoad`, `onReplayEnd`, and transactional `ChannelPlanState` / `ChannelPlanMark` rollback. |
 | `AudioPlaybackTransport` | `packages/spark-engine/src/game/modules/audio/transport/AudioPlaybackTransport.ts` | Live worker-to-page session state (`_audible`, `_sounding`, `_loopStartEpochs`, `_outputLatency`, `_pageHears`, `_sampleRate`, `_pageHolds`, `_loadOutcomes`, `_triggerLoads`, `_carriedLoads`, `_plannedFrom`, `_awaitingStart`, `_awaitingTriggers`, `_beatWait`) over `AudioTransportHost`; handles `SynthBuffer` PCM synthesis and `ArrayBuffer` transfer (`requestLoad`), timeout-raced `restoreChannel`, `schedule`, `scheduleWithCarried`, `settleLoops`, `settleChannels`, `awaitStart`, `endTurn`, `forgetHeard`, and `silence`. |
-| `AudioLoadLimit` | `packages/spark-engine/src/game/modules/audio/transport/AudioLoadLimit.ts` | Bounds a wait for a set of loads (`whenSettled`) and owns `_givenUp`, the sounds that failed or outlasted a limit: no later wait holds for one of them until it loads. A wait whose line, trigger or loop is no longer wanted records its overdue sounds without a warning, and one whose page, connection or game is gone records nothing. |
-| `AudioModule` | `packages/spark-engine/src/game/modules/audio/classes/AudioModule.ts` | Thin `Module` facade preserving `AudioConfig`, `AudibleLoop`, `AudioState`, `AudioMessageMap`, `packages/spark-engine/src/game/modules/audio/index.ts` exports, every public `AudioModule` method and `Module` lifecycle override, and the protected subclass/spy hooks (`getMixerName`, `getCues`, `getData`, `getAudioData`, `getAllAudioData`, `parseTones`, `setCurrentlyPlaying`, `plan`, `update`, `configure`, `loadAudio`, `loadAllAudio`, `_channelsCurrentlyPlaying`, `_triggerLoads`), while internal protected helpers (`restoreChannel`, `requestLoad`, `saveChannelState`, `scheduleTrigger`, `settleChannels`, `hear`, `process`) live in the collaborators. |
+| `AudioLoadLimit` | `packages/spark-engine/src/game/modules/audio/transport/AudioLoadLimit.ts` | Bounds a wait for a set of loads (`whenSettled`) and owns `_givenUp`, the sounds that failed or outlasted a limit: no later wait holds for one of them until it loads. A wait whose beat, trigger or loop is no longer wanted records its overdue sounds without a warning, and one whose page, connection or game is gone records nothing. |
+| `AudioModule` | `packages/spark-engine/src/game/modules/audio/classes/AudioModule.ts` | Thin `Module` facade preserving `AudioConfig`, `AudibleLoop`, `AudioState`, `AudioMessageMap`, `packages/spark-engine/src/game/modules/audio/index.ts` exports, every public `AudioModule` method and `Module` lifecycle override, and the protected subclass/spy hooks (`getMixerName`, `getCues`, `getData`, `getAudioData`, `getAllAudioData`, `parseTones`, `setCurrentlyPlaying`, `plan`, `batch`, `configure`, `loadAudio`, `loadAllAudio`, `_channelsCurrentlyPlaying`, `_triggerLoads`), while internal protected helpers (`restoreChannel`, `requestLoad`, `saveChannelState`, `scheduleTrigger`, `settleChannels`, `hear`, `process`) live in the collaborators. |
 
 The standalone DSP synthesis kernel `packages/spark-engine/src/game/modules/audio/utils/synthesizeSound.ts` (MIT-ported `bfxr2` oscillator/filter engine) and lookup table `packages/spark-engine/src/game/modules/audio/constants/MIDI_POLYPHONIC_OSCILLATORS.ts` remain isolated leaf utilities outside the coordinator/collaborator layer.
 
@@ -40,8 +40,8 @@ The standalone DSP synthesis kernel `packages/spark-engine/src/game/modules/audi
 
 `AudioAssetCatalog` implements `AudioCatalogPort` over a read-only `() => Partial<AudioBuiltins> | undefined` callback with zero RPC, timer, `SynthBuffer`, `Connection`, or `Module` dependencies:
 
-- Resolves bare names across `audio`, `layered_audio`, and `synth` tables using `getContextEntry` so prototype property names (`constructor`, `toString`, `__proto__`) never shadow authored assets.
-- Expands `layered_audio` asset lists and propagates layer-level `cues` and `syncedTo` identifiers onto child entries that do not define their own cues.
+- Resolves bare names across `audio`, `layeredaudio`, and `synth` tables using `getContextEntry` so prototype property names (`constructor`, `toString`, `__proto__`) never shadow authored assets.
+- Expands `layeredaudio` asset lists and propagates layer-level `cues` and `syncedTo` identifiers onto child entries that do not define their own cues.
 - Decodes `~`-delimited tone suffixes on synth keys (`parseTones`, defaulting bare synth keys without `~` to `[{}]` per `I-3409`) and attaches resolved `Synth` definitions and tone lists exclusively to synth assets via `isSynth`.
 - Resolves channel mixer names (defaulting to the channel name when unconfigured, or `""` when empty) and mixer gain factors.
 

@@ -57,23 +57,31 @@ export class ScopedRule implements Rule {
     );
 
     const contentId = this.id + "_content";
+    const partNode = (suffix: string) =>
+      def.node === undefined ? undefined : def.node + suffix;
 
     const beginRuleItem: MatchRuleDefinition = {
       match: def.begin,
       captures: def.beginCaptures ?? def.captures,
+      node: partNode("_begin"),
     };
     const endRuleItem: MatchRuleDefinition = {
       match: def.end,
       captures: def.endCaptures ?? def.captures,
+      node: partNode("_end"),
     };
     const beginId = repo.claim(beginRuleItem, this.id + "_begin");
     const endId = repo.claim(endRuleItem, this.id + "_end");
     beginRuleItem.id = beginId;
     beginRuleItem.closedBy =
-      (def.closedBy ?? def.brackets) ? repo.local(endId) : undefined;
+      (def.closedBy ?? def.brackets)
+        ? repo.local(endRuleItem.node ?? endId)
+        : undefined;
     endRuleItem.id = endId;
     endRuleItem.openedBy =
-      (def.openedBy ?? def.brackets) ? repo.local(beginId) : undefined;
+      (def.openedBy ?? def.brackets)
+        ? repo.local(beginRuleItem.node ?? beginId)
+        : undefined;
     this.beginRule = repo.add(beginRuleItem, beginId);
     this.endRule = repo.add(endRuleItem, endId);
 
@@ -82,6 +90,7 @@ export class ScopedRule implements Rule {
       name: def.contentName,
       patterns: def.patterns ?? [],
       tag: def.contentTag,
+      node: partNode("_content"),
     };
     this.contentRule = repo.add(contentRuleItem, contentId);
 

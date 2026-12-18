@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] = `
+exports[`audio > explicit SFX directive schedules audio/load + audio/batch 1`] = `
 [
   {
     "id": "req-1",
@@ -30,14 +30,13 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
     "method": "audio/load",
     "params": {
       "channel": "typewriter",
-      "key": "typewriter.action~t0s1b0",
+      "key": "synth.typewriter~t0s1b0",
       "mixer": "sound",
       "mixerGain": 1,
-      "name": "action",
+      "name": "typewriter",
       "synth": {
-        "$name": "action",
-        "$type": "typewriter",
-        "animation_offset": 0.06,
+        "$name": "typewriter",
+        "$type": "synth",
         "arpeggio": {
           "direction": "up",
           "glide": 0,
@@ -82,8 +81,6 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
           "skip": 0.5,
           "skip_ramp": 0,
         },
-        "bold_pause_scale": 10,
-        "bold_pitch_scale": 1,
         "delay": {
           "feedback": 0.75,
           "length": 0.15,
@@ -97,7 +94,6 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
           "grit_ramp": 0,
           "on": false,
         },
-        "em_dash_pause_scale": 16,
         "envelope": {
           "attack": 0.01,
           "decay": 0.003,
@@ -107,7 +103,6 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
           "release": 0.01,
           "sustain": 0.04,
         },
-        "fade_duration": 0,
         "fm": {
           "on": false,
           "ratio": 1,
@@ -127,27 +122,19 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
           "cutoff_ramp": 0,
           "on": false,
         },
-        "italic_pause_scale": 10,
-        "italic_pitch_scale": 0.5,
-        "letter_pause": 0.025,
-        "lilt_pause_scale": 10,
         "lowpass": {
           "cutoff": 6600,
           "cutoff_ramp": 0,
           "on": true,
           "resonance": 0,
         },
-        "min_syllable_length": 3,
         "phase": 0,
-        "phrase_pause_scale": 5,
         "pitch": {
           "frequency": 3465,
           "frequency_jerk": 0,
           "frequency_ramp": 0,
           "frequency_torque": 0,
         },
-        "punctuated": "/(?:^|\\s)(?:[.]\\s*?)+(?:$|\\s)/u",
-        "punctuated_pause_scale": 15,
         "reverb": {
           "damping": 0.5,
           "mix": 0.5,
@@ -163,8 +150,6 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
           "strength_ramp": 0,
         },
         "shape": "tangent",
-        "strikethrough_pause_scale": 0,
-        "strikethrough_pitch_scale": 0,
         "tremolo": {
           "on": false,
           "rate": 10,
@@ -173,8 +158,6 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
           "strength": 0.5,
           "strength_ramp": 0,
         },
-        "underline_pause_scale": 10,
-        "underline_pitch_scale": 0.5,
         "vibrato": {
           "on": true,
           "rate": 55,
@@ -183,7 +166,6 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
           "strength": 0.5,
           "strength_ramp": 0,
         },
-        "voiced": "/([\\p{L}\\p{N}']+)/u",
         "volume": 0.5,
         "wahwah": {
           "on": false,
@@ -193,9 +175,6 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
           "strength": 0.5,
           "strength_ramp": 0,
         },
-        "yelled": "/^([\\p{Lu}]{2,}[^\\p{Ll}\\r\\n]*)$/u",
-        "yelled_pause_scale": 0,
-        "yelled_pitch_scale": 0.5,
       },
       "tones": [
         {
@@ -204,14 +183,14 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
           "time": 0,
         },
       ],
-      "type": "typewriter",
+      "type": "synth",
       "volume": 0.5,
     },
   },
   {
     "id": "req-3",
     "kind": "request",
-    "method": "audio/update",
+    "method": "audio/batch",
     "params": {
       "channel": "sound",
       "time": 20,
@@ -231,7 +210,7 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
   {
     "id": "req-4",
     "kind": "request",
-    "method": "audio/update",
+    "method": "audio/batch",
     "params": {
       "channel": "typewriter",
       "time": 20,
@@ -239,7 +218,7 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
         {
           "after": undefined,
           "control": "start",
-          "key": "typewriter.action~t0s1b0",
+          "key": "synth.typewriter~t0s1b0",
           "loop": undefined,
           "now": undefined,
           "over": undefined,
@@ -412,7 +391,7 @@ exports[`audio > typewriter synth tones scheduled for voiced dialogue 1`] = `
   {
     "id": "req-2",
     "kind": "request",
-    "method": "audio/update",
+    "method": "audio/batch",
     "params": {
       "channel": "typewriter",
       "time": 20,

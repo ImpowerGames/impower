@@ -6,7 +6,7 @@ import { Game } from "../../src/game/core/classes/Game";
 const MAIN = "file:///local/main.sd";
 
 const FIXTURE = [
-  "store name = \"*Nova*\"",
+  "store name = @`*Nova*`",
   "",
   "scene start",
   "  The gate.",

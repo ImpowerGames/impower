@@ -7,6 +7,8 @@ import UIManager from "../../src/app/managers/UIManager";
 import { MorphPlayback, type MorphLayer } from "../../src/app/morph/MorphPlayback";
 import { createStubApp, installJSDOM } from "./domTestHarness";
 
+let beatNumber = 0;
+
 vi.setConfig({ testTimeout: 60_000 });
 
 const cleanups: (() => void)[] = [];
@@ -93,7 +95,7 @@ async function setup(options: { hold?: boolean; art?: string; host?: boolean; sh
   playback.frameBudget = () => 1_000_000;
   const draw = (pictures: unknown[]) => ui.onReceiveNotification({ jsonrpc: "2.0", method: "assets/draw", params: { pictures } } as never);
   const ahead = (name: string, distance = 1, content: unknown = picture(name)) => ({ target: "backdrop", distance, zoom: 1, scale: 1, content });
-  const instances = () => Array.from(overlay.querySelectorAll(".instance"));
+  const instances = () => Array.from(overlay.ownerDocument.querySelectorAll(".instance"));
   const layers = () => [...(playback as unknown as { layers: Set<MorphLayer> }).layers];
   cleanups.push(restore, () => {
     ui.onDispose();
@@ -106,7 +108,7 @@ async function setup(options: { hold?: boolean; art?: string; host?: boolean; sh
 }
 
 describe("drawing ahead keeps to its budget, its layout and its owner (#2813)", () => {
-  test("a layout update while a picture is drawn ahead puts it away and draws it again under the new layout", async () => {
+  test("a layout update while a picture is drawn ahead puts it away and goes on with the same drawing", async () => {
     const t = await setup({ hold: true });
     t.draw([t.ahead("a")]);
     await until(() => t.requests.length === 1, "the drawing ahead");
@@ -150,6 +152,19 @@ describe("drawing ahead keeps to its budget, its layout and its owner (#2813)", 
     t.playback.frameBudget = () => 1_000_000;
     t.draw([t.ahead("a")]);
     await until(() => t.requests.length === 1, "the picture drawn once there is room");
+  });
+
+  test("a picture drawn ahead before its element had a shadow has its outline drawn ahead once the element has one", async () => {
+    const t = await setup();
+    t.draw([t.ahead("a")]);
+    await until(() => t.requests.length === 1 && t.instances().length === 0, "the picture drawn ahead");
+    expect(t.outlines).toHaveLength(0);
+    const mask = t.overlay.ownerDocument.createElement("div");
+    mask.className = "mask";
+    t.overlay.querySelector(".backdrop")!.prepend(mask);
+    t.draw([t.ahead("a")]);
+    await until(() => t.outlines.length === 1 && t.instances().length === 0, "the outline drawn ahead");
+    expect(t.requests).toHaveLength(1);
   });
 
   test("a shadow outline drawn ahead counts against the same room as the drawings, and goes when the player is disposed", async () => {
@@ -217,8 +232,8 @@ describe("drawing ahead keeps to its budget, its layout and its owner (#2813)", 
     expect(t.playback.drawnAheadBytes()).toBe(100 * 100 * 4 * 3);
     t.ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
-      params: { messages: [{ jsonrpc: "2.0", id: "show", method: "ui/write-image", params: { target: "backdrop", instructions: [{ control: "show", content: both }], instant: true } }] },
+      method: "ui/batch",
+      params: { beat: ++beatNumber, messages: [{ jsonrpc: "2.0", id: "show", method: "ui/write-image", params: { target: "backdrop", instructions: [{ control: "show", content: both }], instant: true } }] },
     } as never);
     await until(() => t.layers().some((layer) => layer.forecast === undefined && layer.drawn), "the beat's picture");
     expect(t.requests).toHaveLength(2);
@@ -263,8 +278,8 @@ describe("drawing ahead keeps to its budget, its layout and its owner (#2813)", 
     const drawnAhead = t.requests.length;
     t.ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
-      params: { messages: [{ jsonrpc: "2.0", id: "show", method: "ui/write-image", params: { target: "backdrop", instructions: [{ control: "show", content }], instant: true } }] },
+      method: "ui/batch",
+      params: { beat: ++beatNumber, messages: [{ jsonrpc: "2.0", id: "show", method: "ui/write-image", params: { target: "backdrop", instructions: [{ control: "show", content }], instant: true } }] },
     } as never);
     await until(() => t.layers().some((layer) => layer.forecast === undefined && layer.drawn), "the beat's portrait");
     const shown = t.layers().find((layer) => layer.forecast === undefined)!;
@@ -502,8 +517,8 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     t.state.room = t.low;
     t.ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
-      params: { messages: [{ jsonrpc: "2.0", id: "show", method: "ui/write-image", params: { target: "backdrop", instructions: [{ control: "show", content: picture("a0") }], instant: true } }] },
+      method: "ui/batch",
+      params: { beat: ++beatNumber, messages: [{ jsonrpc: "2.0", id: "show", method: "ui/write-image", params: { target: "backdrop", instructions: [{ control: "show", content: picture("a0") }], instant: true } }] },
     } as never);
     await until(() => t.layers().some((layer) => layer.forecast === undefined && layer.drawn), "the shown picture");
     const drawn = t.requests.length;
@@ -540,18 +555,18 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
   test.each([
     ["nearer", 1, 5],
     ["further ahead", 5, 1],
-  ])("a drawing two pictures share stays for the %s one when only the other's element changes size", async (_, kept, resized) => {
+  ])("a drawing two pictures share stays, and is not drawn again, when the %s one's element changes size", async (_, kept, resized) => {
     const t = await twoTargets();
     const list = [t.ahead("a", kept), t.onSide("a", resized)];
     await t.pass(list);
     expect(t.live()).toEqual(["a 100"]);
     t.resize("side", 200);
     await t.pass(list);
-    expect(t.live().sort()).toEqual(["a 100", "a 200"]);
-    expect(t.requests).toHaveLength(2);
+    expect(t.live()).toEqual(["a 100"]);
+    expect(t.requests).toHaveLength(1);
   });
 
-  test("drawings made before an element changed size make way for an equally near picture's new one", async () => {
+  test("drawings made before an element changed size stay claimed and are not drawn again", async () => {
     const t = await twoTargets();
     t.playback.frameBudget = () => ONE * 4;
     const list = [t.ahead("a", 1), t.ahead("b", 1)];
@@ -559,10 +574,11 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     expect(t.live()).toEqual(["a 100", "b 100"]);
     t.resize("backdrop", 200);
     await t.pass(list);
-    expect(t.live()).toEqual(["a 200"]);
+    expect(t.live()).toEqual(["a 100", "b 100"]);
+    expect(t.requests).toHaveLength(2);
   });
 
-  test("an element changing size while a list is drawn keeps its drawings claimed until the next list, which draws the new size", async () => {
+  test("an element changing size while a list is drawn keeps its drawings claimed through the next list, which draws nothing again", async () => {
     const t = await twoTargets();
     t.playback.frameBudget = () => ONE * 5;
     const list = [t.onSide("c", 1), t.ahead("a", 2), t.ahead("b", 2)];
@@ -575,24 +591,25 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     await t.pass(list);
     expect(t.live()).toEqual(["a 100", "b 100", "c 100"]);
     await t.pass(list);
-    expect(t.live()).toEqual(["c 100", "a 200"]);
+    expect(t.live()).toEqual(["a 100", "b 100", "c 100"]);
+    expect(t.requests).toHaveLength(3);
   });
 
-  test("the room falling drops the drawing of a nearer picture whose element is hidden before a shown one's", async () => {
+  test("the room falling drops the drawing of the picture furthest ahead even when a nearer picture's element is hidden", async () => {
     const t = await twoTargets();
     const list = [t.ahead("a", 1), t.onSide("b", 5)];
     await t.pass(list);
     t.resize("backdrop", 0);
     t.playback.frameBudget = () => ONE;
     await t.pass(list);
-    expect(t.live()).toEqual(["b 100"]);
+    expect(t.live()).toEqual(["a 100"]);
     expect(t.requests).toHaveLength(2);
   });
 
   test.each([
     ["changes size", 200],
     ["is hidden", 0],
-  ])("drawings claimed for a picture whose element %s while an earlier picture is drawn stay claimed until the next list, which makes way for another target's picture", async (_, size) => {
+  ])("drawings claimed for a picture whose element %s while an earlier picture is drawn stay claimed through the next list", async (_, size) => {
     const t = await twoTargets();
     t.playback.frameBudget = () => ONE * 5;
     await t.pass([t.ahead("b", 2)]);
@@ -608,10 +625,10 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     await t.pass(list);
     expect(t.live()).toEqual(["b 100", "c 100"]);
     await t.pass(list);
-    expect(t.live()).toEqual(["c 100", "a 200"]);
+    expect(t.live()).toEqual(["b 100", "c 100"]);
   });
 
-  test("drawings claimed for a picture whose element is hidden while the list waits for an animation stay claimed until the next list, which makes way for an equally near picture", async () => {
+  test("a picture whose element is hidden while the list waits for an animation is still drawn ahead, and its drawings stay claimed through the next list", async () => {
     const t = await twoTargets();
     t.resize("side", 200);
     t.playback.frameBudget = () => ONE * 4;
@@ -630,9 +647,11 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     running = false;
     finish();
     await list;
-    expect(t.live()).toEqual(["b 100"]);
+    expect(t.live().sort()).toEqual(["a 100", "b 100"]);
+    const asked = t.requests.length;
     await t.pass(pictures);
-    expect(t.live()).toEqual(["a 200"]);
+    expect(t.live().sort()).toEqual(["a 100", "b 100"]);
+    expect(t.requests).toHaveLength(asked);
   });
 
   test("drawing ahead mounts nothing until the beat that sent the list has painted", async () => {
@@ -805,7 +824,7 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     expect(t.mostBuilt()).toBe(1);
   });
 
-  test("a layout change after a key stopped a portrait lets its kept markup and drawings go", async () => {
+  test("a layout change after a key stopped a portrait keeps its markup and drawings, and the next list goes on from where it stopped", async () => {
     const t = await stoppedAfter(2);
     t.win.document.dispatchEvent(new t.win.Event("keydown"));
     await t.ui.onReceiveRequest({ jsonrpc: "2.0", id: "update", method: "ui/update", params: { element: "backdrop", style: { transform: "scale(0.5)" } } } as never);
@@ -819,9 +838,8 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
       for (const request of t.requests) request.resolve({ image: {} as never, release: request.release });
       return !forecast.unlisten;
     }, "the list to be drawn under the new layout");
-    expect(t.mostBuilt()).toBe(2);
-    expect(t.requests.length).toBeGreaterThan(before.length + 1);
-    expect(before.map((request) => request.release.mock.calls.length)).toEqual(before.map(() => 1));
+    expect(t.mostBuilt()).toBe(1);
+    expect(before.map((request) => request.release.mock.calls.length)).toEqual(before.map(() => 0));
   });
 
   test("a portrait stopped while it was mounted again and then kept as it is leaves no markup behind, even when the next picture is stopped before it is mounted", async () => {
@@ -852,7 +870,7 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     expect(forecast.unfinished).toBeUndefined();
   });
 
-  test("the markup kept for a stopped portrait is let go when the list leaves it out, when the layout changes and when it is drawn", async () => {
+  test("the markup kept for a stopped portrait is let go when the list leaves it out and when it is drawn, and kept when the layout changes", async () => {
     const left = await stoppedAfter(2);
     left.draw(left.pictures);
     await left.answerNext();
@@ -865,7 +883,9 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
 
     const moved = await stoppedAfter(2);
     await moved.ui.onReceiveRequest({ jsonrpc: "2.0", id: "update", method: "ui/update", params: { element: "backdrop", style: { width: "200px" } } } as never);
-    await until(() => moved.mostBuilt() === 2, "the markup built again under the new layout");
+    await until(() => moved.mostBuilt() === 1 && moved.counts.mounts > 1, "the portrait mounted again under the new layout");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(moved.mostBuilt()).toBe(1);
     for (const cleanup of cleanups.splice(0).reverse()) cleanup();
 
     const t = await portraitAhead();
@@ -895,5 +915,26 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     expect(t.counts.mounts).toBe(1);
     expect(t.built()).toBeGreaterThanOrEqual(5);
     expect(most).toBe(1);
+  });
+});
+
+describe("a drawing made ahead is kept while it stays the right size for its picture (#3670)", () => {
+  test("a picture whose element gains a shadow keeps its drawing over a further picture's when the room runs out", async () => {
+    const t = await setup({ perFile: true });
+    t.overlay.insertAdjacentHTML("beforeend", ["a", "b", "c"].map((name) => `<div class="slot-${name}"><div class="image"></div></div>`).join(""));
+    for (const name of ["a", "b", "c"]) (t.overlay.querySelector(`.slot-${name}`) as HTMLElement & { __sdId?: string }).__sdId = `slot-${name}`;
+    t.playback.frameBudget = () => 100 * 100 * 4 * 2;
+    const forecast = (t.ui as unknown as { _drawAhead: { current?: unknown; queue: unknown[]; unlisten?: unknown } })._drawAhead;
+    const pass = async (list: unknown[]) => {
+      t.draw(list);
+      await until(() => !forecast.current && forecast.queue.length === 0 && !forecast.unlisten, "the list to be drawn");
+    };
+    const on = (name: string, distance: number) => ({ ...t.ahead(name, distance), target: `slot-${name}` });
+    await pass([on("a", 1), on("c", 3)]);
+    const a = t.requests.find((request) => request.text.includes("/a.svg"))!;
+    const c = t.requests.find((request) => request.text.includes("/c.svg"))!;
+    t.overlay.querySelector(".slot-a")!.insertAdjacentHTML("afterbegin", '<div class="mask"></div>');
+    await pass([on("b", 1), on("a", 2), on("c", 3)]);
+    expect({ a: a.release.mock.calls.length, c: c.release.mock.calls.length }).toEqual({ a: 0, c: 1 });
   });
 });

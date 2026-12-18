@@ -175,7 +175,7 @@ describe("written text writes every tag as a tag and compiles back to the same p
     ["+ Go *a* [b] c", "+ Go <b=1>a</b> [b] c", ["Go <b=1>a</b> "]],
   ])("%s, whose text is written in pieces", (line, written, pieces) => {
     const program = compiled(line);
-    const shown = writtenParts(shownParts(scriptOf(line)).filter((run) => run.kind !== "value"));
+    const shown = writtenParts(shownParts(scriptOf(line)));
     for (const piece of pieces) expect(shown).toContain(piece);
     expect(compiled(written)).toEqual(program);
   });
@@ -185,7 +185,7 @@ describe("written text writes every tag as a tag and compiles back to the same p
     ["A *hello x** world*", ["A <b=1>hello x** world</b>"]],
     ["A /a b//, c/", ["A <i=1>a b//, c</i>"]],
   ])("a run of a span's own mark inside it is written as the text it is: %s", (line, pieces) => {
-    const written = writtenParts(shownParts(scriptOf(line)).filter((run) => run.kind !== "value"));
+    const written = writtenParts(shownParts(scriptOf(line)));
     for (const piece of pieces) expect(written).toContain(piece);
   });
 });

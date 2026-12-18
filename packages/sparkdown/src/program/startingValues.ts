@@ -3,6 +3,8 @@ import { VariableAssignment } from "../runtime/VariableAssignment";
 import type { InkObject } from "../runtime/Object";
 import { VmContext } from "../runtime/VmContext";
 import { stdLibMarkerMapName } from "../runtime/StdLibMarker";
+import { PartsValue } from "../runtime/PartsValue";
+import { storyTextLiteral, storyTextOfLiteral } from "./storyTextLiterals";
 import {
   AbstractValue,
   BoolValue,
@@ -59,6 +61,9 @@ export const literalOfValue = (
   if (value instanceof StringValue) {
     return value.value;
   }
+  if (value instanceof PartsValue) {
+    return storyTextLiteral(value.parts);
+  }
   if (value instanceof ObjectValue && !value.metatable && depth < 8) {
     const map = value.value as Map<string, AbstractValue>;
     if (map.has("__closure_fn") || stdLibMarkerMapName(map) !== null) {
@@ -100,6 +105,8 @@ export const valueOfLiteral = (literal: Literal, context: VmContext): AbstractVa
     return new NullValue();
   }
   if (isLiteralTable(literal)) {
+    const storyText = storyTextOfLiteral(literal);
+    if (storyText) return storyText;
     const pairs: AbstractValue[] = [];
     let position = 1;
     for (const entry of literal.entries) {
@@ -220,7 +227,7 @@ const storeTargetsOf = (story: ProgramStory): Map<string, string[]> => {
           continue;
         }
         targets.set(storeKey(name), [name]);
-        if (isLiteralTable(first)) {
+        if (isLiteralTable(first) && !(value instanceof PartsValue)) {
           for (const { key: field } of storeFieldsOf(first)) {
             targets.set(storeKey(fieldPath(name, field)), [name, keyTextOf(field)]);
           }

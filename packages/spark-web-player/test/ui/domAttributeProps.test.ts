@@ -54,8 +54,8 @@ layout main {
   test("colspan/scope on table cells become attributes", async () => {
     const h = await render(`layout main {
   table {
-    table_body {
-      table_row {
+    tablebody {
+      tablerow {
         cell "Wide" #colspan=2
       }
     }
@@ -82,7 +82,7 @@ layout main {
 
   test("styling props still go to style, not attributes", async () => {
     const h = await render(`layout main {
-  box #padding=16 #background_color="slate_30"
+  box #padding=16 #background_color="slate30"
 }
 `);
     const box = h.overlay.querySelector(".box") as HTMLElement;

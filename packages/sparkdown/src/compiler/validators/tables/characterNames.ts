@@ -1,3 +1,4 @@
+import { nameText } from "../../utils/cueCharacter";
 import type { DerivedTable, ProjectReadView } from "../contracts";
 import { DEFINITION_ORDER, sameStrings } from "../inputTables";
 
@@ -17,7 +18,7 @@ export const CHARACTER_NAME_OWNERS: DerivedTable<string, readonly string[]> = {
   name: "characterNameOwners",
   compute: (written, read) =>
     characters(read).filter(
-      (name) => name === written || (read.entry("character", name) as { name?: unknown } | undefined)?.name === written,
+      (name) => name === written || nameText((read.entry("character", name) as { name?: unknown } | undefined)?.name) === written,
     ),
   equal: sameStrings,
 };

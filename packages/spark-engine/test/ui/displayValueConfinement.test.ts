@@ -25,6 +25,10 @@ const KNOWN_PRODUCER_SITES: Record<string, { sites: number; carries: string[] }>
     sites: 1,
     carries: [`${NO_VALUE}a value inside a Luau string, which stays plain text`],
   },
+  "compiler/lower/expression/lowerStoryText.ts": {
+    sites: 1,
+    carries: ["a value inside a story-text literal"],
+  },
   "compiler/lower/lowerers/lowerAssetLine.ts": {
     sites: 1,
     carries: [`${NO_VALUE}an asset line's command text`],
@@ -72,7 +76,7 @@ const KNOWN_PRODUCER_SITES: Record<string, { sites: number; carries: string[] }>
     carries: [`${NO_VALUE}the runtime's route, Op.Out, which confines a value written outside a capture`],
   },
   "program/ProgramStory.ts": {
-    sites: 13,
+    sites: 12,
     carries: [`${NO_VALUE}script text, run marks, newlines, tags, captures and Op.Out, the runtime's route`],
   },
   "program/ProgramStoryState.ts": {
@@ -130,6 +134,7 @@ const choice = (line: string) => `choose\n    + ${line}\n      Done.\n  end`;
 
 const PRODUCERS: Producer[] = [
   { name: "an interpolation in a display line", target: "action", body: "*s {v} t* u" },
+  { name: "a value inside a story-text literal", target: "action", body: "{@`*s {v} t* u`}" },
   { name: "an inline conditional's value", target: "action", body: `*s {if true then v else ""} t* u` },
   { name: "a braced alternator's value", target: "action", body: `*s {queue | v | "x" end} t* u` },
   {
@@ -156,26 +161,30 @@ const PRODUCERS: Producer[] = [
   { name: "a value in the output of a tagged choice", target: "action", body: choice("*s {v} t* u # tag"), chosen: true },
   {
     name: "a defined character's name",
-    target: "character_name",
+    target: "speakername",
     body: "nova: hello",
     declarations: "define character.nova {\n  name = v\n}\n",
   },
 ];
 
-const HOSTILE_VALUES: [value: string, text: string, style: string][] = [
-  ["*a", "a", "bold"],
-  ["**b", "b", "bold"],
-  ["_c", "c", "underline"],
-  ["^d", "d", "centered"],
-  ["~~e", "e", "wavy"],
-  ["::f", "f", "shaky"],
-  ["`g", "g", "raw"],
-  ["x\\u{E002}y", "x\u{E002}y", ""],
-  ["\\u{E010}\\u{E021}z", "\u{E010}\u{E021}z", ""],
-  ["h\\\\", "h", ""],
-  ["*i*", "i", "bold"],
-  ["/j/", "/j/", ""],
-  ["-k-", "-k-", ""],
+const HOSTILE_VALUES: [value: string, text: string][] = [
+  ["*a", "*a"],
+  ["**b", "**b"],
+  ["_c", "_c"],
+  ["^d", "^d"],
+  ["~~e", "~~e"],
+  ["::f", "::f"],
+  ["`g", "`g"],
+  ["x\\u{E002}y", "x\u{E002}y"],
+  ["\\u{E010}\\u{E021}z", "\u{E010}\u{E021}z"],
+  ["h\\\\", "h\\"],
+  ["*i*", "*i*"],
+  ["/j/", "/j/"],
+  ["-k-", "-k-"],
+  ["<b>l</b>", "<b>l</b>"],
+  ["<speed=0.5>m", "<speed=0.5>m"],
+  ["[[show portrait n]]o", "[[show portrait n]]o"],
+  ["((play p))q", "((play p))q"],
 ];
 
 const renderProducer = async (producer: Producer, value: string) => {
@@ -191,12 +200,10 @@ const renderProducer = async (producer: Producer, value: string) => {
 
 const plainRenders = new Map<string, Promise<Cell[]>>();
 
-describe("every producer of display text confines a value it carries", () => {
+describe("every producer of display text shows a value it carries as written", () => {
   test.each(
-    PRODUCERS.flatMap((p) =>
-      HOSTILE_VALUES.map(([value, text, ownStyle]) => [p.name, value, text, ownStyle, p] as const),
-    ),
-  )("%s, with the value %s", async (_name, value, text, ownStyle, producer) => {
+    PRODUCERS.flatMap((p) => HOSTILE_VALUES.map(([value, text]) => [p.name, value, text, p] as const)),
+  )("%s, with the value %s", async (_name, value, text, producer) => {
     if (!plainRenders.has(producer.name)) {
       plainRenders.set(producer.name, renderProducer(producer, "M"));
     }
@@ -209,12 +216,7 @@ describe("every producer of display text confines a value it carries", () => {
     const middle = cells.slice(before.length, cells.length - after.length);
     expect(show(cells.slice(0, before.length))).toBe(show(before));
     expect(show(cells.slice(cells.length - after.length))).toBe(show(after));
-    const valueStyle = [
-      ...new Set([...plain[at]!.style.split(" "), ...ownStyle.split(" ")]),
-    ]
-      .filter(Boolean)
-      .sort()
-      .join(" ");
+    const valueStyle = plain[at]!.style;
     expect(show(middle)).toBe(
       show([...text].map((char) => ({ char, style: valueStyle }))),
     );

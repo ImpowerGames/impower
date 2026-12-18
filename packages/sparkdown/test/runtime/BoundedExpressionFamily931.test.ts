@@ -43,7 +43,7 @@ describe("closed narrative expression family", () => {
       "LuauTypeTrailingBlockComment", "LuauValueTrailingBlockComment",
       "LuauUncallableValueTrailingBlockComment", "LuauCallableValueTrailingBlockComment",
       "LuauString", "LuauDoubleQuotedString", "LuauSingleQuotedString",
-      "LuauMultilineString", "LuauInterpolatedString", "LuauRegexLiteral",
+      "LuauMultilineString", "LuauInterpolatedString", "LuauRegexLiteral", "LuauStoryTextLiteral",
       "LuauFunctionBody", "LuauFunctionDefinition", "LuauFunctionTypeDeclaration",
       "LuauStyle", "LuauLayout", "LuauScreen", "LuauComponent", "LuauAnimation", "LuauTheme", "LuauFraming", "LuauMorph", "LuauStream", "LuauDefine",
       "LuauParenthetical", "LuauTable", "LuauPropertyIndexer", "LuauFunctionCallParameters",

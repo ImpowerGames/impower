@@ -71,6 +71,7 @@ function folds(state: EditorState) {
 
 function connect(server: StandInServer, syncDelay = 0) {
   return new LSPClient({
+    backgroundPullDelay: 0,
     extensions: [serverFolding(), serverAutoSync({ delay: syncDelay })],
   }).connect(server, undefined, {
     capabilities: { textDocumentSync: 2, foldingRangeProvider: true },

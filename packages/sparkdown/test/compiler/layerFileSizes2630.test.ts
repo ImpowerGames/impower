@@ -119,20 +119,20 @@ describe("a layered picture whose layer files differ in pixel size (#2630)", () 
   test.each([
     ["an overlay", "kit_base", "lid_look", "file:///proj/lid_file.png"],
     ["the bottom layer", "base_look", "lid_file", "file:///proj/lid_file.png"],
-  ])("a layer drawn through a filtered_image is sized by its file: %s", (_which, base, lids, warnedUri) => {
+  ])("a layer drawn through a filteredimage is sized by its file: %s", (_which, base, lids, warnedUri) => {
     const compiler = new SparkdownCompiler();
     const text = `${BLINK}
-define filtered_image.base_look {
+define filteredimage.base_look {
   image = kit_base,
   attributes = {}
 }
 
-define filtered_image.lid_look {
+define filteredimage.lid_look {
   image = lid_file,
   attributes = {}
 }
 
-define layered_image.kit {
+define layeredimage.kit {
   assets = {
     ["base"] = ${base},
     ["lids.on"] = ${lids},
@@ -213,7 +213,7 @@ end
     const program = compile(BLINK, { [BASE]: DOC, [MOUTH]: DOC, [LIDS]: DOC });
     expect(sizeWarnings(program)).toEqual([]);
     expect(program.morphs?.variants["ava"]).toHaveLength(1);
-    const artwork = layeredMorphArtwork(program.context, program.context?.["layered_image"]?.["ava"]);
+    const artwork = layeredMorphArtwork(program.context, program.context?.["layeredimage"]?.["ava"]);
     expect(artwork?.size).toEqual(DOC);
     expect(artwork?.text).toContain('viewBox="0 0 512 768" width="512" height="768"');
     expect(artwork?.text).toContain('x="0" y="0" width="512" height="768"');

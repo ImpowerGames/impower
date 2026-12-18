@@ -40,7 +40,8 @@ sparkdown [0..370]
  │   │       │   │   ├─ LuauPropertyDefinition_content [25..142]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [25..142]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [25..57]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [25..56]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 25
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [25..56]
  │   │       │   │   │       │   │   └─ LuauDefineParenKey [25..56]
  │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [25..26]
  │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [25..26]: "("
@@ -75,7 +76,7 @@ sparkdown [0..370]
  │   │       │   │   │       │   │       │                       └─ PunctuationParenClose [54..55]: ")"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [55..56]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [55..56]: ")"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [56..57]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [56..57]
  │   │       │   │   │       │       └─ OptionalWhitespace [56..57]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [57..142]
  │   │       │   │   │       │   └─ LuauDefineBlock [57..142]
@@ -91,7 +92,8 @@ sparkdown [0..370]
  │   │       │   │   │       │       │   │   ├─ LuauPropertyDefinition_content [63..138]
  │   │       │   │   │       │       │   │   │   └─ LuauDefineBlockAssignment [63..138]
  │   │       │   │   │       │       │   │   │       ├─ LuauDefineBlockAssignment_begin [63..101]
- │   │       │   │   │       │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [63..100]
+ │   │       │   │   │       │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 63
+ │   │       │   │   │       │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [63..100]
  │   │       │   │   │       │       │   │   │       │   │   └─ LuauDefineParenKey [63..100]
  │   │       │   │   │       │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [63..64]
  │   │       │   │   │       │       │   │   │       │   │       │   └─ PunctuationParenOpen [63..64]: "("
@@ -137,7 +139,7 @@ sparkdown [0..370]
  │   │       │   │   │       │       │   │   │       │   │       │                       └─ PunctuationParenClose [98..99]: ")"
  │   │       │   │   │       │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [99..100]
  │   │       │   │   │       │       │   │   │       │   │           └─ PunctuationParenClose [99..100]: ")"
- │   │       │   │   │       │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [100..101]
+ │   │       │   │   │       │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [100..101]
  │   │       │   │   │       │       │   │   │       │       └─ OptionalWhitespace [100..101]: " "
  │   │       │   │   │       │       │   │   │       ├─ LuauDefineBlockAssignment_content [101..138]
  │   │       │   │   │       │       │   │   │       │   └─ LuauDefineBlock [101..138]
@@ -175,7 +177,7 @@ sparkdown [0..370]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [126..127]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [126..127]: "\""
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [127..131]
- │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       │   └─ Word [127..131]: "auto"
+ │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [127..131]: "auto"
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [131..132]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [131..132]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [131..132]: "\""
@@ -205,7 +207,8 @@ sparkdown [0..370]
  │   │       │   │   ├─ LuauPropertyDefinition_content [145..214]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [145..214]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [145..181]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [145..180]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 145
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [145..180]
  │   │       │   │   │       │   │   └─ LuauDefineParenKey [145..180]
  │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [145..146]
  │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [145..146]: "("
@@ -253,7 +256,7 @@ sparkdown [0..370]
  │   │       │   │   │       │   │       │                       └─ PunctuationParenClose [178..179]: ")"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [179..180]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [179..180]: ")"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [180..181]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [180..181]
  │   │       │   │   │       │       └─ OptionalWhitespace [180..181]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [181..214]
  │   │       │   │   │       │   └─ LuauDefineBlock [181..214]
@@ -291,7 +294,7 @@ sparkdown [0..370]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [204..205]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [204..205]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [205..209]
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Word [205..209]: "none"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [205..209]: "none"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [209..210]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [209..210]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [209..210]: "\""
@@ -356,7 +359,8 @@ sparkdown [0..370]
  │   │       │   │   ├─ LuauPropertyDefinition_content [243..288]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [243..288]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [243..260]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [243..259]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 243
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [243..259]
  │   │       │   │   │       │   │   └─ LuauDefineParenKey [243..259]
  │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [243..244]
  │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [243..244]: "("
@@ -382,7 +386,7 @@ sparkdown [0..370]
  │   │       │   │   │       │   │       │                       └─ PunctuationParenClose [257..258]: ")"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [258..259]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [258..259]: ")"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [259..260]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [259..260]
  │   │       │   │   │       │       └─ OptionalWhitespace [259..260]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [260..288]
  │   │       │   │   │       │   └─ LuauDefineBlock [260..288]
@@ -420,7 +424,7 @@ sparkdown [0..370]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [275..276]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [275..276]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [276..283]
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Word [276..283]: "pointer"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [276..283]: "pointer"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [283..284]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [283..284]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [283..284]: "\""
@@ -443,7 +447,8 @@ sparkdown [0..370]
  │   │       │   │   ├─ LuauPropertyDefinition_content [291..367]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [291..367]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [291..334]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [291..333]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 291
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [291..333]
  │   │       │   │   │       │   │   └─ LuauDefineParenKey [291..333]
  │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [291..292]
  │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [291..292]: "("
@@ -508,7 +513,7 @@ sparkdown [0..370]
  │   │       │   │   │       │   │       │                       └─ PunctuationParenClose [331..332]: ")"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [332..333]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [332..333]: ")"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [333..334]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [333..334]
  │   │       │   │   │       │       └─ OptionalWhitespace [333..334]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [334..367]
  │   │       │   │   │       │   └─ LuauDefineBlock [334..367]
@@ -546,7 +551,7 @@ sparkdown [0..370]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [357..358]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [357..358]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [358..362]
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Word [358..362]: "auto"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [358..362]: "auto"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [362..363]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [362..363]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [362..363]: "\""

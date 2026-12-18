@@ -1,4 +1,4 @@
-define style.character_name {
+define style.speakername {
   (#variant=left) {
     align_self = "start"
     (@variant(left)) { opacity = 1 }

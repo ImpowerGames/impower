@@ -41,14 +41,14 @@ define character.O as companion {
 `;
 
 describe("define-type shadow warning", () => {
-  test("`store` reusing an as-parent type name warns", () => {
+  test("`store` reusing an as parent's name does not warn, since the parent is no global", () => {
     expect(shadowed(diagnosticsFor(COMPANION + `store companion = 5\n`))).toBe(
-      true,
+      false,
     );
   });
 
-  test("`const` reusing a type name warns too", () => {
-    expect(shadowed(diagnosticsFor(COMPANION + `const companion = 5\n`))).toBe(
+  test("`const` reusing a declared type's name warns", () => {
+    expect(shadowed(diagnosticsFor(`define Bird {\n  store wings = 2\n}\ndefine Bird.robin { }\nconst Bird = 5\n`))).toBe(
       true,
     );
   });

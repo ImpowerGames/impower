@@ -42,12 +42,12 @@ screen textbox {
   frame {
     slot
   }
-  continue_indicator
+  continuemark
 }
 
 layout dialogue in textbox {
-  character_name #clear { text }
-  character_parenthetical #clear { text }
+  speakername #clear { text }
+  speakerparen #clear { text }
   dialogue { text }
 }
 
@@ -131,7 +131,7 @@ Each part of the built-in boxes is marked [`#clear`](./Structure.md#clear-conten
 ```sparkdown
 layout main {
   textbox {
-    character_name #clear { text }
+    speakername #clear { text }
     dialogue #clear { text }
     action #clear { text }
   }
@@ -153,7 +153,7 @@ Leaving `"textbox"` out of `ui.layouts_initial` starts the run with the screen c
 
 Image cues and layout directives still apply while no open layout holds a beat's text. The text and choices are not shown, and the play log says once per run: "No open layout shows this text. Open textbox or textstream." A beat whose text has no open layout waits for a click like any other beat. A menu still shows while the `textbox` screen is closed, because `choices` is not in that screen; only a menu that no layout can show, such as one whose own `layout choices` is placed in a closed screen, waits for a pick that cannot arrive.
 
-A layout's name styles its root unless the layout holds an element of that name, in which case the name reaches the element. The same goes for a screen: the `textbox` screen's body holds an element named `textbox`, so its root is `screen_textbox`, and `define style.textbox { … }` styles the box itself.
+A layout's name styles its root unless the layout holds an element of that name, in which case the name reaches the element. The same goes for a screen: the `textbox` screen's body holds an element named `textbox`, so its root is `screentextbox`, and `define style.textbox { … }` styles the box itself.
 
 The `textbox` screen stacks above `main`'s `stage` and below `main`'s `screen`, so a `screen` animation such as a fade or flash covers the boxes. A layout opened later stacks above them both.
 
@@ -198,7 +198,7 @@ screen textbox {
   frame {
     box { image }
     slot
-    continue_indicator { image }
+    continuemark { image }
   }
 }
 
@@ -338,7 +338,7 @@ Each line waits for the bend it causes, and its letters start once the box has s
 The continue indicator and a menu button are drawn as layered pictures too. The indicator's `ui_arrow` bobs with a looping morph while it is on screen, and the button's `ui_button` bends to a raised shape while the pointer is over it and to a pressed shape while it is held:
 
 ```sparkdown
-define style.continue_indicator {
+define style.continuemark {
   image = "ui_arrow"
 }
 
@@ -436,32 +436,32 @@ The page draws every colour from five styles, so a game re-themes the whole page
 
 | Style | What it colours | Built-in value | Dark value |
 | --- | --- | --- | --- |
-| `paper` | The page's ground | `neutral_99` | `neutral_10` |
-| `ink` | The text | `slate_20` | `slate_90` |
-| `accent` | Speaker names and option buttons | `orange_30` | `orange_80` |
-| `muted` | Headings, the picked option and the line that ends the story | `slate_60` | `slate_70` |
-| `alert` | The line that ends the story when an error stopped it | `red_40` | `red_80` |
+| `paper` | The page's ground | `neutral99` | `neutral10` |
+| `ink` | The text | `slate20` | `slate90` |
+| `accent` | Speaker names and option buttons | `orange30` | `orange80` |
+| `muted` | Headings, the picked option and the line that ends the story | `slate60` | `slate70` |
+| `alert` | The line that ends the story when an error stopped it | `red40` | `red80` |
 
 ```sparkdown
 define style.paper {
-  background_color = "slate_10"
+  background_color = "slate10"
   color_scheme = "dark"
 }
 
 define style.ink {
-  text_color = "slate_95"
+  text_color = "slate95"
 }
 
 define style.accent {
-  text_color = "orange_80"
+  text_color = "orange80"
 }
 
 define style.muted {
-  text_color = "slate_70"
+  text_color = "slate70"
 }
 
 define style.alert {
-  text_color = "red_80"
+  text_color = "red80"
 }
 ```
 
@@ -487,9 +487,9 @@ Only styles with a dark variant change. Of the built-in styles, only these five 
 
 ```sparkdown
 define style.note {
-  text_color = "slate_30"
+  text_color = "slate30"
   (@theme(dark)) {
-    text_color = "slate_80"
+    text_color = "slate80"
   }
 }
 ```
@@ -500,7 +500,7 @@ A colour you set on one of the five styles replaces its dark value too, so the p
 
 The scheme is not part of a save or a checkpoint. Loading a save shows the same page in the scheme the reader has now. An exported game uses `ui.color_scheme` and the reader's device the same way.
 
-The page's other styles, `textstream` (the scrolling page), `textstream_column`, `textstream_action`, `textstream_dialogue`, `textstream_name`, `textstream_heading`, `textstream_rule`, `textstream_options`, `textstream_option`, `textstream_chosen` and `textstream_end` (the line at the foot of the page saying how the story ended), can be restyled the same way. The `textstream` layout stacks with `textbox`: above `main`'s `stage` and below `main`'s `screen`.
+The page's other styles, `textstream` (the scrolling page), `textstreamcolumn`, `textstreamaction`, `textstreamdialogue`, `textstreamname`, `textstreamheading`, `textstreamrule`, `textstreamoptions`, `textstreamoption`, `textstreamchosen` and `textstreamend` (the line at the foot of the page saying how the story ended), can be restyled the same way. The `textstream` layout stacks with `textbox`: above `main`'s `stage` and below `main`'s `screen`.
 
 ---
 
@@ -616,7 +616,7 @@ define morph.box_shape {
 
 The box bends to its action shape while an action line shows and back when a dialogue line follows, and each line's text waits for the bend. [The `image` property](./StyleProps.md#image) describes the values it takes and how it shares the box with a script line's picture.
 
-The screen's root element is named after the screen, so `define style.menu { … }` styles it, unless the body holds an element of that name, in which case the root is named `screen_menu`. A layout's root follows the same rule with `layout_`, and a layout or screen named after a kind of text such as `title` or `heading` always takes the prefixed root, `layout_title` or `screen_heading`, so `define style.title { … }` styles the title text and `define style.layout_title { … }` styles the root. Checkpoints and saves restore a screen's elements with its open layout.
+The screen's root element is named after the screen, so `define style.menu { … }` styles it, unless the body holds an element of that name, in which case the root is named `screenmenu`. A layout's root follows the same rule with `layout`, and a layout or screen named after a kind of text such as `title` or `heading` always takes the prefixed root, `layouttitle` or `screenheading`, so `define style.title { … }` styles the title text and `define style.layouttitle { … }` styles the root. Checkpoints and saves restore a screen's elements with its open layout.
 
 Move to a layout within a screen with **`[[navigate <screen> to <layout>]]`** — this is full-screen routing: it replaces whatever that screen was showing.
 
@@ -688,7 +688,7 @@ The page open in `menu` fades out over 2 seconds, then the `settings` page fades
 
 ## 6.5 The ending screen
 
-When the story ends with `fin`, the engine opens the built-in `ending` layout over the last frame. By default it holds one element, `end_mark`: a small ■ in the corner where the continue arrow (▼) sits while the game waits for a click. Its root is transparent and lets clicks through, so your own layouts stay visible and usable underneath.
+When the story ends with `fin`, the engine opens the built-in `ending` layout over the last frame. By default it holds one element, `endmark`: a small ■ in the corner where the continue arrow (▼) sits while the game waits for a click. Its root is transparent and lets clicks through, so your own layouts stay visible and usable underneath.
 
 ```sparkdown
 scene start
@@ -699,7 +699,7 @@ end
 
 Every other ending holds the last frame without opening the ending screen: a `done` with nothing to return to, the closing `end` of a scene that nothing follows, running off the end of the script, and a runtime error. In each case the ▼ disappears and clicks no longer advance the story, because there is nothing left to show. To give players an ending screen, end the story with `fin`.
 
-Replace the ending screen with your own `layout ending` (an empty one shows nothing), or restyle the default mark with `define style.end_mark`:
+Replace the ending screen with your own `layout ending` (an empty one shows nothing), or restyle the default mark with `define style.endmark`:
 
 ```sparkdown
 layout ending {
@@ -716,8 +716,8 @@ define style.thanks {
   background_color = "rgb(0 0 0 / 60%)"
 }
 
-define style.end_mark {
-  color = "sky_60"
+define style.endmark {
+  color = "sky60"
 }
 ```
 

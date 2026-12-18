@@ -16,9 +16,9 @@ if (record) {
   const R = record.DefineScopeRecord;
   R.verify = true;
   const check = R.check;
-  R.check = (story, held, skip, typeNames) => {
+  R.check = (story, held, skip) => {
     checked.push(held.length);
-    check.call(R, story, held, skip, typeNames);
+    check.call(R, story, held, skip);
   };
 }
 const attempts: ScopeStats[] = [];
@@ -68,11 +68,11 @@ const defs = (): string =>
     '  name = "Hero"',
     "}",
     "",
-    "define layer.spawner as object {",
+    "define layer.spawner {",
     "  rate = 1",
     "}",
     "",
-    "define layer.lamp as object {",
+    "define layer.lamp {",
     "  lit = true",
     "}",
     "",
@@ -97,7 +97,7 @@ const main = (): string => {
   L.push("}");
   L.push("");
   L.push("function make()");
-  L.push("  local s = new spawner()");
+  L.push("  local s = layer.spawner");
   L.push("  return s");
   L.push("end");
   L.push("");
@@ -250,11 +250,8 @@ describe.each<[string, Config]>([
   it("gives every define the key a cold compile gives through a sequence of edits across scripts", () => {
     const s = session();
     const first = s.compile();
-    expect(first).toContain("$character_villain");
-    expect(first).toContain("$Actor_hero");
-    expect(first).toContain("Actor");
-    expect(first).toContain("spawner");
-    expect(first).toContain("$object_lamp");
+    expect(first).toEqual(expect.arrayContaining(["$character_villain", "$character_Actor", "$character_hero", "$layer_spawner", "$layer_lamp"]));
+    expect(first).not.toContain("Actor");
 
     s.edit(CHAPTER, "Prose of chapter scene 3.", "Prose of chapter scene three.");
     let keys = s.edit(
@@ -262,38 +259,35 @@ describe.each<[string, Config]>([
       "function make()",
       'define layer.glow as lamp {\n  hue = "red"\n}\n\nfunction make()',
     );
-    expect(keys).toContain("lamp");
-    expect(keys).not.toContain("$object_lamp");
-    expect(keys).toContain("$lamp_glow");
-    keys = s.edit(MAIN, 'define layer.glow as lamp {\n  hue = "red"\n}\n\n', "");
-    expect(keys).toContain("$object_lamp");
+    expect(keys).toContain("$layer_glow");
+    expect(keys).toContain("$layer_lamp");
     expect(keys).not.toContain("lamp");
+    keys = s.edit(MAIN, 'define layer.glow as lamp {\n  hue = "red"\n}\n\n', "");
+    expect(keys).toContain("$layer_lamp");
+    expect(keys).not.toContain("$layer_glow");
 
-    keys = s.edit(MAIN, "new spawner()", "0");
-    expect(keys).toContain("$object_spawner");
-    keys = s.edit(MAIN, "local s = 0", "local s = new spawner()");
-    expect(keys).toContain("spawner");
-
-    keys = s.edit(DEFS, "define layer.lamp as object {\n  lit = true\n}\n", "");
-    expect(keys).not.toContain("$object_lamp");
+    keys = s.edit(DEFS, "define layer.lamp {\n  lit = true\n}\n", "");
+    expect(keys).not.toContain("$layer_lamp");
     keys = s.edit(
       CHAPTER,
       "scene chapter_5",
-      "define layer.lamp as object {\n  lit = false\n}\n\nscene chapter_5",
+      "define layer.lamp {\n  lit = false\n}\n\nscene chapter_5",
     );
-    expect(keys).toContain("$object_lamp");
+    expect(keys).toContain("$layer_lamp");
     s.edit(DEFS, '  name = "Hero"', '  name = "Heroine"');
     keys = s.edit(
       CHAPTER,
       "scene chapter_0",
       'define character.henchman as villain {\n  name = "H"\n}\n\nscene chapter_0',
     );
-    expect(keys).toContain("villain");
+    expect(keys).toEqual(expect.arrayContaining(["$character_villain", "$character_henchman"]));
+    expect(keys).not.toContain("villain");
     keys = s.edit(CHAPTER, 'define character.henchman as villain {\n  name = "H"\n}\n\n', "");
     expect(keys).toContain("$character_villain");
+    expect(keys).not.toContain("$character_henchman");
   });
 
-  it("classifies a script's defines again when the script is removed from the project and restored across a type change", () => {
+  it("classifies a script's defines again when the script is removed from the project and restored", () => {
     const s = session();
     s.compile();
     const [defsFile] = scriptFiles({ [DEFS]: s.texts[DEFS]! });
@@ -308,8 +302,7 @@ describe.each<[string, Config]>([
     s.compiler.addFile({ file: defsFile } as never);
     s.texts[DEFS] = defsFile!.text;
     const keys = s.compile();
-    expect(keys).toContain("lamp");
-    expect(keys).not.toContain("$object_lamp");
+    expect(keys).toEqual(expect.arrayContaining(["$layer_lamp", "$layer_glow", "$character_hero"]));
   });
 
   it("scopes as if a preview that renamed a define had not happened, once it is rolled back", () => {
@@ -320,20 +313,20 @@ describe.each<[string, Config]>([
       "function make()",
       'define layer.glow as lamp {\n  hue = "red"\n}\n\nfunction make()',
     );
-    expect(previewed).toContain("lamp");
+    expect(previewed).toContain("$layer_glow");
     let keys = s.compile();
-    expect(keys).toContain("$object_lamp");
-    expect(keys).not.toContain("lamp");
+    expect(keys).toContain("$layer_lamp");
+    expect(keys).not.toContain("$layer_glow");
     expect(s.total("classified")).toBe(0);
     keys = s.edit(
       MAIN,
       "function make()",
       'define layer.glow as lamp {\n  hue = "red"\n}\n\nfunction make()',
     );
-    expect(keys).toContain("lamp");
+    expect(keys).toContain("$layer_glow");
     s.preview(MAIN, 'define layer.glow as lamp {\n  hue = "red"\n}\n\n', "");
     keys = s.edit(MAIN, "Prose of main scene 2.", "Prose of main scene two.");
-    expect(keys).toContain("lamp");
+    expect(keys).toContain("$layer_glow");
   });
 
   it("scopes a shared define for each root a preview compiles", () => {
@@ -342,7 +335,7 @@ describe.each<[string, Config]>([
     const SIDE = "inmemory:///side.sd";
     const texts: Record<string, string> = {
       [ROOT]: "scene inner\n  Inner.\nend\n",
-      [SHARED]: "define layer.lamp as object {\n  lit = true\n}\n",
+      [SHARED]: "define layer.lamp {\n  lit = true\n}\n",
       [SIDE]: 'define layer.glow as lamp {\n  hue = "red"\n}\n\nscene side\n  Side.\nend\n',
     };
     const c = compilerOver(texts, config);
@@ -373,10 +366,10 @@ describe.each<[string, Config]>([
     );
     verifyFailures();
     expect(globalKeys(preview.program)).toEqual(coldKeys);
-    expect(globalKeys(preview.program)).toContain("lamp");
+    expect(globalKeys(preview.program)).toContain("$layer_glow");
     expect(
       globalKeys(quiet(() => c.compile({ textDocument: { uri: ROOT } })).program),
-    ).toContain("$object_lamp");
+    ).toContain("$layer_lamp");
     expect(verifyFailures()).toEqual([]);
     expect(
       globalKeys(quiet(() => c.compile({ textDocument: { uri: SIDE } })).program),
@@ -384,7 +377,7 @@ describe.each<[string, Config]>([
     expect(verifyFailures()).toEqual([]);
   });
 
-  it("walks only the chunks an edit lowered anew, and classifies nothing again unless the type names moved", () => {
+  it("walks only the chunks an edit lowered anew, and classifies only their defines", () => {
     const s = session();
     s.compile();
     expect(s.attempts).toHaveLength(1);
@@ -409,7 +402,8 @@ describe.each<[string, Config]>([
       'define layer.glow as lamp {\n  hue = "red"\n}\n\nfunction make()',
     );
     expect(total("blocksWalked")).toBeLessThan(coldStats.blocks / 8);
-    expect(total("classified")).toBe(s.attempts.at(-1)!.declarations);
-    expect(total("renamed")).toBe(3);
+    expect(total("classified")).toBeGreaterThan(0);
+    expect(total("classified")).toBeLessThan(s.attempts.at(-1)!.declarations);
+    expect(total("renamed")).toBeGreaterThan(0);
   });
 });

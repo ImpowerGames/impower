@@ -128,7 +128,8 @@ describe("the declaration sequence", () => {
       "MakeTable 1",
       'Str "hero"',
       'Str "character"',
-      "CallStd __def/3",
+      'Str ""',
+      "CallStd __def/4",
       "SetVar $character_hero flags 3",
     ]);
     expect(root.flowNamed("start")!.arrays.chunks).toHaveLength(2);
@@ -155,7 +156,8 @@ describe("the declaration sequence", () => {
     expect(program.chunks).toBeDefined();
     const actual = everyGlobal(new ProgramStory(program.chunks!));
     expect(Object.keys(actual).length).toBeGreaterThan(300);
-    expect(actual).toHaveProperty("$typewriter_typewriter");
+    expect(actual).toHaveProperty("typewriter");
+    expect(actual).toHaveProperty("$synth_typewriter");
     expect(Object.keys(actual).slice(0, 4)).toEqual(["metadata", "world", "config", "$config_ui"]);
     expect(Object.keys(actual).at(-1)).toBe("count");
     expect(actual).toMatchObject({

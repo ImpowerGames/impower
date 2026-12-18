@@ -11,6 +11,8 @@ import { AssetCache, type LayerFile } from "../../src/app/assets/AssetCache";
 import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
 
+let beatNumber = 0;
+
 vi.setConfig({ testTimeout: 60_000 });
 
 const SOURCE = `layout main {
@@ -165,9 +167,9 @@ async function setup(options: { load?: (src: string) => Promise<PictureBitmap> }
   playback.setEnabled(false);
   let ui: UIManager = h.ui;
   const watch = (manager: UIManager) => {
-    const target = manager as unknown as { applyBeat: (...args: unknown[]) => void };
-    const apply = target.applyBeat.bind(manager);
-    target.applyBeat = (...args: unknown[]) => {
+    const target = manager as unknown as { applyBatch: (...args: unknown[]) => void };
+    const apply = target.applyBatch.bind(manager);
+    target.applyBatch = (...args: unknown[]) => {
       events.push("applied");
       apply(...args);
     };
@@ -178,8 +180,8 @@ async function setup(options: { load?: (src: string) => Promise<PictureBitmap> }
   const beat = (writes: (WriteImageParams | { method: string; params: unknown })[], line = 20) => {
     ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
-      params: {
+      method: "ui/batch",
+      params: { beat: ++beatNumber,
         messages: writes.map((entry) => ("method" in entry ? request(entry.method, entry.params) : request("ui/write-image", entry))),
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
       },
@@ -245,7 +247,8 @@ describe("the stopped preview shows a drawn picture from the same drawing as pla
     const shadow = t.pictureOf("mask")!;
     const canvas = picture.querySelector(":scope > .morph")!.shadowRoot!.querySelector("canvas");
     expect(canvas).not.toBeNull();
-    const painted = t.paints.length;
+    const paintsOf = () => t.paints.filter((paint) => paint.canvas === canvas).length;
+    const painted = paintsOf();
     const drawn = t.rasterized.length;
 
     t.playback.setPlaying(true);
@@ -254,7 +257,7 @@ describe("the stopped preview shows a drawn picture from the same drawing as pla
     expect(t.pictureOf("mask")).toBe(shadow);
     expect(picture.querySelector(":scope > .morph")!.shadowRoot!.querySelector("canvas")).toBe(canvas);
     expect(t.rasterized.length).toBe(drawn);
-    expect(t.paints.length).toBe(painted);
+    expect(paintsOf()).toBe(painted);
 
     t.playback.setPlaying(false);
     await t.switchGame(2, "shown");
@@ -262,7 +265,7 @@ describe("the stopped preview shows a drawn picture from the same drawing as pla
     expect(t.pictureOf("mask")).toBe(shadow);
     expect(picture.querySelector(":scope > .morph")!.shadowRoot!.querySelector("canvas")).toBe(canvas);
     expect(t.rasterized.length).toBe(drawn);
-    expect(t.paints.length).toBe(painted);
+    expect(paintsOf()).toBe(painted);
     expect(t.reports).not.toHaveBeenCalled();
   });
 
@@ -291,14 +294,15 @@ describe("the stopped preview shows a drawn picture from the same drawing as pla
     await new Promise((resolve) => setTimeout(resolve, 100));
     const picture = t.pictureOf("image")!;
     const canvas = picture.querySelector(":scope > .morph")!.shadowRoot!.querySelector("canvas");
-    const painted = t.paints.length;
+    const paintsOf = () => t.paints.filter((paint) => paint.canvas === canvas).length;
+    const painted = paintsOf();
     await t.fresh();
     await t.ui().onReceiveRequest({ jsonrpc: "2.0", id: "clear-5", method: "ui/write-image", params: { target: "portrait", instant: false, instructions: [] } } as never);
     expect(picture.isConnected).toBe(true);
     await t.switchGame(2, "cleared");
     expect(t.pictureOf("image")).toBe(picture);
     expect(picture.querySelector(":scope > .morph")!.shadowRoot!.querySelector("canvas")).toBe(canvas);
-    expect(t.paints.length).toBe(painted);
+    expect(paintsOf()).toBe(painted);
   });
 
   test("a show of the same picture whose instant entrance ends in a different state replaces it", async () => {

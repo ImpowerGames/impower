@@ -20,11 +20,11 @@ layout main {
     }
   }
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
-      character_parenthetical #clear {
+      speakerparen #clear {
         text
       }
     }
@@ -35,7 +35,7 @@ layout main {
       text
     }
   }
-  continue_indicator #clear {
+  continuemark #clear {
     text
   }
   choice.0 #clear {

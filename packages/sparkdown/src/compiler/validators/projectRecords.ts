@@ -8,6 +8,9 @@ import {
   MORPH_CHANNEL_ENTRY,
   MORPH_CHANNEL_NAMES,
   MORPH_CHANNEL_PART,
+  MORPH_PICKS_ENTRY,
+  MORPH_PICKS_NAMES,
+  MORPH_PICKS_PRESENT,
   SPARKLE_KINDS,
   SPARKLE_ORDER,
   SPARKLE_ROOT,
@@ -61,12 +64,20 @@ export const sparkleRecord = (read: ProjectReadView): NonNullable<Sparkle> =>
 
 const CHANNEL_PARTS: readonly (keyof MorphProgramChannel)[] = ["recipes", "variants", "conditions", "speech", "change", "picks"];
 
+const picksRecord = (read: ProjectReadView, picture: string): unknown =>
+  read.get(MORPH_PICKS_PRESENT, picture)
+    ? readRecord(() => read.get(MORPH_PICKS_NAMES, picture), (pick) => read.get(MORPH_PICKS_ENTRY, [picture, pick]))
+    : undefined;
+
 export const morphChannelRecord = (read: ProjectReadView): MorphProgramChannel =>
   Object.fromEntries(
     CHANNEL_PARTS.map((part) => [
       part,
       read.get(MORPH_CHANNEL_PART, part)
-        ? readRecord(() => read.get(MORPH_CHANNEL_NAMES, part), (name) => read.get(MORPH_CHANNEL_ENTRY, [part, name]))
+        ? readRecord(
+            () => read.get(MORPH_CHANNEL_NAMES, part),
+            part === "picks" ? (picture) => picksRecord(read, picture) : (name) => read.get(MORPH_CHANNEL_ENTRY, [part, name]),
+          )
         : undefined,
     ]),
   ) as unknown as MorphProgramChannel;

@@ -11,6 +11,7 @@ const NOT_STORY_TEXT: ReadonlySet<string> = nodeNameSet([
   "LuauSingleQuotedString",
   "LuauMultilineString",
   "LuauInterpolatedString",
+  "LuauStoryTextLiteral",
   "Raw",
   "ChoiceStartRawContent",
   "ChoiceOnlyRawContent",

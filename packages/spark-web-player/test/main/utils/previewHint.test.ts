@@ -135,16 +135,16 @@ const layers = (root: string, ext: string) =>
 describe("planPreviewCompileHint (#3499)", () => {
   const planned = (before: string, after: string, files: File[]) => {
     const canonical = compile(scene(before), 1, files);
-    const context = JSON.stringify(canonical.context!["filtered_image"]);
-    const hint = planPreviewCompileHint(canonical, [`  ${after}`]);
-    expect(JSON.stringify(canonical.context!["filtered_image"])).toBe(context);
+    const context = JSON.stringify(canonical.context!["filteredimage"]);
+    const hint = planPreviewCompileHint(canonical, URI, [`  ${after}`]);
+    expect(JSON.stringify(canonical.context!["filteredimage"])).toBe(context);
     const edited = compile(scene(after), 2, files);
     const names = edited.sceneAssets!["A"]!.beats.flatMap((b) => b.image ?? []);
     const game = new Game({ program: edited } as any);
     return {
       hint,
       engine: game.module.assets.resolveImageItems(names),
-      known: names.every((name) => name in (canonical.context!["filtered_image"] ?? {})),
+      known: names.every((name) => name in (canonical.context!["filteredimage"] ?? {})),
     };
   };
 
@@ -176,10 +176,25 @@ describe("planPreviewCompileHint (#3499)", () => {
     expect(hint.some((item) => "layer" in item && item.layer)).toBe(false);
   });
 
+  it("reads an edited line's pictures as the grammar does (#3658)", () => {
+    for (const line of [
+      "[[show portrait ava:sad]]",
+      "ADA [[show portrait ava:sad]]:",
+      "Say `hi [[show portrait ava:sad]]",
+      "A `raw` span, then [[show portrait ava:sad]]",
+      "Line one. // [[show portrait ava:sad]]",
+      "A `[[show portrait ava:sad]]` raw span",
+      "An \\[[show portrait ava:sad]] escape",
+    ]) {
+      const { hint, engine } = planned("[[show portrait ava]]", line, [ava]);
+      expect({ line, hint }).toEqual({ line, hint: engine });
+    }
+  });
+
   it("asks for nothing for a line without a picture, a name with no file, or a hidden picture", () => {
     const canonical = compile(scene("[[show portrait ava]]"), 1, [ava]);
     for (const line of ["  Line one.", "  [[show portrait nobody:sad]]", "  [[hide portrait ava]]", "  ((play music ava))"]) {
-      expect({ line, hint: planPreviewCompileHint(canonical, [line]) }).toEqual({ line, hint: [] });
+      expect({ line, hint: planPreviewCompileHint(canonical, URI, [line]) }).toEqual({ line, hint: [] });
     }
   });
 });
@@ -244,7 +259,7 @@ describe("planPreviewHint", () => {
   });
 
   it("asks for the filtered variant the engine resolves, query string and all", () => {
-    const story = `define filtered_image.dim {
+    const story = `define filteredimage.dim {
   image = hall
   attributes = { "glow" }
 }

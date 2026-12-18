@@ -162,7 +162,7 @@ const BRANCHED_INSIDE = BRANCHED.replace(
 
 const SHARED = `layout main {
   textbox {
-    character_name.dialogue #clear {
+    speakername.dialogue #clear {
       text
     }
   }
@@ -325,7 +325,7 @@ const ACTS = lineIn(PERSISTENT, "> Second.");
 
 const PLACEHOLDER = `layout main {
   textbox {
-    character_name #clear {
+    speakername #clear {
       text
     }
     dialogue {
@@ -694,7 +694,7 @@ layout dialogue {
   emblem {
     image
   }
-  character_name {
+  speakername {
     text
   }
   dialogue {
@@ -746,7 +746,7 @@ function mutations(p: { h: { overlay: HTMLElement } }) {
     for (const r of records) {
       const node = r.target.nodeType === 1 ? r.target : r.target.parentElement;
       if (within(node, "portrait")) counts.portrait += 1;
-      if (within(node, "character_name")) counts.name += 1;
+      if (within(node, "speakername")) counts.name += 1;
       if (within(node, "dialogue")) counts.dialogue += 1;
       if (
         r.type === "attributes" &&
@@ -895,7 +895,7 @@ async function twins<T>(
 
 const ops = (sent: any[]): any[] =>
   sent.flatMap((m) =>
-    m?.method === "ui/beat"
+    (m?.method === "ui/batch" && m?.params?.beat !== undefined)
       ? ops(m.params.messages)
       : m?.method === "ui/batch"
         ? [m, ...ops(m.params.messages)]
@@ -920,7 +920,7 @@ const after = (p: Player) => {
 };
 
 const letters = (node: any): string =>
-  (node.class === "text_letter" ? (node.text ?? "") : "") +
+  (node.class === "textletter" ? (node.text ?? "") : "") +
   (node.children ?? []).map(letters).join("");
 
 const shows = (frame: unknown, text: string) => JSON.stringify(frame).includes(text);
@@ -929,7 +929,7 @@ const sounds = (sent: any[]) =>
   ops(sent).filter(
     (m) =>
       m?.method === "audio/load" ||
-      (m?.method === "audio/update" &&
+      (m?.method === "audio/batch" &&
         m.params?.updates?.some((u: any) => u?.control === "start")),
   );
 
@@ -945,7 +945,7 @@ const expectBeatOnly = (step: ReturnType<typeof after>, displays = 1) => {
   expect(methods).not.toContain("assets/prefetch");
   expect(methods).not.toContain("assets/configure");
   expect(sounds(step.sent)).toEqual([]);
-  expect(step.sent.filter((m) => m?.method === "ui/beat" && m.params.sweep)).toHaveLength(displays);
+  expect(step.sent.filter((m) => (m?.method === "ui/batch" && m?.params?.beat !== undefined) && m.params.sweep)).toHaveLength(displays);
 };
 
 const expectFull = (step: ReturnType<typeof after>, refused: string) => {
@@ -1065,13 +1065,14 @@ describe("a beat-only display", () => {
     async ({ find }) => {
       const { a, full } = await twins(ALTERNATING, lineIn(ALTERNATING, find), async (p) => {
         const layouts = () =>
-          [...p.h.overlay.querySelectorAll("[class^='layout_']")].map((el) => [el.className, (el as any).__sdId]);
+          [...p.h.overlay.querySelectorAll("[class^='layout']:not(.layouts)")].map((el) => [el.className, (el as any).__sdId]);
         const start = { ...after(p), layouts: layouts() };
         await p.edit(find, `Now, ${find}`);
         const edited = { ...after(p), layouts: layouts() };
         await p.edit(`Now, ${find}`, `And now, ${find}`);
         return { start, edited, again: { ...after(p), layouts: layouts() } };
       });
+      expect(a.start.layouts.length).toBeGreaterThan(0);
       for (const step of [a.edited, a.again]) {
         expect(step.layouts).toEqual(a.start.layouts);
         expectBeatOnly(step);
@@ -1086,14 +1087,14 @@ describe("a beat-only display", () => {
   );
 
   it.each([
-    { change: "narration edited into speech", at: "The rain falls on beat four.", find: "The rain falls", replace: "HERO: The rain falls", from: "Beat four.", mounted: "layout_dialogue" },
-    { change: "speech edited into narration", at: "HERO: Beat five.", find: "HERO: Beat five.", replace: "Beat five.", from: undefined, mounted: "layout_action" },
+    { change: "narration edited into speech", at: "The rain falls on beat four.", find: "The rain falls", replace: "HERO: The rain falls", from: "Beat four.", mounted: "layoutdialogue" },
+    { change: "speech edited into narration", at: "HERO: Beat five.", find: "HERO: Beat five.", replace: "Beat five.", from: undefined, mounted: "layoutaction" },
   ])(
     "mounts the layout of $change in place of the other, as a full display does",
     async ({ at, find, replace, from, mounted }) => {
       const { a, full } = await twins(ALTERNATING, lineIn(ALTERNATING, at), async (p) => {
         await p.edit(find, replace, from);
-        const layouts = [...p.h.overlay.querySelector(".textbox_content")!.children];
+        const layouts = [...p.h.overlay.querySelector(".textboxcontent")!.children];
         return { ...after(p), layouts: layouts.map((el) => el.className) };
       });
       expect(a.path).toEqual({ beatOnly: true });
@@ -1152,13 +1153,39 @@ describe("a beat-only display", () => {
     const created = ops(a.edited.sent)
       .filter((m: any) => m?.method === "ui/create")
       .map((m: any) => String(m.params.name));
-    expect(created).toContain("layout_action");
+    expect(created).toContain("layoutaction");
     expect(created.filter((name) => /textbox|choice|dialogue/.test(name))).toEqual([]);
     expect(shows(a.edited.frame, "Go left")).toBe(false);
     expect(shows(a.edited.frame, "The end of the scene.")).toBe(true);
     expect(a.edited.frame).toEqual(full.edited.frame);
     expect(a.clicked.frame).toEqual(a.edited.frame);
     expect(a.clicked.sent).toEqual([]);
+  }, 120_000);
+
+  it("stays beat-only over consecutive edits of a menu's choice", async () => {
+    const { a } = await twins(SOURCE, MENU, async (p) => {
+      await p.edit("Go left", "Go left!");
+      const first = after(p);
+      await p.edit("Go left!", "Go left!!");
+      return { first, second: after(p) };
+    });
+    expectBeatOnly(a.first);
+    expectBeatOnly(a.second);
+    expect(shows(a.second.frame, "Go left!!")).toBe(true);
+    expect(shows(a.second.frame, "Go right")).toBe(true);
+  }, 120_000);
+
+  it("stays beat-only on the edit after one that took a menu's choices off the page", async () => {
+    const { a, full } = await twins(SOURCE, MENU, async (p) => {
+      await p.edit("if open then", "if not open then");
+      const removed = after(p);
+      await p.edit("The end of the scene.", "The end of the scene!");
+      return { removed, edited: after(p) };
+    });
+    expect(a.removed.path).toEqual({ beatOnly: true });
+    expectBeatOnly(a.edited);
+    expect(shows(a.edited.frame, "The end of the scene!")).toBe(true);
+    expect(a.edited.frame).toEqual(full.edited.frame);
   }, 120_000);
 
   it("leaves a kept menu's story where a full display leaves it, though the full display evaluated the badge's binding", async () => {

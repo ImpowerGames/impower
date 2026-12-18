@@ -197,7 +197,7 @@ describe("the strip follows the picture where the syntax says otherwise", () => 
 
   test("a speaker's name reads as the picture writes it, its text commands carried out", async () => {
     const { described, picture, strip } = await previewAt(
-      'define character.KING {\n  name = "King <wait 1s>Arthur"\n}\n\nscene start\n  KING: Hail!\nend\n',
+      "define character.KING {\n  name = @`King <wait 1s>Arthur`\n}\n\nscene start\n  KING: Hail!\nend\n",
       5,
     );
     expect(picture).toContain("King Arthur");

@@ -779,7 +779,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
       // source-injected builtins prelude, the newcomer from a user file. The
       // prelude is injected first purely so its declarations exist to be
       // overridden, so first-writer-wins is exactly backwards here — it made
-      // every `define slate_80 as color` / `define ui as config` a compile
+      // every `define slate80 as color` / `define ui as config` a compile
       // error instead of a re-theme. Hand the slot to the authored declaration.
       //
       // The incumbent must NOT be dropped from `variableDeclarations`: its
@@ -833,8 +833,9 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
       }
 
       if (!varDecl.isPropertyDeclaration) {
+        const shownName = varDecl.structDefinition?.key || varName;
         this.Error(
-          `Duplicate identifier \`${varName}\`. A ${varab.typeName.toLowerCase()} named \`${varName}\` already exists on ${
+          `Duplicate identifier \`${shownName}\`. A ${varab.typeName.toLowerCase()} named \`${shownName}\` already exists on ${
             varab.identifier?.debugMetadata ?? varab.debugMetadata
           }`,
           varDecl.identifier!.debugMetadata,

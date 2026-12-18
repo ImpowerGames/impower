@@ -5,11 +5,13 @@ import { resolvePictureLook } from "../../../morph/look";
 import { MORPH_PICK_NONE, type MorphProgramChannel } from "../../../morph/types";
 import type { Reference } from "../../classes/annotators/ReferenceAnnotator";
 import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { defineHeader, headerTypeNode } from "../../utils/defineParts";
+import { defineHeader, headerKindNode } from "../../utils/defineParts";
 import { resolveImageAttributes } from "../../utils/filterImage";
 import { getContextEntry } from "../../utils/getContextEntry";
+import { getTypedImageEntry } from "../../utils/resolveImageReference";
 import type {
   AnnotationItem,
+  DerivedTable,
   GroupValidator,
   NodeView,
   Outcome,
@@ -18,20 +20,22 @@ import type {
   ProjectReadView,
   StatementValidator,
 } from "../contracts";
-import { MORPH_CHANNEL_PRESENT } from "../inputTables";
+import { MORPH_CHANNEL_PRESENT, sameJson } from "../inputTables";
 import { contextRecord, morphChannelRecord } from "../projectRecords";
 
 type Context = { [type: string]: { [name: string]: any } };
 
-const PICTURE_TYPES: readonly string[] = ["image", "filtered_image", "layered_image"];
+const PICTURE_TYPES: readonly string[] = ["image", "filteredimage", "layeredimage"];
 
 const ZERO = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
 
 const morphChannelOf = (read: ProjectReadView): MorphProgramChannel | undefined =>
   read.get(MORPH_CHANNEL_PRESENT, "") ? morphChannelRecord(read) : undefined;
 
-const pictureNamed = (read: ProjectReadView, name: string): any =>
-  read.entry("filtered_image", name) ?? read.entry("layered_image", name) ?? read.entry("image", name);
+const pictureTypeOf = (read: ProjectReadView, name: string): string | undefined => {
+  const type = ["filteredimage", "layeredimage", "image"].find((candidate) => read.entry(candidate, name) != null);
+  return type && read.entry(type, name) ? type : undefined;
+};
 
 const tokenOffset = (text: string, token: string): number => {
   const isTokenChar = (c: string | undefined): boolean => c !== undefined && /[A-Za-z0-9_.-]/.test(c);
@@ -59,7 +63,7 @@ const assetUnder = (image: any, path: string, vocabulary?: AttributeVocabulary):
 };
 
 const artworkUri = (context: Context, image: any, path?: string, vocabulary?: AttributeVocabulary): string | undefined => {
-  if (image?.$type === "layered_image") {
+  if (image?.$type === "layeredimage") {
     const reference: any =
       image.assets?.[path ?? "0"] ??
       (path === undefined ? undefined : assetUnder(image, path, vocabulary)) ??
@@ -73,20 +77,36 @@ const artworkUri = (context: Context, image: any, path?: string, vocabulary?: At
 const severityOf = (severity: "warning" | "error") =>
   severity === "error" ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning;
 
-const pictureOutcomes = (
-  context: Context,
-  morphs: MorphProgramChannel | undefined,
-  struct: any,
-  from: number,
-  to: number,
-  written: readonly string[],
-  text: string,
-): Outcome[] => {
-  const outcomes: Outcome[] = [];
+interface PictureFinding {
+  pose?: readonly [morph: string, group: string, rest: string, choice: string];
+  token?: string;
+  severity: DiagnosticSeverity;
+  message: string;
+  related?: { uri: string; message: string };
+}
+
+interface ShownMorphs {
+  root: readonly [type: string, name: string];
+  shown: Readonly<Record<string, string>>;
+  morphs: readonly { name: string; pose: Readonly<Record<string, string>> }[];
+}
+
+interface PictureLook {
+  looks: readonly ShownMorphs[];
+  findings: readonly PictureFinding[];
+}
+
+export type PictureKey = readonly [type: string, name: string];
+
+export type PictureLookKey = readonly [type: string, name: string, written: readonly string[]];
+
+const NO_LOOK: PictureLook = Object.freeze({ looks: Object.freeze([]), findings: Object.freeze([]) });
+
+const pictureLook = (context: Context, morphs: MorphProgramChannel | undefined, struct: any): PictureLook => {
   const picture = resolvePictureLook(context, morphs, struct, { pick: MORPH_PICK_NONE });
   const look = picture.root && !picture.plays ? undefined : shownLook(context, morphs, struct, undefined, MORPH_PICK_NONE);
   const resolved = resolveImageAttributes(context, shownLookStruct(struct, look?.attributes ?? []));
-  const layered = resolveImageAttributes(context, struct).image?.$type === "layered_image";
+  const layered = resolveImageAttributes(context, struct).image?.$type === "layeredimage";
   const looks = layered
     ? [
         ...(picture.plays && look ? [look] : []),
@@ -98,34 +118,7 @@ const pictureOutcomes = (
     : look
       ? [look]
       : [];
-  const warned = new Set<string>();
-  for (const shown of written.length > 0 ? looks : []) {
-    const chosen = resolveAttributes(shown.vocabulary, [...written]).selection;
-    for (const { name, pose } of shown.morphs) {
-      for (const [group, rest] of Object.entries(pose)) {
-        const choice = Object.hasOwn(chosen, group) ? chosen[group]! : undefined;
-        if (choice === undefined || shown.shown[group] !== rest || choice === rest) continue;
-        const token = written.find((attribute) => resolveAttributes(shown.vocabulary, [attribute]).selection[group] === choice);
-        const at = token === undefined ? -1 : tokenOffset(text, token);
-        const start = at >= 0 ? from + at : from;
-        const end = at >= 0 ? start + token!.length : to;
-        const key = JSON.stringify([start, end, name, group, rest, choice]);
-        if (warned.has(key)) continue;
-        warned.add(key);
-        outcomes.push({
-          kind: "diagnostic",
-          from: start,
-          to: end,
-          code: "",
-          severity: DiagnosticSeverity.Warning,
-          message: {
-            kind: "markdown",
-            value: `\`${name}\` plays on this look and rests its \`${group}\` on \`${rest}\`, so \`${group}.${choice}\` does not show. Add \`${group}.${choice}\` to \`${name}\`'s \`unless\` to keep \`${name}\` off looks that choose it, or route those looks to a morph that rests on it with that morph's \`when\`.`,
-          },
-        });
-      }
-    }
-  }
+  const findings: PictureFinding[] = [];
   const emitted = new Set<string>();
   for (const diagnostic of resolved.diagnostics) {
     if (resolved.vocabulary?.diagnostics.includes(diagnostic)) continue;
@@ -133,23 +126,94 @@ const pictureOutcomes = (
     if (emitted.has(key)) continue;
     emitted.add(key);
     const artwork = artworkUri(context, resolved.image, diagnostic.path, resolved.vocabulary);
+    findings.push({
+      severity: severityOf(diagnostic.severity),
+      message: diagnostic.message,
+      ...(artwork
+        ? { related: { uri: artwork, message: diagnostic.path ? "Artwork layer hierarchy: " + diagnostic.path : "Source artwork for this selection" } }
+        : {}),
+    });
+  }
+  return {
+    looks: looks.flatMap((shown) =>
+      typeof shown.image?.$type === "string" && typeof shown.image?.$name === "string"
+        ? [
+            {
+              root: [shown.image.$type, shown.image.$name] as const,
+              shown: { ...shown.shown },
+              morphs: shown.morphs.map(({ name, pose }) => ({ name, pose: { ...pose } })),
+            },
+          ]
+        : [],
+    ),
+    findings,
+  };
+};
+
+export const PICTURE_LOOK: DerivedTable<PictureKey, PictureLook> = {
+  name: "pictureLook",
+  compute: ([type, name], read) => {
+    const struct = read.entry(type, name);
+    return struct ? pictureLook(contextRecord(read), morphChannelOf(read), struct) : NO_LOOK;
+  },
+  equal: sameJson,
+};
+
+export const PICTURE_LOOK_FINDINGS: DerivedTable<PictureLookKey, readonly PictureFinding[]> = {
+  name: "pictureLookFindings",
+  compute: ([type, name, written], read) => {
+    const { looks, findings } = read.get(PICTURE_LOOK, [type, name]);
+    if (written.length === 0 || looks.length === 0) return findings;
+    const context = contextRecord(read);
+    const posed: PictureFinding[] = [];
+    for (const shown of looks) {
+      const image = getTypedImageEntry(context, shown.root[0], shown.root[1]);
+      const vocabulary = image ? resolveImageAttributes(context, image, { visibility: false }).vocabulary : undefined;
+      if (!vocabulary) continue;
+      const chosen = resolveAttributes(vocabulary, [...written]).selection;
+      for (const { name: morph, pose } of shown.morphs) {
+        for (const [group, rest] of Object.entries(pose)) {
+          const choice = Object.hasOwn(chosen, group) ? chosen[group]! : undefined;
+          if (choice === undefined || shown.shown[group] !== rest || choice === rest) continue;
+          const token = written.find((attribute) => resolveAttributes(vocabulary, [attribute]).selection[group] === choice);
+          posed.push({
+            pose: [morph, group, rest, choice],
+            ...(token === undefined ? {} : { token }),
+            severity: DiagnosticSeverity.Warning,
+            message: `\`${morph}\` plays on this look and rests its \`${group}\` on \`${rest}\`, so \`${group}.${choice}\` does not show. Add \`${group}.${choice}\` to \`${morph}\`'s \`unless\` to keep \`${morph}\` off looks that choose it, or route those looks to a morph that rests on it with that morph's \`when\`.`,
+          });
+        }
+      }
+    }
+    return posed.length === 0 ? findings : [...posed, ...findings];
+  },
+  equal: sameJson,
+};
+
+const pictureOutcomes = (read: ProjectReadView, key: PictureLookKey, from: number, to: number, text: string): Outcome[] => {
+  const outcomes: Outcome[] = [];
+  const warned = new Set<string>();
+  for (const { pose, token, severity, message, related } of read.get(PICTURE_LOOK_FINDINGS, key)) {
+    let start = from;
+    let end = to;
+    if (pose) {
+      const at = token === undefined ? -1 : tokenOffset(text, token);
+      if (at >= 0) {
+        start = from + at;
+        end = start + token!.length;
+      }
+      const seen = JSON.stringify([start, end, ...pose]);
+      if (warned.has(seen)) continue;
+      warned.add(seen);
+    }
     outcomes.push({
       kind: "diagnostic",
-      from,
-      to,
+      from: start,
+      to: end,
       code: "",
-      severity: severityOf(diagnostic.severity),
-      message: { kind: "markdown", value: diagnostic.message },
-      ...(artwork
-        ? {
-            relatedInformation: [
-              {
-                location: { uri: artwork, range: ZERO },
-                message: diagnostic.path ? "Artwork layer hierarchy: " + diagnostic.path : "Source artwork for this selection",
-              },
-            ],
-          }
-        : {}),
+      severity,
+      message: { kind: "markdown", value: message },
+      ...(related ? { relatedInformation: [{ location: { uri: related.uri, range: ZERO }, message: related.message }] } : {}),
     });
   }
   return outcomes;
@@ -165,17 +229,17 @@ export const PICTURE_REFERENCES: StatementValidator<AnnotationItem<Reference>> =
     const reference = item.value;
     const selectors = reference.selectors ?? [];
     if (!selectors.some(isPictureSelector)) return [];
-    if (reference.look !== undefined && pictureNamed(read, reference.look)) return [];
+    if (reference.look !== undefined && pictureTypeOf(read, reference.look)) return [];
     for (const selector of selectors) {
       if (!isPictureSelector(selector)) continue;
-      const struct = pictureNamed(read, selector.name!);
-      if (!struct) continue;
+      const type = pictureTypeOf(read, selector.name!);
+      if (!type) continue;
       const written = item.written
         .split(":")
         .slice(1)
         .map((part) => part.trim())
         .filter(Boolean);
-      return pictureOutcomes(contextRecord(read), morphChannelOf(read), struct, item.from, item.to, written, item.written);
+      return pictureOutcomes(read, [type, selector.name!, written], item.from, item.to, item.written);
     }
     return [];
   },
@@ -195,14 +259,14 @@ export const PICTURE_DEFINES: StatementValidator<NodeView, PictureCycleFact> = {
     const header = defineHeader(define) as NodeView | null;
     const node = header && getDescendent("LuauDefineName", header);
     if (!header || !node) return [];
-    const typeNode = headerTypeNode(header) as NodeView | null;
+    const typeNode = headerKindNode(header) as NodeView | null;
     const type = typeNode ? typeNode.text().trim() : "";
     if (!PICTURE_TYPES.includes(type)) return [];
     const name = node.text();
     const struct = read.entry(type, name);
     if (!struct) return [];
     const context = contextRecord(read);
-    if (type === "filtered_image") {
+    if (type === "filteredimage") {
       const cycle = resolveImageAttributes(context, struct, { visibility: false }).cycle;
       if (cycle?.length && cycle.includes(struct)) {
         const names = cycle.map((member) => String(member.$name));
@@ -212,7 +276,7 @@ export const PICTURE_DEFINES: StatementValidator<NodeView, PictureCycleFact> = {
     const attributes = Array.isArray(struct.attributes)
       ? struct.attributes.filter((attribute: unknown): attribute is string => typeof attribute === "string")
       : [];
-    return pictureOutcomes(context, morphChannelOf(read), struct, node.from, node.to, attributes, name);
+    return pictureOutcomes(read, [type, name, attributes], node.from, node.to, name);
   },
 };
 
@@ -234,9 +298,9 @@ export const PICTURE_CYCLES: GroupValidator<PictureCycleFact> = {
         message: {
           kind: "markdown",
           value:
-            "Circular filtered_image chain: " +
+            "Circular filteredimage chain: " +
             loop.map((member) => "`" + member + "`").join(" → ") +
-            ". A chain must end at an image or a layered_image.",
+            ". A chain must end at an image or a layeredimage.",
         },
       },
     ];
@@ -245,9 +309,9 @@ export const PICTURE_CYCLES: GroupValidator<PictureCycleFact> = {
 
 export const PICTURE_VOCABULARY: ProjectCheck<string> = {
   name: "picture-vocabulary",
-  keys: (read) => [...new Set([...read.names("image"), ...read.names("layered_image")])],
+  keys: (read) => [...new Set([...read.names("image"), ...read.names("layeredimage")])],
   check(name, read) {
-    const picture = read.entry("layered_image", name) ?? read.entry("image", name);
+    const picture = read.entry("layeredimage", name) ?? read.entry("image", name);
     if (!picture) return [];
     const context = contextRecord(read);
     const resolved = resolveImageAttributes(context, picture);
@@ -266,7 +330,7 @@ export const PICTURE_VOCABULARY: ProjectCheck<string> = {
           kind: "markdown",
           value:
             diagnostic.message +
-            (diagnostic.path && resolved.image?.$type !== "layered_image" ? " (Layer hierarchy: " + diagnostic.path + ".)" : ""),
+            (diagnostic.path && resolved.image?.$type !== "layeredimage" ? " (Layer hierarchy: " + diagnostic.path + ".)" : ""),
         },
       });
     }

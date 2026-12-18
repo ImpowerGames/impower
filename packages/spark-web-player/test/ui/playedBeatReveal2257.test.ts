@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { BeatMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BeatMessage";
+import { BatchElementsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import { BeginReconcileMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BeginReconcileMessage";
 import { WriteTextMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
 import { AudioClock } from "../../src/app/AudioClock";
@@ -28,8 +28,8 @@ const line = (instant: boolean, time?: number) =>
     ...(time != null ? { time } : {}),
   });
 
-const beat = (instant: boolean, time?: number) =>
-  BeatMessage.type.notification({
+const batch = (instant: boolean, time?: number) =>
+  BatchElementsMessage.type.notification({ beat: ++beatNumber,
     messages: [BeginReconcileMessage.type.notification({}), clear(), line(instant, time)],
     ...(time != null ? { time } : {}),
     sweep: true,
@@ -63,7 +63,7 @@ const makePage = (previewing: boolean) => {
       animation.update();
     }
   };
-  const letters = () => Array.from(overlay.querySelectorAll(".dialogue .text .text_letter"));
+  const letters = () => Array.from(overlay.querySelectorAll(".dialogue .text .textletter"));
   const revealed = () =>
     letters().filter((letter) => {
       const reveal = (letter as any).__sdReveal as TimedAnimation | undefined;
@@ -87,6 +87,8 @@ import {
   restoreProperty,
   type SavedProperty,
 } from "./domGlobalsRegistry";
+
+let beatNumber = 0;
 
 let savedCSS: SavedProperty | undefined;
 
@@ -121,11 +123,11 @@ afterEach(() => {
 describe("a played preview beat over the same still (#2257, correcting #2256)", () => {
   test("types its letters out over the beat, though the still already shows the same text, and ends with every letter shown", async () => {
     const page = makePage(PREVIEW);
-    await page.send(beat(true));
+    await page.send(batch(true));
     expect(page.letters()).toHaveLength(TEXT.length);
     expect(page.revealed()).toBe(TEXT.length);
     page.frame(1_000);
-    await page.send(beat(false, page.now()));
+    await page.send(batch(false, page.now()));
     expect(page.letters()).toHaveLength(TEXT.length);
     expect(page.revealed()).toBeLessThanOrEqual(1);
     page.frame(450);
@@ -138,14 +140,14 @@ describe("a played preview beat over the same still (#2257, correcting #2256)", 
 
   test("types out again on the next play, after the beat settles back to its still", async () => {
     const page = makePage(PREVIEW);
-    await page.send(beat(true));
+    await page.send(batch(true));
     page.frame(1_000);
-    await page.send(beat(false, page.now()));
+    await page.send(batch(false, page.now()));
     page.frame(2_000);
-    await page.send(beat(true));
+    await page.send(batch(true));
     expect(page.revealed()).toBe(TEXT.length);
     page.frame(1_000);
-    await page.send(beat(false, page.now()));
+    await page.send(batch(false, page.now()));
     expect(page.revealed()).toBeLessThanOrEqual(1);
     page.frame(450);
     expect(page.revealed()).toBeLessThan(TEXT.length);
@@ -155,25 +157,25 @@ describe("a played preview beat over the same still (#2257, correcting #2256)", 
 describe("writes the replay leaves alone (#2257)", () => {
   test("leaves a line drawn at once alone when PLAY writes the same line timed", async () => {
     const page = makePage(PLAY);
-    await page.send(beat(true));
+    await page.send(batch(true));
     expect(page.revealed()).toBe(TEXT.length);
     const before = page.letters();
     page.frame(1_000);
-    await page.send(beat(false, page.now()));
+    await page.send(batch(false, page.now()));
     expect(page.letters()).toEqual(before);
     expect(page.revealed()).toBe(TEXT.length);
   });
 
   test("leaves a line PLAY typed and a click finished at once alone when the same line comes again", async () => {
     const page = makePage(PLAY);
-    await page.send(beat(false, page.now()));
+    await page.send(batch(false, page.now()));
     page.frame(250);
     expect(page.revealed()).toBeLessThan(TEXT.length);
-    await page.send(beat(true));
+    await page.send(batch(true));
     expect(page.revealed()).toBe(TEXT.length);
     const before = page.letters();
     page.frame(1_000);
-    await page.send(beat(false, page.now()));
+    await page.send(batch(false, page.now()));
     expect(page.letters()).toEqual(before);
     expect(page.revealed()).toBe(TEXT.length);
   });
@@ -183,11 +185,11 @@ describe("writes the replay leaves alone (#2257)", () => {
     ["the preview", true],
   ])("leaves a line %s has already typed alone when the same line is reconciled again", async (_app, previewing) => {
     const page = makePage(previewing);
-    await page.send(beat(false, page.now()));
+    await page.send(batch(false, page.now()));
     page.frame(2_000);
     expect(page.revealed()).toBe(TEXT.length);
     const before = page.letters();
-    await page.send(beat(false, page.now()));
+    await page.send(batch(false, page.now()));
     expect(page.letters()).toEqual(before);
     expect(page.revealed()).toBe(TEXT.length);
   });

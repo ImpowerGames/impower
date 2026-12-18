@@ -1323,11 +1323,11 @@ define character.bob {
   name = "BOB"
 }
 
-define filtered_image.mia@look {
+define filteredimage.mia@look {
   image = image.face
 }
 
-define filtered_image.bob@look {
+define filteredimage.bob@look {
   image = image.face
 }
 

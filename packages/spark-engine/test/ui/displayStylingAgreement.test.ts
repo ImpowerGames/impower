@@ -246,16 +246,16 @@ describe("the output joins the text on either side of a suppression with one spa
 });
 
 describe("a mark inside an inserted value is styled within the value only", () => {
-  test("a value's star does not close the script's bold span", async () => {
+  test("a string's star shows as written and does not close the script's bold span", async () => {
     const cellsOf = await renderedBeat(
       script("*far {x} away* now", `store x = "a* b"\n`),
     );
-    expect(show(cellsOf("action"))).toBe("[bold: far a b away] now");
+    expect(show(cellsOf("action"))).toBe("[bold: far a* b away] now");
   });
 
-  test("a value's own marks style the value", async () => {
+  test("a story-text value's own marks style the value", async () => {
     const cellsOf = await renderedBeat(
-      script("Value {y} here", `store y = "*b*"\n`),
+      script("Value {y} here", "store y = @`*b*`\n"),
     );
     expect(show(cellsOf("action"))).toBe("Value [bold: b] here");
   });
@@ -271,25 +271,29 @@ describe("a mark inside an inserted value is styled within the value only", () =
     expect(show(opening("action"))).toBe("E \u{E010}\u{E021}z F");
   });
 
-  test("an alternator's chosen value inside braces is styled within the value", async () => {
+  test("an alternator's chosen story-text value inside braces is styled within the value", async () => {
     const cellsOf = await renderedBeat(
-      script(`A {queue | "*one*" | "two" end} end`),
+      script('A {queue | @`*one*` | "two" end} end'),
     );
     expect(show(cellsOf("action"))).toBe("A [bold: one] end");
   });
 
-  test("an escape at the end of one value does not reach into the next", async () => {
+  test("a backslash at the end of one value shows as written and does not reach into the next", async () => {
     const cellsOf = await renderedBeat(
-      script("A {x}{y} end", `store x = "back\\\\"\nstore y = "*b*"\n`),
+      script("A {x}{y} end", 'store x = "back\\\\"\nstore y = @`*b*`\n'),
     );
-    expect(show(cellsOf("action"))).toBe("A back[bold: b] end");
+    expect(show(cellsOf("action"))).toBe("A back\\[bold: b] end");
   });
 
-  test("a table a script builds and hands to display() is read as a value", async () => {
-    const cellsOf = await renderedBeat(
+  test("a table a script builds and hands to display() shows its story text styled and its string as written", async () => {
+    const styled = await renderedBeat(
+      script('& display({ target = "action", text = @`*word* here` })'),
+    );
+    expect(show(styled("action"))).toBe("[bold: word] here");
+    const plain = await renderedBeat(
       script(`& display({ target = "action", text = "*word* here" })`),
     );
-    expect(show(cellsOf("action"))).toBe("[bold: word] here");
+    expect(show(plain("action"))).toBe("*word* here");
   });
 
   test("a cue whose marks spell a declared character's name finds that character", async () => {
@@ -300,20 +304,20 @@ describe("a mark inside an inserted value is styled within the value only", () =
       ),
     );
     expect(cellsOf.beat.speaker?.character).toBe("nova");
-    expect(show(cellsOf("character_name"))).toBe("[bold: NOVA]");
+    expect(show(cellsOf("speakername"))).toBe("[bold: NOVA]");
   });
 
-  test("a value's animation adds to the script's animation around it", async () => {
+  test("a story-text value's animation adds to the script's animation around it", async () => {
     const cellsOf = await renderedBeat(
-      script("A ~~a {v} c~~ D", `store v = "::b::"\n`),
+      script("A ~~a {v} c~~ D", "store v = @`::b::`\n"),
     );
     expect(show(cellsOf("action"))).toBe("A [wavy: a ][shaky wavy: b][wavy:  c] D");
   });
 
-  test("a value's unclosed mark ends with the value", async () => {
+  test("a story-text value's unclosed mark is text", async () => {
     const cellsOf = await renderedBeat(
-      script("Value {y} here", `store y = "*b"\n`),
+      script("Value {y} here", "store y = @`*b`\n"),
     );
-    expect(show(cellsOf("action"))).toBe("Value [bold: b] here");
+    expect(show(cellsOf("action"))).toBe("Value *b here");
   });
 });

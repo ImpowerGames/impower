@@ -105,7 +105,7 @@ describe("Replay beat in the stopped preview (#2256)", () => {
     expect(h.playing()).toBeFalsy();
     expect(h.controller.getGameState().launchState).toBe("preview");
     const sounded = ops(h.toRouter)
-      .filter((m) => m?.method === "audio/update")
+      .filter((m) => m?.method === "audio/batch")
       .flatMap((m) => m.params?.updates ?? [])
       .filter((update: any) => update.control === "start");
     expect(sounded).toEqual([]);

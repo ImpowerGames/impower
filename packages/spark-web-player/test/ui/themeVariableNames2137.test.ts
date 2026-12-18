@@ -76,7 +76,8 @@ describe("a theme variable name keeps the declared name (#2137)", () => {
   it.each([
     ["a-b", "--theme-color-a-b"],
     ["mia_night", "--theme-color-mia-night"],
-    ["sky_40", "--theme-color-sky-40"],
+    ["brand_40", "--theme-color-brand-40"],
+    ["sky40", "--theme-color-sky40"],
     ["neutral-20", "--theme-color-neutral-20"],
     ["a1", "--theme-color-a1"],
   ])("names the variable of %s %s", (name, variable) => {

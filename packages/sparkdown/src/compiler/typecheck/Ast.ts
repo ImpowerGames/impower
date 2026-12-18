@@ -925,6 +925,17 @@ export class AstExprSparkdownRegex extends AstExpr {
   }
 }
 
+export class AstExprSparkdownStoryText extends AstExpr {
+  readonly kind = "SparkdownStoryText";
+  constructor(
+    location: Location,
+    public expressions: AstExpr[],
+    public source: SparkdownSource,
+  ) {
+    super(location);
+  }
+}
+
 export class AstExprSparkdownConditionalAlternator extends AstExpr {
   readonly kind = "SparkdownConditionalAlternator";
   constructor(
@@ -955,6 +966,7 @@ export class AstExprSparkdownNew extends AstExpr {
     public classNameLocation: Location,
     public args: AstExpr[],
     public hasArgs: boolean,
+    public kindName: string = "",
   ) {
     super(location);
   }
@@ -1025,6 +1037,7 @@ export interface AstVisitor {
   visit(node: AstNode): boolean;
   visitSparkdownDivertTarget?(node: AstExprSparkdownDivertTarget): boolean;
   visitSparkdownRegex?(node: AstExprSparkdownRegex): boolean;
+  visitSparkdownStoryText?(node: AstExprSparkdownStoryText): boolean;
   visitSparkdownConditionalAlternator?(node: AstExprSparkdownConditionalAlternator): boolean;
   visitSparkdownSequentialAlternator?(node: AstExprSparkdownSequentialAlternator): boolean;
   visitSparkdownNew?(node: AstExprSparkdownNew): boolean;
@@ -1040,6 +1053,7 @@ function dispatchVisit(node: AstNode, v: AstVisitor): boolean {
   if (!isSparkdownNode(node)) return v.visit(node);
   if (node instanceof AstExprSparkdownDivertTarget && v.visitSparkdownDivertTarget) return v.visitSparkdownDivertTarget(node);
   if (node instanceof AstExprSparkdownRegex && v.visitSparkdownRegex) return v.visitSparkdownRegex(node);
+  if (node instanceof AstExprSparkdownStoryText && v.visitSparkdownStoryText) return v.visitSparkdownStoryText(node);
   if (node instanceof AstExprSparkdownConditionalAlternator && v.visitSparkdownConditionalAlternator) return v.visitSparkdownConditionalAlternator(node);
   if (node instanceof AstExprSparkdownSequentialAlternator && v.visitSparkdownSequentialAlternator) return v.visitSparkdownSequentialAlternator(node);
   if (node instanceof AstExprSparkdownNew && v.visitSparkdownNew) return v.visitSparkdownNew(node);
@@ -1176,7 +1190,7 @@ export function visitAst(node: AstNode, v: AstVisitor): void {
   else if (node instanceof AstExprSparkdownNew) {
     for (const a of node.args) visitAst(a, v);
   } else if (node instanceof AstExprSparkdownCallShorthand) visitAst(node.expr, v);
-  else if (node instanceof AstExprSparkdownInterpString) {
+  else if (node instanceof AstExprSparkdownInterpString || node instanceof AstExprSparkdownStoryText) {
     for (const e of node.expressions) visitAst(e, v);
   } else if (node instanceof AstStatSparkdownExplicit) visitAst(node.statement, v);
   else if (node instanceof AstStatSparkdownStore) {

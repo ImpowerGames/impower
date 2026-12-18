@@ -7,7 +7,7 @@ const CONTROL_BOX = "&:where(:not(label)), > :where(.control)";
 const TINT_ALPHA = 0.1;
 
 const TEXTLESS: { name: string; holds: (path: string, alpha: number) => boolean }[] = [
-  ...["loading_backdrop", "loading_bar", "loading_fill", "cutscene", "progress", "progress_fill"].map((style) => ({
+  ...["loadingbackdrop", "loadingbar", "loadingfill", "cutscene", "progress", "progressfill"].map((style) => ({
     name: style,
     holds: (path: string) => path === style || path.startsWith(`${style} `),
   })),
@@ -140,9 +140,9 @@ describe.each(SCHEMES)("builtin styles that set a background, in the %s scheme",
 
   test("the walk reads both property spellings and the builtin palette", () => {
     expect(pairs.some((p) => p.style === "choice")).toBe(true);
-    expect(pairs.some((p) => p.style === "code" && p.background === "slate_30")).toBe(true);
-    expect(pairs.some((p) => p.path.startsWith("button") && p.background === "sky_40")).toBe(true);
-    expect(parseColor("slate_30")).toEqual([30, 41, 59, 1]);
+    expect(pairs.some((p) => p.style === "code" && p.background === "slate30")).toBe(true);
+    expect(pairs.some((p) => p.path.startsWith("button") && p.background === "sky40")).toBe(true);
+    expect(parseColor("slate30")).toEqual([30, 41, 59, 1]);
     expect(parseColor("color-mix(in srgb, currentColor 6%, transparent)", "white")).toEqual([255, 255, 255, 0.06]);
     expect(parseColor("transparent")).toEqual([0, 0, 0, 0]);
   });
@@ -166,8 +166,8 @@ describe.each(SCHEMES)("builtin styles that set a background, in the %s scheme",
   });
 
   test("loading text reads against the loading backdrop", () => {
-    const ink = parseColor(inkOf(styles.loading_content ?? {}));
-    const backdrop = parseColor(prop(styles.loading_backdrop ?? {}, "background_color"));
+    const ink = parseColor(inkOf(styles.loadingcontent ?? {}));
+    const backdrop = parseColor(prop(styles.loadingbackdrop ?? {}, "background_color"));
     expect(ink && backdrop ? worstContrast(ink, backdrop) : 0).toBeGreaterThanOrEqual(4.5);
   });
 });

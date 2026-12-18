@@ -29,12 +29,12 @@ const shownText = (overlay: HTMLElement) => {
 const previewAt = async (h: any, line: number) => {
   await h.select(line);
   await settle(40);
-  const indicator = h.overlay.querySelector(".continue_indicator") as HTMLElement | null;
+  const indicator = h.overlay.querySelector(".continuemark") as HTMLElement | null;
   const badge = h.bar("#ending-status");
   return {
     text: shownText(h.overlay),
     indicatorHidden: !indicator || indicator.style.display === "none",
-    endMark: h.overlay.querySelector(".end_mark") !== null,
+    endMark: h.overlay.querySelector(".endmark") !== null,
     badge: badge.hidden ? null : badge.textContent,
     kind: badge.getAttribute("data-kind"),
     hover: badge.title,
@@ -171,7 +171,7 @@ describe("the preview at a line where the run ends", () => {
     async (_name, source, badge) => {
       const h = await open(`${OPEN_TEXTSTREAM}${source}`);
       const lines = () =>
-        [...h.overlay.querySelectorAll(".textstream_end")].map(
+        [...h.overlay.querySelectorAll(".textstreamend")].map(
           (el: Element) => el.textContent,
         );
       try {
@@ -193,10 +193,10 @@ describe("the preview at a line where the run ends", () => {
     try {
       const frame = await previewAt(h, 5);
       expect(frame.badge).toBe("End of story");
-      const column = h.overlay.querySelector(".textstream_column");
+      const column = h.overlay.querySelector(".textstreamcolumn");
       expect(column, h.overlay.innerHTML).not.toBeNull();
       expect([...column!.children].map((el) => el.className)).toEqual([
-        "textstream_end muted",
+        "textstreamend muted",
       ]);
       expect(column!.textContent).toBe("End of story");
     } finally {

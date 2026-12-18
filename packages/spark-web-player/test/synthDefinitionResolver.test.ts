@@ -7,14 +7,14 @@ import { createSynthDefinitionResolver } from "../src/synth/createSynthDefinitio
 const DEFINES: Define[] = [
   { type: null, name: "synth", within: [], levels: [{ volume: 0.5, shape: "sine" }] },
   { type: "synth", name: "wood", within: ["synth"], levels: [{ volume: 0.3 }, { volume: 0.5, shape: "sine" }] },
-  { type: "wood", name: "bell", within: ["wood"], levels: [{ volume: 0.8 }, { volume: 0.3 }] },
+  { type: "synth", name: "bell", within: ["synth"], levels: [{ volume: 0.8 }, { volume: 0.3 }] },
 ];
 
 const playing = () => {
   const program = {
     defineBindings: new Map([
-      ["wood", { parent: "synth" }],
-      ["$wood_bell", { parent: "wood" }],
+      ["$synth_wood", { kind: "synth", name: "wood" }],
+      ["$synth_bell", { kind: "synth", name: "bell", parent: "wood" }],
     ]),
   } as unknown as SparkProgram;
   const defines = vi.fn(() => DEFINES);
@@ -29,19 +29,19 @@ const playing = () => {
 describe("the synth definition resolver over a playing game", () => {
   test("reads a define by its binding's name and parent", () => {
     const { program, resolve } = playing();
-    expect(resolve(program, "$wood_bell")).toMatchObject({ volume: 0.8, $name: "bell", $type: "wood" });
-    expect(resolve(program, "wood")).toMatchObject({ volume: 0.3, shape: "sine", $name: "wood" });
+    expect(resolve(program, "$synth_bell")).toMatchObject({ volume: 0.8, $name: "bell", $type: "synth" });
+    expect(resolve(program, "$synth_wood")).toMatchObject({ volume: 0.3, shape: "sine", $name: "wood" });
   });
 
   test("reads the story as it stands for each lookup", () => {
     const { program, defines, resolve } = playing();
-    expect(resolve(program, "wood")).toMatchObject({ volume: 0.3 });
+    expect(resolve(program, "$synth_wood")).toMatchObject({ volume: 0.3 });
     defines.mockReturnValue([
       DEFINES[0]!,
       { ...DEFINES[1]!, levels: [{ volume: 0.6 }, { volume: 0.5, shape: "sine" }] },
       DEFINES[2]!,
     ]);
-    expect(resolve(program, "wood")).toMatchObject({ volume: 0.6 });
+    expect(resolve(program, "$synth_wood")).toMatchObject({ volume: 0.6 });
     expect(defines).toHaveBeenCalledTimes(2);
   });
 });

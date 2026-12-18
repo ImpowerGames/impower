@@ -1,3 +1,4 @@
+import { shownText, type StoryText } from "@impower/sparkdown/src/display/storyParts";
 import { FLAG_TAGS, VALUE_TAGS } from "@impower/sparkdown/src/display/tagLooks";
 
 export { FLAG_TAGS, VALUE_TAGS };
@@ -34,10 +35,17 @@ export function mergeStyles(
 
 const TAG_RE = /^<(\/?)([a-zA-Z][a-zA-Z0-9-]*)(?:=("[^"]*"|[^>]*))?>/;
 
-export function parseRichText(input: string): RichTextSegment[] {
+export interface RichTextWriter {
+  write(input: string): void;
+  insert(segments: readonly RichTextSegment[]): void;
+  finish(): RichTextSegment[];
+}
+
+export function richTextWriter(): RichTextWriter {
   const runs: RichTextSegment[] = [];
   const open: { tag: string; style: Record<string, string> }[] = [];
   let buffer = "";
+  let inNoParse = false;
 
   const activeStyle = (): Record<string, string> | undefined => {
     if (open.length === 0) {
@@ -56,17 +64,12 @@ export function parseRichText(input: string): RichTextSegment[] {
     return undefined;
   };
 
-  const flush = (): void => {
-    if (!buffer) {
-      return;
-    }
-    const style = activeStyle();
-    const tag = activeTag();
+  const push = (text: string, style: Record<string, string> | undefined, tag: string | undefined): void => {
     const prev = runs[runs.length - 1];
     if (prev && prev.tag === tag && sameStyle(prev.style, style)) {
-      prev.text += buffer;
+      prev.text += text;
     } else {
-      const run: RichTextSegment = { text: buffer };
+      const run: RichTextSegment = { text };
       if (style) {
         run.style = style;
       }
@@ -75,77 +78,123 @@ export function parseRichText(input: string): RichTextSegment[] {
       }
       runs.push(run);
     }
+  };
+
+  const flush = (): void => {
+    if (!buffer) {
+      return;
+    }
+    push(buffer, activeStyle(), activeTag());
     buffer = "";
   };
 
-  let i = 0;
-  while (i < input.length) {
-    if (input[i] !== "<") {
-      buffer += input[i];
-      i += 1;
-      continue;
-    }
-
-    const rest = input.slice(i);
-
-    if (/^<noparse>/i.test(rest)) {
-      const end = rest.toLowerCase().indexOf("</noparse>");
-      if (end >= 0) {
-        buffer += rest.slice("<noparse>".length, end);
-        i += end + "</noparse>".length;
+  const write = (input: string): void => {
+    let i = 0;
+    while (i < input.length) {
+      if (inNoParse) {
+        const end = input.toLowerCase().indexOf("</noparse>", i);
+        if (end >= 0) {
+          buffer += input.slice(i, end);
+          i = end + "</noparse>".length;
+          inNoParse = false;
+          continue;
+        }
+        buffer += input.slice(i);
+        i = input.length;
         continue;
       }
-      buffer += rest.slice("<noparse>".length);
-      i = input.length;
-      continue;
-    }
 
-    const m = TAG_RE.exec(rest);
-    if (!m) {
-      buffer += "<";
-      i += 1;
-      continue;
-    }
-
-    const [raw, closing, rawName, rawValue] = m;
-    const name = rawName!.toLowerCase();
-
-    if (!closing && name === "br") {
-      buffer += "\n";
-      i += raw.length;
-      continue;
-    }
-
-    const isKnown =
-      Object.hasOwn(FLAG_TAGS, name) || Object.hasOwn(VALUE_TAGS, name) || Object.hasOwn(ELEMENT_RUN_TAGS, name);
-    if (!isKnown) {
-      buffer += "<";
-      i += 1;
-      continue;
-    }
-
-    if (closing) {
-      for (let d = open.length - 1; d >= 0; d--) {
-        if (open[d]!.tag === name) {
-          flush();
-          open.splice(d, 1);
-          break;
-        }
+      if (input[i] !== "<") {
+        buffer += input[i];
+        i += 1;
+        continue;
       }
+
+      const rest = input.slice(i);
+
+      if (/^<noparse>/i.test(rest)) {
+        const end = rest.toLowerCase().indexOf("</noparse>");
+        if (end >= 0) {
+          buffer += rest.slice("<noparse>".length, end);
+          i += end + "</noparse>".length;
+          continue;
+        }
+        buffer += rest.slice("<noparse>".length);
+        inNoParse = true;
+        i = input.length;
+        continue;
+      }
+
+      const m = TAG_RE.exec(rest);
+      if (!m) {
+        buffer += "<";
+        i += 1;
+        continue;
+      }
+
+      const [raw, closing, rawName, rawValue] = m;
+      const name = rawName!.toLowerCase();
+
+      if (!closing && name === "br") {
+        buffer += "\n";
+        i += raw.length;
+        continue;
+      }
+
+      const isKnown =
+        Object.hasOwn(FLAG_TAGS, name) || Object.hasOwn(VALUE_TAGS, name) || Object.hasOwn(ELEMENT_RUN_TAGS, name);
+      if (!isKnown) {
+        buffer += "<";
+        i += 1;
+        continue;
+      }
+
+      if (closing) {
+        for (let d = open.length - 1; d >= 0; d--) {
+          if (open[d]!.tag === name) {
+            flush();
+            open.splice(d, 1);
+            break;
+          }
+        }
+        i += raw.length;
+        continue;
+      }
+
+      const value = rawValue?.trim().replace(/^"|"$/g, "") ?? "";
+      const style =
+        Object.hasOwn(VALUE_TAGS, name) ? VALUE_TAGS[name]!(value) : Object.hasOwn(FLAG_TAGS, name) ? FLAG_TAGS[name]! : {};
+      flush();
+      open.push({ tag: name, style });
       i += raw.length;
-      continue;
     }
 
-    const value = rawValue?.trim().replace(/^"|"$/g, "") ?? "";
-    const style =
-      Object.hasOwn(VALUE_TAGS, name) ? VALUE_TAGS[name]!(value) : Object.hasOwn(FLAG_TAGS, name) ? FLAG_TAGS[name]! : {};
-    flush();
-    open.push({ tag: name, style });
-    i += raw.length;
-  }
+  };
 
-  flush();
-  return runs;
+  const insert = (segments: readonly RichTextSegment[]): void => {
+    flush();
+    const outer = activeStyle();
+    const outerTag = activeTag();
+    for (const segment of segments) {
+      const style = outer ? mergeStyles([outer, segment.style ?? {}]) : segment.style;
+      push(segment.text, style, segment.tag ?? outerTag);
+    }
+  };
+
+  return {
+    write,
+    insert,
+    finish: () => {
+      flush();
+      return runs;
+    },
+  };
+}
+
+export function parseRichText(input: string): RichTextSegment[] {
+  const writer = richTextWriter();
+  writer.write(input);
+  return writer.finish();
 }
 
 function sameStyle(
@@ -169,4 +218,40 @@ export function hasRichText(text: string): boolean {
 
 export function isPlainRichText(runs: RichTextSegment[]): boolean {
   return runs.length <= 1 && !runs[0]?.style;
+}
+
+export function storyTextSegments(parts: StoryText): RichTextSegment[] {
+  const runs: RichTextSegment[] = [];
+  const open: { name: string; style: Record<string, string>; tag?: string }[] = [];
+  const append = (text: string) => {
+    if (!text) return;
+    const merged = open.length ? mergeStyles(open.map((entry) => entry.style)) : undefined;
+    const style = merged && Object.keys(merged).length > 0 ? merged : undefined;
+    const tag = open.findLast((entry) => entry.tag)?.tag;
+    const previous = runs.at(-1);
+    if (previous && previous.tag === tag && sameStyle(previous.style, style)) {
+      previous.text += text;
+      return;
+    }
+    const run: RichTextSegment = { text };
+    if (style) run.style = style;
+    if (tag) run.tag = tag;
+    runs.push(run);
+  };
+  for (const part of parts) {
+    if (part.kind === "raw") append(part.text);
+    else if (part.kind === "text") append(shownText([part]));
+    else if (part.kind === "tag") {
+      const { name, closes, look } = part.tag;
+      if (closes) {
+        const at = open.findLastIndex((entry) => entry.name === name);
+        if (at >= 0) open.splice(at, 1);
+      } else if (name === "br") {
+        append("\n");
+      } else if (look || ELEMENT_RUN_TAGS[name]) {
+        open.push({ name, style: { ...(look ?? {}) }, ...(ELEMENT_RUN_TAGS[name] ? { tag: ELEMENT_RUN_TAGS[name] } : {}) });
+      }
+    }
+  }
+  return runs;
 }

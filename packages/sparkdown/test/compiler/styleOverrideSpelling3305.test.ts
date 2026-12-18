@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { inheritDefaults } from "../../src/compiler/context/inheritDefaults";
 
 function context(text: string): Record<string, Record<string, any>> {
   const uri = "file://proj/main.sd";
@@ -17,16 +18,16 @@ function style(text: string, name: string): Record<string, any> {
 
 describe("a restyled builtin takes the author's property whichever way it is spelled", () => {
   test("a hyphenated key replaces the builtin's underscored key", { timeout: 60_000 }, () => {
-    const paper = style("style paper {\n  background-color = slate_10\n}\n", "paper");
-    expect(paper["background-color"]).toBe("slate_10");
+    const paper = style("style paper {\n  background-color = slate10\n}\n", "paper");
+    expect(paper["background-color"]).toBe("slate10");
     expect(paper).not.toHaveProperty("background_color");
   });
 
   test("a hyphenated key in a nested rule replaces the builtin's underscored key there", { timeout: 60_000 }, () => {
-    const ink = style("style ink {\n  text-color = red_50\n  @theme(dark) {\n    text-color = red_90\n  }\n}\n", "ink");
-    expect(ink["text-color"]).toBe("red_50");
+    const ink = style("style ink {\n  text-color = red50\n  @theme(dark) {\n    text-color = red90\n  }\n}\n", "ink");
+    expect(ink["text-color"]).toBe("red50");
     expect(ink).not.toHaveProperty("text_color");
-    expect(ink["@theme(dark)"]).toEqual({ "text-color": "red_90" });
+    expect(ink["@theme(dark)"]).toEqual({ "text-color": "red90" });
   });
 
   test("the replaced property keeps the builtin's place among its properties", { timeout: 60_000 }, () => {
@@ -37,7 +38,7 @@ describe("a restyled builtin takes the author's property whichever way it is spe
   });
 
   test("the later of two spellings in one author's style is the one kept", { timeout: 60_000 }, () => {
-    const paper = style('style paper {\n  background-color = slate_10\n}\ndefine style.paper {\n  background_color = "white"\n}\n', "paper");
+    const paper = style('style paper {\n  background-color = slate10\n}\ndefine style.paper {\n  background_color = "white"\n}\n', "paper");
     expect(paper["background_color"]).toBe("white");
     expect(paper).not.toHaveProperty("background-color");
     const divider = style('style divider {\n  --accent = red\n}\ndefine style.divider {\n  __accent = "blue"\n}\n', "divider");
@@ -46,7 +47,7 @@ describe("a restyled builtin takes the author's property whichever way it is spe
   });
 
   test("an empty key inherits like any other", () => {
-    expect(new SparkdownCompiler().inheritDefaults({ "": { a: 1, b: 2 } }, { "": { a: 10 } })).toEqual({ "": { a: 10, b: 2 } });
+    expect(inheritDefaults({ "": { a: 1, b: 2 } }, { "": { a: 10 } })).toEqual({ "": { a: 10, b: 2 } });
   });
 
   test("keys of other kinds are compared as written", { timeout: 60_000 }, () => {

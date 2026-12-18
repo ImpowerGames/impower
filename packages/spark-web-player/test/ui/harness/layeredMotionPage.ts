@@ -48,9 +48,9 @@ const FILES = {
 
 const CONTEXT = {
   image: Object.fromEntries(Object.entries(FILES).map(([name, src]) => [name, { $type: "image", $name: name, src, uri: `file:///${name}.png` }])),
-  layered_image: {
+  layeredimage: {
     kit: {
-      $type: "layered_image",
+      $type: "layeredimage",
       $name: "kit",
       assets: { base: { $name: "base" }, brows: { $name: "brows" }, "lids.on": { $name: "lids" } },
     },
@@ -471,7 +471,23 @@ const FIT_SVGS: Record<string, string> = {
 const styledFit = (style: string) =>
   `<svg xmlns="${SVG_NS}" width="100" height="100" viewBox="0 0 100 100" style="${style}"><rect x="10" y="20" width="70" height="50"/><path d="M15 85 L85 85 L50 95 Z" stroke-width="3"/></svg>`;
 
+const realScreen = Object.getOwnPropertyDescriptor(window, "screen");
+
+const pinScreen = (size?: { width: number; height: number }) => {
+  if (size) Object.defineProperty(window, "screen", { configurable: true, value: size });
+  else if (realScreen) Object.defineProperty(window, "screen", realScreen);
+  else delete (window as { screen?: unknown }).screen;
+};
+
+const unpinned =
+  <A extends unknown[], R>(probe: (...args: A) => R) =>
+  (...args: A) => {
+    pinScreen();
+    return probe(...args);
+  };
+
 async function cssFit(kind: string, width: number, height: number) {
+  pinScreen({ width, height });
   document.body.replaceChildren();
   const holder = document.body.appendChild(document.createElement("div"));
   holder.setAttribute("style", "display:flex;gap:20px;padding:10px;background:#fff");
@@ -539,4 +555,17 @@ const svgRaster = async (text: string, width: number, height: number) => {
   return raster ? "rasterized" : "refused";
 };
 
-(window as unknown as { layeredMotion: unknown }).layeredMotion = { show, showGroup, load, sparse, svgLayer, cssFit, svgVerdict, svgRaster, wholePng: WHOLE_PNG };
+(window as unknown as { layeredMotion: unknown }).layeredMotion = {
+  show: unpinned(show),
+  showGroup: unpinned(showGroup),
+  load: unpinned(load),
+  sparse: unpinned(sparse),
+  svgLayer: (outer: Record<string, string>, inner: Record<string, string>, width: number, height: number, sibling?: boolean) => {
+    pinScreen({ width, height });
+    return svgLayer(outer, inner, width, height, sibling);
+  },
+  cssFit,
+  svgVerdict,
+  svgRaster,
+  wholePng: WHOLE_PNG,
+};

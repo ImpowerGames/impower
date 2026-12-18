@@ -24,7 +24,7 @@ define character.O as companion {
   name = "Orion"
 }
 
-define layered_image.stack {
+define layeredimage.stack {
   assets = { pan_right, O }
 }
 
@@ -85,7 +85,7 @@ end
     expect(ctx["character"]?.["companion"]).not.toHaveProperty("__storeProps");
   });
 
-  test("inheritance: child inherits store defaults + registers under every ancestor", async () => {
+  test("inheritance: child inherits store defaults and is listed only under its kind", async () => {
     const { harness, story } = defines(SRC);
     await harness.ready;
     const ctx = buildDefinesContext(story());
@@ -93,11 +93,11 @@ end
     const expected = {
       trust: 0,
       name: "Orion",
-      $type: "companion",
+      $type: "character",
       $name: "O",
     };
-    expect(ctx["companion"]?.["O"]).toMatchObject(expected);
     expect(ctx["character"]?.["O"]).toMatchObject(expected);
+    expect(ctx["companion"]).toBeUndefined();
   });
 
   test("array-valued prop (struct refs) converts to a JS array of inert refs", async () => {
@@ -105,7 +105,7 @@ end
     await harness.ready;
     const ctx = buildDefinesContext(story());
 
-    const stack = ctx["layered_image"]?.["stack"] as any;
+    const stack = ctx["layeredimage"]?.["stack"] as any;
     expect(stack?.$name).toBe("stack");
     expect(Array.isArray(stack?.assets)).toBe(true);
     expect(stack.assets).toHaveLength(2);

@@ -17,274 +17,274 @@ exports[`a checkpoint saved during a simulated route > displays the layout, port
               "text": "spark-web-player #game  {
   --theme-image-SPRITE: url("https://example.com/hero.png");
   --theme-color-red: rgb(220,38,38);
-  --theme-color-red-10: rgb(76,5,5);
-  --theme-color-red-20: rgb(127,29,29);
-  --theme-color-red-30: rgb(153,27,27);
-  --theme-color-red-40: rgb(185,28,28);
-  --theme-color-red-50: rgb(220,38,38);
-  --theme-color-red-60: rgb(239,68,68);
-  --theme-color-red-70: rgb(248,113,113);
-  --theme-color-red-80: rgb(252,165,165);
-  --theme-color-red-90: rgb(254,205,205);
-  --theme-color-red-95: rgb(254,226,226);
-  --theme-color-red-99: rgb(254,242,242);
+  --theme-color-red10: rgb(76,5,5);
+  --theme-color-red20: rgb(127,29,29);
+  --theme-color-red30: rgb(153,27,27);
+  --theme-color-red40: rgb(185,28,28);
+  --theme-color-red50: rgb(220,38,38);
+  --theme-color-red60: rgb(239,68,68);
+  --theme-color-red70: rgb(248,113,113);
+  --theme-color-red80: rgb(252,165,165);
+  --theme-color-red90: rgb(254,205,205);
+  --theme-color-red95: rgb(254,226,226);
+  --theme-color-red99: rgb(254,242,242);
   --theme-color-orange: rgb(234,88,12);
-  --theme-color-orange-10: rgb(77,24,6);
-  --theme-color-orange-20: rgb(124,45,18);
-  --theme-color-orange-30: rgb(154,52,18);
-  --theme-color-orange-40: rgb(194,65,12);
-  --theme-color-orange-50: rgb(234,88,12);
-  --theme-color-orange-60: rgb(249,115,22);
-  --theme-color-orange-70: rgb(251,146,60);
-  --theme-color-orange-80: rgb(253,186,116);
-  --theme-color-orange-90: rgb(254,215,170);
-  --theme-color-orange-95: rgb(255,237,213);
-  --theme-color-orange-99: rgb(255,247,237);
+  --theme-color-orange10: rgb(77,24,6);
+  --theme-color-orange20: rgb(124,45,18);
+  --theme-color-orange30: rgb(154,52,18);
+  --theme-color-orange40: rgb(194,65,12);
+  --theme-color-orange50: rgb(234,88,12);
+  --theme-color-orange60: rgb(249,115,22);
+  --theme-color-orange70: rgb(251,146,60);
+  --theme-color-orange80: rgb(253,186,116);
+  --theme-color-orange90: rgb(254,215,170);
+  --theme-color-orange95: rgb(255,237,213);
+  --theme-color-orange99: rgb(255,247,237);
   --theme-color-amber: rgb(217,119,6);
-  --theme-color-amber-10: rgb(77,29,4);
-  --theme-color-amber-20: rgb(120,53,15);
-  --theme-color-amber-30: rgb(146,64,14);
-  --theme-color-amber-40: rgb(180,83,9);
-  --theme-color-amber-50: rgb(217,119,6);
-  --theme-color-amber-60: rgb(245,158,11);
-  --theme-color-amber-70: rgb(251,191,36);
-  --theme-color-amber-80: rgb(252,211,77);
-  --theme-color-amber-90: rgb(253,230,138);
-  --theme-color-amber-95: rgb(254,243,199);
-  --theme-color-amber-99: rgb(255,251,235);
+  --theme-color-amber10: rgb(77,29,4);
+  --theme-color-amber20: rgb(120,53,15);
+  --theme-color-amber30: rgb(146,64,14);
+  --theme-color-amber40: rgb(180,83,9);
+  --theme-color-amber50: rgb(217,119,6);
+  --theme-color-amber60: rgb(245,158,11);
+  --theme-color-amber70: rgb(251,191,36);
+  --theme-color-amber80: rgb(252,211,77);
+  --theme-color-amber90: rgb(253,230,138);
+  --theme-color-amber95: rgb(254,243,199);
+  --theme-color-amber99: rgb(255,251,235);
   --theme-color-yellow: rgb(202,138,4);
-  --theme-color-yellow-10: rgb(72,35,7);
-  --theme-color-yellow-20: rgb(113,63,18);
-  --theme-color-yellow-30: rgb(133,76,8);
-  --theme-color-yellow-40: rgb(161,98,7);
-  --theme-color-yellow-50: rgb(202,138,4);
-  --theme-color-yellow-60: rgb(234,179,8);
-  --theme-color-yellow-70: rgb(244,220,64);
-  --theme-color-yellow-80: rgb(250,232,103);
-  --theme-color-yellow-90: rgb(253,244,153);
-  --theme-color-yellow-95: rgb(254,249,195);
-  --theme-color-yellow-99: rgb(254,252,232);
+  --theme-color-yellow10: rgb(72,35,7);
+  --theme-color-yellow20: rgb(113,63,18);
+  --theme-color-yellow30: rgb(133,76,8);
+  --theme-color-yellow40: rgb(161,98,7);
+  --theme-color-yellow50: rgb(202,138,4);
+  --theme-color-yellow60: rgb(234,179,8);
+  --theme-color-yellow70: rgb(244,220,64);
+  --theme-color-yellow80: rgb(250,232,103);
+  --theme-color-yellow90: rgb(253,244,153);
+  --theme-color-yellow95: rgb(254,249,195);
+  --theme-color-yellow99: rgb(254,252,232);
   --theme-color-lime: rgb(101,163,13);
-  --theme-color-lime-10: rgb(30,50,10);
-  --theme-color-lime-20: rgb(54,83,20);
-  --theme-color-lime-30: rgb(63,98,18);
-  --theme-color-lime-40: rgb(77,124,15);
-  --theme-color-lime-50: rgb(101,163,13);
-  --theme-color-lime-60: rgb(132,204,22);
-  --theme-color-lime-70: rgb(163,230,53);
-  --theme-color-lime-80: rgb(190,242,100);
-  --theme-color-lime-90: rgb(217,249,157);
-  --theme-color-lime-95: rgb(236,252,203);
-  --theme-color-lime-99: rgb(247,254,231);
+  --theme-color-lime10: rgb(30,50,10);
+  --theme-color-lime20: rgb(54,83,20);
+  --theme-color-lime30: rgb(63,98,18);
+  --theme-color-lime40: rgb(77,124,15);
+  --theme-color-lime50: rgb(101,163,13);
+  --theme-color-lime60: rgb(132,204,22);
+  --theme-color-lime70: rgb(163,230,53);
+  --theme-color-lime80: rgb(190,242,100);
+  --theme-color-lime90: rgb(217,249,157);
+  --theme-color-lime95: rgb(236,252,203);
+  --theme-color-lime99: rgb(247,254,231);
   --theme-color-green: rgb(22,163,74);
-  --theme-color-green-10: rgb(5,46,22);
-  --theme-color-green-20: rgb(20,83,45);
-  --theme-color-green-30: rgb(22,101,52);
-  --theme-color-green-40: rgb(21,128,61);
-  --theme-color-green-50: rgb(22,163,74);
-  --theme-color-green-60: rgb(34,197,94);
-  --theme-color-green-70: rgb(74,222,128);
-  --theme-color-green-80: rgb(134,239,172);
-  --theme-color-green-90: rgb(187,247,208);
-  --theme-color-green-95: rgb(220,252,231);
-  --theme-color-green-99: rgb(240,253,244);
+  --theme-color-green10: rgb(5,46,22);
+  --theme-color-green20: rgb(20,83,45);
+  --theme-color-green30: rgb(22,101,52);
+  --theme-color-green40: rgb(21,128,61);
+  --theme-color-green50: rgb(22,163,74);
+  --theme-color-green60: rgb(34,197,94);
+  --theme-color-green70: rgb(74,222,128);
+  --theme-color-green80: rgb(134,239,172);
+  --theme-color-green90: rgb(187,247,208);
+  --theme-color-green95: rgb(220,252,231);
+  --theme-color-green99: rgb(240,253,244);
   --theme-color-emerald: rgb(5,150,105);
-  --theme-color-emerald-10: rgb(2,44,34);
-  --theme-color-emerald-20: rgb(6,78,59);
-  --theme-color-emerald-30: rgb(6,95,70);
-  --theme-color-emerald-40: rgb(4,120,87);
-  --theme-color-emerald-50: rgb(5,150,105);
-  --theme-color-emerald-60: rgb(16,185,129);
-  --theme-color-emerald-70: rgb(52,211,153);
-  --theme-color-emerald-80: rgb(110,231,183);
-  --theme-color-emerald-90: rgb(167,243,208);
-  --theme-color-emerald-95: rgb(209,250,229);
-  --theme-color-emerald-99: rgb(236,253,245);
+  --theme-color-emerald10: rgb(2,44,34);
+  --theme-color-emerald20: rgb(6,78,59);
+  --theme-color-emerald30: rgb(6,95,70);
+  --theme-color-emerald40: rgb(4,120,87);
+  --theme-color-emerald50: rgb(5,150,105);
+  --theme-color-emerald60: rgb(16,185,129);
+  --theme-color-emerald70: rgb(52,211,153);
+  --theme-color-emerald80: rgb(110,231,183);
+  --theme-color-emerald90: rgb(167,243,208);
+  --theme-color-emerald95: rgb(209,250,229);
+  --theme-color-emerald99: rgb(236,253,245);
   --theme-color-teal: rgb(13,148,136);
-  --theme-color-teal-10: rgb(4,47,46);
-  --theme-color-teal-20: rgb(19,78,74);
-  --theme-color-teal-30: rgb(17,94,89);
-  --theme-color-teal-40: rgb(15,118,110);
-  --theme-color-teal-50: rgb(13,148,136);
-  --theme-color-teal-60: rgb(20,183,171);
-  --theme-color-teal-70: rgb(45,212,191);
-  --theme-color-teal-80: rgb(94,234,212);
-  --theme-color-teal-90: rgb(153,246,228);
-  --theme-color-teal-95: rgb(204,251,241);
-  --theme-color-teal-99: rgb(240,253,250);
+  --theme-color-teal10: rgb(4,47,46);
+  --theme-color-teal20: rgb(19,78,74);
+  --theme-color-teal30: rgb(17,94,89);
+  --theme-color-teal40: rgb(15,118,110);
+  --theme-color-teal50: rgb(13,148,136);
+  --theme-color-teal60: rgb(20,183,171);
+  --theme-color-teal70: rgb(45,212,191);
+  --theme-color-teal80: rgb(94,234,212);
+  --theme-color-teal90: rgb(153,246,228);
+  --theme-color-teal95: rgb(204,251,241);
+  --theme-color-teal99: rgb(240,253,250);
   --theme-color-cyan: rgb(8,145,178);
-  --theme-color-cyan-10: rgb(8,51,68);
-  --theme-color-cyan-20: rgb(22,78,99);
-  --theme-color-cyan-30: rgb(21,94,117);
-  --theme-color-cyan-40: rgb(14,116,144);
-  --theme-color-cyan-50: rgb(8,145,178);
-  --theme-color-cyan-60: rgb(6,182,212);
-  --theme-color-cyan-70: rgb(34,211,238);
-  --theme-color-cyan-80: rgb(103,232,249);
-  --theme-color-cyan-90: rgb(165,243,252);
-  --theme-color-cyan-95: rgb(207,250,254);
-  --theme-color-cyan-99: rgb(236,254,255);
+  --theme-color-cyan10: rgb(8,51,68);
+  --theme-color-cyan20: rgb(22,78,99);
+  --theme-color-cyan30: rgb(21,94,117);
+  --theme-color-cyan40: rgb(14,116,144);
+  --theme-color-cyan50: rgb(8,145,178);
+  --theme-color-cyan60: rgb(6,182,212);
+  --theme-color-cyan70: rgb(34,211,238);
+  --theme-color-cyan80: rgb(103,232,249);
+  --theme-color-cyan90: rgb(165,243,252);
+  --theme-color-cyan95: rgb(207,250,254);
+  --theme-color-cyan99: rgb(236,254,255);
   --theme-color-sky: rgb(2,132,199);
-  --theme-color-sky-10: rgb(8,47,73);
-  --theme-color-sky-20: rgb(12,74,110);
-  --theme-color-sky-30: rgb(7,89,133);
-  --theme-color-sky-40: rgb(3,105,161);
-  --theme-color-sky-50: rgb(2,132,199);
-  --theme-color-sky-60: rgb(14,165,233);
-  --theme-color-sky-70: rgb(56,189,248);
-  --theme-color-sky-80: rgb(125,211,252);
-  --theme-color-sky-90: rgb(186,230,253);
-  --theme-color-sky-95: rgb(224,242,254);
-  --theme-color-sky-99: rgb(240,249,255);
+  --theme-color-sky10: rgb(8,47,73);
+  --theme-color-sky20: rgb(12,74,110);
+  --theme-color-sky30: rgb(7,89,133);
+  --theme-color-sky40: rgb(3,105,161);
+  --theme-color-sky50: rgb(2,132,199);
+  --theme-color-sky60: rgb(14,165,233);
+  --theme-color-sky70: rgb(56,189,248);
+  --theme-color-sky80: rgb(125,211,252);
+  --theme-color-sky90: rgb(186,230,253);
+  --theme-color-sky95: rgb(224,242,254);
+  --theme-color-sky99: rgb(240,249,255);
   --theme-color-blue: rgb(37,99,235);
-  --theme-color-blue-10: rgb(23,37,84);
-  --theme-color-blue-20: rgb(30,58,138);
-  --theme-color-blue-30: rgb(30,64,175);
-  --theme-color-blue-40: rgb(29,78,216);
-  --theme-color-blue-50: rgb(37,99,235);
-  --theme-color-blue-60: rgb(59,130,246);
-  --theme-color-blue-70: rgb(96,165,250);
-  --theme-color-blue-80: rgb(147,197,253);
-  --theme-color-blue-90: rgb(191,219,253);
-  --theme-color-blue-95: rgb(219,234,254);
-  --theme-color-blue-99: rgb(239,246,255);
+  --theme-color-blue10: rgb(23,37,84);
+  --theme-color-blue20: rgb(30,58,138);
+  --theme-color-blue30: rgb(30,64,175);
+  --theme-color-blue40: rgb(29,78,216);
+  --theme-color-blue50: rgb(37,99,235);
+  --theme-color-blue60: rgb(59,130,246);
+  --theme-color-blue70: rgb(96,165,250);
+  --theme-color-blue80: rgb(147,197,253);
+  --theme-color-blue90: rgb(191,219,253);
+  --theme-color-blue95: rgb(219,234,254);
+  --theme-color-blue99: rgb(239,246,255);
   --theme-color-indigo: rgb(79,70,229);
-  --theme-color-indigo-10: rgb(30,27,75);
-  --theme-color-indigo-20: rgb(49,46,129);
-  --theme-color-indigo-30: rgb(55,48,163);
-  --theme-color-indigo-40: rgb(67,56,202);
-  --theme-color-indigo-50: rgb(79,70,229);
-  --theme-color-indigo-60: rgb(99,102,241);
-  --theme-color-indigo-70: rgb(129,140,248);
-  --theme-color-indigo-80: rgb(165,180,252);
-  --theme-color-indigo-90: rgb(199,210,254);
-  --theme-color-indigo-95: rgb(224,231,255);
-  --theme-color-indigo-99: rgb(238,242,255);
+  --theme-color-indigo10: rgb(30,27,75);
+  --theme-color-indigo20: rgb(49,46,129);
+  --theme-color-indigo30: rgb(55,48,163);
+  --theme-color-indigo40: rgb(67,56,202);
+  --theme-color-indigo50: rgb(79,70,229);
+  --theme-color-indigo60: rgb(99,102,241);
+  --theme-color-indigo70: rgb(129,140,248);
+  --theme-color-indigo80: rgb(165,180,252);
+  --theme-color-indigo90: rgb(199,210,254);
+  --theme-color-indigo95: rgb(224,231,255);
+  --theme-color-indigo99: rgb(238,242,255);
   --theme-color-violet: rgb(124,58,237);
-  --theme-color-violet-10: rgb(46,16,101);
-  --theme-color-violet-20: rgb(76,29,149);
-  --theme-color-violet-30: rgb(91,33,182);
-  --theme-color-violet-40: rgb(109,40,217);
-  --theme-color-violet-50: rgb(124,58,237);
-  --theme-color-violet-60: rgb(139,92,246);
-  --theme-color-violet-70: rgb(167,139,250);
-  --theme-color-violet-80: rgb(196,181,253);
-  --theme-color-violet-90: rgb(221,214,254);
-  --theme-color-violet-95: rgb(237,233,254);
-  --theme-color-violet-99: rgb(245,243,255);
+  --theme-color-violet10: rgb(46,16,101);
+  --theme-color-violet20: rgb(76,29,149);
+  --theme-color-violet30: rgb(91,33,182);
+  --theme-color-violet40: rgb(109,40,217);
+  --theme-color-violet50: rgb(124,58,237);
+  --theme-color-violet60: rgb(139,92,246);
+  --theme-color-violet70: rgb(167,139,250);
+  --theme-color-violet80: rgb(196,181,253);
+  --theme-color-violet90: rgb(221,214,254);
+  --theme-color-violet95: rgb(237,233,254);
+  --theme-color-violet99: rgb(245,243,255);
   --theme-color-purple: rgb(147,51,234);
-  --theme-color-purple-10: rgb(59,7,100);
-  --theme-color-purple-20: rgb(88,28,135);
-  --theme-color-purple-30: rgb(107,33,168);
-  --theme-color-purple-40: rgb(126,34,206);
-  --theme-color-purple-50: rgb(147,51,234);
-  --theme-color-purple-60: rgb(168,85,247);
-  --theme-color-purple-70: rgb(192,132,252);
-  --theme-color-purple-80: rgb(216,180,254);
-  --theme-color-purple-90: rgb(233,213,255);
-  --theme-color-purple-95: rgb(243,232,255);
-  --theme-color-purple-99: rgb(250,245,255);
+  --theme-color-purple10: rgb(59,7,100);
+  --theme-color-purple20: rgb(88,28,135);
+  --theme-color-purple30: rgb(107,33,168);
+  --theme-color-purple40: rgb(126,34,206);
+  --theme-color-purple50: rgb(147,51,234);
+  --theme-color-purple60: rgb(168,85,247);
+  --theme-color-purple70: rgb(192,132,252);
+  --theme-color-purple80: rgb(216,180,254);
+  --theme-color-purple90: rgb(233,213,255);
+  --theme-color-purple95: rgb(243,232,255);
+  --theme-color-purple99: rgb(250,245,255);
   --theme-color-fuchsia: rgb(192,38,211);
-  --theme-color-fuchsia-10: rgb(74,4,76);
-  --theme-color-fuchsia-20: rgb(112,26,117);
-  --theme-color-fuchsia-30: rgb(134,25,143);
-  --theme-color-fuchsia-40: rgb(162,28,175);
-  --theme-color-fuchsia-50: rgb(192,38,211);
-  --theme-color-fuchsia-60: rgb(217,70,239);
-  --theme-color-fuchsia-70: rgb(232,121,249);
-  --theme-color-fuchsia-80: rgb(240,171,252);
-  --theme-color-fuchsia-90: rgb(245,208,255);
-  --theme-color-fuchsia-95: rgb(250,232,255);
-  --theme-color-fuchsia-99: rgb(253,244,255);
+  --theme-color-fuchsia10: rgb(74,4,76);
+  --theme-color-fuchsia20: rgb(112,26,117);
+  --theme-color-fuchsia30: rgb(134,25,143);
+  --theme-color-fuchsia40: rgb(162,28,175);
+  --theme-color-fuchsia50: rgb(192,38,211);
+  --theme-color-fuchsia60: rgb(217,70,239);
+  --theme-color-fuchsia70: rgb(232,121,249);
+  --theme-color-fuchsia80: rgb(240,171,252);
+  --theme-color-fuchsia90: rgb(245,208,255);
+  --theme-color-fuchsia95: rgb(250,232,255);
+  --theme-color-fuchsia99: rgb(253,244,255);
   --theme-color-pink: rgb(219,39,119);
-  --theme-color-pink-10: rgb(80,7,36);
-  --theme-color-pink-20: rgb(131,24,67);
-  --theme-color-pink-30: rgb(157,23,77);
-  --theme-color-pink-40: rgb(190,24,93);
-  --theme-color-pink-50: rgb(219,39,119);
-  --theme-color-pink-60: rgb(236,72,153);
-  --theme-color-pink-70: rgb(244,114,182);
-  --theme-color-pink-80: rgb(249,168,212);
-  --theme-color-pink-90: rgb(251,207,232);
-  --theme-color-pink-95: rgb(252,231,243);
-  --theme-color-pink-99: rgb(253,242,248);
+  --theme-color-pink10: rgb(80,7,36);
+  --theme-color-pink20: rgb(131,24,67);
+  --theme-color-pink30: rgb(157,23,77);
+  --theme-color-pink40: rgb(190,24,93);
+  --theme-color-pink50: rgb(219,39,119);
+  --theme-color-pink60: rgb(236,72,153);
+  --theme-color-pink70: rgb(244,114,182);
+  --theme-color-pink80: rgb(249,168,212);
+  --theme-color-pink90: rgb(251,207,232);
+  --theme-color-pink95: rgb(252,231,243);
+  --theme-color-pink99: rgb(253,242,248);
   --theme-color-rose: rgb(225,29,72);
-  --theme-color-rose-10: rgb(76,5,25);
-  --theme-color-rose-20: rgb(136,19,55);
-  --theme-color-rose-30: rgb(159,18,57);
-  --theme-color-rose-40: rgb(190,18,60);
-  --theme-color-rose-50: rgb(225,29,72);
-  --theme-color-rose-60: rgb(244,63,94);
-  --theme-color-rose-70: rgb(251,113,133);
-  --theme-color-rose-80: rgb(253,164,175);
-  --theme-color-rose-90: rgb(254,205,211);
-  --theme-color-rose-95: rgb(255,228,230);
-  --theme-color-rose-99: rgb(255,241,242);
+  --theme-color-rose10: rgb(76,5,25);
+  --theme-color-rose20: rgb(136,19,55);
+  --theme-color-rose30: rgb(159,18,57);
+  --theme-color-rose40: rgb(190,18,60);
+  --theme-color-rose50: rgb(225,29,72);
+  --theme-color-rose60: rgb(244,63,94);
+  --theme-color-rose70: rgb(251,113,133);
+  --theme-color-rose80: rgb(253,164,175);
+  --theme-color-rose90: rgb(254,205,211);
+  --theme-color-rose95: rgb(255,228,230);
+  --theme-color-rose99: rgb(255,241,242);
   --theme-color-slate: rgb(71,85,105);
-  --theme-color-slate-10: rgb(2,6,23);
-  --theme-color-slate-20: rgb(15,23,42);
-  --theme-color-slate-30: rgb(30,41,59);
-  --theme-color-slate-40: rgb(51,65,85);
-  --theme-color-slate-50: rgb(71,85,105);
-  --theme-color-slate-45: rgb(61,75,95);
-  --theme-color-slate-60: rgb(100,116,139);
-  --theme-color-slate-70: rgb(148,163,184);
-  --theme-color-slate-75: rgb(176,188,206);
-  --theme-color-slate-65: rgb(124,140,163);
-  --theme-color-slate-80: rgb(203,213,225);
-  --theme-color-slate-90: rgb(226,232,240);
-  --theme-color-slate-95: rgb(241,245,249);
-  --theme-color-slate-99: rgb(248,250,252);
+  --theme-color-slate10: rgb(2,6,23);
+  --theme-color-slate20: rgb(15,23,42);
+  --theme-color-slate30: rgb(30,41,59);
+  --theme-color-slate40: rgb(51,65,85);
+  --theme-color-slate50: rgb(71,85,105);
+  --theme-color-slate45: rgb(61,75,95);
+  --theme-color-slate60: rgb(100,116,139);
+  --theme-color-slate70: rgb(148,163,184);
+  --theme-color-slate75: rgb(176,188,206);
+  --theme-color-slate65: rgb(124,140,163);
+  --theme-color-slate80: rgb(203,213,225);
+  --theme-color-slate90: rgb(226,232,240);
+  --theme-color-slate95: rgb(241,245,249);
+  --theme-color-slate99: rgb(248,250,252);
   --theme-color-gray: rgb(75,85,99);
-  --theme-color-gray-10: rgb(3,7,18);
-  --theme-color-gray-20: rgb(17,24,39);
-  --theme-color-gray-30: rgb(31,41,55);
-  --theme-color-gray-40: rgb(55,65,82);
-  --theme-color-gray-50: rgb(75,85,99);
-  --theme-color-gray-60: rgb(107,114,128);
-  --theme-color-gray-70: rgb(156,163,175);
-  --theme-color-gray-80: rgb(209,213,219);
-  --theme-color-gray-90: rgb(229,231,235);
-  --theme-color-gray-95: rgb(243,244,246);
-  --theme-color-gray-99: rgb(249,250,251);
+  --theme-color-gray10: rgb(3,7,18);
+  --theme-color-gray20: rgb(17,24,39);
+  --theme-color-gray30: rgb(31,41,55);
+  --theme-color-gray40: rgb(55,65,82);
+  --theme-color-gray50: rgb(75,85,99);
+  --theme-color-gray60: rgb(107,114,128);
+  --theme-color-gray70: rgb(156,163,175);
+  --theme-color-gray80: rgb(209,213,219);
+  --theme-color-gray90: rgb(229,231,235);
+  --theme-color-gray95: rgb(243,244,246);
+  --theme-color-gray99: rgb(249,250,251);
   --theme-color-zinc: rgb(82,82,91);
-  --theme-color-zinc-10: rgb(9,9,11);
-  --theme-color-zinc-20: rgb(24,24,27);
-  --theme-color-zinc-30: rgb(39,39,42);
-  --theme-color-zinc-40: rgb(63,63,70);
-  --theme-color-zinc-50: rgb(82,82,91);
-  --theme-color-zinc-60: rgb(113,113,122);
-  --theme-color-zinc-70: rgb(161,161,170);
-  --theme-color-zinc-80: rgb(212,212,216);
-  --theme-color-zinc-90: rgb(228,228,231);
-  --theme-color-zinc-95: rgb(244,244,245);
-  --theme-color-zinc-99: rgb(250,250,250);
+  --theme-color-zinc10: rgb(9,9,11);
+  --theme-color-zinc20: rgb(24,24,27);
+  --theme-color-zinc30: rgb(39,39,42);
+  --theme-color-zinc40: rgb(63,63,70);
+  --theme-color-zinc50: rgb(82,82,91);
+  --theme-color-zinc60: rgb(113,113,122);
+  --theme-color-zinc70: rgb(161,161,170);
+  --theme-color-zinc80: rgb(212,212,216);
+  --theme-color-zinc90: rgb(228,228,231);
+  --theme-color-zinc95: rgb(244,244,245);
+  --theme-color-zinc99: rgb(250,250,250);
   --theme-color-stone: rgb(87,83,78);
-  --theme-color-stone-10: rgb(12,10,9);
-  --theme-color-stone-20: rgb(28,25,23);
-  --theme-color-stone-30: rgb(41,37,36);
-  --theme-color-stone-40: rgb(68,64,60);
-  --theme-color-stone-50: rgb(87,83,78);
-  --theme-color-stone-60: rgb(120,113,108);
-  --theme-color-stone-70: rgb(168,162,158);
-  --theme-color-stone-80: rgb(214,211,209);
-  --theme-color-stone-90: rgb(231,229,228);
-  --theme-color-stone-95: rgb(245,245,244);
-  --theme-color-stone-99: rgb(250,250,249);
+  --theme-color-stone10: rgb(12,10,9);
+  --theme-color-stone20: rgb(28,25,23);
+  --theme-color-stone30: rgb(41,37,36);
+  --theme-color-stone40: rgb(68,64,60);
+  --theme-color-stone50: rgb(87,83,78);
+  --theme-color-stone60: rgb(120,113,108);
+  --theme-color-stone70: rgb(168,162,158);
+  --theme-color-stone80: rgb(214,211,209);
+  --theme-color-stone90: rgb(231,229,228);
+  --theme-color-stone95: rgb(245,245,244);
+  --theme-color-stone99: rgb(250,250,249);
   --theme-color-neutral: rgb(112,112,112);
-  --theme-color-neutral-0: rgb(0,0,0);
-  --theme-color-neutral-10: rgb(37,37,37);
-  --theme-color-neutral-20: rgb(52,52,52);
-  --theme-color-neutral-30: rgb(69,69,69);
-  --theme-color-neutral-40: rgb(95,95,95);
-  --theme-color-neutral-50: rgb(112,112,112);
-  --theme-color-neutral-60: rgb(142,142,142);
-  --theme-color-neutral-70: rgb(181,181,181);
-  --theme-color-neutral-80: rgb(222,222,222);
-  --theme-color-neutral-90: rgb(235,235,235);
-  --theme-color-neutral-95: rgb(247,247,247);
-  --theme-color-neutral-99: rgb(250,250,250);
-  --theme-color-neutral-100: rgb(255,255,255);
+  --theme-color-neutral0: rgb(0,0,0);
+  --theme-color-neutral10: rgb(37,37,37);
+  --theme-color-neutral20: rgb(52,52,52);
+  --theme-color-neutral30: rgb(69,69,69);
+  --theme-color-neutral40: rgb(95,95,95);
+  --theme-color-neutral50: rgb(112,112,112);
+  --theme-color-neutral60: rgb(142,142,142);
+  --theme-color-neutral70: rgb(181,181,181);
+  --theme-color-neutral80: rgb(222,222,222);
+  --theme-color-neutral90: rgb(235,235,235);
+  --theme-color-neutral95: rgb(247,247,247);
+  --theme-color-neutral99: rgb(250,250,250);
+  --theme-color-neutral100: rgb(255,255,255);
   --theme-color-black: rgb(0,0,0);
   --theme-color-white: rgb(255,255,255);
   --theme-ease-none: cubic-bezier(0,0,0,0);
@@ -292,39 +292,39 @@ exports[`a checkpoint saved during a simulated route > displays the layout, port
   --theme-ease-spring: linear(0,0.009,0.035 2.1%,0.141,0.281 6.7%,0.723 12.9%,0.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,0.991,0.977 51%,0.974 53.8%,0.975 57.1%,0.997 69.8%,1.003 76.9%,1.004 83.8%,1);
   --theme-ease-elastic: linear(0,0.218 2.1%,0.862 6.5%,1.114,1.296 10.7%,1.346,1.37 12.9%,1.373,1.364 14.5%,1.315 16.2%,1.032 21.8%,0.941 24%,0.891 25.9%,0.877,0.869 27.8%,0.87,0.882 30.7%,0.907 32.4%,0.981 36.4%,1.012 38.3%,1.036,1.046 42.7% 44.1%,1.042 45.7%,0.996 53.3%,0.988,0.984 57.5%,0.985 60.7%,1.001 68.1%,1.006 72.2%,0.998 86.7%,1);
   --theme-ease-bounce: linear(0,0.004,0.016,0.035,0.063,0.098,0.141 13.6%,0.25,0.391,0.563,0.765,1,0.891 40.9%,0.848,0.813,0.785,0.766,0.754,0.75,0.754,0.766,0.785,0.813,0.848,0.891 68.2%,1 72.7%,0.973,0.953,0.941,0.938,0.941,0.953,0.973,1,0.988,0.984,0.988,1);
-  --theme-ease-in-sine: cubic-bezier(0.12,0,0.39,0);
-  --theme-ease-out-sine: cubic-bezier(0.61,1,0.88,1);
-  --theme-ease-in-out-sine: cubic-bezier(0.37,0,0.63,1);
-  --theme-ease-in-quad: cubic-bezier(0.11,0,0.5,0);
-  --theme-ease-out-quad: cubic-bezier(0.5,1,0.89,1);
-  --theme-ease-in-out-quad: cubic-bezier(0.45,0,0.55,1);
-  --theme-ease-in-cubic: cubic-bezier(0.32,0,0.67,0);
-  --theme-ease-out-cubic: cubic-bezier(0.33,1,0.68,1);
-  --theme-ease-in-out-cubic: cubic-bezier(0.65,0,0.35,1);
-  --theme-ease-in-quart: cubic-bezier(0.5,0,0.75,0);
-  --theme-ease-out-quart: cubic-bezier(0.25,1,0.5,1);
-  --theme-ease-in-out-quart: cubic-bezier(0.76,0,0.24,1);
-  --theme-ease-in-quint: cubic-bezier(0.64,0,0.78,0);
-  --theme-ease-out-quint: cubic-bezier(0.22,1,0.36,1);
-  --theme-ease-in-out-quint: cubic-bezier(0.83,0,0.17,1);
-  --theme-ease-in-expo: cubic-bezier(0.7,0,0.84,0);
-  --theme-ease-out-expo: cubic-bezier(0.16,1,0.3,1);
-  --theme-ease-in-out-expo: cubic-bezier(0.87,0,0.13,1);
-  --theme-ease-in-circ: cubic-bezier(0.55,0,1,0.45);
-  --theme-ease-out-circ: cubic-bezier(0,0.55,0.45,1);
-  --theme-ease-in-out-circ: cubic-bezier(0.85,0,0.15,1);
-  --theme-ease-in-back: cubic-bezier(0.36,0,0.66,-0.56);
-  --theme-ease-out-back: cubic-bezier(0.34,1.56,0.64,1);
-  --theme-ease-in-out-back: cubic-bezier(0.68,-0.6,0.32,1.6);
+  --theme-ease-insine: cubic-bezier(0.12,0,0.39,0);
+  --theme-ease-outsine: cubic-bezier(0.61,1,0.88,1);
+  --theme-ease-inoutsine: cubic-bezier(0.37,0,0.63,1);
+  --theme-ease-inquad: cubic-bezier(0.11,0,0.5,0);
+  --theme-ease-outquad: cubic-bezier(0.5,1,0.89,1);
+  --theme-ease-inoutquad: cubic-bezier(0.45,0,0.55,1);
+  --theme-ease-incubic: cubic-bezier(0.32,0,0.67,0);
+  --theme-ease-outcubic: cubic-bezier(0.33,1,0.68,1);
+  --theme-ease-inoutcubic: cubic-bezier(0.65,0,0.35,1);
+  --theme-ease-inquart: cubic-bezier(0.5,0,0.75,0);
+  --theme-ease-outquart: cubic-bezier(0.25,1,0.5,1);
+  --theme-ease-inoutquart: cubic-bezier(0.76,0,0.24,1);
+  --theme-ease-inquint: cubic-bezier(0.64,0,0.78,0);
+  --theme-ease-outquint: cubic-bezier(0.22,1,0.36,1);
+  --theme-ease-inoutquint: cubic-bezier(0.83,0,0.17,1);
+  --theme-ease-inexpo: cubic-bezier(0.7,0,0.84,0);
+  --theme-ease-outexpo: cubic-bezier(0.16,1,0.3,1);
+  --theme-ease-inoutexpo: cubic-bezier(0.87,0,0.13,1);
+  --theme-ease-incirc: cubic-bezier(0.55,0,1,0.45);
+  --theme-ease-outcirc: cubic-bezier(0,0.55,0.45,1);
+  --theme-ease-inoutcirc: cubic-bezier(0.85,0,0.15,1);
+  --theme-ease-inback: cubic-bezier(0.36,0,0.66,-0.56);
+  --theme-ease-outback: cubic-bezier(0.34,1.56,0.64,1);
+  --theme-ease-inoutback: cubic-bezier(0.68,-0.6,0.32,1.6);
   --theme-animation-show: 0s cubic-bezier(0,0,1,1) 0s 1 normal both running show;
   --theme-animation-hide: 0s cubic-bezier(0,0,1,1) 0s 1 normal both running hide;
   --theme-animation-spin: 0s cubic-bezier(0,0,1,1) 0s infinite normal none running spin;
-  --theme-animation-tooltip-slide: 0s ease-out 0s 1 normal forwards running tooltip_slide;
-  --theme-animation-tooltip-caret-slide: 0s ease-out 0s 1 normal forwards running tooltip_caret_slide;
-  --theme-animation-progress-indeterminate: 0s cubic-bezier(0,0,1,1) 0s infinite normal none running progress_indeterminate;
+  --theme-animation-tooltipin: 0s ease-out 0s 1 normal forwards running tooltipin;
+  --theme-animation-caretin: 0s ease-out 0s 1 normal forwards running caretin;
+  --theme-animation-progresssweep: 0s cubic-bezier(0,0,1,1) 0s infinite normal none running progresssweep;
   --theme-animation-ping: 0s ease 0s 1 normal both running ping;
   --theme-animation-bounce: 0s ease 0s infinite normal none running bounce;
-  --theme-animation-chat-dot-pulse: 0s ease-in-out 0s infinite normal none running chat_dot_pulse;
+  --theme-animation-dotpulse: 0s ease-in-out 0s infinite normal none running dotpulse;
   --theme-animation-wave: 750ms ease-in-out 0s 1 normal both running wave;
   --theme-animation-wavy: 750ms ease-in-out 0s infinite normal none running wavy;
   --theme-animation-shaky: 300ms ease-in-out 0s infinite normal none running shaky;
@@ -358,15 +358,15 @@ exports[`a checkpoint saved during a simulated route > displays the layout, port
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
-@keyframes tooltip_slide {
+@keyframes tooltipin {
   0% { transform: translate(-50%, 0.75rem); opacity: 0; }
   100% { transform: translate(-50%, -0.25rem); opacity: 1; }
 }
-@keyframes tooltip_caret_slide {
+@keyframes caretin {
   0% { transform: translate(-50%, -0.25rem); opacity: 0; }
   100% { transform: translate(-50%, 0); opacity: 1; }
 }
-@keyframes progress_indeterminate {
+@keyframes progresssweep {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
@@ -379,7 +379,7 @@ exports[`a checkpoint saved during a simulated route > displays the layout, port
   50% { transform: none; animation-timing-function: cubic-bezier(0,0,0.2,1); }
   100% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
 }
-@keyframes chat_dot_pulse {
+@keyframes dotpulse {
   0% { opacity: 0.4; transform: none; }
   50% { opacity: 1; transform: translateY(-3px); }
   100% { opacity: 0.4; transform: none; }
@@ -514,7 +514,7 @@ exports[`a checkpoint saved during a simulated route > displays the layout, port
   font-size: 1rem;
   line-height: 1.5;
   font-weight: 400;
-  color: var(--theme-color-slate-80);
+  color: var(--theme-color-slate80);
 }
 spark-web-player #game .layouts {
   isolation: isolate;
@@ -538,7 +538,7 @@ spark-web-player #game .layouts {
       transform: translate(-50%, -0.25rem);
       padding: 0.25rem 0.5rem;
       border-radius: 0.25rem;
-      background-color: var(--theme-color-slate-95);
+      background-color: var(--theme-color-slate95);
       color: var(--theme-color-black);
       font-size: 0.875rem;
       font-weight: 400;
@@ -564,7 +564,7 @@ spark-web-player #game .layouts {
       background-color: transparent;
       border-top-width: 0.3rem;
       border-top-style: solid;
-      border-top-color: var(--theme-color-slate-95);
+      border-top-color: var(--theme-color-slate95);
       border-right-width: 0.3rem;
       border-right-style: solid;
       border-right-color: transparent;
@@ -577,13 +577,13 @@ spark-web-player #game .layouts {
     }
     &:hover::before, &:focus::before {
       opacity: 1;
-      animation-name: tooltip_slide;
+      animation-name: tooltipin;
       animation-duration: 0.2s;
       animation-fill-mode: forwards;
     }
     &:hover::after, &:focus::after {
       opacity: 1;
-      animation-name: tooltip_caret_slide;
+      animation-name: caretin;
       animation-duration: 0.2s;
       animation-fill-mode: forwards;
     }
@@ -599,7 +599,7 @@ spark-web-player #game .layouts {
       border-width: 0.1667em;
       border-style: solid;
       border-color: transparent;
-      border-top-color: var(--spinner-color, var(--theme-color-slate-65));
+      border-top-color: var(--spinner-color, var(--theme-color-slate65));
       animation-name: spin;
       animation-duration: 0.75s;
       animation-timing-function: var(--theme-ease-linear);
@@ -650,14 +650,14 @@ spark-web-player #game .stroke {
     display: inline;
   }
 }
-spark-web-player #game .text_line {
+spark-web-player #game .textline {
   display: block;
   text-wrap: wrap;
 }
-spark-web-player #game .text_word {
+spark-web-player #game .textword {
   display: inline-block;
 }
-spark-web-player #game .text_space {
+spark-web-player #game .textspace {
   display: inline;
 }
 spark-web-player #game .image {
@@ -683,15 +683,27 @@ spark-web-player #game .image {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    background-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
     min-width: 0px;
+    background-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -728,14 +740,26 @@ spark-web-player #game .mask {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    mask-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
+    mask-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -749,12 +773,12 @@ spark-web-player #game .loading {
   align-items: center;
   justify-content: center;
 }
-spark-web-player #game .loading_backdrop {
+spark-web-player #game .loadingbackdrop {
   position: absolute;
   inset: 0px;
   background-color: var(--theme-color-black);
 }
-spark-web-player #game .loading_content {
+spark-web-player #game .loadingcontent {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -763,17 +787,17 @@ spark-web-player #game .loading_content {
   width: min(60%, 320px);
   color: var(--theme-color-white);
 }
-spark-web-player #game .loading_bar {
+spark-web-player #game .loadingbar {
   position: relative;
   width: 100%;
   height: 4px;
   overflow: hidden;
   background-color: rgb(255 255 255 / 20%);
 }
-spark-web-player #game .loading_fill {
+spark-web-player #game .loadingfill {
   width: 100%;
   height: 100%;
-  background-color: var(--theme-color-cyan-60);
+  background-color: var(--theme-color-cyan60);
   transform: scaleX(0);
   transform-origin: left;
   transition: transform 0.15s linear;
@@ -785,7 +809,7 @@ spark-web-player #game .cutscene {
   background-color: var(--theme-color-black);
   pointer-events: auto;
 }
-spark-web-player #game .cutscene_video {
+spark-web-player #game .cutscenevideo {
   position: absolute;
   inset: 0px;
   width: 100%;
@@ -803,31 +827,31 @@ spark-web-player #game .stage {
   display: flex;
   flex-direction: column;
 }
-spark-web-player #game .screen_textbox {
+spark-web-player #game .screentextbox {
   z-index: -1;
 }
-spark-web-player #game .layout_dialogue {
+spark-web-player #game .layoutdialogue {
   position: static;
 }
-spark-web-player #game .layout_action {
+spark-web-player #game .layoutaction {
   position: static;
 }
-spark-web-player #game .layout_title {
+spark-web-player #game .layouttitle {
   position: static;
 }
-spark-web-player #game .layout_heading {
+spark-web-player #game .layoutheading {
   position: static;
 }
-spark-web-player #game .layout_transitional {
+spark-web-player #game .layouttransitional {
   position: static;
 }
-spark-web-player #game .layout_choices {
+spark-web-player #game .layoutchoices {
   z-index: -1;
 }
-spark-web-player #game .layout_textbox {
+spark-web-player #game .layouttextbox {
   z-index: -1;
 }
-spark-web-player #game .layout_textstream {
+spark-web-player #game .layouttextstream {
   z-index: -1;
 }
 spark-web-player #game .backdrop {
@@ -921,30 +945,30 @@ spark-web-player #game .button {
   border-radius: 0.25rem;
   border-width: 0.0625rem;
   border-style: solid;
-  border-color: var(--theme-color-sky-40);
-  background-color: var(--theme-color-sky-40);
+  border-color: var(--theme-color-sky40);
+  background-color: var(--theme-color-sky40);
   color: var(--theme-color-white);
   font-weight: 400;
   cursor: pointer;
   transition: all 0.2s ease-in-out;
   &:hover, &:active, &:focus {
-    background-color: var(--theme-color-sky-30);
-    border-color: var(--theme-color-sky-30);
+    background-color: var(--theme-color-sky30);
+    border-color: var(--theme-color-sky30);
   }
   &.secondary {
-    background-color: var(--theme-color-slate-50);
-    border-color: var(--theme-color-slate-50);
+    background-color: var(--theme-color-slate50);
+    border-color: var(--theme-color-slate50);
     &:focus {
       box-shadow: 0 0 0 0.125rem rgb(148 163 184 / 25%);
     }
     &:hover, &:active, &:focus {
-      background-color: var(--theme-color-slate-60);
-      border-color: var(--theme-color-slate-60);
+      background-color: var(--theme-color-slate60);
+      border-color: var(--theme-color-slate60);
     }
   }
   &.contrast {
-    background-color: var(--theme-color-slate-95);
-    border-color: var(--theme-color-slate-95);
+    background-color: var(--theme-color-slate95);
+    border-color: var(--theme-color-slate95);
     &:focus {
       box-shadow: 0 0 0 0.125rem rgb(226 232 240 / 25%);
     }
@@ -956,25 +980,25 @@ spark-web-player #game .button {
   }
   &.outline {
     background-color: transparent;
-    color: var(--theme-color-sky-60);
-    border-color: var(--theme-color-sky-60);
+    color: var(--theme-color-sky60);
+    border-color: var(--theme-color-sky60);
     &:hover, &:active, &:focus {
       background-color: transparent;
-      color: var(--theme-color-sky-70);
-      border-color: var(--theme-color-sky-70);
+      color: var(--theme-color-sky70);
+      border-color: var(--theme-color-sky70);
     }
   }
   &.outline.secondary {
-    color: var(--theme-color-slate-70);
-    border-color: var(--theme-color-slate-70);
+    color: var(--theme-color-slate70);
+    border-color: var(--theme-color-slate70);
     &:hover, &:active, &:focus {
-      color: var(--theme-color-slate-80);
-      border-color: var(--theme-color-slate-80);
+      color: var(--theme-color-slate80);
+      border-color: var(--theme-color-slate80);
     }
   }
   &.outline.contrast {
-    color: var(--theme-color-slate-90);
-    border-color: var(--theme-color-slate-90);
+    color: var(--theme-color-slate90);
+    border-color: var(--theme-color-slate90);
     &:hover, &:active, &:focus {
       color: var(--theme-color-white);
       border-color: var(--theme-color-white);
@@ -1015,20 +1039,20 @@ spark-web-player #game .checkbox {
     border-radius: 0.25rem;
     border-width: 0.125rem;
     border-style: solid;
-    border-color: var(--theme-color-slate-40);
-    background-color: var(--theme-color-slate-30);
+    border-color: var(--theme-color-slate40);
+    background-color: var(--theme-color-slate30);
     cursor: pointer;
     transition: background-color 0.2s ease-in-out, border-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
     &:checked {
-      background-color: var(--theme-color-sky-40);
-      border-color: var(--theme-color-sky-40);
+      background-color: var(--theme-color-sky40);
+      border-color: var(--theme-color-sky40);
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
       background-position: center;
       background-size: 0.75rem auto;
       background-repeat: no-repeat;
     }
     &:focus {
-      border-color: var(--theme-color-sky-40);
+      border-color: var(--theme-color-sky40);
       box-shadow: 0 0 0 0.125rem rgb(14 165 233 / 37.5%);
     }
     &:disabled {
@@ -1093,17 +1117,17 @@ spark-web-player #game .input {
     border-radius: 0.25rem;
     border-width: 0.0625rem;
     border-style: solid;
-    border-color: var(--theme-color-slate-40);
-    background-color: var(--theme-color-slate-30);
-    color: var(--theme-color-slate-90);
+    border-color: var(--theme-color-slate40);
+    background-color: var(--theme-color-slate30);
+    color: var(--theme-color-slate90);
     transition: all 0.2s ease-in-out;
-    accent-color: var(--theme-color-sky-60);
+    accent-color: var(--theme-color-sky60);
     &::placeholder {
-      color: var(--theme-color-slate-70);
+      color: var(--theme-color-slate70);
     }
     &:focus {
-      border-color: var(--theme-color-sky-40);
-      box-shadow: 0 0 0 0.0625rem var(--theme-color-sky-40);
+      border-color: var(--theme-color-sky40);
+      box-shadow: 0 0 0 0.0625rem var(--theme-color-sky40);
     }
     &:disabled {
       opacity: 0.5;
@@ -1112,7 +1136,7 @@ spark-web-player #game .input {
       cursor: default;
     }
     &:read-only:focus {
-      border-color: var(--theme-color-slate-40);
+      border-color: var(--theme-color-slate40);
       box-shadow: none;
     }
   }
@@ -1136,17 +1160,17 @@ spark-web-player #game .radio {
     border-radius: 50%;
     border-width: 0.125rem;
     border-style: solid;
-    border-color: var(--theme-color-slate-40);
-    background-color: var(--theme-color-slate-30);
+    border-color: var(--theme-color-slate40);
+    background-color: var(--theme-color-slate30);
     cursor: pointer;
     transition: all 0.2s ease-in-out;
     &:checked {
       border-width: 0.35rem;
-      border-color: var(--theme-color-sky-40);
+      border-color: var(--theme-color-sky40);
       background-color: var(--theme-color-white);
     }
     &:focus {
-      border-color: var(--theme-color-sky-40);
+      border-color: var(--theme-color-sky40);
       box-shadow: 0 0 0 0.125rem rgb(14 165 233 / 37.5%);
     }
     &:disabled {
@@ -1174,10 +1198,10 @@ spark-web-player #game .switch {
     width: 2.25rem;
     height: 1.25rem;
     border-radius: 1.25rem;
-    background-color: var(--theme-color-slate-45);
+    background-color: var(--theme-color-slate45);
     border-width: 0.1875rem;
     border-style: solid;
-    border-color: var(--theme-color-slate-45);
+    border-color: var(--theme-color-slate45);
     cursor: pointer;
     position: relative;
     transition: background-color 0.2s ease-in-out, border-color 0.2s ease-in-out;
@@ -1193,8 +1217,8 @@ spark-web-player #game .switch {
       transition: transform 0.1s ease-in-out;
     }
     &:checked {
-      background-color: var(--theme-color-sky-40);
-      border-color: var(--theme-color-sky-40);
+      background-color: var(--theme-color-sky40);
+      border-color: var(--theme-color-sky40);
       &::before {
         transform: translateX(1rem);
       }
@@ -1221,17 +1245,17 @@ spark-web-player #game .textarea {
   border-radius: 0.25rem;
   border-width: 0.0625rem;
   border-style: solid;
-  border-color: var(--theme-color-slate-40);
-  background-color: var(--theme-color-slate-30);
-  color: var(--theme-color-slate-90);
+  border-color: var(--theme-color-slate40);
+  background-color: var(--theme-color-slate30);
+  color: var(--theme-color-slate90);
   transition: all 0.2s ease-in-out;
   resize: vertical;
   &::placeholder {
-    color: var(--theme-color-slate-70);
+    color: var(--theme-color-slate70);
   }
   &:focus {
-    border-color: var(--theme-color-sky-40);
-    box-shadow: 0 0 0 0.0625rem var(--theme-color-sky-40);
+    border-color: var(--theme-color-sky40);
+    box-shadow: 0 0 0 0.0625rem var(--theme-color-sky40);
   }
   &:disabled {
     opacity: 0.5;
@@ -1240,7 +1264,7 @@ spark-web-player #game .textarea {
     cursor: default;
   }
   &:read-only:focus {
-    border-color: var(--theme-color-slate-40);
+    border-color: var(--theme-color-slate40);
     box-shadow: none;
   }
 }
@@ -1265,29 +1289,29 @@ spark-web-player #game .slider {
       width: 100%;
       height: 0.375rem;
       border-radius: 0.25rem;
-      background-color: var(--theme-color-slate-30);
+      background-color: var(--theme-color-slate30);
       transition: background-color 0.2s ease-in-out;
-      background-image: linear-gradient(to right, var(--theme-color-sky-40) var(--_fill-percentage, 0%), transparent var(--_fill-percentage, 0%));
+      background-image: linear-gradient(to right, var(--theme-color-sky40) var(--_fill-percentage, 0%), transparent var(--_fill-percentage, 0%));
     }
     &::-webkit-slider-thumb {
       appearance: none;
       width: 1.25rem;
       height: 1.25rem;
       border-radius: 50%;
-      background-color: var(--theme-color-slate-50);
+      background-color: var(--theme-color-slate50);
       border-width: 2px;
       border-style: solid;
-      border-color: var(--theme-color-slate-20);
+      border-color: var(--theme-color-slate20);
       cursor: pointer;
       margin-top: -0.4375rem;
       transition: background-color 0.2s ease-in-out, transform 0.2s ease-in-out;
     }
     &:active, &:focus {
       &::-webkit-slider-runnable-track {
-        background-color: var(--theme-color-slate-40);
+        background-color: var(--theme-color-slate40);
       }
       &::-webkit-slider-thumb {
-        background-color: var(--theme-color-sky-40);
+        background-color: var(--theme-color-sky40);
       }
     }
     &:active {
@@ -1309,23 +1333,23 @@ spark-web-player #game .link {
   pointer-events: auto;
   align-self: flex-start;
   display: inline-block;
-  color: var(--theme-color-sky-60);
+  color: var(--theme-color-sky60);
   text-decoration-line: underline;
   cursor: pointer;
   transition: all 0.2s ease-in-out;
   &:hover, &:active, &:focus {
-    color: var(--theme-color-sky-70);
+    color: var(--theme-color-sky70);
     text-decoration-color: currentColor;
   }
   &.secondary {
-    color: var(--theme-color-slate-70);
+    color: var(--theme-color-slate70);
     &:hover, &:active, &:focus {
-      color: var(--theme-color-slate-75);
+      color: var(--theme-color-slate75);
       text-decoration-color: currentColor;
     }
   }
   &.contrast {
-    color: var(--theme-color-slate-90);
+    color: var(--theme-color-slate90);
     &:hover, &:active, &:focus {
       color: var(--theme-color-white);
       text-decoration-color: currentColor;
@@ -1347,9 +1371,9 @@ spark-web-player #game .dropdown {
   border-radius: 0.25rem;
   border-width: 0.0625rem;
   border-style: solid;
-  border-color: var(--theme-color-slate-40);
-  background-color: var(--theme-color-slate-30);
-  color: var(--theme-color-slate-90);
+  border-color: var(--theme-color-slate40);
+  background-color: var(--theme-color-slate30);
+  color: var(--theme-color-slate90);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-position: center right 0.75rem;
   background-size: 1rem auto;
@@ -1357,11 +1381,11 @@ spark-web-player #game .dropdown {
   cursor: default;
   transition: all 0.2s ease-in-out;
   &:invalid {
-    color: var(--theme-color-slate-70);
+    color: var(--theme-color-slate70);
   }
   &:focus {
-    border-color: var(--theme-color-sky-40);
-    box-shadow: 0 0 0 0.0625rem var(--theme-color-sky-40);
+    border-color: var(--theme-color-sky40);
+    box-shadow: 0 0 0 0.0625rem var(--theme-color-sky40);
   }
   &:disabled {
     opacity: 0.5;
@@ -1380,7 +1404,7 @@ spark-web-player #game .h1 {
   font-size: 2rem;
   font-weight: 700;
   line-height: 1.125;
-  color: var(--theme-color-slate-95);
+  color: var(--theme-color-slate95);
   margin-top: 1.5em;
   &:first-child {
     margin-top: 0px;
@@ -1391,7 +1415,7 @@ spark-web-player #game .h2 {
   font-size: 1.75rem;
   font-weight: 700;
   line-height: 1.15;
-  color: var(--theme-color-slate-90);
+  color: var(--theme-color-slate90);
   margin-top: 1.5em;
   &:first-child {
     margin-top: 0px;
@@ -1416,14 +1440,14 @@ spark-web-player #game .h4 {
   &:first-child {
     margin-top: 0px;
   }
-  color: var(--theme-color-slate-75);
+  color: var(--theme-color-slate75);
   margin-bottom: 1rem;
 }
 spark-web-player #game .h5 {
   font-size: 1.125rem;
   font-weight: 700;
   line-height: 1.225;
-  color: var(--theme-color-slate-70);
+  color: var(--theme-color-slate70);
   margin-top: 1.5em;
   &:first-child {
     margin-top: 0px;
@@ -1434,7 +1458,7 @@ spark-web-player #game .h6 {
   font-size: 1rem;
   font-weight: 700;
   line-height: 1.25;
-  color: var(--theme-color-slate-65);
+  color: var(--theme-color-slate65);
   margin-top: 1.5em;
   &:first-child {
     margin-top: 0px;
@@ -1442,37 +1466,37 @@ spark-web-player #game .h6 {
   margin-bottom: 1rem;
 }
 spark-web-player #game .muted {
-  color: var(--theme-color-slate-60);
+  color: var(--theme-color-slate60);
   :where([data-color-scheme="dark"]) & {
-    color: var(--theme-color-slate-70);
+    color: var(--theme-color-slate70);
   }
 }
 spark-web-player #game .paper {
-  background-color: var(--theme-color-neutral-99);
-  color: var(--theme-color-slate-20);
+  background-color: var(--theme-color-neutral99);
+  color: var(--theme-color-slate20);
   color-scheme: light;
   :where([data-color-scheme="dark"]) & {
-    background-color: var(--theme-color-neutral-10);
-    color: var(--theme-color-slate-90);
+    background-color: var(--theme-color-neutral10);
+    color: var(--theme-color-slate90);
     color-scheme: dark;
   }
 }
 spark-web-player #game .ink {
-  color: var(--theme-color-slate-20);
+  color: var(--theme-color-slate20);
   :where([data-color-scheme="dark"]) & {
-    color: var(--theme-color-slate-90);
+    color: var(--theme-color-slate90);
   }
 }
 spark-web-player #game .accent {
-  color: var(--theme-color-orange-30);
+  color: var(--theme-color-orange30);
   :where([data-color-scheme="dark"]) & {
-    color: var(--theme-color-orange-80);
+    color: var(--theme-color-orange80);
   }
 }
 spark-web-player #game .alert {
-  color: var(--theme-color-red-40);
+  color: var(--theme-color-red40);
   :where([data-color-scheme="dark"]) & {
-    color: var(--theme-color-red-80);
+    color: var(--theme-color-red80);
   }
 }
 spark-web-player #game .paragraph {
@@ -1490,7 +1514,7 @@ spark-web-player #game .container {
 }
 spark-web-player #game .prose {
   display: block;
-  color: var(--theme-color-slate-90);
+  color: var(--theme-color-slate90);
 }
 spark-web-player #game .strong {
   display: inline;
@@ -1515,8 +1539,8 @@ spark-web-player #game .strikethrough {
 spark-web-player #game .code {
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
   font-size: 0.875rem;
-  background-color: var(--theme-color-slate-30);
-  color: var(--theme-color-slate-80);
+  background-color: var(--theme-color-slate30);
+  color: var(--theme-color-slate80);
   border-radius: 0.25rem;
   padding: 0.125rem 0.375rem;
 }
@@ -1527,8 +1551,8 @@ spark-web-player #game .kbd {
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
   font-size: 0.875rem;
   font-weight: 700;
-  background-color: var(--theme-color-slate-80);
-  color: var(--theme-color-slate-20);
+  background-color: var(--theme-color-slate80);
+  color: var(--theme-color-slate20);
   border-radius: 0.25rem;
   padding: 0.375rem;
   line-height: normal;
@@ -1537,7 +1561,7 @@ spark-web-player #game .highlight {
   display: inline-block;
   justify-self: start;
   align-self: flex-start;
-  background-color: var(--theme-color-sky-20);
+  background-color: var(--theme-color-sky20);
   color: var(--theme-color-white);
   padding: 0.125rem 0.25rem;
   line-height: normal;
@@ -1566,12 +1590,12 @@ spark-web-player #game .divider {
   border-width: 0px;
   border-top-width: 0.0625rem;
   border-top-style: solid;
-  border-top-color: var(--theme-color-slate-40);
+  border-top-color: var(--theme-color-slate40);
 }
 spark-web-player #game .citation {
   margin-top: 0.5rem;
   font-style: italic;
-  color: var(--theme-color-slate-60);
+  color: var(--theme-color-slate60);
 }
 spark-web-player #game .quote {
   display: block;
@@ -1580,7 +1604,7 @@ spark-web-player #game .quote {
   padding: 1rem;
   border-left-width: 0.25rem;
   border-left-style: solid;
-  border-left-color: var(--theme-color-slate-30);
+  border-left-color: var(--theme-color-slate30);
   >:last-child {
     margin-bottom: 0px;
   }
@@ -1595,7 +1619,7 @@ spark-web-player #game .bulleted {
   list-style-type: disc;
   padding-left: 40px;
 }
-spark-web-player #game .ordered_list {
+spark-web-player #game .orderedlist {
   display: block;
   list-style: decimal;
   padding-left: 40px;
@@ -1608,7 +1632,7 @@ spark-web-player #game .item {
     margin-bottom: 0px;
   }
 }
-spark-web-player #game .table_header {
+spark-web-player #game .tablehead {
   display: table-header-group;
   & .head {
     font-weight: 600;
@@ -1619,13 +1643,13 @@ spark-web-player #game .table_header {
     border-bottom-width: 0.1875rem;
   }
 }
-spark-web-player #game .table_body {
+spark-web-player #game .tablebody {
   display: table-row-group;
 }
-spark-web-player #game .table_footer {
+spark-web-player #game .tablefoot {
   display: table-footer-group;
 }
-spark-web-player #game .table_row {
+spark-web-player #game .tablerow {
   display: table-row;
 }
 spark-web-player #game .table {
@@ -1641,17 +1665,17 @@ spark-web-player #game .head {
   padding: 0.5rem 1rem;
   border-bottom-width: 0.0625rem;
   border-bottom-style: solid;
-  border-bottom-color: var(--theme-color-slate-30);
+  border-bottom-color: var(--theme-color-slate30);
 }
 spark-web-player #game .cell {
   display: table-cell;
   padding: 0.5rem 1rem;
   border-bottom-width: 0.0625rem;
   border-bottom-style: solid;
-  border-bottom-color: var(--theme-color-slate-30);
+  border-bottom-color: var(--theme-color-slate30);
 }
 spark-web-player #game .striped {
-  >.table_body {
+  >.tablebody {
     >:nth-child(odd) {
       background-color: rgb(111 120 135 / 3.75%);
     }
@@ -1669,14 +1693,14 @@ spark-web-player #game .picture {
 }
 spark-web-player #game .caption {
   padding: 0.5rem 0px;
-  color: var(--theme-color-slate-60);
+  color: var(--theme-color-slate60);
   width: 100%;
   display: block;
   >* {
     display: inline;
   }
 }
-spark-web-player #game .foldout_label {
+spark-web-player #game .foldoutlabel {
   pointer-events: auto;
   display: list-item;
   line-height: 1;
@@ -1702,8 +1726,8 @@ spark-web-player #game .foldout_label {
     border-radius: 0.25rem;
     border-width: 0.0625rem;
     border-style: solid;
-    background-color: var(--theme-color-slate-50);
-    border-color: var(--theme-color-slate-50);
+    background-color: var(--theme-color-slate50);
+    border-color: var(--theme-color-slate50);
     color: var(--theme-color-white);
     font-weight: 400;
     transition: all 0.2s ease-in-out;
@@ -1713,16 +1737,16 @@ spark-web-player #game .foldout_label {
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     }
     &:hover, &:active, &:focus {
-      background-color: var(--theme-color-slate-60);
-      border-color: var(--theme-color-slate-60);
+      background-color: var(--theme-color-slate60);
+      border-color: var(--theme-color-slate60);
     }
   }
 }
 spark-web-player #game .foldout {
   display: block;
   &[open] {
-    >.foldout_label {
-      color: var(--theme-color-slate-60);
+    >.foldoutlabel {
+      color: var(--theme-color-slate60);
       margin-bottom: 1rem;
       &::after {
         transform: rotate(0);
@@ -1749,9 +1773,9 @@ spark-web-player #game .menu {
     border-radius: 0.25rem;
     border-width: 0.0625rem;
     border-style: solid;
-    border-color: var(--theme-color-slate-40);
-    background-color: var(--theme-color-slate-30);
-    color: var(--theme-color-slate-80);
+    border-color: var(--theme-color-slate40);
+    background-color: var(--theme-color-slate30);
+    color: var(--theme-color-slate80);
   }
   >.list>.item {
     margin-top: 0px;
@@ -1760,12 +1784,12 @@ spark-web-player #game .menu {
     >.list {
       display: flex;
     }
-    >.foldout_label {
+    >.foldoutlabel {
       color: var(--theme-color-white);
       margin-bottom: 0px;
     }
   }
-  >.foldout_label {
+  >.foldoutlabel {
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -1774,8 +1798,8 @@ spark-web-player #game .menu {
     border-radius: 0.25rem;
     border-width: 0.0625rem;
     border-style: solid;
-    background-color: var(--theme-color-slate-50);
-    border-color: var(--theme-color-slate-50);
+    background-color: var(--theme-color-slate50);
+    border-color: var(--theme-color-slate50);
     color: var(--theme-color-white);
     font-weight: 400;
     transition: all 0.2s ease-in-out;
@@ -1785,8 +1809,8 @@ spark-web-player #game .menu {
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     }
     &:hover, &:active, &:focus {
-      background-color: var(--theme-color-slate-60);
-      border-color: var(--theme-color-slate-60);
+      background-color: var(--theme-color-slate60);
+      border-color: var(--theme-color-slate60);
     }
   }
   & .item {
@@ -1800,11 +1824,11 @@ spark-web-player #game .menu {
     padding: 0.375rem 1rem;
     margin: 0px;
     border-radius: 0px;
-    color: var(--theme-color-slate-80);
+    color: var(--theme-color-slate80);
     text-decoration: none;
     &:hover {
-      background-color: var(--theme-color-slate-40);
-      color: var(--theme-color-slate-90);
+      background-color: var(--theme-color-slate40);
+      color: var(--theme-color-slate90);
     }
   }
 }
@@ -1818,20 +1842,20 @@ spark-web-player #game .search {
     padding-left: 2.75rem;
   }
 }
-spark-web-player #game .file_input {
+spark-web-player #game .fileinput {
   &:where(:not(label)), >:where(.control) {
     background-color: transparent;
     border-style: none;
     border-width: 0px;
     border-radius: 0px;
     padding: 0.375rem 0px 0.375rem 0.125rem;
-    color: var(--theme-color-slate-60);
+    color: var(--theme-color-slate60);
     &::file-selector-button {
       line-height: 1.5;
-      background-color: var(--theme-color-slate-50);
+      background-color: var(--theme-color-slate50);
       border-width: 0.0625rem;
       border-style: solid;
-      border-color: var(--theme-color-slate-50);
+      border-color: var(--theme-color-slate50);
       border-radius: 0.25rem;
       padding: 0.375rem 1rem;
       margin-right: 0.5rem;
@@ -1842,8 +1866,8 @@ spark-web-player #game .file_input {
       cursor: pointer;
       transition: background-color 0.2s ease-in-out, border-color 0.2s ease-in-out;
       &:hover {
-        background-color: var(--theme-color-slate-60);
-        border-color: var(--theme-color-slate-60);
+        background-color: var(--theme-color-slate60);
+        border-color: var(--theme-color-slate60);
       }
     }
   }
@@ -1851,7 +1875,7 @@ spark-web-player #game .file_input {
 spark-web-player #game .scroller {
   pointer-events: auto;
 }
-spark-web-player #game .overflow_auto {
+spark-web-player #game .overflowauto {
   display: block;
   overflow-x: auto;
   width: 100%;
@@ -1860,8 +1884,8 @@ spark-web-player #game .overflow_auto {
 spark-web-player #game .article {
   display: block;
   margin-bottom: 1rem;
-  background-color: var(--theme-color-slate-30);
-  color: var(--theme-color-slate-80);
+  background-color: var(--theme-color-slate30);
+  color: var(--theme-color-slate80);
   border-radius: 0.25rem;
   padding: 1rem;
   >:last-child {
@@ -1873,7 +1897,7 @@ spark-web-player #game .article {
     background-color: rgb(255 255 255 / 1.5%);
     border-bottom-width: 0.0625rem;
     border-bottom-style: solid;
-    border-bottom-color: var(--theme-color-slate-30);
+    border-bottom-color: var(--theme-color-slate30);
     border-top-left-radius: 0.25rem;
     border-top-right-radius: 0.25rem;
   }
@@ -1883,7 +1907,7 @@ spark-web-player #game .article {
     background-color: rgb(255 255 255 / 1.5%);
     border-top-width: 0.0625rem;
     border-top-style: solid;
-    border-top-color: var(--theme-color-slate-30);
+    border-top-color: var(--theme-color-slate30);
     border-bottom-left-radius: 0.25rem;
     border-bottom-right-radius: 0.25rem;
   }
@@ -1938,7 +1962,7 @@ spark-web-player #game .modal {
   margin: 0px;
   background-color: rgb(8 9 10 / 75%);
   backdrop-filter: blur(0.375rem);
-  color: var(--theme-color-slate-90);
+  color: var(--theme-color-slate90);
   &[open] {
     display: flex;
   }
@@ -1955,13 +1979,13 @@ spark-web-player #game .card {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  background-color: var(--theme-color-slate-30);
-  color: var(--theme-color-slate-80);
+  background-color: var(--theme-color-slate30);
+  color: var(--theme-color-slate80);
   border-radius: 0.5rem;
   padding: 1.5rem;
   border-width: 0.0625rem;
   border-style: solid;
-  border-color: var(--theme-color-slate-40);
+  border-color: var(--theme-color-slate40);
 }
 spark-web-player #game .nav {
   display: flex;
@@ -1991,7 +2015,7 @@ spark-web-player #game .badge {
   justify-content: center;
   padding: 0.125rem 0.5rem;
   border-radius: 1rem;
-  background-color: var(--theme-color-sky-40);
+  background-color: var(--theme-color-sky40);
   color: var(--theme-color-white);
   font-size: 0.75rem;
   font-weight: 600;
@@ -2039,13 +2063,13 @@ spark-web-player #game .progress {
     background-color: transparent;
   }
   &::-webkit-progress-value {
-    background-color: var(--theme-color-sky-40);
+    background-color: var(--theme-color-sky40);
     border-radius: 0.25rem;
   }
   &:indeterminate {
-    background-image: linear-gradient(to right, var(--theme-color-sky-40) 30%, var(--theme-color-slate-30) 30%);
+    background-image: linear-gradient(to right, var(--theme-color-sky40) 30%, var(--theme-color-slate30) 30%);
     background-size: 150% 150%;
-    animation-name: progress_indeterminate;
+    animation-name: progresssweep;
     animation-duration: 1s;
     animation-timing-function: var(--theme-ease-linear);
     animation-iteration-count: infinite;
@@ -2056,15 +2080,15 @@ spark-web-player #game .progress {
   width: 100%;
   height: 0.5rem;
   border-radius: 0.25rem;
-  background-color: var(--theme-color-slate-30);
-  accent-color: var(--theme-color-sky-40);
-  color: var(--theme-color-sky-40);
+  background-color: var(--theme-color-slate30);
+  accent-color: var(--theme-color-sky40);
+  color: var(--theme-color-sky40);
   border-style: none;
 }
-spark-web-player #game .progress_fill {
+spark-web-player #game .progressfill {
   height: 100%;
   border-radius: 0.25rem;
-  background-color: var(--theme-color-sky-60);
+  background-color: var(--theme-color-sky60);
 }
 spark-web-player #game .label {
   pointer-events: auto;
@@ -2075,7 +2099,7 @@ spark-web-player #game .label {
   }
 }
 spark-web-player #game .hint {
-  color: var(--theme-color-slate-60);
+  color: var(--theme-color-slate60);
   font-size: 0.875rem;
 }
 spark-web-player #game .invalid {
@@ -2117,12 +2141,12 @@ spark-web-player #game .textbox {
   color: var(--theme-color-white);
   flex: 1;
 }
-spark-web-player #game .textbox_background {
+spark-web-player #game .textboxbackground {
   position: absolute;
   inset: 0px;
   background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.5) 25%, rgba(0, 0, 0, 1) 100%);
 }
-spark-web-player #game .textbox_content {
+spark-web-player #game .textboxcontent {
   position: relative;
   flex: 1;
   display: flex;
@@ -2137,7 +2161,7 @@ spark-web-player #game .textbox_content {
     padding: 16px;
   }
 }
-spark-web-player #game .character_info {
+spark-web-player #game .speakerinfo {
   display: flex;
   flex-direction: row;
   justify-content: center;
@@ -2149,14 +2173,14 @@ spark-web-player #game .character_info {
     font-size: 1.5rem;
   }
 }
-spark-web-player #game .character_name {
-  &:where([data-display-target~=character_name]) {
+spark-web-player #game .speakername {
+  &:where([data-display-target~=speakername]) {
     padding-bottom: 8px;
     font-weight: 600;
   }
 }
-spark-web-player #game .character_parenthetical {
-  &:where([data-display-target~=character_parenthetical]) {
+spark-web-player #game .speakerparen {
+  &:where([data-display-target~=speakerparen]) {
     padding-bottom: 8px;
     font-weight: 400;
     font-size: 1rem;
@@ -2230,19 +2254,19 @@ spark-web-player #game .action {
     text-align: center;
   }
 }
-spark-web-player #game .exchange_names {
+spark-web-player #game .exchangenames {
   display: flex;
   flex-direction: row;
   width: 100%;
   max-width: 640px;
   margin: 0px auto;
 }
-spark-web-player #game .exchange_name {
+spark-web-player #game .exchangename {
   &[data-variant=right] {
     margin-left: auto;
   }
 }
-spark-web-player #game .exchange_lines {
+spark-web-player #game .exchangelines {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2251,7 +2275,7 @@ spark-web-player #game .exchange_lines {
   margin: 0px auto;
   padding-bottom: 24px;
 }
-spark-web-player #game .exchange_line {
+spark-web-player #game .exchangeline {
   max-width: 60%;
   opacity: 0.5;
   >.dialogue {
@@ -2270,7 +2294,7 @@ spark-web-player #game .exchange_line {
     text-align: right;
   }
 }
-spark-web-player #game .chat_window {
+spark-web-player #game .chatwindow {
   position: absolute;
   inset: 0px;
   display: flex;
@@ -2278,12 +2302,12 @@ spark-web-player #game .chat_window {
   width: 100%;
   max-width: 480px;
   margin: 0px auto;
-  background-color: var(--theme-color-slate-10);
-  color: var(--theme-color-slate-95);
+  background-color: var(--theme-color-slate10);
+  color: var(--theme-color-slate95);
   font-size: 1rem;
   line-height: 1.4;
 }
-spark-web-player #game .chat_thread {
+spark-web-player #game .chatthread {
   flex: 1;
   min-height: 0px;
   display: flex;
@@ -2293,7 +2317,7 @@ spark-web-player #game .chat_thread {
   overflow-y: auto;
   pointer-events: auto;
 }
-spark-web-player #game .chat_message {
+spark-web-player #game .chatmessage {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -2311,55 +2335,55 @@ spark-web-player #game .chat_message {
     transition-duration: 0.22s;
   }
   &[data-typing] {
-    >.chat_row>.chat_body>.chat_bubble>.chat_typing {
+    >.chatrow>.chatbody>.chatbubble>.chattyping {
       display: flex;
     }
-    >.chat_row>.chat_body>.chat_bubble>.chat_text {
+    >.chatrow>.chatbody>.chatbubble>.chattext {
       visibility: hidden;
     }
   }
   &[data-speaker-repeated] {
-    >.chat_row>.chat_body>.chat_name {
+    >.chatrow>.chatbody>.chatname {
       display: none;
     }
   }
   &[data-variant=send] {
     align-items: flex-end;
     align-self: flex-end;
-    >.chat_row>.chat_avatar {
+    >.chatrow>.chatavatar {
       display: none;
     }
-    >.chat_row>.chat_body {
+    >.chatrow>.chatbody {
       align-items: flex-end;
     }
-    >.chat_row>.chat_body>.chat_name {
+    >.chatrow>.chatbody>.chatname {
       display: none;
     }
-    >.chat_row>.chat_body>.chat_bubble {
-      background-color: var(--theme-color-sky-40);
+    >.chatrow>.chatbody>.chatbubble {
+      background-color: var(--theme-color-sky40);
       color: var(--theme-color-white);
     }
   }
 }
-spark-web-player #game .chat_body {
+spark-web-player #game .chatbody {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   min-width: 0px;
 }
-spark-web-player #game .chat_name {
+spark-web-player #game .chatname {
   margin-bottom: 2px;
   font-size: 0.75rem;
   font-weight: 600;
   opacity: 0.7;
 }
-spark-web-player #game .chat_row {
+spark-web-player #game .chatrow {
   display: flex;
   flex-direction: row;
   align-items: flex-end;
   gap: 8px;
 }
-spark-web-player #game .chat_avatar {
+spark-web-player #game .chatavatar {
   position: relative;
   flex-shrink: 0;
   width: 36px;
@@ -2370,15 +2394,15 @@ spark-web-player #game .chat_avatar {
     background-size: cover;
   }
 }
-spark-web-player #game .chat_bubble {
+spark-web-player #game .chatbubble {
   position: relative;
   padding: 8px 12px;
   border-radius: 16px;
-  background-color: var(--theme-color-slate-30);
-  color: var(--theme-color-slate-95);
+  background-color: var(--theme-color-slate30);
+  color: var(--theme-color-slate95);
   overflow-wrap: anywhere;
 }
-spark-web-player #game .chat_typing {
+spark-web-player #game .chattyping {
   display: none;
   position: absolute;
   inset: 0px;
@@ -2387,13 +2411,13 @@ spark-web-player #game .chat_typing {
   gap: 4px;
   padding: inherit;
 }
-spark-web-player #game .chat_dot {
+spark-web-player #game .chatdot {
   width: 0px;
   height: 0px;
   border: 3px solid;
   border-radius: 50%;
   opacity: 0.4;
-  animation: 1s infinite chat_dot_pulse;
+  animation: 1s infinite dotpulse;
   &:nth-child(2) {
     animation-delay: 0.15s;
   }
@@ -2401,7 +2425,7 @@ spark-web-player #game .chat_dot {
     animation-delay: 0.3s;
   }
 }
-spark-web-player #game .chat_note {
+spark-web-player #game .chatnote {
   align-self: center;
   max-width: 80%;
   padding: 4px 0px;
@@ -2419,7 +2443,7 @@ spark-web-player #game .chat_note {
     transition-duration: 0.22s;
   }
 }
-spark-web-player #game .chat_replies {
+spark-web-player #game .chatreplies {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
@@ -2428,25 +2452,25 @@ spark-web-player #game .chat_replies {
   gap: 8px;
   min-height: 56px;
   padding: 8px 16px 12px;
-  border-top: 1px solid slate_30;
+  border-top: 1px solid slate30;
   pointer-events: auto;
 }
-spark-web-player #game .chat_reply {
+spark-web-player #game .chatreply {
   width: auto;
   max-width: 100%;
   padding: 8px 14px;
   border-radius: 16px;
-  border: 1px solid sky_70;
+  border: 1px solid sky70;
   background-color: transparent;
-  color: var(--theme-color-sky-80);
+  color: var(--theme-color-sky80);
   text-align: left;
   cursor: pointer;
   &:hover {
-    background-color: var(--theme-color-sky-40);
+    background-color: var(--theme-color-sky40);
     color: var(--theme-color-white);
   }
 }
-spark-web-player #game .continue_indicator {
+spark-web-player #game .continuemark {
   opacity: 0;
   line-height: 1;
   width: 16px;
@@ -2462,7 +2486,7 @@ spark-web-player #game .continue_indicator {
 spark-web-player #game .ending {
   z-index: 900;
 }
-spark-web-player #game .end_mark {
+spark-web-player #game .endmark {
   line-height: 1;
   width: 16px;
   height: 16px;
@@ -2480,7 +2504,7 @@ spark-web-player #game .textstream {
   pointer-events: auto;
   container-type: inline-size;
 }
-spark-web-player #game .textstream_column {
+spark-web-player #game .textstreamcolumn {
   max-width: 36em;
   margin: 0px auto;
   padding: clamp(20px, 6cqi, 40px) clamp(16px, 6cqi, 40px) 56px;
@@ -2490,38 +2514,38 @@ spark-web-player #game .textstream_column {
   font-weight: 400;
   cursor: default;
 }
-spark-web-player #game .textstream_action {
+spark-web-player #game .textstreamaction {
   margin: 1.5em 0px;
   font-style: italic;
 }
-spark-web-player #game .textstream_dialogue {
+spark-web-player #game .textstreamdialogue {
   margin: 0px 4em;
 }
-spark-web-player #game .textstream_name {
+spark-web-player #game .textstreamname {
   display: block;
   margin-top: 1.5em;
   font-variant-caps: all-small-caps;
   letter-spacing: 0.05em;
   font-weight: 700;
 }
-spark-web-player #game .textstream_heading {
+spark-web-player #game .textstreamheading {
   margin: 0px;
   text-align: center;
   font-variant-caps: all-small-caps;
   letter-spacing: 0.1em;
 }
-spark-web-player #game .textstream_rule {
+spark-web-player #game .textstreamrule {
   margin: 1.5em 0px;
   border: 0;
   border-top: 1px solid;
   opacity: 0.3;
 }
-spark-web-player #game .textstream_options {
+spark-web-player #game .textstreamoptions {
   display: grid;
   gap: 6px;
   margin: 1em 0px 1.2em;
 }
-spark-web-player #game .textstream_option {
+spark-web-player #game .textstreamoption {
   min-height: 44px;
   padding: 8px 14px;
   text-align: left;
@@ -2540,7 +2564,7 @@ spark-web-player #game .textstream_option {
     outline-offset: 2px;
   }
 }
-spark-web-player #game .textstream_chosen {
+spark-web-player #game .textstreamchosen {
   display: flex;
   flex-direction: row;
   align-items: baseline;
@@ -2552,7 +2576,7 @@ spark-web-player #game .textstream_chosen {
     font-style: normal;
   }
 }
-spark-web-player #game .textstream_end {
+spark-web-player #game .textstreamend {
   margin: 1em 0px;
   text-align: center;
   font-size: 0.8em;
@@ -2569,7 +2593,7 @@ spark-web-player #game .textstream_end {
             {
               "children": [
                 {
-                  "class": "loading_backdrop",
+                  "class": "loadingbackdrop",
                   "tag": "div",
                 },
                 {
@@ -2577,16 +2601,16 @@ spark-web-player #game .textstream_end {
                     {
                       "children": [
                         {
-                          "class": "loading_fill",
+                          "class": "loadingfill",
                           "style": "transform: scaleX(0);",
                           "tag": "div",
                         },
                       ],
-                      "class": "loading_bar",
+                      "class": "loadingbar",
                       "tag": "div",
                     },
                   ],
-                  "class": "loading_content",
+                  "class": "loadingcontent",
                   "tag": "div",
                 },
               ],
@@ -2610,7 +2634,7 @@ spark-web-player #game .textstream_end {
                       "tag": "div",
                     },
                   ],
-                  "class": "end_mark",
+                  "class": "endmark",
                   "tag": "div",
                 },
               ],
@@ -2701,7 +2725,7 @@ spark-web-player #game .textstream_end {
                 {
                   "children": [
                     {
-                      "class": "textbox_background",
+                      "class": "textboxbackground",
                       "tag": "div",
                     },
                     {
@@ -2712,7 +2736,7 @@ spark-web-player #game .textstream_end {
                               "children": [
                                 {
                                   "attrs": {
-                                    "data-display-target": "character_name",
+                                    "data-display-target": "speakername",
                                     "text": "HERO",
                                   },
                                   "children": [
@@ -2723,17 +2747,17 @@ spark-web-player #game .textstream_end {
                                             {
                                               "children": [
                                                 {
-                                                  "class": "text_letter",
+                                                  "class": "textletter",
                                                   "style": "opacity: 0;",
                                                   "tag": "span",
                                                   "text": "HERO",
                                                 },
                                               ],
-                                              "class": "text_word",
+                                              "class": "textword",
                                               "tag": "span",
                                             },
                                           ],
-                                          "class": "text_line",
+                                          "class": "textline",
                                           "tag": "div",
                                         },
                                       ],
@@ -2747,17 +2771,17 @@ spark-web-player #game .textstream_end {
                                             {
                                               "children": [
                                                 {
-                                                  "class": "text_letter",
+                                                  "class": "textletter",
                                                   "style": "opacity: 0;",
                                                   "tag": "span",
                                                   "text": "HERO",
                                                 },
                                               ],
-                                              "class": "text_word",
+                                              "class": "textword",
                                               "tag": "span",
                                             },
                                           ],
-                                          "class": "text_line",
+                                          "class": "textline",
                                           "tag": "div",
                                         },
                                       ],
@@ -2765,12 +2789,12 @@ spark-web-player #game .textstream_end {
                                       "tag": "div",
                                     },
                                   ],
-                                  "class": "character_name",
+                                  "class": "speakername",
                                   "tag": "div",
                                 },
                                 {
                                   "attrs": {
-                                    "data-display-target": "character_parenthetical",
+                                    "data-display-target": "speakerparen",
                                   },
                                   "children": [
                                     {
@@ -2782,12 +2806,12 @@ spark-web-player #game .textstream_end {
                                       "tag": "div",
                                     },
                                   ],
-                                  "class": "character_parenthetical",
+                                  "class": "speakerparen",
                                   "style": "display: none;",
                                   "tag": "div",
                                 },
                               ],
-                              "class": "character_info",
+                              "class": "speakerinfo",
                               "tag": "div",
                             },
                             {
@@ -2803,18 +2827,18 @@ spark-web-player #game .textstream_end {
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0; text-align: center;",
                                               "tag": "span",
                                               "text": "(quietly)",
                                             },
                                           ],
-                                          "class": "text_word",
+                                          "class": "textword",
                                           "style": "text-align: center;",
                                           "tag": "span",
                                         },
                                       ],
-                                      "class": "text_line",
+                                      "class": "textline",
                                       "style": "text-align: center;",
                                       "tag": "div",
                                     },
@@ -2823,197 +2847,197 @@ spark-web-player #game .textstream_end {
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "T",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "h",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                           ],
-                                          "class": "text_word",
+                                          "class": "textword",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "display: inline; opacity: 0;",
                                               "tag": "span",
                                               "text": " ",
                                             },
                                           ],
-                                          "class": "text_space",
+                                          "class": "textspace",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "l",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "i",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "n",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                           ],
-                                          "class": "text_word",
+                                          "class": "textword",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "display: inline; opacity: 0;",
                                               "tag": "span",
                                               "text": " ",
                                             },
                                           ],
-                                          "class": "text_space",
+                                          "class": "textspace",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "b",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "i",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "n",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "g",
                                             },
                                           ],
-                                          "class": "text_word",
+                                          "class": "textword",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "display: inline; opacity: 0;",
                                               "tag": "span",
                                               "text": " ",
                                             },
                                           ],
-                                          "class": "text_space",
+                                          "class": "textspace",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "p",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "r",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "v",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "i",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "w",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "d",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": ".",
                                             },
                                           ],
-                                          "class": "text_word",
+                                          "class": "textword",
                                           "tag": "span",
                                         },
                                       ],
-                                      "class": "text_line",
+                                      "class": "textline",
                                       "tag": "div",
                                     },
                                   ],
@@ -3027,18 +3051,18 @@ spark-web-player #game .textstream_end {
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0; text-align: center;",
                                               "tag": "span",
                                               "text": "(quietly)",
                                             },
                                           ],
-                                          "class": "text_word",
+                                          "class": "textword",
                                           "style": "text-align: center;",
                                           "tag": "span",
                                         },
                                       ],
-                                      "class": "text_line",
+                                      "class": "textline",
                                       "style": "text-align: center;",
                                       "tag": "div",
                                     },
@@ -3047,197 +3071,197 @@ spark-web-player #game .textstream_end {
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "T",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "h",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                           ],
-                                          "class": "text_word",
+                                          "class": "textword",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "display: inline; opacity: 0;",
                                               "tag": "span",
                                               "text": " ",
                                             },
                                           ],
-                                          "class": "text_space",
+                                          "class": "textspace",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "l",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "i",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "n",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                           ],
-                                          "class": "text_word",
+                                          "class": "textword",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "display: inline; opacity: 0;",
                                               "tag": "span",
                                               "text": " ",
                                             },
                                           ],
-                                          "class": "text_space",
+                                          "class": "textspace",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "b",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "i",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "n",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "g",
                                             },
                                           ],
-                                          "class": "text_word",
+                                          "class": "textword",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "display: inline; opacity: 0;",
                                               "tag": "span",
                                               "text": " ",
                                             },
                                           ],
-                                          "class": "text_space",
+                                          "class": "textspace",
                                           "tag": "span",
                                         },
                                         {
                                           "children": [
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "p",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "r",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "v",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "i",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "w",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "e",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": "d",
                                             },
                                             {
-                                              "class": "text_letter",
+                                              "class": "textletter",
                                               "style": "opacity: 0;",
                                               "tag": "span",
                                               "text": ".",
                                             },
                                           ],
-                                          "class": "text_word",
+                                          "class": "textword",
                                           "tag": "span",
                                         },
                                       ],
-                                      "class": "text_line",
+                                      "class": "textline",
                                       "tag": "div",
                                     },
                                   ],
@@ -3249,7 +3273,7 @@ spark-web-player #game .textstream_end {
                               "tag": "div",
                             },
                           ],
-                          "class": "layout_dialogue",
+                          "class": "layoutdialogue",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -3274,7 +3298,7 @@ spark-web-player #game .textstream_end {
                               "tag": "div",
                             },
                           ],
-                          "class": "layout_action",
+                          "class": "layoutaction",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -3299,7 +3323,7 @@ spark-web-player #game .textstream_end {
                               "tag": "div",
                             },
                           ],
-                          "class": "layout_title",
+                          "class": "layouttitle",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -3324,7 +3348,7 @@ spark-web-player #game .textstream_end {
                               "tag": "div",
                             },
                           ],
-                          "class": "layout_heading",
+                          "class": "layoutheading",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -3349,7 +3373,7 @@ spark-web-player #game .textstream_end {
                               "tag": "div",
                             },
                           ],
-                          "class": "layout_transitional",
+                          "class": "layouttransitional",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -3374,7 +3398,7 @@ spark-web-player #game .textstream_end {
                                       "tag": "div",
                                     },
                                   ],
-                                  "class": "character_name exchange_name",
+                                  "class": "speakername exchangename",
                                   "style": "display: none;",
                                   "tag": "div",
                                 },
@@ -3392,19 +3416,19 @@ spark-web-player #game .textstream_end {
                                       "tag": "div",
                                     },
                                   ],
-                                  "class": "character_name exchange_name",
+                                  "class": "speakername exchangename",
                                   "style": "display: none;",
                                   "tag": "div",
                                 },
                               ],
-                              "class": "exchange_names",
+                              "class": "exchangenames",
                               "tag": "div",
                             },
                             {
                               "attrs": {
                                 "data-follow": "end",
                               },
-                              "class": "stream exchange_lines",
+                              "class": "stream exchangelines",
                               "tag": "div",
                             },
                           ],
@@ -3413,7 +3437,7 @@ spark-web-player #game .textstream_end {
                           "tag": "div",
                         },
                       ],
-                      "class": "textbox_content",
+                      "class": "textboxcontent",
                       "tag": "div",
                     },
                     {
@@ -3430,7 +3454,7 @@ spark-web-player #game .textstream_end {
                           "tag": "div",
                         },
                       ],
-                      "class": "continue_indicator",
+                      "class": "continuemark",
                       "style": "opacity: 1; animation-play-state: running;",
                       "tag": "div",
                     },
@@ -3439,7 +3463,7 @@ spark-web-player #game .textstream_end {
                   "tag": "div",
                 },
               ],
-              "class": "screen_textbox",
+              "class": "screentextbox",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
@@ -3536,7 +3560,7 @@ spark-web-player #game .textstream_end {
                   "tag": "div",
                 },
               ],
-              "class": "layout_choices",
+              "class": "layoutchoices",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
@@ -3548,7 +3572,7 @@ spark-web-player #game .textstream_end {
                   },
                   "children": [
                     {
-                      "class": "textstream_column",
+                      "class": "textstreamcolumn",
                       "tag": "div",
                     },
                   ],
@@ -3556,7 +3580,7 @@ spark-web-player #game .textstream_end {
                   "tag": "div",
                 },
               ],
-              "class": "layout_textstream",
+              "class": "layouttextstream",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },

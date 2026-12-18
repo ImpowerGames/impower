@@ -26,8 +26,8 @@ import { getScreenTheme } from "../../../sparkle-screen-preview/src/utils/getScr
 const ALIASES: Record<string, string> = { ...STYLE_ALIASES, ...CSS_ALIASES };
 
 const theme: ReadonlySet<string> = new Set([
-  "--theme-color-sky-60",
-  "--theme-color-red-60",
+  "--theme-color-sky60",
+  "--theme-color-red60",
   "--theme-size-gutter",
   "--theme-filter-dim",
   "--theme-ease-bounce",
@@ -43,7 +43,7 @@ const theme: ReadonlySet<string> = new Set([
 
 const noTheme: ReadonlySet<string> = new Set();
 
-const SAMPLE_VALUES = ["sky_60", "10", "md", "none", "ease-in", "2s", ""];
+const SAMPLE_VALUES = ["sky60", "10", "md", "none", "ease-in", "2s", ""];
 
 describe("every alias resolves through the table that owns its value", () => {
   for (const [alias, target] of Object.entries(ALIASES)) {
@@ -63,23 +63,23 @@ describe("one resolver owns each name and its value", () => {
   test.each([
     [
       "spinner-color",
-      "sky_60",
-      [["--spinner-color", "var(--theme-color-sky-60)"]],
+      "sky60",
+      [["--spinner-color", "var(--theme-color-sky60)"]],
     ],
     [
       "spinner_color",
-      "sky_60",
-      [["--spinner-color", "var(--theme-color-sky-60)"]],
+      "sky60",
+      [["--spinner-color", "var(--theme-color-sky60)"]],
     ],
     [
       "spinnerColor",
-      "sky_60/50",
-      [["--spinner-color", "rgb(from var(--theme-color-sky-60) r g b / 50)"]],
+      "sky60/50",
+      [["--spinner-color", "rgb(from var(--theme-color-sky60) r g b / 50)"]],
     ],
     [
       "background_color",
-      "sky_60",
-      [["background-color", "var(--theme-color-sky-60)"]],
+      "sky60",
+      [["background-color", "var(--theme-color-sky60)"]],
     ],
     ["duration", 2, [["animation-duration", "2s"]]],
     ["duration", "250ms", [["animation-duration", "250ms"]]],
@@ -253,8 +253,8 @@ describe("a bare word becomes a theme variable only when the theme defines it", 
     ["width", "auto", "auto"],
     ["border-width", "gutter", "var(--theme-size-gutter)"],
     ["color", "canvastext", "canvastext"],
-    ["color", "sky_60", "var(--theme-color-sky-60)"],
-    ["color", "sky_60/50", "rgb(from var(--theme-color-sky-60) r g b / 50)"],
+    ["color", "sky60", "var(--theme-color-sky60)"],
+    ["color", "sky60/50", "rgb(from var(--theme-color-sky60) r g b / 50)"],
     ["color", "rebeccapurple/50", "rgb(from rebeccapurple r g b / 50)"],
     ["transition-easing", "linear", "linear"],
     ["easing", "bounce", "var(--theme-ease-bounce)"],
@@ -275,7 +275,7 @@ describe("a bare word becomes a theme variable only when the theme defines it", 
     ["color", "transparent"],
     ["color", "currentColor"],
     ["color", "canvastext"],
-    ["color", "sky_60"],
+    ["color", "sky60"],
     ["easing", "ease-in-out"],
     ["easing", "step-start"],
     ["easing", "bounce"],
@@ -313,8 +313,8 @@ describe("a bare word becomes a theme variable only when the theme defines it", 
     ["text-font", "display", "var(--theme-font-display)"],
     [
       "background-image",
-      "linear-gradient(to left, sky_60, canvastext)",
-      "linear-gradient(to left, var(--theme-color-sky-60), canvastext)",
+      "linear-gradient(to left, sky60, canvastext)",
+      "linear-gradient(to left, var(--theme-color-sky60), canvastext)",
     ],
   ])("%s = %s resolves only a defined token", (key, value, css) => {
     const [[, resolved]] = getCssEquivalent(key, value, theme) as [
@@ -335,7 +335,7 @@ describe("a bare word becomes a theme variable only when the theme defines it", 
       "circle",
       "closest-side",
       "images",
-      "sky_60",
+      "sky60",
       "srgb",
       "r",
       "g",
@@ -345,45 +345,45 @@ describe("a bare word becomes a theme variable only when the theme defines it", 
 
   test.each([
     [
-      "linear-gradient(to left, #000, sky_60)",
-      "linear-gradient(to left, #000, var(--theme-color-sky-60))",
+      "linear-gradient(to left, #000, sky60)",
+      "linear-gradient(to left, #000, var(--theme-color-sky60))",
     ],
     [
-      "linear-gradient(in oklch, sky_60, #fff)",
-      "linear-gradient(in oklch, var(--theme-color-sky-60), #fff)",
+      "linear-gradient(in oklch, sky60, #fff)",
+      "linear-gradient(in oklch, var(--theme-color-sky60), #fff)",
     ],
     [
-      "radial-gradient(circle closest-side at center, sky_60 10%, #fff)",
-      "radial-gradient(circle closest-side at center, var(--theme-color-sky-60) 10%, #fff)",
+      "radial-gradient(circle closest-side at center, sky60 10%, #fff)",
+      "radial-gradient(circle closest-side at center, var(--theme-color-sky60) 10%, #fff)",
     ],
     [
-      "conic-gradient(from 90deg at center, sky_60, #fff)",
-      "conic-gradient(from 90deg at center, var(--theme-color-sky-60), #fff)",
+      "conic-gradient(from 90deg at center, sky60, #fff)",
+      "conic-gradient(from 90deg at center, var(--theme-color-sky60), #fff)",
     ],
     [
-      "linear-gradient(45deg, sky_60, left)",
-      "linear-gradient(45deg, var(--theme-color-sky-60), var(--theme-color-left))",
+      "linear-gradient(45deg, sky60, left)",
+      "linear-gradient(45deg, var(--theme-color-sky60), var(--theme-color-left))",
     ],
     [
-      "linear-gradient(sky_60, #fff)",
-      "linear-gradient(var(--theme-color-sky-60), #fff)",
+      "linear-gradient(sky60, #fff)",
+      "linear-gradient(var(--theme-color-sky60), #fff)",
     ],
-    ["url(images/sky_60.png)", "url(images/sky_60.png)"],
+    ["url(images/sky60.png)", "url(images/sky60.png)"],
     [
-      "linear-gradient(/* direction */ to left, sky_60, #fff)",
-      "linear-gradient(/* direction */ to left, var(--theme-color-sky-60), #fff)",
-    ],
-    [
-      "linear-gradient(to left /* a, b ( */, sky_60, #fff)",
-      "linear-gradient(to left /* a, b ( */, var(--theme-color-sky-60), #fff)",
+      "linear-gradient(/* direction */ to left, sky60, #fff)",
+      "linear-gradient(/* direction */ to left, var(--theme-color-sky60), #fff)",
     ],
     [
-      "linear-gradient(color-mix(in srgb, sky_60, #fff), #000)",
-      "linear-gradient(color-mix(in srgb, var(--theme-color-sky-60), #fff), #000)",
+      "linear-gradient(to left /* a, b ( */, sky60, #fff)",
+      "linear-gradient(to left /* a, b ( */, var(--theme-color-sky60), #fff)",
     ],
     [
-      "linear-gradient(rgb(from sky_60 r g b / 50%), #fff)",
-      "linear-gradient(rgb(from var(--theme-color-sky-60) r g b / 50%), #fff)",
+      "linear-gradient(color-mix(in srgb, sky60, #fff), #000)",
+      "linear-gradient(color-mix(in srgb, var(--theme-color-sky60), #fff), #000)",
+    ],
+    [
+      "linear-gradient(rgb(from sky60 r g b / 50%), #fff)",
+      "linear-gradient(rgb(from var(--theme-color-sky60) r g b / 50%), #fff)",
     ],
   ])(
     "a gradient's setup and a url keep their grammar when the theme names their words: %s",
@@ -425,7 +425,7 @@ describe("the screen preview's theme is its shared sheets and theme blocks", () 
 describe("the CSS grammar decides which words are theme colours", () => {
   const grammarTheme: ReadonlySet<string> = new Set(
     [
-      "sky_60",
+      "sky60",
       "café",
       "to",
       "left",
@@ -448,8 +448,8 @@ describe("the CSS grammar decides which words are theme colours", () => {
   test.each([
     [
       "background-image",
-      "linear-gradient(sky_60/**/, #fff)",
-      "linear-gradient(var(--theme-color-sky-60)/**/, #fff)",
+      "linear-gradient(sky60/**/, #fff)",
+      "linear-gradient(var(--theme-color-sky60)/**/, #fff)",
     ],
     [
       "background-image",
@@ -458,18 +458,18 @@ describe("the CSS grammar decides which words are theme colours", () => {
     ],
     [
       "background-image",
-      "linear-gradient(\\73 ky_60, #fff)",
-      "linear-gradient(\\73 ky_60, #fff)",
+      "linear-gradient(\\73 ky60, #fff)",
+      "linear-gradient(\\73 ky60, #fff)",
     ],
     [
       "background-image",
-      "linear-gradient(calc(45deg) in srgb, sky_60, #fff)",
-      "linear-gradient(calc(45deg) in srgb, var(--theme-color-sky-60), #fff)",
+      "linear-gradient(calc(45deg) in srgb, sky60, #fff)",
+      "linear-gradient(calc(45deg) in srgb, var(--theme-color-sky60), #fff)",
     ],
     [
       "background-image",
-      "radial-gradient(calc(50px) at center, sky_60, #fff)",
-      "radial-gradient(calc(50px) at center, var(--theme-color-sky-60), #fff)",
+      "radial-gradient(calc(50px) at center, sky60, #fff)",
+      "radial-gradient(calc(50px) at center, var(--theme-color-sky60), #fff)",
     ],
     [
       "filter",
@@ -488,48 +488,48 @@ describe("the CSS grammar decides which words are theme colours", () => {
     ],
     [
       "background-image",
-      "radial-gradient(circle, sky_60)",
-      "radial-gradient(circle, var(--theme-color-sky-60))",
+      "radial-gradient(circle, sky60)",
+      "radial-gradient(circle, var(--theme-color-sky60))",
     ],
     [
       "background-image",
-      "conic-gradient(from 90deg, sky_60, circle)",
-      "conic-gradient(from 90deg, var(--theme-color-sky-60), var(--theme-color-circle))",
+      "conic-gradient(from 90deg, sky60, circle)",
+      "conic-gradient(from 90deg, var(--theme-color-sky60), var(--theme-color-circle))",
     ],
     [
       "background-image",
-      "linear-gradient(var(--shade, sky_60) 20%, #fff)",
-      "linear-gradient(var(--shade, var(--theme-color-sky-60)) 20%, #fff)",
+      "linear-gradient(var(--shade, sky60) 20%, #fff)",
+      "linear-gradient(var(--shade, var(--theme-color-sky60)) 20%, #fff)",
     ],
     [
       "background-image",
-      "repeating-linear-gradient(var(--shade, sky_60) 20%, #fff 40%)",
-      "repeating-linear-gradient(var(--shade, var(--theme-color-sky-60)) 20%, #fff 40%)",
+      "repeating-linear-gradient(var(--shade, sky60) 20%, #fff 40%)",
+      "repeating-linear-gradient(var(--shade, var(--theme-color-sky60)) 20%, #fff 40%)",
     ],
     [
       "background-image",
-      "conic-gradient(var(--shade, sky_60) 10deg, #fff)",
-      "conic-gradient(var(--shade, var(--theme-color-sky-60)) 10deg, #fff)",
+      "conic-gradient(var(--shade, sky60) 10deg, #fff)",
+      "conic-gradient(var(--shade, var(--theme-color-sky60)) 10deg, #fff)",
     ],
     [
       "background-image",
-      "radial-gradient(var(--size, x) 20%, sky_60)",
-      "radial-gradient(var(--size, var(--theme-color-x)) 20%, var(--theme-color-sky-60))",
+      "radial-gradient(var(--size, x) 20%, sky60)",
+      "radial-gradient(var(--size, var(--theme-color-x)) 20%, var(--theme-color-sky60))",
     ],
     [
       "background-image",
-      "linear-gradient(var(--shade, sky_60) 20% var(--end, 40%), #fff)",
-      "linear-gradient(var(--shade, var(--theme-color-sky-60)) 20% var(--end, 40%), #fff)",
+      "linear-gradient(var(--shade, sky60) 20% var(--end, 40%), #fff)",
+      "linear-gradient(var(--shade, var(--theme-color-sky60)) 20% var(--end, 40%), #fff)",
     ],
     [
       "background-image",
-      "repeating-linear-gradient(var(--shade, sky_60) 20% var(--end, 40%), #fff 60%)",
-      "repeating-linear-gradient(var(--shade, var(--theme-color-sky-60)) 20% var(--end, 40%), #fff 60%)",
+      "repeating-linear-gradient(var(--shade, sky60) 20% var(--end, 40%), #fff 60%)",
+      "repeating-linear-gradient(var(--shade, var(--theme-color-sky60)) 20% var(--end, 40%), #fff 60%)",
     ],
     [
       "background-image",
-      "conic-gradient(var(--shade, sky_60) 10deg var(--end, 40deg), #fff)",
-      "conic-gradient(var(--shade, var(--theme-color-sky-60)) 10deg var(--end, 40deg), #fff)",
+      "conic-gradient(var(--shade, sky60) 10deg var(--end, 40deg), #fff)",
+      "conic-gradient(var(--shade, var(--theme-color-sky60)) 10deg var(--end, 40deg), #fff)",
     ],
     [
       "background-image",
@@ -543,31 +543,31 @@ describe("the CSS grammar decides which words are theme colours", () => {
     ],
     [
       "background-image",
-      "linear-gradient(0 in srgb, sky_60, #fff)",
-      "linear-gradient(0 in srgb, var(--theme-color-sky-60), #fff)",
+      "linear-gradient(0 in srgb, sky60, #fff)",
+      "linear-gradient(0 in srgb, var(--theme-color-sky60), #fff)",
     ],
     ["color", "brand\\(blue", "brand\\(blue"],
     ["color", "rebeccapurple/**/", "rebeccapurple/**/"],
-    ["color", "\\73 ky_60", "\\73 ky_60"],
-    ["color", "sky_60/50", "rgb(from var(--theme-color-sky-60) r g b / 50)"],
+    ["color", "\\73 ky60", "\\73 ky60"],
+    ["color", "sky60/50", "rgb(from var(--theme-color-sky60) r g b / 50)"],
     ["color", "#ff0000", "#ff0000"],
     ["color", "current", "currentColor"],
     ["filter", "var(--f, x)", "var(--f, x)"],
-    ["background-image", "var(--img, sky_60)", "var(--img, sky_60)"],
+    ["background-image", "var(--img, sky60)", "var(--img, sky60)"],
     [
       "filter",
-      "drop-shadow(0 0 2px var(--shade, sky_60))",
-      "drop-shadow(0 0 2px var(--shade, var(--theme-color-sky-60)))",
+      "drop-shadow(0 0 2px var(--shade, sky60))",
+      "drop-shadow(0 0 2px var(--shade, var(--theme-color-sky60)))",
     ],
     [
       "background-image",
-      "linear-gradient(/* to left */ to left /* sky_60 */, sky_60, 'left')",
-      "linear-gradient(/* to left */ to left /* sky_60 */, var(--theme-color-sky-60), 'left')",
+      "linear-gradient(/* to left */ to left /* sky60 */, sky60, 'left')",
+      "linear-gradient(/* to left */ to left /* sky60 */, var(--theme-color-sky60), 'left')",
     ],
     [
       "background-image",
-      "linear-gradient(to /* c */ left, sky_60 /* , */, #fff)",
-      "linear-gradient(to /* c */ left, var(--theme-color-sky-60) /* , */, #fff)",
+      "linear-gradient(to /* c */ left, sky60 /* , */, #fff)",
+      "linear-gradient(to /* c */ left, var(--theme-color-sky60) /* , */, #fff)",
     ],
     [
       "background-image",
@@ -576,13 +576,13 @@ describe("the CSS grammar decides which words are theme colours", () => {
     ],
     [
       "background-image",
-      "url(left.png), url( 'sky_60.png' )",
-      "url(left.png), url( 'sky_60.png' )",
+      "url(left.png), url( 'sky60.png' )",
+      "url(left.png), url( 'sky60.png' )",
     ],
     [
       "background-image",
-      'image-set("sky_60.png" 1x, linear-gradient(sky_60, #fff) 2x)',
-      'image-set("sky_60.png" 1x, linear-gradient(var(--theme-color-sky-60), #fff) 2x)',
+      'image-set("sky60.png" 1x, linear-gradient(sky60, #fff) 2x)',
+      'image-set("sky60.png" 1x, linear-gradient(var(--theme-color-sky60), #fff) 2x)',
     ],
     [
       "background-image",
@@ -591,31 +591,31 @@ describe("the CSS grammar decides which words are theme colours", () => {
     ],
     [
       "background-image",
-      "linear-gradient(in srgb, color(from sky_60 srgb r g b), #fff)",
-      "linear-gradient(in srgb, color(from var(--theme-color-sky-60) srgb r g b), #fff)",
+      "linear-gradient(in srgb, color(from sky60 srgb r g b), #fff)",
+      "linear-gradient(in srgb, color(from var(--theme-color-sky60) srgb r g b), #fff)",
     ],
     [
       "color",
-      "color-mix(in srgb, sky_60, white 20%)",
-      "color-mix(in srgb, var(--theme-color-sky-60), white 20%)",
+      "color-mix(in srgb, sky60, white 20%)",
+      "color-mix(in srgb, var(--theme-color-sky60), white 20%)",
     ],
     [
       "background-color",
-      "rgb(from sky_60 r g b / 50%)",
-      "rgb(from var(--theme-color-sky-60) r g b / 50%)",
+      "rgb(from sky60 r g b / 50%)",
+      "rgb(from var(--theme-color-sky60) r g b / 50%)",
     ],
     [
       "border-color",
-      "light-dark(sky_60, #000)",
-      "light-dark(var(--theme-color-sky-60), #000)",
+      "light-dark(sky60, #000)",
+      "light-dark(var(--theme-color-sky60), #000)",
     ],
     [
       "filter",
-      "drop-shadow(0 0 calc(infinity * 1px) sky_60)",
-      "drop-shadow(0 0 calc(infinity * 1px) var(--theme-color-sky-60))",
+      "drop-shadow(0 0 calc(infinity * 1px) sky60)",
+      "drop-shadow(0 0 calc(infinity * 1px) var(--theme-color-sky60))",
     ],
     ["filter", "blur(calc(infinity * 1px))", "blur(calc(infinity * 1px))"],
-    ["color", "var(--x, sky_60)", "var(--x, var(--theme-color-sky-60))"],
+    ["color", "var(--x, sky60)", "var(--x, var(--theme-color-sky60))"],
   ])("%s = %s", (key, value, css) => {
     const [[, resolved]] = getCssEquivalent(key, value, grammarTheme) as [
       [string, string],
@@ -634,16 +634,16 @@ describe("the CSS grammar decides which words are theme colours", () => {
     ["width", "\\67 utter", "\\67 utter"],
     ["animation", "\\70 ulse", "\\70 ulse"],
     ["animation", "pulse", "var(--theme-animation-pulse)"],
-    ["color", "\\73 ky_60", "\\73 ky_60"],
-    ["color", "sky_60", "var(--theme-color-sky-60)"],
-    ["color", "\\73 ky_60/50", "\\73 ky_60/50"],
+    ["color", "\\73 ky60", "\\73 ky60"],
+    ["color", "sky60", "var(--theme-color-sky60)"],
+    ["color", "\\73 ky60/50", "\\73 ky60/50"],
     ["color", "brand\\name", "brand\\name"],
     ["color", "brand\\\\name", "brand\\\\name"],
     ["color", "brandname", "var(--theme-color-brandname)"],
     [
       "background-image",
-      "linear-gradient(brand\\\\name, \\73 ky_60, sky_60)",
-      "linear-gradient(brand\\\\name, \\73 ky_60, var(--theme-color-sky-60))",
+      "linear-gradient(brand\\\\name, \\73 ky60, sky60)",
+      "linear-gradient(brand\\\\name, \\73 ky60, var(--theme-color-sky60))",
     ],
     [
       "background-image",
@@ -657,7 +657,7 @@ describe("the CSS grammar decides which words are theme colours", () => {
       "--theme-ease-bounce",
       "--theme-filter-dim",
       "--theme-animation-pulse",
-      "--theme-color-sky-60",
+      "--theme-color-sky60",
       "--theme-color-brand\\name",
       "--theme-color-brandname",
     ]);
@@ -680,8 +680,8 @@ describe("the CSS grammar decides which words are theme colours", () => {
     ],
     [
       "a custom property's block value",
-      ":root { --payload: { --theme-color-rebeccapurple: red; }; --theme-color-sky-60: blue; }",
-      ["--theme-color-sky-60"],
+      ":root { --payload: { --theme-color-rebeccapurple: red; }; --theme-color-sky60: blue; }",
+      ["--theme-color-sky60"],
     ],
     [
       "a nested rule whose selector holds a colon",
@@ -731,7 +731,7 @@ describe("the CSS grammar decides which words are theme colours", () => {
 describe("a gradient's first argument is read like its stops, gradient keywords aside", () => {
   const keywordTheme: ReadonlySet<string> = new Set(
     [
-      "sky_60",
+      "sky60",
       "to",
       "left",
       "right",
@@ -751,56 +751,56 @@ describe("a gradient's first argument is read like its stops, gradient keywords 
 
   test.each([
     [
-      "linear-gradient(to right, sky_60, #fff)",
-      "linear-gradient(to right, var(--theme-color-sky-60), #fff)",
+      "linear-gradient(to right, sky60, #fff)",
+      "linear-gradient(to right, var(--theme-color-sky60), #fff)",
     ],
     [
-      "linear-gradient(45deg, sky_60, #fff)",
-      "linear-gradient(45deg, var(--theme-color-sky-60), #fff)",
+      "linear-gradient(45deg, sky60, #fff)",
+      "linear-gradient(45deg, var(--theme-color-sky60), #fff)",
     ],
     [
-      "linear-gradient(sky_60 10%, #fff)",
-      "linear-gradient(var(--theme-color-sky-60) 10%, #fff)",
+      "linear-gradient(sky60 10%, #fff)",
+      "linear-gradient(var(--theme-color-sky60) 10%, #fff)",
     ],
     [
-      "linear-gradient(in oklch longer hue, sky_60, #fff)",
-      "linear-gradient(in oklch longer hue, var(--theme-color-sky-60), #fff)",
+      "linear-gradient(in oklch longer hue, sky60, #fff)",
+      "linear-gradient(in oklch longer hue, var(--theme-color-sky60), #fff)",
     ],
     [
-      "radial-gradient(ellipse, sky_60, #fff)",
-      "radial-gradient(ellipse, var(--theme-color-sky-60), #fff)",
+      "radial-gradient(ellipse, sky60, #fff)",
+      "radial-gradient(ellipse, var(--theme-color-sky60), #fff)",
     ],
     [
-      "radial-gradient(farthest-corner, sky_60, #fff)",
-      "radial-gradient(farthest-corner, var(--theme-color-sky-60), #fff)",
+      "radial-gradient(farthest-corner, sky60, #fff)",
+      "radial-gradient(farthest-corner, var(--theme-color-sky60), #fff)",
     ],
     [
-      "radial-gradient(at left top, sky_60, #fff)",
-      "radial-gradient(at left top, var(--theme-color-sky-60), #fff)",
+      "radial-gradient(at left top, sky60, #fff)",
+      "radial-gradient(at left top, var(--theme-color-sky60), #fff)",
     ],
     [
-      "radial-gradient(sky_60 10%, #fff)",
-      "radial-gradient(var(--theme-color-sky-60) 10%, #fff)",
+      "radial-gradient(sky60 10%, #fff)",
+      "radial-gradient(var(--theme-color-sky60) 10%, #fff)",
     ],
     [
-      "conic-gradient(from 45deg, sky_60, #fff)",
-      "conic-gradient(from 45deg, var(--theme-color-sky-60), #fff)",
+      "conic-gradient(from 45deg, sky60, #fff)",
+      "conic-gradient(from 45deg, var(--theme-color-sky60), #fff)",
     ],
     [
-      "conic-gradient(at center, sky_60, #fff)",
-      "conic-gradient(at center, var(--theme-color-sky-60), #fff)",
+      "conic-gradient(at center, sky60, #fff)",
+      "conic-gradient(at center, var(--theme-color-sky60), #fff)",
     ],
     [
-      "linear-gradient(var(--a), sky_60)",
-      "linear-gradient(var(--a), var(--theme-color-sky-60))",
+      "linear-gradient(var(--a), sky60)",
+      "linear-gradient(var(--a), var(--theme-color-sky60))",
     ],
     [
-      "linear-gradient(var(--a, sky_60), #fff)",
-      "linear-gradient(var(--a, var(--theme-color-sky-60)), #fff)",
+      "linear-gradient(var(--a, sky60), #fff)",
+      "linear-gradient(var(--a, var(--theme-color-sky60)), #fff)",
     ],
     [
-      "linear-gradient(var(--dir, to left), sky_60)",
-      "linear-gradient(var(--dir, to left), var(--theme-color-sky-60))",
+      "linear-gradient(var(--dir, to left), sky60)",
+      "linear-gradient(var(--dir, to left), var(--theme-color-sky60))",
     ],
     [
       "linear-gradient(left 10%, left 90%)",
@@ -889,8 +889,8 @@ describe("an animation player keyframe resolves through the same table", () => {
   };
 
   test("a theme color token becomes a theme var", () => {
-    expect(playKeyframe({ color: "sky_60" })).toEqual({
-      color: "var(--theme-color-sky-60)",
+    expect(playKeyframe({ color: "sky60" })).toEqual({
+      color: "var(--theme-color-sky60)",
     });
   });
 
@@ -947,12 +947,12 @@ describe("an animation player keyframe resolves through the same table", () => {
 
   test.each([
     [
-      { spinner_color: "sky_60" },
-      { "--spinner-color": "var(--theme-color-sky-60)" },
+      { spinner_color: "sky60" },
+      { "--spinner-color": "var(--theme-color-sky60)" },
     ],
     [
-      { fill_color: "red_60" },
-      { "--_fill-color": "var(--theme-color-red-60)" },
+      { fill_color: "red60" },
+      { "--_fill-color": "var(--theme-color-red60)" },
     ],
     [{ "--x": "1" }, { "--x": "1" }],
   ])("the custom property from %j keeps its name", (keyframe, played) => {
@@ -974,8 +974,8 @@ describe("a screen element attribute resolves through the same table", () => {
   };
 
   test("a camelCase name", () => {
-    expect(renderStyle("backgroundColor=sky_60")).toContain(
-      "background-color:var(--theme-color-sky-60);",
+    expect(renderStyle("backgroundColor=sky60")).toContain(
+      "background-color:var(--theme-color-sky60);",
     );
   });
 
@@ -1002,10 +1002,10 @@ describe("a screen element attribute resolves through the same table", () => {
 describe("style content resolves tokens through the same table", () => {
   test("a spinner-color token becomes a theme var", () => {
     const css = getStyleContent(
-      { busy: { spinner_color: { $type: "color", $name: "sky_60" } } },
+      { busy: { spinner_color: { $type: "color", $name: "sky60" } } },
       { breakpoints, theme },
     );
-    expect(css).toContain("--spinner-color: var(--theme-color-sky-60);");
+    expect(css).toContain("--spinner-color: var(--theme-color-sky60);");
   });
 
   test("an animation duration number gains its unit", () => {

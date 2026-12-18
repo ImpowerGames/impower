@@ -367,6 +367,25 @@
     "_GLUED_ARM_SPAN_CLOSES_AHEAD_": "(?:(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{OUTER_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_GLUED_ARM_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\\3)*?{{SPAN_CLOSER}})",
     "_GLUED_ARM_NESTED_SPAN_5_": "(?:({{SLASH_OPEN}})(?:(?!{{GLUED_ARM_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})",
     "_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_": "(?:(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})",
+    "STORY_TEXT_SPAN_END": "(?:$|[`])",
+    "STORY_TEXT_SCAN_COMMAND_CHARACTER": "[^<>()\\[\\]\\\\/`\\r\\n]",
+    "STORY_TEXT_SCAN_COMMAND_TEXT": "(?:{{STORY_TEXT_SCAN_COMMAND_CHARACTER}}|[/](?![*]))",
+    "STORY_TEXT_SCAN_TEXT_COMMAND": "(?:[<](?!{{WS}}){{STORY_TEXT_SCAN_COMMAND_TEXT}}*(?<![-])[>])",
+    "STORY_TEXT_SCAN_IMAGE_COMMAND": "(?:\\[\\[{{STORY_TEXT_SCAN_COMMAND_TEXT}}*\\]\\])",
+    "STORY_TEXT_SCAN_AUDIO_COMMAND": "(?:[(][(]{{STORY_TEXT_SCAN_COMMAND_TEXT}}*[)][)])",
+    "STORY_TEXT_COMMAND_UNIT": "(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])",
+    "STORY_TEXT_COMMAND_CONTENT": "(?:{{STORY_TEXT_COMMAND_UNIT}}*?{{TEXT_COMMAND_NOT_ARROW}}|{{STORY_TEXT_COMMAND_UNIT}}*[\\\\])",
+    "STORY_TEXT_COMMAND_AFTER_OPEN": "(?:(?!{{WS}}){{STORY_TEXT_COMMAND_CONTENT}}[>])",
+    "STORY_TEXT_DOUBLE_BRACKET_TEXT": "(?:[^\\]`\\r\\n]|\\](?!\\]))",
+    "STORY_TEXT_DOUBLE_PAREN_TEXT": "(?:[^)`\\r\\n]|[)](?![)]))",
+    "STORY_TEXT_SCAN_NOT_A_COMMAND": "(?:[<](?!{{STORY_TEXT_COMMAND_AFTER_OPEN}})|\\[(?!\\[{{STORY_TEXT_DOUBLE_BRACKET_TEXT}}*\\]\\])|[(](?![(]{{STORY_TEXT_DOUBLE_PAREN_TEXT}}*[)][)]))",
+    "STORY_TEXT_SCAN_PIECE": "(?:{{SCAN_WORD}}|{{WS}}+|[\\\\][^\\s]|{{SCAN_INTERPOLATION}}|{{STORY_TEXT_SCAN_TEXT_COMMAND}}|{{STORY_TEXT_SCAN_IMAGE_COMMAND}}|{{STORY_TEXT_SCAN_AUDIO_COMMAND}}|{{STORY_TEXT_SCAN_NOT_A_COMMAND}})",
+    "STORY_TEXT_NESTED_SCAN_PIECE": "(?:{{SCAN_WORD}}|{{WS}}+|[\\\\][^\\s]|{{SCAN_NESTED_INTERPOLATION}}|{{STORY_TEXT_SCAN_TEXT_COMMAND}}|{{STORY_TEXT_SCAN_IMAGE_COMMAND}}|{{STORY_TEXT_SCAN_AUDIO_COMMAND}}|{{STORY_TEXT_SCAN_NOT_A_COMMAND}})",
+    "_STORY_TEXT_SPAN_STEP_3_": "(?:(?=({{STORY_TEXT_NESTED_SCAN_PIECE}}|{{SPAN_SCAN_CHARACTER}}))\\3)",
+    "_STORY_TEXT_SPAN_STEP_6_": "(?:(?=({{STORY_TEXT_NESTED_SCAN_PIECE}}|{{SPAN_SCAN_CHARACTER}}))\\6)",
+    "_STORY_TEXT_SPAN_CLOSES_AHEAD_": "(?:(?:(?!{{STORY_TEXT_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{STORY_TEXT_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_STORY_TEXT_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\\3)*?{{SPAN_CLOSER}})",
+    "_STORY_TEXT_NESTED_SPAN_5_": "(?:({{SLASH_OPEN}})(?:(?!{{STORY_TEXT_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_STORY_TEXT_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})",
+    "_STORY_TEXT_NESTED_SPAN_CLOSES_AHEAD_": "(?:(?:(?!{{STORY_TEXT_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_STORY_TEXT_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})",
     "_CHOICE_START_SPAN_CLOSES_AHEAD_": "(?:(?:(?!{{CHOICE_START_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{CHOICE_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_CHOICE_START_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\\3)*?{{SPAN_CLOSER}})",
     "_CHOICE_START_NESTED_SPAN_5_": "(?:({{SLASH_OPEN}})(?:(?!{{CHOICE_START_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})",
     "_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_": "(?:(?:(?!{{CHOICE_START_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})",
@@ -481,6 +500,9 @@
     "STYLE_PROPERTY_NAME": "(?:[a-zA-Z_][a-zA-Z0-9_-]*)",
     "INTEGER": "[0-9]+",
     "NUMBER": "(?:[-]?(?:\\d*[.])?\\d+)",
+    "CONFIG_VALUE_NUMBER": "(?:[-+]?{{CONFIG_VALUE_NUMBER_DIGITS}}{{CONFIG_VALUE_NUMBER_EXPONENT}}?(?![\\w%.]))",
+    "CONFIG_VALUE_NUMBER_DIGITS": "(?:\\d+(?:[.]\\d*)?|[.]\\d+)",
+    "CONFIG_VALUE_NUMBER_EXPONENT": "(?:[eE][-+]?\\d+)",
     "DOUBLE_QUOTED_CHAR": "(?:\\\\.|[^\"\\r\\n])",
     "SINGLE_QUOTED_CHAR": "(?:\\\\.|[^'\\r\\n])",
     "IMAGE_COMMAND_CHAR": "(?:\\\\.|[^\\]\\r\\n])",
@@ -672,6 +694,8 @@
     "LUAU_NOT_PARENTHESIS_CLOSER": "(?:{{LUAU_CLOSER}}|[\\]}])",
     "LUAU_NOT_SQUARE_BRACKET_CLOSER": "(?:{{LUAU_CLOSER}}|[)}])",
     "LUAU_NOT_BRACE_CLOSER": "(?:{{LUAU_CLOSER}}|[)\\]])",
+    "LUAU_DEFINE_BODY_FOREIGN_CLOSER": "(?:end{{LUAU_NAME_END}}(?!\\p{L})|[)\\]])",
+    "LUAU_DEFINE_BLOCK_FOREIGN_CLOSER": "(?:{{LUAU_CLOSER}}(?!\\p{L})|[)\\]])",
     "LUAU_NOT_TYPE_PARENTHESIS_CLOSER": "(?:[\\]}]|{{LUAU_TYPE_GENERIC_CLOSER}})",
     "LUAU_NOT_TYPE_SQUARE_BRACKET_CLOSER": "(?:[)}]|{{LUAU_TYPE_GENERIC_CLOSER}})",
     "LUAU_NOT_TYPE_BRACE_CLOSER": "(?:[)\\]]|{{LUAU_TYPE_GENERIC_CLOSER}})",
@@ -981,9 +1005,12 @@
     "LUAU_DEFINE_COLON_KEY": "(?:{{LUAU_IDENTIFIER}}{{WS}}*{{LUAU_DEFINE_KEY_COLON}})",
     "LUAU_DEFINE_KEY_COLON": "(?:[:]{{WS}}+(?!--|{{LUAU_IDENTIFIER}})\\S)",
     "LUAU_DEFINE_KEY_OPERATOR": "(?:{{LUAU_SINGLE_EQUALS}}|{{LUAU_DEFINE_KEY_COLON}})",
-    "LUAU_DEFINE_KEYWORD_KEY": "(?:(?!{{LUAU_CLOSER}})(?:{{LUAU_KEYWORD}}|{{LUAU_SCOPE_MODIFIERS}}|{{LUAU_ACCESS_MODIFIERS}})(?={{WS}}*{{LUAU_DEFINE_KEY_OPERATOR}}))",
+    "LUAU_DEFINE_KEYWORD_KEY": "(?:(?:{{LUAU_DEFINE_RESERVED_KEY}}|{{LUAU_DEFINE_LETTER_KEY}})(?={{WS}}*{{LUAU_DEFINE_KEY_OPERATOR}}))",
+    "LUAU_DEFINE_RESERVED_KEY": "(?:(?!{{LUAU_CLOSER}})(?:{{LUAU_KEYWORD}}|{{LUAU_SCOPE_MODIFIERS}}|{{LUAU_ACCESS_MODIFIERS}}))",
+    "LUAU_DEFINE_LETTER_KEY": "(?:(?<![0-9_\\p{L}])(?=[0-9_\\p{L}]*{{LUAU_NON_ASCII_LETTER}})[_\\p{L}][0-9_\\p{L}]*(?![0-9_\\p{L}]))",
+    "LUAU_NON_ASCII_LETTER": "(?:(?![\\x00-\\x7F])\\p{L})",
     "LUAU_NOT_BEFORE_DEFINE_KEY_OPERATOR": "(?!{{WS}}*{{LUAU_DEFINE_KEY_OPERATOR}})",
-    "LUAU_AFTER_DEFINE_KEYWORD_KEY": "(?<=[a-zA-Z0-9_]){{WS}}*{{LUAU_DEFINE_KEY_OPERATOR}}",
+    "LUAU_AFTER_DEFINE_KEYWORD_KEY": "(?<=[0-9_\\p{L}]){{WS}}*{{LUAU_DEFINE_KEY_OPERATOR}}",
     "LUAU_SINGLE_EQUALS": "=(?!=)",
     "LUAU_WORD": "(?:[a-zA-Z_][a-zA-Z0-9_]*{{LUAU_NAME_AT_PART}}*{{LUAU_NAME_END}})",
     "LUAU_SPARKLE_PROP_WORD_PART": "(?:[-]{{LUAU_WORD}})",
@@ -1119,7 +1146,7 @@
     "LUAU_METHOD_SAME_INDENT_CODE_LINE": "^(?<=\\1)(?<=\\2)(?=\\4{{LUAU_MEMBER_LINE_LEADING_COMMENTS}}?(?:[^\\s-]|[-][^-]))",
     "LUAU_MEMBER_LINE_LEADING_COMMENTS": "(?:{{LUAU_EXACT_LEVEL_BLOCK_COMMENT}}+(?!end{{LUAU_NAME_END}}))",
     "_LUAU_LINE_INDENTATION_BEHIND_IN_GROUPS_4_AND_5_": "(?<=^(({{WS}}?){{WS}}*?)(?:\\S.*)?)",
-    "_LUAU_AFTER_BRACE_BODY_OPEN_IN_GROUP_2_": "(?<=([{]))",
+    "_LUAU_AFTER_BRACE_BODY_OPEN_IN_GROUP_2_": "(?:(?<=([{]){{LUAU_LINE_LEADING_BLOCK_COMMENTS}}?)(?<!--\\[=*\\[[^\\]\\r\\n]*[{]{{LUAU_LINE_LEADING_BLOCK_COMMENTS}}))",
     "LUAU_NOT_END_OR_COMMENT_AHEAD": "(?!end{{LUAU_NAME_END}}|{{LUAU_COMMENT_START}})",
     "LUAU_NOT_END_COMMENT_OR_RETURN_TYPE_AHEAD": "(?!end{{LUAU_NAME_END}}|{{LUAU_COMMENT_START}}|{{LUAU_SINGLE_COLON}}|[<])",
     "LUAU_SINGLE_COLON": "[:](?![:])",
@@ -1148,6 +1175,9 @@
     "_LUAU_DEFINE_WITH_HEADER_IN_GROUP_9_": "(?:{{LUAU_DEFINE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_AS_PARENT_NAMED}}*{{LUAU_DEFINE_HEADER_WITH}}{{_LUAU_DEFINE_WITH_COMMENTS_LEVEL_IN_GROUP_10_}}|{{LUAU_DEFINE_NAMELESS_WITH_HEADER}}|{{LUAU_DEFINE_MISSING_AS_HEADER}}{{_LUAU_DEFINE_WITH_COMMENT_LEVEL_IN_GROUP_11_}}*|{{LUAU_DEFINE_WITH_LINE_HEADER}})",
     "LUAU_DEFINE_BRACE_HEADER": "(?:{{LUAU_DEFINE_BRACE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*{{LUAU_PLAIN_BLOCK_COMMENTS}}?)",
     "LUAU_DEFINE_HEADER_NAME": "(?:{{LUAU_IDENTIFIER}}(?:[.]{{LUAU_IDENTIFIER}})?)",
+    "LUAU_CONFIG_DEFINE_KIND": "(?:style|animation|theme|framing|morph|stream)",
+    "LUAU_CONFIG_DEFINE_HEADER_BEHIND": "(?<=^{{WS}}*define{{WS}}+{{LUAU_CONFIG_DEFINE_KIND}}(?:[.][^{\\r\\n]*|{{WS}}[^{\\r\\n]*)?)",
+    "LUAU_CONFIG_QUOTED_VALUE_AHEAD": "(?={{LUAU_DOUBLE_QUOTED_CHAR}}*[\"]{{WS}}*(?:$|[,;)\\]}]|{{LUAU_COMMENT_START}}))",
     "LUAU_DEFINE_BRACE_HEADER_NAME": "(?:(?!as{{LUAU_NAME_END}}){{LUAU_DEFINE_HEADER_NAME}})",
     "LUAU_DEFINE_PAREN_KEY_FIELD": "(?<![^\\s{,;]){{LUAU_DEFINE_PAREN_KEY}}{{WS}}*{{LUAU_DEFINE_KEY_VALUE_START}}",
     "LUAU_DEFINE_PAREN_KEY": "\\({{LUAU_PAREN_KEY_TEXT}}\\)",
@@ -1155,7 +1185,9 @@
     "LUAU_PAREN_KEY_LEVEL_2": "\\((?:{{LUAU_PAREN_KEY_CHAR}}|{{LUAU_PAREN_KEY_LEVEL_3}})*\\)",
     "LUAU_PAREN_KEY_LEVEL_3": "\\((?:{{LUAU_PAREN_KEY_CHAR}}|{{LUAU_PAREN_KEY_LEVEL_4}})*\\)",
     "LUAU_PAREN_KEY_LEVEL_4": "\\({{LUAU_PAREN_KEY_CHAR}}*\\)",
-    "LUAU_PAREN_KEY_CHAR": "[^()\\r\\n]",
+    "LUAU_PAREN_KEY_CHAR": "(?:'{{LUAU_SINGLE_QUOTED_CHAR}}*'|'(?!{{LUAU_SINGLE_QUOTED_CHAR}}*')|\"{{LUAU_DOUBLE_QUOTED_CHAR}}*\"|\"(?!{{LUAU_DOUBLE_QUOTED_CHAR}}*\")|[^()'\"\\r\\n])",
+    "LUAU_SINGLE_QUOTED_CHAR": "(?:[^'\\\\\\r\\n]|\\\\.)",
+    "LUAU_DOUBLE_QUOTED_CHAR": "(?:[^\"\\\\\\r\\n]|\\\\.)",
     "LUAU_DEFINE_KEY_VALUE_START": "(?:{{LUAU_ASSIGNMENT_OPERATORS}}|[{])",
     "LUAU_DEFINE_HEADER_TAIL_PART": "(?:{{LUAU_DEFINE_HEADER_AS_CLAUSE}}|{{WS}})",
     "LUAU_DEFINE_HEADER_AS_CLAUSE": "(?:as{{LUAU_NAME_END}}{{WS}}*{{LUAU_INHERITANCE_PARENT_NAME}})",
@@ -10227,6 +10259,667 @@
         }
       }
     },
+    "StoryTextUnclosedOpener": {
+      "match": "([<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>])))|(\\[\\[(?!(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(][(](?!(?:[^)`\\r\\n]|[)](?![)]))*[)][)]))",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#Punctuation"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#LiteralDirectiveOpener"
+            }
+          ]
+        }
+      }
+    },
+    "StoryText": {
+      "patterns": [
+        {
+          "include": "#Escape"
+        },
+        {
+          "include": "#StoryTextUnclosedOpener"
+        },
+        {
+          "include": "#ImageCommand"
+        },
+        {
+          "include": "#AudioCommand"
+        },
+        {
+          "include": "#LuauStoryTextInterpolation"
+        },
+        {
+          "include": "#TextCommand"
+        },
+        {
+          "include": "#StoryTextUnderline"
+        },
+        {
+          "include": "#StoryTextBold"
+        },
+        {
+          "include": "#StoryTextItalic"
+        },
+        {
+          "include": "#StoryTextStrikethrough"
+        },
+        {
+          "include": "#StoryTextCentered"
+        },
+        {
+          "include": "#StoryTextEmphasisTilde"
+        },
+        {
+          "include": "#StoryTextEmphasisColon"
+        },
+        {
+          "include": "#PlainText"
+        }
+      ]
+    },
+    "StoryTextSpanContent": {
+      "patterns": [
+        {
+          "include": "#Escape"
+        },
+        {
+          "include": "#StoryTextUnclosedOpener"
+        },
+        {
+          "include": "#ImageCommand"
+        },
+        {
+          "include": "#AudioCommand"
+        },
+        {
+          "include": "#LuauStoryTextInterpolation"
+        },
+        {
+          "include": "#TextCommand"
+        }
+      ]
+    },
+    "StoryTextUnderline": {
+      "tag": "link",
+      "name": "markup.other.underline.sd",
+      "begin": "((?=([_]))(?:(?:(?<![0-9\\p{L}]))(?:(?<![_])[_]+(?=[^\\s_]))))(?=(?:(?:(?!(?:$|[`])|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:]))))))(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?<![0-9])(?<![0-9][.])(?!(?:(?:true|false|nil|and|or|not)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?:(?:\\[(?![\\[=])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*\\])|(?:[:](?!(?:(?:true|false|nil|and|or|not)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?=[(])))+)|(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))|(?:[(](?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[)](?:\\[(?![\\[=])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*\\])*|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))*[}]))*[}]))*[}]))*[}])))*[}]|[{][{](?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}][}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|(?:(?<![`])([`]+)(?![`])(?:(?:(?:(?:(?:(?![`]|(?:(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$)|(?:(?:[^\\S\\n\\r])*(?:[\\\\])(?:$|(?:[^\\S\\n\\r])+)(?:(?:(?:[^\\S\\n\\r])*(?:(?:[/][*])(?:[^*\\r\\n]|[*](?![/]))*[*][/]))*(?:(?:[^\\S\\n\\r])*(?:[/]{2}(?=$|(?:[^\\S\\n\\r])))[^\\r\\n]*)?)(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$))))[^\\r\\n])|(?:(?!\\4(?:[^`\\r\\n]|$))[`]+(?![`])))+)\\4(?![`]))|(?!(?:(?:(?:(?:(?![`]|(?:(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$)|(?:(?:[^\\S\\n\\r])*(?:[\\\\])(?:$|(?:[^\\S\\n\\r])+)(?:(?:(?:[^\\S\\n\\r])*(?:(?:[/][*])(?:[^*\\r\\n]|[*](?![/]))*[*][/]))*(?:(?:[^\\S\\n\\r])*(?:[/]{2}(?=$|(?:[^\\S\\n\\r])))[^\\r\\n]*)?)(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$))))[^\\r\\n])|(?:(?!\\4(?:[^`\\r\\n]|$))[`]+(?![`])))+)\\4(?![`]))))|(?:(?<=[`])[`]+(?![`])))|(?:((?:(?:(?<![0-9\\p{L}]))(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))))(?:(?!(?:$|[`])|(?:(?:(?<![0-9\\p{L}]))(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*])))|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:])))))|(?:(?=[*/_\\-\\^~:])(?![/]|(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))(?<![\\s])(?:[*]+|[/]+|[_]+|[-]+|[\\^]+|[~]{2,}|[:]{2,})(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))(?:(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|[^\\r\\n{<\\[(]))\\6))*?(?:(?=\\5)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\5(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|[^\\r\\n{<\\[(]))\\3)*?(?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:])))))",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanOpenMark"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#StoryTextSpanContent"
+        },
+        {
+          "include": "#StoryTextNestedBold"
+        },
+        {
+          "include": "#StoryTextNestedItalic"
+        },
+        {
+          "include": "#StoryTextNestedStrikethrough"
+        },
+        {
+          "include": "#StoryTextNestedCentered"
+        },
+        {
+          "include": "#StoryTextNestedEmphasisTilde"
+        },
+        {
+          "include": "#StoryTextNestedEmphasisColon"
+        },
+        {
+          "include": "#SpanRest"
+        }
+      ],
+      "end": "((?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|(?=(?:$|[`]))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanCloseMark"
+            }
+          ]
+        }
+      }
+    },
+    "StoryTextBold": {
+      "tag": "strong",
+      "name": "markup.other.bold.sd",
+      "begin": "((?=([*]))(?:(?:(?<![0-9\\p{L}]))(?:(?<![*])[*]+(?=[^\\s*]))))(?=(?:(?:(?!(?:$|[`])|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:]))))))(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?<![0-9])(?<![0-9][.])(?!(?:(?:true|false|nil|and|or|not)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?:(?:\\[(?![\\[=])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*\\])|(?:[:](?!(?:(?:true|false|nil|and|or|not)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?=[(])))+)|(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))|(?:[(](?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[)](?:\\[(?![\\[=])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*\\])*|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))*[}]))*[}]))*[}]))*[}])))*[}]|[{][{](?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}][}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|(?:(?<![`])([`]+)(?![`])(?:(?:(?:(?:(?:(?![`]|(?:(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$)|(?:(?:[^\\S\\n\\r])*(?:[\\\\])(?:$|(?:[^\\S\\n\\r])+)(?:(?:(?:[^\\S\\n\\r])*(?:(?:[/][*])(?:[^*\\r\\n]|[*](?![/]))*[*][/]))*(?:(?:[^\\S\\n\\r])*(?:[/]{2}(?=$|(?:[^\\S\\n\\r])))[^\\r\\n]*)?)(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$))))[^\\r\\n])|(?:(?!\\4(?:[^`\\r\\n]|$))[`]+(?![`])))+)\\4(?![`]))|(?!(?:(?:(?:(?:(?![`]|(?:(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$)|(?:(?:[^\\S\\n\\r])*(?:[\\\\])(?:$|(?:[^\\S\\n\\r])+)(?:(?:(?:[^\\S\\n\\r])*(?:(?:[/][*])(?:[^*\\r\\n]|[*](?![/]))*[*][/]))*(?:(?:[^\\S\\n\\r])*(?:[/]{2}(?=$|(?:[^\\S\\n\\r])))[^\\r\\n]*)?)(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$))))[^\\r\\n])|(?:(?!\\4(?:[^`\\r\\n]|$))[`]+(?![`])))+)\\4(?![`]))))|(?:(?<=[`])[`]+(?![`])))|(?:((?:(?:(?<![0-9\\p{L}]))(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))))(?:(?!(?:$|[`])|(?:(?:(?<![0-9\\p{L}]))(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*])))|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:])))))|(?:(?=[*/_\\-\\^~:])(?![/]|(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))(?<![\\s])(?:[*]+|[/]+|[_]+|[-]+|[\\^]+|[~]{2,}|[:]{2,})(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))(?:(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|[^\\r\\n{<\\[(]))\\6))*?(?:(?=\\5)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\5(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|[^\\r\\n{<\\[(]))\\3)*?(?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:])))))",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanOpenMark"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#StoryTextSpanContent"
+        },
+        {
+          "include": "#StoryTextNestedUnderline"
+        },
+        {
+          "include": "#StoryTextNestedItalic"
+        },
+        {
+          "include": "#StoryTextNestedStrikethrough"
+        },
+        {
+          "include": "#StoryTextNestedCentered"
+        },
+        {
+          "include": "#StoryTextNestedEmphasisTilde"
+        },
+        {
+          "include": "#StoryTextNestedEmphasisColon"
+        },
+        {
+          "include": "#SpanRest"
+        }
+      ],
+      "end": "((?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|(?=(?:$|[`]))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanCloseMark"
+            }
+          ]
+        }
+      }
+    },
+    "StoryTextItalic": {
+      "tag": "emphasis",
+      "name": "markup.other.italic.sd",
+      "begin": "((?=([/]))(?:(?:(?<![0-9\\p{L}]))(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))))(?=(?:(?:(?!(?:$|[`])|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:]))))))(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?<![0-9])(?<![0-9][.])(?!(?:(?:true|false|nil|and|or|not)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?:(?:\\[(?![\\[=])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*\\])|(?:[:](?!(?:(?:true|false|nil|and|or|not)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?=[(])))+)|(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))|(?:[(](?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[)](?:\\[(?![\\[=])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*\\])*|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))*[}]))*[}]))*[}]))*[}])))*[}]|[{][{](?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}][}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|(?:(?<![`])([`]+)(?![`])(?:(?:(?:(?:(?:(?![`]|(?:(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$)|(?:(?:[^\\S\\n\\r])*(?:[\\\\])(?:$|(?:[^\\S\\n\\r])+)(?:(?:(?:[^\\S\\n\\r])*(?:(?:[/][*])(?:[^*\\r\\n]|[*](?![/]))*[*][/]))*(?:(?:[^\\S\\n\\r])*(?:[/]{2}(?=$|(?:[^\\S\\n\\r])))[^\\r\\n]*)?)(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$))))[^\\r\\n])|(?:(?!\\4(?:[^`\\r\\n]|$))[`]+(?![`])))+)\\4(?![`]))|(?!(?:(?:(?:(?:(?![`]|(?:(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$)|(?:(?:[^\\S\\n\\r])*(?:[\\\\])(?:$|(?:[^\\S\\n\\r])+)(?:(?:(?:[^\\S\\n\\r])*(?:(?:[/][*])(?:[^*\\r\\n]|[*](?![/]))*[*][/]))*(?:(?:[^\\S\\n\\r])*(?:[/]{2}(?=$|(?:[^\\S\\n\\r])))[^\\r\\n]*)?)(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$))))[^\\r\\n])|(?:(?!\\4(?:[^`\\r\\n]|$))[`]+(?![`])))+)\\4(?![`]))))|(?:(?<=[`])[`]+(?![`])))|(?:((?:(?:(?<![0-9\\p{L}]))(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))))(?:(?!(?:$|[`])|(?:(?:(?<![0-9\\p{L}]))(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*])))|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:])))))|(?:(?=[*/_\\-\\^~:])(?![/]|(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))(?<![\\s])(?:[*]+|[/]+|[_]+|[-]+|[\\^]+|[~]{2,}|[:]{2,})(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))(?:(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|[^\\r\\n{<\\[(]))\\6))*?(?:(?=\\5)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\5(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|[^\\r\\n{<\\[(]))\\3)*?(?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:])))))",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanOpenMark"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#StoryTextSpanContent"
+        },
+        {
+          "include": "#StoryTextNestedUnderline"
+        },
+        {
+          "include": "#StoryTextNestedBold"
+        },
+        {
+          "include": "#StoryTextNestedStrikethrough"
+        },
+        {
+          "include": "#StoryTextNestedCentered"
+        },
+        {
+          "include": "#StoryTextNestedEmphasisTilde"
+        },
+        {
+          "include": "#StoryTextNestedEmphasisColon"
+        },
+        {
+          "include": "#SpanRest"
+        }
+      ],
+      "end": "((?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|(?=(?:$|[`]))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanCloseMark"
+            }
+          ]
+        }
+      }
+    },
+    "StoryTextStrikethrough": {
+      "tag": "strikethrough",
+      "name": "markup.other.strikethrough.sd",
+      "begin": "((?=([-]))(?:(?:(?<![0-9\\p{L}]))(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))))(?=(?:(?:(?!(?:$|[`])|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:]))))))(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?<![0-9])(?<![0-9][.])(?!(?:(?:true|false|nil|and|or|not)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?:(?:\\[(?![\\[=])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*\\])|(?:[:](?!(?:(?:true|false|nil|and|or|not)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?=[(])))+)|(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))|(?:[(](?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[)](?:\\[(?![\\[=])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*\\])*|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))*[}]))*[}]))*[}]))*[}])))*[}]|[{][{](?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}][}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|(?:(?<![`])([`]+)(?![`])(?:(?:(?:(?:(?:(?![`]|(?:(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$)|(?:(?:[^\\S\\n\\r])*(?:[\\\\])(?:$|(?:[^\\S\\n\\r])+)(?:(?:(?:[^\\S\\n\\r])*(?:(?:[/][*])(?:[^*\\r\\n]|[*](?![/]))*[*][/]))*(?:(?:[^\\S\\n\\r])*(?:[/]{2}(?=$|(?:[^\\S\\n\\r])))[^\\r\\n]*)?)(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$))))[^\\r\\n])|(?:(?!\\4(?:[^`\\r\\n]|$))[`]+(?![`])))+)\\4(?![`]))|(?!(?:(?:(?:(?:(?![`]|(?:(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$)|(?:(?:[^\\S\\n\\r])*(?:[\\\\])(?:$|(?:[^\\S\\n\\r])+)(?:(?:(?:[^\\S\\n\\r])*(?:(?:[/][*])(?:[^*\\r\\n]|[*](?![/]))*[*][/]))*(?:(?:[^\\S\\n\\r])*(?:[/]{2}(?=$|(?:[^\\S\\n\\r])))[^\\r\\n]*)?)(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$))))[^\\r\\n])|(?:(?!\\4(?:[^`\\r\\n]|$))[`]+(?![`])))+)\\4(?![`]))))|(?:(?<=[`])[`]+(?![`])))|(?:((?:(?:(?<![0-9\\p{L}]))(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))))(?:(?!(?:$|[`])|(?:(?:(?<![0-9\\p{L}]))(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*])))|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:])))))|(?:(?=[*/_\\-\\^~:])(?![/]|(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))(?<![\\s])(?:[*]+|[/]+|[_]+|[-]+|[\\^]+|[~]{2,}|[:]{2,})(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))(?:(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|[^\\r\\n{<\\[(]))\\6))*?(?:(?=\\5)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\5(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|[^\\r\\n{<\\[(]))\\3)*?(?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:])))))",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanOpenMark"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#StoryTextSpanContent"
+        },
+        {
+          "include": "#StoryTextNestedUnderline"
+        },
+        {
+          "include": "#StoryTextNestedBold"
+        },
+        {
+          "include": "#StoryTextNestedItalic"
+        },
+        {
+          "include": "#StoryTextNestedCentered"
+        },
+        {
+          "include": "#StoryTextNestedEmphasisTilde"
+        },
+        {
+          "include": "#StoryTextNestedEmphasisColon"
+        },
+        {
+          "include": "#SpanRest"
+        }
+      ],
+      "end": "((?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|(?=(?:$|[`]))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanCloseMark"
+            }
+          ]
+        }
+      }
+    },
+    "StoryTextCentered": {
+      "tag": "monospace",
+      "name": "constant.character.escape.centered.sd",
+      "begin": "((?=([\\^]))(?:(?:(?<![0-9\\p{L}]))(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))))(?=(?:(?:(?!(?:$|[`])|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:]))))))(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?<![0-9])(?<![0-9][.])(?!(?:(?:true|false|nil|and|or|not)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?:(?:\\[(?![\\[=])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*\\])|(?:[:](?!(?:(?:true|false|nil|and|or|not)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?=[(])))+)|(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))|(?:[(](?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[)](?:\\[(?![\\[=])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*\\])*|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))*[}]))*[}]))*[}]))*[}])))*[}]|[{][{](?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}][}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|(?:(?<![`])([`]+)(?![`])(?:(?:(?:(?:(?:(?![`]|(?:(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$)|(?:(?:[^\\S\\n\\r])*(?:[\\\\])(?:$|(?:[^\\S\\n\\r])+)(?:(?:(?:[^\\S\\n\\r])*(?:(?:[/][*])(?:[^*\\r\\n]|[*](?![/]))*[*][/]))*(?:(?:[^\\S\\n\\r])*(?:[/]{2}(?=$|(?:[^\\S\\n\\r])))[^\\r\\n]*)?)(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$))))[^\\r\\n])|(?:(?!\\4(?:[^`\\r\\n]|$))[`]+(?![`])))+)\\4(?![`]))|(?!(?:(?:(?:(?:(?![`]|(?:(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$)|(?:(?:[^\\S\\n\\r])*(?:[\\\\])(?:$|(?:[^\\S\\n\\r])+)(?:(?:(?:[^\\S\\n\\r])*(?:(?:[/][*])(?:[^*\\r\\n]|[*](?![/]))*[*][/]))*(?:(?:[^\\S\\n\\r])*(?:[/]{2}(?=$|(?:[^\\S\\n\\r])))[^\\r\\n]*)?)(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$))))[^\\r\\n])|(?:(?!\\4(?:[^`\\r\\n]|$))[`]+(?![`])))+)\\4(?![`]))))|(?:(?<=[`])[`]+(?![`])))|(?:((?:(?:(?<![0-9\\p{L}]))(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))))(?:(?!(?:$|[`])|(?:(?:(?<![0-9\\p{L}]))(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*])))|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:])))))|(?:(?=[*/_\\-\\^~:])(?![/]|(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))(?<![\\s])(?:[*]+|[/]+|[_]+|[-]+|[\\^]+|[~]{2,}|[:]{2,})(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))(?:(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|[^\\r\\n{<\\[(]))\\6))*?(?:(?=\\5)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\5(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|[^\\r\\n{<\\[(]))\\3)*?(?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:])))))",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanOpenMark"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#StoryTextSpanContent"
+        },
+        {
+          "include": "#StoryTextNestedUnderline"
+        },
+        {
+          "include": "#StoryTextNestedBold"
+        },
+        {
+          "include": "#StoryTextNestedItalic"
+        },
+        {
+          "include": "#StoryTextNestedStrikethrough"
+        },
+        {
+          "include": "#StoryTextNestedEmphasisTilde"
+        },
+        {
+          "include": "#StoryTextNestedEmphasisColon"
+        },
+        {
+          "include": "#SpanRest"
+        }
+      ],
+      "end": "((?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|(?=(?:$|[`]))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanCloseMark"
+            }
+          ]
+        }
+      }
+    },
+    "StoryTextEmphasisTilde": {
+      "tag": "quote",
+      "name": "markup.emphasis.tilde.sd",
+      "begin": "((?=([~]))(?:(?:(?<![0-9\\p{L}]))(?:(?<![~])[~]{2,}(?=[^\\s~]))))(?=(?:(?:(?!(?:$|[`])|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:]))))))(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?<![0-9])(?<![0-9][.])(?!(?:(?:true|false|nil|and|or|not)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?:(?:\\[(?![\\[=])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*\\])|(?:[:](?!(?:(?:true|false|nil|and|or|not)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?=[(])))+)|(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))|(?:[(](?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[)](?:\\[(?![\\[=])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*\\])*|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))*[}]))*[}]))*[}]))*[}])))*[}]|[{][{](?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}][}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|(?:(?<![`])([`]+)(?![`])(?:(?:(?:(?:(?:(?![`]|(?:(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$)|(?:(?:[^\\S\\n\\r])*(?:[\\\\])(?:$|(?:[^\\S\\n\\r])+)(?:(?:(?:[^\\S\\n\\r])*(?:(?:[/][*])(?:[^*\\r\\n]|[*](?![/]))*[*][/]))*(?:(?:[^\\S\\n\\r])*(?:[/]{2}(?=$|(?:[^\\S\\n\\r])))[^\\r\\n]*)?)(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$))))[^\\r\\n])|(?:(?!\\4(?:[^`\\r\\n]|$))[`]+(?![`])))+)\\4(?![`]))|(?!(?:(?:(?:(?:(?![`]|(?:(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$)|(?:(?:[^\\S\\n\\r])*(?:[\\\\])(?:$|(?:[^\\S\\n\\r])+)(?:(?:(?:[^\\S\\n\\r])*(?:(?:[/][*])(?:[^*\\r\\n]|[*](?![/]))*[*][/]))*(?:(?:[^\\S\\n\\r])*(?:[/]{2}(?=$|(?:[^\\S\\n\\r])))[^\\r\\n]*)?)(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$))))[^\\r\\n])|(?:(?!\\4(?:[^`\\r\\n]|$))[`]+(?![`])))+)\\4(?![`]))))|(?:(?<=[`])[`]+(?![`])))|(?:((?:(?:(?<![0-9\\p{L}]))(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))))(?:(?!(?:$|[`])|(?:(?:(?<![0-9\\p{L}]))(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*])))|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:])))))|(?:(?=[*/_\\-\\^~:])(?![/]|(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))(?<![\\s])(?:[*]+|[/]+|[_]+|[-]+|[\\^]+|[~]{2,}|[:]{2,})(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))(?:(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|[^\\r\\n{<\\[(]))\\6))*?(?:(?=\\5)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\5(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|[^\\r\\n{<\\[(]))\\3)*?(?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:])))))",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanOpenMark"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#StoryTextSpanContent"
+        },
+        {
+          "include": "#StoryTextNestedUnderline"
+        },
+        {
+          "include": "#StoryTextNestedBold"
+        },
+        {
+          "include": "#StoryTextNestedItalic"
+        },
+        {
+          "include": "#StoryTextNestedStrikethrough"
+        },
+        {
+          "include": "#StoryTextNestedCentered"
+        },
+        {
+          "include": "#StoryTextNestedEmphasisColon"
+        },
+        {
+          "include": "#SpanRest"
+        }
+      ],
+      "end": "((?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|(?=(?:$|[`]))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanCloseMark"
+            }
+          ]
+        }
+      }
+    },
+    "StoryTextEmphasisColon": {
+      "tag": "quote",
+      "name": "markup.emphasis.colon.sd",
+      "begin": "((?=([:]))(?:(?:(?<![0-9\\p{L}]))(?:(?<![:])[:]{2,}(?=[^\\s:]))))(?=(?:(?:(?!(?:$|[`])|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:]))))))(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?<![0-9])(?<![0-9][.])(?!(?:(?:true|false|nil|and|or|not)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?:(?:\\[(?![\\[=])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*\\])|(?:[:](?!(?:(?:true|false|nil|and|or|not)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?=[(])))+)|(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))|(?:[(](?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[)](?:\\[(?![\\[=])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*\\])*|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))|(?:[{](?:(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|[+*/%^#.,;]|[-](?![-]))*[}]))*[}]))*[}]))*[}])))*[}]|[{][{](?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}][}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|(?:(?<![`])([`]+)(?![`])(?:(?:(?:(?:(?:(?![`]|(?:(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$)|(?:(?:[^\\S\\n\\r])*(?:[\\\\])(?:$|(?:[^\\S\\n\\r])+)(?:(?:(?:[^\\S\\n\\r])*(?:(?:[/][*])(?:[^*\\r\\n]|[*](?![/]))*[*][/]))*(?:(?:[^\\S\\n\\r])*(?:[/]{2}(?=$|(?:[^\\S\\n\\r])))[^\\r\\n]*)?)(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$))))[^\\r\\n])|(?:(?!\\4(?:[^`\\r\\n]|$))[`]+(?![`])))+)\\4(?![`]))|(?!(?:(?:(?:(?:(?![`]|(?:(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$)|(?:(?:[^\\S\\n\\r])*(?:[\\\\])(?:$|(?:[^\\S\\n\\r])+)(?:(?:(?:[^\\S\\n\\r])*(?:(?:[/][*])(?:[^*\\r\\n]|[*](?![/]))*[*][/]))*(?:(?:[^\\S\\n\\r])*(?:[/]{2}(?=$|(?:[^\\S\\n\\r])))[^\\r\\n]*)?)(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$))))[^\\r\\n])|(?:(?!\\4(?:[^`\\r\\n]|$))[`]+(?![`])))+)\\4(?![`]))))|(?:(?<=[`])[`]+(?![`])))|(?:((?:(?:(?<![0-9\\p{L}]))(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))))(?:(?!(?:$|[`])|(?:(?:(?<![0-9\\p{L}]))(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*])))|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:])))))|(?:(?=[*/_\\-\\^~:])(?![/]|(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))(?<![\\s])(?:[*]+|[/]+|[_]+|[-]+|[\\^]+|[~]{2,}|[:]{2,})(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))(?:(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|[^\\r\\n{<\\[(]))\\6))*?(?:(?=\\5)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\5(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|[^\\r\\n{<\\[(]))\\3)*?(?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:])))))",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanOpenMark"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#StoryTextSpanContent"
+        },
+        {
+          "include": "#StoryTextNestedUnderline"
+        },
+        {
+          "include": "#StoryTextNestedBold"
+        },
+        {
+          "include": "#StoryTextNestedItalic"
+        },
+        {
+          "include": "#StoryTextNestedStrikethrough"
+        },
+        {
+          "include": "#StoryTextNestedCentered"
+        },
+        {
+          "include": "#StoryTextNestedEmphasisTilde"
+        },
+        {
+          "include": "#SpanRest"
+        }
+      ],
+      "end": "((?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|(?=(?:$|[`]))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanCloseMark"
+            }
+          ]
+        }
+      }
+    },
+    "StoryTextNestedUnderline": {
+      "tag": "link",
+      "name": "markup.other.underline.sd",
+      "begin": "((?=([_]))(?:(?:(?<![0-9\\p{L}]))(?:(?<![_])[_]+(?=[^\\s_]))))(?=(?:(?:(?!(?:$|[`])|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:])))))|(?:(?=[*/_\\-\\^~:])(?!\\2|(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))(?<![\\s])(?:[*]+|[/]+|[_]+|[-]+|[\\^]+|[~]{2,}|[:]{2,})(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))(?:(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|[^\\r\\n{<\\[(]))\\3))*?(?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:])))))",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanOpenMark"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#StoryTextSpanContent"
+        },
+        {
+          "include": "#SpanRest"
+        }
+      ],
+      "end": "((?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|(?=(?:$|[`]))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanCloseMark"
+            }
+          ]
+        }
+      }
+    },
+    "StoryTextNestedBold": {
+      "tag": "strong",
+      "name": "markup.other.bold.sd",
+      "begin": "((?=([*]))(?:(?:(?<![0-9\\p{L}]))(?:(?<![*])[*]+(?=[^\\s*]))))(?=(?:(?:(?!(?:$|[`])|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:])))))|(?:(?=[*/_\\-\\^~:])(?!\\2|(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))(?<![\\s])(?:[*]+|[/]+|[_]+|[-]+|[\\^]+|[~]{2,}|[:]{2,})(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))(?:(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|[^\\r\\n{<\\[(]))\\3))*?(?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:])))))",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanOpenMark"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#StoryTextSpanContent"
+        },
+        {
+          "include": "#SpanRest"
+        }
+      ],
+      "end": "((?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|(?=(?:$|[`]))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanCloseMark"
+            }
+          ]
+        }
+      }
+    },
+    "StoryTextNestedItalic": {
+      "tag": "emphasis",
+      "name": "markup.other.italic.sd",
+      "begin": "((?=([/]))(?:(?:(?<![0-9\\p{L}]))(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))))(?=(?:(?:(?!(?:$|[`])|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:])))))|(?:(?=[*/_\\-\\^~:])(?!\\2|(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))(?<![\\s])(?:[*]+|[/]+|[_]+|[-]+|[\\^]+|[~]{2,}|[:]{2,})(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))(?:(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|[^\\r\\n{<\\[(]))\\3))*?(?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:])))))",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanOpenMark"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#StoryTextSpanContent"
+        },
+        {
+          "include": "#SpanRest"
+        }
+      ],
+      "end": "((?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|(?=(?:$|[`]))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanCloseMark"
+            }
+          ]
+        }
+      }
+    },
+    "StoryTextNestedStrikethrough": {
+      "tag": "strikethrough",
+      "name": "markup.other.strikethrough.sd",
+      "begin": "((?=([-]))(?:(?:(?<![0-9\\p{L}]))(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))))(?=(?:(?:(?!(?:$|[`])|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:])))))|(?:(?=[*/_\\-\\^~:])(?!\\2|(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))(?<![\\s])(?:[*]+|[/]+|[_]+|[-]+|[\\^]+|[~]{2,}|[:]{2,})(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))(?:(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|[^\\r\\n{<\\[(]))\\3))*?(?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:])))))",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanOpenMark"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#StoryTextSpanContent"
+        },
+        {
+          "include": "#SpanRest"
+        }
+      ],
+      "end": "((?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|(?=(?:$|[`]))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanCloseMark"
+            }
+          ]
+        }
+      }
+    },
+    "StoryTextNestedCentered": {
+      "tag": "monospace",
+      "name": "constant.character.escape.centered.sd",
+      "begin": "((?=([\\^]))(?:(?:(?<![0-9\\p{L}]))(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))))(?=(?:(?:(?!(?:$|[`])|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:])))))|(?:(?=[*/_\\-\\^~:])(?!\\2|(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))(?<![\\s])(?:[*]+|[/]+|[_]+|[-]+|[\\^]+|[~]{2,}|[:]{2,})(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))(?:(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|[^\\r\\n{<\\[(]))\\3))*?(?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:])))))",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanOpenMark"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#StoryTextSpanContent"
+        },
+        {
+          "include": "#SpanRest"
+        }
+      ],
+      "end": "((?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|(?=(?:$|[`]))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanCloseMark"
+            }
+          ]
+        }
+      }
+    },
+    "StoryTextNestedEmphasisTilde": {
+      "tag": "quote",
+      "name": "markup.emphasis.tilde.sd",
+      "begin": "((?=([~]))(?:(?:(?<![0-9\\p{L}]))(?:(?<![~])[~]{2,}(?=[^\\s~]))))(?=(?:(?:(?!(?:$|[`])|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:])))))|(?:(?=[*/_\\-\\^~:])(?!\\2|(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))(?<![\\s])(?:[*]+|[/]+|[_]+|[-]+|[\\^]+|[~]{2,}|[:]{2,})(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))(?:(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|[^\\r\\n{<\\[(]))\\3))*?(?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:])))))",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanOpenMark"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#StoryTextSpanContent"
+        },
+        {
+          "include": "#SpanRest"
+        }
+      ],
+      "end": "((?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|(?=(?:$|[`]))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanCloseMark"
+            }
+          ]
+        }
+      }
+    },
+    "StoryTextNestedEmphasisColon": {
+      "tag": "quote",
+      "name": "markup.emphasis.colon.sd",
+      "begin": "((?=([:]))(?:(?:(?<![0-9\\p{L}]))(?:(?<![:])[:]{2,}(?=[^\\s:]))))(?=(?:(?:(?!(?:$|[`])|(?:(?=\\2)(?:(?:(?<![0-9\\p{L}]))(?:(?:(?<![*])[*]+(?=[^\\s*]))|(?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\\s/*]))|(?:(?<![_])[_]+(?=[^\\s_]))|(?:(?<![-])[-]{1,2}(?=[^\\s\\->0-9])(?![.][0-9]))|(?:(?<![\\^])[\\^]+(?=[^\\s\\^]))|(?:(?<![~])[~]{2,}(?=[^\\s~]))|(?:(?<![:])[:]{2,}(?=[^\\s:])))))|(?:(?=[*/_\\-\\^~:])(?!\\2|(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))(?<![\\s])(?:[*]+|[/]+|[_]+|[-]+|[\\^]+|[~]{2,}|[:]{2,})(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))(?:(?=((?:(?:(?:[\\p{L}\\p{N}\\p{Mn}]+))|(?:[^\\S\\n\\r])+|[\\\\][^\\s]|(?:[{](?![{}])(?:(?:(?!(?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[a-zA-Z_][a-zA-Z0-9_]*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?:(?:0_*[xX]_*[0-9a-fA-F_]*(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|0_*[bB][01_]+(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?|(?:[0-9][0-9_]*(?:[.][0-9_]*)?|[.][0-9][0-9_]*)(?:[eE][\\+\\-]?_*[0-9][0-9_]*(?:[.][0-9_]*)?)?)(?![0-9A-Za-z_.]))|(?:[^\\S\\n\\r])|(?:[\"](?:[^\"\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[\"])|(?:['](?:[^'\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*['])|(?:[`](?:[^`\\\\{}\\r\\n]|[\\\\][^\\r\\n{}])*[`])|(?:[-][-])?(?:\\[\\[(?:[^\\]\\r\\n]|\\](?!\\]))*\\]\\]|\\[=\\[(?:[^\\]\\r\\n]|\\](?!=\\]))*\\]=\\])|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))*[}])|(?:[<](?!(?:[^\\S\\n\\r]))(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*(?<![-])[>])|(?:\\[\\[(?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*\\]\\])|(?:[(][(](?:[^<>()\\[\\]\\\\/`\\r\\n]|[/](?![*]))*[)][)])|(?:[<](?!(?:(?!(?:[^\\S\\n\\r]))(?:(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*?(?<![-])|(?:[\\\\][^\\r\\n]|[^>\\\\`\\r\\n])*[\\\\])[>]))|\\[(?!\\[(?:[^\\]`\\r\\n]|\\](?!\\]))*\\]\\])|[(](?![(](?:[^)`\\r\\n]|[)](?![)]))*[)][)])))|[^\\r\\n{<\\[(]))\\3))*?(?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:])))))",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanOpenMark"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#StoryTextSpanContent"
+        },
+        {
+          "include": "#SpanRest"
+        }
+      ],
+      "end": "((?:(?=\\1)(?<![\\s])(?!(?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\\^])(?=[\\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:])))\\1(?![0-9\\p{L}]|(?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\\^])[\\^]|(?<=[~])[~]|(?<=[:])[:]))))|(?=(?:$|[`]))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SpanCloseMark"
+            }
+          ]
+        }
+      }
+    },
     "SpanContent": {
       "patterns": [
         {
@@ -10956,7 +11649,7 @@
     "BuiltinComponentName": {
       "tag": "definitionKeyword",
       "name": "keyword.other.component.builtin.name.sd",
-      "match": "(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(ordered_list|preformatted|table_footer|table_header|table_body|paragraph|table_row|checkbox|citation|dropdown|emphasis|fieldset|progress|scroller|textarea|article|caption|divider|foldout|picture|section|button|figure|footer|header|legend|option|slider|stroke|strong|switch|block|image|input|label|modal|quote|radio|small|table|cell|code|form|head|item|link|list|mask|span|text|kbd|sub|sup|h1|h2|h3|h4|h5|h6)(?![-_\\p{L}]|[@][0-9_\\p{L}])"
+      "match": "(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(preformatted|orderedlist|paragraph|tablebody|tablefoot|tablehead|checkbox|citation|dropdown|emphasis|fieldset|progress|scroller|tablerow|textarea|article|caption|divider|foldout|picture|section|button|figure|footer|header|legend|option|slider|stroke|strong|switch|block|image|input|label|modal|quote|radio|small|table|cell|code|form|head|item|link|list|mask|span|text|kbd|sub|sup|h1|h2|h3|h4|h5|h6)(?![-_\\p{L}]|[@][0-9_\\p{L}])"
     },
     "CustomComponentName": {
       "tag": "className",
@@ -11348,6 +12041,138 @@
           "include": "#StylingAccessPath"
         }
       ]
+    },
+    "ConfigValueShape": {
+      "patterns": [
+        {
+          "include": "#Color"
+        },
+        {
+          "include": "#ConfigValueFunction"
+        },
+        {
+          "include": "#ConfigValueNumber"
+        },
+        {
+          "include": "#UnitValue"
+        },
+        {
+          "include": "#ConfigValueWord"
+        }
+      ]
+    },
+    "ConfigValueNumber": {
+      "tag": "number",
+      "name": "constant.numeric.sd",
+      "match": "((?:[-+]?(?:\\d+(?:[.]\\d*)?|[.]\\d+)(?:[eE][-+]?\\d+)?(?![\\w%.])))"
+    },
+    "ConfigValueWord": {
+      "tag": "content",
+      "name": "markup.raw.text.sd",
+      "match": "((?:[_\\p{L}][0-9_\\p{L}-]*(?:[@][0-9_\\p{L}][0-9_\\p{L}-]*)*(?<![-])))"
+    },
+    "ConfigValueFunction": {
+      "begin": "((?:[_\\p{L}][0-9_\\p{L}-]*(?:[@][0-9_\\p{L}][0-9_\\p{L}-]*)*(?<![-])))((?:[^\\S\\n\\r])*)(?=[(])",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#StylingFunctionName"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#ConfigValueFunctionParameters"
+        }
+      ],
+      "applyEndPatternLast": true,
+      "end": "(?=$|.)"
+    },
+    "ConfigValueFunctionParameters": {
+      "brackets": true,
+      "begin": "([(])((?:[^\\S\\n\\r])*)",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#PunctuationParenOpen"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#LuauStringEscape"
+        },
+        {
+          "include": "#Separator"
+        },
+        {
+          "include": "#Color"
+        },
+        {
+          "include": "#ConfigValueFunction"
+        },
+        {
+          "include": "#ConfigValueFunctionParameters"
+        },
+        {
+          "include": "#ConfigValueNumber"
+        },
+        {
+          "include": "#UnitValue"
+        },
+        {
+          "include": "#PunctuationComma"
+        },
+        {
+          "include": "#CalcOperator"
+        },
+        {
+          "include": "#ParameterStringIdentifier"
+        },
+        {
+          "include": "#ConfigValueFunctionChar"
+        }
+      ],
+      "end": "(?=[\"]|$)|((?:[^\\S\\n\\r])*)([)])",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#PunctuationParenClose"
+            }
+          ]
+        }
+      }
+    },
+    "ConfigValueFunctionChar": {
+      "tag": "string",
+      "name": "string.unquoted.char.sd",
+      "match": "([^\"()\\s])"
     },
     "StylingStringIdentifier": {
       "tag": "string",
@@ -12995,6 +13820,9 @@
           "include": "#LuauRegexLiteral"
         },
         {
+          "include": "#LuauStoryTextLiteral"
+        },
+        {
           "include": "#LuauGenericsInstantiation"
         },
         {
@@ -13438,6 +14266,9 @@
       },
       "patterns": [
         {
+          "include": "#LuauConfigDefineBody"
+        },
+        {
           "include": "#LuauDefineBody"
         },
         {
@@ -13529,7 +14360,7 @@
           "include": "#LuauUnreadToken"
         }
       ],
-      "end": "(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))(?!(?:[^\\S\\n\\r])*(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))))|([}])|(?=(?:[^\\S\\n\\r])*(?:(?:(?:end|else|elseif|until)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|[)\\]]))",
+      "end": "(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))(?!(?:[^\\S\\n\\r])*(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))))|([}])|(?=(?:[^\\S\\n\\r])*(?:end(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))(?!\\p{L})|[)\\]]))",
       "endCaptures": {
         "1": {
           "patterns": [
@@ -13539,6 +14370,445 @@
           ]
         }
       }
+    },
+    "LuauConfigDefineBody": {
+      "brackets": true,
+      "begin": "\\G(?<=^(?:[^\\S\\n\\r])*define(?:[^\\S\\n\\r])+(?:style|animation|theme|framing|morph|stream)(?:[.][^{\\r\\n]*|(?:[^\\S\\n\\r])[^{\\r\\n]*)?)([{])",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#LuauStructBlockOpen"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#Newline"
+        },
+        {
+          "include": "#LuauComment"
+        },
+        {
+          "include": "#LuauConfigPropertyDefinition"
+        },
+        {
+          "include": "#LuauFunctionDefinition"
+        },
+        {
+          "include": "#LuauMethodDefinition"
+        },
+        {
+          "include": "#LuauBlockBody"
+        },
+        {
+          "include": "#LuauStrayCloser"
+        },
+        {
+          "include": "#LuauUnreadToken"
+        }
+      ],
+      "end": "(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))(?!(?:[^\\S\\n\\r])*(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))))|([}])|(?=(?:[^\\S\\n\\r])*(?:end(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))(?!\\p{L})|[)\\]]))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#LuauStructBlockClose"
+            }
+          ]
+        }
+      },
+      "node": "LuauDefineBody"
+    },
+    "LuauConfigPropertyDefinition": {
+      "begin": "((?:[^\\S\\n\\r])*)((?:((?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:store|local|const)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))|(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:read|write)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?!(?:[^\\S\\n\\r])*(?:=(?!=)|(?:[:](?:[^\\S\\n\\r])+(?!--|(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))\\S)))((?:[^\\S\\n\\r])*))?((?:(?:(?:(?!(?:(?:end|else|elseif|until)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:store|local|const)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))|(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:read|write)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))|(?:(?<![0-9_\\p{L}])(?=[0-9_\\p{L}]*(?:(?![\\x00-\\x7F])\\p{L}))[_\\p{L}][0-9_\\p{L}]*(?![0-9_\\p{L}])))(?=(?:[^\\S\\n\\r])*(?:=(?!=)|(?:[:](?:[^\\S\\n\\r])+(?!--|(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))\\S)))))?)(?=(?:(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))|\\[[^\\]\\r\\n]*\\])(?:[^\\S\\n\\r])*(?:(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=))|[{])|(?:(?<![0-9_\\p{L}])(?=[0-9_\\p{L}]*(?:(?![\\x00-\\x7F])\\p{L}))[_\\p{L}][0-9_\\p{L}]*(?![0-9_\\p{L}]))(?:[^\\S\\n\\r])*[{]|\\[[^\\]\\r\\n]*\\](?:[^\\S\\n\\r])*(?:[:](?:[^\\S\\n\\r])+(?!--|(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))\\S)|(?<=[0-9_\\p{L}])(?:[^\\S\\n\\r])*(?:=(?!=)|(?:[:](?:[^\\S\\n\\r])+(?!--|(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))\\S))|(?:(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[^\\S\\n\\r])*(?:[:](?:[^\\S\\n\\r])+(?!--|(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))\\S))|(?<![^\\s{,;])\\((?:(?:'(?:[^'\\\\\\r\\n]|\\\\.)*'|'(?!(?:[^'\\\\\\r\\n]|\\\\.)*')|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"|\"(?!(?:[^\"\\\\\\r\\n]|\\\\.)*\")|[^()'\"\\r\\n])|\\((?:(?:'(?:[^'\\\\\\r\\n]|\\\\.)*'|'(?!(?:[^'\\\\\\r\\n]|\\\\.)*')|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"|\"(?!(?:[^\"\\\\\\r\\n]|\\\\.)*\")|[^()'\"\\r\\n])|\\((?:(?:'(?:[^'\\\\\\r\\n]|\\\\.)*'|'(?!(?:[^'\\\\\\r\\n]|\\\\.)*')|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"|\"(?!(?:[^\"\\\\\\r\\n]|\\\\.)*\")|[^()'\"\\r\\n])|\\((?:'(?:[^'\\\\\\r\\n]|\\\\.)*'|'(?!(?:[^'\\\\\\r\\n]|\\\\.)*')|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"|\"(?!(?:[^\"\\\\\\r\\n]|\\\\.)*\")|[^()'\"\\r\\n])*\\))*\\))*\\))*\\)(?:[^\\S\\n\\r])*(?:(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=))|[{]))",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#LuauScopeModifier"
+            },
+            {
+              "include": "#LuauAccessModifier"
+            }
+          ]
+        },
+        "4": {
+          "emit": true,
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        },
+        "5": {
+          "patterns": [
+            {
+              "include": "#LuauDefineKeywordKey"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#LuauComment"
+        },
+        {
+          "include": "#LuauConfigDefineBlockAssignment"
+        },
+        {
+          "include": "#LuauConfigBracketKeyAssignment"
+        },
+        {
+          "include": "#LuauDefineParenKeyAssignment"
+        },
+        {
+          "include": "#LuauPropertyColonAssignment"
+        },
+        {
+          "include": "#LuauConfigVariableAssignment"
+        },
+        {
+          "include": "#LuauConfigAssignmentOperation"
+        },
+        {
+          "include": "#LuauPropertyColonOperation"
+        }
+      ],
+      "applyEndPatternLast": true,
+      "end": "(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))(?!(?:[^\\S\\n\\r])*(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))))|(?=$|(?:[^\\S\\n\\r])*(?!(?:[-][-])))",
+      "node": "LuauPropertyDefinition"
+    },
+    "LuauConfigDefineBlockAssignment": {
+      "begin": "(?:((?:(?<![0-9_\\p{L}])(?=[0-9_\\p{L}]*(?:(?![\\x00-\\x7F])\\p{L}))[_\\p{L}][0-9_\\p{L}]*(?![0-9_\\p{L}])))|((?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))|\\[[^\\]\\r\\n]*\\]|\\((?:(?:'(?:[^'\\\\\\r\\n]|\\\\.)*'|'(?!(?:[^'\\\\\\r\\n]|\\\\.)*')|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"|\"(?!(?:[^\"\\\\\\r\\n]|\\\\.)*\")|[^()'\"\\r\\n])|\\((?:(?:'(?:[^'\\\\\\r\\n]|\\\\.)*'|'(?!(?:[^'\\\\\\r\\n]|\\\\.)*')|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"|\"(?!(?:[^\"\\\\\\r\\n]|\\\\.)*\")|[^()'\"\\r\\n])|\\((?:(?:'(?:[^'\\\\\\r\\n]|\\\\.)*'|'(?!(?:[^'\\\\\\r\\n]|\\\\.)*')|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"|\"(?!(?:[^\"\\\\\\r\\n]|\\\\.)*\")|[^()'\"\\r\\n])|\\((?:'(?:[^'\\\\\\r\\n]|\\\\.)*'|'(?!(?:[^'\\\\\\r\\n]|\\\\.)*')|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"|\"(?!(?:[^\"\\\\\\r\\n]|\\\\.)*\")|[^()'\"\\r\\n])*\\))*\\))*\\))*\\)))((?:[^\\S\\n\\r])*)(?=[{])",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#LuauDefineKeywordKey"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#LuauDefineParenKey"
+            },
+            {
+              "include": "#LuauTableIndexDeclaration"
+            },
+            {
+              "include": "#LuauVariableName"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#LuauConfigDefineBlock"
+        }
+      ],
+      "end": "(?<=[}])|(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))(?!(?:[^\\S\\n\\r])*(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))))|(?=(?:[^\\S\\n\\r])*(?:(?:(?:end|else|elseif|until)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?!\\p{L})|[)\\]]))",
+      "node": "LuauDefineBlockAssignment"
+    },
+    "LuauConfigDefineBlock": {
+      "brackets": true,
+      "begin": "([{])",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#LuauStructBlockOpen"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#Newline"
+        },
+        {
+          "include": "#LuauComment"
+        },
+        {
+          "include": "#LuauConfigDefineBlock"
+        },
+        {
+          "include": "#LuauConfigPropertyDefinition"
+        },
+        {
+          "include": "#LuauCommaSeparator"
+        },
+        {
+          "include": "#LuauSemicolonSeparator"
+        },
+        {
+          "include": "#LuauConfigValue"
+        },
+        {
+          "include": "#ExtraWhitespace"
+        },
+        {
+          "include": "#LuauStrayCloser"
+        },
+        {
+          "include": "#LuauUnreadToken"
+        }
+      ],
+      "end": "(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))(?!(?:[^\\S\\n\\r])*(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))))|([}])|(?=(?:[^\\S\\n\\r])*(?:(?:(?:end|else|elseif|until)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?!\\p{L})|[)\\]]))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#LuauStructBlockClose"
+            }
+          ]
+        }
+      },
+      "node": "LuauDefineBlock"
+    },
+    "LuauConfigBracketKeyAssignment": {
+      "begin": "(?=\\[)",
+      "patterns": [
+        {
+          "include": "#LuauComment"
+        },
+        {
+          "include": "#LuauTableIndexDeclaration"
+        },
+        {
+          "include": "#LuauConfigAssignmentOperation"
+        }
+      ],
+      "end": "(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))(?!(?:[^\\S\\n\\r])*(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))))|(?=$|(?:[^\\S\\n\\r])|[,:])",
+      "node": "LuauBracketKeyAssignment"
+    },
+    "LuauConfigVariableAssignment": {
+      "begin": "(?!(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:and|break|continue|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))(?:[^\\S\\n\\r])*(?:--|,|$))((?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))((?:[^\\S\\n\\r])*)(?=(?:[^\\S\\n\\r])*(?:[,]|[=](?![=])|[:](?![:])(?!(?:[^\\S\\n\\r])*(?!typeof(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[^\\S\\n\\r])*[(])|--|\\n|\\r|$))",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#LuauVariableName"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#LuauComment"
+        },
+        {
+          "include": "#LuauTargetTypeCastAfterComment"
+        },
+        {
+          "include": "#LuauTypeAnnotationOperation"
+        },
+        {
+          "include": "#LuauConfigAssignmentOperation"
+        },
+        {
+          "include": "#LuauFunctionDefinition"
+        }
+      ],
+      "end": "(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))(?!(?:[^\\S\\n\\r])*(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))))|(?=^|$|(?:[^\\S\\n\\r])|[,;)\\]}])|(?<=(?:[\\w)}\\]\"'`?]|[^-]>|^>)(?:[^\\S\\n\\r])*)(?=(?:(?:[^\\S\\n\\r])*(?:[-][-])\\[(?:\\[(?:[^\\]\\n]|\\](?!\\]))*\\]\\]|=\\[(?:[^\\]\\n]|\\](?!=\\]))*\\]=\\]|==\\[(?:[^\\]\\n]|\\](?!==\\]))*\\]==\\]|===\\[(?:[^\\]\\n]|\\](?!===\\]))*\\]===\\])(?:(?:[^\\S\\n\\r])*))(?=(?!(?:and|or)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))[A-Za-z_]))|(?:(?:(?<=(?:[\\w)}\\]\"'`]|\\.\\.\\.|@/(?:\\\\.|[^/\\\\\\r\\n])+/)(?:[^\\S\\n\\r])*)(?<!(?:^|[^\\w.@]|(?:^|[^\\w])@)(?:and|or|not|local|store|const)(?:[^\\S\\n\\r])*))(?=(?:(?:[^\\S\\n\\r])*(?:[-][-])\\[(?:\\[(?:[^\\]\\n]|\\](?!\\]))*\\]\\]|=\\[(?:[^\\]\\n]|\\](?!=\\]))*\\]=\\]|==\\[(?:[^\\]\\n]|\\](?!==\\]))*\\]==\\]|===\\[(?:[^\\]\\n]|\\](?!===\\]))*\\]===\\])(?:(?:[^\\S\\n\\r])*))(?=(?!(?:and|or)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))[A-Za-z_]))|(?<=(?:[}\"'`]|\\]=*\\]|\\.\\.\\.|@/(?:\\\\.|[^/\\\\\\r\\n])+/[dgimsuvy]*|(?:^|[^\\w.])\\.?\\d[\\w.]*|(?:^|[^\\w.@]|(?:^|[^\\w])@)(?:true|false|nil|end))(?:[^\\S\\n\\r])*)(?=(?:(?:[^\\S\\n\\r])*(?:[-][-])\\[(?:\\[(?:[^\\]\\n]|\\](?!\\]))*\\]\\]|=\\[(?:[^\\]\\n]|\\](?!=\\]))*\\]=\\]|==\\[(?:[^\\]\\n]|\\](?!==\\]))*\\]==\\]|===\\[(?:[^\\]\\n]|\\](?!===\\]))*\\]===\\])(?:(?:[^\\S\\n\\r])*))[(]))|(?=(?:(?:then|do|end|else|elseif|until)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))|(?<=^(?:[^\\S\\n\\r])*)(?!(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))",
+      "node": "LuauVariableAssignment"
+    },
+    "LuauConfigAssignmentOperation": {
+      "begin": "((?:[^\\S\\n\\r])*)(?=(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#LuauOperatorMissingOperand"
+        },
+        {
+          "include": "#LuauAssignmentOperator"
+        },
+        {
+          "include": "#LuauAssignmentLineBreak"
+        },
+        {
+          "include": "#LuauValueTrailingBlockComment"
+        },
+        {
+          "include": "#LuauComment"
+        },
+        {
+          "include": "#LuauConfigValue"
+        }
+      ],
+      "end": "(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))(?!(?:[^\\S\\n\\r])*(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))))|(?=^|(?:[^\\S\\n\\r])|[,;)\\]}])|(?<![^=~<>]=(?:[^\\S\\n\\r])*)(?=$|(?:(?:[-][-])(?!\\[=*\\[)))|(?<=^(?:[^\\S\\n\\r])*)(?!(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))|(?:(?:(?<=(?:[\\w)}\\]\"'`]|\\.\\.\\.|@/(?:\\\\.|[^/\\\\\\r\\n])+/)(?:[^\\S\\n\\r])*)(?<!(?:^|[^\\w.@]|(?:^|[^\\w])@)(?:and|or|not|local|store|const)(?:[^\\S\\n\\r])*))(?=(?:(?:[^\\S\\n\\r])*(?:[-][-])\\[(?:\\[(?:[^\\]\\n]|\\](?!\\]))*\\]\\]|=\\[(?:[^\\]\\n]|\\](?!=\\]))*\\]=\\]|==\\[(?:[^\\]\\n]|\\](?!==\\]))*\\]==\\]|===\\[(?:[^\\]\\n]|\\](?!===\\]))*\\]===\\])(?:(?:[^\\S\\n\\r])*))(?=(?!(?:and|or)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))[A-Za-z_]))|(?<=(?:[}\"'`]|\\]=*\\]|\\.\\.\\.|@/(?:\\\\.|[^/\\\\\\r\\n])+/[dgimsuvy]*|(?:^|[^\\w.])\\.?\\d[\\w.]*|(?:^|[^\\w.@]|(?:^|[^\\w])@)(?:true|false|nil|end))(?:[^\\S\\n\\r])*)(?=(?:(?:[^\\S\\n\\r])*(?:[-][-])\\[(?:\\[(?:[^\\]\\n]|\\](?!\\]))*\\]\\]|=\\[(?:[^\\]\\n]|\\](?!=\\]))*\\]=\\]|==\\[(?:[^\\]\\n]|\\](?!==\\]))*\\]==\\]|===\\[(?:[^\\]\\n]|\\](?!===\\]))*\\]===\\])(?:(?:[^\\S\\n\\r])*))[(]))|(?=(?:(?:then|do|end|else|elseif|until)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))",
+      "node": "LuauAssignmentOperation"
+    },
+    "LuauConfigValue": {
+      "patterns": [
+        {
+          "include": "#LuauConfigQuotedValue"
+        },
+        {
+          "include": "#LuauConfigTable"
+        },
+        {
+          "include": "#LuauExpression"
+        }
+      ]
+    },
+    "LuauConfigTable": {
+      "brackets": true,
+      "begin": "([{])",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#PunctuationBraceOpen"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#LuauLineContinuation"
+        },
+        {
+          "include": "#LuauCommaSeparator"
+        },
+        {
+          "include": "#LuauSemicolonSeparator"
+        },
+        {
+          "include": "#LuauTableIndexDeclaration"
+        },
+        {
+          "include": "#LuauTableMethodColon"
+        },
+        {
+          "include": "#LuauConfigTableEntry"
+        },
+        {
+          "include": "#ExtraWhitespace"
+        },
+        {
+          "include": "#Newline"
+        },
+        {
+          "include": "#LuauUnreadToken"
+        }
+      ],
+      "end": "(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:[^\\S\\n\\r])+(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[_\\p{L}]))|([}])(?:((?:[^\\S\\n\\r])*)(?=(?:(?:(?:(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:and|or|not)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))|(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=))|(?:==|~=|<=?|>=?)|(?:\\+|-(?!-)|%|\\*|\\/\\/|\\/|\\^)|(?<![.])(?:[.][.])(?![.])|(?:[:][:]))|[&]|[-][>]|(?:[-][-]))|[?]))|(?=$|.))|(?=(?:[^\\S\\n\\r])*(?:(?:(?:end|else|elseif|until)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|[)\\]]))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#PunctuationBraceClose"
+            }
+          ]
+        },
+        "2": {
+          "emit": true,
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        }
+      },
+      "node": "LuauTable"
+    },
+    "LuauConfigTableEntry": {
+      "patterns": [
+        {
+          "include": "#LuauConfigQuotedValue"
+        },
+        {
+          "include": "#LuauConfigTable"
+        },
+        {
+          "include": "#LuauConfigAssignmentOperation"
+        },
+        {
+          "include": "#LuauExpression"
+        }
+      ]
+    },
+    "LuauConfigQuotedValue": {
+      "tag": "definition(string)",
+      "name": "string.quoted.double.luau",
+      "begin": "([\"])(?=(?:[^\"\\\\\\r\\n]|\\\\.)*[\"](?:[^\\S\\n\\r])*(?:$|[,;)\\]}]|(?:[-][-])))",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#PunctuationStringDoubleQuoteOpen"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#LuauStringEscape"
+        },
+        {
+          "include": "#LuauDoubleQuotedFunctionCallShorthand"
+        },
+        {
+          "include": "#LuauDoubleQuotedStringInterpolation"
+        },
+        {
+          "include": "#ConfigValueShape"
+        },
+        {
+          "include": "#PlainText"
+        }
+      ],
+      "end": "([\"])(?:((?:[^\\S\\n\\r])+|(?![>]))(?=(?:(?:(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:and|or|not)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))|(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=))|(?:==|~=|<=?|>=?)|(?:\\+|-(?!-)|%|\\*|\\/\\/|\\/|\\^)|(?<![.])(?:[.][.])(?![.])|(?:[:][:]))|[&]|[-][>]|(?:[-][-])))|(?=$|.))|$",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#PunctuationStringDoubleQuoteClose"
+            }
+          ]
+        },
+        "2": {
+          "emit": true,
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        }
+      },
+      "node": "LuauDoubleQuotedString"
     },
     "LuauDefineBlock": {
       "brackets": true,
@@ -13584,7 +14854,7 @@
           "include": "#LuauUnreadToken"
         }
       ],
-      "end": "(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))(?!(?:[^\\S\\n\\r])*(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))))|([}])|(?=(?:[^\\S\\n\\r])*(?:(?:(?:end|else|elseif|until)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|[)\\]]))",
+      "end": "(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))(?!(?:[^\\S\\n\\r])*(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))))|([}])|(?=(?:[^\\S\\n\\r])*(?:(?:(?:end|else|elseif|until)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?!\\p{L})|[)\\]]))",
       "endCaptures": {
         "1": {
           "patterns": [
@@ -13596,9 +14866,16 @@
       }
     },
     "LuauDefineBlockAssignment": {
-      "begin": "((?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))|\\[[^\\]\\r\\n]*\\]|\\((?:[^()\\r\\n]|\\((?:[^()\\r\\n]|\\((?:[^()\\r\\n]|\\([^()\\r\\n]*\\))*\\))*\\))*\\))((?:[^\\S\\n\\r])*)(?=[{])",
+      "begin": "(?:((?:(?<![0-9_\\p{L}])(?=[0-9_\\p{L}]*(?:(?![\\x00-\\x7F])\\p{L}))[_\\p{L}][0-9_\\p{L}]*(?![0-9_\\p{L}])))|((?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))|\\[[^\\]\\r\\n]*\\]|\\((?:(?:'(?:[^'\\\\\\r\\n]|\\\\.)*'|'(?!(?:[^'\\\\\\r\\n]|\\\\.)*')|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"|\"(?!(?:[^\"\\\\\\r\\n]|\\\\.)*\")|[^()'\"\\r\\n])|\\((?:(?:'(?:[^'\\\\\\r\\n]|\\\\.)*'|'(?!(?:[^'\\\\\\r\\n]|\\\\.)*')|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"|\"(?!(?:[^\"\\\\\\r\\n]|\\\\.)*\")|[^()'\"\\r\\n])|\\((?:(?:'(?:[^'\\\\\\r\\n]|\\\\.)*'|'(?!(?:[^'\\\\\\r\\n]|\\\\.)*')|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"|\"(?!(?:[^\"\\\\\\r\\n]|\\\\.)*\")|[^()'\"\\r\\n])|\\((?:'(?:[^'\\\\\\r\\n]|\\\\.)*'|'(?!(?:[^'\\\\\\r\\n]|\\\\.)*')|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"|\"(?!(?:[^\"\\\\\\r\\n]|\\\\.)*\")|[^()'\"\\r\\n])*\\))*\\))*\\))*\\)))((?:[^\\S\\n\\r])*)(?=[{])",
       "beginCaptures": {
         "1": {
+          "patterns": [
+            {
+              "include": "#LuauDefineKeywordKey"
+            }
+          ]
+        },
+        "2": {
           "patterns": [
             {
               "include": "#LuauDefineParenKey"
@@ -13611,7 +14888,7 @@
             }
           ]
         },
-        "2": {
+        "3": {
           "patterns": [
             {
               "include": "#OptionalWhitespace"
@@ -13624,7 +14901,7 @@
           "include": "#LuauDefineBlock"
         }
       ],
-      "end": "(?<=[}])|(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))(?!(?:[^\\S\\n\\r])*(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))))|(?=(?:[^\\S\\n\\r])*(?:(?:(?:end|else|elseif|until)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|[)\\]]))"
+      "end": "(?<=[}])|(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))(?!(?:[^\\S\\n\\r])*(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=)))))|(?=(?:[^\\S\\n\\r])*(?:(?:(?:end|else|elseif|until)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?!\\p{L})|[)\\]]))"
     },
     "LuauDefineParenKeyAssignment": {
       "begin": "\\G(?=[(])",
@@ -13638,7 +14915,7 @@
     "LuauDefineParenKey": {
       "tag": "string",
       "name": "string.unquoted.paren-key.luau",
-      "match": "([(])((?:[^()\\r\\n]|\\((?:[^()\\r\\n]|\\((?:[^()\\r\\n]|\\([^()\\r\\n]*\\))*\\))*\\))*)([)])",
+      "match": "([(])((?:(?:'(?:[^'\\\\\\r\\n]|\\\\.)*'|'(?!(?:[^'\\\\\\r\\n]|\\\\.)*')|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"|\"(?!(?:[^\"\\\\\\r\\n]|\\\\.)*\")|[^()'\"\\r\\n])|\\((?:(?:'(?:[^'\\\\\\r\\n]|\\\\.)*'|'(?!(?:[^'\\\\\\r\\n]|\\\\.)*')|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"|\"(?!(?:[^\"\\\\\\r\\n]|\\\\.)*\")|[^()'\"\\r\\n])|\\((?:(?:'(?:[^'\\\\\\r\\n]|\\\\.)*'|'(?!(?:[^'\\\\\\r\\n]|\\\\.)*')|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"|\"(?!(?:[^\"\\\\\\r\\n]|\\\\.)*\")|[^()'\"\\r\\n])|\\((?:'(?:[^'\\\\\\r\\n]|\\\\.)*'|'(?!(?:[^'\\\\\\r\\n]|\\\\.)*')|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"|\"(?!(?:[^\"\\\\\\r\\n]|\\\\.)*\")|[^()'\"\\r\\n])*\\))*\\))*\\))*)([)])",
       "captures": {
         "1": {
           "patterns": [
@@ -13702,7 +14979,7 @@
     "LuauMethodDefinition": {
       "tag": "meta",
       "name": "meta.function.luau",
-      "begin": "(?:^|(?<=^(?:(?:(?:[^\\S\\n\\r])*(?:(?:--(?:\\[(?:(?:\\[(?:(?:[^\\]\\r\\n])|\\](?:[^\\]\\r\\n]))*\\]\\]|=\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=(?:[^\\]\\r\\n]))*\\]?\\]=\\]|==\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==(?:[^\\]\\r\\n]))*(?:\\]=?)?\\]==\\]|===\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==[^=\\r\\n]|\\]===(?:[^\\]\\r\\n]))*(?:\\]={0,2})?\\]===\\])|====+\\[(?:[^\\]\\r\\n])*\\]====+\\])))(?:[^\\S\\n\\r])*)+)|(?:(?:[^\\S\\n\\r])*(?:(?:--(?:\\[(?:(?:\\[(?:(?:[^\\]\\r\\n])|\\](?:[^\\]\\r\\n]))*\\]\\]|=\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=(?:[^\\]\\r\\n]))*\\]?\\]=\\]|==\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==(?:[^\\]\\r\\n]))*(?:\\]=?)?\\]==\\]|===\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==[^=\\r\\n]|\\]===(?:[^\\]\\r\\n]))*(?:\\]={0,2})?\\]===\\])|====+\\[(?:[^\\]\\r\\n])*\\]====+\\])))(?:[^\\S\\n\\r])*)+)?(?:[^\\S\\n\\r])*--\\[====+\\[[^\\r\\n]*\\]====+\\](?:(?:[^\\S\\n\\r])*(?:(?:--(?:\\[(?:(?:\\[(?:(?:[^\\]\\r\\n])|\\](?:[^\\]\\r\\n]))*\\]\\]|=\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=(?:[^\\]\\r\\n]))*\\]?\\]=\\]|==\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==(?:[^\\]\\r\\n]))*(?:\\]=?)?\\]==\\]|===\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==[^=\\r\\n]|\\]===(?:[^\\]\\r\\n]))*(?:\\]={0,2})?\\]===\\])|====+\\[(?:[^\\]\\r\\n])*\\]====+\\])))(?:[^\\S\\n\\r])*)+)?(?:[^\\S\\n\\r])*))|(?:\\G(?<=(?:[^\\S\\n\\r])(with)(?:(?:(?:[^\\S\\n\\r])*(?:(?:--(?:\\[(?:(?:\\[(?:(?:[^\\]\\r\\n])|\\](?:[^\\]\\r\\n]))*\\]\\]|=\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=(?:[^\\]\\r\\n]))*\\]?\\]=\\]|==\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==(?:[^\\]\\r\\n]))*(?:\\]=?)?\\]==\\]|===\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==[^=\\r\\n]|\\]===(?:[^\\]\\r\\n]))*(?:\\]={0,2})?\\]===\\])|====+\\[(?:[^\\]\\r\\n])*\\]====+\\])))|--\\[====+\\[[^\\r\\n]*\\]====+\\]))+(?:[^\\S\\n\\r])*)?))|(?<=([{])))((?:[^\\S\\n\\r])*)(?<=^(((?:[^\\S\\n\\r])?)(?:[^\\S\\n\\r])*?)(?:\\S.*)?)((?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))((?:[^\\S\\n\\r])*)(?=[(])",
+      "begin": "(?:^|(?<=^(?:(?:(?:[^\\S\\n\\r])*(?:(?:--(?:\\[(?:(?:\\[(?:(?:[^\\]\\r\\n])|\\](?:[^\\]\\r\\n]))*\\]\\]|=\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=(?:[^\\]\\r\\n]))*\\]?\\]=\\]|==\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==(?:[^\\]\\r\\n]))*(?:\\]=?)?\\]==\\]|===\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==[^=\\r\\n]|\\]===(?:[^\\]\\r\\n]))*(?:\\]={0,2})?\\]===\\])|====+\\[(?:[^\\]\\r\\n])*\\]====+\\])))(?:[^\\S\\n\\r])*)+)|(?:(?:[^\\S\\n\\r])*(?:(?:--(?:\\[(?:(?:\\[(?:(?:[^\\]\\r\\n])|\\](?:[^\\]\\r\\n]))*\\]\\]|=\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=(?:[^\\]\\r\\n]))*\\]?\\]=\\]|==\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==(?:[^\\]\\r\\n]))*(?:\\]=?)?\\]==\\]|===\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==[^=\\r\\n]|\\]===(?:[^\\]\\r\\n]))*(?:\\]={0,2})?\\]===\\])|====+\\[(?:[^\\]\\r\\n])*\\]====+\\])))(?:[^\\S\\n\\r])*)+)?(?:[^\\S\\n\\r])*--\\[====+\\[[^\\r\\n]*\\]====+\\](?:(?:[^\\S\\n\\r])*(?:(?:--(?:\\[(?:(?:\\[(?:(?:[^\\]\\r\\n])|\\](?:[^\\]\\r\\n]))*\\]\\]|=\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=(?:[^\\]\\r\\n]))*\\]?\\]=\\]|==\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==(?:[^\\]\\r\\n]))*(?:\\]=?)?\\]==\\]|===\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==[^=\\r\\n]|\\]===(?:[^\\]\\r\\n]))*(?:\\]={0,2})?\\]===\\])|====+\\[(?:[^\\]\\r\\n])*\\]====+\\])))(?:[^\\S\\n\\r])*)+)?(?:[^\\S\\n\\r])*))|(?:\\G(?<=(?:[^\\S\\n\\r])(with)(?:(?:(?:[^\\S\\n\\r])*(?:(?:--(?:\\[(?:(?:\\[(?:(?:[^\\]\\r\\n])|\\](?:[^\\]\\r\\n]))*\\]\\]|=\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=(?:[^\\]\\r\\n]))*\\]?\\]=\\]|==\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==(?:[^\\]\\r\\n]))*(?:\\]=?)?\\]==\\]|===\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==[^=\\r\\n]|\\]===(?:[^\\]\\r\\n]))*(?:\\]={0,2})?\\]===\\])|====+\\[(?:[^\\]\\r\\n])*\\]====+\\])))|--\\[====+\\[[^\\r\\n]*\\]====+\\]))+(?:[^\\S\\n\\r])*)?))|(?:(?<=([{])(?:(?:(?:[^\\S\\n\\r])*(?:(?:--(?:\\[(?:(?:\\[(?:(?:[^\\]\\r\\n])|\\](?:[^\\]\\r\\n]))*\\]\\]|=\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=(?:[^\\]\\r\\n]))*\\]?\\]=\\]|==\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==(?:[^\\]\\r\\n]))*(?:\\]=?)?\\]==\\]|===\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==[^=\\r\\n]|\\]===(?:[^\\]\\r\\n]))*(?:\\]={0,2})?\\]===\\])|====+\\[(?:[^\\]\\r\\n])*\\]====+\\])))(?:[^\\S\\n\\r])*)+)|(?:(?:[^\\S\\n\\r])*(?:(?:--(?:\\[(?:(?:\\[(?:(?:[^\\]\\r\\n])|\\](?:[^\\]\\r\\n]))*\\]\\]|=\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=(?:[^\\]\\r\\n]))*\\]?\\]=\\]|==\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==(?:[^\\]\\r\\n]))*(?:\\]=?)?\\]==\\]|===\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==[^=\\r\\n]|\\]===(?:[^\\]\\r\\n]))*(?:\\]={0,2})?\\]===\\])|====+\\[(?:[^\\]\\r\\n])*\\]====+\\])))(?:[^\\S\\n\\r])*)+)?(?:[^\\S\\n\\r])*--\\[====+\\[[^\\r\\n]*\\]====+\\](?:(?:[^\\S\\n\\r])*(?:(?:--(?:\\[(?:(?:\\[(?:(?:[^\\]\\r\\n])|\\](?:[^\\]\\r\\n]))*\\]\\]|=\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=(?:[^\\]\\r\\n]))*\\]?\\]=\\]|==\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==(?:[^\\]\\r\\n]))*(?:\\]=?)?\\]==\\]|===\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==[^=\\r\\n]|\\]===(?:[^\\]\\r\\n]))*(?:\\]={0,2})?\\]===\\])|====+\\[(?:[^\\]\\r\\n])*\\]====+\\])))(?:[^\\S\\n\\r])*)+)?(?:[^\\S\\n\\r])*)?)(?<!--\\[=*\\[[^\\]\\r\\n]*[{](?:(?:(?:[^\\S\\n\\r])*(?:(?:--(?:\\[(?:(?:\\[(?:(?:[^\\]\\r\\n])|\\](?:[^\\]\\r\\n]))*\\]\\]|=\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=(?:[^\\]\\r\\n]))*\\]?\\]=\\]|==\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==(?:[^\\]\\r\\n]))*(?:\\]=?)?\\]==\\]|===\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==[^=\\r\\n]|\\]===(?:[^\\]\\r\\n]))*(?:\\]={0,2})?\\]===\\])|====+\\[(?:[^\\]\\r\\n])*\\]====+\\])))(?:[^\\S\\n\\r])*)+)|(?:(?:[^\\S\\n\\r])*(?:(?:--(?:\\[(?:(?:\\[(?:(?:[^\\]\\r\\n])|\\](?:[^\\]\\r\\n]))*\\]\\]|=\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=(?:[^\\]\\r\\n]))*\\]?\\]=\\]|==\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==(?:[^\\]\\r\\n]))*(?:\\]=?)?\\]==\\]|===\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==[^=\\r\\n]|\\]===(?:[^\\]\\r\\n]))*(?:\\]={0,2})?\\]===\\])|====+\\[(?:[^\\]\\r\\n])*\\]====+\\])))(?:[^\\S\\n\\r])*)+)?(?:[^\\S\\n\\r])*--\\[====+\\[[^\\r\\n]*\\]====+\\](?:(?:[^\\S\\n\\r])*(?:(?:--(?:\\[(?:(?:\\[(?:(?:[^\\]\\r\\n])|\\](?:[^\\]\\r\\n]))*\\]\\]|=\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=(?:[^\\]\\r\\n]))*\\]?\\]=\\]|==\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==(?:[^\\]\\r\\n]))*(?:\\]=?)?\\]==\\]|===\\[(?:(?:[^\\]\\r\\n])|\\][^=\\r\\n]|\\]=[^=\\r\\n]|\\]==[^=\\r\\n]|\\]===(?:[^\\]\\r\\n]))*(?:\\]={0,2})?\\]===\\])|====+\\[(?:[^\\]\\r\\n])*\\]====+\\])))(?:[^\\S\\n\\r])*)+)?(?:[^\\S\\n\\r])*))))((?:[^\\S\\n\\r])*)(?<=^(((?:[^\\S\\n\\r])?)(?:[^\\S\\n\\r])*?)(?:\\S.*)?)((?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))((?:[^\\S\\n\\r])*)(?=[(])",
       "beginCaptures": {
         "3": {
           "patterns": [
@@ -13894,7 +15171,7 @@
       }
     },
     "LuauPropertyDefinition": {
-      "begin": "((?:[^\\S\\n\\r])*)((?:((?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:store|local|const)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))|(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:read|write)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?!(?:[^\\S\\n\\r])*(?:=(?!=)|(?:[:](?:[^\\S\\n\\r])+(?!--|(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))\\S)))((?:[^\\S\\n\\r])*))?((?:(?!(?:(?:end|else|elseif|until)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:store|local|const)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))|(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:read|write)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?=(?:[^\\S\\n\\r])*(?:=(?!=)|(?:[:](?:[^\\S\\n\\r])+(?!--|(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))\\S)))))?)(?=(?:(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))|\\[[^\\]\\r\\n]*\\])(?:[^\\S\\n\\r])*(?:(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=))|[{])|\\[[^\\]\\r\\n]*\\](?:[^\\S\\n\\r])*(?:[:](?:[^\\S\\n\\r])+(?!--|(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))\\S)|(?<=[a-zA-Z0-9_])(?:[^\\S\\n\\r])*(?:=(?!=)|(?:[:](?:[^\\S\\n\\r])+(?!--|(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))\\S))|(?:(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[^\\S\\n\\r])*(?:[:](?:[^\\S\\n\\r])+(?!--|(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))\\S))|(?<![^\\s{,;])\\((?:[^()\\r\\n]|\\((?:[^()\\r\\n]|\\((?:[^()\\r\\n]|\\([^()\\r\\n]*\\))*\\))*\\))*\\)(?:[^\\S\\n\\r])*(?:(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=))|[{]))",
+      "begin": "((?:[^\\S\\n\\r])*)((?:((?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:store|local|const)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))|(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:read|write)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))(?!(?:[^\\S\\n\\r])*(?:=(?!=)|(?:[:](?:[^\\S\\n\\r])+(?!--|(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))\\S)))((?:[^\\S\\n\\r])*))?((?:(?:(?:(?!(?:(?:end|else|elseif|until)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:store|local|const)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))|(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:read|write)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))|(?:(?<![0-9_\\p{L}])(?=[0-9_\\p{L}]*(?:(?![\\x00-\\x7F])\\p{L}))[_\\p{L}][0-9_\\p{L}]*(?![0-9_\\p{L}])))(?=(?:[^\\S\\n\\r])*(?:=(?!=)|(?:[:](?:[^\\S\\n\\r])+(?!--|(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))\\S)))))?)(?=(?:(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))|\\[[^\\]\\r\\n]*\\])(?:[^\\S\\n\\r])*(?:(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=))|[{])|(?:(?<![0-9_\\p{L}])(?=[0-9_\\p{L}]*(?:(?![\\x00-\\x7F])\\p{L}))[_\\p{L}][0-9_\\p{L}]*(?![0-9_\\p{L}]))(?:[^\\S\\n\\r])*[{]|\\[[^\\]\\r\\n]*\\](?:[^\\S\\n\\r])*(?:[:](?:[^\\S\\n\\r])+(?!--|(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))\\S)|(?<=[0-9_\\p{L}])(?:[^\\S\\n\\r])*(?:=(?!=)|(?:[:](?:[^\\S\\n\\r])+(?!--|(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))\\S))|(?:(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[^\\S\\n\\r])*(?:[:](?:[^\\S\\n\\r])+(?!--|(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))\\S))|(?<![^\\s{,;])\\((?:(?:'(?:[^'\\\\\\r\\n]|\\\\.)*'|'(?!(?:[^'\\\\\\r\\n]|\\\\.)*')|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"|\"(?!(?:[^\"\\\\\\r\\n]|\\\\.)*\")|[^()'\"\\r\\n])|\\((?:(?:'(?:[^'\\\\\\r\\n]|\\\\.)*'|'(?!(?:[^'\\\\\\r\\n]|\\\\.)*')|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"|\"(?!(?:[^\"\\\\\\r\\n]|\\\\.)*\")|[^()'\"\\r\\n])|\\((?:(?:'(?:[^'\\\\\\r\\n]|\\\\.)*'|'(?!(?:[^'\\\\\\r\\n]|\\\\.)*')|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"|\"(?!(?:[^\"\\\\\\r\\n]|\\\\.)*\")|[^()'\"\\r\\n])|\\((?:'(?:[^'\\\\\\r\\n]|\\\\.)*'|'(?!(?:[^'\\\\\\r\\n]|\\\\.)*')|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"|\"(?!(?:[^\"\\\\\\r\\n]|\\\\.)*\")|[^()'\"\\r\\n])*\\))*\\))*\\))*\\)(?:[^\\S\\n\\r])*(?:(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=))|[{]))",
       "beginCaptures": {
         "1": {
           "patterns": [
@@ -17584,7 +18861,7 @@
     "LuauNewExpression": {
       "tag": "meta",
       "name": "meta.new.luau",
-      "match": "(new)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))((?:[^\\S\\n\\r])*)((?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))",
+      "match": "(new)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))((?:[^\\S\\n\\r])*)((?:(?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[.](?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))?))",
       "captures": {
         "1": {
           "patterns": [
@@ -17604,6 +18881,9 @@
         "3": {
           "patterns": [
             {
+              "include": "#LuauNewKindPrefix"
+            },
+            {
               "include": "#LuauNewClassName"
             }
           ]
@@ -17614,6 +18894,30 @@
       "tag": "controlKeyword",
       "name": "keyword.control.new.luau",
       "match": "(new)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))"
+    },
+    "LuauNewKindPrefix": {
+      "match": "((?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))([.])",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#LuauNewKindName"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#LuauAccessorOperator"
+            }
+          ]
+        }
+      }
+    },
+    "LuauNewKindName": {
+      "tag": "typeName",
+      "name": "entity.name.type.new.kind.luau",
+      "match": "((?:(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))))"
     },
     "LuauNewClassName": {
       "tag": "typeName",
@@ -18076,6 +19380,9 @@
         },
         {
           "include": "#LuauRegexLiteral"
+        },
+        {
+          "include": "#LuauStoryTextLiteral"
         },
         {
           "include": "#LuauGenericsInstantiation"
@@ -20220,6 +21527,9 @@
           "include": "#LuauRegexLiteral"
         },
         {
+          "include": "#LuauStoryTextLiteral"
+        },
+        {
           "include": "#LuauSparkdownExplicitGenericsInstantiation"
         },
         {
@@ -21260,6 +22570,9 @@
         },
         {
           "include": "#LuauRegexLiteral"
+        },
+        {
+          "include": "#LuauStoryTextLiteral"
         },
         {
           "include": "#LuauSparkdownExplicitGenericsInstantiation"
@@ -24435,7 +25748,7 @@
     "LuauDefineKeywordKey": {
       "tag": "variableName",
       "name": "variable.other.readwrite.luau",
-      "match": "((?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))"
+      "match": "((?:(?<![0-9_\\p{L}])(?=[0-9_\\p{L}]*(?:(?![\\x00-\\x7F])\\p{L}))[_\\p{L}][0-9_\\p{L}]*(?![0-9_\\p{L}]))|(?:[a-zA-Z_][a-zA-Z0-9_]*(?:@[a-zA-Z0-9_]+)*(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))"
     },
     "LuauAccessorOperator": {
       "tag": "separator",
@@ -28250,6 +29563,98 @@
         "5": {
           "tag": "modifier",
           "name": "keyword.other.regexp.flags.sd"
+        }
+      }
+    },
+    "LuauStoryTextLiteral": {
+      "tag": "special(string)",
+      "name": "string.other.story-text.sd",
+      "begin": "([@])([`])",
+      "beginCaptures": {
+        "1": {
+          "tag": "definition(string)",
+          "name": "punctuation.definition.string.begin.sd"
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#PunctuationStringBacktickQuoteOpen"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#StoryText"
+        }
+      ],
+      "end": "([`])(?:((?:[^\\S\\n\\r])*)(?=(?:(?:(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:and|or|not)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))|(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=))|(?:==|~=|<=?|>=?)|(?:\\+|-(?!-)|%|\\*|\\/\\/|\\/|\\^)|(?<![.])(?:[.][.])(?![.])|(?:[:][:]))|[&]|[-][>]|(?:[-][-])))|(?=$|.))|$",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#PunctuationStringBacktickQuoteClose"
+            }
+          ]
+        },
+        "2": {
+          "emit": true,
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        }
+      }
+    },
+    "LuauStoryTextInterpolation": {
+      "tag": "meta",
+      "name": "meta.template.expression.luau",
+      "contentName": "meta.embedded.line.luau",
+      "brackets": true,
+      "begin": "([{])(?![}])",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#PunctuationBraceOpen"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#LuauSparkdownExplicitExpression"
+        },
+        {
+          "include": "#ExtraWhitespace"
+        },
+        {
+          "include": "#LuauUnreadToken"
+        }
+      ],
+      "end": "([}])|((?:[^\\S\\n\\r])*)((?:(?:\"(?:(?:(?:\\\\z(?![ \\t\\v\\f]*$)|\\\\[^z\\r\\n])|[^\"\\\\\\r\\n])*)|'(?:(?:(?:\\\\z(?![ \\t\\v\\f]*$)|\\\\[^z\\r\\n])|[^'\\\\\\r\\n])*)|`(?:(?:(?:\\\\z(?![ \\t\\v\\f]*$)|\\\\[^z\\r\\n])|(?:[{](?:(?:\"(?:(?:\\\\.|[^\"\\\\\\r\\n])*)\")|(?:'(?:(?:\\\\.|[^'\\\\\\r\\n])*)')|(?:`(?:(?:\\\\.|[^`\\\\\\r\\n])*)`)|[^{}`\"'\\[\\r\\n-]|\\[(?![\\[=])|-(?!-))*[}])|[^`{\\\\\\r\\n])*))$))|(?=(?:[^\\S\\n\\r])*(?:(?:(?:end|else|elseif|until)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|[)\\]]))|$",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#PunctuationBraceClose"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#LuauString"
+            }
+          ]
         }
       }
     },

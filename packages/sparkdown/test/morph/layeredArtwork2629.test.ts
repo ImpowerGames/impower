@@ -10,11 +10,11 @@ const image = (name: string) => ({ $type: "image", $name: name, src: `/${name}.p
 
 const context = (layered: Record<string, any>) => ({
   image: Object.fromEntries(["base", "closed", "open", "lids", "feather", "lash"].map((name) => [name, image(name)])),
-  layered_image: layered,
+  layeredimage: layered,
 });
 
 const FOUR = {
-  $type: "layered_image",
+  $type: "layeredimage",
   $name: "kit",
   assets: {
     base: { $name: "base" },
@@ -90,7 +90,7 @@ describe("the bake reads a picture made of image files as a stack of <image> lay
 
   test("a layer inside a hidden parent never shows", () => {
     const nested = {
-      $type: "layered_image",
+      $type: "layeredimage",
       $name: "nest",
       assets: { base: { $name: "base" }, feather: { $name: "feather" }, lash: { $name: "lash" }, lid: { $name: "lids" } },
       attribute_vocabulary: buildAttributeVocabulary([
@@ -116,13 +116,13 @@ describe("the bake reads a picture made of image files as a stack of <image> lay
   });
 
   test("a picture with a layer that is itself several layers has no artwork", () => {
-    const outer = { $type: "layered_image", $name: "outer", assets: { base: { $name: "base" }, inner: { $type: "layered_image", $name: "kit" } } };
+    const outer = { $type: "layeredimage", $name: "outer", assets: { base: { $name: "base" }, inner: { $type: "layeredimage", $name: "kit" } } };
     expect(layeredMorphArtwork(context({ outer, kit: FOUR }) as never, outer)).toBeUndefined();
   });
 
   test("the artwork follows a file's source, a replaced file and replaced assets changed in place", () => {
     const ctx = context({ kit: { ...FOUR, assets: { ...FOUR.assets } } }) as any;
-    const kit = ctx.layered_image.kit;
+    const kit = ctx.layeredimage.kit;
     expect(layeredMorphArtwork(ctx, kit)!.files.map((file) => file.src)).toEqual(["/base.png", "/closed.png", "/open.png", "/lids.png"]);
     ctx.image.lids.src = "/lids-2.png";
     expect(layeredMorphArtwork(ctx, kit)!.files.at(-1)!.src).toBe("/lids-2.png");
@@ -132,12 +132,12 @@ describe("the bake reads a picture made of image files as a stack of <image> lay
     expect(layeredMorphArtwork(ctx, kit)!.files.map((file) => file.name)).toEqual(["base", "lids.on"]);
   });
 
-  test("the artwork follows the image under a filtered_image layer when that image is replaced", () => {
+  test("the artwork follows the image under a filteredimage layer when that image is replaced", () => {
     const ctx = context({}) as any;
-    ctx.filtered_image = { lid_look: { $type: "filtered_image", $name: "lid_look", image: { $name: "lids" }, attributes: [] } };
-    ctx.layered_image.kit = { $type: "layered_image", $name: "kit", assets: { base: { $name: "base" }, "lids.on": { $name: "lid_look" } } };
-    expect(layeredMorphArtwork(ctx, ctx.layered_image.kit)!.files.at(-1)!.src).toBe("/lids.png");
+    ctx.filteredimage = { lid_look: { $type: "filteredimage", $name: "lid_look", image: { $name: "lids" }, attributes: [] } };
+    ctx.layeredimage.kit = { $type: "layeredimage", $name: "kit", assets: { base: { $name: "base" }, "lids.on": { $name: "lid_look" } } };
+    expect(layeredMorphArtwork(ctx, ctx.layeredimage.kit)!.files.at(-1)!.src).toBe("/lids.png");
     ctx.image.lids = { ...ctx.image.lids, src: "/lids-new.png" };
-    expect(layeredMorphArtwork(ctx, ctx.layered_image.kit)!.files.at(-1)!.src).toBe("/lids-new.png");
+    expect(layeredMorphArtwork(ctx, ctx.layeredimage.kit)!.files.at(-1)!.src).toBe("/lids-new.png");
   });
 });

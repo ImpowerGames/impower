@@ -23,6 +23,7 @@ import {
   AstExprSparkdownFlowArgument,
   AstExprSparkdownInterpString,
   AstExprSparkdownNew,
+  AstExprSparkdownStoryText,
   AstExprSparkdownRegex,
   AstExprSparkdownSequentialAlternator,
   AstExprTable,
@@ -285,12 +286,15 @@ class Printer {
       this.line(depth, `SparkdownDivertTarget ${quote(node.path)}`);
     } else if (node instanceof AstExprSparkdownRegex) {
       this.line(depth, `SparkdownRegex ${quote(node.pattern)} ${quote(node.flags)}`);
+    } else if (node instanceof AstExprSparkdownStoryText) {
+      this.line(depth, "SparkdownStoryText");
+      for (const e of node.expressions) this.node(e, d);
     } else if (node instanceof AstExprSparkdownConditionalAlternator) {
       this.line(depth, `SparkdownConditionalAlternator ${node.source.name}`);
     } else if (node instanceof AstExprSparkdownSequentialAlternator) {
       this.line(depth, `SparkdownSequentialAlternator ${node.source.name}`);
     } else if (node instanceof AstExprSparkdownNew) {
-      this.line(depth, `SparkdownNew ${node.className}${node.hasArgs ? " call" : ""}`);
+      this.line(depth, `SparkdownNew ${node.kindName ? `${node.kindName}.` : ""}${node.className}${node.hasArgs ? " call" : ""}`);
       for (const a of node.args) this.node(a, d);
     } else if (node instanceof AstExprSparkdownCallShorthand) {
       this.line(depth, "SparkdownCallShorthand");

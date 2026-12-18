@@ -17,7 +17,7 @@ const pageOf = (previewing: boolean) => {
 
 const startMusic = async (manager: any) => {
   await manager.loadAudioPlayer(MUSIC);
-  await manager.updateAudioPlayers({
+  await manager.batchAudioPlayers({
     channel: "music",
     updates: [{ control: "start", key: "audio.theme", loop: true, now: true }],
   });

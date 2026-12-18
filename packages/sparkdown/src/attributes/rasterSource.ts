@@ -219,7 +219,7 @@ export const createRasterImageDefinitions = (files: readonly File[]) => {
         : [diagnostic],
     );
     layeredImages[portrait] = {
-      $type: "layered_image",
+      $type: "layeredimage",
       $name: portrait,
       uri: directory,
       assets,
@@ -240,7 +240,7 @@ export const createRasterImageDefinitions = (files: readonly File[]) => {
     const filename = path.slice(slash + 1);
     const where = owner.folder === undefined ? "" : ' in folder "' + owner.folder + '"';
     diagnostics.push({ uri: file.uri, folder: owner.portrait,
-      message: 'Raster file "' + filename + '"' + where + ' is omitted from automatic portrait "' + owner.portrait + '" because it has no stacking number. Rename it to "NN ' + filename + '" (replace NN with its stacking number), or list it in an explicit layered_image.',
+      message: 'Raster file "' + filename + '"' + where + ' is omitted from automatic portrait "' + owner.portrait + '" because it has no stacking number. Rename it to "NN ' + filename + '" (replace NN with its stacking number), or list it in an explicit layeredimage.',
     });
   }
   return { images, layeredImages, origins, collisions, diagnostics };

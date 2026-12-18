@@ -3,7 +3,7 @@ import type { TextInstruction } from "../types/Instruction";
 import type { Instructions } from "../types/Instructions";
 import type { ShownBeatDescription, ShownBeatWrite } from "../types/ShownBeatDescription";
 
-const NAME_TARGET = "character_name";
+const NAME_TARGET = "speakername";
 
 const plain = (text: string) => text.replace(/\s+/g, " ").trim();
 

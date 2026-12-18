@@ -675,6 +675,55 @@ variables:
   _GLUED_ARM_NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{GLUED_ARM_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
   # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in a glued alternator's arm (GLUED_ARM_SPAN_END).
   _GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
+  # lookaround: where a styled span's text ends in a story-text literal
+  # (LuauStoryTextLiteral): at the backtick that closes the literal, or the end
+  # of its line. A literal is one beat's text, so a break, a chain, an arrow and
+  # a comment mark are text inside it.
+  STORY_TEXT_SPAN_END: (?:$|[`])
+  # lookaround: as SCAN_COMMAND_CHARACTER, in a story-text literal, whose
+  # closing backtick no command reads past (StoryTextUnclosedOpener).
+  STORY_TEXT_SCAN_COMMAND_CHARACTER: "[^<>()\\[\\]\\\\/`\\r\\n]"
+  # lookaround: as SCAN_COMMAND_TEXT, in a story-text literal.
+  STORY_TEXT_SCAN_COMMAND_TEXT: (?:{{STORY_TEXT_SCAN_COMMAND_CHARACTER}}|[/](?![*]))
+  # lookaround: as SCAN_TEXT_COMMAND, SCAN_IMAGE_COMMAND and
+  # SCAN_AUDIO_COMMAND, in a story-text literal.
+  STORY_TEXT_SCAN_TEXT_COMMAND: (?:[<](?!{{WS}}){{STORY_TEXT_SCAN_COMMAND_TEXT}}*(?<![-])[>])
+  STORY_TEXT_SCAN_IMAGE_COMMAND: (?:\[\[{{STORY_TEXT_SCAN_COMMAND_TEXT}}*\]\])
+  STORY_TEXT_SCAN_AUDIO_COMMAND: (?:[(][(]{{STORY_TEXT_SCAN_COMMAND_TEXT}}*[)][)])
+  # lookaround: a command's text in a story-text literal stops before a
+  # backtick, which closes the literal, so a command opens there only where
+  # its closer comes before one (StoryTextUnclosedOpener).
+  STORY_TEXT_COMMAND_UNIT: (?:[\\][^\r\n]|[^>\\`\r\n])
+  STORY_TEXT_COMMAND_CONTENT: (?:{{STORY_TEXT_COMMAND_UNIT}}*?{{TEXT_COMMAND_NOT_ARROW}}|{{STORY_TEXT_COMMAND_UNIT}}*[\\])
+  # lookaround: as TEXT_COMMAND_AFTER_OPEN (Punctuation takes a `<` before
+  # whitespace), with the text stopping before the literal's backtick.
+  STORY_TEXT_COMMAND_AFTER_OPEN: (?:(?!{{WS}}){{STORY_TEXT_COMMAND_CONTENT}}[>])
+  # lookaround: as SPAN_DOUBLE_BRACKET_TEXT (ImageCommand ends at the first
+  # `]]`), with the text stopping before the literal's backtick.
+  STORY_TEXT_DOUBLE_BRACKET_TEXT: (?:[^\]`\r\n]|\](?!\]))
+  # lookaround: as SPAN_DOUBLE_PAREN_TEXT (AudioCommand ends at the first `))`),
+  # with the text stopping before the literal's backtick.
+  STORY_TEXT_DOUBLE_PAREN_TEXT: (?:[^)`\r\n]|[)](?![)]))
+  # lookaround: as SCAN_NOT_A_COMMAND, in a story-text literal.
+  STORY_TEXT_SCAN_NOT_A_COMMAND: (?:[<](?!{{STORY_TEXT_COMMAND_AFTER_OPEN}})|\[(?!\[{{STORY_TEXT_DOUBLE_BRACKET_TEXT}}*\]\])|[(](?![(]{{STORY_TEXT_DOUBLE_PAREN_TEXT}}*[)][)]))
+  # lookaround: as OUTER_SPAN_SCAN_PIECE, in a story-text literal, which reads
+  # no comment, so a block comment's marks are text its spans read unit by unit.
+  STORY_TEXT_SCAN_PIECE: (?:{{SCAN_WORD}}|{{WS}}+|[\\][^\s]|{{SCAN_INTERPOLATION}}|{{STORY_TEXT_SCAN_TEXT_COMMAND}}|{{STORY_TEXT_SCAN_IMAGE_COMMAND}}|{{STORY_TEXT_SCAN_AUDIO_COMMAND}}|{{STORY_TEXT_SCAN_NOT_A_COMMAND}})
+  # lookaround: as SPAN_SCAN_PIECE, in a story-text literal.
+  STORY_TEXT_NESTED_SCAN_PIECE: (?:{{SCAN_WORD}}|{{WS}}+|[\\][^\s]|{{SCAN_NESTED_INTERPOLATION}}|{{STORY_TEXT_SCAN_TEXT_COMMAND}}|{{STORY_TEXT_SCAN_IMAGE_COMMAND}}|{{STORY_TEXT_SCAN_AUDIO_COMMAND}}|{{STORY_TEXT_SCAN_NOT_A_COMMAND}})
+  # lookaround: as _SPAN_STEP_3_, in a story-text literal.
+  _STORY_TEXT_SPAN_STEP_3_: (?:(?=({{STORY_TEXT_NESTED_SCAN_PIECE}}|{{SPAN_SCAN_CHARACTER}}))\3)
+  # lookaround: as _SPAN_STEP_6_, in a story-text literal.
+  _STORY_TEXT_SPAN_STEP_6_: (?:(?=({{STORY_TEXT_NESTED_SCAN_PIECE}}|{{SPAN_SCAN_CHARACTER}}))\6)
+  # lookaround: as _SPAN_CLOSES_AHEAD_, in a story-text literal (STORY_TEXT_SPAN_END).
+  # A literal holds no code span, since its backtick ends the literal, but
+  # _CODE_SPAN_4_ keeps group 4 taken, so the nested italic's opener stays in
+  # the group 5 that SPAN_CLOSER_5 reads.
+  _STORY_TEXT_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{STORY_TEXT_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{STORY_TEXT_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_STORY_TEXT_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
+  # lookaround: as _NESTED_SPAN_5_, in a story-text literal (STORY_TEXT_SPAN_END).
+  _STORY_TEXT_NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{STORY_TEXT_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_STORY_TEXT_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
+  # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in a story-text literal (STORY_TEXT_SPAN_END).
+  _STORY_TEXT_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{STORY_TEXT_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_STORY_TEXT_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
   # lookaround: as _SPAN_CLOSES_AHEAD_, in ChoiceStartText (CHOICE_START_SPAN_END).
   _CHOICE_START_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_START_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{CHOICE_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_CHOICE_START_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
   # lookaround: as _NESTED_SPAN_5_, in ChoiceStartText (CHOICE_START_SPAN_END).
@@ -1063,6 +1112,15 @@ variables:
   STYLE_PROPERTY_NAME: (?:[a-zA-Z_][a-zA-Z0-9_-]*)
   INTEGER: "[0-9]+"
   NUMBER: (?:[-]?(?:\d*[.])?\d+)
+  # lookaround: a number the config lowering reads as one (its
+  # `NUMBER_TEXT`, exponent and sign included) is `ConfigValueNumber`
+  # only where no letter, `%` or `.` follows; its rival is `UnitValue`,
+  # tried after it, which reads `2em` and `50%` as amount and unit. The
+  # character after the digits decides, and `1e3` and `2em` share their
+  # prefix, so only the lookahead can tell them apart.
+  CONFIG_VALUE_NUMBER: (?:[-+]?{{CONFIG_VALUE_NUMBER_DIGITS}}{{CONFIG_VALUE_NUMBER_EXPONENT}}?(?![\w%.]))
+  CONFIG_VALUE_NUMBER_DIGITS: (?:\d+(?:[.]\d*)?|[.]\d+)
+  CONFIG_VALUE_NUMBER_EXPONENT: (?:[eE][-+]?\d+)
   DOUBLE_QUOTED_CHAR: (?:\\.|[^"\r\n])
   SINGLE_QUOTED_CHAR: (?:\\.|[^'\r\n])
   IMAGE_COMMAND_CHAR: (?:\\.|[^\]\r\n])
@@ -6016,6 +6074,360 @@ repository:
         patterns:
           - { include: "#SpanCloseMark" }
 
+  # lookaround: TextCommand, ImageCommand and AudioCommand open where their
+  # closer follows on the line, so in a story-text literal one whose closer
+  # comes only after the literal's closing backtick would read that backtick
+  # and the code after it. This rule comes before them in StoryText and
+  # StoryTextSpanContent and takes such an opener as text: a `<` as Punctuation
+  # does one with no closer, a `[[` or `((` as LiteralDirectiveOpener does on a
+  # story line, which warns that it opens no directive. A variant of each
+  # command (variantOf) whose begin stops at a backtick would keep its node
+  # names, but an unclosed opener would still need this rule, so the variants
+  # would add three copies and remove no rule.
+  StoryTextUnclosedOpener:
+    match: ([<](?!{{STORY_TEXT_COMMAND_AFTER_OPEN}}))|(\[\[(?!{{STORY_TEXT_DOUBLE_BRACKET_TEXT}}*\]\])|[(][(](?!{{STORY_TEXT_DOUBLE_PAREN_TEXT}}*[)][)]))
+    captures:
+      1:
+        patterns:
+          - { include: "#Punctuation" }
+      2:
+        patterns:
+          - { include: "#LiteralDirectiveOpener" }
+
+  StoryText:
+    patterns:
+      - { include: "#Escape" }
+      - { include: "#StoryTextUnclosedOpener" }
+      - { include: "#ImageCommand" }
+      - { include: "#AudioCommand" }
+      - { include: "#LuauStoryTextInterpolation" }
+      - { include: "#TextCommand" }
+      - { include: "#StoryTextUnderline" }
+      - { include: "#StoryTextBold" }
+      - { include: "#StoryTextItalic" }
+      - { include: "#StoryTextStrikethrough" }
+      - { include: "#StoryTextCentered" }
+      - { include: "#StoryTextEmphasisTilde" }
+      - { include: "#StoryTextEmphasisColon" }
+      - { include: "#PlainText" }
+
+  StoryTextSpanContent:
+    patterns:
+      - { include: "#Escape" }
+      - { include: "#StoryTextUnclosedOpener" }
+      - { include: "#ImageCommand" }
+      - { include: "#AudioCommand" }
+      - { include: "#LuauStoryTextInterpolation" }
+      - { include: "#TextCommand" }
+
+  # lookaround: as Underline's, in a story-text literal, whose end (STORY_TEXT_SPAN_END)
+  # also stops at the literal's closing backtick.
+  StoryTextUnderline:
+    tag: link
+    name: markup.other.underline.sd
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_STORY_TEXT_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#StoryTextSpanContent" }
+      - { include: "#StoryTextNestedBold" }
+      - { include: "#StoryTextNestedItalic" }
+      - { include: "#StoryTextNestedStrikethrough" }
+      - { include: "#StoryTextNestedCentered" }
+      - { include: "#StoryTextNestedEmphasisTilde" }
+      - { include: "#StoryTextNestedEmphasisColon" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as Bold's, in a story-text literal, whose end (STORY_TEXT_SPAN_END)
+  # also stops at the literal's closing backtick.
+  StoryTextBold:
+    tag: strong
+    name: markup.other.bold.sd
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_STORY_TEXT_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#StoryTextSpanContent" }
+      - { include: "#StoryTextNestedUnderline" }
+      - { include: "#StoryTextNestedItalic" }
+      - { include: "#StoryTextNestedStrikethrough" }
+      - { include: "#StoryTextNestedCentered" }
+      - { include: "#StoryTextNestedEmphasisTilde" }
+      - { include: "#StoryTextNestedEmphasisColon" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as Italic's, in a story-text literal, whose end (STORY_TEXT_SPAN_END)
+  # also stops at the literal's closing backtick.
+  StoryTextItalic:
+    tag: emphasis
+    name: markup.other.italic.sd
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_STORY_TEXT_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#StoryTextSpanContent" }
+      - { include: "#StoryTextNestedUnderline" }
+      - { include: "#StoryTextNestedBold" }
+      - { include: "#StoryTextNestedStrikethrough" }
+      - { include: "#StoryTextNestedCentered" }
+      - { include: "#StoryTextNestedEmphasisTilde" }
+      - { include: "#StoryTextNestedEmphasisColon" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as Strikethrough's, in a story-text literal, whose end (STORY_TEXT_SPAN_END)
+  # also stops at the literal's closing backtick.
+  StoryTextStrikethrough:
+    tag: strikethrough
+    name: markup.other.strikethrough.sd
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_STORY_TEXT_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#StoryTextSpanContent" }
+      - { include: "#StoryTextNestedUnderline" }
+      - { include: "#StoryTextNestedBold" }
+      - { include: "#StoryTextNestedItalic" }
+      - { include: "#StoryTextNestedCentered" }
+      - { include: "#StoryTextNestedEmphasisTilde" }
+      - { include: "#StoryTextNestedEmphasisColon" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as Centered's, in a story-text literal, whose end (STORY_TEXT_SPAN_END)
+  # also stops at the literal's closing backtick.
+  StoryTextCentered:
+    tag: monospace
+    name: constant.character.escape.centered.sd
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_STORY_TEXT_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#StoryTextSpanContent" }
+      - { include: "#StoryTextNestedUnderline" }
+      - { include: "#StoryTextNestedBold" }
+      - { include: "#StoryTextNestedItalic" }
+      - { include: "#StoryTextNestedStrikethrough" }
+      - { include: "#StoryTextNestedEmphasisTilde" }
+      - { include: "#StoryTextNestedEmphasisColon" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as EmphasisTilde's, in a story-text literal, whose end (STORY_TEXT_SPAN_END)
+  # also stops at the literal's closing backtick.
+  StoryTextEmphasisTilde:
+    tag: quote
+    name: markup.emphasis.tilde.sd
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_STORY_TEXT_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#StoryTextSpanContent" }
+      - { include: "#StoryTextNestedUnderline" }
+      - { include: "#StoryTextNestedBold" }
+      - { include: "#StoryTextNestedItalic" }
+      - { include: "#StoryTextNestedStrikethrough" }
+      - { include: "#StoryTextNestedCentered" }
+      - { include: "#StoryTextNestedEmphasisColon" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as EmphasisColon's, in a story-text literal, whose end (STORY_TEXT_SPAN_END)
+  # also stops at the literal's closing backtick.
+  StoryTextEmphasisColon:
+    tag: quote
+    name: markup.emphasis.colon.sd
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_STORY_TEXT_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#StoryTextSpanContent" }
+      - { include: "#StoryTextNestedUnderline" }
+      - { include: "#StoryTextNestedBold" }
+      - { include: "#StoryTextNestedItalic" }
+      - { include: "#StoryTextNestedStrikethrough" }
+      - { include: "#StoryTextNestedCentered" }
+      - { include: "#StoryTextNestedEmphasisTilde" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedUnderline's, in a story-text literal, whose end (STORY_TEXT_SPAN_END)
+  # also stops at the literal's closing backtick.
+  StoryTextNestedUnderline:
+    tag: link
+    name: markup.other.underline.sd
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_STORY_TEXT_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#StoryTextSpanContent" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedBold's, in a story-text literal, whose end (STORY_TEXT_SPAN_END)
+  # also stops at the literal's closing backtick.
+  StoryTextNestedBold:
+    tag: strong
+    name: markup.other.bold.sd
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_STORY_TEXT_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#StoryTextSpanContent" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedItalic's, in a story-text literal, whose end (STORY_TEXT_SPAN_END)
+  # also stops at the literal's closing backtick.
+  StoryTextNestedItalic:
+    tag: emphasis
+    name: markup.other.italic.sd
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_STORY_TEXT_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#StoryTextSpanContent" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedStrikethrough's, in a story-text literal, whose end (STORY_TEXT_SPAN_END)
+  # also stops at the literal's closing backtick.
+  StoryTextNestedStrikethrough:
+    tag: strikethrough
+    name: markup.other.strikethrough.sd
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_STORY_TEXT_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#StoryTextSpanContent" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedCentered's, in a story-text literal, whose end (STORY_TEXT_SPAN_END)
+  # also stops at the literal's closing backtick.
+  StoryTextNestedCentered:
+    tag: monospace
+    name: constant.character.escape.centered.sd
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_STORY_TEXT_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#StoryTextSpanContent" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedEmphasisTilde's, in a story-text literal, whose end (STORY_TEXT_SPAN_END)
+  # also stops at the literal's closing backtick.
+  StoryTextNestedEmphasisTilde:
+    tag: quote
+    name: markup.emphasis.tilde.sd
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_STORY_TEXT_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#StoryTextSpanContent" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedEmphasisColon's, in a story-text literal, whose end (STORY_TEXT_SPAN_END)
+  # also stops at the literal's closing backtick.
+  StoryTextNestedEmphasisColon:
+    tag: quote
+    name: markup.emphasis.colon.sd
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_STORY_TEXT_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#StoryTextSpanContent" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{STORY_TEXT_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
   SpanContent:
     patterns:
       - { include: "#SparkdownBlockCommentOnLine" }
@@ -6415,7 +6827,7 @@ repository:
     tag: definitionKeyword
     name: keyword.other.component.builtin.name.sd
     # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
-    match: "{{LUAU_NAME_START}}(ordered_list|preformatted|table_footer|table_header|table_body|paragraph|table_row|checkbox|citation|dropdown|emphasis|fieldset|progress|scroller|textarea|article|caption|divider|foldout|picture|section|button|figure|footer|header|legend|option|slider|stroke|strong|switch|block|image|input|label|modal|quote|radio|small|table|cell|code|form|head|item|link|list|mask|span|text|kbd|sub|sup|h1|h2|h3|h4|h5|h6)(?![-_\\p{L}]|[@][0-9_\\p{L}])"
+    match: "{{LUAU_NAME_START}}(preformatted|orderedlist|paragraph|tablebody|tablefoot|tablehead|checkbox|citation|dropdown|emphasis|fieldset|progress|scroller|tablerow|textarea|article|caption|divider|foldout|picture|section|button|figure|footer|header|legend|option|slider|stroke|strong|switch|block|image|input|label|modal|quote|radio|small|table|cell|code|form|head|item|link|list|mask|span|text|kbd|sub|sup|h1|h2|h3|h4|h5|h6)(?![-_\\p{L}]|[@][0-9_\\p{L}])"
 
   CustomComponentName:
     tag: className
@@ -6622,6 +7034,79 @@ repository:
       - { include: "#PunctuationComma" }
       - { include: "#StylingFunction" }
       - { include: "#StylingAccessPath" }
+
+  ConfigValueShape:
+    patterns:
+      - { include: "#Color" }
+      - { include: "#ConfigValueFunction" }
+      - { include: "#ConfigValueNumber" }
+      - { include: "#UnitValue" }
+      - { include: "#ConfigValueWord" }
+
+  ConfigValueNumber:
+    tag: number
+    name: constant.numeric.sd
+    match: ({{CONFIG_VALUE_NUMBER}})
+
+  ConfigValueWord:
+    tag: content
+    name: markup.raw.text.sd
+    match: ({{IDENTIFIER}})
+
+  # lookaround: a name that a `(` follows is a function's; the rival is
+  # `PlainText`, which reads the name as a word. The end takes nothing and
+  # holds once the parameters have closed, as `StylingFunction`'s does.
+  ConfigValueFunction:
+    begin: ({{IDENTIFIER}})({{WS}}*)(?=[(])
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#StylingFunctionName" }
+      2:
+        patterns:
+          - { include: "#ExtraWhitespace" }
+    patterns:
+      - { include: "#ConfigValueFunctionParameters" }
+    applyEndPatternLast: true
+    end: (?=$|.)
+
+  # lookaround: the parameters end before the quote that closes their value,
+  # so a call left without its `)` leaves that quote to the string.
+  ConfigValueFunctionParameters:
+    brackets: true
+    begin: ([(])({{WS}}*)
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#PunctuationParenOpen" }
+      2:
+        patterns:
+          - { include: "#ExtraWhitespace" }
+    patterns:
+      - { include: "#LuauStringEscape" }
+      - { include: "#Separator" }
+      - { include: "#Color" }
+      - { include: "#ConfigValueFunction" }
+      - { include: "#ConfigValueFunctionParameters" }
+      - { include: "#ConfigValueNumber" }
+      - { include: "#UnitValue" }
+      - { include: "#PunctuationComma" }
+      - { include: "#CalcOperator" }
+      - { include: "#ParameterStringIdentifier" }
+      - { include: "#ConfigValueFunctionChar" }
+    end: (?=["]|$)|({{WS}}*)([)])
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#ExtraWhitespace" }
+      2:
+        patterns:
+          - { include: "#PunctuationParenClose" }
+
+  ConfigValueFunctionChar:
+    tag: string
+    name: string.unquoted.char.sd
+    match: ([^"()\s])
 
   StylingStringIdentifier:
     tag: string

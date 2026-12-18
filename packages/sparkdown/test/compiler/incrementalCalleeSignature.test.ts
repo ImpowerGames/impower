@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { FLOW_RUNS } from "../../src/compiler/utils/passWork";
 import { programContent } from "../programListing";
 
 const URI = "inmemory:///main.sd";
@@ -108,12 +109,10 @@ function runScenario(
       step.replace +
       text.slice(offset + step.find.length);
     const prog = incr.compile({ textDocument: { uri: URI } }).program;
-    const reused = [...((incr as any)._reusedFlowsThisCompile ?? [])].map(
-      (f: any) => f?.identifier?.name,
-    );
+    const flowRuns = incr.validationWorkStats[FLOW_RUNS];
     const a = stable(pick(prog));
     const b = stable(coldCompile(text));
-    const tag = `${name} step${i + 1} reused=[${reused.join(",")}] disabled=${(incr as any)._flowReuseDisabled}`;
+    const tag = `${name} step${i + 1} reused=${flowRuns?.reused} constructed=${flowRuns?.evaluated}`;
     if (a !== b) {
       let k = 0;
       while (k < a.length && k < b.length && a[k] === b[k]) k++;

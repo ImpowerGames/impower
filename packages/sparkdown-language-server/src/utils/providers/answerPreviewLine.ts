@@ -5,7 +5,7 @@ import type {
 import type { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { defineDeclarationAt } from "@impower/sparkdown/src/compiler/utils/definitionDeclarationAt";
-import { asSynthDeclaration } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
+import { asSynthDeclaration, SYNTH_TYPE } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
 import type { Tree } from "@lezer/common";
 import { getPreviewLine } from "./getPreviewLine";
 
@@ -28,7 +28,7 @@ export const answerPreviewLine = async (
   }
   const selection = defineDeclarationAt(document, tree, params.line);
   let synth = asSynthDeclaration(selection);
-  if (!synth && selection?.parent && source.currentProgram) {
+  if (!synth && selection?.kind === SYNTH_TYPE && source.currentProgram) {
     const version = document.version;
     const program = await source.currentProgram(uri);
     if (source.document(uri) !== document || document.version !== version) return null;

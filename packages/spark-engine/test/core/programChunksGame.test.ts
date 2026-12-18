@@ -148,8 +148,8 @@ describe("a game that runs statement chunks", () => {
     expect(chunks.flushed.length).toBeGreaterThan(3);
     expect(shown(chunks.flushed)).toEqual([
       { action: "You see a red door." },
-      { character_name: "HERO", dialogue: "Wait right there." },
-      { character_name: "HERO", dialogue: "And more." },
+      { speakername: "HERO", dialogue: "Wait right there." },
+      { speakername: "HERO", dialogue: "And more." },
       { action: "First" },
       { action: "First second." },
       { action: "The end." },
@@ -306,7 +306,7 @@ describe("a game started at a line", () => {
       {
         flushed: [
           { action: "door" },
-          { character_name: "HERO", dialogue: "Wait" },
+          { speakername: "HERO", dialogue: "Wait" },
           { action: "After." },
         ],
         errors: [UNJOINED],

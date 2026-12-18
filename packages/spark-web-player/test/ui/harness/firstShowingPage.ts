@@ -1,3 +1,4 @@
+import type { MorphHost } from "@impower/sparkdown/src/morph/hosts";
 import { MORPH_BAKE_FORMAT, type MorphRef } from "@impower/sparkdown/src/morph/types";
 import NOVA from "../../../../../.agents/skills/drive-vscode-web/fixtures/pacing/project/assets/nova.svg";
 import { MorphPlayback } from "../../../src/app/morph/MorphPlayback";
@@ -91,7 +92,13 @@ async function drawTwice() {
 
 const early = (playback: MorphPlayback, key: string) => {
   const ref: MorphRef = { morphs: ["blink"], key, image: key, selection: "{}", groups: [], src: key };
-  return playback.request([{ morph: { plays: [{ ref }] } as never }]);
+  const controller = new AbortController();
+  const host = (playback as unknown as { host: MorphHost }).host;
+  host.resolve(ref, { signal: controller.signal }).then(
+    (handle) => handle.release(),
+    () => undefined,
+  );
+  return () => controller.abort();
 };
 
 async function callsOff() {

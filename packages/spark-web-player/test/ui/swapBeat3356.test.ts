@@ -85,8 +85,8 @@ const animate = (id: string, presence: "hide" | "show", duration: number) => {
 
 const fakeOf = (id: string, presence: "hide" | "show") => fakes.get(id)?.get(presence);
 
-const beat = (messages: unknown[], extra: Record<string, unknown> = {}) =>
-  ui.onReceiveNotification({ jsonrpc: "2.0", method: "ui/beat", params: { messages, ...extra } } as never);
+const batch = (messages: unknown[], extra: Record<string, unknown> = {}) =>
+  ui.onReceiveNotification({ jsonrpc: "2.0", method: "ui/batch", params: { beat: ++beatNumber, messages, ...extra } } as never);
 
 const create = (element: string, parent: string | null = null, attributes?: Record<string, string>) =>
   CreateElementMessage.type.request({ parent, element, type: "div", name: element, breakpoints: {}, ...(attributes ? { attributes } : {}) } as never);
@@ -119,7 +119,7 @@ async function until(check: () => boolean, frames = 60) {
 
 async function leaving(id: string) {
   animate(id, "hide", HIDE_MS);
-  beat([presence(id, "hide")], { time: now - ORIGIN });
+  batch([presence(id, "hide")], { time: now - ORIGIN });
   await frame();
   await frame();
 }
@@ -129,6 +129,8 @@ import {
   restoreProperty,
   type SavedProperty,
 } from "./domGlobalsRegistry";
+
+let beatNumber = 0;
 
 let savedCSS: SavedProperty | undefined;
 
@@ -161,7 +163,7 @@ beforeEach(async () => {
     emit() {},
     audioClock: { reading: { outputLatency: 0 }, toDocumentTime: (time: number) => time },
   } as never);
-  beat([create("old")]);
+  batch([create("old")]);
   await frame();
   expect(exists("old")).toBe(true);
   await leaving("old");
@@ -176,14 +178,14 @@ afterEach(() => {
 
 const swapIn = (gone: string, arriving: string) => {
   animate(arriving, "show", SHOW_MS);
-  beat([destroy(gone), create(arriving, null, { [PRESENCE_ATTRIBUTE]: "initial" }), presence(arriving, "show")], {
+  batch([destroy(gone), create(arriving, null, { [PRESENCE_ATTRIBUTE]: "initial" }), presence(arriving, "show")], {
     swap: true,
     after: [gone],
     time: now - ORIGIN,
   });
 };
 
-describe("a swap beat lands the moment the leave it follows ends (I-3356)", () => {
+describe("a swap batch lands the moment the leave it follows ends (I-3356)", () => {
   test("it waits while the old entry's @hide plays and lands in the frame the @hide would reach its end", async () => {
     swapIn("old", "new");
     await frame();
@@ -198,10 +200,10 @@ describe("a swap beat lands the moment the leave it follows ends (I-3356)", () =
   });
 
   test("it follows only the hides it names, not another element's longer hide", async () => {
-    beat([create("other")]);
+    batch([create("other")]);
     await frame();
     animate("other", "hide", HIDE_MS * 4);
-    beat([presence("other", "hide")], { time: now - ORIGIN });
+    batch([presence("other", "hide")], { time: now - ORIGIN });
     await frame();
     swapIn("old", "new");
     await until(() => exists("new"));
@@ -210,16 +212,16 @@ describe("a swap beat lands the moment the leave it follows ends (I-3356)", () =
   });
 
   test("it waits for a second @hide of an element that already hid once, as a reused draft does at the next send", async () => {
-    beat([create("draft")]);
+    batch([create("draft")]);
     await frame();
     await leaving("draft");
     await until(() => fakeOf("draft", "hide")!.playState === "finished");
-    beat([UpdateElementMessage.type.request({ element: "draft", attributes: { [PRESENCE_ATTRIBUTE]: null }, breakpoints: {} } as never)]);
+    batch([UpdateElementMessage.type.request({ element: "draft", attributes: { [PRESENCE_ATTRIBUTE]: null }, breakpoints: {} } as never)]);
     await frame();
     expect(ui.getElement("draft")?.hasAttribute(PRESENCE_ATTRIBUTE)).toBe(false);
     await leaving("draft");
     animate("next", "show", SHOW_MS);
-    beat([create("next")], { swap: true, after: ["draft"], time: now - ORIGIN });
+    batch([create("next")], { swap: true, after: ["draft"], time: now - ORIGIN });
     await frame();
     expect(exists("next")).toBe(false);
     await until(() => exists("next"));
@@ -266,11 +268,11 @@ describe("a swap beat lands the moment the leave it follows ends (I-3356)", () =
     expect(overlay.querySelector(".new .a .b")).toBe(ui.getElement("b"));
   });
 
-  test("a direct op held behind a swap does not force a timed beat queued after it", async () => {
+  test("a direct op held behind a swap does not force a timed batch queued after it", async () => {
     swapIn("old", "new");
     await frame();
     const direct = ui.onReceiveRequest(create("a", "new") as never);
-    beat([create("later")], { time: now - ORIGIN + 500 });
+    batch([create("later")], { time: now - ORIGIN + 500 });
     await until(() => exists("new"));
     await direct;
     expect(exists("a")).toBe(true);

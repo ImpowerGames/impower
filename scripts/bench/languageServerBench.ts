@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import { performance } from "node:perf_hooks";
 import { SparkdownCompiler } from "../../packages/sparkdown/src/compiler/classes/SparkdownCompiler";
 import type { SparkProgram } from "../../packages/sparkdown/src/compiler/types/SparkProgram";
+import { FLOW_RUNS } from "../../packages/sparkdown/src/compiler/utils/passWork";
 import { setRetainProfilerEntries } from "../../packages/sparkdown/src/compiler/utils/profile";
 import { ProgramTransportEncoder } from "../../packages/sparkdown/src/workspace/utils/programTransport";
 import { DEFAULT_DESCRIPTION_DEFINITIONS } from "../../packages/spark-engine/src/game/modules/DEFAULT_DESCRIPTION_DEFINITIONS";
@@ -59,6 +60,11 @@ const evaluatedWork = (reading: SparkdownCompiler["validationWorkStats"]): Recor
       .filter(([, work]) => work.evaluated > 0)
       .map(([name, work]) => [name, `${work.evaluated} of ${work.evaluated + work.reused} ${work.unit}`]),
   );
+
+const flowRunsOf = (reading: SparkdownCompiler["validationWorkStats"]) => {
+  const work = reading[FLOW_RUNS];
+  return { constructed: work?.evaluated ?? 0, reused: work?.reused ?? 0 };
+};
 
 let realLog = console.log;
 
@@ -135,6 +141,7 @@ async function main() {
         fallback: compiler.lastProgramBuild?.unsupported?.construct ?? null,
       },
       work: evaluatedWork(compiler.validationWorkStats),
+      flowRuns: flowRunsOf(compiler.validationWorkStats),
       compare: { ...compiler.validationRunner.lastRun.compare },
     });
   }
@@ -151,6 +158,10 @@ async function main() {
     coldWork,
     compare: stats(samples.map((s) => s.compare.ms)),
     comparedReads: stats(samples.map((s) => s.compare.reads)),
+    flowRuns: {
+      constructed: stats(samples.map((s) => s.flowRuns.constructed)),
+      reused: stats(samples.map((s) => s.flowRuns.reused)),
+    },
     wall: Object.fromEntries(Object.keys(samples[0]?.wall ?? {}).map((k) => [k, stats(samples.map((s) => s.wall[k]))])),
     cpu: Object.fromEntries(Object.keys(samples[0]?.cpu ?? {}).map((k) => [k, stats(samples.map((s) => s.cpu[k]))])),
     cpuMean: Object.fromEntries(Object.keys(samples[0]?.cpu ?? {}).map((k) => [k, samples.reduce((sum, s) => sum + s.cpu[k], 0) / samples.length])),
@@ -182,6 +193,10 @@ function printReport(report: any) {
     `  ${"validation runner (per sample)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
     row("comparing recorded reads (ms)", report.compare),
     row("recorded reads compared", report.comparedReads),
+    "",
+    `  ${"flow runs (per sample)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
+    row("constructed", report.flowRuns.constructed),
+    row("reused", report.flowRuns.reused),
     "",
     `  ${"profiler phases (ms per sample)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
     ...Object.entries(report.phases)

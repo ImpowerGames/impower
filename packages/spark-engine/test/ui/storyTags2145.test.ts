@@ -45,7 +45,7 @@ async function spokenBeat(line: string): Promise<Instructions> {
   return beat!;
 }
 
-const VALUES = `store whisper = "<speed=0.6>"\nstore nickname = "<b>Ace"\nstore x = "plain"\n`;
+const VALUES = 'store whisper = @`<speed=0.6>`\nstore nickname = @`<b>Ace`\nstore x = "plain"\n';
 
 describe("a known look tag styles the text it encloses (#2145, #1491)", () => {
   test("A <b>word</b> here. shows word in bold", async () => {
@@ -88,7 +88,7 @@ describe("a tag before a continuation's parenthetical (#2145)", () => {
       2,
     );
     const text = (target: string) => second!(target).map((cell) => cell.char).join("");
-    expect(text("character_parenthetical")).toBe("(louder)");
+    expect(text("speakerparen")).toBe("(louder)");
     expect(text("dialogue")).toBe("Quiet now!");
   });
 });
@@ -103,7 +103,7 @@ describe("an unknown tag is removed from the player's text (#2145)", () => {
   });
 });
 
-describe("a tag inside an inserted value acts where the value lands (#2145)", () => {
+describe("a tag inside an inserted story-text value acts where the value lands (#2145, I-3276)", () => {
   test("{whisper}Come closer. with whisper = <speed=0.6> types the line slower to its end", async () => {
     const after = (beat: Instructions) =>
       (beat.text?.["dialogue"] ?? []).map((event) => event.after ?? 0);

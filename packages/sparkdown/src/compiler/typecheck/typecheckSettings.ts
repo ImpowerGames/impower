@@ -1,7 +1,7 @@
 import type { Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { TYPECHECK_MODE_NAMES } from "./LuauDocumentChecker";
-import { defineMemberContent, defineTypeNode } from "../utils/defineParts";
+import { defineMemberContent, defineKindNode } from "../utils/defineParts";
 
 export interface TypecheckSetting {
   value: string;
@@ -58,8 +58,8 @@ export function configTypecheckSetting(tree: Tree, read: Read): TypecheckSetting
   for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
     if (node.name !== "LuauDefine") continue;
     const name = descendant(node, "LuauDefineName");
-    const parent = defineTypeNode(node);
-    if (!name || !parent || read(name.from, name.to) !== "typecheck" || read(parent.from, parent.to) !== "config") continue;
+    const kind = defineKindNode(node);
+    if (!name || !kind || read(name.from, name.to) !== "typecheck" || read(kind.from, kind.to) !== "config") continue;
     const members = defineMemberContent(node);
     for (let property = members?.firstChild ?? null; property; property = property.nextSibling) {
       if (property.name !== "LuauPropertyDefinition") continue;

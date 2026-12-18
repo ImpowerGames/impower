@@ -8,6 +8,10 @@ import {
 } from "@codemirror/state";
 import { showDialog } from "@codemirror/view";
 import type * as lsp from "vscode-languageserver-protocol";
+import {
+  cancelAllBackgroundPulls,
+  cancelBackgroundPullsForUri,
+} from "./backgroundPull";
 import { LSPClientIcons, lspIconTheme } from "./icons";
 import { LSPPlugin, lspPlugin } from "./plugin";
 import { convertFromPosition, convertToChangeEvents } from "./pos";
@@ -157,6 +161,7 @@ export type NotificationListener<P = any> = (
 export type LSPClientConfig = {
   workspace?: (client: LSPClient) => Workspace;
   timeout?: number;
+  backgroundPullDelay?: number;
   sanitizeHTML?: (html: string) => string;
   highlightLanguage?: (name: string) => Language | null;
   notificationListeners?: {
@@ -357,6 +362,7 @@ export class LSPClient {
   }
 
   disconnect() {
+    cancelAllBackgroundPulls(this);
     if (this.transport) this.transport.unsubscribe(this.receiveMessage);
     this._initializeResult = null;
     this.initializing = new Promise(
@@ -389,6 +395,7 @@ export class LSPClient {
   }
 
   didClose(uri: string) {
+    cancelBackgroundPullsForUri(this, uri);
     this.notification<lsp.DidCloseTextDocumentParams>("textDocument/didClose", {
       textDocument: { uri },
     });

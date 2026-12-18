@@ -63,6 +63,14 @@ const STRINGS: [string, string][] = [
   ['& s = "a  b"', '& s = "a b"'],
   ['layout a {\n  b = "x  y"\n}', 'layout a {\n  b = "x y"\n}'],
   [
+    'define style.card {\n  margin = "4px  8px"\n}',
+    'define style.card {\n  margin = "4px 8px"\n}',
+  ],
+  [
+    'define style.card {\n  image = "url(a.png  ?v=2)"\n}',
+    'define style.card {\n  image = "url(a.png ?v=2)"\n}',
+  ],
+  [
     'style card {\n  ("a  b") {\n  }\n}',
     'style card {\n  ("a b") {\n  }\n}',
   ],
@@ -79,6 +87,7 @@ const STRINGS: [string, string][] = [
     'style card {\n  (@click="a b") {\n  }\n}',
   ],
   ["& s = 'a  b'", "& s = 'a b'"],
+  ["& s = @`a  b`", "& s = @`a b`"],
   ["& s = [[a  b]]", "& s = [[a b]]"],
   ["& s = `a {x}  b`", "& s = `a {x} b`"],
   ["& s = @/a  b/", "& s = @/a b/"],

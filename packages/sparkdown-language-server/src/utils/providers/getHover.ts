@@ -20,6 +20,7 @@ import { MORPH_CLAUSE_DOC, MORPH_FIELD_DOCS } from "@impower/sparkdown/src/compi
 import { braceBlockPathAt } from "@impower/sparkdown/src/compiler/utils/braceBlocks";
 import { configDeclarationAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { configCursorAt, configDefineKeyAt } from "./configCursor";
+import { readDefineValue } from "./defineValueAt";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/utils/selectorRefusal";
 import { own } from "@impower/sparkdown/src/morph/own";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
@@ -43,7 +44,9 @@ import { getPresenceBlockHover, SHOWING_DOCUMENTATION } from "./presenceBlockHel
 import { getSelectorAttributeHover } from "./selectorAttributeHelp";
 import { getVariantPropHover } from "./variantPropHelp";
 import { getSynthFieldHover } from "./synthFieldHelp";
+import { getDefineNumberHover } from "./defineNumberFormHelp";
 import { getDefineVariableHover } from "./defineVariableHelp";
+import { getAtLiteralHover } from "./atLiteralHelp";
 import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
 import {
   MarkupKind,
@@ -228,14 +231,16 @@ const getStyleValueHover = (
   if (!word) {
     return null;
   }
-  const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
+  const offset = document.offsetAt(position);
+  const read = (from: number, to: number) => document.read(from, to);
+  const stack = getStack<SparkdownNodeName>(tree, offset, 1);
   const value = stack.find((node) => node.name === "StylingValue");
   const property = stack.find((node) => node.name === "LuauStructBlockProperty");
   const defineCursor =
-    !value && stack.some((node) => node.name === "LuauDefine")
-      ? configCursorAt(tree, document.offsetAt(position), (from, to) => document.read(from, to))
-      : null;
-  const defineKey = defineCursor?.reading.kind === "style" ? defineCursor.value?.key : undefined;
+    !value && stack.some((node) => node.name === "LuauDefine") ? configCursorAt(tree, offset, read) : null;
+  const defineReading = defineCursor?.value ? readDefineValue(tree, offset, defineCursor.value, read) : undefined;
+  const defineKey =
+    defineCursor?.reading.kind === "style" && !defineReading?.part ? defineReading?.value.key : undefined;
   if ((!value || !property) && !defineKey) {
     return null;
   }
@@ -413,7 +418,7 @@ const getPictureFiles = (
   struct: any,
 ): string[] => {
   const root = resolveImageRoot(context, struct);
-  if (root?.$type !== "layered_image" || typeof root.uri !== "string") {
+  if (root?.$type !== "layeredimage" || typeof root.uri !== "string") {
     return [];
   }
   const portraitFiles = getPortraitFolderFiles(context, root);
@@ -542,6 +547,10 @@ export const getHover = async (
     if (kindLayoutHover) {
       return kindLayoutHover;
     }
+    const defineNumberHover = getDefineNumberHover(document, tree, position);
+    if (defineNumberHover) {
+      return defineNumberHover;
+    }
     const defineVariableHover = annotations
       ? getDefineVariableHover(
           document,
@@ -583,7 +592,7 @@ export const getHover = async (
     }
   }
   if (!document || !annotations || !program) {
-    return null;
+    return document && tree ? getAtLiteralHover(document, tree, position) : null;
   }
   let match: { struct: any; range: Range } | null = null;
   const searchFrom = document.offsetAt(position);
@@ -637,7 +646,7 @@ export const getHover = async (
     return undefined;
   });
   if (!match) {
-    return null;
+    return tree ? getAtLiteralHover(document, tree, position) : null;
   }
   const { struct, range } = match as { struct: any; range: Range };
   if (struct.$type === "framing") {
@@ -666,7 +675,7 @@ export const getHover = async (
     ...(files.length ? [`Made from, bottom to top:\n\n${files.map((file) => `- \`${file}\``).join("\n")}`] : []),
   ];
   if (!sections.length) {
-    return null;
+    return tree ? getAtLiteralHover(document, tree, position) : null;
   }
   return {
     contents: { kind: MarkupKind.Markdown, value: sections.join("\n\n") },
