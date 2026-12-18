@@ -1,9 +1,9 @@
-animation still {
+define animation.still {
   duration = 1
 }
 function f()
   local function h()
-    animation wobble {
+    define animation.wobble {
       duration = 7
     }
     return 0

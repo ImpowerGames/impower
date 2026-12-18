@@ -26,6 +26,6 @@ describe.each(["layout", "component"] as const)("%s static content keys", (type)
   });
 
   test("classes remain in the key and attribute strings are not content", () => {
-    expect(struct(type, 'text.label #--label="prop" "a"\n"b"').row).toEqual({ "text label": "a" });
+    expect(struct(type, 'text.label #__label="prop" "a"\n"b"').row).toEqual({ "text label": "a" });
   });
 });

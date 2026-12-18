@@ -70,8 +70,8 @@ import {
   newSource,
   type SourceSpan,
   type StructSource,
-} from "./lowerStructBodyTyped";
-import { lowerStructDeclaration } from "./lowerLuauStructDefine";
+} from "./structSource";
+import { lowerStructDeclaration } from "./lowerConfigDeclaration";
 import { settleMorphPoseStates, type MorphIssue } from "../../morph/readMorphBody";
 import { MORPH_LITERAL_KEYS, MORPH_LITERAL_LIST_KEYS } from "../../morph/morphSchema";
 

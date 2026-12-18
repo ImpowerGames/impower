@@ -40,6 +40,7 @@ import { SHOWING_POSITION } from "./syntax/showingPosition";
 import { STORE_SYNTAX } from "./syntax/storeSyntax";
 import { STRAY_CLAUSES } from "./syntax/strayClauses";
 import { UNNAMED_CLEAR } from "./syntax/unnamedClear";
+import { HYPHENATED_NAMES } from "./syntax/hyphenatedNames";
 import { USING_LINE_FORM } from "./syntax/usingLineForm";
 import { KIND_REACHED, TYPES_OF_NAME } from "./tables/defineKinds";
 import { CONTENT_NAMED, ELEMENT_CLOSE_MATCH, ELEMENT_LABEL, ELEMENT_NAMED, ELEMENT_OF_CLASS, LAYOUT_NAMED, SHOWING_NAMED, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./tables/layoutElements";
@@ -51,6 +52,7 @@ export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
   BARE_GLUED_VALUES,
   BUILTIN_TYPE_CONFLICT,
   CUE_VARIANTS,
+  HYPHENATED_NAMES,
   MORPH_CLAUSE_FORM,
   SHOWING_POSITION,
   STORE_SYNTAX,

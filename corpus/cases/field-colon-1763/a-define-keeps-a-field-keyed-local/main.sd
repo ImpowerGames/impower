@@ -1,6 +1,6 @@
-define box with
+define box {
   local : 3
-end
+}
 
 -> start
 scene start

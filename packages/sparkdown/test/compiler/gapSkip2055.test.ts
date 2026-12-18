@@ -100,9 +100,6 @@ describe("text the grammar cannot read is reported where it is written (I-2055)"
   });
 
   test.each([
-    ["style 1bad {\n  color = red\n}\n", "0:0-0:5", "`style`"],
-    ["style s.t {\n  color = red\n}\n", "0:0-0:7", "`style s`"],
-    ["morph 2m {\n  x = 1\n}\n", "0:0-0:5", "`morph`"],
     ["layout l in 2s {\n}\n", "0:0-0:8", "`layout l`"],
     ["component c(t) junk {\n}\n", "0:0-0:14", "`component c(t)`"],
   ])("a struct header %j is reported on its readable part", (text, range, readable) => {
@@ -115,7 +112,6 @@ describe("text the grammar cannot read is reported where it is written (I-2055)"
   test.each([
     ["define character.name.more {\n  x = 1\n}\nscene start\n  Hello!\nend\n", "define character.name"],
     ["define bad ! {\n  x = 1\n}\nscene start\n  Hello!\nend\n", "define bad"],
-    ["define bad ! with\n  x = 1\nend\nscene start\n  Hello!\nend\n", "define bad"],
   ])("a define header %j the grammar cannot read is reported on its readable part", (text, readable) => {
     expect(errorsOf(text)).toEqual([
       expect.stringMatching(new RegExp(`^0:0-0:${readable.length} .*cannot be read past \`${readable}\``)),

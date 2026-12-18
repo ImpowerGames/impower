@@ -65,9 +65,9 @@ variables:
   # referenced-from: packages/sparkdown-language-server/src/utils/providers/getCompletions.ts
   FLOW_MODULE_KEYWORDS: ["include", "run"]
 
-  SELECTOR_FUNCTION_NAMES: ["has", "not", "is", "where", "host", "host-context", "host_context"]
-  NTH_SELECTOR_FUNCTION_NAMES: ["nth-child", "nth_child", "nth-last-child", "nth_last_child"]
-  SELECTOR_AT_RULE_NAMES: ["container", "layer", "media", "starting-style", "starting_style"]
+  SELECTOR_FUNCTION_NAMES: ["has", "not", "is", "where", "host", "host_context"]
+  NTH_SELECTOR_FUNCTION_NAMES: ["nth_child", "nth_last_child"]
+  SELECTOR_AT_RULE_NAMES: ["container", "layer", "media", "starting_style"]
   SELECTOR_WORD_CHAR: '\p{L}\p{N}_-'
   SELECTOR_WORD_PART_START: '[@][\p{L}\p{N}_]'
   SELECTOR_WORD: (?:[{{SELECTOR_WORD_CHAR}}]+(?:{{SELECTOR_WORD_PART_START}}[{{SELECTOR_WORD_CHAR}}]*)*)
@@ -524,7 +524,7 @@ variables:
   # LuauTernaryExpression, LuauReturnStatement) whose end may lie past the `}`.
   # Rival: SCAN_LUAU_NAME, which reads any other word; a word is read whole, so
   # only a look at its first letter tells it from a name.
-  SCAN_LUAU_KEYWORD: (?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while){{LUAU_NAME_END}})
+  SCAN_LUAU_KEYWORD: (?:(?:break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|function|goto|if|in|layout|local|match|new|plural|queue|repeat|return|screen|shuffle|store|then|type|until|while){{LUAU_NAME_END}})
   # lookaround: a Luau name read whole (LUAU_NAME_END), so no keyword hides
   # inside a word the scan has split. Rival: SCAN_LUAU_KEYWORD.
   SCAN_LUAU_NAME: (?:(?!{{SCAN_LUAU_KEYWORD}})[a-zA-Z_][a-zA-Z0-9_]*{{LUAU_NAME_END}})
@@ -1109,9 +1109,6 @@ variables:
   CHOICE_START_TEXT_END: (?:{{WS}}*$|{{WS}}*[-][>]|{{CHOICE_SUPPRESSION_OPEN}})
   CHOICE_INNER_TEXT_END: (?:{{WS}}*$|{{WS}}*[-][>])
   CHOICE_ONLY_TEXT_END: (?:\]|$|{{WS}}*[-][>])
-  STYLE_PROPERTY_NAME: (?:[a-zA-Z_][a-zA-Z0-9_-]*)
-  INTEGER: "[0-9]+"
-  NUMBER: (?:[-]?(?:\d*[.])?\d+)
   # lookaround: a number the config lowering reads as one (its
   # `NUMBER_TEXT`, exponent and sign included) is `ConfigValueNumber`
   # only where no letter, `%` or `.` follows; its rival is `UnitValue`,
@@ -1125,15 +1122,10 @@ variables:
   SINGLE_QUOTED_CHAR: (?:\\.|[^'\r\n])
   IMAGE_COMMAND_CHAR: (?:\\.|[^\]\r\n])
   AUDIO_COMMAND_CHAR: (?:\\.|[^)\r\n])
-  QUOTED_STRING: (?:["]{{DOUBLE_QUOTED_CHAR}}*["])
-  STRICT_PROPERTY_IDENTIFIER: (?:{{INTEGER}}|{{IDENTIFIER}}|{{QUOTED_STRING}})
   BEFORE_KEYWORD: (?<![{{IDENTIFIER_END_CHAR}}]|[{{IDENTIFIER_END_CHAR}}][@])(?:(?<=\.\.\.)|(?<!\.))
   AFTER_KEYWORD: (?!{{IDENTIFIER_GOES_ON}})(?:(?=\.\.\.)|(?!\.))
   COMPARISON_OPERATOR: (?:[~]|[|]|[\^]|[$]|[*])
   UNQUOTED_STRING_TERMINATOR: (?:$|[\s"'`<>=:(){}\[\]]|{{COMMENT_START}})
-  EOPL: "(?:$|{{WS}}*$|{{WS}}*[/][/].*$)"
-  ASSIGN_EQUAL_OPERATOR: (?:{{WS}}*[=]{{WS}}*)
-  STRUCT_BLOCK_EQUAL: (?:[=]{{WS}}*)
   SPARKLE_ELEMENT_BOUNDARY: (?:[;},:]|$|{{SPARKLE_ELEMENT_NAME}})
   STRUCT_BLOCK_QUOTED: (?:"(?:\\.|[^"\\\n])*(?:"|$))
   STRUCT_BLOCK_COMMENT_AFTER_WS: (?:{{LUAU_COMMENT_START}}|[/][/](?={{WS}}|$))
@@ -1142,39 +1134,11 @@ variables:
   STRUCT_BLOCK_BRACKET_BODY: (?:{{STRUCT_BLOCK_QUOTED}}|{{STRUCT_BLOCK_SQUOTED}}|{{STRUCT_BLOCK_WS_IN_TEXT}}|[^\]\s"'{}])*
   STRUCT_BLOCK_BRACKET: (?:[\[]{{STRUCT_BLOCK_BRACKET_BODY}}[\]])
   STRUCT_BLOCK_LONE_BRACKET: (?:[\[](?!{{STRUCT_BLOCK_BRACKET_BODY}}[\]]))
-  STRUCT_BLOCK_HEADER: (?:(?:{{STRUCT_BLOCK_QUOTED}}|{{STRUCT_BLOCK_BRACKET}}|{{STRUCT_BLOCK_LONE_BRACKET}}|[^\s{};"=,\[])(?:{{STRUCT_BLOCK_BRACKET}}|{{STRUCT_BLOCK_LONE_BRACKET}}|[^\s{};"\[]|{{STRUCT_BLOCK_QUOTED}}|{{STRUCT_BLOCK_WS_IN_TEXT}})*?(?<![\s,]))
-  STRUCT_BLOCK_ASSIGN: (?:{{WS}}*{{STRUCT_BLOCK_EQUAL}}?)
-  STRUCT_BLOCK_LITERAL: (?:[-]?(?:\d*[.])?\d+|Infinity|NaN|true|false|"(?:\\.|[^"\\\n])*")
-  STRUCT_BLOCK_AFTER_LITERAL_COMMENT: (?:{{WS}}*(?:{{LUAU_COMMENT_START}}|[/][/]))
-  STRUCT_BLOCK_LITERAL_THEN_COMMENT: (?:{{STRUCT_BLOCK_LITERAL}}{{STRUCT_BLOCK_AFTER_LITERAL_COMMENT}})
-  _STRUCT_VALUE_THEN_COMMENT_: (?:{{_STRUCT_LITERAL_THEN_COMMENT_}}|{{_STRUCT_TEXT_THEN_COMMENT_}})({{WS}}*)$
-  _STRUCT_LITERAL_THEN_COMMENT_: ({{STRUCT_BLOCK_LITERAL}})(?:({{STRUCT_LITERAL_DASH_COMMENT}})|({{STRUCT_LITERAL_SLASH_COMMENT}}))?
-  _STRUCT_TEXT_THEN_COMMENT_: ({{STRUCT_VALUE_TEXT_PART}}+?)(?:({{STRUCT_TEXT_DASH_COMMENT}})|({{STRUCT_TEXT_SLASH_COMMENT}}))?
-  STRUCT_LITERAL_DASH_COMMENT: (?:{{WS}}*{{LUAU_COMMENT_START}}.*)
-  STRUCT_LITERAL_SLASH_COMMENT: (?:{{WS}}*[/][/].*)
-  STRUCT_VALUE_TEXT_PART: (?:{{STRUCT_BLOCK_QUOTED}}|[^"\r\n])
-  STRUCT_TEXT_DASH_COMMENT: (?:{{WS}}+{{LUAU_COMMENT_START}}.*)
-  STRUCT_TEXT_SLASH_COMMENT: (?:{{WS}}+[/][/](?:{{WS}}.*)?)
-  STRUCT_BLOCK_PROPERTY_KEY: (?:\[[^\]\n]*\]|[$]?{{STRICT_PROPERTY_IDENTIFIER}})
-  STRUCT_BLOCK_PROPERTY_HEAD: (?:{{STRUCT_BLOCK_PROPERTY_KEY}}{{ASSIGN_EQUAL_OPERATOR}})
-  # lookaround: LuauStructBlockProperty reads an `end = …` line in a brace body as a key, so the compiler reports it as a field, while the body's `end:` takes a bare `end` line as the declaration's `end`. A brace body tests its `end:` before its patterns, so neither reordering LuauStructBlockEntries nor splitting it lets the property claim the line first; the parent's `end:` already carries this bail-out; and tightening `END` itself would also stop it closing `with` bodies and Luau blocks, where `end` is never a key.
-  STRUCT_BLOCK_BAIL: (?:{{BEAT}}|^{{END}}(?!{{WS}}*{{LUAU_ASSIGNMENT_OPERATORS}}))
-  # lookaround: LuauStructBraceBody and LuauSparkleBraceBody take a `{` that opens the line after a header written without `with`, and the keyword rule's end takes a beat or an `end` line. A body that opened at the header's line break would hold that line before either could claim it, so it opens on the first line neither claims.
-  STRUCT_WITHOUT_WITH_LINE: ^(?!{{WS}}*(?:[{]|$))(?!{{STRUCT_BLOCK_BAIL}})
-  # lookaround: LuauStructBraceBody and LuauSparkleBraceBody read a struct keyword's `}`, and the keyword's block ends right after it; LuauStructWithBody and LuauSparkleWithBody end before their `end`. A line of a `with` body may end in a `}` too, so the rule around the bodies can only tell the two apart by holding each body as one child.
+  # lookaround: LuauSparkleBraceBody reads the `}` of a layout, screen or component, and the keyword's block ends right after it; the rival is the header still waiting for its `{`, which no `}` precedes, so only the character behind the position tells a closed body from an open header.
   STRUCT_KEYWORD_BRACE_CLOSED: (?<=[}])
+  # lookaround: a define, layout, screen or component whose header opens no `{` ends at the first later line that is not blank, a comment or a `{`; the rival is the body rule (LuauDefineBody, LuauSparkleBraceBody) or the table that takes a `{` opening a later line, so the end reads the line without consuming it.
+  HEADER_WITHOUT_BODY_LINE: ^(?!{{WS}}*(?:[{]|$|{{LUAU_COMMENT_START}}))
   STRUCT_BLOCK_TRAILING_COMMA: (?:[,]{{WS}}*(?:$|[;}]|{{STRUCT_BLOCK_COMMENT_AFTER_WS}}))
-  STRUCT_BLOCK_COMMA_BEFORE_ENTRY: (?:[,]{{WS}}*(?:{{STYLE_PROPERTY_NAME}}{{WS}}*[=]|{{STRUCT_BLOCK_PROPERTY_HEAD}}|{{STRUCT_BLOCK_HEADER}}{{STRUCT_BLOCK_ASSIGN}}[{]))
-  STRUCT_BLOCK_VALUE_END: (?:{{WS}}*(?:$|[;{}]|{{STRUCT_BLOCK_TRAILING_COMMA}}|{{STRUCT_BLOCK_COMMA_BEFORE_ENTRY}}))
-  STRUCT_BLOCK_COMMENT_IN_VALUE: (?:{{WS}}+{{STRUCT_BLOCK_COMMENT_AFTER_WS}})
-  STRUCT_BLOCK_VALUE: (?:{{STRUCT_BLOCK_LITERAL_THEN_LUAU_COMMENT}}|{{STRUCT_BLOCK_LITERAL_BEFORE_SLASH_COMMENT}}|{{STRUCT_BLOCK_VALUE_PART}}+?(?:(?={{STRUCT_BLOCK_VALUE_END}})|{{STRUCT_BLOCK_COMMENT_IN_VALUE_TO_LINE_END}}))
-  STRUCT_BLOCK_ITEM_END: (?:{{WS}}*(?:$|[;{},]))
-  STRUCT_BLOCK_ITEM: (?:{{STRUCT_BLOCK_LITERAL_THEN_LUAU_COMMENT}}|{{STRUCT_BLOCK_LITERAL_BEFORE_SLASH_COMMENT}}|{{STRUCT_BLOCK_ITEM_PART}}+?(?:(?={{STRUCT_BLOCK_ITEM_END}})|{{STRUCT_BLOCK_COMMENT_IN_VALUE_TO_LINE_END}}))
-  STRUCT_BLOCK_LITERAL_THEN_LUAU_COMMENT: '{{STRUCT_BLOCK_LITERAL}}(?={{WS}}*{{LUAU_COMMENT_START}})[^\n]*'
-  STRUCT_BLOCK_LITERAL_BEFORE_SLASH_COMMENT: '{{STRUCT_BLOCK_LITERAL}}(?={{WS}}*[/][/])'
-  STRUCT_BLOCK_VALUE_PART: (?:{{STRUCT_BLOCK_QUOTED}}|{{STRUCT_BLOCK_BRACKET}}|{{STRUCT_BLOCK_LONE_BRACKET}}|[^;{}"\n\[])
-  STRUCT_BLOCK_ITEM_PART: (?:{{STRUCT_BLOCK_QUOTED}}|{{STRUCT_BLOCK_BRACKET}}|{{STRUCT_BLOCK_LONE_BRACKET}}|[^;{},"\n\[])
-  STRUCT_BLOCK_COMMENT_IN_VALUE_TO_LINE_END: (?={{STRUCT_BLOCK_COMMENT_IN_VALUE}})[^\n]*
   SPARKLE_SQUOTED: (?:'(?:\\.|[^'\\\n])*')
   SPARKLE_LONE_SQUOTE: (?:'(?!(?:\\.|[^'\\\n])*'))
   SPARKLE_LONE_SQUOTE_RUN: (?:'(?!(?:\\.|[^'\\\n])*')[^\n]*$)
@@ -1242,9 +1206,19 @@ variables:
   SPARKLE_CLOSURE_ATTR_END: (?:(?<![=\s])(?={{WS}}*(?:[;{},=]|$))|(?={{SPARKLE_OPEN_ATTR}})|(?={{SPARKLE_BLOCK_BAIL}}))
   SPARKLE_ATTR: (?:{{SPARKLE_PROP_NAME}}(?:{{WS}}*[=](?:{{WS}}*{{SPARKLE_NOT_OPEN_BRACED}}{{SPARKLE_ATTR_VALUE}}|{{SPARKLE_ATTR_NO_VALUE}})|(?!{{WS}}*[=]))|{{SPARKLE_EVENT_NAME}}(?:{{WS}}*[=](?:{{WS}}*{{SPARKLE_NOT_OPEN_BRACED}}{{SPARKLE_EVENT_VALUE}}|{{SPARKLE_ATTR_NO_VALUE}})|(?!{{WS}}*[=])))
   SPARKLE_COMMENT: (?:{{SPARKLE_LUAU_COMMENT}}|[/][/](?={{WS}}|$)[^\n]*$)
-  SPARKLE_ELEMENT_NAME: (?:{{IDENTIFIER_START}}{{IDENTIFIER_END}}{{IDENTIFIER_AT_PART}}*)
-  SPARKLE_CLASS_NAME: (?:[0-9_\p{L}][0-9_\p{L}-]*{{IDENTIFIER_AT_PART}}*)
-  SPARKLE_HEAD_TOKEN: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_LONE_SQUOTE}}|{{SPARKLE_BACKTICKED}}|{{SPARKLE_ATTR}}|[()]|{{SPARKLE_COMMENT}}|[.]{{SPARKLE_CLASS_NAME}}|[,](?![\s;}]|$)|{{WS}}+(?!{{SPARKLE_NO_PART_AFTER_WS}}))
+  SPARKLE_NAME_PART: '[0-9_\p{L}]*'
+  SPARKLE_NAME_AT_PART: (?:{{IDENTIFIER_AT_PART_START}}{{SPARKLE_NAME_PART}})
+  SPARKLE_NAME: (?:{{IDENTIFIER_START}}{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*)
+  SPARKLE_ELEMENT_NAME: (?:{{SPARKLE_NAME}})
+  SPARKLE_CLASS_NAME: (?:[0-9_\p{L}]{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*)
+  SPARKLE_HYPHEN_JOINED_PART: '[-0-9_\p{L}]*'
+  SPARKLE_HYPHEN_JOINED: (?:{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*[-]{{SPARKLE_HYPHEN_JOINED_PART}}(?:{{SPARKLE_NAME_AT_PART}}{{SPARKLE_HYPHEN_JOINED_PART}})*)
+  # lookaround: LuauComment reads `--`. The name is a begin's capture, so no
+  # rule ordering or parent end can stop it before a `--`; a hyphen that ends
+  # the name (`box- {}`, `text- = 1`) is part of it, so the hyphen itself
+  # cannot be required to precede a name character.
+  SPARKLE_HYPHEN_JOINED_ELEMENT_NAME: (?:{{IDENTIFIER_START}}{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*(?:[-](?![-]){{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*)+)
+  SPARKLE_HEAD_TOKEN: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_LONE_SQUOTE}}|{{SPARKLE_BACKTICKED}}|{{SPARKLE_ATTR}}|[()]|{{SPARKLE_COMMENT}}|[.](?:{{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_CLASS_NAME}})|[,](?![\s;}]|$)|{{WS}}+(?!{{SPARKLE_NO_PART_AFTER_WS}}))
   SPARKLE_CONTINUATION_START: (?:{{WS}}*[.#@"'])
   SPARKLE_BLOCK_BAIL: (?:{{BEAT}}|^{{WS}}*(?:end|else|elseif|case)(?!{{IDENTIFIER_GOES_ON}}))
   SPARKLE_KEYWORD_END: (?!{{IDENTIFIER_GOES_ON}})
@@ -1373,19 +1347,6 @@ repository:
       1:
         patterns:
           - { include: "#SparkdownBlockComment" }
-
-  SparkleTrailingLineComment:
-    tag: lineComment
-    name: comment.line.double-slash.sd
-    match: ({{WS}}*)([/]{2})(?=$|{{WS}})([^\r\n]*)
-    captures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        name: punctuation.definition.comment.sd
-      3:
-        name: comment.line.double-slash.content.sd
 
   Annotation:
     patterns:
@@ -6475,151 +6436,6 @@ repository:
     name: invalid.illegal.unknown-statement.sd
     match: (.+$)
 
-  StylingValue:
-    match: "{{_STRUCT_VALUE_THEN_COMMENT_}}"
-    captures:
-      1:
-        patterns:
-          - { include: "#NumericFieldValue" }
-          - { include: "#BooleanFieldValue" }
-          - { include: "#StringFieldValue" }
-      2:
-        patterns:
-          - { include: "#LuauComment" }
-      3:
-        patterns:
-          - { include: "#LuauStructBlockValueComment" }
-      4:
-        patterns:
-          - { include: "#StylingValueContent" }
-      5:
-        patterns:
-          - { include: "#LuauComment" }
-      6:
-        patterns:
-          - { include: "#LuauStructBlockValueComment" }
-      7:
-        patterns:
-          - { include: "#EndOfLine" }
-
-  StylingValueContent:
-    match: (.+)
-    captures:
-      1:
-        patterns:
-          - { include: "#InlinePropQuotedValue" }
-          - { include: "#StylingValuePart" }
-          - { include: "#StylingStringIdentifier" }
-          - { include: "#UnquotedChar" }
-
-  NumericFieldValue:
-    tag: number
-    name: constant.numeric.sd
-    match: ([-]?(?:\d*[.])?\d+|Infinity|NaN)({{WS}}*)$
-    captures:
-      1:
-        patterns:
-          - { include: "#NumericLiteral" }
-      2:
-        patterns:
-          - { include: "#EndOfLine" }
-
-  BooleanFieldValue:
-    tag: bool
-    name: constant.language.boolean.true.sd
-    match: (true|false)({{WS}}*)$
-    captures:
-      1:
-        patterns:
-          - { include: "#BooleanLiteral" }
-      2:
-        patterns:
-          - { include: "#EndOfLine" }
-
-  StringFieldValue:
-    tag: string
-    name: string.quoted.double.sd
-    match: (["])({{DOUBLE_QUOTED_CHAR}}*)(["])({{WS}}*)$
-    captures:
-      1:
-        patterns:
-          - { include: "#PunctuationStringOpen" }
-      2:
-        patterns:
-          - { include: "#PlainStringContent" }
-      3:
-        patterns:
-          - { include: "#PunctuationStringClose" }
-      4:
-        patterns:
-          - { include: "#EndOfLine" }
-
-  StringFieldValueInterpolated:
-    tag: string
-    name: string.quoted.double.sd
-    begin: (["])(?=(?:[^"{\\\r\n]|\\.)*\{)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationStringOpen" }
-    patterns:
-      - { include: "#LuauFunctionCallShorthand" }
-      - { include: "#LuauInterpolatedStringExpression" }
-      - { include: "#StringEscape" }
-      - { include: "#SparkleRichTextTag" }
-      - { include: "#SparkleRichTextTagUnknown" }
-      - { include: "#Color" }
-      - { include: "#StringCharacter" }
-    end: (["])({{EOPL}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationStringClose" }
-      2:
-        patterns:
-          - { include: "#EndOfLine" }
-
-  UnquotedStringFieldValue:
-    match: "{{_STRUCT_VALUE_THEN_COMMENT_}}"
-    captures:
-      1:
-        patterns:
-          - { include: "#NumericFieldValue" }
-          - { include: "#BooleanFieldValue" }
-          - { include: "#StringFieldValue" }
-      2:
-        patterns:
-          - { include: "#LuauComment" }
-      3:
-        patterns:
-          - { include: "#LuauStructBlockValueComment" }
-      4:
-        patterns:
-          - { include: "#UnquotedString" }
-      5:
-        patterns:
-          - { include: "#LuauComment" }
-      6:
-        patterns:
-          - { include: "#LuauStructBlockValueComment" }
-      7:
-        patterns:
-          - { include: "#EndOfLine" }
-
-  StylingDeclarationScalarPropertyName:
-    match: ({{STRICT_PROPERTY_IDENTIFIER}})
-    captures:
-      1:
-        patterns:
-          - { include: "#DeclarationScalarPropertyIndex" }
-          - { include: "#DeclarationScalarPropertyQuotedKey" }
-          - { include: "#DeclarationScalarPropertyKey" }
-
-  DeclarationScalarPropertyIndex:
-    tag: number
-    name: constant.numeric.integer.sd
-    match: ({{INTEGER}})
-
   SelectorPropertyNamePart:
     patterns:
       - { include: "#ParenPropertyIdentifierString" }
@@ -6644,7 +6460,7 @@ repository:
 
   SelectorScopeAtRule:
     # lookaround: a longer state name that starts with the at-rule's name
-    # (`@scope-x`, `@scope_x(a)`, `@scope²(a)`) stays `SimpleSelectorFunction`'s or
+    # (`@scope_x`, `@scope_x(a)`, `@scope²(a)`) stays `SimpleSelectorFunction`'s or
     # `UnassignedSelectorAttribute`'s, which must come after this rule since
     # they also read `@scope(`. The `end:` closes the prelude before an `@`
     # that `SelectorAtRulePreludeText` leaves, so the key reads the state
@@ -6665,7 +6481,7 @@ repository:
 
   SelectorSupportsAtRule:
     # lookaround: as for `SelectorScopeAtRule`, a longer state name
-    # (`@supports-x`) stays `SimpleSelectorFunction`'s or
+    # (`@supports_x`) stays `SimpleSelectorFunction`'s or
     # `UnassignedSelectorAttribute`'s, and the prelude ends where
     # `SelectorScopeAtRule`'s does.
     begin: ([@])(supports)(?!{{SELECTOR_WORD_GOES_ON}})
@@ -6728,9 +6544,9 @@ repository:
 
   SelectorAtRule:
     # lookaround: as for `SelectorScopeAtRule`, a longer state name
-    # (`@container-size(sm)`, `@media-x`) stays `SimpleSelectorFunction`'s or
-    # `UnassignedSelectorAttribute`'s. The list's own end lets a `-` go on.
-    # The prelude ends where `SelectorScopeAtRule`'s does.
+    # (`@container_size(sm)`, `@media_x`) stays `SimpleSelectorFunction`'s or
+    # `UnassignedSelectorAttribute`'s. The prelude ends where
+    # `SelectorScopeAtRule`'s does.
     begin: ([@])({{SELECTOR_AT_RULE_NAMES}})(?!{{SELECTOR_WORD_GOES_ON}})
     beginCaptures:
       1:
@@ -6827,7 +6643,7 @@ repository:
     tag: definitionKeyword
     name: keyword.other.component.builtin.name.sd
     # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
-    match: "{{LUAU_NAME_START}}(preformatted|orderedlist|paragraph|tablebody|tablefoot|tablehead|checkbox|citation|dropdown|emphasis|fieldset|progress|scroller|tablerow|textarea|article|caption|divider|foldout|picture|section|button|figure|footer|header|legend|option|slider|stroke|strong|switch|block|image|input|label|modal|quote|radio|small|table|cell|code|form|head|item|link|list|mask|span|text|kbd|sub|sup|h1|h2|h3|h4|h5|h6)(?![-_\\p{L}]|[@][0-9_\\p{L}])"
+    match: "{{LUAU_NAME_START}}(preformatted|orderedlist|paragraph|tablebody|tablefoot|tablehead|checkbox|citation|dropdown|emphasis|fieldset|progress|scroller|tablerow|textarea|article|caption|divider|foldout|picture|section|button|figure|footer|header|legend|option|slider|stroke|strong|switch|block|image|input|label|modal|quote|radio|small|table|cell|code|form|head|item|link|list|mask|span|text|kbd|sub|sup|h1|h2|h3|h4|h5|h6)(?![-0-9_\\p{L}]|[@][0-9_\\p{L}])"
 
   CustomComponentName:
     tag: className
@@ -6931,21 +6747,6 @@ repository:
         patterns:
           - { include: "#PunctuationBraceClose" }
 
-  AssignEqualOperator:
-    match: ({{WS}}*)([=])({{WS}}*)
-    captures:
-      1:
-        emit: true
-        patterns:
-          - { include: "#OptionalSeparator" }
-      2:
-        patterns:
-          - { include: "#EqualOperator" }
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalSeparator" }
-
   UnitValue:
     match: ([-]?(?:\d*[.])?\d+)([%]|[a-zA-Z]+)
     captures:
@@ -6956,84 +6757,15 @@ repository:
         tag: number
         name: constant.numeric.unit.sd
 
-  Ratio:
-    match: ({{NUMBER}})({{WS}}*)([/])({{WS}}*)({{NUMBER}})
-    captures:
-      1:
-        patterns:
-          - { include: "#NumericLiteral" }
-      2:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      3:
-        patterns:
-          - { include: "#CalcOperator" }
-      4:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      5:
-        patterns:
-          - { include: "#NumericLiteral" }
-
   CalcOperator:
     tag: keyword
     name: keyword.other.calc.operator.sd
     match: ([+]|[-]|[*]|[/])
 
-  StylingFunction:
-    begin: ({{IDENTIFIER}})({{WS}}*)(?=[(])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#StylingFunctionName" }
-      2:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#StylingFunctionParameters" }
-    applyEndPatternLast: true
-    end: (?=$|.)
-
   StylingFunctionName:
     tag: function(name)
     name: entity.name.function.sd
     match: ({{IDENTIFIER}})
-
-  StylingFunctionParameters:
-    brackets: true
-    begin: ([(])({{WS}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#PunctuationParenOpen" }
-      2:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-    patterns:
-      - { include: "#CalcOperator" }
-      - { include: "#StylingValuePart" }
-      - { include: "#ParameterStringIdentifier" }
-      - { include: "#UnquotedChar" }
-    end: $|({{WS}}*)([)])
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        patterns:
-          - { include: "#PunctuationParenClose" }
-
-  StylingValuePart:
-    patterns:
-      - { include: "#Separator" }
-      - { include: "#Color" }
-      - { include: "#Ratio" }
-      - { include: "#UnitValue" }
-      - { include: "#NumericLiteral" }
-      - { include: "#PunctuationComma" }
-      - { include: "#StylingFunction" }
-      - { include: "#StylingAccessPath" }
 
   ConfigValueShape:
     patterns:
@@ -7055,7 +6787,7 @@ repository:
 
   # lookaround: a name that a `(` follows is a function's; the rival is
   # `PlainText`, which reads the name as a word. The end takes nothing and
-  # holds once the parameters have closed, as `StylingFunction`'s does.
+  # holds once the parameters have closed.
   ConfigValueFunction:
     begin: ({{IDENTIFIER}})({{WS}}*)(?=[(])
     beginCaptures:
@@ -7108,64 +6840,6 @@ repository:
     name: string.unquoted.char.sd
     match: ([^"()\s])
 
-  StylingStringIdentifier:
-    tag: string
-    name: string.unquoted.identifier.sd
-    match: ({{IDENTIFIER}})
-
-  UnquotedChar:
-    tag: string
-    name: string.unquoted.char.sd
-    match: (.)
-
-  StylingAccessPath:
-    begin: (?={{IDENTIFIER}}[.])
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#StylingAccessPart" }
-    end: (?=$)|(?!{{IDENTIFIER}}|[.])
-
-  StylingAccessPart:
-    emit: true
-    patterns:
-      - { include: "#PropertyAccessor" }
-      - { include: "#NamespaceAccessor" }
-      - { include: "#VariableName" }
-      - { include: "#PunctuationAccessor" }
-
-  NamespaceAccessor:
-    match: ({{IDENTIFIER}})([.])($|{{IDENTIFIER}})(?![(])
-    captures:
-      1:
-        patterns:
-          - { include: "#TypeName" }
-      2:
-        patterns:
-          - { include: "#PunctuationAccessor" }
-      3:
-        patterns:
-          - { include: "#VariableName" }
-
-  PropertyAccessor:
-    match: ([.])({{IDENTIFIER}})(?![(])
-    captures:
-      1:
-        patterns:
-          - { include: "#PunctuationAccessor" }
-      2:
-        patterns:
-          - { include: "#PropertyName" }
-
-  TypeName:
-    tag: typeName
-    name: support.type.sd
-    match: ({{IDENTIFIER}})
-
-  VariableName:
-    tag: constant(variableName)
-    name: variable.other.constant.sd
-    match: ({{IDENTIFIER}})(?![(])
-
   NumericLiteral:
     patterns:
       - { include: "#NumberLiteral" }
@@ -7202,16 +6876,6 @@ repository:
     name: string.unquoted.sd
     match: (.+)
 
-  DeclarationScalarPropertyQuotedKey:
-    tag: string
-    name: string.quoted.key.sd
-    match: ({{QUOTED_STRING}})
-
-  DeclarationScalarPropertyKey:
-    tag: propertyName
-    name: variable.other.property.define.sd
-    match: ({{IDENTIFIER}})
-
   SelectorOperator:
     tag: keyword
     name: keyword.other.selector.operator.sd
@@ -7227,22 +6891,21 @@ repository:
         patterns:
           - { include: "#SelectorStateName" }
     patterns:
-      - { include: "#LuauComment" }
       - { include: "#RecursiveSelectorFunctionParameters" }
     applyEndPatternLast: true
     end: (?=$|.)
 
   SimpleSelectorFunction:
-    begin: ([@])({{IDENTIFIER}})?(?=[(])
+    begin: ([@])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?(?=[(])
     beginCaptures:
       1:
         patterns:
           - { include: "#SelectorStateOperator" }
       2:
         patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#SelectorStateName" }
     patterns:
-      - { include: "#LuauComment" }
       - { include: "#SimpleSelectorFunctionParameters" }
     applyEndPatternLast: true
     end: (?=$|.)
@@ -7291,13 +6954,16 @@ repository:
         patterns:
           - { include: "#Separator" }
     patterns:
-      - { include: "#LuauComment" }
       - { include: "#LuauSparkleElementClass" }
       - { include: "#SelectorPropertyNamePart" }
       - { include: "#ComponentName" }
+      - { include: "#SelectorNameHyphen" }
       - { include: "#PunctuationComma" }
     applyEndPatternLast: true
     end: (?=$|.)
+
+  SelectorNameHyphen:
+    match: ([-]+)
 
   NthSelectorOfKeyword:
     tag: keyword
@@ -7352,11 +7018,6 @@ repository:
       2:
         tag: keyword
         name: punctuation.definition.template-expression.end.sd
-
-  OptionalSeparator:
-    tag: definition(content)
-    name: markup.raw.whitespace.separator.optional.sd
-    match: ({{WS}}*)
 
   EqualOperator:
     tag: updateOperator
@@ -7439,7 +7100,6 @@ repository:
         patterns:
           - { include: "#ExtraWhitespace" }
     patterns:
-      - { include: "#LuauComment" }
       - { include: "#LuauSparkleElementClass" }
       - { include: "#SelectorPropertyNamePart" }
       - { include: "#ComponentName" }
@@ -7480,13 +7140,14 @@ repository:
           - { include: "#PunctuationParenClose" }
 
   AssignedBracedStyleAttribute:
-    begin: ([#])({{IDENTIFIER}})?({{COMPARISON_OPERATOR}})?([=])([{])
+    begin: ([#])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])([{])
     beginCaptures:
       1:
         patterns:
           - { include: "#StyleAttributeOperator" }
       2:
         patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#StyleAttributeName" }
       3:
         patterns:
@@ -7497,8 +7158,6 @@ repository:
       5:
         patterns:
           - { include: "#PunctuationBraceOpen" }
-    patterns:
-      - { include: "#LuauComment" }
     end: ([}])
     endCaptures:
       1:
@@ -7508,13 +7167,14 @@ repository:
   AssignedQuotedStyleAttribute:
     tag: string
     name: string.quoted.double.view.sd
-    begin: ([#])({{IDENTIFIER}})?({{COMPARISON_OPERATOR}})?([=])(["])
+    begin: ([#])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])(["])
     beginCaptures:
       1:
         patterns:
           - { include: "#StyleAttributeOperator" }
       2:
         patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#StyleAttributeName" }
       3:
         patterns:
@@ -7526,7 +7186,6 @@ repository:
         patterns:
           - { include: "#PunctuationStringOpen" }
     patterns:
-      - { include: "#LuauComment" }
       - { include: "#StringContent" }
     end: $|(["])
     endCaptures:
@@ -7535,13 +7194,14 @@ repository:
           - { include: "#PunctuationStringClose" }
 
   AssignedUnquotedStyleAttribute:
-    begin: ([#])({{IDENTIFIER}})?({{COMPARISON_OPERATOR}})?([=])
+    begin: ([#])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])
     beginCaptures:
       1:
         patterns:
           - { include: "#StyleAttributeOperator" }
       2:
         patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#StyleAttributeName" }
       3:
         patterns:
@@ -7550,28 +7210,29 @@ repository:
         patterns:
           - { include: "#EqualOperator" }
     patterns:
-      - { include: "#LuauComment" }
       - { include: "#UnquotedStyleAttributeValue" }
     end: (?={{UNQUOTED_STRING_TERMINATOR}}|[,])
 
   UnassignedStyleAttribute:
-    match: ([#])({{IDENTIFIER}})?
+    match: ([#])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?
     captures:
       1:
         patterns:
           - { include: "#StyleAttributeOperator" }
       2:
         patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#StyleAttributeName" }
 
   AssignedBracedSelectorAttribute:
-    begin: ([@])({{IDENTIFIER}})?({{COMPARISON_OPERATOR}})?([=])([{])
+    begin: ([@])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])([{])
     beginCaptures:
       1:
         patterns:
           - { include: "#SelectorStateOperator" }
       2:
         patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#SelectorStateName" }
       3:
         patterns:
@@ -7582,8 +7243,6 @@ repository:
       5:
         patterns:
           - { include: "#PunctuationBraceOpen" }
-    patterns:
-      - { include: "#LuauComment" }
     end: ([}])
     endCaptures:
       1:
@@ -7593,13 +7252,14 @@ repository:
   AssignedQuotedSelectorAttribute:
     tag: string
     name: string.quoted.double.view.sd
-    begin: ([@])({{IDENTIFIER}})?({{COMPARISON_OPERATOR}})?([=])(["])
+    begin: ([@])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])(["])
     beginCaptures:
       1:
         patterns:
           - { include: "#SelectorStateOperator" }
       2:
         patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#SelectorStateName" }
       3:
         patterns:
@@ -7611,7 +7271,6 @@ repository:
         patterns:
           - { include: "#PunctuationStringOpen" }
     patterns:
-      - { include: "#LuauComment" }
       - { include: "#StringContent" }
     end: $|(["])
     endCaptures:
@@ -7620,14 +7279,14 @@ repository:
           - { include: "#PunctuationStringClose" }
 
   AssignedUnquotedSelectorAttribute:
-    begin: ([@])({{IDENTIFIER}})?({{COMPARISON_OPERATOR}})?([=])
+    begin: ([@])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])
     beginCaptures:
       1:
         patterns:
           - { include: "#SelectorStateOperator" }
       2:
         patterns:
-          - { include: "#LuauComment" }
+          - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#SelectorStateName" }
       3:
         patterns:
@@ -7636,18 +7295,18 @@ repository:
         patterns:
           - { include: "#EqualOperator" }
     patterns:
-      - { include: "#LuauComment" }
       - { include: "#UnquotedSelectorAttributeValue" }
     end: (?={{UNQUOTED_STRING_TERMINATOR}})
 
   UnassignedSelectorAttribute:
-    match: ([@])({{IDENTIFIER}})?
+    match: ([@])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?
     captures:
       1:
         patterns:
           - { include: "#SelectorStateOperator" }
       2:
         patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#SelectorStateName" }
 
   StringLiteral:

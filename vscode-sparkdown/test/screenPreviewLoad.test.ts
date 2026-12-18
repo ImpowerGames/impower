@@ -35,7 +35,7 @@ vi.mock("../src/managers/SparkdownDocumentManager", () => ({
 }));
 
 const URI = "file:///project/main.sd";
-const TEXT = "screen main with\n  card\nend";
+const TEXT = "screen main {\n  card\n}";
 
 vi.mock("../src/utils/getOpenTextDocument", () => ({
   getOpenTextDocument: async (uri: { toString(): string }) => ({

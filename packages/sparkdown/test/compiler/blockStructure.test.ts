@@ -40,12 +40,9 @@ const MISSING_CLOSE = "missing its closing `}`";
 const UNREADABLE = "cannot be read past";
 
 const FORMS = [
-  { keyword: "style", name: "s", header: "style s", body: "  color = red" },
   { keyword: "layout", name: "main", header: "layout main", body: "  box {\n  }" },
   { keyword: "screen", name: "menu", header: "screen menu", body: "" },
   { keyword: "component", name: "card", header: "component card(t)", body: "  box {\n  }" },
-  { keyword: "animation", name: "a", header: "animation a", body: "  duration = 1s" },
-  { keyword: "theme", name: "t", header: "theme t", body: "  x = 1" },
 ] as const;
 
 const article = (word: string) => (/^[aeiou]/.test(word) ? "an" : "a");
@@ -75,13 +72,6 @@ describe("a block without its `}`", () => {
       ).toBeDefined();
     });
   }
-
-  test("an unclosed morph is an error on its header", () => {
-    const source = "morph m {\n  x = 1\n\nstore trust = 5\n\nHi {trust}.\n";
-    const missing = errors(source).filter((e) => e.message.includes(MISSING_CLOSE));
-    expect(missing).toHaveLength(1);
-    expect(missing[0]).toMatchObject({ startLine: 0, endCharacter: 9 });
-  });
 
   test("an unclosed layout that runs into a scene is an error", () => {
     const source = "layout main {\n  box {\n  }\n\n-> s\nscene s\nHi.\nend\n";
@@ -123,12 +113,6 @@ describe("a block without its `}`", () => {
       endCharacter: "layout inventory {".length,
     });
   });
-
-  test("a style header with no body is an error naming the brace form", () => {
-    expect(errors("style s\n\nscene start\n  Hi.\nend\n").map((e) => e.message)).toEqual([
-      "A style body goes in braces: `style NAME { … }`.",
-    ]);
-  });
 });
 
 describe("text a block header cannot read", () => {
@@ -157,58 +141,14 @@ describe("text a block header cannot read", () => {
       });
     }
   }
-
-  test("a morph name that starts with a digit is an error on the readable header", () => {
-    const unreadable = errors("morph 2m {\n  x = 1\n}\n\nscene start\n  Hi.\nend\n").filter((e) =>
-      e.message.includes(UNREADABLE),
-    );
-    expect(unreadable).toHaveLength(1);
-    expect(unreadable[0]!.message).toContain("`morph`");
-    expect(unreadable[0]).toMatchObject({ startLine: 0, startCharacter: 0, endCharacter: 5 });
-  });
-
-  test("a dotted style name is an error on the readable header", () => {
-    const unreadable = errors("style s.t {\n  color = red\n}\n\nscene start\n  Hi.\nend\n").filter(
-      (e) => e.message.includes(UNREADABLE),
-    );
-    expect(unreadable).toHaveLength(1);
-    expect(unreadable[0]!.message).toContain("`style s`");
-  });
-});
-
-describe("text after `with` on a define header", () => {
-  test("a word after `with` is an error at the word", () => {
-    const source = 'define hero as character with junk\n  name = "Hero"\nend\n\nscene start\n  Hi.\nend\n';
-    const errs = errors(source);
-    expect(errs).toHaveLength(1);
-    expect(errs[0]!.message).toContain("Unexpected `junk` after `with`");
-    expect(errs[0]).toMatchObject({
-      startLine: 0,
-      startCharacter: "define hero as character with ".length,
-      endLine: 0,
-      endCharacter: "define hero as character with junk".length,
-    });
-  });
-
-  test("a `:` after `with` is an error at the colon", () => {
-    const source = 'define hero as character with:\n  name = "Hero"\nend\n\nscene start\n  Hi.\nend\n';
-    const errs = errors(source);
-    expect(errs).toHaveLength(1);
-    expect(errs[0]!.message).toContain("Unexpected `:` after `with`");
-    expect(errs[0]).toMatchObject({
-      startLine: 0,
-      startCharacter: "define hero as character with".length,
-      endCharacter: "define hero as character with:".length,
-    });
-  });
 });
 
 describe("valid blocks report nothing new", () => {
   const cases: Record<string, string> = {
     "the builtins prelude": "scene start\n  Hi.\nend\n",
-    "a define with a member after `with`":
+    "a define with a member after `{`":
       'define character.hero { name = "Hero"\n}\nscene start\n  Hi.\nend\n',
-    "a define with a comment after `with`":
+    "a define with a comment after `{`":
       "define character.hero { -- the lead\n}\nscene start\n  Hi.\nend\n",
     "a style with a comment after `{`":
       "define style.s { -- note\n  color = \"red\"\n}\nscene start\n  Hi.\nend\n",
@@ -276,11 +216,11 @@ describe("block diagnostics across incremental edits", () => {
     return seen;
   };
 
-  test("match a cold compile as a style's `}` is deleted and added", () => {
+  test("match a cold compile as a define's `}` is deleted and added", () => {
     const seen = run(
       [
-        "style s {",
-        "  color = red",
+        "define style.s {",
+        '  color = "red"',
         "}",
         "",
         "store trust = 5",
@@ -291,12 +231,12 @@ describe("block diagnostics across incremental edits", () => {
         "",
       ].join("\n"),
       [
-        ["  color = red\n}\n", "  color = red\n"],
+        ['  color = "red"\n}\n', '  color = "red"\n'],
         ["Trust is", "Now trust is"],
-        ["style s {", "style s: {"],
+        ["define style.s {", "define style.s junk {"],
         ["Now trust is", "Trust is"],
-        ["style s: {", "style s {"],
-        ["  color = red\n", "  color = red\n}\n"],
+        ["define style.s junk {", "define style.s {"],
+        ['  color = "red"\n', '  color = "red"\n}\n'],
       ],
     );
     expect(seen.some((m) => m.includes(MISSING_CLOSE))).toBe(true);

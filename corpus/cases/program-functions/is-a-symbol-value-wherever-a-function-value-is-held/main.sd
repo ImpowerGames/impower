@@ -3,13 +3,13 @@ store made = nil
 store sorted = ""
 store proxied = ""
 store guarded = ""
-define counter with
+define counter {
   count = 0
   function bump(by)
     self.count = self.count + by
     return self.count
   end
-end
+}
 scene start
   byName = double
   made = adder(3)

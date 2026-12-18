@@ -1,9 +1,9 @@
-define mus_a_group as layeredaudio with
+define layeredaudio.mus_a_group {
   assets = {
     audio.mus_a_bass,
     audio.mus_a_flute,
   }
-end
+}
 
 scene start
   Hello.

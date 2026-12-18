@@ -147,7 +147,7 @@ export const getSelectorAttributeHover = (
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
   if (
     configKindAt(stack, (from, to) => document.read(from, to)) !== "style" ||
-    !stack.some((node) => node.name === "LuauStructBlockKey" || node.name === "LuauDefineParenKeyText")
+    !stack.some((node) => node.name === "LuauDefineParenKeyText")
   ) {
     return null;
   }

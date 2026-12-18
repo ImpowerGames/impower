@@ -192,18 +192,17 @@ describe("a define field written as a literal is story text in the program's con
   const errorsOf = (program: SparkProgram) =>
     (program.diagnostics?.[URI] ?? []).filter((d) => d.severity === 1).map(messageOf);
 
-  test.each([
-    ["with", ["define mia as character with", "  name = @`<color=red>MIA</color>`", "end"]],
-    ["braces", ["define character.mia {", "  name = @`<color=red>MIA</color>`", "}"]],
-  ])("a static literal in a %s define is its parts under $parts, with no error", (_form, lines) => {
-    const program = compile([...lines, "scene start", "  MIA:", "    Hi.", "end", ""].join("\n"));
+  test("a static literal in a define is its parts under $parts, with no error", () => {
+    const program = compile(
+      ["define character.mia {", "  name = @`<color=red>MIA</color>`", "}", "scene start", "  MIA:", "    Hi.", "end", ""].join("\n"),
+    );
     expect(errorsOf(program)).toEqual([]);
     expect(storyTextOf(nameOf(program, "mia"))).toEqual(MIA_NAME);
   });
 
   test("a literal with an interpolation in a define is refused, as a string with one is", () => {
     const program = compile(
-      ["define lee as character with", '  name = @`LEE {"x"}`', "end", "scene start", "  Hi.", "end", ""].join("\n"),
+      ["define character.lee {", '  name = @`LEE {"x"}`', "}", "scene start", "  Hi.", "end", ""].join("\n"),
     );
     expect(errorsOf(program)).toContain("Property story text cannot contain any logic.");
     expect(storyTextOf(nameOf(program, "lee"))).toBeUndefined();
@@ -226,11 +225,10 @@ describe("a define field written as a literal is story text in the program's con
     expect(storyTextOf(meta?.label)).toEqual(MIA_NAME);
   });
 
-  test.each([
-    ["with", ["define mia as character with", "  name = @`[[show portrait hero]]Mia`", "end"]],
-    ["braces", ["define character.mia {", "  name = @`[[show portrait hero]]Mia`", "}"]],
-  ])("a literal holding a directive in a %s define is refused", (_form, lines) => {
-    const program = compile([...lines, "scene start", "  Hi.", "end", ""].join("\n"));
+  test("a literal holding a directive in a define is refused", () => {
+    const program = compile(
+      ["define character.mia {", "  name = @`[[show portrait hero]]Mia`", "}", "scene start", "  Hi.", "end", ""].join("\n"),
+    );
     expect(errorsOf(program)).toContain("Property story text cannot hold a directive; write it on the line that shows the text.");
   });
 
@@ -314,7 +312,7 @@ describe("story text in round-2 edges (I-3276)", () => {
   test.each([
     ["a nested table of a define", ["define character.hero {", "  nested = { label = @`[[show portrait hero]] Ada` }", "}"]],
     ["a define of no kind", ["define hero {", "  name = @`[[show portrait hero]] Ada`", "}"]],
-    ["a with define", ["define hero as character with", "  name = @`((play sound chime)) Ada`", "end"]],
+    ["a define holding a sound directive", ["define character.hero {", "  name = @`((play sound chime)) Ada`", "}"]],
   ])("a directive in a literal in %s is refused", (_where, lines) => {
     const errors = (compile([...lines, "scene start", "  Hi.", "end", ""].join("\n")).diagnostics?.[URI] ?? [])
       .filter((d) => d.severity === 1)

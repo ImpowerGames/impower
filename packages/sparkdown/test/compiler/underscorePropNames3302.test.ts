@@ -57,8 +57,7 @@ describe("the unknown-prop check accepts the underscore spelling of every known 
     expect(unrecognized("child_gapp")).toHaveLength(1);
   });
 
-  test("a reserved attribute warns in its underscore spelling as in its hyphen spelling", () => {
-    expect(unrecognized("data-ui-handler")).toHaveLength(1);
+  test("a reserved attribute warns in its underscore spelling", () => {
     expect(unrecognized("data_ui_handler")).toHaveLength(1);
   });
 });

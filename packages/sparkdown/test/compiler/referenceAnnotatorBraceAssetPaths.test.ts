@@ -37,47 +37,45 @@ const valueReads = (source: string, value: string): Read[] => {
   return reads;
 };
 
-const defineWith = (property: string, value: string) =>
-  valueReads(lines("define x as style with", `  ${property} = ${value}`, "end"), value);
+const topLevel = (property: string, value: string) =>
+  valueReads(lines("define style.x {", `  ${property} = ${value}`, "}"), value);
 
 const IMAGE = "image.ui_box";
 const FONT = "font.review_font";
 
 const BLOCKS: [string, string, string, string][] = [
-  ["style", lines("style dialogue_background {", `  background_image = ${IMAGE}`, "}"), "background_image", IMAGE],
-  ["style font", lines("style dialogue_background {", `  font_family = ${FONT}`, "}"), "font_family", FONT],
-  ["animation keyframe", lines("animation fade {", "  keyframes {", `    from { background_image = ${IMAGE} }`, "  }", "}"), "background_image", IMAGE],
-  ["theme", lines("theme dark {", `  font_family = ${FONT}`, "}"), "font_family", FONT],
-  ["style child selector", lines("style card {", `  > text { font_family = ${FONT} }`, "}"), "font_family", FONT],
-  ["style state block", lines("style card {", "  @hovered {", `    background_image = ${IMAGE}`, "  }", "}"), "background_image", IMAGE],
-  ["morph list entry", lines("morph blink {", "  keyframes {", `    { offset = 0; eyes { state = ${IMAGE} } }`, "  }", "}"), "state", IMAGE],
+  ["animation keyframe", lines("define animation.fade {", "  keyframes {", `    (from) { background_image = ${IMAGE} }`, "  }", "}"), "background_image", IMAGE],
+  ["theme", lines("define theme.dark {", `  font_family = ${FONT}`, "}"), "font_family", FONT],
+  ["style child selector", lines("define style.card {", `  (> text) { font_family = ${FONT} }`, "}"), "font_family", FONT],
+  ["style state block", lines("define style.card {", "  (@hovered) {", `    background_image = ${IMAGE}`, "  }", "}"), "background_image", IMAGE],
+  ["morph list entry", lines("define morph.blink {", "  keyframes {", `    { offset = 0; eyes { state = ${IMAGE} } }`, "  }", "}"), "state", IMAGE],
 ];
 
 describe("ReferenceAnnotator · asset paths in brace-form blocks", () => {
-  test("the define-with form records the type word and the asset name", () => {
-    expect(defineWith("background_image", IMAGE)).toEqual([
+  test("a top-level field records the type word and the asset name", () => {
+    expect(topLevel("background_image", IMAGE)).toEqual([
       { text: "image", symbolIds: [".image", "image"], linkable: true, firstMatchOnly: true },
       { text: "ui_box", symbolIds: ["image.ui_box"], asset: { types: ["image"], name: "ui_box", typed: true } },
     ]);
-    expect(defineWith("font_family", FONT)).toEqual([
+    expect(topLevel("font_family", FONT)).toEqual([
       { text: "font", symbolIds: [".font", "font"], linkable: true, firstMatchOnly: true },
       { text: "review_font", symbolIds: ["font.review_font"], root: 5 },
     ]);
   });
 
-  test.each(BLOCKS)("a %s brace block records what the define-with form records", (_kind, source, property, value) => {
-    expect(valueReads(source, value)).toEqual(defineWith(property, value));
+  test.each(BLOCKS)("a %s block records what a top-level field records", (_kind, source, property, value) => {
+    expect(valueReads(source, value)).toEqual(topLevel(property, value));
   });
 
   test("every further segment of a brace-body path is recorded with the path up to it and its root", () => {
     const value = "font.review_font.bold";
-    expect(valueReads(lines("style card {", `  font_family = ${value}`, "}"), value)).toEqual([
+    expect(valueReads(lines("define style.card {", `  font_family = ${value}`, "}"), value)).toEqual([
       { text: "font", symbolIds: [".font", "font"], linkable: true, firstMatchOnly: true },
       { text: "review_font", symbolIds: ["font.review_font"], root: 5 },
       { text: "bold", symbolIds: ["font.review_font.bold"], root: 17 },
     ]);
-    expect(valueReads(lines("style card {", `  font_family = ${value}`, "}"), value)).toEqual(
-      defineWith("font_family", value),
+    expect(valueReads(lines("define theme.card {", `  font_family = ${value}`, "}"), value)).toEqual(
+      topLevel("font_family", value),
     );
   });
 
@@ -123,7 +121,7 @@ describe("ReferenceAnnotator · asset paths in brace-form blocks", () => {
     expect(snapshot(incremental, edited)).toEqual(snapshot(fresh, edited));
   });
 
-  test("a brace-body image that names no image warns as the define-with form does", () => {
+  test("a define body image that names no image warns", () => {
     const uri = "file:///project/main.sd";
     const warnings = (text: string) => {
       const compiler = new SparkdownCompiler();
@@ -134,11 +132,8 @@ describe("ReferenceAnnotator · asset paths in brace-form blocks", () => {
         .map((d) => (typeof d.message === "string" ? d.message : d.message.value))
         .filter((message) => message.startsWith("Cannot find"));
     };
-    expect(warnings(lines("style panel {", "  background_image = image.nowhere", "}"))).toEqual([
+    expect(warnings(lines("define style.panel {", "  background_image = image.nowhere", "}"))).toEqual([
       "Cannot find image named `nowhere`",
     ]);
-    expect(warnings(lines("define x as style with", "  background_image = image.nowhere", "end"))).toContain(
-      "Cannot find image named `nowhere`",
-    );
   });
 });

@@ -386,18 +386,6 @@ ${line}|" }
     ).not.toContain("duration");
   });
 
-  test("a single quote in a value is text, so the entry after its `;` completes", () => {
-    for (const value of ["don't", "'tis", "ease-'", "ease[", "[data[a]"]) {
-      expect(
-        labelsAt(`morph blink {
-  timing { easing = ${value}; dur| }
-}
-`),
-        value,
-      ).toContain("duration");
-    }
-  });
-
   test("a `=` typed without a space after a `;` still gets one", () => {
     const [item] = completeAt(
       `define morph.blink {

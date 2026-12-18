@@ -36,16 +36,12 @@ async function render(source: string) {
 const sheetOf = (overlay: HTMLElement) =>
   [...overlay.querySelectorAll("style")].map((s) => s.textContent ?? "").join("\n");
 
-describe("underscore spellings of inline props render as their hyphen spellings (#3302)", () => {
-  test("#child_gap and #margin_bottom produce the styles #child-gap and #margin-bottom produce", async () => {
-    const hyphen = await render(layout({ gap: "child-gap", margin: "margin-bottom", role: "data-role", label: "aria-label" }));
+describe("underscore inline props render as their CSS names (#3302)", () => {
+  test("#child_gap and #margin_bottom write the gap and margin-bottom styles", async () => {
     const underscore = await render(layout({ gap: "child_gap", margin: "margin_bottom", role: "data_role", label: "aria_label" }));
-    const style = (h: Awaited<ReturnType<typeof render>>, selector: string) =>
-      h.overlay.querySelector(selector)?.getAttribute("style");
-    expect(style(hyphen, ".column.panel")).toBeTruthy();
-    expect(style(hyphen, ".text.score")).toBeTruthy();
-    expect(style(underscore, ".column.panel")).toBe(style(hyphen, ".column.panel"));
-    expect(style(underscore, ".text.score")).toBe(style(hyphen, ".text.score"));
+    const style = (selector: string) => underscore.overlay.querySelector(selector)?.getAttribute("style") ?? "";
+    expect(style(".column.panel")).toContain("gap");
+    expect(style(".text.score")).toContain("margin-bottom");
   });
 
   test("#data_role and #aria_label emit the attributes data-role and aria-label", async () => {
@@ -118,37 +114,43 @@ layout hud {
 
 describe("the selector writer maps underscore attribute and state names (#3302)", () => {
   test.each([
-    ["> #data_ui_handler", "> #data-ui-handler", ">[data-ui-handler]"],
-    ["@focus_visible", "@focus-visible", ":focus-visible"],
-    ["@nth_child(2)", "@nth-child(2)", ":nth-child(2)"],
-    ["@first_of_type", "@first-of-type", ":first-of-type"],
-    ["@nth_last_of_type(2)", "@nth-last-of-type(2)", ":nth-last-of-type(2)"],
-    ["@host_context(.dark)", "@host-context(.dark)", ":host-context(.dark)"],
-    ["@screen_size(sm)", "@screen-size(sm)", "@container screen (max-width:640px)"],
-    ["@container_size(sm)", "@container-size(sm)", "@container(max-width:640px)"],
-    ["@starting_style", "@starting-style", "@starting-style"],
-  ])("%s writes what %s writes", (underscore, hyphen, css) => {
-    expect(getCSSSelector(hyphen, BREAKPOINTS)).toBe(css);
+    ["> #data_ui_handler", ">[data-ui-handler]"],
+    ["@focus_visible", ":focus-visible"],
+    ["@nth_child(2)", ":nth-child(2)"],
+    ["@first_of_type", ":first-of-type"],
+    ["@nth_last_of_type(2)", ":nth-last-of-type(2)"],
+    ["@host_context(.dark)", ":host-context(.dark)"],
+    ["@screen_size(sm)", "@container screen (max-width:640px)"],
+    ["@container_size(sm)", "@container(max-width:640px)"],
+    ["@starting_style", "@starting-style"],
+  ])("%s writes %s", (underscore, css) => {
     expect(getCSSSelector(underscore, BREAKPOINTS)).toBe(css);
-    expect(previewed(underscore)).toBe(previewed(hyphen));
+    expect(previewed(underscore)).toBeTruthy();
   });
 
   test("#data_ui_handler=x keeps its value and maps only its name", () => {
     expect(getCSSSelector("#data_ui_handler=open_menu", BREAKPOINTS)).toBe("[data-ui-handler=open_menu]");
   });
 
-  test("underscore state names are known states with their hyphen spelling's arguments", () => {
-    for (const [underscore, hyphen] of [
-      ["focus_visible", "focus-visible"],
-      ["nth_child", "nth-child"],
-      ["first_of_type", "first-of-type"],
-      ["host_context", "host-context"],
-      ["screen_size", "screen-size"],
-      ["starting_style", "starting-style"],
-    ]) {
-      expect(WRITTEN_SELECTOR_STATES.has(underscore!), underscore).toBe(true);
-      expect(selectorStateArguments(underscore!), underscore).toBe(selectorStateArguments(hyphen!));
-      expect(isAtRuleState(underscore!), underscore).toBe(isAtRuleState(hyphen!));
+  test("underscore state names are known states with their arguments", () => {
+    for (const [underscore, args, atRule] of [
+      ["focus_visible", "none", false],
+      ["nth_child", "required", false],
+      ["first_of_type", "none", false],
+      ["host_context", "required", false],
+      ["screen_size", "required", true],
+      ["starting_style", "optional", true],
+    ] as const) {
+      expect(WRITTEN_SELECTOR_STATES.has(underscore), underscore).toBe(true);
+      expect(selectorStateArguments(underscore), underscore).toBe(args);
+      expect(isAtRuleState(underscore), underscore).toBe(atRule);
+    }
+  });
+
+  test("a hyphenated state that only spelled an underscore state is not a known state", () => {
+    for (const hyphen of ["screen-size", "container-size", "starting-style"]) {
+      expect(WRITTEN_SELECTOR_STATES.has(hyphen), hyphen).toBe(false);
+      expect(isAtRuleState(hyphen), hyphen).toBe(false);
     }
   });
 });

@@ -39,11 +39,11 @@ describe("the screen preview resolves breakpoints as the game does", () => {
     expect(game).toMatchObject({ sm: 500, md: 900 });
     expect(project).toEqual(game);
     for (const [name, px] of Object.entries(game)) {
-      expect(previewCss(`@screen-size(${name})`, project)).toContain(
+      expect(previewCss(`@screen_size(${name})`, project)).toContain(
         `@container screen (max-width:${px}px)`,
       );
     }
-    expect(previewCss("@screen-size(sm)", project)).not.toContain(
+    expect(previewCss("@screen_size(sm)", project)).not.toContain(
       "max-width:640px",
     );
   });
@@ -55,7 +55,7 @@ describe("the screen preview resolves breakpoints as the game does", () => {
     expect(game).toMatchObject(builtin);
     expect(project).toEqual(game);
     for (const [name, px] of Object.entries(builtin)) {
-      expect(previewCss(`@screen-size(${name})`, project)).toContain(
+      expect(previewCss(`@screen_size(${name})`, project)).toContain(
         `@container screen (max-width:${px}px)`,
       );
     }

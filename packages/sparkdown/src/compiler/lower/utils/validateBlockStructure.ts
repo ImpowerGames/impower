@@ -5,20 +5,14 @@ import { ErrorType } from "../../../runtime/Error";
 import type { InkDiagnostic } from "../../classes/annotators/CompilationAnnotator";
 import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
 import type { LowerContext } from "../context";
-import { keywordBraceBody, keywordWithBody } from "../../utils/braceBlocks";
+import { keywordBraceBody } from "../../utils/braceBlocks";
 import { blockIsClosed, blockOpenBrace } from "./structBodyEntries";
 import { capitalizedArticle, lineTextSpan, makeSource } from "./validateDefineStructure";
 
 const BRACE_HEADER_FORMS: Readonly<Partial<Record<SparkdownNodeName, string>>> = {
-  LuauStyle: "`style NAME [as PARENT] {`",
   LuauLayout: "`layout NAME [in SCREEN] [as PARENT] {`",
   LuauScreen: "`screen NAME {`",
   LuauComponent: "`component NAME[(PARAMETERS)] [as PARENT] {`",
-  LuauAnimation: "`animation NAME [as PARENT] {`",
-  LuauTheme: "`theme NAME [as PARENT] {`",
-  LuauFraming: "`framing NAME [as PARENT] {`",
-  LuauMorph: "`morph NAME [as PARENT] {`",
-  LuauStream: "`stream NAME [as PARENT] {`",
 };
 
 function skippedBefore(node: SyntaxNode, before: number): SyntaxNode | null {
@@ -51,7 +45,7 @@ export function validateBlockStructure(
   const braceBody = keywordBraceBody(node);
   const skipped = skippedBefore(node, Math.min(braceBody?.from ?? headerLine.to, headerLine.to));
   const readable = skipped && lineTextSpan(node.from, skipped.from, ctx);
-  if (readable && !keywordWithBody(node)) {
+  if (readable) {
     return [
       {
         message: `This ${keyword} header cannot be read past \`${readable.text}\`. A ${keyword} header is ${form}, with names that use only A–Z, a–z, 0–9 and \`_\`, start with a letter or \`_\` and may hold an \`@\` between two of those characters; its body goes inside the braces.`,
@@ -65,9 +59,6 @@ export function validateBlockStructure(
     return [error(structBodyInBracesMessage(keyword))];
   }
   const diagnostics: InkDiagnostic[] = [];
-  if (keywordWithBody(node)) {
-    diagnostics.push(error(structBodyInBracesMessage(keyword)));
-  }
   const open = blockOpenBrace(braceBody);
   if (open && ctx.lineNumber(open.from) !== ctx.lineNumber(headerLine.from)) {
     diagnostics.push({
@@ -77,13 +68,9 @@ export function validateBlockStructure(
     });
   }
   if (blockIsClosed(braceBody)) return diagnostics;
-  const closers =
-    braceBody.name === "LuauSparkleBraceBody"
-      ? "`end`, `else`, `elseif` or `case`"
-      : "`end`";
   diagnostics.push(
     error(
-      `This ${keyword} is missing its closing \`}\`. Without it, every line up to the next \`scene\` or \`branch\`, line that starts with ${closers}, or the end of the file is read as part of this ${keyword}.`,
+      `This ${keyword} is missing its closing \`}\`. Without it, every line up to the next \`scene\` or \`branch\`, line that starts with \`end\`, \`else\`, \`elseif\` or \`case\`, or the end of the file is read as part of this ${keyword}.`,
     ),
   );
   return diagnostics;

@@ -38,14 +38,14 @@ end
 function g3()
   return 1, 2, 3
 end
-define Point with
+define Point {
   init(a, b)
     self.s = tostring(a) .. "/" .. tostring(b)
   end
   function get()
     return self.s
   end
-end
+}
 scene start
   Got {new Point(g2()).s}.
 end

@@ -24,23 +24,12 @@ export function isConfigDefineKind(kind: string): kind is ConfigDefineKind {
   return CONFIG_DEFINE_KINDS.has(kind);
 }
 
-const KEYWORD_CONFIG_KINDS: Readonly<Record<string, ConfigDefineKind>> = {
-  LuauStyle: "style",
-  LuauAnimation: "animation",
-  LuauTheme: "theme",
-  LuauFraming: "framing",
-  LuauMorph: "morph",
-  LuauStream: "stream",
-};
-
 export function configKindAt(
   stack: readonly SyntaxNode[],
   read: (from: number, to: number) => string,
 ): ConfigDefineKind | null {
   for (const node of stack) {
-    const keyword = KEYWORD_CONFIG_KINDS[node.name];
-    if (keyword) return keyword;
-    if (node.name === "LuauDefine") return configDefineKind(node, read);
+    if (node.name === "LuauDefine") return configDefineBodyKind(node, read);
   }
   return null;
 }
@@ -50,8 +39,6 @@ export function configDeclarationAt(
   read: (from: number, to: number) => string,
 ): { kind: ConfigDefineKind; node: SyntaxNode } | null {
   for (const node of stack) {
-    const keyword = KEYWORD_CONFIG_KINDS[node.name];
-    if (keyword) return { kind: keyword, node };
     if (node.name === "LuauDefine") {
       const kind = configDefineKind(node, read);
       return kind ? { kind, node } : null;
@@ -69,12 +56,25 @@ export function configDefineKind(
   return isConfigDefineKind(text) ? text : null;
 }
 
-export function configDefineKindAround(
+export function configDefineBodyKind(
+  define: SyntaxNodeLike,
+  read: (from: number, to: number) => string,
+): ConfigDefineKind | null {
+  const explicit = configDefineKind(define, read);
+  if (explicit) return explicit;
+  const header = defineHeader(define);
+  if (!header || writtenKindOf(header) || getDescendent("LuauDefineParentName", header)) return null;
+  const name = getDescendent("LuauDefineName", header);
+  const text = name ? read(name.from, name.to).trim() : "";
+  return isConfigDefineKind(text) ? text : null;
+}
+
+export function configDefineBodyKindAround(
   node: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): ConfigDefineKind | null {
   for (let parent = node.parent; parent; parent = parent.parent) {
-    if (parent.name === "LuauDefine") return configDefineKind(parent, read);
+    if (parent.name === "LuauDefine") return configDefineBodyKind(parent, read);
   }
   return null;
 }
@@ -148,11 +148,6 @@ export const propertyKeyNode = ((property: LinkedNode): LinkedNode | null => {
   const paren = findChildByName(content, "LuauDefineParenKeyAssignment");
   return paren ? (getDescendent("LuauDefineParenKey", paren) ?? null) : null;
 }) as NodeStep;
-
-export function isWithDefine(define: SyntaxNodeLike): boolean {
-  const begin = findChildByName(define as LinkedNode, "LuauDefine_begin");
-  return !!begin && !!getDescendent("LuauWithKeyword", begin);
-}
 
 export function defineBlockPathAt(
   tree: Tree,

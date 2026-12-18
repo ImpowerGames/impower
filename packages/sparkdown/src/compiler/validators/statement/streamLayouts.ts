@@ -8,7 +8,7 @@ import { viewReader } from "../viewReader";
 
 export const STREAM_LAYOUT_CODE = "stream-layout";
 
-const STREAM_NODES = new Set(["LuauStream", "LuauDefine"]);
+const STREAM_NODES = new Set(["LuauDefine"]);
 
 export const STREAM_LAYOUTS: StatementValidator<NodeView> = {
   name: "stream-layouts",

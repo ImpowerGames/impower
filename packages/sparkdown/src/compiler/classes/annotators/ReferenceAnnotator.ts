@@ -4,13 +4,10 @@ import { type SparkdownNodeName } from "../../types/SparkdownNodeName";
 import { ancestorMatching } from "../../utils/ancestorMatching";
 import {
   BRACE_BODY_NAMES,
-  STRUCT_KEY_TOKEN_NAMES,
   braceBodyKey,
   KEYWORD_BRACE_BODY_NAMES,
   sparkleElementKeyParts,
   sparklePartWords,
-  structBlockKeyNode,
-  structKeyToken,
 } from "../../utils/braceBlocks";
 import { findChildByName } from "../../utils/findChildByName";
 import {
@@ -196,28 +193,21 @@ const EVENT_HANDLER_NAME = nodeNameSet([
   "LuauVariableName",
 ]);
 
-const LIST_ENTRY_NAMES = nodeNameSet([
-  "LuauStructListBlock",
-  "LuauStructListValue",
-]);
-
-const STRUCT_KEY_TOKENS = STRUCT_KEY_TOKEN_NAMES;
-
-const PAREN_KEY_TOKENS = new Set([
-  ...STRUCT_KEY_TOKEN_NAMES,
-  ...nodeNameSet(["LuauKeyframeSelector", "LuauSparkleClassName", "SelectorStateName"]),
+const PAREN_KEY_TOKENS = nodeNameSet([
+  "BuiltinComponentName",
+  "CustomComponentName",
+  "ComponentName",
+  "PropertyName",
+  "SelectorPropertyNamePart",
+  "LuauKeyframeSelector",
+  "LuauSparkleClassName",
+  "SelectorStateName",
 ]);
 
 const STRUCTURAL_TYPE_BY_NODE: Partial<Record<SparkdownNodeName, string>> = {
-  LuauStyle: "style",
   LuauLayout: "layout",
   LuauScreen: "screen",
   LuauComponent: "component",
-  LuauAnimation: "animation",
-  LuauTheme: "theme",
-  LuauFraming: "framing",
-  LuauMorph: "morph",
-  LuauStream: "stream",
 };
 
 export class ReferenceAnnotator extends SparkdownAnnotator<
@@ -430,22 +420,8 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
   private braceBlockPath(node: SyntaxNode): string[] {
     const keys: string[] = [];
     for (let n = node.parent; n; n = n.parent) {
-      if (
-        n.name === "LuauStructBlockLine" ||
-        n.name === "LuauSparkleBlockLine" ||
-        KEYWORD_BRACE_BODY_NAMES.has(n.name)
-      ) {
-        break;
-      }
+      if (KEYWORD_BRACE_BODY_NAMES.has(n.name)) break;
       if (!BRACE_BODY_NAMES.has(n.name)) continue;
-      if (n.name === "LuauStructListBlock") {
-        let index = 0;
-        for (let prev = n.prevSibling; prev; prev = prev.prevSibling) {
-          if (LIST_ENTRY_NAMES.has(prev.name)) index += 1;
-        }
-        keys.unshift(String(index));
-        continue;
-      }
       const key = braceBodyKey(n, (from, to) => this.read(from, to));
       if (key != null) keys.unshift(key);
     }
@@ -623,62 +599,6 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
       const content = continuation && findChildByName(continuation, `${continuation.name}_content`);
       if (!content || !this.pushSegments(annotations, root, segments, content.firstChild)) return;
       first = last = continuation;
-    }
-  }
-
-  private pushStylingAccessPath(
-    annotations: Range<SparkdownAnnotation<Reference>>[],
-    path: SyntaxNode,
-  ) {
-    const content = findChildByName(path, "StylingAccessPath_content");
-    const parts: SyntaxNode[] = [];
-    for (let part = content?.firstChild; part; part = part.nextSibling) {
-      if (!isTrivia(part)) parts.push(part);
-    }
-    const namespace = parts[0]?.firstChild;
-    const typeName = namespace?.name === "NamespaceAccessor" ? getDescendent("TypeName", namespace) : null;
-    if (!namespace || !typeName) return;
-    const type = this.read(typeName.from, typeName.to);
-    annotations.push(
-      SparkdownAnnotation.mark<Reference>({
-        symbolIds: ["." + type, type],
-        kind: "read",
-        linkable: true,
-        firstMatchOnly: true,
-      }).range(typeName.from, typeName.to),
-    );
-    const name = getDescendent("VariableName", namespace);
-    if (!name) return;
-    const assetName = this.read(name.from, name.to);
-    if (
-      parts.length === 1 &&
-      DEFINE_ASSET_TYPES.includes(type) &&
-      onlyTrivia(path.prevSibling, "prevSibling") &&
-      onlyTrivia(path.nextSibling, "nextSibling")
-    ) {
-      annotations.push(
-        SparkdownAnnotation.mark<Reference>({
-          symbolIds: [`${type}.${assetName}`],
-          kind: "read",
-          asset: { types: [type], name: assetName, typed: true },
-        }).range(name.from, name.to),
-      );
-      return;
-    }
-    const segments = [type];
-    const properties = parts.slice(1).map((part) =>
-      part.firstChild?.name === "PropertyAccessor" ? getDescendent("PropertyName", part.firstChild) : null,
-    );
-    for (const segmentName of [name, ...properties]) {
-      if (!segmentName) return;
-      segments.push(this.read(segmentName.from, segmentName.to));
-      annotations.push(
-        SparkdownAnnotation.mark<Reference>({
-          symbolIds: [segments.join(".")],
-          kind: "read",
-          root: segmentName.from - typeName.from,
-        }).range(segmentName.from, segmentName.to),
-      );
     }
   }
 
@@ -1031,29 +951,6 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
       return annotations;
     }
 
-    if (
-      this.inStructural &&
-      (nodeRef.name === "LuauStructBlock" ||
-        nodeRef.name === "LuauStructBlockProperty")
-    ) {
-      const keyNode =
-        nodeRef.name === "LuauStructBlock"
-          ? structBlockKeyNode(nodeRef.node)
-          : firstDescendant(nodeRef.node, STRUCT_KEY_TOKENS);
-      if (!keyNode) return annotations;
-      const token =
-        nodeRef.name === "LuauStructBlock" ? structKeyToken(keyNode) : keyNode;
-      const key = this.read(token.from, token.to).trim();
-      annotations.push(
-        this.structKeyReference(
-          [...this.braceBlockPath(nodeRef.node), key],
-          key,
-          token.from,
-          token.to,
-        ),
-      );
-      return annotations;
-    }
     if (this.inStructural && nodeRef.name === "LuauSparkleElement") {
       const { name, words, call } = sparkleElementKeyParts(nodeRef.node);
       if (name && !call) {
@@ -1088,10 +985,6 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
       return annotations;
     }
 
-    if (nodeRef.name === "StylingAccessPath") {
-      this.pushStylingAccessPath(annotations, nodeRef.node);
-      return annotations;
-    }
     if (nodeRef.name === "LuauVariableName") {
       const name = this.read(nodeRef.from, nodeRef.to);
       if (isPropertyAssignmentName(nodeRef.node)) {

@@ -17,7 +17,6 @@ import { imageThingsOf } from "@impower/sparkdown/src/attributes/imageFileName";
 import { rasterLayerOfPath } from "@impower/sparkdown/src/attributes/rasterSource";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
 import { MORPH_CLAUSE_DOC, MORPH_FIELD_DOCS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
-import { braceBlockPathAt } from "@impower/sparkdown/src/compiler/utils/braceBlocks";
 import { configDeclarationAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { configCursorAt, configDefineKeyAt } from "./configCursor";
 import { readDefineValue } from "./defineValueAt";
@@ -234,18 +233,13 @@ const getStyleValueHover = (
   const offset = document.offsetAt(position);
   const read = (from: number, to: number) => document.read(from, to);
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
-  const value = stack.find((node) => node.name === "StylingValue");
-  const property = stack.find((node) => node.name === "LuauStructBlockProperty");
-  const defineCursor =
-    !value && stack.some((node) => node.name === "LuauDefine") ? configCursorAt(tree, offset, read) : null;
+  const defineCursor = stack.some((node) => node.name === "LuauDefine") ? configCursorAt(tree, offset, read) : null;
   const defineReading = defineCursor?.value ? readDefineValue(tree, offset, defineCursor.value, read) : undefined;
-  const defineKey =
-    defineCursor?.reading.kind === "style" && !defineReading?.part ? defineReading?.value.key : undefined;
-  if ((!value || !property) && !defineKey) {
+  const key = defineCursor?.reading.kind === "style" && !defineReading?.part ? defineReading?.value.key : undefined;
+  if (!key) {
     return null;
   }
-  const key = defineKey ?? /^\s*([\w-]+)\s*=\s*$/.exec(document.read(property!.from, value!.from))?.[1];
-  const description = key ? getStyleValueDescription(key, word) : undefined;
+  const description = getStyleValueDescription(key, word);
   if (!description) {
     return null;
   }
@@ -319,32 +313,14 @@ const getMorphFieldHover = (
   if (morph?.kind !== "morph") {
     return null;
   }
-  let name: string;
-  let path: string[];
-  let range: { start: Position; end: Position };
-  if (morph.node.name === "LuauDefine") {
-    const cursor = configCursorAt(tree, offset, read);
-    const key = cursor ? configDefineKeyAt(cursor, offset, read) : null;
-    if (!cursor || !key) {
-      return null;
-    }
-    name = key.field.key;
-    path = cursor.path;
-    range = document.range(key.from, key.to);
-  } else {
-    const line = document.getLineText(position.line);
-    const isNameChar = (ch: string | undefined) => !!ch && /[\w]/.test(ch);
-    let start = position.character;
-    let end = position.character;
-    while (isNameChar(line[start - 1])) start -= 1;
-    while (isNameChar(line[end])) end += 1;
-    name = line.slice(start, end);
-    if (!name || !/^[ \t]*(=|\{)/.test(line.slice(end))) {
-      return null;
-    }
-    path = braceBlockPathAt(tree, offset, read)?.path ?? [];
-    range = { start: { line: position.line, character: start }, end: { line: position.line, character: end } };
+  const cursor = configCursorAt(tree, offset, read);
+  const key = cursor ? configDefineKeyAt(cursor, offset, read) : null;
+  if (!cursor || !key) {
+    return null;
   }
+  const name = key.field.key;
+  const path = cursor.path;
+  const range = document.range(key.from, key.to);
   if (path[0] === "layers" && path.length === 1) {
     return null;
   }

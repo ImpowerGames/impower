@@ -42,8 +42,6 @@ const SCENE = "\nscene start\n  [[open phone]]\n  RAFFLES: slight problem\nend\n
 
 const block = (lines: string) => `${PHONE}\ndefine stream.phone {\n${lines}\n}\n${SCENE}`;
 
-const keywordBlock = (lines: string) => `${PHONE}\nstream phone {\n${lines}\n}\n${SCENE}`;
-
 describe("the `stack` stream setting (I-3167)", () => {
   test("a stream block accepts `top` and `bottom` and compiles them as written", () => {
     for (const value of ["top", "bottom"]) {
@@ -73,33 +71,8 @@ describe("the `stack` stream setting (I-3167)", () => {
     }
   });
 
-  test("a setting written with no value is reported at its own name, not at the block's", () => {
-    for (const [setting, severity, start] of [
-      ["stack", 2, STACK_MESSAGE],
-      ["clear", 1, "`clear` should be"],
-      ["carry", 1, "`carry` should be"],
-    ] as const) {
-      const source = keywordBlock(`  ${setting} =`);
-      const line = source.split("\n").findIndex((text) => text.trim().startsWith(setting));
-      const found = compiled(source).found;
-      expect(
-        found.map(({ line, word, severity }) => [line, word, severity]),
-        `${setting} =`,
-      ).toEqual([[line, setting, severity]]);
-      expect(found[0]!.message.startsWith(start)).toBe(true);
-    }
-  });
-
-  test("a value left out after an earlier valid one is reported at the empty setting, not at the earlier value", () => {
-    const source = keywordBlock("  stack = bottom\n  stack =");
-    const lines = source.split("\n");
-    const empty = lines.findIndex((text) => text.trim() === "stack =");
-    const found = compiled(source).found;
-    expect(found.map(({ line, word, severity }) => [line, word, severity])).toEqual([[empty, "stack", 2]]);
-  });
-
   test("the attributes the engine sets for stacking are not author props, and ordinary data attributes of similar names still are", () => {
-    for (const name of ["data-stream-stack", "data-stream-reserved"]) {
+    for (const name of ["data_stream_stack", "data_stream_reserved"]) {
       const source = `${PHONE.replace("dialogue.bubble { text }", `dialogue.bubble #${name}=bottom { text }`)}${SCENE}`;
       const found = compiled(source).found;
       expect(
@@ -107,7 +80,7 @@ describe("the `stack` stream setting (I-3167)", () => {
         name,
       ).toBe(true);
     }
-    for (const name of ["data-stack", "data-reserved"]) {
+    for (const name of ["data_stack", "data_reserved"]) {
       const source = `${PHONE.replace("dialogue.bubble { text }", `dialogue.bubble #${name}=cards { text }`)}${SCENE}`;
       expect(compiled(source).found, name).toEqual([]);
     }

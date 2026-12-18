@@ -14,16 +14,16 @@ const renderStyle = (selector: string) => {
 };
 
 describe("the screen preview resolves screen-size selectors against the builtin breakpoints", () => {
-  test("@screen-size(sm) gates at 640px", () => {
-    expect(renderStyle("@screen-size(sm)")).toContain(
+  test("@screen_size(sm) gates at 640px", () => {
+    expect(renderStyle("@screen_size(sm)")).toContain(
       "@container screen (max-width:640px)",
     );
   });
 
   test.each(Object.entries(builtinBreakpoints))(
-    "@screen-size(%s) gates at %ipx",
+    "@screen_size(%s) gates at %ipx",
     (name, px) => {
-      expect(renderStyle(`@screen-size(${name})`)).toContain(
+      expect(renderStyle(`@screen_size(${name})`)).toContain(
         `@container screen (max-width:${px}px)`,
       );
     },

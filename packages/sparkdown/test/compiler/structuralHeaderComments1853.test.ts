@@ -24,13 +24,8 @@ function ancestorNames(node: SyntaxNode): string[] {
 
 describe("a header's block comments belong to its keyword's begin", () => {
   test.each([
-    ["define", "LuauDefine", "define --[[ c ]] Person with\n  name = \"a\"\nend\n", "Person"],
-    ["style", "LuauStyle", "style --[[ note ]] banner {\n  color = red\n}\n", "banner"],
-    ["animation", "LuauAnimation", "animation --[=[ c ]=] fade {\n  keyframes {\n    from { opacity = 0 }\n  }\n}\n", "fade"],
-    ["theme", "LuauTheme", "theme --[[ a]b ]] t {\n  colors { primary = red }\n}\n", "t"],
-    ["framing", "LuauFraming", "framing --[[ c ]] sofa {\n  x = 60%\n}\n", "sofa"],
-    ["stream", "LuauStream", "stream --[[ c ]] phone {\n  advance = auto\n}\n", "phone"],
-    ["morph", "LuauMorph", "morph --[[ c ]] --[[ d ]] m {\n  method = bend\n}\n", "m"],
+    ["define", "LuauDefine", "define --[[ c ]] Person {\n  name = \"a\"\n}\n", "Person"],
+    ["define with a kind", "LuauDefine", "define --[=[ c ]=] --[[ a]b ]] style.banner {\n  color = \"red\"\n}\n", "banner"],
     ["layout", "LuauLayout", "layout --[[ note ]] hud {\n  text \"hi\"\n}\n", "hud"],
     ["screen", "LuauScreen", "screen --[[ c ]] hud {\n}\n", "hud"],
     ["component", "LuauComponent", "component --[[ note ]] card {\n  text \"card\"\n}\n", "card"],
@@ -50,8 +45,8 @@ describe("a header's block comments belong to its keyword's begin", () => {
   });
 
   test.each([
-    ["a close of another level inside it", "style --[====[a]=====] hidden ]====] banner {\n  color = red\n}\n", "--[====[a]=====] hidden ]====] ", "banner"],
-    ["a close of its level's prefix inside it", "style --[=[a]]=] --[====[b]====] two {\n  color = red\n}\n", "--[=[a]]=] ", "two"],
+    ["a close of another level inside it", "layout --[====[a]=====] hidden ]====] banner {\n  text \"a\"\n}\n", "--[====[a]=====] hidden ]====] ", "banner"],
+    ["a close of its level's prefix inside it", "layout --[=[a]]=] --[====[b]====] two {\n  text \"a\"\n}\n", "--[=[a]]=] ", "two"],
   ])("a comment with %s ends at its own level's close, and the name after it reads", (_, source, comment, name) => {
     const comments = nodesNamed(source, "LuauBlockComment");
     expect(source.slice(comments[0]!.from, comments[0]!.to)).toBe(comment);
@@ -73,8 +68,6 @@ describe("a header's block comments belong to its keyword's begin", () => {
   });
 
   test.each([
-    "LuauStyleNameAndInheritance",
-    "LuauAnimationThemeNameAndInheritance",
     "LuauScreenNameHeader",
     "LuauLayoutNameAndInheritance",
     "LuauComponentNameAndInheritance",

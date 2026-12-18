@@ -1,7 +1,6 @@
 import { nodeNameSet } from "../../utils/nodeNameSet";
 import { type SyntaxNode } from "@lezer/common";
 import type { LowerContext } from "../context";
-import { structValueNode } from "../utils/structValueNode";
 import {
   type StructEntry,
 } from "../utils/structBodyEntries";
@@ -11,25 +10,11 @@ import {
   sparklePartNodes,
 } from "../utils/sparkleBlockEntries";
 import { unescapeString } from "../utils/unescapeString";
-import { structReference } from "../utils/structReference";
 import { setStructField } from "../../../runtime/StructDefinition";
 
 const FIELD_VALUE_NAMES: ReadonlySet<string> = nodeNameSet([
-  "StringFieldValueInterpolated",
-  "StringFieldValue",
   "LuauElementContentStringInterpolated",
   "LuauElementContentStringPlain",
-  "NumericFieldValue",
-  "BooleanFieldValue",
-  "StylingValue",
-  "UnquotedStringFieldValue",
-]);
-
-const KEY_TOKEN_NAMES: ReadonlySet<string> = nodeNameSet([
-  "BuiltinComponentName",
-  "DeclarationScalarPropertyKey",
-  "CustomComponentName",
-  "PropertyName",
 ]);
 
 function firstDescendant(
@@ -47,7 +32,6 @@ function firstDescendant(
 }
 
 const ATTRIBUTE_NAMES: ReadonlySet<string> = nodeNameSet([
-  "LuauEventAttribute",
   "LuauSparkleEventAttribute",
   "LuauSparklePropAttribute",
   "LuauSparkleEventClosureAttribute",
@@ -92,17 +76,6 @@ function classDots(node: SyntaxNode): TextEdit[] {
 
 const CLASS_DOT_NAMES: ReadonlySet<string> = nodeNameSet(["LuauSparkleClassDot"]);
 
-function textWithoutAttributes(
-  node: SyntaxNode,
-  ctx: LowerContext,
-  elementKeys = false,
-): string {
-  return textExcluding(node, ctx, [
-    ...attributeRanges(node),
-    ...(elementKeys ? classDots(node) : []),
-  ]);
-}
-
 interface TextEdit {
   from: number;
   to: number;
@@ -131,17 +104,11 @@ function textExcluding(
   return result;
 }
 
-export interface StructBodyOptions {
-  elementKeys?: boolean;
-}
-
 export function parseStructBody(
   entries: StructEntry[],
   ctx: LowerContext,
-  options: StructBodyOptions = {},
 ): Record<string, unknown> {
-  const result = evaluate(entries, ctx, !!options.elementKeys);
-  return Array.isArray(result) ? { ...result } : result;
+  return evaluate(entries, ctx);
 }
 
 const COMMENT_NAMES: ReadonlySet<string> = nodeNameSet([
@@ -216,7 +183,6 @@ function evaluateElement(
   entry: StructEntry,
   obj: Record<string, unknown>,
   ctx: LowerContext,
-  elementKeys: boolean,
 ): void {
   const segments = elementSegments(entry);
   const keyOf = (value: SyntaxNode | null) =>
@@ -239,9 +205,9 @@ function evaluateElement(
     );
   if (entry.kind === "header") {
     const value = entry.children
-      ? evaluate(entry.children, ctx, elementKeys)
+      ? evaluate(entry.children, ctx)
       : {};
-    if (!Array.isArray(value) && holdsClearProp(segments, ctx)) {
+    if (holdsClearProp(segments, ctx)) {
       value["$clear"] = true;
     }
     setStructField(obj, keyOf(null), value);
@@ -294,40 +260,10 @@ function holdsClearProp(segments: ElementSegment[], ctx: LowerContext): boolean 
 function evaluate(
   entries: StructEntry[],
   ctx: LowerContext,
-  elementKeys: boolean,
-): Record<string, unknown> | unknown[] {
+): Record<string, unknown> {
   const obj: Record<string, unknown> = {};
-  let arr: unknown[] | null = null;
-  for (const entry of entries) {
-    const shape = entry.shape;
-
-    if (entry.element || entry.continuations) {
-      evaluateElement(entry, obj, ctx, elementKeys);
-    } else if (entry.kind === "item") {
-      arr = arr ?? [];
-      if (entry.children) {
-        arr.push(evaluate(entry.children, ctx, elementKeys));
-      } else {
-        const valueNode = firstDescendant(shape, FIELD_VALUE_NAMES);
-        if (valueNode) arr.push(readScalar(valueNode, ctx));
-      }
-    } else if (entry.kind === "header") {
-      const key = entry.key
-        ? textWithoutAttributes(entry.key, ctx).trim()
-        : "";
-      setStructField(
-        obj,
-        key,
-        entry.children ? evaluate(entry.children, ctx, elementKeys) : {},
-      );
-    } else if (entry.kind === "property") {
-      const keyNode = firstDescendant(shape, KEY_TOKEN_NAMES);
-      const valueNode = firstDescendant(shape, FIELD_VALUE_NAMES);
-      const key = keyNode ? ctx.read(keyNode.from, keyNode.to).trim() : "";
-      if (key) setStructField(obj, key, valueNode ? readScalar(valueNode, ctx) : parseScalar(""));
-    }
-  }
-  return arr ?? obj;
+  for (const entry of entries) evaluateElement(entry, obj, ctx);
+  return obj;
 }
 
 function oneSpace(key: string): string {
@@ -352,24 +288,17 @@ function oneSpace(key: string): string {
 }
 
 function readValue(value: SyntaxNode, ctx: LowerContext): string {
-  const node = structValueNode(value);
-  return ctx.read(node.from, node.to).trim();
+  return ctx.read(value.from, value.to).trim();
 }
 
 function readScalar(value: SyntaxNode, ctx: LowerContext): unknown {
-  return structReference(structValueNode(value), ctx) ?? parseScalar(readValue(value, ctx));
+  return parseScalar(readValue(value, ctx));
 }
 
 function parseScalar(raw: string): unknown {
   const s = raw.trim();
   if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) {
     return unescapeString(s.slice(1, -1));
-  }
-  if (s === "true") {
-    return true;
-  }
-  if (s === "false") {
-    return false;
   }
   return s;
 }

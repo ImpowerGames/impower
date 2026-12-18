@@ -680,11 +680,7 @@ sparkdown [0..903]
  │   │           └─ LuauSparkleBraceBody_end_c1 [407..408]
  │   │               └─ LuauStructBlockClose [407..408]: "}"
  │   └─ LuauLayout_end 408
- │       ├─ LuauLayout_end_c1 408
- │       │   └─ LuauLayout_end_c1 408
- │       │       └─ OptionalWhitespace 408
- │       ├─ LuauLayout_end_c2 408
- │       └─ LuauLayout_end_c3 408
+ │       └─ LuauLayout_end_c1 408
  ├─ Newline [408..409]: "\n"
  ├─ Newline [409..410]: "\n"
  ├─ LuauLayout [410..726]
@@ -1617,11 +1613,7 @@ sparkdown [0..903]
  │   │           └─ LuauSparkleBraceBody_end_c1 [725..726]
  │   │               └─ LuauStructBlockClose [725..726]: "}"
  │   └─ LuauLayout_end 726
- │       ├─ LuauLayout_end_c1 726
- │       │   └─ LuauLayout_end_c1 726
- │       │       └─ OptionalWhitespace 726
- │       ├─ LuauLayout_end_c2 726
- │       └─ LuauLayout_end_c3 726
+ │       └─ LuauLayout_end_c1 726
  ├─ Newline [726..727]: "\n"
  ├─ Newline [727..728]: "\n"
  ├─ LuauLayout [728..869]
@@ -1878,11 +1870,7 @@ sparkdown [0..903]
  │   │           └─ LuauSparkleBraceBody_end_c1 [868..869]
  │   │               └─ LuauStructBlockClose [868..869]: "}"
  │   └─ LuauLayout_end 869
- │       ├─ LuauLayout_end_c1 869
- │       │   └─ LuauLayout_end_c1 869
- │       │       └─ OptionalWhitespace 869
- │       ├─ LuauLayout_end_c2 869
- │       └─ LuauLayout_end_c3 869
+ │       └─ LuauLayout_end_c1 869
  ├─ Newline [869..870]: "\n"
  ├─ Newline [870..871]: "\n"
  ├─ LuauLayout [871..902]
@@ -1936,9 +1924,5 @@ sparkdown [0..903]
  │   │           └─ LuauSparkleBraceBody_end_c1 [901..902]
  │   │               └─ LuauStructBlockClose [901..902]: "}"
  │   └─ LuauLayout_end 902
- │       ├─ LuauLayout_end_c1 902
- │       │   └─ LuauLayout_end_c1 902
- │       │       └─ OptionalWhitespace 902
- │       ├─ LuauLayout_end_c2 902
- │       └─ LuauLayout_end_c3 902
+ │       └─ LuauLayout_end_c1 902
  └─ Newline [902..903]: "\n"
