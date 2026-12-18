@@ -533,10 +533,8 @@ export function lowerLuauDefine(
   }
   const named = properties.filter((p) => !p.key);
   const cellBindings: DefineCellBinding[] = [];
-  const defineEnd = findChildByName(nodeRef.node, "LuauDefine_end");
-  const lentEnd = !body && !(defineEnd && getDescendent("LuauEndKeyword", defineEnd));
   for (const method of methodNodes) {
-    const headerIsRead = !lentEnd || method !== methodNodes[methodNodes.length - 1];
+    const headerIsRead = !!body || method !== methodNodes[methodNodes.length - 1];
     const lowered = lowerDefineMethod(method.name, method.node, ctx, headerIsRead, (local) =>
       defineCellName(
         kindIdentifier?.name ?? "",

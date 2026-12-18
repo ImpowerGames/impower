@@ -2229,7 +2229,7 @@ repository:
   LuauSparkleHyphenatedName:
     tag: invalid
     name: invalid.illegal.hyphenated-name.sd
-    match: ({{SPARKLE_HYPHEN_JOINED_NAME}})
+    match: ({{SPARKLE_HYPHEN_JOINED}})
 
   LuauSparkleValueOverflow:
     match: ({{WS}}+)(\S[^\n]*)

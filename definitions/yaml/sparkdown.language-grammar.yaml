@@ -1163,8 +1163,7 @@ variables:
   SPARKLE_ELEMENT_NAME: (?:{{SPARKLE_NAME}})
   SPARKLE_CLASS_NAME: (?:[0-9_\p{L}]{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*)
   SPARKLE_HYPHEN_JOINED_PART: '[-0-9_\p{L}]*'
-  SPARKLE_HYPHEN_JOINED: (?:{{SPARKLE_NAME_PART}}[-]{{SPARKLE_HYPHEN_JOINED_PART}})
-  SPARKLE_HYPHEN_JOINED_NAME: (?:{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*[-]{{SPARKLE_HYPHEN_JOINED_PART}}(?:{{SPARKLE_NAME_AT_PART}}{{SPARKLE_HYPHEN_JOINED_PART}})*)
+  SPARKLE_HYPHEN_JOINED: (?:{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*[-]{{SPARKLE_HYPHEN_JOINED_PART}}(?:{{SPARKLE_NAME_AT_PART}}{{SPARKLE_HYPHEN_JOINED_PART}})*)
   # lookaround: LuauComment reads `--`. The name is a begin's capture, so no
   # rule ordering or parent end can stop it before a `--`; a hyphen that ends
   # the name (`box- {}`, `text- = 1`) is part of it, so the hyphen itself
@@ -6241,7 +6240,7 @@ repository:
     tag: definitionKeyword
     name: keyword.other.component.builtin.name.sd
     # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
-    match: "{{LUAU_NAME_START}}(preformatted|orderedlist|paragraph|tablebody|tablefoot|tablehead|checkbox|citation|dropdown|emphasis|fieldset|progress|scroller|tablerow|textarea|article|caption|divider|foldout|picture|section|button|figure|footer|header|legend|option|slider|stroke|strong|switch|block|image|input|label|modal|quote|radio|small|table|cell|code|form|head|item|link|list|mask|span|text|kbd|sub|sup|h1|h2|h3|h4|h5|h6)(?![-_\\p{L}]|[@][0-9_\\p{L}])"
+    match: "{{LUAU_NAME_START}}(preformatted|orderedlist|paragraph|tablebody|tablefoot|tablehead|checkbox|citation|dropdown|emphasis|fieldset|progress|scroller|tablerow|textarea|article|caption|divider|foldout|picture|section|button|figure|footer|header|legend|option|slider|stroke|strong|switch|block|image|input|label|modal|quote|radio|small|table|cell|code|form|head|item|link|list|mask|span|text|kbd|sub|sup|h1|h2|h3|h4|h5|h6)(?![-0-9_\\p{L}]|[@][0-9_\\p{L}])"
 
   CustomComponentName:
     tag: className
@@ -6756,8 +6755,6 @@ repository:
       5:
         patterns:
           - { include: "#PunctuationBraceOpen" }
-    patterns:
-      - { include: "#LuauComment" }
     end: ([}])
     endCaptures:
       1:
@@ -6786,7 +6783,6 @@ repository:
         patterns:
           - { include: "#PunctuationStringOpen" }
     patterns:
-      - { include: "#LuauComment" }
       - { include: "#StringContent" }
     end: $|(["])
     endCaptures:
@@ -6811,7 +6807,6 @@ repository:
         patterns:
           - { include: "#EqualOperator" }
     patterns:
-      - { include: "#LuauComment" }
       - { include: "#UnquotedStyleAttributeValue" }
     end: (?={{UNQUOTED_STRING_TERMINATOR}}|[,])
 
@@ -6845,8 +6840,6 @@ repository:
       5:
         patterns:
           - { include: "#PunctuationBraceOpen" }
-    patterns:
-      - { include: "#LuauComment" }
     end: ([}])
     endCaptures:
       1:
@@ -6875,7 +6868,6 @@ repository:
         patterns:
           - { include: "#PunctuationStringOpen" }
     patterns:
-      - { include: "#LuauComment" }
       - { include: "#StringContent" }
     end: $|(["])
     endCaptures:
@@ -6900,7 +6892,6 @@ repository:
         patterns:
           - { include: "#EqualOperator" }
     patterns:
-      - { include: "#LuauComment" }
       - { include: "#UnquotedSelectorAttributeValue" }
     end: (?={{UNQUOTED_STRING_TERMINATOR}})
 

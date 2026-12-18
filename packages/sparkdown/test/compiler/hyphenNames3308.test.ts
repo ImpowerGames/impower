@@ -87,6 +87,17 @@ describe("an authored name holds no hyphen (I-3308)", () => {
     ["@screen_size(sm)--my", "--my"],
     ["@nth_child(2)--my", "--my"],
     ["-text1", "-text1"],
+    ["-text1@night", "-text1@night"],
+    ["-text1@night-mode", "-text1@night-mode"],
+    [".mia@night-mode", "mia@night-mode"],
+    [".mia-a@night", "mia-a@night"],
+    ["@not(a) .mia@night-mode", "mia@night-mode"],
+    ["@nth_child(2 of .mia@night-mode)", "mia@night-mode"],
+    ["#mia@night-mode=1", "mia@night-mode"],
+    ["@mia@night-mode", "mia@night-mode"],
+    ["@mia@night-mode(sm)", "mia@night-mode"],
+    ['#variant="--a" my-el', "my-el"],
+    ["#variant={--a} my-el", "my-el"],
     ["#text-color=white", "text-color"],
     ["#my-prop=1", "my-prop"],
     ['#my-prop="a"', "my-prop"],
@@ -244,6 +255,27 @@ describe("an authored name holds no hyphen (I-3308)", () => {
     expect(errors).toEqual([]);
     expect(column(program)?.tag).toBe("mia@night");
   });
+
+  test("an element name a digit follows is a custom element, not the builtin it starts with", () => {
+    const { program, errors } = compile("layout hud {\n  text1 {}\n  button2 {}\n  h10 {}\n  text {}\n}\n");
+    expect(errors).toEqual([]);
+    expect(((program.sparkle as any)?.layouts?.["hud"]?.children ?? []).map((child: any) => child.tag)).toEqual(["text1", "button2", "h10", "text"]);
+  });
+
+  for (const [classes, name, kept] of [
+    [".mia@night-mode", "mia@night-mode", []],
+    [".mia@night-mode .ok", "mia@night-mode", ["ok"]],
+    [".mia-a@night", "mia-a@night", []],
+  ] as [string, string, string[]][]) {
+    test(`a class with an \`@\` part and a hyphen, \`${classes}\`, is one error and adds no class or element`, () => {
+      const { program, errors } = compile(`layout hud {\n  column ${classes} {}\n}\n`);
+      const children = (program.sparkle as any)?.layouts?.["hud"]?.children ?? [];
+      expect(children).toHaveLength(1);
+      expect(children[0].tag).toBe("column");
+      expect(children[0].classes ?? []).toEqual(kept);
+      expect(errors).toEqual([{ line: 1, text: name }]);
+    });
+  }
 
   test("a define key ending in a hyphen is one error on the name", () => {
     expect(compile("define style.plaque {\n  text- = 1\n}\n").errors).toEqual([{ line: 1, text: "text-" }]);
