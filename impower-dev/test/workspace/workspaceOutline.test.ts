@@ -121,6 +121,40 @@ describe("the outline's symbol source", () => {
     expect(workspace.outline.value?.uri).toBe(MAIN);
   });
 
+  it("debounces rapid diagnostic publishes into a single symbol refresh and cancels on dispose", async () => {
+    vi.useFakeTimers();
+    try {
+      const { outline, publish, getDocumentSymbols, getFileText } = setup();
+      current = outline;
+      for (let i = 0; i < 6; i++) await Promise.resolve();
+      expect(workspace.outline.value?.uri).toBe(MAIN);
+      getDocumentSymbols.mockClear();
+      getFileText.mockClear();
+
+      publish({ uri: MAIN, diagnostics: [] });
+      vi.advanceTimersByTime(50);
+      publish({ uri: MAIN, diagnostics: [] });
+      vi.advanceTimersByTime(50);
+      publish({ uri: MAIN, diagnostics: [] });
+      vi.advanceTimersByTime(100);
+      expect(getDocumentSymbols).not.toHaveBeenCalled();
+      expect(getFileText).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(200);
+      for (let i = 0; i < 6; i++) await Promise.resolve();
+      expect(getDocumentSymbols).toHaveBeenCalledTimes(1);
+      expect(getFileText).toHaveBeenCalledTimes(1);
+
+      getDocumentSymbols.mockClear();
+      publish({ uri: MAIN, diagnostics: [] });
+      outline.dispose();
+      vi.advanceTimersByTime(500);
+      expect(getDocumentSymbols).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("finds the first line with content, skipping blank and comment lines", () => {
     expect(firstContentLine("\n  \n// x\nVAR = 1\n")).toBe(3);
     expect(firstContentLine("\n// only\n")).toBeUndefined();
