@@ -2339,10 +2339,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     await Promise.all(tasks);
   }
 
-  protected restoreProperties(): Promise<void>[] {
+  protected restoreProperties(
+    styled?: (element: Element) => boolean,
+    attributed = styled,
+  ): Promise<void>[] {
     return [
-      ...Object.keys(this._state.style ?? {}).map((target) => this.style.restore(target)),
-      ...Object.keys(this._state.attributes ?? {}).map((target) => this.attributes.restore(target)),
+      ...Object.keys(this._state.style ?? {}).map((target) => this.style.restore(target, styled)),
+      ...Object.keys(this._state.attributes ?? {}).map((target) => this.attributes.restore(target, attributed)),
     ];
   }
 
@@ -8416,8 +8419,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (roots.length === 0 || this.context?.system?.simulating) {
       return;
     }
+    const rebuilt = (el: Element) => roots.some((root) => this.isWithin(el, root));
     const replaced = (el: Element) => {
-      if (roots.some((root) => this.isWithin(el, root))) {
+      if (rebuilt(el)) {
         return true;
       }
       const slots = this._slots.get(el);
@@ -8440,7 +8444,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const root of roots) {
       void Promise.all(this.restorePicturesIn(root));
     }
-    this.streams.remounted(replaced);
+    void Promise.all(this.restoreProperties((el) => rebuilt(el) && !this.insideStream(el), rebuilt));
+    this.streams.remounted(replaced, rebuilt);
     this.streams.rewriteHeld(
       (el) => roots.some((root) => this.isWithin(el, root) || this.isWithin(root, el)) || replaced(el),
     );
@@ -11850,10 +11855,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
-      async restore(target: string) {
+      async restore(target: string, within?: (element: Element) => boolean) {
         const state = $._state.style?.[target];
         if (state) {
-          await this.applyChanges(target, state);
+          await this.applyChanges(target, state, false, within);
         }
       }
 
@@ -11861,9 +11866,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         target: string,
         style: Record<string, string | null> | null,
         waiting = false,
+        within?: (element: Element) => boolean,
       ) {
         for (const targetEl of $.findElements(target)) {
-          if (targetEl && (!waiting || $.streams.waits(targetEl))) {
+          if (targetEl && (!within || within(targetEl)) && (!waiting || $.streams.waits(targetEl))) {
             $.updateElementUncounted(targetEl, { style });
           }
         }
@@ -11916,19 +11922,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
-      async restore(target: string) {
+      async restore(target: string, within?: (element: Element) => boolean) {
         const state = $._state.attributes?.[target];
         if (state) {
-          await this.applyChanges(target, state);
+          await this.applyChanges(target, state, within);
         }
       }
 
       protected async applyChanges(
         target: string,
         attributes: Record<string, string | null> | null,
+        within?: (element: Element) => boolean,
       ) {
         for (const targetEl of $.findElements(target)) {
-          if (targetEl) {
+          if (targetEl && (!within || within(targetEl))) {
             $.updateElement(targetEl, { attributes });
           }
         }
@@ -12937,6 +12944,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         mount: MountedStream,
         view: StreamEntryView,
         index: number,
+        within?: (element: Element) => boolean,
       ): void {
         const stream = $._state.streams?.[mount.key];
         const id = stream?.entries[index]?.id;
@@ -12953,6 +12961,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             for (const el of root.isMatch(target)
               ? [root, ...$.searchForAll(root, target)]
               : $.searchForAll(root, target)) {
+              if (within && !within(el)) {
+                continue;
+              }
               $.updateElement(el, { style });
             }
           }
@@ -13309,7 +13320,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         });
       }
 
-      remounted(replaced: (el: Element) => boolean): void {
+      remounted(replaced: (el: Element) => boolean, rebuilt: (el: Element) => boolean): void {
         for (const mounts of this._mounted.values()) {
           for (const mount of mounts) {
             if (replaced(mount.element)) {
@@ -13324,6 +13335,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               if (!entry || (!shown && mount.rendered[index] !== this.signatureOf(stream, entry))) {
                 return;
               }
+              this.applyStyles(mount, view, index, rebuilt);
               const reveal = (!shown && this._reveals.get(this.revealKey(mount, index))) || {
                 complete: true,
               };
