@@ -49,7 +49,11 @@ import {
   type PlayCutsceneParams,
   PlayCutsceneMessage,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PlayCutsceneMessage";
-import { SetThemeMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SetThemeMessage";
+import {
+  SetThemeMessage,
+  type ScreenMatchMode,
+  type UIReferenceResolution,
+} from "../../../../spark-engine/src/game/modules/ui/classes/messages/SetThemeMessage";
 import {
   type ShowingParams,
   ShowingMessage,
@@ -716,10 +720,67 @@ function applyAttributes(
   deferred.forEach(([k, v]) => applyAttribute(element, k, v));
 }
 
+export interface UIScalingConfig {
+  scale_with_screen_size: boolean;
+  reference_resolution: UIReferenceResolution;
+  screen_match_mode: ScreenMatchMode;
+  match: number;
+}
+
+const DEFAULT_REFERENCE_RESOLUTION: UIReferenceResolution = { width: 1920, height: 1080 };
+
+export function computeUIScale(
+  viewportWidth: number,
+  viewportHeight: number,
+  config: Partial<UIScalingConfig>,
+): number {
+  if (config.scale_with_screen_size === false) {
+    return 1;
+  }
+  if (!(viewportWidth > 0) || !(viewportHeight > 0)) {
+    return 1;
+  }
+  const rawWidth = config.reference_resolution?.width;
+  const rawHeight = config.reference_resolution?.height;
+  const refWidth =
+    typeof rawWidth === "number" && Number.isFinite(rawWidth) && rawWidth > 0
+      ? rawWidth
+      : DEFAULT_REFERENCE_RESOLUTION.width;
+  const refHeight =
+    typeof rawHeight === "number" && Number.isFinite(rawHeight) && rawHeight > 0
+      ? rawHeight
+      : DEFAULT_REFERENCE_RESOLUTION.height;
+  const rx = viewportWidth / refWidth;
+  const ry = viewportHeight / refHeight;
+  const mode = config.screen_match_mode ?? "match";
+  if (mode === "expand") {
+    return Math.min(rx, ry);
+  }
+  if (mode === "shrink") {
+    return Math.max(rx, ry);
+  }
+  const rawMatch =
+    typeof config.match === "number" && Number.isFinite(config.match) ? config.match : 1;
+  const m = Math.min(1, Math.max(0, rawMatch));
+  if (m === 0) {
+    return rx;
+  }
+  if (m === 1) {
+    return ry;
+  }
+  return Math.pow(rx, 1 - m) * Math.pow(ry, m);
+}
+
 export default class UIManager extends Manager {
   protected _breakpoints: Record<string, number> = {};
 
   protected _theme: ThemeVariables = new Set();
+
+  protected _scaling?: UIScalingConfig;
+
+  protected _scaleObserver?: ResizeObserver;
+
+  protected _scaleHost?: HTMLElement;
 
   protected _hold = new AnimationHold();
 
@@ -1195,6 +1256,18 @@ export default class UIManager extends Manager {
   }
 
   override onDispose() {
+    this._scaleObserver?.disconnect();
+    this._scaleObserver = undefined;
+    this._scaleHost = undefined;
+    this._scaling = undefined;
+    const disposedOverlay = this.app.overlay as (HTMLElement & { __sdScaleOwner?: UIManager }) | undefined;
+    if (disposedOverlay?.__sdScaleOwner === this) {
+      disposedOverlay.style.width = "";
+      disposedOverlay.style.height = "";
+      disposedOverlay.style.transform = "";
+      disposedOverlay.style.transformOrigin = "";
+      delete disposedOverlay.__sdScaleOwner;
+    }
     this.unwatchStyleImages();
     this._motion = { before: new WeakSet() };
     const prepared = (this.app.overlay as OverlayWithBatch | undefined)?.__sdBatch;
@@ -2561,6 +2634,8 @@ export default class UIManager extends Manager {
               applyAttributes,
               updateStyle: (el, style) => this.updateStyle(el, style),
               markShowing: (root, params) => this.markShowing(root as OverlayWithShowing, params),
+              applyScale: (root, params) =>
+                this.applyScaleStyles(root, overlay.parentElement, this.scalingConfigOf(params)),
               writeContent: (el, content, breakpoints) => this.writeContent(el, content, breakpoints),
             }
           : {}),
@@ -3666,16 +3741,125 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected applyDocumentTheme(colorScheme: Parameters<ColorSchemeHost["configure"]>[0], rootTextSize: string | undefined) {
+  protected applyDocumentTheme(colorScheme: Parameters<ColorSchemeHost["configure"]>[0]) {
     const overlay = this.app.overlay;
     if (overlay) {
       ColorSchemeHost.for(overlay).configure(colorScheme);
     }
-    if (rootTextSize) {
-      const doc = overlay?.ownerDocument;
-      if (doc?.documentElement) {
-        doc.documentElement.style.fontSize = rootTextSize;
+  }
+
+  protected observeScaleHost() {
+    const host = this.app.overlay?.parentElement ?? undefined;
+    if (host === this._scaleHost) {
+      return;
+    }
+    this._scaleObserver?.disconnect();
+    this._scaleObserver = undefined;
+    this._scaleHost = host;
+    if (host && typeof ResizeObserver !== "undefined") {
+      this._scaleObserver = new ResizeObserver(() => {
+        this.applyUIScale();
+      });
+      this._scaleObserver.observe(host);
+    }
+  }
+
+  protected scalingConfigOf(params: {
+    scale_with_screen_size?: boolean;
+    reference_resolution?: UIReferenceResolution;
+    screen_match_mode?: ScreenMatchMode;
+    match?: number;
+  }): UIScalingConfig {
+    return {
+      scale_with_screen_size: params.scale_with_screen_size ?? true,
+      reference_resolution: params.reference_resolution ?? DEFAULT_REFERENCE_RESOLUTION,
+      screen_match_mode: params.screen_match_mode ?? "match",
+      match: params.match ?? 1,
+    };
+  }
+
+  protected resolveUIScale(
+    host: HTMLElement | null,
+    config: UIScalingConfig | undefined,
+  ): { width: number; height: number; scale: number; scaled: boolean } {
+    const width = host?.clientWidth ?? 0;
+    const height = host?.clientHeight ?? 0;
+    const scale = config ? computeUIScale(width, height, config) : 1;
+    const scaled =
+      width > 0 &&
+      height > 0 &&
+      scale > 0 &&
+      Number.isFinite(scale) &&
+      Math.abs(scale - 1) >= 1e-9;
+    return { width, height, scale, scaled };
+  }
+
+  protected applyResolvedScaleStyles(
+    target: HTMLElement,
+    resolved: { width: number; height: number; scale: number; scaled: boolean },
+  ): boolean {
+    if (resolved.scaled) {
+      const logicalWidth = `${resolved.width / resolved.scale}px`;
+      const logicalHeight = `${resolved.height / resolved.scale}px`;
+      const transform = `scale(${resolved.scale})`;
+      const origin = target.style.transformOrigin;
+      const originSet = origin === "0 0" || origin === "0px 0px";
+      const changed =
+        target.style.width !== logicalWidth ||
+        target.style.height !== logicalHeight ||
+        target.style.transform !== transform ||
+        !originSet;
+      if (changed) {
+        target.style.width = logicalWidth;
+        target.style.height = logicalHeight;
+        target.style.transform = transform;
+        target.style.transformOrigin = "0 0";
       }
+      return changed;
+    }
+    const changed =
+      target.style.width !== "" ||
+      target.style.height !== "" ||
+      target.style.transform !== "" ||
+      target.style.transformOrigin !== "";
+    if (changed) {
+      target.style.width = "";
+      target.style.height = "";
+      target.style.transform = "";
+      target.style.transformOrigin = "";
+    }
+    return changed;
+  }
+
+  protected applyScaleStyles(
+    target: HTMLElement,
+    host: HTMLElement | null,
+    config: UIScalingConfig | undefined,
+  ): boolean {
+    return this.applyResolvedScaleStyles(target, this.resolveUIScale(host, config));
+  }
+
+  protected applyUIScale() {
+    const overlay = this.app.overlay as (HTMLElement & { __sdScaleOwner?: UIManager }) | undefined;
+    if (!overlay) {
+      return;
+    }
+    const resolved = this.resolveUIScale(overlay.parentElement, this._scaling);
+    if (resolved.scaled) {
+      overlay.__sdScaleOwner = this;
+      if (this.applyResolvedScaleStyles(overlay, resolved)) {
+        this.morphs?.requestRelayout();
+      }
+      return;
+    }
+    if (overlay.__sdScaleOwner && overlay.__sdScaleOwner !== this) {
+      return;
+    }
+    if (overlay.__sdScaleOwner === this) {
+      delete overlay.__sdScaleOwner;
+    }
+    if (this.applyResolvedScaleStyles(overlay, resolved)) {
+      this.morphs?.requestRelayout();
     }
   }
 
@@ -4219,7 +4403,10 @@ export default class UIManager extends Manager {
       this._breakpoints = params.breakpoints;
       this._theme = new Set(params.variables);
       this._themeKey = getThemeKey(params.variables);
-      this.applyDocumentTheme(params.color_scheme ?? "system", params.root_text_size);
+      this._scaling = this.scalingConfigOf(params);
+      this.applyDocumentTheme(params.color_scheme ?? "system");
+      this.observeScaleHost();
+      this.applyUIScale();
       return SetThemeMessage.type.result("");
     }
     if (CreateElementMessage.type.isRequest(msg)) {

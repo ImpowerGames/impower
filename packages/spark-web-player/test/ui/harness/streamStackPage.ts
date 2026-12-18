@@ -1,5 +1,5 @@
 import { EventMessage } from "../../../../spark-engine/src/game/core/classes/messages/EventMessage";
-import { bootPlayer, flush } from "./playerBoot";
+import { bootPlayer, flush, uiScale } from "./playerBoot";
 
 interface Rect {
   top: number;
@@ -188,11 +188,12 @@ async function finish() {
 }
 
 function sample(): Sample {
+  const scale = uiScale();
   const stream = document.querySelector<HTMLElement>("#game-ui .stream");
   const box = stream?.getBoundingClientRect() ?? { top: 0, bottom: 0, height: 0 };
   return {
     shown: shown(),
-    stream: { top: box.top, bottom: box.bottom, height: box.height },
+    stream: { top: box.top / scale, bottom: box.bottom / scale, height: box.height / scale },
     marks: Object.fromEntries(
       ["draft", "spot"].map((name) => [
         name,
@@ -201,7 +202,15 @@ function sample(): Sample {
             return [];
           }
           const rect = el.getBoundingClientRect();
-          return [{ top: rect.top, bottom: rect.bottom, left: rect.left, width: rect.width, height: rect.height }];
+          return [
+            {
+              top: rect.top / scale,
+              bottom: rect.bottom / scale,
+              left: rect.left / scale,
+              width: rect.width / scale,
+              height: rect.height / scale,
+            },
+          ];
         }),
       ]),
     ),
@@ -210,13 +219,13 @@ function sample(): Sample {
       const style = getComputedStyle(entry);
       return {
         text: textOf(entry),
-        left: rect.left,
-        width: rect.width,
+        left: rect.left / scale,
+        width: rect.width / scale,
         classes: [...entry.classList],
         inner: [...entry.querySelectorAll("*")].flatMap((el) => [...el.classList]),
-        top: rect.top,
-        bottom: rect.bottom,
-        height: rect.height,
+        top: rect.top / scale,
+        bottom: rect.bottom / scale,
+        height: rect.height / scale,
         visibility: style.visibility,
         opacity: Number(style.opacity),
         translate: style.translate,
@@ -340,7 +349,12 @@ function hiddenMove(markup: string) {
     animation.currentTime = 0;
   }
   ui._layoutMotion.update();
-  const result = { measured: Boolean(boxes?.has(card)), animations: animations.length, left: card.getBoundingClientRect().left - holder.getBoundingClientRect().left };
+  const scale = uiScale();
+  const result = {
+    measured: Boolean(boxes?.has(card)),
+    animations: animations.length,
+    left: (card.getBoundingClientRect().left - holder.getBoundingClientRect().left) / scale,
+  };
   for (const animation of animations) {
     animation.finish();
   }
@@ -363,6 +377,7 @@ interface ScrollSample {
 }
 
 function scrolled(): ScrollSample {
+  const scale = uiScale();
   const el = scrollerOf();
   const box = el.getBoundingClientRect();
   return {
@@ -375,8 +390,8 @@ function scrolled(): ScrollSample {
       const rect = entry.getBoundingClientRect();
       return {
         text: textOf(entry),
-        top: rect.top - box.top,
-        bottom: rect.bottom - box.top,
+        top: (rect.top - box.top) / scale,
+        bottom: (rect.bottom - box.top) / scale,
         visibility: getComputedStyle(entry).visibility,
         reserved: entry.hasAttribute("data-stream-reserved"),
       };
@@ -404,24 +419,26 @@ async function read(top: number) {
 }
 
 function streamEntry(index: number, text: string) {
+  const scale = uiScale();
   const el = scrollerOf();
   const stream = document.querySelectorAll<HTMLElement>("#game-ui .stream")[index]!;
   const entry = Array.from(stream.children).find((child) => textOf(child) === text);
   return {
     scrollTop: el.scrollTop,
-    top: entry ? entry.getBoundingClientRect().top - el.getBoundingClientRect().top : null,
+    top: entry ? (entry.getBoundingClientRect().top - el.getBoundingClientRect().top) / scale : null,
     visibility: entry ? getComputedStyle(entry).visibility : null,
     reserved: stream.querySelectorAll(":scope > [data-stream-reserved]").length,
   };
 }
 
 function box(selector: string) {
+  const scale = uiScale();
   const el = scrollerOf();
   const target = document.querySelector<HTMLElement>(`#game-ui ${selector}`);
   return {
     scrollTop: el.scrollTop,
     atEnd: el.scrollHeight - el.scrollTop - el.clientHeight <= 1,
-    top: target ? target.getBoundingClientRect().top - el.getBoundingClientRect().top : null,
+    top: target ? (target.getBoundingClientRect().top - el.getBoundingClientRect().top) / scale : null,
   };
 }
 
@@ -483,7 +500,8 @@ const documentReleases = () => [...releaseListeners.values()].reduce((count, set
 function pressScrollbar() {
   const el = scrollerOf();
   const rect = el.getBoundingClientRect();
-  const clientX = rect.left + el.clientLeft + el.clientWidth + 1;
+  const scaleX = el.offsetWidth > 0 ? rect.width / el.offsetWidth : 1;
+  const clientX = rect.left + (el.clientLeft + el.clientWidth + 1) * scaleX;
   el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX, clientY: rect.top + 10 }));
   return documentReleases();
 }

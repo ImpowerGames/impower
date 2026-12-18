@@ -504,11 +504,11 @@ define game {
     shows(
       `define config {
   probe = 7
-  ui = { root_text_size = "112.5%" }
+  ui = { screen_match_mode = "expand" }
 }
 `,
-      "{config.ui.root_text_size} {config.ui.layouts_element_name} {config.ui.probe}",
-      "112.5% layouts 7",
+      "{config.ui.screen_match_mode} {config.ui.layouts_element_name} {config.ui.probe}",
+      "expand layouts 7",
     );
   });
 
@@ -526,11 +526,11 @@ define game {
   test("a mixed table restating a member keeps the member", () => {
     shows(
       `define config {
-  ui = { [1] = 99, root_text_size = "112.5%" }
+  ui = { [1] = 99, screen_match_mode = "expand" }
 }
 `,
-      "{config.ui.root_text_size} {config.ui.layouts_element_name}",
-      "112.5% layouts",
+      "{config.ui.screen_match_mode} {config.ui.layouts_element_name}",
+      "expand layouts",
     );
   });
 

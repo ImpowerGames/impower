@@ -6,7 +6,7 @@ import { CreateElementMessage, type CreateElementParams } from "../../../../spar
 import { DestroyElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/DestroyElementMessage";
 import { MoveElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MoveElementMessage";
 import { ObserveElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/ObserveElementMessage";
-import { SetThemeMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SetThemeMessage";
+import { SetThemeMessage, type SetThemeParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SetThemeMessage";
 import { ShowingMessage, type ShowingParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/ShowingMessage";
 import { SweepReconcileMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SweepReconcileMessage";
 import { UpdateElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
@@ -31,6 +31,7 @@ export interface BatchPageHost {
   applyAttributes?: (el: Element, attributes: Record<string, string | null>) => void;
   updateStyle?: (el: HTMLElement, style: Record<string, unknown> | null | undefined) => void;
   markShowing?: (overlay: HTMLElement, params: ShowingParams) => void;
+  applyScale?: (root: HTMLElement, params: SetThemeParams) => void;
   writeContent?: (el: HTMLElement, content: NonNullable<CreateElementParams["content"]>, breakpoints: Record<string, number>) => void;
 }
 
@@ -257,8 +258,11 @@ export class BatchPage {
     }
     if (SetThemeMessage.type.isRequest(msg)) {
       copy.themeKey = this.host.themeKeyOf(msg.params.variables);
-      if (this.styled && (msg.params.color_scheme === "light" || msg.params.color_scheme === "dark")) {
-        copy.root.setAttribute(COLOR_SCHEME_ATTRIBUTE, msg.params.color_scheme);
+      if (this.styled) {
+        if (msg.params.color_scheme === "light" || msg.params.color_scheme === "dark") {
+          copy.root.setAttribute(COLOR_SCHEME_ATTRIBUTE, msg.params.color_scheme);
+        }
+        this.host.applyScale?.(copy.root, msg.params);
       }
       return;
     }

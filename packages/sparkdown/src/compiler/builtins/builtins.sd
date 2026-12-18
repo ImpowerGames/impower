@@ -31,8 +31,11 @@ define config.ui {
   styles_element_name = "styles"
   layouts_element_name = "layouts"
   layouts_initial = { "textbox" }
-  breakpoints = { xs = 400, sm = 640, md = 768, lg = 1024, xl = 1280 }
-  root_text_size = ""
+  breakpoints = { xs = 600, sm = 960, md = 1152, lg = 1536, xl = 1920 }
+  scale_with_screen_size = true
+  reference_resolution = { width = 1920, height = 1080 }
+  screen_match_mode = "match"
+  match = 1
   color_scheme = "system"
   ending_transition = "fade"
 }
@@ -1187,7 +1190,7 @@ define style {
 
 define style.main {
   text_font = "system-ui, -apple-system, \"Segoe UI\", Roboto, Oxygen, Ubuntu, Cantarell, Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\""
-  text_size = "1rem"
+  text_size = "24px"
   text_leading = 1.5
   text_weight = 400
   text_color = "slate80"
@@ -1195,6 +1198,7 @@ define style.main {
 
 define style.layouts {
   isolation = "isolate"
+  text_size = "24px"
   (& >> :where(#data_ui_handler)) {
     (&:where(:not(#data_widget_control))) {
       pointer_events = "auto"
@@ -1212,12 +1216,12 @@ define style.layouts {
       z_index = 99
       bottom = "100%"
       left = "50%"
-      transform = "translate(-50%, -0.25rem)"
-      padding = "0.25rem 0.5rem"
-      corner = "0.25rem"
+      transform = "translate(-50%, -6px)"
+      padding = "6px 12px"
+      corner = "6px"
       background_color = "slate95"
       text_color = "black"
-      text_size = "0.875rem"
+      text_size = "21px"
       text_weight = 400
       text_style = "normal"
       text_decoration = "none"
@@ -1236,13 +1240,13 @@ define style.layouts {
       padding = 0
       corner = 0
       background_color = "transparent"
-      border_top_width = "0.3rem"
+      border_top_width = "7.2px"
       border_top_style = "solid"
       border_top_color = "slate95"
-      border_right_width = "0.3rem"
+      border_right_width = "7.2px"
       border_right_style = "solid"
       border_right_color = "transparent"
-      border_left_width = "0.3rem"
+      border_left_width = "7.2px"
       border_left_style = "solid"
       border_left_color = "transparent"
       opacity = 0
@@ -1475,15 +1479,15 @@ define style.loadingcontent {
   display = "flex"
   flex_direction = "column"
   align_items = "center"
-  gap = "1rem"
-  width = "min(60%, 320px)"
+  gap = "24px"
+  width = "min(60%, 480px)"
   color = "white"
 }
 
 define style.loadingbar {
   position = "relative"
   width = "100%"
-  height = "4px"
+  height = "6px"
   overflow = "hidden"
   background_color = "rgb(255 255 255 / 20%)"
 }
@@ -1609,10 +1613,10 @@ define style.choices {
   align_items = "center"
   justify_content = "center"
   width = "100%"
-  gap = "8px"
-  margin_bottom = "100px"
+  gap = "12px"
+  margin_bottom = "150px"
   (@screen_size(sm)) {
-    margin_bottom = "120px"
+    margin_bottom = "180px"
   }
 }
 
@@ -1621,12 +1625,12 @@ define style.choice {
     display = "flex"
     flex_direction = "row"
     width = "90%"
-    max_width = "800px"
+    max_width = "1200px"
     background_color = "rgb(0 0 0 / 65%)"
     color = "white"
-    padding = "8px"
-    border_radius = "8px"
-    border = "1px solid"
+    padding = "12px"
+    border_radius = "12px"
+    border = "1.5px solid"
     text_align = "center"
     align_items = "center"
     justify_content = "center"
@@ -1636,8 +1640,8 @@ define style.choice {
       transition = "all 0.15s linear"
     }
     (&:where(#data_focused)) {
-      outline = "2px solid"
-      outline_offset = "2px"
+      outline = "3px solid"
+      outline_offset = "3px"
     }
   }
 }
@@ -1650,13 +1654,13 @@ define style.button {
   child_justify = "center"
   text_align = "center"
   text_leading = 1.5
-  padding = "0.75rem 1rem"
+  padding = "18px 24px"
   (@type_submit, @type_reset, @type_button) {
     margin_top = 0
-    margin_bottom = "1rem"
+    margin_bottom = "24px"
   }
-  corner = "0.25rem"
-  border_width = "0.0625rem"
+  corner = "6px"
+  border_width = "1.5px"
   border_style = "solid"
   border_color = "sky40"
   background_color = "sky40"
@@ -1672,7 +1676,7 @@ define style.button {
     background_color = "slate50"
     border_color = "slate50"
     (@focused) {
-      shadow = "0 0 0 0.125rem rgb(148 163 184 / 25%)"
+      shadow = "0 0 0 3px rgb(148 163 184 / 25%)"
     }
     (@hovered, @pressed, @focused) {
       background_color = "slate60"
@@ -1683,7 +1687,7 @@ define style.button {
     background_color = "slate95"
     border_color = "slate95"
     (@focused) {
-      shadow = "0 0 0 0.125rem rgb(226 232 240 / 25%)"
+      shadow = "0 0 0 3px rgb(226 232 240 / 25%)"
     }
     text_color = "black"
     (@hovered, @pressed, @focused) {
@@ -1718,7 +1722,7 @@ define style.button {
     }
   }
   (@focused) {
-    shadow = "0 0 0 0.125rem rgb(14 165 233 / 37.5%)"
+    shadow = "0 0 0 3px rgb(14 165 233 / 37.5%)"
   }
   (@disabled) {
     opacity = 0.5
@@ -1728,7 +1732,7 @@ define style.button {
   (@busy) {
     (@before) {
       spinner_color = "white"
-      margin_right = "0.5rem"
+      margin_right = "12px"
     }
   }
 }
@@ -1737,20 +1741,20 @@ define style.checkbox {
   pointer_events = "auto"
   (&:where(label)) {
     text_weight = 400
-    margin_bottom = "0.375rem"
+    margin_bottom = "9px"
     display = "flex"
     flex_direction = "row"
     align_items = "center"
     align_self = "flex-start"
-    gap = "0.5rem"
+    gap = "12px"
     cursor = "pointer"
   }
   (&:where(:not(label)), > :where(.control)) {
     appearance = "none"
-    width = "1.25rem"
-    height = "1.25rem"
-    corner = "0.25rem"
-    border_width = "0.125rem"
+    width = "30px"
+    height = "30px"
+    corner = "6px"
+    border_width = "3px"
     border_style = "solid"
     border_color = "slate40"
     background_color = "slate30"
@@ -1761,12 +1765,12 @@ define style.checkbox {
       border_color = "sky40"
       background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E\")"
       background_position = "center"
-      background_size = "0.75rem auto"
+      background_size = "18px auto"
       background_repeat = "no-repeat"
     }
     (@focused) {
       border_color = "sky40"
-      shadow = "0 0 0 0.125rem rgb(14 165 233 / 37.5%)"
+      shadow = "0 0 0 3px rgb(14 165 233 / 37.5%)"
     }
     (@disabled) {
       opacity = 0.5
@@ -1780,10 +1784,10 @@ define style.input {
   pointer_events = "auto"
   (&:where(label)) {
     text_weight = 400
-    margin_bottom = "0.375rem"
+    margin_bottom = "9px"
     width = "100%"
     (> control) {
-      margin_top = "0.25rem"
+      margin_top = "6px"
     }
   }
   (&:where(:not(label)), > :where(.control)) {
@@ -1791,25 +1795,25 @@ define style.input {
     text_leading = 1.5
     width = "100%"
     (+ small) {
-      margin_top = "0.25rem"
-      margin_bottom = "1rem"
+      margin_top = "6px"
+      margin_bottom = "24px"
     }
-    height = "3.125rem"
+    height = "75px"
     (@type_color) {
       (@swatch_wrapper) {
         padding = 0
       }
       (@swatch) {
         border_width = 0
-        corner = "0.125rem"
+        corner = "3px"
       }
     }
     (@type_date) {
       background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E\")"
-      background_position = "right 0.75rem center"
-      background_size = "1rem auto"
+      background_position = "right 18px center"
+      background_size = "24px auto"
       background_repeat = "no-repeat"
-      padding_right = "1.75rem"
+      padding_right = "42px"
       (@picker) {
         opacity = 0
         cursor = "pointer"
@@ -1817,18 +1821,18 @@ define style.input {
     }
     (@type_time) {
       background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpolyline points='12 6 12 12 16 14'/%3E%3C/svg%3E\")"
-      background_position = "right 0.75rem center"
-      background_size = "1rem auto"
+      background_position = "right 18px center"
+      background_size = "24px auto"
       background_repeat = "no-repeat"
-      padding_right = "1.75rem"
+      padding_right = "42px"
       (@picker) {
         opacity = 0
         cursor = "pointer"
       }
     }
-    padding = "0.75rem 1rem"
-    corner = "0.25rem"
-    border_width = "0.0625rem"
+    padding = "18px 24px"
+    corner = "6px"
+    border_width = "1.5px"
     border_style = "solid"
     border_color = "slate40"
     background_color = "slate30"
@@ -1840,7 +1844,7 @@ define style.input {
     }
     (@focused) {
       border_color = "sky40"
-      shadow = "0 0 0 0.0625rem var(__theme_color_sky40)"
+      shadow = "0 0 0 1.5px var(__theme_color_sky40)"
     }
     (@disabled) {
       opacity = 0.5
@@ -1858,33 +1862,33 @@ define style.radio {
   pointer_events = "auto"
   (&:where(label)) {
     text_weight = 400
-    margin_bottom = "0.375rem"
+    margin_bottom = "9px"
     display = "flex"
     flex_direction = "row"
     align_items = "center"
     align_self = "flex-start"
-    gap = "0.5rem"
+    gap = "12px"
     cursor = "pointer"
   }
   (&:where(:not(label)), > :where(.control)) {
     appearance = "none"
-    width = "1.25rem"
-    height = "1.25rem"
+    width = "30px"
+    height = "30px"
     corner = "50%"
-    border_width = "0.125rem"
+    border_width = "3px"
     border_style = "solid"
     border_color = "slate40"
     background_color = "slate30"
     cursor = "pointer"
     transition = "all 0.2s ease-in-out"
     (@checked) {
-      border_width = "0.35rem"
+      border_width = "8.4px"
       border_color = "sky40"
       background_color = "white"
     }
     (@focused) {
       border_color = "sky40"
-      shadow = "0 0 0 0.125rem rgb(14 165 233 / 37.5%)"
+      shadow = "0 0 0 3px rgb(14 165 233 / 37.5%)"
     }
     (@disabled) {
       opacity = 0.5
@@ -1898,21 +1902,21 @@ define style.switch {
   pointer_events = "auto"
   (&:where(label)) {
     text_weight = 400
-    margin_bottom = "0.375rem"
+    margin_bottom = "9px"
     display = "flex"
     flex_direction = "row"
     align_items = "center"
     align_self = "flex-start"
-    gap = "0.5rem"
+    gap = "12px"
     cursor = "pointer"
   }
   (&:where(:not(label)), > :where(.control)) {
     appearance = "none"
-    width = "2.25rem"
-    height = "1.25rem"
-    corner = "1.25rem"
+    width = "54px"
+    height = "30px"
+    corner = "30px"
     background_color = "slate45"
-    border_width = "0.1875rem"
+    border_width = "4.5px"
     border_style = "solid"
     border_color = "slate45"
     cursor = "pointer"
@@ -1923,8 +1927,8 @@ define style.switch {
       position = "absolute"
       top = 0
       left = 0
-      width = "0.875rem"
-      height = "0.875rem"
+      width = "21px"
+      height = "21px"
       corner = "50%"
       background_color = "white"
       transition = "transform 0.1s ease-in-out"
@@ -1933,11 +1937,11 @@ define style.switch {
       background_color = "sky40"
       border_color = "sky40"
       (@before) {
-        transform = "translateX(1rem)"
+        transform = "translateX(24px)"
       }
     }
     (@focused) {
-      shadow = "0 0 0 0.125rem rgb(14 165 233 / 37.5%)"
+      shadow = "0 0 0 3px rgb(14 165 233 / 37.5%)"
     }
     (@disabled) {
       opacity = 0.5
@@ -1950,13 +1954,13 @@ define style.switch {
 define style.textarea {
   width = "100%"
   pointer_events = "auto"
-  padding = "0.75rem 1rem"
+  padding = "18px 24px"
   (+ small) {
-    margin_top = "0.25rem"
-    margin_bottom = "1rem"
+    margin_top = "6px"
+    margin_bottom = "24px"
   }
-  corner = "0.25rem"
-  border_width = "0.0625rem"
+  corner = "6px"
+  border_width = "1.5px"
   border_style = "solid"
   border_color = "slate40"
   background_color = "slate30"
@@ -1968,7 +1972,7 @@ define style.textarea {
   }
   (@focused) {
     border_color = "sky40"
-    shadow = "0 0 0 0.0625rem var(__theme_color_sky40)"
+    shadow = "0 0 0 1.5px var(__theme_color_sky40)"
   }
   (@disabled) {
     opacity = 0.5
@@ -1985,38 +1989,38 @@ define style.slider {
   pointer_events = "auto"
   (&:where(label)) {
     text_weight = 400
-    margin_bottom = "0.375rem"
+    margin_bottom = "9px"
     width = "100%"
     (> control) {
-      margin_top = "0.25rem"
+      margin_top = "6px"
     }
   }
   (&:where(:not(label)), > :where(.control)) {
     width = "100%"
-    height = "1.25rem"
-    corner = "0.25rem"
+    height = "30px"
+    corner = "6px"
     background_color = "transparent"
     cursor = "pointer"
     appearance = "none"
     (@track) {
       width = "100%"
-      height = "0.375rem"
-      corner = "0.25rem"
+      height = "9px"
+      corner = "6px"
       background_color = "slate30"
       transition = "background-color 0.2s ease-in-out"
       background_image = "linear-gradient(to right, var(__theme_color_sky40) var(--_fill-percentage, 0%), transparent var(--_fill-percentage, 0%))"
     }
     (@thumb) {
       appearance = "none"
-      width = "1.25rem"
-      height = "1.25rem"
+      width = "30px"
+      height = "30px"
       corner = "50%"
       background_color = "slate50"
-      border_width = "2px"
+      border_width = "3px"
       border_style = "solid"
       border_color = "slate20"
       cursor = "pointer"
-      margin_top = "-0.4375rem"
+      margin_top = "-10.5px"
       transition = "background-color 0.2s ease-in-out, transform 0.2s ease-in-out"
     }
     (@pressed, @focused) {
@@ -2042,7 +2046,7 @@ define style.slider {
 
 define style.link {
   text_decoration_color = "color-mix(in srgb, currentColor 50%, transparent)"
-  text_underline_offset = "0.125rem"
+  text_underline_offset = "3px"
   pointer_events = "auto"
   align_self = "start"
   display = "inline-block"
@@ -2076,21 +2080,21 @@ define style.dropdown {
   appearance = "none"
   color_scheme = "dark"
   text_leading = 1.5
-  padding = "0.75rem 1rem"
-  padding_right = "2.5rem"
+  padding = "18px 24px"
+  padding_right = "60px"
   (+ small) {
-    margin_top = "0.25rem"
-    margin_bottom = "1rem"
+    margin_top = "6px"
+    margin_bottom = "24px"
   }
-  corner = "0.25rem"
-  border_width = "0.0625rem"
+  corner = "6px"
+  border_width = "1.5px"
   border_style = "solid"
   border_color = "slate40"
   background_color = "slate30"
   text_color = "slate90"
   background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")"
-  background_position = "center right 0.75rem"
-  background_size = "1rem auto"
+  background_position = "center right 18px"
+  background_size = "24px auto"
   background_repeat = "no-repeat"
   cursor = "default"
   transition = "all 0.2s ease-in-out"
@@ -2099,7 +2103,7 @@ define style.dropdown {
   }
   (@focused) {
     border_color = "sky40"
-    shadow = "0 0 0 0.0625rem var(__theme_color_sky40)"
+    shadow = "0 0 0 1.5px var(__theme_color_sky40)"
   }
   (@disabled) {
     opacity = 0.5
@@ -2118,7 +2122,7 @@ define style.option {
 }
 
 define style.h1 {
-  text_size = "2rem"
+  text_size = "48px"
   text_weight = 700
   text_leading = 1.125
   text_color = "slate95"
@@ -2126,11 +2130,11 @@ define style.h1 {
   (@first) {
     margin_top = 0
   }
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
 define style.h2 {
-  text_size = "1.75rem"
+  text_size = "42px"
   text_weight = 700
   text_leading = 1.15
   text_color = "slate90"
@@ -2138,22 +2142,22 @@ define style.h2 {
   (@first) {
     margin_top = 0
   }
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
 define style.h3 {
-  text_size = "1.5rem"
+  text_size = "36px"
   text_weight = 700
   text_leading = 1.175
   margin_top = "1.5em"
   (@first) {
     margin_top = 0
   }
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
 define style.h4 {
-  text_size = "1.25rem"
+  text_size = "30px"
   text_weight = 700
   text_leading = 1.2
   margin_top = "1.5em"
@@ -2161,11 +2165,11 @@ define style.h4 {
     margin_top = 0
   }
   text_color = "slate75"
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
 define style.h5 {
-  text_size = "1.125rem"
+  text_size = "27px"
   text_weight = 700
   text_leading = 1.225
   text_color = "slate70"
@@ -2173,11 +2177,11 @@ define style.h5 {
   (@first) {
     margin_top = 0
   }
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
 define style.h6 {
-  text_size = "1rem"
+  text_size = "24px"
   text_weight = 700
   text_leading = 1.25
   text_color = "slate65"
@@ -2185,7 +2189,7 @@ define style.h6 {
   (@first) {
     margin_top = 0
   }
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
 define style.muted {
@@ -2229,7 +2233,7 @@ define style.alert {
 
 define style.paragraph {
   display = "block"
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
 define style.small {
@@ -2238,9 +2242,9 @@ define style.small {
 
 define style.container {
   width = "100%"
-  width_max = "700px"
+  width_max = "1050px"
   margin = "0 auto"
-  padding = "1rem 0"
+  padding = "24px 0"
 }
 
 define style.prose {
@@ -2276,11 +2280,11 @@ define style.strikethrough {
 
 define style.code {
   font_family = "ui-monospace, SFMono-Regular, \"SF Mono\", Menlo, monospace"
-  text_size = "0.875rem"
+  text_size = "21px"
   background_color = "slate30"
   text_color = "slate80"
-  corner = "0.25rem"
-  padding = "0.125rem 0.375rem"
+  corner = "6px"
+  padding = "3px 9px"
 }
 
 define style.kbd {
@@ -2288,12 +2292,12 @@ define style.kbd {
   justify_self = "start"
   align_self = "start"
   font_family = "ui-monospace, SFMono-Regular, \"SF Mono\", Menlo, monospace"
-  text_size = "0.875rem"
+  text_size = "21px"
   text_weight = 700
   background_color = "slate80"
   text_color = "slate20"
-  corner = "0.25rem"
-  padding = "0.375rem"
+  corner = "6px"
+  padding = "9px"
   text_leading = "normal"
 }
 
@@ -2303,7 +2307,7 @@ define style.highlight {
   align_self = "start"
   background_color = "sky20"
   text_color = "white"
-  padding = "0.125rem 0.25rem"
+  padding = "3px 6px"
   text_leading = "normal"
 }
 
@@ -2320,7 +2324,7 @@ define style.abbreviation {
   display = "inline-block"
   justify_self = "start"
   align_self = "start"
-  border_bottom_width = "0.0625rem"
+  border_bottom_width = "1.5px"
   border_bottom_style = "dotted"
   cursor = "help"
   text_leading = "normal"
@@ -2330,25 +2334,25 @@ define style.divider {
   display = "block"
   width = "100%"
   height = 0
-  margin = "1rem 0"
+  margin = "24px 0"
   border_width = 0
-  border_top_width = "0.0625rem"
+  border_top_width = "1.5px"
   border_top_style = "solid"
   border_top_color = "slate40"
 }
 
 define style.citation {
-  margin_top = "0.5rem"
+  margin_top = "12px"
   text_style = "italic"
   text_color = "slate60"
 }
 
 define style.quote {
   display = "block"
-  margin_top = "1rem"
-  margin_bottom = "1rem"
-  padding = "1rem"
-  border_left_width = "0.25rem"
+  margin_top = "24px"
+  margin_bottom = "24px"
+  padding = "24px"
+  border_left_width = "6px"
   border_left_style = "solid"
   border_left_color = "slate30"
   (> :last-child) {
@@ -2360,24 +2364,24 @@ define style.list {
   display = "block"
   list_style = "none"
   padding_left = 0
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
 define style.bulleted {
   list_style_type = "disc"
-  padding_left = "40px"
+  padding_left = "60px"
 }
 
 define style.orderedlist {
   display = "block"
   list_style = "decimal"
-  padding_left = "40px"
-  margin_bottom = "1rem"
+  padding_left = "60px"
+  margin_bottom = "24px"
 }
 
 define style.item {
   display = "list-item"
-  margin_bottom = "0.25rem"
+  margin_bottom = "6px"
   (@last) {
     margin_bottom = 0
   }
@@ -2387,11 +2391,11 @@ define style.tablehead {
   display = "table-header-group"
   (>> head) {
     text_weight = 600
-    border_bottom_width = "0.1875rem"
+    border_bottom_width = "4.5px"
   }
   (>> cell) {
     text_weight = 600
-    border_bottom_width = "0.1875rem"
+    border_bottom_width = "4.5px"
   }
 }
 
@@ -2412,22 +2416,22 @@ define style.table {
   width = "100%"
   border_collapse = "collapse"
   text_align = "left"
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
 define style.head {
   display = "table-cell"
   text_weight = 400
-  padding = "0.5rem 1rem"
-  border_bottom_width = "0.0625rem"
+  padding = "12px 24px"
+  border_bottom_width = "1.5px"
   border_bottom_style = "solid"
   border_bottom_color = "slate30"
 }
 
 define style.cell {
   display = "table-cell"
-  padding = "0.5rem 1rem"
-  border_bottom_width = "0.0625rem"
+  padding = "12px 24px"
+  border_bottom_width = "1.5px"
   border_bottom_style = "solid"
   border_bottom_color = "slate30"
 }
@@ -2453,7 +2457,7 @@ define style.picture {
 }
 
 define style.caption {
-  padding = "0.5rem 0"
+  padding = "12px 0"
   text_color = "slate60"
   width = "100%"
   display = "block"
@@ -2472,21 +2476,21 @@ define style.foldoutlabel {
   (@after) {
     content = ""
     display = "block"
-    width = "1rem"
-    height = "1rem"
+    width = "24px"
+    height = "24px"
     float = "right"
-    margin_left = "0.5rem"
+    margin_left = "12px"
     background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")"
     background_position = "right center"
-    background_size = "1rem auto"
+    background_size = "24px auto"
     background_repeat = "no-repeat"
     transform = "rotate(-90deg)"
     transition = "transform 0.2s ease-in-out"
   }
   (&.secondary) {
-    padding = "0.75rem 1rem"
-    corner = "0.25rem"
-    border_width = "0.0625rem"
+    padding = "18px 24px"
+    corner = "6px"
+    border_width = "1.5px"
     border_style = "solid"
     background_color = "slate50"
     border_color = "slate50"
@@ -2494,7 +2498,7 @@ define style.foldoutlabel {
     text_weight = 400
     transition = "all 0.2s ease-in-out"
     (@after) {
-      margin_left = "0.5rem"
+      margin_left = "12px"
       transform = "rotate(0)"
       background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")"
     }
@@ -2509,7 +2513,7 @@ define style.foldout {
   (&@opened) {
     (> foldoutlabel) {
       text_color = "slate60"
-      margin_bottom = "1rem"
+      margin_bottom = "24px"
       (@after) {
         transform = "rotate(0)"
       }
@@ -2530,10 +2534,10 @@ define style.menu {
     z_index = 10
     child_layout = "column"
     min_width = "100%"
-    shadow = "0 0.5rem 1rem rgb(0 0 0 / 30%)"
-    padding = "0.25rem"
-    corner = "0.25rem"
-    border_width = "0.0625rem"
+    shadow = "0 12px 24px rgb(0 0 0 / 30%)"
+    padding = "6px"
+    corner = "6px"
+    border_width = "1.5px"
     border_style = "solid"
     border_color = "slate40"
     background_color = "slate30"
@@ -2556,9 +2560,9 @@ define style.menu {
     child_layout = "row"
     child_align = "center"
     text_leading = 1.5
-    padding = "0.375rem 0.5rem"
-    corner = "0.25rem"
-    border_width = "0.0625rem"
+    padding = "9px 12px"
+    corner = "6px"
+    border_width = "1.5px"
     border_style = "solid"
     background_color = "slate50"
     border_color = "slate50"
@@ -2566,7 +2570,7 @@ define style.menu {
     text_weight = 400
     transition = "all 0.2s ease-in-out"
     (@after) {
-      margin_left = "0.25rem"
+      margin_left = "6px"
       transform = "rotate(0)"
       background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")"
     }
@@ -2583,7 +2587,7 @@ define style.menu {
     display = "block"
     flex = "1 1 auto"
     align_self = "stretch"
-    padding = "0.375rem 1rem"
+    padding = "9px 24px"
     margin = 0
     corner = 0
     text_color = "slate80"
@@ -2597,12 +2601,12 @@ define style.menu {
 
 define style.search {
   (&:where(:not(label)), > :where(.control)) {
-    corner = "5rem"
+    corner = "120px"
     background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E\")"
     background_repeat = "no-repeat"
-    background_position = "left 1.125rem center"
-    background_size = "1rem auto"
-    padding_left = "2.75rem"
+    background_position = "left 27px center"
+    background_size = "24px auto"
+    padding_left = "66px"
   }
 }
 
@@ -2612,20 +2616,20 @@ define style.fileinput {
     border_style = "none"
     border_width = 0
     corner = 0
-    padding = "0.375rem 0 0.375rem 0.125rem"
+    padding = "9px 0 9px 3px"
     text_color = "slate60"
     (@file_button) {
       text_leading = 1.5
       background_color = "slate50"
-      border_width = "0.0625rem"
+      border_width = "1.5px"
       border_style = "solid"
       border_color = "slate50"
-      corner = "0.25rem"
-      padding = "0.375rem 1rem"
-      margin_right = "0.5rem"
+      corner = "6px"
+      padding = "9px 24px"
+      margin_right = "12px"
       margin_left = 0
       text_color = "white"
-      text_size = "1rem"
+      text_size = "24px"
       text_weight = 400
       cursor = "pointer"
       transition = "background-color 0.2s ease-in-out, border-color 0.2s ease-in-out"
@@ -2650,39 +2654,39 @@ define style.overflowauto {
 
 define style.article {
   display = "block"
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
   background_color = "slate30"
   text_color = "slate80"
-  corner = "0.25rem"
-  padding = "1rem"
+  corner = "6px"
+  padding = "24px"
   (> :last-child) {
     margin_bottom = 0
   }
   (> header) {
-    margin = "-1rem -1rem 0"
-    padding = "0.66rem 1rem"
+    margin = "-24px -24px 0"
+    padding = "15.84px 24px"
     background_color = "rgb(255 255 255 / 1.5%)"
-    border_bottom_width = "0.0625rem"
+    border_bottom_width = "1.5px"
     border_bottom_style = "solid"
     border_bottom_color = "slate30"
-    corner_top_left = "0.25rem"
-    corner_top_right = "0.25rem"
+    corner_top_left = "6px"
+    corner_top_right = "6px"
   }
   (> footer) {
-    margin = "0 -1rem -1rem"
-    padding = "0.66rem 1rem"
+    margin = "0 -24px -24px"
+    padding = "15.84px 24px"
     background_color = "rgb(255 255 255 / 1.5%)"
-    border_top_width = "0.0625rem"
+    border_top_width = "1.5px"
     border_top_style = "solid"
     border_top_color = "slate30"
-    corner_bottom_left = "0.25rem"
-    corner_bottom_right = "0.25rem"
+    corner_bottom_left = "6px"
+    corner_bottom_right = "6px"
   }
   (@busy) {
     display = "flex"
     child_align = "center"
     child_justify = "center"
-    min_height = "3.5rem"
+    min_height = "84px"
   }
 }
 
@@ -2696,7 +2700,7 @@ define style.footer {
 
 define style.section {
   display = "block"
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
 define style.form {
@@ -2711,13 +2715,13 @@ define style.fieldset {
   border_width = 0
   padding = 0
   margin = 0
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
 define style.legend {
   text_weight = 600
   padding = 0
-  margin_bottom = "0.5rem"
+  margin_bottom = "12px"
 }
 
 
@@ -2728,7 +2732,7 @@ define style.modal {
   z = 999
   child_align = "center"
   child_justify = "center"
-  padding = "1rem"
+  padding = "24px"
   border_width = 0
   width = "100%"
   height = "100%"
@@ -2736,14 +2740,14 @@ define style.modal {
   height_max = "100%"
   margin = 0
   background_color = "rgb(8 9 10 / 75%)"
-  backdrop_filter = "blur(0.375rem)"
+  backdrop_filter = "blur(9px)"
   text_color = "slate90"
   (@opened) {
     display = "flex"
   }
   (> article) {
     width = "100%"
-    width_max = "700px"
+    width_max = "1050px"
     margin = 0
     (> footer) {
       text_align = "right"
@@ -2754,12 +2758,12 @@ define style.modal {
 define style.card {
   display = "flex"
   child_layout = "column"
-  child_gap = "1rem"
+  child_gap = "24px"
   background_color = "slate30"
   text_color = "slate80"
-  corner = "0.5rem"
-  padding = "1.5rem"
-  border_width = "0.0625rem"
+  corner = "12px"
+  padding = "36px"
+  border_width = "1.5px"
   border_style = "solid"
   border_color = "slate40"
 }
@@ -2768,15 +2772,15 @@ define style.nav {
   display = "flex"
   child_layout = "row"
   child_align = "center"
-  child_gap = "1rem"
+  child_gap = "24px"
   (> list) {
     display = "flex"
     child_layout = "row"
     child_align = "center"
-    child_gap = "1rem"
+    child_gap = "24px"
   }
   (> list > item) {
-    padding = "1rem 0.5rem"
+    padding = "24px 12px"
   }
   (> list > item > link) {
     text_decoration = "none"
@@ -2791,11 +2795,11 @@ define style.badge {
   child_layout = "row"
   child_align = "center"
   child_justify = "center"
-  padding = "0.125rem 0.5rem"
-  corner = "1rem"
+  padding = "3px 12px"
+  corner = "24px"
   background_color = "sky40"
   text_color = "white"
-  text_size = "0.75rem"
+  text_size = "18px"
   text_weight = 600
 }
 
@@ -2807,14 +2811,14 @@ define style.group {
   (> input, > dropdown, > textarea, > button) {
     margin_bottom = 0
   }
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
   (> *) {
     width = "auto"
     margin_bottom = 0
   }
   (> button) {
-    padding_left = "2rem"
-    padding_right = "2rem"
+    padding_left = "48px"
+    padding_right = "48px"
   }
   (> @first) {
     flex = "1 1 auto"
@@ -2831,7 +2835,7 @@ define style.group {
 define style.grid {
   child_layout = "grid"
   child_columns = "repeat(auto-fit, minmax(0, 1fr))"
-  child_gap = "1rem"
+  child_gap = "24px"
 }
 
 define style.progress {
@@ -2844,7 +2848,7 @@ define style.progress {
   }
   (@fill) {
     background_color = "sky40"
-    corner = "0.25rem"
+    corner = "6px"
   }
   (@indeterminate) {
     background_image = "linear-gradient(to right, var(__theme_color_sky40) 30%, var(__theme_color_slate30) 30%)"
@@ -2858,8 +2862,8 @@ define style.progress {
     }
   }
   width = "100%"
-  height = "0.5rem"
-  corner = "0.25rem"
+  height = "12px"
+  corner = "6px"
   background_color = "slate30"
   accent_color = "sky40"
   text_color = "sky40"
@@ -2869,35 +2873,35 @@ define style.progress {
 
 define style.progressfill {
   height = "100%"
-  corner = "0.25rem"
+  corner = "6px"
   background_color = "sky60"
 }
 
 define style.label {
   pointer_events = "auto"
   text_weight = 400
-  margin_bottom = "0.375rem"
+  margin_bottom = "9px"
   (> input, > slider, > dropdown, > textarea) {
-    margin_top = "0.25rem"
+    margin_top = "6px"
   }
 }
 
 define style.hint {
   text_color = "slate60"
-  text_size = "0.875rem"
+  text_size = "21px"
 }
 
 define style.invalid {
   (&:where(:not(label)), > :where(.control)) {
     border_color = "#964a50"
-    padding_right = "2.5rem"
+    padding_right = "60px"
     background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ce7e7b' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E\")"
-    background_position = "center right 0.75rem"
-    background_size = "1rem auto"
+    background_position = "center right 18px"
+    background_size = "24px auto"
     background_repeat = "no-repeat"
     (@focused) {
       border_color = "#964a50"
-      shadow = "0 0 0 0.0625rem #ce7e7b"
+      shadow = "0 0 0 1.5px #ce7e7b"
     }
   }
 }
@@ -2905,14 +2909,14 @@ define style.invalid {
 define style.valid {
   (&:where(:not(label)), > :where(.control)) {
     border_color = "#2a7b6f"
-    padding_right = "2.5rem"
+    padding_right = "60px"
     background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2362af9a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E\")"
-    background_position = "center right 0.75rem"
-    background_size = "1rem auto"
+    background_position = "center right 18px"
+    background_size = "24px auto"
     background_repeat = "no-repeat"
     (@focused) {
       border_color = "#2a7b6f"
-      shadow = "0 0 0 0.0625rem #62af9a"
+      shadow = "0 0 0 1.5px #62af9a"
     }
   }
 }
@@ -2940,14 +2944,14 @@ define style.textboxcontent {
   flex = 1
   display = "flex"
   flex_direction = "column"
-  max_width = "800px"
+  max_width = "1200px"
   width = "100%"
   margin = "0 auto"
-  min_height = "200px"
-  padding = "16px 32px"
+  min_height = "300px"
+  padding = "24px 48px"
   (@screen_size(sm)) {
-    min_height = "240px"
-    padding = "16px"
+    min_height = "360px"
+    padding = "24px"
   }
 }
 
@@ -2956,28 +2960,28 @@ define style.speakerinfo {
   flex_direction = "row"
   justify_content = "center"
   align_items = "flex-end"
-  gap = "8px"
+  gap = "12px"
   line_height = 1
-  font_size = "1.875rem"
+  font_size = "45px"
   (@screen_size(sm)) {
-    font_size = "1.5rem"
+    font_size = "36px"
   }
 }
 
 define style.speakername {
   (&:where(#data_display_target~=speakername)) {
-    padding_bottom = "8px"
+    padding_bottom = "12px"
     font_weight = 600
   }
 }
 
 define style.speakerparen {
   (&:where(#data_display_target~=speakerparen)) {
-    padding_bottom = "8px"
+    padding_bottom = "12px"
     font_weight = 400
-    font_size = "1rem"
+    font_size = "24px"
     (@screen_size(sm)) {
-      font_size = "0.875rem"
+      font_size = "21px"
     }
   }
 }
@@ -2986,8 +2990,8 @@ define style.title {
   (&:where(#data_display_target~=title)) {
     position = "absolute"
     inset = 0
-    padding_left = "40px"
-    padding_right = "40px"
+    padding_left = "60px"
+    padding_right = "60px"
     display = "flex"
     flex_direction = "column"
     justify_content = "center"
@@ -3001,8 +3005,8 @@ define style.heading {
   (&:where(#data_display_target~=heading)) {
     position = "absolute"
     inset = 0
-    padding_left = "40px"
-    padding_right = "40px"
+    padding_left = "60px"
+    padding_right = "60px"
     display = "flex"
     flex_direction = "column"
     justify_content = "center"
@@ -3016,9 +3020,9 @@ define style.transitional {
   (&:where(#data_display_target~=transitional)) {
     position = "absolute"
     inset = 0
-    padding_left = "40px"
-    padding_right = "40px"
-    padding_bottom = "24px"
+    padding_left = "60px"
+    padding_right = "60px"
+    padding_bottom = "36px"
     display = "flex"
     flex_direction = "column"
     justify_content = "center"
@@ -3042,8 +3046,8 @@ define style.action {
   (&:where(#data_display_target~=action)) {
     position = "absolute"
     inset = 0
-    padding_left = "40px"
-    padding_right = "40px"
+    padding_left = "60px"
+    padding_right = "60px"
     display = "flex"
     flex_direction = "column"
     justify_content = "center"
@@ -3056,7 +3060,7 @@ define style.exchangenames {
   display = "flex"
   flex_direction = "row"
   width = "100%"
-  max_width = "640px"
+  max_width = "960px"
   margin = "0 auto"
 }
 
@@ -3069,11 +3073,11 @@ define style.exchangename {
 define style.exchangelines {
   display = "flex"
   flex_direction = "column"
-  gap = "8px"
+  gap = "12px"
   width = "100%"
-  max_width = "640px"
+  max_width = "960px"
   margin = "0 auto"
-  padding_bottom = "24px"
+  padding_bottom = "36px"
 }
 
 define style.exchangeline {
@@ -3102,11 +3106,11 @@ define style.chatwindow {
   display = "flex"
   flex_direction = "column"
   width = "100%"
-  max_width = "480px"
+  max_width = "720px"
   margin = "0 auto"
   background_color = "slate10"
   color = "slate95"
-  text_size = "1rem"
+  text_size = "24px"
   text_leading = 1.4
 }
 
@@ -3115,8 +3119,8 @@ define style.chatthread {
   min_height = 0
   display = "flex"
   flex_direction = "column"
-  gap = "8px"
-  padding = "16px"
+  gap = "12px"
+  padding = "24px"
   overflow_y = "auto"
   pointer_events = "auto"
 }
@@ -3132,7 +3136,7 @@ define style.chatmessage {
   transition_duration = "0.38s"
   (@initial) {
     opacity = 0
-    translate = "0 12px"
+    translate = "0 18px"
   }
   (@hide) {
     opacity = 0
@@ -3178,8 +3182,8 @@ define style.chatbody {
 }
 
 define style.chatname {
-  margin_bottom = "2px"
-  text_size = "0.75rem"
+  margin_bottom = "3px"
+  text_size = "18px"
   text_weight = 600
   opacity = 0.7
 }
@@ -3188,14 +3192,14 @@ define style.chatrow {
   display = "flex"
   flex_direction = "row"
   align_items = "flex-end"
-  gap = "8px"
+  gap = "12px"
 }
 
 define style.chatavatar {
   position = "relative"
   flex_shrink = 0
-  width = "36px"
-  height = "36px"
+  width = "54px"
+  height = "54px"
   border_radius = "50%"
   overflow = "hidden"
   (> image >> *) {
@@ -3205,8 +3209,8 @@ define style.chatavatar {
 
 define style.chatbubble {
   position = "relative"
-  padding = "8px 12px"
-  border_radius = "16px"
+  padding = "12px 18px"
+  border_radius = "24px"
   background_color = "slate30"
   color = "slate95"
   overflow_wrap = "anywhere"
@@ -3218,14 +3222,14 @@ define style.chattyping {
   inset = 0
   flex_direction = "row"
   align_items = "center"
-  gap = "4px"
+  gap = "6px"
   padding = "inherit"
 }
 
 define style.chatdot {
   width = 0
   height = 0
-  border = "3px solid"
+  border = "4.5px solid"
   border_radius = "50%"
   opacity = 0.4
   animation = "1s infinite dotpulse"
@@ -3243,9 +3247,9 @@ define style.chattext {
 define style.chatnote {
   align_self = "center"
   max_width = "80%"
-  padding = "4px 0"
+  padding = "6px 0"
   text_align = "center"
-  text_size = "0.8rem"
+  text_size = "19.2px"
   font_style = "italic"
   opacity = 0.7
   transition_property = "opacity, layout"
@@ -3265,19 +3269,19 @@ define style.chatreplies {
   flex_wrap = "wrap"
   justify_content = "flex-end"
   align_items = "flex-end"
-  gap = "8px"
-  min_height = "56px"
-  padding = "8px 16px 12px"
-  border_top = "1px solid slate30"
+  gap = "12px"
+  min_height = "84px"
+  padding = "12px 24px 18px"
+  border_top = "1.5px solid slate30"
   pointer_events = "auto"
 }
 
 define style.chatreply {
   width = "auto"
   max_width = "100%"
-  padding = "8px 14px"
-  border_radius = "16px"
-  border = "1px solid sky70"
+  padding = "12px 21px"
+  border_radius = "24px"
+  border = "1.5px solid sky70"
   background_color = "transparent"
   color = "sky80"
   text_align = "left"
@@ -3291,12 +3295,12 @@ define style.chatreply {
 define style.continuemark {
   opacity = 0
   line_height = 1
-  width = "16px"
-  height = "16px"
+  width = "24px"
+  height = "24px"
   position = "absolute"
-  right = "16px"
-  bottom = "16px"
-  font_size = "16px"
+  right = "24px"
+  bottom = "24px"
+  font_size = "24px"
   transition = "opacity 0.25s linear"
   animation = "0.5s infinite bounce"
   animation_play_state = "paused"
@@ -3308,12 +3312,12 @@ define style.ending {
 
 define style.endmark {
   line_height = 1
-  width = "16px"
-  height = "16px"
+  width = "24px"
+  height = "24px"
   position = "absolute"
-  right = "16px"
-  bottom = "16px"
-  font_size = "16px"
+  right = "24px"
+  bottom = "24px"
+  font_size = "24px"
   text_align = "center"
   color = "white"
 }
@@ -3329,9 +3333,9 @@ define style.textstream {
 define style.textstreamcolumn {
   max_width = "36em"
   margin = "0 auto"
-  padding = "clamp(20px, 6cqi, 40px) clamp(16px, 6cqi, 40px) 56px"
+  padding = "clamp(30px, 6cqi, 60px) clamp(24px, 6cqi, 60px) 84px"
   text_font = "Georgia, serif"
-  text_size = "clamp(14px, 3.2cqi, 17px)"
+  text_size = "clamp(21px, 3.2cqi, 25.5px)"
   text_leading = 1.65
   text_weight = 400
   cursor = "default"
@@ -3364,33 +3368,33 @@ define style.textstreamheading {
 define style.textstreamrule {
   margin = "1.5em 0"
   border = 0
-  border_top = "1px solid"
+  border_top = "1.5px solid"
   opacity = 0.3
 }
 
 define style.textstreamoptions {
   display = "grid"
-  gap = "6px"
+  gap = "9px"
   margin = "1em 0 1.2em"
 }
 
 define style.textstreamoption {
-  min_height = "44px"
-  padding = "8px 14px"
+  min_height = "66px"
+  padding = "12px 21px"
   text_align = "left"
   font = "inherit"
   line_height = 1.4
   color = "inherit"
   background = "none"
-  border = "1px solid color-mix(in srgb, currentColor 20%, transparent)"
-  border_radius = "9px"
+  border = "1.5px solid color-mix(in srgb, currentColor 20%, transparent)"
+  border_radius = "13.5px"
   cursor = "pointer"
   (@hovered) {
     background_color = "color-mix(in srgb, currentColor 6%, transparent)"
   }
   (&:where(#data_focused)) {
-    outline = "2px solid"
-    outline_offset = "2px"
+    outline = "3px solid"
+    outline_offset = "3px"
   }
 }
 
@@ -3747,11 +3751,11 @@ define animation.tooltipin {
   target = layer.self
   keyframes {
     {
-      transform = "translate(-50%, 0.75rem)"
+      transform = "translate(-50%, 18px)"
       opacity = "0"
     }
     {
-      transform = "translate(-50%, -0.25rem)"
+      transform = "translate(-50%, -6px)"
       opacity = "1"
     }
   }
@@ -3769,7 +3773,7 @@ define animation.caretin {
   target = layer.self
   keyframes {
     {
-      transform = "translate(-50%, -0.25rem)"
+      transform = "translate(-50%, -6px)"
       opacity = "0"
     }
     {
@@ -3866,7 +3870,7 @@ define animation.dotpulse {
     }
     {
       opacity = 1
-      transform = "translateY(-3px)"
+      transform = "translateY(-4.5px)"
     }
     {
       opacity = 0.4

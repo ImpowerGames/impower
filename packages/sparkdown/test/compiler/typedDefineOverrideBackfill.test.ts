@@ -92,9 +92,9 @@ end
     );
     expect(errorsOf(program)).toEqual([]);
     expect(program.context?.["config"]?.["ui"]?.["breakpoints"]?.["sm"]).toBe(
-      640,
+      960,
     );
-    expect(play(program)).toEqual({ output: "[1] [640]\n", errors: [] });
+    expect(play(program)).toEqual({ output: "[1] [960]\n", errors: [] });
   });
 
   test("the unseeded compile of a restated nested table plays the authored key", (context) => {

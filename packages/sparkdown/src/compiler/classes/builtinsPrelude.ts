@@ -15,10 +15,10 @@ import { StoryAssembler } from "../story/StoryAssembler";
 import type { SparkProgram } from "../types/SparkProgram";
 import { LANGUAGE_NAME } from "../utils/languageName";
 import { PassWorkCounter } from "../utils/passWork";
-import type { CompiledPrelude, PreludeProvider } from "../utils/preludeTypes";
+import { BUILTINS_PRELUDE_URI, type CompiledPrelude, type PreludeProvider } from "../utils/preludeTypes";
 import type { ParsedText } from "./SparkdownDocumentRegistry";
 
-export const BUILTINS_PRELUDE_URI = "file:///__builtins__.sd";
+export { BUILTINS_PRELUDE_URI };
 
 interface WeakParsedText {
   tree: WeakRef<ParsedText["tree"]>;

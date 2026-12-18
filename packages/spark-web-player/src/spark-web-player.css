@@ -1341,8 +1341,6 @@ spark-web-player #viewport {
 spark-web-player #game {
   position: relative;
   height: 100%;
-  container-type: size;
-  container-name: screen;
   resize: none;
   overflow: clip;
 }
@@ -1380,15 +1378,18 @@ spark-web-player #game-view:empty {
 spark-web-player #game-ui {
   position: absolute;
   inset: 0;
+  container-type: size;
+  container-name: screen;
   display: flex;
   flex-direction: column;
 }
 
-spark-web-player #game-ui.pause-game::after {
+spark-web-player #game:has(> #game-ui.pause-game)::after {
   border: 1px solid var(--swp-pause-color);
   content: "";
   position: absolute;
   inset: 0;
+  pointer-events: none;
 }
 
 spark-web-player #toolbar {

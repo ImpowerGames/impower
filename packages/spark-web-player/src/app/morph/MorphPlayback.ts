@@ -2283,6 +2283,18 @@ export class MorphLayer {
     }
   }
 
+  protected hostScale(): number {
+    const overlay = this.playback.overlay;
+    if (!overlay || typeof overlay.getBoundingClientRect !== "function") return 1;
+    const zoom = pictureViewOf(overlay).zoom;
+    if (!(zoom > 0)) return 1;
+    const bounds = overlay.getBoundingClientRect();
+    const across = overlay.offsetWidth > 0 && bounds.width > 0 ? bounds.width / overlay.offsetWidth : 0;
+    const down = overlay.offsetHeight > 0 && bounds.height > 0 ? bounds.height / overlay.offsetHeight : 0;
+    const scale = Math.max(across, down) / zoom;
+    return scale > 0 && Number.isFinite(scale) ? scale : 1;
+  }
+
   protected measureStyle() {
     const span = this.span;
     const rect = typeof span.getBoundingClientRect === "function" ? span.getBoundingClientRect() : undefined;
@@ -2290,7 +2302,7 @@ export class MorphLayer {
     if (!rect || !(zoom > 0)) return;
     const across = span.offsetWidth > 0 && rect.width > 0 ? rect.width / span.offsetWidth : 0;
     const down = span.offsetHeight > 0 && rect.height > 0 ? rect.height / span.offsetHeight : 0;
-    const ratio = Math.max(across, down) / zoom;
+    const ratio = Math.max(across, down) / zoom / this.hostScale();
     if (!(ratio > 0) || !Number.isFinite(ratio)) return;
     this.sizing.style = ratio > 1 ? ratio : 1;
   }
@@ -3075,13 +3087,18 @@ export class MorphLayer {
     const painted = views.some((view) => view.painted !== undefined);
     const resized = views.some((view) => view.boxSize !== boxSize);
     if (painted && !this.settling && !resized) {
-      const grows = views.some((view) => {
+      const changed = views.some((view) => {
         const last = view.still;
         if (!last) return false;
         const wanted = this.stillBacking(still, plans, { width: last.backing.w / last.unitX, height: last.backing.h / last.unitY }, dpr);
-        return wanted.w > last.backing.w || wanted.h > last.backing.h;
+        return (
+          wanted.w > last.backing.w ||
+          wanted.h > last.backing.h ||
+          wanted.w < last.backing.w - 1 ||
+          wanted.h < last.backing.h - 1
+        );
       });
-      if (grows) this.settleSoon();
+      if (changed) this.settleSoon();
       for (const view of views) {
         if (view.still) {
           view.still = { ...view.still, plans: view.segment.layers.map((index) => plans[index]!) };
@@ -3134,6 +3151,7 @@ export class MorphLayer {
   }
 
   protected stillBacking(still: StillPicture, plans: LayerPaint[], box: { width: number; height: number }, dpr: number) {
+    const effectiveDpr = dpr * this.hostScale();
     const files = still.files!;
     const drawn = still.picture.vector ? this.rasterSize(files) : files;
     const tiles = plans.flatMap((plan) => [...plan.tiles.slice(0, 1), ...(plan.pattern ? [plan.pattern.tile] : [])]);
@@ -3141,10 +3159,10 @@ export class MorphLayer {
       0,
       ...tiles.map((tile) => Math.max(tile.width > 0 ? drawn.width / tile.width : 0, tile.height > 0 ? drawn.height / tile.height : 0)),
     );
-    const scale = Math.max(1, Math.min(this.reach(), resolution / dpr));
-    const pixels = Math.max(1, box.width * dpr * scale) * Math.max(1, box.height * dpr * scale);
+    const scale = Math.max(1, Math.min(this.reach(), resolution / effectiveDpr));
+    const pixels = Math.max(1, box.width * effectiveDpr * scale) * Math.max(1, box.height * effectiveDpr * scale);
     const shrink = pixels > MAX_CANVAS_PIXELS ? Math.sqrt(MAX_CANVAS_PIXELS / pixels) : 1;
-    return { w: Math.max(1, Math.round(box.width * dpr * scale * shrink)), h: Math.max(1, Math.round(box.height * dpr * scale * shrink)) };
+    return { w: Math.max(1, Math.round(box.width * effectiveDpr * scale * shrink)), h: Math.max(1, Math.round(box.height * effectiveDpr * scale * shrink)) };
   }
 
   protected rasterWant(view: StillCanvas, paint: StillPaint, at: number): { width: number; height: number } | undefined {
@@ -3891,14 +3909,15 @@ export class MorphLayer {
   }
 
   protected canvasBacking(view: CanvasView, width: number, height: number, dpr: number) {
+    const effectiveDpr = dpr * this.hostScale();
     const inner = this.images.find((entry) => entry.canvas === view)?.inner ?? [];
     const vector = [...view.files.bitmaps.values()].some((bitmap) => bitmap.vector) || inner.some((entry) => entry.poses);
     const drawn = vector ? this.rasterSize(view.files) : view.files;
-    const resolution = Math.max(drawn.width / Math.max(1, width * dpr), drawn.height / Math.max(1, height * dpr));
+    const resolution = Math.max(drawn.width / Math.max(1, width * effectiveDpr), drawn.height / Math.max(1, height * effectiveDpr));
     const scale = Math.max(1, Math.min(this.reach(), resolution));
-    const pixels = Math.max(1, width * dpr * scale) * Math.max(1, height * dpr * scale);
+    const pixels = Math.max(1, width * effectiveDpr * scale) * Math.max(1, height * effectiveDpr * scale);
     const shrink = pixels > MAX_CANVAS_PIXELS ? Math.sqrt(MAX_CANVAS_PIXELS / pixels) : 1;
-    return { w: Math.max(1, Math.round(width * dpr * scale * shrink)), h: Math.max(1, Math.round(height * dpr * scale * shrink)) };
+    return { w: Math.max(1, Math.round(width * effectiveDpr * scale * shrink)), h: Math.max(1, Math.round(height * effectiveDpr * scale * shrink)) };
   }
 
   protected placeCanvas(view: CanvasView, rect: Rect) {
@@ -3908,7 +3927,14 @@ export class MorphLayer {
     const snapped = view.snap;
     if (snapped && !this.settling && view.painted !== undefined && snapped.rect === rectKey) {
       const wanted = this.canvasBacking(view, snapped.width, snapped.height, dpr);
-      if (wanted.w > view.canvas.width || wanted.h > view.canvas.height) this.settleSoon();
+      if (
+        wanted.w > view.canvas.width ||
+        wanted.h > view.canvas.height ||
+        wanted.w < view.canvas.width - 1 ||
+        wanted.h < view.canvas.height - 1
+      ) {
+        this.settleSoon();
+      }
       this.paint(view);
       return;
     }

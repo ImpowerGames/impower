@@ -84,7 +84,7 @@ describe("finding declarations by their keyword finds what a walk of the whole t
     "}",
     "local stylish_theme = 1",
     "define config.ui {",
-    '  root_text_size = "112.5%"',
+    '  screen_match_mode = "expand"',
     "}",
     "define style.card {",
     '  background_color = "black"',

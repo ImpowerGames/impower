@@ -264,8 +264,11 @@ import {
   type PlayCutsceneParams,
 } from "./messages/PlayCutsceneMessage";
 import {
+  SCREEN_MATCH_MODES,
   SetThemeMessage,
+  type ScreenMatchMode,
   type SetThemeMessageMap,
+  type UIReferenceResolution,
 } from "./messages/SetThemeMessage";
 import {
   COLOR_SCHEME_SETTINGS,
@@ -1137,6 +1140,18 @@ const LINE_CONDITION = /@(variant|speaker)\(/gu;
 
 export const UNKNOWN_COLOR_SCHEME_MESSAGE =
   "ui.color_scheme must be system, light or dark. Using system.";
+
+export const INVALID_SCALE_WITH_SCREEN_SIZE_MESSAGE =
+  "ui.scale_with_screen_size must be true or false. Using true.";
+
+export const UNKNOWN_SCREEN_MATCH_MODE_MESSAGE =
+  "ui.screen_match_mode must be match, expand or shrink. Using match.";
+
+export const INVALID_SCREEN_MATCH_MESSAGE =
+  "ui.match must be a number between 0 and 1. Clamping to [0, 1].";
+
+export const INVALID_REFERENCE_RESOLUTION_MESSAGE =
+  "ui.reference_resolution width and height must be positive numbers. Using 1920x1080 fallback.";
 
 export type UIMessageMap = AnimateElementsMessageMap &
   BatchElementsMessageMap &
@@ -5769,6 +5784,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _colorSchemeReported = false;
 
+  protected _scaleWithScreenSizeReported = false;
+
+  protected _screenMatchModeReported = false;
+
+  protected _screenMatchReported = false;
+
+  protected _referenceResolutionReported = false;
+
   protected _morphConflicts = new Set<string>();
 
   protected _unknownLayoutVerbs = new Set<string>();
@@ -6243,7 +6266,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const style = {
       position: "absolute",
       inset: "0",
-      font_size: "1em",
       opacity: "0",
     };
     if (!this._root) {
@@ -8623,18 +8645,93 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   loadTheme(variables: Record<string, string>): void {
     const breakpoints = this.context?.config?.ui?.breakpoints;
-    const root_text_size = this.context?.config?.ui?.root_text_size;
+    const scale_with_screen_size = this.scaleWithScreenSizeSetting();
+    const reference_resolution = this.referenceResolutionSetting();
+    const screen_match_mode = this.screenMatchModeSetting();
+    const match = this.screenMatchSetting();
     const color_scheme = this.colorSchemeSetting();
     if (breakpoints) {
       this.enqueueUI(
         SetThemeMessage.type.request({
           breakpoints,
-          root_text_size,
+          scale_with_screen_size,
+          reference_resolution,
+          screen_match_mode,
+          match,
           color_scheme,
           variables: Object.keys(variables),
         }),
       );
     }
+  }
+
+  protected scaleWithScreenSizeSetting(): boolean {
+    const setting = this.context?.config?.ui?.scale_with_screen_size;
+    if (typeof setting === "boolean") {
+      return setting;
+    }
+    if (setting != null && !this._scaleWithScreenSizeReported) {
+      this._scaleWithScreenSizeReported = true;
+      this._game.log(INVALID_SCALE_WITH_SCREEN_SIZE_MESSAGE, "warning");
+    }
+    return true;
+  }
+
+  protected referenceResolutionSetting(): UIReferenceResolution {
+    const setting = this.context?.config?.ui?.reference_resolution as
+      | { width?: unknown; height?: unknown }
+      | undefined;
+    const rawWidth = setting && typeof setting === "object" ? setting.width : undefined;
+    const rawHeight = setting && typeof setting === "object" ? setting.height : undefined;
+    const validWidth =
+      typeof rawWidth === "number" && Number.isFinite(rawWidth) && rawWidth > 0;
+    const validHeight =
+      typeof rawHeight === "number" && Number.isFinite(rawHeight) && rawHeight > 0;
+    const invalid =
+      setting != null &&
+      (typeof setting !== "object" ||
+        (rawWidth != null && !validWidth) ||
+        (rawHeight != null && !validHeight));
+    if (invalid && !this._referenceResolutionReported) {
+      this._referenceResolutionReported = true;
+      this._game.log(INVALID_REFERENCE_RESOLUTION_MESSAGE, "warning");
+    }
+    return {
+      width: validWidth ? rawWidth : 1920,
+      height: validHeight ? rawHeight : 1080,
+    };
+  }
+
+  protected screenMatchModeSetting(): ScreenMatchMode {
+    const setting = this.context?.config?.ui?.screen_match_mode;
+    const known = SCREEN_MATCH_MODES.find((m) => m === setting);
+    if (known) {
+      return known;
+    }
+    if (setting != null && !this._screenMatchModeReported) {
+      this._screenMatchModeReported = true;
+      this._game.log(UNKNOWN_SCREEN_MATCH_MODE_MESSAGE, "warning");
+    }
+    return "match";
+  }
+
+  protected screenMatchSetting(): number {
+    const setting = this.context?.config?.ui?.match;
+    if (typeof setting === "number" && Number.isFinite(setting)) {
+      if (setting >= 0 && setting <= 1) {
+        return setting;
+      }
+      if (!this._screenMatchReported) {
+        this._screenMatchReported = true;
+        this._game.log(INVALID_SCREEN_MATCH_MESSAGE, "warning");
+      }
+      return Math.min(1, Math.max(0, setting));
+    }
+    if (setting != null && !this._screenMatchReported) {
+      this._screenMatchReported = true;
+      this._game.log(INVALID_SCREEN_MATCH_MESSAGE, "warning");
+    }
+    return 1;
   }
 
   protected colorSchemeSetting(): ColorSchemeSetting {
