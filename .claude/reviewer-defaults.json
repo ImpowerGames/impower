@@ -11,7 +11,7 @@
     "sonnet": { "vendor": "claude", "ids": ["claude-sonnet-5-5"], "writerEfforts": ["low", "medium", "high", "xhigh", "max"], "reviewerEfforts": ["low", "medium", "high", "xhigh", "max"] },
     "carbon": { "vendor": "gemini", "ids": ["gemini-4-carbon"], "writerEfforts": ["low", "medium", "high"], "reviewerEfforts": ["low", "medium", "high"] },
     "neon": { "vendor": "gemini", "ids": ["gemini-4-neon"], "writerEfforts": ["low", "medium", "high", "xhigh"], "reviewerEfforts": ["low", "medium", "high", "xhigh"] },
-    "hydrogen": { "vendor": "gemini", "ids": ["gemini-4-hydrogen"], "writerEfforts": ["low", "medium", "high", "xhigh"], "reviewerEfforts": ["low", "medium", "high", "xhigh"] },
+    "hydrogen": { "vendor": "gemini", "ids": ["gemini-4-hydrogen", "gemini-helium"], "writerEfforts": ["low", "medium", "high", "xhigh"], "reviewerEfforts": ["low", "medium", "high", "xhigh"] },
     "astra": { "vendor": "codex", "ids": ["gpt-6.2-astra"], "writerEfforts": ["low", "medium", "high", "xhigh", "max", "ultra"], "reviewerEfforts": ["low", "medium", "high", "xhigh", "max"] },
     "sol": { "vendor": "codex", "ids": ["gpt-6.2-sol", "gpt-5.6-sol"], "writerEfforts": ["low", "medium", "high", "xhigh", "max", "ultra"], "reviewerEfforts": ["low", "medium", "high", "xhigh", "max"] },
     "terra": { "vendor": "codex", "ids": ["gpt-6.1-terra"], "writerEfforts": ["low", "medium", "high", "xhigh", "max", "ultra"], "reviewerEfforts": ["low", "medium", "high", "xhigh", "max"] }
