@@ -220,6 +220,51 @@ describe("static config.ui scaling validation (#3718)", () => {
     ]);
   });
 
+  test("warns on block-form invalid overrides and bracketed string keys", () => {
+    const blockInvalid = [
+      "define config.ui {",
+      "  match {",
+      "    a = 1",
+      "  }",
+      "  screen_match_mode {",
+      "    a = 1",
+      "  }",
+      "  scale_with_screen_size {",
+      "    a = 1",
+      "  }",
+      "  reference_resolution {",
+      "    width {",
+      "      a = 1",
+      "    }",
+      "  }",
+      "}",
+      "scene start",
+      "  Hello.",
+      "end",
+      "",
+    ].join("\n");
+    const blockWarnings = diagnosticsOf(blockInvalid).filter(
+      (d) => d.severity === DiagnosticSeverity.Warning,
+    );
+    expect(blockWarnings).toHaveLength(4);
+    expect(blockWarnings.every((d) => sliceRange(blockInvalid, d).startsWith("{"))).toBe(true);
+
+    const bracketKeys = [
+      "define config {",
+      '  ui = { ["screen_match_mode"] = "stretch", ["reference_resolution"] = { ["width"] = 0 } }',
+      "}",
+      "scene start",
+      "  Hello.",
+      "end",
+      "",
+    ].join("\n");
+    const bracketWarnings = diagnosticsOf(bracketKeys).filter(
+      (d) => d.severity === DiagnosticSeverity.Warning,
+    );
+    expect(bracketWarnings).toHaveLength(2);
+    expect(bracketWarnings.map((d) => sliceRange(bracketKeys, d))).toEqual(['"stretch"', "0"]);
+  });
+
   test("valid scaling overrides and explicit web CSS units in styles compile cleanly", () => {
     for (const mode of ["match", "expand", "shrink"]) {
       for (const match of [0, 0.5, 1]) {

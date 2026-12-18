@@ -171,4 +171,26 @@ describe("#game-ui scales uniformly from config.ui.reference_resolution (#3718)"
     expect(resized!.panelColor).toBe(SM_COLOR);
     expect(resized!.rootFontSize).toBe("");
   });
+
+  test("clears inline scaling styles when host width or height collapses to zero", async () => {
+    const theme: SetThemeParams = {
+      breakpoints: BREAKPOINTS,
+      variables: [],
+      scale_with_screen_size: true,
+      reference_resolution: REF,
+      screen_match_mode: "match",
+      match: 1,
+    };
+    const { initial, resized } = await measure({
+      width: 640,
+      height: 360,
+      theme,
+      resizeTo: { width: 0, height: 360 },
+    });
+    expect(scaleOf(initial.transform)).toBeCloseTo(360 / 1080, 6);
+    expect(resized).not.toBeNull();
+    expect(resized!.width).toBe("");
+    expect(resized!.height).toBe("");
+    expect(resized!.transform).toBe("");
+  });
 });

@@ -1384,11 +1384,12 @@ spark-web-player #game-ui {
   flex-direction: column;
 }
 
-spark-web-player #game-ui.pause-game::after {
+spark-web-player #game:has(> #game-ui.pause-game)::after {
   border: 1px solid var(--swp-pause-color);
   content: "";
   position: absolute;
   inset: 0;
+  pointer-events: none;
 }
 
 spark-web-player #toolbar {

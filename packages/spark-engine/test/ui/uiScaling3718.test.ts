@@ -173,6 +173,26 @@ describe("ui/theme carries normalized UI scaling settings (#3718)", () => {
       },
     ]);
   });
+
+  test("partial and empty reference_resolution tables inherit builtin defaults without warning", async () => {
+    const partial = `${config("  reference_resolution = { width = 1280 }")}\n${STORY}`;
+    for (const request of await themeRequests(partial)) {
+      expect(request.params.reference_resolution).toEqual({ width: 1280, height: 1080 });
+    }
+    const hPartial = play(partial);
+    hPartial.game.start();
+    hPartial.tapTo("Two.");
+    expect(hPartial.logged).toEqual([]);
+
+    const empty = `${config("  reference_resolution = {}")}\n${STORY}`;
+    for (const request of await themeRequests(empty)) {
+      expect(request.params.reference_resolution).toEqual({ width: 1920, height: 1080 });
+    }
+    const hEmpty = play(empty);
+    hEmpty.game.start();
+    hEmpty.tapTo("Two.");
+    expect(hEmpty.logged).toEqual([]);
+  });
 });
 
 describe("scaling config is presentation, never game state (#3718)", () => {
