@@ -7368,26 +7368,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   ): { text: string; segments: RichTextSegment[] } {
     const key: (string | { readonly text: StoryTextRef["text"] })[] = [];
     const writer = richTextWriter();
-    let pending = "";
     for (const part of content) {
       if (part.kind === "literal") {
         key.push(part.text);
-        pending += part.text;
+        writer.write(part.text);
         continue;
       }
       const value = this.evalBinding(part.binding, env);
       if (isStoryTextRef(value)) {
-        writer.write(pending);
-        pending = "";
         writer.insert(storyTextSegments(value.text));
         key.push({ text: value.text });
       } else {
         const text = this.textOf(value);
         key.push(text);
-        pending += text;
+        if (text) {
+          writer.insert([{ text }]);
+        }
       }
     }
-    writer.write(pending);
     return { text: JSON.stringify(key), segments: writer.finish() };
   }
 

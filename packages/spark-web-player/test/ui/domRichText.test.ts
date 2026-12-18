@@ -118,7 +118,7 @@ describe("inline rich text", () => {
     expect(runs(h)[0]![0]).toBe("a\nb");
   });
 
-  test("a bound value can change the run STRUCTURE, not just the text", async () => {
+  test("a bound plain string keeps its text as written", async () => {
     const h = await render(`store label = "<b>bold</b>"
 function plain()
   label = "plain"
@@ -128,18 +128,30 @@ layout main {
   button "Go" @click=plain
 }
 `);
-    expect(runs(h).map((x) => x[0])).toEqual(["x ", "bold"]);
+    const before = runs(h);
+    expect(before.map((x) => x[0])).toEqual(["x <b>bold</b>"]);
+    expect(before.some((x) => x[1].includes("font-weight: 700"))).toBe(false);
     const ui: any = (h.game as any).module.ui;
-    const before = runs(h).length;
-    expect(before).toBe(2);
 
     (h.game as any).story.EvaluateFunction("plain", []);
     ui.refreshLayouts();
     await flushMicrotasks(20);
 
     const after = runs(h);
-    expect(after.map((x) => x[0]).join("")).toBe("x plain");
+    expect(after.map((x) => x[0])).toEqual(["x plain"]);
     expect(after.some((x) => x[1].includes("font-weight: 700"))).toBe(false);
+  });
+
+  test("a bound plain string inside a literal tag inherits the outer style without parsing its own tags", async () => {
+    const h = await render(`store label = "<i>raw</i>"
+layout main {
+  text "<b>{label}</b>"
+}
+`);
+    const r = runs(h);
+    expect(r.map((x) => x[0])).toEqual(["<i>raw</i>"]);
+    expect(r[0]![1]).toContain("font-weight: 700");
+    expect(r[0]![1]).not.toContain("font-style: italic");
   });
 });
 
