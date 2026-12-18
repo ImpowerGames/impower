@@ -174,9 +174,6 @@ const INVALID_SPARKLE_BLOCK_TOKENS: ReadonlySet<string> = nodeNameSet([
   "LuauSparkleBlockUnknown",
   "LuauSparkleElementInvalid",
 ]);
-const HYPHENATED_NAME =
-  "A name holds letters, digits and underscores, not hyphens: write `_` where this name has `-`.";
-const NAME_OR_HYPHEN_CHAR = /^[-0-9_\p{L}]$/u;
 const PROP_PAREN_OVERFLOW: Set<string> = nodeNameSet(["LuauSparklePropParenOverflow", "LuauSparklePropRunOverflow"]);
 const HEADER_CONTENT: ReadonlySet<string> = nodeNameSet(["Scene_content", "Branch_content"]);
 const MISSING_TYPE = "Expected type";
@@ -1108,15 +1105,6 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     );
   }
 
-  protected inStyleSelectorKey(node: SyntaxNode): boolean {
-    for (let parent = node.parent; parent; parent = parent.parent) {
-      if (parent.name === "LuauDefineParenKeyText") {
-        return configDefineKindAround(parent, (from, to) => this.read(from, to) ?? "") === "style";
-      }
-    }
-    return false;
-  }
-
   protected validateStructBlock(
     annotations: Range<SparkdownAnnotation<Diagnostic>>[],
     nodeRef: SparkdownSyntaxNodeRef,
@@ -1132,10 +1120,6 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     }
     if (INVALID_SPARKLE_BLOCK_TOKENS.has(nodeRef.name)) {
       this.error(annotations, "Invalid syntax", nodeRef.from, nodeRef.to);
-      return true;
-    }
-    if (nodeRef.name === "LuauSparkleHyphenatedName") {
-      this.error(annotations, HYPHENATED_NAME, nodeRef.from, nodeRef.to);
       return true;
     }
     if (nodeRef.name === "LuauSparkleBlockAssign") {
@@ -1504,16 +1488,6 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     if (nodeRef.name === "LuauDefineParenKeyText" && !configDefineKindAround(nodeRef.node, (from, to) => this.read(from, to) ?? "")) {
       this.plainKeyTo = nodeRef.to;
       return annotations;
-    }
-    if ((nodeRef.name === "CustomComponentName" || nodeRef.name === "BuiltinComponentName") && this.inStyleSelectorKey(nodeRef.node)) {
-      const joins = (char: string | undefined) => !!char && NAME_OR_HYPHEN_CHAR.test(char);
-      let from = nodeRef.from;
-      while (from > 0 && joins(this.read(from - 1, from))) from -= 1;
-      let to = nodeRef.to;
-      while (joins(this.read(to, to + 1))) to += 1;
-      if (this.read(from, to)?.includes("-")) {
-        this.error(annotations, HYPHENATED_NAME, from, to);
-      }
     }
     if (nodeRef.name === "SparkdownBlockComment") {
       if (!childNamed(nodeRef.node, "SparkdownBlockComment_end")) {
