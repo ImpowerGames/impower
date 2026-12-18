@@ -7,10 +7,17 @@ import { DestroyElementMessage } from "../../../../spark-engine/src/game/modules
 import { MoveElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MoveElementMessage";
 import { ObserveElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/ObserveElementMessage";
 import { SetThemeMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SetThemeMessage";
+import { ShowingMessage, type ShowingParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/ShowingMessage";
 import { SweepReconcileMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SweepReconcileMessage";
 import { UpdateElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
+import { COLOR_SCHEME_ATTRIBUTE } from "../../../../spark-dom/src/utils/getStyleContent";
 
-type Identified = Element & { __sdId?: string; __sdCreate?: string; __sdAttrs?: string[] };
+type Identified = Element & { __sdId?: string; __sdCreate?: string; __sdAttrs?: string[]; __sdShowing?: Map<string, number> };
+
+const SKIP_STYLED_ATTRS = new Set(["src", "srcset", "poster", "href"]);
+
+const safeStyledAttrs = (attributes: Record<string, string | null>): Record<string, string | null> =>
+  Object.fromEntries(Object.entries(attributes).filter(([k]) => !SKIP_STYLED_ATTRS.has(k.toLowerCase())));
 
 export interface BatchPageHost {
   overlay: HTMLElement;
@@ -21,6 +28,10 @@ export interface BatchPageHost {
   themeKey: string;
   themeKeyOf(variables: readonly string[]): string;
   signature(themeKey: string, params: CreateElementParams): string;
+  applyAttributes?: (el: Element, attributes: Record<string, string | null>) => void;
+  updateStyle?: (el: HTMLElement, style: Record<string, unknown> | null | undefined) => void;
+  markShowing?: (overlay: HTMLElement, params: ShowingParams) => void;
+  writeContent?: (el: HTMLElement, content: NonNullable<CreateElementParams["content"]>, breakpoints: Record<string, number>) => void;
 }
 
 export const findTargets = (root: Element, target: string): HTMLElement[] => {
@@ -80,8 +91,13 @@ export class BatchPage {
   constructor(
     protected host: BatchPageHost,
     protected inert: () => Document,
+    protected styled = false,
   ) {
     this.reconciling = host.passBegun;
+  }
+
+  protected doc(): Document {
+    return this.styled ? this.host.overlay.ownerDocument : this.inert();
   }
 
   apply(op: IMessage): void {
@@ -100,6 +116,8 @@ export class BatchPage {
     }
     if (
       reshapes(op) ||
+      (this.styled &&
+        (ShowingMessage.type.isNotification(note) || UpdateElementMessage.type.isRequest(op as RequestMessage))) ||
       (this.reconciling &&
         (UpdateElementMessage.type.isRequest(op as RequestMessage) ||
           ObserveElementMessage.type.isNotification(note)))
@@ -117,6 +135,11 @@ export class BatchPage {
 
   get root(): HTMLElement {
     return this.settled()?.root ?? this.host.overlay;
+  }
+
+  cloneRoot(): HTMLElement {
+    this.copy ??= this.copied();
+    return this.settled()!.root;
   }
 
   byId(id: string | null | undefined): HTMLElement | undefined {
@@ -171,12 +194,25 @@ export class BatchPage {
   }
 
   protected skeleton(real: Element, ids: Map<string, HTMLElement>, originals?: Map<Element, HTMLElement>): HTMLElement {
-    const doc = this.inert();
+    const doc = this.doc();
     const make = (from: Element): HTMLElement => {
-      const el = doc.createElement(from.tagName) as HTMLElement & Identified;
-      const className = from.getAttribute("class");
-      if (className != null) {
-        el.setAttribute("class", className);
+      const tag = this.styled && from.tagName.toUpperCase() === "IFRAME" ? "div" : from.tagName;
+      const el = doc.createElement(tag) as HTMLElement & Identified;
+      if (this.styled) {
+        for (const attr of Array.from(from.attributes)) {
+          if (!SKIP_STYLED_ATTRS.has(attr.name.toLowerCase())) {
+            el.setAttribute(attr.name, attr.value);
+          }
+        }
+        const showing = (from as Identified).__sdShowing;
+        if (showing) {
+          el.__sdShowing = new Map(showing);
+        }
+      } else {
+        const className = from.getAttribute("class");
+        if (className != null) {
+          el.setAttribute("class", className);
+        }
       }
       const id = (from as Identified).__sdId;
       if (id) {
@@ -190,6 +226,9 @@ export class BatchPage {
       }
       originals?.set(from, el);
       for (const child of Array.from(from.children)) {
+        if (this.styled && (child.tagName === "STYLE" || child.tagName === "SCRIPT")) {
+          continue;
+        }
         el.appendChild(make(child));
       }
       return el;
@@ -212,8 +251,15 @@ export class BatchPage {
       }
       el.remove();
     };
+    if (this.styled && ShowingMessage.type.isNotification(note)) {
+      this.host.markShowing?.(copy.root, note.params);
+      return;
+    }
     if (SetThemeMessage.type.isRequest(msg)) {
       copy.themeKey = this.host.themeKeyOf(msg.params.variables);
+      if (this.styled && (msg.params.color_scheme === "light" || msg.params.color_scheme === "dark")) {
+        copy.root.setAttribute(COLOR_SCHEME_ATTRIBUTE, msg.params.color_scheme);
+      }
       return;
     }
     if (BeginReconcileMessage.type.isNotification(note)) {
@@ -250,12 +296,17 @@ export class BatchPage {
     }
     if (CreateElementMessage.type.isRequest(msg)) {
       const params = msg.params;
+      const rawType = params.type.toLowerCase();
+      if (this.styled && rawType === "script") {
+        return;
+      }
+      const type = this.styled && rawType === "iframe" ? "div" : params.type;
       const id = params.element;
       let el: (HTMLElement & Identified) | undefined;
       const signature = this.host.signature(copy.themeKey, params);
       if (id) {
         const existing = find(id);
-        if (existing && existing !== copy.root && existing.tagName.toLowerCase() === params.type.toLowerCase()) {
+        if (existing && existing !== copy.root && existing.tagName.toLowerCase() === type.toLowerCase()) {
           el = existing;
         } else if (existing && existing !== copy.root) {
           remove(existing);
@@ -263,7 +314,7 @@ export class BatchPage {
       }
       const reused = !!el;
       if (!el) {
-        el = this.inert().createElement(params.type) as HTMLElement & Identified;
+        el = this.doc().createElement(type) as HTMLElement & Identified;
       }
       if (id) {
         el.__sdId = id;
@@ -273,19 +324,40 @@ export class BatchPage {
       }
       if (!reused || el.__sdCreate !== signature) {
         el.className = params.name || "";
-        const hasClass = params.attributes != null && "class" in params.attributes;
-        if (reused && el.__sdAttrs?.includes("class") && !hasClass) {
-          el.removeAttribute("class");
-        }
-        if (hasClass) {
-          const className = params.attributes!["class"];
-          if (className == null) {
+        const written = params.attributes ? Object.keys(params.attributes) : [];
+        if (this.styled) {
+          if (rawType === "style" && params.content) {
+            this.host.writeContent?.(el, params.content, params.breakpoints);
+          }
+          el.style.cssText = "";
+          if (params.style) {
+            this.host.updateStyle?.(el, params.style);
+          }
+          if (reused) {
+            for (const k of el.__sdAttrs ?? []) {
+              if (!written.includes(k)) {
+                el.removeAttribute(k);
+              }
+            }
+          }
+          if (params.attributes) {
+            this.host.applyAttributes?.(el, safeStyledAttrs(params.attributes));
+          }
+        } else {
+          const hasClass = params.attributes != null && "class" in params.attributes;
+          if (reused && el.__sdAttrs?.includes("class") && !hasClass) {
             el.removeAttribute("class");
-          } else {
-            el.setAttribute("class", className);
+          }
+          if (hasClass) {
+            const className = params.attributes!["class"];
+            if (className == null) {
+              el.removeAttribute("class");
+            } else {
+              el.setAttribute("class", className);
+            }
           }
         }
-        el.__sdAttrs = params.attributes ? Object.keys(params.attributes) : [];
+        el.__sdAttrs = written;
         el.__sdCreate = signature;
       }
       const parent = find(params.parent);
@@ -323,8 +395,27 @@ export class BatchPage {
     if (UpdateElementMessage.type.isRequest(msg)) {
       copy.stale.delete(msg.params.element);
       const el = find(msg.params.element);
+      if (!el || el === copy.root) {
+        return;
+      }
+      if (this.styled) {
+        if (msg.params.content !== undefined && el.tagName === "STYLE") {
+          this.host.writeContent?.(el, msg.params.content, msg.params.breakpoints);
+        }
+        if (msg.params.attributes !== undefined) {
+          if (msg.params.attributes) {
+            this.host.applyAttributes?.(el, safeStyledAttrs(msg.params.attributes));
+          } else {
+            Array.from(el.attributes).forEach((attr) => el.removeAttribute(attr.name));
+          }
+        }
+        if (msg.params.style !== undefined) {
+          this.host.updateStyle?.(el, msg.params.style);
+        }
+        return;
+      }
       const className = msg.params.attributes?.["class"];
-      if (!el || el === copy.root || className === undefined) {
+      if (className === undefined) {
         return;
       }
       if (className === null) {

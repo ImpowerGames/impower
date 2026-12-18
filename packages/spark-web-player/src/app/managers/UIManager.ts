@@ -664,16 +664,22 @@ export function pendingBatchImageSrcs(
   if (!pending) {
     return [...pinned];
   }
-  return [...pinned, ...[...batchOps(pending.params), ...(pending.params.waitsForPictures ?? [])].flatMap((op) =>
-    WriteImageMessage.type.isRequest(op as RequestMessage)
-      ? (op as ReturnType<typeof WriteImageMessage.type.request>).params.instructions.flatMap(
-          (i) =>
-            (i.content?.srcs ?? []).filter(
-              (src): src is string => typeof src === "string" && !!src,
-            ),
-        )
-      : [],
-  )];
+  return [
+    ...new Set([
+      ...pinned,
+      ...(pending.later?.srcs ?? []),
+      ...[...batchOps(pending.params), ...(pending.params.waitsForPictures ?? [])].flatMap((op) =>
+        WriteImageMessage.type.isRequest(op as RequestMessage)
+          ? (op as ReturnType<typeof WriteImageMessage.type.request>).params.instructions.flatMap(
+              (i) =>
+                (i.content?.srcs ?? []).filter(
+                  (src): src is string => typeof src === "string" && !!src,
+                ),
+            )
+          : [],
+      ),
+    ]),
+  ];
 }
 
 function applyAttribute(element: Element, k: string, v: string | null): void {
@@ -2528,7 +2534,7 @@ export default class UIManager extends Manager {
 
   protected _inert?: Document;
 
-  protected batchPage(): BatchPage | undefined {
+  protected batchPage(styled = false): BatchPage | undefined {
     const overlay = this.app.overlay;
     if (!overlay) {
       return undefined;
@@ -2543,8 +2549,17 @@ export default class UIManager extends Manager {
         themeKey: this._themeKey,
         themeKeyOf: getThemeKey,
         signature: createSignature,
+        ...(styled
+          ? {
+              applyAttributes,
+              updateStyle: (el, style) => this.updateStyle(el, style),
+              markShowing: (root, params) => this.markShowing(root as OverlayWithShowing, params),
+              writeContent: (el, content, breakpoints) => this.writeContent(el, content, breakpoints),
+            }
+          : {}),
       },
       () => (this._inert ??= overlay.ownerDocument.implementation.createHTMLDocument("")),
+      styled,
     );
   }
 
@@ -2701,8 +2716,10 @@ export default class UIManager extends Manager {
     const writeOf = (op: IMessage): RequestMessage<string, WriteImageParams> | undefined =>
       WriteImageMessage.type.isRequest(op as RequestMessage) ? (op as RequestMessage<string, WriteImageParams>) : undefined;
     const waiting = params.waitsForPictures ?? [];
+    const settled = params.settledPictures ?? [];
+    const styled = settled.length > 0;
     const all = [...ops, ...waiting];
-    const page = this.batchPage();
+    const page = this.batchPage(styled);
     const pictures = new Map<MorphLayer, string>();
     const waits = new Set<MorphLayer>();
     const notes = new Set<string>();
@@ -2736,12 +2753,7 @@ export default class UIManager extends Manager {
       page?.sweep();
     }
     const staged = new Set<string>();
-    for (const op of waiting) {
-      page?.apply(op);
-      const write = writeOf(op);
-      if (!write) {
-        continue;
-      }
+    const stageWaiting = (write: RequestMessage<string, WriteImageParams>) => {
       const { target, elements, instructions } = write.params;
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
@@ -2762,6 +2774,30 @@ export default class UIManager extends Manager {
           pictures.set(layer, picture);
           waits.add(layer);
         }
+      }
+    };
+    for (const op of waiting) {
+      page?.apply(op);
+      const write = writeOf(op);
+      if (write) {
+        stageWaiting(write);
+      }
+    }
+    if (styled) {
+      const settledHidden = new Set<string>();
+      for (const op of params.settledBy ?? []) {
+        page?.apply(op);
+        const msg = op as RequestMessage;
+        if (UpdateElementMessage.type.isRequest(msg) && msg.params.style && "display" in msg.params.style) {
+          if (msg.params.style["display"] === "none") {
+            settledHidden.add(msg.params.element);
+          } else {
+            settledHidden.delete(msg.params.element);
+          }
+        }
+      }
+      for (const write of this.chooseSettledPictures(page, settled, settledHidden)) {
+        stageWaiting(write);
       }
     }
     const layers = [...pictures.keys(), ...this.stageRedraws()];
@@ -2794,6 +2830,72 @@ export default class UIManager extends Manager {
         }
       },
     };
+  }
+
+  protected hiddenWithin(el: Element | null, root: Element, view: Window): boolean {
+    for (let at: Element | null = el; at; at = at.parentElement) {
+      if (view.getComputedStyle(at).display === "none") {
+        return true;
+      }
+      if (at === root) {
+        break;
+      }
+    }
+    return false;
+  }
+
+  protected chooseSettledPictures(
+    page: BatchPage | undefined,
+    settled: readonly IMessage[],
+    settledHidden: ReadonlySet<string>,
+  ): RequestMessage<string, WriteImageParams>[] {
+    const overlay = this.app.overlay;
+    const parent = overlay?.parentElement;
+    const view = overlay?.ownerDocument.defaultView;
+    if (!page || !overlay || !parent || !view || settled.length === 0) {
+      return [];
+    }
+    const root = page.cloneRoot();
+    const probe = overlay.ownerDocument.createElement("div");
+    probe.setAttribute("aria-hidden", "true");
+    probe.setAttribute("inert", "");
+    probe.setAttribute("style", "position:absolute;inset:0;visibility:hidden;pointer-events:none;overflow:hidden;");
+    probe.appendChild(root);
+    parent.appendChild(probe);
+    try {
+      const chosen: RequestMessage<string, WriteImageParams>[] = [];
+      const seen = new Set<string>();
+      for (const op of settled) {
+        if (!WriteImageMessage.type.isRequest(op as RequestMessage)) {
+          continue;
+        }
+        const write = op as RequestMessage<string, WriteImageParams>;
+        const id = write.params.elements?.[0];
+        const twin = id ? page.byId(id) : undefined;
+        if (!id || !twin || twin === root || !twin.isConnected || settledHidden.has(id) || this.hiddenWithin(twin.parentElement, root, view)) {
+          continue;
+        }
+        const active = readCssPictureName(view.getComputedStyle(twin).getPropertyValue("--image"));
+        if (!active) {
+          continue;
+        }
+        const instructions = write.params.instructions.filter(
+          (instruction) => drawsPicture(instruction) && instruction.content!.imageNames === active,
+        );
+        if (instructions.length === 0) {
+          continue;
+        }
+        const key = `${id}\0${active}`;
+        if (seen.has(key)) {
+          continue;
+        }
+        seen.add(key);
+        chosen.push({ ...write, params: { ...write.params, instructions } });
+      }
+      return chosen;
+    } finally {
+      probe.remove();
+    }
   }
 
   protected overdueLater(later: LaterDrawing | undefined, layers: readonly MorphLayer[]): void {

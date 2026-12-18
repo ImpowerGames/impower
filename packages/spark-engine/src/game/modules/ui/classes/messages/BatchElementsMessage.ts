@@ -14,6 +14,8 @@ export interface BatchElementsParams {
   after?: string[];
   waitsForSwap?: boolean;
   waitsForPictures?: IMessage[];
+  settledBy?: IMessage[];
+  settledPictures?: IMessage[];
   source?: DocumentLocation;
 }
 
