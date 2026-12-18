@@ -56,6 +56,7 @@ async function setup(options: {
   boxOf?: (el: HTMLElement) => { width: number; height: number };
   stretchOf?: (el: HTMLElement) => { x: number; y: number };
   holdRasters?: boolean;
+  square?: boolean;
 } = {}) {
   const h = createDOMHarness(SOURCE, 0, { compose: true });
   await h.ready;
@@ -101,7 +102,7 @@ async function setup(options: {
     requestFrame: (cb) => win.setTimeout(() => cb(win.performance.now()), 16) as unknown as number,
     cancelFrame: (id) => win.clearTimeout(id),
     pictureCanvas: () => ({ globalAlpha: 1, imageSmoothingEnabled: true, setTransform: () => {}, clearRect: () => {}, drawImage: () => {} } as PictureCanvasContext),
-    loadPicture: async (src) => (src.endsWith(".svg") ? vector(src) : bitmap(src)),
+    loadPicture: async (src) => (src.endsWith(".svg") ? (options.square ? { ...vector(src), width: 100, height: 100 } : vector(src)) : bitmap(src)),
     rasterizeSvgLayer: (source, _natural, w, ht) => {
       const src = (source as unknown as { src?: string }).src ?? "pose";
       return new Promise((resolve) => {
@@ -112,27 +113,36 @@ async function setup(options: {
     },
     encodeOutline: async () => ({ url: `blob:outline-${++outlineCount}`, release: () => {} }),
   });
+  const mounted: { kind: string; base: string; held: boolean }[] = [];
+  const mount = playback.mount.bind(playback);
+  playback.mount = ((...args: Parameters<typeof playback.mount>) => {
+    mounted.push({ kind: args[3], base: args[4], held: args[7] === true });
+    return mount(...args);
+  }) as typeof playback.mount;
   const ui = h.ui as unknown as { applyBatch: (...args: unknown[]) => void };
   const origApply = ui.applyBatch.bind(h.ui);
   const posesAtApply: number[] = [];
+  const afterApply: (() => void)[] = [];
   ui.applyBatch = (...args: unknown[]) => {
     events.push("applied");
     posesAtApply.push(rasters.filter((r) => r.src === "pose").length);
     origApply(...args);
+    for (const check of afterApply) check();
   };
   let id = 0;
   let beatNumber = 0;
-  const batch = (writes: WriteImageParams[], line = 20, before: { method: string; params: unknown }[] = []) => {
+  const batch = (writes: WriteImageParams[], line = 20, before: { method: string; params: unknown; notification?: boolean }[] = [], extra: Record<string, unknown> = {}) => {
     h.ui.onReceiveNotification({
       jsonrpc: "2.0",
       method: "ui/batch",
       params: {
         beat: ++beatNumber,
         messages: [
-          ...before.map((m) => ({ jsonrpc: "2.0", id: `op-${++id}`, ...m })),
+          ...before.map(({ notification, ...m }) => (notification ? { jsonrpc: "2.0", ...m } : { jsonrpc: "2.0", id: `op-${++id}`, ...m })),
           ...writes.map((params) => ({ jsonrpc: "2.0", id: `write-${++id}`, method: "ui/write-image", params })),
         ],
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
+        ...extra,
       },
     } as never);
   };
@@ -146,7 +156,8 @@ async function setup(options: {
     else delete (proto as unknown as Record<string, unknown>)["offsetHeight"];
     if (rectDesc) Object.defineProperty(proto, "getBoundingClientRect", rectDesc);
   };
-  return { h, win, playback, rasters, events, posesAtApply, batch, spanOf, canvasOf };
+  const idOf = (selector: string) => (h.overlay.querySelector(selector) as HTMLElement & { __sdId?: string }).__sdId!;
+  return { h, win, playback, rasters, events, posesAtApply, mounted, afterApply, batch, spanOf, canvasOf, idOf };
 }
 
 const OUTSIDE_REPEATS = `span.instance { background-repeat: repeat; } .stage span.instance { width: 400px !important; height: 225px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; }`;
@@ -315,27 +326,140 @@ describe("a shown picture's canvas follows its screen scale at once (#3670)", ()
   });
 });
 
-describe("a picture staged for a target the beat's own update names is taken whole by that target (#3670)", () => {
-  test("the image and its mask share one group and the element's key, so the mask shows the image's outline", async () => {
+const nova: LayeredPicture = { layer: 0, span: 1, name: "nova", vector: true, files: [{ src: "/src/nova.svg", name: "nova.svg" }] };
+
+const showNova = (target: string, extra: Partial<WriteImageParams["instructions"][0]> = {}): WriteImageParams => ({
+  target,
+  instant: false,
+  instructions: [{ control: "show", content: { background: 'url("/src/nova.svg")', imageNames: "nova", srcs: ["/src/nova.svg"], pictures: [nova] }, ...extra }],
+});
+
+type Layered = HTMLElement & { __sdMorph?: { base: string; group: unknown; drawn: boolean } };
+
+const OUTLINED = /^url\("blob:outline-/;
+
+describe("the stage reads a batch as the page will be once the batch applies (#3670)", () => {
+  test("a target a created element takes by the batch's own class update has its image and its outline in place as the beat applies", async () => {
     const t = await setup();
-    const stage = t.h.overlay.querySelector(".stage") as HTMLElement & { __sdId?: string };
-    const pic: LayeredPicture = { layer: 0, span: 1, name: "nova", vector: true, files: [{ src: "/src/nova.svg", name: "nova.svg" }] };
-    const show = (target: string): WriteImageParams => ({
-      target,
-      instant: false,
-      instructions: [{ control: "show", content: { background: 'url("/src/nova.svg")', imageNames: "nova", srcs: ["/src/nova.svg"], pictures: [pic] } }],
-    });
-    t.batch([show("dynamic")], 22, [
-      { method: "ui/create", params: { parent: stage.__sdId, element: "made-dyn", type: "div", name: "holder", breakpoints: {} } },
+    const atApply: { mask: string; drawn: boolean | undefined }[] = [];
+    t.afterApply.push(() => atApply.push({ mask: t.spanOf("dynamic", "mask")?.style.getPropertyValue("mask-image") ?? "", drawn: (t.spanOf("dynamic") as Layered | undefined)?.__sdMorph?.drawn }));
+    t.batch([showNova("dynamic")], 22, [
+      { method: "ui/create", params: { parent: t.idOf(".stage"), element: "made-dyn", type: "div", name: "holder", breakpoints: {} } },
       { method: "ui/create", params: { parent: "made-dyn", element: "made-dyn-img", type: "div", name: "image", breakpoints: {} } },
       { method: "ui/create", params: { parent: "made-dyn", element: "made-dyn-mask", type: "div", name: "mask", breakpoints: {} } },
       { method: "ui/update", params: { element: "made-dyn", attributes: { class: "dynamic" }, breakpoints: {} } },
     ]);
     await until(() => t.events.length === 1, "the beat");
-    await until(() => /^url\("blob:outline-/.test(t.spanOf("dynamic", "mask")?.style.getPropertyValue("mask-image") ?? ""), "the mask's outline");
-    const image = (t.spanOf("dynamic") as HTMLElement & { __sdMorph?: { base: string; group: unknown } }).__sdMorph!;
-    const mask = (t.spanOf("dynamic", "mask") as HTMLElement & { __sdMorph?: { base: string; group: unknown } }).__sdMorph!;
+    expect(atApply[0]!.drawn).toBe(true);
+    expect(atApply[0]!.mask).toMatch(OUTLINED);
+    const image = (t.spanOf("dynamic") as Layered).__sdMorph!;
+    const mask = (t.spanOf("dynamic", "mask") as Layered).__sdMorph!;
     expect(image.group).toBe(mask.group);
     expect(image.base).toBe("made-dyn:background_image:0");
+    expect(t.mounted.filter((entry) => !entry.held)).toEqual([]);
+  });
+
+  test("a shown element the batch renames to the target has its image and its outline in place as the beat applies", async () => {
+    const t = await setup();
+    const portrait = t.idOf(".portrait");
+    const atApply: { mask: string; drawn: boolean | undefined }[] = [];
+    t.afterApply.push(() => atApply.push({ mask: t.spanOf("hero", "mask")?.style.getPropertyValue("mask-image") ?? "", drawn: (t.spanOf("hero") as Layered | undefined)?.__sdMorph?.drawn }));
+    t.batch([showNova("hero")], 22, [{ method: "ui/update", params: { element: portrait, attributes: { class: "hero" }, breakpoints: {} } }]);
+    await until(() => t.events.length === 1, "the beat");
+    expect(atApply[0]!.drawn).toBe(true);
+    expect(atApply[0]!.mask).toMatch(OUTLINED);
+    expect((t.spanOf("hero") as Layered).__sdMorph!.base).toBe(`${portrait}:background_image:0`);
+    expect(t.mounted.filter((entry) => !entry.held)).toEqual([]);
+  });
+
+  test("a batch that sends again the elements a target already has stages each of the target's pictures once", async () => {
+    const t = await setup();
+    const portrait = t.idOf(".portrait");
+    t.batch(
+      [showNova("portrait")],
+      22,
+      [
+        { notification: true, method: "ui/reconcile-begin", params: {} },
+        { method: "ui/create", params: { parent: t.idOf(".stage"), element: portrait, type: "div", name: "portrait", breakpoints: {} } },
+        { method: "ui/create", params: { parent: portrait, element: t.idOf(".portrait > .image"), type: "div", name: "image", breakpoints: {} } },
+        { method: "ui/create", params: { parent: portrait, element: t.idOf(".portrait > .mask"), type: "div", name: "mask", breakpoints: {} } },
+      ],
+      { sweep: true },
+    );
+    await until(() => t.events.length === 1, "the beat");
+    expect(t.mounted.filter((entry) => entry.held).map((entry) => entry.base)).toEqual([`${portrait}:background_image:0`, `${portrait}:mask_image:0`]);
+  });
+
+  test("a second element of a target's name, made beside the first one sent again, takes the picture drawn for it", async () => {
+    const t = await setup();
+    const main = t.idOf(".main");
+    const stage = t.idOf(".stage");
+    const portrait = t.idOf(".portrait");
+    const atApply: (boolean | undefined)[] = [];
+    t.afterApply.push(() => atApply.push((t.h.overlay.querySelectorAll(".portrait")[1]?.querySelector(".image > .instance") as Layered | null)?.__sdMorph?.drawn));
+    t.batch(
+      [showNova("portrait#1")],
+      22,
+      [
+        { notification: true, method: "ui/reconcile-begin", params: {} },
+        { method: "ui/create", params: { parent: null, element: main, type: "div", name: "main", breakpoints: {} } },
+        { method: "ui/create", params: { parent: main, element: stage, type: "div", name: "stage", breakpoints: {} } },
+        { method: "ui/create", params: { parent: stage, element: portrait, type: "div", name: "portrait", breakpoints: {} } },
+        { method: "ui/create", params: { parent: portrait, element: t.idOf(".portrait > .image"), type: "div", name: "image", breakpoints: {} } },
+        { method: "ui/create", params: { parent: portrait, element: t.idOf(".portrait > .mask"), type: "div", name: "mask", breakpoints: {} } },
+        { method: "ui/create", params: { parent: stage, element: "second", type: "div", name: "portrait", breakpoints: {} } },
+        { method: "ui/create", params: { parent: "second", element: "second-image", type: "div", name: "image", breakpoints: {} } },
+      ],
+      { sweep: true },
+    );
+    await until(() => t.events.length === 1, "the beat");
+    expect(atApply).toEqual([true]);
+    expect(t.mounted.map((entry) => `${entry.held ? "held" : "fresh"} ${entry.base}`)).toEqual(["held second:background_image:0"]);
+  });
+
+  test("an outline whose size the page sets once a sweep has removed its target's siblings keeps the page's size", async () => {
+    const t = await setup({
+      css: `.instance { width: 400px !important; height: 225px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; } .stage > .portrait:only-child > .mask > .instance { mask-size: 100% 100%; }`,
+    });
+    const main = t.idOf(".main");
+    const stage = t.idOf(".stage");
+    const portrait = t.idOf(".portrait");
+    t.batch(
+      [showNova("portrait")],
+      22,
+      [
+        { notification: true, method: "ui/reconcile-begin", params: {} },
+        { method: "ui/create", params: { parent: null, element: main, type: "div", name: "main", breakpoints: {} } },
+        { method: "ui/create", params: { parent: main, element: stage, type: "div", name: "stage", breakpoints: {} } },
+        { method: "ui/create", params: { parent: stage, element: portrait, type: "div", name: "portrait", breakpoints: {} } },
+        { method: "ui/create", params: { parent: portrait, element: t.idOf(".portrait > .image"), type: "div", name: "image", breakpoints: {} } },
+        { method: "ui/create", params: { parent: portrait, element: t.idOf(".portrait > .mask"), type: "div", name: "mask", breakpoints: {} } },
+      ],
+      { sweep: true },
+    );
+    await until(() => t.events.length === 1, "the beat");
+    await until(() => OUTLINED.test(t.spanOf("portrait", "mask")?.style.getPropertyValue("mask-image") ?? ""), "the outline");
+    const mask = t.spanOf("portrait", "mask")!;
+    expect(t.h.overlay.querySelector(".portrait")!.matches(":only-child")).toBe(true);
+    expect(mask.style.getPropertyValue("mask-size")).toBe("");
+    expect(t.win.getComputedStyle(mask).getPropertyValue("mask-size")).toBe("100% 100%");
+  });
+
+  test("a picture written to an element the batch makes is drawn at the scale its animations nest to, as on a shown element", async () => {
+    const t = await setup({ screen: { width: 400, height: 400 }, square: true });
+    const targetAnimations = [
+      { keyframes: [{ scale: 1 }, { scale: 2 }], timing: { duration: 100 } },
+      { target: { $name: "image" }, keyframes: [{ scale: 1 }, { scale: 3 }], timing: { duration: 100 } },
+    ] as never;
+    t.batch([showNova("portrait", { targetAnimations })], 22);
+    await until(() => t.events.length === 1, "the shown element's beat");
+    expect(t.rasters.map((entry) => `${entry.width}x${entry.height}`)).toEqual(["2400x2400"]);
+    t.batch([showNova("fresh", { targetAnimations })], 24, [
+      { method: "ui/create", params: { parent: t.idOf(".stage"), element: "fresh", type: "div", name: "fresh", breakpoints: {} } },
+      { method: "ui/create", params: { parent: "fresh", element: "fresh-image", type: "div", name: "image", breakpoints: {} } },
+    ]);
+    await until(() => t.events.length === 2, "the made element's beat");
+    expect((t.spanOf("fresh") as Layered).__sdMorph!.drawn).toBe(true);
+    expect(t.rasters.map((entry) => `${entry.width}x${entry.height}`)).toEqual(["2400x2400"]);
   });
 });

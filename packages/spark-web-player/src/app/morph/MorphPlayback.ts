@@ -3296,7 +3296,8 @@ export class MorphLayer {
       }
       const pattern = plan.pattern;
       const sample = pattern?.tile ?? plan.tiles[0];
-      if ("imageSmoothingQuality" in context) context.imageSmoothingQuality = sample && sample.width < (sizes.get(layer)?.width ?? bitmap.width) ? "high" : "low";
+      const drawn = sizes.get(layer) ?? bitmap;
+      if ("imageSmoothingQuality" in context) context.imageSmoothingQuality = sample && (sample.width < drawn.width || sample.height < drawn.height) ? "high" : "low";
       let filled = false;
       if (pattern && context.createPattern && context.fillRect && Matrix) {
         const periodX = pattern.repeatX ? pattern.stepX : pattern.tile.width;

@@ -154,6 +154,19 @@ describe("drawing ahead keeps to its budget, its layout and its owner (#2813)", 
     await until(() => t.requests.length === 1, "the picture drawn once there is room");
   });
 
+  test("a picture drawn ahead before its element had a shadow has its outline drawn ahead once the element has one", async () => {
+    const t = await setup();
+    t.draw([t.ahead("a")]);
+    await until(() => t.requests.length === 1 && t.instances().length === 0, "the picture drawn ahead");
+    expect(t.outlines).toHaveLength(0);
+    const mask = t.overlay.ownerDocument.createElement("div");
+    mask.className = "mask";
+    t.overlay.querySelector(".backdrop")!.prepend(mask);
+    t.draw([t.ahead("a")]);
+    await until(() => t.outlines.length === 1 && t.instances().length === 0, "the outline drawn ahead");
+    expect(t.requests).toHaveLength(1);
+  });
+
   test("a shadow outline drawn ahead counts against the same room as the drawings, and goes when the player is disposed", async () => {
     const t = await setup({ shadow: true });
     t.playback.frameBudget = () => 100 * 100 * 4 * 2;
