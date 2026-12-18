@@ -50,7 +50,7 @@ try {
   fs.writeFileSync(prompt, "Review the frozen repository and post the full report.");
   const freshDirectory = (name) => { const directory = path.join(job, name); fs.mkdirSync(directory); return directory; };
   const models = geminiReviewerModels(repo);
-  assert.deepEqual(models, ["gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen"]);
+  assert.deepEqual(models, ["gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen", "gemini-helium"]);
   const plan = { reviewer: model, models, worktree: repo, jobDir: handoff };
   const args = agyReviewerArgs(model, effort);
   assert.deepEqual(args, ["--model", model, "--effort", effort, "--output-format", "stream-json", "--dangerously-skip-permissions"]);
@@ -85,7 +85,7 @@ try {
     assert.match(message, /no extra argument "--yolo" at position 8/, "every argument mismatch is named in one refusal");
     assert.throws(() => validateAgyReviewer(review({ args: args.slice(0, -1) }), plan), /"--dangerously-skip-permissions" at position 7/);
     assert.throws(() => validateAgyReviewer(review({ effort: "ultra" }), plan), /step effort \(low, medium, high, xhigh, max\)/);
-    assert.throws(() => validateAgyReviewer(review({ args: agyReviewerArgs("gemini-9-unknown", effort) }), { ...plan, reviewer: "gemini-9-unknown" }), /a known Gemini model \(gemini-4-carbon, gemini-4-neon, gemini-4-hydrogen\), not gemini-9-unknown/);
+    assert.throws(() => validateAgyReviewer(review({ args: agyReviewerArgs("gemini-9-unknown", effort) }), { ...plan, reviewer: "gemini-9-unknown" }), /a known Gemini model \(gemini-4-carbon, gemini-4-neon, gemini-4-hydrogen, gemini-helium\), not gemini-9-unknown/);
     assert.throws(() => validateAgyReviewer(review(), { ...plan, reviewer: "gpt-test" }), /a gemini- reviewer model/);
     assert.throws(() => validateAgyReviewer(review({ permissions: { ...permissionsFor(directory), sandbox: "workspace-write", codexAuthEnv: "X" } }), plan), /permissions\.sandbox "danger-full-access".*remove codexAuthEnv/);
     assert.throws(() => validateAgyReviewer(review({ permissions: { ...permissionsFor(directory), cwd: "relative" } }), plan), /absolute private directory/);
