@@ -83,6 +83,7 @@ function mount(
 ) {
   const client = new LSPClient({
     timeout: TIMEOUT_MS,
+    backgroundPullDelay: 0,
     extensions: [...extensions, serverAutoSync({ delay: 0 })],
   }).connect(server, undefined, {
     capabilities: { textDocumentSync: 2, foldingRangeProvider: true },
