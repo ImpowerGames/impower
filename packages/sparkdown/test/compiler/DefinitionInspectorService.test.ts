@@ -81,6 +81,16 @@ const createFixture = (
     return next;
   };
 
+  const addFileWithoutReset = (uri: string, text: string) => {
+    filesEpoch++;
+    const next = (versions.get(uri) ?? 0) + 1;
+    versions.set(uri, next);
+    documents.add({
+      textDocument: { uri, languageId: "sparkdown", version: next, text },
+    });
+    return next;
+  };
+
   const replaceFile = (uri: string, text: string) => {
     filesEpoch++;
     const next = (versions.get(uri) ?? 0) + 1;
@@ -104,6 +114,7 @@ const createFixture = (
     service,
     makeProgram,
     edit,
+    addFileWithoutReset,
     replaceFile,
     removeFile,
     bumpEpoch: () => ++filesEpoch,
@@ -155,7 +166,7 @@ describe("DefinitionInspectorService", () => {
     const thirdId = afterReplace.target?.declarationId;
 
     f.removeFile(MAIN_URI);
-    f.replaceFile(MAIN_URI, "define synth.lead {\n  shape = \"sine\"\n}\n");
+    f.addFileWithoutReset(MAIN_URI, "define synth.lead {\n  shape = \"sine\"\n}\n");
     const afterRemove = f.service.inspectSynth({ uri: MAIN_URI, line: 0 }, [programAt(0)], resolve);
     expect(afterRemove.target?.declarationId).not.toBe(thirdId);
   });
@@ -409,6 +420,55 @@ describe("DefinitionInspectorService", () => {
       [compiler.compile({ textDocument: { uri: MAIN_URI } }).program],
       resolve,
     );
-    expect(afterChangedFile.target?.declarationId).not.toBe(firstId);
+    const changedId = afterChangedFile.target?.declarationId;
+    expect(changedId).not.toBe(firstId);
+
+    expect(
+      compiler.updateDocument({
+        textDocument: { uri: MAIN_URI, version: 4 },
+        contentChanges: [
+          {
+            range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+            text: "\n",
+          },
+        ],
+      }),
+    ).toBe(true);
+    const afterDocumentEdit = compiler.inspectDefinition(
+      { type: "synth", uri: MAIN_URI, line: 5 },
+      [compiler.compile({ textDocument: { uri: MAIN_URI } }).program],
+      (_type, program, binding) => resolve(program, binding),
+    );
+    expect(afterDocumentEdit.target?.declarationId).toBe(changedId);
+
+    const plannedEdit = compiler.editDefinition({
+      type: "synth",
+      uri: MAIN_URI,
+      version: 4,
+      line: 5,
+      name: "lead",
+      operations: [{ kind: "set", path: ["volume"], value: 0.75 }],
+    });
+    expect("edits" in plannedEdit && plannedEdit.edits.length > 0).toBe(true);
+
+    compiler.removeFile({ file: { uri: MAIN_URI } });
+    compiler.addFile({
+      file: {
+        uri: MAIN_URI,
+        type: "script",
+        name: "main",
+        ext: "sd",
+        version: 5,
+        languageId: "sparkdown",
+        text,
+      },
+    });
+    const afterRemoveAndReadd = compiler.inspectSynth(
+      { uri: MAIN_URI, line: 3 },
+      [compiler.compile({ textDocument: { uri: MAIN_URI } }).program],
+      resolve,
+    );
+    expect(afterRemoveAndReadd.target?.declarationId).toEqual(expect.any(Number));
+    expect(afterRemoveAndReadd.target?.declarationId).not.toBe(changedId);
   });
 });

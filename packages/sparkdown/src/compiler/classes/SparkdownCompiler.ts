@@ -773,6 +773,7 @@ export class SparkdownCompiler {
   protected _renamedNames: ParsedObject[] = [];
   protected _namesRolledBack: ParsedObject[] = [];
   protected _previewUndo?: (() => void)[];
+  protected _synthHost: SynthHost = this.createSynthHost();
   protected _inspector = new DefinitionInspectorService(this.createInspectorHost());
   protected _memoHost: StatementMemoHost = {
     enabled: true,
@@ -4537,7 +4538,7 @@ export class SparkdownCompiler {
     return keys;
   }
 
-  protected createInspectorHost(): DefinitionInspectorHost {
+  protected createSynthHost(): SynthHost {
     const compiler = this;
     return {
       get documents() {
@@ -4545,19 +4546,27 @@ export class SparkdownCompiler {
       },
       schema: () => this._config.definitions?.schemas?.[SYNTH_TYPE]?.["$schema"],
       defaults: () => getContextEntry(getCompiledPrelude().context, SYNTH_TYPE, "$default"),
-      dialogueDefaults: () => getContextEntry(getCompiledPrelude().context, "typewriter", "dialogue"),
       scriptPath: (uri, mainUri) => displayScriptPath(uri, mainUri, this._config.uriPathsAsWritten),
+    };
+  }
+
+  protected createInspectorHost(): DefinitionInspectorHost {
+    const compiler = this;
+    const synth = this._synthHost;
+    return {
+      get documents() {
+        return compiler.documents;
+      },
+      schema: synth.schema,
+      defaults: synth.defaults,
+      scriptPath: synth.scriptPath,
+      dialogueDefaults: () => getContextEntry(getCompiledPrelude().context, "typewriter", "dialogue"),
       filesEpoch: () => this._filesEpoch,
     };
   }
 
   protected get synthHost(): SynthHost {
-    return {
-      documents: this.documents,
-      schema: () => this._config.definitions?.schemas?.[SYNTH_TYPE]?.["$schema"],
-      defaults: () => getContextEntry(getCompiledPrelude().context, SYNTH_TYPE, "$default"),
-      scriptPath: (uri, mainUri) => displayScriptPath(uri, mainUri, this._config.uriPathsAsWritten),
-    };
+    return this._synthHost;
   }
 
   protected get synthFieldsHost(): SynthFieldsHost {
