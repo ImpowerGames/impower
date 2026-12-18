@@ -73,14 +73,14 @@ define style.stage {
 define style.frame {
   position = "relative"
   width = "70%"
-  max_width = "720px"
-  min_height = "160px"
-  margin = "0 auto 24px"
+  max_width = "1080px"
+  min_height = "240px"
+  margin = "0 auto 36px"
   color = "#111111"
   transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
   (@showing(exchange)) { width = "92%" }
   (@showing(phone)) {
-    min_height = "min(340px, 62%)"
+    min_height = "min(510px, 62%)"
     transition = "layout 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)"
   }
 }
@@ -112,12 +112,12 @@ define style.speakername {
 
 define style.page {
   position = "relative"
-  padding = "66px 16% 32px 11%"
+  padding = "99px 16% 48px 11%"
 }
 
 define style.exchangelines {
   position = "relative"
-  padding = "64px 12% 40px"
+  padding = "96px 12% 60px"
 }
 
 define style.action {
@@ -126,7 +126,7 @@ define style.action {
   display = "flex"
   align_items = "center"
   justify_content = "center"
-  padding = "24px 12%"
+  padding = "36px 12%"
   text_align = "center"
   font_style = "italic"
 }
@@ -137,7 +137,7 @@ define style.stroke {
 
 define style.display {
   position = "relative"
-  min_height = "160px"
+  min_height = "240px"
   display = "flex"
   align_items = "center"
   justify_content = "center"
@@ -150,8 +150,8 @@ define style.thread {
   position = "relative"
   display = "flex"
   flex_direction = "column"
-  gap = "8px"
-  padding = "32px 48px"
+  gap = "12px"
+  padding = "48px 72px"
 }
 
 define style.bubble {
@@ -159,8 +159,8 @@ define style.bubble {
   transition = "opacity 0.15s"
   (@initial) { opacity = 0 }
   max_width = "70%"
-  padding = "6px 12px"
-  border_radius = "12px"
+  padding = "9px 18px"
+  border_radius = "18px"
   (#variant=receive) {
     align_self = "flex-start"
     background_color = "#2a2a2a"
@@ -177,8 +177,8 @@ define style.continuemark {
   position = "absolute"
   right = "10%"
   bottom = "16%"
-  width = "24px"
-  height = "24px"
+  width = "36px"
+  height = "36px"
   image = "ui_arrow"
   (@showing(phone)) { filter = "invert(1)" }
   (@showing(display)) { filter = "invert(1)" }
@@ -186,10 +186,10 @@ define style.continuemark {
 
 define style.menu_button {
   position = "absolute"
-  top = "16px"
-  right = "16px"
-  width = "120px"
-  height = "48px"
+  top = "24px"
+  right = "24px"
+  width = "180px"
+  height = "72px"
   display = "flex"
   align_items = "center"
   justify_content = "center"

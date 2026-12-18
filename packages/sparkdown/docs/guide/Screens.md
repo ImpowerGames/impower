@@ -222,11 +222,11 @@ define stream.phone {
 define style.frame {
   position = "relative"
   width = "70%"
-  min_height = "160px"
+  min_height = "240px"
   transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
   (@showing(exchange)) { width = "92%" }
   (@showing(phone)) {
-    min_height = "min(340px, 62%)"
+    min_height = "min(510px, 62%)"
     transition = "layout 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)"
   }
 }
@@ -242,7 +242,7 @@ define style.box {
 }
 ```
 
-`box` fills the frame, and `slot` places the open layout's text over it. A dialogue line shows `ui_box` with its defaults. An action line, a line written with `@display:`, an exchange of `[left]` and `[right]` lines in the built-in `exchange` layout ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)) and a `[receive]` or `[send]` line in `phone` each make one `@showing` block hold, and that block names the whole picture to show. Only one of these layouts is open at a time, so only one block holds. The frame widens for the exchange and grows taller for the phone, to 340 pixels or 62% of the screen's height, whichever is smaller, through its `layout` transition ([Animating place and size](./StyleProps.md#animating-place-and-size-with-layout)), and the picture stretches with it. The sample also gives `dialogue` and `action` layouts of their own, so that their text sits on the paper.
+`box` fills the frame, and `slot` places the open layout's text over it. A dialogue line shows `ui_box` with its defaults. An action line, a line written with `@display:`, an exchange of `[left]` and `[right]` lines in the built-in `exchange` layout ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)) and a `[receive]` or `[send]` line in `phone` each make one `@showing` block hold, and that block names the whole picture to show. Only one of these layouts is open at a time, so only one block holds. The frame widens for the exchange and grows taller for the phone, to 510 pixels or 62% of the screen's height, whichever is smaller, through its `layout` transition ([Animating place and size](./StyleProps.md#animating-place-and-size-with-layout)), and the picture stretches with it. The sample also gives `dialogue` and `action` layouts of their own, so that their text sits on the paper.
 
 #### The bends
 
@@ -730,5 +730,36 @@ define config.ui {
   ending_transition = "fade"
 }
 ```
+
+---
+
+## 6.6 Scaling with screen size
+
+By default, Sparkdown scales your game UI uniformly from a `1920×1080` logical reference resolution so styles authored in `px` and `%` keep the same proportions across small editor preview panes, desktop windows, high-resolution monitors and mobile screens. Four fields in `define config.ui` control this scaling:
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `scale_with_screen_size` | `true` | Scales `#game-ui` uniformly against `reference_resolution`. Set to `false` to keep `1px = 1` CSS pixel (scale factor `1`). |
+| `reference_resolution` | `{ width = 1920, height = 1080 }` | The logical pixel canvas (`width` and `height`, both positive numbers) your `px` sizes are authored against. |
+| `screen_match_mode` | `"match"` | How the scale factor is chosen from the viewport's width and height ratios: `"match"` blends them by `match`, `"expand"` uses the smaller ratio so the reference canvas fits inside the viewport, and `"shrink"` uses the larger ratio so the reference canvas covers the viewport. |
+| `match` | `1` | A number in `[0, 1]` used when `screen_match_mode` is `"match"`. `1` scales purely with height, `0` scales purely with width, and `0.5` uses the geometric mean of both. |
+
+```sparkdown
+define config.ui {
+  scale_with_screen_size = true
+  reference_resolution = { width = 1920, height = 1080 }
+  screen_match_mode = "match"
+  match = 1
+}
+```
+
+Invalid values fall back safely and log a warning once per run:
+
+- A non-boolean `scale_with_screen_size` logs `"ui.scale_with_screen_size must be true or false. Using true."`
+- Non-positive or missing `reference_resolution` dimensions log `"ui.reference_resolution width and height must be positive numbers. Using 1920x1080 fallback."`
+- Any other `screen_match_mode` logs `"ui.screen_match_mode must be match, expand or shrink. Using match."`
+- A `match` value outside `[0, 1]` logs `"ui.match must be a number between 0 and 1. Clamping to [0, 1]."`
+
+Scaling settings are not part of a save or a checkpoint. Loading a save always scales the UI to the reader's current viewport using the game's `config.ui` settings.
 
 Next up: [Styling](./StyleProps.md) — making it all look the way you want.

@@ -145,8 +145,8 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
       "@hide": { opacity: "0" },
       "@showing(action)": { "background_color": "#222222" },
       "@showing(exchange)": { width: "92%" },
-      "@variant(left)": { translate: "-6px 0" },
-      "@variant(right)": { translate: "6px 0" },
+      "@variant(left)": { translate: "-9px 0" },
+      "@variant(right)": { translate: "9px 0" },
     });
     expect(String(style["frame"]?.["transition_property"])).toContain("layout");
     expect(style["dots"]).toMatchObject({ display: "none" });
@@ -154,13 +154,13 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
     expect(style["names"]).toMatchObject({ "flex_direction": "row" });
     expect(style["line"]).toMatchObject({
       "@latest": { opacity: "1", scale: "1" },
-      "#variant=left": { "@initial": { translate: "-150px 0" } },
-      "#variant=right": { "@initial": { translate: "150px 0" } },
+      "#variant=left": { "@initial": { translate: "-225px 0" } },
+      "#variant=right": { "@initial": { translate: "225px 0" } },
     });
     expect(style["bubble"]).toMatchObject({ "@initial": { opacity: "0" }, "@hide": { opacity: "0" }, "#variant=earlier": { "@initial": { opacity: "1" } } });
     expect(style["actor"]).toMatchObject({
-      "@initial": { translate: "64px 0" },
-      "#variant=left": { left: "26%", "@initial": { translate: "-64px 0" } },
+      "@initial": { translate: "96px 0" },
+      "#variant=left": { left: "26%", "@initial": { translate: "-96px 0" } },
       "#variant=right": { left: "74%" },
       "@latest": { "> portrait": { filter: "none" } },
     });
