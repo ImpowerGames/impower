@@ -238,4 +238,71 @@ describe("SparkdownCompiler stage isolation and transactional preview (#3395)", 
     const second = quiet(() => compiler.compile({ textDocument: { uri: MAIN } })).program;
     expect(second === first).toBe(true);
   });
+
+  it("does not mutate canonical program.sparkle spans during a line-shifting previewCompile", () => {
+    const script = [
+      "store score = 1",
+      "",
+      "scene opening",
+      "  Hello.",
+      "end",
+      "",
+      "layout hud {",
+      "  dialogue #variant=v1 {",
+      '    text "{score}"',
+      "  }",
+      "}",
+      "",
+    ].join("\n");
+    const compiler = new SparkdownCompiler();
+    compiler.configure({ files: filesOf({ [MAIN]: script }) } as never);
+    const first = quiet(() => compiler.compile({ textDocument: { uri: MAIN } })).program;
+    const findBindingSpan = (node: any): any => {
+      if (!node || typeof node !== "object") return undefined;
+      if (typeof node.exprId === "string" && node.exprId && node.span) {
+        return { ...node.span };
+      }
+      if (Array.isArray(node)) {
+        for (const item of node) {
+          const found = findBindingSpan(item);
+          if (found) return found;
+        }
+        return undefined;
+      }
+      for (const value of Object.values(node)) {
+        const found = findBindingSpan(value);
+        if (found) return found;
+      }
+      return undefined;
+    };
+    const spanBefore = findBindingSpan(first.sparkle?.layouts?.["hud"]);
+    expect(spanBefore).toBeDefined();
+
+    const { contentChanges } = changeOf(
+      script,
+      "  Hello.",
+      "  Hello.\n  Inserted preview line 1.\n  Inserted preview line 2.",
+    );
+    const preview = quiet(() =>
+      compiler.previewCompile({
+        root: { uri: MAIN },
+        textDocument: { uri: MAIN, version: 1 },
+        contentChanges,
+      } as never),
+    );
+    const spanPreview = findBindingSpan(preview.program?.sparkle?.layouts?.["hud"]);
+    expect(spanPreview.line).toBe(spanBefore.line + 2);
+
+    let emitted: SparkProgram | undefined;
+    compiler.addEventListener("compiler/didCompile", (event) => {
+      emitted = event.program;
+    });
+    compiler.selectDocument({ textDocument: { uri: MAIN } } as never);
+    const second = quiet(() => compiler.compile({ textDocument: { uri: MAIN } })).program;
+
+    expect(second === first).toBe(true);
+    expect(emitted === first).toBe(true);
+    expect(findBindingSpan(first.sparkle?.layouts?.["hud"])).toEqual(spanBefore);
+    expect(findBindingSpan(second.sparkle?.layouts?.["hud"])).toEqual(spanBefore);
+  });
 });

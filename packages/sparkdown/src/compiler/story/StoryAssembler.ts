@@ -116,7 +116,10 @@ import {
   hasLuauExtension,
   projectRootUri,
 } from "../utils/projectMembership";
-import { rebaseSparkleSpans } from "../utils/rebaseSparkleSpans";
+import {
+  rebasedSparkleSpans,
+  rebaseSparkleSpans,
+} from "../utils/rebaseSparkleSpans";
 import {
   ambiguousRunNameMessage,
   findRunName,
@@ -990,28 +993,6 @@ export class StoryAssembler {
           id instanceof Identifier && !!id.debugMetadata,
       );
 
-    const remapContent = (
-      content: ParsedObject[],
-      lineNumberOffset: number,
-    ) => {
-      for (const c of content) {
-        if (c.debugMetadata) {
-          restamp(c.debugMetadata, lineNumberOffset);
-        }
-        for (const id of ownIdentifiers(c)) {
-          restamp(id.debugMetadata!, lineNumberOffset);
-        }
-        if ("pathIdentifiers" in c && Array.isArray(c.pathIdentifiers)) {
-          for (const p of c.pathIdentifiers) {
-            if (p instanceof Identifier && p.debugMetadata) {
-              restamp(p.debugMetadata, lineNumberOffset);
-            }
-          }
-        }
-        remapContent(parsedChildren(c), lineNumberOffset);
-      }
-    };
-
     const restampContent = (
       content: ParsedObject[],
       lineNumberOffset: number,
@@ -1465,7 +1446,7 @@ export class StoryAssembler {
       ).set(compiledBlock, record);
       this.noteMemos(rec.block as CompiledBlock, record, ctx);
       if (hoistedKnots) {
-        remapContent(hoistedKnots, lineNumberOffset);
+        restampContent(hoistedKnots, lineNumberOffset);
         for (const k of hoistedKnots) {
           if (k instanceof FlowBase) {
             const name = k.identifier?.name;
@@ -1535,7 +1516,7 @@ export class StoryAssembler {
             content !== rec.block.content ||
             this._chunkStampOffset.get(compiledBlock) !== lineNumberOffset
           ) {
-            remapContent(content, lineNumberOffset);
+            restampContent(content, lineNumberOffset);
           }
           this._chunkStampOffset.set(compiledBlock, lineNumberOffset);
           const flow = content[0];
@@ -1665,19 +1646,26 @@ export class StoryAssembler {
           line: 0,
           from: 0,
         };
-        if (stamped.line !== lineNumberOffset || stamped.from !== rec.from) {
-          rebaseSparkleSpans(
-            sparkle,
-            lineNumberOffset - stamped.line,
-            rec.from - stamped.from,
-          );
-          this._sparkleSpanOffset.set(sparkle, {
-            line: lineNumberOffset,
-            from: rec.from,
-          });
+        const deltaLines = lineNumberOffset - stamped.line;
+        const deltaFrom = rec.from - stamped.from;
+        let publishedSparkle = sparkle;
+        if (deltaLines !== 0 || deltaFrom !== 0) {
+          if (ctx.commit) {
+            rebaseSparkleSpans(sparkle, deltaLines, deltaFrom);
+            this._sparkleSpanOffset.set(sparkle, {
+              line: lineNumberOffset,
+              from: rec.from,
+            });
+          } else {
+            publishedSparkle = rebasedSparkleSpans(
+              sparkle,
+              deltaLines,
+              deltaFrom,
+            );
+          }
         }
         for (const kind of ["layouts", "screens", "components"] as const) {
-          const trees = sparkle[kind];
+          const trees = publishedSparkle[kind];
           if (trees && !sparkleCollides) {
             program.sparkle ??= {};
             program.sparkle[kind] ??= {};

@@ -35,3 +35,44 @@ export function rebaseSparkleSpans(trees: unknown, lines: number, offset: number
   };
   visit(trees);
 }
+
+const cloneWithSymbols = <T>(
+  value: T,
+  seen = new Map<object, unknown>(),
+): T => {
+  if (!value || typeof value !== "object") return value;
+  const existing = seen.get(value);
+  if (existing !== undefined) return existing as T;
+  if (Array.isArray(value)) {
+    const out: unknown[] = [];
+    seen.set(value, out);
+    for (const item of value) out.push(cloneWithSymbols(item, seen));
+    return out as T;
+  }
+  const out: Record<PropertyKey, unknown> = {};
+  seen.set(value, out);
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const desc = descriptors[key as keyof typeof descriptors]!;
+    if ("value" in desc) {
+      Object.defineProperty(out, key, {
+        ...desc,
+        value: cloneWithSymbols(desc.value, seen),
+      });
+    } else {
+      Object.defineProperty(out, key, desc);
+    }
+  }
+  return out as T;
+};
+
+export function rebasedSparkleSpans<T>(
+  trees: T,
+  lines: number,
+  offset: number,
+): T {
+  if (lines === 0 && offset === 0) return trees;
+  const copy = cloneWithSymbols(trees);
+  rebaseSparkleSpans(copy, lines, offset);
+  return copy;
+}
