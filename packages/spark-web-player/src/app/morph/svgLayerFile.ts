@@ -50,20 +50,27 @@ export interface SvgLayerSource {
   text: string;
   viewBox: boolean;
   fit?: SvgFit;
+  intrinsic?: { width: number; height: number };
 }
 
 const ALIGN: Record<string, number> = { Min: 0, Mid: 0.5, Max: 1 };
 
-function svgFit(root: SVGSVGElement): SvgFit | undefined {
+function svgViewBox(root: SVGSVGElement): { width: number; height: number } | undefined {
   const box = (root.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/).map(Number);
   const [width, height] = [box[2], box[3]];
   if (box.length !== 4 || !(width! > 0) || !(height! > 0)) return undefined;
+  return { width: width!, height: height! };
+}
+
+function svgFit(root: SVGSVGElement): SvgFit | undefined {
+  const box = svgViewBox(root);
+  if (!box) return undefined;
   const [first, second] = (root.getAttribute("preserveAspectRatio") ?? "").trim().split(/\s+/).filter((token) => token !== "defer");
   const align = first || "xMidYMid";
   if (align === "none") return undefined;
   const match = /^x(Min|Mid|Max)Y(Min|Mid|Max)$/.exec(align);
   if (!match) return undefined;
-  return { width: width!, height: height!, alignX: ALIGN[match[1]!]!, alignY: ALIGN[match[2]!]!, slice: second === "slice" };
+  return { width: box.width, height: box.height, alignX: ALIGN[match[1]!]!, alignY: ALIGN[match[2]!]!, slice: second === "slice" };
 }
 
 export interface FitRect {
@@ -323,16 +330,17 @@ function readSvgRoot(root: SVGSVGElement, text: string, options: { view?: View; 
   const refused = facts.rootProperties.find((property) => !ROOT_PROPERTIES.includes(property));
   if (refused !== undefined) return { reason: "styled", declaration: refused };
   const viewBox = root.hasAttribute("viewBox");
+  const width = length(root.getAttribute("width"));
+  const height = length(root.getAttribute("height"));
   if (!viewBox) {
-    const width = length(root.getAttribute("width"));
-    const height = length(root.getAttribute("height"));
     if (!width || !height) return { reason: "unsized" };
     const natural = options.natural;
     const off = (expected: number | undefined, actual: number | undefined) => expected !== undefined && actual !== undefined && Math.abs(expected - actual) > 1;
     if (natural && (!(natural.width > 0 && natural.height > 0) || off(width.px, natural.width) || off(height.px, natural.height))) return { reason: "unsized" };
   }
   const fit = viewBox ? svgFit(root) : undefined;
-  return { source: { text, viewBox, ...(fit ? { fit } : {}) } };
+  const intrinsic = viewBox && !width && !height ? svgViewBox(root) : undefined;
+  return { source: { text, viewBox, ...(fit ? { fit } : {}), ...(intrinsic ? { intrinsic } : {}) } };
 }
 
 export function fittedSvgLayer(

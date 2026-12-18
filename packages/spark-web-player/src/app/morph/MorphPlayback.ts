@@ -2328,7 +2328,7 @@ export class MorphLayer {
   }
 
   protected vectorRasterSize(bitmap: { width: number; height: number; vector?: SvgLayerSource }): { width: number; height: number } {
-    const size = this.rasterSize(bitmap);
+    const size = this.rasterSize(bitmap.vector?.intrinsic ?? bitmap);
     const fit = bitmap.vector?.fit;
     if (!fit) return size;
     const content = svgContentRect(fit, size.width, size.height);
