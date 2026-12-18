@@ -156,7 +156,7 @@ const PRODUCERS: Producer[] = [
   { name: "a value in the output of a tagged choice", target: "action", body: choice("*s {v} t* u # tag"), chosen: true },
   {
     name: "a defined character's name",
-    target: "character_name",
+    target: "speakername",
     body: "nova: hello",
     declarations: "define character.nova {\n  name = v\n}\n",
   },

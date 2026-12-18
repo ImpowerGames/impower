@@ -63,7 +63,7 @@ export function pacingProbe(w) {
 }
 
 export function pacingBeats(w) {
-  const marks = w.performance.getEntriesByType("mark").filter((m) => m.name.startsWith("beat fired "));
+  const marks = w.performance.getEntriesByType("mark").filter((m) => m.name.startsWith("batch fired "));
   return { fired: marks.map((m) => m.name), clicks: w.__pacing?.clicks ?? 0 };
 }
 
@@ -71,7 +71,7 @@ export function pacingFired(w, before) {
   const seen = new Set(before);
   const fired = w.performance
     .getEntriesByType("mark")
-    .filter((m) => m.name.startsWith("beat fired ") && !seen.has(m.name))
+    .filter((m) => m.name.startsWith("batch fired ") && !seen.has(m.name))
     .sort((a, b) => a.startTime - b.startTime);
   return fired.length ? fired[fired.length - 1].name : null;
 }
@@ -81,7 +81,7 @@ export function pacingTypingEnd(w, firedName) {
   let end = null;
   for (const animation of w.document.getAnimations()) {
     const target = animation.effect?.target;
-    if (!target?.classList?.contains("text_letter")) continue;
+    if (!target?.classList?.contains("textletter")) continue;
     const start = animation.startTime ?? timeline.currentTime;
     const computed = animation.effect.getComputedTiming();
     const at = start + (Number.isFinite(computed.endTime) ? computed.endTime : 0);
@@ -97,7 +97,7 @@ export function pacingMotion(w, firedName) {
   let longest = null;
   for (const animation of w.document.getAnimations()) {
     const target = animation.effect?.target;
-    if (!target || target.classList?.contains("text_letter")) continue;
+    if (!target || target.classList?.contains("textletter")) continue;
     const timing = animation.effect.getComputedTiming();
     if (!Number.isFinite(timing.activeDuration) || timing.activeDuration < 500) continue;
     const start = (animation.startTime ?? timeline.currentTime) + (animation.effect.getTiming().delay ?? 0);
@@ -112,11 +112,11 @@ export function pacingMotion(w, firedName) {
 }
 
 export function pacingRead(w, { firedName, sinceClicks }) {
-  const label = firedName.slice("beat fired ".length);
+  const label = firedName.slice("batch fired ".length);
   const entry = (type, name) => w.performance.getEntriesByName(name, type)[0] ?? null;
   const fired = entry("mark", firedName);
-  const received = entry("mark", `beat received ${label}`);
-  const wait = entry("measure", `beat wait ${label}`);
+  const received = entry("mark", `batch received ${label}`);
+  const wait = entry("measure", `batch wait ${label}`);
   const clicks = w.performance.getEntriesByType("mark").filter((m) => m.name.startsWith("pacing click ")).filter((m) => Number(m.name.split(" ").pop()) > sinceClicks);
   const click = clicks.length ? clicks[clicks.length - 1] : null;
   const from = click?.startTime ?? received?.startTime ?? 0;
@@ -135,7 +135,7 @@ export function pacingRead(w, { firedName, sinceClicks }) {
   }
   w.__pacing.paints = w.__pacing.paints.filter((p) => p.t >= w.performance.now() - 100);
   for (const m of clicks.slice(0, -1)) w.performance.clearMarks(m.name);
-  const lineText = [...w.document.querySelectorAll("#game .text_letter")].map((el) => el.textContent).join("").slice(0, 80);
+  const lineText = [...w.document.querySelectorAll("#game .textletter")].map((el) => el.textContent).join("").slice(0, 80);
   return {
     label,
     line: Number((label.match(/:(\d+) #/) ?? [])[1]) || null,
@@ -143,7 +143,7 @@ export function pacingRead(w, { firedName, sinceClicks }) {
     clickAt: click?.startTime ?? null,
     receivedAt: received?.startTime ?? null,
     firedAt: fired?.startTime ?? null,
-    beatWaitMs: wait?.duration ?? null,
+    batchWaitMs: wait?.duration ?? null,
     morph,
     canvasPaints,
     posePaints,
@@ -368,7 +368,7 @@ export async function playLines(surface, options) {
       };
       record.layers = await describeLayers(surface.sendGame, layerPaints(layersBefore, layersAfter), layersAfter);
       const trace = parseTrace(JSON.parse(fs.readFileSync(file, "utf8")));
-      const pageMarks = [read.clickName && { name: read.clickName, startTime: read.clickAt }, { name: firedName, startTime: read.firedAt }, read.receivedAt != null && { name: `beat received ${read.label}`, startTime: read.receivedAt }].filter(Boolean);
+      const pageMarks = [read.clickName && { name: read.clickName, startTime: read.clickAt }, { name: firedName, startTime: read.firedAt }, read.receivedAt != null && { name: `batch received ${read.label}`, startTime: read.receivedAt }].filter(Boolean);
       const clock = clockOffset(trace.marks, pageMarks);
       const line = clock ? analyzeLine(trace, record, clock) : { line: read.line, kind: record.kind, failure: "the trace held none of the line's marks" };
       line.listed = plan?.line ?? null;

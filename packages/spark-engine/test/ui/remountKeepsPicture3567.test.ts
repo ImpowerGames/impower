@@ -31,7 +31,7 @@ layout main {
 
 const wire = (messages: any[]): any[] =>
   messages.flatMap((m: any) =>
-    (m?.method === "ui/batch" || m?.method === "ui/beat") &&
+    m?.method === "ui/batch" &&
     Array.isArray(m.params?.messages)
       ? wire(m.params.messages)
       : [m],

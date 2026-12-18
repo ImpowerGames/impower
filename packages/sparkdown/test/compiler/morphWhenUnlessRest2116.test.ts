@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { bindMorph } from "../../src/compiler/morph/bindMorph";
+import { bindMorph, morphImages, morphLooks } from "../../src/compiler/morph/bindMorph";
 import { parseMorphRecipe } from "../../src/morph/recipe";
 
 const URI = "file:///main.sd";
@@ -139,7 +139,7 @@ function diagnosticsOf(
 
 const statusOf = (text: string, images: Image[], morph: string) => {
   const program = compile(text, images);
-  const binding = bindMorph(program.context!, program.context!["morph"]![morph]);
+  const binding = bindMorph(morphLooks(program.context!), program.context!["morph"]![morph], morphImages(program.context!));
   return Object.fromEntries(binding.candidates.flatMap((c) => c.variants.map((v) => [v.name, v.status])));
 };
 
@@ -556,7 +556,7 @@ end
 
   test("a named look's choice warns on the named look, not on each directive that shows it", () => {
     const text = `${blink()}
-define filtered_image.bunny_shut {
+define filteredimage.bunny_shut {
   image = image.bunny
   attributes = { "eyes.closed" }
 }
@@ -568,12 +568,12 @@ end
 `;
     const lines = text.split("\n");
     const found = diagnosticsOf(text).filter((d) => d.message.includes("plays on this look"));
-    expect(found.map((d) => d.line)).toEqual([lines.findIndex((line) => line.startsWith("define filtered_image.bunny_shut"))]);
+    expect(found.map((d) => d.line)).toEqual([lines.findIndex((line) => line.startsWith("define filteredimage.bunny_shut"))]);
   });
 
   test("a directive adding a choice to a named look warns on the directive", () => {
     const text = `${blink()}
-define filtered_image.bunny_look {
+define filteredimage.bunny_look {
   image = image.bunny
   attributes = { "mouth.teeth" }
 }

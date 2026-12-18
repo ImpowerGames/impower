@@ -165,8 +165,8 @@ export interface VariantLimit {
 }
 
 const NOT_LINE_KINDS: ReadonlySet<string> = new Set([
-  "character_name",
-  "character_parenthetical",
+  "speakername",
+  "speakerparen",
   "choice",
   "choices",
   "text",

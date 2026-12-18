@@ -4384,12 +4384,10 @@ export class Game<T extends M = {}> {
   clearChoices(reason: "leave choices" | "rollback cleanup") {
     const targets = this._shownChoices;
     this._shownChoices = [];
-    void this.module.ui.text.change(reason, targets);
     for (const target of targets) {
-      this.module.ui.image.clear(target);
       this.module.ui.unobserve("click", target);
-      this.module.ui.hide(target);
     }
+    this.module.ui.clearChoices(reason, targets);
   }
 
   protected noteShownChoices(instructions: Instructions | null) {
@@ -4552,7 +4550,7 @@ export class Game<T extends M = {}> {
       ...(error ? { error } : {}),
     };
     this._announcedStop = true;
-    this.module.ui.style.update("continue_indicator", { display: "none" });
+    this.module.ui.style.update("continuemark", { display: "none" });
     closeMenuAtEnd(this, this.module.ui.still);
     this.module.ui.streams.end();
     this.showEndingOnPage(kind);
@@ -5666,7 +5664,7 @@ export class Game<T extends M = {}> {
     if (superseded()) {
       return false;
     }
-    this.module.ui.style.update("continue_indicator", { display: "none" });
+    this.module.ui.style.update("continuemark", { display: "none" });
     this.module.ui.reveal();
     this.module.ui.sweepReconcile();
     this.notifyExecuted();
@@ -5705,7 +5703,7 @@ export class Game<T extends M = {}> {
     if (!ending) {
       return;
     }
-    this.module.ui.style.update("continue_indicator", { display: "none" });
+    this.module.ui.style.update("continuemark", { display: "none" });
     closeMenuAtEnd(this, true);
     this.module.ui.streams.end();
     if (ending.kind === "fin") {

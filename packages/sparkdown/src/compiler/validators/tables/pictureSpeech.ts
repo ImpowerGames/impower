@@ -3,7 +3,7 @@ import type { DerivedTable, ProjectReadView } from "../contracts";
 import { MORPH_CHANNEL_ENTRY, sameStrings } from "../inputTables";
 import { contextRecord, morphChannelRecord } from "../projectRecords";
 
-export const PICTURE_TYPES = ["filtered_image", "layered_image", "image"] as const;
+export const PICTURE_TYPES = ["filteredimage", "layeredimage", "image"] as const;
 
 export type PictureKey = readonly [type: (typeof PICTURE_TYPES)[number], name: string];
 

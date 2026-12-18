@@ -319,7 +319,7 @@ end
 
   const wire = (messages: any[]): any[] =>
     messages.flatMap((m: any) =>
-      (m?.method === "ui/batch" || m?.method === "ui/beat") && Array.isArray(m.params?.messages)
+      m?.method === "ui/batch" && Array.isArray(m.params?.messages)
         ? wire(m.params.messages)
         : [m],
     );
@@ -333,7 +333,7 @@ end
   const line = (speaker: string, text: string, picture?: string) => ({
     end: 0,
     speaker: { character: speaker },
-    text: { character_name: [{ text: speaker.toUpperCase() }], dialogue: [{ text }] },
+    text: { speakername: [{ text: speaker.toUpperCase() }], dialogue: [{ text }] },
     ...(picture ? { image: { portrait: [{ control: "show", assets: [picture] }] } } : {}),
   });
 
@@ -579,7 +579,7 @@ layout main {
     cast {
       template.actor {
         portrait { image }
-        character_name { text }
+        speakername { text }
       }
     }
   }
@@ -595,13 +595,13 @@ end
     const [entry] = h.entries();
     expect(entry).toMatchObject({ speaker: "mia" });
     expect(pictureOf(entry!)).toEqual(["mia@happy"]);
-    expect(entry!.text?.["character_name"]?.map((e) => e.text).join("")).toBe("MIA");
+    expect(entry!.text?.["speakername"]?.map((e) => e.text).join("")).toBe("MIA");
 
     const { h: shown, ui } = await playThrough(source);
     const [cast] = ui.findElements("cast") as any[];
     expect(cast.children.map((el: any) => el.name)).toEqual(["template actor"]);
     const [actor] = cast.children;
-    expect(actor.children.map((el: any) => el.name)).toEqual(["portrait", "character_name"]);
+    expect(actor.children.map((el: any) => el.name)).toEqual(["portrait", "speakername"]);
     const name = actor.children[1];
     const names = (flattenMessages(shown.messages) as any[])
       .filter((m) => m?.method === "ui/write-text" && m.params?.elements?.includes(name.id))
@@ -617,7 +617,7 @@ layout main {
     cast {
       template.actor {
         portrait { image }
-        character_name { text }
+        speakername { text }
       }
     }
   }
@@ -646,7 +646,7 @@ describe("a cast through step back, a repeated display, the text page and a part
   const line = (speaker: string, text: string, picture?: string) => ({
     end: 0,
     speaker: { character: speaker },
-    text: { character_name: [{ text: speaker.toUpperCase() }], dialogue: [{ text }] },
+    text: { speakername: [{ text: speaker.toUpperCase() }], dialogue: [{ text }] },
     ...(picture ? { image: { portrait: [{ control: "show", assets: [picture] }] } } : {}),
   });
 

@@ -69,7 +69,7 @@ const VALUE_CONTEXT = /Closure|Interpolat|CallArguments|Parens|Expression|String
 const ENGINE_THEME_KINDS: { kind: string; contexts: string[]; value: (entry: any) => unknown }[] = [
   { kind: "color", contexts: ["color"], value: (entry) => entry?.value },
   { kind: "font", contexts: ["font"], value: (entry) => entry?.font_family },
-  { kind: "image", contexts: ["image", "layered_image"], value: (entry) => entry?.src },
+  { kind: "image", contexts: ["image", "layeredimage"], value: (entry) => entry?.src },
   { kind: "ease", contexts: ["ease"], value: () => undefined },
   { kind: "animation", contexts: ["animation"], value: () => undefined },
 ];

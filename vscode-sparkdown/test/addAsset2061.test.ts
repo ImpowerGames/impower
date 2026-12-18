@@ -148,7 +148,7 @@ describe("sparkdown.addAsset", () => {
     expect(state.errors).toEqual(["Assets/Audio/boom.wav already exists."]);
   });
 
-  test.each([undefined, { name: "x", type: "layered_image" }, { name: "", type: "audio" }])(
+  test.each([undefined, { name: "x", type: "layeredimage" }, { name: "", type: "audio" }])(
     "opens nothing for an argument %j that names no asset file",
     async (argument) => {
       expect(await run(argument)).toBe(false);

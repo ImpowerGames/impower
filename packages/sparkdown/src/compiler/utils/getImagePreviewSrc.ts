@@ -24,7 +24,7 @@ export const getImagePreviewSrc = (
     return struct["src"] || struct["data"] || struct["uri"] || undefined;
   }
 
-  if (type === "filtered_image") {
+  if (type === "filteredimage") {
     const filtered = context ? filterImage(context, struct) : {};
     if (filtered.src) {
       return filtered.src;
@@ -51,7 +51,7 @@ export const getImagePreviewSrc = (
     );
   }
 
-  if (type === "layered_image") {
+  if (type === "layeredimage") {
     const assets = (context ? filterImage(context, struct).layers : undefined) ?? struct["assets"];
     const layers = Array.isArray(assets)
       ? assets

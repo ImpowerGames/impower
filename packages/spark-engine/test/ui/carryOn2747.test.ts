@@ -14,8 +14,8 @@ define character.BUNNY {
 
 layout main {
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -56,7 +56,7 @@ type Harness = ReturnType<typeof createHarness>;
 
 const lineText = (beat: Instructions | undefined): string =>
   Object.entries(beat?.text ?? {})
-    .filter(([target]) => !target.startsWith("character_"))
+    .filter(([target]) => !["speakername", "speakerparen"].includes(target))
     .flatMap(([, events]) => events.map((event) => event.text ?? ""))
     .join("");
 

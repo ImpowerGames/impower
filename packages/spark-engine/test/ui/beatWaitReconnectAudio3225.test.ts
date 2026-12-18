@@ -36,8 +36,8 @@ define image.SPRITE {
 
 layout main {
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -67,7 +67,7 @@ const beepMessages = (messages: any[]) =>
   flattenMessages(messages).filter(
     (m) =>
       (m.method === "audio/load" && m.params?.key?.includes("beep")) ||
-      (m.method === "audio/update" &&
+      (m.method === "audio/batch" &&
         (m.params?.updates ?? []).some(
           (u: any) => u.control === "start" && u.key?.includes("beep"),
         )),
@@ -79,7 +79,7 @@ const loadedKeys = (messages: any[]) =>
     .map((m) => m.params?.key);
 
 const playedBeatAt = (messages: any[]) =>
-  messages.findIndex((m) => m.method === "ui/beat" && m.params?.time != null);
+  messages.findIndex((m) => (m.method === "ui/batch" && m.params?.beat !== undefined) && m.params?.time != null);
 
 const firstBeepLoadAt = (messages: any[]) =>
   messages.findIndex(
@@ -138,7 +138,7 @@ describe("a beat that waits to start across a page reconnect (#3225)", () => {
     const after = h.messages.slice(mark);
     expect(beepMessages(after).map((m) => m.method)).toEqual([
       "audio/load",
-      "audio/update",
+      "audio/batch",
     ]);
     expect(firstBeepLoadAt(after)).toBeGreaterThan(-1);
     expect(playedBeatAt(after)).toBeGreaterThan(firstBeepLoadAt(after));
@@ -165,7 +165,7 @@ describe("a beat that waits to start across a page reconnect (#3225)", () => {
 
     expect(beepMessages(h.messages.slice(mark)).map((m) => m.method)).toEqual([
       "audio/load",
-      "audio/update",
+      "audio/batch",
     ]);
   });
 
@@ -245,7 +245,7 @@ describe("a beat that waits to start across a page reconnect (#3225)", () => {
     await flushMicrotasks(20);
 
     const sent = beepMessages(h.messages);
-    expect(sent.map((m) => m.method)).toEqual(["audio/load", "audio/update"]);
+    expect(sent.map((m) => m.method)).toEqual(["audio/load", "audio/batch"]);
     expect(sent[1].params.time).toBe(120);
   });
 
@@ -325,7 +325,7 @@ describe("a beat that waits to start across a page reconnect (#3225)", () => {
       audio.triggerAll([id], 100);
       await flushMicrotasks(20);
       const starts = flattenMessages(h.messages.slice(mark))
-        .filter((m) => m.method === "audio/update")
+        .filter((m) => m.method === "audio/batch")
         .flatMap((m) => m.params.updates)
         .filter((u: any) => u.control === "start")
         .map((u: any) => (String(u.key).includes("boop") ? "boop" : "beep"));
@@ -375,7 +375,7 @@ describe("a beat that waits to start across a page reconnect (#3225)", () => {
     audio.triggerAll([id], 200);
     await flushMicrotasks(20);
     const sent = beepMessages(h.messages.slice(mark));
-    expect(sent.map((m) => m.method)).toEqual(["audio/load", "audio/update"]);
+    expect(sent.map((m) => m.method)).toEqual(["audio/load", "audio/batch"]);
     expect(sent[1].params.time).toBe(200);
   });
 
@@ -395,7 +395,7 @@ describe("a beat that waits to start across a page reconnect (#3225)", () => {
     await flushMicrotasks(20);
 
     expect(beepMessages(h.messages.slice(mark)).map((m) => m.method)).toEqual([
-      "audio/update",
+      "audio/batch",
     ]);
   });
 
@@ -421,7 +421,7 @@ describe("a beat that waits to start across a page reconnect (#3225)", () => {
     await flushMicrotasks(20);
     expect(
       flattenMessages(h.messages.slice(mark)).filter(
-        (m) => m.method === "audio/update",
+        (m) => m.method === "audio/batch",
       ),
     ).toEqual([]);
 
@@ -431,7 +431,7 @@ describe("a beat that waits to start across a page reconnect (#3225)", () => {
     audio.triggerAll([beep, boop], 200);
     await flushMicrotasks(20);
     const starts = flattenMessages(h.messages.slice(mark))
-      .filter((m) => m.method === "audio/update")
+      .filter((m) => m.method === "audio/batch")
       .flatMap((m) => m.params.updates)
       .filter((u: any) => u.control === "start")
       .map((u: any) => (String(u.key).includes("boop") ? "boop" : "beep"));
@@ -445,7 +445,7 @@ describe("a beat that waits to start across a page reconnect (#3225)", () => {
 
     expect(beepMessages(h.messages).map((m) => m.method)).toEqual([
       "audio/load",
-      "audio/update",
+      "audio/batch",
     ]);
   });
 
@@ -470,7 +470,7 @@ describe("a beat that waits to start across a page reconnect (#3225)", () => {
     await flushMicrotasks(20);
 
     const sent = beepMessages(h.messages.slice(mark));
-    expect(sent.map((m) => m.method)).toEqual(["audio/load", "audio/update"]);
+    expect(sent.map((m) => m.method)).toEqual(["audio/load", "audio/batch"]);
     expect(sent[1].params.time).toBe(100);
   });
 });

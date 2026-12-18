@@ -12,7 +12,7 @@ class ReadyProbeAudioModule extends AudioModule {
 
   protected override async loadAllAudio() {}
 
-  protected override update(channel: string) {
+  protected override batch(channel: string) {
     this.updates.push(channel);
   }
 }

@@ -70,9 +70,9 @@ describe("filterImage URL fallback", () => {
         ...image,
       },
     },
-    filtered_image: {
+    filteredimage: {
       p: {
-        $type: "filtered_image",
+        $type: "filteredimage",
         $name: "p",
         image: { $type: "image", $name: "portrait" },
         attributes: ["hat.off"],
@@ -85,7 +85,7 @@ describe("filterImage URL fallback", () => {
       ext: "svg",
       src: "/file:/local/assets/portrait.svg?v=1",
     });
-    expect(filterImage(context, context.filtered_image.p).src).toMatch(
+    expect(filterImage(context, context.filteredimage.p).src).toMatch(
       /^\/file:\/local\/assets\/portrait\.svg\?v=1&attributes=/,
     );
   });
@@ -96,7 +96,7 @@ describe("filterImage URL fallback", () => {
       src: "/file:/local/assets/portrait.svg?v=1",
       data: `data:image/svg+xml,${SVG}`,
     });
-    const { src } = filterImage(context, context.filtered_image.p);
+    const { src } = filterImage(context, context.filteredimage.p);
     expect(src).toMatch(/^data:image\/svg\+xml,/);
     expect(decodeSVGSource(src!)).not.toContain("hat");
     expect(decodeSVGSource(src!)).toContain(
@@ -109,8 +109,8 @@ describe("filterImage URL fallback", () => {
       ext: "svg",
       src: "/file:/local/assets/portrait.svg?v=1",
     });
-    context.filtered_image.p.attributes = [];
-    expect(filterImage(context, context.filtered_image.p).src).toBe(
+    context.filteredimage.p.attributes = [];
+    expect(filterImage(context, context.filteredimage.p).src).toBe(
       "/file:/local/assets/portrait.svg?v=1&attributes=%7B%7D",
     );
   });

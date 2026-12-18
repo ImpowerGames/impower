@@ -191,7 +191,7 @@ describe("asset usage for the whole project in one request (#1033)", { timeout: 
     const { workspace, program } = setup(
       {
         [MAIN]: lines(
-          "define layered_image.collage {",
+          "define layeredimage.collage {",
           "  assets = { image.harbor, image.harbor }",
           "}",
           "scene start",
@@ -216,7 +216,7 @@ describe("asset usage for the whole project in one request (#1033)", { timeout: 
           "define character.imani {",
           '  name = "Imani"',
           "}",
-          "define layered_image.collage {",
+          "define layeredimage.collage {",
           "  assets = { image.harbor }",
           "}",
           "scene start",

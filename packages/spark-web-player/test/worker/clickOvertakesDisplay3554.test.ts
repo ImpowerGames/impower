@@ -22,7 +22,7 @@ layout main {
     }
   }
   textbox {
-    character_name #clear {
+    speakername #clear {
       text
     }
     dialogue #clear {
@@ -107,7 +107,7 @@ const holdReports = async (h: Harness) => {
   const setTimer = globalThis.setTimeout;
   vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, ms?: number, ...rest: unknown[]) =>
     ms === REPORT_HOLD_LIMIT_MS ? undefined : setTimer(run, ms, ...rest)) as typeof setTimeout);
-  Object.defineProperty(h.controller._app.ui, "beatWaiting", { configurable: true, get: () => true });
+  Object.defineProperty(h.controller._app.ui, "batchWaiting", { configurable: true, get: () => true });
   await h.select(OVERTAKING);
   await settle(40);
   expect(executedLines(h)).toEqual([]);
@@ -196,15 +196,15 @@ describe("a click that overtakes an unfinished display of the scene (I-3554)", (
     const setTimer = globalThis.setTimeout;
     vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, ms?: number, ...rest: unknown[]) =>
       ms === REPORT_HOLD_LIMIT_MS ? undefined : setTimer(run, ms, ...rest)) as typeof setTimeout);
-    let beatWaiting = true;
-    Object.defineProperty(h.controller._app.ui, "beatWaiting", { configurable: true, get: () => beatWaiting });
+    let batchWaiting = true;
+    Object.defineProperty(h.controller._app.ui, "batchWaiting", { configurable: true, get: () => batchWaiting });
     await h.select(OVERTAKING);
     await settle(40);
     expect(h.overlay.textContent).toContain("The line that overtakes it.");
     expect(executedLines(h)).toEqual([]);
     expect(previewedCount(h)).toBe(0);
 
-    beatWaiting = false;
+    batchWaiting = false;
     await settle(40);
     expect(executedLines(h)).toHaveLength(1);
     expect(previewedCount(h)).toBe(1);

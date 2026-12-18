@@ -35,7 +35,7 @@ const writtenText = (harness: any): string =>
 
 const body = (beat: any): string =>
   Object.entries(beat?.text ?? {})
-    .filter(([target]) => !target.startsWith("character_"))
+    .filter(([target]) => !["speakername", "speakerparen"].includes(target))
     .flatMap(([, events]) => events as any[])
     .map((e: any) => e.text ?? "")
     .join("");

@@ -27,8 +27,8 @@ In a layout, `#variant=left` on a text element limits it to lines of that varian
 ```sparkdown
 layout main {
   box {
-    character_name #variant=left #clear { text }
-    character_name #variant=right #clear { text }
+    speakername #variant=left #clear { text }
+    speakername #variant=right #clear { text }
     dialogue #clear { text }
   }
 }
@@ -69,13 +69,13 @@ The built-in exchange looks plain: the lines sit on two sides, older lines are d
 
 ```sparkdown
 layout exchange in textbox {
-  exchange_names {
-    character_name.exchange_name #variant=left { stroke; text }
-    character_name.exchange_name #variant=right { stroke; text }
+  exchangenames {
+    speakername.exchangename #variant=left { stroke; text }
+    speakername.exchangename #variant=right { stroke; text }
   }
-  stream.exchange_lines {
-    template.dialogue.exchange_line #variant=left { stroke; text }
-    template.dialogue.exchange_line #variant=right { stroke; text }
+  stream.exchangelines {
+    template.dialogue.exchangeline #variant=left { stroke; text }
+    template.dialogue.exchangeline #variant=right { stroke; text }
   }
 }
 
@@ -90,20 +90,20 @@ To show each speaker's name above every line they say instead of in one row, put
 
 ```sparkdown
 layout exchange in textbox {
-  stream.exchange_lines {
-    template.exchange_line #variant=left {
-      character_name { stroke; text }
+  stream.exchangelines {
+    template.exchangeline #variant=left {
+      speakername { stroke; text }
       dialogue { stroke; text }
     }
-    template.exchange_line #variant=right {
-      character_name { stroke; text }
+    template.exchangeline #variant=right {
+      speakername { stroke; text }
       dialogue { stroke; text }
     }
   }
 }
 ```
 
-The words keep their own element so each outline stays on the text it belongs to, and the built-in `exchange_line` style lays the `dialogue` inside a line out at the line's own width and side.
+The words keep their own element so each outline stays on the text it belongs to, and the built-in `exchangeline` style lays the `dialogue` inside a line out at the line's own width and side.
 
 A message thread uses the same rules with other names:
 
@@ -135,7 +135,7 @@ When two layouts limit elements of one kind to one variant, the editor warns "`l
 A style selects the elements written with a prop the same way it selects any prop, with `#name=value`:
 
 ```sparkdown
-define style.character_name {
+define style.speakername {
   (#variant=left) { align_self = "start" }
   (#variant=right) { align_self = "end" }
 }
@@ -144,9 +144,9 @@ define style.character_name {
 `@variant(name)` and `@speaker(name)` test the newest line showing, anywhere in the game. They are true from the moment the line is shown until the next line replaces it, and a line with no variant, or no speaker, clears them. `@speaker` takes a character's define name:
 
 ```sparkdown
-define style.character_name {
-  (@speaker(raffles)) { text_color = "red_40" }
-  (@speaker(bunny)) { text_color = "sky_60" }
+define style.speakername {
+  (@speaker(raffles)) { text_color = "red40" }
+  (@speaker(bunny)) { text_color = "sky60" }
 }
 
 define style.dialogue {
@@ -166,7 +166,7 @@ define typewriter.receive {
 }
 ```
 
-The name and the parenthetical above the line keep their own typewriters.
+The name and the parenthetical above the line keep their own typewriters (`typewriter.speakername` and `typewriter.speakerparen`).
 
 ## In the screenplay
 

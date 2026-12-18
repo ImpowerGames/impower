@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { bindMorph } from "../../src/compiler/morph/bindMorph";
+import { bindMorph, morphImages, morphLooks } from "../../src/compiler/morph/bindMorph";
 import { normalizeMorphKeyframes } from "../../src/compiler/morph/normalizeMorphKeyframes";
 import { parseMorphRecipe } from "../../src/morph/recipe";
 import { compileSource } from "./compileSnapshot";
@@ -991,7 +991,7 @@ const SIMPLE_BLINK = `define morph.blink {
 
 const bindingOf = (text: string, images: Image[]) => {
   const program = compile(text, images);
-  return bindMorph(program.context!, program.context!["morph"]!["blink"]);
+  return bindMorph(morphLooks(program.context!), program.context!["morph"]!["blink"], morphImages(program.context!));
 };
 
 describe("morph binding", () => {

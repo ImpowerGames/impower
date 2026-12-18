@@ -74,19 +74,19 @@ const SRC: Record<string, BuiltinDefinition> = {
     end: `</input>`,
   },
   input: {
-    begin: `<label class="style ${CLASSES_PLACEHOLDER}"><div class="style input_label">${CONTENT_CHILDREN_PLACEHOLDER}`,
-    end: `</div><input class="style input_field" type="text" ${ATTRS_PLACEHOLDER}/></label>`,
+    begin: `<label class="style ${CLASSES_PLACEHOLDER}"><div class="style inputlabel">${CONTENT_CHILDREN_PLACEHOLDER}`,
+    end: `</div><input class="style inputfield" type="text" ${ATTRS_PLACEHOLDER}/></label>`,
   },
   slider: {
-    begin: `<label class="style ${CLASSES_PLACEHOLDER}"><div class="style slider_label">${CONTENT_CHILDREN_PLACEHOLDER}`,
-    end: `</div><input class="style slider_field" type="range" ${ATTRS_PLACEHOLDER} oninput="this.style.setProperty('--_fill-percentage', (this.value-this.min)/(this.max-this.min)*100 + '%')"/></label>`,
+    begin: `<label class="style ${CLASSES_PLACEHOLDER}"><div class="style sliderlabel">${CONTENT_CHILDREN_PLACEHOLDER}`,
+    end: `</div><input class="style sliderfield" type="range" ${ATTRS_PLACEHOLDER} oninput="this.style.setProperty('--_fill-percentage', (this.value-this.min)/(this.max-this.min)*100 + '%')"/></label>`,
   },
   checkbox: {
-    begin: `<label class="style ${CLASSES_PLACEHOLDER}"><div class="style checkbox_label">${CONTENT_CHILDREN_PLACEHOLDER}`,
-    end: `</div><input class="style checkbox_field" type="checkbox" ${ATTRS_PLACEHOLDER}/></label>`,
+    begin: `<label class="style ${CLASSES_PLACEHOLDER}"><div class="style checkboxlabel">${CONTENT_CHILDREN_PLACEHOLDER}`,
+    end: `</div><input class="style checkboxfield" type="checkbox" ${ATTRS_PLACEHOLDER}/></label>`,
   },
   dropdown: {
-    begin: `<label class="style ${CLASSES_PLACEHOLDER}"><div class="style dropdown_label">${CONTENT_CHILDREN_PLACEHOLDER}</div><div class="style dropdown_arrow"><select class="style dropdown_field" ${ATTRS_PLACEHOLDER}>`,
+    begin: `<label class="style ${CLASSES_PLACEHOLDER}"><div class="style dropdownlabel">${CONTENT_CHILDREN_PLACEHOLDER}</div><div class="style dropdownarrow"><select class="style dropdownfield" ${ATTRS_PLACEHOLDER}>`,
     end: `</select></div></label>`,
   },
   option: {

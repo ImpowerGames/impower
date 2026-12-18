@@ -55,16 +55,16 @@ layout main {
 
   test("accent-color / caret-color resolve theme colors", async () => {
     const out = await css(`define style.tinted {
-  accent_color = "sky_60"
-  caret_color = "amber_60"
+  accent_color = "sky60"
+  caret_color = "amber60"
 }
 layout main {
   box.tinted
 }
 `);
-    expect(out).toContain("accent-color: var(--theme-color-sky-60);");
-    expect(out).toContain("caret-color: var(--theme-color-amber-60);");
-    expect(out).not.toContain("accent-color: sky_60;");
+    expect(out).toContain("accent-color: var(--theme-color-sky60);");
+    expect(out).toContain("caret-color: var(--theme-color-amber60);");
+    expect(out).not.toContain("accent-color: sky60;");
   });
 
   test("dialog is hidden until `open`, then becomes a centred scrim", async () => {
@@ -182,12 +182,12 @@ layout main {
     expect(rule).toContain("[data-tooltip]");
     expect(rule).toContain("content: attr(data-tooltip);");
     expect(rule).toMatch(/opacity: 0;/);
-    expect(rule).toContain("border-top-color: var(--theme-color-slate-95);");
+    expect(rule).toContain("border-top-color: var(--theme-color-slate95);");
     expect(rule).toContain("border-left-color: transparent;");
     expect(rule).toContain("&:hover::before");
     expect(rule).toContain("&:focus::before");
-    expect(out).toContain("@keyframes tooltip_slide");
-    expect(out).toContain("@keyframes tooltip_caret_slide");
+    expect(out).toContain("@keyframes tooltipin");
+    expect(out).toContain("@keyframes caretin");
     expect(rule).toContain("pointer-events: none;");
   });
 
@@ -219,18 +219,18 @@ layout main {
     expect(rule).not.toMatch(/\[tooltip[\]=]/);
   });
 
-  test("`list` is bare, `ordered_list` is numbered, `#list-mark` overrides", async () => {
+  test("`list` is bare, `orderedlist` is numbered, `#list-mark` overrides", async () => {
     const src = `layout main {
   list {
     item "a"
   }
-  ordered_list {
+  orderedlist {
     item "b"
   }
   list #list_mark="disc" {
     item "c"
   }
-  ordered_list #list_mark="none" {
+  orderedlist #list_mark="none" {
     item "d"
   }
   list.bulleted {
@@ -248,8 +248,8 @@ layout main {
     };
     expect(ruleFor(".list")).toContain("list-style: none;");
     expect(ruleFor(".list")).toContain("padding-left: 0px;");
-    expect(ruleFor(".ordered_list")).toContain("list-style: decimal;");
-    expect(ruleFor(".ordered_list")).toContain("padding-left: 40px;");
+    expect(ruleFor(".orderedlist")).toContain("list-style: decimal;");
+    expect(ruleFor(".orderedlist")).toContain("padding-left: 40px;");
 
     expect(ruleFor(".bulleted")).toContain("list-style-type: disc;");
     expect(ruleFor(".bulleted")).toContain("padding-left: 40px;");
@@ -343,7 +343,7 @@ layout main {
     const out = await css(`define style.linky {
   text_decoration_color = "color-mix(in srgb, currentColor 50%, transparent)"
   border_color = "oklch(70% 0.1 200)"
-  background_color = "slate_30"
+  background_color = "slate30"
 }
 layout main {
   box.linky
@@ -356,7 +356,7 @@ layout main {
     expect(block).toContain("border-color: oklch(70% 0.1 200);");
     expect(out).not.toContain("var(--theme-color-color-mix");
     expect(out).not.toContain("var(--theme-color-oklch");
-    expect(block).toContain("background-color: var(--theme-color-slate-30);");
+    expect(block).toContain("background-color: var(--theme-color-slate30);");
   });
 
   test("every custom-property alias is actually emitted by CSS_UTILITIES", () => {
@@ -378,7 +378,7 @@ layout main {
   test("clip-path, fill, stroke and stroke-width emit the authored value", async () => {
     const out = await css(`define style.shaped {
   clip_path = "circle(50%)"
-  fill = "sky_60"
+  fill = "sky60"
   stroke = "#ff0000"
   stroke_width = 2
 }
@@ -388,7 +388,7 @@ layout main {
 `);
     const block = out.slice(out.indexOf(".shaped"));
     expect(block).toContain("clip-path: circle(50%);");
-    expect(block).toContain("fill: var(--theme-color-sky-60);");
+    expect(block).toContain("fill: var(--theme-color-sky60);");
     expect(block).toContain("stroke: #ff0000;");
     expect(block).toContain("stroke-width: 2px;");
   });

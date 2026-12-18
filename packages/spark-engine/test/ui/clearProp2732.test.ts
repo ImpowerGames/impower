@@ -31,7 +31,7 @@ layout main {
 
 layout textbox {
   textbox {
-    character_name #clear {
+    speakername #clear {
       text
     }
     dialogue #clear {
@@ -78,7 +78,7 @@ async function play() {
     await flushMicrotasks();
     states.push({
       dialogue: textOf(ui, "dialogue"),
-      name: textOf(ui, "character_name"),
+      name: textOf(ui, "speakername"),
       action: textOf(ui, "action"),
       portrait: picturesOf(ui, "portrait"),
       backdrop: picturesOf(ui, "backdrop"),
@@ -105,7 +105,7 @@ describe("#clear decides which elements empty after their line (I-2732)", () => 
     const { ui } = await play();
     const transient = ui.getTransientTargets();
     expect(transient).toEqual(
-      expect.arrayContaining(["portrait", "character_name", "dialogue"]),
+      expect.arrayContaining(["portrait", "speakername", "dialogue"]),
     );
     expect(transient).not.toContain("backdrop");
     expect(

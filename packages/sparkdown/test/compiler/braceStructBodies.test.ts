@@ -61,13 +61,13 @@ const errorsOf = (text: string) =>
 const STYLE_INDENTED = `define style.button {
   cursor = "pointer"
   (&.secondary) {
-    background_color = "slate_50"
+    background_color = "slate50"
   }
   (> text.label) {
     text_weight = 600
   }
   (@hovered, @pressed) {
-    background_color = "sky_50"
+    background_color = "sky50"
   }
   (@screen_size(sm)) {
     width = "100%"
@@ -80,9 +80,9 @@ const STYLE_INDENTED = `define style.button {
 
 const STYLE_BRACED = `define style.button {
   cursor = "pointer"
-  (&.secondary) { background_color = "slate_50" }
+  (&.secondary) { background_color = "slate50" }
   (> text.label) { text_weight = 600 }
-  (@hovered, @pressed) { background_color = "sky_50" }
+  (@hovered, @pressed) { background_color = "sky50" }
   (@screen_size(sm)) {
     width = "100%"
     (> text) { font_size = "12px" }
@@ -193,7 +193,7 @@ const THEME_BRACED = `define theme.dusk {
 describe("a brace body lowers to the struct of its multiline blocks", () => {
   test("a style with nested selectors, states and a breakpoint", () => {
     const indented = structOf(STYLE_INDENTED, "style", "button");
-    expect(indented["&.secondary"]).toEqual({ background_color: "slate_50" });
+    expect(indented["&.secondary"]).toEqual({ background_color: "slate50" });
     expect(structOf(STYLE_BRACED, "style", "button")).toEqual(indented);
   });
 

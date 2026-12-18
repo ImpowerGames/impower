@@ -61,8 +61,8 @@ export const HELD_ROOM_ATTRIBUTE = "data-held-room";
 export const DISPLAY_TARGETS: readonly string[] = [
   "backdrop",
   "portrait",
-  "character_name",
-  "character_parenthetical",
+  "speakername",
+  "speakerparen",
   "title",
   "heading",
   "transitional",

@@ -21,8 +21,8 @@ const compile = (text: string) => {
 
 const CANONICAL = "bunny_suspicious:phone:look.left";
 
-describe("implicit filtered_image is created regardless of a trailing clause", () => {
-  test("a filtered asset with NO clause creates the implicit filtered_image", () => {
+describe("implicit filteredimage is created regardless of a trailing clause", () => {
+  test("a filtered asset with NO clause creates the implicit filteredimage", () => {
     const result = compile(`-> main
 
 scene main
@@ -30,7 +30,7 @@ scene main
   done
 end
 `);
-    const images = result.program.context?.["filtered_image"] ?? {};
+    const images = result.program.context?.["filteredimage"] ?? {};
     expect(Object.keys(images)).toContain(CANONICAL);
     expect(images[CANONICAL].attributes).toEqual(["phone", "look.left"]);
   });
@@ -49,7 +49,7 @@ scene main
   done
 end
 `);
-    const images = result.program.context?.["filtered_image"] ?? {};
+    const images = result.program.context?.["filteredimage"] ?? {};
     const bunnyKeys = Object.keys(images).filter((k) =>
       k.startsWith("bunny_suspicious"),
     );

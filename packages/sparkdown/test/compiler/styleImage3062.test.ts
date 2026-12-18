@@ -82,7 +82,7 @@ define style.box {
   (@hovered) { image = "ui_box:shape.action:header.on" }
 }
 `);
-    const looks = program.context?.["filtered_image"] ?? {};
+    const looks = program.context?.["filteredimage"] ?? {};
     for (const name of ["ui_box:header.on", "ui_box:shape.action", "ui_box:shape.action:header.on"]) {
       expect(looks[name], name).toMatchObject({ image: { $name: "ui_box" }, attributes: name.split(":").slice(1) });
     }

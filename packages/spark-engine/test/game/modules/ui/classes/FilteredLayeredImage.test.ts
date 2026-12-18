@@ -25,9 +25,9 @@ const context = {
     portrait__hat: image("portrait__hat"),
     portrait__body: image("portrait__body"),
   },
-  layered_image: {
+  layeredimage: {
     portrait: {
-      $type: "layered_image",
+      $type: "layeredimage",
       $name: "portrait",
       assets: {
         "hat.on": ref("portrait__hat"),
@@ -35,9 +35,9 @@ const context = {
       },
     },
   },
-  filtered_image: {
+  filteredimage: {
     p: {
-      $type: "filtered_image",
+      $type: "filteredimage",
       $name: "p",
       image: ref("portrait"),
       attributes: [] as string[],
@@ -50,15 +50,15 @@ describe("filtered image over a layered root", () => {
     const ctx = structuredClone(context);
     const ui = new ProbeUIModule(ctx);
     expect(ui.getImageSrcsByName("p")).toHaveLength(1);
-    ctx.filtered_image.p.attributes = ["hat"];
+    ctx.filteredimage.p.attributes = ["hat"];
     expect(ui.getImageSrcsByName("p")).toHaveLength(2);
-    ctx.filtered_image.p.attributes = ["hat", "hat.off"];
+    ctx.filteredimage.p.attributes = ["hat", "hat.off"];
     expect(ui.getImageSrcsByName("p")).toHaveLength(1);
   });
 
   it("does not preload the unfiltered root as well as its selected variant", () => {
     const ctx = structuredClone(context) as any;
-    ctx.filtered_image.portrait = { $type: "filtered_image", $name: "portrait", image: { $type: "layered_image", $name: "portrait" }, attributes: [] };
+    ctx.filteredimage.portrait = { $type: "filteredimage", $name: "portrait", image: { $type: "layeredimage", $name: "portrait" }, attributes: [] };
     expect(new ProbeUIModule(ctx).getImageAssets("", "portrait").map(a => a.src)).toEqual([
       "/file:/local/assets/portrait__body.png?v=1",
     ]);
@@ -79,7 +79,7 @@ describe("filtered image over a layered root", () => {
 
   it("terminates when a layer points back at the filtered image", () => {
     const cyclic = structuredClone(context) as any;
-    cyclic.layered_image.portrait.assets = { 0: ref("p") };
+    cyclic.layeredimage.portrait.assets = { 0: ref("p") };
     const ui = new ProbeUIModule(cyclic);
     expect(() => ui.getImageSrcsByName("p")).not.toThrow();
   });
@@ -88,14 +88,14 @@ describe("filtered image over a layered root", () => {
     const nested = structuredClone(context) as any;
     nested.image.eyes__open = image("eyes__open");
     nested.image.eyes__brow = image("eyes__brow");
-    nested.layered_image.eyes = {
-      $type: "layered_image",
+    nested.layeredimage.eyes = {
+      $type: "layeredimage",
       $name: "eyes",
       assets: { 0: ref("eyes__open"), 1: ref("eyes__brow") },
     };
-    nested.layered_image.portrait.assets["eyes"] = ref("eyes");
+    nested.layeredimage.portrait.assets["eyes"] = ref("eyes");
 
-    expect(nested.filtered_image.p).toBeDefined();
+    expect(nested.filteredimage.p).toBeDefined();
     expect(new ProbeUIModule(nested).getImageSrcsByName("p")).toEqual([
       "/file:/local/assets/portrait__body.png?v=1",
       "/file:/local/assets/eyes__open.png?v=1",

@@ -10,7 +10,7 @@ import type { Game } from "../Game";
 import type { PresentOptions, Presenter } from "./Presenter";
 import { clearStage, writeStage } from "./stage";
 
-export const SPEAKER_TARGETS = ["character_name", "character_parenthetical"];
+export const SPEAKER_TARGETS = ["speakername", "speakerparen"];
 
 const LINE_KINDS: Record<string, PageEntry["kind"]> = {
   action: "action",
@@ -62,7 +62,7 @@ export class InteractiveFictionPresenter implements Presenter {
     if (this._options.stage) {
       ui.beginPresentation();
     }
-    const composed = ui.beginCompose("beat", this._options.line);
+    const composed = ui.beginCompose("beat", this._options.beat);
     ui.composeSource(this._instructions.source);
     ui.page.onChoose(this._options.choose);
     if (this._options.stage) {

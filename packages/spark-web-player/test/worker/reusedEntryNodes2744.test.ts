@@ -10,7 +10,7 @@ layout phone {
     stream {
       template.dialogue.bubble #opacity=1 {
         text
-        continue_indicator { text "▼" }
+        continuemark { text "▼" }
       }
     }
   }
@@ -44,7 +44,7 @@ test("a stream entry's node keeps no class, inline style or custom property an e
     await settle(40);
     const bubbles = () => [...h.overlay.querySelectorAll<HTMLElement>(".bubble")];
     const indicators = () =>
-      bubbles().map((el) => el.querySelector<HTMLElement>(".continue_indicator")?.getAttribute("style") ?? "");
+      bubbles().map((el) => el.querySelector<HTMLElement>(".continuemark")?.getAttribute("style") ?? "");
     expect(bubbles()).toHaveLength(3);
     const atThird = indicators();
     const game: any = h.workerState.gameState.game!;

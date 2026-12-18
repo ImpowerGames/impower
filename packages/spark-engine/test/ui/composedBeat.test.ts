@@ -15,8 +15,8 @@ const LAYOUT = `define character.HERO {
 
 layout main {
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -78,19 +78,19 @@ const playing = (game: Game) => {
 
 const tick = (deltaMS = 0) => ({ deltaMS }) as Clock;
 
-const beats = (messages: any[]) =>
-  messages.filter((m) => m.method === "ui/beat").map((m) => m.params);
+const batches = (messages: any[]) =>
+  messages.filter((m) => (m.method === "ui/batch" && m.params?.beat !== undefined)).map((m) => m.params);
 
-const opsOf = (beat: any) => flattenMessages(beat.messages);
+const opsOf = (batch: any) => flattenMessages(batch.messages);
 
-const writesOf = (beat: any, target: string) =>
-  opsOf(beat)
+const writesOf = (batch: any, target: string) =>
+  opsOf(batch)
     .filter((m: any) => m.method === "ui/write-text" && m.params.target === target)
     .map((m: any) => m.params);
 
 const screenOps = (messages: any[]) =>
   flattenMessages(messages).filter(
-    (m) => m.method?.startsWith("ui/") && m.method !== "ui/beat",
+    (m) => m.method?.startsWith("ui/") && !(m.method === "ui/batch" && m.params?.beat !== undefined),
   );
 
 async function play(h: ReturnType<typeof createHarness>, settle?: () => Promise<void>) {
@@ -112,26 +112,26 @@ async function releaseFonts(h: ReturnType<typeof createHarness>) {
 }
 
 describe("a composed display (#1820)", () => {
-  test("a preview's display reaches the page as one beat, at its sweep", async () => {
+  test("a preview's display reaches the page as one batch, at its sweep", async () => {
     const h = createHarness(STORY, 0, { beforeConnect: composing });
     await h.ready;
     expect(screenOps(h.messages)).toEqual([]);
-    expect(beats(h.messages)).toEqual([]);
+    expect(batches(h.messages)).toEqual([]);
 
     h.game.module.ui.sweepReconcile();
     await flushMicrotasks(10);
 
-    const [beat, ...more] = beats(h.messages);
+    const [batch, ...more] = batches(h.messages);
     expect(more).toEqual([]);
-    expect(beat.sweep).toBe(true);
-    expect(beat.time).toBeUndefined();
-    expect(beat.messages[0].method).toBe("ui/reconcile-begin");
-    expect(opsOf(beat).some((m: any) => m.method === "ui/create")).toBe(true);
-    expect(writesOf(beat, "dialogue").map((w: any) => w.instructions)).toEqual([[]]);
+    expect(batch.sweep).toBe(true);
+    expect(batch.time).toBeUndefined();
+    expect(batch.messages[0].method).toBe("ui/reconcile-begin");
+    expect(opsOf(batch).some((m: any) => m.method === "ui/create")).toBe(true);
+    expect(writesOf(batch, "dialogue").map((w: any) => w.instructions)).toEqual([[]]);
     expect(screenOps(h.messages)).toEqual([]);
   });
 
-  test("a played beat reaches the page as one beat, stamped with its start", async () => {
+  test("a played beat reaches the page as one batch, stamped with its start", async () => {
     const h = createHarness(STORY, 0, { beforeConnect: playing });
     await h.ready;
     h.jumpToFlow("start");
@@ -139,11 +139,11 @@ describe("a composed display (#1820)", () => {
 
     await play(h);
 
-    const [beat, ...more] = beats(h.messages);
+    const [batch, ...more] = batches(h.messages);
     expect(more).toEqual([]);
-    expect(typeof beat.time).toBe("number");
-    for (const target of ["dialogue", "character_name"]) {
-      const writes = writesOf(beat, target);
+    expect(typeof batch.time).toBe("number");
+    for (const target of ["dialogue", "speakername"]) {
+      const writes = writesOf(batch, target);
       expect(writes.map((w: any) => w.instructions.length > 0)).toEqual([false, true]);
       expect(typeof writes[1].time).toBe("number");
     }
@@ -161,8 +161,8 @@ describe("a composed display (#1820)", () => {
     ui.sweepReconcile();
     await flushMicrotasks(10);
 
-    const [beat] = beats(h.messages);
-    expect(writesOf(beat, "dialogue").map((w: any) => w.instructions).slice(-4)).toEqual([
+    const [batch] = batches(h.messages);
+    expect(writesOf(batch, "dialogue").map((w: any) => w.instructions).slice(-4)).toEqual([
       [],
       [{ text: "B" }],
       [],
@@ -200,14 +200,14 @@ describe("a composed beat that opens a layout whose font is loading (#1820)", ()
     await play(h, async () => {
       await flushMicrotasks(20);
     });
-    expect(beats(h.messages)).toEqual([]);
+    expect(batches(h.messages)).toEqual([]);
 
     await releaseFonts(h);
 
-    const [beat, ...more] = beats(h.messages);
+    const [batch, ...more] = batches(h.messages);
     expect(more).toEqual([]);
-    expect(opsOf(beat).some((m: any) => m.method === "ui/create" && m.params.name === "hud")).toBe(true);
-    expect(writesOf(beat, "dialogue").some((w: any) => w.instructions.length > 0)).toBe(true);
+    expect(opsOf(batch).some((m: any) => m.method === "ui/create" && m.params.name === "hud")).toBe(true);
+    expect(writesOf(batch, "dialogue").some((w: any) => w.instructions.length > 0)).toBe(true);
     expect(screenOps(h.messages)).toEqual([]);
   });
 
@@ -227,9 +227,9 @@ describe("a composed beat that opens a layout whose font is loading (#1820)", ()
     });
     await releaseFonts(h);
 
-    const [beat] = beats(h.messages);
-    expect(beat).toBeTruthy();
-    expect(opsOf(beat).some((m: any) => m.method === "ui/create" && m.params.name === "hud")).toBe(true);
+    const [batch] = batches(h.messages);
+    expect(batch).toBeTruthy();
+    expect(opsOf(batch).some((m: any) => m.method === "ui/create" && m.params.name === "hud")).toBe(true);
     expect(screenOps(h.messages).some((m) => m.params?.name === "hud")).toBe(false);
   });
 
@@ -258,7 +258,7 @@ describe("a composed beat that opens a layout whose font is loading (#1820)", ()
     const after = h.messages.slice(mark);
     const ops = [
       ...screenOps(after),
-      ...beats(after).flatMap((b) => opsOf(b)),
+      ...batches(after).flatMap((b) => opsOf(b)),
     ];
     expect(ops.some((m) => m.method === "ui/create" && m.params?.name === "hud")).toBe(false);
   });
@@ -288,7 +288,7 @@ describe("a composed beat that opens a layout whose font is loading (#1820)", ()
     const after = h.messages.slice(mark);
     const ops = [
       ...screenOps(after),
-      ...beats(after).flatMap((b) => opsOf(b)),
+      ...batches(after).flatMap((b) => opsOf(b)),
     ];
     expect({
       mounted: (h.game.module.ui as any)._mountedLayouts.has("hud"),
@@ -331,10 +331,10 @@ describe("composition, round 1 of PR #1865", () => {
     h.game.module.ui.sweepReconcile();
     await flushMicrotasks(40);
 
-    expect(beats(h.messages.slice(mark)).filter((b) => b.sweep)).toHaveLength(1);
+    expect(batches(h.messages.slice(mark)).filter((b) => b.sweep)).toHaveLength(1);
   });
 
-  test("a played beat that starts while the last one waits on what it realizes gets a beat of its own, and takes that work over", async () => {
+  test("a played beat that starts while the last one waits on what it realizes gets a batch of its own, and takes that work over", async () => {
     const h = createHarness(STORY, 0, { beforeConnect: playing });
     await h.ready;
     h.reset();
@@ -348,17 +348,17 @@ describe("composition, round 1 of PR #1865", () => {
     ui.composeWait(unfinished);
     void ui.endCompose({ time: 100 });
     await flushMicrotasks(20);
-    expect(beats(h.messages)).toEqual([]);
+    expect(batches(h.messages)).toEqual([]);
 
     expect(ui.beginCompose()).toBe(true);
     void ui.text.change("line write", "dialogue", [{ text: "Second" }], true);
     void ui.endCompose({ time: 200 });
     await flushMicrotasks(20);
-    expect(beats(h.messages).map((b: any) => b.time)).toEqual([100]);
+    expect(batches(h.messages).map((b: any) => b.time)).toEqual([100]);
 
     finish();
     await flushMicrotasks(20);
-    const sent = beats(h.messages);
+    const sent = batches(h.messages);
     expect(sent.map((b: any) => b.time)).toEqual([100, 200]);
     const texts = sent.map((b: any) =>
       writesOf(b, "dialogue").flatMap((w: any) => w.instructions.map((i: any) => i.text)),
@@ -366,7 +366,7 @@ describe("composition, round 1 of PR #1865", () => {
     expect(texts).toEqual([["First"], ["Second"]]);
   });
 
-  test("a played beat's pictures are let go only once its beat has gone to the page", async () => {
+  test("a played beat's pictures are let go only once its batch has gone to the page", async () => {
     const h = createHarness(
       `define image.SPRITE {\n  src = "${SPRITE.src}"\n}\n\n${STORY.replace("  HERO: The first line.", "  HERO:\n    [[show portrait SPRITE]]\n    The first line.")}`,
       0,
@@ -378,13 +378,13 @@ describe("composition, round 1 of PR #1865", () => {
 
     await play(h);
 
-    const beatAt = h.messages.findIndex((m) => m.method === "ui/beat");
+    const batchAt = h.messages.findIndex((m) => (m.method === "ui/batch" && m.params?.beat !== undefined));
     const releases = h.messages
       .map((m, i) => ({ m, i }))
       .filter(({ m }) => m.method === "assets/release" && (m.params?.pins ?? []).some((p: string) => p.startsWith("beat:")));
-    expect(beatAt).toBeGreaterThan(-1);
+    expect(batchAt).toBeGreaterThan(-1);
     expect(releases.length).toBeGreaterThan(0);
-    expect(releases.every(({ i }) => i > beatAt)).toBe(true);
+    expect(releases.every(({ i }) => i > batchAt)).toBe(true);
   });
 
   test("a beat that waits on nothing leaves no subscription behind", async () => {
@@ -395,7 +395,7 @@ describe("composition, round 1 of PR #1865", () => {
     await play(h);
     await play(h);
 
-    expect(beats(h.messages).filter((b: any) => b.time != null)).toHaveLength(2);
+    expect(batches(h.messages).filter((b: any) => b.time != null)).toHaveLength(2);
     const ui: any = h.game.module.ui;
     expect(ui._realizationChange).toBeUndefined();
   });
@@ -423,11 +423,11 @@ describe("composition, round 2 of PR #1865", () => {
     void ui.text.change("line write", "dialogue", [{ text: "Second" }], true);
     void ui.endCompose({ time: 200 });
     await flushMicrotasks(20);
-    expect(beats(h.messages).map((b: any) => b.time)).toEqual([100]);
+    expect(batches(h.messages).map((b: any) => b.time)).toEqual([100]);
 
     await releaseFonts(h);
 
-    const sent = beats(h.messages);
+    const sent = batches(h.messages);
     expect(sent.map((b: any) => b.time)).toEqual([100, 200]);
     expect(hudCreated(opsOf(sent[1]))).toBe(true);
     expect(hudCreated(screenOps(h.messages))).toBe(false);
@@ -455,7 +455,7 @@ describe("composition, round 2 of PR #1865", () => {
 
     const everything = [
       ...screenOps(h.messages),
-      ...beats(h.messages).flatMap((b: any) => opsOf(b)),
+      ...batches(h.messages).flatMap((b: any) => opsOf(b)),
     ];
     expect(hudCreated(everything)).toBe(false);
   });
@@ -480,15 +480,15 @@ describe("composition, round 2 of PR #1865", () => {
     void ui.endCompose({ time: 100 });
     await flushMicrotasks(20);
 
-    const [beat, ...more] = beats(h.messages);
+    const [timed, ...more] = batches(h.messages);
     expect(more).toEqual([]);
-    const exit = opsOf(beat).find(
+    const exit = opsOf(timed).find(
       (m: any) => m.method === "ui/animate" && m.params.effects[0]?.element === hudId,
     );
     expect(exit).toBeTruthy();
     const destroyed = () =>
       flattenMessages(h.messages)
-        .concat(beats(h.messages).flatMap((b: any) => opsOf(b)))
+        .concat(batches(h.messages).flatMap((b: any) => opsOf(b)))
         .some((m: any) => m.method === "ui/destroy" && m.params.element === hudId);
     expect(destroyed()).toBe(false);
 
@@ -502,7 +502,7 @@ describe("composition, round 2 of PR #1865", () => {
     expect(destroyed()).toBe(true);
     const batch = h.messages.find(
       (m: any) =>
-        m.method === "ui/batch" &&
+        m.method === "ui/batch" && m.params.beat === undefined &&
         m.params.messages.some((op: any) => op.method === "ui/destroy" && op.params.element === hudId),
     );
     expect(batch.params.messages.every((op: any) => op.params.retired === true)).toBe(true);
@@ -525,7 +525,7 @@ describe("the retirement path, round 3 of PR #1865", () => {
   }
 
   const exitOf = (h: ReturnType<typeof createHarness>, id: string) =>
-    beats(h.messages)
+    batches(h.messages)
       .flatMap((b: any) => opsOf(b))
       .find((m: any) => m.method === "ui/animate" && m.params.effects[0]?.element === id);
 
@@ -534,7 +534,7 @@ describe("the retirement path, round 3 of PR #1865", () => {
 
   const everything = (h: ReturnType<typeof createHarness>) => [
     ...screenOps(h.messages),
-    ...beats(h.messages).flatMap((b: any) => opsOf(b)),
+    ...batches(h.messages).flatMap((b: any) => opsOf(b)),
   ];
 
   test("an exit that finishes after a connect leaves the screen that connect built alone", async () => {
@@ -704,7 +704,7 @@ describe("round 5 of PR #1865", () => {
     ui.composeWait(ui.closeLayout("hud", [{ using: "fade", over: 0.5 }]));
     void ui.endCompose({ time: 100 });
     await flushMicrotasks(20);
-    const exit = beats(h.messages)
+    const exit = batches(h.messages)
       .flatMap((b: any) => opsOf(b))
       .find((m: any) => m.method === "ui/animate" && m.params.effects[0]?.element === hudId);
     expect(exit).toBeTruthy();
@@ -719,7 +719,7 @@ describe("round 5 of PR #1865", () => {
 
     const at = h.messages.findIndex(
       (m: any) =>
-        m.method === "ui/batch" &&
+        m.method === "ui/batch" && m.params.beat === undefined &&
         m.params.messages.some((op: any) => op.method === "ui/destroy" && op.params.element === hudId),
     );
     expect(at).toBeGreaterThan(-1);
@@ -750,6 +750,6 @@ describe("round 5 of PR #1865", () => {
       .filter((m: any) => m.method === "game/runtimeError")
       .map((m: any) => String(m.params?.message));
     expect(errors.some((e) => e.includes("could not mount"))).toBe(true);
-    expect(beats(h.messages).map((b: any) => b.time)).toEqual([100]);
+    expect(batches(h.messages).map((b: any) => b.time)).toEqual([100]);
   });
 });

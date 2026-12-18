@@ -31,7 +31,7 @@ const RUN_FILE_NAME =
   /^[^\s./\\"'\p{C}\p{Zl}\p{Zp}](?:[^./\\"'\p{C}\p{Zl}\p{Zp}]*[^\s./\\"'\p{C}\p{Zl}\p{Zp}])?$/u;
 
 const isCharacterNameText = (reference: Reference): boolean =>
-  reference.declaration === "character_name" ||
+  reference.declaration === "speakername" ||
   !!reference.symbolIds?.some((id) => id.startsWith(CHARACTER_ALIAS_ID));
 
 const characterNameQuotes = (

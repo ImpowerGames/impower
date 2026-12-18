@@ -63,7 +63,7 @@ type Harness = ReturnType<typeof createHarness>;
 
 const lineText = (beat: Instructions | undefined): string =>
   Object.entries(beat?.text ?? {})
-    .filter(([target]) => target !== "character_name")
+    .filter(([target]) => target !== "speakername")
     .flatMap(([, events]) => events.map((event) => event.text))
     .join("");
 
@@ -377,7 +377,7 @@ end
 `;
 
   const line = (text: string, clear = false) => ({
-    text: { character_name: [{ text: "RAFFLES" }], dialogue: [{ text }] },
+    text: { speakername: [{ text: "RAFFLES" }], dialogue: [{ text }] },
     ...(clear ? { layout: { phone: [{ control: "clear", name: "phone" }] } } : {}),
   });
 

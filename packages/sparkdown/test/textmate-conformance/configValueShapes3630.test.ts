@@ -110,11 +110,11 @@ describe("a quoted value in a config kind's body is coloured by its shape (I-363
   });
 
   test("a name holding digits after `_` or `-` stays plain string text", async () => {
-    const names = [`"slate_50"`, `"sky_40"`, `"gray-900"`, `"my_2px"`, `"ease-in-out"`, `"h1"`, `"1_000"`, `"2.px"`];
+    const names = [`"brand_50"`, `"accent_40"`, `"gray-900"`, `"my_2px"`, `"ease-in-out"`, `"h1"`, `"1_000"`, `"2.px"`];
     const text = [
       "define style.button {",
       ...names.map((name, i) => `  value_${i} = ${name}`),
-      '  (&.secondary) { background_color = "slate_50" }',
+      '  (&.secondary) { background_color = "brand_50" }',
       '  corner = "12px"',
       "}",
       "",

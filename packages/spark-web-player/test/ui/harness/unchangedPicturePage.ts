@@ -8,6 +8,8 @@ import { MorphPlayback } from "../../../src/app/morph/MorphPlayback";
 import { MeasureFrame } from "../../../src/app/utils/replicate";
 import { bootPlayer } from "./playerBoot";
 
+let beatNumber = 0;
+
 const FRAME = "position: relative; width: 640px; height: 360px; overflow: clip;";
 
 const CSS = `
@@ -102,9 +104,9 @@ async function stage(placed: Placed, css = "") {
     return getAnimations.apply(this, args);
   };
   const shown: { box: [number, number]; text: string; drawn: boolean; asked: number }[] = [];
-  const applyBeat = ui.applyBeat;
-  ui.applyBeat = (...args: unknown[]) => {
-    const result = applyBeat.apply(ui, args);
+  const applyBatch = ui.applyBatch;
+  ui.applyBatch = (...args: unknown[]) => {
+    const result = applyBatch.apply(ui, args);
     work.beats += 1;
     const span = ui.getElement(`${target}-image`)?.querySelector(":scope > .instance") as HTMLElement | null | undefined;
     const layer = layerOf();
@@ -147,7 +149,7 @@ async function stage(placed: Placed, css = "") {
     request("ui/write-text", { target: element.split(" ")[0], elements: [element], instant: true, instructions: text ? [{ control: "show", text }] : [] });
   const beat = async (messages: unknown[], params: object = {}) => {
     const before = work.beats;
-    ui.onReceiveNotification({ jsonrpc: "2.0", method: "ui/beat", params: { messages, ...params } });
+    ui.onReceiveNotification({ jsonrpc: "2.0", method: "ui/batch", params: { beat: ++beatNumber, messages, ...params } });
     for (let i = 0; i < 400 && work.beats === before; i++) await settle(5);
     await settle(60);
   };

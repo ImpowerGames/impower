@@ -26,7 +26,7 @@ const SCRIPT = `define morph.blink {
   }
 }
 
-define layered_image.kit {
+define layeredimage.kit {
   assets = {
     ["base"] = kit,
     ["lids.on"] = overlay,

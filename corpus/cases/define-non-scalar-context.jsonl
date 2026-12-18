@@ -1,5 +1,5 @@
 {"case":"a-define-whose-table-holds-dotted-struct-refs-still-compiles-to-a03c24a4","marks":{"area":"define-non-scalar-context","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/DefineNonScalarContext.test.ts","test":"OOP define non-scalar context emission > a define whose table holds DOTTED struct refs still compiles to a runnable story"}}}
-{"file":"main.sd","text":"define mus_a_group as layered_audio with\n  assets = {\n    audio.mus_a_bass,\n    audio.mus_a_flute,\n  }\nend\n\nscene start\n  Hello.\n  done\nend\n"}
+{"file":"main.sd","text":"define mus_a_group as layeredaudio with\n  assets = {\n    audio.mus_a_bass,\n    audio.mus_a_flute,\n  }\nend\n\nscene start\n  Hello.\n  done\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:9:1","previous":null,"restsAfter":null,"callDepth":1}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Hello.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Hello."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:10:3","previous":"main.sd:9:1","restsAfter":"main.sd:9:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}

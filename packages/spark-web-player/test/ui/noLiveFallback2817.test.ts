@@ -90,13 +90,13 @@ describe("a vector picture its canvas cannot draw is never drawn as live inline 
     expect(reports.mock.calls[0]![0]).toMatchObject({ image: "bunny", reason: "unlisted", placeholder: true });
   });
 
-  test.each([false, true])("a layered vector picture with an image file drawn through a `filtered_image` is listed and drawn on a canvas or as the placeholder, never as CSS (morph %s)", async (morph) => {
+  test.each([false, true])("a layered vector picture with an image file drawn through a `filteredimage` is listed and drawn on a canvas or as the placeholder, never as CSS (morph %s)", async (morph) => {
     const source = `${morph ? blinkScript() : ""}
-define filtered_image.tinted {
+define filteredimage.tinted {
   image = image.paint
   attributes = {}
 }
-define layered_image.kit {
+define layeredimage.kit {
   assets = {
     ["base"] = bunny,
     ["overlay"] = tinted,

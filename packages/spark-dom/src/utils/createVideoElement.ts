@@ -58,7 +58,7 @@ export const createCutsceneElement = (
   const el = doc.createElement("div");
   el.className = "cutscene";
   const videoEl = createMovieElement(doc, video);
-  videoEl.classList.add("cutscene_video");
+  videoEl.classList.add("cutscenevideo");
   el.appendChild(videoEl);
   parent.appendChild(el);
   return el;

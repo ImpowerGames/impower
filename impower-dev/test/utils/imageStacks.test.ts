@@ -133,7 +133,7 @@ describe("a folder stack", () => {
     "Assets/Images/Portraits/mia/10 hat.on.png",
   ];
 
-  it("rolls a folder's numbered files into one thing named after the folder, as the compiler's layered_image", () => {
+  it("rolls a folder's numbered files into one thing named after the folder, as the compiler's layeredimage", () => {
     const stacks = imageStacks([...MIA, "Assets/Images/Portraits/mia/notes.png"]);
     expect(stacks.map((stack) => [stack.kind, stack.name, stack.folder, stack.paths.length])).toEqual([
       ["folder", "mia", "Assets/Images/Portraits/mia", 4],

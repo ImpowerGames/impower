@@ -197,7 +197,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     expect(migrated.text).toContain("heading #clear { text }");
     expect(migrated.text).toContain("caption #clear { text }");
     expect(migrated.text).toContain("dialogue.bubble { text }");
-    expect(migrated.text).toContain("character_name { text }");
+    expect(migrated.text).toContain("speakername { text }");
     expect(migrated.text).toContain("dialogue { text }");
     expect(migrated.text).toContain("action.narrated { text }");
     expect(migrated.migrated).toBe(2);

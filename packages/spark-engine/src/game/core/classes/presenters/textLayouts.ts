@@ -9,14 +9,14 @@ import { SPEAKER_TARGETS, TEXTSTREAM_LAYOUT } from "./InteractiveFictionPresente
 
 export const PRESENTED_TEXT_ELEMENTS: readonly string[] = [
   "textbox",
-  "character_name",
-  "character_parenthetical",
+  "speakername",
+  "speakerparen",
   "title",
   "heading",
   "transitional",
   "dialogue",
   "action",
-  "continue_indicator",
+  "continuemark",
   "choices",
   "choice",
 ];

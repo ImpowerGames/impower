@@ -1,16 +1,16 @@
 .screen {
-  --theme-color-control-background: var(--theme-color-neutral-20);
-  --theme-color-control-border: var(--theme-color-neutral-40);
-  --theme-color-control-text: var(--theme-color-neutral-100);
+  --theme-color-control-background: var(--theme-color-neutral20);
+  --theme-color-control-border: var(--theme-color-neutral40);
+  --theme-color-control-text: var(--theme-color-neutral100);
 
-  --theme-color-input-placeholder: var(--theme-color-neutral-70);
+  --theme-color-input-placeholder: var(--theme-color-neutral70);
 
-  --theme-color-checkbox-check: var(--theme-color-neutral-100);
+  --theme-color-checkbox-check: var(--theme-color-neutral100);
 
   --theme-color-slider-thumb-background: var(--theme-color-primary-60);
   --theme-color-slider-thumb-border: var(--theme-color-primary-60);
   --theme-color-slider-fill: var(--theme-color-primary-60);
-  --theme-color-slider-track: var(--theme-color-neutral-40);
+  --theme-color-slider-track: var(--theme-color-neutral40);
 
   --_fill-color: var(--theme-color-slider-fill);
   --_track-color: var(--theme-color-slider-track);
@@ -36,16 +36,16 @@
 }
 
 .Button:hover,
-.DropdownField:hover,
-.CheckboxField:hover,
-.SliderField:hover {
+.dropdownfield:hover,
+.checkboxfield:hover,
+.sliderfield:hover {
   background-color: var(--theme-color-background-hover);
 }
 
 .Button:active,
-.DropdownField:active,
-.CheckboxField:active,
-.SliderField:active {
+.dropdownfield:active,
+.checkboxfield:active,
+.sliderfield:active {
   background-color: var(--theme-color-background-active);
 }
 
@@ -164,7 +164,7 @@ style {
   position: relative;
 }
 
-.InputField {
+.inputfield {
   padding: var(--theme-padding-input);
   border-radius: var(--theme-radius-md);
   color: var(--theme-color-control-text);
@@ -173,7 +173,7 @@ style {
   border-color: var(--theme-color-control-border);
   background-color: var(--theme-color-control-background);
 }
-.InputField::placeholder {
+.inputfield::placeholder {
   color: var(--theme-color-input-placeholder);
 }
 
@@ -196,7 +196,7 @@ style {
   background-color: var(--theme-color-control-background);
 }
 
-.SliderField {
+.sliderfield {
   appearance: none;
   height: 6px;
   border-radius: 3px;
@@ -208,7 +208,7 @@ style {
     var(--_track-color) var(--_fill-percentage)
   );
 }
-.SliderField::-webkit-slider-thumb {
+.sliderfield::-webkit-slider-thumb {
   appearance: none;
   border-radius: 50%;
   cursor: pointer;
@@ -220,7 +220,7 @@ style {
   border-style: solid;
   border-color: var(--_thumb-border-color);
 }
-.SliderField::-moz-range-thumb {
+.sliderfield::-moz-range-thumb {
   border-radius: 50%;
   cursor: pointer;
   width: var(--_thumb-size);
@@ -230,7 +230,7 @@ style {
   border-style: solid;
   border: var(--_thumb-border-color);
 }
-.SliderField::-moz-range-progress {
+.sliderfield::-moz-range-progress {
   background: var(--_fill-color);
 }
 
@@ -240,7 +240,7 @@ style {
   align-items: center;
   justify-content: space-between;
 }
-.CheckboxField {
+.checkboxfield {
   width: var(--theme-size-checkbox);
   height: var(--theme-size-checkbox);
   min-width: var(--theme-size-checkbox);
@@ -255,11 +255,11 @@ style {
   border-color: var(--theme-color-control-border);
   background-color: var(--theme-color-control-background);
 }
-.CheckboxField:checked {
+.checkboxfield:checked {
   border-color: var(--theme-color-border-checked);
   background-color: var(--theme-color-background-checked);
 }
-.CheckboxField:checked::after {
+.checkboxfield:checked::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -275,7 +275,7 @@ style {
   pointer-events: none;
 }
 
-.DropdownField {
+.dropdownfield {
   appearance: none;
   -webkit-appearance: none;
   -moz-appearance: none;
@@ -291,7 +291,7 @@ style {
   border-color: var(--theme-color-control-border);
   background-color: var(--theme-color-control-background);
 }
-.DropdownArrow::after {
+.dropdownarrow::after {
   content: "";
   position: absolute;
   top: 50%;
@@ -321,49 +321,49 @@ style {
   font-weight: bold;
 }
 
-.InputField:hover,
+.inputfield:hover,
 .InputAreaField:hover,
 .Button:hover,
-.DropdownField:hover,
-.CheckboxField:hover,
-.SliderField:hover {
+.dropdownfield:hover,
+.checkboxfield:hover,
+.sliderfield:hover {
   border-color: var(--theme-color-border-hover);
 }
-.SliderField:hover::-webkit-slider-thumb {
+.sliderfield:hover::-webkit-slider-thumb {
   border-color: var(--theme-color-border-hover);
 }
-.SliderField:hover::-moz-range-thumb {
+.sliderfield:hover::-moz-range-thumb {
   border-color: var(--theme-color-border-hover);
 }
 
-.InputField:active,
+.inputfield:active,
 .InputAreaField:active,
 .Button:active,
-.DropdownField:active,
-.CheckboxField:active,
-.SliderField:active {
+.dropdownfield:active,
+.checkboxfield:active,
+.sliderfield:active {
   border-color: var(--theme-color-border-active);
 }
-.SliderField:active::-webkit-slider-thumb {
+.sliderfield:active::-webkit-slider-thumb {
   border-color: var(--theme-color-border-active);
 }
-.SliderField:active::-moz-range-thumb {
+.sliderfield:active::-moz-range-thumb {
   border-color: var(--theme-color-border-active);
 }
 
-.InputField:focus-visible,
+.inputfield:focus-visible,
 .InputAreaField:focus-visible,
 .Button:focus-visible,
-.DropdownField:focus-visible,
-.CheckboxField:focus-visible,
-.SliderField:focus-visible {
+.dropdownfield:focus-visible,
+.checkboxfield:focus-visible,
+.sliderfield:focus-visible {
   outline: none;
   box-shadow: 0 0 0 var(--theme-focus-ring-width) var(--theme-focus-ring-color);
   border-color: var(--theme-color-border-focus);
 }
-.SliderField:focus-visible::-webkit-slider-thumb {
+.sliderfield:focus-visible::-webkit-slider-thumb {
   border-color: var(--theme-color-border-focus);
 }
-.SliderField:focus-visible::-moz-range-thumb {
+.sliderfield:focus-visible::-moz-range-thumb {
   border-color: var(--theme-color-border-focus);
 }

@@ -62,6 +62,7 @@ import {
 } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/utils/selectorRefusal";
 import { type ConfigDefineCursor, configCursorAt, textAfterCursor, valueSpacing, wordAfterCursor } from "./configCursor";
+import { addDefineNumberCompletions } from "./defineNumberFormHelp";
 import { addDefineVariableCompletions } from "./defineVariableHelp";
 import {
   type ConfigDefineFieldAt,
@@ -195,11 +196,11 @@ const LOCAL_DECLARATION_KEYWORDS =
 
 const STYLING_DEFINE_TYPES: string[] = ["style"];
 
-const IMAGE_TYPES = ["filtered_image", "layered_image", "image"];
+const IMAGE_TYPES = ["filteredimage", "layeredimage", "image"];
 const IMAGE_COMMAND_NAME_TYPES = [...IMAGE_TYPES, "video"];
 const MOVIE_CLAUSE_KEYWORDS = ["loop", "once", "mute"];
 const VALUE_CLAUSE_KEYWORDS: readonly string[] = ASSET_VALUE_CLAUSE_WORDS;
-const AUDIO_TYPES = ["layered_audio", "audio", "synth"];
+const AUDIO_TYPES = ["layeredaudio", "audio", "synth"];
 const VIDEO_TYPES = ["video"];
 const FLOW_KEYWORDS = ["DONE", "END"];
 
@@ -2235,7 +2236,7 @@ const completionsAt = (
       const start = documentCursorOffset - current.length;
       const { before, after } = readAssetCommandAttributes(leftStack, read, documentCursorOffset, start);
       const attributeNode = leftStack.find((node) => node.name === "AssetCommandFilterName");
-      const image = program.context["filtered_image"]?.[name] ?? program.context["layered_image"]?.[name] ?? program.context["image"]?.[name];
+      const image = program.context["filteredimage"]?.[name] ?? program.context["layeredimage"]?.[name] ?? program.context["image"]?.[name];
       const vocabulary = resolveImageAttributes(program.context, image, { visibility: false }).vocabulary;
       if (vocabulary) {
         const pick = directiveOwnLookPick(tree, read, start);
@@ -2244,7 +2245,7 @@ const completionsAt = (
             choice,
             `${name} attribute`,
             document.range(start + choice.offset, attributeNode?.to ?? documentCursorOffset),
-            (attribute) => ({ type: "filtered_image", name,
+            (attribute) => ({ type: "filteredimage", name,
               filtered: { image: name, attributes: [...before, attribute, ...after] },
               ...(pick === undefined ? {} : { pick }) }),
           ));
@@ -2269,8 +2270,8 @@ const completionsAt = (
     const request = pictureAttributeRequest(pictureTyping);
     if (request) {
       const image =
-        program.context["filtered_image"]?.[request.name] ??
-        program.context["layered_image"]?.[request.name] ??
+        program.context["filteredimage"]?.[request.name] ??
+        program.context["layeredimage"]?.[request.name] ??
         program.context["image"]?.[request.name];
       const vocabulary = resolveImageAttributes(program.context, image, { visibility: false }).vocabulary;
       if (vocabulary) {
@@ -2279,7 +2280,7 @@ const completionsAt = (
             choice,
             `${request.name} attribute`,
             document.range(request.start + choice.offset, documentCursorOffset),
-            (attribute) => ({ type: "filtered_image", name: request.name,
+            (attribute) => ({ type: "filteredimage", name: request.name,
               filtered: { image: request.name, attributes: [...request.written, attribute] } }),
           ));
         }
@@ -2311,7 +2312,7 @@ const completionsAt = (
   const attributeProperty = leftStack.find((node) => node.name === "LuauPropertyDefinition");
   const attributeDefine = getDefineContext(leftStack, read);
   if (program?.context && quotedAttribute && attributeTable && attributeProperty &&
-      attributeDefine?.type === "filtered_image" &&
+      attributeDefine?.type === "filteredimage" &&
       leftStack.filter((node) => isExplicitRuleName(node.name, "LuauTable")).length === 1 &&
       getNodeText(getDescendent("LuauVariableName", attributeProperty)) === "attributes" &&
       getDescendent("LuauTable", attributeProperty)?.from === attributeTable.from) {
@@ -2324,7 +2325,7 @@ const completionsAt = (
     }
     const open = getDescendent(["PunctuationStringDoubleQuoteOpen", "PunctuationStringSingleQuoteOpen"], quotedAttribute);
     const close = getDescendent(["PunctuationStringDoubleQuoteClose", "PunctuationStringSingleQuoteClose"], quotedAttribute);
-    const image = program.context["filtered_image"]?.[attributeDefine.name];
+    const image = program.context["filteredimage"]?.[attributeDefine.name];
     const vocabulary = resolveImageAttributes(program.context, image, { visibility: false }).vocabulary;
     if (literalList && vocabulary && open && close && documentCursorOffset >= open.to && documentCursorOffset <= close.from) {
       const before: string[] = [];
@@ -2340,7 +2341,7 @@ const completionsAt = (
           choice,
           `${attributeDefine.name} attribute`,
           document.range(open.to + choice.offset, close.from),
-          (attribute) => ({ type: "filtered_image", name: attributeDefine.name,
+          (attribute) => ({ type: "filteredimage", name: attributeDefine.name,
             filtered: { image: image.image?.$name, attributes: [...before, attribute, ...after] } }),
         ));
       }
@@ -3007,16 +3008,17 @@ const completionsAt = (
     const afterKindDot = getNodeText(leftStack[0]) === "." && prevNode.name === "LuauDefineName";
     const atName = !afterKindDot && leftStack[0]?.name === "LuauDefineName";
     const kindText = headerKind ? getNodeText(headerKind) : afterKindDot ? getNodeText(prevNode) : "";
-    if ((afterKindDot || atName) && kindText.trim() === "style") {
+    const trimmedKind = kindText.trim();
+    if ((afterKindDot || atName) && (trimmedKind === "style" || trimmedKind === "typewriter")) {
       const typed = atName ? read(leftStack[0]!.from, documentCursorOffset) : "";
       const ownName = atName ? getNodeText(leftStack[0]).trim() : "";
       const range = document.range(documentCursorOffset - typed.length, documentCursorOffset);
-      for (const name of definedNamesOfKind(program, "style")) {
+      for (const name of definedNamesOfKind(program, trimmedKind)) {
         if (name === ownName || !name.startsWith(typed) || completions.has(name)) continue;
         completions.set(name, {
           label: name,
           textEdit: { range, newText: name },
-          labelDetails: { description: "style" },
+          labelDetails: { description: trimmedKind },
           kind: CompletionItemKind.TypeParameter,
         });
       }
@@ -3305,6 +3307,18 @@ const completionsAt = (
       );
       if (!quote) {
         addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset, braceDefine.type, key, valueTyping);
+        addDefineNumberCompletions(
+          completions,
+          program,
+          config,
+          document,
+          tree,
+          documentCursorOffset,
+          braceDefine.type,
+          braceDefine.name,
+          [...bodyCursor.path, key],
+          valueTyping,
+        );
       }
       return buildCompletions();
     }

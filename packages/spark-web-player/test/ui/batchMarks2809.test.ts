@@ -15,14 +15,14 @@ const lineOf = (text: string) =>
 const FIRST = lineOf("The first line plays.");
 const SECOND = lineOf("The second line plays.");
 
-const beatEntries = () =>
+const batchEntries = () =>
   [
     ...performance.getEntriesByType("mark"),
     ...performance.getEntriesByType("measure"),
-  ].filter((entry) => entry.name.startsWith("beat "));
+  ].filter((entry) => entry.name.startsWith("batch "));
 
 const kinds = (line: number) =>
-  beatEntries()
+  batchEntries()
     .filter((entry) => entry.name.includes(`main.sd:${line + 1} #`))
     .map((entry) => `${entry.entryType} ${entry.name.split(" ")[1]}`)
     .sort();
@@ -34,31 +34,31 @@ const ALL_KINDS = [
   "measure wait",
 ];
 
-const clearBeatEntries = () => {
-  for (const entry of beatEntries()) {
+const clearBatchEntries = () => {
+  for (const entry of batchEntries()) {
     performance.clearMarks(entry.name);
     performance.clearMeasures(entry.name);
   }
 };
 
-beforeEach(clearBeatEntries);
-afterEach(clearBeatEntries);
+beforeEach(clearBatchEntries);
+afterEach(clearBatchEntries);
 
-describe("beat performance marks (I-2809)", () => {
-  test("a beat records received, ready and fired marks and a wait measure named with its script line", async () => {
+describe("batch performance marks (I-2809)", () => {
+  test("a beat's batch records received, ready and fired marks and a wait measure named with its script line", async () => {
     const h = createDOMHarness(SOURCE, FIRST, { compose: true });
     await h.ready;
     await h.rerender(SOURCE, FIRST);
     await untilShown(h.overlay);
 
     expect(kinds(FIRST)).toEqual(ALL_KINDS);
-    const named = beatEntries().filter((entry) =>
+    const named = batchEntries().filter((entry) =>
       entry.name.includes(`main.sd:${FIRST + 1} #`),
     );
-    const beatIds = new Set(named.map((entry) => entry.name.split(" #")[1]));
-    expect(beatIds.size).toBe(1);
+    const batchIds = new Set(named.map((entry) => entry.name.split(" #")[1]));
+    expect(batchIds.size).toBe(1);
     const at = (kind: string) =>
-      named.find((entry) => entry.name.startsWith(`beat ${kind} `))!;
+      named.find((entry) => entry.name.startsWith(`batch ${kind} `))!;
     expect(at("ready").startTime).toBeGreaterThanOrEqual(
       at("received").startTime,
     );
@@ -86,7 +86,7 @@ describe("beat performance marks (I-2809)", () => {
     expect(kinds(SECOND)).toEqual(ALL_KINDS);
     expect(kinds(FIRST)).toEqual([]);
     expect(
-      beatEntries().every((entry) =>
+      batchEntries().every((entry) =>
         entry.name.includes(`main.sd:${SECOND + 1} #`),
       ),
     ).toBe(true);
