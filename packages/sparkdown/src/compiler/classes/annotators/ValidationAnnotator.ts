@@ -176,6 +176,7 @@ const INVALID_SPARKLE_BLOCK_TOKENS: ReadonlySet<string> = nodeNameSet([
 ]);
 const HYPHENATED_NAME =
   "A name holds letters, digits and underscores, not hyphens: write `_` where this name has `-`.";
+const NAME_OR_HYPHEN_CHAR = /^[-0-9_\p{L}]$/u;
 const PROP_PAREN_OVERFLOW: Set<string> = nodeNameSet(["LuauSparklePropParenOverflow", "LuauSparklePropRunOverflow"]);
 const HEADER_CONTENT: ReadonlySet<string> = nodeNameSet(["Scene_content", "Branch_content"]);
 const MISSING_TYPE = "Expected type";
@@ -1505,10 +1506,11 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       return annotations;
     }
     if ((nodeRef.name === "CustomComponentName" || nodeRef.name === "BuiltinComponentName") && this.inStyleSelectorKey(nodeRef.node)) {
+      const joins = (char: string | undefined) => !!char && NAME_OR_HYPHEN_CHAR.test(char);
       let from = nodeRef.from;
-      while (from > 0 && this.read(from - 1, from) === "-") from -= 1;
+      while (from > 0 && joins(this.read(from - 1, from))) from -= 1;
       let to = nodeRef.to;
-      while (this.read(to, to + 1) === "-") to += 1;
+      while (joins(this.read(to, to + 1))) to += 1;
       if (this.read(from, to)?.includes("-")) {
         this.error(annotations, HYPHENATED_NAME, from, to);
       }

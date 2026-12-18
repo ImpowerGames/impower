@@ -1164,8 +1164,12 @@ variables:
   SPARKLE_CLASS_NAME: (?:[0-9_\p{L}]{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*)
   SPARKLE_HYPHEN_JOINED_PART: '[-0-9_\p{L}]*'
   SPARKLE_HYPHEN_JOINED: (?:{{SPARKLE_NAME_PART}}[-]{{SPARKLE_HYPHEN_JOINED_PART}})
-  # lookaround: LuauComment reads `--`.
-  SPARKLE_HYPHEN_JOINED_ELEMENT_NAME: (?:{{IDENTIFIER_START}}{{SPARKLE_NAME_PART}}(?:[-](?![-]){{SPARKLE_NAME_PART}})+)
+  SPARKLE_HYPHEN_JOINED_NAME: (?:{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*[-]{{SPARKLE_HYPHEN_JOINED_PART}}(?:{{SPARKLE_NAME_AT_PART}}{{SPARKLE_HYPHEN_JOINED_PART}})*)
+  # lookaround: LuauComment reads `--`. The name is a begin's capture, so no
+  # rule ordering or parent end can stop it before a `--`; a hyphen that ends
+  # the name (`box- {}`, `text- = 1`) is part of it, so the hyphen itself
+  # cannot be required to precede a name character.
+  SPARKLE_HYPHEN_JOINED_ELEMENT_NAME: (?:{{IDENTIFIER_START}}{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*(?:[-](?![-]){{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*)+)
   SPARKLE_HEAD_TOKEN: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_LONE_SQUOTE}}|{{SPARKLE_BACKTICKED}}|{{SPARKLE_ATTR}}|[()]|{{SPARKLE_COMMENT}}|[.](?:{{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_CLASS_NAME}})|[,](?![\s;}]|$)|{{WS}}+(?!{{SPARKLE_NO_PART_AFTER_WS}}))
   SPARKLE_CONTINUATION_START: (?:{{WS}}*[.#@"'])
   SPARKLE_BLOCK_BAIL: (?:{{BEAT}}|^{{WS}}*(?:end|else|elseif|case)(?!{{IDENTIFIER_GOES_ON}}))
@@ -6485,7 +6489,6 @@ repository:
         patterns:
           - { include: "#SelectorStateName" }
     patterns:
-      - { include: "#LuauComment" }
       - { include: "#RecursiveSelectorFunctionParameters" }
     applyEndPatternLast: true
     end: (?=$|.)
@@ -6501,7 +6504,6 @@ repository:
           - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#SelectorStateName" }
     patterns:
-      - { include: "#LuauComment" }
       - { include: "#SimpleSelectorFunctionParameters" }
     applyEndPatternLast: true
     end: (?=$|.)

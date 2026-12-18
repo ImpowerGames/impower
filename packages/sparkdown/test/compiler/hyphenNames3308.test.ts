@@ -83,6 +83,10 @@ describe("an authored name holds no hyphen (I-3308)", () => {
     ["@nth_child(2 of -text)", "-text"],
     ["@nth_child(2 of --my)", "--my"],
     ["@nth_child(2 of a, -b)", "-b"],
+    ["@not(a)--my", "--my"],
+    ["@screen_size(sm)--my", "--my"],
+    ["@nth_child(2)--my", "--my"],
+    ["-text1", "-text1"],
     ["#text-color=white", "text-color"],
     ["#my-prop=1", "my-prop"],
     ['#my-prop="a"', "my-prop"],
@@ -125,6 +129,20 @@ describe("an authored name holds no hyphen (I-3308)", () => {
         { line, text: line === 1 ? "my-block" : "sub-block" },
         { line, text: "text-color" },
       ]);
+    });
+  }
+
+  for (const [label, text, names] of [
+    ["a style's body", 'define style.plaque {\n  my-block {\n    text-color = "white"\n  }\n  ok = 2\n}\n', ["my-block", "text-color"]],
+    ["a character's body", 'define character.hero {\n  my-block {\n    hp = 1\n  }\n  name = "H"\n}\n', ["my-block"]],
+    ["a style's selector block", "define style.plaque {\n  (@hovered) {\n    my-inner {\n      opacity = 1\n    }\n  }\n}\n", ["my-inner"]],
+  ] as [string, string, string[]][]) {
+    test(`a hyphen-joined block key in ${label} is a name error`, () => {
+      const { program, errors } = compile(text);
+      expect(errors.map((error) => error.text)).toEqual(names);
+      if (label === "a style's body") {
+        expect(Object.keys((program.context as any)?.style?.["plaque"] ?? {}).filter((key) => !key.startsWith("$"))).toEqual(["ok"]);
+      }
     });
   }
 
@@ -207,6 +225,25 @@ describe("an authored name holds no hyphen (I-3308)", () => {
       expect(errors).toEqual([{ line: 1, text: name }]);
     });
   }
+
+  for (const [element, name] of [
+    ["mia@night-mode {}", "mia@night-mode"],
+    ['text@my-state "hi"', "text@my-state"],
+  ] as [string, string][]) {
+    test(`an element name with an \`@\` part and a hyphen, \`${element}\`, is one error and names no element`, () => {
+      const { program, errors } = compile(`layout hud {\n  ${element}\n}\n`);
+      const children = (program.sparkle as any)?.layouts?.["hud"]?.children ?? [];
+      expect(children).toHaveLength(1);
+      expect(children[0].tag).toBeFalsy();
+      expect(errors).toEqual([{ line: 1, text: name }]);
+    });
+  }
+
+  test("an element name with an `@` part and no hyphen names its element", () => {
+    const { program, errors } = compile("layout hud {\n  mia@night {}\n}\n");
+    expect(errors).toEqual([]);
+    expect(column(program)?.tag).toBe("mia@night");
+  });
 
   test("a define key ending in a hyphen is one error on the name", () => {
     expect(compile("define style.plaque {\n  text- = 1\n}\n").errors).toEqual([{ line: 1, text: "text-" }]);

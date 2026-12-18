@@ -795,7 +795,7 @@ variables:
   LUAU_SINGLE_QUOTED_CHAR: (?:[^'\\\r\n]|\\.)
   LUAU_DOUBLE_QUOTED_CHAR: (?:[^"\\\r\n]|\\.)
   LUAU_DEFINE_KEY_VALUE_START: (?:{{LUAU_ASSIGNMENT_OPERATORS}}|[{])
-  LUAU_HYPHENATED_DEFINE_KEY: (?:{{SPARKLE_HYPHEN_JOINED_ELEMENT_NAME}}{{WS}}*{{LUAU_SINGLE_EQUALS}})
+  LUAU_HYPHENATED_DEFINE_KEY: (?:{{SPARKLE_HYPHEN_JOINED_ELEMENT_NAME}}{{WS}}*(?:{{LUAU_SINGLE_EQUALS}}|[{]))
   LUAU_DEFINE_HEADER_TAIL_PART: (?:{{LUAU_DEFINE_HEADER_AS_CLAUSE}}|{{WS}})
   LUAU_DEFINE_HEADER_AS_CLAUSE: (?:as{{LUAU_NAME_END}}{{WS}}*{{LUAU_INHERITANCE_PARENT_NAME}})
   LUAU_DEFINE_HEADER_LINE_REST: (?:{{WS}}*(?:{{LUAU_LINE_COMMENT_START}}|{{LUAU_LINE_END}}))
@@ -1387,13 +1387,14 @@ repository:
   # call with a table argument (`f { … }`); tried first without the
   # lookahead, it would take every key. The token after the key decides.
   LuauDefineBlockAssignment:
-    begin: (?:({{LUAU_DEFINE_LETTER_KEY}})|({{LUAU_IDENTIFIER}}|\[[^\]\r\n]*\]|{{LUAU_DEFINE_PAREN_KEY}}))({{WS}}*)(?=[{])
+    begin: (?:({{LUAU_DEFINE_LETTER_KEY}})|({{SPARKLE_HYPHEN_JOINED_ELEMENT_NAME}}|{{LUAU_IDENTIFIER}}|\[[^\]\r\n]*\]|{{LUAU_DEFINE_PAREN_KEY}}))({{WS}}*)(?=[{])
     beginCaptures:
       1:
         patterns:
           - { include: "#LuauDefineKeywordKey" }
       2:
         patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#LuauDefineParenKey" }
           - { include: "#LuauTableIndexDeclaration" }
           - { include: "#LuauVariableName" }
@@ -2228,7 +2229,7 @@ repository:
   LuauSparkleHyphenatedName:
     tag: invalid
     name: invalid.illegal.hyphenated-name.sd
-    match: ({{SPARKLE_HYPHEN_JOINED}})
+    match: ({{SPARKLE_HYPHEN_JOINED_NAME}})
 
   LuauSparkleValueOverflow:
     match: ({{WS}}+)(\S[^\n]*)
