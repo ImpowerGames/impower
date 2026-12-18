@@ -377,7 +377,6 @@ export function renderSummary(state, repository) {
     `Coordinator: session ${c.coordinator.session} on ${c.coordinator.host} (${c.coordinator.harness}, ${c.coordinator.model} at ${c.coordinator.effort}) since ${c.coordinator.since}.${prior ? ` Previous: ${prior}.` : ""}`,
     `Handoff: ${c.handoff ? `${c.handoff.state} since ${c.handoff.since}; new dispatch is stopped` : "none; dispatch continues"}.`,
     `Writers: ${c.writer.model} (${c.writer.source}); concurrency ${c.concurrency.limit}.`,
-    ...(c.lostHosts?.length ? [`Lost hosts: ${c.lostHosts.map((h) => `${h.host} (declared by ${h.coordinator} at ${h.time}: ${h.evidence})`).join("; ")}; their rounds count from the review thread.`] : []),
     "",
     `| Ticket | Action${c.observed ? ` (planned ${c.observed.at})` : ""} | PR | Owner | Work on its host | Reason |`,
     "| --- | --- | --- | --- | --- | --- |",
@@ -440,7 +439,6 @@ export function takeoverBrief(c, commit) {
   lines.push("- A review continuation belongs to the writer session that submitted it. Never claim it from another session; once that writer is observed to have ended, cancel and release the job on its host as the review supervisor describes, and continue the PR with a new writer whose round count continues from the PR's posted rounds.");
   lines.push(`- The periodic check-in is session-scoped and ended with its coordinator; recreate it on your own runner${c.checkIn?.command ? ` with: ${c.checkIn.command}` : ""}.`);
   lines.push("- New and replacement writers use your harness's default writer model unless the invocation's explicit model override still applies; writers already running keep their recorded model and effort. Confirm each new route with its preflight before dispatch, and let review-pr select reviewers against the actual new writer.", "");
-  if (c.lostHosts?.length) lines.push(`Machines whose review journals are declared lost: ${c.lostHosts.map((h) => `${h.host} (by ${h.coordinator} at ${h.time}: ${h.evidence})`).join("; ")}. Their rounds count from the review thread; every other machine's rounds are read from its journals.`, "");
   for (const n of ticketsIn(c)) {
     const t = c.tickets[n] ?? {};
     const snap = c.snapshots?.[n];
@@ -472,7 +470,6 @@ export function buildCheckpoint(record, { seq, previous, snapshotParents = [], k
     coordinator: record.coordinator, previousCoordinators: record.previousCoordinators,
     invocation: record.invocation, authority: record.authority, writer: record.writer, concurrency: record.concurrency,
     checkIn: record.checkIn ?? null, title: record.title ?? null,
-    ...(record.lostHosts?.length && { lostHosts: record.lostHosts }),
     tickets: portableTickets(record.tickets, host),
     operations: record.operations ?? [], decisions: decisionLinks(record), diskRecoveries: record.diskRecoveries, verifications: record.verifications ?? [], filed: record.filed ?? {}, filedDismissed: record.filedDismissed ?? {},
     work: work ?? {}, snapshots,

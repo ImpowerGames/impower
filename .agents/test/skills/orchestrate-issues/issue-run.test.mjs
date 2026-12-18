@@ -548,7 +548,7 @@ try {
   {
     const unapproved = plan({ snapshot: { ...snapshot, tickets: snapshot.tickets.map((t) => (t.number === 105 ? { ...t, prs: t.prs.map((p) => ({ ...p, approved: false })) } : t)) } });
     assert.equal(actions(unapproved)[105], "adopt-pr", "a ready pull request without an approval of its head is under review, never merge-gate or await-maintainer");
-    assert.match(unapproved.tickets.find((t) => t.number === 105).reason, /^ready and unapproved PR #505 at d5 is under review and has started 3 review rounds/);
+    assert.match(unapproved.tickets.find((t) => t.number === 105).reason, /^ready and unapproved PR #505 at d5 is under review/);
     const mergingRecord = { ...settled105(run.readRecord(record)), invocation: { ...run.readRecord(record).invocation, merging: "coordinator" }, authority: { ...run.readRecord(record).authority, merge: run.MERGE_GRANT } };
     assert.equal(actions(plan({ record: mergingRecord }))[105], "merge-gate", "under a merging invocation an approved head goes to the merge gate");
     const merging = plan({ record: mergingRecord, snapshot: { ...snapshot, tickets: snapshot.tickets.map((t) => (t.number === 105 ? { ...t, prs: t.prs.map((p) => ({ ...p, approved: false })) } : t)) } });
@@ -634,7 +634,7 @@ try {
     assert.deepEqual(readyPr([request(9003, "open"), request(9004, "open")], [{ key: "pr:505", action: "await-maintainer", pr: 505, request: { number: 9004 } }]).maintainerRequest, { filed: { number: 9004, state: "open" }, key: "pr:505" }, "the merge task recorded for this PR is named");
   }
   const adopted = p1.tickets.find((t) => t.number === 104);
-  assert.deepEqual([adopted.pr, adopted.rounds], [504, 2], "an adopted PR keeps its started review rounds");
+  assert.equal(adopted.pr, 504, "an adopted PR keeps its PR number");
   const ready = p1.tickets.find((t) => t.number === 105);
   assert.deepEqual([ready.action, ready.maintainerRequest], ["await-maintainer", { file: "task", key: `pr:${ready.pr}`, pr: ready.pr }]);
   assert.match(ready.reason, new RegExp(String.raw`the maintainer merges it; the maintainer has no request for it yet: file a maintainer task request with .*, naming #105 in its tickets and "orchestrate-issues #100" as its owner \(a maintainer task request asking the maintainer to merge PR #${ready.pr}\), then record it with issue-run\.mjs asked --plan <this plan> --ticket 105 --maintainer-request <its number>, and the plan names it here$`), "a ready PR the maintainer merges tells the coordinator to file a task");
@@ -800,12 +800,11 @@ try {
   const text = run.brief(run.readRecord(record), p6File, 101, [requestOf()], defaults);
   assert.ok(text.includes('- Maintainer request #9001 (https://github.com/acme/widgets/issues/9001) asked "Should branches stack?"; the maintainer answered in the words quoted below.\n\nTheir comment at 2026-11-13 16:09 UTC (https://github.com/acme/widgets/issues/9001#issuecomment-1):\n> No stacked branches.\n'), "the brief carries the maintainer's recorded words and links them");
   assert.ok(run.brief(run.readRecord(record), p6File, 101, [requestOf({ state: "accepted", words: [] })], defaults).includes('asked "Should branches stack?"; the maintainer accepted the recommendation, A · No stacking, by closing without comment at 2026-11-13 16:10 UTC.'), "a close without comment carries the accepted recommendation");
-  for (const needle of ["#101", "a sub-issue of issue #100", "The design of record is the body of issue #100, as its template structures it", "coordinator session local_a", "claude-cli, model claude-opus-5-5 at effort medium in permission mode bypassPermissions", defaults.routes.claude[0].selfCheck, "never substitute", "resolve-issue", wt101, "fix/101-thing", artifacts, "three-round cap", "checkpoint report", "machine-wide reviewer and test reservations", "Never merge", ...run.REPORT_FIELDS]) assert.ok(text.includes(needle), `brief names ${needle}`);
+  for (const needle of ["#101", "a sub-issue of issue #100", "The design of record is the body of issue #100, as its template structures it", "coordinator session local_a", "claude-cli, model claude-opus-5-5 at effort medium in permission mode bypassPermissions", defaults.routes.claude[0].selfCheck, "never substitute", "resolve-issue", wt101, "fix/101-thing", artifacts, "coordinator's decision", "machine-wide reviewer and test reservations", "Never merge", ...run.REPORT_FIELDS]) assert.ok(text.includes(needle), `brief names ${needle}`);
 
   const p7File = write("plan7.json", plan());
   rev = mutate(rev, (r) => run.adopt(r, { plan: p7File, ticket: 104, handleKind: "session", handle: "local_w104", route: "claude-desktop", model: "claude-opus-5-5", effort: "medium", worktree: path.join(tmp, "wt-104") }));
-  assert.match(run.brief(run.readRecord(record), p7File, 104, [], defaults), /PR #504, which has started 2 review rounds; the count continues/);
-  assert.equal(run.readRecord(record).tickets[104].owner.adopted.rounds, 2);
+  assert.match(run.brief(run.readRecord(record), p7File, 104, [], defaults), /and its PR #504\./);
   assert.throws(() => mutate(rev, (r) => run.adopt(r, { plan: p7File, ticket: 104, handleKind: "session", handle: "local_x", route: "claude-desktop", model: "claude-opus-5-5", effort: "medium", worktree: path.join(tmp, "wt-104") })), /revision/);
   assert.equal(actions(plan({ observations: { sessions: { local_w104: { state: "running" } } } }))[104], "observe");
   assert.equal(actions(plan({ observations: { sessions: { local_w104: { state: "idle" } } } }))[104], "collect-report");
@@ -961,7 +960,7 @@ try {
   };
   const snap = run.takeSnapshot({ repository: "acme/widgets", issue: 200 }, client);
   const byNumber = Object.fromEntries(snap.tickets.map((t) => [t.number, t]));
-  assert.deepEqual(byNumber[201].prs.map((p) => [p.number, p.rounds]), [[401, 3]], "the PR of another ticket is not adopted");
+  assert.deepEqual(byNumber[201].prs.map((p) => p.number), [401], "the PR of another ticket is not adopted");
   assert.deepEqual([byNumber[201].prs[0].approved, byNumber[227].prs[0].approved], [false, true], "the snapshot reads an approval by the App only when it names the open PR's current head");
   assert.deepEqual(byNumber[201].blockers, [{ number: 190, state: "closed", delivered: true }]);
   assert.deepEqual(byNumber[202].blockers, [{ number: 191, state: "closed", delivered: false }]);
@@ -1048,18 +1047,7 @@ try {
       [2318, ["```\n```\nReview round state: ImpowerGames/impower#2318, round 6."], 0],
     ];
     const roundRecord = run.readRecord(taskRecord);
-    const roundResults = roundCases.map(([number, bodies, rounds]) => {
-      const roundSnapshot = run.takeSnapshot({ repository: "acme/widgets", issue: 200 }, {
-        ...client,
-        pulls: (ticket) => client.pulls(ticket).map((pr) => pr.number === 401 ? { ...pr, number } : pr),
-        comments: (pr) => pr === number ? bodies.map((body) => ({ body })) : client.comments(pr),
-      });
-      const roundPlan = run.planDispatch({ record: roundRecord, snapshot: roundSnapshot, preflights: [], freeBytes: 100 * GB, defaults });
-      const entry = roundPlan.tickets.find((t) => t.number === 201);
-      assert.equal(entry.action, "adopt-pr");
-      return { bodies, actual: [roundSnapshot.tickets.find((t) => t.number === 201).prs[0].rounds, entry.rounds, entry.reason.includes(`continues the PR from round ${rounds}`)], expected: [rounds, rounds, true] };
-    });
-    assert.deepEqual(roundResults.map(({ bodies, actual }) => [bodies, actual]), roundResults.map(({ bodies, expected }) => [bodies, expected]), "snapshot and adoption count the started round from the review thread");
+    const roundResults = [];
     const acceptance = [
       "## Acceptance criteria",
       "\t```bad`info",
@@ -1292,7 +1280,7 @@ try {
     assert.ok(!calls.some((c) => /^gh issue|repos\/acme\/widgets\//.test(c)), "nothing reads tickets or comments of the code repository");
     assert.throws(() => split.comments(701), /Supply ticket/, "a PR's review thread needs its ticket once tickets live apart");
     const splitSnap = run.takeSnapshot({ repository: "acme/widgets", issue: 6 }, { ...split, fetchMain: () => "m1", worktrees: () => [], onMain: () => false, issue: () => ({ state: "open", title: "Feature", body: "" }), subIssues: (n) => (n === 6 ? [{ number: 7, state: "open", title: "slice" }] : []), blockedBy: () => [], fields: () => ({ effort: "Medium", priority: null }) });
-    assert.deepEqual(splitSnap.tickets[0].prs.map((p) => [p.number, p.rounds]), [[704, 2], [701, 2]], "the PRs' rounds come from the round-state comments on their ticket");
+    assert.deepEqual(splitSnap.tickets[0].prs.map((p) => p.number), [704, 701], "the PRs are read from the code repository");
     const dir = path.join(tmp, "split-run");
     git(tmp, "init", "-q", "-b", "main", dir);
     git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "base");
@@ -1309,7 +1297,7 @@ try {
     assert.deepEqual(run.repositoriesOf(splitRecord).thread(701, 7), { repo: INTERNAL, number: 7, issueUrl: `https://api.github.com/repos/${INTERNAL}/issues/7` });
     const splitSnapshot = parentSnapshot(6, [{ ...ticket(7), parent: 6 }]);
     const splitPlanFile = write("split-plan.json", run.planDispatch({ record: splitRecord, snapshot: splitSnapshot, preflights: [available("claude-cli", "claude-opus-5-5", [7])], freeBytes: 100 * GB, defaults }));
-    assert.match(readJsonFile(splitPlanFile).remaining[0], /publishes it on the slice's ticket, its review thread\.$/);
+    assert.match(readJsonFile(splitPlanFile).remaining[0], /on the slice's ticket, its review thread\.$/);
     run.updateRecord(file, { expectRevision: 1, coordinator: "local_split" }, (r) => run.claim(r, { plan: splitPlanFile, ticket: 7, worktree: path.join(dir, "wt-7"), branch: "feat/7-thing", artifactParent: dir }));
     {
       const listedWith8 = [pr(701, "feat/7-thing", "shared", [ref(INTERNAL, 7), ref(INTERNAL, 8)])];
@@ -1362,7 +1350,7 @@ try {
     }
     const splitBrief = run.brief(run.readRecord(file), splitPlanFile, 7, [], defaults);
     assert.match(splitBrief, new RegExp(`You are the writer for ${INTERNAL} ticket #7 `));
-    assert.match(splitBrief, new RegExp(`checkpoint decision it publishes on your ticket in ${INTERNAL}, the PR's review thread\\.`));
+    assert.match(splitBrief, new RegExp(`decision it publishes on your ticket in ${INTERNAL}, the PR's review thread\\.`));
   }
 
   {
@@ -1391,13 +1379,13 @@ try {
     const legacyPlanFile = write("legacy-plan.json", run.planDispatch({ record: loaded, snapshot: legacySnap, preflights: [available("claude-cli", "claude-opus-5-5", [1902])], freeBytes: 100 * GB, defaults }));
     const legacyPlan = readJsonFile(legacyPlanFile);
     assert.deepEqual(actions(legacyPlan), { 1901: "done", 1902: "dispatch" });
-    assert.equal(legacyPlan.remaining[0], "A writer's review reaches a checkpoint after round 3's verified fixes and after every later round's, and an acceptance of verified final corrections may be decided after any completed round; the coordinator decides each with review-checkpoint.mjs and publishes it on the PR.");
+    assert.equal(legacyPlan.remaining[0], "Review rounds, extensions and acceptance of unreviewed corrections are the coordinator's decision; the coordinator publishes each decision with review-checkpoint.mjs on the PR.");
     const claimed = run.updateRecord(file, { expectRevision: 119, coordinator: "local_legacy" }, (r) => run.claim(r, { plan: legacyPlanFile, ticket: 1902, worktree: path.join(dir, "wt-1902"), branch: "feat/1902-thing", artifactParent: dir }));
     assert.equal(claimed.record.revision, 120);
     assert.ok(!("ticketsRepository" in claimed.record), "a change adds no tickets repository to the record");
     const legacyBrief = run.brief(run.readRecord(file), legacyPlanFile, 1902, [], defaults);
     assert.match(legacyBrief, /You are the writer for acme\/widgets ticket #1902 /);
-    assert.match(legacyBrief, /The coordinator answers with a checkpoint decision it publishes on the PR\. Launch a further round/);
+    assert.match(legacyBrief, /The coordinator answers with a decision it publishes on the PR\. Launch a further round/);
     const upper = run.pointerFile(dir, "ACME/widgets", 1900);
     if (!fs.existsSync(upper)) fs.copyFileSync(pointer, upper);
     const caseTakeover = run.initRecord({ record: path.join(dir, "run-upper.json"), checkout: dir, repository: "ACME/widgets", issue: 1900, coordinator: "local_upper", harness: "claude", coordinatorModel: "claude-opus-5-5", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "/orchestrate-issues #1900", takeover: true, observations: { sessions: { local_legacy: { state: "archived" } } } }, { defaults, freeBytes: 100 * GB, totalMemory: 64 * GB });
@@ -1416,7 +1404,7 @@ try {
 
   const taken = init({ record: second, coordinator: "local_b", takeover: true, observations: { sessions: { local_a: { state: "archived" } } } });
   assert.equal(taken.action, "takeover");
-  assert.deepEqual(taken.record.tickets[104].owner.adopted, { pr: 504, rounds: 2 });
+  assert.equal(taken.record.tickets[104].owner.adopted.pr, 504);
   assert.deepEqual(taken.record.previousCoordinators.map((c) => [c.session, c.record]), [["local_a", record]]);
   assert.throws(() => mutate(rev, (r) => run.diskRecovery(r, { removed: "x", classifier: "y" })), /this record no longer coordinates the parent issue/);
   assert.equal(run.updateRecord(second, { expectRevision: 1, coordinator: "local_b" }, (r) => run.diskRecovery(r, { removed: "x", classifier: "y" })).record.revision, 2);
@@ -1584,13 +1572,13 @@ try {
     const pre = [available("claude-cli", "claude-opus-5-5", [401, 402])];
     const planFile = write("r4-plan.json", planOf(f, snap, { preflights: pre }));
     const entry = readJsonFile(planFile).tickets.find((t) => t.number === 401);
-    assert.deepEqual([entry.action, entry.continueWith.route, entry.rounds], ["adopt-pr", "claude-cli", 2]);
+    assert.deepEqual([entry.action, entry.continueWith.route], ["adopt-pr", "claude-cli"]);
     assert.throws(() => f.change((r) => run.claim(r, { plan: planFile, ticket: 401, worktree: path.join(f.dir, "wt-401"), branch: "fix/401-thing", artifactParent: f.artifacts, operation: "continue" })), /--evidence must say/);
     assert.throws(() => f.change((r) => run.claim(r, { plan: planFile, ticket: 401, worktree: path.join(f.dir, "wt-401"), branch: "fix/401-other", artifactParent: f.artifacts, operation: "continue", evidence: "x" })), /existing branch fix\/401-thing/);
     f.change((r) => run.claim(r, { plan: planFile, ticket: 401, worktree: path.join(f.dir, "wt-401"), branch: "fix/401-thing", artifactParent: f.artifacts, operation: "continue", evidence: "the previous writer's session is archived" }));
     const pending = run.readRecord(f.file).tickets[401].pending;
-    assert.deepEqual([pending.operation, pending.route, pending.continues.pr, pending.continues.rounds], ["dispatch", "claude-cli", 801, 2]);
-    assert.match(run.brief(run.readRecord(f.file), planFile, 401, [], defaults), /checked out from the existing origin branch on branch fix\/401-thing and its PR #801, which has started 2 review rounds/);
+    assert.deepEqual([pending.operation, pending.route, pending.continues.pr], ["dispatch", "claude-cli", 801]);
+    assert.match(run.brief(run.readRecord(f.file), planFile, 401, [], defaults), /checked out from the existing origin branch on branch fix\/401-thing and its PR #801\./);
     const plan2 = write("r4-plan2.json", planOf(f, snap, { preflights: pre }));
     assert.throws(() => f.change((r) => run.claim(r, { plan: plan2, ticket: 402, worktree: path.join(f.dir, "elsewhere"), branch: "feat/402-thing", artifactParent: f.artifacts, operation: "continue", evidence: "ended" })), /one the plan found for #402/);
     f.change((r) => run.claim(r, { plan: plan2, ticket: 402, worktree: wt, branch: "feat/402-thing", artifactParent: f.artifacts, operation: "continue", evidence: "ended" }));
