@@ -546,7 +546,6 @@ interface StagedPicture {
 interface StagedSlot {
   property: "background_image" | "mask_image";
   base: string;
-  guessed?: boolean;
 }
 
 interface PreparedSpan {
@@ -555,7 +554,6 @@ interface PreparedSpan {
   group: MorphGroup;
   property: string;
   base: string;
-  guessed?: boolean;
 }
 
 function unstage(span: HTMLElement): void {
@@ -780,7 +778,7 @@ export default class UIManager extends Manager {
       return `${view?.devicePixelRatio ?? 1} ${view?.screen?.width ?? 0}x${view?.screen?.height ?? 0}`;
     },
     kinds: (picture) =>
-      this.kindsOf(this.stagedSlots(picture.target, undefined, this.batchPage()), "ahead")
+      this.kindsOf(this.stagedSlots(picture.target, undefined, this.batchPage()), "ahead", picture.target)
         .map(({ property }) => property)
         .join(","),
     mount: (picture) => this.mountAhead(picture),
@@ -2507,7 +2505,7 @@ export default class UIManager extends Manager {
       return [];
     }
     const group = new MorphGroup();
-    return slots.map(({ property, base, guessed }) => {
+    return slots.map(({ property, base }) => {
       const span = createImageElement(stage, property, picture.background, picture.imageNames, [], this.applyStyle.bind(this));
       for (const [name, value] of STAGED_SPAN_STYLE) {
         span.style.setProperty(name, value);
@@ -2524,7 +2522,7 @@ export default class UIManager extends Manager {
         true,
         { reach, ...options },
       );
-      return { span, layer, group, property, base, ...(guessed ? { guessed } : {}) };
+      return { span, layer, group, property, base };
     });
   }
 
@@ -2552,9 +2550,6 @@ export default class UIManager extends Manager {
 
   protected stagedSlots(target: string, elements: string[] | undefined, page: BatchPage | undefined): StagedSlot[][] {
     const found = page?.targets(target, elements) ?? [];
-    if (found.length === 0) {
-      return [[{ property: "background_image", base: `${target}:background_image:0`, guessed: true }]];
-    }
     return found.map((targetEl) => {
       const id = (targetEl as Element & { __sdId?: string }).__sdId ?? target;
       return (["image", "mask"] as const).flatMap((kind) => {
@@ -2566,7 +2561,10 @@ export default class UIManager extends Manager {
     });
   }
 
-  protected kindsOf(slots: StagedSlot[][], prefix: string): StagedSlot[] {
+  protected kindsOf(slots: StagedSlot[][], prefix: string, fallback?: string): StagedSlot[] {
+    if (slots.length === 0 && fallback !== undefined) {
+      return [{ property: "background_image", base: `${prefix}:${fallback}:background_image:0` }];
+    }
     const first = new Map<string, StagedSlot>();
     for (const slot of slots.flat()) {
       if (!first.has(slot.property)) {
@@ -2583,7 +2581,7 @@ export default class UIManager extends Manager {
   protected preparedGroup(instruction: WriteImageInstruction, id: string): MorphGroup | undefined {
     const stage = this._stage;
     const staged = this._prepared.get(instruction)?.filter((entry) => entry.layer.active && !!stage && entry.span.parentElement === stage) ?? [];
-    return (staged.find((entry) => entry.base.startsWith(`${id}:`)) ?? staged.find((entry) => entry.guessed))?.group;
+    return staged.find((entry) => entry.base.startsWith(`${id}:`))?.group;
   }
 
   protected refitAdopted(): void {
@@ -2597,20 +2595,11 @@ export default class UIManager extends Manager {
   protected takePrepared(instruction: WriteImageInstruction, property: string, base: string, contentEl: HTMLElement): PreparedSpan | undefined {
     const entries = this._prepared.get(instruction);
     const stage = this._stage;
-    const usable = (entry: PreparedSpan) => entry.property === property && entry.layer.active && !!stage && entry.span.parentElement === stage;
-    const entry = entries?.find((candidate) => usable(candidate) && candidate.base === base) ?? entries?.find((candidate) => usable(candidate) && candidate.guessed);
+    const entry = entries?.find((candidate) => candidate.property === property && candidate.base === base && candidate.layer.active && !!stage && candidate.span.parentElement === stage);
     if (!entry) {
       return undefined;
     }
     entries!.splice(entries!.indexOf(entry), 1);
-    if (entry.base !== base) {
-      entry.layer.rebase(base);
-      const args = mountArgs.get(entry.layer);
-      if (args) {
-        args[4] = base;
-      }
-      entry.base = base;
-    }
     unstage(entry.span);
     contentEl.appendChild(entry.span);
     return entry;
@@ -2768,7 +2757,7 @@ export default class UIManager extends Manager {
             srcs.add(src);
           }
         }
-        const slots = this.kindsOf(this.stagedSlots(target, elements, page), "later");
+        const slots = this.kindsOf(this.stagedSlots(target, elements, page), "later", target);
         for (const { layer } of this.stageLayers(content, slots, reach, { notes, quiet: true })) {
           pictures.set(layer, picture);
           waits.add(layer);
@@ -2917,7 +2906,7 @@ export default class UIManager extends Manager {
   }
 
   protected mountAhead(picture: DrawAheadPicture): MorphLayer[] {
-    const slots = this.kindsOf(this.stagedSlots(picture.target, undefined, this.batchPage()), "ahead");
+    const slots = this.kindsOf(this.stagedSlots(picture.target, undefined, this.batchPage()), "ahead", picture.target);
     return this.stageLayers(picture.content, slots, { zoom: picture.zoom, scale: picture.scale }, { forecast: picture.distance, quiet: true }).map(({ layer }) => layer);
   }
 

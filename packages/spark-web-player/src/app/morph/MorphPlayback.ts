@@ -2409,12 +2409,6 @@ export class MorphLayer {
     this.rekey();
   }
 
-  rebase(base: string) {
-    if (this.base === base || !this.active) return;
-    this.base = base;
-    this.rekey();
-  }
-
   protected rekey() {
     for (const image of this.images) {
       const keyed = [

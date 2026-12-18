@@ -796,4 +796,28 @@ describe("the stage follows a batch's elements in the order the batch makes, rem
     await until(() => t.events.length === 1, "the animated beat");
     expect(t.rasters.map((entry) => `${entry.width}x${entry.height}`)).toEqual(["1200x1200"]);
   });
+
+  test("a batch write whose target matches no element stages nothing and applies at once", async () => {
+    const t = await setup({ holdRasters: true });
+    t.batch([showNova("ghost")], 22);
+    await until(() => t.events.length === 1, "the beat with a missing target");
+    expect(t.mounted).toEqual([]);
+    expect(t.rasters).toEqual([]);
+  });
+
+  test("a later picture waited on for a target not yet on the page still stages one image slot", async () => {
+    const t = await setup();
+    t.h.ui.onReceiveNotification({
+      jsonrpc: "2.0",
+      method: "ui/batch",
+      params: {
+        beat: 1,
+        messages: [],
+        waitsForPictures: [{ jsonrpc: "2.0", id: "wait-ghost", method: "ui/write-image", params: showNova("ghost") }],
+        source: { uri: "file:///main.sd", range: { start: { line: 22, character: 0 }, end: { line: 22, character: 1 } } },
+      },
+    } as never);
+    await until(() => t.events.length === 1, "the beat waiting on a future target");
+    expect(named(t)).toEqual(["held later:ghost:background_image:0"]);
+  });
 });
