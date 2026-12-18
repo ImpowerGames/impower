@@ -683,15 +683,27 @@ spark-web-player #game .image {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    background-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
     min-width: 0px;
+    background-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -728,14 +740,26 @@ spark-web-player #game .mask {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    mask-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
+    mask-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -3551,15 +3575,27 @@ spark-web-player #game .image {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    background-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
     min-width: 0px;
+    background-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -3596,14 +3632,26 @@ spark-web-player #game .mask {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    mask-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
+    mask-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -6385,15 +6433,27 @@ spark-web-player #game .image {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    background-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
     min-width: 0px;
+    background-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -6430,14 +6490,26 @@ spark-web-player #game .mask {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    mask-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
+    mask-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -9337,15 +9409,27 @@ spark-web-player #game .image {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    background-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
     min-width: 0px;
+    background-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -9382,14 +9466,26 @@ spark-web-player #game .mask {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    mask-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
+    mask-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -12152,15 +12248,27 @@ spark-web-player #game .image {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    background-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
     min-width: 0px;
+    background-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -12197,14 +12305,26 @@ spark-web-player #game .mask {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    mask-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
+    mask-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -15007,15 +15127,27 @@ spark-web-player #game .image {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    background-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
     min-width: 0px;
+    background-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -15052,14 +15184,26 @@ spark-web-player #game .mask {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    mask-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
+    mask-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -17753,15 +17897,27 @@ spark-web-player #game .image {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    background-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
     min-width: 0px;
+    background-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -17798,14 +17954,26 @@ spark-web-player #game .mask {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    mask-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
+    mask-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -20830,15 +20998,27 @@ spark-web-player #game .image {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    background-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
     min-width: 0px;
+    background-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -20875,14 +21055,26 @@ spark-web-player #game .mask {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    mask-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
+    mask-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -23907,15 +24099,27 @@ spark-web-player #game .image {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    background-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
     min-width: 0px;
+    background-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -23952,14 +24156,26 @@ spark-web-player #game .mask {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    mask-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
+    mask-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -26984,15 +27200,27 @@ spark-web-player #game .image {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    background-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
     min-width: 0px;
+    background-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -27029,14 +27257,26 @@ spark-web-player #game .mask {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    mask-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
+    mask-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -30061,15 +30301,27 @@ spark-web-player #game .image {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    background-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
     min-width: 0px;
+    background-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -30106,14 +30358,26 @@ spark-web-player #game .mask {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    mask-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
+    mask-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {

@@ -1076,6 +1076,15 @@ exports[`style > authored style block content payload 1`] = `
     "image": {
       "$name": "image",
       "$type": "style",
+      ":where(#data_style_image) > & > *": {
+        "> object": {
+          "left": "0",
+          "object_fit": "fill",
+          "transform": "none",
+          "width": "100%",
+        },
+        "background_size": "100% 100%",
+      },
       "> *": {
         "> object": {
           "left": "50%",
@@ -1095,9 +1104,12 @@ exports[`style > authored style block content payload 1`] = `
         "> object": {
           "display": "block",
           "left": "0",
+          "object_fit": "cover",
           "position": "relative",
           "transform": "none",
+          "width": "auto",
         },
+        "background_size": "auto 100%",
         "min_width": "0",
         "right": "auto",
         "width": "fit-content",
@@ -1493,6 +1505,15 @@ exports[`style > authored style block content payload 1`] = `
     "mask": {
       "$name": "mask",
       "$type": "style",
+      ":where(#data_style_image) > & > *": {
+        "> object": {
+          "left": "0",
+          "object_fit": "fill",
+          "transform": "none",
+          "width": "100%",
+        },
+        "mask_size": "100% 100%",
+      },
       "> *": {
         "> object": {
           "left": "50%",
@@ -1512,9 +1533,12 @@ exports[`style > authored style block content payload 1`] = `
         "> object": {
           "display": "block",
           "left": "0",
+          "object_fit": "cover",
           "position": "relative",
           "transform": "none",
+          "width": "auto",
         },
+        "mask_size": "auto 100%",
         "right": "auto",
         "width": "fit-content",
       },
@@ -4700,6 +4724,15 @@ exports[`style > style + variables construction stream 1`] = `
           "image": {
             "$name": "image",
             "$type": "style",
+            ":where(#data_style_image) > & > *": {
+              "> object": {
+                "left": "0",
+                "object_fit": "fill",
+                "transform": "none",
+                "width": "100%",
+              },
+              "background_size": "100% 100%",
+            },
             "> *": {
               "> object": {
                 "left": "50%",
@@ -4719,9 +4752,12 @@ exports[`style > style + variables construction stream 1`] = `
               "> object": {
                 "display": "block",
                 "left": "0",
+                "object_fit": "cover",
                 "position": "relative",
                 "transform": "none",
+                "width": "auto",
               },
+              "background_size": "auto 100%",
               "min_width": "0",
               "right": "auto",
               "width": "fit-content",
@@ -5117,6 +5153,15 @@ exports[`style > style + variables construction stream 1`] = `
           "mask": {
             "$name": "mask",
             "$type": "style",
+            ":where(#data_style_image) > & > *": {
+              "> object": {
+                "left": "0",
+                "object_fit": "fill",
+                "transform": "none",
+                "width": "100%",
+              },
+              "mask_size": "100% 100%",
+            },
             "> *": {
               "> object": {
                 "left": "50%",
@@ -5136,9 +5181,12 @@ exports[`style > style + variables construction stream 1`] = `
               "> object": {
                 "display": "block",
                 "left": "0",
+                "object_fit": "cover",
                 "position": "relative",
                 "transform": "none",
+                "width": "auto",
               },
+              "mask_size": "auto 100%",
               "right": "auto",
               "width": "fit-content",
             },

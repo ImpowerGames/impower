@@ -1534,15 +1534,27 @@ define style.image {
       transform = "translateX(-50%)"
     }
   }
+  (:where(#data_style_image) > & > *) {
+    background_size = "100% 100%"
+    (> object) {
+      width = "100%"
+      left = 0
+      transform = "none"
+      object_fit = "fill"
+    }
+  }
   (> framed) {
     right = "auto"
     width = "fit-content"
     min_width = 0
+    background_size = "auto 100%"
     (> object) {
       position = "relative"
       display = "block"
+      width = "auto"
       left = 0
       transform = "none"
+      object_fit = "cover"
     }
   }
   (> framed:empty) {
@@ -1581,14 +1593,26 @@ define style.mask {
       transform = "translateX(-50%)"
     }
   }
+  (:where(#data_style_image) > & > *) {
+    mask_size = "100% 100%"
+    (> object) {
+      width = "100%"
+      left = 0
+      transform = "none"
+      object_fit = "fill"
+    }
+  }
   (> framed) {
     right = "auto"
     width = "fit-content"
+    mask_size = "auto 100%"
     (> object) {
       position = "relative"
       display = "block"
+      width = "auto"
       left = 0
       transform = "none"
+      object_fit = "cover"
     }
   }
   (> framed:empty) {
