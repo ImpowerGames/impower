@@ -157,10 +157,15 @@ export class SceneAssetPredictor {
       if (content.video || !(content.pictures?.length || content.morph)) {
         continue;
       }
-      if (pictures.some((p) => p.target === target && p.content.background === content.background)) {
+      const zoom = Math.max(1, this._port.getFraming(at)?.zoom ?? 1);
+      const listed = pictures.find((p) => p.target === target && p.content.background === content.background);
+      if (listed) {
+        listed.distance = 1;
+        listed.zoom = Math.max(listed.zoom, zoom);
+        listed.content = content;
         continue;
       }
-      pictures.push({ target, distance: 1, zoom: Math.max(1, this._port.getFraming(at)?.zoom ?? 1), scale: 1, content });
+      pictures.push({ target, distance: 1, zoom, scale: 1, content });
     }
     return pictures.sort((a, b) => a.distance - b.distance);
   }

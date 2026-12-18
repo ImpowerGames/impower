@@ -235,3 +235,39 @@ end
     expect(drawnPictures(h)).toEqual([{ name: "hall", distance: 1 }]);
   });
 });
+
+describe("a picture on the stopped preview's screen is drawn ahead first and at its own framing (#3528)", () => {
+  it("lists an on-screen portrait at distance one and its framing's zoom when a later line shows it again", async () => {
+    const story = configured(
+      3,
+      `define framing.close {
+  zoom = 1.5
+}
+
+scene start
+  [[show portrait nova at close]]
+  Line one.
+  [[show backdrop hall]]
+  Line two.
+  [[hide portrait]]
+  Line three.
+  [[show portrait nova]]
+  Line four.
+end
+`,
+    );
+    const lines = story.split("\n");
+    const line = lines.indexOf("  [[show portrait nova at close]]");
+    const h = createHarness(story, line, { assets: DRAW_ASSETS });
+    await h.ready;
+    await h.preview(line);
+    expect(h.errors).toEqual([]);
+    expect((h.game.module.ui as any).image.shown("portrait")).toEqual({ assets: ["nova"], at: "close" });
+    h.reset();
+    h.game.module.assets.onBeatSettled();
+    const pictures = h.messages
+      .filter((m: any) => m?.method === "assets/draw")
+      .flatMap((m: any) => m.params.pictures.map((p: any) => ({ name: p.content.imageNames, distance: p.distance, zoom: p.zoom })));
+    expect(pictures.filter((p: any) => p.name === "nova")).toEqual([{ name: "nova", distance: 1, zoom: 1.5 }]);
+  });
+});
