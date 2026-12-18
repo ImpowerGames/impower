@@ -1,7 +1,0 @@
-scene start
-  choose
-    * BUNNY: Pick the lock
-  end
-  Done.
-  done
-end

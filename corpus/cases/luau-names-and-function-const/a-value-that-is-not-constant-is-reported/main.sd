@@ -1,5 +1,0 @@
-store s = 1
-const X = s
-scene start
-  Go {X}.
-end

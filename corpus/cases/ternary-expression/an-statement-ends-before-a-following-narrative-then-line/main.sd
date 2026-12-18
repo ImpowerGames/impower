@@ -1,7 +1,0 @@
-scene start
-  & x = 0
-  & x = if true
-    then 1
-  x = 6
-  Value {x}.
-end

@@ -1,9 +1,0 @@
-function f()
-  local flag = true
-  if flag:
-    print(1)
-  end
-end
-scene start
-  After.
-end

@@ -1,8 +1,0 @@
-scene start
-  local n = 2
-  if n > 1 then
-    local m = n * 2
-    Inner {m}.
-  end
-  Outer {n}.
-end

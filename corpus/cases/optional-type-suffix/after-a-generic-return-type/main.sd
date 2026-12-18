@@ -1,6 +1,0 @@
-function f(): Array<number>
-  return 5
-end
-scene start
-  Value {f()}.
-end

@@ -1,7 +1,0 @@
-define X with
-  a = 1 !
-  b = 2
-end
-
-scene start
-end

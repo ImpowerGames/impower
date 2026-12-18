@@ -1,8 +1,0 @@
-scene start
-  choose
-    + (then) Pick
-  then
-    {count.turns(-> then)} turns
-    fin
-  end
-end

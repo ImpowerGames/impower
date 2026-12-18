@@ -1,5 +1,0 @@
-scene start
-  local mood = "happy"
-  queue | A. | B.
-  After.
-end

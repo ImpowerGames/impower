@@ -1,3 +1,0 @@
-{"op":"createVm","ok":true,"diagnostics":[]}
-{"op":"loadSave","ok":false,"failure":{"kind":"unreadable","message":"The save is not readable text."}}
-{"op":"loadSaveValues","ok":false,"failure":{"kind":"unreadable","message":"The save is not readable text."}}

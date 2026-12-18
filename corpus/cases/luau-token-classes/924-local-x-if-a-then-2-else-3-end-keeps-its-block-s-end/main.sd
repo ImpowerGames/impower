@@ -1,7 +1,0 @@
-scene start
-  Value {g()}.
-end
-function g()
-  local function foo(a) local x = if a then 2 else 3 end
-  return 1
-end

@@ -1,4 +1,0 @@
-scene start
-  Esc \*a\* `raw *b*` c
-  done
-end

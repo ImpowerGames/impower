@@ -1,7 +1,0 @@
-function f()
-  local a, b
-  return tostring(b)
-end
-scene start
-  Value {f()}.
-end

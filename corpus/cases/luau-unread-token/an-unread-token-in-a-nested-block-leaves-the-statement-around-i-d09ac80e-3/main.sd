@@ -1,8 +1,0 @@
-function g()
-  local x: = function()
-    @
-  end
-end
-
-scene start
-end

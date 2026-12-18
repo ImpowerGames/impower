@@ -1,7 +1,0 @@
-scene start
-  Pick one.
-  choose
-    * One
-    * Two
-  end
-end

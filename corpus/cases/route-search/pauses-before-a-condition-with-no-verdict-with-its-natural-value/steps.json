@@ -1,5 +1,0 @@
-[
-  {"op":"createVm"},
-  {"op":"run","options":{"stopAtBeats":false,"history":"skip","decisions":"pause"}},
-  {"op":"run","options":{"stopAtBeats":false,"history":"skip","decisions":"pause"}}
-]

@@ -1,5 +1,0 @@
-scene start
-  if true then
-    return 5
-  end
-end

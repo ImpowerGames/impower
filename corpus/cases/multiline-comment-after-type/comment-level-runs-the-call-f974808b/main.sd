@@ -1,9 +1,0 @@
-function f()
-  local w: number --[==[a
-  b]==] print(1)
-  w = 5
-  return w
-end
-scene start
-  Value {f()}.
-end

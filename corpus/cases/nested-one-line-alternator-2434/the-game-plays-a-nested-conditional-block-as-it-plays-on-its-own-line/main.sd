@@ -1,6 +1,0 @@
-scene start
-  for i = 1, 4 do
-    match(1) | Small. | Big. end
-  end
-  After.
-end

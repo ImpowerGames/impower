@@ -1,0 +1,23 @@
+{"case":"a-nil-store-reloads-as-nil","marks":{"area":"nil-store-save","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/NilStoreSave.test.ts","test":"a story state holding a nil store > a nil store reloads as nil"}}}
+{"file":"main.sd","text":"store trust\n\nscene start\n  Hello there.\n  done\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-1"},"expected":{"op":"toSave","ok":true}}
+{"case":"a-nil-store-reloads-as-nil-2","marks":{"area":"nil-store-save","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/NilStoreSave.test.ts","test":"a story state holding a nil store > a nil store reloads as nil"}}}
+{"file":"main.sd","text":"store trust\n\nscene start\n  Hello there.\n  done\nend\n"}
+{"save":"stored-1","text":"{\"engine\":\"program\",\"format\":3,\"engineVersion\":\"2\",\"gameVersion\":\"\",\"beats\":[{\"flags\":0,\"decisions\":[],\"position\":{\"st\":{\"levels\":[{\"s\":0,\"at\":0,\"flow\":\"start\",\"params\":[]}]},\"a\":\"start\"},\"evalStack\":[],\"output\":[],\"styleCodes\":true,\"tagCodes\":true,\"tagEquals\":true,\"lineEndPending\":false,\"lineJoinable\":false,\"turnIdx\":-1,\"storySeed\":76,\"previousRandom\":0,\"didSafeExit\":false,\"variablesState\":{\"trust\":\"nil\"},\"frames\":[{\"type\":0,\"start\":0,\"height\":0,\"temps\":[{},{}]}],\"counts\":[]}],\"listings\":[{\"n\":3,\"windows\":[[0,\"55f95164c616ace2\",\"9b536fe39fc29a0a\",\"616b642c5365a04f\"]]}],\"parts\":[]}"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"loadSave","save":"stored-1"},"expected":{"op":"loadSave","ok":true,"report":{"beat":0,"beats":1,"exact":true,"warnings":[],"chosen":null},"chose":null,"diagnostics":[]}}
+{"step":{"op":"global","name":"trust"},"expected":{"op":"global","ok":true,"value":null}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-1"},"expected":{"op":"toSave","ok":true}}
+{"case":"store-number-serializes","marks":{"area":"nil-store-save","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/NilStoreSave.test.ts","test":"a story state holding a nil store > `store number` serializes"}}}
+{"file":"main.sd","text":"store number\n\nscene start\n  Hello there.\n  done\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-1"},"expected":{"op":"toSave","ok":true}}
+{"case":"store-number-store-trust-1-serializes","marks":{"area":"nil-store-save","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/NilStoreSave.test.ts","test":"a story state holding a nil store > `store number, store trust = 1` serializes"}}}
+{"file":"main.sd","text":"store number\nstore trust = 1\n\nscene start\n  Hello there.\n  done\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-1"},"expected":{"op":"toSave","ok":true}}
+{"case":"store-trust-serializes","marks":{"area":"nil-store-save","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/NilStoreSave.test.ts","test":"a story state holding a nil store > `store trust` serializes"}}}
+{"file":"main.sd","text":"store trust\n\nscene start\n  Hello there.\n  done\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-1"},"expected":{"op":"toSave","ok":true}}

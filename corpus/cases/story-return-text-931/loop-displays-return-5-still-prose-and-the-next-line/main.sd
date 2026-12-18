@@ -1,8 +1,0 @@
-scene start
-  for i = 1, 1 do
-    Before.
-    return 5; -- still prose
-    After.
-  end
-  done
-end

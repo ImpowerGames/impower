@@ -1,8 +1,0 @@
-[
-  {"op":"createVm"},
-  {"op":"loadSave","save":"format-2"},
-  {"op":"global","name":"picks"},
-  {"op":"run"},
-  {"op":"run"},
-  {"op":"run"}
-]

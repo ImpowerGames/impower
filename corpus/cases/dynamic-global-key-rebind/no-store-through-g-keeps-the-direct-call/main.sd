@@ -1,5 +1,0 @@
-function f() return 7 end
-scene start
-  & x = 1
-  f is {f()}.
-end

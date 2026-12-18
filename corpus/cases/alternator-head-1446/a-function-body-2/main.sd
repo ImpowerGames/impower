@@ -1,7 +1,0 @@
-function f()
-  return cycle | 'a' | 'b' end
-end
-
-scene start
-  Value {f()}.
-end

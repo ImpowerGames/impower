@@ -2,8 +2,8 @@ import { readdirSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "vitest";
-import { listCases, readCase, readExemptions, type CaseRef } from "./caseFiles";
-import { caseIdOf } from "./caseFormat";
+import { listCases, readArea, readExemptions, type CaseRef } from "./caseFiles";
+import { caseIdOf, type CorpusCase } from "./caseFormat";
 import { CORPUS_ROOT } from "./corpusRoot";
 import { replayCase, replayExemptedCase } from "./replayCase";
 
@@ -50,16 +50,23 @@ export const replayShardOf = (fileUrl: string): void => {
   const cases = listCases(CORPUS_ROOT);
   const exemptions = readExemptions(CORPUS_ROOT);
   const areas = new Set(shardAreas(cases, REPLAY_SHARD_COUNT)[index - 1]);
+  const read = new Map<string, Map<string, CorpusCase>>();
+  const readCase = (ref: CaseRef): CorpusCase => {
+    if (!read.has(ref.area)) {
+      read.set(ref.area, new Map(readArea(CORPUS_ROOT, ref.area).map((corpusCase) => [corpusCase.name, corpusCase])));
+    }
+    return read.get(ref.area)!.get(ref.name)!;
+  };
   for (const ref of cases.filter(({ area }) => areas.has(area))) {
     const id = caseIdOf(ref);
     const exemption = exemptions.get(id);
     if (exemption) {
       test(`${id} still differs at step ${exemption.step}, field ${exemption.field}, as ${exemption.ticket} says`, () => {
-        replayExemptedCase(readCase(CORPUS_ROOT, ref), exemption);
+        replayExemptedCase(readCase(ref), exemption);
       }, CASE_TIMEOUT_MS);
     } else {
       test(id, () => {
-        replayCase(readCase(CORPUS_ROOT, ref));
+        replayCase(readCase(ref));
       }, CASE_TIMEOUT_MS);
     }
   }

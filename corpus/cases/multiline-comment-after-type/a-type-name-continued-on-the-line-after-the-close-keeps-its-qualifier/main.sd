@@ -1,8 +1,0 @@
-function f(): types --[[a
-b]]
-.Button
-  return 15
-end
-scene start
-  Qualifier {f()}.
-end

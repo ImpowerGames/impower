@@ -1,6 +1,0 @@
-scene start
-  @hud: A ..
-  if true then
-    .. B > C
-  end
-end

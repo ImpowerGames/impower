@@ -1,3 +1,0 @@
-scene start
-  Hello {cycle | 'a' | 'b' end}.
-end

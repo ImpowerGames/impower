@@ -1,0 +1,12 @@
+{"case":"starts-the-story-in-start","marks":{"area":"no-root-flow-1752","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/program/noRootFlow1752.test.ts","test":"a program has no root flow (I-1752) > starts the story in start"}}}
+{"file":"main.sd","text":"scene start\n  Hello.\n  done\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Hello.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Hello."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:3:3","previous":"main.sd:2:1","restsAfter":"main.sd:2:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:3:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:3:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"case":"still-runs-a-luau-file-a-run-line-loads","marks":{"area":"no-root-flow-1752","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/program/noRootFlow1752.test.ts","test":"a program compiled from a .luau file runs nothing (I-1752) > still runs a .luau file a run line loads"}}}
+{"file":"helper.luau","text":"count = 7\nif true then\n  count = count + 1\nend\n"}
+{"file":"main.sd","text":"run \"helper\"\n\nscene start\n  Value {count}.\n  done\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:4:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Value "},{"kind":"value","text":"8"},{"kind":"text","text":".\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Value "},{"kind":"value","text":"8"},{"kind":"text","text":"."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:5:3","previous":"main.sd:4:1","restsAfter":"main.sd:4:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}

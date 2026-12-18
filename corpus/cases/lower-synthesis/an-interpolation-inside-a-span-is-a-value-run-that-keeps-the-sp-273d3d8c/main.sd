@@ -1,5 +1,0 @@
-store x = "a* b"
-scene start
-  *far {x} away* now
-  done
-end

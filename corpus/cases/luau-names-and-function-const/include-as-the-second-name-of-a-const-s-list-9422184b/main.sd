@@ -1,7 +1,0 @@
-function f()
-  const a, include = 1, 2
-  return a + include
-end
-scene start
-  Go {f()}.
-end

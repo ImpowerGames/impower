@@ -1,7 +1,0 @@
-function f()
-  local a, INCLUDE = 1, 2
-  return a + INCLUDE
-end
-scene start
-  Go {f()}.
-end

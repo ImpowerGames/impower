@@ -1,5 +1,0 @@
-store api = {}
-
-function api.twice(n)
-  return n * 2
-end

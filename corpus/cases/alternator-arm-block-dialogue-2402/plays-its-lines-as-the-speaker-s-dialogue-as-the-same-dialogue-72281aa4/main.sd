@@ -1,9 +1,0 @@
-scene start
-  if true then
-    GUIDE (softly):
-      Welcome back.
-      It has been a while.
-  else
-    Other line.
-  end
-end

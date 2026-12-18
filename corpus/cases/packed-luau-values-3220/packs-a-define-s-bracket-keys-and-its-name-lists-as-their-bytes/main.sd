@@ -1,8 +1,0 @@
-define d with
-  store ["\xff"] = 1
-  ["\xC3\xA9"] = 2
-end
-
-scene start
-  Keys {d["\xff"]} {d["\xC3\xA9"]}.
-end

@@ -1,6 +1,0 @@
-run "helper"
-
-scene start
-  Value {count}.
-  done
-end

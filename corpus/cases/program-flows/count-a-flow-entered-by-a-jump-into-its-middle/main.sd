@@ -1,9 +1,0 @@
-scene start
-  -> inside.middle
-end
-scene inside
-  Not shown.
-  label middle
-  Inside {inside}, middle {middle}.
-  done
-end

@@ -1,5 +1,0 @@
-store match = 1
-
-scene start
-  You have {match} left.
-end

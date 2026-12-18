@@ -5,6 +5,7 @@ import { lintBuiltinNames, SparkdownCompiler } from "../src/compiler/classes/Spa
 import { collectLuauLints, indexProgramNames, lintGlobalsUsedAsLocals, LUAU_LINT_CODES } from "../src/compiler/lint/collectLuauLints";
 import { isLuauFile } from "../src/compiler/typecheck/LuauUnitNodes";
 import type { SparkDiagnostic } from "../src/compiler/types/SparkDiagnostic";
+import { corpusScripts } from "../test/corpus/caseFiles";
 
 export interface Script {
   label: string;
@@ -135,16 +136,15 @@ export function main(repo: string, project?: string) {
   })
     .split("\0")
     .filter(Boolean);
+  const repoScripts: Script[] = [
+    ...tracked.map((path) => ({ label: path, text: readFileSync(join(repo, path), "utf8"), offset: 0 })),
+    ...corpusScripts(join(repo, "corpus")).map(({ path, text }) => ({ label: `corpus/${path}`, text, offset: 0 })),
+  ];
   const repoFindings: Finding[] = [];
-  for (const path of tracked) {
-    const script = {
-      label: path,
-      text: readFileSync(join(repo, path), "utf8"),
-      offset: 0,
-    };
+  for (const script of repoScripts) {
     repoFindings.push(...lint([script], [script]));
   }
-  run("repository .sd files", repoFindings, tracked.length);
+  run("repository .sd files", repoFindings, repoScripts.length);
 
   const conformance = "packages/sparkdown/test/luau-conformance/upstream/conformance";
   const luau = walk(join(repo, conformance))

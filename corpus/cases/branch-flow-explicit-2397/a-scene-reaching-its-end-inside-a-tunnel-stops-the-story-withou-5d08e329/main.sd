@@ -1,8 +1,0 @@
-scene start
-  Before.
-  -> other ->
-  Back.
-end
-scene other
-  In other.
-end

@@ -1,5 +1,0 @@
-store plural = 1
-
-scene start
-  You have {plural} left.
-end

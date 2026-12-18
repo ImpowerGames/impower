@@ -1,7 +1,0 @@
-function f()
-  local m, b = 'a const \'q\'', true
-  return tostring(b)
-end
-scene start
-  Value {f()}.
-end

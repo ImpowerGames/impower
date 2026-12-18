@@ -1,8 +1,0 @@
-scene start
-  choose
-    local x = 3
-    + Go
-      local f = function() return x end
-      Got {tostring(f())} {x}.
-  end
-end

@@ -1,7 +1,0 @@
-scene start
-  Value {f()}.
-end
-function f()
-  local a, g = 1, function named() return 7 end
-  return g()
-end

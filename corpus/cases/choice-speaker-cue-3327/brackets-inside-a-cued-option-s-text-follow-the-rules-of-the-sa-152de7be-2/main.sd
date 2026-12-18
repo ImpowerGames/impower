@@ -1,7 +1,0 @@
-scene start
-  choose
-    * Hello[ there]!
-  end
-  Done.
-  done
-end

@@ -1,7 +1,0 @@
-scene start
-  for i = 1, 4 do
-    It is .. cycle | | warm .. today.
-  end
-  After.
-  done
-end

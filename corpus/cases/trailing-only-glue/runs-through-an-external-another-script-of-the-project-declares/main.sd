@@ -1,7 +1,0 @@
-scene start
-  choose
-    Pick.
-    & ring()
-    * One
-  end
-end

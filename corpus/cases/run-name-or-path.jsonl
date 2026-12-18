@@ -1,0 +1,104 @@
+{"case":"finds-a-file-by-its-name-before-the-first-dot","marks":{"area":"run-name-or-path","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunNameOrPath.test.ts","test":"run by name > finds a file by its name before the first dot"}}}
+{"file":"lib/helpers.v2.luau","text":"harness_record(2)\n"}
+{"file":"main.sd","text":"\nscene start\n  run helpers\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) == 1 and (select(1, ...)) == 2 then\n  end\n  return 2\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:3","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:8:3","value":true}],"draws":0,"ambientReads":0}}
+{"case":"reports-a-quote-the-line-never-closes-run-helpers","marks":{"area":"run-name-or-path","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunNameOrPath.test.ts","test":"run by name > reports a quote the line never closes: run 'helpers"}}}
+{"file":"lib/helpers.luau","text":"harness_record(1)\n"}
+{"file":"main.sd","text":"\nscene start\n  run 'helpers\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) < 0 then\n  end\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:4:3","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"case":"reports-a-quote-the-line-never-closes-run-lib-helpers","marks":{"area":"run-name-or-path","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunNameOrPath.test.ts","test":"run by name > reports a quote the line never closes: run \"./lib/helpers"}}}
+{"file":"lib/helpers.luau","text":"harness_record(1)\n"}
+{"file":"main.sd","text":"\nscene start\n  run \"./lib/helpers\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) < 0 then\n  end\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:4:3","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"case":"reports-an-unquoted-path-and-asks-for-its-quotes","marks":{"area":"run-name-or-path","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunNameOrPath.test.ts","test":"run by name > reports an unquoted path and asks for its quotes"}}}
+{"file":"main.sd","text":"\nscene start\n  run scripts/start\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) < 0 then\n  end\nend\n"}
+{"file":"scripts/start.luau","text":"harness_record(1)\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:4:3","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"case":"reports-every-candidate-of-a-shared-name-and-warns-on-each-file","marks":{"area":"run-name-or-path","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunNameOrPath.test.ts","test":"run by name > reports every candidate of a shared name, and warns on each file"}}}
+{"file":"lib/helpers.luau","text":"harness_record(2)\n"}
+{"file":"main.sd","text":"\nscene start\n  run helpers\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) < 0 then\n  end\nend\n"}
+{"file":"scripts/helpers.luau","text":"harness_record(1)\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:4:3","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"case":"resolves-relative-to-the-script-run-lib-helpers-6fbc8d3c","marks":{"area":"run-name-or-path","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunNameOrPath.test.ts","test":"run by quoted path > resolves relative to the script: run \"lib/helpers\""}}}
+{"file":"lib/helpers.luau","text":"harness_record(1)\n"}
+{"file":"main.sd","text":"\nscene start\n  run \"lib/helpers\"\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) == 1 and (select(1, ...)) == 1 then\n  end\n  return 1\nend\n"}
+{"file":"scripts/helpers.luau","text":"harness_record(2)\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:3","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:8:3","value":true}],"draws":0,"ambientReads":0}}
+{"case":"resolves-relative-to-the-script-run-lib-helpers-deb9170f","marks":{"area":"run-name-or-path","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunNameOrPath.test.ts","test":"run by quoted path > resolves relative to the script: run \"./lib/helpers\""}}}
+{"file":"lib/helpers.luau","text":"harness_record(1)\n"}
+{"file":"main.sd","text":"\nscene start\n  run \"./lib/helpers\"\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) == 1 and (select(1, ...)) == 1 then\n  end\n  return 1\nend\n"}
+{"file":"scripts/helpers.luau","text":"harness_record(2)\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:3","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:8:3","value":true}],"draws":0,"ambientReads":0}}
+{"case":"resolves-relative-to-the-script-run-lib-helpers-luau","marks":{"area":"run-name-or-path","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunNameOrPath.test.ts","test":"run by quoted path > resolves relative to the script: run 'lib/helpers.luau'"}}}
+{"file":"lib/helpers.luau","text":"harness_record(1)\n"}
+{"file":"main.sd","text":"\nscene start\n  run 'lib/helpers.luau'\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) == 1 and (select(1, ...)) == 1 then\n  end\n  return 1\nend\n"}
+{"file":"scripts/helpers.luau","text":"harness_record(2)\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:3","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:8:3","value":true}],"draws":0,"ambientReads":0}}
+{"case":"runs-the-one-helpers-luau-in-the-project-wherever-it-lives-run-93a0121e","marks":{"area":"run-name-or-path","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunNameOrPath.test.ts","test":"run by name > runs the one helpers.luau in the project wherever it lives: run helpers.luau"}}}
+{"file":"main.sd","text":"\nscene start\n  run helpers.luau\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) == 1 and (select(1, ...)) == 42 then\n  end\n  return 42\nend\n"}
+{"file":"scripts/lib/helpers.luau","text":"harness_record(42)\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:3","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:8:3","value":true}],"draws":0,"ambientReads":0}}
+{"case":"runs-the-one-helpers-luau-in-the-project-wherever-it-lives-run-helpers","marks":{"area":"run-name-or-path","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunNameOrPath.test.ts","test":"run by name > runs the one helpers.luau in the project wherever it lives: run helpers"}}}
+{"file":"main.sd","text":"\nscene start\n  run helpers\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) == 1 and (select(1, ...)) == 42 then\n  end\n  return 42\nend\n"}
+{"file":"scripts/lib/helpers.luau","text":"harness_record(42)\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:3","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:8:3","value":true}],"draws":0,"ambientReads":0}}
+{"case":"says-the-spelling-of-a-name-that-differs-only-by-case-run-helpers","marks":{"area":"run-name-or-path","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunNameOrPath.test.ts","test":"run by name > says the spelling of a name that differs only by case: run Helpers"}}}
+{"file":"lib/helpers.luau","text":"harness_record(1)\n"}
+{"file":"main.sd","text":"\nscene start\n  run Helpers\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) < 0 then\n  end\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:4:3","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"case":"says-the-spelling-of-a-name-that-differs-only-by-case-run-helpers-luau","marks":{"area":"run-name-or-path","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunNameOrPath.test.ts","test":"run by name > says the spelling of a name that differs only by case: run helpers.LUAU"}}}
+{"file":"lib/helpers.luau","text":"harness_record(1)\n"}
+{"file":"main.sd","text":"\nscene start\n  run helpers.LUAU\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) < 0 then\n  end\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:4:3","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"case":"says-the-spelling-of-a-path-into-another-project","marks":{"area":"run-name-or-path","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunNameOrPath.test.ts","test":"run by quoted path > says the spelling of a path into another project"}}}
+{"file":"main.sd","text":"\nscene start\n  run \"other/helpers\"\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) == 1 and (select(1, ...)) == 1 then\n  end\n  return 1\nend\n"}
+{"file":"other/helpers.luau","text":"harness_record(1)\n"}
+{"file":"other/main.sd","text":"scene start\n  done\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:3","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:8:3","value":true}],"draws":0,"ambientReads":0}}
+{"case":"says-the-spelling-of-a-path-that-differs-only-by-case-run-helpers","marks":{"area":"run-name-or-path","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunNameOrPath.test.ts","test":"run by quoted path > says the spelling of a path that differs only by case: run \"Helpers\""}}}
+{"file":"helpers.luau","text":"harness_record(1)\n"}
+{"file":"lib/helpers.luau","text":"harness_record(2)\n"}
+{"file":"main.sd","text":"\nscene start\n  run \"Helpers\"\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) < 0 then\n  end\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:4:3","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"case":"says-the-spelling-of-a-path-that-differs-only-by-case-run-helpers-luau","marks":{"area":"run-name-or-path","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunNameOrPath.test.ts","test":"run by quoted path > says the spelling of a path that differs only by case: run \"helpers.LUAU\""}}}
+{"file":"helpers.luau","text":"harness_record(1)\n"}
+{"file":"lib/helpers.luau","text":"harness_record(2)\n"}
+{"file":"main.sd","text":"\nscene start\n  run \"helpers.LUAU\"\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) < 0 then\n  end\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:4:3","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"case":"says-the-spelling-of-a-path-that-differs-only-by-case-run-lib-helpers","marks":{"area":"run-name-or-path","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/luau-conformance/RunNameOrPath.test.ts","test":"run by quoted path > says the spelling of a path that differs only by case: run \"./Lib/helpers\""}}}
+{"file":"helpers.luau","text":"harness_record(1)\n"}
+{"file":"lib/helpers.luau","text":"harness_record(2)\n"}
+{"file":"main.sd","text":"\nscene start\n  run \"./Lib/helpers\"\n  done\nend\n\nfunction harness_record(...)\n  if select(\"#\", ...) < 0 then\n  end\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:4:3","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}

@@ -1,5 +1,0 @@
-store x = "world"
-scene start
-  Hello {x}.
-  done
-end

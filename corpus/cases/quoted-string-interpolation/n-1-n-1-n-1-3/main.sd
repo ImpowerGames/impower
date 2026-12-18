@@ -1,5 +1,0 @@
-store who = "world"
-store n = 2
-scene start
-  {"n+1 = {n + 1}"}
-end

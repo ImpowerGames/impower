@@ -1,4 +1,0 @@
-scene main
-  Selection {queue|"one"|"two"}.
-  done
-end

@@ -1,5 +1,0 @@
-[
-  {"op":"createVm"},
-  {"op":"run"},
-  {"op":"run","options":{"recordExecuted":true,"recordBeatAddresses":true}}
-]

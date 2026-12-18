@@ -1,8 +1,0 @@
-scene start
-  RAFFLES:
-    Real line.
-    /* hidden
-    still hidden */
-    Second line.
-  done
-end

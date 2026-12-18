@@ -1,9 +1,0 @@
-[
-  {"op":"createVm"},
-  {"op":"standing"},
-  {"op":"run"},
-  {"op":"start","target":{"kind":"flow","name":"knot"}},
-  {"op":"standing"},
-  {"op":"run"},
-  {"op":"run"}
-]

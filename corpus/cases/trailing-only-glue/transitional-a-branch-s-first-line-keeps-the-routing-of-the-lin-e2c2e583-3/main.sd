@@ -1,8 +1,0 @@
-scene start
-  %: A ..
-  if false then
-    X.
-  else
-    .. B > C
-  end
-end

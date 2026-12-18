@@ -1,3 +1,0 @@
-scene start
-  Hello {cycle error('boom') | 'a' | 'b' end}.
-end

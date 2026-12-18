@@ -1,7 +1,0 @@
-function f()
-  local line = cycle | "a" | ! | "b" end
-  return line
-end
-scene start
-  Value {f()}.
-end

@@ -1,6 +1,0 @@
-scene start
-  choose
-    + Go _far /*note*/ away_ home
-      done
-  end
-end

@@ -1,5 +1,0 @@
-store score = 5
-scene start
-  & display({ kind = "text", value = score })
-  done
-end

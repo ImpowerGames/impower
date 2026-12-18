@@ -1,5 +1,0 @@
-store n = 0
-scene start
-  repeat n = n + 1 local z = 1 until true
-  Count {n}.
-end

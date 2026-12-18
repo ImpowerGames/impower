@@ -1,9 +1,0 @@
-scene start
-  local a = 1
-  local function g()
-    return function() return a end
-  end
-  local h = g()
-  a = 4
-  Got {h()}.
-end

@@ -1,8 +1,0 @@
-scene start
-  choose
-    + choice
-  then
-    nextline
-    fin
-  end
-end

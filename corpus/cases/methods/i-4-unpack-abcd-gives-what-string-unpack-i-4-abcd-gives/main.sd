@@ -1,5 +1,0 @@
-function run() return ("i4"):unpack("abcd") end
-
-scene start
-  Got {run()}.
-end

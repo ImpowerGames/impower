@@ -1,8 +1,0 @@
-[
-  {"op":"createVm"},
-  {"op":"run"},
-  {"op":"saveValues"},
-  {"op":"applySaveValues","changes":[{"key":"store:character.hero.hp","value":40}]},
-  {"op":"saveValues"},
-  {"op":"run"}
-]

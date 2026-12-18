@@ -1,5 +1,0 @@
-scene start
-  branch opening
-    The opening, {count.visits(-> start)}.
-  end
-end

@@ -1,7 +1,0 @@
-scene start
-  You have ..
-  .. {n} ..
-  .. coins.
-  After.
-end
-store n = 3

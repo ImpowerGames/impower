@@ -1,6 +1,0 @@
-function f()
-  local a, b = 1, @5
-end
-
-scene start
-end

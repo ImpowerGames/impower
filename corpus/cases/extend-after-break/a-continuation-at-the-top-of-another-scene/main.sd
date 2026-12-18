@@ -1,9 +1,0 @@
-scene s
-  .. B
-  After.
-end
-
-scene start
-  A .. >
-  -> s
-end

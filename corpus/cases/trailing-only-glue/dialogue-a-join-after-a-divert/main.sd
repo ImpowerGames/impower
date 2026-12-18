@@ -1,6 +1,0 @@
-scene start
-  ALICE: You go -> outdoors
-end
-scene outdoors
-  outside.
-end
