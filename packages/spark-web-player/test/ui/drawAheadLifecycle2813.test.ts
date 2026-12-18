@@ -917,3 +917,24 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     expect(most).toBe(1);
   });
 });
+
+describe("a drawing made ahead is kept while it stays the right size for its picture (#3670)", () => {
+  test("a picture whose element gains a shadow keeps its drawing over a further picture's when the room runs out", async () => {
+    const t = await setup({ perFile: true });
+    t.overlay.insertAdjacentHTML("beforeend", ["a", "b", "c"].map((name) => `<div class="slot-${name}"><div class="image"></div></div>`).join(""));
+    for (const name of ["a", "b", "c"]) (t.overlay.querySelector(`.slot-${name}`) as HTMLElement & { __sdId?: string }).__sdId = `slot-${name}`;
+    t.playback.frameBudget = () => 100 * 100 * 4 * 2;
+    const forecast = (t.ui as unknown as { _drawAhead: { current?: unknown; queue: unknown[]; unlisten?: unknown } })._drawAhead;
+    const pass = async (list: unknown[]) => {
+      t.draw(list);
+      await until(() => !forecast.current && forecast.queue.length === 0 && !forecast.unlisten, "the list to be drawn");
+    };
+    const on = (name: string, distance: number) => ({ ...t.ahead(name, distance), target: `slot-${name}` });
+    await pass([on("a", 1), on("c", 3)]);
+    const a = t.requests.find((request) => request.text.includes("/a.svg"))!;
+    const c = t.requests.find((request) => request.text.includes("/c.svg"))!;
+    t.overlay.querySelector(".slot-a")!.insertAdjacentHTML("afterbegin", '<div class="mask"></div>');
+    await pass([on("b", 1), on("a", 2), on("c", 3)]);
+    expect({ a: a.release.mock.calls.length, c: c.release.mock.calls.length }).toEqual({ a: 0, c: 1 });
+  });
+});

@@ -7,6 +7,7 @@ export interface DrawAheadHost {
   busy(): boolean;
   seconds(): number;
   box(picture: DrawAheadPicture): string;
+  kinds(picture: DrawAheadPicture): string;
   mount(picture: DrawAheadPicture): MorphLayer[];
   unmount(layers: MorphLayer[]): void;
 }
@@ -38,7 +39,7 @@ const moving = (animation: Animation): boolean => {
 export class DrawAhead {
   protected queue: DrawAheadPicture[] = [];
   protected reaches = new Map<string, DrawAheadReach>();
-  protected drawn = new Map<string, { drawings: Map<string, number>; box: string; finished: boolean }>();
+  protected drawn = new Map<string, { drawings: Map<string, number>; box: string; kinds: string; finished: boolean }>();
   protected listed = new Map<string, DrawAheadPicture>();
   protected unfinished?: DrawAheadWork;
   protected changed = false;
@@ -193,11 +194,12 @@ export class DrawAhead {
       if (!picture) break;
       const key = drawnKey(picture);
       const box = this.host.box(picture);
+      const kinds = this.host.kinds(picture);
       const morphs = this.host.morphs();
       const known = this.drawn.get(key);
       const stopped = this.unfinished?.key === key ? this.unfinished : undefined;
       if (stopped) this.unfinished = undefined;
-      if (known?.finished && known.box === box && morphs?.retain(known.drawings, picture.distance)) continue;
+      if (known?.finished && known.box === box && known.kinds === kinds && morphs?.retain(known.drawings, picture.distance)) continue;
       const work = stopped?.box === box ? stopped : { key, box, drawings: new Map(), texts: new WeakMap() };
       const recording = new Map<string, number>();
       if (morphs) {
@@ -224,7 +226,7 @@ export class DrawAhead {
       this.host.unmount(layers);
       this.stopRecording(morphs);
       const drawings = finished ? recording : new Map([...(known?.box === box ? known.drawings : []), ...work.drawings, ...recording]);
-      this.drawn.set(key, { drawings, box, finished });
+      this.drawn.set(key, { drawings, box, kinds, finished });
       await this.wait(0, run);
     }
     if (run !== this.run) return;

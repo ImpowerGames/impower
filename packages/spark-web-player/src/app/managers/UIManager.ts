@@ -18,6 +18,7 @@ import { getHiddenUntilAnimation } from "../../../../spark-dom/src/utils/getHidd
 import { getRevealAnimation } from "../../../../spark-dom/src/utils/getRevealAnimation";
 import { whenUnseen } from "../../../../spark-dom/src/utils/whenUnseen";
 import { BatchMarks } from "../utils/BatchMarks";
+import { BatchPage, findTargets } from "./BatchPage";
 import {
   STREAM_FROM_ATTRIBUTE,
   STREAM_ORIGIN_ATTRIBUTE,
@@ -542,12 +543,6 @@ interface StagedPicture {
   pictures?: LayeredPicture[];
 }
 
-interface BatchElement {
-  parent: string | null;
-  name: string[];
-  className: string;
-}
-
 interface StagedSlot {
   property: "background_image" | "mask_image";
   base: string;
@@ -780,11 +775,14 @@ export default class UIManager extends Manager {
     morphs: () => this.morphs,
     busy: () => this.busy(),
     seconds: () => this.drawSeconds(),
-    box: (picture) => {
+    box: () => {
       const view = this.app.overlay?.ownerDocument.defaultView;
-      const kinds = this.kindsOf(this.stagedSlots(picture.target, undefined, []), "ahead").map(({ property }) => property);
-      return `${view?.devicePixelRatio ?? 1} ${view?.screen?.width ?? 0}x${view?.screen?.height ?? 0} ${kinds.join(",")}`;
+      return `${view?.devicePixelRatio ?? 1} ${view?.screen?.width ?? 0}x${view?.screen?.height ?? 0}`;
     },
+    kinds: (picture) =>
+      this.kindsOf(this.stagedSlots(picture.target, undefined, this.batchPage()), "ahead")
+        .map(({ property }) => property)
+        .join(","),
     mount: (picture) => this.mountAhead(picture),
     unmount: (layers) => {
       for (const layer of layers) {
@@ -2530,39 +2528,33 @@ export default class UIManager extends Manager {
     });
   }
 
-  protected stagedSlots(target: string, elements: string[] | undefined, ops: readonly IMessage[]): StagedSlot[][] {
-    const made = this.createdIn(ops);
-    const renamed = this.renamedIn(ops, made);
-    const namesOf = (el: Element) => (renamed.get((el as Element & { __sdId?: string }).__sdId ?? "") ?? el.className).split(" ");
-    const createdUnder = (id: string, existing: readonly StagedSlot[]): StagedSlot[] => {
-      const children = [...made].filter(([, child]) => child.parent === id);
+  protected _inert?: Document;
+
+  protected batchPage(): BatchPage | undefined {
+    const overlay = this.app.overlay;
+    if (!overlay) {
+      return undefined;
+    }
+    return new BatchPage(
+      { overlay, element: (id) => this.peekElement(id) ?? undefined, cursors: this._placeCursor },
+      () => (this._inert ??= overlay.ownerDocument.implementation.createHTMLDocument("")),
+    );
+  }
+
+  protected stagedSlots(target: string, elements: string[] | undefined, page: BatchPage | undefined): StagedSlot[][] {
+    const found = page?.targets(target, elements) ?? [];
+    if (found.length === 0) {
+      return [[{ property: "background_image", base: `${target}:background_image:0`, guessed: true }]];
+    }
+    return found.map((targetEl) => {
+      const id = (targetEl as Element & { __sdId?: string }).__sdId ?? target;
       return (["image", "mask"] as const).flatMap((kind) => {
         const property = kind === "mask" ? "mask_image" : "background_image";
-        const offset = existing.filter((slot) => slot.property === property).length;
-        return children
-          .filter(([, child]) => child.name.includes(kind))
-          .map((_, index): StagedSlot => ({ property, base: `${id}:${property}:${offset + index}` }));
-      });
-    };
-    const shown = this.batchTargets(target, elements, renamed);
-    const shownIds = new Set(shown.map((el) => (el as any).__sdId as string | undefined));
-    const created = this.createdTargets(target, elements, made, renamed);
-    const slots = shown.map((targetEl) => {
-      const id = (targetEl as any).__sdId ?? target;
-      const existing = (["image", "mask"] as const).flatMap((kind) => {
-        const property = kind === "mask" ? "mask_image" : "background_image";
         return Array.from(targetEl.children)
-          .filter((child) => namesOf(child).includes(kind))
+          .filter((child) => child.classList.contains(kind))
           .map((_, index): StagedSlot => ({ property, base: `${id}:${property}:${index}` }));
       });
-      return [...existing, ...createdUnder(id, existing)];
     });
-    for (const id of created) {
-      if (!shownIds.has(id)) {
-        slots.push(createdUnder(id, []));
-      }
-    }
-    return shown.length > 0 || slots.some((list) => list.length > 0) ? slots : [[{ property: "background_image", base: `${target}:background_image:0`, guessed: true }]];
   }
 
   protected kindsOf(slots: StagedSlot[][], prefix: string): StagedSlot[] {
@@ -2621,7 +2613,8 @@ export default class UIManager extends Manager {
     target: string,
     instruction: WriteImageInstruction,
     instructions: readonly WriteImageInstruction[],
-    ops: readonly IMessage[] = this._batchOps,
+    page: BatchPage | undefined,
+    ops: readonly IMessage[],
     elements?: string[],
   ): { zoom: number; scale: number } {
     const known = this._reaches.get(instruction);
@@ -2638,181 +2631,54 @@ export default class UIManager extends Manager {
       scale: Math.max(
         1,
         ahead?.scale ?? 1,
-        keyframeScale(content?.enterAnimations ?? []) * Math.max(...shown.map((each) => this.slotScale(target, each, elements, ops))) * this.beatScale(target, elements, ops),
+        keyframeScale(content?.enterAnimations ?? []) * Math.max(...shown.map((each) => this.slotScale(target, each, elements, page))) * this.beatScale(target, elements, page, ops),
       ),
     };
     this._reaches.set(instruction, reach);
     return reach;
   }
 
-  protected createdIn(ops: readonly IMessage[]): Map<string, BatchElement> {
-    const made = new Map<string, BatchElement>();
-    for (const op of ops) {
-      if (CreateElementMessage.type.isRequest(op as RequestMessage)) {
-        const { element, parent, name, type } = (op as RequestMessage<string, { element: string; parent: string | null; name: string; type: string }>).params;
-        const present = this._elements.get(element);
-        if (present?.isConnected && present.tagName.toLowerCase() === String(type).toLowerCase()) {
-          continue;
-        }
-        made.set(element, { parent, name: (name ?? "").split(" ").filter(Boolean), className: name ?? "" });
-      } else if (UpdateElementMessage.type.isRequest(op as RequestMessage)) {
-        const { element, attributes } = (op as RequestMessage<string, { element: string; attributes?: Record<string, string | null> }>).params;
-        const className = attributes?.["class"];
-        const entry = made.get(element);
-        if (entry && typeof className === "string") {
-          made.set(element, { ...entry, name: className.split(" ").filter(Boolean), className });
-        }
-      }
-    }
-    return made;
-  }
-
-  protected renamedIn(ops: readonly IMessage[], made: ReadonlyMap<string, BatchElement>): Map<string, string> {
-    const renamed = new Map<string, string>();
-    for (const op of ops) {
-      if (UpdateElementMessage.type.isRequest(op as RequestMessage)) {
-        const { element, attributes } = (op as RequestMessage<string, { element: string; attributes?: Record<string, string | null> }>).params;
-        const className = attributes?.["class"];
-        if (typeof className === "string" && !made.has(element) && this._elements.get(element)?.isConnected) {
-          renamed.set(element, className);
-        }
-      }
-    }
-    return renamed;
-  }
-
-  protected batchTargets(target: string, elements: string[] | undefined, renamed: ReadonlyMap<string, string>): HTMLElement[] {
-    const found = this.writeTargets(target, elements).filter((el) => el.isConnected);
-    const overlay = this.app.overlay;
-    const [name, instance] = target.split("#");
-    const classes = (name ?? "").split(" ").filter(Boolean);
-    if (elements || renamed.size === 0 || !overlay || classes.length === 0) {
-      return found;
-    }
-    const nameOf = (el: HTMLElement) => renamed.get((el as HTMLElement & { __sdId?: string }).__sdId ?? "") ?? el.className;
-    const selector = classes.map((part) => `.${CSS.escape(part)}`).join("");
-    const candidates = [
-      ...new Set([
-        ...(Array.from(overlay.querySelectorAll(selector)) as HTMLElement[]),
-        ...[...renamed.keys()].flatMap((id) => {
-          const el = this._elements.get(id);
-          return el?.isConnected ? [el] : [];
-        }),
-      ]),
-    ].sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1));
-    const classed = candidates.filter((el) => classes.every((part) => nameOf(el).split(" ").includes(part)));
-    const named = classed.filter((el) => nameOf(el) === name);
-    const matches = named.length > 0 ? named : classed;
-    if (instance === undefined) {
-      return matches;
-    }
-    const index = Number(instance);
-    return Number.isInteger(index) && index >= 0 && matches[index] ? [matches[index]!] : [];
-  }
-
-  protected createdTargets(target: string, elements: string[] | undefined, made: ReadonlyMap<string, BatchElement>, renamed: ReadonlyMap<string, string> = new Map()): string[] {
-    if (elements) {
-      return elements.filter((id) => made.has(id));
-    }
-    const [name, instance] = target.split("#");
-    const classes = (name ?? "").split(" ").filter(Boolean);
-    if (classes.length === 0) {
-      return [];
-    }
-    const classed = [...made].filter(([, child]) => classes.every((part) => child.name.includes(part)));
-    const named = classed.filter(([, child]) => child.className === name);
-    const matches = (named.length > 0 ? named : classed).map(([id]) => id);
-    if (instance === undefined) {
-      return matches;
-    }
-    const index = Number(instance) - this.batchTargets(name!, undefined, renamed).length;
-    return Number.isInteger(index) && index >= 0 && index < matches.length ? [matches[index]!] : [];
-  }
-
-  protected ancestry(start: string | Element, made: ReadonlyMap<string, BatchElement>): Set<string> {
-    const ids = new Set<string>();
-    let id = typeof start === "string" ? start : undefined;
-    while (id && made.has(id) && !ids.has(id)) {
-      ids.add(id);
-      id = made.get(id)!.parent ?? undefined;
-    }
-    if (id) {
-      ids.add(id);
-    }
-    for (let el = typeof start === "string" ? (id ? this.getElement(id)?.parentElement : undefined) : start; el; el = el.parentElement) {
-      const sdId = (el as Element & { __sdId?: string }).__sdId;
-      if (sdId) {
-        ids.add(sdId);
-      }
-    }
-    return ids;
-  }
-
-  protected beatScale(target: string, elements: string[] | undefined, ops: readonly IMessage[]): number {
+  protected beatScale(target: string, elements: string[] | undefined, page: BatchPage | undefined, ops: readonly IMessage[]): number {
     const effects = ops.flatMap((op) => (AnimateElementsMessage.type.isRequest(op as RequestMessage) ? (op as RequestMessage<string, AnimateElementsParams>).params.effects : []));
-    if (effects.length === 0) {
+    if (effects.length === 0 || !page) {
       return 1;
     }
-    const made = this.createdIn(ops);
-    const renamed = this.renamedIn(ops, made);
-    const chains = [
-      ...this.batchTargets(target, elements, renamed).map((el) => this.ancestry(el, made)),
-      ...this.createdTargets(target, elements, made, renamed).map((id) => this.ancestry(id, made)),
-    ];
-    return chains.reduce(
-      (most, chain) => Math.max(most, effects.reduce((product, effect) => (chain.has(effect.element) ? product * keyframeScale(effect.animations) : product), 1)),
-      1,
-    );
+    const animated = effects.flatMap((effect) => {
+      const el = page.byId(effect.element);
+      return el ? [{ el, scale: keyframeScale(effect.animations) }] : [];
+    });
+    return page
+      .targets(target, elements)
+      .reduce((most, targetEl) => Math.max(most, animated.reduce((product, { el, scale }) => (el.contains(targetEl) ? product * scale : product), 1)), 1);
   }
 
-  protected slotScale(target: string, instruction: WriteImageInstruction, elements: string[] | undefined, ops: readonly IMessage[]): number {
+  protected slotScale(target: string, instruction: WriteImageInstruction, elements: string[] | undefined, page: BatchPage | undefined): number {
     const animations = instruction.targetAnimations ?? [];
-    const made = this.createdIn(ops);
-    const renamed = this.renamedIn(ops, made);
-    const idOf = (el: Element) => (el as Element & { __sdId?: string }).__sdId;
-    const namesOf = (id: string) => made.get(id)?.name ?? (renamed.get(id) ?? this._elements.get(id)?.className ?? "").split(" ").filter(Boolean);
-    const childrenOf = (id: string) => [
-      ...(made.has(id) ? [] : Array.from(this._elements.get(id)?.children ?? []).flatMap((child) => (idOf(child) ? [idOf(child)!] : []))),
-      ...[...made].filter(([, child]) => child.parent === id).map(([child]) => child),
-    ];
-    const below = (id: string): string[] => [...made].filter(([, child]) => child.parent === id).flatMap(([child]) => [child, ...below(child)]);
-    const resolve = (root: string, name: string | undefined): string[] => {
-      if (name === undefined || name === "self" || namesOf(root).includes(name)) {
-        return [root];
-      }
-      const el = made.has(root) ? undefined : this._elements.get(root);
-      const shown = el?.isConnected ? resolveAnimationTargets(el, name).flatMap((found) => (idOf(found) ? [idOf(found)!] : [])) : [];
-      return [...shown, ...below(root).filter((id) => namesOf(id).includes(name))];
-    };
-    const roots = [
-      ...this.batchTargets(target, elements, renamed).flatMap((el) => (idOf(el) ? [idOf(el)!] : [])),
-      ...this.createdTargets(target, elements, made, renamed),
-    ];
-    if (roots.length === 0) {
+    if (animations.length === 0) {
+      return 1;
+    }
+    const roots = page?.targets(target, elements) ?? [];
+    if (!page || roots.length === 0) {
       const arms = [...new Set(animations.flatMap(({ arm }) => (arm == null ? [] : [arm])))];
       return arms.reduce(
         (product, arm) => product * keyframeScale(animations.filter((animation) => animation.arm === arm)),
         keyframeScale(animations.filter(({ arm }) => arm == null)),
       );
     }
-    const animated = new Map<string, number>();
+    const animated = new Map<Element, number>();
     for (const animation of animations) {
-      const arms =
-        animation.arm == null
-          ? roots
-          : [...this.batchTargets(animation.arm, undefined, renamed).flatMap((el) => (idOf(el) ? [idOf(el)!] : [])), ...this.createdTargets(animation.arm, undefined, made, renamed)];
-      for (const id of new Set(arms.flatMap((root) => resolve(root, animation.target?.$name)))) {
-        animated.set(id, (animated.get(id) ?? 1) * keyframesScale(animation.keyframes));
+      const arms = animation.arm == null ? roots : page.targets(animation.arm);
+      for (const el of new Set(arms.flatMap((root) => resolveAnimationTargets(root, animation.target?.$name)))) {
+        animated.set(el, (animated.get(el) ?? 1) * keyframesScale(animation.keyframes));
       }
     }
     let reach = 1;
     for (const root of roots) {
-      const slots = childrenOf(root).filter((id) => namesOf(id).includes("image") || namesOf(id).includes("mask"));
+      const slots = Array.from(root.children).filter((child) => child.classList.contains("image") || child.classList.contains("mask"));
       for (const slot of slots.length > 0 ? slots : [root]) {
-        const chain = this.ancestry(slot, made);
         let product = 1;
-        for (const [id, scale] of animated) {
-          if (chain.has(id)) {
+        for (const [el, scale] of animated) {
+          if (el.contains(slot)) {
             product *= scale;
           }
         }
@@ -2831,21 +2697,26 @@ export default class UIManager extends Manager {
       WriteImageMessage.type.isRequest(op as RequestMessage) ? (op as RequestMessage<string, WriteImageParams>) : undefined;
     const waiting = params.waitsForPictures ?? [];
     const all = [...ops, ...waiting];
+    const page = this.batchPage();
     const pictures = new Map<MorphLayer, string>();
     const waits = new Set<MorphLayer>();
     const notes = new Set<string>();
     const srcs = new Set<string>();
     const prepared: WriteImageInstruction[] = [];
     for (const op of ops) {
-      const write = plan.get(op) !== "skip" && plan.get(op) !== "same" ? writeOf(op) : undefined;
+      if (plan.get(op) === "skip") {
+        continue;
+      }
+      page?.apply(op);
+      const write = plan.get(op) !== "same" ? writeOf(op) : undefined;
       if (!write) {
         continue;
       }
       const { target, elements, instructions } = write.params;
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
-        const reach = this.pictureReach(target, instruction, instructions, all, elements);
-        const entries = this.stagedSlots(target, elements, all).flatMap((slots) => this.stageLayers(content, slots, reach));
+        const reach = this.pictureReach(target, instruction, instructions, page, all, elements);
+        const entries = this.stagedSlots(target, elements, page).flatMap((slots) => this.stageLayers(content, slots, reach));
         if (entries.length === 0) {
           continue;
         }
@@ -2858,6 +2729,7 @@ export default class UIManager extends Manager {
     }
     const staged = new Set<string>();
     for (const op of waiting) {
+      page?.apply(op);
       const write = writeOf(op);
       if (!write) {
         continue;
@@ -2866,7 +2738,7 @@ export default class UIManager extends Manager {
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
         const picture = pictureKey(target, content);
-        const reach = this.pictureReach(target, instruction, instructions, all, elements);
+        const reach = this.pictureReach(target, instruction, instructions, page, all, elements);
         const key = `${picture}|${reach.zoom}|${reach.scale}`;
         if (staged.has(key)) {
           continue;
@@ -2877,7 +2749,7 @@ export default class UIManager extends Manager {
             srcs.add(src);
           }
         }
-        const slots = this.kindsOf(this.stagedSlots(target, elements, all), "later");
+        const slots = this.kindsOf(this.stagedSlots(target, elements, page), "later");
         for (const { layer } of this.stageLayers(content, slots, reach, { notes, quiet: true })) {
           pictures.set(layer, picture);
           waits.add(layer);
@@ -3026,7 +2898,7 @@ export default class UIManager extends Manager {
   }
 
   protected mountAhead(picture: DrawAheadPicture): MorphLayer[] {
-    const slots = this.kindsOf(this.stagedSlots(picture.target, undefined, []), "ahead");
+    const slots = this.kindsOf(this.stagedSlots(picture.target, undefined, this.batchPage()), "ahead");
     return this.stageLayers(picture.content, slots, { zoom: picture.zoom, scale: picture.scale }, { forecast: picture.distance, quiet: true }).map(({ layer }) => layer);
   }
 
@@ -3566,11 +3438,11 @@ export default class UIManager extends Manager {
       this._passBegun = false;
       this.sweepReconcile();
     }
-    this.holdFollowedPlaces();
     if (params.settled && this.app.overlay) {
       finishTransitions([this.app.overlay]);
     }
     this.refitAdopted();
+    this.holdFollowedPlaces();
     return this._layoutMotion.play(layouts, this.startsOf(ops, layouts));
   }
 
@@ -4638,32 +4510,7 @@ export default class UIManager extends Manager {
 
   protected findTargetElements(target: string): HTMLElement[] {
     const overlay = this.app.overlay;
-    if (!overlay) {
-      return [];
-    }
-    const [name, instance] = target.split("#");
-    if (!name) {
-      return [];
-    }
-    const classes = name.split(" ").filter(Boolean);
-    const selector = classes.map((c) => `.${CSS.escape(c)}`).join("");
-    if (!selector) {
-      return [];
-    }
-    const classed = Array.from(
-      overlay.querySelectorAll(selector),
-    ) as HTMLElement[];
-    const named = classed.filter((el) => el.className === name);
-    const matches = named.length > 0 ? named : classed;
-    if (instance) {
-      const instanceIndex = Number(instance);
-      if (Number.isInteger(instanceIndex) && instanceIndex >= 0) {
-        const el = matches[instanceIndex];
-        return el ? [el] : [];
-      }
-      return [];
-    }
-    return matches;
+    return overlay ? findTargets(overlay, target) : [];
   }
 
   protected getContentElements(parent: HTMLElement, tag: string): HTMLElement[] {
@@ -5602,7 +5449,7 @@ export default class UIManager extends Manager {
                 morphGroup,
                 pictures,
                 false,
-                { reach: this.pictureReach(target, instruction, instructions, this._batchOps, elements) },
+                { reach: this.pictureReach(target, instruction, instructions, this.batchPage(), this._batchOps, elements) },
               );
             }
             if (instruction.control === "show") {
