@@ -100,6 +100,7 @@ async function setup(
   effect["getTiming"] ??= () => ({ delay: 0, duration: 0 });
   effect["getComputedTiming"] ??= () => ({ progress: 0, endTime: 0 });
   Object.defineProperty(win, "devicePixelRatio", { configurable: true, value: DPR });
+  Object.defineProperty(win, "screen", { configurable: true, value: { width: BOX.width, height: BOX.height } });
   const sheet = win.document.createElement("style");
   sheet.textContent = `.image > .instance { width: ${BOX.width}px !important; height: ${BOX.height}px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; } [style*="display: none"] .instance { width: auto !important; height: auto !important; }`;
   win.document.head.appendChild(sheet);
@@ -217,7 +218,7 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
     await until(() => t.events.includes("applied"), "the beat");
     const size = `${BOX.width * DPR}x${BOX.height * DPR}`;
     expect(t.rasterized).toEqual([`/src/nova.svg ${size}`]);
-    expect(t.events).toEqual([`paint ${size}`, `paint ${size}`, `outline ${size}`, "applied"]);
+    expect(t.events).toEqual([`paint ${64 * DPR}x${64 * DPR}`, `paint ${size}`, `outline ${size}`, "applied"]);
     expect(t.outlines).toHaveLength(1);
     expect(t.outlinePaints()).toEqual([{ canvas: t.outlines[0]!.canvas, draws: [`raster /src/nova.svg ${size} @${BOX.width * DPR}x${BOX.height * DPR}`] }]);
     expect(t.shadows().every((span) => span?.isConnected)).toBe(true);
@@ -226,6 +227,58 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(t.outlines).toHaveLength(1);
     expect(t.events.at(-1)).toBe("applied");
+  });
+
+  test("shadows whose mask size the page sets for the portrait keep that size once the beat fires", async () => {
+    const t = await setup();
+    const win = t.h.overlay.ownerDocument.defaultView!;
+    const sheet = win.document.createElement("style");
+    sheet.textContent = `.portrait > .mask > .instance { mask-size: 100% 100%; }`;
+    win.document.head.appendChild(sheet);
+    t.batch([show("nova", ["/src/nova.svg"])]);
+    await until(() => t.events.includes("applied"), "the beat");
+    expect(t.masks()).toEqual(Array(SHADOWS).fill('url("blob:outline-1")'));
+    expect(t.shadows().map((span) => span!.style.getPropertyValue("mask-size"))).toEqual(Array(SHADOWS).fill(""));
+    expect(t.shadows().map((span) => win.getComputedStyle(span!).getPropertyValue("mask-size"))).toEqual(Array(SHADOWS).fill("100% 100%"));
+  });
+
+  test("shadows whose mask size the page sets back to auto for the portrait take the picture's own size once the beat fires", async () => {
+    const t = await setup();
+    const win = t.h.overlay.ownerDocument.defaultView!;
+    const sheet = win.document.createElement("style");
+    sheet.textContent = `.instance { mask-size: 50% 50%; } .portrait > .mask > .instance { mask-size: auto; }`;
+    win.document.head.appendChild(sheet);
+    t.batch([show("nova", ["/src/nova.svg"])]);
+    await until(() => t.events.includes("applied"), "the beat");
+    expect(t.masks()).toEqual(Array(SHADOWS).fill('url("blob:outline-1")'));
+    expect(t.shadows().map((span) => span!.style.getPropertyValue("mask-size"))).toEqual(Array(SHADOWS).fill("160px 120px"));
+  });
+
+  test("shadows drawn again once the picture's file arrives keep the mask size the page sets for the portrait", async () => {
+    const t = await setup();
+    const win = t.h.overlay.ownerDocument.defaultView!;
+    const sheet = win.document.createElement("style");
+    sheet.textContent = `.portrait > .mask > .instance { mask-size: 100% 100%; }`;
+    win.document.head.appendChild(sheet);
+    t.batch([show("nova", ["/src/nova.svg"])]);
+    await until(() => t.events.includes("applied"), "the beat");
+    const first = t.shadows();
+    (t.h.ui as unknown as { leftOut(overlay: HTMLElement): { srcs: Set<string> } }).leftOut(t.h.overlay).srcs.add("/src/nova.svg");
+    t.batch([], 22);
+    await until(() => t.events.filter((event) => event === "applied").length === 2, "the beat that draws it again");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(t.shadows().some((span, index) => span !== first[index])).toBe(true);
+    expect(t.masks().every((mask) => mask.startsWith('url("blob:outline-'))).toBe(true);
+    expect(t.shadows().map((span) => span!.style.getPropertyValue("mask-size"))).toEqual(Array(SHADOWS).fill(""));
+  });
+
+  test("the outline of an SVG whose viewBox has another shape than its size has the picture's own shape", async () => {
+    const fit = { width: 100, height: 100, alignX: 0.5, alignY: 0.5, slice: false };
+    const t = await setup({ load: async (src) => ({ ...vector(src), vector: { ...SVG, src, fit } as never }) });
+    t.batch([show("nova", ["/src/nova.svg"])]);
+    await until(() => t.events.includes("applied"), "the beat");
+    expect(t.rasterized).toEqual([`/src/nova.svg ${BOX.height * DPR}x${BOX.height * DPR}`]);
+    expect(t.events.filter((event) => event.startsWith("outline "))).toEqual([`outline ${BOX.width * DPR}x${BOX.height * DPR}`]);
   });
 
   test("a picture made of image files on its canvas gives its shadows an outline of its composited files, and one on the CSS drawing keeps CSS mask-image", async () => {

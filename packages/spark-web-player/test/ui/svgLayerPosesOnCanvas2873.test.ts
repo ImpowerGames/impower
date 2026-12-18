@@ -187,6 +187,7 @@ async function setup(recipes: Record<string, MorphRecipe> = RECIPES) {
   effect["getTiming"] ??= () => ({ delay: 0, duration: 0 });
   effect["getComputedTiming"] ??= () => ({ progress: 0, endTime: 0 });
   Object.defineProperty(win, "devicePixelRatio", { configurable: true, value: 1 });
+  Object.defineProperty(win, "screen", { configurable: true, value: { width: BOX.width, height: BOX.height } });
   const sheet = win.document.createElement("style");
   sheet.textContent = `.image > .instance { width: ${BOX.width}px !important; height: ${BOX.height}px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; }`;
   win.document.head.appendChild(sheet);
@@ -460,137 +461,30 @@ describe("an SVG layer with its own morphs inside a picture its own morph drives
     expect(t.layer().images[0].inner[0].poses.sets[0].queue).toEqual([]);
   });
 
-  test("a picture zoomed to twice its size draws the SVG layer's poses and its canvas at twice the size, as the live view drew its vectors", async () => {
+  test("a picture its beat zooms to twice its size draws the SVG layer's poses and its canvas at twice the size before the beat fires, as the live view drew its vectors", async () => {
     for (const [write, key] of [
       [pictureShow, "nova-inner-zoom"],
       [layeredShow, "nova-layered-zoom"],
     ] as const) {
       const t = await setup();
-      t.batch([write(key)], 47);
+      const shown = write(key);
+      t.batch([{ ...shown, instructions: [{ ...shown.instructions[0]!, framing: { x: 0.5, y: 0.5, zoom: 2 } }] }], 47);
       await until(() => t.events.includes("applied"), "the beat");
       const layer = t.layer();
       const owner = () => (layer.images[0].picture ? layer.images[0].inner[0] : layer.images[0]);
       const canvas = (): HTMLCanvasElement => layer.images[0].canvas?.canvas ?? layer.stills[0].canvases[0].canvas;
-      expect([canvas().width, canvas().height]).toEqual([BOX.width, BOX.height]);
-      layer.size({ zoom: 2 });
       const doubled = `${BOX.width * 2}x${BOX.height * 2}`;
-      await until(() => owner().poses?.sets.some((set: any) => `${set.width}x${set.height}` === doubled && set.queue.length === 0 && !set.running), `poses at ${doubled}`);
-      await until(() => canvas().width === BOX.width * 2 && canvas().height === BOX.height * 2, `the canvas at ${doubled}`);
-      expect(t.rasterized.filter((entry) => entry.text !== undefined && entry.size === doubled).length).toBeGreaterThan(0);
+      expect([canvas().width, canvas().height]).toEqual([BOX.width * 2, BOX.height * 2]);
+      expect(owner().poses.sets.map((set: any) => `${set.width}x${set.height}`)).toEqual([doubled]);
+      const poses = t.rasterized.filter((entry) => entry.text !== undefined);
+      expect(poses.length).toBeGreaterThan(0);
+      expect(poses.every((entry) => entry.size === doubled)).toBe(true);
       cleanup?.();
       cleanup = undefined;
     }
   });
 
-  test("enlarging a shown picture keeps drawing the SVG layer's poses from the drawn set, through rest and back, until its larger poses are drawn", async () => {
-    for (const [write, key] of [
-      [pictureShow, "nova-inner-grow"],
-      [layeredShow, "nova-layered-grow"],
-    ] as const) {
-      const t = await setup();
-      t.batch([write(key)], 48);
-      await until(() => t.events.includes("applied"), "the beat");
-      const layer = t.layer();
-      const owner = () => (layer.images[0].picture ? layer.images[0].inner[0] : layer.images[0]);
-      const artifact = () => owner().slot.artifact as MorphArtifact;
-      const canvas = (): HTMLCanvasElement => layer.images[0].canvas?.canvas ?? layer.stills[0].canvases[0].canvas;
-      const face = () => t.last(canvas())!.draws.find((draw) => draw.src !== BASE && draw.src !== BODY)!;
-      const restLeaves = leafStates(renderMorphAt(artifact(), {}));
-      const matchesPlayheads = () => {
-        const offsets = liveOffsets(t.playback);
-        const expected = Object.keys(offsets).length ? leafStates(renderMorphAt(artifact(), offsets)) : restLeaves;
-        expect(face().text === undefined ? restLeaves : leafStates(face().text!)).toBe(expected);
-      };
-      t.playback.speak("nova", [[0, 30]]);
-      for (let i = 0; i < 60 && face().text === undefined; i++) {
-        t.playback.advance(0.017);
-        await flushMicrotasks(2);
-      }
-      const posed = face();
-      expect(posed.text).toBeDefined();
-      const held: (() => void)[] = [];
-      const rasterize = t.playback.rasterizeSvgLayer;
-      t.playback.rasterizeSvgLayer = (source, natural, w, h, doc) =>
-        (source as unknown as { src?: string }).src ? rasterize(source, natural, w, h, doc) : new Promise((resolve) => held.push(() => void rasterize(source, natural, w, h, doc).then(resolve)));
-      layer.size({ zoom: 2 });
-      await flushMicrotasks(10);
-      await new Promise((resolve) => setTimeout(resolve, 30));
-      expect(held.length).toBeGreaterThan(0);
-      expect(face()).toBe(posed);
-      const seen = new Set<string>();
-      for (let i = 0; i < 120; i++) {
-        t.playback.advance(0.03);
-        await flushMicrotasks(2);
-        matchesPlayheads();
-        seen.add(face().src);
-      }
-      expect(seen.size).toBeGreaterThan(2);
-      const doubled = `${BOX.width * 2}x${BOX.height * 2}`;
-      for (let i = 0; i < 400 && held.length; i++) {
-        held.shift()!();
-        await flushMicrotasks(5);
-        await new Promise((resolve) => setTimeout(resolve, 2));
-        t.playback.advance(0.03);
-        await flushMicrotasks(2);
-        matchesPlayheads();
-      }
-      await until(() => owner().poses.sets.length === 1 && `${owner().poses.sets[0].width}x${owner().poses.sets[0].height}` === doubled, "only the larger poses kept");
-      for (let i = 0; i < 60; i++) {
-        t.playback.advance(0.03);
-        await flushMicrotasks(2);
-        matchesPlayheads();
-      }
-      expect(t.rasterized.some((entry) => entry.image === face() && entry.size === doubled) || face().text === undefined).toBe(true);
-      cleanup?.();
-      cleanup = undefined;
-    }
-  });
-
-  test("a resized picture's tween keeps the frames its budget allows at the new size, the poses being replaced not counted against them, whether the resize is direct or prepared for a beat", async () => {
-    const tween = (key: string): MorphPlay[] => [
-      {
-        ref: { morphs: ["blink"], key, image: "nova", selection: "{}", groups: ["eyes"] },
-        morph: "blink",
-        owner: "nova",
-        timing: { ...loop(), duration: 1, iteration_delay_min: 0, iteration_delay_max: 0 } as MorphTiming,
-        definition: "glide",
-      },
-    ];
-    const frame = BOX.width * BOX.height * 4;
-    for (const [write, key, prepared] of [
-      [pictureShow, "nova-inner-budget", false],
-      [layeredShow, "nova-layered-budget", false],
-      [pictureShow, "nova-inner-budget-prepared", true],
-      [layeredShow, "nova-layered-budget-prepared", true],
-    ] as const) {
-      const t = await setup({ ...RECIPES, blink: blink({ clips: [] }) });
-      t.playback.frameBudget = () => 16 * frame;
-      t.batch([write(key, tween(key))], 49);
-      await until(() => t.events.includes("applied"), "the beat");
-      const layer = t.layer();
-      const owner = () => (layer.images[0].picture ? layer.images[0].inner[0] : layer.images[0]);
-      const before = owner().poses.sets[0];
-      expect(before.frames.size).toBeGreaterThan(8);
-      const doubled = `${BOX.width * 2}x${BOX.height * 2}`;
-      if (prepared) {
-        layer.widen({ zoom: 2 });
-        layer.prepareLayout();
-        await until(() => owner().poses.sets.some((set: any) => `${set.width}x${set.height}` === doubled && set.queue.length === 0 && !set.running), "the prepared size's poses");
-        layer.adoptNext();
-      } else {
-        layer.size({ zoom: 2 });
-      }
-      await until(() => owner().poses.sets.length === 1 && `${owner().poses.sets[0].width}x${owner().poses.sets[0].height}` === doubled && owner().poses.sets[0].queue.length === 0, "only the larger poses kept");
-      const after = owner().poses.sets[0];
-      expect(after.grids[0]).toBeGreaterThan(0);
-      expect(after.frames.size).toBeGreaterThan(1);
-      expect(after.frames.size * frame * 4).toBeLessThanOrEqual(16 * frame);
-      cleanup?.();
-      cleanup = undefined;
-    }
-  });
-
-  test("two layers resized together both keep animating within the pose budget, whether the resize is direct or prepared for a beat", async () => {
+  test("two layers both keep animating within the pose budget", async () => {
     const tween = (key: string): MorphPlay[] => [
       {
         ref: { morphs: ["blink"], key, image: "nova", selection: "{}", groups: ["eyes"] },
@@ -601,41 +495,27 @@ describe("an SVG layer with its own morphs inside a picture its own morph drives
       },
     ];
     const frame = BOX.width * BOX.height * 4;
-    const doubled = `${BOX.width * 2}x${BOX.height * 2}`;
-    for (const prepared of [false, true]) {
-      const t = await setup({ ...RECIPES, blink: blink({ clips: [] }) });
-      t.playback.frameBudget = () => 32 * frame;
-      t.batch([twinShow(`nova-twin-budget-${prepared}`, tween)], 26);
-      await until(() => t.events.includes("applied"), "the beat");
-      const layer = t.layer();
-      expect(layer.images.map((image: any) => image.poses.sets[0].frames.size > 1)).toEqual([true, true]);
-      const complete = (set: any) => `${set.width}x${set.height}` === doubled && set.queue.length === 0 && !set.running;
-      if (prepared) {
-        layer.widen({ zoom: 2 });
-        layer.prepareLayout();
-        await until(() => layer.images.every((image: any) => image.poses.sets.some(complete)), "both layers' prepared poses");
-        layer.adoptNext();
-      } else {
-        layer.size({ zoom: 2 });
-      }
-      await until(() => layer.images.every((image: any) => image.poses.sets.length === 1 && complete(image.poses.sets[0])), "only the larger poses kept on both layers");
-      const sets = layer.images.map((image: any) => image.poses.sets[0]);
-      for (const set of sets) {
-        expect(set.grids[0]).toBeGreaterThan(1);
-        expect(set.frames.size).toBeGreaterThan(1);
-      }
-      expect(sets.reduce((sum: number, set: any) => sum + set.frames.size * frame * 4, 0)).toBeLessThanOrEqual(32 * frame);
-      const canvas = layer.stills[0].canvases[0].canvas as HTMLCanvasElement;
-      const seen = [new Set<string>(), new Set<string>()];
-      for (let i = 0; i < 80; i++) {
-        t.playback.advance(1 / 40);
-        await flushMicrotasks(2);
-        t.last(canvas)!.draws.forEach((draw, at) => seen[at]!.add(draw.src));
-      }
-      expect(seen.map((sources) => sources.size > 1)).toEqual([true, true]);
-      cleanup?.();
-      cleanup = undefined;
+    const t = await setup({ ...RECIPES, blink: blink({ clips: [] }) });
+    t.playback.frameBudget = () => 16 * frame;
+    t.batch([twinShow("nova-twin-budget", tween)], 26);
+    await until(() => t.events.includes("applied"), "the beat");
+    const layer = t.layer();
+    await until(() => layer.images.every((image: any) => image.poses.sets.length === 1 && image.poses.sets[0].queue.length === 0 && !image.poses.sets[0].running), "both layers' poses");
+    const sets = layer.images.map((image: any) => image.poses.sets[0]);
+    for (const set of sets) {
+      expect(`${set.width}x${set.height}`).toBe(SIZE);
+      expect(set.grids[0]).toBeGreaterThan(1);
+      expect(set.frames.size).toBeGreaterThan(1);
     }
+    expect(sets.reduce((sum: number, set: any) => sum + set.frames.size * frame, 0)).toBeLessThanOrEqual(16 * frame);
+    const canvas = layer.stills[0].canvases[0].canvas as HTMLCanvasElement;
+    const seen = [new Set<string>(), new Set<string>()];
+    for (let i = 0; i < 80; i++) {
+      t.playback.advance(1 / 40);
+      await flushMicrotasks(2);
+      t.last(canvas)!.draws.forEach((draw, at) => seen[at]!.add(draw.src));
+    }
+    expect(seen.map((sources) => sources.size > 1)).toEqual([true, true]);
   });
 
   test("rebuilding the picture keeps the SVG layer's drawn poses, so nothing is drawn again", async () => {

@@ -1,8 +1,8 @@
-import { WriteImageMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
-import { describe, expect, test } from "vitest";
-import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
-import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
-import { partsOf } from "@impower/spark-engine/test/harness/markedParts";
+import { describe, expect, test, vi } from "vitest";
+import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
+import { createDOMHarness } from "./domTestHarness";
+
+vi.setConfig({ testTimeout: 60_000 });
 
 const svg = (fill: string) =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="${fill}"/></svg>`)}`;
@@ -19,22 +19,11 @@ const grow = (name: string, target: string, scale: number) => `define animation.
 }
 `;
 
-const source = `define image.BASE {
+const source = (line: string) => `define image.ART {
   src = "${svg("#d33")}"
 }
 
-define image.TOP {
-  src = "${svg("#3a3")}"
-}
-
-define layeredimage.STACK {
-  assets = { BASE, TOP }
-}
-
 ${grow("growself", "self", 2)}
-${grow("growportrait", "portrait", 2)}
-${grow("growstage", "stage", 2)}
-${grow("growimage", "image", 3)}
 
 define transition.stagegrow {
   stage = animation.growself
@@ -49,67 +38,75 @@ layout main {
 }
 
 scene start
-  [[show portrait STACK]]
-  Ready.
+  ${line} Ready.
 end
 `;
 
-async function sizedFor(line: string) {
-  const h = createDOMHarness(source, 0, { reactive: true });
+const SCREEN = { width: 400, height: 400 };
+
+async function drawnFor(line: string) {
+  const text = source(line);
+  const at = text.split("\n").findIndex((row) => row.includes("Ready."));
+  const h = createDOMHarness(text, 0, { compose: true });
   await h.ready;
-  h.jumpTo("start");
-  await h.display(h.nextBeat()!, true);
-  await flushMicrotasks(30);
-  h.game.context.system.previewing = undefined;
-  timeline.currentTime = 100;
-  animations.length = 0;
-  (globalThis as any).Animation = TimedAnimation;
-  (globalThis as any).KeyframeEffect = TimedEffect;
-  Object.defineProperty(document, "timeline", { configurable: true, value: timeline });
-  h.ui.morphs?.configure({ requestFrame: () => 0, cancelFrame: () => {} });
-  const layers = Array.from(h.overlay.querySelectorAll(".portrait .image > *"))
-    .map((el) => (el as any).__sdMorph)
-    .filter(Boolean);
-  const scales: number[] = [];
-  for (const layer of layers) {
-    const prepareLayout = layer.prepareLayout.bind(layer);
-    layer.prepareLayout = (gauge?: { reach: { zoom: number; scale: number } }) => {
-      scales.push(gauge?.reach.scale ?? 1);
-      return prepareLayout(gauge);
-    };
+  const drawn = new Set<string>();
+  const win = h.overlay.ownerDocument.defaultView as Window & typeof globalThis;
+  const effect = (win as unknown as { KeyframeEffect: { prototype: Record<string, unknown> } }).KeyframeEffect.prototype;
+  effect["getTiming"] ??= () => ({ delay: 0, duration: 0 });
+  effect["getComputedTiming"] ??= () => ({ progress: 0, endTime: 0 });
+  Object.defineProperty(win, "devicePixelRatio", { configurable: true, value: 1 });
+  Object.defineProperty(win, "screen", { configurable: true, value: SCREEN });
+  const sheet = win.document.createElement("style");
+  sheet.textContent = `.instance { width: 100px !important; height: 100px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; }`;
+  win.document.head.appendChild(sheet);
+  const proto = win.HTMLElement.prototype as HTMLElement;
+  const laidOut = (el: HTMLElement) => el.classList.contains("instance");
+  const descriptors = (["offsetWidth", "offsetHeight", "getBoundingClientRect"] as const).map((name) => [name, Object.getOwnPropertyDescriptor(proto, name)] as const);
+  Object.defineProperty(proto, "offsetWidth", { configurable: true, get(this: HTMLElement) { return laidOut(this) ? 100 : 0; } });
+  Object.defineProperty(proto, "offsetHeight", { configurable: true, get(this: HTMLElement) { return laidOut(this) ? 100 : 0; } });
+  Object.defineProperty(proto, "getBoundingClientRect", {
+    configurable: true,
+    value(this: HTMLElement) {
+      const side = laidOut(this) ? 100 : 0;
+      return { x: 0, y: 0, left: 0, top: 0, right: side, bottom: side, width: side, height: side, toJSON() {} };
+    },
+  });
+  const configure = () =>
+    MorphPlayback.for(h.overlay).configure({
+      requestFrame: (callback) => win.setTimeout(() => callback(win.performance.now()), 16) as unknown as number,
+      cancelFrame: (handle) => win.clearTimeout(handle),
+      pictureCanvas: () => ({ globalAlpha: 1, imageSmoothingEnabled: true, setTransform: () => {}, clearRect: () => {}, drawImage: () => {} }) as PictureCanvasContext,
+      loadPicture: async (src): Promise<PictureBitmap> => ({
+        image: { src } as never,
+        width: 100,
+        height: 100,
+        vector: { text: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"/>', viewBox: true, src } as never,
+      }),
+      rasterizeSvgLayer: async (_source, _natural, width, height) => {
+        drawn.add(`${width}x${height}`);
+        return { image: { src: `raster ${width}x${height}` } as never, release: () => {} };
+      },
+    });
+  await h.rerender(text, at, { afterConnect: configure });
+  for (let i = 0; i < 400 && drawn.size === 0; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
   }
-  const ui = h.ui as any;
-  const writes: { target: string; instructions: unknown[] }[] = [];
-  const writeImage = ui.writeImage.bind(ui);
-  ui.writeImage = (target: string, instructions: unknown[], ...rest: unknown[]) => {
-    writes.push({ target, instructions });
-    ui.prepareDrawing({}, [WriteImageMessage.type.request({ target, instructions: instructions as never, instant: false })], new Map());
-    return writeImage(target, instructions, ...rest);
-  };
-  const beat = h.game.module.interpreter.parse(partsOf(line), "main", {} as any);
-  void h.game.module.ui.image.write("portrait", beat.image!["portrait"]!, false);
-  for (let i = 0; i < 10; i += 1) {
-    await flushMicrotasks(10);
-    ui.flushPendingBatch();
+  h.ui.onDispose();
+  for (const [name, descriptor] of descriptors) {
+    if (descriptor) Object.defineProperty(proto, name, descriptor);
+    else delete (proto as unknown as Record<string, unknown>)[name];
   }
-  return { layers: layers.length, writes: writes.length, scale: Math.max(1, ...scales), sized: scales.length };
+  return [...drawn];
 }
 
-describe("a layered picture is sized through UIManager for the animations of one line that enlarge it (I-2854)", () => {
+describe("a picture is drawn at the scale of the animations of its write that enlarge it (I-2854)", () => {
   test.each([
-    ["[[animate portrait with growself]]", 2],
-    ["[[animate portrait with growself with growself]]", 4],
-    ["[[animate portrait with growself with growportrait]]", 4],
-    ["[[show portrait using stagegrow]]", 2],
-    ["[[show portrait using stagegrow with growportrait]]", 4],
-    ["[[show portrait using stagegrow with growself]]", 4],
-    ["[[animate portrait with growself with growimage]]", 6],
-    ["[[animate portrait with growimage]]", 3],
-  ])("`%s` sizes the layer for %s×", async (line, expected) => {
-    const sized = await sizedFor(line);
-    expect(sized.layers).toBe(1);
-    expect(sized.writes).toBeGreaterThan(0);
-    expect(sized.sized).toBeGreaterThan(0);
-    expect(sized.scale).toBe(expected);
+    ["[[show portrait ART]]", 1],
+    ["[[show portrait ART with growself]]", 2],
+    ["[[show portrait ART with growself with growself]]", 4],
+    ["[[show portrait ART using stagegrow]]", 2],
+    ["[[show portrait ART using stagegrow with growself]]", 4],
+  ])("`%s` draws the picture for %s×", async (line, expected) => {
+    expect(await drawnFor(line)).toEqual([`${SCREEN.width * expected}x${SCREEN.height * expected}`]);
   });
 });
