@@ -456,7 +456,7 @@ describe("shared AST name facts", () => {
     ].map(f => ({ ...f, type: "script" as const, ext: "sd", version: 1, languageId: "sparkdown" }));
     compiler.configure({ files });
     const program = compiler.compile({ textDocument: { uri: files[0]!.uri } }).program;
-    const lintNames = (target: typeof program) => lintGlobalNames((compiler as unknown as { lintHost: GlobalNameLintsHost }).lintHost, target);
+    const lintNames = (target: typeof program) => lintGlobalNames((compiler as unknown as { _validation: { lintHost: GlobalNameLintsHost } })._validation.lintHost, target);
     const initial = lintNames(program);
     expect(initial).toBeDefined();
     expect(initial.globals.get("target")!.reads.some(r => r.uri === files[1]!.uri)).toBe(true);

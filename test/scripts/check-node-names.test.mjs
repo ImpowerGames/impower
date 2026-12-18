@@ -94,7 +94,7 @@ test("the file filter keeps the files the check exists for", () => {
   for (const p of [
     "packages/sparkdown/src/compiler/lower/lowerers/lowerSparkleBody.ts",
     "packages/sparkdown/src/compiler/lower/expression/lowerExpression.ts",
-    "packages/sparkdown/src/compiler/classes/SparkdownCompiler.ts",
+    "packages/sparkdown/src/compiler/workspace/CompilerWorkspace.ts",
     "packages/sparkdown-language-server/src/utils/providers/getCompletions.ts",
     "packages/sparkdown-document-views/src/modules/screenplay-preview/utils/screenplayFormatting.ts",
   ]) {

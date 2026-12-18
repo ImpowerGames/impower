@@ -1,9 +1,9 @@
 export const GAPS = [
   ["Game.setStartFrom: the line lookup (the accessor and its indexes)", /^(programLocator|ProgramRoot)\.ts:|^Game\.ts:setStartFrom$/],
-  ["define scoping and builtin overrides", /^scopeDefineInstances\.ts:|^SparkdownCompiler\.ts:applyBuiltinOverrides$/],
-  ["populateSceneAssets", /^SparkdownCompiler\.ts:populateSceneAssets$/],
+  ["define scoping and builtin overrides", /^scopeDefineInstances\.ts:|^(SparkdownCompiler|StoryAssembler)\.ts:applyBuiltinOverrides$/],
+  ["populateSceneAssets", /^(SparkdownCompiler|ProgramValidationStage)\.ts:populateSceneAssets$/],
   ["the edited text: inverting and applying the changes", /^invertContentChanges\.ts:|^main\.js:|^SparkdownDocumentRegistry\.ts:/],
-  ["the rest of compileStory and previewCompile", /^SparkdownCompiler\.ts:/],
+  ["the rest of compileStory and previewCompile", /^(SparkdownCompiler|StoryAssembler|CompilerWorkspace|ProgramValidationStage)\.ts:/],
   ["the profiler and the profiled bundle's names", /^(profile\.ts|usertiming|performance|observe|primordials):|:__name$/],
   ["garbage collector", /:\(garbage collector\)$/],
 ];
@@ -23,7 +23,7 @@ export const BYPASS = [
   ["the other annotators", /^packages\/sparkdown\/src\/compiler\/classes\/(annotators\/|SparkdownCombinedAnnotator[.]ts|SparkdownAnnotator[.]ts)/],
   ["the program resolver (ProgramResolver.ts)", under(`${SPARKDOWN}program/`, "ProgramResolver.ts:")],
   ["writing chunks: the writer, emitter, chunk store and root", under(`${SPARKDOWN}program/`)],
-  ["SparkdownCompiler.ts (assembly, flow reuse, numbering, scoping)", under(`${SPARKDOWN}compiler/classes/`, "SparkdownCompiler.ts:")],
+  ["SparkdownCompiler.ts (assembly, flow reuse, numbering, scoping)", new RegExp(`^${SPARKDOWN}compiler/(classes/SparkdownCompiler|story/StoryAssembler)[.]ts:`)],
   ["the rest of the inkjs compiler", under(`${SPARKDOWN}inkjs/`)],
   ["the rest of the sparkdown compiler", under(SPARKDOWN)],
   ["garbage collector", /:\(garbage collector\)$/],

@@ -176,13 +176,13 @@ export function programSession(
 }
 
 export function reseedBinaryTable(compiler: SparkdownCompiler): void {
-  const internals = compiler as any;
-  const table = internals._binaryTable;
+  const story = (compiler as any)._story;
+  const table = story.binaryTable;
   const grown = table.strings.length * 2 + 600;
   for (let i = 0; i < grown; i += 1) {
     table.strings.push(`unused ${i}`);
   }
-  internals.maybeReseedBinaryTable();
+  story.maybeReseedBinaryTable();
 }
 
 export const rootChunks = (root: ProgramRoot): Int32Array[] => [

@@ -173,14 +173,27 @@ describe("a compile whose statement throws", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const c = programCompiler({ [MAIN_URI]: "   \nscene start\n  Hello.\nend\n" });
-    const compiler = c.compiler as any;
-    vi.spyOn(compiler, "compileStoryOnce").mockImplementation(() => ({
-      textDocument: { uri: MAIN_URI, version: 1 },
-      program: {},
-      produced: false,
+    const story = (c.compiler as any)._story;
+    vi.spyOn(story, "assembleOnce").mockImplementation((...args: unknown[]) => ({
+      result: {
+        uri: MAIN_URI,
+        program: args[1],
+        state: {},
+        story: true,
+        produced: false,
+        compileThrew: true,
+        thrown: undefined,
+        changeHazard: false,
+        declarationWarnings: [],
+        variableLiterals: new Map(),
+        styleVariables: new Map(),
+        censusEntries: [],
+        onDiagnostic: () => {},
+        memoBlocks: new Set(),
+      },
       memoRetry: new StatementMemoRetry([], "a test"),
     }));
-    vi.spyOn(compiler, "relowerMemos").mockImplementation(() => {});
+    vi.spyOn(story, "relowerMemos").mockImplementation(() => {});
     const { program } = c.compile();
     expect(program.chunks).toBeUndefined();
     expect(errorsOf(program)).toEqual([

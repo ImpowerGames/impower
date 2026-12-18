@@ -317,11 +317,11 @@ describe("a preview compile", () => {
       edit: [...SUGGESTED],
       reachesCaller: true,
       arm: (c) => {
-        const real = (c as any).compileStory;
-        (c as any).compileStory = () => {
+        const real = (c as any).compilePipeline;
+        (c as any).compilePipeline = () => {
           throw new Error("compile failed");
         };
-        return () => ((c as any).compileStory = real);
+        return () => ((c as any).compilePipeline = real);
       },
     },
     {
@@ -342,10 +342,10 @@ describe("a preview compile", () => {
       edit: ["store trust = 0", "& early = function() return 9 end\nstore trust = 0"],
       reachesCaller: false,
       arm: (c) => {
-        const resolver = (c as any)._programResolver;
+        const resolver = c.programResolver!;
         const real = resolver.resolve;
-        resolver.resolve = () => {
-          renumbered = (c as any)._previewUndo.length;
+        resolver.resolve = (_story: any, input: any) => {
+          renumbered = input.renamed.length;
           throw new Error("compile failed");
         };
         return () => (resolver.resolve = real);
@@ -371,7 +371,7 @@ describe("a preview compile", () => {
         expect(run).toThrow("compile failed");
       } else {
         run();
-        expect(renumbered, "names renumbered in place before the throw").toBeGreaterThan(1);
+        expect(renumbered, "names renumbered in place before the throw").toBeGreaterThan(0);
       }
     } finally {
       disarm();

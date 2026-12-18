@@ -175,7 +175,7 @@ describe("incremental sceneAssets", () => {
     };
 
     const capturesOf = (compiler: SparkdownCompiler) =>
-      new Map<string, object>((compiler as any)._capturedSceneAssets?.captures);
+      new Map<string, object>((compiler as any)._story.lastCapturedSceneAssets?.captures);
 
     const keptScenes = (before: Map<string, object>, after: Map<string, object>) =>
       [...after]
@@ -243,7 +243,7 @@ describe("incremental sceneAssets", () => {
       quiet(() => {
         const compiler = started();
         const seeded = capturesOf(compiler);
-        (compiler as any)._chunkStore.reseed();
+        compiler.chunkStore!.reseed();
         const first = changeOf(STORY, "location_1", "elsewhere");
         compiler.updateDocument({ textDocument: { uri: URI, version: 2 }, contentChanges: first.contentChanges } as never);
         expect(sceneAssetsOf(compiler.compile({ textDocument: { uri: URI } }).program)).toEqual(coldSceneAssets(first.after));

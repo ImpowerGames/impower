@@ -591,7 +591,7 @@ describe("a compile that meets a memo it cannot compile from", () => {
       programStatements(s.compiler).find((statement) => statement.syntax.includes("Still {n}."));
     const before = after();
     expect(before?.key).toContain("n:variable");
-    const attempts = vi.spyOn(s.compiler as any, "compileStoryOnce");
+    const attempts = vi.spyOn((s.compiler as any)._story, "assembleOnce");
     s.edit("    local n = 5", "    local m = 5");
     expect(attempts.mock.calls.length, "the compile ran again").toBeGreaterThan(1);
     attempts.mockRestore();
@@ -608,7 +608,7 @@ describe("a compile that meets a memo it cannot compile from", () => {
     );
     s.edit("Warm line!", "Warm line?");
     expect(s.stats.served).toBeGreaterThan(0);
-    const attempts = vi.spyOn(s.compiler as any, "compileStoryOnce");
+    const attempts = vi.spyOn((s.compiler as any)._story, "assembleOnce");
     s.editAll([
       ["store gold = 0\n", ""],
       ["Line last.", "Line last!"],
@@ -668,7 +668,7 @@ const assignmentChunk = (s: ReturnType<typeof session>, name: string) => {
 };
 
 const storyFacts = (compiler: SparkdownCompiler) => {
-  const story = (compiler as any)._programResolver._story;
+  const story = (compiler.programResolver as any)._story;
   return {
     assigned: [...story.globalAssignmentNames()].sort(),
     globals: [...story.variableDeclarations.keys()].sort(),
@@ -691,7 +691,7 @@ describe("a statement whose objects another pass reads", () => {
 
   it("an assignment is lowered again when a local declared earlier changes what it assigns, with the `if` block and the statement of its body that read it, in one attempt, and no other statement is (#2081)", () => {
     const s = warmed(kindsScript());
-    const attempts = vi.spyOn(s.compiler as any, "compileStoryOnce");
+    const attempts = vi.spyOn((s.compiler as any)._story, "assembleOnce");
     s.edit("    Line one.\n", "    Line one.\n    local trust = 5\n");
     expect(attempts.mock.calls.length).toBe(2);
     attempts.mockRestore();
@@ -715,7 +715,7 @@ describe("a statement whose objects another pass reads", () => {
     const t = warmed(
       kindsScript([], ["store x = 1", ""]).replace("  Big trust {trust}.", "  Big trust {x}."),
     );
-    const attempts = vi.spyOn(t.compiler as any, "compileStoryOnce");
+    const attempts = vi.spyOn((t.compiler as any)._story, "assembleOnce");
     t.edit("    Line one.\n", "    Line one.\n    local x = 2\n");
     expect(attempts.mock.calls.length).toBe(2);
     attempts.mockRestore();
@@ -828,7 +828,7 @@ describe("a local declaration", () => {
     s.edit("Warm two.", "Warm two!");
     s.edit("Last two.", "Last two!");
     expect(s.stats.served).toBeGreaterThan(0);
-    const attempts = vi.spyOn(s.compiler as any, "compileStoryOnce");
+    const attempts = vi.spyOn((s.compiler as any)._story, "assembleOnce");
     s.edit("store other = 1", "store here = 1");
     expect(attempts.mock.calls.length, "the compile ran again").toBeGreaterThan(1);
     attempts.mockRestore();
@@ -863,7 +863,7 @@ describe("a local declaration", () => {
         }
         return tables;
       });
-    const relower = vi.spyOn(s.compiler as any, "relowerMemos");
+    const relower = vi.spyOn((s.compiler as any)._story, "relowerMemos");
     s.edit("store other = 1", "store here = 1");
     unsettled.mockRestore();
     expect(relower.mock.calls.map((call) => call[1])).toEqual([false, true]);
@@ -878,7 +878,7 @@ describe("a local declaration", () => {
   it("is lowered again with every statement of its scene, and no other scene's, by an update that renamed its served scene as it declared a store of its name, and all are served by the edit after (#1974, #2081)", () => {
     const other = ["scene OTHER", "  Other opening.", ...FILLER.map((line) => `  Other: ${line}`), "  Other last.", "end", ""];
     const s = servedInBlock(`${localScript(["store other = 1", ""])}\n${other.join("\n")}`);
-    const attempts = vi.spyOn(s.compiler as any, "compileStoryOnce");
+    const attempts = vi.spyOn((s.compiler as any)._story, "assembleOnce");
     s.editAll([
       ["store other = 1", "store here = 1"],
       ["scene MAIN", "scene RENAMED"],
@@ -920,7 +920,7 @@ describe("a local declaration", () => {
     s.edit("scene ABOVE\n  Above.\nend\n", "");
     expect(loweredOutside(s)).toEqual([]);
     sameAsCold(s);
-    const attempts = vi.spyOn(s.compiler as any, "compileStoryOnce");
+    const attempts = vi.spyOn((s.compiler as any)._story, "assembleOnce");
     s.edit("Line last.", "Line last!");
     expect(attempts.mock.calls.length).toBe(1);
     attempts.mockRestore();
@@ -1441,7 +1441,7 @@ describe("a loop or a `choose` block served from its memo, as the rest of the st
 describe("the names a loop's lowering makes from its place (#1683)", () => {
   const placedNames = (compiler: SparkdownCompiler): Map<string, string> =>
     new Map(
-      [...((compiler as any)._syntheticNamesLastRun as Map<string, string>)].filter(
+      [...((compiler as any)._story.syntheticNamesLastRun as Map<string, string>)].filter(
         ([name]) => name.includes("$") && !NUMBERED_SYNTHETIC_NAME.test(name),
       ),
     );

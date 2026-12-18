@@ -50,23 +50,47 @@ const COMPILER_SYNTAX = [
     "SparkdownCompiler declares no validate* member: a check is a validator, a table or a project check registered in packages/sparkdown/src/compiler/validators/registry.ts, or an OpaquePass in packages/sparkdown/src/compiler/validators/opaque.",
 }));
 
+const COMPILER_REVERSE_SYNTAX = importFormSyntax(
+  "/^@lezer\\/common([\\\\/].*)?$|^@impower\\/textmate-grammar-tree([\\\\/].*)?$|(^|[\\\\/])(inkjs|lower|morph|lint|typecheck)([\\\\/]|$)/",
+  "SparkdownCompiler.ts is a thin coordinator facade: delegate syntax-tree, Ink-AST, lowering, morph, lint and typechecker work to its stage classes instead of importing @lezer/common, @impower/textmate-grammar-tree, inkjs, compiler/lower, morph, compiler/lint or compiler/typecheck directly.",
+);
+
+const WORKSPACE_FILES = ["packages/sparkdown/src/compiler/workspace/**"];
+
+const WORKSPACE_SYNTAX = importFormSyntax(
+  "/(^|[\\\\/])(SparkdownCompiler|StoryAssembler|IncrementalContextBuilder|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(story|context|validators|inspector|inkjs|lower|morph|lint|typecheck)([\\\\/]|$)/",
+  "A file under packages/sparkdown/src/compiler/workspace owns workspace files, documents and structure queries: import neither SparkdownCompiler, sibling compiler stages, inkjs, compiler/lower, morph, compiler/lint, compiler/typecheck, ProgramResolver nor ChunkStore there.",
+);
+
+const STORY_FILES = ["packages/sparkdown/src/compiler/story/**"];
+
+const STORY_SYNTAX = importFormSyntax(
+  "/(^|[\\\\/])(SparkdownCompiler|CompilerWorkspace|IncrementalContextBuilder|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|context|validators|inspector|morph|lint|typecheck)([\\\\/]|$)/",
+  "A file under packages/sparkdown/src/compiler/story assembles stories and chunks through its host contract: import neither SparkdownCompiler, sibling compiler stages, morph, compiler/lint nor compiler/typecheck there.",
+);
+
 const VALIDATOR_SYNTAX = importFormSyntax(
-  "/^@lezer\\/common(\\/.*)?$|(^|\\/)(SparkProgram|SparkdownCompiler|SparkdownDocumentRegistry)(\\.[cm]?[jt]s)?$/",
-  "A file under packages/sparkdown/src/compiler/validators reaches the project only through the ProjectReadView it is handed: import neither SparkProgram, SparkdownCompiler, the document registry nor @lezer/common there. An OpaquePass file is the listed exception.",
+  "/^@lezer\\/common([\\\\/].*)?$|(^|[\\\\/])(SparkProgram|SparkdownCompiler|SparkdownDocumentRegistry|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|context|inspector|inkjs)([\\\\/]|$)/",
+  "A file under packages/sparkdown/src/compiler/validators reaches the project only through the ProjectReadView it is handed: import neither SparkProgram, SparkdownCompiler, sibling compiler stages, the document registry, inkjs, ProgramResolver, ChunkStore nor @lezer/common there. An OpaquePass file is the listed exception.",
+);
+
+const VALIDATOR_OPAQUE_SYNTAX = importFormSyntax(
+  "/(^|[\\\\/])(SparkdownCompiler|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|context|inspector|inkjs)([\\\\/]|$)/",
+  "An OpaquePass file under packages/sparkdown/src/compiler/validators reaches other stages only through its host contract: import neither SparkdownCompiler, sibling compiler stages, inkjs, ProgramResolver nor ChunkStore there.",
 );
 
 const CONTEXT_BUILDER_FILES = ["packages/sparkdown/src/compiler/context/**"];
 
 const CONTEXT_BUILDER_SYNTAX = importFormSyntax(
-  "/^@lezer\\/common(\\/.*)?$|(^|\\/)(SparkdownCompiler|SparkdownDocumentRegistry|Story)(\\.[cm]?[jt]s)?$|(^|\\/)inkjs(\\/|$)/",
-  "A file under packages/sparkdown/src/compiler/context builds the context from the sources it is handed: import neither SparkdownCompiler, the document registry, @lezer/common nor Ink's Story there.",
+  "/^@lezer\\/common([\\\\/].*)?$|(^|[\\\\/])(SparkdownCompiler|SparkdownDocumentRegistry|CompilerWorkspace|StoryAssembler|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|ProgramResolver|ChunkStore|Story)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|validators|inspector|inkjs)([\\\\/]|$)/",
+  "A file under packages/sparkdown/src/compiler/context builds the context from the sources it is handed: import neither SparkdownCompiler, sibling compiler stages, the document registry, @lezer/common nor Ink's Story there.",
 );
 
 const INSPECTOR_FILES = ["packages/sparkdown/src/compiler/inspector/**"];
 
 const INSPECTOR_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(SparkdownCompiler|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])validators([\\\\/]|$)/",
-  "A file under packages/sparkdown/src/compiler/inspector inspects definitions from the host and programs it is handed: import neither SparkdownCompiler, ProgramResolver, ChunkStore nor compiler/validators there.",
+  "/(^|[\\\\/])(SparkdownCompiler|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|ProjectValidationRunner|ProgramValidationStage|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|context|validators|inkjs)([\\\\/]|$)/",
+  "A file under packages/sparkdown/src/compiler/inspector inspects definitions from the host and programs it is handed: import neither SparkdownCompiler, sibling compiler stages, ProgramResolver, ChunkStore, inkjs nor compiler/validators there.",
 );
 
 const INTERPRETER_FILES = [
@@ -252,10 +276,28 @@ export default [
     },
   },
   {
+    files: WORKSPACE_FILES,
+    rules: {
+      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...WORKSPACE_SYNTAX],
+    },
+  },
+  {
+    files: STORY_FILES,
+    rules: {
+      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...STORY_SYNTAX],
+    },
+  },
+  {
     files: VALIDATOR_FILES,
     ignores: VALIDATOR_BOUNDARY_EXCEPTIONS,
     rules: {
       "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...VALIDATOR_SYNTAX],
+    },
+  },
+  {
+    files: VALIDATOR_BOUNDARY_EXCEPTIONS,
+    rules: {
+      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...VALIDATOR_OPAQUE_SYNTAX],
     },
   },
   {
@@ -273,7 +315,13 @@ export default [
   {
     files: COMPILER_FILES,
     rules: {
-      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...COMPILER_SYNTAX],
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...COMPILER_SYNTAX,
+        ...COMPILER_REVERSE_SYNTAX,
+      ],
+      "max-lines": ["error", { max: 350, skipBlankLines: true, skipComments: true }],
     },
   },
   {

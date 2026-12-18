@@ -121,9 +121,9 @@ describe("names the compiler generates", () => {
     const { program, compiler } = compileWith(EVERY_FAMILY);
     expect(errors(program)).toEqual([]);
     const numbered = [
-      ...(compiler._syntheticNamesLastRun as Map<string, string>).values(),
+      ...(compiler._story.syntheticNamesLastRun as Map<string, string>).values(),
     ];
-    const lowered = [...(compiler._syntheticNamesLastRun as Map<string, string>).keys()];
+    const lowered = [...(compiler._story.syntheticNamesLastRun as Map<string, string>).keys()];
     for (const family of [
       "__anon_fn_",
       "__define_fn_",

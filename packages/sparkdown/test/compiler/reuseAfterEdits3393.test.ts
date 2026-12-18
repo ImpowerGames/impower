@@ -131,16 +131,15 @@ describe("project results reused across edits keep their inputs whole (#3393)", 
     expect(changed.styleImages?.["card"]).toEqual({});
   });
 
-  const PREVIEWS: readonly (readonly [label: string, path: string, find: string, by: string, again: Record<string, number>])[] = [
-    ["a portrait in the edited scene", "main.sd", "[[hero_concerned:gloves]]", "[[hero_tired:gloves]]", {}],
+  const PREVIEWS: readonly (readonly [label: string, path: string, find: string, by: string])[] = [
+    ["a portrait in the edited scene", "main.sd", "[[hero_concerned:gloves]]", "[[hero_tired:gloves]]"],
     [
       "a story line in another scene",
       "scripts/surface.sd",
       "The count stands at {trust}.",
       "The count sits at {trust}.",
-      { sceneAssetCaptures: 1, populateSceneAssets: 1, flowRuns: 1 },
     ],
-    ["a morph definition", "scripts/definitions.sd", 'unless = "mouth.teeth"', 'unless = "mouth.closed"', {}],
+    ["a morph definition", "scripts/definitions.sd", 'unless = "mouth.teeth"', 'unless = "mouth.closed"'],
   ];
 
   const storyEditAfter = (preview?: (typeof PREVIEWS)[number]) => {
@@ -188,13 +187,10 @@ describe("project results reused across edits keep their inputs whole (#3393)", 
   });
 
   test.each(PREVIEWS)(
-    "after a preview of %s, a story edit evaluates what it would with no preview, apart from capturing again a previewed scene it did not edit",
+    "after a preview of %s, a story edit evaluates what it would with no preview",
     (...preview) => {
       const plain = storyEditAfter();
-      const again = preview[4];
-      expect(storyEditAfter(preview)).toEqual(
-        Object.fromEntries(Object.entries(plain).map(([pass, evaluated]) => [pass, evaluated + (again[pass] ?? 0)])),
-      );
+      expect(storyEditAfter(preview)).toEqual(plain);
     },
   );
 
