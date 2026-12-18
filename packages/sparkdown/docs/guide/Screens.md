@@ -756,9 +756,11 @@ define config.ui {
 Invalid values fall back safely and log a warning once per run:
 
 - A non-boolean `scale_with_screen_size` logs `"ui.scale_with_screen_size must be true or false. Using true."`
-- Non-positive or missing `reference_resolution` dimensions log `"ui.reference_resolution width and height must be positive numbers. Using 1920x1080 fallback."`
+- Non-positive, non-numeric, or non-object `reference_resolution` values log `"ui.reference_resolution width and height must be positive numbers. Using 1920x1080 fallback."` (omitted `width` or `height` keys silently default to `1920` and `1080`).
 - Any other `screen_match_mode` logs `"ui.screen_match_mode must be match, expand or shrink. Using match."`
 - A `match` value outside `[0, 1]` logs `"ui.match must be a number between 0 and 1. Clamping to [0, 1]."`
+
+The older `config.ui.root_text_size` property has been removed; use `reference_resolution`, `scale_with_screen_size`, `screen_match_mode`, and `match` instead.
 
 Scaling settings are not part of a save or a checkpoint. Loading a save always scales the UI to the reader's current viewport using the game's `config.ui` settings.
 
