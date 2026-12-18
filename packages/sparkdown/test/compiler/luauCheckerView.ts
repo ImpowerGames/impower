@@ -11,6 +11,7 @@ import {
   AstExprSparkdownNew,
   AstExprSparkdownRegex,
   AstExprSparkdownSequentialAlternator,
+  AstExprSparkdownStoryText,
   AstStatAssign,
   AstStatSparkdownChoose,
   AstStatSparkdownExplicit,
@@ -31,6 +32,7 @@ export function checkerView(documentText: string, anyName: string): AstSubstitut
     if (
       node instanceof AstExprSparkdownDivertTarget ||
       node instanceof AstExprSparkdownRegex ||
+      node instanceof AstExprSparkdownStoryText ||
       node instanceof AstExprSparkdownConditionalAlternator ||
       node instanceof AstExprSparkdownSequentialAlternator
     ) {

@@ -1,16 +1,12 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
-import { readDirective } from "@impower/sparkdown/src/compiler/utils/readDirective";
 import {
-  compileDirective,
-  compileTag,
   splitPartLines,
   trimParts,
   type CompiledDirective,
   type CompiledTag,
   type StoryPart,
 } from "@impower/sparkdown/src/display/storyParts";
-import { markTags } from "@impower/sparkdown/src/display/shorthandTags";
-import { EFFECT_TAGS, LOOK_TAGS, readTextCommandAt } from "@impower/sparkdown/src/display/storyTags";
+import { EFFECT_TAGS, LOOK_TAGS } from "@impower/sparkdown/src/display/storyTags";
 import { mergeStyles } from "../../ui/utils/parseRichText";
 import type { Matcher } from "../classes/helpers/Matcher";
 import type { InterpreterContextView } from "../context/InterpreterContextView";
@@ -19,7 +15,6 @@ import type { InstructionOptions } from "../types/InstructionOptions";
 import type { Phrase } from "../types/Phrase";
 import { getSyllableLength } from "../utils/getSyllableLength";
 import {
-  SCANNED_MARKS,
   cellsOf,
   isDash,
   isSpace,
@@ -27,7 +22,6 @@ import {
   parentheticalText,
   sameLook,
   stressPauseScale,
-  valueText,
   type Cell,
   type StressPauseMark,
 } from "./storyLineTokens";
@@ -78,11 +72,9 @@ interface LineScanState {
   phraseUnpauseLength: number;
   escaped: boolean;
   hidden: boolean;
-  raw: boolean;
   currChunk: Chunk | undefined;
   showing: boolean;
   shownEvents: number;
-  readonly activeMarks: string[];
   spanRaw: boolean;
   alignModifier: string;
   speedModifier: number;
@@ -120,8 +112,6 @@ const startNewPhrase = (state: LineScanState): void => {
 const resetLineTags = (state: LineScanState): void => {
   state.looks.length = 0;
   state.effects.length = 0;
-  state.activeMarks.length = 0;
-  state.raw = false;
   state.look = undefined;
   state.alignModifier = "";
   state.speedModifier = 1;
@@ -244,11 +234,9 @@ export class StoryLineParser {
       phraseUnpauseLength: 0,
       escaped: false,
       hidden: false,
-      raw: false,
       currChunk: undefined,
       showing: options?.shown !== undefined,
       shownEvents: 0,
-      activeMarks: [],
       spanRaw: false,
       alignModifier: "",
       speedModifier: 1,
@@ -350,74 +338,17 @@ export class StoryLineParser {
       while (next < line.cells.length && this.isUnrawSpace(line, next)) next += 1;
       return next;
     }
-    if (cell.kind === "valueOpen" || cell.kind === "valueClose") {
-      this.closeMarks(state, state.activeMarks.length);
-      state.raw = false;
-      state.escaped = false;
-      return index + 1;
-    }
     if (state.escaped) return null;
-    if (!cell.value && !cell.raw && cell.char === "\\") {
+    if (!cell.raw && cell.char === "\\") {
       state.escaped = true;
       return index + 1;
     }
-    return cell.value ? this.consumeValueSyntax(state, line, index) : null;
+    return null;
   }
 
   protected isUnrawSpace(line: ScannedLine, index: number): boolean {
     const cell = line.cells[index];
     return cell?.kind === "char" && !cell.raw && isSpace(line.chars[index]);
-  }
-
-  protected consumeValueSyntax(
-    state: LineScanState,
-    line: ScannedLine,
-    index: number,
-  ): number | null {
-    const { chars } = line;
-    const char = chars[index] ?? "";
-    const nextChar = chars[index + 1] ?? "";
-    if (char === "`") {
-      state.raw = !state.raw;
-      return index + 1;
-    }
-    if (state.raw) return null;
-    if (char === "\\") {
-      state.escaped = true;
-      return index + 1;
-    }
-    if (char === "[" && nextChar === "[") return this.scanBracketDirective(state, line, index, "image");
-    if (char === "(" && nextChar === "(") return this.scanBracketDirective(state, line, index, "audio");
-    if (char === "<") {
-      const afterCommand = this.consumeScannedTextCommand(state, line, index);
-      if (afterCommand !== null) return afterCommand;
-    }
-    const styleMarker = SCANNED_MARKS.find(
-      (m) => m === chars.slice(index, index + m.length).join(""),
-    );
-    return styleMarker ? this.consumeScannedStyleMarker(state, chars, index, styleMarker) : null;
-  }
-
-  protected scanBracketDirective(
-    state: LineScanState,
-    line: ScannedLine,
-    startIndex: number,
-    bracket: "image" | "audio",
-  ): number {
-    const { chars } = line;
-    const body = valueText(line.cells, startIndex + 2);
-    const close = body.indexOf(bracket === "image" ? "]]" : "))");
-    if (close < 0) {
-      state.escaped = true;
-      return startIndex;
-    }
-    this.playDirective(state, compileDirective(readDirective(bracket, body.slice(0, close))));
-    let i = startIndex;
-    for (let read = 0; read < close + 4; i += 1) {
-      read += chars[i]!.length;
-    }
-    while (i < chars.length && isSpace(chars[i])) i += 1;
-    return i;
   }
 
   protected playDirective(state: LineScanState, directive: CompiledDirective): void {
@@ -481,65 +412,6 @@ export class StoryLineParser {
           state.shownEvents += 1;
         }
       }
-    }
-  }
-
-  protected consumeScannedTextCommand(
-    state: LineScanState,
-    line: ScannedLine,
-    startIndex: number,
-  ): number | null {
-    const tag = readTextCommandAt(valueText(line.cells, startIndex), 0);
-    if (!tag) return null;
-    let next = startIndex;
-    for (let read = 0; read < tag.next; next += 1) {
-      read += line.chars[next]!.length;
-    }
-    this.actOnTag(state, compileTag(tag.content));
-    return next;
-  }
-
-  protected consumeScannedStyleMarker(
-    state: LineScanState,
-    chars: readonly string[],
-    startIndex: number,
-    styleMarker: string,
-  ): number {
-    const char = chars[startIndex] ?? "";
-    let currentMarker = "";
-    let i = startIndex;
-    while (chars[i] && chars[i] === char) {
-      currentMarker += chars[i];
-      i += 1;
-    }
-    const exact = state.activeMarks.findLastIndex((m) => m === currentMarker);
-    const matching =
-      exact >= 0
-        ? exact
-        : state.activeMarks.findLastIndex(
-            (m) => m.slice(0, styleMarker.length) === currentMarker.slice(0, styleMarker.length),
-          );
-    if (matching >= 0) {
-      const matchingMarker = state.activeMarks[matching]!;
-      this.closeMarks(state, state.activeMarks.length - matching);
-      return startIndex + matchingMarker.length;
-    }
-    this.openMark(state, currentMarker);
-    return i;
-  }
-
-  protected openMark(state: LineScanState, mark: string): void {
-    const tags = markTags(mark);
-    if (!tags) return;
-    state.activeMarks.push(mark);
-    this.actOnTag(state, compileTag(tags.open));
-  }
-
-  protected closeMarks(state: LineScanState, count: number): void {
-    for (let n = 0; n < count; n += 1) {
-      const mark = state.activeMarks.pop();
-      const tags = mark ? markTags(mark) : undefined;
-      if (tags) this.actOnTag(state, compileTag(tags.close));
     }
   }
 
@@ -745,7 +617,7 @@ export class StoryLineParser {
       voicedSyllable: (state.phraseUnpauseLength - 1) % state.timing.syllableLength === 0,
       voiced,
       yelled,
-      raw: state.raw || state.spanRaw,
+      raw: state.spanRaw,
       centered,
       bolded,
       italicized,

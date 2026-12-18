@@ -1,4 +1,4 @@
-import { plainText, type StoryPart } from "@impower/sparkdown/src/display/storyParts";
+import { plainText, shownText, type StoryPart } from "@impower/sparkdown/src/display/storyParts";
 import type { Message } from "@impower/jsonrpc/src/common/types/Message";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
@@ -4978,6 +4978,9 @@ export class Game<T extends M = {}> {
     if (ref.kind === "value") {
       return ref.value;
     }
+    if (ref.kind === "text") {
+      return shownText(ref.text);
+    }
     if (ref.kind === "function") {
       return this._vm.functionName(ref.function) ?? undefined;
     }
@@ -5324,6 +5327,9 @@ export class Game<T extends M = {}> {
   ): Variable {
     if (ref.kind === "value") {
       return this.getVariableInfo(name, ref.value, presentationHint, scopePath);
+    }
+    if (ref.kind === "text") {
+      return this.getVariableInfo(name, shownText(ref.text), presentationHint, scopePath);
     }
     if (ref.kind === "function") {
       return {

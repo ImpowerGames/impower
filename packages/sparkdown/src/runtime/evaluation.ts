@@ -1492,6 +1492,8 @@ export function captureString(state: any): StringValue {
     }
     if (obj instanceof StringValue) {
       contentStackForString.push(obj);
+    } else if (obj instanceof PartsValue) {
+      contentStackForString.push(new StringValue(obj.toString()));
     } else if (obj instanceof PartMark && obj.mark.kind === "raw") {
       contentStackForString.push(new StringValue(obj.mark.text));
     }

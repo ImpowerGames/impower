@@ -118,6 +118,12 @@ describe("a variable name completes in a define value (I-3513)", () => {
     expect(labels).not.toContain("radius");
   });
 
+  it("not in a story-text literal's text, but in its braces", () => {
+    expect(labelsAt(VARIABLES + "define style.card {\n  margin = @`ra|`\n}\n")).not.toContain("radius");
+    expect(labelsAt(VARIABLES + "define character.x {\n  name = @`he|`\n}\n")).not.toContain("hero_name");
+    expect(labelsAt(VARIABLES + "define character.x {\n  name = @`{he|}`\n}\n")).toContain("hero_name");
+  });
+
   it("unquoted beside quoted picture names after a style's `image =`", () => {
     const items = completeAt(VARIABLES + "define image.hero {\n}\n\ndefine style.card {\n  image = |\n}\n");
     const written = (label: string) => {

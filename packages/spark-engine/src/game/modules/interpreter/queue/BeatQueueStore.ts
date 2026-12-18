@@ -4,6 +4,7 @@ import {
   sameParts,
   splitPartLines,
   trimParts,
+  valuePart,
   withoutDirectives,
   type StoryCue,
   type StoryPart,
@@ -85,7 +86,7 @@ const tableParts = (table: Value | undefined): readonly StoryPart[] => {
   return Array.isArray(text)
     ? (text as readonly StoryPart[])
     : typeof text === "string" && text
-      ? [{ kind: "value", text }]
+      ? [valuePart(text)]
       : [];
 };
 
@@ -118,7 +119,7 @@ const withoutDirectiveLineBreaks = (runs: readonly StoryPart[]): StoryPart[] => 
       out.push(run);
       continue;
     }
-    if (run.kind !== "text" && run.kind !== "value") {
+    if (run.kind !== "text") {
       scanning = false;
       out.push(run);
       continue;
@@ -126,25 +127,6 @@ const withoutDirectiveLineBreaks = (runs: readonly StoryPart[]): StoryPart[] => 
     let text = "";
     let i = 0;
     while (i < run.text.length) {
-      const closer =
-        run.kind !== "value"
-          ? null
-          : run.text.startsWith("[[", i)
-            ? "]]"
-            : run.text.startsWith("((", i)
-              ? "))"
-              : null;
-      if (closer) {
-        const end = run.text.indexOf(closer, i + 2);
-        if (end < 0) {
-          scanning = false;
-          break;
-        }
-        text += run.text.slice(i, end + 2);
-        directive = true;
-        i = end + 2;
-        continue;
-      }
       const char = run.text[i]!;
       if (char === "\n") {
         if (!directive) {

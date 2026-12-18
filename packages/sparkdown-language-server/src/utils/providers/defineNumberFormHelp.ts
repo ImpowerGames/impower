@@ -90,6 +90,7 @@ export const addDefineNumberCompletions = (
   const to = offset + NAME_AFTER.exec(line.slice(position.character))![0].length;
   const range = document.range(from, to);
   const prefix = before.slice(0, before.length - typed.length);
+  if (prefix.endsWith(":")) return;
   if (prefix.endsWith(".")) {
     if (!/(?:^|[^\p{L}\p{N}_.])math\.$/u.test(prefix)) return;
     for (const [constant, number] of NUMBER_NAMES) {

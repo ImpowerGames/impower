@@ -171,6 +171,13 @@ describe("stores by path", () => {
       ["guide.mood", "1", []],
     ]);
   });
+
+  test("the listing names a story-text store with no fields (I-3276)", () => {
+    const { game } = routeTo(["store title = @`*Ace*`", "scene s", "  {title}", "end"], 3);
+    const title = game.startingValueListing("s").items.find((i: any) => i.group === "stores" && i.name === "title") as any;
+    expect(title).toBeDefined();
+    expect(title.fields).toBeUndefined();
+  });
 });
 
 describe("the listing of the example's scene", () => {

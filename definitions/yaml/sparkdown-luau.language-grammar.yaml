@@ -1153,6 +1153,7 @@ repository:
       - { include: "#LuauExpressionDeclarations" }
       - { include: "#LuauAssignmentOperation" }
       - { include: "#LuauRegexLiteral" }
+      - { include: "#LuauStoryTextLiteral" }
       - { include: "#LuauGenericsInstantiation" }
       - { include: "#LuauOperatorMissingOperand" }
       - { include: "#LuauArithmeticOperation" }
@@ -3918,6 +3919,7 @@ repository:
       - { include: "#LuauFunctionDefinition" }
       - { include: "#LuauAssignmentOperation" }
       - { include: "#LuauRegexLiteral" }
+      - { include: "#LuauStoryTextLiteral" }
       - { include: "#LuauGenericsInstantiation" }
       - { include: "#LuauOperatorMissingOperand" }
       - { include: "#LuauArithmeticOperation" }
@@ -4979,6 +4981,7 @@ repository:
       - { include: "#LuauSparkdownExplicitExpressionDeclarations" }
       - { include: "#LuauSparkdownExplicitAssignmentOperation" }
       - { include: "#LuauRegexLiteral" }
+      - { include: "#LuauStoryTextLiteral" }
       - { include: "#LuauSparkdownExplicitGenericsInstantiation" }
       - { include: "#LuauSparkdownExplicitOperatorMissingOperand" }
       - { include: "#LuauSparkdownExplicitArithmeticOperation" }
@@ -5589,6 +5592,7 @@ repository:
       - { include: "#LuauFunctionDefinition" }
       - { include: "#LuauSparkdownExplicitAssignmentOperation" }
       - { include: "#LuauRegexLiteral" }
+      - { include: "#LuauStoryTextLiteral" }
       - { include: "#LuauSparkdownExplicitGenericsInstantiation" }
       - { include: "#LuauSparkdownExplicitOperatorMissingOperand" }
       - { include: "#LuauSparkdownExplicitArithmeticOperation" }
@@ -9451,6 +9455,65 @@ repository:
       "5":
         tag: modifier
         name: keyword.other.regexp.flags.sd
+
+  # lookaround: the closing backtick ends the literal where a Luau operator,
+  # separator or the line's end can follow it, as LuauInterpolatedString's does.
+  LuauStoryTextLiteral:
+    tag: special(string)
+    name: string.other.story-text.sd
+    begin: ([@])([`])
+    beginCaptures:
+      1:
+        tag: definition(string)
+        name: punctuation.definition.string.begin.sd
+      2:
+        patterns:
+          - { include: "#PunctuationStringBacktickQuoteOpen" }
+    patterns:
+      - { include: "#StoryText" }
+    end: ([`]){{_LUAU_BINARY_OPERATOR_AHEAD_}}|$
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#PunctuationStringBacktickQuoteClose" }
+      2:
+        emit: true
+        patterns:
+          - { include: "#OptionalWhitespace" }
+
+  # lookaround: an empty `{}` is the literal's text, as LuauInterpolatedStringExpression
+  # leaves it on a story line. A literal is one line, so an interpolation left open
+  # ends at the line's end (`$`), at a closer that is no brace (LUAU_NOT_BRACE_CLOSER)
+  # and, as LuauBacktickStringInterpolation's end does, at a string its line ends
+  # inside, whose opener is the literal's closing backtick when one follows `{name`.
+  # Its expression is the `&` line's (LuauSparkdownExplicitExpression), whose
+  # operators take no line break, so an operator left open ends with the line;
+  # that family reads a string whole, so only the end can stop at that backtick.
+  LuauStoryTextInterpolation:
+    tag: meta
+    name: meta.template.expression.luau
+    contentName: meta.embedded.line.luau
+    brackets: true
+    begin: ([{])(?![}])
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#PunctuationBraceOpen" }
+    patterns:
+      - { include: "#LuauSparkdownExplicitExpression" }
+      - { include: "#ExtraWhitespace" }
+      - { include: "#LuauUnreadToken" }
+    end: ([}])|({{WS}}*)({{LUAU_UNFINISHED_LINE_STRING}})|(?={{WS}}*{{LUAU_NOT_BRACE_CLOSER}})|$
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#PunctuationBraceClose" }
+      2:
+        patterns:
+          - { include: "#ExtraWhitespace" }
+      3:
+        patterns:
+          - { include: "#LuauString" }
 
   LuauRegexEscape:
     tag: escape

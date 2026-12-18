@@ -100,9 +100,9 @@ const sameTranscript =(a: Transcript, b: Transcript): boolean =>
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
-const valueParts = (text: string): Plain[] => (text ? [{ kind: "value", text }] : []);
+const valueParts = (text: string): Plain[] => (text ? [{ kind: "text", text: text.replaceAll("\\", "\\\\") }] : []);
 
-const printedRuns = (text: string): Plain[] => [...valueParts(text), { kind: "text", text: "\n" }];
+const printedRuns = (text: string): Plain[] => [{ kind: "text", text: `${text}\n` }];
 
 const restatedBeat = (beat: BeatRecord, from: string, to: string): BeatRecord | string => {
   if (JSON.stringify(beat.parts) !== JSON.stringify(printedRuns(from))) {

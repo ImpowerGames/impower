@@ -1,25 +1,47 @@
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
 import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
+import { storyTextRun } from "@impower/sparkdown/src/compiler/lower/expression/lowerStoryText";
 import { runOperandNameSpan } from "@impower/sparkdown/src/compiler/utils/runOperand";
 import { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { defineKindNode, isDefineMemberContent, propertyKeyNode } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
-import { Tree } from "@lezer/common";
+import { SyntaxNode, Tree } from "@lezer/common";
 import { Position } from "vscode-languageserver";
 import { type Range } from "vscode-languageserver-textdocument";
+
+export interface SymbolSpan {
+  name: SparkdownNodeName;
+  from: number;
+  to: number;
+}
+
+const storyTextNameSpan = (
+  document: SparkdownDocument,
+  stack: GrammarSyntaxNode<SparkdownNodeName>[],
+  offset: number,
+): SymbolSpan | undefined => {
+  const literal = stack.find((n) => n.name === "LuauStoryTextLiteral");
+  const run = literal ? storyTextRun(literal.node as SyntaxNode, { read: (from, to) => document.read(from, to) }) : undefined;
+  if (!literal || !run || offset < run.from || offset > run.to) {
+    return undefined;
+  }
+  return { name: literal.name, from: run.from, to: run.to };
+};
 
 const findCharacterNameValue = (
   document: SparkdownDocument,
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
+  offset: number,
 ):
-  | { symbol: GrammarSyntaxNode<SparkdownNodeName>; nameRange: Range; canRename: true }
+  | { symbol: SymbolSpan; nameRange: Range; canRename: true }
   | undefined => {
-  const contentNode = stack.find(
-    (n) =>
-      n.name === "LuauDoubleQuotedString_content" ||
-      n.name === "LuauSingleQuotedString_content",
-  );
+  const contentNode =
+    stack.find(
+      (n) =>
+        n.name === "LuauDoubleQuotedString_content" ||
+        n.name === "LuauSingleQuotedString_content",
+    ) ?? storyTextNameSpan(document, stack, offset);
   if (!contentNode) {
     return undefined;
   }
@@ -43,11 +65,9 @@ const findCharacterNameValue = (
   if (keyNode && propertyName !== "aliases") {
     return undefined;
   }
-  if (
-    propertyName !== "aliases" &&
-    (propertyName !== "name" ||
-      contentNode.name !== "LuauDoubleQuotedString_content")
-  ) {
+  const named = propertyName === "name" && contentNode.name !== "LuauSingleQuotedString_content";
+  const aliased = propertyName === "aliases" && contentNode.name !== "LuauStoryTextLiteral";
+  if (!named && !aliased) {
     return undefined;
   }
   const defineNode = stack.find((n) => n.name === "LuauDefine");
@@ -73,7 +93,7 @@ export const getSymbol = (
   tree: Tree | undefined,
   position: Position,
 ): {
-  symbol?: GrammarSyntaxNode<SparkdownNodeName>;
+  symbol?: SymbolSpan;
   nameRange?: Range;
   canRename?: boolean;
 } => {
@@ -85,7 +105,7 @@ export const getSymbol = (
     getStack<SparkdownNodeName>(tree, document.offsetAt(position), -1),
   ];
   for (const stack of stacks) {
-    const characterNameValue = findCharacterNameValue(document, stack);
+    const characterNameValue = findCharacterNameValue(document, stack, document.offsetAt(position));
     if (characterNameValue) {
       return characterNameValue;
     }

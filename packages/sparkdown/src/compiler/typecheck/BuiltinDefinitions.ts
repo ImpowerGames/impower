@@ -28,6 +28,7 @@ import {
   boundTypePack,
   emplaceType,
   emplaceTypePack,
+  externType,
   first,
   flatten,
   follow,
@@ -47,6 +48,7 @@ import {
   TableIndexer,
   TableState,
   tableType,
+  TypeFun,
   typeFunctionInstanceType,
   unionType,
   variadicTypePack,
@@ -218,6 +220,39 @@ function finalizeGlobalBindings(scope: Scope): void {
   }
 }
 
+export const STORY_TEXT_TYPE = "StoryText";
+
+function registerStoryTextType(globals: GlobalTypes): void {
+  const arena = globals.globalTypes;
+  const builtinTypes = globals.builtinTypes;
+  const storyTextTy = arena.addType(externType(STORY_TEXT_TYPE, new Props(), { definitionModuleName: "@sparkdown" }));
+  const storyTextCls = get(storyTextTy, "ExternType")!;
+  storyTextCls.metatable = arena.addType(tableType({ state: TableState.Sealed }));
+  const metatableTy = get(storyTextCls.metatable, "TableType")!;
+  const joined = arena.addType(unionType([storyTextTy, builtinTypes.stringType, builtinTypes.numberType]));
+  metatableTy.props.set("__concat", Property.rw(makeFunction(arena, storyTextTy, [joined], [storyTextTy])));
+  metatableTy.props.set("__len", Property.rw(makeFunction(arena, storyTextTy, [], [builtinTypes.numberType])));
+  metatableTy.props.set("__eq", Property.rw(makeFunction(arena, storyTextTy, [storyTextTy], [builtinTypes.booleanType])));
+  globals.globalScope.exportedTypeBindings.set(STORY_TEXT_TYPE, new TypeFun(storyTextTy));
+}
+
+function addStoryTextConcat(globals: GlobalTypes, tableProps: Props): void {
+  const arena = globals.globalTypes;
+  const builtinTypes = globals.builtinTypes;
+  const storyTextTy = globals.globalScope.exportedTypeBindings.get(STORY_TEXT_TYPE)!.type;
+  const piece = makeUnion(arena, [storyTextTy, builtinTypes.stringType, builtinTypes.numberType]);
+  const magic = new MagicStoryTextConcat(
+    storyTextTy,
+    makeUnion(arena, [storyTextTy, builtinTypes.stringType]),
+    piece,
+    makeOption(builtinTypes, arena, piece),
+    makeOption(builtinTypes, arena, builtinTypes.numberType),
+    builtinTypes.numberType,
+  );
+  const concat = propAt(tableProps, "concat").readTy;
+  if (concat) attachMagicFunction(concat, magic);
+}
+
 export function registerBuiltinGlobals(frontend: Frontend, globals: GlobalTypes): void {
   const arena = globals.globalTypes;
   const builtinTypes = globals.builtinTypes;
@@ -261,6 +296,8 @@ export function registerBuiltinGlobals(frontend: Frontend, globals: GlobalTypes)
     metatableTy.props.set("__div", Property.rw(makeIntersection(arena, [...mulOverloads])));
     metatableTy.props.set("__idiv", Property.rw(makeIntersection(arena, [...mulOverloads])));
   }
+
+  registerStoryTextType(globals);
 
   const nextArgsTypePack = arena.addTypePack([mapOfKtoV, makeOption(builtinTypes, arena, genericK)]);
   const nextRetsTypePack = arena.addTypePack([makeOption(builtinTypes, arena, genericK), genericV]);
@@ -343,6 +380,8 @@ export function registerBuiltinGlobals(frontend: Frontend, globals: GlobalTypes)
     attachMagicFunction(propAt(ttv.props, "pack").readTy!, new MagicPack());
     attachMagicFunction(propAt(ttv.props, "clone").readTy!, new MagicClone());
     attachMagicFunction(propAt(ttv.props, "freeze").readTy!, new MagicFreeze());
+
+    addStoryTextConcat(globals, ttv.props);
   }
 
   const requireTy = getGlobalBinding(globals, "require");
@@ -1006,6 +1045,69 @@ function freezeTable(inputType: TypeId, context: MagicFunctionCallContext): Type
   }
 
   return undefined;
+}
+
+class MagicStoryTextConcat implements MagicFunction {
+  constructor(
+    private readonly storyText: TypeId,
+    private readonly storyTextOrString: TypeId,
+    private readonly piece: TypeId,
+    private readonly separator: TypeId,
+    private readonly bound: TypeId,
+    private readonly index: TypeId,
+  ) {}
+
+  private isStoryText(ty: TypeId | undefined): boolean {
+    return ty !== undefined && follow(ty) === this.storyText;
+  }
+
+  private mayHoldStoryText(ty: TypeId | undefined): boolean {
+    if (ty === undefined) return false;
+    return get(follow(ty), "UnionType")?.options.some((option) => follow(option) === this.storyText) ?? false;
+  }
+
+  private list(ty: TypeId | undefined): { element?: TypeId } | undefined {
+    if (ty === undefined) return undefined;
+    const followed = follow(ty);
+    if (get(followed, "AnyType")) return {};
+    const table = get(followed, "TableType");
+    if (!table) return undefined;
+    if (!table.indexer) return table.props.size === 0 ? {} : undefined;
+    if (follow(table.indexer.indexType) !== this.index) return undefined;
+    const element = follow(table.indexer.indexResultType);
+    if (get(element, "AnyType") || get(element, "UnknownType")) return {};
+    return { element };
+  }
+
+  private joined(callSite: AstExprCall, args: TypePackId): { head: TypeId[]; element?: TypeId; result: TypeId } | undefined {
+    const { head, tail } = flatten(args);
+    if (tail !== undefined || head.length !== callSite.args.length || head.length < 1 || head.length > 4) return undefined;
+    const list = this.list(head[0]);
+    if (!list) return undefined;
+    const { element } = list;
+    const [, separator] = head;
+    if (this.isStoryText(separator) || this.isStoryText(element)) return { head, element, result: this.storyText };
+    if (this.mayHoldStoryText(separator) || this.mayHoldStoryText(element)) return { head, element, result: this.storyTextOrString };
+    return undefined;
+  }
+
+  infer(context: MagicFunctionCallContext): boolean {
+    const joined = this.joined(context.callSite, context.arguments);
+    if (!joined) return false;
+    emplaceTypePack(context.result, boundTypePack(context.solver.arena.addTypePack([joined.result])));
+    return true;
+  }
+
+  typeCheck(ctx: MagicFunctionTypeCheckContext): boolean {
+    const callSite = ctx.callSite!;
+    const joined = this.joined(callSite, ctx.arguments);
+    if (!joined) return false;
+    const [, separator, ...bounds] = joined.head;
+    if (joined.element !== undefined) ctx.typechecker.testIsSubtype(joined.element, this.piece, callSite.args[0]!.location);
+    if (separator !== undefined) ctx.typechecker.testIsSubtype(follow(separator), this.separator, callSite.args[1]!.location);
+    bounds.forEach((bound, index) => ctx.typechecker.testIsSubtype(follow(bound), this.bound, callSite.args[index + 2]!.location));
+    return true;
+  }
 }
 
 class MagicFreeze implements MagicFunction {

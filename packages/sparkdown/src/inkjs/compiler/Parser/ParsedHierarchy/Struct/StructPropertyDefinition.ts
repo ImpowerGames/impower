@@ -1,4 +1,6 @@
 import { setStructField } from "../../../../../runtime/StructDefinition";
+import { storyTextData } from "../../../../../display/storyParts";
+import { PartsExpression, staticStoryParts } from "../../../../../compiler/lower/utils/partObjects";
 import { ClosureExpression } from "../Expression/ClosureExpression";
 import { Expression } from "../Expression/Expression";
 import { NumberExpression } from "../Expression/NumberExpression";
@@ -53,6 +55,11 @@ export class StructPropertyDefinition extends ParsedObject {
         }
       }
       return expression.toString();
+    }
+    if (expression instanceof PartsExpression) {
+      const parts = staticStoryParts(expression);
+      if (!parts) return fail("Property story text cannot contain any logic.");
+      return parts.some((part) => part.kind === "directive") ? undefined : storyTextData(parts);
     }
     if (expression instanceof ObjectExpression) {
       const entries = expression.entries;

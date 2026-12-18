@@ -9,7 +9,7 @@ import {
   plainText,
   splitPartLines,
   trimParts,
-  type StoryPart,
+  type PrintedPart,
 } from "../../../sparkdown/src/display/storyParts";
 import { TextmateGrammarParser } from "../../../textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import { ScreenplayToken } from "../types/ScreenplayToken";
@@ -57,7 +57,7 @@ type Positions = readonly number[] | JoinedPositions;
 
 interface Reading {
   text: string;
-  styled: StoryPart[];
+  styled: PrintedPart[];
   at?: Positions;
 }
 
@@ -89,7 +89,7 @@ const withoutLast = (positions: Positions): Positions => {
   return { parts: [...parts, withoutLast(last)], length: positions.length - 1 };
 };
 
-const placedOf = (reading: { styled: readonly StoryPart[]; at?: Positions }): Positions =>
+const placedOf = (reading: { styled: readonly PrintedPart[]; at?: Positions }): Positions =>
   reading.at ?? new Array<number>(styledLength(reading.styled)).fill(UNPLACED);
 
 const join = (...parts: Reading[]): Reading => {
@@ -103,13 +103,13 @@ const join = (...parts: Reading[]): Reading => {
     : { text, styled };
 };
 
-const printsNothing = (line: readonly StoryPart[]) =>
-  !line.some((run) => run.kind === "value") && plainText(line).trim() === "";
+const printsNothing = (line: readonly PrintedPart[]) =>
+  !line.some((run) => run.kind === "source") && plainText(line).trim() === "";
 
 const withoutUnprintedCodes = (
-  styled: StoryPart[],
+  styled: PrintedPart[],
   at: number[] | undefined,
-): { styled: StoryPart[]; at?: number[] } => {
+): { styled: PrintedPart[]; at?: number[] } => {
   const lines = splitPartLines(styled);
   if (!lines.some((line) => line.some((run) => !isTextPart(run)) && printsNothing(line))) {
     return at ? { styled, at } : { styled };
@@ -129,9 +129,9 @@ const flatReading = <T extends { at?: Positions }>(reading: T): Omit<T, "at"> & 
 const plain = (text: string): Reading => ({ text, styled: textParts(text) });
 
 const trimReading = (
-  reading: { styled: StoryPart[]; at?: Positions },
+  reading: { styled: PrintedPart[]; at?: Positions },
   options: { start?: boolean; end?: boolean } = {},
-): { styled: StoryPart[]; at?: number[] } => {
+): { styled: PrintedPart[]; at?: number[] } => {
   const styled = trimParts(reading.styled, options);
   if (!reading.at) return { styled };
   const placed = flatten(reading.at);
@@ -139,10 +139,10 @@ const trimReading = (
   return { styled, at: placed.slice(lead, placed.length - trail) };
 };
 
-const trimAcrossCodes = (reading: { styled: StoryPart[]; at?: number[] }): { styled: StoryPart[]; at?: number[] } =>
+const trimAcrossCodes = (reading: { styled: PrintedPart[]; at?: number[] }): { styled: PrintedPart[]; at?: number[] } =>
   trimReading(reading);
 
-const withoutLastNewline = (runs: readonly StoryPart[]): StoryPart[] => {
+const withoutLastNewline = (runs: readonly PrintedPart[]): PrintedPart[] => {
   const out = [...runs];
   const last = out.findLastIndex(isTextPart);
   const run = out[last];
