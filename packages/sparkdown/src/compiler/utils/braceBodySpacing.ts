@@ -14,9 +14,6 @@ type Read = (from: number, to: number) => string;
 
 const BLOCK_NAMES = nodeNameSet([
   "LuauSparkleElementBlock",
-  "LuauStructBlockBody",
-  "LuauStructListBlock",
-  "LuauStructBraceBody",
   "LuauSparkleBraceBody",
   "LuauDefineBody",
   "LuauDefineBlock",
@@ -25,9 +22,6 @@ const BLOCK_NAMES = nodeNameSet([
 const HANDLER_CLOSURE = "LuauSparkleHandlerClosure";
 
 const BRACE_LINE_NAMES = nodeNameSet([
-  "LuauSparkleBlockLine",
-  "LuauStructBlockLine",
-  "LuauStructBraceBody",
   "LuauSparkleBraceBody",
 ]);
 
@@ -161,9 +155,9 @@ export function precedesKeywordBraceBody(node: SyntaxNode): boolean {
   return false;
 }
 
-export function isInStructBlockKey(node: SyntaxNode): boolean {
+export function isInDefineParenKey(node: SyntaxNode): boolean {
   for (let p = node.parent; p; p = p.parent) {
-    if (p.name === "LuauStructBlockKey" || p.name === "LuauDefineParenKeyText") return true;
+    if (p.name === "LuauDefineParenKeyText") return true;
     if (BRACE_LINE_NAMES.has(p.name)) return false;
   }
   return false;

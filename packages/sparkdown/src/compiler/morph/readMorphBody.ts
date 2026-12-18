@@ -1,11 +1,5 @@
-import { type SyntaxNode } from "@lezer/common";
-import type { InkDiagnostic } from "../classes/annotators/CompilationAnnotator";
-import type { LowerContext } from "../lower/context";
-import {
-  parseStructBodyTyped,
-  type StructSource,
-} from "../lower/lowerers/lowerStructBodyTyped";
-import { MORPH_LITERAL_KEYS, MORPH_LITERAL_LIST_KEYS, morphKey } from "./morphSchema";
+import type { StructSource } from "../lower/lowerers/structSource";
+import { morphKey } from "./morphSchema";
 
 export interface MorphIssue {
   from: number;
@@ -22,20 +16,6 @@ export interface MorphBody {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value != null && typeof value === "object" && !Array.isArray(value);
-
-export function readMorphBody(
-  contentNode: SyntaxNode | null,
-  ctx: LowerContext,
-  sink?: InkDiagnostic[],
-): MorphBody {
-  const sources = new WeakMap<object, StructSource>();
-  const struct = parseStructBodyTyped(contentNode, ctx, sink, {
-    literalKeys: MORPH_LITERAL_KEYS,
-    literalListKeys: MORPH_LITERAL_LIST_KEYS,
-    sources,
-  });
-  return { struct, sources, issues: settleMorphPoseStates(struct, sources) };
-}
 
 export function settleMorphPoseStates(
   struct: Record<string, unknown>,

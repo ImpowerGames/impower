@@ -57,12 +57,6 @@ describe("a mistyped @theme selector is diagnosed (#2062)", () => {
     expect(found[0]).toContain("so this block never applies");
   });
 
-  test("an unclosed @theme( gets only the missing-parenthesis error", () => {
-    const found = diagnose(`style ink {\n  text-color = slate20\n  @theme(dark {\n    text-color = slate90\n  }\n}\n`);
-    expect(found.filter((d) => d.includes(THEME))).toEqual([]);
-    expect(found.some((d) => d.includes("Missing ')' to close the selector's parameter list"))).toBe(true);
-  });
-
   test("another state selector is left alone", () => {
     expect(themeDiagnostics("@hovered")).toEqual([]);
   });

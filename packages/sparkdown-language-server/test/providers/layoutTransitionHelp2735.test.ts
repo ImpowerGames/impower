@@ -61,9 +61,9 @@ define style.line {
 `;
 
 describe("editor help for layout in a transition (I-2735)", () => {
-  test("transition and transition-property offer layout with its description, beside the other property names", () => {
-    for (const property of ["transition", "transition-property", "transition_property"]) {
-      const items = valuesAt(`style frame {
+  test("transition and transition_property offer layout with its description, beside the other property names", () => {
+    for (const property of ["transition", "transition_property"]) {
+      const items = valuesAt(`define style.frame {
   ${property} = @1
 }
 `);

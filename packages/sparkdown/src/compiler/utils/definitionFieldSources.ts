@@ -264,11 +264,9 @@ function readBody(document: SparkdownDocument, define: SyntaxNode): Body {
     const entry = propertyEntry(document, child);
     if (entry) entries.push(entry);
   }
-  const closing = braceBody ? braceBody.getChild("LuauDefineBody_end") : define.getChild("LuauDefine_end");
-  const end = braceBody
-    ? (closing && closing.to > closing.from ? closing.from : undefined)
-    : (closing ? findWithin(closing, "LuauEndKeyword")?.from : undefined);
-  return { define, headerEnd: header?.to ?? define.from, end, close: braceBody ? end : undefined, entries };
+  const closing = braceBody?.getChild("LuauDefineBody_end");
+  const end = closing && closing.to > closing.from ? closing.from : undefined;
+  return { define, headerEnd: header?.to ?? define.from, end, close: end, entries };
 }
 
 function collect(document: SparkdownDocument, entries: Entry[], prefix: string, into: FieldSources) {

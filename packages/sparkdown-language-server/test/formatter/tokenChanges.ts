@@ -34,8 +34,6 @@ const LITERALS = new Set([
   "LuauElementContentStringInterpolated",
   "LuauElementContentStringPlain",
   "LuauElementContentStringSingleQuoted",
-  "StringFieldValue",
-  "StringFieldValueInterpolated",
   "StringLiteral",
   "LuauRegexLiteral",
   "RunQuotedPath",
@@ -46,11 +44,9 @@ const LITERALS = new Set([
   "LuauDocLineComment",
   "LuauAttributeLineComment",
   "LuauStructBlockSlashComment",
-  "LuauStructBlockValueComment",
   "SparkdownInlineComment",
   "SparkdownLineComment",
   "SparkdownBlockComment",
-  "SparkleTrailingLineComment",
 ]);
 
 const HOLES = new Set([

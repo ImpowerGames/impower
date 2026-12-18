@@ -10,7 +10,7 @@ import {
   isValueListName,
   valueListAssignmentName,
 } from "../../utils/variableDefinitionNames";
-import { configDefineKindAround } from "../../utils/defineParts";
+import { configDefineKind } from "../../utils/defineParts";
 import {
   type ConfigField,
   type ConfigValue,
@@ -583,7 +583,13 @@ export class SemanticAnnotator extends SparkdownAnnotator<
 
   private defineFieldToken(node: SyntaxNode): SemanticInfo | null {
     if (node.name !== "LuauVariableName" && node.name !== "LuauPropertyName") return null;
-    if (configDefineKindAround(node, (from, to) => this.read(from, to) ?? "")) return null;
+    const read = (from: number, to: number) => this.read(from, to) ?? "";
+    for (let parent = node.parent; parent; parent = parent.parent) {
+      if (parent.name === "LuauDefine") {
+        if (configDefineKind(parent, read)) return null;
+        break;
+      }
+    }
     const parts = referenceParts(node);
     if (!parts) return null;
     const accessor = getDescendent("LuauAccessorOperator", parts[1]);

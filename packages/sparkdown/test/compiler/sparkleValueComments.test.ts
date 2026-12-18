@@ -82,10 +82,10 @@ describe("Sparkle struct/style value trailing comments", () => {
     const layouts = (
       compile(
         `layout main {\n` +
-          `  column #child-gap=8 { // spaced comment\n` +
+          `  column #child_gap=8 { // spaced comment\n` +
           `    text "a"\n` +
           `  }\n` +
-          `  row #child-gap=4 { -- dash comment\n` +
+          `  row #child_gap=4 { -- dash comment\n` +
           `    text "b"\n` +
           `  }\n` +
           `}\n`,

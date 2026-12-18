@@ -44,11 +44,10 @@ export const LOCAL_SCOPE_NODES = {
     "LuauForLoop_content",
     "LuauSparkdownForLoop_content",
     "LuauSparkdownExplicitLoop_content",
-    "LuauSparkleForLoop_content",
     "LuauSparkleBlockFor_content",
   ]),
   forConditions: nodeNameSet(["LuauForCondition", "LuauSparkdownExplicitLoopCondition"]),
-  forElses: nodeNameSet(["LuauSparkleBlockElse", "LuauSparkleElseBlock"]),
+  forElses: nodeNameSet(["LuauSparkleBlockElse"]),
   repeatLoops: nodeNameSet(["LuauRepeatLoop", "LuauSparkdownRepeatLoop", "LuauSparkdownExplicitRepeatLoop"]),
   untilConditions: nodeNameSet(["LuauUntilCondition"]),
   eventHandlers: nodeNameSet([

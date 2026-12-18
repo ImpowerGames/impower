@@ -43,7 +43,6 @@ import { documentTag } from "../utils/documentTag";
 import { unescapeString } from "../utils/unescapeString";
 import { isTemplated, recordDroppedEntries, TEMPLATE_TAG, TEMPLATED_TAGS, type DroppedEntry } from "../../utils/layoutStreams";
 import { locateProp } from "../../utils/propSpan";
-import { structValueNode } from "../utils/structValueNode";
 import {
   sparkleBlockContent,
   sparkleBlockEntries,
@@ -53,21 +52,13 @@ import {
 import { joinSparkleContinuations } from "../utils/sparkleContinuations";
 import { propClosureHoldsExpression } from "../../utils/propClosureHoldsExpression";
 
-const CONTROL_BLOCK_NAMES = nodeNameSet([
-  "LuauSparkleIfBlock", "LuauSparkleForLoop", "LuauSparkleMatchBlock",
-]);
-const CONTROL_CLAUSE_NAMES = nodeNameSet([
-  "LuauSparkleElseifBlock", "LuauSparkleElseBlock", "LuauSparkleCaseClause",
-]);
-
 function buildBodyEntries(content: SyntaxNode | null, ctx: LowerContext): BodyNode[] {
   if (!content) return [];
   const children: BodyNode[] = [];
   const walk = (node: SyntaxNode) => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
-      if (child.name === "LuauSparkleBlockLine" || child.name === "LuauSparkleBraceBody") children.push(...buildBracedEntries(child, ctx));
-      else if (CONTROL_BLOCK_NAMES.has(child.name)) children.push(buildControl(child, ctx));
-      else if (!CONTROL_CLAUSE_NAMES.has(child.name)) walk(child);
+      if (child.name === "LuauSparkleBraceBody") children.push(...buildBracedEntries(child, ctx));
+      else walk(child);
     }
   };
   walk(content);
@@ -75,23 +66,15 @@ function buildBodyEntries(content: SyntaxNode | null, ctx: LowerContext): BodyNo
 }
 
 const FIELD_VALUE_NAMES = nodeNameSet([
-  "StringFieldValueInterpolated",
-  "StringFieldValue",
   "LuauElementContentStringInterpolated",
   "LuauElementContentStringPlain",
   "LuauElementContentStringSingleQuoted",
-  "NumericFieldValue",
-  "BooleanFieldValue",
-  "StylingValue",
-  "UnquotedStringFieldValue",
 ]);
 
 const INTERP_CONTENT_NODES = nodeNameSet([
-  "StringFieldValueInterpolated",
   "LuauElementContentStringInterpolated",
 ]);
 const PLAIN_CONTENT_NODES = nodeNameSet([
-  "StringFieldValue",
   "LuauElementContentStringPlain",
   "LuauElementContentStringSingleQuoted",
 ]);
@@ -578,9 +561,8 @@ const PLAIN_STRING_CONTENT = nodeNameSet([
   "PlainStringContentSingleQuoted",
 ]);
 
-function readLiteralValue(field: SyntaxNode | null, ctx: LowerContext): PropValue {
-  if (!field) return { kind: "literal", value: "" };
-  const value = structValueNode(field);
+function readLiteralValue(value: SyntaxNode | null, ctx: LowerContext): PropValue {
+  if (!value) return { kind: "literal", value: "" };
   if (PLAIN_CONTENT_NODES.has(value.name)) {
     const inner = firstDescendant(value, PLAIN_STRING_CONTENT);
     if (inner) {
@@ -588,13 +570,6 @@ function readLiteralValue(field: SyntaxNode | null, ctx: LowerContext): PropValu
     }
     const raw = ctx.read(value.from, value.to).trim();
     return { kind: "literal", value: raw.replace(/^"|"$/g, "") };
-  }
-  if (value.name === "NumericFieldValue") {
-    const n = Number(ctx.read(value.from, value.to).trim());
-    return { kind: "literal", value: Number.isNaN(n) ? 0 : n };
-  }
-  if (value.name === "BooleanFieldValue") {
-    return { kind: "literal", value: ctx.read(value.from, value.to).trim() === "true" };
   }
   return { kind: "literal", value: ctx.read(value.from, value.to).trim() };
 }
@@ -873,52 +848,21 @@ function childrenByName(node: SyntaxNode, names: Set<string>): SyntaxNode[] {
   return out;
 }
 
-const IF_CONTENT = nodeNameSet([
-  "LuauSparkleIfBlock_content",
-  "LuauSparkleBlockIf_content",
-]);
-const ELSEIF_CLAUSE = nodeNameSet([
-  "LuauSparkleElseifBlock",
-  "LuauSparkleBlockElseif",
-]);
-const ELSEIF_CONTENT = nodeNameSet([
-  "LuauSparkleElseifBlock_content",
-  "LuauSparkleBlockElseif_content",
-]);
-const ELSE_CLAUSE = nodeNameSet(["LuauSparkleElseBlock", "LuauSparkleBlockElse"]);
-const ELSE_CONTENT = nodeNameSet([
-  "LuauSparkleElseBlock_content",
-  "LuauSparkleBlockElse_content",
-]);
-const FOR_CONTENT = nodeNameSet([
-  "LuauSparkleForLoop_content",
-  "LuauSparkleBlockFor_content",
-]);
-const MATCH_CONTENT = nodeNameSet([
-  "LuauSparkleMatchBlock_content",
-  "LuauSparkleBlockMatch_content",
-]);
-const CASE_CLAUSE = nodeNameSet(["LuauSparkleCaseClause", "LuauSparkleBlockCase"]);
-const CASE_CONTENT = nodeNameSet([
-  "LuauSparkleCaseClause_content",
-  "LuauSparkleBlockCase_content",
-]);
-const BRACED_BRANCH_CONTENT = nodeNameSet([
-  "LuauSparkleBlockIf_content",
-  "LuauSparkleBlockElseif_content",
-  "LuauSparkleBlockElse_content",
-  "LuauSparkleBlockFor_content",
-  "LuauSparkleBlockCase_content",
-]);
+const IF_CONTENT = nodeNameSet(["LuauSparkleBlockIf_content"]);
+const ELSEIF_CLAUSE = nodeNameSet(["LuauSparkleBlockElseif"]);
+const ELSEIF_CONTENT = nodeNameSet(["LuauSparkleBlockElseif_content"]);
+const ELSE_CLAUSE = nodeNameSet(["LuauSparkleBlockElse"]);
+const ELSE_CONTENT = nodeNameSet(["LuauSparkleBlockElse_content"]);
+const FOR_CONTENT = nodeNameSet(["LuauSparkleBlockFor_content"]);
+const MATCH_CONTENT = nodeNameSet(["LuauSparkleBlockMatch_content"]);
+const CASE_CLAUSE = nodeNameSet(["LuauSparkleBlockCase"]);
+const CASE_CONTENT = nodeNameSet(["LuauSparkleBlockCase_content"]);
 
 function buildBranchChildren(
   content: SyntaxNode | null,
   ctx: LowerContext,
 ): BodyNode[] {
-  if (!content) return [];
-  return BRACED_BRANCH_CONTENT.has(content.name)
-    ? buildBracedEntries(content, ctx)
-    : buildBodyEntries(content, ctx);
+  return content ? buildBracedEntries(content, ctx) : [];
 }
 
 const IF_CONDITION = nodeNameSet(["LuauIfBlockCondition"]);
@@ -937,13 +881,10 @@ function lowerCondition(
 }
 
 function buildControl(node: SyntaxNode, ctx: LowerContext): BodyNode {
-  if (node.name === "LuauSparkleForLoop" || node.name === "LuauSparkleBlockFor") {
+  if (node.name === "LuauSparkleBlockFor") {
     return buildForNode(node, ctx);
   }
-  if (
-    node.name === "LuauSparkleMatchBlock" ||
-    node.name === "LuauSparkleBlockMatch"
-  ) {
+  if (node.name === "LuauSparkleBlockMatch") {
     return buildMatchNode(node, ctx);
   }
   return buildIfNode(node, ctx);

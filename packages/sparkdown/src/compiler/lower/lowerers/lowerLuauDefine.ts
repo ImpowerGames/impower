@@ -68,7 +68,7 @@ import {
   lowerExpression,
   pathNames,
 } from "../expression/lowerExpression";
-import { defineBody, defineHeader, defineKindNode, defineMemberContent, defineParentNode, isWithDefine, parenKeyText, propertyKeyNode } from "../../utils/defineParts";
+import { defineBody, defineHeader, defineKindNode, defineMemberContent, defineParentNode, parenKeyText, propertyKeyNode } from "../../utils/defineParts";
 import {
   luauEscapedBytes,
   processLuauEscapes,
@@ -96,7 +96,7 @@ import { validateAssignmentValue } from "../utils/validateAssignmentValue";
 import { isTrivia, makeSource, validateDefineStructure } from "../utils/validateDefineStructure";
 import { blockIsClosed, blockOpenBrace } from "../utils/structBodyEntries";
 import { wrapInWeave } from "../utils/wrapInWeave";
-import { KEYFRAMES_KEY } from "./lowerStructBodyTyped";
+import { KEYFRAMES_KEY } from "./structSource";
 import { functionBindings } from "../utils/functionBindings";
 import { reportErasedConstErrors } from "../utils/publishesConst";
 import { syntheticId } from "../utils/documentTag";
@@ -492,7 +492,7 @@ export function lowerLuauDefine(
   const body = defineBody(nodeRef.node);
   const inBody = (node: SyntaxNode) => !!body || ctx.lineNumber(node.from) !== headerLine;
   const memberContent = defineMemberContent(nodeRef.node);
-  let firstMember = body || isWithDefine(nodeRef.node) ? null : (memberContent?.firstChild ?? null);
+  let firstMember = body ? null : (memberContent?.firstChild ?? null);
   while (firstMember && isBlockTrivia(firstMember)) firstMember = firstMember.nextSibling;
   const content = firstMember?.name === "LuauTable" ? null : memberContent;
   const properties: DefineProperty[] = [];
@@ -581,10 +581,8 @@ export function lowerLuauDefine(
   }
   const named = properties.filter((p) => !p.key);
   const cellBindings: DefineCellBinding[] = [];
-  const defineEnd = findChildByName(nodeRef.node, "LuauDefine_end");
-  const lentEnd = !body && !(defineEnd && getDescendent("LuauEndKeyword", defineEnd));
   for (const method of methodNodes) {
-    const headerIsRead = !lentEnd || method !== methodNodes[methodNodes.length - 1];
+    const headerIsRead = !!body || method !== methodNodes[methodNodes.length - 1];
     const lowered = lowerDefineMethod(method.name, method.node, ctx, headerIsRead, (local) =>
       defineCellName(
         kindIdentifier?.name ?? "",
@@ -971,7 +969,7 @@ const isBlockTrivia = (node: SyntaxNode): boolean => isTrivia(node);
 
 const UNSEPARATED_FIELDS = "Put `,` or `;` between fields written on the same line.";
 const UNCLOSED_BLOCK =
-  "This block is missing its closing `}`. Without it, every line up to the next `}`, the define's `end`, the next `scene` or `branch`, or the end of the file is read as part of this block.";
+  "This block is missing its closing `}`. Without it, every line up to the next `}`, the next `scene` or `branch`, or the end of the file is read as part of this block.";
 
 export function reportUnseparated(at: SyntaxNode, ctx: LowerContext): void {
   ctx.diagnostics?.push({

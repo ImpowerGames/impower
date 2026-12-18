@@ -2,9 +2,9 @@ store count = 1
 store name = "Ann"
 const LIMIT = 3
 const DOUBLE = LIMIT * 2
-define hero as character with
+define character.hero {
   name = "Hero"
-end
+}
 scene start
   count += LIMIT
   Globals {count} {name} {DOUBLE} {character.hero.name}.

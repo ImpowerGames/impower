@@ -4,11 +4,11 @@ function outer(v)
     do
       local a = 3
     end
-    define thing with
+    define thing {
       function get()
         return a
       end
-    end
+    }
     return thing.get()
   end
   return inner()

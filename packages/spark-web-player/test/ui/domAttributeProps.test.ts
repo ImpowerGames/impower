@@ -140,7 +140,7 @@ layout main {
 });
 
 describe("an inline custom property reaches the element", () => {
-  test("`#--my-var` becomes a real custom property", async () => {
+  test("`#__my_var` becomes a real custom property", async () => {
     const h = await render(`layout main {
   box #__my_var=4 #gap=12 #background_color=red {
     text "x"

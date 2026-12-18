@@ -21,7 +21,6 @@ const reset = (text: string, line: number, path: string[]) => {
 
 const body = (fields: string[]) => fields.map((field) => `  ${field}\n`).join("");
 const brace = (fields: string[]) => `define synth.coin {\n${body(fields)}}\n`;
-const keyword = (fields: string[]) => `define coin as synth with\n${body(fields)}end\n`;
 
 const FIELDS = ["volume = 0.5", "envelope = { attack = 0.010 }", 'shape = "triangle"'];
 
@@ -36,10 +35,6 @@ describe("resetting a field with a comment after it on its line keeps the commen
 
     it(`the ${["first", "middle", "last"][at]} field of a brace body`, () => {
       expect(reset(brace(noted), 0, [...path])).toBe(brace(expected));
-    });
-
-    it(`the ${["first", "middle", "last"][at]} field of a brace body, as a \`with\` body leaves it`, () => {
-      expect(reset(brace(noted), 0, [...path])).toBe(reset(keyword(noted), 0, [...path]).toString().replace("define coin as synth with", "define synth.coin {").replace(/end\n$/, "}\n"));
     });
   }
 

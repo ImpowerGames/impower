@@ -427,4 +427,49 @@ describe("what a batch draws for its settled style pictures lives until the beat
     expect(pendingBatchImageSrcs(t.h.overlay)).toEqual([]);
     expect(t.h.overlay.parentElement!.children).toHaveLength(1);
   });
+
+  test("real scoped spark-web-player #game stylesheet rules resolve --image through the synchronous probe without mocking getComputedStyle", async () => {
+    const t = await setup();
+    const doc = t.h.overlay.ownerDocument;
+    const host = doc.createElement("spark-web-player");
+    const game = doc.createElement("div");
+    game.id = "game";
+    host.appendChild(game);
+    doc.body.appendChild(host);
+    game.appendChild(t.h.overlay);
+    const rules = doc.createElement("style");
+    rules.textContent = `
+      spark-web-player #game .other { --image: "box:plain"; }
+      spark-web-player #game [data-showing~="exchange"] .other { --image: "box:header.on"; }
+    `;
+    doc.head.appendChild(rules);
+    try {
+      t.send(410, [shownIn(t, ".other")]);
+      await until(() => t.events.length === 1, "the box shown");
+      const holder = t.idOf(".other");
+      const boxArt = (name: string, src: string) => ({ id: `scoped-${name}`, method: "ui/write-image", params: { ...show("other", name, src), elements: [holder] } });
+
+      t.send(412, [boxChange(t)], undefined, 2, {
+        settledBy: [exchange],
+        settledPictures: [boxArt("box:plain", "/src/scoped-plain.svg"), boxArt("box:header.on", "/src/scoped-header.svg")],
+      });
+      await until(() => t.rasters.length === 1 || t.events.length > 1, "the scoped stylesheet settled raster");
+      await flushMicrotasks(20);
+      expect(t.events).toEqual(["applied 410"]);
+      expect(t.rasters.map((asked) => asked.src)).toEqual(["/src/scoped-header.svg"]);
+      expect(game.children).toHaveLength(1);
+      expect(t.h.overlay.getAttribute("data-showing")).toBeNull();
+
+      t.rasters[0]!.resolve(raster("/src/scoped-header.svg", DRAWN.width, DRAWN.height));
+      await until(() => t.events.length === 2, "the batch after scoped stylesheet draw");
+      expect(t.pins()).toBe(1);
+
+      t.send(414, [boxArt("box:header.on", "/src/scoped-header.svg")], undefined, 2);
+      await until(() => t.events.length === 3, "the later write hitting the pinned raster");
+      expect(t.rasters).toHaveLength(1);
+    } finally {
+      rules.remove();
+      host.remove();
+    }
+  });
 });

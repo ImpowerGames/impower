@@ -2,7 +2,7 @@ import { Range } from "@codemirror/state";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import { SparkdownAnnotator } from "../SparkdownAnnotator";
-import { configDefineKindAround } from "../../utils/defineParts";
+import { configDefineBodyKindAround } from "../../utils/defineParts";
 
 export interface ColorInfo {
   possibleColorReference?: boolean;
@@ -22,7 +22,6 @@ export class ColorAnnotator extends SparkdownAnnotator<
       return annotations;
     }
     if (
-      nodeRef.name === "StylingStringIdentifier" ||
       nodeRef.name === "ParameterStringIdentifier" ||
       (QUOTED_CONTENT.has(nodeRef.name) && this.namesColorInConfigDefine(nodeRef))
     ) {
@@ -41,7 +40,7 @@ export class ColorAnnotator extends SparkdownAnnotator<
     const text = this.read(nodeRef.from, nodeRef.to) ?? "";
     if (!COLOR_NAME.test(text)) return false;
     const read = (from: number, to: number) => this.read(from, to) ?? "";
-    return COLOR_KINDS.has(configDefineKindAround(nodeRef.node, read) ?? "");
+    return COLOR_KINDS.has(configDefineBodyKindAround(nodeRef.node, read) ?? "");
   }
 }
 

@@ -38,11 +38,11 @@ describe("the screen preview writes selectors as the game player does (#2502)", 
   });
 
   test("renders a standard state block into the preview's styles", () => {
-    expect(renderStyle("@first-child")).toContain("&:first-child {");
-    expect(renderStyle("@first-child")).not.toContain("first-child-child");
+    expect(renderStyle("@first_child")).toContain("&:first-child {");
+    expect(renderStyle("@first_child")).not.toContain("first-child-child");
   });
 
   test("anchors every state alternative of a block to its element", () => {
-    expect(renderStyle("@hovered, @focus-visible")).toContain("&:hover, &:focus-visible {");
+    expect(renderStyle("@hovered, @focus_visible")).toContain("&:hover, &:focus-visible {");
   });
 });

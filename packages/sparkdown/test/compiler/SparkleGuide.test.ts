@@ -16,9 +16,6 @@ const DECLARATIONS = new Set([
   "LuauDefine",
   "LuauLayout",
   "LuauComponent",
-  "LuauStyle",
-  "LuauAnimation",
-  "LuauTheme",
 ]);
 
 const URI = "file:///project/main.sd";
@@ -65,7 +62,7 @@ function checkSelector(selector: string): {
 
 function readDeclarations(code: string) {
   const declarations: Declaration[] = [];
-  const oldForms: string[] = [];
+  const problems: string[] = [];
   const stack: { name: string; from: number; to: number }[] = [];
   const inside = () => stack.some((n) => DECLARATIONS.has(n.name));
   const textOf = (from: number, to: number) => code.slice(from, to);
@@ -83,28 +80,26 @@ function readDeclarations(code: string) {
       if (!inside()) return;
       const where = `${lineOf(code, node.from)}`;
       if (node.name === "LuauStructInvalidColon") {
-        oldForms.push(`${where}: a \`:\` header`);
+        problems.push(`${where}: a \`:\` header`);
       } else if (node.name === "LuauStructBlockItemMark") {
-        oldForms.push(`${where}: a \`-\` item`);
+        problems.push(`${where}: a \`-\` item`);
       } else if (
-        (node.name === "LuauStructBlockKey" &&
-          stack.some((n) => n.name === "LuauStyle")) ||
-        (node.name === "LuauDefineParenKeyText" &&
-          stack.some((n) => n.name === "LuauDefine" && /^define\s+style\./.test(textOf(n.from, n.to))))
+        node.name === "LuauDefineParenKeyText" &&
+        stack.some((n) => n.name === "LuauDefine" && /^define\s+style\./.test(textOf(n.from, n.to)))
       ) {
         const check = checkSelector(textOf(node.from, node.to));
         for (const word of check.bareClasses) {
-          oldForms.push(`${where}: the bare class \`${word}\` in a selector`);
+          problems.push(`${where}: the bare class \`${word}\` in a selector`);
         }
         if (check.unrecognised)
-          oldForms.push(`${where}: ${check.unrecognised}`);
+          problems.push(`${where}: ${check.unrecognised}`);
       }
     },
     leave: () => {
       stack.pop();
     },
   });
-  return { declarations, oldForms };
+  return { declarations, problems };
 }
 
 function errorsIn(code: string, declarations: Declaration[]): string[] {
@@ -184,7 +179,7 @@ describe("the Sparkle guide's examples", () => {
   test.each(CASES)(
     "%s uses no `:` header, `-` item or bare-word class",
     (_, example) => {
-      expect(readDeclarations(example.script).oldForms).toEqual([]);
+      expect(readDeclarations(example.script).problems).toEqual([]);
     },
   );
 });
@@ -193,15 +188,12 @@ const style = (rule: string) =>
   `define style.dialogue {\n  (${rule}) { color = "red" }\n}\n`;
 const layout = (body: string) => `layout hud {\n  ${body}\n}\n`;
 
-describe("the guide's old-form check", () => {
+describe("the guide's form check", () => {
   test.each([
     ["a `:` header", layout(`column:\n    text "a"`)],
-    [
-      "a `-` item",
-      `animation a {\n  keyframes {\n    -\n      opacity = 0\n  }\n}\n`,
-    ],
+    ["a `-` item", layout(`column {\n    -\n      text "a"\n  }`)],
   ])("reports %s", (_, source) => {
-    expect(readDeclarations(source).oldForms).not.toEqual([]);
+    expect(readDeclarations(source).problems).not.toEqual([]);
   });
 
   test.each([
@@ -215,7 +207,7 @@ describe("the guide's old-form check", () => {
     ["after a state", "@hovered secondary", "secondary"],
     ["after `+` and a name", "+ incoming grouped", "grouped"],
   ])("reports a bare class %s",(_, selector, word) => {
-    expect(readDeclarations(style(selector)).oldForms).toEqual([
+    expect(readDeclarations(style(selector)).problems).toEqual([
       `2: the bare class \`${word}\` in a selector`,
     ]);
   });
@@ -240,14 +232,14 @@ describe("the guide's old-form check", () => {
     ],
     ["combinators the guide does not use", "> text + image ~ mask, >> stroke"],
     ["a list of states", "@hovered, @pressed"],
-    ["a breakpoint before a combinator", "@screen-size(sm) > text"],
+    ["a breakpoint before a combinator", "@screen_size(sm) > text"],
     ["an attribute selector", `&[data-label="a] b"]`],
     ["an escaped quote in an attribute", `&[data-label="a\\" b"]`],
     ["a state after a state", "@hovered @before"],
     ["a state after a name", "> text @hovered"],
     ["a spaced dotted class", "> text .headline"],
   ])("reports %s as a shape outside the allowlist", (_, selector) => {
-    const found = readDeclarations(style(selector)).oldForms;
+    const found = readDeclarations(style(selector)).problems;
     expect(found.some((m) => m.includes("allowlist does not describe"))).toBe(
       true,
     );
@@ -259,7 +251,7 @@ describe("the guide's old-form check", () => {
     ["`>> image`", style(">> image")],
     ["`+ incoming`", style("+ incoming")],
     ["`+ bubble.incoming`", style("+ bubble.incoming")],
-    ["`@screen-size(sm)`", style("@screen-size(sm)")],
+    ["`@screen_size(sm)`", style("@screen_size(sm)")],
     ["`@hovered`", style("@hovered")],
     ["`#variant=left`", style("#variant=left")],
     ["`&.secondary`", style("&.secondary")],
@@ -283,6 +275,6 @@ describe("the guide's old-form check", () => {
       `define animation.fade {\n  keyframes {\n    (from) { opacity = 0 }\n    (40%) { opacity = 1 }\n  }\n}\n`,
     ],
   ])("accepts %s", (_, source) => {
-    expect(readDeclarations(source).oldForms).toEqual([]);
+    expect(readDeclarations(source).problems).toEqual([]);
   });
 });

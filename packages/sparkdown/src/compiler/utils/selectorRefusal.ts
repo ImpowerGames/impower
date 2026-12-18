@@ -5,14 +5,12 @@ import {
   type SparkleSelectorOptions,
   writeSparkleSelectorChecked,
 } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
-import { structBlockKeyNode } from "./braceBlocks";
-import { configDefineKindAround } from "./defineParts";
+import { configDefineBodyKindAround } from "./defineParts";
 import { findChildByName } from "./findChildByName";
 
-const KEYS: ReadonlySet<string> = new Set(["LuauStructBlockKey", "LuauDefineParenKeyText"]);
+const KEY = "LuauDefineParenKeyText";
 
 const ownerKey = (node: LinkedNode): LinkedNode | null => {
-  if (node.name === "LuauStructBlock") return structBlockKeyNode(node);
   if (node.name !== "LuauDefineBlockAssignment") return null;
   const begin = findChildByName(node, "LuauDefineBlockAssignment_begin");
   return begin ? (getDescendent("LuauDefineParenKeyText", begin) ?? null) : null;
@@ -20,8 +18,7 @@ const ownerKey = (node: LinkedNode): LinkedNode | null => {
 
 export const inPlainDefineKey = (node: SyntaxNodeLike, read: (from: number, to: number) => string): boolean => {
   for (let key = node.parent; key; key = key.parent) {
-    if (key.name === "LuauDefineParenKeyText") return !configDefineKindAround(key, read);
-    if (KEYS.has(key.name)) return false;
+    if (key.name === KEY) return !configDefineBodyKindAround(key, read);
   }
   return false;
 };
@@ -34,7 +31,7 @@ export const selectorRefusalAt = (
 ): SelectorRefusal | undefined => {
   const stateName = stateNode as LinkedNode;
   let key: LinkedNode | null = stateName.parent;
-  while (key && !KEYS.has(key.name)) {
+  while (key && key.name !== KEY) {
     key = key.parent;
   }
   if (!key) {

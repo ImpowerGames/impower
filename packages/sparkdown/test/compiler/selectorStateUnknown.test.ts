@@ -81,15 +81,15 @@ describe("unknown selector state", () => {
   );
 
   test("warns on an unknown name taking parameters", () => {
-    expect(unknownStateWarnings(style("@nth-chld(2)"))).toEqual([
-      expect.stringMatching(/^2:3-12 2 `@nth-chld` is not a known state/),
+    expect(unknownStateWarnings(style("@nth_chld(2)"))).toEqual([
+      expect.stringMatching(/^2:3-12 2 `@nth_chld` is not a known state/),
     ]);
   });
 
   test.each([
     ["@keyframes", "keyframes"],
     ["@charset", "charset"],
-    ["@font-face", "font-face"],
+    ["@font_face", "font_face"],
   ])("warns on %s, which the player does not apply", (selector, name) => {
     expect(unknownStateWarnings(style(selector))).toEqual([
       expect.stringContaining(`\`@${name}\` is not a known state, so this block never applies\n`),
@@ -100,26 +100,26 @@ describe("unknown selector state", () => {
     "@hovered",
     "@focused",
     "@type_submit",
-    "@file-button",
+    "@file_button",
     "@initial",
     "@first",
     "@before",
     "@theme(dark)",
     "@direction(rtl)",
     "@language(en)",
-    "@screen-size(sm)",
+    "@screen_size(sm)",
     "@container_size(md)",
     "@hovered @focused",
     "@hover",
-    "@focus-visible",
-    "@first-child",
-    "@last-of-type",
-    "@placeholder-shown",
+    "@focus_visible",
+    "@first_child",
+    "@last_of_type",
+    "@placeholder_shown",
     "@empty",
-    "@nth-child(2)",
+    "@nth_child(2)",
     "@has(icon)",
-    "@not(@first-child)",
-    "@is(@hover, @focus-visible)",
+    "@not(@first_child)",
+    "@is(@hover, @focus_visible)",
     "@where(@checked)",
     "@dir(rtl)",
     "@lang(en)",
@@ -128,16 +128,15 @@ describe("unknown selector state", () => {
   });
 
   test.each([
-    ["@nth-child[2n of choice]", "nth-child", "needs its arguments in parentheses right after it"],
-    ["@nth-child (2)", "nth-child", "needs its arguments in parentheses right after it"],
+    ["@nth_child[2n of choice]", "nth_child", "needs its arguments in parentheses right after it"],
+    ["@nth_child (2)", "nth_child", "needs its arguments in parentheses right after it"],
     ["@has", "has", "needs its arguments in parentheses right after it"],
     ["@lang", "lang", "needs its arguments in parentheses right after it"],
     ["@direction", "direction", "needs its arguments in parentheses right after it"],
-    ["@screen-size", "screen-size", "needs its arguments in parentheses right after it"],
+    ["@screen_size", "screen_size", "needs its arguments in parentheses right after it"],
     ["@screen_size()", "screen_size", "needs an argument between its parentheses"],
-    ["@screen-size()", "screen-size", "needs an argument between its parentheses"],
     ["@container_size( )", "container_size", "needs an argument between its parentheses"],
-    ["@container-size()", "container-size", "needs an argument between its parentheses"],
+    ["@container_size()", "container_size", "needs an argument between its parentheses"],
     ["@nth_child()", "nth_child", "needs an argument between its parentheses"],
     ["@has()", "has", "needs an argument between its parentheses"],
     ["@lang()", "lang", "needs an argument between its parentheses"],
@@ -164,7 +163,7 @@ describe("unknown selector state", () => {
     ]);
   });
 
-  test.each(["@host", "@host(card)", "@layer", "@media (min-width: 1px)", "@nth-child(2n of card, icon)", "@is(card, icon)"])(
+  test.each(["@host", "@host(card)", "@layer", "@media (min-width: 1px)", "@nth_child(2n of card, icon)", "@is(card, icon)"])(
     "accepts the arguments of %s",
     (selector) => {
       expect(diagnose(style(selector)).filter((d) => / 2 `@/.test(d))).toEqual([]);

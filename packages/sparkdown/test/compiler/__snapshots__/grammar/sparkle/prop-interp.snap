@@ -84,9 +84,5 @@ sparkdown [0..44]
  │   │           └─ LuauSparkleBraceBody_end_c1 [42..43]
  │   │               └─ LuauStructBlockClose [42..43]: "}"
  │   └─ LuauLayout_end 43
- │       ├─ LuauLayout_end_c1 43
- │       │   └─ LuauLayout_end_c1 43
- │       │       └─ OptionalWhitespace 43
- │       ├─ LuauLayout_end_c2 43
- │       └─ LuauLayout_end_c3 43
+ │       └─ LuauLayout_end_c1 43
  └─ Newline [43..44]: "\n"

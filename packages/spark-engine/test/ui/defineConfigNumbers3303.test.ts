@@ -105,27 +105,23 @@ const played = async (declaration: string) => {
   return animation && { keyframes: animation.keyframes, timing: animation.timing };
 };
 
-describe("keyframes written in `define animation.NAME` play as the keyword form's do (I-3303)", () => {
-  it("`(from)`, `(50%)` and `(to)` keys play the animation the keyword form's `from`, `50%` and `to` keys play", async () => {
-    const keyword = await played(
-      "animation pulse {\n  keyframes {\n    from { opacity = 0.4 }\n    50% { opacity = 1 }\n    to { opacity = 0.4 }\n  }\n  timing { duration = 0.8 }\n}",
-    );
-    expect(keyword?.keyframes?.length).toBe(3);
-    const define = await played(
+describe("keyframes written in `define animation.NAME` play (I-3303)", () => {
+  it("`(from)`, `(50%)` and `(to)` keys play the animation their keyframe list plays", async () => {
+    const positions = await played(
       'define animation.pulse {\n  keyframes {\n    (from) { opacity = 0.4 }\n    (50%) { opacity = 1 }\n    (to) { opacity = 0.4 }\n  }\n  timing { duration = "0.8" }\n}',
     );
-    expect(define).toEqual(keyword);
+    expect(positions?.keyframes?.length).toBe(3);
+    const list = await played(
+      "define animation.pulse {\n  keyframes {\n    { offset = 0, opacity = 0.4 }\n    { offset = 0.5, opacity = 1 }\n    { offset = 1, opacity = 0.4 }\n  }\n  timing { duration = 0.8 }\n}",
+    );
+    expect(positions).toEqual(list);
   });
 
-  it("a keyframe list plays the animation the keyword form's list plays", async () => {
-    const keyword = await played(
-      "animation pulse {\n  keyframes {\n    { offset = 0; opacity = 0 }\n    { offset = 1; opacity = 1 }\n  }\n  timing { duration = 0.8 }\n}",
-    );
-    expect(keyword?.keyframes?.length).toBe(2);
-    const define = await played(
+  it("a keyframe list plays each of its frames", async () => {
+    const list = await played(
       "define animation.pulse {\n  keyframes {\n    { offset = 0, opacity = 0 }\n    { offset = 1, opacity = 1 }\n  }\n  timing { duration = 0.8 }\n}",
     );
-    expect(define).toEqual(keyword);
+    expect(list?.keyframes?.length).toBe(2);
   });
 });
 

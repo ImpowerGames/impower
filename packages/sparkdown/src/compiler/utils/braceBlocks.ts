@@ -1,111 +1,35 @@
 import { type SyntaxNode, type Tree } from "@lezer/common";
-import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { findChildByName } from "./findChildByName";
 import { nodeNameSet } from "./nodeNameSet";
 
-export const BRACE_BODY_NAMES = nodeNameSet([
-  "LuauStructBlockBody",
-  "LuauStructListBlock",
-  "LuauSparkleElementBlock",
-]);
+export const BRACE_BODY_NAMES = nodeNameSet(["LuauSparkleElementBlock"]);
 
 export const STRUCT_KEYWORD_BLOCK_NAMES = nodeNameSet([
-  "LuauStyle",
-  "LuauAnimation",
-  "LuauTheme",
-  "LuauFraming",
-  "LuauMorph",
-  "LuauStream",
   "LuauLayout",
   "LuauComponent",
   "LuauScreen",
 ]);
 
-export const KEYWORD_BRACE_BODY_NAMES = nodeNameSet([
-  "LuauStructBraceBody",
-  "LuauSparkleBraceBody",
-]);
+export const KEYWORD_BRACE_BODY_NAMES = nodeNameSet(["LuauSparkleBraceBody"]);
 
-const KEYWORD_WITH_BODY_NAMES = nodeNameSet([
-  "LuauStructWithBody",
-  "LuauSparkleWithBody",
-]);
-
-function keywordBody(block: SyntaxNode, names: Set<string>): SyntaxNode | null {
+export function keywordBraceBody(block: SyntaxNode): SyntaxNode | null {
   const content = findChildByName(block, `${block.name}_content`);
   for (let child = content?.firstChild; child; child = child.nextSibling) {
-    if (names.has(child.name)) return child;
+    if (KEYWORD_BRACE_BODY_NAMES.has(child.name)) return child;
   }
   return null;
 }
-
-export function keywordBraceBody(block: SyntaxNode): SyntaxNode | null {
-  return keywordBody(block, KEYWORD_BRACE_BODY_NAMES);
-}
-
-export function keywordWithBody(block: SyntaxNode): SyntaxNode | null {
-  return keywordBody(block, KEYWORD_WITH_BODY_NAMES);
-}
-
-export const STRUCT_KEY_TOKEN_NAMES = nodeNameSet([
-  "BuiltinComponentName",
-  "StylingDeclarationScalarPropertyName",
-  "DeclarationScalarPropertyKey",
-  "CustomComponentName",
-  "ComponentName",
-  "PropertyName",
-  "SelectorPropertyNamePart",
-]);
 
 export function braceBodyParts(body: SyntaxNode): {
   begin: SyntaxNode | null;
   content: SyntaxNode | null;
   end: SyntaxNode | null;
 } {
-  switch (body.name) {
-    case "LuauSparkleElementBlock":
-      return {
-        begin: findChildByName(body, "LuauSparkleElementBlock_begin"),
-        content: findChildByName(body, "LuauSparkleElementBlock_content"),
-        end: findChildByName(body, "LuauSparkleElementBlock_end"),
-      };
-    case "LuauStructListBlock":
-      return {
-        begin: findChildByName(body, "LuauStructListBlock_begin"),
-        content: findChildByName(body, "LuauStructListBlock_content"),
-        end: findChildByName(body, "LuauStructListBlock_end"),
-      };
-    case "LuauStructBraceBody":
-      return {
-        begin: findChildByName(body, "LuauStructBraceBody_begin"),
-        content: findChildByName(body, "LuauStructBraceBody_content"),
-        end: findChildByName(body, "LuauStructBraceBody_end"),
-      };
-    case "LuauSparkleBraceBody":
-      return {
-        begin: findChildByName(body, "LuauSparkleBraceBody_begin"),
-        content: findChildByName(body, "LuauSparkleBraceBody_content"),
-        end: findChildByName(body, "LuauSparkleBraceBody_end"),
-      };
-    case "LuauDefineBody":
-      return {
-        begin: findChildByName(body, "LuauDefineBody_begin"),
-        content: findChildByName(body, "LuauDefineBody_content"),
-        end: findChildByName(body, "LuauDefineBody_end"),
-      };
-    case "LuauDefineBlock":
-      return {
-        begin: findChildByName(body, "LuauDefineBlock_begin"),
-        content: findChildByName(body, "LuauDefineBlock_content"),
-        end: findChildByName(body, "LuauDefineBlock_end"),
-      };
-    default:
-      return {
-        begin: findChildByName(body, "LuauStructBlockBody_begin"),
-        content: findChildByName(body, "LuauStructBlockBody_content"),
-        end: findChildByName(body, "LuauStructBlockBody_end"),
-      };
-  }
+  return {
+    begin: findChildByName(body, `${body.name}_begin`),
+    content: findChildByName(body, `${body.name}_content`),
+    end: findChildByName(body, `${body.name}_end`),
+  };
 }
 
 export function braceBodyCloseFrom(body: SyntaxNode): number {
@@ -120,36 +44,9 @@ export function braceBodyHolds(body: SyntaxNode, offset: number): boolean {
 }
 
 export function braceBodyOwner(body: SyntaxNode): SyntaxNode {
-  if (body.name === "LuauStructListBlock") return body;
   const content = body.parent;
   const owner = content?.parent;
-  return owner &&
-    (owner.name === "LuauStructBlock" || owner.name === "LuauSparkleElement")
-    ? owner
-    : body;
-}
-
-export const structBlockKeyNode = ((block: LinkedNode): LinkedNode | null => {
-  const begin = findChildByName(block, "LuauStructBlock_begin");
-  if (!begin) return null;
-  for (let capture = begin.firstChild; capture; capture = capture.nextSibling) {
-    const key = findChildByName(capture, "LuauStructBlockKey");
-    if (key) return key;
-    if (capture.name === "LuauStructBlockKey") return capture;
-  }
-  return null;
-}) as <N extends SyntaxNodeLike>(block: N) => NodeOf<N> | null;
-
-export function structKeyToken(key: SyntaxNode): SyntaxNode {
-  const walk = (node: SyntaxNode): SyntaxNode | null => {
-    for (let child = node.firstChild; child; child = child.nextSibling) {
-      if (STRUCT_KEY_TOKEN_NAMES.has(child.name)) return child;
-      const found = walk(child);
-      if (found) return found;
-    }
-    return null;
-  };
-  return walk(key) ?? key;
+  return owner && owner.name === "LuauSparkleElement" ? owner : body;
 }
 
 export function sparkleElementKeyParts(element: SyntaxNode): {
@@ -224,13 +121,6 @@ export function braceBodyKey(
   read: (from: number, to: number) => string,
 ): string | null {
   const owner = braceBodyOwner(body);
-  if (owner.name === "LuauStructListBlock") return "-";
-  if (owner.name === "LuauStructBlock") {
-    const key = structBlockKeyNode(owner);
-    if (!key) return "";
-    const token = structKeyToken(key);
-    return read(token.from, token.to).trim();
-  }
   if (owner.name === "LuauSparkleElement") {
     const { name, words, call } = sparkleElementKeyParts(owner);
     if (call) return null;

@@ -17,7 +17,7 @@ export const EXEMPT: readonly { names: RegExp; reason: string }[] = [
   {
     names: /^LuauDefineBody$/,
     reason:
-      "a brace define's body, the define's outermost body, which reads a stray `else`, `elseif` or `until` as `LuauStrayCloser` as a define written with `with` does, and ends before an `end`, `)` or `]` only so the block or bracket around a define left without its `}` takes it",
+      "a brace define's body, the define's outermost body, which reads a stray `else`, `elseif` or `until` as `LuauStrayCloser`, and ends before an `end`, `)` or `]` only so the block or bracket around a define left without its `}` takes it",
   },
 ];
 

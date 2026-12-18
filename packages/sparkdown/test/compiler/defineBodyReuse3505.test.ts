@@ -7,48 +7,29 @@ import { sameContextEntry } from "../../src/compiler/utils/contextReads";
 
 const MAIN = "file:///proj/main.sd";
 
-const keyframes = (form: "define" | "keyword") =>
-  [
-    "  keyframes {",
-    ...[
-      ["from", "open"],
-      ["50%", "closed"],
-      ["to", "open"],
-    ].flatMap(([at, state]) =>
-      form === "define"
-        ? [`    (${at}) {`, "      eyes {", `        state = "${state}"`, "      }", "    }"]
-        : [`    ${at} {`, "      eyes {", `        state = ${state}`, "      }", "    }"],
-    ),
-    "  }",
-  ];
+const KEYFRAMES = [
+  "  keyframes {",
+  ...[
+    ["from", "open"],
+    ["50%", "closed"],
+    ["to", "open"],
+  ].flatMap(([at, state]) => [`    (${at}) {`, "      eyes {", `        state = "${state}"`, "      }", "    }"]),
+  "  }",
+];
 
-const MORPHS = {
-  define: [
-    "define morph.blink {",
-    '  blend = "cut"',
-    '  unless = "mouth.open"',
-    ...keyframes("define"),
-    "}",
-    "",
-    "define morph.wince as blink {",
-    '  unless = "mouth.teeth"',
-    "}",
-  ],
-  keyword: [
-    "morph blink {",
-    "  blend = cut",
-    "  unless = mouth.open",
-    ...keyframes("keyword"),
-    "}",
-    "",
-    "morph wince as blink {",
-    "  unless = mouth.teeth",
-    "}",
-  ],
-};
+const MORPHS = [
+  "define morph.blink {",
+  '  blend = "cut"',
+  '  unless = "mouth.open"',
+  ...KEYFRAMES,
+  "}",
+  "",
+  "define morph.wince as blink {",
+  '  unless = "mouth.teeth"',
+  "}",
+];
 
-const scriptOf = (form: "define" | "keyword") =>
-  [...MORPHS[form], "", "scene start", "  A CRASH of thunder.", "end", ""].join("\n");
+const SCRIPT = [...MORPHS, "", "scene start", "  A CRASH of thunder.", "end", ""].join("\n");
 
 const quiet = <T>(fn: () => T): T => {
   const { warn, error, log } = console;
@@ -90,9 +71,8 @@ const STYLES = Array.from({ length: 10 }, (_, i) => [
   .join("\n");
 
 describe("define-form fields are reused across compiles (#3505)", () => {
-  test("a story edit re-evaluates no field of `define morph.wince as blink { … }`, as for the keyword form", () => {
-    expect(workAfterEdit(scriptOf("keyword"), "thunder", "lightning")("assignedValueType")).toBe(0);
-    expect(workAfterEdit(scriptOf("define"), "thunder", "lightning")("assignedValueType")).toBe(0);
+  test("a story edit re-evaluates no field of `define morph.wince as blink { … }`", () => {
+    expect(workAfterEdit(SCRIPT, "thunder", "lightning")("assignedValueType")).toBe(0);
   });
 
   test("an edit inside one `define style.NAME { … }` re-evaluates only that define's fields", () => {

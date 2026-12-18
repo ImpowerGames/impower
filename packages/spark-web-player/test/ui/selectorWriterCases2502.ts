@@ -90,7 +90,7 @@ export const AT_RULE_CASES: readonly [source: string, css: string][] = [
   ["@media (max-width: sm)", "@media(max-width:640px)"],
   ["@container sidebar (min-width: 400px)", "@container sidebar (min-width:400px)"],
   ["@supports not (display: grid)", "@supports not (display:grid)"],
-  ["@screen-size( sm )", "@container screen (max-width:640px)"],
+  ["@screen_size( sm )", "@container screen (max-width:640px)"],
   ["@import", "@import"],
   ['@container style(--label:"width:sm)")', '@container style(--label:"width:sm)")'],
   ["@container style(--label:'width: sm )')", "@container style(--label:'width: sm )')"],
@@ -123,8 +123,8 @@ export const OBJECT_PROPERTY_NAME_CASES: readonly [source: string, css: string][
   ["@toString(x)", "@toString(x)"],
   ["@__proto__", "@__proto__"],
   ["@hasOwnProperty", "@hasOwnProperty"],
-  ["@screen-size(constructor)", "@container screen (max-width:constructor)"],
-  ["@container-size(toString)", "@container(max-width:toString)"],
+  ["@screen_size(constructor)", "@container screen (max-width:constructor)"],
+  ["@container_size(toString)", "@container(max-width:toString)"],
 ];
 
 export const SHARED_CASES: readonly [source: string, css: string][] = [

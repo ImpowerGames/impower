@@ -136,6 +136,7 @@ const PROPERTY_OPERATORS: ReadonlySet<string> = new Set(["LuauAssignmentOperator
 
 const READ_ELSEWHERE = nodeNameSet([
   "LuauBracketKeyAssignment", "LuauDefineParenKeyAssignment", "LuauDefineBlockAssignment", "LuauDefineKeywordKey", "LuauAccessModifier",
+  "LuauHyphenatedKeyAssignment",
 ]);
 
 const PROPERTY_VALUE_TRIVIA = nodeNameSet([

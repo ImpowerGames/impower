@@ -105,7 +105,7 @@ describe("an element's parts on later lines", () => {
   const WRAPPED = `    button
       .fancy
       .large
-      #bg-color=green
+      #bg_color=green
       #width={score}
       "Okay {score}"
       @click=go
@@ -113,7 +113,7 @@ describe("an element's parts on later lines", () => {
     {
       text "Confirm"
     }`;
-  const ONE_LINE = `    button.fancy.large #bg-color=green #width={score} "Okay {score}" @click=go @input={ combo = 1 } {
+  const ONE_LINE = `    button.fancy.large #bg_color=green #width={score} "Okay {score}" @click=go @input={ combo = 1 } {
       text "Confirm"
     }`;
 
@@ -159,7 +159,7 @@ describe("an element's parts on later lines", () => {
     expect(button.tag).toBe("button");
     expect(button.classes).toEqual(["fancy", "large"]);
     expect(button.content.map((p: any) => p.kind)).toEqual(["literal", "binding"]);
-    expect(Object.keys(button.props)).toEqual(["bg-color", "width"]);
+    expect(Object.keys(button.props)).toEqual(["bg_color", "width"]);
     expect(button.events.map((e: any) => [e.event, e.handler.kind])).toEqual([
       ["click", "ref"],
       ["input", "closure"],

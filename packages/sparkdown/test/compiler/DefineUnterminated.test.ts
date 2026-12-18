@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { officialErrorList } from "./officialSyntax";
 
 interface Diag {
   message: string;
@@ -56,13 +55,13 @@ function readDiags(program: {
 const errors = (source: string) =>
   compile(source).diags.filter((d) => d.severity === 1);
 
-const MISSING_END = "missing its closing `end`";
+const MISSING_CLOSE = "missing its closing `}`";
 const HEADER = "define header";
 
-describe("define without `end`", () => {
+describe("define without its `}`", () => {
   test("an unclosed define before a store is an error on its header", () => {
     const source = [
-      "define hero as character with",
+      "define character.hero {",
       '  name = "Hero"',
       "",
       "store trust = 5",
@@ -73,17 +72,17 @@ describe("define without `end`", () => {
       "",
     ].join("\n");
     const errs = errors(source);
-    expect(errs.map((e) => e.message).join("\n")).toContain(MISSING_END);
-    const missing = errs.find((e) => e.message.includes(MISSING_END))!;
+    expect(errs.map((e) => e.message).join("\n")).toContain(MISSING_CLOSE);
+    const missing = errs.find((e) => e.message.includes(MISSING_CLOSE))!;
     expect(missing.startLine).toBe(0);
     expect(missing.startCharacter).toBe(0);
     expect(missing.endLine).toBe(0);
-    expect(missing.endCharacter).toBe("define hero as character with".length);
+    expect(missing.endCharacter).toBe("define character.hero {".length);
   });
 
   test("an unclosed define that runs into a scene is an error", () => {
     const source = [
-      "define hero as character with",
+      "define character.hero {",
       '  name = "Hero"',
       "",
       "scene start",
@@ -92,8 +91,8 @@ describe("define without `end`", () => {
       "",
     ].join("\n");
     const errs = errors(source);
-    expect(errs.filter((e) => e.message.includes(MISSING_END))).toHaveLength(1);
-    expect(errs.find((e) => e.message.includes(MISSING_END))!.startLine).toBe(
+    expect(errs.filter((e) => e.message.includes(MISSING_CLOSE))).toHaveLength(1);
+    expect(errs.find((e) => e.message.includes(MISSING_CLOSE))!.startLine).toBe(
       0,
     );
   });
@@ -126,20 +125,6 @@ describe("define header", () => {
     expect(header[0]!.startCharacter).toBe(0);
     expect(header[0]!.endLine).toBe(0);
     expect(header[0]!.endCharacter).toBe("define character.hero".length);
-  });
-
-  test("text between the parent and `with` is an error at that text", () => {
-    const source = [
-      "define hero as character extra with",
-      '  name = "Hero"',
-      "end",
-      "",
-    ].join("\n");
-    const errs = errors(source).filter((e) => e.message.includes(HEADER));
-    expect(errs).toHaveLength(1);
-    expect(errs[0]!.message).toContain("`extra with`");
-    expect(errs[0]!.startLine).toBe(0);
-    expect(errs[0]!.startCharacter).toBe("define hero as character ".length);
   });
 
   test("text between the parent and the body is an error", () => {
@@ -219,17 +204,9 @@ describe("define header the grammar cannot read", () => {
       'define character.héro {\n  name = "H"\n}\nscene start\n  Hi.\nend\n',
       "define character.h",
     ],
-    "a dotted parent before `with`": [
-      "define thing as config.sub with\n  value = 1\nend\nscene start\n  Hi.\nend\n",
-      "define thing as config",
-    ],
-    "a name with a letter outside A-Z before `with`": [
-      'define héro as character with\n  name = "H"\nend\nscene start\n  Hi.\nend\n',
-      "define h",
-    ],
   };
   for (const [label, [source, readable]] of Object.entries(cases)) {
-    test(`${label} is reported on the header, not as a missing \`end\` or \`}\``, () => {
+    test(`${label} is reported on the header, not as a missing \`}\``, () => {
       const errs = errors(source);
       expect(errs).toHaveLength(1);
       expect(errs[0]!.message).toContain(`cannot be read past \`${readable}\``);
@@ -239,23 +216,13 @@ describe("define header the grammar cannot read", () => {
       expect(errs[0]!.endCharacter).toBe(readable.length);
     });
   }
-
-  test("text the header cannot read after `with` is not blamed on the name", () => {
-    const errs = errors("define X with )\nHi.\nscene start\nend\n");
-    expect(errs.map((e) => [e.startLine, e.startCharacter])).toEqual([[0, 0], [1, 0], [1, 2]]);
-    expect(errs[1]!.message).toContain("Incomplete statement");
-    expect(officialErrorList("do\nHi.\n").map((e) => e.split(" ", 1)[0]!.split("-", 1)[0])).toContain("1:0");
-    expect(errs[0]!.message).toContain("cannot be read past `define X with`");
-    expect(errs[0]!.message).not.toContain("name");
-    expect(errs[0]!.startLine).toBe(0);
-  });
 });
 
 describe("define name", () => {
-  test("a define with no name is reported, with or without `end`", () => {
+  test("a define with no name is reported, with or without a body", () => {
     for (const source of [
       "define\n\nstore trust = 5\nscene start\nend\n",
-      "define\nend\nscene start\n  Hi.\nend\n",
+      "define {\n}\nscene start\n  Hi.\nend\n",
     ]) {
       const errs = errors(source);
       expect(errs).toHaveLength(1);
@@ -266,10 +233,10 @@ describe("define name", () => {
 
   const unreadable: Record<string, [string, string]> = {
     "a name starting with a digit": [
-      'define 2hero as character with\n  name = "H"\nend\nscene start\n  Hi.\nend\n',
+      'define 2hero {\n  name = "H"\n}\nscene start\n  Hi.\nend\n',
       "2",
     ],
-    "a quoted name": ['define "hero" with\nend\nscene start\n  Hi.\nend\n', '"hero"'],
+    "a quoted name": ['define "hero" {\n}\nscene start\n  Hi.\nend\n', '"hero"'],
   };
   for (const [label, [source, token]] of Object.entries(unreadable)) {
     test(`${label} is reported at the token, not as a missing name`, () => {
@@ -291,10 +258,10 @@ describe("define name", () => {
 
 describe("a script with a define error still compiles", () => {
   const cases: Record<string, string> = {
-    "no `end`":
-      'define hero as character with\n  name = "Hero"\n\nstore trust = 5\n\nscene start\n  Trust is {trust}.\nend\n',
+    "no `}`":
+      'define character.hero {\n  name = "Hero"\n\nstore trust = 5\n\nscene start\n  Trust is {trust}.\nend\n',
     "`:` header":
-      'define hero as character:\n  name = "Hero"\nend\n\nstore trust = 5\n\nscene start\n  Trust is {trust}.\nend\n',
+      'define character.hero: {\n  name = "Hero"\n}\n\nstore trust = 5\n\nscene start\n  Trust is {trust}.\nend\n',
   };
   for (const [label, source] of Object.entries(cases)) {
     test(label, () => {
@@ -334,9 +301,9 @@ describe("define diagnostics across incremental edits", () => {
   test("match a cold compile as a define breaks and is repaired", () => {
     const uri = "inmemory:///main.sd";
     let text = [
-      "define hero as character with",
+      "define character.hero {",
       '  name = "Hero"',
-      "end",
+      "}",
       "",
       "store trust = 5",
       "",
@@ -347,12 +314,12 @@ describe("define diagnostics across incremental edits", () => {
       "",
     ].join("\n");
     const steps: [string, string][] = [
-      ['  name = "Hero"\nend\n', '  name = "Hero"\n'],
+      ['  name = "Hero"\n}\n', '  name = "Hero"\n'],
       ["Trust is", "Now trust is"],
-      ["define hero as character with", "define hero as character:"],
+      ["define character.hero {", "define character.hero: {"],
       ["Now trust is", "Trust is"],
-      ["define hero as character:", "define hero as character with"],
-      ['  name = "Hero"\n', '  name = "Hero"\nend\n'],
+      ["define character.hero: {", "define character.hero {"],
+      ['  name = "Hero"\n', '  name = "Hero"\n}\n'],
     ];
     const posAt = (offset: number) => {
       const before = text.slice(0, offset).split("\n");
@@ -404,7 +371,7 @@ describe("define diagnostics across incremental edits", () => {
       );
       seen.push(...incremental);
     }
-    expect(seen.some((m) => m.includes(MISSING_END))).toBe(true);
-    expect(seen.some((m) => m.includes("cannot be read past `define hero as character`"))).toBe(true);
+    expect(seen.some((m) => m.includes(MISSING_CLOSE))).toBe(true);
+    expect(seen.some((m) => m.includes("cannot be read past `define character.hero`"))).toBe(true);
   });
 });

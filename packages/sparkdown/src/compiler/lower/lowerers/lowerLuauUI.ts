@@ -103,9 +103,7 @@ export function lowerLuauUI(
     nodeRef.node,
     `Luau${uiType === "layout" ? "Layout" : "Component"}_content`,
   );
-  const body = parseStructBody(readStructBodyEntries(contentNode, ctx), ctx, {
-    elementKeys: true,
-  });
+  const body = parseStructBody(readStructBodyEntries(contentNode, ctx), ctx);
 
   const struct: Record<string, unknown> = {
     $type: uiType,
@@ -172,9 +170,7 @@ export function lowerLuauScreen(
   if (!name) return { content: [] };
 
   const contentNode = findChildByName(nodeRef.node, "LuauScreen_content");
-  const body = parseStructBody(readStructBodyEntries(contentNode, ctx), ctx, {
-    elementKeys: true,
-  });
+  const body = parseStructBody(readStructBodyEntries(contentNode, ctx), ctx);
 
   const struct: Record<string, unknown> = {
     $type: "screen",

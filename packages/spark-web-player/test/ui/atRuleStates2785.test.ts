@@ -165,14 +165,14 @@ const DARK: Condition = {
 const COMBINED: [keys: string[], conditions: Condition[]][] = [
   [["@busy @media (min-width: 600px)"], [BUSY, WIDE]],
   [["@media (min-width: 600px) @busy"], [BUSY, WIDE]],
-  [["@busy @container-size(sm)"], [BUSY, NARROW_CONTAINER]],
-  [["@screen-size(sm) @busy"], [BUSY, NARROW_CONTAINER]],
+  [["@busy @container_size(sm)"], [BUSY, NARROW_CONTAINER]],
+  [["@screen_size(sm) @busy"], [BUSY, NARROW_CONTAINER]],
   [["@busy @theme(dark)"], [BUSY, DARK]],
   [["@theme(dark) @busy"], [BUSY, DARK]],
   [["@showing(x) @media (min-width: 600px)"], [SHOWING, WIDE]],
   [["@media (min-width: 600px) @showing(x) @busy"], [SHOWING, BUSY, WIDE]],
   [["@busy @supports (display: grid) @media (min-width: 600px)"], [BUSY, WIDE]],
-  [["@media (min-width: 600px)", "@busy @container-size(sm)"], [BUSY, WIDE, NARROW_CONTAINER]],
+  [["@media (min-width: 600px)", "@busy @container_size(sm)"], [BUSY, WIDE, NARROW_CONTAINER]],
   [["@busy", "@media (min-width: 600px) @theme(dark)"], [BUSY, WIDE, DARK]],
 ];
 
@@ -348,7 +348,7 @@ describe("a raw at-rule that lists queries with a comma beside a selector or sta
 
   test("a comma after a shorthand condition starts another selector", () => {
     for (const colorScheme of ["attribute", "media"] as const) {
-      const written = writeSparkleSelectorChecked("@busy @screen-size(sm), @focused @screen-size(sm)", {
+      const written = writeSparkleSelectorChecked("@busy @screen_size(sm), @focused @screen_size(sm)", {
         breakpoints: BREAKPOINTS,
         colorScheme,
       });
@@ -389,7 +389,7 @@ const MIXED_BACKSLASH_KEYS = backslashKeys([
   "@hovered @media (min-width: 1px), printE",
   "@media (min-width: 1px)E, print @hovered",
   "cardE @media print",
-  "@busy @container-size(sm) cardE",
+  "@busy @container_size(sm) cardE",
   "@showing(hud) @media printE",
 ]);
 
@@ -451,9 +451,9 @@ describe("a key holding a backslash the block header reads on its own is written
 describe("a comma list whose selectors hold different at-rule states writes no rule (#2785)", () => {
   test.each([
     ["@busy, @media (min-width: 600px)", "@media"],
-    ["@busy, @container-size(sm)", "@container-size"],
-    ["@busy @container-size(sm), card", "@container-size"],
-    ["@busy @screen-size(sm), @focused", "@screen-size"],
+    ["@busy, @container_size(sm)", "@container_size"],
+    ["@busy @container_size(sm), card", "@container_size"],
+    ["@busy @screen_size(sm), @focused", "@screen_size"],
   ])("%s", (key, state) => {
     for (const colorScheme of ["attribute", "media"] as const) {
       const { refusals } = writeSparkleSelectorChecked(key, { breakpoints: BREAKPOINTS, colorScheme });
@@ -516,7 +516,7 @@ describe("scopes keep the order they are written in (#2785)", () => {
 
 describe("a comma list whose selectors share their at-rule states writes one rule for all of them (#2785)", () => {
   test("a breakpoint name and its width are the same condition", () => {
-    const written = writeSparkleSelectorChecked("@busy @container-size(sm), @focused @container-size(640px)", {
+    const written = writeSparkleSelectorChecked("@busy @container_size(sm), @focused @container_size(640px)", {
       breakpoints: BREAKPOINTS,
       colorScheme: "media",
     });
@@ -525,7 +525,7 @@ describe("a comma list whose selectors share their at-rule states writes one rul
   });
 
   test("a condition written twice is the same condition", () => {
-    const written = writeSparkleSelectorChecked("@busy @screen-size(sm) @screen-size(sm), @focused @screen-size(sm)", {
+    const written = writeSparkleSelectorChecked("@busy @screen_size(sm) @screen_size(sm), @focused @screen_size(sm)", {
       breakpoints: BREAKPOINTS,
       colorScheme: "media",
     });
@@ -535,7 +535,7 @@ describe("a comma list whose selectors share their at-rule states writes one rul
 
   for (const renderer of ["player", "preview"] as const) {
     test(`${renderer}: a selector that holds only the shared condition still styles the element itself`, async () => {
-      const css = stylesheet(renderer, ["@container-size(sm), @busy @container-size(sm)"]);
+      const css = stylesheet(renderer, ["@container_size(sm), @busy @container_size(sm)"]);
       const cases: [container: number, busy: boolean, opacity: string][] = [
         [300, false, "0.5"],
         [300, true, "0.5"],

@@ -1,11 +1,11 @@
 scene start
   local g = 1
   local function install()
-    define thing with
+    define thing {
       function m()
         function g() return 3 end
       end
-    end
+    }
   end
   & install()
   & thing.m()

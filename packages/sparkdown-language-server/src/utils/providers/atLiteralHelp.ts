@@ -116,21 +116,14 @@ const NON_EXPRESSION_STOP_NODES: ReadonlySet<string> = new Set([
   "Run",
   "SelectorStateName",
   "SimpleSelectorFunction",
-  "StylingAccessPath",
   "WriteTarget",
 ]);
 
 const DEFINE_CONTAINER_NODES: ReadonlySet<string> = new Set([
-  "LuauAnimation",
   "LuauComponent",
   "LuauDefine",
-  "LuauFraming",
   "LuauLayout",
-  "LuauMorph",
   "LuauScreen",
-  "LuauStream",
-  "LuauStyle",
-  "LuauTheme",
 ]);
 
 const DEFINE_VALUE_NODES: ReadonlySet<string> = new Set([

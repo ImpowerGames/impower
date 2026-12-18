@@ -128,12 +128,12 @@ describe("a well-formed define's methods read as before", () => {
   }
 });
 
-describe("a define that is really unclosed keeps its missing end", () => {
+describe("a define that is really unclosed keeps its missing `}`", () => {
   for (const body of ["  f()\n    x = 1\n  end\n", "  print(1)\n", "  x = 1\n"]) {
-    const text = `define X with\n${body}${STORY}`;
-    test(`${JSON.stringify(body)}: reports the define's missing end alone`, () => {
+    const text = `define X {\n${body}${STORY}`;
+    test(`${JSON.stringify(body)}: reports the define's missing \`}\` alone`, () => {
       expect(errors(text).map((e) => e.replace(/^\S+ /, ""))).toEqual([
-        expect.stringMatching(/^Define is missing its closing `end` keyword/),
+        expect.stringMatching(/^This define is missing its closing `\}`/),
       ]);
     });
   }

@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
+import "../../src/compiler/lower/lower";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { defineMemberContent } from "../../src/compiler/utils/defineParts";
 

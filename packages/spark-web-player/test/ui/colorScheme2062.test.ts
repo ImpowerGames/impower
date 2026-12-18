@@ -127,7 +127,7 @@ describe("@theme(...) becomes a condition on the game's root (#2062)", () => {
     expect(getCSSSelector("@theme(\tdark\t)", {})).toBe(DARK_RULE);
   });
 
-  test.each(["@screen-size", "@screen_size", "@container-size", "@container_size"])(
+  test.each(["@screen_size", "@container_size"])(
     "%s takes inner spaces and tabs around its breakpoint, as @theme does",
     (variant) => {
       const breakpoints = { md: 768 };

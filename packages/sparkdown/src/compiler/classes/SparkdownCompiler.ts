@@ -113,12 +113,6 @@ const UI_DECLARATION_KEYWORDS: [SparkdownNodeName, string][] = [
   ["LuauLayout", "layout"],
   ["LuauScreen", "screen"],
   ["LuauComponent", "component"],
-  ["LuauStyle", "style"],
-  ["LuauAnimation", "animation"],
-  ["LuauTheme", "theme"],
-  ["LuauFraming", "framing"],
-  ["LuauMorph", "morph"],
-  ["LuauStream", "stream"],
 ];
 const UI_DECLARATION_NODES = nodeNameSet(UI_DECLARATION_KEYWORDS.map(([name]) => name));
 const DEFINE_NODES = nodeNameSet(["LuauDefine"]);

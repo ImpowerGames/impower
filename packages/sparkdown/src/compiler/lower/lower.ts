@@ -62,10 +62,8 @@ import { lowerLabelAnchor } from "./lowerers/lowerLabelAnchor";
 import { lowerInclude } from "./lowerers/lowerInclude";
 import { lowerRun } from "./lowerers/lowerRun";
 import { lowerLuauDefine } from "./lowerers/lowerLuauDefine";
-import { lowerLuauStyle } from "./lowerers/lowerLuauStyle";
 import { lowerConfigDefine } from "./lowerers/lowerConfigDefine";
 import { readConfigDefine } from "./lowerers/configDefineReading";
-import { lowerLuauStructDefine } from "./lowerers/lowerLuauStructDefine";
 import { lowerLuauUI, lowerLuauScreen } from "./lowerers/lowerLuauUI";
 import { lowerLuauExternalDeclaration } from "./lowerers/lowerLuauExternalDeclaration";
 import { validateTopLevelDeclaration } from "./utils/validateTopLevelDeclaration";
@@ -252,24 +250,12 @@ function lowerNode(
       const reading = readConfigDefine(nodeRef.node, (from, to) => ctx.read(from, to));
       return reading ? lowerConfigDefine(nodeRef, reading.kind, ctx, reading) : lowerLuauDefine(nodeRef, ctx);
     }
-    case "LuauStyle":
-      return lowerLuauStyle(nodeRef, ctx);
     case "LuauLayout":
       return lowerLuauUI(nodeRef, ctx, "layout");
     case "LuauScreen":
       return lowerLuauScreen(nodeRef, ctx);
     case "LuauComponent":
       return lowerLuauUI(nodeRef, ctx, "component");
-    case "LuauAnimation":
-      return lowerLuauStructDefine(nodeRef, ctx, "animation");
-    case "LuauTheme":
-      return lowerLuauStructDefine(nodeRef, ctx, "theme");
-    case "LuauFraming":
-      return lowerLuauStructDefine(nodeRef, ctx, "framing");
-    case "LuauMorph":
-      return lowerLuauStructDefine(nodeRef, ctx, "morph");
-    case "LuauStream":
-      return lowerLuauStructDefine(nodeRef, ctx, "stream");
     case "LuauExternalDeclaration":
       return lowerLuauExternalDeclaration(nodeRef, ctx);
     case "LuauUntilCondition":

@@ -1,6 +1,6 @@
-define X with
+define X {
   !
-end
+}
 scene start
   After.
 end

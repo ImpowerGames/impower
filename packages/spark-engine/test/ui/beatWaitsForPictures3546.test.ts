@@ -3,28 +3,28 @@ import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { Game } from "../../src/game/core/classes/Game";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
-const SOURCE = `define ui as config with
+const SOURCE = `define config.ui {
   layouts_initial = { }
-end
-
-define SPRITE as image with
-  src = "https://example.com/hero.png"
-end
-
-define OTHER as image with
-  src = "https://example.com/other.png"
-end
-
-style dialogue {
-  opacity = 1
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
 }
 
-style action {
+define image.SPRITE {
+  src = "https://example.com/hero.png"
+}
+
+define image.OTHER {
+  src = "https://example.com/other.png"
+}
+
+define style.dialogue {
   opacity = 1
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+}
+
+define style.action {
+  opacity = 1
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
 layout main {
@@ -100,9 +100,9 @@ const POSES = ["mia@happy", "mia@sad"].map((name) => ({
   src: `https://example.com/${name}.png`,
 }));
 
-const SAME_BOX = `define mia as character with
+const SAME_BOX = `define character.mia {
   name = "MIA"
-end
+}
 
 layout main {
   stage {
@@ -125,9 +125,9 @@ layout dialogue in textbox {
   dialogue #clear { text }
 }
 
-style frame {
-  transition-property = layout
-  transition-duration = 0.2s
+define style.frame {
+  transition_property = "layout"
+  transition_duration = "0.2s"
 }
 
 scene start
@@ -407,9 +407,9 @@ const BOX_ART = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" w
 
 const BOX_ASSETS = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX_ART }];
 
-const BOX_SWAP = `define hero as character with
+const BOX_SWAP = `define character.hero {
   name = "HERO"
-end
+}
 
 screen textbox {
   frame {
@@ -427,29 +427,29 @@ layout action in textbox {
   action #clear { text }
 }
 
-style frame {
-  transition-property = layout
-  transition-duration = 0.2s
+define style.frame {
+  transition_property = "layout"
+  transition_duration = "0.2s"
 }
 
-style box {
-  image = ui_box
-  @showing(action) {
-    image = ui_box:rim.action
+define style.box {
+  image = "ui_box"
+  (@showing(action)) {
+    image = "ui_box:rim.action"
   }
 }
 
-style dialogue {
+define style.dialogue {
   opacity = 1
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
-style action {
+define style.action {
   opacity = 1
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
-  @speaker(hero) { opacity = 1 }
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+  (@speaker(hero)) { opacity = 1 }
 }
 
 scene start
@@ -556,13 +556,13 @@ describe("a line whose layout change gives a styled box another picture names th
   });
 });
 
-const SPEAKER_BOX = `define sam as character with
+const SPEAKER_BOX = `define character.sam {
   name = "SAM"
-end
+}
 
-define hero as character with
+define character.hero {
   name = "HERO"
-end
+}
 
 layout dialogue {
   box { image }
@@ -570,10 +570,10 @@ layout dialogue {
   dialogue #clear { text }
 }
 
-style box {
-  image = ui_box
-  @speaker(hero) {
-    image = ui_box:rim.action
+define style.box {
+  image = "ui_box"
+  (@speaker(hero)) {
+    image = "ui_box:rim.action"
   }
 }
 
@@ -583,9 +583,9 @@ scene start
 end
 `;
 
-const NO_HIDE_SWAP = `define hero as character with
+const NO_HIDE_SWAP = `define character.hero {
   name = "HERO"
-end
+}
 
 screen textbox {
   frame {
@@ -603,21 +603,21 @@ layout action in textbox {
   action #clear { text }
 }
 
-style frame {
-  transition-property = layout
-  transition-duration = 0.2s
+define style.frame {
+  transition_property = "layout"
+  transition_duration = "0.2s"
 }
 
-style box {
-  image = ui_box
-  @showing(action) {
-    image = ui_box:rim.action
+define style.box {
+  image = "ui_box"
+  (@showing(action)) {
+    image = "ui_box:rim.action"
   }
 }
 
-style dialogue {
+define style.dialogue {
   opacity = 1
-  @initial { opacity = 0 }
+  (@initial) { opacity = 0 }
 }
 
 scene start
@@ -626,9 +626,9 @@ scene start
 end
 `;
 
-const LEAVING_NAMEPLATE = `define hero as character with
+const LEAVING_NAMEPLATE = `define character.hero {
   name = "HERO"
-end
+}
 
 layout main {
   box { image }
@@ -637,16 +637,16 @@ layout main {
   action #clear { text }
 }
 
-style box {
-  image = ui_box
-  @showing(speakername) {
-    image = ui_box:rim.action
+define style.box {
+  image = "ui_box"
+  (@showing(speakername)) {
+    image = "ui_box:rim.action"
   }
 }
 
-style speakername {
+define style.speakername {
   opacity = 1
-  @hide { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
 scene start
@@ -656,9 +656,9 @@ end
 `;
 
 
-const LEAVING_NAMEPLATE_WITH_ART = `define hero as character with
+const LEAVING_NAMEPLATE_WITH_ART = `define character.hero {
   name = "HERO"
-end
+}
 
 layout main {
   box { image }
@@ -670,23 +670,23 @@ layout main {
   action #clear { text }
 }
 
-style box {
-  image = ui_box
-  @showing(speakername) {
-    image = ui_box:rim.action
+define style.box {
+  image = "ui_box"
+  (@showing(speakername)) {
+    image = "ui_box:rim.action"
   }
 }
 
-style nameplate_art {
-  image = ui_box
-  @speaker(hero) {
-    image = ui_box:rim.action
+define style.nameplate_art {
+  image = "ui_box"
+  (@speaker(hero)) {
+    image = "ui_box:rim.action"
   }
 }
 
-style speakername {
+define style.speakername {
   opacity = 1
-  @hide { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
 scene start
@@ -695,9 +695,9 @@ scene start
 end
 `;
 
-const RECORDED_BOX = `define hero as character with
+const RECORDED_BOX = `define character.hero {
   name = "HERO"
-end
+}
 
 define morph.bend {
   method = "match"
@@ -723,31 +723,31 @@ layout action in textbox {
   action #clear { text }
 }
 
-style frame {
-  transition-property = layout
-  transition-duration = 0.2s
+define style.frame {
+  transition_property = "layout"
+  transition_duration = "0.2s"
 }
 
-style box {
-  image = ui_box
-  @showing(action) {
-    image = ui_box:rim.action
+define style.box {
+  image = "ui_box"
+  (@showing(action)) {
+    image = "ui_box:rim.action"
   }
-  @showing(dialogue) {
-    image = ui_box:header.on
+  (@showing(dialogue)) {
+    image = "ui_box:header.on"
   }
 }
 
-style dialogue {
+define style.dialogue {
   opacity = 1
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
-style action {
+define style.action {
   opacity = 1
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
 scene start

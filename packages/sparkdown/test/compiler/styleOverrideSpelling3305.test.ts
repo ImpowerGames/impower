@@ -17,14 +17,14 @@ function style(text: string, name: string): Record<string, any> {
 }
 
 describe("a restyled builtin takes the author's property whichever way it is spelled", () => {
-  test("a hyphenated key replaces the builtin's underscored key", { timeout: 60_000 }, () => {
-    const paper = style("style paper {\n  background-color = slate10\n}\n", "paper");
+  test("a hyphenated bracket key replaces the builtin's underscored key", { timeout: 60_000 }, () => {
+    const paper = style('define style.paper {\n  ["background-color"] = "slate10"\n}\n', "paper");
     expect(paper["background-color"]).toBe("slate10");
     expect(paper).not.toHaveProperty("background_color");
   });
 
-  test("a hyphenated key in a nested rule replaces the builtin's underscored key there", { timeout: 60_000 }, () => {
-    const ink = style("style ink {\n  text-color = red50\n  @theme(dark) {\n    text-color = red90\n  }\n}\n", "ink");
+  test("a hyphenated bracket key in a nested rule replaces the builtin's underscored key there", { timeout: 60_000 }, () => {
+    const ink = style('define style.ink {\n  ["text-color"] = "red50"\n  (@theme(dark)) {\n    ["text-color"] = "red90"\n  }\n}\n', "ink");
     expect(ink["text-color"]).toBe("red50");
     expect(ink).not.toHaveProperty("text_color");
     expect(ink["@theme(dark)"]).toEqual({ "text-color": "red90" });
@@ -33,15 +33,15 @@ describe("a restyled builtin takes the author's property whichever way it is spe
   test("the replaced property keeps the builtin's place among its properties", { timeout: 60_000 }, () => {
     const properties = (struct: Record<string, any>) => Object.keys(struct).filter((key) => !key.startsWith("$"));
     const builtin = properties(style("", "divider"));
-    const hyphenated = properties(style("style divider {\n  border-width = 0\n}\n", "divider"));
+    const hyphenated = properties(style('define style.divider {\n  ["border-width"] = 0\n}\n', "divider"));
     expect(hyphenated).toEqual(builtin.map((key) => (key === "border_width" ? "border-width" : key)));
   });
 
   test("the later of two spellings in one author's style is the one kept", { timeout: 60_000 }, () => {
-    const paper = style('style paper {\n  background-color = slate10\n}\ndefine style.paper {\n  background_color = "white"\n}\n', "paper");
+    const paper = style('define style.paper {\n  ["background-color"] = "slate10"\n}\ndefine style.paper {\n  background_color = "white"\n}\n', "paper");
     expect(paper["background_color"]).toBe("white");
     expect(paper).not.toHaveProperty("background-color");
-    const divider = style('style divider {\n  --accent = red\n}\ndefine style.divider {\n  __accent = "blue"\n}\n', "divider");
+    const divider = style('define style.divider {\n  ["--accent"] = "red"\n}\ndefine style.divider {\n  __accent = "blue"\n}\n', "divider");
     expect(divider["__accent"]).toBe("blue");
     expect(divider).not.toHaveProperty("--accent");
   });

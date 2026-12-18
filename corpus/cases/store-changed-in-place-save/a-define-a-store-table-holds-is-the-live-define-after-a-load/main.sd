@@ -1,6 +1,6 @@
-define Bird with
+define Bird {
   name = "Bird"
-end
+}
 store state = { bird = Bird }
 scene start
   First.
