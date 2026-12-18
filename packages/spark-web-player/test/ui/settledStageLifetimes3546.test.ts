@@ -273,6 +273,32 @@ const styledBox = (t: T) => {
 };
 
 describe("what a beat draws for its settled stage is drawn at its settled size and lives until the line uses it (#3546)", () => {
+  test("a beat whose line settles on another layout waits for the box picture that layout's style gives, drawn there, and the box's later write finds it drawn", async () => {
+    const t = await setup();
+    styledBox(t);
+    t.send(348, [shownIn(t, ".other")]);
+    await until(() => t.events.length === 1, "the box shown");
+    const holder = t.idOf(".other");
+    const boxArt = (name: string, src: string) => ({ id: `art-${name}`, method: "ui/write-image", params: { ...show("other", name, src), elements: [holder] } });
+    t.send(350, [boxChange(t)], undefined, 2, {
+      settledBy: [exchange],
+      settledPictures: [boxArt("box:plain", "/src/box-plain.svg"), boxArt("box:header.on", "/src/box-header.svg")],
+    });
+    await until(() => t.rasters.length === 1 || t.events.length > 1, "the settled box picture's raster");
+    await flushMicrotasks(20);
+    expect(t.events).toEqual(["applied 348"]);
+    expect(pendingBeatImageSrcs(t.h.overlay)).toContain("/src/box-header.svg");
+    expect(t.rasters.map((asked) => [asked.src, asked.width, asked.height])).toEqual([["/src/box-header.svg", BOX.width, BOX.height]]);
+
+    t.rasters[0]!.resolve(raster("/src/box-header.svg", BOX.width, BOX.height));
+    await until(() => t.events.length === 2, "the beat that changes the box");
+    expect(t.events).toEqual(["applied 348", "applied 350"]);
+
+    t.send(352, [boxArt("box:header.on", "/src/box-header.svg")], undefined, 2);
+    await until(() => t.events.length === 3, "the box's picture write");
+    expect(t.rasters).toHaveLength(1);
+  });
+
   test("a settled picture that replaces a resized shown picture with a hide animation leaves the resized copy drawing, so the first beat waits for both and the resize does not wait again", async () => {
     const t = await setup();
     styledBox(t);
@@ -379,6 +405,41 @@ describe("what a beat draws for its settled stage is drawn at its settled size a
     }
   });
 
+  test("a style-picture holder the settled stage hides is skipped rather than revealed, so a sibling picture still measures at its widened settled size", async () => {
+    const t = await setup();
+    styledBox(t);
+    t.send(10, [
+      shownIn(t, ".other"),
+      shownIn(t, ".sigil"),
+      { id: "w-sigil", method: "ui/write-image", params: show("sigil", "mia", "/src/mia.svg") },
+    ]);
+    await until(() => t.rasters.length === 1, "the shown picture's raster");
+    t.rasters[0]!.resolve(raster("/src/mia.svg", BOX.width, BOX.height));
+    await until(() => t.outlines.length === 1, "the shown mask outline");
+    t.outlines[0]!.resolve({ url: "blob:o-hidden-1", release: vi.fn() });
+    await until(() => t.events.length === 1, "the shown picture");
+
+    const removeCss = t.addCss(`.other[style*="display: none"] ~ .sigil .instance { width: ${BOX.width * 1.5}px !important; }`);
+    try {
+      const otherId = t.idOf(".other");
+      const boxArt = (name: string, src: string) => ({ id: `art-${name}`, method: "ui/write-image", params: { ...show("other", name, src), elements: [otherId] } });
+      t.send(20, [boxChange(t)], undefined, 2, {
+        settledBy: [{ id: "settle-other", method: "ui/update", params: { element: otherId, style: { display: "none" }, breakpoints: {} } }],
+        settledPictures: [boxArt("box:plain", "/src/box-plain.svg"), boxArt("box:header.on", "/src/box-header.svg")],
+      });
+      await until(() => t.rasters.length === 2 || t.events.length > 1, "the widened sibling's raster");
+      await flushMicrotasks(40);
+      expect(t.events).toEqual(["applied 10"]);
+      expect(t.rasters.slice(1).map((asked) => [asked.src, asked.width, asked.height])).toEqual([["/src/mia.svg", BOX.width * 1.5, BOX.height]]);
+      t.rasters[1]!.resolve(raster("/src/mia.svg", BOX.width * 1.5, BOX.height));
+      await until(() => t.outlines.length === 2, "the widened mask outline");
+      t.outlines[1]!.resolve({ url: "blob:o-hidden-2", release: vi.fn() });
+      await until(() => t.events.length === 2, "the first beat");
+    } finally {
+      removeCss();
+    }
+  });
+
   test("a framed shown picture the settled stage widens is drawn at its framing's zoom once, and the resize finds it drawn", async () => {
     const t = await setup();
     t.send(40, [shownIn(t, ".other"), { id: "w-zoom", method: "ui/write-image", params: show("other", "hero", "/src/hero.svg", { x: 0.5, y: 0.5, zoom: 2 }) }]);
@@ -422,6 +483,17 @@ describe("what a beat draws for its settled stage is drawn at its settled size a
       await until(() => t.events.length === 3, "the resize");
       expect(performance.now() - sent).toBeLessThan(750);
       expect(t.rasters).toHaveLength(2);
+
+      const sentHeld = performance.now();
+      t.send(
+        376,
+        [{ id: "held-text", method: "ui/write-text", params: { target: "dialogue", instructions: [{ text: "Come on.", speed: 1 }], instant: true } }],
+        undefined,
+        2,
+      );
+      await until(() => t.events.length === 4, "the held text beat on the same line");
+      expect(performance.now() - sentHeld).toBeLessThan(750);
+      expect(t.rasters).toHaveLength(2);
     } finally {
       removeCss();
     }
@@ -430,6 +502,8 @@ describe("what a beat draws for its settled stage is drawn at its settled size a
   test("dispose during the wait and a reconcile after the beat let go of the settled drawings, their pins and their sources", async () => {
     const t = await setup();
     styledBox(t);
+    t.send(198, [shownIn(t, ".other")]);
+    await until(() => t.events.length === 1, "the box shown");
     const holder = t.idOf(".other");
     const boxArt = (name: string, src: string) => ({ id: `art-${name}`, method: "ui/write-image", params: { ...show("other", name, src), elements: [holder] } });
 
@@ -439,7 +513,7 @@ describe("what a beat draws for its settled stage is drawn at its settled size a
     expect(pendingBeatImageSrcs(t.h.overlay)).toContain("/src/box-header.svg");
 
     t.rasters[0]!.resolve(raster("/src/box-header.svg", BOX.width, BOX.height));
-    await until(() => t.events.length === 1, "the first beat");
+    await until(() => t.events.length === 2, "the first beat");
     expect(t.laterLayers()).toHaveLength(0);
     expect(t.pins()).toBe(1);
     expect(pendingBeatImageSrcs(t.h.overlay)).toContain("/src/box-header.svg");

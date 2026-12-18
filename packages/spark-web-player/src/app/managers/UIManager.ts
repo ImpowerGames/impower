@@ -2772,7 +2772,7 @@ export default class UIManager extends Manager {
     return choices.filter((choice) => {
       const id = choice.params.elements?.[0];
       const twin = id !== undefined ? rehearsal._elements.get(id) : undefined;
-      if (!twin?.isConnected) {
+      if (!twin?.isConnected || hiddenWithin(twin, rehearsal.replica.root)) {
         return false;
       }
       let picture = chosen.get(id!);
@@ -2873,7 +2873,7 @@ export default class UIManager extends Manager {
     }
     for (const layer of drawing) {
       for (const pin of this._pins) {
-        if (pin.line === line && pin.lateShown.delete(layer)) {
+        if (pin.line === line && pin.lateShown.has(layer)) {
           late.add(layer);
         }
       }

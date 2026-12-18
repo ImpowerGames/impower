@@ -402,6 +402,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
 const BOX_ART = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
 <g data-name="rim.dialogue default"><path data-name="rim" d="M0,0 L100,0 L100,100 L0,100Z" fill="#000"/></g>
 <g data-name="rim.action"><path data-name="rim" d="M10,10 L90,10 L90,90 L10,90Z" fill="#000"/></g>
+<g data-name="header.on"><path data-name="wedge" d="M0,0 L10,0 L5,5Z" fill="#000"/></g>
 </svg>`;
 
 const BOX_ASSETS = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX_ART }];
@@ -492,6 +493,66 @@ describe("a line whose layout change gives a styled box another picture names th
     const settles = wire(opening.params.settledBy ?? []);
     expect(settles).toContainEqual(expect.objectContaining({ method: "ui/update", params: expect.objectContaining({ element: nameplate.id, style: { display: "none" } }) }));
     expect(shownNames(opening.params.settledPictures)).toContainEqual(["box", "ui_box"]);
+  });
+
+  test("a style-picture holder inside a slot that leaves or stays hidden is omitted from settledPictures", async () => {
+    const { h } = await twoLines(LEAVING_NAMEPLATE_WITH_ART);
+    const [opening] = beats(h);
+    const nameplate = (h.game.module.ui as any).findElements("character_name", true)[0];
+    const settles = wire(opening.params.settledBy ?? []);
+    expect(settles).toContainEqual(expect.objectContaining({ method: "ui/update", params: expect.objectContaining({ element: nameplate.id, style: { display: "none" } }) }));
+    expect(shownNames(opening.params.settledPictures)).toContainEqual(["box", "ui_box"]);
+    expect(shownNames(opening.params.settledPictures).filter(([target]) => target === "nameplate_art")).toEqual([]);
+  });
+
+  test("with a recorded style picture, settledPictures excludes the shown one, resolves change morphs from it, and restores the change counter between candidates so the later write matches", async () => {
+    const answered = new Set<unknown>();
+    const answerStyleImages = (harness: ReturnType<typeof createHarness>, image: string) => {
+      for (const req of wire(harness.messages).filter((m: any) => m?.method === "ui/style-images" && "id" in m && !answered.has(m.id))) {
+        answered.add(req.id);
+        harness.game.connection.receive({
+          jsonrpc: "2.0",
+          id: req.id,
+          method: req.method,
+          result: Object.fromEntries(req.params.elements.map((id: string) => [id, image])),
+        } as any);
+      }
+    };
+    const { h, clock, second } = await twoLines(RECORDED_BOX, async (harness) => {
+      answerStyleImages(harness, "ui_box:rim.action");
+      await flushMicrotasks(40);
+      const box = (harness.game.module.ui as any).findElements("box", true)[0];
+      harness.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: box.id, image: "ui_box:rim.action" } } as any);
+      await flushMicrotasks(40);
+    });
+    const [opening] = beats(h);
+    const candidates = (opening.params.settledPictures ?? []) as any[];
+    expect(shownNames(candidates).sort()).toEqual([
+      ["box", "ui_box"],
+      ["box", "ui_box:header.on"],
+    ]);
+    const morphDef = (m: any) => m.params.instructions.find((i: any) => i.control === "show")?.content?.morph?.plays?.[0]?.definition;
+    expect(candidates.every((m) => typeof morphDef(m) === "string" && morphDef(m).length > 0)).toBe(true);
+    const secondCandidate = candidates[candidates.length - 1]!;
+    const secondPicture = secondCandidate.params.instructions.find((i: any) => i.control === "show")?.content?.imageNames;
+
+    h.reset();
+    for (let i = 0; i < 3; i += 1) {
+      clock.now += 300;
+      h.releasePresence();
+      await flushMicrotasks(40);
+      answerStyleImages(h, secondPicture);
+      await flushMicrotasks(40);
+      await tick(second, 1);
+    }
+    const box = (h.game.module.ui as any).findElements("box", true)[0];
+    if (imageWrites(beats(h), "box").length === 0) {
+      h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: box.id, image: secondPicture } } as any);
+      await flushMicrotasks(40);
+    }
+    const realWrites = imageWrites(beats(h), "box");
+    expect(realWrites).toHaveLength(1);
+    expect(morphDef(realWrites[0])).toBe(morphDef(secondCandidate));
   });
 });
 
@@ -595,10 +656,111 @@ end
 `;
 
 
+const LEAVING_NAMEPLATE_WITH_ART = `define hero as character with
+  name = "HERO"
+end
+
+layout main {
+  box { image }
+  character_name #clear {
+    nameplate_art { image }
+    text
+  }
+  dialogue #clear { text }
+  action #clear { text }
+}
+
+style box {
+  image = ui_box
+  @showing(character_name) {
+    image = ui_box:rim.action
+  }
+}
+
+style nameplate_art {
+  image = ui_box
+  @speaker(hero) {
+    image = ui_box:rim.action
+  }
+}
+
+style character_name {
+  opacity = 1
+  @hide { opacity = 0 }
+}
+
+scene start
+  HERO: Come on.
+  The doors shut.
+end
+`;
+
+const RECORDED_BOX = `define hero as character with
+  name = "HERO"
+end
+
+define morph.bend {
+  method = "match"
+  timing {
+    trigger = "change"
+    duration = 0.08
+  }
+}
+
+screen textbox {
+  frame {
+    box { image }
+    slot
+  }
+}
+
+layout dialogue in textbox {
+  character_name #clear { text }
+  dialogue #clear { text }
+}
+
+layout action in textbox {
+  action #clear { text }
+}
+
+style frame {
+  transition-property = layout
+  transition-duration = 0.2s
+}
+
+style box {
+  image = ui_box
+  @showing(action) {
+    image = ui_box:rim.action
+  }
+  @showing(dialogue) {
+    image = ui_box:header.on
+  }
+}
+
+style dialogue {
+  opacity = 1
+  @initial { opacity = 0 }
+  @hide { opacity = 0 }
+}
+
+style action {
+  opacity = 1
+  @initial { opacity = 0 }
+  @hide { opacity = 0 }
+}
+
+scene start
+  The doors shut.
+  HERO: Come on.
+end
+`;
+
+
 const shownNames = (writes: any[] | undefined) =>
   (writes ?? []).map((m: any) => [m.params.target, m.params.instructions.find((i: any) => i.control === "show")?.content?.imageNames]);
 
-async function twoLines(source: string) {
+async function twoLines(source: string, between?: (h: ReturnType<typeof createHarness>) => Promise<void>) {
   const h = createHarness(source, 0, { reactive: true, autoOpenAll: false, holdPresence: true, beforeConnect: playing, assets: BOX_ASSETS as never });
   await h.ready;
   expect(h.errors).toEqual([]);
@@ -614,8 +776,11 @@ async function twoLines(source: string) {
     await flushMicrotasks(40);
     await tick(first, 1);
   }
+  if (between) {
+    await between(h);
+  }
   h.reset();
   const second = new Coordinator(h.game, h.nextBeat()! as any);
   await tick(second);
-  return { h };
+  return { h, clock, second };
 }

@@ -3768,7 +3768,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ? c.messages.filter((m) => holder.held.includes(m) && WriteImageMessage.type.isRequest(m as RequestMessage))
       : [];
     const settling = line != null && waits && !swaps && !line.settledBySent;
-    const settledPictures = settling ? this.settledPictures(c.bending ?? []) : [];
+    const settledPictures = settling ? this.settledPictures(line, c.bending ?? []) : [];
     const settledBy = settling ? this.settledBy(line) : undefined;
     if (line != null && waits) {
       line.settledBySent = true;
@@ -3819,6 +3819,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     void super.emit(BeatMessage.type.notification({ ...params, line }));
   }
 
+  protected leaveHidden(line: LineWait): Element[] {
+    return [
+      ...new Set(line.motions.flatMap((motion) => (motion.phase === "leave" && !motion.late ? (motion.hides ?? []) : []))),
+    ];
+  }
+
+  protected settledHidden(element: Element, hidden: WeakSet<Element>): boolean {
+    if (this._leavingRoots.has(element) || this.inside(element, this._leavingRoots) || hidden.has(element) || this.inside(element, hidden)) {
+      return true;
+    }
+    for (let at: Element | null = element.parent; at; at = at.parent) {
+      if (this._showingHidden.has(at) && !this._awaitingEntry.has(at)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   protected settledBy(line: LineWait): IMessage[] | undefined {
     const leaving: Element[] = [];
     const visit = (element: Element) => {
@@ -3834,9 +3852,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const retired = [...this._retiring].filter((retiring) => retiring.root === this._root).map((retiring) => retiring.element);
     const gone = [...retired, ...leaving];
     const goneRoots = new WeakSet(gone);
-    const hidden = [
-      ...new Set(line.motions.flatMap((motion) => (motion.phase === "leave" && !motion.late ? (motion.hides ?? []) : []))),
-    ].filter((element) => this.attached(element) && !goneRoots.has(element) && !this.inside(element, goneRoots));
+    const hidden = this.leaveHidden(line).filter(
+      (element) => this.attached(element) && !goneRoots.has(element) && !this.inside(element, goneRoots),
+    );
     const entering = (line.entering ?? []).filter((element) => this._awaitingEntry.has(element) && this.attached(element));
     const claims = this.showingClaims(true);
     const sent = this._showingSent ?? new Map<string, number>();
@@ -3856,7 +3874,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     ];
   }
 
-  protected settledPictures(bending: readonly Element[]): IMessage[] {
+  protected settledPictures(line: LineWait, bending: readonly Element[]): IMessage[] {
     if (!this._game.program?.styleImages) {
       return [];
     }
@@ -3867,10 +3885,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (changed.size === 0 && bent.size === 0) {
       return [];
     }
+    const hidden = new WeakSet(this.leaveHidden(line));
     const writes: IMessage[] = [];
     const changes = this._morphChanges;
     for (const element of this.styleImageElements()) {
-      if (this._leavingRoots.has(element) || this.inside(element, this._leavingRoots)) {
+      if (this.settledHidden(element, hidden)) {
         continue;
       }
       if (
