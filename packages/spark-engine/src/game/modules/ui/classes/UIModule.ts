@@ -11081,7 +11081,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       async restoreOn(target: string, element: Element, state: ImageState[] | null) {
-        await this.applyChanges(target, state, true, undefined, undefined, false, [element]);
+        await this.applyChanges(target, state, true, undefined, undefined, false, [element], false, false, undefined, false);
       }
 
       predict(assets: string[]): WriteImageInstruction["content"] | undefined {
@@ -11210,6 +11210,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         instant: boolean,
         view: PictureView = { picture: false },
         elementName?: string,
+        revealLayer = true,
       ): WriteImageInstruction[] {
         const instructions: WriteImageInstruction[] = [];
         for (const e of sequence) {
@@ -11225,7 +11226,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               timing: $.getTravelTiming(e, instant),
             };
           }
-          const plays = pictureLineAnimations($.context as AnimationContext, e, instant, { layerElementName: elementName });
+          const plays = pictureLineAnimations($.context as AnimationContext, e, instant, { layerElementName: elementName, revealLayer });
           const targetAnimations: LineAnimation[] = plays.targetAnimations;
           const assets = e.assets;
           if (assets && assets.length > 0) {
@@ -11340,6 +11341,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         bends = false,
         departing = false,
         beat?: number,
+        revealLayer = true,
       ) {
         const targetEls = elements ?? $.textElements(target);
         if (!$._collectingBeatPictures) {
@@ -11424,7 +11426,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const request = $.onBeat(
           WriteImageMessage.type.request({
             target,
-            instructions: sequence ? this.resolve(sequence, instant, view, targetEls[0]?.name) : [],
+            instructions: sequence ? this.resolve(sequence, instant, view, targetEls[0]?.name, revealLayer) : [],
             instant,
             ...(time != null ? { time } : {}),
             ...(leaving.length > 0 || departing || $.namesWriteElements(target, writing)
@@ -11446,7 +11448,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             elements: writing,
             write: WriteImageMessage.type.request({
               target,
-              instructions: sequence ? this.resolve(sequence, true, view, targetEls[0]?.name) : [],
+              instructions: sequence ? this.resolve(sequence, true, view, targetEls[0]?.name, revealLayer) : [],
               instant: true,
             }),
           });
@@ -11611,7 +11613,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const view = this.viewAfter(before);
         const sequence: ImageInstruction[] = [{ control: "show", assets: [picture], speaker: "" }];
         if (!$.context?.system?.simulating) {
-          await this.applyChanges(target, sequence, instant, undefined, view, false, [element], bends, departing, beat);
+          await this.applyChanges(target, sequence, instant, undefined, view, false, [element], bends, departing, beat, false);
         }
       }
     }
