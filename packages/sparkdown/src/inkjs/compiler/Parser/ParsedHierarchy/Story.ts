@@ -1120,7 +1120,7 @@ export class Story extends FlowBase {
         }
         // A project OVERRIDING a builtin of the SAME type. The incumbent came
         // from the source-injected builtins prelude, which exists to be
-        // overridden — so this is the intended `define slate_80 as color` /
+        // overridden — so this is the intended `define slate80 as color` /
         // `define ui as config` re-theme, not a collision. The struct registry
         // is a SECOND collision check, independent of the declaration one in
         // FlowBase.AddNewVariableDeclaration; both have to agree or an override
