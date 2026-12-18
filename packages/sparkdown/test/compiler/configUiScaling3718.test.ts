@@ -263,6 +263,26 @@ describe("static config.ui scaling validation (#3718)", () => {
     );
     expect(bracketWarnings).toHaveLength(2);
     expect(bracketWarnings.map((d) => sliceRange(bracketKeys, d))).toEqual(['"stretch"', "0"]);
+
+    const nonFinite = [
+      "define config.ui {",
+      "  match = 1e999",
+      "  reference_resolution = { width = 1e999, height = -1e999 }",
+      "}",
+      "scene start",
+      "  Hello.",
+      "end",
+      "",
+    ].join("\n");
+    const nonFiniteWarnings = diagnosticsOf(nonFinite).filter(
+      (d) => d.severity === DiagnosticSeverity.Warning,
+    );
+    expect(nonFiniteWarnings).toHaveLength(3);
+    expect(nonFiniteWarnings.map((d) => sliceRange(nonFinite, d))).toEqual([
+      "1e999",
+      "1e999",
+      "-1e999",
+    ]);
   });
 
   test("valid scaling overrides and explicit web CSS units in styles compile cleanly", () => {

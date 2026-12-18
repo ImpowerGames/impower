@@ -89,6 +89,73 @@ async function measureScaling(options: {
   return { initial, resized, afterDispose };
 }
 
+async function measureBatchThemeContainer(options: {
+  width: number;
+  height: number;
+  theme: SetThemeParams;
+}) {
+  document.body.innerHTML = STAGE;
+  const game = document.getElementById("game") as HTMLElement;
+  const overlay = document.getElementById("game-ui") as HTMLElement;
+  game.style.width = `${options.width}px`;
+  game.style.height = `${options.height}px`;
+  const ui = new UIManager({
+    overlay,
+    answer() {},
+    emit() {},
+    audioClock: { reading: { outputLatency: 0 }, toDocumentTime: (time: number) => time },
+  } as never);
+  const page = (ui as any).batchPage(true);
+  const batchOps = [
+    request("ui/theme", options.theme),
+    request("ui/create", {
+      parent: null,
+      element: "styles",
+      type: "style",
+      name: "styles",
+      breakpoints: options.theme.breakpoints,
+      content: {
+        styles: {
+          panel: {
+            color: "rgb(10, 20, 30)",
+            "@screen_size(sm)": {
+              color: "rgb(200, 30, 40)",
+            },
+          },
+        },
+      },
+    }),
+    request("ui/create", {
+      parent: null,
+      element: "panel",
+      type: "div",
+      name: "panel",
+      breakpoints: options.theme.breakpoints,
+    }),
+  ];
+  for (const op of batchOps) {
+    page.apply(op);
+  }
+  const root = page.cloneRoot() as HTMLElement;
+  const probe = document.createElement("div");
+  probe.setAttribute("style", "position:absolute;inset:0;visibility:hidden;pointer-events:none;overflow:hidden;");
+  probe.appendChild(root);
+  game.appendChild(probe);
+  try {
+    const twin = page.byId("panel") as HTMLElement;
+    const result = {
+      rootWidth: root.style.width,
+      rootTransform: root.style.transform,
+      panelColor: getComputedStyle(twin).color,
+    };
+    ui.onDispose();
+    return result;
+  } finally {
+    probe.remove();
+  }
+}
+
 (window as unknown as { uiScalingProbe: unknown }).uiScalingProbe = {
   measureScaling,
+  measureBatchThemeContainer,
 };

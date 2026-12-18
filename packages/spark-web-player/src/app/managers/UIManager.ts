@@ -2634,6 +2634,8 @@ export default class UIManager extends Manager {
               applyAttributes,
               updateStyle: (el, style) => this.updateStyle(el, style),
               markShowing: (root, params) => this.markShowing(root as OverlayWithShowing, params),
+              applyScale: (root, params) =>
+                this.applyScaleStyles(root, overlay.parentElement, this.scalingConfigOf(params)),
               writeContent: (el, content, breakpoints) => this.writeContent(el, content, breakpoints),
             }
           : {}),
@@ -3762,6 +3764,67 @@ export default class UIManager extends Manager {
     }
   }
 
+  protected scalingConfigOf(params: {
+    scale_with_screen_size?: boolean;
+    reference_resolution?: UIReferenceResolution;
+    screen_match_mode?: ScreenMatchMode;
+    match?: number;
+  }): UIScalingConfig {
+    return {
+      scale_with_screen_size: params.scale_with_screen_size ?? true,
+      reference_resolution: params.reference_resolution ?? DEFAULT_REFERENCE_RESOLUTION,
+      screen_match_mode: params.screen_match_mode ?? "match",
+      match: params.match ?? 1,
+    };
+  }
+
+  protected applyScaleStyles(
+    target: HTMLElement,
+    host: HTMLElement | null,
+    config: UIScalingConfig | undefined,
+  ): boolean {
+    const width = host?.clientWidth ?? 0;
+    const height = host?.clientHeight ?? 0;
+    const scale = config ? computeUIScale(width, height, config) : 1;
+    const scaled =
+      width > 0 &&
+      height > 0 &&
+      scale > 0 &&
+      Number.isFinite(scale) &&
+      Math.abs(scale - 1) >= 1e-9;
+    if (scaled) {
+      const logicalWidth = `${width / scale}px`;
+      const logicalHeight = `${height / scale}px`;
+      const transform = `scale(${scale})`;
+      const origin = target.style.transformOrigin;
+      const originSet = origin === "0 0" || origin === "0px 0px";
+      const changed =
+        target.style.width !== logicalWidth ||
+        target.style.height !== logicalHeight ||
+        target.style.transform !== transform ||
+        !originSet;
+      if (changed) {
+        target.style.width = logicalWidth;
+        target.style.height = logicalHeight;
+        target.style.transform = transform;
+        target.style.transformOrigin = "0 0";
+      }
+      return changed;
+    }
+    const changed =
+      target.style.width !== "" ||
+      target.style.height !== "" ||
+      target.style.transform !== "" ||
+      target.style.transformOrigin !== "";
+    if (changed) {
+      target.style.width = "";
+      target.style.height = "";
+      target.style.transform = "";
+      target.style.transformOrigin = "";
+    }
+    return changed;
+  }
+
   protected applyUIScale() {
     const overlay = this.app.overlay as (HTMLElement & { __sdScaleOwner?: UIManager }) | undefined;
     if (!overlay) {
@@ -3778,39 +3841,19 @@ export default class UIManager extends Manager {
       Number.isFinite(scale) &&
       Math.abs(scale - 1) >= 1e-9;
     if (scaled) {
-      const logicalWidth = `${width / scale}px`;
-      const logicalHeight = `${height / scale}px`;
-      const transform = `scale(${scale})`;
-      const origin = overlay.style.transformOrigin;
-      const originSet = origin === "0 0" || origin === "0px 0px";
-      const changed =
-        overlay.style.width !== logicalWidth ||
-        overlay.style.height !== logicalHeight ||
-        overlay.style.transform !== transform ||
-        !originSet;
       overlay.__sdScaleOwner = this;
-      if (changed) {
-        overlay.style.width = logicalWidth;
-        overlay.style.height = logicalHeight;
-        overlay.style.transform = transform;
-        overlay.style.transformOrigin = "0 0";
+      if (this.applyScaleStyles(overlay, host, this._scaling)) {
         this.morphs?.requestRelayout();
       }
       return;
     }
-    const changed =
-      overlay.style.width !== "" ||
-      overlay.style.height !== "" ||
-      overlay.style.transform !== "" ||
-      overlay.style.transformOrigin !== "";
+    if (overlay.__sdScaleOwner && overlay.__sdScaleOwner !== this) {
+      return;
+    }
     if (overlay.__sdScaleOwner === this) {
       delete overlay.__sdScaleOwner;
     }
-    if (changed) {
-      overlay.style.width = "";
-      overlay.style.height = "";
-      overlay.style.transform = "";
-      overlay.style.transformOrigin = "";
+    if (this.applyScaleStyles(overlay, host, undefined)) {
       this.morphs?.requestRelayout();
     }
   }
@@ -4355,12 +4398,7 @@ export default class UIManager extends Manager {
       this._breakpoints = params.breakpoints;
       this._theme = new Set(params.variables);
       this._themeKey = getThemeKey(params.variables);
-      this._scaling = {
-        scale_with_screen_size: params.scale_with_screen_size ?? true,
-        reference_resolution: params.reference_resolution ?? DEFAULT_REFERENCE_RESOLUTION,
-        screen_match_mode: params.screen_match_mode ?? "match",
-        match: params.match ?? 1,
-      };
+      this._scaling = this.scalingConfigOf(params);
       this.applyDocumentTheme(params.color_scheme ?? "system");
       this.observeScaleHost();
       this.applyUIScale();

@@ -715,22 +715,13 @@ interface HostBox {
   left: number;
   top: number;
   width: number;
-  height: number;
   offsetWidth: number;
-  offsetHeight: number;
 }
 
 function hostBoxOf(host: HTMLElement | undefined): HostBox | undefined {
   if (!host || typeof host.getBoundingClientRect !== "function") return undefined;
   const bounds = host.getBoundingClientRect();
-  return {
-    left: bounds.left,
-    top: bounds.top,
-    width: bounds.width,
-    height: bounds.height,
-    offsetWidth: host.offsetWidth,
-    offsetHeight: host.offsetHeight,
-  };
+  return { left: bounds.left, top: bounds.top, width: bounds.width, offsetWidth: host.offsetWidth };
 }
 
 interface Drawing {
@@ -1810,7 +1801,7 @@ export class MorphLayer {
   protected styleKey(computed = this.computed()): string {
     const view = this.span.ownerDocument.defaultView;
     const values = computed ? STYLE_KEYS.map((name) => computed.getPropertyValue(name)).join("|") : "";
-    return `${values}#${view?.devicePixelRatio ?? 1}#${pictureZoomReach(this.span)}#${Math.round(this.hostScale() * 10000)}`;
+    return `${values}#${view?.devicePixelRatio ?? 1}#${pictureZoomReach(this.span)}`;
   }
 
   restyled(): boolean {
@@ -2293,11 +2284,13 @@ export class MorphLayer {
   }
 
   protected hostScale(): number {
-    const bounds = this.hostBox();
-    const zoom = pictureViewOf(this.span).zoom;
-    if (!bounds || !(zoom > 0)) return 1;
-    const across = bounds.offsetWidth > 0 && bounds.width > 0 ? bounds.width / bounds.offsetWidth : 0;
-    const down = bounds.offsetHeight > 0 && bounds.height > 0 ? bounds.height / bounds.offsetHeight : 0;
+    const overlay = this.playback.overlay;
+    if (!overlay || typeof overlay.getBoundingClientRect !== "function") return 1;
+    const zoom = pictureViewOf(overlay).zoom;
+    if (!(zoom > 0)) return 1;
+    const bounds = overlay.getBoundingClientRect();
+    const across = overlay.offsetWidth > 0 && bounds.width > 0 ? bounds.width / overlay.offsetWidth : 0;
+    const down = overlay.offsetHeight > 0 && bounds.height > 0 ? bounds.height / overlay.offsetHeight : 0;
     const scale = Math.max(across, down) / zoom;
     return scale > 0 && Number.isFinite(scale) ? scale : 1;
   }

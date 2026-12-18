@@ -193,4 +193,33 @@ describe("#game-ui scales uniformly from config.ui.reference_resolution (#3718)"
     expect(resized!.height).toBe("");
     expect(resized!.transform).toBe("");
   });
+
+  test("BatchPage replays SetThemeMessage scaling onto copy.root so @screen_size probes use logical width W/S", async () => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const page = await context.newPage();
+    try {
+      await page.goto(pathToFileURL(join(outDir, "page.html")).href);
+      await page.waitForFunction(() => "uiScalingProbe" in window);
+      const result = await page.evaluate(
+        (args) => (window as any).uiScalingProbe.measureBatchThemeContainer(args),
+        {
+          width: 640,
+          height: 360,
+          theme: {
+            breakpoints: BREAKPOINTS,
+            variables: [],
+            scale_with_screen_size: true,
+            reference_resolution: REF,
+            screen_match_mode: "match",
+            match: 1,
+          },
+        },
+      );
+      expect(parseFloat(result.rootWidth)).toBeCloseTo(1920, 1);
+      expect(scaleOf(result.rootTransform)).toBeCloseTo(360 / 1080, 6);
+      expect(result.panelColor).toBe(DESKTOP_COLOR);
+    } finally {
+      await context.close();
+    }
+  });
 });

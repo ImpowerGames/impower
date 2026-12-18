@@ -25,6 +25,19 @@ const VALID_SCREEN_MATCH_MODES = new Set(["match", "expand", "shrink"]);
 const REMOVED_ROOT_TEXT_SIZE_MESSAGE =
   "config.ui.root_text_size was removed; use reference_resolution, scale_with_screen_size, screen_match_mode, and match instead";
 
+const SCREEN_MATCH_MODE_MESSAGE =
+  'config.ui.screen_match_mode must be "match", "expand", or "shrink"';
+
+const MATCH_RANGE_MESSAGE = "config.ui.match must be a number between 0 and 1";
+
+const SCALE_WITH_SCREEN_SIZE_MESSAGE = "config.ui.scale_with_screen_size must be a boolean";
+
+const REFERENCE_RESOLUTION_MESSAGE =
+  "config.ui.reference_resolution must be a table with positive width and height";
+
+const dimensionMessage = (axis: "width" | "height") =>
+  `config.ui.reference_resolution.${axis} must be a positive number`;
+
 function exprRange(expr: AstExpr, docText: string): { from: number; to: number } {
   return {
     from: luauPositionOffset(expr.location.begin, docText),
@@ -63,9 +76,7 @@ function scalarLiteralOf(expr: AstExpr): ScalarLiteral | undefined {
     return { kind: "string", value: unwrapped.value };
   }
   if (unwrapped instanceof AstExprConstantNumber) {
-    return Number.isFinite(unwrapped.value)
-      ? { kind: "number", value: unwrapped.value }
-      : undefined;
+    return { kind: "number", value: unwrapped.value };
   }
   if (unwrapped instanceof AstExprConstantBool) {
     return { kind: "boolean", value: unwrapped.value };
@@ -75,7 +86,7 @@ function scalarLiteralOf(expr: AstExpr): ScalarLiteral | undefined {
   }
   if (unwrapped instanceof AstExprUnary && unwrapped.op === UnaryOp.Minus) {
     const inner = scalarLiteralOf(unwrapped.expr);
-    if (inner?.kind === "number" && Number.isFinite(-inner.value)) {
+    if (inner?.kind === "number") {
       return { kind: "number", value: -inner.value };
     }
   }
@@ -91,18 +102,14 @@ function validateDimensionExpr(
   const unwrapped = unwrapGroup(expr);
   if (unwrapped instanceof AstExprTable) {
     const { from, to } = exprRange(expr, docText);
-    outcomes.push(
-      warning(from, to, `config.ui.reference_resolution.${axis} must be a positive number`),
-    );
+    outcomes.push(warning(from, to, dimensionMessage(axis)));
     return;
   }
   const literal = scalarLiteralOf(expr);
   if (!literal) return;
-  if (literal.kind !== "number" || literal.value <= 0) {
+  if (literal.kind !== "number" || !Number.isFinite(literal.value) || literal.value <= 0) {
     const { from, to } = exprRange(expr, docText);
-    outcomes.push(
-      warning(from, to, `config.ui.reference_resolution.${axis} must be a positive number`),
-    );
+    outcomes.push(warning(from, to, dimensionMessage(axis)));
   }
 }
 
@@ -133,46 +140,42 @@ function validatePropertyExpr(
   if (key === "screen_match_mode") {
     if (unwrapped instanceof AstExprTable) {
       const { from, to } = exprRange(expr, docText);
-      outcomes.push(
-        warning(from, to, 'config.ui.screen_match_mode must be "match", "expand", or "shrink"'),
-      );
+      outcomes.push(warning(from, to, SCREEN_MATCH_MODE_MESSAGE));
       return;
     }
     const literal = scalarLiteralOf(expr);
     if (!literal) return;
     if (literal.kind !== "string" || !VALID_SCREEN_MATCH_MODES.has(literal.value)) {
       const { from, to } = exprRange(expr, docText);
-      outcomes.push(
-        warning(from, to, 'config.ui.screen_match_mode must be "match", "expand", or "shrink"'),
-      );
+      outcomes.push(warning(from, to, SCREEN_MATCH_MODE_MESSAGE));
     }
     return;
   }
   if (key === "match") {
     if (unwrapped instanceof AstExprTable) {
       const { from, to } = exprRange(expr, docText);
-      outcomes.push(warning(from, to, "config.ui.match must be a number between 0 and 1"));
+      outcomes.push(warning(from, to, MATCH_RANGE_MESSAGE));
       return;
     }
     const literal = scalarLiteralOf(expr);
     if (!literal) return;
-    if (literal.kind !== "number" || literal.value < 0 || literal.value > 1) {
+    if (literal.kind !== "number" || !Number.isFinite(literal.value) || literal.value < 0 || literal.value > 1) {
       const { from, to } = exprRange(expr, docText);
-      outcomes.push(warning(from, to, "config.ui.match must be a number between 0 and 1"));
+      outcomes.push(warning(from, to, MATCH_RANGE_MESSAGE));
     }
     return;
   }
   if (key === "scale_with_screen_size") {
     if (unwrapped instanceof AstExprTable) {
       const { from, to } = exprRange(expr, docText);
-      outcomes.push(warning(from, to, "config.ui.scale_with_screen_size must be a boolean"));
+      outcomes.push(warning(from, to, SCALE_WITH_SCREEN_SIZE_MESSAGE));
       return;
     }
     const literal = scalarLiteralOf(expr);
     if (!literal) return;
     if (literal.kind !== "boolean") {
       const { from, to } = exprRange(expr, docText);
-      outcomes.push(warning(from, to, "config.ui.scale_with_screen_size must be a boolean"));
+      outcomes.push(warning(from, to, SCALE_WITH_SCREEN_SIZE_MESSAGE));
     }
     return;
   }
@@ -190,13 +193,7 @@ function validatePropertyExpr(
     }
     if (scalarLiteralOf(expr)) {
       const { from, to } = exprRange(expr, docText);
-      outcomes.push(
-        warning(
-          from,
-          to,
-          "config.ui.reference_resolution must be a table with positive width and height",
-        ),
-      );
+      outcomes.push(warning(from, to, REFERENCE_RESOLUTION_MESSAGE));
     }
   }
 }
@@ -258,11 +255,7 @@ function validateReferenceResolutionBlock(
       const nestedKey = read(nestedBlock.keyNode.from, nestedBlock.keyNode.to).trim();
       if (nestedKey === "width" || nestedKey === "height") {
         outcomes.push(
-          warning(
-            nestedBlock.block.from,
-            nestedBlock.block.to,
-            `config.ui.reference_resolution.${nestedKey} must be a positive number`,
-          ),
+          warning(nestedBlock.block.from, nestedBlock.block.to, dimensionMessage(nestedKey)),
         );
       }
       continue;
@@ -296,28 +289,12 @@ function validateUiMembers(
           warning(blockParts.keyNode.from, blockParts.keyNode.to, REMOVED_ROOT_TEXT_SIZE_MESSAGE),
         );
       } else if (key === "screen_match_mode") {
-        outcomes.push(
-          warning(
-            blockParts.block.from,
-            blockParts.block.to,
-            'config.ui.screen_match_mode must be "match", "expand", or "shrink"',
-          ),
-        );
+        outcomes.push(warning(blockParts.block.from, blockParts.block.to, SCREEN_MATCH_MODE_MESSAGE));
       } else if (key === "match") {
-        outcomes.push(
-          warning(
-            blockParts.block.from,
-            blockParts.block.to,
-            "config.ui.match must be a number between 0 and 1",
-          ),
-        );
+        outcomes.push(warning(blockParts.block.from, blockParts.block.to, MATCH_RANGE_MESSAGE));
       } else if (key === "scale_with_screen_size") {
         outcomes.push(
-          warning(
-            blockParts.block.from,
-            blockParts.block.to,
-            "config.ui.scale_with_screen_size must be a boolean",
-          ),
+          warning(blockParts.block.from, blockParts.block.to, SCALE_WITH_SCREEN_SIZE_MESSAGE),
         );
       }
       continue;
