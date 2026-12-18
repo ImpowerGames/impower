@@ -58,7 +58,7 @@ const ALIGN: Record<string, number> = { Min: 0, Mid: 0.5, Max: 1 };
 function svgViewBox(root: SVGSVGElement): { width: number; height: number } | undefined {
   const box = (root.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/).map(Number);
   const [width, height] = [box[2], box[3]];
-  if (box.length !== 4 || !(width! > 0) || !(height! > 0)) return undefined;
+  if (box.length !== 4 || !box.every(Number.isFinite) || !(width! > 0) || !(height! > 0)) return undefined;
   return { width: width!, height: height! };
 }
 

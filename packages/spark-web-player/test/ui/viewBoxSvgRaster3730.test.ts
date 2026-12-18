@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { createMorphHost, inlineMorphSource, type MorphHost } from "@impower/sparkdown/src/morph/hosts";
 import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
-import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
+import { fixedSize, MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
 import { readSvgLayer } from "../../src/app/morph/svgLayerFile";
 import { layOutPictures } from "./canvasPoses";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
@@ -194,5 +194,66 @@ describe("viewBox-only SVGs rasterize at their viewBox bounds instead of browser
 
     const explicitSized = readSvgLayer(EAR_SVG, parser, { natural: { width: 177, height: 76 } });
     expect("source" in explicitSized && explicitSized.source.intrinsic).toBeUndefined();
+
+    const infiniteViewBox = readSvgLayer(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1e309 1e309"/>`, parser, { natural: { width: 150, height: 150 } });
+    expect("source" in infiniteViewBox && infiniteViewBox.source.intrinsic).toBeUndefined();
+  });
+
+  test("uncapped fixedSize scales small viewBox-only SVGs (24x24, 1x1) to screen fit instead of collapsing below 150x150", () => {
+    const view = (devicePixelRatio: number, width: number, height: number) => ({ devicePixelRatio, screen: { width, height } }) as Window & typeof globalThis;
+
+    expect(fixedSize({ width: 24, height: 24 }, view(1, 1920, 1080), 1, true)).toEqual({ width: 1080, height: 1080 });
+    expect(fixedSize({ width: 1, height: 1 }, view(1, 1920, 1080), 1, true)).toEqual({ width: 1080, height: 1080 });
+    expect(fixedSize({ width: 1080, height: 1080 }, view(2, 1920, 1080), 1, true)).toEqual({ width: 2160, height: 2160 });
+    expect(fixedSize({ width: 177, height: 76 }, view(2, 1920, 1080), 1, false)).toEqual({ width: 354, height: 152 });
+  });
+
+  test("canvasBacking uses vector intrinsic bounds so zoomed/scaled viewBox-only portraits are not capped at scale 1", async () => {
+    const h = createDOMHarness(SOURCE, 0, { files: FILES });
+    unlayOut = layOutPictures(h.overlay.ownerDocument);
+    const win = h.overlay.ownerDocument.defaultView as Window & typeof globalThis;
+    Object.defineProperty(win, "devicePixelRatio", { configurable: true, value: 1 });
+    Object.defineProperty(win, "screen", { configurable: true, value: { width: 1920, height: 1080 } });
+
+    const playback = MorphPlayback.for(h.overlay);
+    playback.configure({
+      host: inProcessHost(() => h.game.program),
+      seed: "test",
+      requestFrame: () => 0,
+      cancelFrame: () => {},
+      pictureCanvas: () => ({
+        globalAlpha: 1,
+        imageSmoothingEnabled: true,
+        setTransform: () => {},
+        clearRect: () => {},
+        drawImage: () => {},
+      }),
+      loadPicture: async (src): Promise<PictureBitmap | undefined> => {
+        const isPortrait = decodeURIComponent(src).includes("1080");
+        const text = isPortrait ? PORTRAIT_SVG : EAR_SVG;
+        const natural = isPortrait ? { width: 150, height: 150 } : { width: 177, height: 76 };
+        const verdict = readSvgLayer(text, new DOMParser(), { natural });
+        if ("reason" in verdict) return undefined;
+        return { image: { src } as never, ...natural, vector: verdict.source };
+      },
+      rasterizeSvgLayer: (_source, _natural, width, height) => Promise.resolve({ image: { width, height } as never, release: vi.fn() }),
+    });
+
+    await h.ready;
+    h.jumpTo("start");
+    await h.display(h.nextBeat()!, false);
+    await flushMicrotasks(10);
+
+    const portraitSpan = () => h.overlay.querySelector(".portrait .image > .instance") as HTMLElement | null;
+    const portraitLayer = () => (portraitSpan() as (HTMLElement & { __sdMorph?: any }) | null)?.__sdMorph;
+    await until(() => Boolean(portraitLayer()?.drawn), "portrait morph to prepare poses");
+
+    const layer = portraitLayer();
+    layer.sizing.style = 2;
+    const verdict = readSvgLayer(PORTRAIT_SVG, new DOMParser(), { natural: { width: 150, height: 150 } });
+    if ("reason" in verdict) throw new Error("expected portrait SVG source");
+    const files = { width: 150, height: 150, bitmaps: new Map([[0, { width: 150, height: 150, vector: verdict.source }]]) };
+    const backing = layer.canvasBacking({ files }, 500, 500, 1);
+    expect(backing).toEqual({ w: 1000, h: 1000 });
   });
 });

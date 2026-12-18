@@ -684,7 +684,12 @@ const restFrame = (): MorphFrameState => ({
 
 const MAX_CANVAS_PIXELS = 4096 * 4096;
 
-export function fixedSize(natural: { width: number; height: number }, view: (Window & typeof globalThis) | null | undefined, reach = 1): { width: number; height: number } {
+export function fixedSize(
+  natural: { width: number; height: number },
+  view: (Window & typeof globalThis) | null | undefined,
+  reach = 1,
+  uncapped = false,
+): { width: number; height: number } {
   const positive = (value: number | undefined) => value !== undefined && Number.isFinite(value) && value > 0;
   const dpr = positive(view?.devicePixelRatio) ? view!.devicePixelRatio : 1;
   const width = positive(natural.width) ? natural.width : 1;
@@ -692,7 +697,7 @@ export function fixedSize(natural: { width: number; height: number }, view: (Win
   const screen = view?.screen;
   const across = screen && positive(screen.width) ? screen.width * dpr : width * dpr;
   const down = screen && positive(screen.height) ? screen.height * dpr : height * dpr;
-  const fit = Math.min(across / width, down / height, dpr) * Math.max(1, Number.isFinite(reach) ? reach : 1);
+  const fit = (uncapped ? Math.min(across / width, down / height) : Math.min(across / width, down / height, dpr)) * Math.max(1, Number.isFinite(reach) ? reach : 1);
   return cappedSize(width * fit, height * fit);
 }
 
@@ -2323,16 +2328,31 @@ export class MorphLayer {
     return hostBoxOf(this.shadowHost);
   }
 
-  protected rasterSize(natural: { width: number; height: number }): { width: number; height: number } {
-    return fixedSize(natural, this.span.ownerDocument.defaultView as (Window & typeof globalThis) | null, Math.max(1, this.sizing.zoom) * this.sizing.scale);
+  protected rasterSize(natural: { width: number; height: number }, uncapped = false): { width: number; height: number } {
+    return fixedSize(natural, this.span.ownerDocument.defaultView as (Window & typeof globalThis) | null, Math.max(1, this.sizing.zoom) * this.sizing.scale, uncapped);
+  }
+
+  protected vectorBoundsSize(bitmap: { width: number; height: number; vector?: SvgLayerSource }): { width: number; height: number } {
+    return this.rasterSize(bitmap.vector?.intrinsic ?? bitmap, Boolean(bitmap.vector?.intrinsic));
   }
 
   protected vectorRasterSize(bitmap: { width: number; height: number; vector?: SvgLayerSource }): { width: number; height: number } {
-    const size = this.rasterSize(bitmap.vector?.intrinsic ?? bitmap);
+    const size = this.vectorBoundsSize(bitmap);
     const fit = bitmap.vector?.fit;
     if (!fit) return size;
     const content = svgContentRect(fit, size.width, size.height);
     return cappedSize(content.width, content.height);
+  }
+
+  protected filesRasterSize(files: PictureFiles): { width: number; height: number } {
+    let width = 0;
+    let height = 0;
+    for (const bitmap of files.bitmaps.values()) {
+      const size = bitmap.vector ? this.vectorBoundsSize(bitmap) : this.rasterSize(bitmap);
+      width = Math.max(width, size.width);
+      height = Math.max(height, size.height);
+    }
+    return width > 0 && height > 0 ? { width, height } : this.rasterSize(files);
   }
 
   protected reach(): number {
@@ -2761,7 +2781,7 @@ export class MorphLayer {
       }
       if (!raster?.image) return undefined;
       sources.push({ ...bitmap, image: raster.image, box: undefined });
-      const size = bitmap.vector.fit ? this.rasterSize(bitmap) : raster;
+      const size = bitmap.vector.fit ? this.vectorBoundsSize(bitmap) : raster;
       width = Math.max(width, size.width);
       height = Math.max(height, size.height);
     }
@@ -3153,7 +3173,7 @@ export class MorphLayer {
   protected stillBacking(still: StillPicture, plans: LayerPaint[], box: { width: number; height: number }, dpr: number) {
     const effectiveDpr = dpr * this.hostScale();
     const files = still.files!;
-    const drawn = still.picture.vector ? this.rasterSize(files) : files;
+    const drawn = still.picture.vector ? this.filesRasterSize(files) : files;
     const tiles = plans.flatMap((plan) => [...plan.tiles.slice(0, 1), ...(plan.pattern ? [plan.pattern.tile] : [])]);
     const resolution = Math.max(
       0,
@@ -3912,7 +3932,7 @@ export class MorphLayer {
     const effectiveDpr = dpr * this.hostScale();
     const inner = this.images.find((entry) => entry.canvas === view)?.inner ?? [];
     const vector = [...view.files.bitmaps.values()].some((bitmap) => bitmap.vector) || inner.some((entry) => entry.poses);
-    const drawn = vector ? this.rasterSize(view.files) : view.files;
+    const drawn = vector ? this.filesRasterSize(view.files) : view.files;
     const resolution = Math.max(drawn.width / Math.max(1, width * effectiveDpr), drawn.height / Math.max(1, height * effectiveDpr));
     const scale = Math.max(1, Math.min(this.reach(), resolution));
     const pixels = Math.max(1, width * effectiveDpr * scale) * Math.max(1, height * effectiveDpr * scale);
