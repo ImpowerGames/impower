@@ -66,6 +66,7 @@ import { type ConfigDefineCursor, configCursorAt, textAfterCursor, valueSpacing,
 import { addDefineNumberCompletions } from "./defineNumberFormHelp";
 import { type DefineValueReading, inWholeQuotedText, readDefineValue, stringPartAt } from "./defineValueAt";
 import { addDefineVariableCompletions } from "./defineVariableHelp";
+import { getAtLiteralCompletions } from "./atLiteralHelp";
 import {
   type ConfigDefineFieldAt,
   configDefineFields,
@@ -2131,6 +2132,14 @@ const completionsAt = (
       );
     }
   };
+
+  const atLiterals = getAtLiteralCompletions(document, tree, position);
+  if (atLiterals) {
+    for (const item of atLiterals) {
+      completions.set(item.label, item);
+    }
+    return buildCompletions();
+  }
 
   const selectorFunction = leftStack.find((node) => node.name === "SimpleSelectorFunction");
   const styleSelectorFunction = !!selectorFunction && !inPlainDefineKey(selectorFunction, read);
