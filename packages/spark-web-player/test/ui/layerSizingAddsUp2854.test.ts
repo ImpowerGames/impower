@@ -107,6 +107,6 @@ describe("a picture is drawn at the scale of the animations of its write that en
     ["[[show portrait ART using stagegrow]]", 2],
     ["[[show portrait ART using stagegrow with growself]]", 4],
   ])("`%s` draws the picture for %s×", async (line, expected) => {
-    expect(await drawnFor(line)).toEqual([`${SCREEN.width * expected}x${SCREEN.height * expected}`]);
+    expect(await drawnFor(line)).toEqual([`${100 * expected}x${100 * expected}`]);
   });
 });

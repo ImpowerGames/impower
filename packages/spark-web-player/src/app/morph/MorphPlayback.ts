@@ -690,9 +690,9 @@ export function fixedSize(natural: { width: number; height: number }, view: (Win
   const width = positive(natural.width) ? natural.width : 1;
   const height = positive(natural.height) ? natural.height : 1;
   const screen = view?.screen;
-  const across = screen && positive(screen.width) ? screen.width * dpr : width;
-  const down = screen && positive(screen.height) ? screen.height * dpr : height;
-  const fit = Math.min(across / width, down / height) * Math.max(1, Number.isFinite(reach) ? reach : 1);
+  const across = screen && positive(screen.width) ? screen.width * dpr : width * dpr;
+  const down = screen && positive(screen.height) ? screen.height * dpr : height * dpr;
+  const fit = Math.min(across / width, down / height, dpr) * Math.max(1, Number.isFinite(reach) ? reach : 1);
   return cappedSize(width * fit, height * fit);
 }
 

@@ -39,9 +39,9 @@ const STYLE_SCALE = 1.5;
 const DPR = 2;
 const SCREEN = { width: 800, height: 450 };
 
-const SVG = { text: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"/>', viewBox: true };
+const SVG = { text: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450"/>', viewBox: true };
 
-const vector = (src: string): PictureBitmap => ({ image: { src } as never, width: 160, height: 90, vector: { ...SVG, src } as never });
+const vector = (src: string): PictureBitmap => ({ image: { src } as never, width: 800, height: 450, vector: { ...SVG, src } as never });
 
 const picture = (name: string, srcs: string[]): LayeredPicture => ({
   layer: 0,
@@ -78,7 +78,7 @@ const ahead = (target: string, name: string, src: string, distance: number, zoom
   content: content(name, src),
 });
 
-const size = (reach = 1) => fixedSize({ width: 160, height: 90 }, { devicePixelRatio: DPR, screen: SCREEN } as Window & typeof globalThis, reach);
+const size = (reach = 1) => fixedSize({ width: 800, height: 450 }, { devicePixelRatio: DPR, screen: SCREEN } as Window & typeof globalThis, reach);
 
 interface Asked {
   src: string;

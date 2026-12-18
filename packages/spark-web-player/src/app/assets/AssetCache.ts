@@ -216,9 +216,10 @@ export class AssetCache {
     if (this._predictBytes <= 0) {
       return Infinity;
     }
+    const derived = new Set(this._derivedPins());
     let held = 0;
     for (const e of this._entries.values()) {
-      if (e.state === "resident" && e.pins.size === 0) {
+      if (e.state === "resident" && e.pins.size === 0 && !derived.has(e.key)) {
         held += e.bytes;
       }
     }

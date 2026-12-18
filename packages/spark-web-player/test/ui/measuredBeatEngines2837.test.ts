@@ -51,7 +51,7 @@ const probe = <T>(page: Page, name: string, flag: boolean | string = false) =>
     [name, flag] as const,
   ) as Promise<T>;
 
-const FIXED: [number, number] = [640, 320];
+const FIXED: [number, number] = [160, 80];
 
 describe.each(ENGINES)("in %s, a beat draws its picture once at the fixed size before it fires, the page stays as it was while the beat waits, and nothing is drawn again after it fires (#2837, #3670)", (name, engine, need) => {
   let browser: Browser | undefined;

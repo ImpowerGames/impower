@@ -34,6 +34,7 @@ end
 `;
 
 const BOX = { width: 400, height: 300 };
+const NATURAL = { width: 160, height: 120 };
 const DPR = 2;
 const HIDDEN = "linear-gradient(transparent, transparent)";
 
@@ -216,11 +217,11 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
     const t = await setup();
     t.batch([show("nova", ["/src/nova.svg"])]);
     await until(() => t.events.includes("applied"), "the beat");
-    const size = `${BOX.width * DPR}x${BOX.height * DPR}`;
+    const size = `${NATURAL.width * DPR}x${NATURAL.height * DPR}`;
     expect(t.rasterized).toEqual([`/src/nova.svg ${size}`]);
     expect(t.events).toEqual([`paint ${64 * DPR}x${64 * DPR}`, `paint ${size}`, `outline ${size}`, "applied"]);
     expect(t.outlines).toHaveLength(1);
-    expect(t.outlinePaints()).toEqual([{ canvas: t.outlines[0]!.canvas, draws: [`raster /src/nova.svg ${size} @${BOX.width * DPR}x${BOX.height * DPR}`] }]);
+    expect(t.outlinePaints()).toEqual([{ canvas: t.outlines[0]!.canvas, draws: [`raster /src/nova.svg ${size} @${NATURAL.width * DPR}x${NATURAL.height * DPR}`] }]);
     expect(t.shadows().every((span) => span?.isConnected)).toBe(true);
     expect(t.masks()).toEqual(Array(SHADOWS).fill('url("blob:outline-1")'));
     expect(t.masks().some((mask) => mask.includes(".svg"))).toBe(false);
@@ -277,8 +278,8 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
     const t = await setup({ load: async (src) => ({ ...vector(src), vector: { ...SVG, src, fit } as never }) });
     t.batch([show("nova", ["/src/nova.svg"])]);
     await until(() => t.events.includes("applied"), "the beat");
-    expect(t.rasterized).toEqual([`/src/nova.svg ${BOX.height * DPR}x${BOX.height * DPR}`]);
-    expect(t.events.filter((event) => event.startsWith("outline "))).toEqual([`outline ${BOX.width * DPR}x${BOX.height * DPR}`]);
+    expect(t.rasterized).toEqual([`/src/nova.svg ${NATURAL.height * DPR}x${NATURAL.height * DPR}`]);
+    expect(t.events.filter((event) => event.startsWith("outline "))).toEqual([`outline ${NATURAL.width * DPR}x${NATURAL.height * DPR}`]);
   });
 
   test("a picture made of image files on its canvas gives its shadows an outline of its composited files, and one on the CSS drawing keeps CSS mask-image", async () => {
@@ -328,7 +329,7 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
     expect(t.events.filter((event) => event === "applied")).toHaveLength(1);
     t.outlines[1]!.land();
     await until(() => t.events.filter((event) => event === "applied").length === 2, "the second beat");
-    expect(t.events.lastIndexOf(`outline ${BOX.width * DPR}x${BOX.height * DPR}`)).toBeLessThan(t.events.lastIndexOf("applied"));
+    expect(t.events.lastIndexOf(`outline ${NATURAL.width * DPR}x${NATURAL.height * DPR}`)).toBeLessThan(t.events.lastIndexOf("applied"));
     expect(t.masks()).toEqual(Array(SHADOWS).fill('url("blob:outline-2")'));
     expect(t.outlines[0]!.release).not.toHaveBeenCalled();
   });

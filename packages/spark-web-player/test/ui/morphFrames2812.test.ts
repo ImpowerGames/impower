@@ -34,10 +34,10 @@ end
 `;
 
 const BOX = { width: 400, height: 300 };
-const SIZE = `${BOX.width}x${BOX.height}`;
+const NATURAL = { width: 160, height: 120 };
+const SIZE = `${NATURAL.width}x${NATURAL.height}`;
 const FILE = "/src/nova.svg";
 const ART = talkingPortrait();
-const NATURAL = { width: 160, height: 120 };
 
 interface Drawn {
   src: string;
@@ -382,7 +382,7 @@ describe("a tween that does not fit what `predict_cache_size` leaves (#2812)", (
   const budgeted = async (frames: number) => {
     const t = await setup(TWEEN);
     const cache = (t.h.ui as unknown as { app: { assetCache: { configure(options: { predictBytes: number }): void } } }).app.assetCache;
-    cache.configure({ predictBytes: frames * BOX.width * BOX.height * 4 });
+    cache.configure({ predictBytes: frames * NATURAL.width * NATURAL.height * 4 });
     t.batch([show([play(`nova-budget-${frames}`, ["blink"], "blink", loop({ duration: 1, iteration_delay_min: 0, iteration_delay_max: 0 }))])]);
     await until(() => t.events.includes("applied"), "the beat");
     return t;

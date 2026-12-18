@@ -31,9 +31,9 @@ const DPR = 2;
 
 const vector = (src: string): PictureBitmap => ({
   image: { src } as never,
-  width: 160,
-  height: 90,
-  vector: { text: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"/>', viewBox: true, src } as never,
+  width: 800,
+  height: 450,
+  vector: { text: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450"/>', viewBox: true, src } as never,
 });
 
 const picture = (name: string, src: string): LayeredPicture => ({
@@ -221,15 +221,16 @@ describe("the fixed size holds at its limits (#3670)", () => {
     expect(size.height).toBeGreaterThanOrEqual(1);
   });
 
-  test("a picture smaller than a pixel is still fitted into the screen", () => {
-    expect(fixedSize({ width: 0.5, height: 0.5 }, view(1, 1000, 1000))).toEqual({ width: 1000, height: 1000 });
+  test("a picture smaller than a pixel is clamped to at least one pixel", () => {
+    expect(fixedSize({ width: 0.5, height: 0.5 }, view(1, 1000, 1000))).toEqual({ width: 1, height: 1 });
   });
 
   test("a pixel ratio that is not a finite number counts as one", () => {
-    expect(fixedSize({ width: 160, height: 90 }, view(Infinity, 800, 450))).toEqual({ width: 800, height: 450 });
+    expect(fixedSize({ width: 1600, height: 900 }, view(Infinity, 800, 450))).toEqual({ width: 800, height: 450 });
+    expect(fixedSize({ width: 160, height: 90 }, view(Infinity, 800, 450))).toEqual({ width: 160, height: 90 });
   });
 
   test("an exact fit at a fractional pixel ratio is not cut short by a pixel", () => {
-    expect(fixedSize({ width: 283, height: 283 }, view(1.15, 1000, 1000))).toEqual({ width: 1150, height: 1150 });
+    expect(fixedSize({ width: 1000, height: 1000 }, view(1.15, 1000, 1000))).toEqual({ width: 1150, height: 1150 });
   });
 });

@@ -57,6 +57,7 @@ async function setup(options: {
   stretchOf?: (el: HTMLElement) => { x: number; y: number };
   holdRasters?: boolean;
   square?: boolean;
+  natural?: { width: number; height: number };
 } = {}) {
   const h = createDOMHarness(SOURCE, 0, { compose: true });
   await h.ready;
@@ -102,7 +103,14 @@ async function setup(options: {
     requestFrame: (cb) => win.setTimeout(() => cb(win.performance.now()), 16) as unknown as number,
     cancelFrame: (id) => win.clearTimeout(id),
     pictureCanvas: () => ({ globalAlpha: 1, imageSmoothingEnabled: true, setTransform: () => {}, clearRect: () => {}, drawImage: () => {} } as PictureCanvasContext),
-    loadPicture: async (src) => (src.endsWith(".svg") ? (options.square ? { ...vector(src), width: 100, height: 100 } : vector(src)) : bitmap(src)),
+    loadPicture: async (src) =>
+      src.endsWith(".svg")
+        ? options.square
+          ? { ...vector(src), width: 100, height: 100 }
+          : options.natural
+            ? { ...vector(src), ...options.natural }
+            : vector(src)
+        : bitmap(src),
     rasterizeSvgLayer: (source, _natural, w, ht) => {
       const src = (source as unknown as { src?: string }).src ?? "pose";
       return new Promise((resolve) => {
@@ -291,6 +299,7 @@ describe("a shown picture's canvas follows its screen scale at once (#3670)", ()
     const t = await setup({
       css: `.instance { width: 400px !important; height: 225px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; } .wide .instance { width: 800px !important; height: 450px !important; }`,
       stretchOf: (el) => (el.closest(".big") ? { x: 2, y: 2 } : { x: 1, y: 1 }),
+      natural: { width: 1600, height: 900 },
     });
     const sigil = t.h.overlay.querySelector(".sigil") as HTMLElement & { __sdId?: string };
     const badge = t.h.overlay.querySelector(".badge") as HTMLElement & { __sdId?: string };
@@ -454,14 +463,14 @@ describe("the stage reads a batch as the page will be once the batch applies (#3
     ] as never;
     t.batch([showNova("portrait", { targetAnimations })], 22);
     await until(() => t.events.length === 1, "the shown element's beat");
-    expect(t.rasters.map((entry) => `${entry.width}x${entry.height}`)).toEqual(["2400x2400"]);
+    expect(t.rasters.map((entry) => `${entry.width}x${entry.height}`)).toEqual(["600x600"]);
     t.batch([showNova("fresh", { targetAnimations })], 24, [
       { method: "ui/create", params: { parent: t.idOf(".stage"), element: "fresh", type: "div", name: "fresh", breakpoints: {} } },
       { method: "ui/create", params: { parent: "fresh", element: "fresh-image", type: "div", name: "image", breakpoints: {} } },
     ]);
     await until(() => t.events.length === 2, "the made element's beat");
     expect((t.spanOf("fresh") as Layered).__sdMorph!.drawn).toBe(true);
-    expect(t.rasters.map((entry) => `${entry.width}x${entry.height}`)).toEqual(["2400x2400"]);
+    expect(t.rasters.map((entry) => `${entry.width}x${entry.height}`)).toEqual(["600x600"]);
   });
 });
 
@@ -653,7 +662,7 @@ describe("the stage follows a batch's elements in the order the batch makes, rem
       { method: "ui/create", params: { parent: "fresh", element: "fresh-image", type: "div", name: "image", breakpoints: {} } },
     ]);
     await until(() => t.events.length === 1, "the beat");
-    expect(t.rasters.map((entry) => `${entry.width}x${entry.height}`)).toEqual(["1200x1200"]);
+    expect(t.rasters.map((entry) => `${entry.width}x${entry.height}`)).toEqual(["300x300"]);
   });
 
   test("a picture is drawn at the scale of an animation on a slot the batch renames into the animated name", async () => {
@@ -664,7 +673,7 @@ describe("the stage follows a batch's elements in the order the batch makes, rem
     const targetAnimations = [{ target: { $name: "image" }, keyframes: [{ scale: 1 }, { scale: 3 }], timing: { duration: 100 } }] as never;
     t.batch([showNova("sigil", { targetAnimations })], 22, [{ method: "ui/update", params: { element: slot, attributes: { class: "image" }, breakpoints: {} } }]);
     await until(() => t.events.length === 2, "the beat");
-    expect(t.rasters.map((entry) => `${entry.width}x${entry.height}`)).toEqual(["1200x1200"]);
+    expect(t.rasters.map((entry) => `${entry.width}x${entry.height}`)).toEqual(["300x300"]);
   });
 
   test("a picture is drawn at the scale of an animation on a slot the player gave no id", async () => {
@@ -673,7 +682,7 @@ describe("the stage follows a batch's elements in the order the batch makes, rem
     const targetAnimations = [{ target: { $name: "image" }, keyframes: [{ scale: 1 }, { scale: 3 }], timing: { duration: 100 } }] as never;
     t.batch([showNova("sigil", { targetAnimations })], 22);
     await until(() => t.events.length === 1, "the beat");
-    expect(t.rasters.map((entry) => `${entry.width}x${entry.height}`)).toEqual(["1200x1200"]);
+    expect(t.rasters.map((entry) => `${entry.width}x${entry.height}`)).toEqual(["300x300"]);
   });
 
   test("a followed place is held after the beat's pictures are fitted to the page", async () => {
@@ -794,7 +803,7 @@ describe("the stage follows a batch's elements in the order the batch makes, rem
       },
     ]);
     await until(() => t.events.length === 1, "the animated beat");
-    expect(t.rasters.map((entry) => `${entry.width}x${entry.height}`)).toEqual(["1200x1200"]);
+    expect(t.rasters.map((entry) => `${entry.width}x${entry.height}`)).toEqual(["300x300"]);
   });
 
   test("a batch write whose target matches no element stages nothing and applies at once", async () => {
