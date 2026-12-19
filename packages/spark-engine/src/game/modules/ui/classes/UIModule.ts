@@ -2434,7 +2434,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   line(instructions: Instructions): void {
-    this.noteStyleConditions();
+    if (
+      !this.context?.system?.composeBeats ||
+      this._game.replaying ||
+      this.context?.system?.simulating ||
+      !this._state.styleConditions
+    ) {
+      this.noteStyleConditions();
+    }
     const targets = Object.keys(instructions.text ?? {});
     if (!targets.some((target) => !instructions.choices?.includes(target))) {
       return;
@@ -2999,6 +3006,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       for (const [key, before] of Object.entries(named.holds)) {
         named.holds[key] = [...new Set([...before, ...changed])].sort();
       }
+    }
+    if (this._compose && affected.length > 0) {
+      (this._compose.bending ??= []).push(...affected);
     }
     return affected;
   }
@@ -3565,7 +3575,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     };
     claim([
-      ...[...this._mountedLayouts].filter(([, entry]) => settled || !this._awaitingEntry.has(entry.element)).map(([name]) => name),
+      ...[...this._mountedLayouts]
+        .filter(([name, entry]) => !this._premounts.has(name) && (settled || !this._awaitingEntry.has(entry.element)))
+        .map(([name]) => name),
       ...(this._root ? this.heldNames(this._root, settled) : []),
     ]);
     if (!settled) {
@@ -3627,7 +3639,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ["image", "mask"],
       );
     }
+    const premounted = new Set([...this._premounts.values()].map((entry) => entry.element));
     const visit = (el: Element): boolean => {
+      if (premounted.has(el)) {
+        return false;
+      }
       if (this._showingHidden.has(el) && !(settled && this._awaitingEntry.has(el))) {
         return false;
       }
@@ -3866,7 +3882,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const beat = this.beatOf(c);
     this.pruneStyleImageRecords();
-    const bending = this.noteStyleConditions();
+    this.noteStyleConditions();
+    const bending = [...new Set(c.bending ?? [])].filter((element) => this.attached(element));
     c.bending = bending;
     if (beat && bending.length > 0 && this.moving()) {
       this.ownStyleBend(beat, bending, beat.motions.some((m) => m.removes) ? "move" : "leave");
@@ -11411,7 +11428,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 : {}),
             }),
             !instant &&
-              Boolean(sequence?.slice(shown).some((e) => (e.after ?? 0) > 0)),
+              Boolean(
+                sequence
+                  ?.slice(shown)
+                  .some((e) => (e.after ?? 0) > 0 || Boolean(e.text)),
+              ),
           ),
         );
       }
