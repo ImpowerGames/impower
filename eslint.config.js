@@ -537,7 +537,84 @@ const BUTTON_DIALOG_SYNTAX = [
   },
 ];
 
-export default [
+const VITEST_TEST_FILES = [
+  "**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+];
+
+const VITEST_RETRY_EXEMPT_TEST_FILES = [
+  "packages/sparkdown/test/corpus/corpusRecorder.test.ts",
+];
+
+const VITEST_CONFIG_FILES = [
+  "**/{vitest,vite}.config.{ts,mts,cts,js,mjs,cjs}",
+  "**/vitest.workspace.{ts,mts,cts,js,mjs,cjs}",
+];
+
+const VITEST_RETRY_MESSAGE =
+  "Vitest test-level retries are forbidden: make the test deterministic instead of masking flakes with retry.";
+
+const VITEST_RUNNER_NAMES = "/^(test|it|describe|suite)$/";
+
+const VITEST_RUNNER_CALLEE = [
+  `Identifier[name=${VITEST_RUNNER_NAMES}]`,
+  `MemberExpression[object.type="Identifier"][object.name=${VITEST_RUNNER_NAMES}]`,
+  `MemberExpression[object.type="MemberExpression"][object.object.type="Identifier"][object.object.name=${VITEST_RUNNER_NAMES}]`,
+  `CallExpression[callee.type="MemberExpression"][callee.object.type="Identifier"][callee.object.name=${VITEST_RUNNER_NAMES}]`,
+  `CallExpression[callee.type="MemberExpression"][callee.object.type="MemberExpression"][callee.object.object.type="Identifier"][callee.object.object.name=${VITEST_RUNNER_NAMES}]`,
+].join(", ");
+
+const RETRY_PROPERTY_KEY =
+  'Property[computed=false][key.type="Identifier"][key.name="retry"], Property[key.type="Literal"][key.value="retry"]';
+
+const TEST_PROPERTY_KEY =
+  'Property[computed=false][key.type="Identifier"][key.name="test"], Property[key.type="Literal"][key.value="test"]';
+
+const VITEST_TEST_RETRY_SYNTAX = [
+  `CallExpression:has(> :matches(${VITEST_RUNNER_CALLEE}).callee) > ObjectExpression.arguments:nth-child(2) > :matches(${RETRY_PROPERTY_KEY})`,
+  `CallExpression[callee.type="MemberExpression"][callee.object.type="Identifier"][callee.object.name=/^(vi|vitest)$/][callee.property.name="setConfig"] > ObjectExpression.arguments:first-child > :matches(${RETRY_PROPERTY_KEY})`,
+].map((selector) => ({ selector, message: VITEST_RETRY_MESSAGE }));
+
+const VITEST_CONFIG_RETRY_SYNTAX = [
+  ...VITEST_TEST_RETRY_SYNTAX,
+  ...[
+    `ObjectExpression > :matches(${TEST_PROPERTY_KEY}) > ObjectExpression.value > :matches(${RETRY_PROPERTY_KEY})`,
+    'AssignmentExpression[left.type="MemberExpression"][left.computed=false][left.property.name="retry"][left.object.type="MemberExpression"][left.object.computed=false][left.object.property.name="test"]',
+    'AssignmentExpression[left.type="MemberExpression"][left.computed=true][left.property.type="Literal"][left.property.value="retry"][left.object.type="MemberExpression"][left.object.computed=false][left.object.property.name="test"]',
+    'AssignmentExpression[left.type="MemberExpression"][left.computed=false][left.property.name="retry"][left.object.type="Identifier"][left.object.name="test"]',
+    'AssignmentExpression[left.type="MemberExpression"][left.computed=true][left.property.type="Literal"][left.property.value="retry"][left.object.name="test"]',
+  ].map((selector) => ({ selector, message: VITEST_RETRY_MESSAGE })),
+];
+
+const withVitestRetryRules = (configs) =>
+  configs.flatMap((config) => {
+    const baseRules = config.rules?.["no-restricted-syntax"];
+    if (!baseRules || !Array.isArray(config.files)) {
+      return [config];
+    }
+    return [
+      config,
+      ...VITEST_TEST_FILES.map((testPattern) => ({
+        files: config.files.map((filePattern) => [filePattern, testPattern]),
+        ignores: [
+          ...(config.ignores ?? []),
+          ...VITEST_RETRY_EXEMPT_TEST_FILES,
+          ...VITEST_CONFIG_FILES,
+        ],
+        rules: {
+          "no-restricted-syntax": [...baseRules, ...VITEST_TEST_RETRY_SYNTAX],
+        },
+      })),
+      ...VITEST_CONFIG_FILES.map((configPattern) => ({
+        files: config.files.map((filePattern) => [filePattern, configPattern]),
+        ...(config.ignores ? { ignores: config.ignores } : {}),
+        rules: {
+          "no-restricted-syntax": [...baseRules, ...VITEST_CONFIG_RETRY_SYNTAX],
+        },
+      })),
+    ];
+  });
+
+export default withVitestRetryRules([
   {
     ignores: ["**/dist/**", "**/out/**", "**/.tmp/**", "**/coverage/**"],
   },
@@ -921,4 +998,4 @@ export default [
       ],
     },
   },
-];
+]);
