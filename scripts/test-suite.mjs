@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { execFileSync } from "node:child_process";
 import { randomUUID, createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -8,12 +9,112 @@ import { acquireWaiting, waitForUnit, runPool, releaseKeeping, releaseDiagnostic
 import { git, tracked, fingerprinter, canonicalPath, childEnvironment, isWithinDirectory } from "./test-suite-identity.mjs";
 import { prepareOwnedRuntime, prepareOwnedChild, runOwnedChild, readTreeProof, assertAttemptBinding, confirmedNoHelper } from "./test-suite-child.mjs";
 import { openReceipt } from "./test-suite-receipt.mjs";
-import { useWorktreeTemp } from "../.agents/skills/drive-web-editor/worktree-temp.mjs";
+import { useWorktreeTemp, worktreeTempDir } from "../.agents/skills/drive-web-editor/worktree-temp.mjs";
 
 const engine = path.join(path.dirname(fileURLToPath(import.meta.url)), "suite-engine.mjs");
 const now = () => new Date().toISOString();
 const manifestHash = files => createHash("sha256").update(JSON.stringify(files)).digest("hex");
 const clean = text => text.replace(/\x1b\[[0-9;]*m/g, "");
+
+export const FLAKE_MARKER_FILE = "test-suite-flakes.json";
+
+export function worktreeTreeHash(packageRoot) {
+  const quietGit = (cwd, args) => execFileSync("git", args, { cwd, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+  try {
+    const root = canonicalPath(quietGit(packageRoot, ["rev-parse", "--show-toplevel"]).trim());
+    const headTree = quietGit(root, ["rev-parse", "HEAD^{tree}"]).trim();
+    const statusRaw = quietGit(root, ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=normal"]);
+    const hash = createHash("sha256");
+    hash.update(`headTree:${headTree}\n`);
+    const parts = statusRaw.split("\0").filter(Boolean);
+    for (let i = 0; i < parts.length; i++) {
+      const entry = parts[i];
+      const code = entry.slice(0, 2);
+      const rel = entry.slice(3);
+      if (code.includes("R") || code.includes("C")) i++;
+      hash.update(`${code}:${rel}\n`);
+      const full = path.join(root, rel);
+      try {
+        const stat = fs.lstatSync(full);
+        if (stat.isFile()) hash.update(createHash("sha256").update(fs.readFileSync(full)).digest("hex") + "\n");
+        else if (stat.isSymbolicLink()) hash.update(`link:${fs.readlinkSync(full)}\n`);
+      } catch {
+        hash.update("deleted\n");
+      }
+    }
+    return { root, treeHash: hash.digest("hex") };
+  } catch {
+    return null;
+  }
+}
+
+export function flakeMarkerPath(worktreeRoot) {
+  return path.join(worktreeTempDir(worktreeRoot), FLAKE_MARKER_FILE);
+}
+
+export function readFlakeMarkers(worktreeRoot) {
+  const file = flakeMarkerPath(worktreeRoot);
+  try {
+    const parsed = read(file);
+    if (parsed?.version === 1 && typeof parsed.pendingFailures === "object" && Array.isArray(parsed.markers)) return parsed;
+  } catch {}
+  return { version: 1, pendingFailures: {}, markers: [] };
+}
+
+export function recordLocalFlakeObservation({ worktreeRoot, treeHash, attempts = [] }) {
+  if (!worktreeRoot || !treeHash || !Array.isArray(attempts) || !attempts.length) return [];
+  const state = readFlakeMarkers(worktreeRoot);
+  const newlyConfirmed = [];
+  let changed = false;
+  for (const attempt of attempts) {
+    if (!attempt?.file || !["run", "run-direct"].includes(attempt.mode)) continue;
+    const key = canonicalPath(attempt.file);
+    if (attempt.status === "failed" || attempt.status === "timed-out") {
+      state.pendingFailures[key] = {
+        file: key,
+        treeHash,
+        status: attempt.status,
+        failedAt: attempt.endedAt ?? now(),
+        attemptId: attempt.id ?? null,
+        evidence: attempt.directory ?? null,
+        failures: (attempt.failures ?? []).slice(0, 10).map((f) => ({ name: f.name ?? "", messages: (f.messages ?? []).slice(0, 2) })),
+        problems: (attempt.problems ?? []).slice(0, 5),
+      };
+      changed = true;
+    } else if (attempt.status === "passed") {
+      const prior = state.pendingFailures[key];
+      if (prior && prior.treeHash === treeHash) {
+        const marker = {
+          file: key,
+          treeHash,
+          failedStatus: prior.status,
+          failedAt: prior.failedAt,
+          passedAt: attempt.endedAt ?? now(),
+          failedAttemptId: prior.attemptId,
+          passedAttemptId: attempt.id ?? null,
+          failedEvidence: prior.evidence,
+          passedEvidence: attempt.directory ?? null,
+          failures: prior.failures ?? [],
+          problems: prior.problems ?? [],
+        };
+        const already = state.markers.some((m) => m.file === marker.file && m.treeHash === marker.treeHash && m.failedAttemptId === marker.failedAttemptId);
+        if (!already) {
+          state.markers.push(marker);
+          newlyConfirmed.push(marker);
+        }
+        delete state.pendingFailures[key];
+        changed = true;
+      } else if (prior && prior.treeHash !== treeHash) {
+        delete state.pendingFailures[key];
+        changed = true;
+      }
+    }
+  }
+  if (changed) {
+    try { atomic(flakeMarkerPath(worktreeRoot), state); } catch {}
+  }
+  return newlyConfirmed;
+}
 
 export function verifyResult(file, exit, signal, report, output, expectedFiles = 1) {
   const problems = [], failures = [], skips = [];
@@ -377,6 +478,10 @@ export async function execute({ directory, packageRoot, retry = [], waitMs = 0, 
   };
   const finish = () => {
     summary = aggregate(run);
+    if (run?.root && run?.identity) {
+      const confirmedFlakes = recordLocalFlakeObservation({ worktreeRoot: run.root, treeHash: run.identity, attempts: observedAttempts });
+      if (confirmedFlakes.length) summary.failToPassFlakes = confirmedFlakes;
+    }
     if (!reservationError && !journalError && !attemptError) {
       try { publish(() => atomic(path.join(directory, "summary.json"), summary)); }
       catch {}
@@ -523,8 +628,12 @@ export async function runVitest({ packageRoot, files = [], waitMs = 0, stdio = "
     }
     return value;
   };
+  const localTree = (dependencies.treeIdentity ?? worktreeTreeHash)(packageRoot);
   const finish = (complete = false) => {
     const summary = aggregate(run);
+    const confirmedFlakes = localTree
+      ? recordLocalFlakeObservation({ worktreeRoot: localTree.root, treeHash: localTree.treeHash, attempts: run.attempts })
+      : [];
     const unknown = run.attempts.some(value => value.status === "unknown");
     const timedOut = run.attempts.some(value => value.status === "timed-out");
     const failed = run.attempts.some(value => value.status === "failed");
@@ -535,7 +644,7 @@ export async function runVitest({ packageRoot, files = [], waitMs = 0, stdio = "
         || proof?.exitConfirmed === true && (proof.root === null || proof.root === undefined && proof.launchAuthorized === false));
     });
     result = { exit: unknown ? 1 : timedOut ? 124 : whollyNotRun || definiteNoEngine ? 75 : !complete || failed || summary.status !== "passed" ? 1 : 0,
-      signal: null, directory, ...summary, reservationError, journalError, observedAttempts: run.attempts };
+      signal: null, directory, ...summary, ...(confirmedFlakes.length ? { failToPassFlakes: confirmedFlakes } : {}), reservationError, journalError, observedAttempts: run.attempts };
     if ((reservationError || journalError) && !complete && !timedOut && !definiteNoEngine) result.exit = 1;
     try { receipt?.finished({ exit: result.exit, status: result.status, complete }); }
     catch (error) { result.receiptError = error.message; }
@@ -656,6 +765,7 @@ export function directTerminalSummary(direct, fileTimeoutMs) {
   return { status: direct.exit === 75 ? "not-run" : direct.status, exit: direct.exit, fileTimeoutMs,
     expected: direct.expected, completed: direct.completed, unfinished: direct.unfinished, notRun: direct.notRun,
     timedOut: direct.unitTimeouts, unitFailures: direct.unitFailures, evidence: direct.directory,
+    ...(direct.failToPassFlakes?.length ? { failToPassFlakes: direct.failToPassFlakes } : {}),
     attemptDiagnostics: (direct.observedAttempts ?? []).flatMap(attempt => {
       const diagnostics = Object.fromEntries(["containmentError", "setupError", "verificationError", "reportError", "outputError"]
         .filter(key => attempt[key]).map(key => [key, attempt[key]]));
@@ -704,6 +814,13 @@ export async function main(argv, dependencies = {}) {
     console.log(JSON.stringify({ status: "recovered", reservations: recoverReservations(dependencies) }));
     return 0;
   }
+  if (command === "flakes") {
+    if (rest.length) throw new Error("flakes takes at most one optional worktree path");
+    const root = canonicalPath(git(path.resolve(target ?? "."), ["rev-parse", "--show-toplevel"]).trim());
+    const markers = readFlakeMarkers(root);
+    console.log(JSON.stringify({ worktree: root, markerFile: flakeMarkerPath(root), markers: markers.markers }, null, 2));
+    return 0;
+  }
   const waited = waitOption(rest);
   const budget = fileTimeoutOption(waited.args), { args, receiptPath } = receiptOption(budget.args);
   const { fileTimeoutMs } = budget, { waitMs } = waited;
@@ -731,7 +848,7 @@ export async function main(argv, dependencies = {}) {
     const run = read(path.join(target, "run.json"));
     result = await execute({ ...dependencies, pool: runPool({ directory: run.packageRoot }), directory: target, waitMs, fileTimeoutMs, retry: args.slice(1).map(f => path.resolve(run.packageRoot, f)) });
   } else if (command === "status" && target && !args.length) result = status(target);
-  else throw new Error("Usage: node scripts/test-suite.mjs run <package-dir> <test-file> [<test-file> ...] [--wait <seconds>] [--file-timeout <seconds>] | start <package-dir> [--wait <seconds>] [--file-timeout <seconds>] | status <run-directory> | resume <run-directory> [--retry <failed-file> ...] [--wait <seconds>] [--file-timeout <seconds>] | recover-reservation; <package-dir> is a directory such as packages/sparkdown");
+  else throw new Error("Usage: node scripts/test-suite.mjs run <package-dir> <test-file> [<test-file> ...] [--wait <seconds>] [--file-timeout <seconds>] | start <package-dir> [--wait <seconds>] [--file-timeout <seconds>] | status <run-directory> | resume <run-directory> [--retry <failed-file> ...] [--wait <seconds>] [--file-timeout <seconds>] | flakes [<worktree-dir>] | recover-reservation; <package-dir> is a directory such as packages/sparkdown");
   console.log(JSON.stringify(result, null, 2));
   if (result.status === "unknown" || result.status === "stale") return 1;
   if (result.unitTimeouts?.length) return 124;
