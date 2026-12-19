@@ -48,7 +48,9 @@ export class FastTierCopy {
       const tree = scripts.tree(uri);
       const validations = scripts.validations(uri);
       const luau = scripts.luau(uri);
-      const facts = tree ? scripts.facts(uri) : undefined;
+      const luauCache = scripts.luauCache?.(uri);
+      const rawFacts = tree ? scripts.facts(uri) : undefined;
+      const facts = rawFacts && !rawFacts.luauCache && luauCache ? { ...rawFacts, luauCache } : rawFacts;
       const rules = tree && facts ? this.scriptRules.diagnostics(document, tree, facts, counter) : NO_RULE_DIAGNOSTICS;
       const lowered = scripts.lowered(uri);
       const compilations = lowered?.compilations;
@@ -59,7 +61,6 @@ export class FastTierCopy {
         fast = kept.fast;
       } else {
         evaluatedIn(work, uri, validations.size);
-        const luauCache = scripts.luauCache?.(uri);
         const lowering = lowered && loweringDiagnostics(uri, document, lowered);
         const lints = tree && scriptLintDiagnostics(uri, document, tree, counter, luauCache);
         const luauSyntax = luau && tree ? luauSyntaxDiagnostics(uri, tree, document.read(0, document.length), luauCache) : undefined;

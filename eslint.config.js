@@ -664,17 +664,7 @@ export default [
   },
   ...compilerDomainConfigs("lint", COMPILER_NO_ROUTE_SYNTAX, LINT_SYNTAX),
   ...compilerDomainConfigs("morph", COMPILER_NO_ROUTE_SYNTAX, MORPH_SYNTAX),
-  {
-    files: ["packages/sparkdown/src/compiler/typecheck/*"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...RADIX_SYNTAX,
-        ...COMPILER_NO_ROUTE_SYNTAX,
-        ...TYPECHECK_BRIDGE_SYNTAX(COMPILER_ROOT_BARREL_SHALLOW_PATTERN),
-      ],
-    },
-  },
+  ...compilerDomainConfigs("typecheck", COMPILER_NO_ROUTE_SYNTAX, TYPECHECK_BRIDGE_SYNTAX),
   {
     files: TYPECHECK_LUAU_FILES,
     rules: {
@@ -683,28 +673,6 @@ export default [
         ...RADIX_SYNTAX,
         ...COMPILER_NO_ROUTE_SYNTAX,
         ...TYPECHECK_LUAU_SYNTAX,
-      ],
-    },
-  },
-  {
-    files: ["packages/sparkdown/src/compiler/typecheck/bridge/**"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...RADIX_SYNTAX,
-        ...COMPILER_NO_ROUTE_SYNTAX,
-        ...TYPECHECK_BRIDGE_SYNTAX(COMPILER_ROOT_BARREL_DEEP3_PATTERN),
-      ],
-    },
-  },
-  {
-    files: ["packages/sparkdown/src/compiler/typecheck/bridge/*"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...RADIX_SYNTAX,
-        ...COMPILER_NO_ROUTE_SYNTAX,
-        ...TYPECHECK_BRIDGE_SYNTAX(COMPILER_ROOT_BARREL_DEEP_PATTERN),
       ],
     },
   },

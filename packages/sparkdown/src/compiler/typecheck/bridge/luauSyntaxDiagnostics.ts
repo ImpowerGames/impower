@@ -3,7 +3,8 @@ import type { LuauSyntaxDiagnostic } from "../../types/diagnosticTypes";
 import { cutIslands } from "../../syntax/storyBlocks";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { documentLine, documentPosition, isLuauFile, luauFileUnit, runFileUnit, sparkdownUnits, type LuauUnit } from "./LuauDocumentChecker";
-import type { LuauDocumentCache } from "./luauDocumentCache";
+import { LuauDocumentCache } from "./luauDocumentCache";
+import { luauPositionOffset } from "./readLuauAst";
 import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "./LuauUnitNodes";
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { syntaxErrorEnd } from "./syntaxErrorRange";
@@ -36,16 +37,10 @@ export function luauSyntaxDiagnostics(
   cache?: LuauDocumentCache,
 ): LuauSyntaxDiagnostic[] {
   const diagnostics: LuauSyntaxDiagnostic[] = [];
-  let lineStarts: number[] | undefined;
-  const lineStartsOf = () => {
-    if (!lineStarts) {
-      lineStarts = [0];
-      for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) lineStarts.push(i + 1);
-    }
-    return lineStarts;
-  };
+  const docCache = cache ?? new LuauDocumentCache();
+  const lineStartsOf = () => docCache.lineIndex(text).starts;
   const offsetOf = (position: { line: number; character: number }) =>
-    (lineStartsOf()[position.line] ?? text.length) + position.character;
+    luauPositionOffset({ line: position.line, column: position.character }, text, docCache);
   const isSparkdownSyntax = (position: { line: number; character: number }) => {
     const offset = offsetOf(position) - 1;
     for (let node: SyntaxNode | null = tree.resolveInner(Math.max(offset, 0), 1); node; node = node.parent) {
@@ -102,12 +97,12 @@ export function luauSyntaxDiagnostics(
     }
   };
 
-  const fileUnit = isLuauFile(uri) ? luauFileUnit(text, tree, cache) : runFileUnit(uri, text, tree, cache);
+  const fileUnit = isLuauFile(uri) ? luauFileUnit(text, tree, docCache) : runFileUnit(uri, text, tree, docCache);
   if (fileUnit) {
     report(fileUnit, true);
     return diagnostics;
   }
-  const units = sparkdownUnits(tree, text, cache);
+  const units = sparkdownUnits(tree, text, docCache);
   report(units.prelude, false);
   for (const flow of units.flows) report(flow, false);
   return diagnostics;

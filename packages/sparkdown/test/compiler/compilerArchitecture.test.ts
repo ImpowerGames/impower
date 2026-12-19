@@ -162,6 +162,9 @@ describe("Sparkdown compiler architecture and doc drift guard", () => {
   });
 
   it("isolates ported MIT typecheck/luau from Sparkdown and keeps typecheck/bridge free of global edit caches", () => {
+    const typecheckEntries = readdirSync(join(COMPILER_ROOT, "typecheck")).sort();
+    expect(typecheckEntries).toEqual(["bridge", "index.ts", "luau"]);
+
     const luauDir = join(COMPILER_ROOT, "typecheck/luau");
     const bridgeDir = join(COMPILER_ROOT, "typecheck/bridge");
     expect(existsSync(join(luauDir, "LICENSE-luau.txt"))).toBe(true);
@@ -182,9 +185,16 @@ describe("Sparkdown compiler architecture and doc drift guard", () => {
     expect(bridgeFiles).toEqual(
       expect.arrayContaining([
         "readLuauAst.ts",
-        "luauDocumentCache.ts",
+        "luauReadTypes.ts",
+        "luauLexUtils.ts",
         "LuauTokenizer.ts",
+        "luauDocumentCache.ts",
         "LuauParserState.ts",
+        "readLuauTypes.ts",
+        "readLuauStrings.ts",
+        "readLuauExpressions.ts",
+        "readLuauStatements.ts",
+        "readLuauUnits.ts",
         "LuauDocumentChecker.ts",
         "SparkdownTypechecker.ts",
       ]),
@@ -235,6 +245,16 @@ describe("Sparkdown compiler architecture and doc drift guard", () => {
       expect(existsSync(join(REPO_ROOT, relPath)), relPath).toBe(true);
     }
 
+    const readerLine = doc.match(/- The CST-to-Luau AST reader is decomposed by concept across([^\n]+)/);
+    expect(readerLine).not.toBeNull();
+    const documentedReaders = [...readerLine![1]!.matchAll(/`([A-Za-z0-9_-]+\.ts)`/g)].map((m) => m[1]!);
+    expect(documentedReaders.length).toBeGreaterThanOrEqual(11);
+    for (const readerFile of documentedReaders) {
+      expect(existsSync(join(COMPILER_ROOT, "typecheck/bridge", readerFile)), `typecheck/bridge/${readerFile}`).toBe(
+        true,
+      );
+    }
+
     const classesMatch = doc.match(/- \*\*Classes\*\*[^(]+\(([^)]+)\)/);
     expect(classesMatch).not.toBeNull();
     const documentedClasses = [...classesMatch![1]!.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
@@ -257,12 +277,11 @@ describe("Sparkdown compiler architecture and doc drift guard", () => {
     const eslintSource = readFileSync(ESLINT_CONFIG_PATH, "utf8");
     for (const fragment of [
       "packages/sparkdown/src/compiler/**/*.{ts,mts,cts,js,mjs,cjs}",
-      "packages/sparkdown/src/compiler/typecheck/*",
       "packages/sparkdown/src/compiler/typecheck/luau/**",
-      "packages/sparkdown/src/compiler/typecheck/bridge/**",
       "packages/sparkdown/src/compiler/SparkdownCompiler.ts",
       'compilerDomainConfigs("lint"',
       'compilerDomainConfigs("morph"',
+      'compilerDomainConfigs("typecheck"',
       'compilerDomainConfigs("documents"',
       'compilerDomainConfigs("workspace"',
       'compilerDomainConfigs("story"',

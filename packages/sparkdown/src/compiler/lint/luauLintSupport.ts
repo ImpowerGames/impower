@@ -81,12 +81,6 @@ export interface LuauScriptLints {
   topLevelMembers: TopLevelMemberDefinition[];
 }
 
-export function lineStarts(text: string): number[] {
-  const starts = [0];
-  for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) starts.push(i + 1);
-  return starts;
-}
-
 export class Offsets {
   constructor(
     private readonly starts: number[],

@@ -2260,4 +2260,11 @@ test("compiler/typecheck/bridge refuses SparkdownCompiler, documents, lower, lin
     ),
     [],
   );
+
+  const TYPECHECK_OTHER_SUBDIR_PROBE = "packages/sparkdown/src/compiler/typecheck/other/probe.ts";
+  for (const spec of ["../../SparkdownCompiler", "../..", "../../documents/SparkdownDocument", "../../workspace/CompilerWorkspace"]) {
+    const messages = await lint(TYPECHECK_OTHER_SUBDIR_PROBE, `import { probe } from "${spec}";\nexport const p = probe;\n`);
+    assert.equal(messages.length, 1, `${spec}: ${messages.join("; ")}`);
+    assert.match(messages[0], /packages\/sparkdown\/src\/compiler\/typecheck\/bridge/);
+  }
 });

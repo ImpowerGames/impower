@@ -357,7 +357,7 @@ function lowerHandlerClosure(
     ctx.localConsts = localConsts;
     if (body) {
       reportBodySyntaxErrors(
-        closureReadingErrors(closureSyntaxErrors(body, ctx), closureNode, documentText(ctx)),
+        closureReadingErrors(closureSyntaxErrors(body, ctx), closureNode, documentText(ctx), ctx.luauCache),
         ctx,
       );
     }

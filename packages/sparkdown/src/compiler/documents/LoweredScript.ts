@@ -62,7 +62,11 @@ export class LoweredScript implements ScriptStory {
   protected block(index: number): CompiledBlock | undefined {
     if (this._blocks.has(index)) return this._blocks.get(index);
     if (!this._annotator) {
-      this._annotator = new CompilationAnnotator({ builtinTypeNames: this.facts.builtinTypes });
+      this._annotator = new CompilationAnnotator(
+        { builtinTypeNames: this.facts.builtinTypes },
+        undefined,
+        this.facts.luauCache,
+      );
       this._annotator.update(this.tree, this.text, this.facts.uri);
     }
     const node = this.nodes[index];

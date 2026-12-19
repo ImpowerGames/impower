@@ -8,7 +8,6 @@ import { getDocumentLintFacts, type DocumentLintFacts } from "./luauLintFacts";
 import {
   completeFunctions,
   definedFunctions,
-  lineStarts,
   Offsets,
   typeOnlyFunctions,
   type GlobalShadowCandidate,
@@ -105,7 +104,7 @@ export function collectLuauLints(
 ): LuauScriptLints {
   const docCache = cache ?? new LuauDocumentCache();
   const text = read(0, tree.length);
-  const starts = lineStarts(text);
+  const starts = docCache.lineIndex(text).starts;
   const units = readDocumentUnits(tree, text, luauFile, docCache);
   const facts = getDocumentLintFacts(tree, text, starts, units, docCache);
   const declaredLocals = new Set(facts.names.declarations.map((d) => d.local));

@@ -1,4 +1,4 @@
-import { Location, type Position } from "../luau/Location";
+import { Location } from "../luau/Location";
 import { LuauTokenizer } from "./LuauTokenizer";
 import { LineIndex } from "./luauLexUtils";
 import type { DocumentEdit, Token } from "./luauReadTypes";
@@ -150,10 +150,6 @@ export class LuauDocumentCache {
       }
     }
     return tokens;
-  }
-
-  positionOffset(position: Pick<Position, "line" | "column">, documentText: string): number {
-    return (this.lineIndex(documentText).starts[position.line] ?? documentText.length) + position.column;
   }
 }
 

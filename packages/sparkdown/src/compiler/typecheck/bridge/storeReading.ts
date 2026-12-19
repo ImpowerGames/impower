@@ -6,7 +6,7 @@ import { VARIABLE_DEFINITION_NAMES } from "../../syntax/declarations";
 import { inLuauFunction, luauReadingReportsAllAt, SPARKDOWN_EXPRESSIONS, SPARKDOWN_ONLY, storyStoreOf } from "./LuauUnitNodes";
 import { LuauDocumentCache } from "./luauDocumentCache";
 import { luauPositionOffset, readLuauBlock, readLuauStatementCandidate, type LuauSyntaxError } from "./readLuauAst";
-import { lineCountOf, syntaxErrorEnd } from "./syntaxErrorRange";
+import { syntaxErrorEnd } from "./syntaxErrorRange";
 
 type ReadText = (from: number, to: number) => string;
 
@@ -138,7 +138,7 @@ export function storyDeclarationErrors(
   const errors = reading.errors.map((error) => {
     const { begin, end } = error.location;
     const start = { line: begin.line, character: begin.column };
-    const last = syntaxErrorEnd(start, { line: end.line, character: end.column }, error.message, () => lineCountOf(documentText));
+    const last = syntaxErrorEnd(start, { line: end.line, character: end.column }, error.message, () => docCache.lineIndex(documentText).starts.length);
     const from = luauPositionOffset(begin, documentText, docCache);
     const span = { from, to: luauPositionOffset({ line: last.line, column: last.character }, documentText, docCache) };
     const about = [span];

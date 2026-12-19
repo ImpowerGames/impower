@@ -84,7 +84,7 @@ export class FastTier {
         : luauSyntaxDiagnostics(uri, tree, document.read(0, document.length), luauCache),
       rules: isPrelude
         ? NO_RULE_DIAGNOSTICS
-        : this._scriptRules.diagnostics(document, tree, { uri, ...this._names }),
+        : this._scriptRules.diagnostics(document, tree, { uri, ...this._names, luauCache }),
       lowering: hasLuauExtension(uri)
         ? []
         : loweringDiagnostics(uri, document, {

@@ -389,7 +389,7 @@ function checkConfigDefine(
 
 export const CONFIG_UI_SCALING: ScriptRule = {
   name: "configUiScaling",
-  check(statements, _script, { read }) {
+  check(statements, script, { read }) {
     let cachedDocText: string | undefined;
     const documentText = () => {
       if (cachedDocText === undefined) {
@@ -399,7 +399,7 @@ export const CONFIG_UI_SCALING: ScriptRule = {
       }
       return cachedDocText;
     };
-    const cache = new LuauDocumentCache();
+    const cache = script.luauCache ?? new LuauDocumentCache();
     const outcomes: Outcome[] = [];
     for (const node of statements) {
       if (node.name !== "LuauDefine") continue;
