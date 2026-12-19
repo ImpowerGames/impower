@@ -166,6 +166,17 @@ define typewriter.receive {
 }
 ```
 
+Set `word_pause` (in seconds, default `0`) to pause between words. With `letter_pause = 0` and `word_pause > 0`, a line reveals one whole word at a time — for example, an act title card:
+
+```sparkdown
+define typewriter.title {
+  letter_pause = 0
+  word_pause = 0.26
+}
+```
+
+When both `letter_pause` and `word_pause` are positive, `word_pause` adds an extra pause at each word boundary on top of letter-by-letter typing.
+
 The name and the parenthetical above the line keep their own typewriters (`typewriter.speakername` and `typewriter.speakerparen`).
 
 ## In the screenplay

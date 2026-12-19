@@ -47,6 +47,7 @@ interface ActiveEffect {
 
 interface LineTimingConfig {
   letterPause: number;
+  wordPause: number;
   phrasePause: number;
   emDashPause: number;
   pauseScales: [StressPauseMark, number][];
@@ -66,6 +67,7 @@ interface LineScanState {
   timing: LineTimingConfig;
   consecutiveLettersLength: number;
   word: string;
+  hadWord: boolean;
   dashLength: number;
   spaceLength: number;
   phrasePauseLength: number;
@@ -150,7 +152,12 @@ export class StoryLineParser {
       }
       const linePhrases = this.processLine(state, line);
       if (l < lines.length - 1) {
-        this.appendLineBreak(state, line, linePhrases);
+        const hasFollowingLineWord = lines
+          .slice(l + 1)
+          .some((nextLine) =>
+            cellsOf(nextLine).some((cell) => cell.kind === "char" && !isWhitespace(cell.char)),
+          );
+        this.appendLineBreak(state, line, linePhrases, hasFollowingLineWord);
       }
     }
     if (state.showing) this.closeShown(state);
@@ -228,6 +235,7 @@ export class StoryLineParser {
       timing: this.resolveLineTiming(textTarget, options),
       consecutiveLettersLength: 0,
       word: "",
+      hadWord: false,
       dashLength: 0,
       spaceLength: 0,
       phrasePauseLength: 0,
@@ -259,6 +267,7 @@ export class StoryLineParser {
     );
     return {
       letterPause: typewriter?.letter_pause ?? 0,
+      wordPause: typewriter?.word_pause ?? 0,
       phrasePause: typewriter?.phrase_pause_scale ?? 1,
       emDashPause: typewriter?.em_dash_pause_scale ?? 1,
       pauseScales: [
@@ -279,25 +288,32 @@ export class StoryLineParser {
     state: LineScanState,
     line: readonly StoryPart[],
     linePhrases: Phrase[],
+    hasFollowingLineWord = false,
   ): void {
+    const speed = state.speedModifier;
+    const duration =
+      state.hadWord && hasFollowingLineWord && state.timing.wordPause > 0 && speed > 0
+        ? state.timing.wordPause / speed
+        : 0;
     if (line.length > 0) {
       const lastTextPhrase = linePhrases.findLast((phrase) => phrase.text);
       if (lastTextPhrase) {
         lastTextPhrase.text += "\n";
         lastTextPhrase.chunks ??= [];
-        lastTextPhrase.chunks.push({ text: "\n", duration: 0, speed: 1 });
+        lastTextPhrase.chunks.push({ text: "\n", duration, speed: speed || 1 });
       }
     } else {
       state.allPhrases.push({
         target: state.textTarget,
         text: "\n",
-        chunks: [{ text: "\n", duration: 0, speed: 1 }],
+        chunks: [{ text: "\n", duration, speed: speed || 1 }],
       });
     }
   }
 
   protected processLine(state: LineScanState, textLine: readonly StoryPart[]): Phrase[] {
     state.linePhrases = [];
+    state.hadWord = false;
     state.timing = this.resolveLineTiming(state.textTarget, state.options);
     startNewPhrase(state);
     const cells = cellsOf(textLine);
@@ -547,6 +563,7 @@ export class StoryLineParser {
       state.consecutiveLettersLength = 0;
     } else {
       state.word += char;
+      state.hadWord = true;
       state.spaceLength = 0;
       state.consecutiveLettersLength = voiced ? state.consecutiveLettersLength + 1 : 0;
     }
@@ -603,12 +620,18 @@ export class StoryLineParser {
             tilde,
           })
         : 0;
+    const wordBoundary =
+      state.timing.wordPause > 0 &&
+      state.spaceLength === 1 &&
+      state.hadWord &&
+      this.hasFollowingWord(chars, index);
     const duration = this.computeLetterDuration(
       state.timing,
       speed,
       emDashBoundary,
       phraseBoundary,
       stressPause,
+      wordBoundary,
     );
     return {
       text: char,
@@ -631,12 +654,21 @@ export class StoryLineParser {
     };
   }
 
+  protected hasFollowingWord(chars: readonly string[], index: number): boolean {
+    for (let i = index + 1; i < chars.length; i += 1) {
+      const ch = chars[i];
+      if (ch && !isWhitespace(ch)) return true;
+    }
+    return false;
+  }
+
   protected computeLetterDuration(
     timing: LineTimingConfig,
     speed: number,
     emDashPause: boolean,
     phrasePause: boolean,
     stressPause: number,
+    wordBoundary: boolean,
   ): number {
     if (speed === 0) return 0;
     const base = emDashPause
@@ -646,7 +678,8 @@ export class StoryLineParser {
         : stressPause
           ? timing.letterPause * stressPause
           : timing.letterPause;
-    return base / speed;
+    const extra = wordBoundary ? timing.wordPause : 0;
+    return (base + extra) / speed;
   }
 
   protected placeCharacterChunk(state: LineScanState, char: string, nextChunk: Chunk): void {
