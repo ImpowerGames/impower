@@ -641,11 +641,12 @@ export class BeatQueueStore {
     nextPair: BoxPair | undefined;
   } {
     const partPair = this.pairFor(box.target, resolved.boxOptions);
-    const partVisible = this.hasVisibleText(resolved.boxContent, box.target, resolved.boxOptions);
     if (box.pair) {
       const sameTypewriter = partPair.typewriter === box.pair.typewriter;
       const savedPartContent =
-        !sameTypewriter && partVisible && (partPair.prefix || partPair.suffix)
+        !sameTypewriter &&
+        (partPair.prefix || partPair.suffix) &&
+        this.hasVisibleText(resolved.boxContent, box.target, resolved.boxOptions)
           ? wrapInnerPair(resolved.boxContent, partPair)
           : resolved.boxContent;
       const contentInstructions = this.parseInstructions(savedPartContent, box.target, {
@@ -657,7 +658,18 @@ export class BeatQueueStore {
       });
       return { contentInstructions, savedPartContent, nextPair: box.pair };
     }
-    if (partVisible) {
+    if (!partPair.prefix && !partPair.suffix) {
+      const contentInstructions = this.parseInstructions(resolved.boxContent, box.target, {
+        ...resolved.boxOptions,
+        shown: box.parts,
+      });
+      return {
+        contentInstructions,
+        savedPartContent: resolved.boxContent,
+        nextPair: contentInstructions.text ? partPair : undefined,
+      };
+    }
+    if (this.hasVisibleText(resolved.boxContent, box.target, resolved.boxOptions)) {
       const contentInstructions = this.parseInstructions(resolved.boxContent, box.target, {
         ...resolved.boxOptions,
         shown: box.parts,
@@ -684,6 +696,10 @@ export class BeatQueueStore {
   } {
     const spokenOptions: InstructionOptions = { ...resolved.cueOptions, spoken: true };
     const pair = this.pairFor(resolved.textTarget, spokenOptions);
+    if (!pair.prefix && !pair.suffix) {
+      const contentInstructions = this.parseInstructions(content, resolved.textTarget, spokenOptions);
+      return { contentInstructions, nextPair: contentInstructions.text ? pair : undefined };
+    }
     if (this.hasVisibleText(content, resolved.textTarget, spokenOptions)) {
       const contentInstructions = this.parseInstructions(content, resolved.textTarget, {
         ...spokenOptions,

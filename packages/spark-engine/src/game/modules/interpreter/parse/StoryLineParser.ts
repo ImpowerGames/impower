@@ -33,21 +33,23 @@ const PREFIX_END: CompiledTag = { name: "$prefix_end" };
 const SUFFIX_START: CompiledTag = { name: "$suffix_start" };
 const SUFFIX_END: CompiledTag = { name: "$suffix_end" };
 
-const stripPairParts = (parts: readonly StoryPart[]): StoryPart[] => {
+const stripPairParts = (
+  parts: readonly StoryPart[],
+  depth: { value: number },
+): StoryPart[] => {
   const out: StoryPart[] = [];
-  let depth = 0;
   for (const part of parts) {
     if (part.kind === "tag") {
       if (part.tag === PREFIX_START || part.tag === SUFFIX_START) {
-        depth += 1;
+        depth.value += 1;
         continue;
       }
       if (part.tag === PREFIX_END || part.tag === SUFFIX_END) {
-        depth = Math.max(0, depth - 1);
+        depth.value = Math.max(0, depth.value - 1);
         continue;
       }
     }
-    if (depth === 0) out.push(part);
+    if (depth.value === 0) out.push(part);
   }
   return out;
 };
@@ -179,13 +181,14 @@ export class StoryLineParser {
     const suffixParts = options?.suffix ? parsePairParts(options.suffix) : [];
     const runs = this.wrapPairRuns(trimmed, prefixParts, suffixParts, options);
     const lines = splitPartLines(runs);
+    const pairDepth = { value: 0 };
     for (let l = 0; l < lines.length; l += 1) {
       const line =
         l === 0 && prefixParts.length > 0
           ? lines[l]!
           : trimParts(lines[l]!, { end: false });
       resetLineTags(state);
-      if (parentheticalText(stripPairParts(line)) !== undefined) {
+      if (parentheticalText(stripPairParts(line, pairDepth)) !== undefined) {
         state.alignModifier = "center";
         state.speedModifier = 0;
         this.processLine(state, line);
