@@ -1,4 +1,4 @@
-import { readStylePictureProps, STYLE_PICTURE_HOSTS, type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { readStylePictureProps, STYLE_IMAGE_SLICE_HOSTS, STYLE_PICTURE_HOSTS, type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
@@ -59,16 +59,10 @@ const KEY_NODES = new Set(["BuiltinComponentName", "StyleAttributeName"]);
 
 const HOSTS = STYLE_PICTURE_HOSTS;
 
-const INLINE_PROP_HOSTS = new Set([
-  "LuauSparklePropAttribute",
-  "LuauSparklePropClosureAttribute",
-  "LuauSparklePropParenAttribute",
-]);
-
 export const getStyleImageHover = (document: SparkdownDocument, tree: Tree, position: Position): Hover | null => {
   const offset = document.offsetAt(position);
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
-  const host = stack.find((node) => HOSTS.has(node.name) || INLINE_PROP_HOSTS.has(node.name));
+  const host = stack.find((node) => HOSTS.has(node.name) || STYLE_IMAGE_SLICE_HOSTS.has(node.name));
   if (!host) {
     return null;
   }
@@ -95,7 +89,7 @@ export const getStyleImageHover = (document: SparkdownDocument, tree: Tree, posi
     return null;
   }
   const keyNode = stack.find((node) => KEY_NODES.has(node.name));
-  if (keyNode && INLINE_PROP_HOSTS.has(host.name)) {
+  if (keyNode && STYLE_IMAGE_SLICE_HOSTS.has(host.name)) {
     const propName = getSparklePropertyName(read(keyNode.from, keyNode.to).trim().replace(/^#/, ""));
     if (propName === "image-slice") {
       return {

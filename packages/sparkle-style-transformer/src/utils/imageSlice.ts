@@ -1,3 +1,5 @@
+import { resolveCustomPropertyNames } from "./resolveCustomPropertyNames";
+
 export type ImageSliceUnit = "number" | "%";
 
 export interface ImageSliceEdge {
@@ -144,6 +146,7 @@ const replaceBalancedVarCalls = (text: string): { replaced: string; hasVar: bool
   let hasVar = false;
   while (i < text.length) {
     if (/^var\(/i.test(text.slice(i, i + 4))) {
+      if (i > 0 && !/\s/.test(text[i - 1]!)) return null;
       hasVar = true;
       let depth = 1;
       let j = i + 4;
@@ -154,6 +157,7 @@ const replaceBalancedVarCalls = (text: string): { replaced: string; hasVar: bool
         j++;
       }
       if (depth !== 0) return null;
+      if (j < text.length && !/\s/.test(text[j]!)) return null;
       const inner = text.slice(i + 4, j - 1).trim();
       if (!inner.startsWith("--")) return null;
       out += "0";
@@ -175,7 +179,8 @@ export const parseImageSliceWithVars = (raw: unknown): ImageSliceWithVarsResult 
     return { kind: "invalid", reason: "empty" };
   }
   if (/var\(/i.test(text)) {
-    const substituted = replaceBalancedVarCalls(text);
+    const resolved = resolveCustomPropertyNames(text);
+    const substituted = replaceBalancedVarCalls(resolved);
     if (!substituted || !substituted.hasVar) {
       return { kind: "invalid", reason: "token", token: text };
     }
@@ -183,7 +188,7 @@ export const parseImageSliceWithVars = (raw: unknown): ImageSliceWithVarsResult 
     if (check.kind === "invalid") {
       return check;
     }
-    return { kind: "var", raw: text };
+    return { kind: "var", raw: resolved };
   }
   return parseImageSliceValue(text);
 };

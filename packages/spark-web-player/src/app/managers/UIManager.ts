@@ -1027,6 +1027,7 @@ export default class UIManager extends Manager {
         for (const child of Array.from(contentEl.children) as HTMLElement[]) {
           endTravelsWithin(child);
           if (!(child as any).__sdId) {
+            this.forgetUnslicedWithin(child);
             this.releaseMovies(child);
             this.morphs?.releaseWithin(child);
             child.remove();
@@ -1064,12 +1065,16 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected removePicture(el: HTMLElement) {
+  protected forgetUnslicedWithin(root: Element) {
     for (const span of [...this._unslicedPictures.keys()]) {
-      if (span === el || el.contains(span)) {
+      if (span === root || root.contains(span)) {
         this._unslicedPictures.delete(span);
       }
     }
+  }
+
+  protected removePicture(el: HTMLElement) {
+    this.forgetUnslicedWithin(el);
     this.releaseMovies(el);
     this.morphs?.releaseWithin(el);
     endTravelsWithin(el);
@@ -1090,6 +1095,7 @@ export default class UIManager extends Manager {
           this._staleIds.delete(childId);
         }
       });
+      this.forgetUnslicedWithin(el);
       this.releaseMovies(el);
       this.morphs?.releaseWithin(el);
       endTravelsWithin(el);

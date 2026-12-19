@@ -113,10 +113,27 @@ describe("image_slice style transformation, band resolution, and validation (#37
     expect(getCssImageSlice("VAR(--slice)")).toBe("VAR(--slice)");
     expect(parseImageSliceWithVars("var(--a, var(--b))").kind).toBe("var");
     expect(getCssImageSlice("var(--a, var(--b))")).toBe("var(--a, var(--b))");
+    expect(parseImageSliceWithVars("var(__slice)")).toEqual({ kind: "var", raw: "var(--slice)" });
+    expect(getCssImageSlice("var(__slice)")).toBe("var(--slice)");
+    expect(parseImageSliceWithVars("10 var(__slice)")).toEqual({ kind: "var", raw: "10 var(--slice)" });
+    expect(getCssImageSlice("10 var(__slice)")).toBe("10 var(--slice)");
+    expect(parseImageSliceWithVars("var(__a, var(__b))")).toEqual({ kind: "var", raw: "var(--a, var(--b))" });
     expect(parseImageSliceWithVars("var(--a) 10px")).toEqual({ kind: "invalid", reason: "unit", token: "10px" });
     expect(getCssImageSlice("var(--a) 10px")).toBe("none");
     expect(parseImageSliceWithVars("var(--a").kind).toBe("invalid");
     expect(getCssImageSlice("var(--a")).toBe("none");
+    for (const glued of [
+      "var(--a)var(--b)",
+      "10var(--slice)",
+      "var(--slice)10",
+      "var(--a)%",
+      "var(--a)var(--b)var(--c)var(--d)var(--e)",
+      "10.var(--a)",
+      ".var(--a)",
+    ]) {
+      expect(parseImageSliceWithVars(glued).kind).toBe("invalid");
+      expect(getCssImageSlice(glued)).toBe("none");
+    }
   });
 
   test("resolves bands for vertical-only, horizontal-only, 2-axis, source clamping, and proportional underflow", () => {
@@ -197,6 +214,8 @@ layout main {
   badge #image_slice=none { image }
   chip #image_slice=12 #width=100 { image }
   pill #image_slice=20% { image }
+  varref #image_slice=var(__slice) { image }
+  varcss #image_slice=var(--slice) { image }
 }
 
 define style.box {
@@ -223,6 +242,8 @@ define style.badge {
   (@focused) { image_slice = "10 var(--slice)" }
   (@pressed) { image_slice = "VAR(--slice)" }
   (@disabled) { image_slice = "var(--a, var(--b))" }
+  (@checked) { image_slice = "var(__slice)" }
+  (@first) { image_slice = "10 var(__slice)" }
 }
 `);
     expect(diagnostics).toEqual([]);
@@ -238,6 +259,7 @@ layout main {
   e #image_slice=13.5 0 6.5 0 { image }
   f #image_slice= #width=100 { image }
   g #image_slice { image }
+  h #image_slice=calc(10px) { image }
 }
 
 define style.box {
@@ -251,6 +273,7 @@ define style.box {
   (@first) { image_slice = "24, 24, 24, 24" }
   (@last) { image_slice = "24 / 12" }
   (@before) { image_slice = "var(--a) 10px" }
+  (@after) { image_slice = "var(--a)var(--b)" }
 }
 `);
     expect(diagnostics.map((d) => d.message)).toEqual(
@@ -260,6 +283,7 @@ define style.box {
         expect.stringContaining("at most 4"),
         expect.stringContaining('#image_slice="24 0 0 0"'),
         expect.stringContaining('#image_slice="13.5 0 6.5 0"'),
+        expect.stringContaining("calc(10px)"),
         expect.stringContaining("-10"),
         expect.stringContaining("12px"),
         expect.stringContaining("2em"),
@@ -267,9 +291,10 @@ define style.box {
         expect.stringContaining("-4"),
         expect.stringContaining("24,"),
         expect.stringContaining("/"),
+        expect.stringContaining("var(--a)var(--b)"),
       ]),
     );
-    expect(diagnostics.map((d) => d.message).length).toBe(17);
+    expect(diagnostics.map((d) => d.message).length).toBe(19);
     for (const d of diagnostics) {
       expect(d.message).toContain("image_slice");
     }
