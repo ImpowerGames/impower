@@ -1,4 +1,7 @@
+import { closeQuoteMessage, quotePathMessage } from "../diagnostics/compilerDiagnostics";
 import { LUAU_EXTENSION, luauFileName, projectPath } from "../syntax/parser";
+
+export { closeQuoteMessage, quotePathMessage };
 
 export const endsWithLuauExtension = (text: string): boolean =>
   text.toLowerCase().endsWith(LUAU_EXTENSION);
@@ -19,9 +22,6 @@ const quotedList = (items: string[], conjunction: string): string => {
 const didYouMean = (suggestions: string[]): string =>
   suggestions.length > 0 ? ` Did you mean ${quotedList(suggestions, "or")}?` : "";
 
-export const quotePathMessage = (operand: string): string =>
-  `Quote a path: run "${operand}"`;
-
 export const missingRunNameMessage = (
   name: string,
   suggestions: string[] = [],
@@ -36,9 +36,6 @@ export const missingRunPathMessage = (
 
 export const ambiguousRunNameMessage = (name: string, paths: string[]): string =>
   `More than one Luau file in the project is named '${name}': ${quotedList(paths, "and")}. Quote the path of the one to run.`;
-
-export const closeQuoteMessage = (operand: string): string =>
-  `Close the quote: run ${operand}${operand[0]}`;
 
 export interface RunFix {
   title: string;

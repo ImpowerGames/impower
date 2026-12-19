@@ -1,6 +1,6 @@
 import { setStructField } from "../../../../../runtime/StructDefinition";
 import { storyTextData } from "../../../../../display/storyParts";
-import { PartsExpression, staticStoryParts } from "../../../../../compiler/lower/utils/partObjects";
+import { PartsExpression, staticStoryParts } from "../../../../../compiler/lower/display/partObjects";
 import { ClosureExpression } from "../Expression/ClosureExpression";
 import { Expression } from "../Expression/Expression";
 import { NumberExpression } from "../Expression/NumberExpression";

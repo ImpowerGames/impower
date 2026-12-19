@@ -3,7 +3,7 @@ import { FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { CompilationAnnotator } from "../../src/compiler/documents/annotators/CompilationAnnotator";
-import { LoweredScript } from "../../src/compiler/lower/LoweredScript";
+import { LoweredScript } from "../../src/compiler/documents/LoweredScript";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { playRefusalOf } from "../../src/compiler/workspace/programSummary";

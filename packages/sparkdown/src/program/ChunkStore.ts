@@ -6,7 +6,7 @@ import {
   loopExitOf,
   partOfBody,
   type BodyShape,
-} from "../compiler/lower/utils/statementShape";
+} from "../compiler/lower/memo/statementShape";
 import type { DebugMetadata } from "../runtime/DebugMetadata";
 import { Choice } from "../inkjs/compiler/Parser/ParsedHierarchy/Choice";
 import { Divert } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
@@ -18,7 +18,7 @@ import type { ParsedObject } from "../inkjs/compiler/Parser/ParsedHierarchy/Obje
 import { Story as ParsedStory } from "../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import { Sequence } from "../inkjs/compiler/Parser/ParsedHierarchy/Sequence/Sequence";
 import { Text } from "../inkjs/compiler/Parser/ParsedHierarchy/Text";
-import { PartObject } from "../compiler/lower/utils/partObjects";
+import { PartObject } from "../compiler/lower/display/partObjects";
 import { ConstantDeclaration } from "../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ConstantDeclaration";
 import { VariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { VariableReference } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
@@ -39,7 +39,7 @@ import {
 import {
   StatementMemoRetry,
   type StatementMemoEntry,
-} from "../compiler/lower/statementMemo";
+} from "../compiler/lower/memo";
 import { MemoizedStatementNeeded } from "../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
 import { StatementFailure, UnsupportedConstruct } from "./ProgramEmitter";
 import { createStoryVm, type StoryVm } from "./storyVm/StoryVm";

@@ -1,4 +1,3 @@
-export { storyTextRun } from "./expression/lowerStoryText";
 export {
   configDefineCursor,
   configDefineFields,
@@ -8,26 +7,27 @@ export {
   type ConfigDefineFieldAt,
   type ConfigDefineValueAt,
   type ConfigField,
-} from "./lowerers/configDefineReading";
+} from "./define/configDefineReading";
 export {
   constantNumber,
   GLOBAL_NUMBERS,
-} from "./lowerers/lowerConfigDefine";
-export { displayCaptionText } from "./lowerers/lowerDisplay";
-export { INCLUDE_LINE_MESSAGE } from "./lowerers/lowerInclude";
+} from "./define/configDefineEval";
+export { displayCaptionText } from "./display/displayCalls";
 export {
   collectStoryParts,
   spanTags,
   writePartRange,
   type PartCode,
-} from "./utils/displaySpans";
-export { isStatementNodeName } from "./utils/lineContinuation";
+} from "./display/displaySpans";
+export { storyTextRun } from "./expression/lowerStoryText";
+export { INCLUDE_LINE_MESSAGE } from "./lowerers/lowerInclude";
+export { isStatementNodeName } from "./luau/lineContinuation";
 export {
   sparkleElementParts,
   sparklePartNodes,
-} from "./utils/sparkleBlockEntries";
+} from "./sparkle/sparkleBlockEntries";
 export {
   readStructBodyEntries,
   type StructEntry,
-} from "./utils/structBodyEntries";
-export { STREAM_STACKS } from "./utils/validateStreamBody";
+} from "./sparkle/sparkleStructBody";
+export { STREAM_STACKS } from "./validation/validateConfigDefineBody";

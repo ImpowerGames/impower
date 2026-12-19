@@ -2,9 +2,9 @@ import type { SyntaxNode } from "@lezer/common";
 import { describe, expect, it } from "vitest";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import type { LowerContext } from "../../src/compiler/lower/context";
-import { containerValueNodes } from "../../src/compiler/lower/expression/lowerExpression";
-import { propertyValueNodes } from "../../src/compiler/lower/lowerers/lowerLuauDefine";
-import { readExpressionAst, readPlainValueAst } from "../../src/compiler/lower/utils/luauAst";
+import { containerValueNodes } from "../../src/compiler/syntax/luauTreeHelpers";
+import { propertyValueNodes } from "../../src/compiler/lower/define/defineScalars";
+import { readExpressionAst, readPlainValueAst } from "../../src/compiler/lower/luau/luauAst";
 import { Location, Position } from "../../src/compiler/typecheck/Location";
 
 const URI = "file:///plain-values.sd";

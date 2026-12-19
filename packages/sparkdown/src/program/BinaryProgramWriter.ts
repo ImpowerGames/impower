@@ -8,7 +8,7 @@ import {
   loopExitUnwind,
   loopOf,
   type LoopShape,
-} from "../compiler/lower/utils/statementShape";
+} from "../compiler/lower/memo/statementShape";
 import type { DebugMetadata } from "../runtime/DebugMetadata";
 import { Choice } from "../inkjs/compiler/Parser/ParsedHierarchy/Choice";
 import { ControlCommand } from "../runtime/ControlCommand";

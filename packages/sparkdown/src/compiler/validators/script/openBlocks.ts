@@ -1,6 +1,5 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { loopBodyBlock } from "../../lower/utils/loopDoBlock";
-import { isTrivia, lineTextSpan } from "../../lower/utils/validateDefineStructure";
+import { isSyntaxTrivia as isTrivia, lineTextSpan, loopBodyBlock } from "../../syntax/luauTreeHelpers";
 import { UNCLOSED_BLOCK_CODE } from "../../types/diagnosticTypes";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";

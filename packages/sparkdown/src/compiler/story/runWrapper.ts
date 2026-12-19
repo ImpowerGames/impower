@@ -1,15 +1,10 @@
 import type { RunFile } from "../../program/ProgramRoot";
-import { documentTag } from "../lower/utils/documentTag";
 import {
-  isLuauDocument,
-  isLuauFile,
+  documentTag,
   projectPath,
   RUN_QUERY,
   RUN_WRAPPER_SUFFIX,
-  runWrapperName,
 } from "../syntax/parser";
-
-export { isLuauDocument, isLuauFile, RUN_QUERY, RUN_WRAPPER_SUFFIX, runWrapperName };
 
 export function runWrapperFunctionName(fileUri: string): string {
   return `__run_${documentTag(fileUri)}`;

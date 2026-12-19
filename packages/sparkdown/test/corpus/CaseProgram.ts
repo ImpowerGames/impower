@@ -3,7 +3,8 @@ import { TOP_LEVEL_START, type ProgramAddress } from "../../src/compiler/types/p
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
 import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
-import { RUN_QUERY, RUN_WRAPPER_SUFFIX, runDeclarationText, runWrapperName } from "../../src/compiler/story/runWrapper";
+import { runDeclarationText } from "../../src/compiler/story/runWrapper";
+import { RUN_QUERY, RUN_WRAPPER_SUFFIX, runWrapperName } from "../../src/compiler/syntax/parser";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { positionAt } from "../textPositions";
 import { MAIN_FILE, TOP_LEVEL_POSITION, type Files, type Position } from "./caseFormat";

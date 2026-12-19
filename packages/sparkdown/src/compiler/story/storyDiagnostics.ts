@@ -15,7 +15,7 @@ import { severityOf } from "../diagnostics/loweringDiagnostics";
 import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";
 import type { SparkdownDocument } from "../documents/SparkdownDocument";
 import { UNREACHABLE_STATEMENT_MESSAGE } from "../lower/lowerers/lowerDoneOrFin";
-import { displayScriptPath } from "../syntax/parser";
+import { displayScriptPath, isLuauDocument } from "../syntax/parser";
 import type { SparkdownCompilerState } from "../types/configTypes";
 import {
   DiagnosticSeverity,
@@ -24,7 +24,6 @@ import {
   type DiagnosticOrigin,
 } from "../types/diagnosticTypes";
 import type { SparkProgram } from "../types/programTypes";
-import { isLuauDocument } from "./runWrapper";
 import { unsupportedConstructMessage } from "./unsupportedConstructMessage";
 
 export type StoryDiagnosticCallback = (

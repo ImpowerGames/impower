@@ -20,7 +20,7 @@ import {
   AstStatFunction,
   AstStatLocalFunction,
 } from "../../typecheck/Ast";
-import type { CompiledBlock } from "../../documents/annotators/CompilationAnnotator";
+import type { CompiledBlock } from "../types";
 import type { LowerContext } from "../context";
 import { recordCaptureRead, recordRebind } from "../expression/bindings";
 import { astIdentifier, pathNames } from "../expression/lowerExpression";
@@ -35,10 +35,10 @@ import {
   rootCaptureSlots,
   type RootRead,
 } from "../expression/lowerFunction";
-import { lowerStoreBase } from "../utils/lowerPropertyTargetAssignment";
-import { wrapInWeave } from "../utils/wrapInWeave";
-import { reportReassignedConst } from "../utils/publishesConst";
-import { syntheticId } from "../utils/documentTag";
+import { lowerStoreBase } from "../luau/propertyTargetAssignment";
+import { wrapInWeave } from "../weave/blockWrappers";
+import { reportReassignedConst } from "../luau/publishesConst";
+import { syntheticId } from "../luau/functionBindings";
 import { statementNodeAt, type StatementSite } from "./lowerLuauStatement";
 
 const FUNCTION_NODES = nodeNameSet(["LuauFunctionDefinition"]);

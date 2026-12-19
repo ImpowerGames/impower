@@ -96,7 +96,7 @@ import {
 import { Location, Position } from "./Location";
 import { breaksAcrossLine, breaksStatement, COMMENT, endsStatementBefore, FLOW_HEADERS, LUAU_SCOPE_MODIFIERS, LUAU_STATEMENTS, NEUTRAL, isSparkdownExpression, SPARKDOWN_ONLY } from "./LuauUnitNodes";
 import type { HotComment } from "./Module";
-import { RUN_WRAPPER_SUFFIX } from "../story/runWrapper";
+import { RUN_WRAPPER_SUFFIX } from "../syntax/parser";
 import { scopeOf } from "../syntax/declarations";
 import { rootLocalsOf } from "../syntax/rootLocals";
 import { containsUnreadToken, UNREAD_TOKENS } from "../syntax/ruleNames";

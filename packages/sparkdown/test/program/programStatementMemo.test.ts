@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { buildChunksFixture } from "../../../../scripts/bench/preview-fixture.mjs";
 import type { CompiledBlock } from "../../src/compiler/documents/annotators/CompilationAnnotator";
 import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import type { StatementShape } from "../../src/compiler/lower/utils/statementShape";
+import type { StatementShape } from "../../src/compiler/lower/memo/statementShape";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type { ParsedObject } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Object";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
@@ -46,10 +46,11 @@ vi.mock("../../src/compiler/lower/lowerers/lowerAssetLine", async (importOrigina
 
 vi.resetModules();
 
-const { parsedChildren, ProgramResolver } = await import("../../src/program/ProgramResolver");
+const { parsedChildren } = await import("../../src/compiler/lower/weave/parsedChildren");
+const { ProgramResolver } = await import("../../src/program/ProgramResolver");
 const { describeRoot, MAIN_URI, programCompiler, rootChunks } = await import("./programHarness");
 const { programStatements } = await import("./programStatements");
-const { memosOf, StatementMemoSession } = await import("../../src/compiler/lower/statementMemo");
+const { memosOf, StatementMemoSession } = await import("../../src/compiler/lower/memo");
 
 function posAt(text: string, offset: number) {
   const before = text.slice(0, offset).split("\n");
@@ -1160,7 +1161,7 @@ describe("local declarations, further shapes", () => {
 
 describe("the recording of the lowering context", () => {
   it("writes what a lowering writes as itself, hands it back as itself, and records nothing once it is done", async () => {
-    const { recordLowering } = await import("../../src/compiler/lower/recordingContext");
+    const { recordLowering } = await import("../../src/compiler/lower/memo/recordingContext");
     const { recordRebind } = await import("../../src/compiler/lower/expression/bindings");
     const earlier = { rebound: true as const };
     const frame = new Map<string, { rebound: true }>([["foo", earlier]]);
@@ -1188,7 +1189,7 @@ describe("the recording of the lowering context", () => {
   });
 
   it("still records what a lowering reads through an object it wrote back as it found it", async () => {
-    const { recordLowering, readsHold } = await import("../../src/compiler/lower/recordingContext");
+    const { recordLowering, readsHold } = await import("../../src/compiler/lower/memo/recordingContext");
     const ctx = {
       probe: { value: "one" },
       read: () => "",

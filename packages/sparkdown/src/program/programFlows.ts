@@ -5,7 +5,7 @@ import {
   type FunctionShape,
   type StatementReads,
   type StatementShape,
-} from "../compiler/lower/utils/statementShape";
+} from "../compiler/lower/memo/statementShape";
 import { AuthorWarning } from "../inkjs/compiler/Parser/ParsedHierarchy/AuthorWarning";
 import { ConstantDeclaration } from "../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ConstantDeclaration";
 import { Divert } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";

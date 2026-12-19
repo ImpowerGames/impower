@@ -1,5 +1,4 @@
-export const CHOICE_OUTSIDE_CHOOSE_MESSAGE =
-  "Choice mark (`*` / `+`) must appear inside a `choose ... end` block. Wrap the choices in `choose` or remove the mark.";
+import { CHOICE_OUTSIDE_CHOOSE_MESSAGE } from "../diagnostics/compilerDiagnostics";
 
 export const FUNCTION_DIVERT = "a divert to a function";
 

@@ -1,8 +1,8 @@
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
-import type { CompiledBlock } from "../../documents/annotators/CompilationAnnotator";
+import type { CompiledBlock } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
-import { statementSource } from "../utils/statementSource";
+import { statementSource } from "../weave/debugMetadata";
 
 export const INCLUDE_LINE_MESSAGE =
   "Scripts in the project folder are part of the story. Delete this line.";

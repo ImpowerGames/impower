@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { readCueNode } from "../../src/compiler/lower/utils/cueSource";
+import { readCueNode } from "../../src/compiler/lower/display/cueSource";
 import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 import { plainText, type StoryPart } from "../../src/display/storyParts";
 import { compileScript, errorsOf, MAIN_URI, recordedScript, storyBeats, type RecordingContext } from "../program/programHarness";

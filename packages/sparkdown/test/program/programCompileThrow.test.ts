@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { StatementMemoRetry } from "../../src/compiler/lower/statementMemo";
+import { StatementMemoRetry } from "../../src/compiler/lower/memo";
 import { Conditional } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
 import {
   MAIN_URI,

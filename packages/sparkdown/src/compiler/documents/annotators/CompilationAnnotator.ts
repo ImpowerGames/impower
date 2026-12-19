@@ -1,100 +1,52 @@
-import { isExplicitRuleName } from "../../syntax/ruleNames";
-import { documentString } from "../documentString";
 import { type ChangeDesc, Range, type Text } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { collectMemos, noMemoStats, REUSE_WITHOUT_STORY, StatementMemoSession, type MemoStats, type StatementMemoEntry, type StatementMemoHost } from "../../lower/statementMemo";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import { ConstantDeclaration } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ConstantDeclaration";
-import { ExternalDeclaration } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ExternalDeclaration";
-import { FlowBase } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/FlowBase";
-import { StorePropertyAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/StorePropertyAssignment";
-import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
-import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
-import type { InkDiagnostic } from "../../types/diagnosticTypes";
-
-export type { InkDiagnostic };
-
-const isHoistedDeclaration = (obj: ParsedObject): boolean =>
-  (obj instanceof VariableAssignment && obj.isGlobalDeclaration) ||
-  obj instanceof ConstantDeclaration ||
-  obj instanceof ExternalDeclaration;
-
-const onlyDeclaresContent = (content: readonly ParsedObject[] | undefined): boolean =>
-  (content ?? []).every(
-    (obj) =>
-      obj instanceof FlowBase ||
-      isHoistedDeclaration(obj) ||
-      (obj instanceof StorePropertyAssignment && obj.definesFunction) ||
-      (obj instanceof Weave && onlyDeclaresContent(obj.content)),
-  );
-import type { SourceMetadata } from "../../../runtime/Error";
-import { DefineTypeNameIndex } from "../../lower/DefineTypeNameIndex";
+import { DefineTypeNameIndex } from "../DefineTypeNameIndex";
 import type { LowerContext, LoweringRead } from "../../lower/context";
+import { continuationRoutingRead } from "../../lower/display/displayCalls";
 import { lower } from "../../lower/lower";
-import { takesOffset } from "../../lower/recordingContext";
-import { continuationRoutingRead } from "../../lower/lowerers/lowerDisplay";
 import { unreachableRead } from "../../lower/lowerers/lowerDoneOrFin";
-import { topLevelShape, type StatementShape } from "../../lower/utils/statementShape";
-import { validateBlockEnds } from "../../lower/utils/validateBlockEnds";
-import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
-import { VARIABLE_DEFINITION_CONTENT_NAMES, VARIABLE_DEFINITION_NAMES, valueListAssignmentName, scopeOf } from "../../syntax/declarations";
-import { rootLocalsOf, type RootLocals } from "../../syntax/rootLocals";
+import {
+  collectMemos,
+  noMemoStats,
+  REUSE_WITHOUT_STORY,
+  StatementMemoSession,
+  type MemoStats,
+  type StatementMemoEntry,
+  type StatementMemoHost,
+} from "../../lower/memo";
+import { takesOffset } from "../../lower/memo/recordingContext";
+import { topLevelShape } from "../../lower/memo/statementShape";
+import type {
+  CompilationConfig,
+  CompiledBlock,
+  InkDiagnostic,
+  RecordedRead,
+  RunOperand,
+} from "../../lower/types";
+import { validateBlockEnds } from "../../lower/validation/validateBlockEnds";
+import { onlyDeclares } from "../../lower/weave/storyWeave";
 import { topLevelNodes } from "../../syntax/cstTraversal";
+import {
+  scopeOf,
+  valueListAssignmentName,
+  VARIABLE_DEFINITION_CONTENT_NAMES,
+  VARIABLE_DEFINITION_NAMES,
+} from "../../syntax/declarations";
+import { rootLocalsOf, type RootLocals } from "../../syntax/rootLocals";
+import { isExplicitRuleName } from "../../syntax/ruleNames";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
+import { documentString } from "../documentString";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import { SparkdownAnnotator, type SparkdownAnnotatorSnapshot } from "../SparkdownAnnotator";
 
-export interface RunOperand {
-  path: string;
-  written: string;
-  quote: string;
-  source: SourceMetadata;
-  line: SourceMetadata;
-}
-
-export interface CompiledBlock {
-  diagnostics?: InkDiagnostic[];
-  content?: ParsedObject[];
-  onlyDeclares?: boolean;
-  run?: RunOperand;
-  context?: {
-    [type: string]: { [name: string]: any };
-  };
-  sparkle?: {
-    layouts?: { [name: string]: any };
-    screens?: { [name: string]: any };
-    components?: { [name: string]: any };
-  };
-  defaultDefinitions?: { [type: string]: any };
-  uuid?: string;
-  hoistedKnots?: ParsedObject[];
-  globalCallableReads?: Map<string, boolean>;
-  defineTypeReads?: Map<string, boolean>;
-  node?: string;
-  reads?: RecordedRead[];
-  statement?: StatementShape;
-  memoized?: ParsedObject[];
-}
-
-export interface RecordedRead {
-  kind: LoweringRead["kind"];
-  value: string;
-  node: string;
-  at: number;
-}
-
-export interface CompilationConfig {
-  definitions?: {
-    builtins?: {
-      [type: string]: {
-        [name: string]: any;
-      };
-    };
-  };
-  recordLoweringReads?: boolean;
-  statementMemo?: StatementMemoHost;
-  builtinTypeNames?: Pick<ReadonlySet<string>, "has">;
-  builtinDefault?: (type: string) => unknown;
-}
+export type {
+  CompilationConfig,
+  CompiledBlock,
+  InkDiagnostic,
+  RecordedRead,
+  RunOperand,
+};
 
 export const loweringWithoutStory = (): CompilationConfig => ({
   recordLoweringReads: true,
@@ -525,7 +477,7 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     if (state.chunkDiagnostics.length > 0) {
       lowered.diagnostics = [...(lowered.diagnostics ?? []), ...state.chunkDiagnostics];
     }
-    lowered.onlyDeclares = onlyDeclaresContent(lowered.content);
+    lowered.onlyDeclares = onlyDeclares(lowered.content);
     lowered.node = nodeName;
     if (isExplicitRuleName(nodeName, "Tags")) lowered.uuid = "tags";
     return lowered;
@@ -538,16 +490,16 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     const state = this.createLowerState(nodeRef);
     const session =
       state.statement && host?.enabled
-        ? new StatementMemoSession(
+        ? new StatementMemoSession({
             host,
-            this.memoLookup(nodeRef.from, nodeRef.to),
-            (pos) => this.before(pos),
-            this.rebuilt,
-            this.memoStats,
-            this._served,
-            (kind, node, from) => this.loweringReadAt(kind, node, from),
-            (from, to) => this._inverse !== undefined && this._inverse.touchesRange(from, to) === false,
-          )
+            lookup: this.memoLookup(nodeRef.from, nodeRef.to),
+            before: (pos) => this.before(pos),
+            rebuilt: this.rebuilt,
+            stats: this.memoStats,
+            used: this._served,
+            askAgain: (kind, node, from) => this.loweringReadAt(kind, node, from),
+            unchanged: (from, to) => this._inverse !== undefined && this._inverse.touchesRange(from, to) === false,
+          })
         : undefined;
     state.ctx.statementMemo = session;
     let lowered = lower(nodeRef, state.ctx);

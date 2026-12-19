@@ -68,6 +68,25 @@ export function isLuauDocument(uri: string): boolean {
   return isLuauFile(uri) || runWrapperName(uri) !== undefined;
 }
 
+export function documentTag(filePath: string | undefined | null): string {
+  if (!filePath) {
+    return "";
+  }
+  let tag = "";
+  for (const ch of filePath) {
+    if (/[A-Za-z0-9]/.test(ch)) {
+      tag += ch;
+    } else {
+      const code = ch.codePointAt(0)!;
+      tag +=
+        code <= 0xff
+          ? `_${code.toString(16).padStart(2, "0")}`
+          : `_u${code.toString(16).padStart(6, "0")}`;
+    }
+  }
+  return `${tag}__`;
+}
+
 export function createSparkdownParser(uri?: string): TextmateGrammarParser {
   const parser = new TextmateGrammarParser(sparkdownGrammarFor(uri));
   parser.lookaheadStart = (input, pos) =>

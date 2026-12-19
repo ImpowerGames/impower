@@ -1,5 +1,5 @@
-import { CHOICE_OUTSIDE_CHOOSE_MESSAGE } from "../../story/unsupportedConstructMessage";
-import { identifierAt } from "../utils/debugMetadata";
+import { CHOICE_OUTSIDE_CHOOSE_MESSAGE } from "../../diagnostics/compilerDiagnostics";
+import { identifierAt, statementSource } from "../weave/debugMetadata";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   type ChoiceText,
@@ -22,10 +22,7 @@ import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Obj
 import { Tag } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { TunnelOnwards } from "../../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
-import type {
-CompiledBlock,
-InkDiagnostic,
-} from "../../documents/annotators/CompilationAnnotator";
+import type { CompiledBlock, InkDiagnostic } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { lowerExpressionFromContainer } from "../expression/lowerExpression";
@@ -33,29 +30,28 @@ import {
   buildDivert,
   divertLoadShapeProblem,
   withDivertLoad,
-} from "../utils/buildDivert";
+} from "../weave/diverts";
 import {
   buildDisplayCall,
   buildOrderedDisplayCall,
   displayText,
-} from "../utils/displayCall";
+} from "../display/displayCall";
 import {
   collectStoryParts,
   writePartRange,
   type PartPiece,
-} from "../utils/displaySpans";
-import { pieceObjects } from "../utils/partObjects";
+} from "../display/displaySpans";
+import { pieceObjects } from "../display/partObjects";
 import {
   inlineGluedAlternatorFrom,
   isInlineGluedAlternator,
   lowerInlineGluedAlternator,
-} from "./lowerDisplay";
-import { readCueNode } from "../utils/cueSource";
+} from "../display/displaySegments";
+import { readCueNode } from "../display/cueSource";
 import type { StoryCue } from "../../../display/storyParts";
-import { lowerTagContent } from "../utils/lowerTagContent";
-import { recordAlternatorSource } from "../utils/statementShape";
-import { statementSource } from "../utils/statementSource";
-import { wrapInWeave } from "../utils/wrapInWeave";
+import { lowerTagContent } from "../display/tagContent";
+import { recordAlternatorSource } from "../memo/statementShape";
+import { wrapInWeave } from "../weave/blockWrappers";
 
 const UNREADABLE_CHOICE_CONDITION_MESSAGE =
   "This condition cannot be read here, so the choice is never offered. Close any bracket left open, or compute the condition into a variable on an earlier line and test that, as in `* if ready Text`.";
@@ -74,140 +70,59 @@ function isInsideChoose(node: SyntaxNode): boolean {
   return false;
 }
 
-export function lowerChoice(
-  nodeRef: SparkdownSyntaxNodeRef,
+interface ChoiceEchoRequest {
+  start: ContentList;
+  inner: ContentList;
+  tail: ParsedObject[];
+  relowerStart: () => ContentList;
+  endsFlow: boolean;
+  onward: boolean;
+  cue: StoryCue | undefined;
+  ctx: LowerContext;
+}
+
+function buildChoiceTail(
+  node: SyntaxNode,
+  divertNode: SyntaxNode | undefined,
+  hasVisibleText: boolean,
+  innerContent: ContentList,
+  endsFlow: boolean,
   ctx: LowerContext,
-): CompiledBlock {
-  const markNode = getDescendent("ChoiceMark", nodeRef.node);
-  const markText = markNode ? ctx.read(markNode.from, markNode.to) : "";
-  // value-level: the ChoiceMark token encodes whether this choice is once-only.
-  const onceOnly = markText.includes("*");
-  // value-level: count nesting marks in the isolated ChoiceMark token.
-  const depth = (markText.match(/[*+]/g) ?? []).length || 1;
-
-  const labelName = getDescendent("LabelDeclarationName", nodeRef.node);
-  const identifier = labelName ? identifierAt(labelName, ctx) : null;
-
-  const startContent = new ContentList();
-  const choiceOnlyContent = new ContentList();
-  let innerContent = new ContentList();
-
-  const text = readChoiceText(nodeRef.node);
-  const hasWeaveStyleInlineBrackets = text.inner !== null;
-  const appendStart = (list: ContentList): void => {
-    for (const part of text.start) {
-      appendNodeContent(part.node, ctx, list, true, part.node.from, part.to);
-    }
-  };
-
-  appendStart(startContent);
-  const carry = text.inner ? getDescendent("Carry", text.inner) : undefined;
-  if (text.inner) {
-    if (text.only) appendNodeContent(text.only, ctx, choiceOnlyContent, false, text.only.from, text.only.to);
-    if (carry) {
-      appendNodeContent(text.inner, ctx, innerContent, false, text.inner.from + 1, carry.from);
-      appendNodeContent(text.inner, ctx, innerContent, false, carry.to, text.inner.to);
-    } else {
-      appendNodeContent(text.inner, ctx, innerContent, false, text.inner.from + 1, text.inner.to);
-    }
-  }
-
-  const divertNode = getDescendent("Divert", nodeRef.node);
+): ParsedObject[] {
   const divertObjects = divertNode ? buildDivert(divertNode, ctx) : [];
-  const chosenTail: ParsedObject[] = [];
-  const endsFlow =
-    !divertNode && nextSignificantSiblingIsTerminator(nodeRef.node);
   if (divertObjects.length > 0) {
-    const choiceHasVisibleText =
-      startContent.content.length > 0 ||
-      choiceOnlyContent.content.length > 0 ||
-      innerContent.content.length > 0;
-    if (choiceHasVisibleText) {
+    if (hasVisibleText) {
       const divertMark = getDescendent("DivertMark", divertNode!);
       const pivot = divertMark ? divertMark.from : divertNode!.from;
-      const whitespaceBeforeDivert = collectTrailingWhitespace(
-        nodeRef.node,
-        pivot,
-        ctx,
-      );
+      const whitespaceBeforeDivert = collectTrailingWhitespace(node, pivot, ctx);
       if (whitespaceBeforeDivert.length > 0) {
         innerContent.AddContent(new Text(whitespaceBeforeDivert));
       }
     }
-    chosenTail.push(
-      ...withDivertLoad(divertNode!, divertObjects, ctx, { ownLine: false }),
-    );
-  } else if (!divertNode) {
-    if (!endsFlow) {
-      chosenTail.push(new Text("\n"));
-    }
+    return withDivertLoad(divertNode!, divertObjects, ctx, { ownLine: false });
   }
+  return !divertNode && !endsFlow ? [new Text("\n")] : [];
+}
 
-  const cue = getDescendent("ChoiceCue", nodeRef.node);
-  const echo = chosenTextAsDisplayCall(
-    startContent,
-    innerContent,
-    chosenTail,
-    () => {
-      const fresh = new ContentList();
-      appendStart(fresh);
-      return fresh;
-    },
-    endsFlow,
-    Boolean(carry),
-    (cue && echoWritesWords(text) && readCueNode(cue, ctx)) || undefined,
-    ctx,
-  );
-  if (echo) {
-    innerContent = new ContentList();
-    for (const obj of echo.inner) innerContent.AddContent(obj);
-  } else {
-    for (const obj of chosenTail) innerContent.AddContent(obj);
-  }
-
-  const choice = new Choice(
-    confinedContent(startContent),
-    confinedContent(choiceOnlyContent),
-    innerContent,
-  );
-  choice.startEcho = echo?.startEcho ?? null;
-  if (choice.startEcho) {
-    choice.startEcho.choice = choice;
-  }
-  recordAlternatorSource(ctx, choice, nodeRef.node);
-  choice.repeatsStartContent = echo?.repeatsStartContent ?? true;
-  choice.onceOnly = onceOnly;
-  choice.hasWeaveStyleInlineBrackets = hasWeaveStyleInlineBrackets;
-  choice.indentationDepth = depth;
-  if (identifier) {
-    choice.identifier = identifier;
-  }
-
-  const unreadableOpen = getDescendent(
-    "ChoiceUnreadableConditionOpen",
-    nodeRef.node,
-  );
-  const condition = unreadableOpen
-    ? new NumberExpression(false, "bool")
-    : collectChoiceCondition(nodeRef.node, ctx);
-  if (condition) {
-    choice.condition = condition;
-  }
-
-  if (
-    startContent.content.length === 0 &&
-    choiceOnlyContent.content.length === 0
-  ) {
-    choice.isInvisibleDefault = true;
-  }
-
+function collectChoiceDiagnostics(
+  node: SyntaxNode,
+  startContent: ContentList,
+  choiceOnlyContent: ContentList,
+  innerContent: ContentList,
+  opts: {
+    hasWeaveStyleInlineBrackets: boolean;
+    divertNode: SyntaxNode | undefined;
+    unreadableOpen: SyntaxNode | undefined;
+    ctx: LowerContext;
+  },
+): InkDiagnostic[] {
+  const { hasWeaveStyleInlineBrackets, divertNode, unreadableOpen, ctx } = opts;
   const diagnostics: InkDiagnostic[] = [];
-  if (!isInsideChoose(nodeRef.node)) {
+  if (!isInsideChoose(node)) {
     diagnostics.push({
-      message:
-        CHOICE_OUTSIDE_CHOOSE_MESSAGE,
+      message: CHOICE_OUTSIDE_CHOOSE_MESSAGE,
       severity: ErrorType.Error,
-      source: statementSource(nodeRef.node, ctx),
+      source: statementSource(node, ctx),
     });
   }
   if (unreadableOpen) {
@@ -221,32 +136,26 @@ export function lowerChoice(
     innerContent.content.length === 1 &&
     innerContent.content[0] instanceof Text &&
     (innerContent.content[0] as Text).text === "\n";
+  const headerEmpty =
+    startContent.content.length === 0 && choiceOnlyContent.content.length === 0;
   const allContentEmpty =
-    startContent.content.length === 0 &&
-    choiceOnlyContent.content.length === 0 &&
-    (innerContent.content.length === 0 || onlyHasAutoNewline);
+    headerEmpty && (innerContent.content.length === 0 || onlyHasAutoNewline);
   if (allContentEmpty && !divertNode && !unreadableOpen) {
     diagnostics.push({
       message:
         "Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->",
       severity: ErrorType.Warning,
-      source: statementSource(nodeRef.node, ctx),
+      source: statementSource(node, ctx),
     });
   }
-  if (
-    startContent.content.length === 0 &&
-    hasWeaveStyleInlineBrackets &&
-    choiceOnlyContent.content.length === 0 &&
-    !unreadableOpen
-  ) {
+  if (headerEmpty && hasWeaveStyleInlineBrackets && !unreadableOpen) {
     diagnostics.push({
       message:
         "Blank choice - if you intended a default fallback choice, use the `* ->` syntax",
       severity: ErrorType.Warning,
-      source: statementSource(nodeRef.node, ctx),
+      source: statementSource(node, ctx),
     });
   }
-
   const loadProblem = divertNode ? divertLoadShapeProblem(divertNode) : null;
   if (loadProblem) {
     diagnostics.push({
@@ -255,24 +164,144 @@ export function lowerChoice(
       source: statementSource(divertNode!, ctx),
     });
   }
+  return diagnostics;
+}
 
-  const block = wrapInWeave([choice]);
-  if (diagnostics.length > 0) {
-    block.diagnostics = diagnostics;
+function populateChoiceContent(
+  text: ChoiceText,
+  ctx: LowerContext,
+): {
+  startContent: ContentList;
+  choiceOnlyContent: ContentList;
+  innerContent: ContentList;
+  carry: SyntaxNode | undefined;
+  appendStart: (list: ContentList) => void;
+} {
+  const startContent = new ContentList();
+  const choiceOnlyContent = new ContentList();
+  const innerContent = new ContentList();
+  const appendStart = (list: ContentList): void => {
+    for (const part of text.start) {
+      appendNodeContent(part.node, ctx, list, true, part.node.from, part.to);
+    }
+  };
+  appendStart(startContent);
+  const carry = text.inner ? getDescendent("Carry", text.inner) : undefined;
+  if (text.inner) {
+    if (text.only) {
+      appendNodeContent(text.only, ctx, choiceOnlyContent, false, text.only.from, text.only.to);
+    }
+    if (carry) {
+      appendNodeContent(text.inner, ctx, innerContent, false, text.inner.from + 1, carry.from);
+      appendNodeContent(text.inner, ctx, innerContent, false, carry.to, text.inner.to);
+    } else {
+      appendNodeContent(text.inner, ctx, innerContent, false, text.inner.from + 1, text.inner.to);
+    }
   }
+  return { startContent, choiceOnlyContent, innerContent, carry, appendStart };
+}
+
+export function lowerChoice(
+  nodeRef: SparkdownSyntaxNodeRef,
+  ctx: LowerContext,
+): CompiledBlock {
+  const markNode = getDescendent("ChoiceMark", nodeRef.node);
+  const markText = markNode ? ctx.read(markNode.from, markNode.to) : "";
+  // value-level: the ChoiceMark token encodes whether this choice is once-only.
+  const onceOnly = markText.includes("*");
+  // value-level: count nesting marks in the isolated ChoiceMark token.
+  const depth = (markText.match(/[*+]/g) ?? []).length || 1;
+  const labelName = getDescendent("LabelDeclarationName", nodeRef.node);
+  const identifier = labelName ? identifierAt(labelName, ctx) : null;
+
+  const text = readChoiceText(nodeRef.node);
+  const hasWeaveStyleInlineBrackets = text.inner !== null;
+  const populated = populateChoiceContent(text, ctx);
+  const { startContent, choiceOnlyContent, carry, appendStart } = populated;
+  let { innerContent } = populated;
+
+  const divertNode = getDescendent("Divert", nodeRef.node);
+  const endsFlow = !divertNode && nextSignificantSiblingIsTerminator(nodeRef.node);
+  const hasVisibleText =
+    startContent.content.length > 0 ||
+    choiceOnlyContent.content.length > 0 ||
+    innerContent.content.length > 0;
+  const chosenTail = buildChoiceTail(
+    nodeRef.node,
+    divertNode,
+    hasVisibleText,
+    innerContent,
+    endsFlow,
+    ctx,
+  );
+
+  const cue = getDescendent("ChoiceCue", nodeRef.node);
+  const echo = chosenTextAsDisplayCall({
+    start: startContent,
+    inner: innerContent,
+    tail: chosenTail,
+    relowerStart: () => {
+      const fresh = new ContentList();
+      appendStart(fresh);
+      return fresh;
+    },
+    endsFlow,
+    onward: Boolean(carry),
+    cue: (cue && echoWritesWords(text) && readCueNode(cue, ctx)) || undefined,
+    ctx,
+  });
+  if (echo) {
+    innerContent = new ContentList();
+    for (const obj of echo.inner) innerContent.AddContent(obj);
+  } else {
+    for (const obj of chosenTail) innerContent.AddContent(obj);
+  }
+
+  const choice = new Choice(
+    confinedContent(startContent),
+    confinedContent(choiceOnlyContent),
+    innerContent,
+  );
+  choice.startEcho = echo?.startEcho ?? null;
+  if (choice.startEcho) choice.startEcho.choice = choice;
+  recordAlternatorSource(ctx, choice, nodeRef.node);
+  choice.repeatsStartContent = echo?.repeatsStartContent ?? true;
+  choice.onceOnly = onceOnly;
+  choice.hasWeaveStyleInlineBrackets = hasWeaveStyleInlineBrackets;
+  choice.indentationDepth = depth;
+  if (identifier) choice.identifier = identifier;
+
+  const unreadableOpen = getDescendent("ChoiceUnreadableConditionOpen", nodeRef.node);
+  const condition = unreadableOpen
+    ? new NumberExpression(false, "bool")
+    : collectChoiceCondition(nodeRef.node, ctx);
+  if (condition) choice.condition = condition;
+  if (startContent.content.length === 0 && choiceOnlyContent.content.length === 0) {
+    choice.isInvisibleDefault = true;
+  }
+
+  const diagnostics = collectChoiceDiagnostics(
+    nodeRef.node,
+    startContent,
+    choiceOnlyContent,
+    innerContent,
+    { hasWeaveStyleInlineBrackets, divertNode, unreadableOpen, ctx },
+  );
+  const block = wrapInWeave([choice]);
+  if (diagnostics.length > 0) block.diagnostics = diagnostics;
   return block;
 }
 
-function chosenTextAsDisplayCall(
-  start: ContentList,
-  inner: ContentList,
-  tail: ParsedObject[],
-  relowerStart: () => ContentList,
-  endsFlow: boolean,
-  onward: boolean,
-  cue: StoryCue | undefined,
-  ctx: LowerContext,
-): {
+function chosenTextAsDisplayCall({
+  start,
+  inner,
+  tail,
+  relowerStart,
+  endsFlow,
+  onward,
+  cue,
+  ctx,
+}: ChoiceEchoRequest): {
   inner: ParsedObject[];
   startEcho: ChoiceStartEcho | null;
   repeatsStartContent: boolean;
