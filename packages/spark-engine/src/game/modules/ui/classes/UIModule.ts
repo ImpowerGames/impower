@@ -7774,6 +7774,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const run of runs) {
       this.createElement(parent, {
         type: run.tag ?? "span",
+        ...(run.classes?.length ? { name: run.classes.join(" ") } : {}),
         content: { text: run.text },
         style: { display: "inline", ...(run.style ?? {}) },
       });

@@ -65,7 +65,7 @@ function story(body: string, screen = SCREEN) {
   return `${screen}\n-> start\n\nscene start\n${body}\nend\n`;
 }
 
-type Run = string | { text: string; style: Record<string, unknown> };
+type Run = string | { text: string; classes?: string[]; style?: Record<string, unknown> };
 interface Beat {
   load?: unknown[];
   text?: Record<string, Run[]>;
@@ -78,15 +78,22 @@ function summarize(beat: Instructions): Beat {
   if (beat.text) {
     out.text = {};
     for (const [target, events] of Object.entries(beat.text)) {
-      const runs: { text: string; style: string }[] = [];
+      const runs: { text: string; classes: string; style: string }[] = [];
       for (const e of events) {
+        const classes = e.classes?.length ? JSON.stringify(e.classes) : "";
         const style = e.style ? JSON.stringify(e.style) : "";
         const last = runs.at(-1);
-        if (last && last.style === style) last.text += e.text;
-        else runs.push({ text: e.text, style });
+        if (last && last.classes === classes && last.style === style) last.text += e.text;
+        else runs.push({ text: e.text, classes, style });
       }
       out.text[target] = runs.map((r) =>
-        r.style ? { text: r.text, style: JSON.parse(r.style) } : r.text,
+        r.classes || r.style
+          ? {
+              text: r.text,
+              ...(r.classes ? { classes: JSON.parse(r.classes) } : {}),
+              ...(r.style ? { style: JSON.parse(r.style) } : {}),
+            }
+          : r.text,
       );
     }
   }
@@ -142,9 +149,9 @@ const FIXTURES: [label: string, body: string, beats: Beat[]][] = [
         text: {
           action: [
             "This is ",
-            { text: "bold", style: { "text-weight": "700" } },
+            { text: "bold", classes: ["bold"] },
             " and ",
-            { text: "italic", style: { "text-style": "italic" } },
+            { text: "italic", classes: ["italic"] },
             " text.",
           ],
         },
@@ -159,7 +166,7 @@ const FIXTURES: [label: string, body: string, beats: Beat[]][] = [
         text: {
           action: [
             "Some ",
-            { text: "underlined", style: { "text-decoration-line": "underline" } },
+            { text: "underlined", classes: ["underline"] },
             " and ",
             { text: "centered", style: { "text-align": "center" } },
             " words.",

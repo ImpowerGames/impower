@@ -124,7 +124,7 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
     expect(text(beats[1], "speakerparen")).toBe(shown);
     expect(
       (beats[1]?.text?.["speakerparen"] ?? [])
-        .filter((event) => event.style?.["text-weight"] === "700")
+        .filter((event) => event.classes?.includes("bold"))
         .map((event) => event.text ?? "")
         .join(""),
     ).toBe(strong);
@@ -146,7 +146,7 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
     expect(text(echo, "dialogue")).toBe("Pick the lock");
     expect(
       (echo?.text?.["dialogue"] ?? [])
-        .filter((event) => event.style?.["text-weight"] === "700")
+        .filter((event) => event.classes?.includes("bold"))
         .map((event) => event.text ?? "")
         .join(""),
     ).toBe("lock");
@@ -332,7 +332,7 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
   test("a tag opened before a box carries on still styles the words after the break, as on the glued line", async () => {
     const bold = (beat: Instructions | undefined) =>
       (beat?.text?.["dialogue"] ?? [])
-        .filter((event) => event.style?.["text-weight"] === "700")
+        .filter((event) => event.classes?.includes("bold"))
         .map((event) => event.text ?? "")
         .join("");
     const [glued] = await play(`scene start\n  ADA: One <b>two ..\n  .. three</b> four.\nend\n`, 1);

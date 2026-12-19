@@ -1,0 +1,160 @@
+import { describe, expect, test } from "vitest";
+import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
+
+const FORMATTING_STYLE_PROPS = [
+  "font-weight",
+  "font-style",
+  "text-decoration-line",
+  "text-transform",
+  "font-variant",
+  "white-space",
+  "vertical-align",
+] as const;
+
+async function renderStoryLine(line: string, prologue = "") {
+  const src = `${prologue}${prologue ? "\n" : ""}scene start\n  HERO: ${line}\nend\n`;
+  const at = src.split("\n").findIndex((l) => l.includes(line));
+  const h = createDOMHarness(src, at, { compose: true });
+  await h.ready;
+  await h.rerender(src, at);
+  await flushMicrotasks(10);
+  const text = h.overlay.querySelector(".dialogue > .text") as HTMLElement | null;
+  const letters = [...(text?.querySelectorAll(".textletter") ?? [])] as HTMLElement[];
+  const css = [...h.overlay.querySelectorAll("style")]
+    .map((s) => s.textContent ?? "")
+    .join("\n");
+  return { h, text, letters, css };
+}
+
+async function renderLayout(src: string) {
+  const h = createDOMHarness(src, 0, { autoOpenAll: true });
+  await h.ready;
+  await flushMicrotasks(20);
+  const text = [...h.overlay.querySelectorAll(".text")].find(
+    (el) => !el.closest(".endmark"),
+  ) as HTMLElement | undefined;
+  const css = [...h.overlay.querySelectorAll("style")]
+    .map((s) => s.textContent ?? "")
+    .join("\n");
+  return { h, text, css };
+}
+
+describe("inline text formatting tags apply via CSS classes (#3736)", () => {
+  test.each([
+    ["<b>", "</b>", "bold"],
+    ["*", "*", "bold"],
+    ["<i>", "</i>", "italic"],
+    ["//", "//", "italic"],
+    ["<u>", "</u>", "underline"],
+    ["_", "_", "underline"],
+    ["<s>", "</s>", "strikethrough"],
+    ["-", "-", "strikethrough"],
+    ["<uppercase>", "</uppercase>", "uppercase"],
+    ["<allcaps>", "</allcaps>", "uppercase"],
+    ["<lowercase>", "</lowercase>", "lowercase"],
+    ["<smallcaps>", "</smallcaps>", "smallcaps"],
+    ["<nobr>", "</nobr>", "nobr"],
+    ["<sub>", "</sub>", "sub"],
+    ["<sup>", "</sup>", "sup"],
+  ])("story text %s...%s emits class .%s without inline formatting styles", async (open, close, expectedClass) => {
+    const { letters } = await renderStoryLine(`A ${open}word${close} here.`);
+    const tagged = letters.filter((el) => el.classList.contains(expectedClass));
+    expect(tagged.map((el) => el.textContent).join("")).toBe("word");
+    for (const el of tagged) {
+      for (const prop of FORMATTING_STYLE_PROPS) {
+        expect(el.style.getPropertyValue(prop), `unexpected inline ${prop} on ${open}`).toBe("");
+      }
+    }
+  });
+
+  test("combined underline and strikethrough emit both classes and ship combined default CSS", async () => {
+    const { letters, css } = await renderStoryLine("A <u><s>word</s></u> and <s><u>two</u></s>.");
+    const first = letters.filter(
+      (el) => el.classList.contains("underline") && el.classList.contains("strikethrough"),
+    );
+    expect(first.map((el) => el.textContent).join("")).toBe("wordtwo");
+    for (const el of first) {
+      expect(el.style.getPropertyValue("text-decoration-line")).toBe("");
+    }
+    expect(css).toContain("underline line-through");
+  });
+
+  test("built-in default rules exist for every formatting class", async () => {
+    const { css } = await renderStoryLine("Hello.");
+    const expectedRules: [cls: string, decl: string][] = [
+      ["bold", "font-weight: 700;"],
+      ["italic", "font-style: italic;"],
+      ["underline", "text-decoration-line: underline;"],
+      ["strikethrough", "text-decoration-line: line-through;"],
+      ["uppercase", "text-transform: uppercase;"],
+      ["lowercase", "text-transform: lowercase;"],
+      ["smallcaps", "font-variant: small-caps;"],
+      ["nobr", "white-space: nowrap;"],
+      ["sub", "vertical-align: sub;"],
+      ["sup", "vertical-align: super;"],
+    ];
+    for (const [cls, decl] of expectedRules) {
+      const idx = css.indexOf(`spark-web-player #game .${cls} {`);
+      expect(idx, `missing CSS rule for .${cls}`).toBeGreaterThanOrEqual(0);
+      const block = css.slice(idx, css.indexOf("}\n", idx) + 2);
+      expect(block, `expected ${decl} in .${cls}`).toContain(decl);
+    }
+  });
+
+  test("author style definitions override formatting classes without inline style interference", async () => {
+    const { letters, css } = await renderStoryLine(
+      "A <b>bold</b> and <u>underlined</u> word.",
+      [
+        "define style.bold {",
+        "  text_weight = 900",
+        "}",
+        "define style.underline {",
+        '  text_decoration_color = "red"',
+        '  text_decoration_thickness = "3px"',
+        "}",
+      ].join("\n"),
+    );
+    const boldLetters = letters.filter((el) => el.classList.contains("bold"));
+    const underlineLetters = letters.filter((el) => el.classList.contains("underline"));
+    expect(boldLetters.map((el) => el.textContent).join("")).toBe("bold");
+    expect(underlineLetters.map((el) => el.textContent).join("")).toBe("underlined");
+    for (const el of boldLetters) {
+      expect(el.style.getPropertyValue("font-weight")).toBe("");
+    }
+    for (const el of underlineLetters) {
+      expect(el.style.getPropertyValue("text-decoration-line")).toBe("");
+    }
+    const boldIdx = css.indexOf("spark-web-player #game .bold {");
+    const boldBlock = css.slice(boldIdx, css.indexOf("}\n", boldIdx) + 2);
+    expect(boldBlock).toContain("font-weight: 900;");
+    expect(boldBlock).not.toContain("font-weight: 700;");
+
+    const underlineIdx = css.indexOf("spark-web-player #game .underline {");
+    const underlineBlock = css.slice(underlineIdx, css.indexOf("\n}\n", underlineIdx) + 3);
+    expect(underlineBlock).toContain("text-decoration-line: underline;");
+    expect(underlineBlock).toContain("text-decoration-color: var(--theme-color-red);");
+    expect(underlineBlock).toContain("text-decoration-thickness: 3px;");
+  });
+
+  test("UI rich text emits formatting classes instead of inline styles while preserving value-tag inline styles", async () => {
+    const { text } = await renderLayout(`layout main {
+  text "<b><i>bi</i></b><u><s>us</s></u><color=red>red</color>"
+}
+`);
+    const spans = [...(text?.querySelectorAll("span") ?? [])].filter(
+      (el) => el.querySelector("span") === null && (el.textContent ?? "") !== "",
+    ) as HTMLElement[];
+    const byText = Object.fromEntries(spans.map((el) => [el.textContent ?? "", el]));
+
+    expect(byText["bi"]?.classList.contains("bold")).toBe(true);
+    expect(byText["bi"]?.classList.contains("italic")).toBe(true);
+    expect(byText["bi"]?.style.getPropertyValue("font-weight")).toBe("");
+    expect(byText["bi"]?.style.getPropertyValue("font-style")).toBe("");
+
+    expect(byText["us"]?.classList.contains("underline")).toBe(true);
+    expect(byText["us"]?.classList.contains("strikethrough")).toBe(true);
+    expect(byText["us"]?.style.getPropertyValue("text-decoration-line")).toBe("");
+
+    expect(byText["red"]?.style.getPropertyValue("color")).toBe("var(--theme-color-red)");
+  });
+});

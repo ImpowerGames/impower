@@ -29,21 +29,17 @@ const createModule = (overlay: Record<string, unknown> = {}) => {
   return module;
 };
 
-const EMPHASIS: [key: string, value: string, name: string][] = [
-  ["text-style", "italic", "italic"],
-  ["text-decoration-line", "underline", "underline"],
-  ["text-decoration-line", "line-through", "strike"],
-  ["text-weight", "700", "bold"],
-  ["text-align", "center", "centered"],
-];
-
-const emphasisOf = (style: Record<string, unknown> | undefined): string[] => {
-  if (!style) {
-    return [];
-  }
-  return EMPHASIS.filter(([k, v]) => style[k] === v)
-    .map(([, , name]) => name)
-    .sort();
+const emphasisOf = (
+  classes: readonly string[] | undefined,
+  style: Record<string, unknown> | undefined,
+): string[] => {
+  const out: string[] = [];
+  if (classes?.includes("italic") || style?.["text-style"] === "italic") out.push("italic");
+  if (classes?.includes("underline") || style?.["text-decoration-line"] === "underline") out.push("underline");
+  if (classes?.includes("strikethrough") || style?.["text-decoration-line"] === "line-through") out.push("strike");
+  if (classes?.includes("bold") || style?.["text-weight"] === "700") out.push("bold");
+  if (style?.["text-align"] === "center") out.push("centered");
+  return out.sort();
 };
 
 const render = (source: string) => {
@@ -51,7 +47,7 @@ const render = (source: string) => {
     createModule().parse(partsOf(source), TARGET).text?.[TARGET] ?? [];
   const spans: { text: string; emphasis: string[] }[] = [];
   for (const instruction of instructions) {
-    const emphasis = emphasisOf(instruction.style as Record<string, unknown>);
+    const emphasis = emphasisOf(instruction.classes, instruction.style as Record<string, unknown>);
     const previous = spans.at(-1);
     if (previous && String(previous.emphasis) === String(emphasis)) {
       previous.text += instruction.text;
@@ -72,14 +68,23 @@ const typedTimes = (source: string) =>
     .text?.[TARGET]?.map((event) => event.after ?? 0) ?? [];
 
 const looks = (source: string) => {
-  const runs: { text: string; style?: Record<string, unknown> }[] = [];
+  const runs: { text: string; classes?: string[]; style?: Record<string, unknown> }[] = [];
   for (const event of createModule().parse(partsOf(source), TARGET).text?.[TARGET] ?? []) {
+    const classes = event.classes?.length ? event.classes : undefined;
     const style = event.style && Object.keys(event.style).length ? event.style : undefined;
     const previous = runs.at(-1);
-    if (previous && JSON.stringify(previous.style) === JSON.stringify(style)) {
+    if (
+      previous &&
+      JSON.stringify(previous.classes) === JSON.stringify(classes) &&
+      JSON.stringify(previous.style) === JSON.stringify(style)
+    ) {
       previous.text += event.text;
     } else {
-      runs.push(style ? { text: event.text, style } : { text: event.text });
+      runs.push({
+        text: event.text,
+        ...(classes ? { classes } : {}),
+        ...(style ? { style } : {}),
+      });
     }
   }
   return runs;
@@ -258,7 +263,7 @@ describe("InterpreterModule text tags", () => {
       return {
         text: instructions.map((i) => i.text).join(""),
         styled: instructions
-          .filter((i) => emphasisOf(i.style as Record<string, unknown>).length)
+          .filter((i) => emphasisOf(i.classes, i.style as Record<string, unknown>).length)
           .map((i) => i.text)
           .join(""),
       };
@@ -350,36 +355,36 @@ describe("InterpreterModule text tags", () => {
   });
 
   describe("look tags", () => {
-    const flags: [tag: string, style: Record<string, string>][] = [
-      ["b", { "text-weight": "700" }],
-      ["i", { "text-style": "italic" }],
-      ["u", { "text-decoration-line": "underline" }],
-      ["s", { "text-decoration-line": "line-through" }],
-      ["uppercase", { "text-case": "uppercase" }],
-      ["allcaps", { "text-case": "uppercase" }],
-      ["lowercase", { "text-case": "lowercase" }],
-      ["smallcaps", { "font-variant": "small-caps" }],
-      ["nobr", { "text-whitespace": "nowrap" }],
-      ["sub", { "vertical-align": "sub" }],
-      ["sup", { "vertical-align": "super" }],
+    const flags: [tag: string, cls: string][] = [
+      ["b", "bold"],
+      ["i", "italic"],
+      ["u", "underline"],
+      ["s", "strikethrough"],
+      ["uppercase", "uppercase"],
+      ["allcaps", "uppercase"],
+      ["lowercase", "lowercase"],
+      ["smallcaps", "smallcaps"],
+      ["nobr", "nobr"],
+      ["sub", "sub"],
+      ["sup", "sup"],
     ];
-    for (const [tag, style] of flags) {
-      it(`styles the text between <${tag}> and </${tag}>`, () => {
+    for (const [tag, cls] of flags) {
+      it(`applies class "${cls}" between <${tag}> and </${tag}>`, () => {
         expect(looks(`A ${tagCode(tag)}word${tagCode(`/${tag}`)} here.`)).toEqual([
           { text: "A " },
-          { text: "word", style },
+          { text: "word", classes: [cls] },
           { text: " here." },
         ]);
       });
     }
-    it("keeps both decorations when one of them is opened again inside the other", () => {
+    it("keeps both decoration classes without duplicates when nested", () => {
       const open = (tag: string) => tagCode(tag);
       const close = (tag: string) => tagCode(`/${tag}`);
       expect(looks(`${open("u")}${open("s")}${open("u")}word${close("u")}${close("s")}${close("u")}`)).toEqual([
-        { text: "word", style: { "text-decoration-line": "underline line-through" } },
+        { text: "word", classes: ["underline", "strikethrough"] },
       ]);
       expect(looks(`${open("s")}${open("u")}${open("s")}word${close("s")}${close("u")}${close("s")}`)).toEqual([
-        { text: "word", style: { "text-decoration-line": "line-through underline" } },
+        { text: "word", classes: ["strikethrough", "underline"] },
       ]);
     });
 
@@ -407,7 +412,7 @@ describe("InterpreterModule text tags", () => {
 
     it("names every look tag the player has a style for, and no other", () => {
       expect([...LOOK_TAGS].sort()).toEqual(
-        [...Object.keys(FLAG_TAGS), ...Object.keys(VALUE_TAGS), "sub", "sup", "br"].sort(),
+        [...Object.keys(FLAG_TAGS), ...Object.keys(VALUE_TAGS), "br"].sort(),
       );
     });
 
@@ -418,14 +423,14 @@ describe("InterpreterModule text tags", () => {
     it("matches a look tag's name without case", () => {
       expect(looks(`A ${tagCode("B")}word${tagCode("/B")} here.`)[1]).toEqual({
         text: "word",
-        style: { "text-weight": "700" },
+        classes: ["bold"],
       });
     });
 
     it("reads a look tag with more after its name", () => {
       expect(looks(`A ${tagCode("b x")}word${tagCode("/b")} here.`)[1]).toEqual({
         text: "word",
-        style: { "text-weight": "700" },
+        classes: ["bold"],
       });
     });
 
@@ -433,9 +438,9 @@ describe("InterpreterModule text tags", () => {
       expect(
         looks(`${tagCode("b")}a${tagCode("i")}b${tagCode("/b")}c${tagCode("/i")}d`),
       ).toEqual([
-        { text: "a", style: { "text-weight": "700" } },
-        { text: "b", style: { "text-weight": "700", "text-style": "italic" } },
-        { text: "c", style: { "text-style": "italic" } },
+        { text: "a", classes: ["bold"] },
+        { text: "b", classes: ["bold", "italic"] },
+        { text: "c", classes: ["italic"] },
         { text: "d" },
       ]);
     });
@@ -443,7 +448,7 @@ describe("InterpreterModule text tags", () => {
     it("styles to the end of the text when never closed", () => {
       expect(looks(`A ${tagCode("b")}word here.`)).toEqual([
         { text: "A " },
-        { text: "word here.", style: { "text-weight": "700" } },
+        { text: "word here.", classes: ["bold"] },
       ]);
     });
 
@@ -471,7 +476,7 @@ describe("InterpreterModule text tags", () => {
 
     it("cannot close a tag the script opened", () => {
       expect(looks(`${tagCode("b")}a ${scanned("b</b>")} c`)).toEqual([
-        { text: "a b</b> c", style: { "text-weight": "700" } },
+        { text: "a b</b> c", classes: ["bold"] },
       ]);
     });
 
@@ -570,7 +575,7 @@ describe("a style boundary inside zero-delay text", () => {
   it("keeps the look tag's style", () => {
     expect(looks(`${zero}a${tagCode("b")}b${tagCode("/b")}c`)).toEqual([
       { text: "a" },
-      { text: "b", style: { "text-weight": "700" } },
+      { text: "b", classes: ["bold"] },
       { text: "c" },
     ]);
   });

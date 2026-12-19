@@ -23,12 +23,14 @@ const text = (beat: Instructions | undefined, target: string) =>
 
 const bold = (beat: Instructions | undefined, target: string) =>
   (beat?.text?.[target] ?? [])
-    .filter((event) => event.style?.["text-weight"] === "700")
+    .filter((event) => event.classes?.includes("bold"))
     .map((event) => event.text ?? "")
     .join("");
 
 const styled = (beat: Instructions | undefined, target: string) =>
-  (beat?.text?.[target] ?? []).filter((event) => Object.keys(event.style ?? {}).length > 0).map((event) => event.text ?? "");
+  (beat?.text?.[target] ?? [])
+    .filter((event) => (event.classes?.length ?? 0) > 0 || Object.keys(event.style ?? {}).length > 0)
+    .map((event) => event.text ?? "");
 
 async function play(body: string, count = 1) {
   const harness = createHarness(`${DEFINITIONS}\n\n${body}`);

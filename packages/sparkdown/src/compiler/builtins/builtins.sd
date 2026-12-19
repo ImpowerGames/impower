@@ -2272,10 +2272,37 @@ define style.italic {
 
 define style.underline {
   text_decoration_line = "underline"
+  (&.strikethrough) {
+    text_decoration_line = "underline line-through"
+  }
 }
 
 define style.strikethrough {
   text_decoration_line = "line-through"
+}
+
+define style.uppercase {
+  text_case = "uppercase"
+}
+
+define style.lowercase {
+  text_case = "lowercase"
+}
+
+define style.smallcaps {
+  font_variant = "small-caps"
+}
+
+define style.nobr {
+  white_space = "nowrap"
+}
+
+define style.sub {
+  vertical_align = "sub"
+}
+
+define style.sup {
+  vertical_align = "super"
 }
 
 define style.code {
