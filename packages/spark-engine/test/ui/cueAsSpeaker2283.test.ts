@@ -151,7 +151,7 @@ end
 const cueShown = (game: any) => {
   const beat = game._shownBeatOnScreen;
   const text = (target: string) => (beat?.text?.[target] ?? []).map((event: any) => event.text ?? "").join("");
-  const styled = (beat?.text?.["speakername"] ?? []).map((event: any) => [event.text ?? "", event.style?.["text-weight"] ?? ""]);
+  const styled = (beat?.text?.["speakername"] ?? []).map((event: any) => [event.text ?? "", event.classes?.includes("bold") ? "bold" : ""]);
   return {
     dialogue: text("dialogue"),
     name: text("speakername"),
@@ -181,7 +181,7 @@ describe("a cue's runs survive a save and load (I-3275)", () => {
     expect(first.styled).toEqual([
       ["RAFFLES", ""],
       [" ", ""],
-      ["the", "700"],
+      ["the", "bold"],
     ]);
     const save: GameSave = game.saveHere();
     game.clickedToContinue();

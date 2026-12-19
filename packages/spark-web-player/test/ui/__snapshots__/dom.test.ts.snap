@@ -1533,9 +1533,30 @@ spark-web-player #game .italic {
 }
 spark-web-player #game .underline {
   text-decoration-line: underline;
+  &.strikethrough {
+    text-decoration-line: underline line-through;
+  }
 }
 spark-web-player #game .strikethrough {
   text-decoration-line: line-through;
+}
+spark-web-player #game .uppercase {
+  text-transform: uppercase;
+}
+spark-web-player #game .lowercase {
+  text-transform: lowercase;
+}
+spark-web-player #game .smallcaps {
+  font-variant: small-caps;
+}
+spark-web-player #game .nobr {
+  white-space: nowrap;
+}
+spark-web-player #game .sub {
+  vertical-align: sub;
+}
+spark-web-player #game .sup {
+  vertical-align: super;
 }
 spark-web-player #game .code {
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
@@ -4434,9 +4455,30 @@ spark-web-player #game .italic {
 }
 spark-web-player #game .underline {
   text-decoration-line: underline;
+  &.strikethrough {
+    text-decoration-line: underline line-through;
+  }
 }
 spark-web-player #game .strikethrough {
   text-decoration-line: line-through;
+}
+spark-web-player #game .uppercase {
+  text-transform: uppercase;
+}
+spark-web-player #game .lowercase {
+  text-transform: lowercase;
+}
+spark-web-player #game .smallcaps {
+  font-variant: small-caps;
+}
+spark-web-player #game .nobr {
+  white-space: nowrap;
+}
+spark-web-player #game .sub {
+  vertical-align: sub;
+}
+spark-web-player #game .sup {
+  vertical-align: super;
 }
 spark-web-player #game .code {
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
@@ -7301,9 +7343,30 @@ spark-web-player #game .italic {
 }
 spark-web-player #game .underline {
   text-decoration-line: underline;
+  &.strikethrough {
+    text-decoration-line: underline line-through;
+  }
 }
 spark-web-player #game .strikethrough {
   text-decoration-line: line-through;
+}
+spark-web-player #game .uppercase {
+  text-transform: uppercase;
+}
+spark-web-player #game .lowercase {
+  text-transform: lowercase;
+}
+spark-web-player #game .smallcaps {
+  font-variant: small-caps;
+}
+spark-web-player #game .nobr {
+  white-space: nowrap;
+}
+spark-web-player #game .sub {
+  vertical-align: sub;
+}
+spark-web-player #game .sup {
+  vertical-align: super;
 }
 spark-web-player #game .code {
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
@@ -8568,26 +8631,26 @@ spark-web-player #game .textstreamend {
                                 {
                                   "children": [
                                     {
-                                      "class": "textletter",
-                                      "style": "opacity: 0; font-weight: 700;",
+                                      "class": "textletter bold",
+                                      "style": "opacity: 0;",
                                       "tag": "span",
                                       "text": "b",
                                     },
                                     {
-                                      "class": "textletter",
-                                      "style": "opacity: 0; font-weight: 700;",
+                                      "class": "textletter bold",
+                                      "style": "opacity: 0;",
                                       "tag": "span",
                                       "text": "o",
                                     },
                                     {
-                                      "class": "textletter",
-                                      "style": "opacity: 0; font-weight: 700;",
+                                      "class": "textletter bold",
+                                      "style": "opacity: 0;",
                                       "tag": "span",
                                       "text": "l",
                                     },
                                     {
-                                      "class": "textletter",
-                                      "style": "opacity: 0; font-weight: 700;",
+                                      "class": "textletter bold",
+                                      "style": "opacity: 0;",
                                       "tag": "span",
                                       "text": "d",
                                     },
@@ -10286,9 +10349,30 @@ spark-web-player #game .italic {
 }
 spark-web-player #game .underline {
   text-decoration-line: underline;
+  &.strikethrough {
+    text-decoration-line: underline line-through;
+  }
 }
 spark-web-player #game .strikethrough {
   text-decoration-line: line-through;
+}
+spark-web-player #game .uppercase {
+  text-transform: uppercase;
+}
+spark-web-player #game .lowercase {
+  text-transform: lowercase;
+}
+spark-web-player #game .smallcaps {
+  font-variant: small-caps;
+}
+spark-web-player #game .nobr {
+  white-space: nowrap;
+}
+spark-web-player #game .sub {
+  vertical-align: sub;
+}
+spark-web-player #game .sup {
+  vertical-align: super;
 }
 spark-web-player #game .code {
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
@@ -13134,9 +13218,30 @@ spark-web-player #game .italic {
 }
 spark-web-player #game .underline {
   text-decoration-line: underline;
+  &.strikethrough {
+    text-decoration-line: underline line-through;
+  }
 }
 spark-web-player #game .strikethrough {
   text-decoration-line: line-through;
+}
+spark-web-player #game .uppercase {
+  text-transform: uppercase;
+}
+spark-web-player #game .lowercase {
+  text-transform: lowercase;
+}
+spark-web-player #game .smallcaps {
+  font-variant: small-caps;
+}
+spark-web-player #game .nobr {
+  white-space: nowrap;
+}
+spark-web-player #game .sub {
+  vertical-align: sub;
+}
+spark-web-player #game .sup {
+  vertical-align: super;
 }
 spark-web-player #game .code {
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
@@ -16021,9 +16126,30 @@ spark-web-player #game .italic {
 }
 spark-web-player #game .underline {
   text-decoration-line: underline;
+  &.strikethrough {
+    text-decoration-line: underline line-through;
+  }
 }
 spark-web-player #game .strikethrough {
   text-decoration-line: line-through;
+}
+spark-web-player #game .uppercase {
+  text-transform: uppercase;
+}
+spark-web-player #game .lowercase {
+  text-transform: lowercase;
+}
+spark-web-player #game .smallcaps {
+  font-variant: small-caps;
+}
+spark-web-player #game .nobr {
+  white-space: nowrap;
+}
+spark-web-player #game .sub {
+  vertical-align: sub;
+}
+spark-web-player #game .sup {
+  vertical-align: super;
 }
 spark-web-player #game .code {
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
@@ -18800,9 +18926,30 @@ spark-web-player #game .italic {
 }
 spark-web-player #game .underline {
   text-decoration-line: underline;
+  &.strikethrough {
+    text-decoration-line: underline line-through;
+  }
 }
 spark-web-player #game .strikethrough {
   text-decoration-line: line-through;
+}
+spark-web-player #game .uppercase {
+  text-transform: uppercase;
+}
+spark-web-player #game .lowercase {
+  text-transform: lowercase;
+}
+spark-web-player #game .smallcaps {
+  font-variant: small-caps;
+}
+spark-web-player #game .nobr {
+  white-space: nowrap;
+}
+spark-web-player #game .sub {
+  vertical-align: sub;
+}
+spark-web-player #game .sup {
+  vertical-align: super;
 }
 spark-web-player #game .code {
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
@@ -21910,9 +22057,30 @@ spark-web-player #game .italic {
 }
 spark-web-player #game .underline {
   text-decoration-line: underline;
+  &.strikethrough {
+    text-decoration-line: underline line-through;
+  }
 }
 spark-web-player #game .strikethrough {
   text-decoration-line: line-through;
+}
+spark-web-player #game .uppercase {
+  text-transform: uppercase;
+}
+spark-web-player #game .lowercase {
+  text-transform: lowercase;
+}
+spark-web-player #game .smallcaps {
+  font-variant: small-caps;
+}
+spark-web-player #game .nobr {
+  white-space: nowrap;
+}
+spark-web-player #game .sub {
+  vertical-align: sub;
+}
+spark-web-player #game .sup {
+  vertical-align: super;
 }
 spark-web-player #game .code {
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
@@ -25020,9 +25188,30 @@ spark-web-player #game .italic {
 }
 spark-web-player #game .underline {
   text-decoration-line: underline;
+  &.strikethrough {
+    text-decoration-line: underline line-through;
+  }
 }
 spark-web-player #game .strikethrough {
   text-decoration-line: line-through;
+}
+spark-web-player #game .uppercase {
+  text-transform: uppercase;
+}
+spark-web-player #game .lowercase {
+  text-transform: lowercase;
+}
+spark-web-player #game .smallcaps {
+  font-variant: small-caps;
+}
+spark-web-player #game .nobr {
+  white-space: nowrap;
+}
+spark-web-player #game .sub {
+  vertical-align: sub;
+}
+spark-web-player #game .sup {
+  vertical-align: super;
 }
 spark-web-player #game .code {
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
@@ -28130,9 +28319,30 @@ spark-web-player #game .italic {
 }
 spark-web-player #game .underline {
   text-decoration-line: underline;
+  &.strikethrough {
+    text-decoration-line: underline line-through;
+  }
 }
 spark-web-player #game .strikethrough {
   text-decoration-line: line-through;
+}
+spark-web-player #game .uppercase {
+  text-transform: uppercase;
+}
+spark-web-player #game .lowercase {
+  text-transform: lowercase;
+}
+spark-web-player #game .smallcaps {
+  font-variant: small-caps;
+}
+spark-web-player #game .nobr {
+  white-space: nowrap;
+}
+spark-web-player #game .sub {
+  vertical-align: sub;
+}
+spark-web-player #game .sup {
+  vertical-align: super;
 }
 spark-web-player #game .code {
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
@@ -31240,9 +31450,30 @@ spark-web-player #game .italic {
 }
 spark-web-player #game .underline {
   text-decoration-line: underline;
+  &.strikethrough {
+    text-decoration-line: underline line-through;
+  }
 }
 spark-web-player #game .strikethrough {
   text-decoration-line: line-through;
+}
+spark-web-player #game .uppercase {
+  text-transform: uppercase;
+}
+spark-web-player #game .lowercase {
+  text-transform: lowercase;
+}
+spark-web-player #game .smallcaps {
+  font-variant: small-caps;
+}
+spark-web-player #game .nobr {
+  white-space: nowrap;
+}
+spark-web-player #game .sub {
+  vertical-align: sub;
+}
+spark-web-player #game .sup {
+  vertical-align: super;
 }
 spark-web-player #game .code {
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;

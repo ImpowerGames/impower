@@ -3,20 +3,29 @@ import type { Instructions } from "../../src/game/core/types/Instructions";
 import { renderedBeat, script } from "./harness/displayStyleHarness";
 import { createHarness } from "./harness/uiTestHarness";
 
-const BOLD = { "text-weight": "700" };
-const ITALIC = { "text-style": "italic" };
+const BOLD = ["bold"];
+const ITALIC = ["italic"];
 
-type Run = { text: string; style?: Record<string, unknown> };
+type Run = { text: string; classes?: string[]; style?: Record<string, unknown> };
 
 const runs = (beat: Instructions, target: string): Run[] => {
   const out: Run[] = [];
   for (const event of beat.text?.[target] ?? []) {
+    const classes = event.classes?.length ? event.classes : undefined;
     const style = event.style && Object.keys(event.style).length ? event.style : undefined;
     const previous = out.at(-1);
-    if (previous && JSON.stringify(previous.style) === JSON.stringify(style)) {
+    if (
+      previous &&
+      JSON.stringify(previous.classes) === JSON.stringify(classes) &&
+      JSON.stringify(previous.style) === JSON.stringify(style)
+    ) {
       previous.text += event.text;
     } else {
-      out.push(style ? { text: event.text, style } : { text: event.text });
+      out.push({
+        text: event.text,
+        ...(classes ? { classes } : {}),
+        ...(style ? { style } : {}),
+      });
     }
   }
   return out;
@@ -58,7 +67,7 @@ describe("a story-text literal carries its marks and tags into the line (I-3276)
   test("a stored literal with a tag renders its text in bold", async () => {
     expect(await actionRuns("Calls you {nickname} here.", "store nickname = @`<b>Ace</b>`\n")).toEqual([
       { text: "Calls you " },
-      { text: "Ace", style: BOLD },
+      { text: "Ace", classes: BOLD },
       { text: " here." },
     ]);
   });
@@ -66,7 +75,7 @@ describe("a story-text literal carries its marks and tags into the line (I-3276)
   test("a literal's marks style its text", async () => {
     expect(await actionRuns("A {@`/soft/`} word.")).toEqual([
       { text: "A " },
-      { text: "soft", style: ITALIC },
+      { text: "soft", classes: ITALIC },
       { text: " word." },
     ]);
   });
@@ -74,7 +83,7 @@ describe("a story-text literal carries its marks and tags into the line (I-3276)
   test("a braced alternator's chosen literal styles its text", async () => {
     expect(await actionRuns('A {queue | @`*one*` | "two" end} end')).toEqual([
       { text: "A " },
-      { text: "one", style: BOLD },
+      { text: "one", classes: BOLD },
       { text: " end" },
     ]);
   });
@@ -82,7 +91,7 @@ describe("a story-text literal carries its marks and tags into the line (I-3276)
   test("a literal interpolates a value as plain text", async () => {
     expect(
       await actionRuns("Hi {greeting}.", 'store name = "*Mia*"\nstore greeting = @`*dear* {name}`\n'),
-    ).toEqual([{ text: "Hi " }, { text: "dear", style: BOLD }, { text: " *Mia*." }]);
+    ).toEqual([{ text: "Hi " }, { text: "dear", classes: BOLD }, { text: " *Mia*." }]);
   });
 });
 
@@ -150,7 +159,11 @@ describe("story text bound into a layout's text keeps its breaks and the markup 
     return h
       .snapshotFiltered("ui/create")
       .filter((message: any) => message.params?.content?.text !== undefined)
-      .map((message: any) => ({ text: message.params.content.text, style: message.params.style ?? {} }));
+      .map((message: any) => ({
+        text: message.params.content.text,
+        name: message.params.name ?? "",
+        style: message.params.style ?? {},
+      }));
   };
 
   test("a <br> in bound story text breaks the line", async () => {
@@ -161,6 +174,6 @@ describe("story text bound into a layout's text keeps its breaks and the markup 
   test("markup written around a bound story-text value styles it too", async () => {
     const created = await spans('store label = @`<i>hi</i>`\nlayout main {\n  text "<b>{label}</b>"\n}\n');
     const hi = created.find((span: { text: string }) => span.text === "hi");
-    expect(hi?.style).toMatchObject({ "text-style": "italic", "text-weight": "700" });
+    expect(hi?.name.split(" ")).toEqual(["bold", "italic"]);
   });
 });

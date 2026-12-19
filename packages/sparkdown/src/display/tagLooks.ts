@@ -1,13 +1,15 @@
-export const FLAG_TAGS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  b: { "text-weight": "700" },
-  i: { "text-style": "italic" },
-  u: { "text-decoration-line": "underline" },
-  s: { "text-decoration-line": "line-through" },
-  uppercase: { "text-case": "uppercase" },
-  allcaps: { "text-case": "uppercase" },
-  lowercase: { "text-case": "lowercase" },
-  smallcaps: { "font-variant": "small-caps" },
-  nobr: { "text-whitespace": "nowrap" },
+export const FLAG_TAGS: Readonly<Record<string, string>> = {
+  b: "bold",
+  i: "italic",
+  u: "underline",
+  s: "strikethrough",
+  uppercase: "uppercase",
+  allcaps: "uppercase",
+  lowercase: "lowercase",
+  smallcaps: "smallcaps",
+  nobr: "nobr",
+  sub: "sub",
+  sup: "sup",
 };
 
 export const VALUE_TAGS: Readonly<Record<string, (value: string) => Record<string, string>>> = {
@@ -32,14 +34,14 @@ function alphaToOpacity(value: string): string {
   return String(Math.max(0, Math.min(1, n / 255)));
 }
 
+export function tagClass(name: string): string | undefined {
+  return Object.hasOwn(FLAG_TAGS, name) ? FLAG_TAGS[name] : undefined;
+}
+
 export function tagLook(name: string, argument = ""): Record<string, string> {
   if (name === "alpha") {
     return { filter: `opacity(${alphaToOpacity(argument)})` };
   }
-  if (name === "sub" || name === "sup") {
-    return { "vertical-align": name === "sub" ? "sub" : "super" };
-  }
   const value = Object.hasOwn(VALUE_TAGS, name) ? VALUE_TAGS[name] : undefined;
-  if (value) return value(argument);
-  return Object.hasOwn(FLAG_TAGS, name) ? { ...FLAG_TAGS[name] } : {};
+  return value ? value(argument) : {};
 }

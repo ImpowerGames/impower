@@ -7,7 +7,7 @@ import {
   type StoryPart,
 } from "@impower/sparkdown/src/display/storyParts";
 import { EFFECT_TAGS, LOOK_TAGS } from "@impower/sparkdown/src/display/storyTags";
-import { mergeStyles } from "../../ui/utils/parseRichText";
+import { mergeClasses, mergeStyles, sameClasses } from "../../ui/utils/parseRichText";
 import type { Matcher } from "../classes/helpers/Matcher";
 import type { InterpreterContextView } from "../context/InterpreterContextView";
 import type { Chunk } from "../types/Chunk";
@@ -61,7 +61,8 @@ interface ScannedLine {
 
 interface ActiveLook {
   name: string;
-  style: Record<string, string>;
+  className?: string;
+  style?: Record<string, string>;
   level?: number;
   persistsAcrossLines?: boolean;
 }
@@ -116,6 +117,7 @@ interface LineScanState {
   pitchModifier: number | undefined;
   readonly looks: ActiveLook[];
   readonly effects: ActiveEffect[];
+  classes: string[] | undefined;
   look: Record<string, string> | undefined;
 }
 
@@ -144,6 +146,23 @@ const startNewPhrase = (state: LineScanState): void => {
   state.escaped = false;
 };
 
+const computeLook = (looks: readonly ActiveLook[]): {
+  classes: string[] | undefined;
+  look: Record<string, string> | undefined;
+} => {
+  const classes = mergeClasses(
+    looks.map((entry) => (entry.className ? [entry.className] : undefined)),
+  );
+  const styles = looks
+    .map((entry) => entry.style)
+    .filter((s): s is Record<string, string> => Boolean(s && Object.keys(s).length > 0));
+  const merged = styles.length > 0 ? mergeStyles(styles) : undefined;
+  return {
+    classes,
+    look: merged && Object.keys(merged).length > 0 ? merged : undefined,
+  };
+};
+
 const resetLineTags = (state: LineScanState): void => {
   const keptLooks = state.looks.filter((entry) => entry.persistsAcrossLines);
   state.looks.length = 0;
@@ -151,9 +170,9 @@ const resetLineTags = (state: LineScanState): void => {
   const keptEffects = state.effects.filter((entry) => entry.persistsAcrossLines);
   state.effects.length = 0;
   state.effects.push(...keptEffects);
-  state.look = state.looks.length
-    ? mergeStyles(state.looks.map((entry) => entry.style))
-    : undefined;
+  const computed = computeLook(state.looks);
+  state.classes = computed.classes;
+  state.look = computed.look;
   state.alignModifier = "";
   state.speedModifier = 1;
   state.pitchModifier = undefined;
@@ -335,6 +354,7 @@ export class StoryLineParser {
       pitchModifier: undefined,
       looks: [],
       effects: [],
+      classes: undefined,
       look: undefined,
     };
   }
@@ -535,9 +555,9 @@ export class StoryLineParser {
   }
 
   protected refreshLook(state: LineScanState): void {
-    state.look = state.looks.length
-      ? mergeStyles(state.looks.map((entry) => entry.style))
-      : undefined;
+    const computed = computeLook(state.looks);
+    state.classes = computed.classes;
+    state.look = computed.look;
   }
 
   protected actOnTag(
@@ -586,7 +606,8 @@ export class StoryLineParser {
     if (LOOK_TAGS.includes(tag.name)) {
       state.looks.push({
         name: tag.name,
-        style: { ...tag.look },
+        ...(tag.className ? { className: tag.className } : {}),
+        ...(tag.look && Object.keys(tag.look).length > 0 ? { style: { ...tag.look } } : {}),
         ...(tag.level !== undefined ? { level: tag.level } : {}),
         ...(state.inPrefix ? { persistsAcrossLines: true } : {}),
       });
@@ -810,6 +831,7 @@ export class StoryLineParser {
       ...(effects ? { effects } : {}),
       tilde,
       pitch: state.pitchModifier,
+      ...(state.classes?.length ? { classes: state.classes } : {}),
       ...(state.look ? { look: state.look } : {}),
     };
   }
@@ -901,6 +923,7 @@ export class StoryLineParser {
       next.raw === prev.raw &&
       next.centered === prev.centered &&
       next.tilde === prev.tilde &&
+      sameClasses(next.classes, prev.classes) &&
       sameLook(next.look, prev.look)
     );
   }

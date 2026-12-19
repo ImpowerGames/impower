@@ -378,34 +378,34 @@ exports[`dialogue > inline-styled chunks (bold / italic) 1`] = `
         },
         {
           "after": 0.19999999999999998,
+          "classes": [
+            "bold",
+          ],
           "control": "show",
-          "style": {
-            "text-weight": "700",
-          },
           "text": "b",
         },
         {
           "after": 0.22499999999999998,
+          "classes": [
+            "bold",
+          ],
           "control": "show",
-          "style": {
-            "text-weight": "700",
-          },
           "text": "o",
         },
         {
           "after": 0.24999999999999997,
+          "classes": [
+            "bold",
+          ],
           "control": "show",
-          "style": {
-            "text-weight": "700",
-          },
           "text": "l",
         },
         {
           "after": 0.27499999999999997,
+          "classes": [
+            "bold",
+          ],
           "control": "show",
-          "style": {
-            "text-weight": "700",
-          },
           "text": "d",
         },
         {
@@ -435,50 +435,50 @@ exports[`dialogue > inline-styled chunks (bold / italic) 1`] = `
         },
         {
           "after": 0.6500000000000001,
+          "classes": [
+            "italic",
+          ],
           "control": "show",
-          "style": {
-            "text-style": "italic",
-          },
           "text": "i",
         },
         {
           "after": 0.6750000000000002,
+          "classes": [
+            "italic",
+          ],
           "control": "show",
-          "style": {
-            "text-style": "italic",
-          },
           "text": "t",
         },
         {
           "after": 0.7000000000000002,
+          "classes": [
+            "italic",
+          ],
           "control": "show",
-          "style": {
-            "text-style": "italic",
-          },
           "text": "a",
         },
         {
           "after": 0.7250000000000002,
+          "classes": [
+            "italic",
+          ],
           "control": "show",
-          "style": {
-            "text-style": "italic",
-          },
           "text": "l",
         },
         {
           "after": 0.7500000000000002,
+          "classes": [
+            "italic",
+          ],
           "control": "show",
-          "style": {
-            "text-style": "italic",
-          },
           "text": "i",
         },
         {
           "after": 0.7750000000000002,
+          "classes": [
+            "italic",
+          ],
           "control": "show",
-          "style": {
-            "text-style": "italic",
-          },
           "text": "c",
         },
         {

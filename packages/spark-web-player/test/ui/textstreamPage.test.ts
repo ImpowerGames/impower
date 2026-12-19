@@ -83,7 +83,7 @@ describe("the player renders the Interactive Fiction page (#1990)", () => {
       { class: "textstreamdialogue", name: null, text: "Something is wrong." },
     ]);
     const emphasised = [...column.children[2]!.querySelectorAll<HTMLElement>(".textletter")]
-      .filter((letter) => letter.style.fontStyle === "italic")
+      .filter((letter) => letter.classList.contains("italic"))
       .map((letter) => letter.textContent)
       .join("");
     expect(emphasised).toBe("wrong");
