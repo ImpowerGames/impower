@@ -303,8 +303,6 @@ export function tableOuterGaps(
   return gaps;
 }
 
-const INDENT_UNIT = GRAMMAR_DEFINITION.indentUnit;
-
 export const calculateIndent = (text: string): number => {
   let tabCount = 0;
   let spaceCount = 0;
@@ -317,6 +315,7 @@ export const calculateIndent = (text: string): number => {
       spaceCount += 1;
     }
   }
-  const spaceMultiplier = INDENT_UNIT?.[0] === " " ? 1 / INDENT_UNIT.length : 0;
+  const indentUnit = GRAMMAR_DEFINITION.indentUnit;
+  const spaceMultiplier = indentUnit?.[0] === " " ? 1 / indentUnit.length : 0;
   return tabCount + spaceCount * spaceMultiplier;
 };

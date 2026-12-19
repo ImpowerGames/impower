@@ -5,7 +5,8 @@ import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { CompilationAnnotator } from "../../src/compiler/documents/annotators/CompilationAnnotator";
 import { LoweredScript } from "../../src/compiler/lower/LoweredScript";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { NO_START_SCENE_MESSAGE, playRefusalOf } from "../../src/compiler/workspace/startScene";
+import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
+import { playRefusalOf } from "../../src/compiler/workspace/programSummary";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;

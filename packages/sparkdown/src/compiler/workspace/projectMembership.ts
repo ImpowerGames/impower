@@ -1,18 +1,8 @@
 import {
   hasLuauExtension,
-  LUAU_EXTENSION,
-  luauFileName,
   projectPath,
   projectRootUri,
 } from "../syntax/parser";
-
-export {
-  hasLuauExtension,
-  LUAU_EXTENSION,
-  luauFileName,
-  projectPath,
-  projectRootUri,
-};
 
 export const DEFAULT_MAIN_SCRIPT_FILENAME = "main.sd";
 

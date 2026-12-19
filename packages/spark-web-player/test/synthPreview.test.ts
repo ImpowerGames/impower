@@ -8,8 +8,9 @@ import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/S
 import { SynthBuffer } from "@impower/spark-engine/src/game/modules/audio/classes/helpers/SynthBuffer";
 import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
-import { InspectDefinitionMessage, definitionLookupResult } from "@impower/sparkdown/src/compiler/messages";
-import type { InspectSynthResponse } from "@impower/sparkdown/src/compiler/inspector";
+import { InspectDefinitionMessage } from "@impower/sparkdown/src/compiler/messages";
+import { definitionLookupResult } from "@impower/sparkdown/src/compiler/types";
+import type { InspectSynthResponse } from "@impower/sparkdown/src/compiler/types";
 import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/messages";
 import { SelectedCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/messages";
 import { DisplayPreviewMessage, type DisplayPreviewParams } from "../src/main/workers/messages/DisplayPreviewMessage";

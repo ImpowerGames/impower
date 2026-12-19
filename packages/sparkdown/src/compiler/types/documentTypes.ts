@@ -1,6 +1,6 @@
 import type { TextDocumentContentChangeEvent, DocumentUri } from "vscode-languageserver-textdocument";
 import type { NodeName } from "@impower/textmate-grammar-tree/src/grammar/types/NodeName";
-import GRAMMAR_DEFINITION from "../../../language/sparkdown.language-grammar.json";
+import type GRAMMAR_DEFINITION from "../../../language/sparkdown.language-grammar.json";
 import type { TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import type { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import type { SyntaxNodeRef, Tree } from "@lezer/common";
@@ -27,7 +27,7 @@ export interface VersionedTextDocumentIdentifier {
   version: number;
 }
 
-export const LANGUAGE_NAME = GRAMMAR_DEFINITION.name.toLowerCase();
+export const LANGUAGE_NAME: Lowercase<typeof GRAMMAR_DEFINITION.name> = "sparkdown";
 
 export interface ParsedText {
   tree: Tree;

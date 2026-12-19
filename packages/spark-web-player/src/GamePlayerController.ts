@@ -32,7 +32,7 @@ import { DefinitionInspectorSet } from "./inspector/DefinitionInspectorSet";
 import { definitionInspectorRegistrations, type AnyDefinitionInspectorRegistration } from "./inspector/inspectorRegistry";
 import { builtinInspectors } from "./builtinInspectors";
 import type { DefinitionPreparation, DefinitionSettleEdit, DefinitionSettlement } from "./inspector/resolveDefinitionAt";
-import type { DefinitionLookupResult, DefinitionTarget } from "@impower/sparkdown/src/compiler/messages";
+import type { DefinitionLookupResult, DefinitionTarget } from "@impower/sparkdown/src/compiler/types";
 import type { ComponentType } from "preact";
 import { GameStateMessage, DidChangeGameStateMessage, type CompletionPreviewStatus, type GameState } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
 import {

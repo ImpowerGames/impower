@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { NO_START_SCENE_MESSAGE } from "../../src/compiler/workspace/startScene";
+import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { parseSource } from "./grammarSnapshot";
 import { guideExamples } from "./guideExamples";
 import { tokenize } from "./vscodeGrammarSnapshot";

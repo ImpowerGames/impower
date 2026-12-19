@@ -20,7 +20,8 @@ import { ProgramValidationStage } from "./validators/opaque/ProgramValidationSta
 import { declaredGlobalNames, lintBuiltinNames, PRELUDE_PROVIDER } from "./compiledPrelude";
 import { type AddCompilerFileParams, type RemoveCompilerFileParams, RemovedCompilerFileMessage, type RemovedCompilerFileParams, type SelectCompilerDocumentParams, SelectedCompilerDocumentMessage, type SelectedCompilerDocumentParams, type UpdateCompilerDocumentParams, type UpdateCompilerFileParams } from "./messages/lifecycleMessages";
 import { CompiledProgramMessage, type CompiledProgramParams, type CompileProgramParams, type PreviewCompileProgramParams, type PreviewCompileProgramResult } from "./messages/compilationMessages";
-import type { EditDefinitionParams, InspectDefinitionParams, InspectDefinitionResponse } from "./messages/inspectionMessages";
+import type { EditDefinitionParams, InspectDefinitionParams } from "./messages/inspectionMessages";
+import type { InspectDefinitionResponse } from "./types/inspectionTypes";
 
 export { declaredGlobalNames, lintBuiltinNames };
 

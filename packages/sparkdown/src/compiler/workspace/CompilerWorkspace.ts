@@ -17,7 +17,8 @@ import type { SparkdownNodeName } from "../types/documentTypes";
 import type { SparkProgram } from "../types/programTypes";
 import { assetCollisionDiagnostic } from "../diagnostics/compilerDiagnostics";
 import { cloneBuiltinStructs } from "../builtins/builtinStructs";
-import { displayScriptPath, lineSourceOf } from "../diagnostics/compilerDiagnostics";
+import { displayScriptPath } from "../syntax/parser";
+import { lineSourceOf } from "../diagnostics/compilerDiagnostics";
 import {
   sceneStatementsAfterBranches,
   topLevelStatements,
@@ -37,15 +38,8 @@ import {
 } from "../diagnostics/passWork";
 import type { PreludeProvider } from "../builtins/preludeTypes";
 import { profile } from "../diagnostics/profile";
-import {
-  DEFAULT_MAIN_SCRIPT_FILENAME,
-  hasLuauExtension,
-  isInProject,
-  luauFileName,
-  projectLuauFiles,
-  projectRootUri,
-  projectScripts,
-} from "./projectMembership";
+import { DEFAULT_MAIN_SCRIPT_FILENAME, isInProject, projectLuauFiles, projectScripts } from "./projectMembership";
+import { hasLuauExtension, luauFileName, projectRootUri } from "../syntax/parser";
 import { resolveFileUsingImpliedExtension } from "./resolveFileUsingImpliedExtension";
 import type {
   ScriptBody,

@@ -7,7 +7,7 @@ import {
 } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
-import type { DefinitionTarget } from "@impower/sparkdown/src/compiler/messages";
+import type { DefinitionTarget } from "@impower/sparkdown/src/compiler/types";
 import { defineDeclarationAt, defineNodeAt, definitionFieldSources, type DefinitionInspection } from "@impower/sparkdown/src/compiler/inspector";
 import { DefinitionPreviewController, type DefinitionPreviewState } from "../../src/inspector/DefinitionPreviewController";
 import { setField } from "../../src/inspector/fieldOperations";

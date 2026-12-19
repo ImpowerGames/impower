@@ -3,7 +3,7 @@ import type { AstStatBlock } from "./Ast";
 import { LuauTypeError } from "./Error";
 import { accumulateErrors, parseMode, type Frontend } from "./Frontend";
 import type { Position } from "./Location";
-import { isLuauFile } from "./LuauUnitNodes";
+import { isLuauFile } from "../syntax/parser";
 import { Mode, type HotComment, type Module, type SourceModule } from "./Module";
 import { readLuauFile, readLuauRunFile, readLuauUnits, type LuauAstUnit, type LuauAstUnits, type LuauSyntaxError } from "./readLuauAst";
 import type { Scope } from "./Scope";

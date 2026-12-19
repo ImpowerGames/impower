@@ -19,10 +19,8 @@ import { layoutNames, showingNames } from "@impower/sparkdown/src/compiler/synta
 import { picturedCharacters } from "@impower/sparkdown/src/compiler/validators";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { nodeNameSet } from "@impower/sparkdown/src/compiler/syntax";
-import {
-  luauFileName,
-  projectLuauFiles,
-} from "@impower/sparkdown/src/compiler/workspace";
+import { luauFileName } from "@impower/sparkdown/src/compiler/syntax";
+import { projectLuauFiles } from "@impower/sparkdown/src/compiler/workspace";
 import {
   quotedRunPath,
   relativeRunPath,

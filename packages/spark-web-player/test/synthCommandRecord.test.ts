@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DefinitionPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
-import type { SynthLookupResult } from "@impower/sparkdown/src/compiler/inspector";
+import type { SynthLookupResult } from "@impower/sparkdown/src/compiler/types";
 import type { RenderSynthResult } from "../src/main/workers/messages/RenderSynthMessage";
 import type { DefinitionCommandView, DefinitionSelectionResult } from "../src/inspector/DefinitionPreviewController";
 import { SynthPreviewController } from "../src/synth/SynthPreviewController";

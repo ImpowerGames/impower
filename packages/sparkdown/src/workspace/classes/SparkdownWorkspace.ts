@@ -44,7 +44,7 @@ import type {
 } from "../../compiler/types/programAddress";
 import { type SparkProgram } from "../../compiler/types/programTypes";
 import { isSameProgram } from "../../compiler/workspace/programSummary";
-import { playRefusalOf } from "../../compiler/workspace/startScene";
+import { playRefusalOf } from "../../compiler/workspace/programSummary";
 import { assetNameOf, encodedAssetNameOf } from "../../attributes/imageFileName";
 import { profile } from "../utils/logging/profile";
 import { ProgramTransportDecoder } from "../utils/programTransport";

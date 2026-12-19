@@ -10,7 +10,8 @@ import { assetCollisionDiagnostic } from "../diagnostics/compilerDiagnostics";
 import { sameContextEntry } from "../syntax/contextEntries";
 import { getContextEntry } from "../syntax/contextEntries";
 import { LANGUAGE_NAME } from "../types/documentTypes";
-import { evaluatedIn, type PassWork } from "../diagnostics/passWork";
+import { evaluatedIn } from "../diagnostics/passWork";
+import type { PassWork } from "../types/diagnosticTypes";
 import { profile } from "../diagnostics/profile";
 import { setContextEntry } from "../syntax/contextEntries";
 import { inheritDefaults, isStructMap } from "./inheritDefaults";
@@ -138,8 +139,6 @@ const ensureTable = (context: Context, type: string): { [name: string]: any } =>
   }
   return context[type]!;
 };
-
-export { assetCollisionDiagnostic };
 
 const fileWarning = (message: string): SparkDiagnostic => ({
   range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },

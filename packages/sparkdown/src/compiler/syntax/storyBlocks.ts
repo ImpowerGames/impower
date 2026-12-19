@@ -344,9 +344,6 @@ const CUE_INDENT = String.raw`\1\3`;
 
 const CUE_BAR = String.raw`\2`;
 
-export const DIALOGUE_BLOCK_END: string =
-  GRAMMAR_DEFINITION.repository.BlockDialogue.end;
-
 const MAX_END_PATTERNS = 64;
 
 const endPatterns = new Map<string, RegExp>();
@@ -361,8 +358,9 @@ const endPatternFor = (cueIndent: string): RegExp => {
   if (!/^[ \t]*$/.test(cueIndent)) {
     throw new Error(`A cue indent is spaces and tabs, not ${JSON.stringify(cueIndent)}`);
   }
+  const dialogueBlockEnd: string = GRAMMAR_DEFINITION.repository.BlockDialogue.end;
   pattern = new RegExp(
-    DIALOGUE_BLOCK_END.split(CUE_INDENT).join(cueIndent).split(CUE_BAR).join(""),
+    dialogueBlockEnd.split(CUE_INDENT).join(cueIndent).split(CUE_BAR).join(""),
   );
   if (endPatterns.size >= MAX_END_PATTERNS) {
     const oldest = endPatterns.keys().next();

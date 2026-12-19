@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { lintBuiltinNames, SparkdownCompiler } from "../src/compiler/SparkdownCompiler";
 import { collectLuauLints, indexProgramNames, lintGlobalsUsedAsLocals, LUAU_LINT_CODES } from "../src/compiler/lint/collectLuauLints";
-import { isLuauFile } from "../src/compiler/typecheck/LuauUnitNodes";
+import { isLuauFile } from "../src/compiler/syntax/parser";
 import type { SparkDiagnostic } from "../src/compiler/types/diagnosticTypes";
 
 export interface Script {

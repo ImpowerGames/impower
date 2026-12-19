@@ -1,4 +1,4 @@
-import type { FieldSource, FieldSources } from "@impower/sparkdown/src/compiler/inspector";
+import type { FieldSource, FieldSources } from "@impower/sparkdown/src/compiler/types";
 import type { Range } from "@impower/sparkdown/src/compiler/types";
 import { useEffect, useRef } from "preact/hooks";
 

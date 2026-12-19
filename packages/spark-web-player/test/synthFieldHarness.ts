@@ -2,7 +2,7 @@ import type { ApplyDefinitionEditParams } from "@impower/spark-editor-protocol/s
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
-import { definitionLookupResult } from "@impower/sparkdown/src/compiler/messages";
+import { definitionLookupResult } from "@impower/sparkdown/src/compiler/types";
 import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/documents";
 import { vi } from "vitest";
 import { createSynthDefinitionResolver } from "../src/synth/createSynthDefinitionResolver";

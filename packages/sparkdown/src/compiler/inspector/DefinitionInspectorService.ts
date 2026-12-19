@@ -1,9 +1,6 @@
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
-import type {
-  EditDefinitionParams,
-  InspectDefinitionParams,
-  InspectDefinitionResponse,
-} from "../messages/inspectionMessages";
+import type { EditDefinitionParams, InspectDefinitionParams } from "../messages/inspectionMessages";
+import type { InspectDefinitionResponse } from "../types/inspectionTypes";
 import type { SparkdownDocument } from "../documents/SparkdownDocument";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import { DiagnosticSeverity } from "../types/diagnosticTypes";

@@ -2,9 +2,6 @@ import type { SourceMetadata } from "../../runtime/Error";
 import { type DiagnosticOrigin, DiagnosticSeverity, type MarkupContent, type Range, type SparkDiagnostic } from "../types/diagnosticTypes";
 import { LANGUAGE_NAME, type DiagnosticDocument } from "../types/documentTypes";
 import type { SparkProgram } from "../types/programTypes";
-import { displayScriptPath } from "../syntax/parser";
-
-export { displayScriptPath };
 
 export const NO_START_SCENE_MESSAGE =
   "no scene named start; the story starts in a scene named start";

@@ -1,4 +1,4 @@
-import type { InspectSynthResult, SynthLookupResult } from "@impower/sparkdown/src/compiler/inspector";
+import type { InspectSynthResult, SynthLookupResult } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, it, vi } from "vitest";
 import { waitForVersion } from "../src/inspector/resolveDefinitionAt";
 import { resolveSynthAudition, type SynthAuditionSource } from "../src/synth/resolveSynthAudition";

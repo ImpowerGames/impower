@@ -8,8 +8,6 @@ import { BUILTINS_PRELUDE_URI, type CompiledPrelude, type PreludeProvider } from
 import { SparkdownCompiler } from "./SparkdownCompiler";
 import { LANGUAGE_NAME, type ParsedText } from "./types/documentTypes";
 
-export { BUILTINS_PRELUDE_URI };
-
 interface WeakParsedText {
   tree: WeakRef<ParsedText["tree"]>;
   parser: WeakRef<ParsedText["parser"]>;

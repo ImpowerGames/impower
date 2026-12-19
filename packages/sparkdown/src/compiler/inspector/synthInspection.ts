@@ -7,29 +7,11 @@ import { type Range, DiagnosticSeverity } from "../types/diagnosticTypes";
 import {
   SYNTH_TYPE,
   type DefinitionDeclaration,
-  type InspectSynthParams,
-  type InspectSynthResponse,
-  type InspectSynthResult,
-  type SynthCadence,
   type SynthDeclaration,
   type SynthHost,
-  type SynthLookupResult,
-  type SynthTarget,
 } from "../types/inspectionTypes";
 import { definitionFieldSources } from "./definitionFieldSources";
 import { invalidSynthField } from "./invalidSynthField";
-
-export {
-  SYNTH_TYPE,
-  type InspectSynthParams,
-  type InspectSynthResponse,
-  type InspectSynthResult,
-  type SynthCadence,
-  type SynthDeclaration,
-  type SynthHost,
-  type SynthLookupResult,
-  type SynthTarget,
-};
 
 export const synthBindingKey = (name: string): string => `$${SYNTH_TYPE}_${name}`;
 

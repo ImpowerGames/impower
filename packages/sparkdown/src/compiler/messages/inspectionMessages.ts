@@ -1,23 +1,10 @@
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
 import type {
   DefinitionEditResult,
-  DefinitionLookupResult,
   DefinitionPoint,
-  DefinitionResolver,
-  DefinitionTarget,
   FieldOperation,
   InspectDefinitionResponse,
 } from "../types/inspectionTypes";
-import { definitionLookupResult } from "../types/inspectionTypes";
-
-export type {
-  DefinitionLookupResult,
-  DefinitionPoint,
-  DefinitionResolver,
-  DefinitionTarget,
-  InspectDefinitionResponse,
-};
-export { definitionLookupResult };
 
 export interface InspectDefinitionParams extends DefinitionPoint {
   type: string;

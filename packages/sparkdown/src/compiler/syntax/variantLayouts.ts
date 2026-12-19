@@ -32,8 +32,6 @@ const writtenLabel = (node: ElementNode, key: keyof LineLabels): string | null |
 export const limitsLine = (node: ElementNode): boolean =>
   limitsVariant(node) || Object.hasOwn(node.props ?? {}, "speaker");
 
-export { elementNames };
-
 export interface ShowsLineOptions {
   boundShows?: boolean;
   anySpeaker?: boolean;

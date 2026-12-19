@@ -4,7 +4,7 @@ import { ALTERNATOR_CANDIDATES, opensAlternator, STORY_CONDITIONAL_HEAD } from "
 import { isDefineMemberContent, loweredDefinePropertyOf, loweredDefineStatementOf } from "../syntax/defineSyntax";
 import { COMMENT, explicitRuleNames, isExplicitRuleName, LUAU_NAME_SOURCE, NEUTRAL, REASSIGNMENT_NAMES, RESERVED } from "../syntax/ruleNames";
 import { findChildByName, isTopLevelNode } from "../syntax/cstTraversal";
-import { isLuauDocument, isLuauFile } from "../syntax/parser";
+import { isLuauDocument } from "../syntax/parser";
 import { VARIABLE_DEFINITION_NAMES } from "../syntax/declarations";
 import { enclosingUnclosedIslandEnd } from "../syntax/storyBlocks";
 
@@ -180,8 +180,6 @@ export function loweredReadingEnd(body: SyntaxNode): number {
 export function isReadLuau(node: SyntaxNode, read: (from: number, to: number) => string): boolean {
   return isCheckedLuau(node, read) || loweredLuauBodyOf(node) !== null || loweredDefineStatementOf(node, read) !== null;
 }
-
-export { isLuauDocument, isLuauFile };
 
 export function isCheckedLuauAt(anyNode: SyntaxNode, position: number, read: (from: number, to: number) => string): boolean {
   let root = anyNode;

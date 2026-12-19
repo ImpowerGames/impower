@@ -1,8 +1,4 @@
-import type {
-  DefinitionLookupResult,
-  DefinitionPoint,
-  DefinitionTarget,
-} from "@impower/sparkdown/src/compiler/messages";
+import type { DefinitionLookupResult, DefinitionPoint, DefinitionTarget } from "@impower/sparkdown/src/compiler/types";
 
 export interface DefinitionPreparation<T extends DefinitionTarget, R> {
   ready(target: T): boolean;

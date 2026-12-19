@@ -88,11 +88,8 @@ import {
   DiagnosticTag,
 } from "../types/diagnosticTypes";
 import type { DefineBinding, SparkProgram } from "../types/programTypes";
-import {
-  buildDiagnostic,
-  displayScriptPath,
-  stampOrigin,
-} from "../diagnostics/compilerDiagnostics";
+import { buildDiagnostic, stampOrigin } from "../diagnostics/compilerDiagnostics";
+import { displayScriptPath } from "../syntax/parser";
 import { debugFileName } from "../syntax/serialization";
 import {
   DefineScopeRecord,

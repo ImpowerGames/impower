@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { File } from "../../src/compiler/types/programTypes";
-import { NO_START_SCENE_MESSAGE } from "../../src/compiler/workspace/startScene";
+import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { GUIDE_DIR, guideExamples } from "./guideExamples";
 
 const URI = "file:///project/main.sd";

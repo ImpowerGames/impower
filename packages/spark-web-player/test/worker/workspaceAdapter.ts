@@ -1,5 +1,5 @@
 import { InspectDefinitionMessage } from "@impower/sparkdown/src/compiler/messages";
-import type { InspectSynthResponse } from "@impower/sparkdown/src/compiler/inspector";
+import type { InspectSynthResponse } from "@impower/sparkdown/src/compiler/types";
 import { vi } from "vitest";
 import type { MessageConnection } from "@impower/jsonrpc/src/browser/classes/MessageConnection";
 import type { Port1MessageConnection } from "@impower/jsonrpc/src/browser/classes/Port1MessageConnection";

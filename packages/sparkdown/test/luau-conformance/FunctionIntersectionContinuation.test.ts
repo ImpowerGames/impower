@@ -3,7 +3,7 @@ import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { checkLuau } from "./typecheckTestHarness";
 import { testCompiler } from "../engineUnderTest";
 import { officialSyntaxErrors } from "../compiler/officialSyntax";
-import { NO_START_SCENE_MESSAGE } from "../../src/compiler/workspace/startScene";
+import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 
 const inFunction = (body: string) =>
   `scene start\n  Value {f()}.\nend\nfunction f()\n${body

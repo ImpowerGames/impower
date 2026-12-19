@@ -2,8 +2,6 @@ import type { Tree } from "@lezer/common";
 import { topLevelNodes } from "../syntax/cstTraversal";
 import type { PassWork, PassWorkReading, PassWorkRecorder, PassWorkUnit } from "../types/diagnosticTypes";
 
-export type { PassWork, PassWorkReading, PassWorkRecorder, PassWorkUnit };
-
 export const FLOW_RUNS = "flowRuns";
 
 export const topLevelNodeCount = (tree: Tree): number =>

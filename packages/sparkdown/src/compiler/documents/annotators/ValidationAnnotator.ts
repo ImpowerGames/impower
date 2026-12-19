@@ -21,7 +21,8 @@ import { authoredIslandEnd, nextSignificantToken, typeCheckerReportsMissingValue
 import { luauPositionOffset, readLuauBlock, readLuauExpressionAfter, readLuauMethod, readLuauStatements } from "../../typecheck/readLuauAst";
 import { closureReadingErrors } from "../../typecheck/closureReading";
 import { isTrivia, soleVariableName } from "../../syntax/luauTreeHelpers";
-import { checkerReadsOnTo, isLuauDocument, isLuauFile, isReadLuau, loweredExpressionOf, loweredLuauBodyOf, luauReadingReportsAllAt, RESERVED, SPARKDOWN_ONLY } from "../../typecheck/LuauUnitNodes";
+import { checkerReadsOnTo, isReadLuau, loweredExpressionOf, loweredLuauBodyOf, luauReadingReportsAllAt, RESERVED, SPARKDOWN_ONLY } from "../../typecheck/LuauUnitNodes";
+import { isLuauDocument, isLuauFile } from "../../syntax/parser";
 import { ownAssignmentOperation, VARIABLE_DEFINITION_CONTENT_NAMES } from "../../syntax/declarations";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import { TreeNodeView } from "../TreeNodeView";

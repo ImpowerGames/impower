@@ -20,7 +20,7 @@ import { DisableGameDebugMessage } from "@impower/spark-engine/src/game/core/cla
 import { DidSelectTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidSelectTextDocumentMessage";
 import { StartGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/StartGameMessage";
 import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/messages";
-import { NO_START_SCENE_MESSAGE } from "@impower/sparkdown/src/compiler/workspace";
+import { NO_START_SCENE_MESSAGE } from "@impower/sparkdown/src/compiler/diagnostics";
 import { OUTSIDE_EVERY_SCENE_REFUSAL } from "@impower/spark-web-player/src/main/workers/messages/PlayMessage";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { programSummary } from "@impower/sparkdown/src/compiler/workspace";

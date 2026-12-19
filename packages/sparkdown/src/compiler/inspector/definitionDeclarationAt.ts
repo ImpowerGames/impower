@@ -9,8 +9,6 @@ import { stringLiteralValue } from "../syntax/literals";
 
 import type { DefinitionDeclaration } from "../types/inspectionTypes";
 
-export type { DefinitionDeclaration };
-
 export function readPropertyKey(document: DiagnosticDocument, property: SyntaxNode): string | undefined {
   const content = property.getChild("LuauPropertyDefinition_content") ?? property;
   const fieldKey = propertyKeyNode(property);

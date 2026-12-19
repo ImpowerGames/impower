@@ -363,6 +363,7 @@ test("a file under the validators directory that imports SparkProgram, Sparkdown
     'import type { SparkProgram } from "../types/programTypes";\nexport type P = SparkProgram;\n',
     'import type { SparkProgram as Program } from "../types/programTypes";\nexport type P = Program;\n',
     'import type { SparkProgram } from "../types";\nexport type P = SparkProgram;\n',
+    'import type { SparkProgram } from "../types/.";\nexport type P = SparkProgram;\n',
     'import type { SparkProgram } from "../types/index";\nexport type P = SparkProgram;\n',
     'import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";\nexport type P = SparkProgram;\n',
     'import * as types from "../types/programTypes";\nexport type P = typeof types;\n',
@@ -373,19 +374,25 @@ test("a file under the validators directory that imports SparkProgram, Sparkdown
     'export type P = import("../types/programTypes").SparkProgram;\n',
     'export type P = import("../types").SparkProgram;\n',
     'export type P = typeof import("../types/programTypes");\n',
+    'export type P = (typeof import("../types"))["SparkProgram"];\n',
     'export const load = () => import("../types/programTypes");\n',
     'import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";\nexport type R = SparkdownDocumentRegistry;\n',
     'import type { SparkdownDocumentRegistry } from "../documents";\nexport type R = SparkdownDocumentRegistry;\n',
+    'import type { SparkdownDocumentRegistry } from "../documents/.";\nexport type R = SparkdownDocumentRegistry;\n',
     'import type { SparkdownDocumentRegistry } from "../documents/index";\nexport type R = SparkdownDocumentRegistry;\n',
     'import type { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";\nexport type R = SparkdownDocumentRegistry;\n',
     'import * as docs from "../documents";\nexport type D = typeof docs;\n',
     'export * from "../documents";\n',
     'export type R = import("../documents").SparkdownDocumentRegistry;\n',
+    'export type R = typeof import("../documents").SparkdownDocumentRegistry.prototype;\n',
     'import { SparkdownCompiler } from "../SparkdownCompiler";\nexport const probe = SparkdownCompiler;\n',
     'import { SparkdownCompiler } from "..";\nexport const probe = SparkdownCompiler;\n',
+    'import { SparkdownCompiler } from "../";\nexport const probe = SparkdownCompiler;\n',
+    'import type { SparkProgram } from "../.";\nexport type P = SparkProgram;\n',
     'import { SparkdownCompiler } from "../index";\nexport const probe = SparkdownCompiler;\n',
     'import { SparkdownCompiler } from "../../compiler";\nexport const probe = SparkdownCompiler;\n',
     'import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";\nexport const probe = SparkdownCompiler;\n',
+    'import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/.";\nexport const probe = SparkdownCompiler;\n',
     'import { getCompiledPrelude } from "../compiledPrelude";\nexport const p = getCompiledPrelude;\n',
     'import type { SyntaxNode } from "@lezer/common";\nexport type N = SyntaxNode;\n',
     'export type Tree = import("@lezer/common").Tree;\n',
@@ -397,6 +404,11 @@ test("a file under the validators directory that imports SparkProgram, Sparkdown
   await assertValidatorRefused('import type { SparkProgram } from "../../types/programTypes";\nexport type P = SparkProgram;\n', "packages/sparkdown/src/compiler/validators/tables/probe.ts");
   await assertValidatorRefused('import type { SparkProgram } from "../../types";\nexport type P = SparkProgram;\n', "packages/sparkdown/src/compiler/validators/tables/probe.ts");
   await assertValidatorRefused('import type { SparkdownDocumentRegistry } from "../../documents";\nexport type R = SparkdownDocumentRegistry;\n', "packages/sparkdown/src/compiler/validators/tables/probe.ts");
+  await assertValidatorRefused('import { SparkdownCompiler } from "../../";\nexport const c = SparkdownCompiler;\n', "packages/sparkdown/src/compiler/validators/tables/probe.ts");
+  assert.deepEqual(
+    await lint("packages/sparkdown/src/compiler/validators/tables/probe.ts", 'import { resolveSelector } from "..";\nexport const r = resolveSelector;\n'),
+    [],
+  );
 });
 
 test("an inline disable comment cannot lift the validators boundary", async () => {
@@ -823,9 +835,13 @@ test("InterpreterModule.ts reverse boundary forbids direct display/*, readDirect
   for (const code of [
     'import { readDirective } from "@impower/sparkdown/src/compiler/syntax";\nexport const probe = readDirective;\n',
     'import { readCue } from "@impower/sparkdown/src/compiler/syntax";\nexport const probe = readCue;\n',
+    'import { "readDirective" as rd } from "@impower/sparkdown/src/compiler/syntax";\nexport const probe = rd;\n',
     'import * as syntax from "@impower/sparkdown/src/compiler/syntax";\nexport const probe = syntax;\n',
     'export { readDirective } from "@impower/sparkdown/src/compiler/syntax";\n',
     'export * from "@impower/sparkdown/src/compiler/syntax";\n',
+    'export const load = () => import("@impower/sparkdown/src/compiler/syntax");\n',
+    'const { readDirective } = require("@impower/sparkdown/src/compiler/syntax");\nexport const probe = readDirective;\n',
+    'export type RD = (typeof import("@impower/sparkdown/src/compiler/syntax"))["readDirective"];\n',
   ]) {
     const messages = await lint(INTERPRETER_FACADE, code);
     assert.equal(messages.length, 1, `${code}: ${messages.join("; ")}`);
@@ -1371,11 +1387,19 @@ test("compiler leaf domains types, messages, builtins, syntax and diagnostics re
         "../SparkdownCompiler",
         "../compiledPrelude",
         "..",
+        "../",
         "./..",
+        "./../",
+        "../.",
         "../index",
         "./../index",
         "../..",
+        "../../",
+        "../../compiler/.",
         "@impower/sparkdown/src/compiler",
+        "@impower/sparkdown/src/compiler/.",
+        "@impower/sparkdown/src/morph/channel",
+        "../../../src/morph/channel",
         "../../inkjs/engine/Story",
       ],
       allowed: [
@@ -1462,13 +1486,16 @@ test("compiler leaf domains types, messages, builtins, syntax and diagnostics re
       forbidden: [
         "../../morph",
         "../../morph/validateMorph",
+        "@impower/sparkdown/src/morph/bake",
         "../../compiler",
+        "../../compiler/.",
         "../../compiler/index",
         "../..",
+        "../../",
         "../../compiledPrelude",
       ],
       allowed: [
-        'import { hashText } from "../../../morph/hash";\nexport const h = hashText;\n',
+        'import { hashText } from "../../../morph/hash";\nimport { parseLiteral } from "..";\nexport const h = [hashText, parseLiteral];\n',
       ],
     },
     {
@@ -1562,6 +1589,9 @@ test("sibling packages cannot relative-import or deep-import past public Sparkdo
       "@impower/sparkdown/src/compiler/lint",
       "@impower/sparkdown/src/route/../compiler/syntax",
       "@impower/sparkdown/src/program/sub/../../compiler/syntax",
+      "@impower/sparkdown/src/inkjs/../compiler/syntax/directives",
+      "@impower/sparkdown/src/compiler/compiledPrelude",
+      "@impower/sparkdown/src/compiler/./SparkdownCompiler",
       "../sparkdown/src/compiler",
       "../sparkdown/src/compiler/syntax",
       "../../sparkdown/src/./compiler/syntax",

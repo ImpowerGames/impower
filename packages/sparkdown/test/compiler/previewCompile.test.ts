@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { invertContentChanges } from "../../src/compiler/workspace/invertContentChanges";
 import { programLocator } from "../../src/compiler/workspace/programLocator";
-import { playRefusalOf } from "../../src/compiler/workspace/startScene";
+import { playRefusalOf } from "../../src/compiler/workspace/programSummary";
 import { programContent } from "../programListing";
 
 const URI = "inmemory:///main.sd";

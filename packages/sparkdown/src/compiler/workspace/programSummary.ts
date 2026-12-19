@@ -1,5 +1,8 @@
 import type { SparkProgram } from "../types/programTypes";
-import { playRefusalOf } from "./startScene";
+
+export const playRefusalOf = (
+  program: Pick<SparkProgram, "playRefusal"> | undefined | null,
+): string | undefined => program?.playRefusal;
 
 export const programSummary = (
   program: SparkProgram,

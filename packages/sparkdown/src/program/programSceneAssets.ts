@@ -3,7 +3,8 @@ import {
   type SceneAssetCapture,
   type SceneBeat,
 } from "../compiler/types/programTypes";
-import { evaluatedIn, type PassWork } from "../compiler/diagnostics/passWork";
+import { evaluatedIn } from "../compiler/diagnostics/passWork";
+import type { PassWork } from "../compiler/types/diagnosticTypes";
 import { scanCompiledDirective, type ScannedTexts } from "../compiler/syntax/scanAssetDirectives";
 import { CALL_TUNNEL, Op, RunKind, auxOf, flagsOf, opOf } from "./ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";

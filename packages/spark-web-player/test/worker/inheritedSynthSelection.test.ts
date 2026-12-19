@@ -4,8 +4,9 @@ import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src
 import { AddCompilerFileMessage } from "@impower/sparkdown/src/compiler/messages";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
 import { ConfigureCompilerMessage } from "@impower/sparkdown/src/compiler/messages";
-import { InspectDefinitionMessage, definitionLookupResult } from "@impower/sparkdown/src/compiler/messages";
-import type { InspectSynthResponse } from "@impower/sparkdown/src/compiler/inspector";
+import { InspectDefinitionMessage } from "@impower/sparkdown/src/compiler/messages";
+import { definitionLookupResult } from "@impower/sparkdown/src/compiler/types";
+import type { InspectSynthResponse } from "@impower/sparkdown/src/compiler/types";
 import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/messages";
 import { expect, it, vi } from "vitest";
 import type AudioManager from "../../src/app/managers/AudioManager";

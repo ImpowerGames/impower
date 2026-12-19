@@ -132,13 +132,18 @@ function longComments(text: string, pos: number): { from: number; to: number }[]
   return comments;
 }
 
-export const LUAU_FILE_GRAMMAR_REGISTRY = new GrammarRegistry(
-  [GRAMMAR_DEFINITION, LUAU_FILE_GRAMMAR_DEFINITION],
-  LUAU_FILE_GRAMMAR_DEFINITION.scopeName,
-);
+let _luauFileGrammarRegistry: GrammarRegistry | undefined;
+
+function getLuauFileGrammarRegistry(): GrammarRegistry {
+  _luauFileGrammarRegistry ??= new GrammarRegistry(
+    [GRAMMAR_DEFINITION, LUAU_FILE_GRAMMAR_DEFINITION],
+    LUAU_FILE_GRAMMAR_DEFINITION.scopeName,
+  );
+  return _luauFileGrammarRegistry;
+}
 
 export function sparkdownGrammarFor(uri: string | undefined): typeof GRAMMAR_DEFINITION | GrammarRegistry {
-  return uri !== undefined && isLuauFile(uri) ? LUAU_FILE_GRAMMAR_REGISTRY : GRAMMAR_DEFINITION;
+  return uri !== undefined && isLuauFile(uri) ? getLuauFileGrammarRegistry() : GRAMMAR_DEFINITION;
 }
 
 export const SPARKDOWN_LANGUAGE = "sparkdown";

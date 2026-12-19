@@ -17,7 +17,7 @@ import {
 import route from "../../workspace/route/RouteStore";
 import { storyScriptOf } from "../../workspace/useActiveEditor";
 import workspace, { requestDefinitionPreview } from "../../workspace/WorkspaceStore";
-import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/inspector";
+import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/types";
 import workspaceSettings from "../../workspace/settings/WorkspaceSettings";
 import { playsGame } from "../../workspace/settings/settingsSchema";
 import Preview from "../preview/Preview";

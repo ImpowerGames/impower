@@ -1,6 +1,6 @@
 import type { Tree } from "@lezer/common";
 import type { SparkdownDocument } from "../documents/SparkdownDocument";
-import { isLuauFile } from "../typecheck/LuauUnitNodes";
+import { isLuauFile } from "../syntax/parser";
 import { FAST_TIER_ORIGIN } from "../types/diagnosticTypes";
 import { DiagnosticSeverity, DiagnosticTag, type SparkDiagnostic } from "../types/diagnosticTypes";
 import { LANGUAGE_NAME } from "../types/documentTypes";

@@ -49,7 +49,7 @@ import {
 import { endsDialogueBlock } from "@impower/sparkdown/src/compiler/syntax";
 import { AuditionDefinition, DraftDefinitionField } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import type { SynthScrubEvent } from "../../cm-synth-scrub/synthScrub";
-import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/inspector";
+import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/types";
 import { showLineProblems } from "../../cm-problem-marks/problemMarks";
 import { TextDocumentSaveReason } from "@impower/spark-editor-protocol/src/enums/TextDocumentSaveReason";
 import { ApplyEditorEditMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ApplyEditorEditMessage";

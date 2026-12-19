@@ -1,5 +1,5 @@
 import type { Tree } from "@lezer/common";
-import { isLuauDocument } from "../typecheck/LuauUnitNodes";
+import { isLuauDocument } from "../syntax/parser";
 import type { SparkDiagnostic } from "../types/diagnosticTypes";
 import { relationOf, ruleDiagnostic, type FastTierRelation, type RuleDiagnostics } from "../diagnostics/fastTierDiagnostics";
 import { evaluatedIn, topLevelNodeCount, type PassWorkCounter } from "../diagnostics/passWork";

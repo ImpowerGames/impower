@@ -18,15 +18,13 @@ import type { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/ty
 import { reconcileLuauSyntax, relateFastTier } from "@impower/sparkdown/src/compiler/diagnostics";
 import { builtinTypeNames, ImageCompositeCache } from "@impower/sparkdown/src/compiler/syntax";
 import { profile } from "@impower/sparkdown/src/compiler/diagnostics";
-import { isLuauFile } from "@impower/sparkdown/src/compiler/typecheck";
+import { isLuauFile } from "@impower/sparkdown/src/compiler/syntax";
 import { buildSVGSource } from "@impower/sparkdown/src/compiler/syntax";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
-import { projectRootUri } from "@impower/sparkdown/src/compiler/workspace";
+import { projectRootUri } from "@impower/sparkdown/src/compiler/syntax";
 import { playRefusalOf } from "@impower/sparkdown/src/compiler/workspace";
-import {
-  hasLuauExtension,
-  projectLuauFiles,
-} from "@impower/sparkdown/src/compiler/workspace";
+import { hasLuauExtension } from "@impower/sparkdown/src/compiler/syntax";
+import { projectLuauFiles } from "@impower/sparkdown/src/compiler/workspace";
 import {
   findRunName,
   findRunPath,

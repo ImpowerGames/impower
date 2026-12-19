@@ -1,5 +1,5 @@
 import { nodeNameSet } from "../../syntax/ruleNames";
-import { hasLuauExtension } from "../../workspace/projectMembership";
+import { hasLuauExtension } from "../../syntax/parser";
 import { type SyntaxNode } from "@lezer/common";
 import { Argument } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Argument";
 import { Function } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/Function";

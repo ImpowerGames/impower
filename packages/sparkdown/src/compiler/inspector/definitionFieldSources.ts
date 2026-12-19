@@ -11,23 +11,11 @@ import { defineBody, defineMemberContent } from "../syntax/defineSyntax";
 
 import type {
   DefinitionEditResult,
-  DefinitionTextEdit,
   FieldOperation,
   FieldSetValue,
-  FieldSource,
   FieldSources,
   FieldValue,
 } from "../types/inspectionTypes";
-
-export type {
-  DefinitionEditResult,
-  DefinitionTextEdit,
-  FieldOperation,
-  FieldSetValue,
-  FieldSource,
-  FieldSources,
-  FieldValue,
-};
 
 interface Entry {
   key: string;

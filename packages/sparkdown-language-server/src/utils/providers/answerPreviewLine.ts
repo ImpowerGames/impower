@@ -5,7 +5,8 @@ import type {
 import type { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { defineDeclarationAt } from "@impower/sparkdown/src/compiler/inspector";
-import { asSynthDeclaration, SYNTH_TYPE } from "@impower/sparkdown/src/compiler/inspector";
+import { asSynthDeclaration } from "@impower/sparkdown/src/compiler/inspector";
+import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/types";
 import type { Tree } from "@lezer/common";
 import { getPreviewLine } from "./getPreviewLine";
 

@@ -4,17 +4,20 @@ import { LayoutVerb } from "../../../language/sparkdown.layout-verbs";
 import type { SceneAssetCapture, SceneBeat, SceneImageWrite } from "../types/programTypes";
 import type { CompiledDirective } from "../../display/storyParts";
 
-const VARIABLES = GRAMMAR_DEFINITION.variables as unknown as Record<
-  string,
-  string[] | undefined
->;
+let _imageControls: Set<string> | undefined;
 
-const IMAGE_CONTROL_KEYWORDS: string[] = VARIABLES["IMAGE_CONTROL_KEYWORDS"] ?? [
-  "show",
-  "hide",
-  "animate",
-];
-const IMAGE_CONTROLS = new Set<string>(IMAGE_CONTROL_KEYWORDS);
+const imageControls = (): Set<string> => {
+  if (!_imageControls) {
+    const variables = GRAMMAR_DEFINITION.variables as unknown as Record<
+      string,
+      string[] | undefined
+    >;
+    _imageControls = new Set<string>(
+      variables["IMAGE_CONTROL_KEYWORDS"] ?? ["show", "hide", "animate"],
+    );
+  }
+  return _imageControls;
+};
 const NON_LOADING_CONTROLS = new Set<string>([
   "hide",
   "stop",
@@ -97,7 +100,7 @@ const scanCompiled = (directive: CompiledDirective, names: ScannedNames): void =
     names.writes.push(carriedImageWrite(directive));
     return;
   }
-  if (IMAGE_CONTROLS.has(control)) {
+  if (imageControls().has(control)) {
     names.writes.push(carriedImageWrite(directive));
   }
   if (NON_LOADING_CONTROLS.has(control)) {

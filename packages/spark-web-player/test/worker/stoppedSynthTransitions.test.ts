@@ -2,7 +2,8 @@ import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocol
 import { ConfigureDefinitionPreview, EditDefinitionInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
-import { InspectDefinitionMessage, definitionLookupResult } from "@impower/sparkdown/src/compiler/messages";
+import { InspectDefinitionMessage } from "@impower/sparkdown/src/compiler/messages";
+import { definitionLookupResult } from "@impower/sparkdown/src/compiler/types";
 import { expect, it, vi } from "vitest";
 import type AudioManager from "../../src/app/managers/AudioManager";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
