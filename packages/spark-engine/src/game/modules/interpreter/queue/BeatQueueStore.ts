@@ -643,11 +643,14 @@ export class BeatQueueStore {
     const partPair = this.pairFor(box.target, resolved.boxOptions);
     if (box.pair) {
       const sameTypewriter = partPair.typewriter === box.pair.typewriter;
+      const effectNames = {
+        has: (name: string) => Boolean(this._contextView.textEffectFor(name)),
+      };
       const savedPartContent =
         !sameTypewriter &&
         (partPair.prefix || partPair.suffix) &&
         this.hasVisibleText(resolved.boxContent, box.target, resolved.boxOptions)
-          ? wrapInnerPair(resolved.boxContent, partPair)
+          ? wrapInnerPair(resolved.boxContent, partPair, effectNames)
           : resolved.boxContent;
       const contentInstructions = this.parseInstructions(savedPartContent, box.target, {
         ...resolved.boxOptions,

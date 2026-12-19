@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import ScreenplayParser from "../../../sparkdown-screenplay/src/classes/ScreenplayParser";
 import ScreenplayTypesetter from "../../../sparkdown-screenplay/src/classes/ScreenplayTypesetter";
+import { wrapInnerPair } from "../../src/game/modules/interpreter/parse/storyLineTokens";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const SCREEN = `layout main {
@@ -149,6 +150,21 @@ end
     expect(clashChars.map((e) => e.text).join("")).toBe("hi");
     expect(clashChars[0]!.effects).toBeUndefined();
     expect(clashChars[0]!.style?.["background-color"]).toBe("#ff0000");
+  });
+
+  test("wrapInnerPair compiles and auto-closes custom effect tags in inner typewriter pairs", () => {
+    const effectNames = new Set(["wobble"]);
+    const wrapped = wrapInnerPair(
+      [{ kind: "text", text: "hi " }],
+      { typewriter: "alt", prefix: "<wobble>", suffix: "" },
+      effectNames,
+    );
+    expect(wrapped).toEqual([
+      { kind: "tag", tag: { name: "wobble" } },
+      { kind: "text", text: "hi" },
+      { kind: "tag", tag: { name: "wobble", closes: true } },
+      { kind: "text", text: " " },
+    ]);
   });
 
   test("screenplay printed text omits opening and closing effect tags", () => {

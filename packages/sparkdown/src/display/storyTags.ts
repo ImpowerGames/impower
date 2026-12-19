@@ -79,12 +79,22 @@ export function hasColonTagSyntax(content: string): boolean {
   return /^[^=]*:/.test(content);
 }
 
-export function readStoryTag(content: string, effectNames?: EffectNameLookup): StoryTag {
+const matchTagContent = (
+  content: string,
+): { written: string; hasColonUnread: boolean; argument: { argument?: string } } => {
   const match = TAG_CONTENT.exec(content);
   const written = match?.[2] ?? "";
   const unread = match ? (match[7] ?? "") + content.slice(match.index + match[0].length) : "";
-  if (/^\s*:/.test(unread)) return { name: written, known: false, closes: false };
-  const argument = match?.[4] ? { argument: (match[6] ?? "").trim() } : {};
+  return {
+    written,
+    hasColonUnread: /^\s*:/.test(unread),
+    argument: match?.[4] ? { argument: (match[6] ?? "").trim() } : {},
+  };
+};
+
+export function readStoryTag(content: string, effectNames?: EffectNameLookup): StoryTag {
+  const { written, hasColonUnread, argument } = matchTagContent(content);
+  if (hasColonUnread) return { name: written, known: false, closes: false };
   const open = knownName(written, effectNames);
   if (open) {
     return {
@@ -110,17 +120,13 @@ export function readStoryTag(content: string, effectNames?: EffectNameLookup): S
 
 export function parseStoryTag(content: string): ParsedStoryTag | undefined {
   if (hasColonTagSyntax(content)) return undefined;
-  const match = TAG_CONTENT.exec(content);
-  if (!match) return undefined;
-  const written = match[2] ?? "";
-  const unread = (match[7] ?? "") + content.slice(match.index + match[0].length);
-  if (!written || /^\s*:/.test(unread)) return undefined;
+  const { written, hasColonUnread, argument } = matchTagContent(content);
+  if (!written || hasColonUnread) return undefined;
   if (written.startsWith("/")) {
     const name = written.slice(1);
     if (!name) return undefined;
     return { name, closes: true };
   }
-  const argument = match[4] ? { argument: (match[6] ?? "").trim() } : {};
   return { name: written, closes: false, ...argument };
 }
 

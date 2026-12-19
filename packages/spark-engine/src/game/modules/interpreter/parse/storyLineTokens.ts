@@ -143,6 +143,7 @@ export const parsePairParts = (
 export const unclosedLookTags = (
   prefixParts: readonly StoryPart[],
   suffixParts: readonly StoryPart[],
+  effectNames?: EffectNameLookup,
 ): StoryPart[] => {
   const open: string[] = [];
   for (const part of [...prefixParts, ...suffixParts]) {
@@ -153,7 +154,8 @@ export const unclosedLookTags = (
       if (idx >= 0) open.splice(idx, 1);
     } else if (
       (LOOK_TAGS.includes(name) && name !== "br") ||
-      EFFECT_TAGS.includes(name)
+      EFFECT_TAGS.includes(name) ||
+      Boolean(effectNames?.has(name))
     ) {
       open.push(name);
     }
@@ -201,16 +203,17 @@ const splitTrailingSpace = (
 export const wrapInnerPair = (
   content: readonly StoryPart[],
   pair: BoxPair,
+  effectNames?: EffectNameLookup,
 ): StoryPart[] => {
-  const prefixParts = parsePairParts(pair.prefix);
-  const suffixParts = parsePairParts(pair.suffix);
+  const prefixParts = parsePairParts(pair.prefix, effectNames);
+  const suffixParts = parsePairParts(pair.suffix, effectNames);
   if (prefixParts.length === 0 && suffixParts.length === 0) return [...content];
   const { body, trail } = splitTrailingSpace(content);
   return [
     ...prefixParts,
     ...body,
     ...suffixParts,
-    ...unclosedLookTags(prefixParts, suffixParts),
+    ...unclosedLookTags(prefixParts, suffixParts, effectNames),
     ...trail,
   ];
 };
