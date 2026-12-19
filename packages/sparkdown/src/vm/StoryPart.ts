@@ -6,6 +6,7 @@ export interface CompiledTag {
   readonly argument?: string;
   readonly level?: number;
   readonly value?: number;
+  readonly className?: string;
   readonly look?: Readonly<Record<string, string>>;
 }
 

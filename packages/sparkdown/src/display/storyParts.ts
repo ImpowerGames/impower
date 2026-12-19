@@ -12,7 +12,7 @@ import {
   type EffectNameLookup,
   type StoryTag,
 } from "./storyTags";
-import { tagLook } from "./tagLooks";
+import { tagClass, tagLook } from "./tagLooks";
 
 import type {
   CompiledDirective,
@@ -330,13 +330,18 @@ export function compileTag(
   const level = storyTagLevel(tag)?.level;
   const value = tagValue(tag);
   const looks = !tag.effect && LOOK_TAGS.includes(tag.name) && tag.name !== "br";
-  const look = looks ? tagLook(tag.name, level === undefined ? (tag.argument ?? "") : "") : undefined;
+  const className = looks ? tagClass(tag.name) : undefined;
+  const look =
+    looks && !className
+      ? tagLook(tag.name, level === undefined ? (tag.argument ?? "") : "")
+      : undefined;
   return {
     name: tag.name,
     ...(tag.argument !== undefined ? { argument: tag.argument } : {}),
     ...(level !== undefined ? { level } : {}),
     ...(value !== undefined ? { value } : {}),
-    ...(look ? { look } : {}),
+    ...(className !== undefined ? { className } : {}),
+    ...(look && Object.keys(look).length > 0 ? { look } : {}),
   };
 }
 
@@ -364,11 +369,12 @@ export function canonicalTag(value: unknown): CompiledTag | undefined {
   if (!isRecord(value) || typeof value["name"] !== "string") return undefined;
   const name = value["name"];
   if (value["closes"] !== undefined) return value["closes"] === true ? { name, closes: true } : undefined;
-  const { argument, level, value: number } = value;
+  const { argument, level, value: number, className } = value;
   const look = value["look"] === undefined ? undefined : recordOf(value["look"]);
   if (argument !== undefined && typeof argument !== "string") return undefined;
   if (level !== undefined && !isFiniteNumber(level)) return undefined;
   if (number !== undefined && !isFiniteNumber(number)) return undefined;
+  if (className !== undefined && typeof className !== "string") return undefined;
   if (value["look"] !== undefined && !(look && Object.values(look).every((entry) => typeof entry === "string"))) {
     return undefined;
   }
@@ -377,6 +383,7 @@ export function canonicalTag(value: unknown): CompiledTag | undefined {
     ...(argument !== undefined ? { argument } : {}),
     ...(level !== undefined ? { level } : {}),
     ...(number !== undefined ? { value: number } : {}),
+    ...(className !== undefined ? { className } : {}),
     ...(look !== undefined ? { look: Object.fromEntries(Object.entries(look as Record<string, string>)) } : {}),
   };
 }

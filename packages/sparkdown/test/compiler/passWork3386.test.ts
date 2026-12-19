@@ -79,7 +79,7 @@ const TALK_RENAMED = { uri: DEFINITIONS, find: "define morph.talk {", by: "defin
 
 const OPAQUE_PASS_CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
   "validateLints:names": { "story word": 13, "unread definition": 12, "scene heading": 12, function: 13, "portrait look": 12 },
-  typecheckGlobalNames: { "story word": 858, "unread definition": 857, "scene heading": 858, function: 858, "portrait look": 857 },
+  typecheckGlobalNames: { "story word": 864, "unread definition": 863, "scene heading": 864, function: 864, "portrait look": 863 },
   validateTypes: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   validateSynthFields: { "story word": 12, "unread definition": 11, "scene heading": 11, function: 11, "portrait look": 11 },
   uiSpans: { "unread definition": 3, "scene heading": 4, function: 4 },

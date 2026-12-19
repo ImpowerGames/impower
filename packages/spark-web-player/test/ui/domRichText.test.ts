@@ -29,6 +29,13 @@ function runs(h: any): [string, string][] {
   ]) as [string, string][];
 }
 
+function runClasses(h: any): [string, string[]][] {
+  return runNodes(h).map((s: Element) => [
+    s.textContent ?? "",
+    [...s.classList],
+  ]) as [string, string[]][];
+}
+
 describe("inline rich text", () => {
   test("plain text is still a single unstyled run", async () => {
     const h = await render(`layout main {
@@ -39,6 +46,7 @@ describe("inline rich text", () => {
     expect(r.length).toBe(1);
     expect(r[0]![0]).toBe("Just words.");
     expect(r[0]![1]).not.toContain("font-weight");
+    expect(runClasses(h)[0]![1]).toEqual([]);
   });
 
   test("mixed runs flow inside one line", async () => {
@@ -47,6 +55,7 @@ describe("inline rich text", () => {
 }
 `);
     const r = runs(h);
+    const c = runClasses(h);
     expect(r.map((x) => x[0])).toEqual([
       "Some ",
       "bold",
@@ -54,9 +63,11 @@ describe("inline rich text", () => {
       "italic",
       " here.",
     ]);
-    expect(r[1]![1]).toContain("font-weight: 700");
-    expect(r[3]![1]).toContain("font-style: italic");
-    expect(r[0]![1]).not.toContain("font-weight");
+    expect(c[1]![1]).toContain("bold");
+    expect(c[3]![1]).toContain("italic");
+    expect(r[1]![1]).not.toContain("font-weight");
+    expect(r[3]![1]).not.toContain("font-style");
+    expect(c[0]![1]).not.toContain("bold");
   });
 
   test("nested tags merge, and the whole set of flag tags maps", async () => {
@@ -66,14 +77,21 @@ describe("inline rich text", () => {
 `);
     const r = runs(h);
     const byText = Object.fromEntries(r);
-    expect(byText["bi"]).toContain("font-weight: 700");
-    expect(byText["bi"]).toContain("font-style: italic");
-    expect(byText["u"]).toContain("underline");
-    expect(byText["s"]).toContain("line-through");
-    expect(byText["nb"]).toContain("nowrap");
+    const classesByText = Object.fromEntries(runClasses(h));
+    expect(classesByText["bi"]).toContain("bold");
+    expect(classesByText["bi"]).toContain("italic");
+    expect(classesByText["u"]).toContain("underline");
+    expect(classesByText["s"]).toContain("strikethrough");
+    expect(classesByText["nb"]).toContain("nobr");
+    expect(byText["bi"]).not.toContain("font-weight");
+    expect(byText["bi"]).not.toContain("font-style");
+    expect(byText["u"]).not.toContain("underline");
+    expect(byText["s"]).not.toContain("line-through");
+    expect(byText["nb"]).not.toContain("nowrap");
 
     const sup = runNodes(h).find((n) => n.textContent === "up");
     expect(sup?.tagName.toLowerCase()).toBe("sup");
+    expect(sup?.classList.contains("sup")).toBe(true);
     expect(byText["up"]).not.toContain("vertical-align");
     expect(byText["up"]).not.toContain("font-size");
   });
@@ -172,9 +190,10 @@ layout main {
 }
 `);
     const r = runs(h);
+    const c = runClasses(h);
     expect(r.map((x) => x[0])).toEqual(["<i>raw</i>"]);
-    expect(r[0]![1]).toContain("font-weight: 700");
-    expect(r[0]![1]).not.toContain("font-style: italic");
+    expect(c[0]![1]).toContain("bold");
+    expect(c[0]![1]).not.toContain("italic");
   });
 });
 
@@ -184,10 +203,11 @@ describe("a bound story-text value renders its look as runs (I-3276)", () => {
       ["store label = @`*bold* and <i>italic</i>`", "layout main {", '  text "x {label}"', "}", ""].join("\n"),
     );
     const r = runs(h);
+    const c = runClasses(h);
     expect(r.map((x) => x[0])).toEqual(["x ", "bold", " and ", "italic"]);
-    expect(r[1]![1]).toContain("font-weight: 700");
-    expect(r[3]![1]).toContain("font-style: italic");
-    expect(r[2]![1]).not.toContain("font-weight");
+    expect(c[1]![1]).toContain("bold");
+    expect(c[3]![1]).toContain("italic");
+    expect(c[2]![1]).not.toContain("bold");
   });
 
   test("a changed literal renders again with its new look", async () => {
@@ -209,8 +229,9 @@ describe("a bound story-text value renders its look as runs (I-3276)", () => {
     (h.game as any).module.ui.refreshLayouts();
     await flushMicrotasks(20);
     const after = runs(h);
+    const afterClasses = runClasses(h);
     expect(after.map((x) => x[0])).toEqual(["x ", "slanted"]);
-    expect(after[1]![1]).toContain("font-style: italic");
-    expect(after.some((x) => x[1].includes("font-weight: 700"))).toBe(false);
+    expect(afterClasses[1]![1]).toContain("italic");
+    expect(afterClasses.some((x) => x[1].includes("bold"))).toBe(false);
   });
 });

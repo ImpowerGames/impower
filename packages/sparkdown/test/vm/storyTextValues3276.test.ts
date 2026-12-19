@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { plainText, shownText, type StoryPart } from "../../src/display/storyParts";
 import { runToStop, script, vmOf } from "./storyVmHarness";
 
-const BOLD_OPEN = { kind: "tag", tag: { name: "b", argument: "1", level: 1, look: { "text-weight": "700" } } };
+const BOLD_OPEN = { kind: "tag", tag: { name: "b", argument: "1", level: 1, className: "bold" } };
 const BOLD_CLOSE = { kind: "tag", tag: { name: "b", closes: true } };
 
 const lineOf = (...lines: string[]): { parts: readonly StoryPart[]; text: string } => {
