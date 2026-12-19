@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { SyntaxNode } from "@lezer/common";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { officialErrorList } from "./officialSyntax";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";

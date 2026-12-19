@@ -1,6 +1,6 @@
 import { type SyntaxNode } from "@lezer/common";
-import { findChildByName } from "../../utils/findChildByName";
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { findChildByName } from "../../syntax/cstTraversal";
+import { nodeNameSet } from "../../syntax/ruleNames";
 
 const ENTRY_NAMES = nodeNameSet([
   "LuauSparkleElement",

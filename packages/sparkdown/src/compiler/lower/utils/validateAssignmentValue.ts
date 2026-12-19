@@ -1,27 +1,27 @@
 import { lineBreakValues } from "./assignmentLineBreak";
-import { isExplicitRuleName } from "../../utils/explicitRuleNames";
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { isExplicitRuleName } from "../../syntax/ruleNames";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import { type SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { ErrorType, type SourceMetadata } from "../../../runtime/Error";
 import type { LowerContext } from "../context";
-import { commaLineBreakValue, isListCommaName } from "../../utils/listCommaNames";
-import { REASSIGNMENT_NAMES, reassignmentParts } from "../../utils/reassignmentNames";
-import { TRAILING_STATEMENT_NAMES } from "../../utils/trailingStatementNames";
+import { commaLineBreakValue, isListCommaName } from "../../syntax/ruleNames";
+import { REASSIGNMENT_NAMES, reassignmentParts } from "../../syntax/ruleNames";
+import { TRAILING_STATEMENT_NAMES } from "../../syntax/declarations";
 import {
   VARIABLE_DEFINITION_BEGIN_NAMES,
   VARIABLE_DEFINITION_END_NAMES,
   VARIABLE_DEFINITION_NAMES,
   ownAssignmentOperation,
-} from "../../utils/variableDefinitionNames";
+} from "../../syntax/declarations";
 import { checkerReadsOnTo, loweredLuauBodyOf, luauReadingReportsAllAt, readingCarriesOnTo } from "../../typecheck/LuauUnitNodes";
 import { AstExprBinary, AstExprCall, AstExprError, AstExprIndexExpr, AstExprIndexName, AstExprUnary } from "../../typecheck/Ast";
 import { isLuauNameAt, luauPositionOffset, nextLuauToken, readLuauExpressionAfter } from "../../typecheck/readLuauAst";
 import { offsetAt, readExpressionAst } from "./luauAst";
 import { commaBeforeStatement, typeOperatorLineValue } from "./lineContinuation";
-import { isUnreadTokenAt } from "../../utils/unreadTokens";
-import { LUAU_STATEMENT_KEYWORDS } from "../../utils/luauStatementKeywords";
-import { enclosingUnclosedIslandEnd, storyIslandEnd, unclosedIslandEnd } from "../../utils/storyIslands";
+import { isUnreadTokenAt } from "../../syntax/ruleNames";
+import { LUAU_STATEMENT_KEYWORDS } from "../../syntax/ruleNames";
+import { enclosingUnclosedIslandEnd, storyIslandEnd, unclosedIslandEnd } from "../../syntax/storyBlocks";
 
 const COMMENT_NAMES: ReadonlySet<string> = nodeNameSet([
   "LuauLineComment",

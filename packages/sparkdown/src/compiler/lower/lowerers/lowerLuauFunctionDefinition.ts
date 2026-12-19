@@ -1,5 +1,5 @@
-import { nodeNameSet } from "../../utils/nodeNameSet";
-import { hasLuauExtension } from "../../utils/projectMembership";
+import { nodeNameSet } from "../../syntax/ruleNames";
+import { hasLuauExtension } from "../../workspace/projectMembership";
 import { type SyntaxNode } from "@lezer/common";
 import { Argument } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Argument";
 import { Function } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/Function";
@@ -20,7 +20,7 @@ import {
   AstStatFunction,
   AstStatLocalFunction,
 } from "../../typecheck/Ast";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
+import type { CompiledBlock } from "../../documents/annotators/CompilationAnnotator";
 import type { LowerContext } from "../context";
 import { recordCaptureRead, recordRebind } from "../expression/bindings";
 import { astIdentifier, pathNames } from "../expression/lowerExpression";

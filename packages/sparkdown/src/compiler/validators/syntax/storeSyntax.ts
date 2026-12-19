@@ -1,7 +1,7 @@
 import { storyDeclarationErrors } from "../../typecheck/storeReading";
-import { DUPLICATE_NAME_CODE, LOWERING_CODE, SYNTAX_ERROR_CODE, UNCLOSED_BLOCK_CODE, VALIDATION_CODE } from "../../types/DiagnosticCode";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { VARIABLE_DEFINITION_NAMES } from "../../utils/variableDefinitionNames";
+import { DUPLICATE_NAME_CODE, LOWERING_CODE, SYNTAX_ERROR_CODE, UNCLOSED_BLOCK_CODE, VALIDATION_CODE } from "../../types/diagnosticTypes";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { VARIABLE_DEFINITION_NAMES } from "../../syntax/declarations";
 import type { LocalSyntaxRule } from "../contracts";
 
 const REPORTS_THE_SAME: readonly string[] = [

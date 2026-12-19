@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import { scriptFiles } from "../program/programHarness";
 
@@ -8,7 +8,7 @@ const MAIN = "inmemory:///main.sd";
 const DEFS = "inmemory:///defs.sd";
 const CHAPTER = "inmemory:///chapter.sd";
 
-const record = await import("../../src/compiler/utils/DefineScopeRecord").catch(
+const record = await import("../../src/compiler/story/DefineScopeRecord").catch(
   () => undefined,
 );
 const checked: number[] = [];

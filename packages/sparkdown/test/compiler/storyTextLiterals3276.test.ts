@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/Error";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { shownText, storyTextOf } from "../../src/display/storyParts";
 import { captureProgramAssets } from "../../src/program/programSceneAssets";
 import { programSession } from "../program/programHarness";

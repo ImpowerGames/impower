@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { buildChunksFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import type { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { MemoStats, StatementMemoEntry } from "../../src/compiler/lower/statementMemo";
 import { memosOf } from "../../src/compiler/lower/statementMemo";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { loweredOutsideRebuilt as loweredOutside } from "./memoLowering";
 import { describeRoot, MAIN_URI, programCompiler } from "./programHarness";
 

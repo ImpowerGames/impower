@@ -1,4 +1,4 @@
-import { type ImageLayer } from "@impower/sparkdown/src/compiler/utils/resolveImageLayers";
+import { type ImageLayer } from "@impower/sparkdown/src/compiler/syntax";
 
 export function isVectorFile(layer: ImageLayer): boolean {
   const ext = typeof layer.struct?.ext === "string" ? layer.struct.ext.toLowerCase() : "";

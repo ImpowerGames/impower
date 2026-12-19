@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { describeInstruction } from "../../src/program/BinaryProgramWriter";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import { defineNodeAt, definitionFieldSources, planDefinitionEdits } from "../../src/compiler/utils/definitionFieldSources";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { defineNodeAt, definitionFieldSources, planDefinitionEdits } from "../../src/compiler/inspector/definitionFieldSources";
 import { compileScript, MAIN_URI } from "./programHarness";
 
 const SCENE = ["scene start", "  Hi.", "end", ""].join("\n");

@@ -1,6 +1,6 @@
 import { buildSVGAttributeVocabulary } from "@impower/sparkdown/src/attributes";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
-import { MORPH_FIELD_DOCS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { MORPH_FIELD_DOCS } from "@impower/sparkdown/src/compiler/morph";
 import { describe, expect, test } from "vitest";
 import {
   accept,

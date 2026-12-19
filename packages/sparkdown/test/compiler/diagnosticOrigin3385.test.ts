@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { DIAGNOSTIC_ORIGINS, FAST_TIER_ORIGIN } from "../../src/compiler/types/DiagnosticOrigin";
-import type { SparkDiagnostic } from "../../src/compiler/types/SparkDiagnostic";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
-import type { File } from "../../src/compiler/types/File";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { DIAGNOSTIC_ORIGINS, FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
+import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import type { File } from "../../src/compiler/types/programTypes";
 import { Conditional } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
 
 const ROOT = "file:///project/";

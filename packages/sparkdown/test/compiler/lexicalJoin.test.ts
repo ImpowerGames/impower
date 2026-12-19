@@ -3,8 +3,8 @@ import {
   isNameChar,
   JOINING_PAIRS,
   joinsAcrossSpace,
-} from "../../src/compiler/utils/lexicalJoin";
-import { normalizeSource } from "../../src/compiler/utils/fingerprintSource";
+} from "../../src/compiler/syntax/fingerprintSource";
+import { normalizeSource } from "../../src/compiler/syntax/fingerprintSource";
 
 const EXPECTED_PAIRS = [
   "--",

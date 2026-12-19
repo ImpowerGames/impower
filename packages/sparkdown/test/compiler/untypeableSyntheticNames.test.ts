@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { File } from "../../src/compiler/types/File";
+import { File } from "../../src/compiler/types/programTypes";
 import { NUMBERED_SYNTHETIC_NAME } from "../../src/program/ProgramSymbols";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { programListing, rootOf } from "../programListing";

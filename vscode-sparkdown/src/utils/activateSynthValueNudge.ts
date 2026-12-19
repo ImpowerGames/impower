@@ -4,8 +4,8 @@ import {
   type SynthField,
   type SynthFieldsResult,
 } from "@impower/spark-editor-protocol/src/protocols/textDocument/SynthFieldsMessage";
-import { formatFieldNumber, nudgeFieldNumber } from "@impower/sparkdown/src/compiler/utils/formatFieldNumber";
-import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
+import { formatFieldNumber, nudgeFieldNumber } from "@impower/sparkdown/src/compiler/diagnostics";
+import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/inspector";
 import * as vscode from "vscode";
 import { SparkdownPreviewGamePanelManager } from "../managers/SparkdownPreviewGamePanelManager";
 import { SparkProgramManager } from "../managers/SparkProgramManager";

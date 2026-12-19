@@ -1,4 +1,4 @@
-import type { ProgramAddress } from "../compiler/types/ProgramAddress";
+import type { ProgramAddress } from "../compiler/types/programAddress";
 import type { SnapshotId } from "./VmSnapshots";
 
 export type Verdict =

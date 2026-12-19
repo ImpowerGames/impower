@@ -1,5 +1,5 @@
-import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
-import type { SynthTarget } from "@impower/sparkdown/src/compiler/utils/synthInspection";
+import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/inspector";
+import type { SynthTarget } from "@impower/sparkdown/src/compiler/inspector";
 import type { DefinitionInspectorRegistration } from "../inspector/DefinitionInspector";
 import { RenderSynthMessage } from "../main/workers/messages/RenderSynthMessage";
 import { synthAuditionOf, synthPreparation } from "./resolveSynthAudition";

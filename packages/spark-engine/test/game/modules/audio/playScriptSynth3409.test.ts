@@ -1,4 +1,4 @@
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { describe, expect, it } from "vitest";
 import { Game } from "../../../../src/game/core/classes/Game";
 import { SynthBuffer } from "../../../../src/game/modules/audio/classes/helpers/SynthBuffer";

@@ -19,11 +19,11 @@ import { EnableGameDebugMessage } from "@impower/spark-engine/src/game/core/clas
 import { DisableGameDebugMessage } from "@impower/spark-engine/src/game/core/classes/messages/DisableGameDebugMessage";
 import { DidSelectTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidSelectTextDocumentMessage";
 import { StartGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/StartGameMessage";
-import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompiledProgramMessage";
-import { NO_START_SCENE_MESSAGE } from "@impower/sparkdown/src/compiler/utils/startScene";
+import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import { NO_START_SCENE_MESSAGE } from "@impower/sparkdown/src/compiler/workspace";
 import { OUTSIDE_EVERY_SCENE_REFUSAL } from "@impower/spark-web-player/src/main/workers/messages/PlayMessage";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { programSummary } from "@impower/sparkdown/src/compiler/utils/programSummary";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { programSummary } from "@impower/sparkdown/src/compiler/workspace";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const current = vi.hoisted(() => ({ window: undefined as unknown }));

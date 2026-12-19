@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { officialSyntaxErrors } from "./officialSyntax";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";

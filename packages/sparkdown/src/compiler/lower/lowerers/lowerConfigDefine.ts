@@ -4,8 +4,8 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { ErrorType } from "../../../runtime/Error";
 import { lookupStdLibConstant } from "../../../runtime/StdLib";
 import { setStructField } from "../../../runtime/StructDefinition";
-import type { CompiledBlock, InkDiagnostic } from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import type { CompiledBlock, InkDiagnostic } from "../../documents/annotators/CompilationAnnotator";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import {
   type AstExpr,
@@ -27,9 +27,9 @@ import {
 import { containerValueNodes, lowerExpression, lowerNamePath, type PathName, pathNames } from "../expression/lowerExpression";
 import { ConfigVariable } from "../utils/configVariable";
 import type { LuauSyntaxError } from "../../typecheck/readLuauAst";
-import type { VariableLookup } from "../../utils/variableLiterals";
-import { isDefineMethodCall } from "../../utils/defineMethodCall";
-import { isDefineStatementStart } from "../../utils/defineStatement";
+import type { VariableLookup } from "../../story/variableLiterals";
+import { isDefineMethodCall } from "../../syntax/defineSyntax";
+import { isDefineStatementStart } from "../../syntax/defineSyntax";
 import {
   type ConfigDefineKind,
   defineHeader,
@@ -37,8 +37,8 @@ import {
   defineMemberContent,
   parenKeyText,
   propertyKeyNode,
-} from "../../utils/defineParts";
-import { processLuauEscapes, stringLiteralValue, stripQuotes } from "../../utils/stringLiteralValue";
+} from "../../syntax/defineSyntax";
+import { processLuauEscapes, stringLiteralValue, stripQuotes } from "../../syntax/literals";
 import { findChildByName } from "../utils/alternatorArms";
 import { findOwnDeclarationName } from "../utils/findOwnDeclarationName";
 import { offsetAt, rangeOf, readExpressionAst, readPlainValueAst } from "../utils/luauAst";
@@ -46,7 +46,7 @@ import { Position } from "../../typecheck/Location";
 import { withMessageLines } from "../../typecheck/messageLines";
 import { capitalizedArticle, isTrivia, lineTextSpan, makeSource, validateDefineStructure } from "../utils/validateDefineStructure";
 import { reportReadingErrors } from "../expression/lowerFunction";
-import { UNREAD_TOKENS } from "../../utils/unreadTokens";
+import { UNREAD_TOKENS } from "../../syntax/ruleNames";
 import {
   BLOCK_SEPARATORS,
   constantBracketKey,

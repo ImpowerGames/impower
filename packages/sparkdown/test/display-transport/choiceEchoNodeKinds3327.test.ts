@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 import { continueShowedSomething, makeRuntimeStoryFromSource, type RecordingContext } from "../runtime/runtimeRecordingHarness";
 import { cueText, shownParts } from "../runtime/runtimeTestHarness";
 import type { StoryPart } from "../../src/display/storyParts";
-import { isExplicitRuleName } from "../../src/compiler/utils/explicitRuleNames";
+import { isExplicitRuleName } from "../../src/compiler/syntax/ruleNames";
 import { parseSource } from "../compiler/grammarSnapshot";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
 import { atRest, createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
 const IMAGES = `define image.BG {

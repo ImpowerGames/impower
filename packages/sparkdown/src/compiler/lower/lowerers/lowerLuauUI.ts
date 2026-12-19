@@ -1,23 +1,23 @@
 import type { SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import type { CompiledBlock } from "../../documents/annotators/CompilationAnnotator";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { findChildByName } from "../utils/alternatorArms";
 import { parseStructBody } from "./lowerStructBody";
 import { readStructBodyEntries } from "../utils/structBodyEntries";
 import { buildSparkleBody, warnAt } from "./lowerSparkleBody";
-import { TEMPLATE_TAG, TEMPLATED_TAGS } from "../../utils/layoutStreams";
+import { TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/layoutTree";
 import { validateSparkleBlocks } from "../utils/validateSparkleBlocks";
 import { validateBlockStructure } from "../utils/validateBlockStructure";
 import { ErrorType } from "../../../runtime/Error";
-import { entryTemplateWarnings, type TemplateRoot } from "../../utils/entryTemplates";
-import { propSpan } from "../../utils/propSpan";
+import { entryTemplateWarnings, type TemplateRoot } from "../../syntax/entryTemplates";
+import { propSpan } from "../../syntax/styleSyntax";
 import {
   type ComponentNode,
   type LayoutNode,
   type ScreenNode,
-} from "../../types/SparkleNode";
+} from "../../types/sparkleTypes";
 
 function collectFunctionParameterNames(
   node: SparkdownSyntaxNodeRef["node"],

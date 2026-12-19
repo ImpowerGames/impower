@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { File } from "../../src/compiler/types/File";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { File } from "../../src/compiler/types/programTypes";
 
 const ROOT = "file:///repo/game/";
 const MAIN_URI = `${ROOT}main.sd`;

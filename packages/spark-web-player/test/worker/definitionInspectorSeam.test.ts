@@ -6,11 +6,9 @@ import {
   type ApplyDefinitionEditParams,
 } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
-import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
-import type { DefinitionTarget } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
-import { defineDeclarationAt } from "@impower/sparkdown/src/compiler/utils/definitionDeclarationAt";
-import { defineNodeAt, definitionFieldSources } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
-import { registerDefinitionInspection } from "@impower/sparkdown/src/compiler/utils/definitionInspections";
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import type { DefinitionTarget } from "@impower/sparkdown/src/compiler/messages";
+import { defineDeclarationAt, defineNodeAt, definitionFieldSources, type DefinitionInspection } from "@impower/sparkdown/src/compiler/inspector";
 import { DefinitionPreviewController, type DefinitionPreviewState } from "../../src/inspector/DefinitionPreviewController";
 import { setField } from "../../src/inspector/fieldOperations";
 import { registerDefinitionInspector } from "../../src/inspector/inspectorRegistry";
@@ -26,36 +24,36 @@ const story = "scene start\n  Hello.\nend\n";
 const start = { file: MAIN_URI, line: 1 };
 const declaration = 3;
 
-const registerStub = () => [
+const stubInspection: DefinitionInspection = {
+  noun: STUB,
+  inspect: ({ uri, line, sourceVersion }, { documents, declarationId }) => {
+    const document = documents.get(uri);
+    const tree = documents.tree(uri);
+    if (!document || !tree || (sourceVersion != null && document.version !== sourceVersion)) return { target: null };
+    const found = defineDeclarationAt(document, tree, line);
+    const define = found && defineNodeAt(tree, document, found.range.start.line);
+    if (!found || found.kind !== STUB || !define) return { target: null };
+    const fields = definitionFieldSources(document, define);
+    const value = Object.fromEntries(Object.entries(fields)
+      .filter(([, source]) => source.kind === "literal")
+      .map(([path, source]) => [path, source.value]));
+    const target: StubTarget = {
+      ...found,
+      declarationId: declarationId(uri, found.range.start, true),
+      fields,
+      value,
+      scripts: { [uri]: document.version },
+    };
+    return { target };
+  },
+};
+
+const registerStubInspector = () =>
   registerDefinitionInspector<DefinitionPreviewState<StubTarget>, DefinitionPreviewController<StubTarget>>({
     type: STUB,
     create: (context) => new DefinitionPreviewController<StubTarget>(context, (target) => target.value),
     Panel: () => null,
-  }),
-  registerDefinitionInspection(STUB, {
-    noun: STUB,
-    inspect: ({ uri, line, sourceVersion }, { documents, declarationId }) => {
-      const document = documents.get(uri);
-      const tree = documents.tree(uri);
-      if (!document || !tree || (sourceVersion != null && document.version !== sourceVersion)) return { target: null };
-      const found = defineDeclarationAt(document, tree, line);
-      const define = found && defineNodeAt(tree, document, found.range.start.line);
-      if (!found || found.kind !== STUB || !define) return { target: null };
-      const fields = definitionFieldSources(document, define);
-      const value = Object.fromEntries(Object.entries(fields)
-        .filter(([, source]) => source.kind === "literal")
-        .map(([path, source]) => [path, source.value]));
-      const target: StubTarget = {
-        ...found,
-        declarationId: declarationId(uri, found.range.start, true),
-        fields,
-        value,
-        scripts: { [uri]: document.version },
-      };
-      return { target };
-    },
-  }),
-];
+  });
 
 const unregister: (() => void)[] = [];
 
@@ -64,8 +62,9 @@ afterEach(() => {
 });
 
 async function open(text: string) {
-  unregister.push(...registerStub());
+  unregister.push(registerStubInspector());
   const player = await createPlayerHarness({ files: [{ uri: MAIN_URI, text }], startFrom: start });
+  unregister.push(player.workerState.compilerState.compiler.registerDefinitionInspection(STUB, stubInspection));
   window.requestAnimationFrame ??= (callback) => window.setTimeout(() => callback(performance.now()), 0);
   const controller = player.controller;
   const { adapter, versions } = installWorkspaceAdapter(player);

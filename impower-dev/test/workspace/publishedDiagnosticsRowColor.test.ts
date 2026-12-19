@@ -2,7 +2,7 @@ import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
-import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompiledProgramMessage";
+import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/messages";
 
 const connection = vi.hoisted(() => ({
   notifications: new Map<string, (params: unknown) => void>(),

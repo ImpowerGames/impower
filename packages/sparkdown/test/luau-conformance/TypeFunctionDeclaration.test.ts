@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { checkLuau, describeDiagnostic } from "./typecheckTestHarness";
 import { testCompiler } from "../engineUnderTest";
 import { recordedStory, type RecordingContext } from "../corpus/recordedStory";

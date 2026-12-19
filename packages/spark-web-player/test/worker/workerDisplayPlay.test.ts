@@ -1,5 +1,5 @@
-import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
-import { isRunnableProgram } from "@impower/sparkdown/src/compiler/utils/programSummary";
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import { isRunnableProgram } from "@impower/sparkdown/src/compiler/workspace";
 import { describe, expect, it } from "vitest";
 import { programIdentity } from "../../src/utils/programIdentity";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";

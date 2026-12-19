@@ -1,8 +1,8 @@
 import { type SyntaxNode } from "@lezer/common";
 import type ts from "typescript";
-import { sparkleElementParts, sparklePartNodes } from "../../packages/sparkdown/src/compiler/lower/utils/sparkleBlockEntries";
-import { readStructBodyEntries, type StructEntry } from "../../packages/sparkdown/src/compiler/lower/utils/structBodyEntries";
-import { createSparkdownParser } from "../../packages/sparkdown/src/compiler/utils/createSparkdownParser";
+import { sparkleElementParts, sparklePartNodes } from "@impower/sparkdown/src/compiler/lower";
+import { readStructBodyEntries, type StructEntry } from "@impower/sparkdown/src/compiler/lower";
+import { createSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
 
 export interface ClearPropResult {
   text: string;

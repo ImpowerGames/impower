@@ -1,4 +1,4 @@
-import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/classes/SparkdownCombinedAnnotator";
+import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
 import { type Tree } from "@lezer/common";
 import { type AnnotatedScript } from "./getDeclarationScopes";
 

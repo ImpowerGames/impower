@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildBeatsFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import type { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
-import { unsupportedConstructMessage } from "../../src/compiler/utils/unsupportedConstructMessage";
+import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { Divert } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { ChunkStore, type FlowSource } from "../../src/program/ChunkStore";
 import type { ProgramEmitter } from "../../src/program/ProgramEmitter";

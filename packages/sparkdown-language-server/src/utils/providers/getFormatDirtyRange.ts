@@ -1,5 +1,5 @@
 import { TextEdit } from "vscode-languageserver";
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 
 export function diffDirtyRange(
   oldText: string,

@@ -2,7 +2,7 @@ import { randomizeProperties } from "@impower/spark-engine/src/game/core/utils/r
 import { audioRandomDefinitions } from "@impower/spark-engine/src/game/modules/audio/audioRandomDefinitions";
 import { schema_synth } from "@impower/spark-engine/src/game/modules/audio/constructors/schema_synth";
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
-import type { FieldOperation, FieldSources } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
+import type { FieldOperation, FieldSources } from "@impower/sparkdown/src/compiler/inspector";
 import { fieldSetValue, valueAt, type DefinitionChange, type DraftValues } from "../inspector/fieldOperations";
 import type { SynthCommitView } from "./SynthPreviewController";
 

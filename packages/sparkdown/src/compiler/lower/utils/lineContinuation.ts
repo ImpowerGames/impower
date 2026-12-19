@@ -1,15 +1,15 @@
-import { isExplicitRuleName } from "../../utils/explicitRuleNames";
+import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import type { LowerContext } from "../context";
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import { BLOCK_NAMES } from "./statementNodeNames";
 import {
   VARIABLE_DEFINITION_NAMES,
   ownAssignmentOperation,
-} from "../../utils/variableDefinitionNames";
-import { REASSIGNMENT_NAMES } from "../../utils/reassignmentNames";
-import { TRAILING_STATEMENT_NAMES } from "../../utils/trailingStatementNames";
+} from "../../syntax/declarations";
+import { REASSIGNMENT_NAMES } from "../../syntax/ruleNames";
+import { TRAILING_STATEMENT_NAMES } from "../../syntax/declarations";
 import { findOwnDeclarationName } from "./findOwnDeclarationName";
 import { CONTINUATION_BRIDGE, LINE_CONTINUATION, SKIPPABLE, isLineContinuation, lastSignificantLeaf } from "./significantLeaf";
 import {

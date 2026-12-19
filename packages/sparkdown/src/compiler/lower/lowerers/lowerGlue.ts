@@ -1,5 +1,5 @@
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import type { CompiledBlock } from "../../documents/annotators/CompilationAnnotator";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 
 export function lowerGlue(

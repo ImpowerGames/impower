@@ -1,5 +1,5 @@
 import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { nodeNameSet } from "../../syntax/ruleNames";
 
 export const LINE_CONTINUATION = nodeNameSet([
   "LuauLineContinuation",

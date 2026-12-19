@@ -1,5 +1,5 @@
-import { nodeNameSet } from "../../utils/nodeNameSet";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
+import { nodeNameSet } from "../../syntax/ruleNames";
+import type { CompiledBlock } from "../../documents/annotators/CompilationAnnotator";
 import { AstStatBlock } from "../../typecheck/Ast";
 import type { LowerContext } from "../context";
 import { lowerStatements } from "../lower";

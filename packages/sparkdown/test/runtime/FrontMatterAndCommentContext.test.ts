@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { printTree } from "@impower/textmate-grammar-tree/src/tree/utils/printTree";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 function compile(src: string) {
   const compiler = new SparkdownCompiler();

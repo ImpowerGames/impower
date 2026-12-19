@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { sparkdownUnits } from "../../src/compiler/typecheck/LuauDocumentChecker";
 import { AstExprBinary, AstExprLocal, AstStatRepeat, visitAst } from "../../src/compiler/typecheck/Ast";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";

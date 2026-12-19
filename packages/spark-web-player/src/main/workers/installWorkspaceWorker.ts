@@ -10,11 +10,11 @@ import { DidChangeConfigurationMessage } from "@impower/spark-editor-protocol/sr
 import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
 import { ExecuteCommandMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/ExecuteCommandMessage";
 import type { File, Range } from "@impower/sparkdown/src/compiler";
-import { InspectDefinitionMessage, definitionLookupResult, type DefinitionLookupResult, type DefinitionPoint, type DefinitionTarget } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
-import { EditDefinitionMessage, type DefinitionEdit } from "@impower/sparkdown/src/compiler/classes/messages/EditDefinitionMessage";
-import type { DefinitionEditResult } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
-import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemovedCompilerFileMessage";
-import type { SelectCompilerDocumentResult } from "@impower/sparkdown/src/compiler/classes/messages/SelectCompilerDocumentMessage";
+import { InspectDefinitionMessage, definitionLookupResult, type DefinitionLookupResult, type DefinitionPoint, type DefinitionTarget } from "@impower/sparkdown/src/compiler/messages";
+import { EditDefinitionMessage, type DefinitionEdit } from "@impower/sparkdown/src/compiler/messages";
+import type { DefinitionEditResult } from "@impower/sparkdown/src/compiler/inspector";
+import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/messages";
+import type { SelectCompilerDocumentResult } from "@impower/sparkdown/src/compiler/messages";
 import { SparkdownWorkspace } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
 import { getSharedAssetCache } from "../assets/sharedAssetCache";
 import {

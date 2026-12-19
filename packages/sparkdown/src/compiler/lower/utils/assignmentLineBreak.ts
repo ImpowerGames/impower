@@ -1,6 +1,6 @@
 import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { isExplicitRuleName } from "../../utils/explicitRuleNames";
-import { findChildByName } from "../../utils/findChildByName";
+import { isExplicitRuleName } from "../../syntax/ruleNames";
+import { findChildByName } from "../../syntax/cstTraversal";
 
 export function lineBreakValues<N extends SyntaxNodeLike>(lineBreak: N): NodeOf<N>[] {
   const content = findChildByName(lineBreak as unknown as LinkedNode, "LuauAssignmentLineBreak_content");

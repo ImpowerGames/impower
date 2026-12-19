@@ -1,19 +1,19 @@
 import { MessageConnection } from "@impower/jsonrpc/src/browser/classes/MessageConnection";
-import { AddCompilerFileMessage } from "../compiler/classes/messages/AddCompilerFileMessage";
-import { CompileProgramMessage } from "../compiler/classes/messages/CompileProgramMessage";
-import { PreviewCompileProgramMessage } from "../compiler/classes/messages/PreviewCompileProgramMessage";
-import { CompilerInitializedMessage } from "../compiler/classes/messages/CompilerInitializedMessage";
-import { CompilerInitializeMessage } from "../compiler/classes/messages/CompilerInitializeMessage";
-import { ConfigureCompilerMessage } from "../compiler/classes/messages/ConfigureCompilerMessage";
-import { LocateProgramMessage } from "../compiler/classes/messages/LocateProgramMessage";
-import { RemoveCompilerFileMessage } from "../compiler/classes/messages/RemoveCompilerFileMessage";
-import { SelectCompilerDocumentMessage } from "../compiler/classes/messages/SelectCompilerDocumentMessage";
-import { UpdateCompilerDocumentMessage } from "../compiler/classes/messages/UpdateCompilerDocumentMessage";
-import { UpdateCompilerFileMessage } from "../compiler/classes/messages/UpdateCompilerFileMessage";
-import { SparkdownCompiler } from "../compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "../compiler/types/SparkProgram";
-import { answerLocateQueries } from "../compiler/utils/programLocator";
-import { programSummary } from "../compiler/utils/programSummary";
+import { AddCompilerFileMessage } from "../compiler/messages/lifecycleMessages";
+import { CompileProgramMessage } from "../compiler/messages/compilationMessages";
+import { PreviewCompileProgramMessage } from "../compiler/messages/compilationMessages";
+import { CompilerInitializedMessage } from "../compiler/messages/lifecycleMessages";
+import { CompilerInitializeMessage } from "../compiler/messages/lifecycleMessages";
+import { ConfigureCompilerMessage } from "../compiler/messages/lifecycleMessages";
+import { LocateProgramMessage } from "../compiler/messages/compilationMessages";
+import { RemoveCompilerFileMessage } from "../compiler/messages/lifecycleMessages";
+import { SelectCompilerDocumentMessage } from "../compiler/messages/lifecycleMessages";
+import { UpdateCompilerDocumentMessage } from "../compiler/messages/lifecycleMessages";
+import { UpdateCompilerFileMessage } from "../compiler/messages/lifecycleMessages";
+import { SparkdownCompiler } from "../compiler/SparkdownCompiler";
+import type { SparkProgram } from "../compiler/types/programTypes";
+import { answerLocateQueries } from "../compiler/workspace/programLocator";
+import { programSummary } from "../compiler/workspace/programSummary";
 import { ProgramTransportEncoder } from "../workspace/utils/programTransport";
 
 export interface SparkdownWorkerOptions {

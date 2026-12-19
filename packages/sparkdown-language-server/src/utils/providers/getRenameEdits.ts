@@ -1,8 +1,8 @@
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { type Reference } from "@impower/sparkdown/src/compiler/classes/annotators/ReferenceAnnotator";
-import { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { CHARACTER_ALIAS_ID } from "@impower/sparkdown/src/compiler/utils/characterAliasOwners";
-import { runOperandNameSpan } from "@impower/sparkdown/src/compiler/utils/runOperand";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { type Reference } from "@impower/sparkdown/src/compiler/documents";
+import { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { CHARACTER_ALIAS_ID } from "@impower/sparkdown/src/compiler/syntax";
+import { runOperandNameSpan } from "@impower/sparkdown/src/compiler/story";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import {
   AnnotatedTextEdit,

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { File } from "../../src/compiler/types/File";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { File } from "../../src/compiler/types/programTypes";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
 import { materializeMorphChannel, morphRefsForStruct, prepareMorphChannelBase, type ChangeShare } from "../../src/morph/channel";
 

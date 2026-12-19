@@ -1,9 +1,9 @@
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import {
   DEFAULT_MAIN_SCRIPT_FILENAME,
   projectRootUri,
   projectScripts,
-} from "@impower/sparkdown/src/compiler/utils/projectMembership";
+} from "@impower/sparkdown/src/compiler/workspace";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 const state = vi.hoisted(() => ({

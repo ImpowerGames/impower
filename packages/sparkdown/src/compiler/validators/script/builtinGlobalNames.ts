@@ -1,7 +1,7 @@
 import { skipComment } from "../../typecheck/readLuauAst";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { findWithin } from "../../utils/declarationOnly";
-import { diagnosticMarkup } from "../../utils/diagnosticMarkup";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { findWithin } from "../../syntax/declarations";
+import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
 import type { LoweredFlow, NodeView, Outcome, ScriptFacts, ScriptRule, ScriptStory } from "../contracts";
 
 export const BUILTIN_GLOBAL_NAME_CODE = "builtin-global-name";

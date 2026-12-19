@@ -5,8 +5,8 @@ import type {
   SourceSpan,
   StructSource,
 } from "../lower/lowerers/structSource";
-import { findKeywordNodes } from "../utils/findKeywordNodes";
-import { getContextEntry } from "../utils/getContextEntry";
+import { findKeywordNodes } from "../syntax/findKeywordNodes";
+import { getContextEntry } from "../syntax/contextEntries";
 import {
   bindMorph,
   groupHasState,
@@ -20,10 +20,10 @@ import type { MorphProgramChannel } from "../../morph/types";
 import { isChangeMorph, parseMorphQualifiedState, withoutMorphOwnFields } from "./morphSchema";
 import { plainPoseStates, poseStateProblems, type MorphBody, type MorphIssue } from "./readMorphBody";
 import { validateMorphDeclaration, type MorphDeclaration } from "./validateMorph";
-import { configDefineKind } from "../utils/defineParts";
+import { configDefineKind } from "../syntax/defineSyntax";
 import { readConfigDefine } from "../lower/lowerers/configDefineReading";
 import { evaluateConfigDefine } from "../lower/lowerers/lowerConfigDefine";
-import type { VariableLookup } from "../utils/variableLiterals";
+import type { VariableLookup } from "../story/variableLiterals";
 
 type Context = { [type: string]: { [name: string]: any } };
 

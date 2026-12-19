@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import type { File } from "../../src/compiler/types/File";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import type { File } from "../../src/compiler/types/programTypes";
 
 const uri = "file:///project/main.sd";
 const file = (path: string, type: "image" | "video"): File => ({

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { printTree } from "@impower/textmate-grammar-tree/src/tree/utils/printTree";
 import { TreeFragment } from "@lezer/common";
 import { getParser } from "../compiler/grammarSnapshot";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { stripAnsi } from "../compiler/grammarSnapshot";
 import { describeRoot, MAIN_URI, programCompiler } from "./programHarness";
 

@@ -10,14 +10,14 @@ import {
 import {
   createSceneAssetCapture,
   type SceneBeat,
-} from "@impower/sparkdown/src/compiler/types/SceneAssets";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
-import { sharedSparkdownParser } from "@impower/sparkdown/src/compiler/utils/createSparkdownParser";
-import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
-import { readDirectiveNode } from "@impower/sparkdown/src/compiler/utils/readDirective";
-import { scanCompiledDirective } from "@impower/sparkdown/src/compiler/utils/scanAssetDirectives";
-import { sortFilteredName } from "@impower/sparkdown/src/compiler/utils/sortFilteredName";
+} from "@impower/sparkdown/src/compiler/types";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
+import { sharedSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
+import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
+import { readDirectiveNode } from "@impower/sparkdown/src/compiler/syntax";
+import { scanCompiledDirective } from "@impower/sparkdown/src/compiler/syntax";
+import { sortFilteredName } from "@impower/sparkdown/src/compiler/syntax";
 import { compileDirective } from "@impower/sparkdown/src/display/storyParts";
 import { resolveImageItems } from "./resolveImageItems";
 

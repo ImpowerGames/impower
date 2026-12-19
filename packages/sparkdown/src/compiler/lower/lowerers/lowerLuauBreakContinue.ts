@@ -3,7 +3,7 @@ import { Divert } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Di
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Wrap } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Wrap";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
+import type { CompiledBlock } from "../../documents/annotators/CompilationAnnotator";
 import type { LowerContext } from "../context";
 import { wrapInWeave } from "../utils/wrapInWeave";
 import {

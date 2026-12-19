@@ -1,12 +1,12 @@
-import { CHOICE_OUTSIDE_CHOOSE_MESSAGE } from "../../utils/unsupportedConstructMessage";
+import { CHOICE_OUTSIDE_CHOOSE_MESSAGE } from "../../story/unsupportedConstructMessage";
 import { identifierAt } from "../utils/debugMetadata";
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   type ChoiceText,
   choiceTextMarkerKind,
   choiceTextMarkers,
   readChoiceText,
-} from "../../utils/readChoiceText";
+} from "../../syntax/storyBlocks";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
@@ -25,8 +25,8 @@ import { TunnelOnwards } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tu
 import type {
 CompiledBlock,
 InkDiagnostic,
-} from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+} from "../../documents/annotators/CompilationAnnotator";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { lowerExpressionFromContainer } from "../expression/lowerExpression";
 import {

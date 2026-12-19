@@ -3,7 +3,7 @@ import BUILTINS_PRELUDE from "../../src/compiler/builtins/builtins.sd?raw";
 import {
   declaredGlobalNames,
   SparkdownCompiler,
-} from "../../src/compiler/classes/SparkdownCompiler";
+} from "../../src/compiler/SparkdownCompiler";
 
 const URI = "file:///__builtins__.sd";
 

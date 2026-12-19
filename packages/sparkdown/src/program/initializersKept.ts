@@ -1,4 +1,4 @@
-import type { SparkProgram } from "../compiler/types/SparkProgram";
+import type { SparkProgram } from "../compiler/types/programTypes";
 
 export const initializersKept = (before: SparkProgram | undefined, program: SparkProgram): boolean => {
   const changes = program.changes;

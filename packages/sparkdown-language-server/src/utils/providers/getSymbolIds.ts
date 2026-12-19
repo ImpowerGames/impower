@@ -1,4 +1,4 @@
-import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/classes/SparkdownCombinedAnnotator";
+import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
 
 export const getSymbolIds = (
   annotations: SparkdownAnnotations,

@@ -1,4 +1,4 @@
-import type { ProgramChangeSummary } from "@impower/sparkdown/src/compiler/types/ProgramChangeSummary";
+import type { ProgramChangeSummary } from "@impower/sparkdown/src/compiler/types";
 import type {
   LevelZeroWork,
   RouteStep,

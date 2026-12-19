@@ -1,5 +1,5 @@
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { readStylePictureProps } from "../../utils/stylePictureProp";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { readStylePictureProps } from "../../lower/stylePictureProp";
 import type { NodeView, Outcome, StatementValidator } from "../contracts";
 import { SUBJECT_HOLDS_IMAGE } from "../tables/layoutTrees";
 import { statementReader } from "../viewReader";

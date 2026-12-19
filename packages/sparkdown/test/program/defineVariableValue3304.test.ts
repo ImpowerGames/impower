@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { compileScript } from "./programHarness";
 
 const SCENE = ["scene start", "  Hi.", "end", ""].join("\n");

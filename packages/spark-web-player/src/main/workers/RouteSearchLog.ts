@@ -4,7 +4,7 @@ import type {
   PreviewRoute,
   RunMenu,
 } from "@impower/spark-engine/src/game/core/types/PreviewRoute";
-import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import type {
   SimulationError,
   SimulationFailure,

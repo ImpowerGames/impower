@@ -1,7 +1,7 @@
 import { MultiReturnType } from "../../../inkjs/compiler/Parser/ParsedHierarchy/MultiReturnType";
 import { ReturnType } from "../../../inkjs/compiler/Parser/ParsedHierarchy/ReturnType";
 import { AstStatReturn } from "../../typecheck/Ast";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
+import type { CompiledBlock } from "../../documents/annotators/CompilationAnnotator";
 import type { LowerContext } from "../context";
 import { lowerCallArguments } from "../expression/lowerExpression";
 import { stampDebugMetadata } from "../utils/debugMetadata";

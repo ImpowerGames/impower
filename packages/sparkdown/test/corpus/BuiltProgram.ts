@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { TOP_LEVEL_START, type ProgramAddress } from "../../src/compiler/types/ProgramAddress";
+import { TOP_LEVEL_START, type ProgramAddress } from "../../src/compiler/types/programAddress";
 import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { BASE_PROGRAM, binaryFile, factsFile, positionsFile, updateProgram } from "./buildFiles";

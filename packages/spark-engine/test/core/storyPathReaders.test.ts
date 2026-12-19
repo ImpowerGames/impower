@@ -2,8 +2,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { Game } from "../../src/game/core/classes/Game";
 import { GameExecutedMessage } from "../../src/game/core/classes/messages/GameExecutedMessage";
 

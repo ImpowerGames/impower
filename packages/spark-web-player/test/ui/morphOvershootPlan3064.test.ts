@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { createMorphHost, inlineMorphSource } from "@impower/sparkdown/src/morph/hosts";
 import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
-import { easingProblem } from "@impower/sparkdown/src/compiler/morph/morphSchema";
+import { easingProblem } from "@impower/sparkdown/src/compiler/morph";
 import { morphEasingRange, parseMorphEasing } from "@impower/sparkdown/src/morph/easing";
 import { MorphPlayback } from "../../src/app/morph/MorphPlayback";
 import { drawPosesOnCanvases, layOutPictures } from "./canvasPoses";

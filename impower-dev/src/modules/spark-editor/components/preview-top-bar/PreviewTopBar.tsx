@@ -41,7 +41,7 @@ import {
   type PreviewMode,
 } from "../../workspace/settings/settingsSchema";
 import workspace, { requestDefinitionPreview } from "../../workspace/WorkspaceStore";
-import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
+import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/inspector";
 import type WorkspaceWindow from "../../workspace/WorkspaceWindow";
 import { AspectRatioSettings } from "../preview-bar";
 import { SavesMenuButton } from "../preview-saves";

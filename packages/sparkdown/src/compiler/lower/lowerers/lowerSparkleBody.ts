@@ -1,5 +1,5 @@
-import { isExplicitRuleName } from "../../utils/explicitRuleNames";
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { isExplicitRuleName } from "../../syntax/ruleNames";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import { type SyntaxNode } from "@lezer/common";
 import type { LowerContext } from "../context";
 import { ErrorType } from "../../../runtime/Error";
@@ -31,8 +31,8 @@ import {
   type IfNode,
   type MatchNode,
   type PropValue,
-} from "../../types/SparkleNode";
-import { type SparkRange } from "../../types/SparkRange";
+} from "../../types/sparkleTypes";
+import { type SparkRange } from "../../types/programTypes";
 import { stampDebugMetadata } from "../utils/debugMetadata";
 import {
   closeFunctionBody,
@@ -41,8 +41,9 @@ import {
 } from "../utils/statementShape";
 import { documentTag } from "../utils/documentTag";
 import { unescapeString } from "../utils/unescapeString";
-import { isTemplated, recordDroppedEntries, TEMPLATE_TAG, TEMPLATED_TAGS, type DroppedEntry } from "../../utils/layoutStreams";
-import { locateProp } from "../../utils/propSpan";
+import { recordDroppedEntries, type DroppedEntry } from "../../syntax/layoutStreams";
+import { isTemplated, TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/layoutTree";
+import { locateProp } from "../../syntax/styleSyntax";
 import {
   sparkleBlockContent,
   sparkleBlockEntries,
@@ -50,7 +51,7 @@ import {
   sparklePartNodes,
 } from "../utils/sparkleBlockEntries";
 import { joinSparkleContinuations } from "../utils/sparkleContinuations";
-import { propClosureHoldsExpression } from "../../utils/propClosureHoldsExpression";
+import { propClosureHoldsExpression } from "../../syntax/ruleNames";
 
 function buildBodyEntries(content: SyntaxNode | null, ctx: LowerContext): BodyNode[] {
   if (!content) return [];

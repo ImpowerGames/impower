@@ -1,7 +1,7 @@
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import type { BodyNode, PropValue } from "../../types/SparkleNode";
-import { BUILT_IN_LINE_KINDS, entryTemplateWarnings, templateCallers } from "../../utils/entryTemplates";
-import { layoutVariantLimits, unmatchedSpeakers, variantClaimKey } from "../../utils/variantLayouts";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import type { BodyNode, PropValue } from "../../types/sparkleTypes";
+import { BUILT_IN_LINE_KINDS, entryTemplateWarnings, templateCallers } from "../../syntax/entryTemplates";
+import { layoutVariantLimits, unmatchedSpeakers, variantClaimKey } from "../../syntax/variantLayouts";
 import type { DerivedTable, ProjectCheck, ProjectOutcome, ProjectReadView } from "../contracts";
 import { sameStrings, SPARKLE_KINDS, SPARKLE_ORDER, SPARKLE_ROOT, WRITTEN_TARGET, type SparkleKind } from "../inputTables";
 import { sparkleRecord } from "../projectRecords";

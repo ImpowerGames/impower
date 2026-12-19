@@ -1,10 +1,10 @@
 import { type SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { ErrorType, type SourceMetadata } from "../../../runtime/Error";
-import type { InkDiagnostic } from "../../classes/annotators/CompilationAnnotator";
+import type { InkDiagnostic } from "../../documents/annotators/CompilationAnnotator";
 import type { LowerContext } from "../context";
 import { findChildByName } from "./alternatorArms";
-import { defineBody, defineHeader, OWN_KEYWORD_KINDS } from "../../utils/defineParts";
+import { defineBody, defineHeader, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
 import { blockIsClosed } from "./structBodyEntries";
 
 const TRIVIA = new Set([

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { variantLayouts } from "@impower/sparkdown/src/compiler/utils/variantLayouts";
+import { variantLayouts } from "@impower/sparkdown/src/compiler/syntax";
 import { routeLine } from "../../src/game/core/classes/presenters/textLayouts";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";

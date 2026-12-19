@@ -1,4 +1,4 @@
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { NodeView, ProjectReadView, StatementValidator } from "../contracts";
 import { ELEMENT_CLOSE_MATCH, ELEMENT_NAMED, ELEMENT_OF_CLASS } from "../tables/layoutElements";
 

@@ -361,12 +361,12 @@ const assertValidatorRefused = async (code, file = VALIDATOR_PROBE) => {
 test("a file under the validators directory that imports SparkProgram, SparkdownCompiler, the document registry or @lezer/common fails", async () => {
   for (const code of [
     'import type { SparkProgram } from "../types/SparkProgram";\nexport type P = SparkProgram;\n',
-    'import { SparkdownCompiler } from "../classes/SparkdownCompiler";\nexport const probe = SparkdownCompiler;\n',
-    'import type { SparkdownDocumentRegistry } from "../classes/SparkdownDocumentRegistry";\nexport type R = SparkdownDocumentRegistry;\n',
+    'import { SparkdownCompiler } from "../SparkdownCompiler";\nexport const probe = SparkdownCompiler;\n',
+    'import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";\nexport type R = SparkdownDocumentRegistry;\n',
     'import type { SyntaxNode } from "@lezer/common";\nexport type N = SyntaxNode;\n',
     'export type Tree = import("@lezer/common").Tree;\n',
-    'export const load = () => import("../classes/SparkdownCompiler");\n',
-    'export { SparkdownCompiler } from "../classes/SparkdownCompiler.ts";\n',
+    'export const load = () => import("../SparkdownCompiler");\n',
+    'export { SparkdownCompiler } from "../SparkdownCompiler.ts";\n',
   ]) {
     await assertValidatorRefused(code);
   }
@@ -378,14 +378,15 @@ test("an inline disable comment cannot lift the validators boundary", async () =
 });
 
 test("the OpaquePass file, the view's own contracts and the same imports outside the validators directory pass", async () => {
-  const program = 'import type { SparkProgram } from "../types/SparkProgram";\nexport type P = SparkProgram;\n';
+  const program = 'import type { SparkProgram } from "../types/programTypes";\nexport type P = SparkProgram;\n';
   assert.deepEqual(await lint("packages/sparkdown/src/compiler/validators/OpaquePass.ts", program), []);
+  assert.deepEqual(await lint("packages/sparkdown/src/compiler/validators/ProjectValidationRunner.ts", program), []);
   assert.deepEqual(await lint(VALIDATOR_PROBE, 'import type { ProjectReadView } from "./contracts";\nexport type V = ProjectReadView;\n'), []);
-  assert.deepEqual(await lint(VALIDATOR_PROBE, 'import type { SparkProgramLike } from "../types/SparkProgramLike";\nexport type P = SparkProgramLike;\n'), []);
-  assert.deepEqual(await lint("packages/sparkdown/src/compiler/classes/probe.ts", program), []);
+  assert.deepEqual(await lint(VALIDATOR_PROBE, 'import type { SparkProgramLike } from "../types/programTypes";\nexport type P = SparkProgramLike;\n'), []);
+  assert.deepEqual(await lint("packages/sparkdown/src/compiler/documents/probe.ts", program), []);
 });
 
-const COMPILER_FILE = "packages/sparkdown/src/compiler/classes/SparkdownCompiler.ts";
+const COMPILER_FILE = "packages/sparkdown/src/compiler/SparkdownCompiler.ts";
 
 test("SparkdownCompiler that declares a validate* method or property fails, also with an inline disable comment", async () => {
   for (const member of [
@@ -405,11 +406,11 @@ test("SparkdownCompiler that declares a validate* method or property fails, also
 test("SparkdownCompiler's other members, and a validate* method on another class or in another file, pass", async () => {
   assert.deepEqual(await lint(COMPILER_FILE, "export class SparkdownCompiler {\n  compile() {}\n  revalidate() {}\n}\n"), []);
   assert.deepEqual(await lint(COMPILER_FILE, "export class SparkdownCompiler {}\nexport class Other {\n  validateThings() {}\n}\n"), []);
-  assert.deepEqual(await lint("packages/sparkdown/src/compiler/classes/probe.ts", "export class SparkdownCompiler {\n  validateThings() {}\n}\n"), []);
+  assert.deepEqual(await lint("packages/sparkdown/src/compiler/documents/probe.ts", "export class SparkdownCompiler {\n  validateThings() {}\n}\n"), []);
 });
 
 test("the OpaquePass files under validators/opaque may import the program and the document registry", async () => {
-  const program = 'import type { SparkProgram } from "../../types/SparkProgram";\nexport type P = SparkProgram;\n';
+  const program = 'import type { SparkProgram } from "../../types/programTypes";\nexport type P = SparkProgram;\n';
   assert.deepEqual(await lint("packages/sparkdown/src/compiler/validators/opaque/probe.ts", program), []);
 });
 
@@ -422,24 +423,25 @@ const assertContextBuilderRefused = async (code) => {
   assert.match(messages[0], /builds the context from the sources it is handed/);
 };
 
-test("a file under the context builder directory that imports SparkdownCompiler, the document registry, @lezer/common or Ink's Story fails in every import form", async () => {
+test("a file under the context builder directory that imports SparkdownCompiler, the document registry, documents, @lezer/common or Ink's Story fails in every import form", async () => {
   for (const spec of [
-    "../classes/SparkdownCompiler",
-    "../classes/SparkdownCompiler.ts",
-    "../classes/SparkdownDocumentRegistry",
+    "../SparkdownCompiler",
+    "../SparkdownCompiler.ts",
+    "../documents/SparkdownDocumentRegistry",
+    "../documents/SparkdownDocument",
     "@lezer/common",
     "../../inkjs/engine/Story",
     "../../inkjs/compiler/Parser/ParsedHierarchy/Story",
   ]) {
     for (const code of IMPORT_FORMS(spec)) await assertContextBuilderRefused(code);
   }
-  await assertContextBuilderRefused('// eslint-disable-next-line no-restricted-syntax\nimport { SparkdownCompiler } from "../classes/SparkdownCompiler";\nexport const c = SparkdownCompiler;\n');
+  await assertContextBuilderRefused('// eslint-disable-next-line no-restricted-syntax\nimport { SparkdownCompiler } from "../SparkdownCompiler";\nexport const c = SparkdownCompiler;\n');
 });
 
 test("the context builder's own imports, and the same forbidden imports outside its directory, pass", async () => {
-  assert.deepEqual(await lint(CONTEXT_BUILDER_PROBE, 'import { sameContextEntry } from "../utils/contextReads";\nexport const same = sameContextEntry;\n'), []);
-  assert.deepEqual(await lint(CONTEXT_BUILDER_PROBE, 'import type { File } from "../types/File";\nexport type F = File;\n'), []);
-  assert.deepEqual(await lint("packages/sparkdown/src/compiler/classes/probe.ts", 'import type { SyntaxNode } from "@lezer/common";\nexport type N = SyntaxNode;\n'), []);
+  assert.deepEqual(await lint(CONTEXT_BUILDER_PROBE, 'import { sameContextEntry } from "../syntax/contextEntries";\nexport const same = sameContextEntry;\n'), []);
+  assert.deepEqual(await lint(CONTEXT_BUILDER_PROBE, 'import type { File } from "../types/programTypes";\nexport type F = File;\n'), []);
+  assert.deepEqual(await lint("packages/sparkdown/src/compiler/documents/probe.ts", 'import type { SyntaxNode } from "@lezer/common";\nexport type N = SyntaxNode;\n'), []);
 });
 
 const INSPECTOR_PROBE = "packages/sparkdown/src/compiler/inspector/probe.ts";
@@ -453,10 +455,9 @@ const assertInspectorRefused = async (code, file = INSPECTOR_PROBE) => {
 
 test("a file under the inspector directory that imports SparkdownCompiler, ProgramResolver, ChunkStore or compiler/validators fails in every import form", async () => {
   for (const spec of [
-    "../classes/SparkdownCompiler",
-    "../classes/SparkdownCompiler.ts",
-    "../classes/ProgramResolver",
-    "../classes/ChunkStore",
+    "../SparkdownCompiler",
+    "../SparkdownCompiler.ts",
+    "../../program/ProgramResolver",
     "../../program/ChunkStore",
     "../validators/registry",
     "../validators/opaque/synthFields",
@@ -464,20 +465,20 @@ test("a file under the inspector directory that imports SparkdownCompiler, Progr
     for (const code of IMPORT_FORMS(spec)) await assertInspectorRefused(code);
   }
   await assertInspectorRefused(
-    'import { SparkdownCompiler } from "../../classes/SparkdownCompiler";\nexport const c = SparkdownCompiler;\n',
+    'import { SparkdownCompiler } from "../../SparkdownCompiler";\nexport const c = SparkdownCompiler;\n',
     "packages/sparkdown/src/compiler/inspector/sub/probe.ts",
   );
   await assertInspectorRefused(
-    '// eslint-disable-next-line no-restricted-syntax\nimport { SparkdownCompiler } from "../classes/SparkdownCompiler";\nexport const c = SparkdownCompiler;\n',
+    '// eslint-disable-next-line no-restricted-syntax\nimport { SparkdownCompiler } from "../SparkdownCompiler";\nexport const c = SparkdownCompiler;\n',
   );
   await assertRefused(INSPECTOR_PROBE, PROBE, "no-restricted-syntax");
 });
 
 test("the inspector's own imports, and the same forbidden imports outside its directory, pass", async () => {
-  assert.deepEqual(await lint(INSPECTOR_PROBE, 'import { synthBinding } from "../utils/synthInspection";\nexport const b = synthBinding;\n'), []);
-  assert.deepEqual(await lint(INSPECTOR_PROBE, 'import type { SparkdownDocumentRegistry } from "../classes/SparkdownDocumentRegistry";\nexport type R = SparkdownDocumentRegistry;\n'), []);
-  assert.deepEqual(await lint(INSPECTOR_PROBE, 'import type { SparkProgram } from "../types/SparkProgram";\nexport type P = SparkProgram;\n'), []);
-  assert.deepEqual(await lint("packages/sparkdown/src/compiler/classes/probe.ts", 'import { SparkdownCompiler } from "./SparkdownCompiler";\nexport const c = SparkdownCompiler;\n'), []);
+  assert.deepEqual(await lint(INSPECTOR_PROBE, 'import { synthBinding } from "./synthInspection";\nexport const b = synthBinding;\n'), []);
+  assert.deepEqual(await lint(INSPECTOR_PROBE, 'import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";\nexport type R = SparkdownDocumentRegistry;\n'), []);
+  assert.deepEqual(await lint(INSPECTOR_PROBE, 'import type { SparkProgram } from "../types/programTypes";\nexport type P = SparkProgram;\n'), []);
+  assert.deepEqual(await lint("packages/sparkdown/src/compiler/documents/probe.ts", 'import { SparkdownCompiler } from "../SparkdownCompiler";\nexport const c = SparkdownCompiler;\n'), []);
   const results = await eslint().lintFiles(["packages/sparkdown/src/compiler/inspector/**/*.ts"]);
   const violations = results.flatMap((result) =>
     result.messages.map((m) => `${path.relative(ROOT, result.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`),
@@ -492,11 +493,11 @@ const VALIDATOR_OPAQUE_PROBE = "packages/sparkdown/src/compiler/validators/opaqu
 
 test("compiler/workspace refuses SparkdownCompiler, sibling stages, inkjs, lowering, morph, lint, typecheck, ProgramResolver and ChunkStore in every import form", async () => {
   for (const spec of [
-    "../classes/SparkdownCompiler",
-    "../classes/SparkdownCompiler.ts",
+    "../SparkdownCompiler",
+    "../SparkdownCompiler.ts",
     "../story/StoryAssembler",
     "../context/IncrementalContextBuilder",
-    "../classes/ProjectValidationRunner",
+    "../validators/ProjectValidationRunner",
     "../validators/registry",
     "../validators/opaque/ProgramValidationStage",
     "../inspector/DefinitionInspectorService",
@@ -518,14 +519,14 @@ test("compiler/workspace refuses SparkdownCompiler, sibling stages, inkjs, lower
   }
   const disabled = await lint(
     WORKSPACE_PROBE,
-    '// eslint-disable-next-line no-restricted-syntax\nimport { SparkdownCompiler } from "../classes/SparkdownCompiler";\nexport const c = SparkdownCompiler;\n',
+    '// eslint-disable-next-line no-restricted-syntax\nimport { SparkdownCompiler } from "../SparkdownCompiler";\nexport const c = SparkdownCompiler;\n',
   );
   assert.equal(disabled.length, 1, disabled.join("; "));
   await assertRefused(WORKSPACE_PROBE, PROBE, "no-restricted-syntax");
   assert.deepEqual(
     await lint(
       WORKSPACE_PROBE,
-      'import type { Tree } from "@lezer/common";\nimport { SparkdownDocumentRegistry } from "../classes/SparkdownDocumentRegistry";\nexport type T = Tree;\nexport const r = SparkdownDocumentRegistry;\n',
+      'import type { Tree } from "@lezer/common";\nimport { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";\nexport type T = Tree;\nexport const r = SparkdownDocumentRegistry;\n',
     ),
     [],
   );
@@ -533,11 +534,11 @@ test("compiler/workspace refuses SparkdownCompiler, sibling stages, inkjs, lower
 
 test("compiler/story refuses SparkdownCompiler, sibling stages, morph, lint and typecheck in every import form", async () => {
   for (const spec of [
-    "../classes/SparkdownCompiler",
-    "../classes/SparkdownCompiler.ts",
+    "../SparkdownCompiler",
+    "../SparkdownCompiler.ts",
     "../workspace/CompilerWorkspace",
     "../context/IncrementalContextBuilder",
-    "../classes/ProjectValidationRunner",
+    "../validators/ProjectValidationRunner",
     "../validators/registry",
     "../validators/opaque/ProgramValidationStage",
     "../inspector/DefinitionInspectorService",
@@ -555,7 +556,7 @@ test("compiler/story refuses SparkdownCompiler, sibling stages, morph, lint and 
   }
   const disabled = await lint(
     STORY_PROBE,
-    '// eslint-disable-next-line no-restricted-syntax\nimport { SparkdownCompiler } from "../classes/SparkdownCompiler";\nexport const c = SparkdownCompiler;\n',
+    '// eslint-disable-next-line no-restricted-syntax\nimport { SparkdownCompiler } from "../SparkdownCompiler";\nexport const c = SparkdownCompiler;\n',
   );
   assert.equal(disabled.length, 1, disabled.join("; "));
   await assertRefused(STORY_PROBE, PROBE, "no-restricted-syntax");
@@ -577,7 +578,7 @@ test("cross-stage imports across workspace, story, context, validators (includin
         "../story/StoryAssembler",
         "../validators/registry",
         "../inspector/DefinitionInspectorService",
-        "../classes/ProjectValidationRunner",
+        "../validators/ProjectValidationRunner",
         "../../program/ProgramResolver",
         "../../program/ChunkStore",
       ],
@@ -597,7 +598,7 @@ test("cross-stage imports across workspace, story, context, validators (includin
     [
       VALIDATOR_OPAQUE_PROBE,
       [
-        "../../classes/SparkdownCompiler",
+        "../../SparkdownCompiler",
         "../../workspace/CompilerWorkspace",
         "../../story/StoryAssembler",
         "../../context/IncrementalContextBuilder",
@@ -613,7 +614,7 @@ test("cross-stage imports across workspace, story, context, validators (includin
         "../workspace/CompilerWorkspace",
         "../story/StoryAssembler",
         "../context/IncrementalContextBuilder",
-        "../classes/ProjectValidationRunner",
+        "../validators/ProjectValidationRunner",
         "../../inkjs/compiler/Parser/ParsedHierarchy/Story",
       ],
     ],
@@ -634,14 +635,14 @@ test("SparkdownCompiler.ts reverse boundary refuses syntax-tree, Ink-AST, loweri
     "@lezer/common/dist/index",
     "@impower/textmate-grammar-tree",
     "@impower/textmate-grammar-tree/src/tree/utils/getDescendent",
-    "../../inkjs/compiler/Parser/ParsedHierarchy/Story",
-    "../lower/statementMemo",
+    "../inkjs/compiler/Parser/ParsedHierarchy/Story",
+    "./lower/statementMemo",
     "@impower/sparkdown/src/compiler/lower/statementMemo",
-    "../morph/collectMorphDiagnostics",
-    "../../morph/channel",
-    "../lint/collectLuauLints",
+    "./morph/collectMorphDiagnostics",
+    "../morph/channel",
+    "./lint/collectLuauLints",
     "@impower/sparkdown/src/compiler/lint/collectLuauLints",
-    "../typecheck/SparkdownTypechecker",
+    "./typecheck/SparkdownTypechecker",
     "@impower/sparkdown/src/compiler/typecheck/SparkdownTypechecker",
   ]) {
     for (const code of IMPORT_FORMS(spec)) {
@@ -671,7 +672,7 @@ test("SparkdownCompiler.ts reverse boundary refuses syntax-tree, Ink-AST, loweri
   assert.ok(disabledMaxLines[0].startsWith("max-lines: "), disabledMaxLines[0]);
 
   for (const stageProbe of [WORKSPACE_PROBE, STORY_PROBE, CONTEXT_BUILDER_PROBE, VALIDATOR_PROBE, VALIDATOR_OPAQUE_PROBE, INSPECTOR_PROBE]) {
-    assert.deepEqual(await lint(stageProbe, overLimit), [], `${stageProbe} should have no max-lines limit`);
+    assert.deepEqual(await lint(stageProbe, overLimit), [], `${stageProbe} should allow 351 lines`);
   }
 
   const results = await eslint().lintFiles([
@@ -720,8 +721,7 @@ test("interpreter collaborators cannot import InterpreterModule, Game, Module, C
         [
           'import { Matcher } from "../classes/helpers/Matcher";',
           'import { scanned } from "@impower/sparkdown/src/display/displayStyle";',
-          'import { readDirective } from "@impower/sparkdown/src/compiler/utils/readDirective";',
-          'import { readCue } from "@impower/sparkdown/src/compiler/utils/readCue";',
+          'import { readDirective, readCue } from "@impower/sparkdown/src/compiler/syntax";',
           'import type { GameContext } from "../../../../core/types/GameContext";',
           "export const probe = [Matcher, scanned, readDirective, readCue];",
           "export type C = GameContext;",
@@ -738,23 +738,41 @@ test("InterpreterModule.ts reverse boundary forbids direct display/*, readDirect
     "@impower/sparkdown/src/display/displayStyle",
     "@impower/sparkdown/src/display/storyTags",
     "@impower/sparkdown/src/display/shorthandTags",
-    "@impower/sparkdown/src/compiler/utils/readDirective",
-    "@impower/sparkdown/src/compiler/utils/readCue",
     "../../../../../sparkdown/src/display/displayStyle",
-    "../../../../../sparkdown/src/compiler/utils/readDirective.ts",
-    "../../../../../sparkdown/src/compiler/utils/readCue.ts",
   ]) {
     const messages = await lint(INTERPRETER_FACADE, `import { x } from "${spec}";\nexport const probe = x;\n`);
     assert.equal(messages.length, 1, `${spec}: ${messages.join("; ")}`);
     assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
     assert.match(messages[0], /InterpreterModule\.ts is a thin coordinator facade/);
   }
+  for (const code of [
+    'import { readDirective } from "@impower/sparkdown/src/compiler/syntax";\nexport const probe = readDirective;\n',
+    'import { readCue } from "@impower/sparkdown/src/compiler/syntax";\nexport const probe = readCue;\n',
+    'import * as syntax from "@impower/sparkdown/src/compiler/syntax";\nexport const probe = syntax;\n',
+    'export { readDirective } from "@impower/sparkdown/src/compiler/syntax";\n',
+    'export * from "@impower/sparkdown/src/compiler/syntax";\n',
+  ]) {
+    const messages = await lint(INTERPRETER_FACADE, code);
+    assert.equal(messages.length, 1, `${code}: ${messages.join("; ")}`);
+    assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+    assert.match(messages[0], /InterpreterModule\.ts is a thin coordinator facade/);
+  }
+  for (const spec of [
+    "@impower/sparkdown/src/compiler/utils/readDirective",
+    "@impower/sparkdown/src/compiler/utils/readCue",
+    "../../../../../sparkdown/src/compiler/utils/readDirective.ts",
+    "../../../../../sparkdown/src/compiler/utils/readCue.ts",
+  ]) {
+    const messages = await lint(INTERPRETER_FACADE, `import { x } from "${spec}";\nexport const probe = x;\n`);
+    assert.ok(messages.length >= 1, `${spec}: ${messages.join("; ")}`);
+    assert.ok(messages.some((m) => /InterpreterModule\.ts is a thin coordinator facade/.test(m)), messages.join("; "));
+  }
   await assertRefused(INTERPRETER_FACADE, PROBE, "no-restricted-syntax");
   assert.deepEqual(
     await lint(
       INTERPRETER_FACADE,
       [
-        'import { getCharacterIdentifier } from "@impower/sparkdown/src/compiler/utils/getCharacterIdentifier";',
+        'import { getCharacterIdentifier } from "@impower/sparkdown/src/compiler/syntax";',
         'import type { Value } from "@impower/sparkdown/src/vm";',
         'import { Module } from "../../../core/classes/Module";',
         "export const probe = [getCharacterIdentifier, Module];",
@@ -1102,23 +1120,24 @@ test("audio classes, catalog, plan and transport enforce max-lines, max-lines-pe
   );
 });
 
-test("packages/sparkdown/src/route enforces compiler isolation while permitting ProgramAddress and type-only ScriptStructure", async () => {
+test("packages/sparkdown/src/route enforces compiler isolation while permitting data-only compiler/types/programAddress", async () => {
   for (const probeFile of [
     "packages/sparkdown/src/route/probe.ts",
     "packages/sparkdown/src/route/probe.mts",
     "packages/sparkdown/src/route/probe.mjs",
   ]) {
     for (const spec of [
-      "../compiler/classes/SparkdownCompiler",
-      "./../compiler/classes/SparkdownCompiler",
-      "../../src/compiler/classes/SparkdownCompiler",
+      "../compiler/SparkdownCompiler",
+      "./../compiler/SparkdownCompiler",
+      "../../src/compiler/SparkdownCompiler",
       "../inkjs/compiler/Compiler",
       "../compiler/workspace/CompilerWorkspace",
-      "../compiler/utils/uuid",
-      "../compiler/types/SparkProgram",
+      "../compiler/syntax/directives",
+      "../compiler/types/programTypes",
+      "../compiler/types",
       "../compiler",
       "../compiler/",
-      "@impower/sparkdown/src/compiler/classes/SparkdownCompiler",
+      "@impower/sparkdown/src/compiler/SparkdownCompiler",
     ]) {
       for (const code of IMPORT_FORMS(spec)) {
         const messages = await lint(probeFile, code);
@@ -1130,18 +1149,9 @@ test("packages/sparkdown/src/route enforces compiler isolation while permitting 
   }
   const probeFile = "packages/sparkdown/src/route/probe.ts";
   for (const code of [
-    'import { ScriptStructure } from "../compiler/types/ScriptStructure";\nexport const s = ScriptStructure;\n',
-    'export * from "../compiler/types/ScriptStructure";\n',
-    'export const load = () => import("../compiler/types/ScriptStructure");\n',
-  ]) {
-    const messages = await lint(probeFile, code);
-    assert.equal(messages.length, 1, `${code}: ${messages.join("; ")}`);
-    assert.match(messages[0], /packages\/sparkdown\/src\/route stays independent of the compiler/);
-  }
-  for (const code of [
-    'import { chunkOfAddress, type ProgramAddress } from "../compiler/types/ProgramAddress";\nexport const p = chunkOfAddress;\nexport type A = ProgramAddress;\n',
-    'import type { ScriptStructure } from "../compiler/types/ScriptStructure";\nexport type S = ScriptStructure;\n',
-    'export type { ScriptStructure } from "../compiler/types/ScriptStructure";\n',
+    'import { chunkOfAddress, type ProgramAddress } from "../compiler/types/programAddress";\nexport const p = chunkOfAddress;\nexport type A = ProgramAddress;\n',
+    'import type { ScriptStructure } from "../compiler/types/programAddress";\nexport type S = ScriptStructure;\n',
+    'export type { ScriptStructure } from "../compiler/types/programAddress";\n',
   ]) {
     assert.deepEqual(await lint(probeFile, code), [], code);
   }
@@ -1152,8 +1162,8 @@ test("packages/sparkdown/src/compiler refuses runtime imports from src/route whi
     ["packages/sparkdown/src/compiler/probe.ts", "../route"],
     ["packages/sparkdown/src/compiler/workspace/probe.ts", "../../route"],
     ["packages/sparkdown/src/compiler/story/probe.ts", "../../route"],
-    ["packages/sparkdown/src/compiler/utils/probe.ts", "../../route"],
-    ["packages/sparkdown/src/compiler/classes/SparkdownCompiler.ts", "../../route"],
+    ["packages/sparkdown/src/compiler/syntax/probe.ts", "../../route"],
+    ["packages/sparkdown/src/compiler/SparkdownCompiler.ts", "../route"],
   ]) {
     for (const spec of [
       rel,
@@ -1172,20 +1182,20 @@ test("packages/sparkdown/src/compiler refuses runtime imports from src/route whi
     }
   }
 
-  const msgFile = "packages/sparkdown/src/compiler/classes/messages/probe.ts";
+  const msgFile = "packages/sparkdown/src/compiler/messages/probe.ts";
   assert.deepEqual(
-    await lint(msgFile, 'import type { SimulationError, SimulationFailure } from "../../../route";\nexport type E = SimulationError | SimulationFailure;\n'),
+    await lint(msgFile, 'import type { SimulationError, SimulationFailure } from "../../route";\nexport type E = SimulationError | SimulationFailure;\n'),
     [],
   );
   for (const code of [
-    'import { planRoute } from "../../../route";\nexport const p = planRoute;\n',
-    'import { planRoute } from "../../../route/";\nexport const p = planRoute;\n',
+    'import { planRoute } from "../../route";\nexport const p = planRoute;\n',
+    'import { planRoute } from "../../route/";\nexport const p = planRoute;\n',
     'import { planRoute } from "@impower/sparkdown/src/route/";\nexport const p = planRoute;\n',
-    'import { planRoute } from "../../../../src/route";\nexport const p = planRoute;\n',
-    'import { planRoute } from "./../../../route";\nexport const p = planRoute;\n',
-    'import type { RoutePlan } from "../../../route";\nexport type R = RoutePlan;\n',
-    'import type { SimulationError } from "../../../route/routeTypes";\nexport type E = SimulationError;\n',
-    'export const load = () => import("../../../route");\n',
+    'import { planRoute } from "../../../src/route";\nexport const p = planRoute;\n',
+    'import { planRoute } from "./../../route";\nexport const p = planRoute;\n',
+    'import type { RoutePlan } from "../../route";\nexport type R = RoutePlan;\n',
+    'import type { SimulationError } from "../../route/routeTypes";\nexport type E = SimulationError;\n',
+    'export const load = () => import("../../route");\n',
   ]) {
     const messages = await lint(msgFile, code);
     assert.ok(messages.length >= 1, `${code}: ${messages.join("; ")}`);
@@ -1219,8 +1229,11 @@ test("sibling packages cannot relative-import or deep-import past @impower/spark
     ]) {
       for (const code of IMPORT_FORMS(spec)) {
         const messages = await lint(file, code);
-        assert.equal(messages.length, 1, `${file} ${spec}: ${messages.join("; ")}`);
-        assert.match(messages[0], /Import Sparkdown route planning through its public barrel/);
+        assert.ok(messages.length >= 1, `${file} ${spec}: ${messages.join("; ")}`);
+        assert.ok(
+          messages.some((m) => /Import Sparkdown route planning through its public barrel/.test(m)),
+          `${file} ${spec}: ${messages.join("; ")}`,
+        );
       }
     }
   }
@@ -1254,6 +1267,242 @@ test("packages/sparkdown/src/route enforces max-lines, max-lines-per-function, c
   assert.ok(routeResults.length >= 10, `expected decomposed route files, got ${routeResults.length}`);
   assert.deepEqual(
     routeResults.flatMap((r) => r.messages.map((m) => `${path.relative(ROOT, r.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`)),
+    [],
+  );
+});
+
+test("compiler leaf domains types, messages, builtins, syntax and diagnostics refuse upward imports in every import form", async () => {
+  const leafCases = [
+    {
+      file: "packages/sparkdown/src/compiler/types/probe.ts",
+      pattern: /compiler\/types is the compiler leaf type layer/,
+      forbidden: [
+        "../messages/compilationMessages",
+        "../builtins/builtinsPrelude",
+        "../syntax/directives",
+        "../diagnostics/compilerDiagnostics",
+        "../documents/SparkdownDocument",
+        "../lower/LoweredScript",
+        "../morph/morphSchema",
+        "../lint/scriptLints",
+        "../typecheck/SparkdownTypechecker",
+        "../workspace/CompilerWorkspace",
+        "../story/StoryAssembler",
+        "../context/IncrementalContextBuilder",
+        "../validators/registry",
+        "../inspector/DefinitionInspectorService",
+        "../SparkdownCompiler",
+        "..",
+        "../index",
+        "@impower/sparkdown/src/compiler",
+        "../../inkjs/engine/Story",
+      ],
+      allowed: [
+        'import type { ProgramRoot } from "../../program/ProgramRoot";\nimport type { MorphRef } from "../../morph/types";\nexport type T = [ProgramRoot, MorphRef];\n',
+      ],
+    },
+    {
+      file: "packages/sparkdown/src/compiler/messages/probe.ts",
+      pattern: /compiler\/messages defines compiler protocol contracts/,
+      forbidden: [
+        "../builtins/builtinsPrelude",
+        "../syntax/directives",
+        "../diagnostics/compilerDiagnostics",
+        "../documents/SparkdownDocument",
+        "../workspace/CompilerWorkspace",
+        "../story/StoryAssembler",
+        "../context/IncrementalContextBuilder",
+        "../validators/registry",
+        "../inspector/DefinitionInspectorService",
+        "../SparkdownCompiler",
+        "..",
+        "../../inkjs/engine/Story",
+      ],
+      allowed: [
+        'import type { SparkProgram } from "../types/programTypes";\nimport type { SimulationError } from "../../route";\nexport type T = [SparkProgram, SimulationError];\n',
+      ],
+    },
+    {
+      file: "packages/sparkdown/src/compiler/builtins/probe.ts",
+      pattern: /compiler\/builtins is a compiler leaf layer/,
+      forbidden: [
+        "../messages/compilationMessages",
+        "../syntax/directives",
+        "../diagnostics/compilerDiagnostics",
+        "../documents/SparkdownDocument",
+        "../workspace/CompilerWorkspace",
+        "../story/StoryAssembler",
+        "../context/IncrementalContextBuilder",
+        "../validators/registry",
+        "../inspector/DefinitionInspectorService",
+        "../SparkdownCompiler",
+        "..",
+        "../../inkjs/engine/Story",
+      ],
+      allowed: [
+        'import type { SparkProgram } from "../types/programTypes";\nimport type { ProgramRoot } from "../../program/ProgramRoot";\nexport type T = [SparkProgram, ProgramRoot];\n',
+      ],
+    },
+    {
+      file: "packages/sparkdown/src/compiler/syntax/probe.ts",
+      pattern: /compiler\/syntax is a pure syntax and parser layer/,
+      forbidden: [
+        "../messages/compilationMessages",
+        "../builtins/builtinsPrelude",
+        "../diagnostics/compilerDiagnostics",
+        "../documents/SparkdownDocument",
+        "../lower/LoweredScript",
+        "../morph/collectMorphDiagnostics",
+        "../lint/scriptLints",
+        "../typecheck/SparkdownTypechecker",
+        "../workspace/CompilerWorkspace",
+        "../story/StoryAssembler",
+        "../context/IncrementalContextBuilder",
+        "../validators/registry",
+        "../inspector/DefinitionInspectorService",
+        "../SparkdownCompiler",
+        "..",
+        "../../inkjs/engine/Story",
+      ],
+      allowed: [
+        'import type { SparkProgram } from "../types/programTypes";\nimport { hashText } from "../../morph/hash";\nexport const h = hashText;\nexport type P = SparkProgram;\n',
+      ],
+    },
+    {
+      file: "packages/sparkdown/src/compiler/diagnostics/probe.ts",
+      pattern: /compiler\/diagnostics sits directly above compiler\/types and compiler\/syntax/,
+      forbidden: [
+        "../messages/compilationMessages",
+        "../builtins/builtinsPrelude",
+        "../documents/SparkdownDocument",
+        "../lower/LoweredScript",
+        "../morph/collectMorphDiagnostics",
+        "../lint/scriptLints",
+        "../typecheck/SparkdownTypechecker",
+        "../workspace/CompilerWorkspace",
+        "../story/StoryAssembler",
+        "../context/IncrementalContextBuilder",
+        "../validators/registry",
+        "../inspector/DefinitionInspectorService",
+        "../SparkdownCompiler",
+        "..",
+        "../../inkjs/engine/Story",
+      ],
+      allowed: [
+        'import type { SparkDiagnostic } from "../types/diagnosticTypes";\nimport { parseLiteral } from "../syntax/literals";\nexport const p = parseLiteral;\nexport type D = SparkDiagnostic;\n',
+      ],
+    },
+  ];
+
+  for (const { file, pattern, forbidden, allowed } of leafCases) {
+    for (const spec of forbidden) {
+      for (const code of IMPORT_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file} (${spec}): ${messages.join("; ")}`);
+        assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+        assert.match(messages[0], pattern);
+      }
+    }
+    const disabled = await lint(
+      file,
+      '// eslint-disable-next-line no-restricted-syntax\nimport { SparkdownCompiler } from "../SparkdownCompiler";\nexport const c = SparkdownCompiler;\n',
+    );
+    assert.equal(disabled.length, 1, `${file}: ${disabled.join("; ")}`);
+    await assertRefused(file, PROBE, "no-restricted-syntax");
+    for (const code of allowed) {
+      assert.deepEqual(await lint(file, code), [], `${file}: ${code}`);
+    }
+  }
+});
+
+test("sibling packages cannot relative-import or deep-import past public Sparkdown compiler domain barrels", async () => {
+  for (const file of [
+    "packages/spark-engine/src/game/core/classes/probe.ts",
+    "packages/spark-web-player/src/probe.ts",
+    "packages/sparkdown-language-server/src/probe.ts",
+    "packages/impower-ui/src/probe.ts",
+    "impower-dev/src/probe.ts",
+    "scripts/bench/probe.ts",
+  ]) {
+    for (const allowedSpec of [
+      "@impower/sparkdown/src/compiler",
+      "@impower/sparkdown/src/compiler/types",
+      "@impower/sparkdown/src/compiler/messages",
+      "@impower/sparkdown/src/compiler/builtins",
+      "@impower/sparkdown/src/compiler/syntax",
+      "@impower/sparkdown/src/compiler/diagnostics",
+      "@impower/sparkdown/src/compiler/documents",
+      "@impower/sparkdown/src/compiler/workspace",
+      "@impower/sparkdown/src/compiler/inspector",
+      "@impower/sparkdown/src/compiler/context",
+      "@impower/sparkdown/src/compiler/story",
+      "@impower/sparkdown/src/compiler/lower",
+      "@impower/sparkdown/src/compiler/morph",
+      "@impower/sparkdown/src/compiler/validators",
+      "@impower/sparkdown/src/compiler/typecheck",
+    ]) {
+      assert.deepEqual(
+        await lint(file, `import { probe } from "${allowedSpec}";\nexport const p = probe;\n`),
+        [],
+        `${file} (${allowedSpec})`,
+      );
+    }
+    for (const forbiddenSpec of [
+      "@impower/sparkdown/src/compiler/",
+      "@impower/sparkdown/src/compiler/index",
+      "@impower/sparkdown/src/compiler/syntax/",
+      "@impower/sparkdown/src/compiler/syntax/directives",
+      "@impower/sparkdown/src/compiler/types/programTypes",
+      "@impower/sparkdown/src/compiler/classes/SparkdownCompiler",
+      "@impower/sparkdown/src/compiler/constants/STYLE_PROPS",
+      "@impower/sparkdown/src/compiler/utils/readDirective",
+      "@impower/sparkdown/src/compiler/lint",
+      "@impower/sparkdown/src/route/../compiler/syntax",
+      "../sparkdown/src/compiler",
+      "../sparkdown/src/compiler/syntax",
+      "../../packages/sparkdown/src/compiler/types/programTypes",
+    ]) {
+      for (const code of IMPORT_FORMS(forbiddenSpec)) {
+        const messages = await lint(file, code);
+        assert.ok(messages.length >= 1, `${file} (${forbiddenSpec}): ${messages.join("; ")}`);
+        assert.ok(
+          messages.some((m) => /Import Sparkdown compiler APIs through @impower\/sparkdown\/src\/compiler/.test(m)),
+          `${file} (${forbiddenSpec}): ${messages.join("; ")}`,
+        );
+      }
+    }
+  }
+});
+
+test("completed compiler domains enforce max-lines, max-lines-per-function, complexity and max-params across all files", async () => {
+  const domains = ["types", "messages", "builtins", "syntax", "diagnostics", "inspector", "context"];
+  for (const domain of domains) {
+    const probeFile = `packages/sparkdown/src/compiler/${domain}/probe.ts`;
+    const tooManyLines = Array.from({ length: 905 }, (_, i) => `export const v${i} = ${i};`).join("\n") + "\n";
+    assert.ok((await lint(probeFile, tooManyLines)).some((m) => m.startsWith("max-lines:")), domain);
+
+    const tooLongFn =
+      "export function big() {\n" +
+      Array.from({ length: 102 }, (_, i) => `  const s${i} = ${i};`).join("\n") +
+      "\n  return s0;\n}\n";
+    assert.ok((await lint(probeFile, tooLongFn)).some((m) => m.startsWith("max-lines-per-function:")), domain);
+
+    const tooComplex =
+      "export function branchy(x: number) {\n" +
+      Array.from({ length: 26 }, (_, i) => `  if (x === ${i}) return ${i};`).join("\n") +
+      "\n  return -1;\n}\n";
+    assert.ok((await lint(probeFile, tooComplex)).some((m) => m.startsWith("complexity:")), domain);
+
+    const tooManyParams = "export function wide(a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) {\n  return a + b + c + d + e + f + g + h;\n}\n";
+    assert.ok((await lint(probeFile, `// eslint-disable-next-line max-params\n${tooManyParams}`)).some((m) => m.startsWith("max-params:")), domain);
+  }
+
+  const domainResults = await eslint().lintFiles([
+    "packages/sparkdown/src/compiler/{types,messages,builtins,syntax,diagnostics,inspector,context}/**/*.{ts,mts,cts,js,mjs,cjs}",
+  ]);
+  assert.ok(domainResults.length >= 40, `expected consolidated domain files, got ${domainResults.length}`);
+  assert.deepEqual(
+    domainResults.flatMap((r) => r.messages.map((m) => `${path.relative(ROOT, r.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`)),
     [],
   );
 });

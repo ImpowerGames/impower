@@ -1,42 +1,38 @@
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
-import type { EditDefinitionParams } from "../classes/messages/EditDefinitionMessage";
 import type {
+  EditDefinitionParams,
   InspectDefinitionParams,
   InspectDefinitionResponse,
-} from "../classes/messages/InspectDefinitionMessage";
-import type { SparkdownDocumentRegistry } from "../classes/SparkdownDocumentRegistry";
-import type {
-  DefinitionInspection,
-  TypedDefinitionResolver,
-} from "../types/DefinitionInspection";
-import type { SparkProgram } from "../types/SparkProgram";
+} from "../messages/inspectionMessages";
+import type { SparkdownDocument } from "../documents/SparkdownDocument";
+import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
+import { DiagnosticSeverity } from "../types/diagnosticTypes";
+import { LANGUAGE_NAME } from "../types/documentTypes";
 import {
-  defineDeclarationAt,
-  mapDeclarationStart,
-} from "../utils/definitionDeclarationAt";
-import {
-  definitionFieldSources,
-  defineNodeAt,
-  planDefinitionEdits,
+  SYNTH_TYPE,
+  type DefinitionDeclaration,
   type DefinitionEditResult,
-} from "../utils/definitionFieldSources";
-import { definitionInspection } from "../utils/definitionInspections";
-import { getContextEntry } from "../utils/getContextEntry";
+  type InspectSynthParams,
+  type InspectSynthResponse,
+  type SynthCadence,
+  type SynthDeclaration,
+  type SynthHost,
+  type TypedDefinitionResolver,
+} from "../types/inspectionTypes";
+import type { SparkProgram } from "../types/programTypes";
+import { getContextEntry } from "../syntax/contextEntries";
+import { defineDeclarationAt, mapDeclarationStart } from "./definitionDeclarationAt";
+import { defineNodeAt, definitionFieldSources, planDefinitionEdits } from "./definitionFieldSources";
+import type { DefinitionInspection } from "./definitionInspectionTypes";
 import {
   asSynthDeclaration,
   declarationKind,
-  SYNTH_TYPE,
-} from "../utils/synthDeclarationAt";
-import {
   defineError,
   inheritedSynthError,
   invalidSynth,
   synthBinding,
   synthParentBinding,
-  type InspectSynthParams,
-  type InspectSynthResponse,
-  type SynthHost,
-} from "../utils/synthInspection";
+} from "./synthInspection";
 
 export interface DefinitionInspectorHost extends SynthHost {
   readonly documents: SparkdownDocumentRegistry;
@@ -46,6 +42,8 @@ export interface DefinitionInspectorHost extends SynthHost {
 
 export class DefinitionInspectorService {
   protected readonly _host: DefinitionInspectorHost;
+
+  protected _inspections = new Map<string, DefinitionInspection>();
 
   protected _definitionDeclarationIds = new Map<
     string,
@@ -62,6 +60,15 @@ export class DefinitionInspectorService {
 
   constructor(host: DefinitionInspectorHost) {
     this._host = host;
+  }
+
+  registerInspection(type: string, inspection: DefinitionInspection): () => void {
+    this._inspections.set(type, inspection);
+    return () => {
+      if (this._inspections.get(type) === inspection) {
+        this._inspections.delete(type);
+      }
+    };
   }
 
   resetDocument(uri: string) {
@@ -109,7 +116,7 @@ export class DefinitionInspectorService {
   protected inspectionFor(type: string): DefinitionInspection | undefined {
     return type === SYNTH_TYPE
       ? this._synthInspection
-      : definitionInspection(type);
+      : this._inspections.get(type);
   }
 
   protected currentPrograms(
@@ -176,13 +183,21 @@ export class DefinitionInspectorService {
       };
     }
     if (response.rejected || response.compileUri) return response;
+    return this.unresolvedSynthFallback(uri, line, response);
+  }
+
+  private unresolvedSynthFallback(
+    uri: string,
+    line: number,
+    fallback: InspectSynthResponse,
+  ): InspectSynthResponse {
     const documents = this._host.documents;
     const document = documents.get(uri);
     const tree = documents.tree(uri);
     const found =
       document && tree ? defineDeclarationAt(document, tree, line) : null;
     if (!found || found.kind != null || found.name === SYNTH_TYPE) {
-      return response;
+      return fallback;
     }
     const declarationId = this.definitionDeclarationId(
       SYNTH_TYPE,
@@ -190,13 +205,116 @@ export class DefinitionInspectorService {
       found.range.start,
       false,
     );
-    if (declarationId == null) return response;
+    if (declarationId == null) return fallback;
     return {
       target: {
         ...found,
         declarationId,
         diagnostic: "The synth definition is incomplete.",
         unresolved: true,
+      },
+    };
+  }
+
+  private missingSynthDeclarationResponse(
+    selection: DefinitionDeclaration,
+    document: SparkdownDocument,
+    program: SparkProgram | undefined,
+    resolving: SparkProgram | undefined,
+    compileUri: string,
+  ): InspectSynthResponse {
+    if (!selection.kind) return { target: null };
+    const missing = !program || declarationKind(selection, program) === "missing";
+    if (!missing) return { target: null };
+    if (!program || (resolving && resolving !== program)) {
+      return { target: null, compileUri };
+    }
+    const diagnostic =
+      defineError(this._host, selection, document, program)?.message ??
+      `The parent "${selection.parent}" does not resolve to a synth.`;
+    return { target: { ...selection, diagnostic, unresolved: true } };
+  }
+
+  private synthHintFor(
+    declaration: SynthDeclaration,
+    diagnostic: string | undefined,
+    synth: Record<string, unknown> | undefined,
+  ): string | undefined {
+    const frequency = synth?.["frequency"];
+    if (
+      !diagnostic &&
+      declaration.property === "frequency" &&
+      typeof frequency === "number" &&
+      Number.isFinite(frequency)
+    ) {
+      return `Set pitch = { frequency = ${frequency} } to change the base pitch.`;
+    }
+    return undefined;
+  }
+
+  private synthCadenceFor(program: SparkProgram): SynthCadence | undefined {
+    const dialogue =
+      getContextEntry(program.context, "typewriter", "dialogue") ??
+      this._host.dialogueDefaults();
+    if (
+      typeof dialogue?.letter_pause === "number" &&
+      typeof dialogue?.min_syllable_length === "number"
+    ) {
+      return {
+        letter_pause: dialogue.letter_pause,
+        min_syllable_length: dialogue.min_syllable_length,
+      };
+    }
+    return undefined;
+  }
+
+  private buildResolvedSynthResponse(
+    declaration: SynthDeclaration,
+    document: SparkdownDocument,
+    tree: NonNullable<ReturnType<SparkdownDocumentRegistry["tree"]>>,
+    program: SparkProgram,
+    ownError: string | undefined,
+    resolve: (
+      program: SparkProgram,
+      binding: string,
+    ) => Record<string, unknown> | undefined,
+  ): InspectSynthResponse {
+    const { parent, defaultSynth } = declaration;
+    const binding = synthBinding(declaration, program);
+    const diagnosticText =
+      ownError ?? inheritedSynthError(this._host, declaration, program);
+    const synth =
+      !diagnosticText && binding ? resolve(program, binding) : undefined;
+    const diagnostic =
+      diagnosticText ??
+      (synth
+        ? invalidSynth(this._host, synth)
+        : "The synth definition is incomplete.");
+    const hint = this.synthHintFor(declaration, diagnostic, synth);
+    const define = defineNodeAt(tree, document, declaration.range.start.line);
+    const inheritedBinding =
+      defaultSynth || diagnostic
+        ? undefined
+        : synthParentBinding(parent, program);
+    const defaults = this._host.defaults();
+    const inherited = defaultSynth
+      ? defaults
+      : inheritedBinding
+        ? resolve(program, inheritedBinding)
+        : undefined;
+    const cadence = diagnostic ? undefined : this.synthCadenceFor(program);
+    return {
+      target: {
+        ...declaration,
+        diagnostic,
+        hint,
+        projectRevision: program.changes?.id,
+        scripts: program.scripts,
+        synth: diagnostic ? undefined : synth,
+        ...(cadence ? { cadence } : {}),
+        ...(define ? { fields: definitionFieldSources(document, define) } : {}),
+        ...(inherited && !diagnostic ? { inherited } : {}),
+        ...(defaults && !diagnostic ? { defaults } : {}),
       },
     };
   }
@@ -214,22 +332,20 @@ export class DefinitionInspectorService {
     if (sourceVersion != null && document?.version !== sourceVersion) {
       return { target: null, rejected: true };
     }
-    if (!document) return { target: null };
-    const tree = documents.tree(uri);
-    if (!tree) return { target: null };
-    const selection = defineDeclarationAt(document, tree, line);
-    if (!selection) return { target: null };
+    const tree = document ? documents.tree(uri) : undefined;
+    const selection = document && tree ? defineDeclarationAt(document, tree, line) : null;
+    if (!document || !tree || !selection) return { target: null };
+    if (
+      selection.kind &&
+      selection.kind !== SYNTH_TYPE &&
+      this._inspections.has(selection.kind)
+    ) {
+      return { target: null };
+    }
     const owners = Array.from(programs).filter((candidate) =>
       Object.hasOwn(candidate.scripts, uri),
     );
     const current = this.currentPrograms(uri, owners);
-    if (
-      selection.kind &&
-      selection.kind !== SYNTH_TYPE &&
-      definitionInspection(selection.kind)
-    ) {
-      return { target: null };
-    }
     const defines = (candidate: SparkProgram) =>
       declarationKind(selection, candidate) !== "missing";
     const program = current.find(defines) ?? current[0];
@@ -237,87 +353,53 @@ export class DefinitionInspectorService {
     const compileUri = (resolving ?? owners[0])?.uri ?? uri;
     const declaration = asSynthDeclaration(selection, program);
     if (!declaration) {
-      const missing = !program || !defines(program);
-      if (
-        selection.kind &&
-        missing &&
-        (!program || (resolving && resolving !== program))
-      ) {
-        return { target: null, compileUri };
-      }
-      if (selection.kind && missing && program) {
-        const diagnostic =
-          defineError(this._host, selection, document, program)?.message ??
-          `The parent "${selection.parent}" does not resolve to a synth.`;
-        return { target: { ...selection, diagnostic, unresolved: true } };
-      }
-      return { target: null };
+      return this.missingSynthDeclarationResponse(selection, document, program, resolving, compileUri);
     }
-    const ownError = defineError(
-      this._host,
-      declaration,
-      document,
-      program,
-    )?.message;
+    const ownError = defineError(this._host, declaration, document, program)?.message;
     if (!program) {
       return { target: { ...declaration, diagnostic: ownError }, compileUri };
     }
-    const { parent, defaultSynth } = declaration;
-    const binding = synthBinding(declaration, program);
-    const projectRevision = program.changes?.id;
-    const diagnosticText =
-      ownError ?? inheritedSynthError(this._host, declaration, program);
-    const synth =
-      !diagnosticText && binding ? resolve(program, binding) : undefined;
-    const diagnostic =
-      diagnosticText ??
-      (synth
-        ? invalidSynth(this._host, synth)
-        : "The synth definition is incomplete.");
-    const frequency = synth?.["frequency"];
-    const hint =
-      !diagnostic &&
-      declaration.property === "frequency" &&
-      typeof frequency === "number" &&
-      Number.isFinite(frequency)
-        ? `Set pitch = { frequency = ${frequency} } to change the base pitch.`
-        : undefined;
-    const define = defineNodeAt(tree, document, declaration.range.start.line);
-    const inheritedBinding =
-      defaultSynth || diagnostic
+    return this.buildResolvedSynthResponse(declaration, document, tree, program, ownError, resolve);
+  }
+
+  collectSynthFieldDiagnostics(
+    program: SparkProgram,
+    preludeUri: string,
+    resolve: (binding: string) => Record<string, unknown> | undefined,
+  ): void {
+    const bindings = program.defineBindings;
+    const sites = [...(bindings?.values() ?? [])]
+      .filter(({ kind }) => kind === SYNTH_TYPE)
+      .map(({ site }) => site);
+    for (const site of [program.authoredDefaultSynth, ...sites]) {
+      if (!site || site.uri === preludeUri) continue;
+      const document = this._host.documents.get(site.uri);
+      const tree = this._host.documents.tree(site.uri);
+      const declaration =
+        document && tree
+          ? asSynthDeclaration(defineDeclarationAt(document, tree, site.line), program)
+          : null;
+      if (!declaration || !document || !tree || declaration.range.start.line !== site.line) {
+        continue;
+      }
+      if (defineError(this._host, declaration, document, program)) continue;
+      const binding = synthBinding(declaration, program);
+      const synth = binding ? resolve(binding) : undefined;
+      const message = synth ? invalidSynth(this._host, synth) : undefined;
+      if (!message) continue;
+      const parentBinding = declaration.defaultSynth
         ? undefined
-        : synthParentBinding(parent, program);
-    const defaults = this._host.defaults();
-    const inherited = defaultSynth
-      ? defaults
-      : inheritedBinding
-        ? resolve(program, inheritedBinding)
-        : undefined;
-    const dialogue =
-      getContextEntry(program.context, "typewriter", "dialogue") ??
-      this._host.dialogueDefaults();
-    const cadence =
-      typeof dialogue?.letter_pause === "number" &&
-      typeof dialogue?.min_syllable_length === "number"
-        ? {
-            letter_pause: dialogue.letter_pause,
-            min_syllable_length: dialogue.min_syllable_length,
-          }
-        : undefined;
-    return {
-      target: {
-        ...declaration,
-        diagnostic,
-        hint,
-        projectRevision,
-        scripts: program.scripts,
-        synth: diagnostic ? undefined : synth,
-        ...(cadence && !diagnostic ? { cadence } : {}),
-        ...(define ? { fields: definitionFieldSources(document, define) } : {}),
-        ...(inherited && !diagnostic ? { inherited } : {}),
-        ...(defaults && !diagnostic ? { defaults } : {}),
-      },
-    };
+        : synthParentBinding(declaration.parent, program);
+      const parentSynth = parentBinding ? resolve(parentBinding) : undefined;
+      if (parentSynth && invalidSynth(this._host, parentSynth) === message) continue;
+      const header = defineNodeAt(tree, document, declaration.range.start.line)?.getChild("LuauDefine_begin");
+      ((program.diagnostics ??= {})[document.uri] ??= []).push({
+        range: header ? document.range(header.from, header.to) : declaration.range,
+        severity: DiagnosticSeverity.Error,
+        message,
+        source: LANGUAGE_NAME,
+      });
+    }
   }
 
   editDefinition({

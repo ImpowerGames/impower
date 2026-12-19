@@ -1,41 +1,41 @@
-import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/utils/explicitRuleNames";
-import { nameText } from "@impower/sparkdown/src/compiler/utils/cueCharacter";
+import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/syntax";
+import { nameText } from "@impower/sparkdown/src/compiler/syntax";
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
 import { resolveAttributes, type AttributeVocabulary } from "@impower/sparkdown/src/attributes";
-import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/classes/SparkdownCombinedAnnotator";
-import { type DeclarationType } from "@impower/sparkdown/src/compiler/classes/annotators/DeclarationAnnotator";
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types/SparkdownCompilerConfig";
-import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
+import { type DeclarationType } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types";
+import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import {
   braceBlockPathAt,
   braceEntryAt,
   entryInsideValue,
   insideElementValue,
-} from "@impower/sparkdown/src/compiler/utils/braceBlocks";
-import { getProperty } from "@impower/sparkdown/src/compiler/utils/getProperty";
-import { layoutNames, showingNames } from "@impower/sparkdown/src/compiler/utils/layoutElementNames";
-import { picturedCharacters } from "@impower/sparkdown/src/compiler/utils/picturedCharacters";
-import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators/programView";
-import { nodeNameSet } from "@impower/sparkdown/src/compiler/utils/nodeNameSet";
+} from "@impower/sparkdown/src/compiler/syntax";
+import { getProperty } from "@impower/sparkdown/src/compiler/syntax";
+import { layoutNames, showingNames } from "@impower/sparkdown/src/compiler/syntax";
+import { picturedCharacters } from "@impower/sparkdown/src/compiler/validators";
+import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
+import { nodeNameSet } from "@impower/sparkdown/src/compiler/syntax";
 import {
   luauFileName,
   projectLuauFiles,
-} from "@impower/sparkdown/src/compiler/utils/projectMembership";
+} from "@impower/sparkdown/src/compiler/workspace";
 import {
   quotedRunPath,
   relativeRunPath,
-} from "@impower/sparkdown/src/compiler/utils/runOperand";
-import { resolveImageAttributes } from "@impower/sparkdown/src/compiler/utils/filterImage";
-import { MORPH_CLAUSE_DOC, MORPH_LITERAL_KEYS, morphKey } from "@impower/sparkdown/src/compiler/morph/morphSchema";
-import { ASSET_TYPES } from "@impower/sparkdown/src/compiler/constants/assetTypes";
-import { PRESENCE_STATES } from "@impower/sparkdown/src/compiler/constants/selectorStates";
-import { resolveImageReference, typedImageTypes } from "@impower/sparkdown/src/compiler/utils/resolveImageReference";
-import { sortFilteredName } from "@impower/sparkdown/src/compiler/utils/sortFilteredName";
+} from "@impower/sparkdown/src/compiler/story";
+import { resolveImageAttributes } from "@impower/sparkdown/src/compiler/syntax";
+import { MORPH_CLAUSE_DOC, MORPH_LITERAL_KEYS, morphKey } from "@impower/sparkdown/src/compiler/morph";
+import { ASSET_TYPES } from "@impower/sparkdown/src/compiler/syntax";
+import { PRESENCE_STATES } from "@impower/sparkdown/src/compiler/syntax";
+import { resolveImageReference, typedImageTypes } from "@impower/sparkdown/src/compiler/syntax";
+import { sortFilteredName } from "@impower/sparkdown/src/compiler/syntax";
 import { resolvePictureLook } from "@impower/sparkdown/src/morph/look";
 import { MORPH_PICK_NONE } from "@impower/sparkdown/src/morph/types";
-import { keywordOfValue } from "@impower/sparkdown/src/compiler/utils/assetClauseTree";
+import { keywordOfValue } from "@impower/sparkdown/src/compiler/syntax";
 import {
   DIRECTIVE_CLOSERS,
   DIRECTIVE_KINDS_WITH_SEVERAL_WITHS,
@@ -43,9 +43,9 @@ import {
   directiveKind,
   readDirective,
   type DirectiveReading,
-} from "@impower/sparkdown/src/compiler/utils/readDirective";
-import { cueVariant, readSpeakerBeingWritten } from "@impower/sparkdown/src/compiler/utils/readCue";
-import { directiveOwnLookPick } from "@impower/sparkdown/src/compiler/utils/directiveOwnLook";
+} from "@impower/sparkdown/src/compiler/syntax";
+import { cueVariant, readSpeakerBeingWritten } from "@impower/sparkdown/src/compiler/syntax";
+import { directiveOwnLookPick } from "@impower/sparkdown/src/compiler/syntax";
 import { ASSET_VALUE_CLAUSE_WORDS } from "@impower/sparkdown/language/sparkdown.clause-words";
 import { type GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
@@ -58,8 +58,8 @@ import {
   defineWrittenKindNode,
   isConfigDefineKind,
   OWN_KEYWORD_KINDS,
-} from "@impower/sparkdown/src/compiler/utils/defineParts";
-import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/utils/selectorRefusal";
+} from "@impower/sparkdown/src/compiler/syntax";
+import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
 import { type ConfigDefineCursor, configCursorAt, textAfterCursor, valueSpacing, wordAfterCursor } from "./configCursor";
 import { addDefineNumberCompletions } from "./defineNumberFormHelp";
 import { type DefineValueReading, inWholeQuotedText, readDefineValue, stringPartAt } from "./defineValueAt";
@@ -69,8 +69,8 @@ import {
   type ConfigDefineFieldAt,
   configDefineFields,
   readConfigDefine,
-} from "@impower/sparkdown/src/compiler/lower/lowerers/configDefineReading";
-import { AstExprConstantString } from "@impower/sparkdown/src/compiler/typecheck/Ast";
+} from "@impower/sparkdown/src/compiler/lower";
+import { AstExprConstantString } from "@impower/sparkdown/src/compiler/typecheck";
 import { getDescendentInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentInsideParent";
 import { getDescendentsInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentsInsideParent";
 import { getOtherNodesInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getOtherNodesInsideParent";
@@ -112,7 +112,7 @@ import {
   alternatorOptionStartAt,
 } from "./alternatorKeywordHelp";
 import { isLayoutVerb, LAYOUT_VERBS, LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
-import { layoutDirectiveTargetNames } from "@impower/sparkdown/src/compiler/utils/layoutDirectiveTargets";
+import { layoutDirectiveTargetNames } from "@impower/sparkdown/src/compiler/syntax";
 import { LAYOUT_CONTROL_DESCRIPTIONS } from "./layoutControlDescriptions";
 import { getStyleValueDescription } from "./styleValueDescriptions";
 import {
@@ -134,7 +134,7 @@ import {
   selectorAttributeDocumentation,
   selectorPropDocumentation,
 } from "./selectorAttributeHelp";
-import { DATA_ATTRIBUTE_PROPS, toDataAttributeName } from "@impower/sparkdown/src/compiler/constants/dataAttributeProps";
+import { DATA_ATTRIBUTE_PROPS, toDataAttributeName } from "@impower/sparkdown/src/compiler/syntax";
 
 const IMAGE_CONTROL_KEYWORDS =
   GRAMMAR_DEFINITION.variables.IMAGE_CONTROL_KEYWORDS || [];

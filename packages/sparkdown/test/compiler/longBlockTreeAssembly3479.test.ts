@@ -4,7 +4,7 @@ import { TextDocument } from "vscode-languageserver-textdocument";
 import { Chunk } from "@impower/textmate-grammar-tree/src/compiler/classes/Chunk";
 import { printTree } from "@impower/textmate-grammar-tree/src/tree/utils/printTree";
 import { stripAnsi } from "./grammarSnapshot";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 
 const EDITED = "      [[raffles@frustrated:gloves]]";
 const FIRST_CHOICE = { line: 3, character: "    + [".length, text: "Success" };

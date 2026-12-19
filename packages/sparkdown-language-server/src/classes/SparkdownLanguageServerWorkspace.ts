@@ -5,36 +5,36 @@ import {
 import {
   CompileProgramMessage,
   CompileProgramParams,
-} from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
+} from "@impower/sparkdown/src/compiler/messages";
 import {
   SparkdownDocumentContentChangeEvent,
   SparkdownDocumentRegistry,
-} from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
-import { FAST_TIER_ORIGIN } from "@impower/sparkdown/src/compiler/types/DiagnosticOrigin";
-import type { MarkupContent, SparkDiagnostic } from "@impower/sparkdown/src/compiler/types/SparkDiagnostic";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { FastTier } from "@impower/sparkdown/src/compiler/classes/FastTier";
-import type { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types/SparkdownCompilerConfig";
-import { reconcileLuauSyntax, relateFastTier } from "@impower/sparkdown/src/compiler/utils/fastTierDiagnostics";
-import { builtinTypeNames } from "@impower/sparkdown/src/compiler/utils/scriptFacts";
-import { profile } from "@impower/sparkdown/src/compiler/utils/profile";
-import { isLuauFile } from "@impower/sparkdown/src/compiler/typecheck/LuauUnitNodes";
-import { buildSVGSource } from "@impower/sparkdown/src/compiler/utils/buildSVGSource";
-import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
-import { projectRootUri } from "@impower/sparkdown/src/compiler/utils/projectMembership";
-import { playRefusalOf } from "@impower/sparkdown/src/compiler/utils/startScene";
+} from "@impower/sparkdown/src/compiler/documents";
+import { FAST_TIER_ORIGIN } from "@impower/sparkdown/src/compiler/types";
+import type { MarkupContent, SparkDiagnostic } from "@impower/sparkdown/src/compiler/types";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { FastTier } from "@impower/sparkdown/src/compiler/documents";
+import type { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types";
+import { reconcileLuauSyntax, relateFastTier } from "@impower/sparkdown/src/compiler/diagnostics";
+import { builtinTypeNames, ImageCompositeCache } from "@impower/sparkdown/src/compiler/syntax";
+import { profile } from "@impower/sparkdown/src/compiler/diagnostics";
+import { isLuauFile } from "@impower/sparkdown/src/compiler/typecheck";
+import { buildSVGSource } from "@impower/sparkdown/src/compiler/syntax";
+import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
+import { projectRootUri } from "@impower/sparkdown/src/compiler/workspace";
+import { playRefusalOf } from "@impower/sparkdown/src/compiler/workspace";
 import {
   hasLuauExtension,
   projectLuauFiles,
-} from "@impower/sparkdown/src/compiler/utils/projectMembership";
+} from "@impower/sparkdown/src/compiler/workspace";
 import {
   findRunName,
   findRunPath,
-} from "@impower/sparkdown/src/compiler/utils/runOperand";
+} from "@impower/sparkdown/src/compiler/story";
 import { decodeSVGSource } from "@impower/sparkdown/src/attributes";
 import { channelRefs, morphRefsForStruct, morphSourceToken } from "@impower/sparkdown/src/morph/channel";
 import { resolvePictureLook } from "@impower/sparkdown/src/morph/look";
-import type { ImagePick } from "@impower/sparkdown/src/compiler/utils/getImageComposite";
+import type { ImagePick } from "@impower/sparkdown/src/compiler/syntax";
 import { MorphBaker } from "@impower/sparkdown/src/morph/baker";
 import { hashText } from "@impower/sparkdown/src/morph/hash";
 import { createMorphHost, type MorphHost } from "@impower/sparkdown/src/morph/hosts";
@@ -115,6 +115,8 @@ interface MorphConsumer {
 
 export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   protected _documents: SparkdownDocumentRegistry;
+
+  readonly imageCompositeCache = new ImageCompositeCache();
 
   protected _fastTier: FastTier;
 

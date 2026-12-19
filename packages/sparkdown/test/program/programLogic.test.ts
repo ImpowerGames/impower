@@ -29,7 +29,7 @@ import {
   blockScopes,
   type ProgramChunk,
 } from "../../src/program/ProgramChunk";
-import { unsupportedConstructMessage } from "../../src/compiler/utils/unsupportedConstructMessage";
+import { unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import type { Verdict } from "../../src/vm";
 import { testVm } from "../engineUnderTest";
 import {

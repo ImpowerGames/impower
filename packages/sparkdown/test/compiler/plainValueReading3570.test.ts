@@ -1,6 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 import { describe, expect, it } from "vitest";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import type { LowerContext } from "../../src/compiler/lower/context";
 import { containerValueNodes } from "../../src/compiler/lower/expression/lowerExpression";
 import { propertyValueNodes } from "../../src/compiler/lower/lowerers/lowerLuauDefine";

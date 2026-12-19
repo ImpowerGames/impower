@@ -1,8 +1,8 @@
 import { type SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { ErrorType } from "../../../runtime/Error";
-import type { InkDiagnostic } from "../../classes/annotators/CompilationAnnotator";
-import { findChildByName } from "../../utils/findChildByName";
+import type { InkDiagnostic } from "../../documents/annotators/CompilationAnnotator";
+import { findChildByName } from "../../syntax/cstTraversal";
 import type { LowerContext } from "../context";
 import { sparkleBlockHasElement } from "./sparkleBlockEntries";
 import { joinSparkleContinuations } from "./sparkleContinuations";

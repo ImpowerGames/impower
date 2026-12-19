@@ -21,7 +21,7 @@ vi.resetModules();
 
 const { buildSVGAttributeVocabulary } = await import("../../src/attributes");
 const { filterImage, resolveImageAttributes } = await import(
-  "../../src/compiler/utils/filterImage"
+  "../../src/compiler/syntax/imageResolution"
 );
 
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg"><g id='hat' data-name='hat.on'><path/></g><g id='body'><path/></g></svg>`;

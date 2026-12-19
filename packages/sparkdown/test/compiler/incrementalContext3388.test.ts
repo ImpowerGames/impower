@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { IncrementalContextBuilder } from "../../src/compiler/context/IncrementalContextBuilder";
 import { STATEMENT_VALIDATORS } from "../../src/compiler/validators/registry";
 

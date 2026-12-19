@@ -1,4 +1,4 @@
-import { type File } from "@impower/sparkdown/src/compiler/types/File";
+import { type File } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, it } from "vitest";
 import { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";

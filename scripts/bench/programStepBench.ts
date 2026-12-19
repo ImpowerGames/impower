@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import { performance } from "node:perf_hooks";
-import { SparkdownCompiler } from "../../packages/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { plainText } from "../../packages/sparkdown/src/display/storyParts";
 import { ProgramStory } from "../../packages/sparkdown/src/program/ProgramStory";
 import type { ProgramRoot } from "../../packages/sparkdown/src/program/ProgramRoot";

@@ -1,4 +1,4 @@
-import { KEYFRAMES_MIXED_CODE } from "../types/DiagnosticCode";
+import { KEYFRAMES_MIXED_CODE } from "../types/diagnosticTypes";
 import type { DerivedTable, GroupValidator, LocalSyntaxRule, ProjectCheck, ScriptRule, StatementValidator } from "./contracts";
 import { REFERENCE_VALIDATOR } from "./referenceValidator";
 import { CHARACTER_ALIAS_TABLE, CHARACTER_NAME_OWNERS } from "./tables/characterNames";

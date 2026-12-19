@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
 import { complete } from "./completionHarness";

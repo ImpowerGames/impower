@@ -1,5 +1,5 @@
-import type { ElementNode, StreamNode } from "@impower/sparkdown/src/compiler/types/SparkleNode";
-import { chooseTemplate, type ChooseTemplateOptions } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
+import type { ElementNode, StreamNode } from "@impower/sparkdown/src/compiler/types";
+import { chooseTemplate, type ChooseTemplateOptions } from "@impower/sparkdown/src/compiler/syntax";
 import type { Instructions } from "../../../core/types/Instructions";
 import { SPEAKER_TARGETS } from "../../../core/classes/presenters/InteractiveFictionPresenter";
 

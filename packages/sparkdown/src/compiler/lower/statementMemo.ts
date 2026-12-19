@@ -45,7 +45,7 @@ import type { ProgramChunk } from "../../program/ProgramChunk";
 import type {
   CompiledBlock,
   InkDiagnostic,
-} from "../classes/annotators/CompilationAnnotator";
+} from "../documents/annotators/CompilationAnnotator";
 import type { LowerContext, LoweringRead } from "./context";
 import {
   rawContext,
@@ -55,7 +55,7 @@ import {
   type ContextRecording,
 } from "./recordingContext";
 import { buildDebugMetadata, statementBounds } from "./utils/debugMetadata";
-import type { SparkdownNodeName } from "../types/SparkdownNodeName";
+import type { SparkdownNodeName } from "../types/documentTypes";
 import {
   closeStatement,
   isLoopInternal,
@@ -66,7 +66,7 @@ import {
   type StatementShape,
 } from "./utils/statementShape";
 import { holdsCheckedBlock } from "./utils/validateBlockEnds";
-import { namesHeldBy } from "../utils/syntheticNameFields";
+import { namesHeldBy } from "../story/syntheticNameFields";
 import { parsedChildren } from "../../program/ProgramResolver";
 
 type SparkdownNode = GrammarSyntaxNode<SparkdownNodeName>;

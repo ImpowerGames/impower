@@ -1,6 +1,6 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
-import { braceBodyParts } from "../../utils/braceBlocks";
+import { braceBodyParts } from "../../syntax/braceBlocks";
 import type { LowerContext } from "../context";
 import { sparkleBlockContent, sparkleBlockEntries, sparkleControlBranches, sparkleElementParts, sparklePartNodes } from "./sparkleBlockEntries";
 import { joinSparkleContinuations, type SparkleJoins } from "./sparkleContinuations";

@@ -1,4 +1,4 @@
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { nodeNameSet } from "../../syntax/ruleNames";
 
 export const LUAU_BLOCK_NAMES = nodeNameSet([
   "LuauSparkleElementBlock",

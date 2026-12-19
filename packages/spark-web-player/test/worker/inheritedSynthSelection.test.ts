@@ -1,12 +1,12 @@
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import { ConfigureDefinitionPreview, EditDefinitionInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
-import { AddCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/AddCompilerFileMessage";
-import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
-import { ConfigureCompilerMessage } from "@impower/sparkdown/src/compiler/classes/messages/ConfigureCompilerMessage";
-import { InspectDefinitionMessage, definitionLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
-import type { InspectSynthResponse } from "@impower/sparkdown/src/compiler/utils/synthInspection";
-import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerDocumentMessage";
+import { AddCompilerFileMessage } from "@impower/sparkdown/src/compiler/messages";
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import { ConfigureCompilerMessage } from "@impower/sparkdown/src/compiler/messages";
+import { InspectDefinitionMessage, definitionLookupResult } from "@impower/sparkdown/src/compiler/messages";
+import type { InspectSynthResponse } from "@impower/sparkdown/src/compiler/inspector";
+import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/messages";
 import { expect, it, vi } from "vitest";
 import type AudioManager from "../../src/app/managers/AudioManager";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";

@@ -1,7 +1,7 @@
 import { MORPH_PICK_NONE } from "../../../morph/types";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { isBuiltinMorphName, morphClauseOf, unknownMorphMessage } from "../../utils/morphClause";
-import { readSourceDirective } from "../../utils/readDirective";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { isBuiltinMorphName, morphClauseOf, unknownMorphMessage } from "../../syntax/directives";
+import { readSourceDirective } from "../../syntax/directives";
 import type { LocalSyntaxRule } from "../contracts";
 import { viewReader } from "../viewReader";
 

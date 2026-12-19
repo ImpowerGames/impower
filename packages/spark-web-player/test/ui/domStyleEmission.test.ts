@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { CUSTOM_PROPERTY_ALIASES } from "@impower/sparkdown/src/compiler/constants/dataAttributeProps";
+import { CUSTOM_PROPERTY_ALIASES } from "@impower/sparkdown/src/compiler/syntax";
 import { CSS_UTILITIES } from "../../../sparkle-style-transformer/src/constants/CSS_UTILITIES";
 import { STYLE_TRANSFORMERS } from "../../../sparkle-style-transformer/src/constants/STYLE_TRANSFORMERS";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";

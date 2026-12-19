@@ -1,8 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
 import "../../src/compiler/lower/lower";
-import { getCompiledPrelude } from "../../src/compiler/classes/builtinsPrelude";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { defineMemberContent } from "../../src/compiler/utils/defineParts";
+import { getCompiledPrelude } from "../../src/compiler/builtins/builtinsPrelude";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { defineMemberContent } from "../../src/compiler/syntax/defineSyntax";
 
 const loweredDefines = vi.hoisted(() => [] as number[]);
 
@@ -15,8 +15,8 @@ vi.mock("../../src/compiler/lower/lowerers/lowerConfigDefine", async (importOrig
   return { ...actual, lowerConfigDefine };
 });
 
-vi.mock("../../src/compiler/utils/defineParts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../src/compiler/utils/defineParts")>();
+vi.mock("../../src/compiler/syntax/defineSyntax", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/compiler/syntax/defineSyntax")>();
   return { ...actual, defineMemberContent: vi.fn(actual.defineMemberContent) };
 });
 

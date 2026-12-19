@@ -1,7 +1,7 @@
 import type { AudioPlayerUpdate } from "@impower/spark-engine/src/game/modules/audio/types/AudioPlayerUpdate";
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import { ConfigureDefinitionPreview, EditDefinitionInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
-import { InspectDefinitionMessage, definitionLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
+import { InspectDefinitionMessage, definitionLookupResult } from "@impower/sparkdown/src/compiler/messages";
 import { expect, it, vi } from "vitest";
 import { DisplayPreviewMessage } from "../../src/main/workers/messages/DisplayPreviewMessage";
 import { stubMedia } from "../ui/mediaStubs";

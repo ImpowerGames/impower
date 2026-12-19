@@ -14,7 +14,7 @@ import {
 import type {
   AddressQuery,
   ProgramAddress,
-} from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+} from "@impower/sparkdown/src/compiler/types";
 import {
   FindTextMessage,
   type FindTextParams,

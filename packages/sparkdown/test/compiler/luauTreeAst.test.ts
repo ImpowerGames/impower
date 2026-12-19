@@ -16,7 +16,7 @@ import type { Json } from "./officialLuau";
 import { checkerTextUnits, normalizeNarrativeReturnScopes, rawIslandSyntaxErrors, textDocumentPosition, type LuauTextUnit } from "./luauCheckerText";
 import { printAst } from "../../src/compiler/typecheck/printAst";
 import { readLuauExpression, readLuauRunFile, readLuauUnits, statementAt, type LuauAstUnit } from "../../src/compiler/typecheck/readLuauAst";
-import { runWrapperText } from "../../src/compiler/utils/runWrapper";
+import { runWrapperText } from "../../src/compiler/story/runWrapper";
 import { parseSource } from "./grammarSnapshot";
 import { checkerView, NoCheckerView } from "./luauCheckerView";
 import { expectWithinPin } from "./knownDifferences";

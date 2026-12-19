@@ -1,5 +1,5 @@
-import { isRunnableProgram } from "@impower/sparkdown/src/compiler/utils/programSummary";
-import { playRefusalOf } from "@impower/sparkdown/src/compiler/utils/startScene";
+import { isRunnableProgram } from "@impower/sparkdown/src/compiler/workspace";
+import { playRefusalOf } from "@impower/sparkdown/src/compiler/workspace";
 import { getSharedAssetCache } from "./main/assets/sharedAssetCache";
 import { compiledElsewhere } from "./utils/compiledElsewhere";
 import { DisplayPreviewMessage } from "./main/workers/messages/DisplayPreviewMessage";
@@ -32,14 +32,14 @@ import { DefinitionInspectorSet } from "./inspector/DefinitionInspectorSet";
 import { definitionInspectorRegistrations, type AnyDefinitionInspectorRegistration } from "./inspector/inspectorRegistry";
 import { builtinInspectors } from "./builtinInspectors";
 import type { DefinitionPreparation, DefinitionSettleEdit, DefinitionSettlement } from "./inspector/resolveDefinitionAt";
-import type { DefinitionLookupResult, DefinitionTarget } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
+import type { DefinitionLookupResult, DefinitionTarget } from "@impower/sparkdown/src/compiler/messages";
 import type { ComponentType } from "preact";
 import { GameStateMessage, DidChangeGameStateMessage, type CompletionPreviewStatus, type GameState } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
 import {
   PreviewCompletionMessage,
   type PreviewCompletionParams,
 } from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewCompletionMessage";
-import type { PreviewCompileProgramResult } from "@impower/sparkdown/src/compiler/classes/messages/PreviewCompileProgramMessage";
+import type { PreviewCompileProgramResult } from "@impower/sparkdown/src/compiler/messages";
 import { ContinueGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/ContinueGameMessage";
 import { DisableGameDebugMessage } from "@impower/spark-engine/src/game/core/classes/messages/DisableGameDebugMessage";
 import { EnableGameDebugMessage } from "@impower/spark-engine/src/game/core/classes/messages/EnableGameDebugMessage";
@@ -125,10 +125,10 @@ import { UnpauseGameMessage } from "@impower/spark-engine/src/game/core/classes/
 import { ErrorType } from "@impower/spark-engine/src/game/core/enums/ErrorType";
 import type { DocumentLocation } from "@impower/spark-engine/src/game/core/types/DocumentLocation";
 import type { GameEnding } from "@impower/spark-engine/src/game/core/types/GameEnding";
-import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompiledProgramMessage";
-import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemovedCompilerFileMessage";
-import { SelectedCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/SelectedCompilerDocumentMessage";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/messages";
+import { SelectedCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/messages";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { MorphArtifact, MorphRef } from "@impower/sparkdown/src/morph/types";
 import {
   CompilerRestartedError,

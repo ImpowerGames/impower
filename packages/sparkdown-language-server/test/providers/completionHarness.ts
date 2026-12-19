@@ -1,6 +1,6 @@
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { test } from "vitest";
 import { type CompletionItem } from "vscode-languageserver";
 import { getCompletions } from "../../src/utils/providers/getCompletions";

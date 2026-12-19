@@ -1,6 +1,6 @@
 import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { faithfulBudget } from "@impower/sparkdown/src/route";
 import { afterEach, describe, expect, test } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";

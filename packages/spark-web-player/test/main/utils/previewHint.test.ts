@@ -2,10 +2,10 @@ import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import { type AssetItem } from "@impower/spark-engine/src/game/modules/assets/types/AssetItem";
 import { beatIndexIn } from "@impower/spark-engine/src/game/modules/assets/utils/previewWindow";
 import { buildAttributeVocabulary } from "@impower/sparkdown/src/attributes";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { type File } from "@impower/sparkdown/src/compiler/types/File";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { type File } from "@impower/sparkdown/src/compiler/types";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { describe, expect, it } from "vitest";
 import { resolveImageItems } from "../../../src/main/utils/resolveImageItems";
 import {

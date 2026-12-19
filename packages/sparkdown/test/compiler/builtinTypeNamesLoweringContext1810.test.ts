@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { SparkdownCompiler as SparkdownCompilerType } from "../../src/compiler/classes/SparkdownCompiler";
+import type { SparkdownCompiler as SparkdownCompilerType } from "../../src/compiler/SparkdownCompiler";
 
 const URI = "inmemory:///main.sd";
 const WARNING = "'color' is a reserved builtin type";
 
-type CompilerModule = typeof import("../../src/compiler/classes/SparkdownCompiler");
+type CompilerModule = typeof import("../../src/compiler/SparkdownCompiler");
 
 let mod: CompilerModule;
 
 beforeEach(async () => {
   vi.resetModules();
-  mod = await import("../../src/compiler/classes/SparkdownCompiler");
+  mod = await import("../../src/compiler/SparkdownCompiler");
 });
 
 function newCompiler(useBuiltinsPrelude: boolean, text = ""): SparkdownCompilerType {

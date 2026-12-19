@@ -2,8 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getImageCompositeSrc,
   getImagePreviewMarkupComposited,
-} from "../../src/compiler/utils/getImageComposite";
-import { IMAGE_PREVIEW_HEIGHT } from "../../src/compiler/utils/getImagePreviewSrc";
+  ImageCompositeCache,
+} from "../../src/compiler/syntax/imagePreview";
+import { IMAGE_PREVIEW_HEIGHT } from "../../src/compiler/syntax/imagePreview";
 import {
   clampThumbnailWidth,
   COMPOSITE_MAX_EDGE,
@@ -329,20 +330,22 @@ describe("getImageCompositeSrc", () => {
   it("caches the failure so a dead fetch isn't retried on every resolve", async () => {
     stubRasterizer();
     const calls = stubFetch({ fails: true });
+    const cache = new ImageCompositeCache();
     const ctx = makeContext("failcache", ["base", "prop"]);
-    await getImageCompositeSrc(ctx, ctx.layeredimage.bg);
+    await getImageCompositeSrc(ctx, ctx.layeredimage.bg, { cache });
     const afterFirst = calls.length;
-    await getImageCompositeSrc(ctx, ctx.layeredimage.bg);
+    await getImageCompositeSrc(ctx, ctx.layeredimage.bg, { cache });
     expect(calls.length).toBe(afterFirst);
   });
 
   it("reuses the cached composite instead of recompositing", async () => {
     stubRasterizer();
     const calls = stubFetch();
+    const cache = new ImageCompositeCache();
     const ctx = makeContext("hit", ["base", "prop"]);
-    const first = await getImageCompositeSrc(ctx, ctx.layeredimage.bg);
+    const first = await getImageCompositeSrc(ctx, ctx.layeredimage.bg, { cache });
     const afterFirst = calls.length;
-    const second = await getImageCompositeSrc(ctx, ctx.layeredimage.bg);
+    const second = await getImageCompositeSrc(ctx, ctx.layeredimage.bg, { cache });
     expect(second).toBe(first);
     expect(calls.length).toBe(afterFirst);
   });
@@ -358,44 +361,46 @@ describe("getImageCompositeSrc", () => {
   it("evicts old entries rather than growing without bound", async () => {
     stubRasterizer();
     const calls = stubFetch();
+    const cache = new ImageCompositeCache();
     const contexts = Array.from({ length: 60 }, (_, i) =>
       makeContext(`evict${i}`, ["base", "prop"]),
     );
     for (const ctx of contexts) {
-      await getImageCompositeSrc(ctx, ctx.layeredimage.bg);
+      await getImageCompositeSrc(ctx, ctx.layeredimage.bg, { cache });
     }
     const before = calls.length;
-    await getImageCompositeSrc(contexts[0]!, contexts[0]!.layeredimage.bg);
+    await getImageCompositeSrc(contexts[0]!, contexts[0]!.layeredimage.bg, { cache });
     expect(calls.length).toBeGreaterThan(before);
   });
 
   it("keeps recently READ entries, evicting by use rather than by insertion", async () => {
     stubRasterizer();
     const calls = stubFetch();
+    const cache = new ImageCompositeCache();
     const hot = makeContext("hot", ["base", "prop"]);
-    await getImageCompositeSrc(hot, hot.layeredimage.bg);
+    await getImageCompositeSrc(hot, hot.layeredimage.bg, { cache });
 
     const filler = Array.from({ length: 30 }, (_, i) =>
       makeContext(`filler${i}`, ["base", "prop"]),
     );
     for (const ctx of filler) {
-      await getImageCompositeSrc(ctx, ctx.layeredimage.bg);
+      await getImageCompositeSrc(ctx, ctx.layeredimage.bg, { cache });
     }
 
     const beforeTouch = calls.length;
-    await getImageCompositeSrc(hot, hot.layeredimage.bg);
+    await getImageCompositeSrc(hot, hot.layeredimage.bg, { cache });
     expect(calls.length).toBe(beforeTouch);
 
     for (const ctx of Array.from({ length: 20 }, (_, i) =>
       makeContext(`after${i}`, ["base", "prop"]),
     )) {
-      await getImageCompositeSrc(ctx, ctx.layeredimage.bg);
+      await getImageCompositeSrc(ctx, ctx.layeredimage.bg, { cache });
     }
 
     const beforeFinal = calls.length;
-    await getImageCompositeSrc(hot, hot.layeredimage.bg);
+    await getImageCompositeSrc(hot, hot.layeredimage.bg, { cache });
     expect(calls.length).toBe(beforeFinal);
-    await getImageCompositeSrc(filler[0]!, filler[0]!.layeredimage.bg);
+    await getImageCompositeSrc(filler[0]!, filler[0]!.layeredimage.bg, { cache });
     expect(calls.length).toBeGreaterThan(beforeFinal);
   });
 
@@ -507,13 +512,14 @@ describe("the composite's size", () => {
   it("serves each caller its own size from the cache without evicting the other", async () => {
     const { canvases } = stubArt({ base: { w: 1500, h: 2000 }, prop: { w: 1500, h: 2000 } });
     const calls = stubFetch();
+    const cache = new ImageCompositeCache();
     const ctx = makeContext("twosizes", ["base", "prop"]);
-    const hover = await getImageCompositeSrc(ctx, ctx.layeredimage.bg);
-    const inspector = await getImageCompositeSrc(ctx, ctx.layeredimage.bg, { size: 1280 });
+    const hover = await getImageCompositeSrc(ctx, ctx.layeredimage.bg, { cache });
+    const inspector = await getImageCompositeSrc(ctx, ctx.layeredimage.bg, { cache, size: 1280 });
     expect(canvases).toEqual(["270x360", "960x1280"]);
     const fetched = calls.length;
-    expect(await getImageCompositeSrc(ctx, ctx.layeredimage.bg)).toBe(hover);
-    expect(await getImageCompositeSrc(ctx, ctx.layeredimage.bg, { size: 1280 })).toBe(inspector);
+    expect(await getImageCompositeSrc(ctx, ctx.layeredimage.bg, { cache })).toBe(hover);
+    expect(await getImageCompositeSrc(ctx, ctx.layeredimage.bg, { cache, size: 1280 })).toBe(inspector);
     expect(calls.length).toBe(fetched);
     expect(canvases).toHaveLength(2);
   });

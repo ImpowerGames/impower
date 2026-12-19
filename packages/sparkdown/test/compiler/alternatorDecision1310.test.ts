@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
-import { alternatorArms } from "../../src/compiler/utils/alternatorDecision";
+import { alternatorArms } from "../../src/compiler/syntax/alternators";
 import { dumpTree, getParser, stripAnsi } from "./grammarSnapshot";
 import { loadOfficialLuau } from "./officialLuau";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";

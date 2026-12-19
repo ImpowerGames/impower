@@ -9,7 +9,7 @@ import {
   ARIA_ATTRIBUTE_ALIASES,
   ATTRIBUTE_PROPS,
   DATA_ATTRIBUTE_PROPS,
-} from "../src/compiler/constants/dataAttributeProps.ts";
+} from "../src/compiler/syntax/styleConstants";
 
 const cssProps = Object.keys(mdn.css.properties).filter(
   (k) => !k.startsWith("--"),
@@ -30,7 +30,7 @@ const props = [
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const outPath = join(
   __dirname,
-  "../src/compiler/constants/validStyleProps.json",
+  "../src/compiler/syntax/validStyleProps.json",
 );
 mkdirSync(dirname(outPath), { recursive: true });
 writeFileSync(

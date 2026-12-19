@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { invertContentChanges } from "../../src/compiler/utils/invertContentChanges";
-import { programLocator } from "../../src/compiler/utils/programLocator";
-import { playRefusalOf } from "../../src/compiler/utils/startScene";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { invertContentChanges } from "../../src/compiler/workspace/invertContentChanges";
+import { programLocator } from "../../src/compiler/workspace/programLocator";
+import { playRefusalOf } from "../../src/compiler/workspace/startScene";
 import { programContent } from "../programListing";
 
 const URI = "inmemory:///main.sd";

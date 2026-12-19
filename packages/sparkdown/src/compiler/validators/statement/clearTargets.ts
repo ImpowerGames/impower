@@ -1,6 +1,6 @@
 import { LayoutVerb } from "../../../../language/sparkdown.layout-verbs";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { readSourceDirective } from "../../utils/readDirective";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { readSourceDirective } from "../../syntax/directives";
 import type { NodeView, StatementValidator } from "../contracts";
 import { CLEARS_NO_STREAM } from "../tables/layoutTrees";
 import { viewReader } from "../viewReader";

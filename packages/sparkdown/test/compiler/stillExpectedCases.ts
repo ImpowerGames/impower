@@ -1,4 +1,4 @@
-import type { FixKind } from "../../src/compiler/utils/closeMatch";
+import type { FixKind } from "../../src/compiler/diagnostics/messageFormatting";
 
 export interface StillExpectedCase {
   label: string;

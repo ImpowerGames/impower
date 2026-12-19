@@ -1,9 +1,9 @@
 import { appendResolvedImageSrcs } from "@impower/spark-engine/src/game/modules/assets/resolve/AssetItemResolver";
 import { type AssetItem } from "@impower/spark-engine/src/game/modules/assets/types/AssetItem";
 import { isLayeredImage } from "@impower/spark-engine/src/game/modules/ui/utils/imageFiles";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { resolveImageReference } from "@impower/sparkdown/src/compiler/utils/resolveImageReference";
-import { sortFilteredName } from "@impower/sparkdown/src/compiler/utils/sortFilteredName";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { resolveImageReference } from "@impower/sparkdown/src/compiler/syntax";
+import { sortFilteredName } from "@impower/sparkdown/src/compiler/syntax";
 import { resolvePictureLook } from "@impower/sparkdown/src/morph/look";
 
 export const resolveImageItems = (

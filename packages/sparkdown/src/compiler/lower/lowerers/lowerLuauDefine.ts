@@ -1,7 +1,7 @@
 import type { NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { isExplicitRuleName } from "../../utils/explicitRuleNames";
-import { nodeNameSet } from "../../utils/nodeNameSet";
-import { luauStatementErrors, type LuauStatementError } from "../../utils/luauStatementError";
+import { isExplicitRuleName } from "../../syntax/ruleNames";
+import { nodeNameSet } from "../../syntax/ruleNames";
+import { luauStatementErrors, type LuauStatementError } from "../../typecheck/luauStatementError";
 import {
   danglingDots,
   defineStatementLast,
@@ -10,7 +10,7 @@ import {
   isDefineStatementStart,
   readsDefineProperty,
   readsDefineStatement,
-} from "../../utils/defineStatement";
+} from "../../syntax/defineSyntax";
 import { nextLuauToken } from "../../typecheck/readLuauAst";
 import { checkerReadsOnTo } from "../../typecheck/LuauUnitNodes";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
@@ -40,8 +40,8 @@ import {
   defineCellName,
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/DefineCellBinding";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
-import type { CompiledBlock, InkDiagnostic } from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import type { CompiledBlock, InkDiagnostic } from "../../documents/annotators/CompilationAnnotator";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext, SiblingSubFlowInfo } from "../context";
 import {
   AstExpr,
@@ -68,12 +68,12 @@ import {
   lowerExpression,
   pathNames,
 } from "../expression/lowerExpression";
-import { defineBody, defineHeader, defineKindNode, defineMemberContent, defineParentNode, parenKeyText, propertyKeyNode } from "../../utils/defineParts";
+import { defineBody, defineHeader, defineKindNode, defineMemberContent, defineParentNode, parenKeyText, propertyKeyNode } from "../../syntax/defineSyntax";
 import {
   luauEscapedBytes,
   processLuauEscapes,
   stripQuotes,
-} from "../../utils/stringLiteralValue";
+} from "../../syntax/literals";
 import { luauStringText } from "../../../program/luauBytes";
 import {
   buildClosureExpression,
@@ -89,7 +89,7 @@ import { lowerStatements } from "../lower";
 import { findChildByName } from "../utils/alternatorArms";
 import { identifierAt, stampDebugMetadata } from "../utils/debugMetadata";
 import { findOwnDeclarationName } from "../utils/findOwnDeclarationName";
-import { isDefineMethodCall } from "../../utils/defineMethodCall";
+import { isDefineMethodCall } from "../../syntax/defineSyntax";
 import { getFunctionBodyContent } from "../utils/getFunctionBodyContent";
 import { lowerArguments } from "../utils/lowerArguments";
 import { validateAssignmentValue } from "../utils/validateAssignmentValue";

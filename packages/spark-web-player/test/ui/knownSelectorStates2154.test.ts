@@ -4,7 +4,7 @@ import {
   isKnownSelectorState,
   KNOWN_SELECTOR_STATES,
   selectorStateArguments,
-} from "../../../sparkdown/src/compiler/constants/selectorStates";
+} from "@impower/sparkdown/src/compiler/syntax";
 
 const PLAIN_STANDARD_STATES = [
   "active",

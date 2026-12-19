@@ -1,8 +1,8 @@
 import type { SyntaxNode } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import GRAMMAR from "../../language/sparkdown.language-grammar.json";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import {
   AUTHORED_NAME_NODES,
   HYPHENATED_NAME,

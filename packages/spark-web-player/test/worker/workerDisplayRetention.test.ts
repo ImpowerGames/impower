@@ -1,5 +1,5 @@
-import type { CompiledProgramParams } from "@impower/sparkdown/src/compiler/classes/messages/CompiledProgramMessage";
-import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
+import type { CompiledProgramParams } from "@impower/sparkdown/src/compiler/messages";
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
 import { describe, expect, it } from "vitest";
 import { DisplayPreviewMessage } from "../../src/main/workers/messages/DisplayPreviewMessage";
 import { programIdentity } from "../../src/utils/programIdentity";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { RewrittenChunk } from "../../src/compiler/types/ProgramChangeSummary";
+import type { RewrittenChunk } from "../../src/compiler/types/programTypes";
 import { rootChanges } from "../../src/program/rootChanges";
 import {
   HEADER_WORDS,

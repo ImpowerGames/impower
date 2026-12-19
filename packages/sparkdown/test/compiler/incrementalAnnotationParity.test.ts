@@ -1,7 +1,7 @@
 import { cachedCompilerProp } from "@impower/textmate-grammar-tree/src/tree/props/cachedCompilerProp";
 import { describe, expect, it } from "vitest";
-import type { SparkdownAnnotators } from "../../src/compiler/classes/SparkdownCombinedAnnotator";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import type { SparkdownAnnotators } from "../../src/compiler/documents/SparkdownCombinedAnnotator";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 
 const URI = "inmemory:///main.sd";
 

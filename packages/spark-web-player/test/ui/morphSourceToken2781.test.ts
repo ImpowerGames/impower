@@ -1,8 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
-import type { File } from "@impower/sparkdown/src/compiler/types/File";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import type { File } from "@impower/sparkdown/src/compiler/types";
 import { changeLookName } from "@impower/sparkdown/src/morph/diagnostics";
 import type { MorphRef } from "@impower/sparkdown/src/morph/types";
 import { ImageVocabularyCache, imageFileForCompiler } from "@impower/sparkdown/src/workspace/utils/prepareImageFile";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { FlowBase } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Flow/FlowBase";
 import type { ParsedObject } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Object";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";

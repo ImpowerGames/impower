@@ -1,5 +1,5 @@
 import { EFFECT, EffectChainState } from "@impower/spark-engine/src/game/modules/audio/utils/synthesizeSound";
-import type { FieldOperation, FieldSetValue, FieldSources } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
+import type { FieldOperation, FieldSetValue, FieldSources } from "@impower/sparkdown/src/compiler/inspector";
 import { fieldTitle, valueAt, type DefinitionChange, type DraftValues } from "../inspector/fieldOperations";
 
 export const REORDERABLE_EFFECTS = ["tremolo", "ring", "wahwah", "bitcrush", "delay"] as const;

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { errorToString } from "../../src/compiler/typecheck/Error";
 import { Frontend } from "../../src/compiler/typecheck/Frontend";
 import { Location } from "../../src/compiler/typecheck/Location";
-import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
+import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 import checkedAbsDefinition from "../compiler/definition-fixtures/checked-abs.json";
 import { checkLuauUnit, luauFileUnit, type LuauUnit } from "../../src/compiler/typecheck/LuauDocumentChecker";
 import { Mode } from "../../src/compiler/typecheck/Module";

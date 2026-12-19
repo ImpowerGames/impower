@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DefinitionPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
-import type { DefinitionLookupResult, DefinitionTarget } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
+import type { DefinitionLookupResult, DefinitionTarget } from "@impower/sparkdown/src/compiler/messages";
 import { DefinitionPreviewController } from "../src/inspector/DefinitionPreviewController";
 import { DefinitionInspectorSet } from "../src/inspector/DefinitionInspectorSet";
 

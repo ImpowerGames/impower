@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type { ProgramRoot, SequenceRow } from "../../src/program/ProgramRoot";
 import { blockCount } from "../../src/program/ProgramChunk";
 import {

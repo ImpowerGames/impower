@@ -1,5 +1,5 @@
-import type { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { CompiledBlock } from "../../src/compiler/classes/annotators/CompilationAnnotator";
+import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { CompiledBlock } from "../../src/compiler/documents/annotators/CompilationAnnotator";
 import type { StatementShape } from "../../src/compiler/lower/utils/statementShape";
 import type { ParsedObject } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { ConstantDeclaration } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Declaration/ConstantDeclaration";

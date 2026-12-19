@@ -2,7 +2,7 @@ import type { ListsState } from "@impower/spark-editor-protocol/src/types";
 import { assetEndings, assetTypeOf } from "../utils/assetTypes";
 import { inflateZipEntry, listZip, zipInflates } from "../utils/zipEntries";
 import { findProjectRoot, isArchiveDropping } from "./projectImport";
-import type { MissingAsset } from "@impower/sparkdown/src/compiler/utils/missingAsset";
+import type { MissingAsset } from "@impower/sparkdown/src/compiler/diagnostics";
 import { landingFolder, typeFolder } from "./assetsListing";
 import { isInside, joinPath, parentOf } from "./scriptsListing";
 import { isDroppedFolder, walkDrop, type DropItem, type WalkedDrop } from "../utils/fileDrops";

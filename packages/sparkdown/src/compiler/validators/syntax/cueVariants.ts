@@ -1,5 +1,5 @@
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { cueVariant } from "../../utils/readCue";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { cueVariant } from "../../syntax/dialogue";
 import type { LocalSyntaxRule } from "../contracts";
 
 export const CUE_VARIANT_CODE = "cue-variant";

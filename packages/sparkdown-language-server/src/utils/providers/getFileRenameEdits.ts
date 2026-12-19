@@ -1,4 +1,4 @@
-import { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import {
   type CreateFile,
   type DeleteFile,

@@ -1,4 +1,4 @@
-import { SparkdownCompiler } from "../../packages/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { ProgramStory } from "../../packages/sparkdown/src/program/ProgramStory";
 import { UNDEFINED_KIND } from "../../packages/sparkdown/src/program/ProgramSymbols";
 import { Game } from "../../packages/spark-engine/src/game/core/classes/Game";

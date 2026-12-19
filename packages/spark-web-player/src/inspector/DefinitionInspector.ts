@@ -6,10 +6,10 @@ import type {
   DefinitionFieldPoint,
   DefinitionPreviewPoint,
 } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
-import type { DefinitionEdit } from "@impower/sparkdown/src/compiler/classes/messages/EditDefinitionMessage";
-import type { DefinitionLookupResult, DefinitionTarget } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
-import type { DefinitionEditResult } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
-import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import type { DefinitionEdit } from "@impower/sparkdown/src/compiler/messages";
+import type { DefinitionLookupResult, DefinitionTarget } from "@impower/sparkdown/src/compiler/messages";
+import type { DefinitionEditResult } from "@impower/sparkdown/src/compiler/inspector";
+import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/documents";
 import type { ComponentType } from "preact";
 import type { DefinitionAdmit, DefinitionSelectionResult } from "./DefinitionPreviewController";
 import type { DefinitionPreparation, DefinitionSettleEdit, DefinitionSettlement } from "./resolveDefinitionAt";

@@ -4,7 +4,7 @@ import type {
   DefinitionFieldPoint,
   DefinitionPreviewPoint,
 } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
-import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/documents";
 import type { DefinitionSelectionResult } from "./DefinitionPreviewController";
 import type { DefinitionInspector } from "./DefinitionInspector";
 

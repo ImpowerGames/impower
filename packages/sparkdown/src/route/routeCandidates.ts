@@ -1,7 +1,7 @@
 import {
   chunkOfAddress,
   type ProgramAddress,
-} from "../compiler/types/ProgramAddress";
+} from "../compiler/types/programAddress";
 import { pinnedOfferKey, type PinnedOptions } from "./routePins";
 import { flattenTrail, trailLength } from "./routeTrail";
 import type {

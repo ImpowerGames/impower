@@ -1,5 +1,5 @@
 import type { SnapshotId, Vm } from "../vm";
-import type { ProgramAddress } from "../compiler/types/ProgramAddress";
+import type { ProgramAddress } from "../compiler/types/programAddress";
 import type { PinnedOptions } from "./routePins";
 
 export interface SimulationError {

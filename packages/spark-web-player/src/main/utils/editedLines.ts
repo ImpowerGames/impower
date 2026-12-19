@@ -1,5 +1,5 @@
-import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { type PreviewCompileProgramParams } from "@impower/sparkdown/src/compiler/classes/messages/PreviewCompileProgramMessage";
+import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { type PreviewCompileProgramParams } from "@impower/sparkdown/src/compiler/messages";
 
 const lineBreaks = (text: string) => text.split(/\r\n|\r|\n/).length - 1;
 

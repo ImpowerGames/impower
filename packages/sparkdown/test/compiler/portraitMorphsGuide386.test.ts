@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pairShapes, parsePathData, type LabelledShape } from "@impower/spark-morph/src/index";
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { buildMorphMotion, MORPH_MOTION_REST, MORPH_MOTION_WRAPPER_STYLE, morphMotionProblem } from "../../src/morph/motion";
 import { bakeMorphArtifact } from "../../src/morph/bake";
 import { buildMorphRecipe } from "../../src/morph/recipe";

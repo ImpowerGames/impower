@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import {
   defineNodeAt,
   planDefinitionEdits,
   definitionFieldSources,
   type FieldOperation,
-} from "../../src/compiler/utils/definitionFieldSources";
-import { synthNumberFields } from "../../src/compiler/utils/synthFieldSources";
-import { formatFieldNumber, nudgeFieldNumber } from "../../src/compiler/utils/formatFieldNumber";
+} from "../../src/compiler/inspector/definitionFieldSources";
+import { synthNumberFields } from "../../src/compiler/inspector/synthInspection";
+import { formatFieldNumber, nudgeFieldNumber } from "../../src/compiler/diagnostics/messageFormatting";
 
 const uri = "file:///synth.sd";
 

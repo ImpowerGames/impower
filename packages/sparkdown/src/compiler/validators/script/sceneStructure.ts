@@ -1,5 +1,5 @@
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { diagnosticMarkup } from "../../utils/diagnosticMarkup";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
 
 export const UNCLOSED_SCENE_CODE = "unclosed-scene";

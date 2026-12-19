@@ -5,7 +5,7 @@ import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocol
 import { DidChangeGameStateMessage } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
 import { DidSelectTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidSelectTextDocumentMessage";
 import { OUTSIDE_EVERY_SCENE_REFUSAL } from "@impower/spark-web-player/src/main/workers/messages/PlayMessage";
-import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompiledProgramMessage";
+import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/messages";
 
 const current = vi.hoisted(() => ({ window: undefined as any }));
 const channels = vi.hoisted(() => ({ all: [] as any[] }));

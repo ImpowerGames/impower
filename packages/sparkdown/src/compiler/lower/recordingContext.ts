@@ -1,4 +1,4 @@
-import type { InkDiagnostic } from "../classes/annotators/CompilationAnnotator";
+import type { InkDiagnostic } from "../documents/annotators/CompilationAnnotator";
 import type { LowerContext, LoweringRead } from "./context";
 
 export interface ContextRecording {

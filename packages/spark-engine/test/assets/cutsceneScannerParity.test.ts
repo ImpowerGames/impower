@@ -1,7 +1,7 @@
-import { type File } from "@impower/sparkdown/src/compiler/types/File";
-import { createSceneAssetCapture } from "@impower/sparkdown/src/compiler/types/SceneAssets";
-import { scanCompiledDirective } from "@impower/sparkdown/src/compiler/utils/scanAssetDirectives";
-import { readDirective } from "@impower/sparkdown/src/compiler/utils/readDirective";
+import { type File } from "@impower/sparkdown/src/compiler/types";
+import { createSceneAssetCapture } from "@impower/sparkdown/src/compiler/types";
+import { scanCompiledDirective } from "@impower/sparkdown/src/compiler/syntax";
+import { readDirective } from "@impower/sparkdown/src/compiler/syntax";
 import { compileDirective } from "@impower/sparkdown/src/display/storyParts";
 import { describe, expect, it } from "vitest";
 import { createHarness } from "../ui/harness/uiTestHarness";

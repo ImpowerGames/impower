@@ -1,20 +1,16 @@
 import type { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
-import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
-import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
+import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { SyntaxNode } from "@lezer/common";
 import type { LowerContext } from "../context";
-import { isStoryHeaderOnlyLoop } from "../../utils/storyIslands";
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { loopBodyBlock } from "../../syntax/luauTreeHelpers";
+import { isStoryHeaderOnlyLoop } from "../../syntax/storyBlocks";
+import { nodeNameSet } from "../../syntax/ruleNames";
+
+export { loopBodyBlock };
 
 const LUAU_LOOPS = nodeNameSet(["LuauWhileLoop", "LuauForLoop"]);
-
-export function loopBodyBlock<N extends SyntaxNodeLike>(loop: N): NodeOf<N> | undefined {
-  return getDescendent(["LuauDoBlock", "LuauSparkdownDoBlock", "LuauSparkdownExplicitDoBlock"], loop as unknown as LinkedNode) as
-    | NodeOf<N>
-    | undefined;
-}
 
 export function findLoopDoBlock(
   loop: SyntaxNode,

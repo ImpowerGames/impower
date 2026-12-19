@@ -3,24 +3,13 @@ import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/typ
 import type { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { ErrorType } from "../../../runtime/Error";
-import type { InkDiagnostic } from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
-import { nodeNameSet } from "../../utils/nodeNameSet";
-import { isOneLineStorySet } from "../../utils/alternatorDecision";
-import { findChildByName } from "../../utils/findChildByName";
-import {
-  asBlock,
-  BOUNDED_BLOCKS,
-  END_BLOCKS,
-  endKeywordOf,
-  luauReportsOpenBlockAt,
-  MISSING_UNTIL,
-  missingEndMessage,
-  openChain,
-  REPEAT_LOOPS,
-  skippable,
-  untilKeywordOf,
-} from "../../utils/openBlocks";
+import type { InkDiagnostic } from "../../documents/annotators/CompilationAnnotator";
+import type { SparkdownNodeName } from "../../types/documentTypes";
+import { nodeNameSet } from "../../syntax/ruleNames";
+import { isOneLineStorySet } from "../../syntax/alternators";
+import { findChildByName } from "../../syntax/cstTraversal";
+import { asBlock, BOUNDED_BLOCKS, END_BLOCKS, endKeywordOf, MISSING_UNTIL, missingEndMessage, openChain, REPEAT_LOOPS, skippable, untilKeywordOf } from "../../syntax/storyBlocks";
+import { luauReportsOpenBlockAt } from "../../typecheck/LuauUnitNodes";
 import type { LowerContext } from "../context";
 import { isTrivia, lineTextSpan, makeSource } from "./validateDefineStructure";
 

@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { FastTier } from "../../src/compiler/classes/FastTier";
-import { FAST_TIER_COPY } from "../../src/compiler/classes/FastTierCopy";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { FastTier } from "../../src/compiler/documents/FastTier";
+import { FAST_TIER_COPY } from "../../src/compiler/validators/FastTierCopy";
 import { SCRIPT_LINTS } from "../../src/compiler/lint/scriptLints";
-import { FLOW_RUNS, type PassWork, type PassWorkUnit } from "../../src/compiler/utils/passWork";
+import { FLOW_RUNS, type PassWork, type PassWorkUnit } from "../../src/compiler/diagnostics/passWork";
 import { PICTURE_CYCLES } from "../../src/compiler/validators/statement/pictureLooks";
 import { GROUP_VALIDATORS, PROJECT_CHECKS, SCRIPT_RULES, STATEMENT_VALIDATORS } from "../../src/compiler/validators/registry";
 import { loweredOutsideRebuilt } from "../program/memoLowering";

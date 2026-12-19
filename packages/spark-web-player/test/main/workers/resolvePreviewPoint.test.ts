@@ -1,7 +1,7 @@
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { describe, expect, it } from "vitest";
 import { resolvePreviewPoint } from "../../../src/main/workers/resolvePreviewPoint";
 

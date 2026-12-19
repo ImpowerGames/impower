@@ -1,4 +1,4 @@
-import type { FieldSetValue, FieldSources, FieldValue } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
+import type { FieldSetValue, FieldSources, FieldValue } from "@impower/sparkdown/src/compiler/inspector";
 import { fieldSetValue, valueAt, type DefinitionChange } from "../inspector/fieldOperations";
 
 export const STEPS_PATH = "arpeggio.steps";

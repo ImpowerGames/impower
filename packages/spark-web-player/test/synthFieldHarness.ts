@@ -1,9 +1,9 @@
 import type { ApplyDefinitionEditParams } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { definitionLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
-import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { definitionLookupResult } from "@impower/sparkdown/src/compiler/messages";
+import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/documents";
 import { vi } from "vitest";
 import { createSynthDefinitionResolver } from "../src/synth/createSynthDefinitionResolver";
 import { SynthPreviewController, type SynthPreviewState } from "../src/synth/SynthPreviewController";

@@ -1,13 +1,13 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import {
   type CharacterNames,
   characterNames,
   cueCharacter,
   cueNameSpellings,
   nameText,
-} from "@impower/sparkdown/src/compiler/utils/cueCharacter";
-import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
+} from "@impower/sparkdown/src/compiler/syntax";
+import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import {
   storyTextValueOf,
   valuePart,

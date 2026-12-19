@@ -1,11 +1,11 @@
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
-import { configKindAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
+import { configKindAt } from "@impower/sparkdown/src/compiler/syntax";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import {
   PRESENCE_STATES,
   type Presence,
-} from "@impower/sparkdown/src/compiler/constants/selectorStates";
+} from "@impower/sparkdown/src/compiler/syntax";
 import { type Tree } from "@lezer/common";
 import { MarkupKind, type Hover, type Position } from "vscode-languageserver";
 

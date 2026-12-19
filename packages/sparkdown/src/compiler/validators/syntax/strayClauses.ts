@@ -1,5 +1,5 @@
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { DIRECTIVE_CLAUSE_WORDS, directiveValueKind, readSourceDirective } from "../../utils/readDirective";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { DIRECTIVE_CLAUSE_WORDS, directiveValueKind, readSourceDirective } from "../../syntax/directives";
 import type { LocalSyntaxRule, Outcome } from "../contracts";
 import { viewReader } from "../viewReader";
 

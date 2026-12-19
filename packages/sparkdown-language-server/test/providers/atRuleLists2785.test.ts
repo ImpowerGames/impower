@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { beforeAll, describe, expect, it } from "vitest";
 
 const MAIN = "file:///proj/main.sd";

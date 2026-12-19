@@ -1,14 +1,14 @@
 import {
   CompileProgramMessage,
   CompileProgramParams,
-} from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
+} from "@impower/sparkdown/src/compiler/messages";
 import type {
   AddressQuery,
   ProgramAddress,
   SourceLocation,
-} from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { playRefusalOf } from "@impower/sparkdown/src/compiler/utils/startScene";
+} from "@impower/sparkdown/src/compiler/types";
+import { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { playRefusalOf } from "@impower/sparkdown/src/compiler/workspace";
 import * as vscode from "vscode";
 import {
   CancellationToken,

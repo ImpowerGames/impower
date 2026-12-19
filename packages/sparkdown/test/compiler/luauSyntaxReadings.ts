@@ -1,7 +1,7 @@
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { officialSyntaxErrors } from "./officialSyntax";
 import { checkerTextUnits, rawIslandSyntaxErrors } from "./luauCheckerText";
-import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/SparkDiagnostic";
+import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { LuauInput } from "./luauFixtures";
 
 const URI = "inmemory:///main.sd";

@@ -1,5 +1,5 @@
-import type { ChunkChanges } from "@impower/sparkdown/src/compiler/types/ProgramChangeSummary";
-import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+import type { ChunkChanges } from "@impower/sparkdown/src/compiler/types";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import type { RoutePlan } from "@impower/sparkdown/src/route";
 import {
   chunkOfAddress,

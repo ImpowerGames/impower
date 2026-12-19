@@ -1,5 +1,5 @@
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
 import {

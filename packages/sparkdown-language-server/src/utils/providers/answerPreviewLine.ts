@@ -2,10 +2,10 @@ import type {
   PreviewLineParams,
   PreviewLineResult,
 } from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewLineMessage";
-import type { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { defineDeclarationAt } from "@impower/sparkdown/src/compiler/utils/definitionDeclarationAt";
-import { asSynthDeclaration, SYNTH_TYPE } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
+import type { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { defineDeclarationAt } from "@impower/sparkdown/src/compiler/inspector";
+import { asSynthDeclaration, SYNTH_TYPE } from "@impower/sparkdown/src/compiler/inspector";
 import type { Tree } from "@lezer/common";
 import { getPreviewLine } from "./getPreviewLine";
 

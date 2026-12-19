@@ -1,10 +1,10 @@
 import { history, undo } from "@codemirror/commands";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
-import { DiagnosticSeverity } from "@impower/sparkdown/src/compiler/types/SparkDiagnostic";
-import { endsDialogueBlock } from "@impower/sparkdown/src/compiler/utils/endsDialogueBlock";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { DiagnosticSeverity } from "@impower/sparkdown/src/compiler/types";
+import { endsDialogueBlock } from "@impower/sparkdown/src/compiler/syntax";
 import { getDocumentSymbols } from "../../sparkdown-language-server/src/utils/providers/getDocumentSymbols";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LSPClient } from "../src/client";
@@ -24,7 +24,7 @@ import {
 vi.mock("@codemirror/language", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@codemirror/language")>();
   const { SparkdownDocumentRegistry: Registry } =
-    await import("@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry");
+    await import("@impower/sparkdown/src/compiler/documents");
   return {
     ...actual,
     ensureSyntaxTree: (state: { doc: { toString(): string } }) => {

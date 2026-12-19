@@ -1,10 +1,10 @@
 import type { Tree } from "@lezer/common";
-import type { SparkdownDocument } from "../classes/SparkdownDocument";
+import type { SparkdownDocument } from "../documents/SparkdownDocument";
 import { isLuauFile } from "../typecheck/LuauUnitNodes";
-import { FAST_TIER_ORIGIN } from "../types/DiagnosticOrigin";
-import { DiagnosticSeverity, DiagnosticTag, type SparkDiagnostic } from "../types/SparkDiagnostic";
-import { LANGUAGE_NAME } from "../utils/languageName";
-import { evaluatedIn, topLevelNodeCount, type PassWorkCounter } from "../utils/passWork";
+import { FAST_TIER_ORIGIN } from "../types/diagnosticTypes";
+import { DiagnosticSeverity, DiagnosticTag, type SparkDiagnostic } from "../types/diagnosticTypes";
+import { LANGUAGE_NAME } from "../types/documentTypes";
+import { evaluatedIn, topLevelNodeCount, type PassWorkCounter } from "../diagnostics/passWork";
 import { collectLuauLints, type LuauLint, type LuauScriptLints } from "./collectLuauLints";
 
 export const SCRIPT_LINTS = "scriptLints";

@@ -1,5 +1,5 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { findFrom } from "../../utils/findFrom";
+import { findFrom } from "../../syntax/cstTraversal";
 import { lastSignificantLeaf } from "./significantLeaf";
 
 export const TRIVIA_BEFORE_STATEMENT: ReadonlySet<string> = new Set([

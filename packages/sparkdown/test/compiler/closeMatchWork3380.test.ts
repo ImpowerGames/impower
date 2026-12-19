@@ -13,8 +13,8 @@ vi.mock("../../src/compiler/typecheck/StringUtils", async (importOriginal) => {
   };
 });
 
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { closeMatch } from "../../src/compiler/utils/closeMatch";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { closeMatch } from "../../src/compiler/diagnostics/messageFormatting";
 
 const MAIN = "file:///proj/main.sd";
 

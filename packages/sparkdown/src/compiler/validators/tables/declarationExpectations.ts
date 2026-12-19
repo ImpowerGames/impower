@@ -4,8 +4,8 @@ import {
   getExpectedSelectorTypes,
   optionalValueAt,
   schemaOptionsAt,
-} from "../../utils/getExpectedSelectorTypes";
-import { readProperty } from "../../utils/readProperty";
+} from "../getExpectedSelectorTypes";
+import { readProperty } from "../../syntax/propertyPath";
 import { storyTextOf } from "../../../display/storyParts";
 import type { DerivedTable } from "../contracts";
 import { sameStrings } from "../inputTables";

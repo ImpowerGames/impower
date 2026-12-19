@@ -9,8 +9,8 @@ import {
   migrateMarkdownClearProp,
   migrateScriptClearProp,
 } from "../../../../scripts/migrate-clear-prop/migrateClearProp";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import BUILTINS from "@impower/sparkdown/src/compiler/builtins/builtins.sd?raw";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { BUILTINS_PRELUDE_SOURCE as BUILTINS } from "@impower/sparkdown/src/compiler/builtins";
 
 const EXCHANGE_LAYOUT = /^layout exchange [\s\S]*?\n}\n/m;
 

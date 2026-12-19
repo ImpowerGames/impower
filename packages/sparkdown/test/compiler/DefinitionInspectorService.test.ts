@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import {
   DefinitionInspectorService,
   type DefinitionInspectorHost,
 } from "../../src/compiler/inspector/DefinitionInspectorService";
-import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
-import type { DefineBinding, SparkProgram } from "../../src/compiler/types/SparkProgram";
-import { synthBindingKey } from "../../src/compiler/utils/synthDeclarationAt";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
+import type { DefineBinding, SparkProgram } from "../../src/compiler/types/programTypes";
+import { synthBindingKey } from "../../src/compiler/inspector/synthInspection";
 
 const MAIN_URI = "file:///project/main.sd";
 const LIB_URI = "file:///project/lib.sd";

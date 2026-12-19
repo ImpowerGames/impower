@@ -5,46 +5,46 @@ import { Port1MessageConnection } from "@impower/jsonrpc/src/browser/classes/Por
 import { WorkerMessageConnection } from "@impower/jsonrpc/src/browser/classes/WorkerMessageConnection";
 import { globToRegex } from "@impower/jsonrpc/src/common/utils/globToRegex";
 import { TextDocument } from "vscode-languageserver-textdocument";
-import type { File,Range } from "../../compiler";
-import type { MarkupContent, SparkDiagnostic } from "../../compiler/types/SparkDiagnostic";
-import { AddCompilerFileMessage } from "../../compiler/classes/messages/AddCompilerFileMessage";
+import type { File,Range } from "../../compiler/index";
+import type { MarkupContent, SparkDiagnostic } from "../../compiler/types/diagnosticTypes";
+import { AddCompilerFileMessage } from "../../compiler/messages/lifecycleMessages";
 import {
   CompiledProgramMessage,
   type CompiledProgramParams,
-} from "../../compiler/classes/messages/CompiledProgramMessage";
+} from "../../compiler/messages/compilationMessages";
 import {
   CompileProgramMessage,
   type CompileProgramResult,
-} from "../../compiler/classes/messages/CompileProgramMessage";
-import { CompilerInitializeMessage } from "../../compiler/classes/messages/CompilerInitializeMessage";
-import { ConfigureCompilerMessage } from "../../compiler/classes/messages/ConfigureCompilerMessage";
+} from "../../compiler/messages/compilationMessages";
+import { CompilerInitializeMessage } from "../../compiler/messages/lifecycleMessages";
+import { ConfigureCompilerMessage } from "../../compiler/messages/lifecycleMessages";
 import {
   LocateProgramMessage,
   type LocateQuery,
-} from "../../compiler/classes/messages/LocateProgramMessage";
+} from "../../compiler/messages/compilationMessages";
 import {
   PreviewCompileProgramMessage,
   type PreviewCompileProgramResult,
-} from "../../compiler/classes/messages/PreviewCompileProgramMessage";
-import { RemoveCompilerFileMessage } from "../../compiler/classes/messages/RemoveCompilerFileMessage";
+} from "../../compiler/messages/compilationMessages";
+import { RemoveCompilerFileMessage } from "../../compiler/messages/lifecycleMessages";
 import {
   SelectCompilerDocumentMessage,
   type SelectCompilerDocumentResult,
-} from "../../compiler/classes/messages/SelectCompilerDocumentMessage";
-import { SelectedCompilerDocumentMessage } from "../../compiler/classes/messages/SelectedCompilerDocumentMessage";
-import { UpdateCompilerDocumentMessage } from "../../compiler/classes/messages/UpdateCompilerDocumentMessage";
-import { UpdateCompilerFileMessage } from "../../compiler/classes/messages/UpdateCompilerFileMessage";
-import type { SparkdownDocumentContentChangeEvent } from "../../compiler/classes/SparkdownDocumentRegistry";
-import { type SparkdownCompilerConfig } from "../../compiler/types/SparkdownCompilerConfig";
+} from "../../compiler/messages/lifecycleMessages";
+import { SelectedCompilerDocumentMessage } from "../../compiler/messages/lifecycleMessages";
+import { UpdateCompilerDocumentMessage } from "../../compiler/messages/lifecycleMessages";
+import { UpdateCompilerFileMessage } from "../../compiler/messages/lifecycleMessages";
+import type { SparkdownDocumentContentChangeEvent } from "../../compiler/documents/SparkdownDocumentRegistry";
+import { type SparkdownCompilerConfig } from "../../compiler/types/configTypes";
 import type {
   AsyncProgramLocator,
   LineBeat,
   ProgramAddress,
   SourceLocation,
-} from "../../compiler/types/ProgramAddress";
-import { type SparkProgram } from "../../compiler/types/SparkProgram";
-import { isSameProgram } from "../../compiler/utils/programSummary";
-import { playRefusalOf } from "../../compiler/utils/startScene";
+} from "../../compiler/types/programAddress";
+import { type SparkProgram } from "../../compiler/types/programTypes";
+import { isSameProgram } from "../../compiler/workspace/programSummary";
+import { playRefusalOf } from "../../compiler/workspace/startScene";
 import { assetNameOf, encodedAssetNameOf } from "../../attributes/imageFileName";
 import { profile } from "../utils/logging/profile";
 import { ProgramTransportDecoder } from "../utils/programTransport";

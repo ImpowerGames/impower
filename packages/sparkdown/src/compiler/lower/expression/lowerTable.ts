@@ -13,8 +13,8 @@ import {
   TableItemKind,
 } from "../../typecheck/Ast";
 import type { LowerContext } from "../context";
-import { nodeNameSet } from "../../utils/nodeNameSet";
-import { stringLiteralBytes } from "../../utils/stringLiteralValue";
+import { nodeNameSet } from "../../syntax/ruleNames";
+import { stringLiteralBytes } from "../../syntax/literals";
 import { luauStringText } from "../../../program/luauBytes";
 import { nodeWithin, offsetAt, rangeOf, type LuauSource } from "../utils/luauAst";
 import { reportValueInVain } from "../utils/lineContinuation";

@@ -1,8 +1,8 @@
-import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { sparkleElementParts } from "@impower/sparkdown/src/compiler/lower/utils/sparkleBlockEntries";
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { notOnCastTemplate, onlyOnStreamTemplate } from "@impower/sparkdown/src/compiler/utils/entryTemplates";
-import { ADD_AFTER, TEMPLATE_TAG } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
+import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { sparkleElementParts } from "@impower/sparkdown/src/compiler/lower";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { notOnCastTemplate, onlyOnStreamTemplate } from "@impower/sparkdown/src/compiler/syntax";
+import { ADD_AFTER, TEMPLATE_TAG } from "@impower/sparkdown/src/compiler/syntax";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";

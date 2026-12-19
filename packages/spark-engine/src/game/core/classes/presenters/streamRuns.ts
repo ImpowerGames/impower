@@ -1,5 +1,5 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
-import { layoutStreams } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
+import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import type { LayoutInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
 import { getTimeValue } from "../../utils/getTimeValue";

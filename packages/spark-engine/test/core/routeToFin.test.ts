@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
+import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { Game } from "../../src/game/core/classes/Game";
 import { compileProgram, requireChunks } from "../harness/compileProgram";
 

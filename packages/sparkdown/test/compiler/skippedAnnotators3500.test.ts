@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { ReferenceAnnotator } from "../../src/compiler/classes/annotators/ReferenceAnnotator";
-import { ValidationAnnotator } from "../../src/compiler/classes/annotators/ValidationAnnotator";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { ReferenceAnnotator } from "../../src/compiler/documents/annotators/ReferenceAnnotator";
+import { ValidationAnnotator } from "../../src/compiler/documents/annotators/ValidationAnnotator";
 import { fieldSig } from "./programSignature";
 
 const URI = "inmemory:///main.sd";

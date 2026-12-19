@@ -3,7 +3,7 @@ import {
   envelopePointLevel,
   envelopePointStops,
 } from "@impower/spark-engine/src/game/modules/audio/utils/synthesizeSound";
-import type { FieldSources, FieldSetValue } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
+import type { FieldSources, FieldSetValue } from "@impower/sparkdown/src/compiler/inspector";
 import { fieldSetValue, valueAt, type DefinitionChange } from "../inspector/fieldOperations";
 
 export const POINTS_PATH = "envelope.points";

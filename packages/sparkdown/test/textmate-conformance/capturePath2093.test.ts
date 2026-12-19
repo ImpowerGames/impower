@@ -6,7 +6,7 @@ import { printTree } from "@impower/textmate-grammar-tree/src/tree/utils/printTr
 import { type Tree, TreeFragment } from "@lezer/common";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import BUILTINS from "../../src/compiler/builtins/builtins.sd?raw";
-import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
+import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 import { treeScopes, vscodeScopes } from "./engineScopes";
 
 const grammar = (repository: Record<string, unknown>, patterns: unknown[]) => ({

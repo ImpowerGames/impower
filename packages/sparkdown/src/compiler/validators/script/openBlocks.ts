@@ -1,20 +1,11 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { loopBodyBlock } from "../../lower/utils/loopDoBlock";
 import { isTrivia, lineTextSpan } from "../../lower/utils/validateDefineStructure";
-import { UNCLOSED_BLOCK_CODE } from "../../types/DiagnosticCode";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { diagnosticMarkup } from "../../utils/diagnosticMarkup";
-import {
-  asBlock,
-  endKeywordOf,
-  LOOPS,
-  luauReportsOpenBlockAt,
-  MISSING_UNTIL,
-  missingEndMessage,
-  openChain,
-  skippable,
-  type OpenBlock,
-} from "../../utils/openBlocks";
+import { UNCLOSED_BLOCK_CODE } from "../../types/diagnosticTypes";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
+import { asBlock, endKeywordOf, LOOPS, MISSING_UNTIL, missingEndMessage, openChain, skippable, type OpenBlock } from "../../syntax/storyBlocks";
+import { luauReportsOpenBlockAt } from "../../typecheck/LuauUnitNodes";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
 
 export const UNEXPECTED_END_CODE = "unexpected-end";

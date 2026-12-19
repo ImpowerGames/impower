@@ -2,7 +2,7 @@ import type {
   DefinitionLookupResult,
   DefinitionPoint,
   DefinitionTarget,
-} from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
+} from "@impower/sparkdown/src/compiler/messages";
 
 export interface DefinitionPreparation<T extends DefinitionTarget, R> {
   ready(target: T): boolean;

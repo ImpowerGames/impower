@@ -1,16 +1,25 @@
 import type { SyntaxNode } from "@lezer/common";
 import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { ALTERNATOR_CANDIDATES, opensAlternator, STORY_CONDITIONAL_HEAD } from "../utils/alternatorDecision";
-import { loweredDefinePropertyOf, loweredDefineStatementOf } from "../utils/defineStatement";
-import { explicitRuleNames, isExplicitRuleName } from "../utils/explicitRuleNames";
-import { findChildByName } from "../utils/findChildByName";
-import { REASSIGNMENT_NAMES } from "../utils/reassignmentNames";
-import { isLuauDocument, isLuauFile } from "../utils/runWrapper";
-import { VARIABLE_DEFINITION_NAMES } from "../utils/variableDefinitionNames";
-import { RESERVED } from "../utils/luauReservedWords";
-import { LUAU_NAME_SOURCE } from "../utils/luauName";
-import { isDefineMemberContent } from "../utils/defineParts";
-import { isTopLevelNode } from "../utils/topLevelNodes";
+import { ALTERNATOR_CANDIDATES, opensAlternator, STORY_CONDITIONAL_HEAD } from "../syntax/alternators";
+import { isDefineMemberContent, loweredDefinePropertyOf, loweredDefineStatementOf } from "../syntax/defineSyntax";
+import { COMMENT, explicitRuleNames, isExplicitRuleName, LUAU_NAME_SOURCE, NEUTRAL, REASSIGNMENT_NAMES, RESERVED } from "../syntax/ruleNames";
+import { findChildByName, isTopLevelNode } from "../syntax/cstTraversal";
+import { isLuauDocument, isLuauFile } from "../syntax/parser";
+import { VARIABLE_DEFINITION_NAMES } from "../syntax/declarations";
+import { enclosingUnclosedIslandEnd } from "../syntax/storyBlocks";
+
+export { COMMENT, NEUTRAL };
+
+export function luauReportsOpenBlockAt(
+  header: SyntaxNodeLike,
+  uri: string | undefined,
+  read: (from: number, to: number) => string,
+  documentText: (() => string) | undefined,
+): boolean {
+  if ((uri !== undefined && isLuauDocument(uri)) || luauReadingReportsAllAt(header, read)) return true;
+  const text = documentText?.();
+  return text !== undefined && enclosingUnclosedIslandEnd(header, text) !== undefined;
+}
 
 const LAST_NAME = new RegExp(`(?:^|[^A-Za-z0-9_@])(${LUAU_NAME_SOURCE})$`);
 const FIRST_NAME = new RegExp(String.raw`^\s*(${LUAU_NAME_SOURCE})(\s+[A-Za-z_])?`);
@@ -91,10 +100,6 @@ export function storyTextCodePath(): (node: SyntaxNodeLike) => boolean {
     return interpolated;
   };
 }
-
-export const COMMENT = /^Luau(?!(?:SparkdownExplicit)?TargetTypeCastAfterComment$)\w*Comment(Close|Content|Mark|Tags)?$/;
-
-export const NEUTRAL = /^(Newline|OptionalWhitespace|RequiredWhitespace|ExtraWhitespace|Whitespace|Punctuation\w+)$/;
 
 export const LUAU_SCOPE_MODIFIERS = new Set(["local", "const"]);
 

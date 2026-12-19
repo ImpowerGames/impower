@@ -1,8 +1,8 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { PICTURE_ELEMENT_NAME, sameTargetElement } from "../../utils/elementMatch";
-import { cueVariant } from "../../utils/readCue";
-import { directiveOwners, readSourceDirective } from "../../utils/readDirective";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { PICTURE_ELEMENT_NAME, sameTargetElement } from "../../syntax/styleSyntax";
+import { cueVariant } from "../../syntax/dialogue";
+import { directiveOwners, readSourceDirective } from "../../syntax/directives";
 import type { NodeView, Outcome, StatementValidator } from "../contracts";
 import { ELEMENT_LABEL } from "../tables/layoutElements";
 import { viewReader } from "../viewReader";

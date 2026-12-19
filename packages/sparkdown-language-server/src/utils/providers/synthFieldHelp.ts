@@ -1,11 +1,11 @@
-import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { type SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types/SparkdownCompilerConfig";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { type DefinitionDeclaration } from "@impower/sparkdown/src/compiler/utils/definitionDeclarationAt";
-import { defineKindNode, defineParentNode } from "@impower/sparkdown/src/compiler/utils/defineParts";
-import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
-import { declarationKind, SYNTH_TYPE } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
-import { readLuauTrivia } from "@impower/sparkdown/src/compiler/typecheck/readLuauAst";
+import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { type SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { type DefinitionDeclaration } from "@impower/sparkdown/src/compiler/inspector";
+import { defineKindNode, defineParentNode } from "@impower/sparkdown/src/compiler/syntax";
+import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
+import { declarationKind, SYNTH_TYPE } from "@impower/sparkdown/src/compiler/inspector";
+import { readLuauTrivia } from "@impower/sparkdown/src/compiler/typecheck";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import {

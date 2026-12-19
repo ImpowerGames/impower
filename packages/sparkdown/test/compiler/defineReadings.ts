@@ -1,8 +1,8 @@
 import { expect } from "vitest";
 import type { SyntaxNode } from "@lezer/common";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
-import { isDefineMethodCall } from "../../src/compiler/utils/defineMethodCall";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
+import { isDefineMethodCall } from "../../src/compiler/syntax/defineSyntax";
 import { parseSource } from "./grammarSnapshot";
 import { messageOf } from "./luauSyntaxReadings";
 

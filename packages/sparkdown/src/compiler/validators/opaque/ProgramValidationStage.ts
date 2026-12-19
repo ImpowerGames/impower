@@ -8,7 +8,7 @@ import {
   type MorphChannelBase,
 } from "../../../morph/channel";
 import { NUMBERED_SYNTHETIC_NAME } from "../../../program/ProgramSymbols";
-import { FAST_TIER_COPY, FastTierCopy, type FastTierScripts } from "../../classes/FastTierCopy";
+import { FAST_TIER_COPY, FastTierCopy, type FastTierScripts } from "../FastTierCopy";
 import {
   ProjectValidationRunner,
   type CheckStep,
@@ -16,10 +16,10 @@ import {
   type PlacedOutcome,
   type ProjectPlace,
   type ValidationScripts,
-} from "../../classes/ProjectValidationRunner";
-import { ScriptRuleHost } from "../../classes/ScriptRuleHost";
-import type { SparkdownDocumentRegistry } from "../../classes/SparkdownDocumentRegistry";
-import { ASSET_TYPES } from "../../constants/assetTypes";
+} from "../ProjectValidationRunner";
+import { ScriptRuleHost } from "../ScriptRuleHost";
+import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
+import { ASSET_TYPES } from "../../syntax/styleConstants";
 import {
   contextTypeOrder,
   isMorphNode,
@@ -28,42 +28,40 @@ import {
   type MorphScript,
 } from "../../morph/collectMorphDiagnostics";
 import { SparkdownTypechecker } from "../../typecheck/SparkdownTypechecker";
-import type { DiagnosticOrigin } from "../../types/DiagnosticOrigin";
-import type { SceneAssetCapture, SceneAssets } from "../../types/SceneAssets";
-import type { SparkdownCompilerConfig } from "../../types/SparkdownCompilerConfig";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import type { SparkProgram } from "../../types/SparkProgram";
-import type { buildDefinesContext } from "../../utils/buildContextFromStory";
-import { stampOrigin } from "../../utils/compilerDiagnostics";
+import type { DiagnosticOrigin } from "../../types/diagnosticTypes";
+import type { SceneAssetCapture, SceneAssets } from "../../types/programTypes";
+import type { SparkdownCompilerConfig } from "../../types/configTypes";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import type { SparkProgram } from "../../types/programTypes";
+import { stampOrigin } from "../../diagnostics/compilerDiagnostics";
 import {
   contextReadsFingerprint,
   holdContextReads,
   recordContextReads,
   type ContextReads,
-} from "../../utils/contextReads";
+} from "../../syntax/contextEntries";
 import {
   NO_RULE_DIAGNOSTICS,
   type FastTierDiagnostics,
   type RuleDiagnostics,
-} from "../../utils/fastTierDiagnostics";
-import { KeywordIndex } from "../../utils/findKeywordNodes";
-import { getImageThing } from "../../utils/getImageThing";
-import { LANGUAGE_NAME } from "../../utils/languageName";
-import type { LoweredStatements } from "../../utils/loweringDiagnostics";
+} from "../../diagnostics/fastTierDiagnostics";
+import { KeywordIndex } from "../../syntax/findKeywordNodes";
+import { getImageThing } from "../../syntax/imageResolution";
+import { LANGUAGE_NAME } from "../../types/documentTypes";
+import type { LoweredStatements } from "../../diagnostics/loweringDiagnostics";
 import {
   evaluatedIn,
   topLevelNodeCount,
-} from "../../utils/passWork";
-import { profile } from "../../utils/profile";
-import { propSpan } from "../../utils/propSpan";
-import { reconcileDiagnostics } from "../../utils/reconcileDiagnostics";
+} from "../../diagnostics/passWork";
+import { profile } from "../../diagnostics/profile";
+import { propSpan } from "../../syntax/styleSyntax";
+import { reconcileDiagnostics } from "../../diagnostics/reconcileDiagnostics";
 import {
   collectInlineImages,
   mergeStyleImages,
   styleImageSightings,
   type StyleImageSighting,
-} from "../../utils/styleImageConditions";
-import type { SynthHost } from "../../utils/synthInspection";
+} from "../../syntax/styleSyntax";
 import {
   holdsVariableReads,
   recordVariableReads,
@@ -72,7 +70,7 @@ import {
   type VariableFields,
   type VariableLiteral,
   type VariableLiterals,
-} from "../../utils/variableLiterals";
+} from "../../syntax/contextEntries";
 import type {
   ProjectInputs,
   ProjectLocation,
@@ -190,7 +188,6 @@ export interface ValidationStageHost {
   readonly documents: SparkdownDocumentRegistry;
   readonly config: SparkdownCompilerConfig;
   readonly preludeUri: string;
-  readonly synthHost: SynthHost;
   inherit(base: any, override: any): any;
   lintBuiltinNames(): ReadonlySet<string>;
   displayScriptPath(scriptUri: string, mainUri: string): string;
@@ -200,9 +197,7 @@ export interface ValidationStageHost {
   declaredParentTypes(program: SparkProgram): Set<string>;
   authoredContext(program: SparkProgram): SparkProgram["context"];
   implicitAdded(program: SparkProgram): readonly string[];
-  runtimeDefines(
-    program: SparkProgram,
-  ): Parameters<typeof buildDefinesContext>[0] | undefined;
+  validateSynthFields(program: SparkProgram): void;
 }
 
 export interface ValidationStageRun {
@@ -1271,11 +1266,9 @@ export class ProgramValidationStage {
 
   protected get synthFieldsHost(): SynthFieldsHost {
     return {
-      ...this._host.synthHost,
       passWork: this._runner.work,
-      preludeUri: this._host.preludeUri,
-      runtimeDefines: (program) => this._host.runtimeDefines(program),
       profilerId: this._profilerId,
+      validateSynthFields: (program) => this._host.validateSynthFields(program),
     };
   }
 

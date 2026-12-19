@@ -1,4 +1,4 @@
-import type { RunOperand } from "../../../../compiler/classes/annotators/CompilationAnnotator";
+import type { RunOperand } from "../../../../compiler/documents/annotators/CompilationAnnotator";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import { FunctionCall } from "./FunctionCall";
 import { Identifier } from "./Identifier";

@@ -1,10 +1,10 @@
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { storyTextRun } from "@impower/sparkdown/src/compiler/lower/expression/lowerStoryText";
-import { runOperandNameSpan } from "@impower/sparkdown/src/compiler/utils/runOperand";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { storyTextRun } from "@impower/sparkdown/src/compiler/lower";
+import { runOperandNameSpan } from "@impower/sparkdown/src/compiler/story";
 import { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { defineKindNode, isDefineMemberContent, propertyKeyNode } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import { defineKindNode, isDefineMemberContent, propertyKeyNode } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { SyntaxNode, Tree } from "@lezer/common";
 import { Position } from "vscode-languageserver";

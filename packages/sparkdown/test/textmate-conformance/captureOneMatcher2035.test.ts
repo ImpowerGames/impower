@@ -3,7 +3,7 @@ import { TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/c
 import { TreeFragment } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import SPARKDOWN_GRAMMAR from "../../language/sparkdown.language-grammar.json";
-import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
+import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 import { treeScopes, vscodeScopes } from "./engineScopes";
 
 const grammar = (

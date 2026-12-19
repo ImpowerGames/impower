@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { writtenParts, type StoryPart } from "../../src/display/storyParts";
 import { flowListings } from "../programListing";
 import { vmOf } from "../vm/storyVmHarness";

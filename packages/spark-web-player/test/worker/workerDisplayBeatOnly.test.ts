@@ -1,4 +1,4 @@
-import { AddCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/AddCompilerFileMessage";
+import { AddCompilerFileMessage } from "@impower/sparkdown/src/compiler/messages";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DisplayPreviewMessage } from "../../src/main/workers/messages/DisplayPreviewMessage";
 import { programIdentity } from "../../src/utils/programIdentity";

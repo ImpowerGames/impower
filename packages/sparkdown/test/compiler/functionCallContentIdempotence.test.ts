@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FunctionCall } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
 import { Text } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Text";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 const URI = "inmemory:///main.sd";
 

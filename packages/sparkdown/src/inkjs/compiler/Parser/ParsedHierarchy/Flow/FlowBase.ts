@@ -1,4 +1,4 @@
-import { DUPLICATE_NAME_CODE } from "../../../../../compiler/types/DiagnosticCode";
+import { DUPLICATE_NAME_CODE } from "../../../../../compiler/types/diagnosticTypes";
 import { Argument } from "../Argument";
 import { Choice } from "../Choice";
 import { Divert } from "../Divert/Divert";

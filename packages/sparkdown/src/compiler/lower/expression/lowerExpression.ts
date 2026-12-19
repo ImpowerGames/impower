@@ -2,7 +2,7 @@ import type { NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/
 import { lineBreakValues } from "../utils/assignmentLineBreak";
 import { type SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { isExplicitRuleName } from "../../utils/explicitRuleNames";
+import { isExplicitRuleName } from "../../syntax/ruleNames";
 import type { LuauSyntaxError } from "../../typecheck/readLuauAst";
 import { BinaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/BinaryExpression";
 import { CallValueExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/CallValueExpression";
@@ -73,8 +73,8 @@ import {
 } from "../../typecheck/Ast";
 import type { Location } from "../../typecheck/Location";
 import GRAMMAR_DEFINITION from "../../../../language/sparkdown.language-grammar.json";
-import { type SparkdownNodeName } from "../../types/SparkdownNodeName";
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { type SparkdownNodeName } from "../../types/documentTypes";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LowerContext } from "../context";
 import { buildDebugMetadata, stampDebugMetadata } from "../utils/debugMetadata";
 import { syntheticId } from "../utils/documentTag";
@@ -99,13 +99,13 @@ import {
 import { lowerFunctionExpression, reportReadingErrors, type ReadingErrorScope } from "./lowerFunction";
 import { lowerTable } from "./lowerTable";
 import { lowerAlternatorValue, soleLocalAlternators } from "../utils/alternatorValue";
-import { numberLiteralValue } from "../../utils/numberLiteralValue";
+import { numberLiteralValue } from "../../syntax/literals";
 import { lowerStoryText } from "./lowerStoryText";
 import {
   luauEscapedBytes,
   stringLiteralBytes,
   stripQuotes,
-} from "../../utils/stringLiteralValue";
+} from "../../syntax/literals";
 import { latin1Bytes } from "../../../program/luauBytes";
 
 const FUNCTION_CALL_SHORTHAND_NODE_LIST: SparkdownNodeName[] = [

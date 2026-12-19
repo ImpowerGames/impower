@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/Error";
 import type { LuauUnitCheck } from "../../src/compiler/typecheck/LuauDocumentChecker";
 import type { SparkdownTypechecker } from "../../src/compiler/typecheck/SparkdownTypechecker";

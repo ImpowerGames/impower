@@ -1,4 +1,4 @@
-import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { silentConnection, TestWorkspace } from "./languageServerWorker";
 

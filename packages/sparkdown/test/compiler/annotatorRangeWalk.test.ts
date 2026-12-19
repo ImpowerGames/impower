@@ -1,12 +1,12 @@
 import { TreeCursor, type SyntaxNodeRef } from "@lezer/common";
 import { describe, expect, it } from "vitest";
-import { FormattingAnnotator } from "../../src/compiler/classes/annotators/FormattingAnnotator";
+import { FormattingAnnotator } from "../../src/compiler/documents/annotators/FormattingAnnotator";
 import {
   SparkdownCombinedAnnotator,
   type SparkdownAnnotators,
-} from "../../src/compiler/classes/SparkdownCombinedAnnotator";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import { eachNodeTouching } from "../../src/compiler/utils/eachNodeTouching";
+} from "../../src/compiler/documents/SparkdownCombinedAnnotator";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { eachNodeTouching } from "../../src/compiler/syntax/cstTraversal";
 
 const URI = "inmemory:///main.sd";
 

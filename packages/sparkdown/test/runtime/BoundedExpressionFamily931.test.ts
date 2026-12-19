@@ -3,7 +3,7 @@ import GRAMMAR from "../../language/sparkdown.language-grammar.json";
 import { parseSource } from "../compiler/grammarSnapshot";
 import { compareEnginesFull, treeScopeStackAt } from "../compiler/scopeEquality";
 import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { parseOfficialTree } from "../compiler/officialAstTestUtils";
 
 const repository = GRAMMAR.repository as Record<string, Record<string, unknown>>;

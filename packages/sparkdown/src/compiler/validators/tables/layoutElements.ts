@@ -1,11 +1,11 @@
-import { closeMatch } from "../../utils/closeMatch";
-import { matchesSelector } from "../../utils/elementMatch";
+import { closeMatch } from "../../diagnostics/messageFormatting";
+import { matchesSelector } from "../../syntax/styleSyntax";
 import {
   sparkleElementNames,
   structElementNames,
   type SparkleElementNames,
   type StructElementNames,
-} from "../../utils/layoutElementNames";
+} from "../../syntax/layoutElementNames";
 import type { DerivedTable, ProjectReadView } from "../contracts";
 import { sameJson, SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_ORDER, SPARKLE_TREE, type SparkleKind } from "../inputTables";
 

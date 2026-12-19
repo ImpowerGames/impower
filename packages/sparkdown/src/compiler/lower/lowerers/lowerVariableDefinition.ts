@@ -1,4 +1,4 @@
-import { STORE_VARARGS_CODE } from "../../types/DiagnosticCode";
+import { STORE_VARARGS_CODE } from "../../types/diagnosticTypes";
 import { ErrorType } from "../../../runtime/Error";
 import { ConstantDeclaration } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ConstantDeclaration";
 import { MultiVariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/MultiVariableAssignment";
@@ -10,7 +10,7 @@ import {
   AstStatLocal,
   AstStatSparkdownStore,
 } from "../../typecheck/Ast";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
+import type { CompiledBlock } from "../../documents/annotators/CompilationAnnotator";
 import type { LowerContext } from "../context";
 import {
   astIdentifier,

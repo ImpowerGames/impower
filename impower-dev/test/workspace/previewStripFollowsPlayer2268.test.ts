@@ -5,7 +5,7 @@ import {
   settle,
   writtenText,
 } from "@impower/spark-web-player/test/worker/playerHarness";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { signal } from "@preact/signals";
 import { describe, expect, test } from "vitest";
 import { answerPreviewLine } from "../../../packages/sparkdown-language-server/src/utils/providers/answerPreviewLine";

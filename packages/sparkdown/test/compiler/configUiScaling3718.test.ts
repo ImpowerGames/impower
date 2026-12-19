@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
-import { FastTier } from "../../src/compiler/classes/FastTier";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/SparkDiagnostic";
-import { BUILTINS_PRELUDE_URI } from "../../src/compiler/utils/preludeTypes";
+import { FastTier } from "../../src/compiler/documents/FastTier";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
+import { BUILTINS_PRELUDE_URI } from "../../src/compiler/builtins/preludeTypes";
 
 const URI = "file:///proj/main.sd";
 const BUILTINS_PATH = resolve(__dirname, "../../src/compiler/builtins/builtins.sd");

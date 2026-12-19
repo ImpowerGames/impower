@@ -7,8 +7,8 @@ import {
   TOP_LEVEL_START,
   type ProgramAddress,
   type ProgramLocator,
-} from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+} from "@impower/sparkdown/src/compiler/types";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { initializersKept } from "@impower/sparkdown/src/program/initializersKept";
 import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
@@ -94,8 +94,8 @@ import {
   withSavedValue,
   type SaveValues,
 } from "@impower/sparkdown/src/program/saveValueSet";
-import { uuid } from "@impower/sparkdown/src/compiler/utils/uuid";
-import { rootLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
+import { uuid } from "@impower/sparkdown/src/compiler/syntax";
+import { rootLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { ErrorType as InkErrorType } from "@impower/sparkdown/src/runtime/Error";
 import { DEFAULT_MODULES } from "../../modules/DEFAULT_MODULES";
 import { loadingBeats } from "../../modules/assets/utils/loadingBeats";
@@ -151,7 +151,7 @@ import type { StackFrame } from "../types/StackFrame";
 import type { SystemConfiguration } from "../types/SystemConfiguration";
 import type { Thread } from "../types/Thread";
 import type { Variable,VariablePresentationHint } from "../types/Variable";
-import { buildDefinesContext, overlayStructs } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
+import { buildDefinesContext, overlayStructs } from "@impower/sparkdown/src/compiler/context";
 import { lineRanges } from "../utils/executedLineRanges";
 import {
   programAssignmentAddresses,

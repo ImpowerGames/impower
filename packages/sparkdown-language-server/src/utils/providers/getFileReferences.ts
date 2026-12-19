@@ -1,4 +1,4 @@
-import { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { type SyntaxNode } from "@lezer/common";
 import { DocumentHighlight, DocumentHighlightKind, Location, type Range } from "vscode-languageserver";
 import { SparkdownLanguageServerWorkspace } from "../../classes/SparkdownLanguageServerWorkspace";

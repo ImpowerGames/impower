@@ -1,6 +1,6 @@
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { SparkdownCompilerConfig } from "../../src/compiler/types/SparkdownCompilerConfig";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { SparkdownCompilerConfig } from "../../src/compiler/types/configTypes";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
 import { ProgramResolver } from "../../src/program/ProgramResolver";
 import type { ProgramRoot, SequenceRow } from "../../src/program/ProgramRoot";

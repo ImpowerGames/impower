@@ -1,6 +1,6 @@
 import { type SyntaxNode, TreeCursor, type Tree } from "@lezer/common";
 import { expect, it } from "vitest";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 
 const URI = "inmemory:///main.sd";
 

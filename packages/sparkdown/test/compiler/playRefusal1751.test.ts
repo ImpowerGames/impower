@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { programSummary } from "../../src/compiler/utils/programSummary";
-import { NO_START_SCENE_MESSAGE, playRefusalOf } from "../../src/compiler/utils/startScene";
+import { programSummary } from "../../src/compiler/workspace/programSummary";
+import { NO_START_SCENE_MESSAGE, playRefusalOf } from "../../src/compiler/workspace/startScene";
 import { programCompiler } from "../program/programHarness";
 
 const MAIN = "file://proj/main.sd";

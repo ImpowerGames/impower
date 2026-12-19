@@ -1,9 +1,9 @@
 import { type SyntaxNode } from "@lezer/common";
 import { compileDirective, compileTag, type StoryPart } from "../../../display/storyParts";
 import { markTags } from "../../../display/shorthandTags";
-import { nodeNameSet } from "../../utils/nodeNameSet";
-import { readDirectiveNode } from "../../utils/readDirective";
-import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
+import { nodeNameSet } from "../../syntax/ruleNames";
+import { readDirectiveNode } from "../../syntax/directives";
+import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 
 type SourceReader = Pick<LowerContext, "read">;

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ProgramStory } from "../../src/program/ProgramStory";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { errorsOf, programCompiler, recordedScript } from "../program/programHarness";
 
 const MAIN = "inmemory:///main.sd";

@@ -1,8 +1,8 @@
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { type ConfigField } from "@impower/sparkdown/src/compiler/lower/lowerers/lowerConfigDefine";
-import { type ConfigDefineValueAt } from "@impower/sparkdown/src/compiler/lower/lowerers/configDefineReading";
-import { MORPH_LITERAL_KEYS, MORPH_LITERAL_LIST_KEYS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
-import { type AstExpr } from "@impower/sparkdown/src/compiler/typecheck/Ast";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { type ConfigField } from "@impower/sparkdown/src/compiler/lower";
+import { type ConfigDefineValueAt } from "@impower/sparkdown/src/compiler/lower";
+import { MORPH_LITERAL_KEYS, MORPH_LITERAL_LIST_KEYS } from "@impower/sparkdown/src/compiler/morph";
+import { type AstExpr } from "@impower/sparkdown/src/compiler/typecheck";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 

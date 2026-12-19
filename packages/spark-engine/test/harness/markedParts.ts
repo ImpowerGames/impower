@@ -1,4 +1,4 @@
-import { readDirective } from "@impower/sparkdown/src/compiler/utils/readDirective";
+import { readDirective } from "@impower/sparkdown/src/compiler/syntax";
 import {
   appendPart,
   compileDirective,

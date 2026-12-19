@@ -7,16 +7,16 @@ import {
   LayoutVerb,
   isLayoutVerb,
 } from "@impower/sparkdown/language/sparkdown.layout-verbs";
-import { resolveImageAttributes } from "@impower/sparkdown/src/compiler/utils/filterImage";
-import { PICTURE_ELEMENT_NAME } from "@impower/sparkdown/src/compiler/utils/elementMatch";
-import type { ImageLayer } from "@impower/sparkdown/src/compiler/utils/resolveImageLayers";
-import { resolveImageReference } from "@impower/sparkdown/src/compiler/utils/resolveImageReference";
-import { sortFilteredName } from "@impower/sparkdown/src/compiler/utils/sortFilteredName";
+import { resolveImageAttributes } from "@impower/sparkdown/src/compiler/syntax";
+import { PICTURE_ELEMENT_NAME } from "@impower/sparkdown/src/compiler/syntax";
+import type { ImageLayer } from "@impower/sparkdown/src/compiler/syntax";
+import { resolveImageReference } from "@impower/sparkdown/src/compiler/syntax";
+import { sortFilteredName } from "@impower/sparkdown/src/compiler/syntax";
 import type { ChangeShare } from "@impower/sparkdown/src/morph/channel";
 import { resolvePictureLook, shownImageLayers, type PictureLook } from "@impower/sparkdown/src/morph/look";
 import { morphOverlaps, morphPoseAt, morphRestPose, parseMorphRecipe } from "@impower/sparkdown/src/morph/recipe";
 import { MorphTimeline, morphRandom } from "@impower/sparkdown/src/morph/timeline";
-import { readMorphReplay } from "@impower/sparkdown/src/compiler/morph/morphSchema";
+import { readMorphReplay } from "@impower/sparkdown/src/compiler/morph";
 import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import { buildMorphMotion } from "@impower/sparkdown/src/morph/motion";
 import { createMorphHost, inlineMorphSource, type MorphHost } from "@impower/sparkdown/src/morph/hosts";
@@ -29,7 +29,7 @@ import { MorphNeedMessage } from "./messages/MorphNeedMessage";
 import { MorphStillMessage, type MorphStillParams } from "./messages/MorphStillMessage";
 import { hashText } from "@impower/sparkdown/src/morph/hash";
 import type { MorphRecipe, MorphRef, MorphTiming } from "@impower/sparkdown/src/morph/types";
-import { linePick } from "@impower/sparkdown/src/compiler/utils/linePick";
+import { linePick } from "@impower/sparkdown/src/compiler/syntax";
 import { default_morph } from "../constructors/default_morph";
 import { pageKey } from "../../../core/utils/pageKey";
 import { streamSettings, type StreamRun } from "../../../core/classes/presenters/streamRuns";
@@ -53,7 +53,7 @@ import {
   STYLE_IMAGE_ATTRIBUTE,
   toDataAttributeName,
   WIDGET_CONTROL_ATTRIBUTE,
-} from "@impower/sparkdown/src/compiler/constants/dataAttributeProps";
+} from "@impower/sparkdown/src/compiler/syntax";
 import { hyphenateName } from "../../../../../../sparkle-style-transformer/src/utils/hyphenateName";
 import type {
   Binding,
@@ -70,7 +70,7 @@ import type {
   LayoutNode,
   ScreenNode,
   StreamNode,
-} from "@impower/sparkdown/src/compiler/types/SparkleNode";
+} from "@impower/sparkdown/src/compiler/types";
 import {
   addsAfter,
   chooseCastTemplate,
@@ -86,15 +86,15 @@ import {
   templatesReadScope,
   type TemplateCaller,
   type TemplateLabel,
-} from "@impower/sparkdown/src/compiler/utils/layoutStreams";
+} from "@impower/sparkdown/src/compiler/syntax";
 import {
   holdsElement,
   holdsLine,
   claimsVariantLine,
   limitsLine,
   showsLine,
-} from "@impower/sparkdown/src/compiler/utils/variantLayouts";
-import { foldLayoutTree } from "@impower/sparkdown/src/compiler/utils/layoutTree";
+} from "@impower/sparkdown/src/compiler/syntax";
+import { foldLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
 import type {
   Argument,
   CallRecord,
@@ -181,11 +181,11 @@ import {
   TokenType,
 } from "../../../../../../sparkle-style-transformer/src/utils/cssSyntax";
 import { escapeCssIdentifier } from "../../../../../../sparkle-style-transformer/src/utils/themeVariableName";
-import { getImageOwner } from "@impower/sparkdown/src/compiler/utils/getImageOwner";
-import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
-import { collectLayerNames } from "@impower/sparkdown/src/compiler/utils/collectLayerNames";
+import { getImageOwner } from "@impower/sparkdown/src/compiler/syntax";
+import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
+import { collectLayerNames } from "@impower/sparkdown/src/compiler/validators";
 import { sameShownParts, shownText } from "@impower/sparkdown/src/display/storyParts";
-import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators/programView";
+import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { getVarName } from "../utils/getVarName";
 import {
@@ -232,18 +232,18 @@ import { StyleImageMessage, type StyleImageMessageMap, type StyleImageParams } f
 import {
   collectStylePictures,
   type StyleImageConditions,
-} from "@impower/sparkdown/src/compiler/utils/styleImageConditions";
+} from "@impower/sparkdown/src/compiler/syntax";
 import {
   matchesStyleSubject,
   parseStyleSubject,
   type StyleSubject,
   type StyleSubjectTree,
-} from "@impower/sparkdown/src/compiler/utils/styleSubject";
+} from "@impower/sparkdown/src/compiler/syntax";
 import {
   IMAGE_HOLDER_TREE,
   imageHolders,
   type ImageHolderEntry,
-} from "@impower/sparkdown/src/compiler/utils/layoutElementNames";
+} from "@impower/sparkdown/src/compiler/syntax";
 import { StyleImagesMessage, type StyleImagesMessageMap } from "./messages/StyleImagesMessage";
 import {
   MotionBeginMessage,

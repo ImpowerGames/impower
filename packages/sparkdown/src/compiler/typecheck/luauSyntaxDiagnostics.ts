@@ -1,17 +1,13 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { cutIslands } from "../utils/storyIslands";
-import { isExplicitRuleName } from "../utils/explicitRuleNames";
+import type { LuauSyntaxDiagnostic } from "../types/diagnosticTypes";
+import { cutIslands } from "../syntax/storyBlocks";
+import { isExplicitRuleName } from "../syntax/ruleNames";
 import { documentLine, documentPosition, isLuauFile, luauFileUnit, runFileUnit, sparkdownUnits, type LuauUnit } from "./LuauDocumentChecker";
 import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "./LuauUnitNodes";
 import { withMessageLines } from "./messageLines";
 import { syntaxErrorEnd } from "./syntaxErrorRange";
 
-export interface LuauSyntaxDiagnostic {
-  start: { line: number; character: number };
-  end: { line: number; character: number };
-  message: string;
-  ofString?: true;
-}
+export type { LuauSyntaxDiagnostic };
 
 const SPARKDOWN_SYNTAX = new Set(["LuauLabel", "LuauGotoStatement"]);
 

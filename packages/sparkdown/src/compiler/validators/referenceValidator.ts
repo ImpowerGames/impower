@@ -1,18 +1,18 @@
-import type { Reference } from "../classes/annotators/ReferenceAnnotator";
-import { UNRESOLVED_VARIABLE_CODE } from "../types/DiagnosticCode";
-import { DiagnosticSeverity } from "../types/SparkDiagnostic";
-import type { SparkSelector } from "../types/SparkSelector";
-import { CHARACTER_ALIAS_ID } from "../utils/characterAliasOwners";
-import { nameText } from "../utils/cueCharacter";
+import type { Reference } from "../documents/annotators/ReferenceAnnotator";
+import { UNRESOLVED_VARIABLE_CODE } from "../types/diagnosticTypes";
+import { DiagnosticSeverity } from "../types/diagnosticTypes";
+import type { SparkSelector } from "../types/programTypes";
+import { CHARACTER_ALIAS_ID } from "../syntax/dialogue";
+import { nameText } from "../syntax/dialogue";
 import {
   clauseWordKindMessage,
   transitionBesideUsingMessage,
   transitionWithoutUsingMessage,
-} from "../utils/clauseWordKind";
-import { type CloseMatchData } from "../utils/closeMatch";
-import { formatList } from "../utils/formatList";
-import { missingAssetData, type MissingAssetData } from "../utils/missingAsset";
-import { typedImageTypes } from "../utils/resolveImageReference";
+} from "../syntax/directives";
+import { type CloseMatchData } from "../diagnostics/messageFormatting";
+import { formatList } from "../diagnostics/messageFormatting";
+import { missingAssetData, type MissingAssetData } from "../diagnostics/messageFormatting";
+import { typedImageTypes } from "../syntax/imageResolution";
 import type { AnnotationItem, Outcome, ProjectReadView, StatementValidator } from "./contracts";
 import { DECLARED_PARENT_TYPE } from "./inputTables";
 import { CHARACTER_ALIAS_TABLE, CHARACTER_NAME_OWNERS } from "./tables/characterNames";

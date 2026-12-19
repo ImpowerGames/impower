@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyBuiltinDefaults } from "@impower/sparkdown/src/compiler/utils/applyBuiltinDefaults";
+import { applyBuiltinDefaults } from "@impower/sparkdown/src/compiler/builtins";
 import { preludeContext } from "../../../harness/compilePrelude";
 import type { Synth } from "../../../../src/game/modules/audio/types/Synth";
 import { renderSynthOneShot } from "../../../../src/game/modules/audio/utils/renderSynthOneShot";

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getBuiltinDefinitionSource, getTypeFunctionDefinitionSource } from "../src/compiler/typecheck/EmbeddedBuiltinDefinitions.ts";
+import { getBuiltinDefinitionSource, getTypeFunctionDefinitionSource } from "../src/compiler/typecheck/EmbeddedBuiltinDefinitions";
 import { loadOfficialLuau } from "../test/compiler/officialLuau.ts";
 
 const check = process.argv.slice(2);

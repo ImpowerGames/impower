@@ -8,7 +8,7 @@ import { Mode, type HotComment, type Module, type SourceModule } from "./Module"
 import { readLuauFile, readLuauRunFile, readLuauUnits, type LuauAstUnit, type LuauAstUnits, type LuauSyntaxError } from "./readLuauAst";
 import type { Scope } from "./Scope";
 import { readSparkdownStatements } from "./SparkdownReading";
-import { runWrapperName } from "../utils/runWrapper";
+import { runWrapperName } from "../story/runWrapper";
 
 export type TypecheckModeName = "strict" | "nonstrict" | "nocheck";
 
