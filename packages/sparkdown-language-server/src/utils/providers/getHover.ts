@@ -425,6 +425,18 @@ const framingHover = (framing: Record<string, unknown>): string =>
     "`x` and `y` put that point across and down the picture on the same point of its layer: `0%` sets the left or top edges flush, `100%` the right or bottom edges. `zoom` is how close the view is, where `1` is the picture's size on its layer.",
   ].join("\n\n");
 
+const textEffectHover = (effect: Record<string, unknown>): string => {
+  const name = String(effect["$name"] ?? "");
+  const timing = (effect["timing"] ?? {}) as Record<string, unknown>;
+  const kind = timing["iterations"] === "infinite" ? "looping" : "plays once";
+  const duration = timing["duration"] ?? 0;
+  const staggerDelay = timing["stagger_delay"] ?? 0;
+  return [
+    `**texteffect** \`${name}\` (${kind})`,
+    `\`duration = ${String(duration)}s\` · \`stagger_delay = ${String(staggerDelay)}s\``,
+  ].join("\n\n");
+};
+
 const transitionHover = (transition: Record<string, unknown>, context: SparkProgram["context"]): string => {
   const animationName = (value: unknown): string | undefined =>
     typeof value === "string" ? value : typeof (value as { $name?: unknown })?.$name === "string" ? (value as { $name: string }).$name : undefined;
@@ -608,6 +620,18 @@ export const getHover = async (
           }
         }
       }
+      if (reference.symbolIds) {
+        for (const id of reference.symbolIds) {
+          if (id.startsWith("texteffect.")) {
+            const name = id.slice("texteffect.".length);
+            const effect = program.context?.["texteffect"]?.[name];
+            if (effect && typeof effect === "object" && effect.$type === "texteffect") {
+              match = { struct: effect, range };
+              return false;
+            }
+          }
+        }
+      }
       if (reference.asset) {
         const { types, name } = reference.asset;
         for (const type of types) {
@@ -628,6 +652,12 @@ export const getHover = async (
   if (struct.$type === "framing") {
     return {
       contents: { kind: MarkupKind.Markdown, value: framingHover(struct) },
+      range,
+    };
+  }
+  if (struct.$type === "texteffect") {
+    return {
+      contents: { kind: MarkupKind.Markdown, value: textEffectHover(struct) },
       range,
     };
   }

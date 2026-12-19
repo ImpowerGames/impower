@@ -1,4 +1,5 @@
 import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/syntax";
+import { isBuiltInTagName } from "@impower/sparkdown/src/display/storyTags";
 import { nameText } from "@impower/sparkdown/src/compiler/syntax";
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
 import { resolveAttributes, type AttributeVocabulary } from "@impower/sparkdown/src/attributes";
@@ -974,6 +975,60 @@ const readAssetCommandAttributes = (
     }
   }
   return { asset: image, before, after };
+};
+
+const EFFECT_TAG_BEFORE = /<([_\p{L}][_\p{L}\p{N}]*)?$/u;
+
+const STORY_TEXT_CONTAINERS = new Set<SparkdownNodeName>([
+  "TextChunk",
+  "ChoiceStartTextContent",
+  "ChoiceOnlyTextContent",
+  "ChoiceInnerTextContent",
+  "ChoiceStartSpanText",
+  "ChoiceOnlySpanText",
+  "ChoiceInnerSpanText",
+  "ChoiceStartText",
+  "ChoiceOnlyText",
+  "ChoiceInnerText",
+  "ImplicitAction",
+  "BlockDialogue",
+  "InlineDialogue",
+]);
+
+const EFFECT_TAG_BARRIERS = new Set<SparkdownNodeName>([
+  "ImageCommand",
+  "AudioCommand",
+  "DialogueCharacter",
+  "DialogueCharacterPositionContent",
+  "ChoiceCue",
+  "ChoiceCondition",
+  "ChoiceConditional",
+  "Raw",
+  "Escape",
+]);
+
+const inStoryTextForEffectTag = (
+  tree: Tree,
+  openOffset: number,
+  read: (from: number, to: number) => string,
+): boolean => {
+  const stack = getStack<SparkdownNodeName>(tree, openOffset, 1);
+  for (const node of stack) {
+    if (
+      node.name.endsWith("Comment") ||
+      node.name.startsWith("Luau") ||
+      EFFECT_TAG_BARRIERS.has(node.name)
+    ) {
+      return false;
+    }
+    if (node.name === "TextCommand" && inPlainDefineKey(node.node, read)) {
+      return false;
+    }
+    if (STORY_TEXT_CONTAINERS.has(node.name)) {
+      return true;
+    }
+  }
+  return false;
 };
 
 const addStructReferenceCompletions = (
@@ -2089,6 +2144,20 @@ const completionsAt = (
       completions.set(item.label, item);
     }
     return buildCompletions();
+  }
+
+  const lineStartOffset = document.offsetAt({ line: position.line, character: 0 });
+  const effectTagMatch = EFFECT_TAG_BEFORE.exec(read(lineStartOffset, documentCursorOffset));
+  if (effectTagMatch) {
+    const openOffset = documentCursorOffset - effectTagMatch[0].length;
+    if (inStoryTextForEffectTag(tree, openOffset, read)) {
+      const range = document.range(openOffset + 1, documentCursorOffset);
+      addStructReferenceCompletions(completions, program, ["texteffect"], isBuiltInTagName);
+      for (const item of completions.values()) {
+        item.textEdit = { range, newText: item.label };
+      }
+      return buildCompletions();
+    }
   }
 
   const selectorFunction = leftStack.find((node) => node.name === "SimpleSelectorFunction");
