@@ -537,6 +537,165 @@ const BUTTON_DIALOG_SYNTAX = [
   },
 ];
 
+const VITEST_TEST_FILES = [
+  "**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+];
+
+const VITEST_RETRY_EXEMPT_TEST_FILES = [
+  "packages/sparkdown/test/corpus/corpusRecorder.test.ts",
+];
+
+const VITEST_CONFIG_FILES = [
+  "**/{vitest,vite}.config.{ts,mts,cts,js,mjs,cjs}",
+  "**/vitest.workspace.{ts,mts,cts,js,mjs,cjs}",
+];
+
+const VITEST_RETRY_MESSAGE =
+  "Vitest test-level retries are forbidden: make the test deterministic instead of masking flakes with retry.";
+
+const VITEST_RUNNER_NAMES = "/^(test|it|describe|suite)$/";
+
+const VITEST_RUNNER_CALLEE = [
+  `Identifier[name=${VITEST_RUNNER_NAMES}]`,
+  `MemberExpression[object.type="Identifier"][object.name=${VITEST_RUNNER_NAMES}]`,
+  `MemberExpression[object.type="MemberExpression"][object.object.type="Identifier"][object.object.name=${VITEST_RUNNER_NAMES}]`,
+  `CallExpression[callee.type="MemberExpression"][callee.object.type="Identifier"][callee.object.name=${VITEST_RUNNER_NAMES}]`,
+  `CallExpression[callee.type="MemberExpression"][callee.object.type="MemberExpression"][callee.object.object.type="Identifier"][callee.object.object.name=${VITEST_RUNNER_NAMES}]`,
+].join(", ");
+
+const RETRY_PROPERTY_KEY =
+  'Property[computed=false][key.type="Identifier"][key.name="retry"], Property[key.type="Literal"][key.value="retry"]';
+
+const TEST_PROPERTY_KEY =
+  'Property[computed=false][key.type="Identifier"][key.name="test"], Property[key.type="Literal"][key.value="test"]';
+
+const VITEST_TEST_RETRY_SYNTAX = [
+  `CallExpression:has(> :matches(${VITEST_RUNNER_CALLEE}).callee) > ObjectExpression.arguments:nth-child(2) > :matches(${RETRY_PROPERTY_KEY})`,
+  `CallExpression[callee.type="MemberExpression"][callee.object.type="Identifier"][callee.object.name=/^(vi|vitest)$/][callee.property.name="setConfig"] > ObjectExpression.arguments:first-child > :matches(${RETRY_PROPERTY_KEY})`,
+].map((selector) => ({ selector, message: VITEST_RETRY_MESSAGE }));
+
+const VITEST_CONFIG_RETRY_SYNTAX = [
+  ...VITEST_TEST_RETRY_SYNTAX,
+  ...[
+    `ObjectExpression > :matches(${TEST_PROPERTY_KEY}) > ObjectExpression.value > :matches(${RETRY_PROPERTY_KEY})`,
+    'AssignmentExpression[left.type="MemberExpression"][left.computed=false][left.property.name="retry"][left.object.type="MemberExpression"][left.object.computed=false][left.object.property.name="test"]',
+    'AssignmentExpression[left.type="MemberExpression"][left.computed=true][left.property.type="Literal"][left.property.value="retry"][left.object.type="MemberExpression"][left.object.computed=false][left.object.property.name="test"]',
+    'AssignmentExpression[left.type="MemberExpression"][left.computed=false][left.property.name="retry"][left.object.type="Identifier"][left.object.name="test"]',
+    'AssignmentExpression[left.type="MemberExpression"][left.computed=true][left.property.type="Literal"][left.property.value="retry"][left.object.name="test"]',
+  ].map((selector) => ({ selector, message: VITEST_RETRY_MESSAGE })),
+];
+
+const VITEST_RETRY_CONFIGS = [
+  {
+    files: VITEST_TEST_FILES,
+    ignores: [
+      "packages/impower-ui/**",
+      "packages/sparkdown/**",
+      "packages/spark-debug-adapter/**",
+      "impower-dev/**/*.{tsx,jsx}",
+      ...VITEST_RETRY_EXEMPT_TEST_FILES,
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+        ...VITEST_TEST_RETRY_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: ["packages/impower-ui/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+        ...VITEST_TEST_RETRY_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: ["packages/sparkdown/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+    ignores: VITEST_RETRY_EXEMPT_TEST_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...VITEST_TEST_RETRY_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: ["packages/spark-debug-adapter/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+        ...HOST_FREE_SYNTAX,
+        ...VITEST_TEST_RETRY_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: ["impower-dev/**/*.{test,spec}.{tsx,jsx}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+        ...FORM_CONTROL_SYNTAX,
+        ...BUTTON_DIALOG_SYNTAX,
+        ...VITEST_TEST_RETRY_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: VITEST_CONFIG_FILES,
+    ignores: ["packages/impower-ui/**", "packages/sparkdown/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+        ...VITEST_CONFIG_RETRY_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: [
+      "packages/impower-ui/**/{vitest,vite}.config.{ts,mts,cts,js,mjs,cjs}",
+      "packages/impower-ui/**/vitest.workspace.{ts,mts,cts,js,mjs,cjs}",
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+        ...VITEST_CONFIG_RETRY_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: [
+      "packages/sparkdown/**/{vitest,vite}.config.{ts,mts,cts,js,mjs,cjs}",
+      "packages/sparkdown/**/vitest.workspace.{ts,mts,cts,js,mjs,cjs}",
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...VITEST_CONFIG_RETRY_SYNTAX,
+      ],
+    },
+  },
+];
+
 export default [
   {
     ignores: ["**/dist/**", "**/out/**", "**/.tmp/**", "**/coverage/**"],
@@ -921,4 +1080,5 @@ export default [
       ],
     },
   },
+  ...VITEST_RETRY_CONFIGS,
 ];

@@ -2268,3 +2268,96 @@ test("compiler/typecheck/bridge refuses SparkdownCompiler, documents, lower, lin
     assert.match(messages[0], /packages\/sparkdown\/src\/compiler\/typecheck\/bridge/);
   }
 });
+
+const VITEST_RETRY_TEST_FILES = [
+  "packages/sparkdown/test/compiler/probe.test.ts",
+  "packages/sparkdown/test/compiler/probe.spec.tsx",
+  "packages/impower-ui/test/components/probe.test.tsx",
+  "impower-dev/test/workspace/probe.test.ts",
+  "vscode-sparkdown/test/probe.test.ts",
+];
+
+const VITEST_RETRY_CONFIG_FILES = [
+  "packages/sparkdown/vitest.config.ts",
+  "impower-dev/vitest.config.mts",
+  "vitest.workspace.ts",
+];
+
+const assertVitestRetryRefused = async (relativePath, code) => {
+  const messages = await lint(relativePath, code);
+  assert.equal(messages.length, 1, `${relativePath} (${code}): ${messages.join("; ")}`);
+  assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+  assert.match(messages[0], /Vitest test-level retries are forbidden/);
+};
+
+test("Vitest test, it, describe, suite and vi.setConfig retry options fail across test files", async () => {
+  const forbiddenTestForms = [
+    'import { test } from "vitest";\ntest("flaky", { retry: 2 }, () => {});\n',
+    'import { it } from "vitest";\nit("flaky", { "retry": 1 }, () => {});\n',
+    'import { describe } from "vitest";\ndescribe("flaky suite", { retry: 3 }, () => {});\n',
+    'import { suite } from "vitest";\nsuite("flaky suite", { retry: 1, timeout: 1000 }, () => {});\n',
+    'import { test } from "vitest";\ntest.skip("flaky", { retry: 2 }, () => {});\n',
+    'import { it } from "vitest";\nit.concurrent("flaky", { retry: 2 }, async () => {});\n',
+    'import { describe } from "vitest";\ndescribe.sequential("flaky", { retry: 1 }, () => {});\n',
+    'import { test } from "vitest";\ntest.skipIf(false)("flaky", { retry: 1 }, () => {});\n',
+    'import { it } from "vitest";\nit.each([1, 2])("case %i", { retry: 2 }, () => {});\n',
+    'import { describe } from "vitest";\ndescribe.for([1])("suite %i", { retry: 1 }, () => {});\n',
+    'import { test } from "vitest";\nconst retry = 2;\ntest("shorthand", { retry }, () => {});\n',
+    'import { vi } from "vitest";\nvi.setConfig({ retry: 2 });\n',
+    'import { vi } from "vitest";\nvi.setConfig({ testTimeout: 60_000, "retry": 1 });\n',
+    'import { vitest } from "vitest";\nvitest.setConfig({ retry: 1 });\n',
+    'import { test } from "vitest";\n// eslint-disable-next-line no-restricted-syntax\ntest("inline disable", { retry: 1 }, () => {});\n',
+  ];
+  for (const file of VITEST_RETRY_TEST_FILES) {
+    for (const code of forbiddenTestForms) {
+      await assertVitestRetryRefused(file, code);
+    }
+  }
+});
+
+test("Vitest config files refuse test.retry in object literals and assignments", async () => {
+  const forbiddenConfigForms = [
+    'import { defineConfig } from "vitest/config";\nexport default defineConfig({ test: { retry: 2 } });\n',
+    'import { defineConfig } from "vitest/config";\nexport default defineConfig({ "test": { "retry": 1 } });\n',
+    'export default { test: { include: ["test/**/*.test.ts"], retry: 3 } };\n',
+    'import { defineProject } from "vitest/config";\nexport default defineProject({ test: { retry: 1 } });\n',
+    'const config = { test: {} as Record<string, unknown> };\nconfig.test.retry = 2;\nexport default config;\n',
+    'const test = {} as Record<string, unknown>;\ntest["retry"] = 1;\nexport default { test };\n',
+    'import { defineConfig } from "vitest/config";\n// eslint-disable-next-line no-restricted-syntax\nexport default defineConfig({ test: { retry: 1 } });\n',
+  ];
+  for (const file of VITEST_RETRY_CONFIG_FILES) {
+    for (const code of forbiddenConfigForms) {
+      await assertVitestRetryRefused(file, code);
+    }
+  }
+});
+
+test("valid Vitest timeouts, timers, and domain objects carrying a retry property pass without false positives", async () => {
+  const validTestForms = [
+    'import { test, vi } from "vitest";\nvi.setConfig({ testTimeout: 60_000 });\ntest("timeout option", { timeout: 10_000 }, () => {});\n',
+    'import { test, expect, vi } from "vitest";\ntest("fake timers", () => {\n  vi.useFakeTimers();\n  setTimeout(() => {}, 50);\n  expect(Date.now()).toBeGreaterThan(0);\n});\n',
+    'import { test, expect } from "vitest";\nconst helper = (label: string, opts: { retry: number }) => ({ label, ...opts });\ntest("domain retry object", () => {\n  const state = { retry: 1 };\n  expect(helper("deliver", { retry: 2 }).retry).toBe(2);\n  expect(state.retry).toBe(1);\n});\n',
+  ];
+  for (const file of VITEST_RETRY_TEST_FILES) {
+    for (const code of validTestForms) {
+      assert.deepEqual(await lint(file, code), [], `${file}: ${code}`);
+    }
+  }
+  for (const file of VITEST_RETRY_CONFIG_FILES) {
+    assert.deepEqual(
+      await lint(
+        file,
+        'import { defineConfig } from "vitest/config";\nexport default defineConfig({ test: { testTimeout: 30_000, hookTimeout: 30_000 } });\n',
+      ),
+      [],
+      file,
+    );
+  }
+  assert.deepEqual(
+    await lint(
+      "impower-dev/src/modules/spark-editor/workspace/probe.ts",
+      'export const send = (opts: { retry: boolean }) => opts.retry;\nexport const call = () => send({ retry: true });\n',
+    ),
+    [],
+  );
+});
