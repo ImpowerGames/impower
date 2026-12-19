@@ -36,7 +36,7 @@ end
 - A tag left open runs to the end of its line or beat, just like `<b>`.
 - A tag that names neither a built-in tag nor a defined `texteffect` produces an unknown-tag warning and is removed from the shown text.
 - Built-in tags (`<b>`, `<s>`, `<mark>`, `<speed>`, and so on) take precedence over a `texteffect` of the same name. Declaring a `texteffect` with a built-in tag's name produces a warning on the declaration because the tag will not play it.
-- An effect tag takes no value. Writing `<wobble=2>` produces a warning on the value and plays the effect without it.
+- Other than `<wavy=N>` and `<shaky=N>` (which accept a positive numeric strength value to slow typing speed, as in [Styling Text](./TextStyling.md#233-tags)), effect tags take no value. Writing `<wobble=2>` or `<rainbow=2>` produces a warning on the value and plays the effect without it.
 - Effect tags and marks are left out of the screenplay export, printing their words as plain text.
 
 ## 26.2 Defining your own `texteffect`
