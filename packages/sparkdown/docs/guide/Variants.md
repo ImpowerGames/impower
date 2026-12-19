@@ -179,6 +179,36 @@ When both `letter_pause` and `word_pause` are positive, `word_pause` adds an ext
 
 The name and the parenthetical above the line keep their own typewriters (`typewriter.speakername` and `typewriter.speakerparen`).
 
+### Prefix and suffix
+
+Every typewriter takes two string properties, `prefix` and `suffix`, both empty by default. A typewriter types its `prefix` before the first text of a box and its `suffix` after the last, at the typewriter's own pace. A cue's name (`speakername`) and parenthetical (`speakerparen`) are each their own box, and each entry in a stream is its own box. A box that types no text, such as hidden text after `<!>` or a line that holds only directives, gets no pair.
+
+```sparkdown
+define typewriter.dialogue {
+  prefix = "“"
+  suffix = "”"
+}
+```
+
+With `prefix = "“"` and `suffix = "”"` on `typewriter.dialogue`:
+
+| Script | The box shows |
+| --- | --- |
+| `MC: Hello.` | “Hello.” |
+| `MC: One. > Two.` | “One.” then, after the click, “Two.” |
+| `MC: Hold on .. > .. tight.` | “Hold on, then after the click “Hold on tight.” |
+
+A `prefix` and `suffix` may hold plain text and `<tags>`. A look opened in the `prefix` lasts to the end of the `suffix`, whether closed or not, and covers every part of a carried box:
+
+```sparkdown
+define typewriter.whisper {
+  prefix = "<color=blue><i>("
+  suffix = ")</i></color>"
+}
+```
+
+Setting only `prefix` or `suffix` on a built-in typewriter keeps all of its other built-in settings. The screenplay export never prints a typewriter's `prefix` or `suffix`.
+
 ## In the screenplay
 
 The screenplay prints `[left]` and `[right]` lines, and `[<]` and `[>]` lines, side by side in two columns. A line with any other variant prints as ordinary dialogue.

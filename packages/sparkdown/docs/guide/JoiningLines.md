@@ -112,6 +112,8 @@ The box stays the kind it was before the click. An action box carried on by `BOB
 
 With a mark on one side of the break only, the part after the click starts a new box. A `..` that ends a line right after a break (`Wait > ..`) has no part after the break to begin, so it does nothing.
 
+When a typewriter sets `prefix` and `suffix` ([Prefix and suffix](./Variants.md#prefix-and-suffix)), a carried box shares one pair from the typewriter that types its first part: the `prefix` is typed before the first part, the `suffix` waits for the last part, and any look opened in the `prefix` carries across every part until the `suffix` ends. If a line ends with `.. >` and the next line does not begin with `..`, the `suffix` is typed when that next line starts. A carried-on part typed by a different typewriter (such as a variant's typewriter) sits inside the box's pair with its own pair round it.
+
 ## 13.3 Carrying on without a click
 
 A line that ends with `>>` carries on without a click once it has finished showing. `>` waits for the player's click, and `>>` is its pair: the story goes on to the next line by itself.

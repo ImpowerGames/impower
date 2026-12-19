@@ -20,6 +20,7 @@ import {
   isSpace,
   isWhitespace,
   parentheticalText,
+  parsePairParts,
   sameLook,
   stressPauseScale,
   type Cell,
@@ -27,6 +28,31 @@ import {
 } from "./storyLineTokens";
 
 const SHOWN_END: CompiledTag = { name: "" };
+const PREFIX_START: CompiledTag = { name: "$prefix_start" };
+const PREFIX_END: CompiledTag = { name: "$prefix_end" };
+const SUFFIX_START: CompiledTag = { name: "$suffix_start" };
+const SUFFIX_END: CompiledTag = { name: "$suffix_end" };
+
+const stripPairParts = (
+  parts: readonly StoryPart[],
+  depth: { value: number },
+): StoryPart[] => {
+  const out: StoryPart[] = [];
+  for (const part of parts) {
+    if (part.kind === "tag") {
+      if (part.tag === PREFIX_START || part.tag === SUFFIX_START) {
+        depth.value += 1;
+        continue;
+      }
+      if (part.tag === PREFIX_END || part.tag === SUFFIX_END) {
+        depth.value = Math.max(0, depth.value - 1);
+        continue;
+      }
+    }
+    if (depth.value === 0) out.push(part);
+  }
+  return out;
+};
 
 interface ScannedLine {
   readonly cells: readonly Cell[];
@@ -37,12 +63,14 @@ interface ActiveLook {
   name: string;
   style: Record<string, string>;
   level?: number;
+  persistsAcrossLines?: boolean;
 }
 
 interface ActiveEffect {
   name: string;
   level: number;
   letters: number;
+  persistsAcrossLines?: boolean;
 }
 
 interface LineTimingConfig {
@@ -78,6 +106,7 @@ interface LineScanState {
   currChunk: Chunk | undefined;
   showing: boolean;
   shownEvents: number;
+  inPrefix: boolean;
   spanRaw: boolean;
   alignModifier: string;
   speedModifier: number;
@@ -113,9 +142,15 @@ const startNewPhrase = (state: LineScanState): void => {
 };
 
 const resetLineTags = (state: LineScanState): void => {
+  const keptLooks = state.looks.filter((entry) => entry.persistsAcrossLines);
   state.looks.length = 0;
+  state.looks.push(...keptLooks);
+  const keptEffects = state.effects.filter((entry) => entry.persistsAcrossLines);
   state.effects.length = 0;
-  state.look = undefined;
+  state.effects.push(...keptEffects);
+  state.look = state.looks.length
+    ? mergeStyles(state.looks.map((entry) => entry.style))
+    : undefined;
   state.alignModifier = "";
   state.speedModifier = 1;
   state.pitchModifier = undefined;
@@ -138,14 +173,22 @@ export class StoryLineParser {
     options?: InstructionOptions,
   ): StoryLineParseResult {
     const state = this.createScanState(target, options);
-    const runs: readonly StoryPart[] = options?.shown
+    const baseRuns: readonly StoryPart[] = options?.shown
       ? [...options.shown, { kind: "tag", tag: SHOWN_END }, ...(content ?? [])]
       : (content ?? []);
-    const lines = splitPartLines(trimParts(runs));
+    const trimmed = trimParts(baseRuns);
+    const prefixParts = options?.prefix ? parsePairParts(options.prefix) : [];
+    const suffixParts = options?.suffix ? parsePairParts(options.suffix) : [];
+    const runs = this.wrapPairRuns(trimmed, prefixParts, suffixParts, options);
+    const lines = splitPartLines(runs);
+    const pairDepth = { value: 0 };
     for (let l = 0; l < lines.length; l += 1) {
-      const line = trimParts(lines[l]!, { end: false });
+      const line =
+        l === 0 && prefixParts.length > 0
+          ? lines[l]!
+          : trimParts(lines[l]!, { end: false });
       resetLineTags(state);
-      if (parentheticalText(line) !== undefined) {
+      if (parentheticalText(stripPairParts(line, pairDepth)) !== undefined) {
         state.alignModifier = "center";
         state.speedModifier = 0;
         this.processLine(state, line);
@@ -166,6 +209,43 @@ export class StoryLineParser {
       noticedAudio: state.noticedAudio,
       ...(options?.shown ? { shownEvents: state.shownEvents } : {}),
     };
+  }
+
+  protected wrapPairRuns(
+    trimmed: StoryPart[],
+    prefixParts: StoryPart[],
+    suffixParts: StoryPart[],
+    options?: InstructionOptions,
+  ): StoryPart[] {
+    if (prefixParts.length === 0 && suffixParts.length === 0) return trimmed;
+    const out = [...trimmed];
+    if (prefixParts.length > 0) {
+      const wrapped: StoryPart[] = [
+        { kind: "tag", tag: PREFIX_START },
+        ...prefixParts,
+        { kind: "tag", tag: PREFIX_END },
+      ];
+      if (options?.shown && !options.prefixShown) {
+        const shownEndIndex = out.findIndex(
+          (part) => part.kind === "tag" && part.tag === SHOWN_END,
+        );
+        if (shownEndIndex >= 0) {
+          out.splice(shownEndIndex + 1, 0, ...wrapped);
+        } else {
+          out.unshift(...wrapped);
+        }
+      } else {
+        out.unshift(...wrapped);
+      }
+    }
+    if (suffixParts.length > 0) {
+      out.push(
+        { kind: "tag", tag: SUFFIX_START },
+        ...suffixParts,
+        { kind: "tag", tag: SUFFIX_END },
+      );
+    }
+    return out;
   }
 
   createImageChunk(directive: CompiledDirective): Chunk {
@@ -245,6 +325,7 @@ export class StoryLineParser {
       currChunk: undefined,
       showing: options?.shown !== undefined,
       shownEvents: 0,
+      inPrefix: false,
       spanRaw: false,
       alignModifier: "",
       speedModifier: 1,
@@ -465,12 +546,28 @@ export class StoryLineParser {
       this.closeShown(state);
       return;
     }
+    if (tag === PREFIX_START) {
+      state.inPrefix = true;
+      return;
+    }
+    if (tag === PREFIX_END) {
+      state.inPrefix = false;
+      return;
+    }
+    if (tag === SUFFIX_START || tag === SUFFIX_END) {
+      return;
+    }
     if (tag.closes) {
       this.closeTag(state, tag.name);
       return;
     }
     if (EFFECT_TAGS.includes(tag.name)) {
-      state.effects.push({ name: tag.name, level: tag.level ?? 1, letters: 0 });
+      state.effects.push({
+        name: tag.name,
+        level: tag.level ?? 1,
+        letters: 0,
+        ...(state.inPrefix ? { persistsAcrossLines: true } : {}),
+      });
       return;
     }
     if (this.applyControlTag(state, tag, cells, index)) return;
@@ -479,6 +576,7 @@ export class StoryLineParser {
         name: tag.name,
         style: { ...tag.look },
         ...(tag.level !== undefined ? { level: tag.level } : {}),
+        ...(state.inPrefix ? { persistsAcrossLines: true } : {}),
       });
       this.refreshLook(state);
     }
