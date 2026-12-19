@@ -2440,7 +2440,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   line(instructions: Instructions): void {
-    this.noteStyleConditions();
+    if (
+      !this.context?.system?.composeBeats ||
+      this._game.replaying ||
+      this.context?.system?.simulating ||
+      !this._state.styleConditions
+    ) {
+      this.noteStyleConditions();
+    }
     const targets = Object.keys(instructions.text ?? {});
     if (!targets.some((target) => !instructions.choices?.includes(target))) {
       return;
@@ -3005,6 +3012,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       for (const [key, before] of Object.entries(named.holds)) {
         named.holds[key] = [...new Set([...before, ...changed])].sort();
       }
+    }
+    if (this._compose && affected.length > 0) {
+      (this._compose.bending ??= []).push(...affected);
     }
     return affected;
   }
@@ -3571,7 +3581,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     };
     claim([
-      ...[...this._mountedLayouts].filter(([, entry]) => settled || !this._awaitingEntry.has(entry.element)).map(([name]) => name),
+      ...[...this._mountedLayouts]
+        .filter(([name, entry]) => !this._premounts.has(name) && (settled || !this._awaitingEntry.has(entry.element)))
+        .map(([name]) => name),
       ...(this._root ? this.heldNames(this._root, settled) : []),
     ]);
     if (!settled) {
@@ -3633,7 +3645,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ["image", "mask"],
       );
     }
+    const premounted = new Set([...this._premounts.values()].map((entry) => entry.hidden));
     const visit = (el: Element): boolean => {
+      if (premounted.has(el)) {
+        return false;
+      }
       if (this._showingHidden.has(el) && !(settled && this._awaitingEntry.has(el))) {
         return false;
       }
@@ -3872,7 +3888,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const beat = this.beatOf(c);
     this.pruneStyleImageRecords();
-    const bending = this.noteStyleConditions();
+    this.noteStyleConditions();
+    const bending = [...new Set(c.bending ?? [])].filter((element) => this.attached(element));
     c.bending = bending;
     if (beat && bending.length > 0 && this.moving()) {
       this.ownStyleBend(beat, bending, beat.motions.some((m) => m.removes) ? "move" : "leave");
@@ -11504,7 +11521,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 : {}),
             }),
             !instant &&
-              Boolean(emittedSequence.slice(shown).some((e) => (e.after ?? 0) > 0)),
+              Boolean(
+                emittedSequence.slice(shown).some((e) => (e.after ?? 0) > 0) ||
+                  (writing.some((el) => !arriving.includes(el)) &&
+                    emittedSequence.slice(shown).some((e) => Boolean(e.text))),
+              ),
           ),
         );
       }
@@ -11946,7 +11967,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (instant) {
           $.dropExits((el) => targetEls.includes(el));
         }
-        if (sequence?.length) {
+        const animateOnly = Boolean(
+          sequence &&
+            sequence.length > 0 &&
+            sequence.every((e) => e.control === "animate" && !e.assets?.length),
+        );
+        if (sequence?.length && !animateOnly) {
           for (const el of targetEls) {
             $._overwritten.image.add(el);
           }
@@ -11984,7 +12010,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 contents.size === 0 ? $.settleMark(targetEl) : {},
               ),
             });
-          } else if (sequence) {
+          } else if (sequence && !animateOnly) {
             $.noteHidden(targetEl, false);
             const arrives = $.arrives(targetEl, "image", moving);
             if (arrives) {
@@ -11994,7 +12020,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               style: { display: null },
               ...presenceAttributes($.presenceMark(targetEl, arrives)),
             });
-          } else if ($.contentsOf(targetEl).size === 0 && !$._heldRoom.has(targetEl)) {
+          } else if (!sequence && $.contentsOf(targetEl).size === 0 && !$._heldRoom.has(targetEl)) {
             $.noteHidden(targetEl, true);
             $.updateElementUncounted(targetEl, {
               style: { display: "none" },
@@ -12002,7 +12028,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             });
           }
         }
-        if (!departing) {
+        if (!departing && !animateOnly) {
           $.noteContent("image", writing, !sequence);
         }
         if (writing.length === 0) {

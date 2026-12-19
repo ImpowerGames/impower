@@ -29,6 +29,7 @@ import { SHOWING_NAMES } from "./statement/showingNames";
 import { SCENE_DECLARED, START_SCENE } from "./statement/startScene";
 import { STREAM_LAYOUTS } from "./statement/streamLayouts";
 import { STYLE_IMAGE_HOLDERS } from "./statement/styleImageHolders";
+import { TYPEWRITER_EFFECTS } from "./statement/typewriterEffects";
 import { UNSEEN_HIDES } from "./statement/unseenHides";
 import { USING_LINES } from "./statement/usingLines";
 import { WRITE_TARGETS } from "./statement/writeTargets";
@@ -98,6 +99,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   START_SCENE,
   STREAM_LAYOUTS,
   STYLE_IMAGE_HOLDERS,
+  TYPEWRITER_EFFECTS,
   UNSEEN_HIDES,
   USING_LINES,
   WRITE_TARGETS,
