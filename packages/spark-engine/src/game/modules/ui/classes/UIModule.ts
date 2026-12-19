@@ -11854,7 +11854,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.dropExits((el) => targetEls.includes(el));
         }
         const animateOnly = Boolean(
-          sequence && sequence.length > 0 && sequence.every((e) => e.control === "animate"),
+          sequence &&
+            sequence.length > 0 &&
+            sequence.every((e) => e.control === "animate" && !e.assets?.length),
         );
         if (sequence?.length && !animateOnly) {
           for (const el of targetEls) {
