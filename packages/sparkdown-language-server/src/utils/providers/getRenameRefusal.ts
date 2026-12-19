@@ -101,7 +101,15 @@ export const getRenameRefusal = (
   cueInChoice = false,
   cueStoryTexts: readonly StoryTextSlot[] = [],
   cueNameInDefine = true,
+  hasDeclaration = true,
 ): string | null => {
+  if (
+    !hasDeclaration &&
+    resolvedSymbolIds?.includes(`texteffect.${currentName}`) &&
+    program?.context?.["texteffect"]?.[currentName] !== undefined
+  ) {
+    return `${currentName} is a built-in texteffect and cannot be renamed.`;
+  }
   if (cueQuotes) {
     const character = cueNameInDefine ? "" : characterNames(program?.context)[currentName];
     if (character) {
