@@ -1,11 +1,11 @@
-import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
 import { firstDescendant } from "../../syntax/cstTraversal";
 import { findExplicitChild, nodeNameSet } from "../../syntax/ruleNames";
 import { isKnownSelectorState, selectorStateArguments } from "../../syntax/styleConstants";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
-import { DiagnosticSeverity, VALIDATION_CODE } from "../../types/diagnosticTypes";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule, NodeView, Outcome, ScriptPlace } from "../contracts";
 import { statementReader, viewReader } from "../viewReader";
+import { validationDiagnostic } from "./validationOutcome";
 
 const PAREN_CLOSED_LISTS = nodeNameSet([
   "RecursiveSelectorFunctionParameters",
@@ -17,20 +17,6 @@ const PAREN_CLOSED_LISTS = nodeNameSet([
 
 const PAREN_OPEN = nodeNameSet(["PunctuationParenOpen"]);
 const PAREN_CLOSE = nodeNameSet(["PunctuationParenClose"]);
-
-const report = (
-  message: string,
-  from: number,
-  to: number,
-  severity: DiagnosticSeverity,
-): Outcome => ({
-  kind: "diagnostic",
-  from,
-  to,
-  code: VALIDATION_CODE,
-  severity,
-  message: diagnosticMarkup(message),
-});
 
 function readAfter(node: NodeView, place: ScriptPlace, length: number): string {
   let root = node;
@@ -75,7 +61,7 @@ function checkNonThemeState(node: NodeView, state: string, place: ScriptPlace): 
           ? `> Remove the parentheses after \`@${state}\``
           : `> e.g. \`@${state}(…)\`, with no space before \`(\``;
   return [
-    report(
+    validationDiagnostic(
       `\`@${state}\` ${problem}, so ${deadSelectorStateConsequence(node)}\n${hint}`,
       node.from - 1,
       node.to,
@@ -92,7 +78,7 @@ function checkThemeState(node: NodeView, place: ScriptPlace): Outcome[] {
   const to = node.to + (parameters?.[0].length ?? 0);
   const given = parameters ? `, not \`${parameters[0]}\`` : " right after it";
   return [
-    report(
+    validationDiagnostic(
       `\`@theme\` takes \`(light)\` or \`(dark)\`${given}, so ${deadSelectorStateConsequence(node)}\n> e.g. \`(@theme(dark)) { text_color = "slate90" }\``,
       node.from - 1,
       to,
@@ -105,7 +91,7 @@ function checkSelectorState(node: NodeView, place: ScriptPlace): Outcome[] {
   const state = node.text();
   if (!isKnownSelectorState(state)) {
     return [
-      report(
+      validationDiagnostic(
         `\`@${state}\` is not a known state, so ${deadSelectorStateConsequence(node)}\n> States are the player's names such as \`@hovered\`, \`@focused\`, \`@pressed\`, \`@first\` and \`@before\``,
         node.from - 1,
         node.to,
@@ -121,7 +107,7 @@ function checkParenClosedList(node: NodeView): Outcome[] {
   if (end && firstDescendant(end, PAREN_CLOSE)) return [];
   const begin = findExplicitChild(node, `${node.name}_begin`);
   const open = (begin && firstDescendant(begin, PAREN_OPEN)) ?? node;
-  return [report("Missing ')' to close the selector's parameter list", open.from, open.from + 1, DiagnosticSeverity.Error)];
+  return [validationDiagnostic("Missing ')' to close the selector's parameter list", open.from, open.from + 1, DiagnosticSeverity.Error)];
 }
 
 export const SELECTOR_SYNTAX: LocalSyntaxRule = {

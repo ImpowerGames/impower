@@ -31,7 +31,7 @@ export const traverse = <T>(
 
 export function ancestorMatching(
   node: { parent?: any } | undefined,
-  names: Set<string>,
+  names: ReadonlySet<string>,
   max = 10,
 ): any {
   let cur = node?.parent;
@@ -40,6 +40,13 @@ export function ancestorMatching(
     cur = cur.parent;
   }
   return null;
+}
+
+export function hasAncestorNamed(node: SyntaxNodeLike, names: ReadonlySet<string>): boolean {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (names.has(parent.name)) return true;
+  }
+  return false;
 }
 
 export function findChildByName<N extends SyntaxNodeLike>(parent: N, name: string): NodeOf<N> | null {

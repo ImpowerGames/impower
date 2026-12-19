@@ -22,13 +22,6 @@ const VARIABLE = nodeNameSet(["LuauVariable"]);
 const STRING_INDEX = nodeNameSet(["LuauDoubleQuotedString", "LuauSingleQuotedString"]);
 const FUNCTION_DECL_NAME = nodeNameSet(["LuauFunctionDeclarationName"]);
 
-function onlyTrivia(node: SyntaxNode | null, direction: "prevSibling" | "nextSibling"): boolean {
-  for (let sibling = node; sibling; sibling = sibling[direction]) {
-    if (!sibling.name.endsWith("Whitespace") && !sibling.name.endsWith("Comment")) return false;
-  }
-  return true;
-}
-
 function significantBefore(node: SyntaxNode): SyntaxNode | null {
   let sibling = node.prevSibling;
   while (sibling && isTrivia(sibling)) sibling = sibling.prevSibling;
@@ -55,14 +48,14 @@ function lineContinuationAfter(node: SyntaxNode): SyntaxNode | null {
 function isPropertyValueNode(path: SyntaxNode): boolean {
   let value: SyntaxNode = path;
   while (value.parent?.name === "LuauParenthetical_content") {
-    if (!onlyTrivia(value.prevSibling, "prevSibling") || !onlyTrivia(value.nextSibling, "nextSibling")) {
+    if (significantBefore(value) || significantAfter(value)) {
       return false;
     }
     value = value.parent.parent!;
   }
   if (value.parent?.name !== "LuauAssignmentOperation_content") return false;
   if (value.parent.parent?.parent?.parent?.parent?.parent?.name !== "LuauPropertyDefinition") return false;
-  return onlyTrivia(value.nextSibling, "nextSibling");
+  return !significantAfter(value);
 }
 
 function accessPartsOf(path: SyntaxNode): SyntaxNode[] | null {
@@ -139,7 +132,7 @@ function accessRootContext(root: SyntaxNode): { part: SyntaxNode; path: SyntaxNo
     !path ||
     !isExplicitRuleName(part.name, "LuauAccessPart") ||
     !isExplicitRuleName(path.name, "LuauAccessPath") ||
-    !onlyTrivia(part.prevSibling, "prevSibling")
+    significantBefore(part)
   ) {
     return null;
   }

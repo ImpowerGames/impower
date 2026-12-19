@@ -18,10 +18,3 @@ export function documentOrStatementReader(node: NodeView, place: ScriptPlace): (
   let text: string | undefined;
   return (from, to) => (text ??= place.documentText()).slice(from, to);
 }
-
-export function hasAncestorNamed(node: NodeView, names: ReadonlySet<string>): boolean {
-  for (let parent = node.parent; parent; parent = parent.parent) {
-    if (names.has(parent.name)) return true;
-  }
-  return false;
-}

@@ -1,11 +1,8 @@
-import type { Range } from "@codemirror/state";
 import type { SyntaxNode } from "@lezer/common";
 import { ancestorMatching } from "../../../syntax/cstTraversal";
 import { MALFORMED_NUMBER, UNSUPPORTED_INTEGER } from "../../../syntax/literals";
 import { explicitRuleNames, findExplicitChild, isExplicitRuleName, LUAU_STATEMENT_KEYWORDS, nodeNameSet } from "../../../syntax/ruleNames";
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
-import { SparkdownAnnotation } from "../../SparkdownAnnotation";
-import type { Diagnostic } from "../ValidationAnnotator";
 import {
   checkerReadsOnToInHost,
   endsTrailingTypeComment,
@@ -171,7 +168,6 @@ function isInterpolationNode(name: string): boolean {
 
 export function validateLuauInterpolation(
   host: LuauValidationHost,
-  annotations: Range<SparkdownAnnotation<Diagnostic>>[],
   nodeRef: SparkdownSyntaxNodeRef,
 ): boolean {
   if (!isInterpolationNode(nodeRef.name)) return false;
@@ -179,12 +175,7 @@ export function validateLuauInterpolation(
   const backtick = BACKTICK_INTERPOLATIONS.has(nodeRef.name);
   if (/^\{\s*\}$/.test(raw.trim())) {
     if (!backtick) {
-      annotations.push(
-        SparkdownAnnotation.mark<Diagnostic>({
-          message: "Malformed interpolated string, expected expression inside `{}`",
-          severity: "error",
-        }).range(nodeRef.from, nodeRef.to),
-      );
+      host.markError("Malformed interpolated string, expected expression inside `{}`", nodeRef.from, nodeRef.to);
     }
     return true;
   }
@@ -192,12 +183,7 @@ export function validateLuauInterpolation(
   const closed = backtick ? !!end && host.read(end.from, end.to).startsWith("}") : raw.trimEnd().endsWith("}");
   if (!closed) {
     if (!backtick && nodeRef.name !== "LuauStoryTextInterpolation") {
-      annotations.push(
-        SparkdownAnnotation.mark<Diagnostic>({
-          message: "Malformed interpolated string; did you forget to add a `}`?",
-          severity: "error",
-        }).range(nodeRef.from, nodeRef.to),
-      );
+      host.markError("Malformed interpolated string; did you forget to add a `}`?", nodeRef.from, nodeRef.to);
     }
     return true;
   }

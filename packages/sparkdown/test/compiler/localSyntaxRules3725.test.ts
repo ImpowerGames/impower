@@ -1,8 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCombinedAnnotator } from "../../src/compiler/documents/SparkdownCombinedAnnotator";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { TreeNodeView } from "../../src/compiler/documents/TreeNodeView";
-import { documentText } from "../../src/compiler/documents/documentString";
 import { sharedSparkdownParser } from "../../src/compiler/syntax/parser";
 import { NO_NAMES } from "../../src/compiler/syntax/ruleNames";
 import { DiagnosticSeverity, VALIDATION_CODE } from "../../src/compiler/types/diagnosticTypes";
@@ -134,7 +132,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
   test("SPARKLE_PROP_SYNTAX and SPARKLE_TREE_SYNTAX validate Sparkle props, closures, elements, and blocks standalone", () => {
     const propSource = [
       "layout hud {",
-      "  box @bogusevent=fn #bogusprop=1 #clear={x} #items={",
+      '  box @bogusevent=fn #bogusprop=1 #clear={x} #image_slice=-5 #items={',
       "  } {",
       '    text "<bogus>hi</bogus>"',
       "  }",
@@ -146,6 +144,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
         expect.stringContaining("Unrecognized event `@bogusevent`"),
         expect.stringContaining("Unrecognized prop `#bogusprop`"),
         expect.stringContaining("`#clear` takes no bound value"),
+        expect.stringContaining("`image_slice` values cannot be negative"),
         expect.stringContaining("This prop's braces hold no expression"),
         expect.stringContaining("Unrecognized rich text tag `<bogus>`"),
       ]),
@@ -313,24 +312,24 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
       },
     };
 
+    const prefix = Array.from({ length: 40 }, (_, i) => `var pad${i} = ${i}`);
+    const styleLineIndex = prefix.length;
     const source = [
-      "define style.card {",
-      '  (@hovered) { color = "red" }',
-      "  width = 10",
-      "  height = 20",
-      "  opacity = 1",
-      "}",
+      ...prefix,
+      'define style.card { (@hovered) { color = "red" } }',
+      "var a = 1",
+      "var b = 2",
+      "var c = 3",
+      "var d = 4",
       "",
     ].join("\n");
     const uri = "file:///pre-context-3725.sd";
-    const tree = sharedSparkdownParser(uri).parse(source);
-    const text = documentText(source);
-    const combined = new SparkdownCombinedAnnotator({ validations: { rules: [beforeStartRule] } });
-    combined.create(tree, text, new Set(["validations"]), uri);
+    const registry = new SparkdownDocumentRegistry(["validations"], { validations: { rules: [beforeStartRule] } });
+    registry.add({ textDocument: { uri, text: source, version: 1, languageId: "sparkdown" } });
 
     const countMarks = () => {
       let count = 0;
-      const iter = combined.get().validations.iter();
+      const iter = registry.annotations(uri).validations.iter();
       while (iter.value) {
         count += 1;
         iter.next();
@@ -340,9 +339,15 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
     expect(countMarks()).toBe(1);
 
     reportStale = false;
-    const editLine = text.line(5);
-    (combined as unknown as { reannotateValidationWindow: (t: typeof tree, d: typeof text, from: number, to: number) => void })
-      .reannotateValidationWindow(tree, text, editLine.from, editLine.to);
+    registry.update({
+      textDocument: { uri, version: 2 },
+      contentChanges: [
+        {
+          range: { start: { line: styleLineIndex + 4, character: 8 }, end: { line: styleLineIndex + 4, character: 9 } },
+          text: "5",
+        },
+      ],
+    });
     expect(countMarks()).toBe(0);
   });
 });

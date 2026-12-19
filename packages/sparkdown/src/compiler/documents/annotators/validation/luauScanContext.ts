@@ -19,6 +19,7 @@ export interface LuauValidationHost {
   read(from: number, to: number): string;
   documentText(): string;
   error(message: string, from: number, to: number): void;
+  markError(message: string, from: number, to: number): void;
   loweredReadingErrors(node: SyntaxNode | null): readonly LoweredReadingError[] | undefined;
 }
 

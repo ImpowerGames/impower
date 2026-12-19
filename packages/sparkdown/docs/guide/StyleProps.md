@@ -552,11 +552,42 @@ Each element keeps the script's picture on its own, and a script line holds only
 
 The editor's preview of a line replays the story without drawing any style, so it counts an element whose style sets a picture under no condition or state as showing while its layout is open. A `@showing` that holds only because a picture chosen under a condition or state is showing, such as one under `@hovered`, is not seen while the preview replays, and neither is an element inside an `if`, `match` or `for`, so the preview can then differ from play.
 
+### Slicing an image with `image_slice`
+
+When an element's box grows or shrinks to fit its content — for example, a dialogue box that expands from 2 lines to 6 lines — `image_slice` pins borders and corners so only the middle band stretches:
+
+```sparkdown
+define style.box {
+  image = "ui_box"
+  image_slice = "13.5 0 6.5 0"
+
+  (@showing(action)) {
+    image = "ui_box:rim.action"
+  }
+
+  (@showing(phone)) {
+    image = "ui_box:rim.phone"
+    image_slice = "none"
+  }
+}
+```
+
+| Prop Name     | What it does                                                                  | Supported Values                                                 |
+| ------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `image_slice` | 9-slices the picture drawn in this element's `image` slot without distorting borders, corners, or morphs. | `none`, 1 to 4 space-separated non-negative `<number>` or `<percentage>` values (`top [right [bottom [left]]]`) |
+
+- **Shorthand expansion**: 1 value sets all four edges (`"16"`), 2 values set `top/bottom` and `right/left` (`"12 16"`), 3 values set `top`, `right/left`, and `bottom` (`"13.5 0 6.5"`), and 4 values set `top`, `right`, `bottom`, and `left` (`"13.5 0 6.5 0"`). Write `none` to disable slicing in a state override; all-zero values (`"0"`, `"0%"`, `"0 0 0 0"`) behave identically to `none`.
+- **Units**: Unitless numbers are measured in the image's native coordinate space — SVG `viewBox` units (or natural dimensions if there is no `viewBox`) for vector images, and intrinsic pixels for raster images. Percentages (`%`) are measured against the image height (`top`, `bottom`) or width (`left`, `right`). Other units (such as `px` or `em`) and negative values produce a warning and fall back to unsliced rendering.
+- **Scale & underflow**: Vertical-only slicing (`top`/`bottom` > 0, `left` = `right` = 0) scales pinned bands proportionally with the drawn width so responsive boxes keep exact header/footer proportions; horizontal-only slicing scales pinned endcaps with the drawn height; slicing both axes pins corners at 1:1 intrinsic CSS size. If the box is smaller than `top + bottom` or `left + right`, the middle band collapses to `0` and the pinned bands shrink proportionally without inverting or overlapping. If opposite source insets sum to `100%` or more of the source image (`top + bottom >= height` or `left + right >= width`), the insets clamp proportionally and expand to fill the box continuously with no empty center gap.
+- **Vector & raster behavior**: Vector SVGs remap paths, basic shapes, `<clipPath>`/`<mask>` geometry, nested transforms, and `userSpaceOnUse` gradients in `viewBox` space — keeping diagonal edges straight with zero seam kink, preserving stroke proportions (uniform strokes on single-axis slicing and on 2-axis slicing when the SVG's natural and `viewBox` aspects match), and working seamlessly with both static SVGs and live morphs. Raster images (single-file and multi-layer PNG/WebP) draw up to 9 quads on canvas (3 for single-axis slicing).
+- **Scoping**: `image_slice` applies only to the element's `image` picture slot (not CSS `background_image`) and does not inherit into nested descendants. Set it alongside `image` on the holder (`define style.box`) or directly on the `image` child (`(> image) { image_slice = ... }` or inline `#image_slice=...`). Quote multi-value inline shorthands (e.g. `#image_slice="13.5 0 6.5 0"`); single inline values such as `#image_slice=24` or `#image_slice=none` need no quotes.
+
 ### Warnings
 
 - An option the picture does not draw, or a name that is no picture, gets the warning a script line gets.
 - `image` in a style whose elements hold no `image`: "`box` has no `image` to show a picture in."
 - `background_image` written with options: "A background image is drawn still and takes no options. Set `image` to choose a layered picture's options."
+- An invalid `image_slice` value (negative number, more than 4 values, unsupported unit such as `px` or `em`, or non-numeric token) gets a warning and falls back to unsliced rendering.
 
 ---
 

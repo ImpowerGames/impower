@@ -129,6 +129,9 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       read: (from, to) => annotator.read(from, to),
       documentText: () => annotator.statementDocumentText(),
       error: (message, from, to) => annotator.error(annotator.activeAnnotations, message, from, to),
+      markError: (message, from, to) => {
+        annotator.activeAnnotations.push(SparkdownAnnotation.mark<Diagnostic>({ message, severity: "error" }).range(from, to));
+      },
       loweredReadingErrors: (node) => annotator.loweredReadingErrors(node),
     };
   })();
@@ -144,6 +147,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     super.begin(iterateFrom, iterateTo);
     this.readings.clear();
     this.plainKeyTo = -1;
+    this.activeAnnotations = [];
     this.walked = { from: iterateFrom, to: iterateTo };
     this.walkedCutIslands = undefined;
     this.walkedUnreadTokens = undefined;
@@ -156,6 +160,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
   }
 
   override end(): void {
+    this.activeAnnotations = [];
     const { from, to } = this.walked;
     const whole = from <= 0 && to >= (this.tree?.length ?? 0);
     const touched = (island: Island) => whole || (island.to >= from && island.from <= to);
@@ -326,7 +331,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       return annotations;
     }
     validateLuauControlFlow(host, nodeRef);
-    validateLuauInterpolation(host, annotations, nodeRef);
+    validateLuauInterpolation(host, nodeRef);
     return annotations;
   }
 }

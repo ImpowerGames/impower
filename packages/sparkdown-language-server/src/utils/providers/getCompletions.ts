@@ -98,6 +98,7 @@ import { getSynthFieldCompletions, insideDefineTable } from "./synthFieldHelp";
 import { customPropertyTypingAt, getCustomPropertyCompletions } from "./customPropertyHelp";
 import {
   DEFINE_STYLE_IMAGE_COMPLETION_DOCUMENTATION,
+  DEFINE_STYLE_IMAGE_SLICE_COMPLETION_DOCUMENTATION,
   getStylePictureNameCompletions,
   pictureAttributeRequest,
   stylePictureTypingAt,
@@ -3201,6 +3202,10 @@ const completionsAt = (
       const image = bodyCursor && braceDefine.type === "style" ? completions.get("image") : undefined;
       if (image) {
         completions.set("image", { ...image, documentation: DEFINE_STYLE_IMAGE_COMPLETION_DOCUMENTATION });
+      }
+      const imageSlice = bodyCursor && braceDefine.type === "style" ? completions.get("image_slice") : undefined;
+      if (imageSlice) {
+        completions.set("image_slice", { ...imageSlice, documentation: DEFINE_STYLE_IMAGE_SLICE_COMPLETION_DOCUMENTATION });
       }
       return buildCompletions();
     }

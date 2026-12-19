@@ -1,30 +1,16 @@
 import { readStoryTag, storyTagLevel } from "../../../display/storyTags";
-import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
 import { isLuauDocument } from "../../syntax/parser";
 import { findExplicitChild, nodeNameSet } from "../../syntax/ruleNames";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
-import { DiagnosticSeverity, VALIDATION_CODE } from "../../types/diagnosticTypes";
-import type { LocalSyntaxRule, Outcome } from "../contracts";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import type { LocalSyntaxRule } from "../contracts";
 import { statementReader } from "../viewReader";
+import { validationDiagnostic } from "./validationOutcome";
 
 const UNCLOSED_BLOCK_COMMENT_MESSAGE =
   "This comment is missing its closing `*/`. Without it, the rest of the script is read as part of this comment.";
 
 const HEADER_CONTENT: ReadonlySet<string> = nodeNameSet(["Scene_content", "Branch_content"]);
-
-const report = (
-  message: string,
-  from: number,
-  to: number,
-  severity: DiagnosticSeverity,
-): Outcome => ({
-  kind: "diagnostic",
-  from,
-  to,
-  code: VALIDATION_CODE,
-  severity,
-  message: diagnosticMarkup(message),
-});
 
 export const STORY_TAG_SYNTAX: LocalSyntaxRule = {
   name: "storyTagSyntax",
@@ -35,7 +21,7 @@ export const STORY_TAG_SYNTAX: LocalSyntaxRule = {
     const tag = readStoryTag(content);
     const problem = storyTagLevel(tag)?.problem;
     if (problem) {
-      return [report(problem, node.from, node.to, DiagnosticSeverity.Warning)];
+      return [validationDiagnostic(problem, node.from, node.to, DiagnosticSeverity.Warning)];
     }
     if (!tag.known) {
       const [, before, after] = /^([^:]*):(.*)$/s.exec(content) ?? [];
@@ -44,7 +30,7 @@ export const STORY_TAG_SYNTAX: LocalSyntaxRule = {
           ? `\n> A tag's value follows an equals sign: \`<${before}=${after}>\``
           : "";
       return [
-        report(
+        validationDiagnostic(
           `Unknown tag \`<${content}>\`; the player removes it from the text and does nothing else${equalsForm}`,
           node.from,
           node.to,
@@ -65,7 +51,7 @@ export const UNCLOSED_BLOCK_COMMENT: LocalSyntaxRule = {
     const begin = findExplicitChild(node, "SparkdownBlockComment_begin");
     const opener = begin && findExplicitChild(begin, "SparkdownBlockComment_begin_c2");
     return [
-      report(
+      validationDiagnostic(
         UNCLOSED_BLOCK_COMMENT_MESSAGE,
         opener?.from ?? node.from,
         opener?.to ?? node.from + 2,
@@ -86,7 +72,7 @@ export const HEADER_TRAILING_TEXT: LocalSyntaxRule = {
     const from = node.from + (raw.length - raw.trimStart().length);
     const kind = parentName === "Scene_content" ? "scene" : "branch";
     return [
-      report(
+      validationDiagnostic(
         `Unexpected text after the ${kind}'s header: \`${raw.trim()}\`. Only tags (\`# name\`) and a \`--\` comment can follow a ${kind}'s name and parameters on its line.`,
         from,
         node.to,
