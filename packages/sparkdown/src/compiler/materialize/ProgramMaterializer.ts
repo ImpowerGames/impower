@@ -1,0 +1,431 @@
+import type {
+  Context,
+  ContextSources,
+  IncrementalContextBuilder,
+} from "../context/IncrementalContextBuilder";
+import { stampOrigin } from "../diagnostics/compilerDiagnostics";
+import type { PassWorkCounter } from "../diagnostics/passWork";
+import { profile } from "../diagnostics/profile";
+import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
+import { contextTypeOrder } from "../morph/collectMorphDiagnostics";
+import type {
+  VariableFields,
+  VariableLiterals,
+} from "../syntax/contextEntries";
+import type { SparkdownCompilerConfig } from "../types/configTypes";
+import type { DiagnosticOrigin } from "../types/diagnosticTypes";
+import type {
+  File,
+  SceneAssetCapture,
+  SparkProgram,
+} from "../types/programTypes";
+import type {
+  ProjectInputs,
+  ProjectReadView,
+  WrittenMorphInput,
+} from "../validators/contracts";
+import { playRefusalIn } from "../validators/statement/startScene";
+import { ContextChannelCache } from "./contextChannels";
+import {
+  MorphChannelMaterializer,
+  type MorphSourcesSnapshot,
+  type MorphWorkStats,
+} from "./morphChannel";
+import { SceneAssetsChannel } from "./sceneAssetsChannel";
+import {
+  populateDeclarationLocations,
+  WorkspaceChannelCache,
+  type ScriptDeclarations,
+} from "./workspaceChannels";
+
+const now = () =>
+  typeof performance !== "undefined" ? performance.now() : Date.now();
+
+export interface MaterializePassSummary {
+  name: string;
+  evaluated: number;
+  reused: number;
+  ms: number;
+}
+
+export interface MaterializeWorkspaceHost {
+  readonly config: SparkdownCompilerConfig;
+  readonly documents: SparkdownDocumentRegistry;
+  projectFilesOf(uri: string): File[];
+  projectLuauFilesOf(uri: string): string[];
+  scriptDeclarationsOf(
+    scriptUri: string,
+    passWork: PassWorkCounter,
+  ): ScriptDeclarations | undefined;
+  uiSpansOf(
+    uri: string,
+    passWork: PassWorkCounter,
+  ): readonly [firstLine: number, lastLine: number][];
+  declaredParentTypes(
+    program: SparkProgram,
+    passWork: PassWorkCounter,
+  ): Set<string>;
+  contextSources(
+    definitions: Record<string, any> | undefined,
+    program: SparkProgram,
+  ): ContextSources;
+}
+
+export interface MaterializeTableSession {
+  readonly view: ProjectReadView;
+}
+
+export interface MaterializeTablePort<
+  Session extends MaterializeTableSession = MaterializeTableSession,
+> {
+  readonly work: PassWorkCounter;
+  openSession(options: {
+    commit: boolean;
+    context: Context | undefined;
+    authored: Context | undefined;
+    inputs: () => ProjectInputs;
+  }): Session;
+}
+
+export interface MaterializePlan {
+  readonly program: SparkProgram;
+  readonly commit: boolean;
+  readonly story: boolean;
+  readonly compileThrew: boolean;
+  readonly contextContributions: readonly Context[];
+  readonly structDefinitions: Record<string, any> | undefined;
+  readonly flowAssetAccum?: Map<string, SceneAssetCapture>;
+  readonly capturedFlowUris?: ReadonlyMap<
+    string,
+    { rows: readonly { uri: string }[] }
+  >;
+  readonly variableLiterals: VariableLiterals;
+  readonly styleVariables: ReadonlyMap<string, VariableFields>;
+}
+
+export interface MaterializeResult<
+  Session extends MaterializeTableSession = MaterializeTableSession,
+> {
+  readonly morphSources: MorphSourcesSnapshot;
+  readonly writtenMorphs: ReadonlyMap<string, WrittenMorphInput>;
+  readonly authoredContext: SparkProgram["context"];
+  readonly implicitAdded: readonly string[];
+  readonly passSummaries: readonly MaterializePassSummary[];
+  readonly session: Session;
+}
+
+function buildImplicitNamesMap(
+  implicitAdded: readonly string[],
+): Map<string, Map<number, string[]>> {
+  const byType = new Map<string, Map<number, string[]>>();
+  for (const key of implicitAdded) {
+    const at = key.indexOf("/");
+    const type = key.slice(0, at);
+    const name = key.slice(at + 1);
+    let byLength = byType.get(type);
+    if (!byLength) byType.set(type, (byLength = new Map()));
+    let names = byLength.get(name.length);
+    if (!names) byLength.set(name.length, (names = []));
+    names.push(name);
+  }
+  for (const byLength of byType.values()) {
+    for (const names of byLength.values()) names.sort();
+  }
+  return byType;
+}
+
+export class ProgramMaterializer<
+  Session extends MaterializeTableSession = MaterializeTableSession,
+> {
+  protected readonly _host: MaterializeWorkspaceHost;
+  protected readonly _context: IncrementalContextBuilder;
+  protected readonly _tables: MaterializeTablePort<Session>;
+  protected _profilerId?: string;
+  protected _workspaceChannels = new WorkspaceChannelCache();
+  protected _sceneAssets = new SceneAssetsChannel();
+  protected _contextChannels = new ContextChannelCache();
+  protected _morphs = new MorphChannelMaterializer();
+
+  constructor(
+    host: MaterializeWorkspaceHost,
+    context: IncrementalContextBuilder,
+    tables: MaterializeTablePort<Session>,
+  ) {
+    this._host = host;
+    this._context = context;
+    this._tables = tables;
+  }
+
+  get profilerId(): string | undefined {
+    return this._profilerId;
+  }
+
+  set profilerId(value: string | undefined) {
+    this._profilerId = value;
+  }
+
+  get morphWorkStats(): MorphWorkStats {
+    return this._morphs.workStats;
+  }
+
+  noteMorphIssueCollection(): void {
+    this._morphs.noteIssueCollection();
+  }
+
+  populateSceneAssets(
+    program: SparkProgram,
+    commit: boolean,
+    accum: Map<string, SceneAssetCapture> | undefined,
+    flows?: ReadonlyMap<string, { rows: readonly { uri: string }[] }>,
+  ): void {
+    this._sceneAssets.populate(program, commit, accum, this._tables.work, flows);
+  }
+
+  materialize(plan: MaterializePlan): MaterializeResult<Session> {
+    const passSummaries: MaterializePassSummary[] = [];
+    this.materializeWorkspaceAndAssets(plan, passSummaries);
+    this.materializeContextAndChannels(plan, passSummaries);
+    return this.materializeDerivedFields(plan, passSummaries);
+  }
+
+  protected recordTimedPass(
+    program: SparkProgram,
+    origin: DiagnosticOrigin,
+    name: string,
+    passSummaries: MaterializePassSummary[],
+    execute: () => void,
+  ): void {
+    const work = this._tables.work;
+    const started = now();
+    const before = work.peek(name);
+    const evaluated = before?.evaluated ?? 0;
+    const reused = before?.reused ?? 0;
+    execute();
+    stampOrigin(program, origin);
+    const after = work.peek(name);
+    passSummaries.push({
+      name,
+      evaluated: (after?.evaluated ?? 0) - evaluated,
+      reused: (after?.reused ?? 0) - reused,
+      ms: now() - started,
+    });
+  }
+
+  protected materializeWorkspaceAndAssets(
+    plan: MaterializePlan,
+    passSummaries: MaterializePassSummary[],
+  ): void {
+    const { program, commit, compileThrew } = plan;
+    const work = this._tables.work;
+    const wsHost = {
+      uriPathsAsWritten: this._host.config.uriPathsAsWritten,
+      projectFilesOf: (uri: string) => this._host.projectFilesOf(uri),
+      projectLuauFilesOf: (uri: string) => this._host.projectLuauFilesOf(uri),
+      scriptDeclarationsOf: (uri: string, pw: PassWorkCounter) =>
+        this._host.scriptDeclarationsOf(uri, pw),
+      uiSpansOf: (uri: string, pw: PassWorkCounter) =>
+        this._host.uiSpansOf(uri, pw),
+    };
+    this.recordTimedPass(program, "files", "populateFiles", passSummaries, () =>
+      this._workspaceChannels.populateFiles(
+        wsHost,
+        program,
+        commit,
+        work,
+        this._profilerId,
+      ),
+    );
+    this.recordTimedPass(
+      program,
+      "shared-luau-names",
+      "warnSharedLuauNames",
+      passSummaries,
+      () =>
+        this._workspaceChannels.warnSharedLuauNames(
+          wsHost,
+          program,
+          commit,
+          work,
+        ),
+    );
+    this.recordTimedPass(
+      program,
+      "declaration-locations",
+      "populateDeclarationLocations",
+      passSummaries,
+      () => populateDeclarationLocations(wsHost, program, work, this._profilerId),
+    );
+    if (!compileThrew) {
+      this.recordTimedPass(
+        program,
+        "scene-assets",
+        "populateSceneAssets",
+        passSummaries,
+        () =>
+          this._sceneAssets.populate(
+            program,
+            commit,
+            plan.flowAssetAccum,
+            work,
+            plan.capturedFlowUris,
+          ),
+      );
+    }
+  }
+
+  protected materializeContextAndChannels(
+    plan: MaterializePlan,
+    passSummaries: MaterializePassSummary[],
+  ): void {
+    const { program, commit } = plan;
+    const work = this._tables.work;
+    this.recordTimedPass(program, "context", "buildContext", passSummaries, () =>
+      this.buildProgramContext(
+        plan.contextContributions,
+        plan.structDefinitions,
+        program,
+        commit,
+      ),
+    );
+    this.recordTimedPass(
+      program,
+      "engine-channels",
+      "populateEngineChannels",
+      passSummaries,
+      () =>
+        this._contextChannels.populateEngineChannels(
+          program,
+          commit,
+          work,
+          this._profilerId,
+        ),
+    );
+    this.recordTimedPass(
+      program,
+      "image-things",
+      "populateImageThings",
+      passSummaries,
+      () => this._contextChannels.populateImageThings(program, commit, work),
+    );
+    this.recordTimedPass(
+      program,
+      "style-images",
+      "populateStyleImages",
+      passSummaries,
+      () =>
+        this._contextChannels.populateStyleImages(
+          program,
+          commit,
+          plan.variableLiterals,
+          plan.styleVariables,
+          work,
+        ),
+    );
+  }
+
+  protected materializeDerivedFields(
+    plan: MaterializePlan,
+    passSummaries: MaterializePassSummary[],
+  ): MaterializeResult<Session> {
+    const { program, commit, story } = plan;
+    const work = this._tables.work;
+    const morphSources = this._morphs.collectSources(
+      this._host.documents,
+      program,
+      work,
+    );
+    const writtenMorphs = this._morphs.readWrittenMorphs(
+      morphSources,
+      commit,
+      plan.variableLiterals,
+    );
+    const authoredContext =
+      this._context.authored(program.context) ?? program.context;
+    const implicitAdded = this._context.implicitAdded(program.context);
+    const session = this._tables.openSession({
+      commit,
+      context: program.context && { ...program.context },
+      authored: authoredContext ?? (program.context && { ...program.context }),
+      inputs: () => ({
+        functionLocations: program.functionLocations,
+        sceneLocations: program.sceneLocations,
+        knotLocations: program.knotLocations,
+        sparkle: program.sparkle,
+        morphs: program.morphs,
+        context: authoredContext,
+        contextTypeOrder: contextTypeOrder(program.context),
+        definitions: this._host.config.definitions,
+        declaredParentTypes: this._host.declaredParentTypes(program, work),
+        implicitNames: buildImplicitNamesMap(implicitAdded),
+        writtenMorphs,
+      }),
+    });
+    const recordField = (name: string, execute: () => void) => {
+      const started = now();
+      execute();
+      passSummaries.push({ name, evaluated: 0, reused: 0, ms: now() - started });
+    };
+    recordField("populateMorphChannel", () => {
+      this._morphs.populate(
+        program,
+        session.view,
+        writtenMorphs,
+        commit,
+        work,
+        this._profilerId,
+      );
+      stampOrigin(program, "morph-channel");
+    });
+    if (story) {
+      recordField("playRefusal", () => {
+        const refusal = playRefusalIn(session.view);
+        if (refusal !== undefined) {
+          program.playRefusal = refusal;
+        }
+      });
+    }
+    return {
+      morphSources,
+      writtenMorphs,
+      authoredContext,
+      implicitAdded,
+      passSummaries,
+      session,
+    };
+  }
+
+  protected buildProgramContext(
+    contributions: readonly Context[],
+    definitions: Record<string, any> | undefined,
+    program: SparkProgram,
+    commit: boolean,
+  ): void {
+    this._context.begin();
+    for (const contribution of contributions) {
+      this._context.contribute(contribution);
+    }
+    const built = this._context.build(
+      this._host.contextSources(definitions, program),
+      {
+        commit,
+        work: this._tables.work.pass("buildContext", "keys"),
+        implicitWork: this._tables.work.pass("populateImplicitDefs", "marks"),
+        implicitTableWork: this._tables.work.pass("implicitTables", "keys"),
+        profilerId: this._profilerId,
+      },
+    );
+    program.context = built.context;
+    program.contextRevision = built.revision;
+    profile("start", this._profilerId, "contextDiagnosticsReplay", program.uri);
+    for (const [diagnosticUri, diagnostics] of Object.entries(
+      built.diagnostics,
+    )) {
+      if (diagnostics.length > 0) {
+        ((program.diagnostics ??= {})[diagnosticUri] ??= []).push(
+          ...diagnostics,
+        );
+      }
+    }
+    profile("end", this._profilerId, "contextDiagnosticsReplay", program.uri);
+  }
+}

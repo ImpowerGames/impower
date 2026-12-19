@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { PRELUDE_PROVIDER } from "../../src/compiler/compiledPrelude";
+import { IncrementalContextBuilder } from "../../src/compiler/context/IncrementalContextBuilder";
+import { PassWorkCounter } from "../../src/compiler/diagnostics/passWork";
+import { ProgramMaterializer } from "../../src/compiler/materialize/ProgramMaterializer";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { StoryAssembler } from "../../src/compiler/story/StoryAssembler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
-import { PassWorkCounter } from "../../src/compiler/diagnostics/passWork";
+import {
+  ProjectValidationRunner,
+  type ValidationSession,
+} from "../../src/compiler/validators/ProjectValidationRunner";
 import { CompilerWorkspace } from "../../src/compiler/workspace/CompilerWorkspace";
 import { describeRoot } from "../program/describeRoot";
 
@@ -97,10 +104,9 @@ describe("StoryAssembler", () => {
     const first = story.assemble(MAIN, canonicalProgram, {
       commit: true,
       passWork,
-      onContextReset: () => {},
-      onContextContribution: () => {},
     });
     expect(first.produced).toBe(true);
+    expect(first.contextContributions.length).toBeGreaterThanOrEqual(1);
     const canonicalRoot = canonicalProgram.chunks!;
     expect(story.chunkStore?.current).toBe(canonicalRoot);
     const canonicalCaptures = story.capturedSceneAssets;
@@ -123,8 +129,6 @@ describe("StoryAssembler", () => {
           lastCanonicalUri: MAIN,
           lastCanonicalFilesEpoch: workspace.filesEpoch,
           passWork,
-          onContextReset: () => {},
-          onContextContribution: () => {},
         });
         expect(result.produced).toBe(true);
         return p;
@@ -144,10 +148,93 @@ describe("StoryAssembler", () => {
       lastCanonicalUri: MAIN,
       lastCanonicalFilesEpoch: workspace.filesEpoch,
       passWork,
-      onContextReset: () => {},
-      onContextContribution: () => {},
     });
     expect(second.produced).toBe(true);
     expect(describeRoot(afterProgram.chunks!)).toEqual(describeRoot(canonicalRoot));
+    expect("finalizeDiagnostics" in story).toBe(false);
+    expect(second.deferredDiagnostics).toEqual([]);
+  });
+});
+
+describe("ProgramMaterializer and unidirectional SparkdownCompiler pipeline (#3724)", () => {
+  it("materializes workspace, context, channel and playRefusal fields unidirectionally from StoryAssembleResult", () => {
+    const runner = new ProjectValidationRunner();
+    const workspace = new CompilerWorkspace(PRELUDE_PROVIDER, runner.work);
+    const context = new IncrementalContextBuilder();
+    const story = new StoryAssembler(workspace.createStoryHost(), PRELUDE_PROVIDER);
+    const materializer = new ProgramMaterializer<ValidationSession>(
+      workspace.createMaterializeHost(),
+      context,
+      runner,
+    );
+    workspace.configure(
+      {
+        files: [
+          { uri: MAIN, type: "script", name: "main", ext: "sd", text: MAIN_TEXT, version: 1, languageId: "sparkdown" },
+        ],
+      } as never,
+      { statementMemo: story.memoHost },
+    );
+
+    const program: SparkProgram = {
+      uri: MAIN,
+      scripts: { [MAIN]: workspace.documents.get(MAIN)?.version ?? -1 },
+      files: {},
+      filesEpoch: workspace.filesEpoch,
+    };
+    const assembly = story.assemble(MAIN, program, {
+      commit: true,
+      passWork: runner.work,
+    });
+    expect(assembly.produced).toBe(true);
+    expect(assembly.contextContributions.length).toBeGreaterThanOrEqual(1);
+
+    const materialized = materializer.materialize({
+      program,
+      commit: true,
+      story: assembly.story,
+      compileThrew: assembly.compileThrew,
+      contextContributions: assembly.contextContributions,
+      structDefinitions: assembly.state.structDefinitions,
+      flowAssetAccum: assembly.flowAssetAccum,
+      capturedFlowUris: assembly.capturedSceneAssets?.flows,
+      variableLiterals: assembly.variableLiterals,
+      styleVariables: assembly.styleVariables,
+    });
+    expect(program.context?.["style"]?.["hud"]).toBeDefined();
+    expect(program.styles?.["hud"]).toBeDefined();
+    expect(program.sceneLocations?.["opening"]).toBeDefined();
+    expect(program.sceneAssets?.["opening"]).toBeDefined();
+    expect(program.playRefusal).toBeDefined();
+    expect(materialized.passSummaries.map((p) => p.name)).toEqual([
+      "populateFiles",
+      "warnSharedLuauNames",
+      "populateDeclarationLocations",
+      "populateSceneAssets",
+      "buildContext",
+      "populateEngineChannels",
+      "populateImageThings",
+      "populateStyleImages",
+      "populateMorphChannel",
+      "playRefusal",
+    ]);
+  });
+
+  it("emits produced on compiler/didCompile without mutating the returned compile result", () => {
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      files: [
+        { uri: MAIN, type: "script", name: "main", ext: "sd", text: MAIN_TEXT, version: 1, languageId: "sparkdown" },
+      ],
+    } as never);
+    let emittedEvent: { produced?: boolean; program?: SparkProgram } | undefined;
+    compiler.addEventListener("compiler/didCompile", (event) => {
+      emittedEvent = event;
+    });
+    const returned = compiler.compile({ textDocument: { uri: MAIN } });
+    expect(emittedEvent?.produced).toBe(true);
+    expect(emittedEvent?.program).toBe(returned.program);
+    expect(Object.prototype.hasOwnProperty.call(returned, "produced")).toBe(false);
+    expect(emittedEvent).not.toBe(returned);
   });
 });
