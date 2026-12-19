@@ -3639,7 +3639,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ["image", "mask"],
       );
     }
-    const premounted = new Set([...this._premounts.values()].map((entry) => entry.element));
+    const premounted = new Set([...this._premounts.values()].map((entry) => entry.hidden));
     const visit = (el: Element): boolean => {
       if (premounted.has(el)) {
         return false;
@@ -11429,9 +11429,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             }),
             !instant &&
               Boolean(
-                sequence
-                  ?.slice(shown)
-                  .some((e) => (e.after ?? 0) > 0 || Boolean(e.text)),
+                sequence?.slice(shown).some((e) => (e.after ?? 0) > 0) ||
+                  (writing.some((el) => !arriving.includes(el)) &&
+                    sequence?.slice(shown).some((e) => Boolean(e.text))),
               ),
           ),
         );

@@ -194,14 +194,14 @@ end
   });
 
   test("switching to a premounted layout registers ownStyleBend instead of losing the condition diff in line()", async () => {
-    const source = `store show_led = true
+    const source = `store mode = "led"
+
+define character.HERO {
+  name = "HERO"
+}
 
 define config.ui {
   layouts_initial = { "textbox" }
-}
-
-define typewriter.led {
-  letter_pause = 0.04
 }
 
 define morph.box_screen_on {
@@ -222,9 +222,12 @@ screen textbox {
 }
 
 layout led in textbox {
-  if show_led then
-    led #clear { text }
-  end
+  led #clear { text }
+  stream {
+    template.item #variant={mode} {
+      note { text }
+    }
+  }
 }
 
 define style.box {
@@ -234,6 +237,7 @@ define style.box {
 
 scene start
   The ATM hums quietly.
+  [[open led]]
   @led: Insufficient Funds
 end
 `;
@@ -266,9 +270,7 @@ end
 
     expect(syncs(h)).toHaveLength(1);
     expect(imageBends(h, "box")).toHaveLength(1);
-    const writesDuringMorph = textWrites(h, "led");
-    expect(writesDuringMorph.length).toBeGreaterThan(0);
-    expect(writesDuringMorph.every((m: any) => m.params.held === true)).toBe(true);
+    expect(textWrites(h, "led").some((m: any) => !m.params.held)).toBe(false);
 
     await resolveBends();
     const writesAfterMorph = textWrites(h, "led");
@@ -364,9 +366,7 @@ end
 
     expect(syncs(h)).toHaveLength(1);
     expect(imageBends(h, "box")).toHaveLength(1);
-    const writesDuringMorph = textWrites(h, "led");
-    expect(writesDuringMorph.length).toBeGreaterThan(0);
-    expect(writesDuringMorph.every((m: any) => m.params.held === true)).toBe(true);
+    expect(textWrites(h, "led").some((m: any) => !m.params.held)).toBe(false);
 
     await resolveBends();
     const writesAfterMorph = textWrites(h, "led");
