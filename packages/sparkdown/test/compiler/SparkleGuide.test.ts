@@ -1,7 +1,7 @@
 import "./compileSnapshot";
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { NO_START_SCENE_MESSAGE } from "../../src/compiler/utils/startScene";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { parseSource } from "./grammarSnapshot";
 import {
   asScript,

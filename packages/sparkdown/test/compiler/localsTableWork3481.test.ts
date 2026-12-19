@@ -1,6 +1,6 @@
 import { type SyntaxNode, TreeCursor, type Tree } from "@lezer/common";
 import { expect, it } from "vitest";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 
 const URI = "inmemory:///main.sd";
 
@@ -55,7 +55,7 @@ function siblingMovesForLocals(scenes: number) {
 
   let moves = 0;
   const count = () => {
-    if (/[\\/]utils[\\/]rootLocal/.test(new Error().stack ?? "")) moves++;
+    if (/[\\/]syntax[\\/]rootLocal/.test(new Error().stack ?? "")) moves++;
   };
   const limit = Error.stackTraceLimit;
   Error.stackTraceLimit = 12;

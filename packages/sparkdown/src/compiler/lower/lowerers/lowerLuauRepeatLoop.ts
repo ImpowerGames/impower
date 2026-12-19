@@ -1,5 +1,5 @@
-import { isExplicitRuleName } from "../../utils/explicitRuleNames";
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { isExplicitRuleName } from "../../syntax/ruleNames";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import { type SyntaxNode } from "@lezer/common";
 import { Conditional } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
 import { ConditionalSingleBranch } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/ConditionalSingleBranch";
@@ -8,7 +8,7 @@ import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expre
 import { Gather } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/UnaryExpression";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
+import type { CompiledBlock } from "../../documents/annotators/CompilationAnnotator";
 import { AstStatRepeat } from "../../typecheck/Ast";
 import type { LowerContext } from "../context";
 import { lowerExpression } from "../expression/lowerExpression";
@@ -16,7 +16,7 @@ import { lowerStatements } from "../lower";
 import { findChildByName } from "../utils/alternatorArms";
 import { wrapInScope } from "../utils/wrapInScope";
 import { wrapInWeave } from "../utils/wrapInWeave";
-import { untilKeywordOf } from "../../utils/openBlocks";
+import { untilKeywordOf } from "../../syntax/storyBlocks";
 import { syntheticId } from "../utils/documentTag";
 import {
   extendStatement,

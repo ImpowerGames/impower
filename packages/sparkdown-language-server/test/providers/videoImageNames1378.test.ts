@@ -1,4 +1,4 @@
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { describe, expect, it } from "vitest";
 import { getReferences } from "../../src/utils/providers/getReferences";
 import { complete as completeAt } from "./completionHarness";

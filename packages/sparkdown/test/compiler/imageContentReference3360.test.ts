@@ -1,9 +1,9 @@
 import { TreeCursor } from "@lezer/common";
 import { describe, expect, test, vi } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { joinSparkleContinuations } from "../../src/compiler/lower/utils/sparkleContinuations";
-import type { File } from "../../src/compiler/types/File";
+import type { File } from "../../src/compiler/types/programTypes";
 
 vi.mock("../../src/compiler/lower/utils/sparkleContinuations", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/compiler/lower/utils/sparkleContinuations")>();

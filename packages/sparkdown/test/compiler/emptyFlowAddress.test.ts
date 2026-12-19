@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { programLocator } from "../../src/compiler/utils/programLocator";
+import { programLocator } from "../../src/compiler/workspace/programLocator";
 import { testCompiler } from "../engineUnderTest";
 
 const URI = "inmemory:///main.sd";

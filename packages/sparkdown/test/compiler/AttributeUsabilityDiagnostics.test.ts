@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { buildAttributeVocabulary, diagnoseRareAttributeOptions, evaluateAttributeVisibility } from "../../src/attributes";
 import { createRasterImageDefinitions } from "../../src/attributes/rasterSource";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 it("hides a group with no resting choice and shows it once selected, with no diagnostic", () => {
  const v=buildAttributeVocabulary([{key:"shown",name:"details"},{key:"a",parent:"shown",name:"face.happy"},{key:"hidden",name:"hat.on"},{key:"b",parent:"hidden",name:"face.sad"}]);

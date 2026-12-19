@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { MAIN_URI, programCompiler } from "./programHarness";
 
 const diagnostics = (program: any) =>

@@ -1,4 +1,4 @@
-import type { ProgramAddress } from "../compiler/types/ProgramAddress";
+import type { ProgramAddress } from "../compiler/types/programAddress";
 import type { ProgramRoot } from "../program/ProgramRoot";
 import type { Diagnostic, RunResult as VmRunResult, Verdict, Vm } from "../vm";
 import type { PinnedOptions } from "./routePins";

@@ -1,5 +1,5 @@
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { bakeMorphArtifactAsync } from "@impower/sparkdown/src/morph/bake";
 import { channelRefs } from "@impower/sparkdown/src/morph/channel";
 import { MorphBakeService, type MorphBakeServiceOptions } from "@impower/sparkdown/src/morph/service";

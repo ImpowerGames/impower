@@ -1,4 +1,4 @@
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import { BinaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/BinaryExpression";
 import { CallValueExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/CallValueExpression";
 import { Conditional } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
@@ -13,7 +13,7 @@ import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/E
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
+import type { CompiledBlock } from "../../documents/annotators/CompilationAnnotator";
 import { AstStatForIn } from "../../typecheck/Ast";
 import type { LowerContext } from "../context";
 import { astIdentifier, lowerExpression } from "../expression/lowerExpression";

@@ -1,11 +1,11 @@
-import { isExplicitRuleName } from "../utils/explicitRuleNames";
-import { continuesPastLine, isStoryHeaderOnlyLoop, isStoryStatementIsland, enclosingUnclosedIslandEnd, lastLineEnd, unclosedIslandEnd } from "../utils/storyIslands";
+import { isExplicitRuleName } from "../syntax/ruleNames";
+import { continuesPastLine, isStoryHeaderOnlyLoop, isStoryStatementIsland, enclosingUnclosedIslandEnd, lastLineEnd, unclosedIslandEnd } from "../syntax/storyBlocks";
 
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { findChildByName } from "../utils/findChildByName";
-import { isTopLevelNode } from "../utils/topLevelNodes";
-import { VALUE_EXPECTED_TOKENS } from "../lower/utils/statementBefore";
+import { findChildByName } from "../syntax/cstTraversal";
+import { isTopLevelNode } from "../syntax/cstTraversal";
+import { VALUE_EXPECTED_TOKENS } from "../syntax/luauTreeHelpers";
 import {
   AstAttr,
   AstAttrType,
@@ -96,12 +96,12 @@ import {
 import { Location, Position } from "./Location";
 import { breaksAcrossLine, breaksStatement, COMMENT, endsStatementBefore, FLOW_HEADERS, LUAU_SCOPE_MODIFIERS, LUAU_STATEMENTS, NEUTRAL, isSparkdownExpression, SPARKDOWN_ONLY } from "./LuauUnitNodes";
 import type { HotComment } from "./Module";
-import { RUN_WRAPPER_SUFFIX } from "../utils/runWrapper";
-import { scopeOf } from "../utils/declarationOnly";
-import { rootLocalsOf } from "../utils/rootLocals";
-import { containsUnreadToken, UNREAD_TOKENS } from "../utils/unreadTokens";
-import { luauNameAtStart } from "../utils/luauName";
-import { MALFORMED_NUMBER } from "../utils/numberLiteralMessages";
+import { RUN_WRAPPER_SUFFIX } from "../story/runWrapper";
+import { scopeOf } from "../syntax/declarations";
+import { rootLocalsOf } from "../syntax/rootLocals";
+import { containsUnreadToken, UNREAD_TOKENS } from "../syntax/ruleNames";
+import { luauNameAtStart } from "../syntax/ruleNames";
+import { MALFORMED_NUMBER } from "../syntax/literals";
 
 export interface LuauSyntaxError {
   location: Location;

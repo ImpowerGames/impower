@@ -2,10 +2,10 @@ import type { SyntaxNode } from "@lezer/common";
 import type { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { ErrorType } from "../../../runtime/Error";
-import type { InkDiagnostic } from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
+import type { InkDiagnostic } from "../../documents/annotators/CompilationAnnotator";
+import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
-import { keywordBraceBody } from "../../utils/braceBlocks";
+import { keywordBraceBody } from "../../syntax/braceBlocks";
 import { blockIsClosed, blockOpenBrace } from "./structBodyEntries";
 import { capitalizedArticle, lineTextSpan, makeSource } from "./validateDefineStructure";
 

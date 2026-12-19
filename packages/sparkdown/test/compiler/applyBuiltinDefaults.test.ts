@@ -1,6 +1,6 @@
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { describe, expect, it } from "vitest";
-import { applyBuiltinDefaults, inheritDefaults } from "../../src/compiler/utils/applyBuiltinDefaults";
+import { applyBuiltinDefaults, inheritDefaults } from "../../src/compiler/builtins/builtinStructs";
 
 let _builtinContext: Record<string, any> | undefined;
 const builtinContext = (): Record<string, any> => {

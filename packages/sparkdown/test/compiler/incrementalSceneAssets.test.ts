@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { File } from "../../src/compiler/types/File";
-import { addressOf } from "../../src/compiler/types/ProgramAddress";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { File } from "../../src/compiler/types/programTypes";
+import { addressOf } from "../../src/compiler/types/programAddress";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 
 const URI = "file://proj/main.sd";
 

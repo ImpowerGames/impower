@@ -1,5 +1,5 @@
 import type { SyntaxNode } from "@lezer/common";
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { Conditional } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
 import { ConditionalSingleBranch } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/ConditionalSingleBranch";
@@ -13,15 +13,15 @@ import { ErrorType } from "../../../runtime/Error";
 import type {
   CompiledBlock,
   InkDiagnostic,
-} from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+} from "../../documents/annotators/CompilationAnnotator";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import type { ValuedArms } from "../utils/alternatorValue";
 import { containerValueNodes, lowerExpressionFromNodes } from "../expression/lowerExpression";
 import { findChildByName, lowerArms, reportAlternatorHead, tokenAfter, valuedConditionNodes } from "../utils/alternatorArms";
-import { alternatorHeadNodes, isOneLineStorySet, STORY_CONDITIONAL_HEAD, STORY_SETS, storyArmsContent } from "../../utils/alternatorDecision";
+import { alternatorHeadNodes, isOneLineStorySet, STORY_CONDITIONAL_HEAD, STORY_SETS, storyArmsContent } from "../../syntax/alternators";
 import { oneLineValueNeedsBrackets } from "../utils/oneLineBareValue";
-import { isTrivia } from "../../lint/luauTree";
+import { isTrivia } from "../../syntax/luauTreeHelpers";
 import { statementSource } from "../utils/statementSource";
 import { wrapInWeave } from "../utils/wrapInWeave";
 

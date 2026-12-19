@@ -1,7 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { ancestorMatching } from "../../utils/ancestorMatching";
-import { configDefineKind } from "../../utils/defineParts";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { ancestorMatching } from "../../syntax/cstTraversal";
+import { configDefineKind } from "../../syntax/defineSyntax";
 import type { NodeView, StatementValidator } from "../contracts";
 import { LAYOUT_NAMED } from "../tables/layoutElements";
 import { viewReader } from "../viewReader";

@@ -1,8 +1,8 @@
 import { identifierAt } from "../utils/debugMetadata";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { Knot } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Knot";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import type { CompiledBlock } from "../../documents/annotators/CompilationAnnotator";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { lowerArguments } from "../utils/lowerArguments";
 import { markRootParameters } from "../utils/rootLocalReads";

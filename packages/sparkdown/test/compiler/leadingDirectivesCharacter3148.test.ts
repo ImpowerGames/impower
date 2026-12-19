@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
-import { characterNames, cueCharacter } from "../../src/compiler/utils/cueCharacter";
+import { createSparkdownParser } from "../../src/compiler/syntax/parser";
+import { characterNames, cueCharacter } from "../../src/compiler/syntax/dialogue";
 import { readCueNode } from "../../src/compiler/lower/utils/cueSource";
 import type { StoryCue } from "../../src/display/storyParts";
 import { compileScript, MAIN_URI } from "../program/programHarness";

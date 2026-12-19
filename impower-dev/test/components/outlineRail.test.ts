@@ -1,4 +1,4 @@
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { getDocumentSymbols } from "../../../packages/sparkdown-language-server/src/utils/providers/getDocumentSymbols";
 import { h, render } from "preact";
 import { act } from "preact/test-utils";

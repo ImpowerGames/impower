@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { programLocator } from "../../src/compiler/utils/programLocator";
+import { programLocator } from "../../src/compiler/workspace/programLocator";
 import { MAIN_URI, programCompiler } from "./programHarness";
 
 const TEXT = [

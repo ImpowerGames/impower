@@ -355,7 +355,7 @@ const reader = new BinaryProgramReader(root);
 console.log(reader.listing(root.flowNamed("start")!).join("\n"));
 ```
 
-prints a flow's statements as in §2, with each block's body under it. `flowListings` and `programListing` (`tests/programListing.ts`) give every flow's instructions, and the declarations', as lists of strings a test can search. If the listing is wrong, the bug is in lowering or emitting; if it is right and the run is wrong, it is in the engine or the value layer. A compile that holds a construct the writer has no emit path for makes no program (`program.chunks` is absent) and reports the construct at its statement's line (`compiler/utils/unsupportedConstructMessage.ts`).
+prints a flow's statements as in §2, with each block's body under it. `flowListings` and `programListing` (`tests/programListing.ts`) give every flow's instructions, and the declarations', as lists of strings a test can search. If the listing is wrong, the bug is in lowering or emitting; if it is right and the run is wrong, it is in the engine or the value layer. A compile that holds a construct the writer has no emit path for makes no program (`program.chunks` is absent) and reports the construct at its statement's line (`compiler/story/unsupportedConstructMessage.ts`).
 
 ### 11.2 Running a story in a test
 

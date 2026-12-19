@@ -2,11 +2,11 @@ import { RangeSet } from "@codemirror/state";
 import { NodeType, Tree } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import { evaluationName, ProjectValidationRunner, replayEvaluation, type Evaluation } from "../../src/compiler/classes/ProjectValidationRunner";
-import { SparkdownAnnotation } from "../../src/compiler/classes/SparkdownAnnotation";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import { evaluationName, ProjectValidationRunner, replayEvaluation, type Evaluation } from "../../src/compiler/validators/ProjectValidationRunner";
+import { SparkdownAnnotation } from "../../src/compiler/documents/SparkdownAnnotation";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type { AnnotationItem, StatementValidator } from "../../src/compiler/validators/contracts";
 import { DERIVED_TABLES, GROUP_VALIDATORS, PROJECT_CHECKS, STATEMENT_VALIDATORS } from "../../src/compiler/validators/registry";
 import {

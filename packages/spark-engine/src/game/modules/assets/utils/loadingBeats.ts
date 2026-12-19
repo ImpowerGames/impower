@@ -1,7 +1,7 @@
 import {
   type SceneAssets,
   type SceneBeat,
-} from "@impower/sparkdown/src/compiler/types/SceneAssets";
+} from "@impower/sparkdown/src/compiler/types";
 
 const memo = new WeakMap<readonly SceneBeat[], SceneBeat[]>();
 

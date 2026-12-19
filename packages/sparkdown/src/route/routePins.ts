@@ -1,7 +1,7 @@
 import {
   chunkOfAddress,
   type ProgramAddress,
-} from "../compiler/types/ProgramAddress";
+} from "../compiler/types/programAddress";
 
 export interface RoutePin {
   uri: string;

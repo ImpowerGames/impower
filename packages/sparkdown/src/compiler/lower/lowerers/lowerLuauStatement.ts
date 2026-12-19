@@ -24,10 +24,10 @@ import {
   AstStatWhile,
 } from "../../typecheck/Ast";
 import type { LuauStatementSource } from "../../typecheck/readLuauAst";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
-import { nodeNameSet } from "../../utils/nodeNameSet";
-import { REASSIGNMENT_NAMES } from "../../utils/reassignmentNames";
-import { VARIABLE_DEFINITION_NAMES } from "../../utils/variableDefinitionNames";
+import type { CompiledBlock } from "../../documents/annotators/CompilationAnnotator";
+import { nodeNameSet } from "../../syntax/ruleNames";
+import { REASSIGNMENT_NAMES } from "../../syntax/ruleNames";
+import { VARIABLE_DEFINITION_NAMES } from "../../syntax/declarations";
 import type { LowerContext } from "../context";
 import { stampStatement } from "../lower";
 import { reportReadingErrors } from "../expression/lowerFunction";

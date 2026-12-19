@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { readConfigDefineBody } from "../../src/compiler/lower/lowerers/lowerConfigDefine";
 
 vi.mock("../../src/compiler/lower/lowerers/lowerConfigDefine", async (importOriginal) => {

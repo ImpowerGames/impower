@@ -3,8 +3,8 @@ import {
   MAIN_URI,
   configurePlayerCompiler,
 } from "../../../../scripts/bench/benchProject";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { buildDefinesContext } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { buildDefinesContext } from "@impower/sparkdown/src/compiler/context";
 import { programDefinesOf } from "../harness/compileProgram";
 
 function context(files: any[]) {

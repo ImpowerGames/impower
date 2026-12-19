@@ -1,4 +1,4 @@
-import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
+import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { functionSpans } from "@impower/sparkdown/test/programListing";
 import { describe, expect, test } from "vitest";
 import {

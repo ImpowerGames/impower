@@ -4,11 +4,11 @@ import {
   AstStatSparkdownExplicit,
   AstStatSparkdownStore,
 } from "../../typecheck/Ast";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
+import type { CompiledBlock } from "../../documents/annotators/CompilationAnnotator";
 import type { LowerContext } from "../context";
 import { stampDebugMetadata } from "../utils/debugMetadata";
 import { rangeOf } from "../utils/luauAst";
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   lowerLuauStatement,
   statementNodeAt,

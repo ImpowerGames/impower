@@ -1,4 +1,4 @@
-import { nameText } from "../../utils/cueCharacter";
+import { nameText } from "../../syntax/dialogue";
 import type { DerivedTable, ProjectReadView } from "../contracts";
 import { DEFINITION_ORDER, sameStrings } from "../inputTables";
 

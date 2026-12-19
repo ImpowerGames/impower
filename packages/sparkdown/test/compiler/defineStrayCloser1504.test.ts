@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { inPositionOrder, officialErrorList } from "./officialSyntax";
 import { messageOf } from "./luauSyntaxReadings";
 

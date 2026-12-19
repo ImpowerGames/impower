@@ -1,4 +1,4 @@
-import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, test } from "vitest";
 import { createHarness, MAIN_URI } from "../ui/harness/uiTestHarness";
 

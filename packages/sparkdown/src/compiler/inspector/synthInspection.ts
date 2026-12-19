@@ -1,0 +1,167 @@
+import type { SparkProgram, DefineBinding, DefineSite } from "../types/programTypes";
+import { defineDeclarationAt } from "./definitionDeclarationAt";
+import { getContextEntry } from "../syntax/contextEntries";
+import type { Tree } from "@lezer/common";
+import type { DiagnosticDocument } from "../types/documentTypes";
+import { type Range, DiagnosticSeverity } from "../types/diagnosticTypes";
+import {
+  SYNTH_TYPE,
+  type DefinitionDeclaration,
+  type SynthDeclaration,
+  type SynthHost,
+} from "../types/inspectionTypes";
+import { definitionFieldSources } from "./definitionFieldSources";
+import { invalidSynthField } from "./invalidSynthField";
+
+export const synthBindingKey = (name: string): string => `$${SYNTH_TYPE}_${name}`;
+
+export function declarationKind(
+  declaration: DefinitionDeclaration,
+  program?: SparkProgram,
+): "synth" | "other" | "missing" {
+  const { kind, parent } = declaration;
+  if (!kind) return declaration.name === SYNTH_TYPE ? "synth" : "other";
+  if (kind !== SYNTH_TYPE) return "other";
+  if (!parent) return "synth";
+  const definitions = program?.chunks?.tables?.structDefinitions ?? program?.context;
+  if (!definitions || !getContextEntry(definitions, SYNTH_TYPE, declaration.name)) return "missing";
+  const visited = new Set<string>([declaration.name]);
+  for (let name: string | undefined = parent; name; ) {
+    if (visited.has(name)) return "missing";
+    visited.add(name);
+    const context = program?.context ?? definitions;
+    const entry = getContextEntry(context, SYNTH_TYPE, name) as { $extends?: unknown } | undefined;
+    if (!entry) return "missing";
+    name = typeof entry.$extends === "string" ? entry.$extends : undefined;
+  }
+  return "synth";
+}
+
+export function asSynthDeclaration(
+  declaration: DefinitionDeclaration | null,
+  program?: SparkProgram,
+): SynthDeclaration | null {
+  if (!declaration || declarationKind(declaration, program) !== "synth") return null;
+  return !declaration.kind ? { ...declaration, defaultSynth: true } : declaration;
+}
+
+interface SynthNumberFieldBase {
+  name: string;
+  line: number;
+  path: string;
+  range: Range;
+  text: string;
+  step: number;
+  min: number;
+  max: number;
+}
+
+export type SynthNumberField =
+  | (SynthNumberFieldBase & { calculated?: undefined; value: number })
+  | (SynthNumberFieldBase & { calculated: true; value?: undefined });
+
+function schemaRange(schema: unknown, path: string): [number, number, number] | undefined {
+  let entry = schema;
+  for (const key of path.split(".")) {
+    if (Array.isArray(entry) && /^\d+$/.test(key)) {
+      entry = entry[0];
+      continue;
+    }
+    if (entry == null || typeof entry !== "object" || Array.isArray(entry)) return undefined;
+    entry = (entry as Record<string, unknown>)[key];
+  }
+  if (!Array.isArray(entry) || entry.length < 3) return undefined;
+  const [step, min, max] = entry;
+  return typeof step === "number" && typeof min === "number" && typeof max === "number" ? [step, min, max] : undefined;
+}
+
+export function synthNumberFields(
+  document: DiagnosticDocument,
+  tree: Tree,
+  program: SparkProgram | undefined,
+  schema: unknown,
+): SynthNumberField[] {
+  const fields: SynthNumberField[] = [];
+  for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+    if (node.name !== "LuauDefine") continue;
+    const line = document.positionAt(node.from).line;
+    const declaration = asSynthDeclaration(defineDeclarationAt(document, tree, line), program);
+    if (!declaration || declaration.range.start.line !== line) continue;
+    for (const [path, source] of Object.entries(definitionFieldSources(document, node))) {
+      const calculated = source.kind === "expression";
+      if (!calculated && (source.kind !== "literal" || typeof source.value !== "number")) continue;
+      const range = schemaRange(schema, path);
+      if (!range) continue;
+      const [step, min, max] = range;
+      const field = { name: declaration.name, line, path, range: source.range, text: document.getText(source.range), step, min, max };
+      fields.push(typeof source.value === "number" ? { ...field, value: source.value } : { ...field, calculated: true });
+    }
+  }
+  return fields;
+}
+
+export function synthBinding({ uri, name, defaultSynth, range }: SynthDeclaration, program: SparkProgram): string | undefined {
+  if (defaultSynth) return "$default";
+  const key = synthBindingKey(name);
+  const site = program.defineBindings?.get(key)?.site;
+  return site?.uri === uri && site.line === range.start.line ? key : undefined;
+}
+
+export function invalidSynth(host: SynthHost, synth: Record<string, unknown>): string | undefined {
+  const schema = host.schema();
+  return invalidSynthField(synth, host.defaults(), {
+    shapes: Array.isArray(schema?.shape) ? schema.shape : undefined,
+    directions: Array.isArray(schema?.arpeggio?.direction) ? schema.arpeggio.direction : undefined,
+  });
+}
+
+export function synthParentBinding(parent: string | undefined, program: SparkProgram): string | undefined {
+  if (!parent) return "$default";
+  const key = synthBindingKey(parent);
+  return program.defineBindings?.has(key) ? key : undefined;
+}
+
+export function defineError(host: SynthHost, declaration: DefinitionDeclaration, document: DiagnosticDocument, program?: SparkProgram) {
+  const start = document.offsetAt(declaration.range.start);
+  const end = document.offsetAt(declaration.range.end);
+  const syntax = host.documents.validationsWithin(document.uri, start, end).iter(start);
+  while (syntax.value && syntax.from < end) {
+    if (syntax.to >= start && syntax.value.type.severity === "error") {
+      return { message: syntax.value.type.message, line: document.positionAt(syntax.from).line };
+    }
+    syntax.next();
+  }
+  const error = program?.diagnostics?.[document.uri]?.find(({ range, severity }) => {
+    const at = document.offsetAt(range.start);
+    return severity === DiagnosticSeverity.Error && at < end &&
+      Math.max(at, document.offsetAt(range.end)) >= start;
+  });
+  if (error) {
+    const message = typeof error.message === "string" ? error.message : error.message.value;
+    return { message, line: error.range.start.line };
+  }
+  return undefined;
+}
+
+export function inheritedSynthError(host: SynthHost, declaration: SynthDeclaration, program: SparkProgram) {
+  const visited = new Set<string>();
+  for (let name: string | undefined = declaration.parent ?? SYNTH_TYPE; name && !visited.has(name);) {
+    visited.add(name);
+    const binding: DefineBinding | undefined = name === SYNTH_TYPE ? undefined : program.defineBindings?.get(synthBindingKey(name));
+    const site: DefineSite | undefined = name === SYNTH_TYPE ? program.authoredDefaultSynth : binding?.site;
+    if (site) {
+      const document = host.documents.get(site.uri);
+      const tree: Tree | undefined = document ? host.documents.tree(site.uri) : undefined;
+      const parent: DefinitionDeclaration | null = document && tree ? defineDeclarationAt(document, tree, site.line) : null;
+      if (document && parent?.name === name) {
+        const error = defineError(host, parent, document, program);
+        if (error) {
+          const source = name === SYNTH_TYPE ? "The default synth" : `Inherited synth ${name}`;
+          return `${source} has an error in ${host.scriptPath(document.uri, program.uri)} on line ${error.line + 1}. ${error.message}`;
+        }
+      }
+    }
+    name = name === SYNTH_TYPE || !binding ? undefined : (binding.parent ?? SYNTH_TYPE);
+  }
+  return undefined;
+}

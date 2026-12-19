@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { FilteredSvgCache, FilteredSvgFile } from "../../src/filters/filteredSvg";
 import { MORPH_ARTIFACT_CACHE_ENTRIES, parseMorphAssetRequest, serveMorphAsset } from "../../src/morph/assetService";
 import { serializeMorphRecipe } from "../../src/morph/recipe";

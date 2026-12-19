@@ -9,7 +9,7 @@ import { packProgram } from "../../src/program/packProgram";
 import { decodePacked } from "../../src/program/packedProgramCodec";
 import { firstDifference } from "./packedProgramHarness";
 import { compileScript, errorsOf, recordedScript, storyBeats, type RecordingContext } from "./programHarness";
-import { luauEscapedBytes } from "../../src/compiler/utils/stringLiteralValue";
+import { luauEscapedBytes } from "../../src/compiler/syntax/literals";
 import { StringExpression } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Expression/StringExpression";
 import { Text } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Text";
 

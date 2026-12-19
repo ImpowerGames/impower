@@ -1,9 +1,9 @@
-import { type File } from "@impower/sparkdown/src/compiler/types/File";
+import { type File } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, it, vi } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { Game } from "../../src/game/core/classes/Game";
-import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
+import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { expandLineRanges } from "../../src/game/core/utils/executedLineRanges";
 import {
   beatIndexIn,

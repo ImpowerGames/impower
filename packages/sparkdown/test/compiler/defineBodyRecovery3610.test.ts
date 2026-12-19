@@ -1,8 +1,8 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { describe, expect, test } from "vitest";
 import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
-import { SparkdownDocument } from "../../src/compiler/classes/SparkdownDocument";
-import { readPropertyKey } from "../../src/compiler/utils/definitionDeclarationAt";
+import { SparkdownDocument } from "../../src/compiler/documents/SparkdownDocument";
+import { readPropertyKey } from "../../src/compiler/inspector/definitionDeclarationAt";
 import { compileSource } from "./compileSnapshot";
 import { errors, expectIncrementalEqualsCold } from "./defineReadings";
 import { parseSource } from "./grammarSnapshot";

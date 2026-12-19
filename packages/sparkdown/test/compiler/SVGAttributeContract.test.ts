@@ -1,7 +1,7 @@
 import { decodeSVGSource } from "../../src/attributes/svg";
 import { describe, expect, it } from "vitest";
 import { buildAttributeVocabulary, buildSVGAttributeVocabulary, filterSVGAttributes, normalizeSVGAttributeNames, ATTRIBUTE_VOCABULARY_VERSION } from "../../src/attributes";
-import { SparkdownFileRegistry } from "../../src/compiler/classes/SparkdownFileRegistry";
+import { SparkdownFileRegistry } from "../../src/compiler/documents/SparkdownFileRegistry";
 import { ImageVocabularyCache } from "../../src/workspace/utils/prepareImageFile";
 
 describe("SVG attribute ingestion contract", () => {

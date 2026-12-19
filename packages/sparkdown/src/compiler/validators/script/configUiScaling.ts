@@ -13,9 +13,9 @@ import {
   UnaryOp,
 } from "../../typecheck/Ast";
 import { luauPositionOffset, readLuauExpressionAfter } from "../../typecheck/readLuauAst";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { defineHeader, defineKindNode, defineMemberContent } from "../../utils/defineParts";
-import { findChildByName } from "../../utils/findChildByName";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { defineHeader, defineKindNode, defineMemberContent } from "../../syntax/defineSyntax";
+import { findChildByName } from "../../syntax/cstTraversal";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
 
 export const INVALID_UI_SCALE_CONFIG_CODE = "InvalidUIScaleConfig";

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import { MAIN_URI, programCompiler } from "@impower/sparkdown/test/program/programHarness";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { getDocumentColors } from "../../src/utils/providers/getDocumentColors";
 
 const swatchesOf = (word: string) => {

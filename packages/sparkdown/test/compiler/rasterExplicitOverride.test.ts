@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { resolveImageLayers } from "../../src/compiler/utils/resolveImageLayers";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { resolveImageLayers } from "../../src/compiler/syntax/imageResolution";
 
 it("lets explicit layered images reference their numbered raster files", () => {
   const uri = "file:///project/main.sd";

@@ -1,4 +1,4 @@
-import type { ProgramAddress } from "../../src/compiler/types/ProgramAddress";
+import type { ProgramAddress } from "../../src/compiler/types/programAddress";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { createStoryVm, type StoryVm } from "../../src/program/storyVm/StoryVm";
 import type {

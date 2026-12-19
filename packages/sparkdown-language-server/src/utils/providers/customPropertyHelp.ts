@@ -1,9 +1,9 @@
-import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
+import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
-import { configKindAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import { configKindAt } from "@impower/sparkdown/src/compiler/syntax";
 import { type ConfigDefineCursor, configCursorAt, configDefineKeyAt } from "./configCursor";
 import { readDefineValue } from "./defineValueAt";
 import {

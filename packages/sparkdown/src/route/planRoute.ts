@@ -1,7 +1,7 @@
 import {
   TOP_LEVEL_START,
   type ProgramAddress,
-} from "../compiler/types/ProgramAddress";
+} from "../compiler/types/programAddress";
 import type { ProgramRoot } from "../program/ProgramRoot";
 import type { Vm } from "../vm";
 import { planRouteFaithful } from "./planRouteFaithful";

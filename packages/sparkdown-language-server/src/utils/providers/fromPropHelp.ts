@@ -1,7 +1,7 @@
-import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { type BodyNode, type ElementNode } from "@impower/sparkdown/src/compiler/types/SparkleNode";
-import { writtenWords } from "@impower/sparkdown/src/compiler/utils/entryTemplates";
+import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { type BodyNode, type ElementNode } from "@impower/sparkdown/src/compiler/types";
+import { writtenWords } from "@impower/sparkdown/src/compiler/syntax";
 import { type Tree } from "@lezer/common";
 import { CompletionItemKind, type CompletionItem, type Hover, type Position, type Range } from "vscode-languageserver";
 import { outsideString, STREAM_BODIES, streamTemplatePropHover, type AddPropPlace } from "./addPropHelp";

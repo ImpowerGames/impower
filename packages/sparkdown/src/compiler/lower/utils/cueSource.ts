@@ -2,7 +2,7 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { getDescendents } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendents";
 import { type SyntaxNode } from "@lezer/common";
 import { joinParts, trimParts, type StoryCue, type StoryPart } from "../../../display/storyParts";
-import { cueVariant } from "../../utils/readCue";
+import { cueVariant } from "../../syntax/dialogue";
 import type { LowerContext } from "../context";
 import { readStoryParts, type PartPiece } from "./displaySpans";
 

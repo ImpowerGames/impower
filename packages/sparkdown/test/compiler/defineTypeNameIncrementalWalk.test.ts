@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import {
   collectDefineTypeNames,
   defineTypeNameWalkStats,
   resetDefineTypeNameWalkStats,
-} from "../../src/compiler/utils/collectDefineTypeNames";
+} from "../../src/compiler/syntax/defineSyntax";
 import { programContent } from "../programListing";
 
 const URI = "inmemory:///main.sd";

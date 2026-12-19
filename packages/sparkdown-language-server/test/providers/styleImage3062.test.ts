@@ -1,8 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { type CompletionItem } from "vscode-languageserver";
 import { getCompletions } from "../../src/utils/providers/getCompletions";
 import { getHover } from "../../src/utils/providers/getHover";

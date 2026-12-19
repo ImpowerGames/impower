@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { File } from "../../src/compiler/types/File";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { File } from "../../src/compiler/types/programTypes";
 import {
   createSceneAssetCapture,
   type SceneAssetCapture,
-} from "../../src/compiler/types/SceneAssets";
-import { type SparkProgram } from "../../src/compiler/types/SparkProgram";
-import { programLocator } from "../../src/compiler/utils/programLocator";
+} from "../../src/compiler/types/programTypes";
+import { type SparkProgram } from "../../src/compiler/types/programTypes";
+import { programLocator } from "../../src/compiler/workspace/programLocator";
 import { generatePerfScreenplay } from "./perfFixture";
 
 const URI = "file://proj/main.sd";

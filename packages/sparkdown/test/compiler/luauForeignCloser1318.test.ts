@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { SyntaxNode } from "@lezer/common";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { officialErrorsInReportOrder } from "./officialSyntax";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";

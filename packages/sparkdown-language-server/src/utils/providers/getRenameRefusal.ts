@@ -1,7 +1,7 @@
-import { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { storyTextRun } from "@impower/sparkdown/src/compiler/lower/expression/lowerStoryText";
-import { characterNames } from "@impower/sparkdown/src/compiler/utils/cueCharacter";
-import { createSparkdownParser } from "@impower/sparkdown/src/compiler/utils/createSparkdownParser";
+import { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { storyTextRun } from "@impower/sparkdown/src/compiler/lower";
+import { characterNames } from "@impower/sparkdown/src/compiler/syntax";
+import { createSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
 import { type SyntaxNode } from "@lezer/common";
 import { type TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import { SparkdownLanguageServerWorkspace } from "../../classes/SparkdownLanguageServerWorkspace";

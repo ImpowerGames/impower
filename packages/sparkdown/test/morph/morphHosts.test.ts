@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { createMorphHost, fetchedMorphSource, inlineMorphSource } from "../../src/morph/hosts";
 import { MorphBakeService } from "../../src/morph/service";
 import type { MorphArtifact } from "../../src/morph/types";

@@ -1,7 +1,7 @@
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
-import { STORE_INSIDE_FLOW_MESSAGE } from "@impower/sparkdown/src/compiler/utils/declarationPlacement";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { STORE_INSIDE_FLOW_MESSAGE } from "@impower/sparkdown/src/compiler/syntax";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, test, vi } from "vitest";
 import { TextDocument } from "vscode-languageserver-textdocument";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildBeatsFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { unsupportedConstructMessage } from "@impower/sparkdown/src/compiler/utils/unsupportedConstructMessage";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { unsupportedConstructMessage } from "@impower/sparkdown/src/compiler/story";
 import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import { storyBeats } from "@impower/sparkdown/test/program/programHarness";
 import { Game } from "../../src/game/core/classes/Game";

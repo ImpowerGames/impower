@@ -1,4 +1,4 @@
-import type { ProgramAddress } from "../compiler/types/ProgramAddress";
+import type { ProgramAddress } from "../compiler/types/programAddress";
 
 export interface VmSavedPositions {
   savedInstruction(address: ProgramAddress): string | null;

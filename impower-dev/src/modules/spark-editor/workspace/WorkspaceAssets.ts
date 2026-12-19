@@ -1,8 +1,8 @@
 import { onProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import { batch } from "@preact/signals";
 import type { WorkspaceEditRollback } from "@impower/spark-editor-protocol/src/protocols/workspace/ApplyWorkspaceEditMessage";
-import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompiledProgramMessage";
-import type { SparkDiagnostic } from "@impower/sparkdown/src/compiler/types/SparkDiagnostic";
+import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import type { SparkDiagnostic } from "@impower/sparkdown/src/compiler/types";
 import { DidChangeDirectoriesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeDirectoriesMessage";
 import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
 import { assetEndings, assetTypeOf, isLinkPath } from "../utils/assetTypes";

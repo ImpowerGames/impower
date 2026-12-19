@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { PRELUDE_PROVIDER } from "../../src/compiler/classes/builtinsPrelude";
+import { PRELUDE_PROVIDER } from "../../src/compiler/compiledPrelude";
 import { StoryAssembler } from "../../src/compiler/story/StoryAssembler";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
-import { PassWorkCounter } from "../../src/compiler/utils/passWork";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { PassWorkCounter } from "../../src/compiler/diagnostics/passWork";
 import { CompilerWorkspace } from "../../src/compiler/workspace/CompilerWorkspace";
 import { describeRoot } from "../program/describeRoot";
 

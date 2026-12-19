@@ -1,7 +1,7 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { findKeywordNodes } from "../../src/compiler/utils/findKeywordNodes";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { findKeywordNodes } from "../../src/compiler/syntax/findKeywordNodes";
 import { blinkScript, portrait } from "../morph/fixtures";
 
 const URI = "file:///main.sd";

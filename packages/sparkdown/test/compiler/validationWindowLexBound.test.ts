@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { Text } from "@codemirror/state";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { lexLuauDocumentForTesting, nextLuauToken, noteLuauDocumentEdit, readLuauExpressionAfter } from "../../src/compiler/typecheck/readLuauAst";
 
 const forget = () => nextLuauToken(0, "");

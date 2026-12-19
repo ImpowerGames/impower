@@ -1,7 +1,7 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { LayoutInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
-import { variantLayouts } from "@impower/sparkdown/src/compiler/utils/variantLayouts";
+import { variantLayouts } from "@impower/sparkdown/src/compiler/syntax";
 import { ownEntry } from "../../utils/ownEntry";
 import type { Game } from "../Game";
 import type { StartingDisplayMode } from "../messages/SetStartingDisplayModeMessage";

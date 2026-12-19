@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Compiler } from "@impower/textmate-grammar-tree/src/compiler/classes/Compiler";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { cumulativeScreenplay, includedChapter } from "./fixtures/coupledScreenplay";
 import { divergedFields as diverged, fieldSig } from "./programSignature";
 

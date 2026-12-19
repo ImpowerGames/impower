@@ -2,9 +2,9 @@ import type { StoredCheckpoint } from "@impower/spark-engine/src/game/core/class
 import type { Message } from "@impower/jsonrpc/src/common/types/Message";
 import type { GameEnding } from "@impower/spark-engine/src/game/core/types/GameEnding";
 import type { PreviewRoute } from "@impower/spark-engine/src/game/core/types/PreviewRoute";
-import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import type { SimulationFailure } from "@impower/sparkdown/src/route";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { resolvePreviewPoint, type PreviewFrom } from "./resolvePreviewPoint";
 
 export interface DisplayingGame {

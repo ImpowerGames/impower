@@ -1,4 +1,4 @@
-import { debugFileName } from "../compiler/utils/debugFileName";
+import { debugFileName } from "../compiler/syntax/serialization";
 import { ControlCommand } from "../runtime/ControlCommand";
 import { DebugMetadata } from "../runtime/DebugMetadata";
 import { ErrorType, type RaisedError } from "../runtime/Error";
@@ -10,7 +10,7 @@ import { missingStdLibArgMessage } from "../runtime/StdLibSignatures";
 import { cleanOutputWhitespace } from "../runtime/outputWhitespace";
 import { PushPopType } from "../runtime/PushPop";
 import type { Simulator } from "../runtime/Simulator";
-import type { ProgramAddress } from "../compiler/types/ProgramAddress";
+import type { ProgramAddress } from "../compiler/types/programAddress";
 import {
   firstMissingStdLibArg,
   lookupStateAwareStdLib,

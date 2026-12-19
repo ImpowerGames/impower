@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { Text } from "@codemirror/state";
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { lexLuauDocumentForTesting, luauPositionOffset, nextLuauToken, noteLuauDocumentEdit } from "../../src/compiler/typecheck/readLuauAst";
 
 const forget = () => {

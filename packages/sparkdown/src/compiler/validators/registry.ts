@@ -1,4 +1,4 @@
-import { KEYFRAMES_MIXED_CODE } from "../types/DiagnosticCode";
+import { KEYFRAMES_MIXED_CODE } from "../types/diagnosticTypes";
 import type { DerivedTable, GroupValidator, LocalSyntaxRule, ProjectCheck, ScriptRule, StatementValidator } from "./contracts";
 import { REFERENCE_VALIDATOR } from "./referenceValidator";
 import { CHARACTER_ALIAS_TABLE, CHARACTER_NAME_OWNERS } from "./tables/characterNames";
@@ -97,12 +97,6 @@ export const GROUP_VALIDATORS: readonly GroupValidator<any>[] = [PICTURE_CYCLES]
 export const PASS_SUPPRESSES: Readonly<Record<string, readonly string[]>> = {
   validateMorphs: [KEYFRAMES_MIXED_CODE],
 };
-
-export const PROJECT_DECIDED_CODES: ReadonlySet<string> = new Set([
-  ...STATEMENT_VALIDATORS.flatMap((validator) => validator.suppresses ?? []),
-  ...GROUP_VALIDATORS.flatMap((group) => group.suppresses ?? []),
-  ...Object.values(PASS_SUPPRESSES).flat(),
-]);
 
 export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   ASSIGNED_VALUE_TYPE,

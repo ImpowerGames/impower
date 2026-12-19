@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import v8 from "node:v8";
 import vm from "node:vm";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { CheckpointStore } from "../../src/game/core/classes/CheckpointStore";
 import { Game } from "../../src/game/core/classes/Game";
 import { RuntimeState } from "../../src/game/core/classes/RuntimeState";

@@ -1,4 +1,4 @@
-import { START_FLOW_NAME } from "../compiler/types/ProgramAddress";
+import { START_FLOW_NAME } from "../compiler/types/programAddress";
 import type { SnapshotId, Vm } from "../vm";
 import type { RouteStart, SearchState } from "./routeTypes";
 

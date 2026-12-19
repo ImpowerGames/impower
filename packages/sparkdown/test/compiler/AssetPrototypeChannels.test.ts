@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { ProgramTransportDecoder, ProgramTransportEncoder } from "../../src/workspace/utils/programTransport";
-import { filterImage } from "../../src/compiler/utils/filterImage";
-import { resolveImageReference } from "../../src/compiler/utils/resolveImageReference";
-import { resolveImageLayers } from "../../src/compiler/utils/resolveImageLayers";
+import { filterImage } from "../../src/compiler/syntax/imageResolution";
+import { resolveImageReference } from "../../src/compiler/syntax/imageResolution";
+import { resolveImageLayers } from "../../src/compiler/syntax/imageResolution";
 
 const names = ["ordinary", "toString", "constructor", "hasOwnProperty", "__proto__"];
 const extensions = { image: "png", audio: "mp3", font: "ttf", video: "mp4" } as const;

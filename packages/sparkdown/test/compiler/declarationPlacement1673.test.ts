@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { File } from "../../src/compiler/types/File";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { File } from "../../src/compiler/types/programTypes";
 
 const MAIN = "file://proj/main.sd";
 const OTHER = "file://proj/scripts/other.sd";

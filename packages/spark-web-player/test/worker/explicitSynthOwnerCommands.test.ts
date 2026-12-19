@@ -1,8 +1,8 @@
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import { ConfigureDefinitionPreview, EditDefinitionInPreview, type DefinitionPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
-import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
-import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerDocumentMessage";
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/messages";
 import { expect, it, vi } from "vitest";
 import { createPlayerHarness, LoopbackConnection, settle } from "./playerHarness";
 import { holdInspection, installWorkspaceAdapter } from "./workspaceAdapter";

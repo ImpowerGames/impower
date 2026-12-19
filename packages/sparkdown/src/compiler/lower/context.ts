@@ -1,6 +1,6 @@
 import { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import type { CompilationConfig } from "../classes/annotators/CompilationAnnotator";
-import type { RootLocals } from "../utils/rootLocals";
+import type { CompilationConfig } from "../documents/annotators/CompilationAnnotator";
+import type { RootLocals } from "../syntax/rootLocals";
 import type { SparkleJoins } from "./utils/sparkleContinuations";
 
 export interface LoweringRead {
@@ -29,7 +29,7 @@ export interface LowerContext {
   sparkleJoins?: SparkleJoins;
   stampExpressionSpans?: boolean;
   functionScopeStack?: ParsedObject[][];
-  diagnostics?: import("../classes/annotators/CompilationAnnotator").InkDiagnostic[];
+  diagnostics?: import("../documents/annotators/CompilationAnnotator").InkDiagnostic[];
   loopStack?: {
     continueLabel: string;
     breakLabel: string;

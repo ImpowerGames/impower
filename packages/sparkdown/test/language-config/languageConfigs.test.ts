@@ -6,7 +6,7 @@ import {
   SPARKDOWN_EMBEDDED_LANGUAGES,
   SPARKDOWN_LANGUAGE_CONFIGS,
   sparkdownLanguageFor,
-} from "../../src/compiler/utils/sparkdownLanguageFor";
+} from "../../src/compiler/syntax/parser";
 
 const EXTENSION_DIR = join(
   dirname(fileURLToPath(import.meta.url)),

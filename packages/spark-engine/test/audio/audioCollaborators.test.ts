@@ -1,4 +1,4 @@
-import { applyBuiltinDefaults } from "@impower/sparkdown/src/compiler/utils/applyBuiltinDefaults";
+import { applyBuiltinDefaults } from "@impower/sparkdown/src/compiler/builtins";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import fs from "node:fs";

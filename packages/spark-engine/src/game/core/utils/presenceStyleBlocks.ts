@@ -1,5 +1,5 @@
-import { walkLayoutTree } from "@impower/sparkdown/src/compiler/utils/layoutTree";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { walkLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 
 export type PresenceStyleMotion = "show" | "hide";
 

@@ -12,9 +12,9 @@ import {
   type MorphRequirements,
 } from "../compiler/morph/bindMorph";
 import { morphChangePoses, parseMorphConditions } from "../compiler/morph/morphSchema";
-import { resolveChain, resolveImageAttributes } from "../compiler/utils/filterImage";
-import { CONTEXT_ENTRY_READER, getContextEntry } from "../compiler/utils/getContextEntry";
-import { resolveImageReference } from "../compiler/utils/resolveImageReference";
+import { resolveChain, resolveImageAttributes } from "../compiler/syntax/imageResolution";
+import { CONTEXT_ENTRY_READER, getContextEntry } from "../compiler/syntax/contextEntries";
+import { resolveImageReference } from "../compiler/syntax/imageResolution";
 import { buildFilteredSrc, serializeImageFilterParam } from "../filters/filteredSvg";
 import { hashText } from "./hash";
 import { layeredMorphArtwork, layeredSizeCheck, layeredSizeWarnings, type LayeredSizeCheck, type LayeredSizeWarning } from "./layered";

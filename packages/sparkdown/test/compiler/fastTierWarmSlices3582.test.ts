@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import type { FastTier } from "../../src/compiler/classes/FastTier";
-import { topLevelNodes } from "../../src/compiler/utils/topLevelNodes";
+import type { FastTier } from "../../src/compiler/documents/FastTier";
+import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 import { describeDiagnostic, FastTierCompiler } from "./luauSyntaxParity";
 
 const ROOT = "file:///project/";

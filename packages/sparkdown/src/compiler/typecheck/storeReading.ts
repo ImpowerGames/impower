@@ -1,8 +1,8 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { findChildByName } from "../utils/findChildByName";
-import { nodeAt } from "../utils/nodeAt";
-import { unclosedIslandEnd } from "../utils/storyIslands";
-import { VARIABLE_DEFINITION_NAMES } from "../utils/variableDefinitionNames";
+import { findChildByName } from "../syntax/cstTraversal";
+import { nodeAt } from "../syntax/cstTraversal";
+import { unclosedIslandEnd } from "../syntax/storyBlocks";
+import { VARIABLE_DEFINITION_NAMES } from "../syntax/declarations";
 import { inLuauFunction, luauReadingReportsAllAt, SPARKDOWN_EXPRESSIONS, SPARKDOWN_ONLY, storyStoreOf } from "./LuauUnitNodes";
 import { luauPositionOffset, readLuauBlock, readLuauStatementCandidate, type LuauSyntaxError } from "./readLuauAst";
 import { lineCountOf, syntaxErrorEnd } from "./syntaxErrorRange";

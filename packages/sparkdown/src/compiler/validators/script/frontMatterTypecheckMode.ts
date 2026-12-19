@@ -1,6 +1,6 @@
 import { modeFromName } from "../../typecheck/LuauDocumentChecker";
 import { frontMatterSetting, unknownModeMessage } from "../../typecheck/typecheckSettings";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { ScriptRule } from "../contracts";
 
 export const UNKNOWN_TYPECHECK_MODE_CODE = "UnknownTypecheckMode";

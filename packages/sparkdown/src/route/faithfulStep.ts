@@ -1,7 +1,7 @@
 import { plainText } from "../display/storyParts";
 import type { ProgramRoot } from "../program/ProgramRoot";
 import type { Stop, Vm } from "../vm";
-import type { ProgramAddress } from "../compiler/types/ProgramAddress";
+import type { ProgramAddress } from "../compiler/types/programAddress";
 import {
   claimForkSite,
   nextRouteId,

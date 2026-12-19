@@ -1,6 +1,6 @@
-import { GAME_WIDE_STATES } from "../../constants/selectorStates";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { selectorRefusalAt } from "../../utils/selectorRefusal";
+import { GAME_WIDE_STATES } from "../../syntax/styleConstants";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { selectorRefusalAt } from "../../syntax/styleSyntax";
 import type { LocalSyntaxRule, NodeView } from "../contracts";
 import { statementReader } from "../viewReader";
 

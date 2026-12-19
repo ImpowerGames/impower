@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import { LocalBindings } from "../../src/compiler/utils/localBinding";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { LocalBindings } from "../../src/compiler/syntax/localBinding";
 
 const URI = "file:///binding.sd";
 

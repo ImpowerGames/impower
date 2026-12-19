@@ -3,10 +3,10 @@ import { MatchRule } from "@impower/textmate-grammar-tree/src/grammar/classes/ru
 import { TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import BUILTINS from "../../src/compiler/builtins/builtins.sd?raw";
-import { SparkdownCombinedAnnotator } from "../../src/compiler/classes/SparkdownCombinedAnnotator";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
+import { SparkdownCombinedAnnotator } from "../../src/compiler/documents/SparkdownCombinedAnnotator";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 
 const PRELUDE_URI = "file:///__builtins__.sd";
 

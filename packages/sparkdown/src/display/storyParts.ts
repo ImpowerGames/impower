@@ -2,7 +2,7 @@ import {
   directiveOwners,
   type DirectiveClause,
   type DirectiveReading,
-} from "../compiler/utils/readDirective";
+} from "../compiler/syntax/directives";
 import { tagMarks } from "./shorthandTags";
 import { LOOK_TAGS, readStoryTag, storyTagLevel, type StoryTag } from "./storyTags";
 import { tagLook } from "./tagLooks";

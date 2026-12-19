@@ -1,7 +1,7 @@
-import { DECLARATION_PLACEMENT_CODE, TOP_LEVEL_STATEMENT_CODE } from "../../types/DiagnosticCode";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { misplacedDeclarations, type AssignmentFixData } from "../../utils/declarationPlacement";
-import { diagnosticMarkup } from "../../utils/diagnosticMarkup";
+import { DECLARATION_PLACEMENT_CODE, TOP_LEVEL_STATEMENT_CODE } from "../../types/diagnosticTypes";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { misplacedDeclarations, type AssignmentFixData } from "../../syntax/declarationPlacement";
+import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
 import type { ScriptRule } from "../contracts";
 
 const SUPERSEDES_TOP_LEVEL_STATEMENT: readonly string[] = [TOP_LEVEL_STATEMENT_CODE];

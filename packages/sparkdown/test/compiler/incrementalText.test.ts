@@ -1,8 +1,8 @@
 import { expect, test, vi } from "vitest";
 import { Text } from "@codemirror/state";
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import { documentString } from "../../src/compiler/utils/documentString";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { documentString } from "../../src/compiler/documents/documentString";
 
 const block = (i: number) =>
   `function f${i}()\n  local x${i} = ${i}\n  return x${i}\nend\n\nThe hero walks on, ${i} steps.\n\n`;

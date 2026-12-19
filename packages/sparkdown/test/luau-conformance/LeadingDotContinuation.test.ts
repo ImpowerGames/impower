@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { checkLuau } from "./typecheckTestHarness";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 const inFunction = (body: string) =>
   `scene start\n  Value {f()}.\nend\nfunction f()\n${body

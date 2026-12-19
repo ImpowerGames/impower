@@ -1,4 +1,4 @@
-import { DUPLICATE_NAME_CODE } from "../../../../../compiler/types/DiagnosticCode";
+import { DUPLICATE_NAME_CODE } from "../../../../../compiler/types/diagnosticTypes";
 import { Argument } from "../Argument";
 import { Choice } from "../Choice";
 import { Divert } from "../Divert/Divert";
@@ -23,7 +23,7 @@ import { Wrap } from "../Wrap";
 import { Conditional } from "../Conditional/Conditional";
 import { RecordingMap, recordRead, resolutionTap } from "../ResolutionTap";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
-import { isLuauFile } from "../../../../../compiler/typecheck/LuauUnitNodes";
+import { isLuauFile } from "../../../../../compiler/syntax/parser";
 
 // Where the enclosing code creates the value of `flow`, a function the
 // lowering names itself (an anonymous function, a `local function`, a

@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import type { StreamNode } from "../../src/compiler/types/SparkleNode";
-import { chooseCastTemplate, chooseTemplate, findTemplate, templateKinds, templateSignature } from "../../src/compiler/utils/layoutStreams";
-import { holdsLine } from "../../src/compiler/utils/variantLayouts";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import type { StreamNode } from "../../src/compiler/types/sparkleTypes";
+import { chooseCastTemplate, chooseTemplate, findTemplate, templateKinds, templateSignature } from "../../src/compiler/syntax/layoutStreams";
+import { holdsLine } from "../../src/compiler/syntax/variantLayouts";
 import { compileSource } from "./compileSnapshot";
 
 const HERE = dirname(fileURLToPath(import.meta.url));

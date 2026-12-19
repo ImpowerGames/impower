@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { stillExpected } from "../../src/compiler/utils/closeMatch";
+import { stillExpected } from "../../src/compiler/diagnostics/messageFormatting";
 import { STILL_EXPECTED_CASES, caseRange } from "./stillExpectedCases";
 
 describe("stillExpected", () => {

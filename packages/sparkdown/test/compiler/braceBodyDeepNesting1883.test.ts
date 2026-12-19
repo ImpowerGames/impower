@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
 import { parseSource } from "./grammarSnapshot";
 

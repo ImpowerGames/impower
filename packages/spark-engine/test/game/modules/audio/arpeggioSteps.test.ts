@@ -1,5 +1,5 @@
-import { applyBuiltinDefaults } from "@impower/sparkdown/src/compiler/utils/applyBuiltinDefaults";
-import { buildDefinesContext } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
+import { applyBuiltinDefaults } from "@impower/sparkdown/src/compiler/builtins";
+import { buildDefinesContext } from "@impower/sparkdown/src/compiler/context";
 import { describe, expect, it } from "vitest";
 import { randomizeProperties } from "../../../../src/game/core/utils/randomizeProperties";
 import { audioRandomDefinitions } from "../../../../src/game/modules/audio/audioRandomDefinitions";

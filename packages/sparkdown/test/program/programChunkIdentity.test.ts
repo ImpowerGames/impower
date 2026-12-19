@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildBeatsFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import type { CompiledBlock } from "../../src/compiler/classes/annotators/CompilationAnnotator";
-import type { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import type { CompiledBlock } from "../../src/compiler/documents/annotators/CompilationAnnotator";
+import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { ParsedObject } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { ChunkStore, type FlowSource } from "../../src/program/ChunkStore";
 import type { ProgramEmitter } from "../../src/program/ProgramEmitter";

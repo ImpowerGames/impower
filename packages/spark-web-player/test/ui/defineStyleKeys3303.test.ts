@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { getStyleContent } from "@impower/spark-dom/src/utils/getStyleContent";
 
 const MAIN = "file:///proj/main.sd";

@@ -5,7 +5,7 @@ import { Manager } from "../../../src/app/Manager";
 import { MessageRouter } from "../../../src/app/MessageRouter";
 import AssetManager from "../../../src/app/managers/AssetManager";
 import UIManager from "../../../src/app/managers/UIManager";
-import { SparkdownCompiler } from "../../../../sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 
 const MAIN_URI = "inmemory:///main.sd";
 

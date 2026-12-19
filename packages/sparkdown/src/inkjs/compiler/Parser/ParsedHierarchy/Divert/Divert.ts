@@ -36,7 +36,7 @@ import {
 import {
   FUNCTION_DIVERT,
   functionDivertMessage,
-} from "../../../../../compiler/utils/unsupportedConstructMessage";
+} from "../../../../../compiler/story/unsupportedConstructMessage";
 
 export class Divert extends ParsedObject {
   public readonly args: Expression[] = [];

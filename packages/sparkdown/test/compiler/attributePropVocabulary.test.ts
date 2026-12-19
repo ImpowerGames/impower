@@ -5,8 +5,8 @@ import {
   BOOLEAN_ATTRIBUTES,
   DATA_ATTRIBUTE_PROPS,
   isAttributeProp,
-} from "../../src/compiler/constants/dataAttributeProps";
-import VALID_STYLE_PROPS_DATA from "../../src/compiler/constants/validStyleProps.json";
+} from "../../src/compiler/syntax/styleConstants";
+import VALID_STYLE_PROPS_DATA from "../../src/compiler/syntax/validStyleProps.json";
 
 const VALID = new Set<string>(VALID_STYLE_PROPS_DATA.props);
 

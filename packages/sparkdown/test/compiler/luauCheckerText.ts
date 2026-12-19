@@ -2,8 +2,8 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import type { Json } from "./officialLuau";
 import { loadOfficialLuau, officialLuauAvailable } from "./officialLuau";
 import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
-import { opensAlternator } from "../../src/compiler/utils/alternatorDecision";
-import { scopeOf } from "../../src/compiler/utils/declarationOnly";
+import { opensAlternator } from "../../src/compiler/syntax/alternators";
+import { scopeOf } from "../../src/compiler/syntax/declarations";
 import { FLOW_HEADERS, LUAU_SCOPE_MODIFIERS, LUAU_STATEMENTS, NEUTRAL, SPARKDOWN_EXPRESSIONS, SPARKDOWN_ONLY } from "../../src/compiler/typecheck/LuauUnitNodes";
 
 const grammarNames = new Set(Object.keys(GRAMMAR_DEFINITION.repository));

@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;

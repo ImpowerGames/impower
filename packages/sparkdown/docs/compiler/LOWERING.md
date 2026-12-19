@@ -157,7 +157,7 @@ function lowerThing(
 }
 ```
 
-`SparkdownNodeName` is auto-derived from `keyof typeof GRAMMAR_DEFINITION.repository` in `src/compiler/types/SparkdownNodeName.ts`, so it stays in sync with the grammar JSON automatically. Every time you add or rename a rule and rebuild, the type updates.
+`SparkdownNodeName` is auto-derived from `keyof typeof GRAMMAR_DEFINITION.repository` in `src/compiler/types/documentTypes.ts`, so it stays in sync with the grammar JSON automatically. Every time you add or rename a rule and rebuild, the type updates.
 
 Top-level lowerers already receive `SparkdownSyntaxNodeRef` (which contains a `GrammarSyntaxNode<SparkdownNodeName>` under `.node`) from the dispatcher. **Always preserve that typing as you pass nodes around** — when you write a helper, parameter, or local variable, use `GrammarSyntaxNode<SparkdownNodeName>` rather than the bare `SyntaxNode`. Don't widen back to `SyntaxNode` just because the helper "doesn't need the name."
 

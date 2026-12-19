@@ -2,7 +2,7 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { createHash } from "node:crypto";
 import { expect, vi } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import {
   AstStatLocal,
   AstStatLocalFunction,
@@ -37,11 +37,11 @@ import {
   type TypeId,
   type TypePackId,
 } from "../../src/compiler/typecheck/Type";
-import type { SparkdownDocument } from "../../src/compiler/classes/SparkdownDocument";
-import type { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import type { SparkDiagnostic } from "../../src/compiler/types/SparkDiagnostic";
-import type { SparkdownNodeName } from "../../src/compiler/types/SparkdownNodeName";
-import { nodeNameSet } from "../../src/compiler/utils/nodeNameSet";
+import type { SparkdownDocument } from "../../src/compiler/documents/SparkdownDocument";
+import type { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
+import type { SparkdownNodeName } from "../../src/compiler/types/documentTypes";
+import { nodeNameSet } from "../../src/compiler/syntax/ruleNames";
 import { diagnosticMessage } from "./diagnosticTestHarness";
 
 export type LuauMode = "strict" | "nonstrict" | "nocheck";

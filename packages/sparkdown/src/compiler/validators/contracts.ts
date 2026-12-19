@@ -1,10 +1,15 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import type {
-  DiagnosticRelatedInformation,
-  DiagnosticSeverity,
-  DiagnosticTag,
-  MarkupContent,
-} from "../types/SparkDiagnostic";
+import {
+  mapScope,
+  type Outcome,
+  type OutcomeSpan,
+  type SuppressionScope,
+} from "../types/diagnosticTypes";
+
+export { mapScope, type Outcome, type OutcomeSpan, type SuppressionScope };
+
+export const tableKeyId = (key: unknown): string =>
+  typeof key === "string" ? key : JSON.stringify(key);
 
 export interface ProjectReadView {
   has(type: string, name: string): boolean;
@@ -50,41 +55,6 @@ export type Table<Key, Value> = DerivedTable<Key, Value> | InputTable<Key, Value
 
 export const isInputTable = <Key, Value>(table: Table<Key, Value>): table is InputTable<Key, Value> =>
   "input" in table;
-
-export interface OutcomeSpan {
-  from: number;
-  to: number;
-}
-
-export interface SuppressionScope<Span = OutcomeSpan> {
-  within: Span;
-  spans: readonly Span[];
-  sameWords?: readonly Span[];
-}
-
-export const mapScope = <A, B>({ within, spans, sameWords }: SuppressionScope<A>, place: (span: A) => B): SuppressionScope<B> => ({
-  within: place(within),
-  spans: spans.map(place),
-  ...(sameWords ? { sameWords: sameWords.map(place) } : {}),
-});
-
-export type Outcome =
-  | {
-      kind: "diagnostic";
-      from: number;
-      to: number;
-      code: string;
-      severity: DiagnosticSeverity;
-      message: string | MarkupContent;
-      supersedes?: readonly string[];
-      suppressedBy?: readonly string[];
-      suppressedAt?: SuppressionScope;
-      relatedInformation?: DiagnosticRelatedInformation[];
-      tags?: DiagnosticTag[];
-      data?: unknown;
-    }
-  | { kind: "suppress"; from: number; to: number; code: string }
-  | { kind: "color"; from: number; to: number };
 
 export interface AnnotationItem<Value> {
   from: number;

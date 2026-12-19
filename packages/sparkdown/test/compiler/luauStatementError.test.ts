@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { SyntaxNode } from "@lezer/common";
 import { readFileSync } from "node:fs";
 import { parseSource } from "./grammarSnapshot";
-import { luauStatementErrors } from "../../src/compiler/utils/luauStatementError";
+import { luauStatementErrors } from "../../src/compiler/typecheck/luauStatementError";
 
 function find(node: SyntaxNode, from: number): SyntaxNode | undefined {
   if (node.name === "LuauAccessPath" && node.from <= from && node.to > from) return node;
@@ -29,7 +29,7 @@ test.each([
 });
 
 test("statement diagnostics use the converter without a ported parser dependency", () => {
-  const source = readFileSync(new URL("../../src/compiler/utils/luauStatementError.ts", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../../src/compiler/typecheck/luauStatementError.ts", import.meta.url), "utf8");
   expect(source).not.toMatch(/DefinitionParser|\bparseLuau\(/);
 });
 

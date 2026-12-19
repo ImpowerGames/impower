@@ -1,6 +1,6 @@
 import { PerformanceObserver } from "node:perf_hooks";
 import { beforeEach, describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 const perf = globalThis.performance;
 

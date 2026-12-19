@@ -5,9 +5,9 @@ import type { SourceMetadata } from "../../../runtime/Error";
 import type {
   CompiledBlock,
   RunOperand,
-} from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
-import { closeQuoteMessage, quotePathMessage } from "../../utils/runOperand";
+} from "../../documents/annotators/CompilationAnnotator";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
+import { closeQuoteMessage, quotePathMessage } from "../../story/runOperand";
 import type { LowerContext } from "../context";
 import { statementBounds } from "../utils/debugMetadata";
 import { statementSource } from "../utils/statementSource";

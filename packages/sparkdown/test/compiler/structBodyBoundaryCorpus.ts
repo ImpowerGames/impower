@@ -6,7 +6,7 @@ import {
   braceBodyParts,
   keywordBraceBody,
   STRUCT_KEYWORD_BLOCK_NAMES,
-} from "../../src/compiler/utils/braceBlocks";
+} from "../../src/compiler/syntax/braceBlocks";
 import { parseSource } from "./grammarSnapshot";
 import { tokenize, type VsTokenDump } from "./vscodeGrammarSnapshot";
 

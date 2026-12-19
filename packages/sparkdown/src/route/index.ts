@@ -1,4 +1,4 @@
-export type { ScriptStructure } from "../compiler/types/ScriptStructure";
+export type { ScriptStructure } from "../compiler/types/programAddress";
 export { planRoute } from "./planRoute";
 export { planRouteFallback } from "./planRouteFallback";
 export {

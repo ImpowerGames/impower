@@ -1,11 +1,12 @@
 import { describe, expect, test, vi } from "vitest";
-import { FAST_TIER_ORIGIN } from "../../src/compiler/types/DiagnosticOrigin";
-import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
-import { CompilationAnnotator } from "../../src/compiler/classes/annotators/CompilationAnnotator";
-import { LoweredScript } from "../../src/compiler/classes/LoweredScript";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { NO_START_SCENE_MESSAGE, playRefusalOf } from "../../src/compiler/utils/startScene";
+import { FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { CompilationAnnotator } from "../../src/compiler/documents/annotators/CompilationAnnotator";
+import { LoweredScript } from "../../src/compiler/lower/LoweredScript";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
+import { playRefusalOf } from "../../src/compiler/workspace/programSummary";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;

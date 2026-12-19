@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { PROJECT_DECIDED_CODES } from "../../src/compiler/types/diagnosticTypes";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import {
+  GROUP_VALIDATORS,
+  PASS_SUPPRESSES,
+  STATEMENT_VALIDATORS,
+} from "../../src/compiler/validators/registry";
 import { describeRoot } from "../program/describeRoot";
 import { divergedFields, fieldSig } from "./programSignature";
 
@@ -369,5 +375,14 @@ describe("SparkdownCompiler stage isolation and transactional preview (#3395)", 
     const withoutPreview = countRestampsAfterSameLineEdit(false);
     const afterLineShiftPreview = countRestampsAfterSameLineEdit(true);
     expect(afterLineShiftPreview).toBe(withoutPreview);
+  });
+
+  it("keeps PROJECT_DECIDED_CODES equal to the union of validator and pass suppressions", () => {
+    const derived = new Set<string>([
+      ...STATEMENT_VALIDATORS.flatMap((v) => v.suppresses ?? []),
+      ...GROUP_VALIDATORS.flatMap((v) => v.suppresses ?? []),
+      ...Object.values(PASS_SUPPRESSES).flat(),
+    ]);
+    expect([...PROJECT_DECIDED_CODES].sort()).toEqual([...derived].sort());
   });
 });

@@ -1,14 +1,21 @@
-import type { SparkdownDocumentRegistry } from "../../classes/SparkdownDocumentRegistry";
+import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
 import { collectMorphIssues, type LocatedMorphIssue, type MorphCheckMemo, type MorphScript } from "../../morph/collectMorphDiagnostics";
 import type { MorphProgramChannel } from "../../../morph/types";
-import { KEYFRAMES_MIXED_CODE } from "../../types/DiagnosticCode";
-import { DiagnosticSeverity, type Range } from "../../types/SparkDiagnostic";
-import type { SparkProgram } from "../../types/SparkProgram";
-import { contextReadsFingerprint, recordContextReads, type ContextReads } from "../../utils/contextReads";
-import { LANGUAGE_NAME } from "../../utils/languageName";
-import { evaluatedIn, type PassWorkCounter } from "../../utils/passWork";
-import { profile } from "../../utils/profile";
-import { holdsVariableReads, recordVariableReads, type VariableLiteral, type VariableLiterals } from "../../utils/variableLiterals";
+import { KEYFRAMES_MIXED_CODE } from "../../types/diagnosticTypes";
+import { DiagnosticSeverity, type Range } from "../../types/diagnosticTypes";
+import type { SparkProgram } from "../../types/programTypes";
+import {
+  contextReadsFingerprint,
+  holdsVariableReads,
+  recordContextReads,
+  recordVariableReads,
+  type ContextReads,
+  type VariableLiteral,
+  type VariableLiterals,
+} from "../../syntax/contextEntries";
+import { LANGUAGE_NAME } from "../../types/documentTypes";
+import { evaluatedIn, type PassWorkCounter } from "../../diagnostics/passWork";
+import { profile } from "../../diagnostics/profile";
 
 export interface MorphSources {
   scripts: (MorphScript & { uri: string })[];

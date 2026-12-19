@@ -1,5 +1,5 @@
-import { createSparkdownParser } from "@impower/sparkdown/src/compiler/utils/createSparkdownParser";
-import { cueVariant } from "@impower/sparkdown/src/compiler/utils/readCue";
+import { createSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
+import { cueVariant } from "@impower/sparkdown/src/compiler/syntax";
 import { plainText } from "@impower/sparkdown/src/display/storyParts";
 import { compareEngines } from "@impower/sparkdown/test/compiler/scopeEquality";
 import { beforeAll, describe, expect, test } from "vitest";

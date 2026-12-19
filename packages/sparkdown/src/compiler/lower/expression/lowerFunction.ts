@@ -1,4 +1,4 @@
-import { isExplicitRuleName } from "../../utils/explicitRuleNames";
+import { isExplicitRuleName } from "../../syntax/ruleNames";
 
 import { type SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
@@ -34,8 +34,8 @@ import {
   type AstNode,
 } from "../../typecheck/Ast";
 import type { LuauAstUnit, LuauSyntaxError } from "../../typecheck/readLuauAst";
-import { withMessageLines } from "../../typecheck/messageLines";
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   functionBindings,
   type FunctionBinding,
@@ -68,7 +68,7 @@ import {
   rootLocalAnswer,
   rootSlotName,
 } from "../utils/rootLocalReads";
-import { ROOT_IN_BLOCK, ROOT_NONE } from "../../utils/rootLocals";
+import { ROOT_IN_BLOCK, ROOT_NONE } from "../../syntax/rootLocals";
 import { followsLineEndingComma } from "../utils/lineContinuation";
 import { statementSource } from "../utils/statementSource";
 import {

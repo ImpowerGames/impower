@@ -3,7 +3,7 @@ import type { CallStack } from "../runtime/CallStack";
 import type { ErrorType, RaisedError } from "../runtime/Error";
 import type { PushPopType } from "../runtime/PushPop";
 import type { Simulator } from "../runtime/Simulator";
-import type { ProgramAddress } from "../compiler/types/ProgramAddress";
+import type { ProgramAddress } from "../compiler/types/programAddress";
 import type { AbstractValue, ObjectValue, SymbolRef } from "../runtime/Value";
 import type { VariablesState } from "../runtime/VariablesState";
 import type { ProgramSnapshot, ProgramSnapshots } from "./ProgramSnapshots";

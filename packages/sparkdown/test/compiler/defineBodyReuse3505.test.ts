@@ -1,9 +1,9 @@
 import type { SyntaxNode } from "@lezer/common";
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { readConfigDefine } from "../../src/compiler/lower/lowerers/configDefineReading";
-import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
-import { sameContextEntry } from "../../src/compiler/utils/contextReads";
+import { createSparkdownParser } from "../../src/compiler/syntax/parser";
+import { sameContextEntry } from "../../src/compiler/syntax/contextEntries";
 
 const MAIN = "file:///proj/main.sd";
 

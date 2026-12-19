@@ -1,6 +1,6 @@
-import type { File } from "@impower/sparkdown/src/compiler/types/File";
-import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import { documentRangeOf } from "@impower/sparkdown/src/compiler/utils/programLocator";
+import type { File } from "@impower/sparkdown/src/compiler/types";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
+import { documentRangeOf } from "@impower/sparkdown/src/compiler/workspace";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
 import { Game } from "../../src/game/core/classes/Game";
 import type { GameExecutedParams } from "../../src/game/core/classes/messages/GameExecutedMessage";

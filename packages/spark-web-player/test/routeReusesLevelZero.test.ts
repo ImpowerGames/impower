@@ -1,5 +1,5 @@
 import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import {
   faithfulBudget,
   type LevelZeroStore,

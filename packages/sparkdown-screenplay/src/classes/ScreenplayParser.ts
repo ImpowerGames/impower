@@ -1,8 +1,8 @@
 import { type SyntaxNode, Tree } from "@lezer/common";
 import GRAMMAR_DEFINITION from "../../../sparkdown/language/sparkdown.language-grammar.json";
-import type { SparkdownNodeName } from "../../../sparkdown/src/compiler/types/SparkdownNodeName";
-import { readSkipping } from "../../../sparkdown/src/compiler/utils/readSkipping";
-import { cueVariant } from "../../../sparkdown/src/compiler/utils/readCue";
+import type { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { readSkipping } from "@impower/sparkdown/src/compiler/syntax";
+import { cueVariant } from "@impower/sparkdown/src/compiler/syntax";
 import {
   isTextPart,
   joinParts,

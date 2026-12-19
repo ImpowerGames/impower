@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
-import { normalizeSource } from "../../src/compiler/utils/fingerprintSource";
+import { createSparkdownParser } from "../../src/compiler/syntax/parser";
+import { normalizeSource } from "../../src/compiler/syntax/fingerprintSource";
 
 const kindsOf = (scope: "comment" | "string"): string[] =>
   createSparkdownParser()

@@ -15,7 +15,7 @@ import { ALL_ON_APPEARANCE } from "./fixtures/scriptAppearance";
 vi.mock("@codemirror/language", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@codemirror/language")>();
   const { SparkdownDocumentRegistry: Registry } =
-    await import("@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry");
+    await import("@impower/sparkdown/src/compiler/documents");
   return {
     ...actual,
     ensureSyntaxTree: (state: { doc: { toString(): string } }) => {

@@ -1,4 +1,4 @@
-import type { SparkdownDocumentRegistry } from "../../classes/SparkdownDocumentRegistry";
+import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
 import {
   duplicateGlobalMemberMessage,
   lintBuiltinGlobalWrites,
@@ -11,9 +11,9 @@ import {
 } from "../../lint/collectLuauLints";
 import { indexProgramNames, type LuauProgramNames } from "../../lint/luauNames";
 import { lintDiagnostics, scriptLints } from "../../lint/scriptLints";
-import type { SparkProgram } from "../../types/SparkProgram";
-import type { PassWorkCounter } from "../../utils/passWork";
-import { profile } from "../../utils/profile";
+import type { SparkProgram } from "../../types/programTypes";
+import type { PassWorkCounter } from "../../diagnostics/passWork";
+import { profile } from "../../diagnostics/profile";
 
 export interface GlobalNameLintsHost {
   documents: Pick<SparkdownDocumentRegistry, "get" | "tree">;

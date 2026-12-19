@@ -1,5 +1,5 @@
-import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
-import type { Range, SparkDiagnostic } from "@impower/sparkdown/src/compiler/types/SparkDiagnostic";
+import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/documents";
+import type { Range, SparkDiagnostic } from "@impower/sparkdown/src/compiler/types";
 
 interface LineEdit {
   first: number;

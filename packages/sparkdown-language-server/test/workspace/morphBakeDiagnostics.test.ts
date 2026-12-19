@@ -1,6 +1,6 @@
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
-import { resolvePreviewLayers } from "@impower/sparkdown/src/compiler/utils/getImageComposite";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { resolvePreviewLayers } from "@impower/sparkdown/src/compiler/syntax";
 import { bakeMorphArtifactAsync } from "@impower/sparkdown/src/morph/bake";
 import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
 import { afterEach, describe, expect, it, vi } from "vitest";

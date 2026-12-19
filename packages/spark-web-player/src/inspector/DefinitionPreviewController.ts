@@ -5,10 +5,10 @@ import {
   type DefinitionAuditionOutcome,
   type DefinitionPreviewPoint,
 } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
-import type { DefinitionEdit } from "@impower/sparkdown/src/compiler/classes/messages/EditDefinitionMessage";
-import type { DefinitionLookupResult, DefinitionTarget } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
-import type { DefinitionEditResult } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
-import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import type { DefinitionEdit } from "@impower/sparkdown/src/compiler/messages";
+import type { DefinitionLookupResult, DefinitionTarget } from "@impower/sparkdown/src/compiler/types";
+import type { DefinitionEditResult } from "@impower/sparkdown/src/compiler/types";
+import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/documents";
 import { applyDefinitionValues, removedValues, valueAt, type DefinitionChange, type DraftValues } from "./fieldOperations";
 
 const LANDING_TIMEOUT_MS = 15_000;

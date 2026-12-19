@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { parseSource } from "./grammarSnapshot";
 import { readLuauUnits } from "../../src/compiler/typecheck/readLuauAst";
 import { checkerView } from "./luauCheckerView";

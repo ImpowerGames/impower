@@ -1,4 +1,4 @@
-import type { ProgramAddress } from "../../compiler/types/ProgramAddress";
+import type { ProgramAddress } from "../../compiler/types/programAddress";
 import type { Simulator, SimulatorSnapshot } from "../../runtime/Simulator";
 import type { DecisionCursors, SiteCursor, Verdict } from "../../vm";
 

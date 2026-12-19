@@ -64,9 +64,9 @@ import type { SourceMetadata } from "../../runtime/Error";
 import type {
   CompiledBlock,
   RunOperand,
-} from "../classes/annotators/CompilationAnnotator";
-import type { SparkdownDocument } from "../classes/SparkdownDocument";
-import type { SparkdownDocumentRegistry } from "../classes/SparkdownDocumentRegistry";
+} from "../documents/annotators/CompilationAnnotator";
+import type { SparkdownDocument } from "../documents/SparkdownDocument";
+import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import { UNREACHABLE_STATEMENT_MESSAGE } from "../lower/lowerers/lowerDoneOrFin";
 import { BINDING_ID_PREFIX } from "../lower/lowerers/lowerSparkleBody";
 import {
@@ -78,48 +78,42 @@ import {
 } from "../lower/statementMemo";
 import { ContinuationGroup } from "../lower/utils/displayCall";
 import { isLoopInternal, loopExitOf } from "../lower/utils/statementShape";
-import type { DiagnosticOrigin } from "../types/DiagnosticOrigin";
-import type { File } from "../types/File";
-import type { SceneAssetCapture } from "../types/SceneAssets";
-import type { SparkdownCompilerConfig } from "../types/SparkdownCompilerConfig";
-import type { SparkdownCompilerState } from "../types/SparkdownCompilerState";
+import type { DiagnosticOrigin } from "../types/diagnosticTypes";
+import type { File } from "../types/programTypes";
+import type { SceneAssetCapture } from "../types/programTypes";
+import type { SparkdownCompilerConfig } from "../types/configTypes";
+import type { SparkdownCompilerState } from "../types/configTypes";
 import {
   DiagnosticSeverity,
   DiagnosticTag,
-} from "../types/SparkDiagnostic";
-import type { DefineBinding, SparkProgram } from "../types/SparkProgram";
-import {
-  buildDiagnostic,
-  displayScriptPath,
-  stampOrigin,
-} from "../utils/compilerDiagnostics";
-import { debugFileName } from "../utils/debugFileName";
+} from "../types/diagnosticTypes";
+import type { DefineBinding, SparkProgram } from "../types/programTypes";
+import { buildDiagnostic, stampOrigin } from "../diagnostics/compilerDiagnostics";
+import { displayScriptPath } from "../syntax/parser";
+import { debugFileName } from "../syntax/serialization";
 import {
   DefineScopeRecord,
   type DefineScopeStats,
-} from "../utils/DefineScopeRecord";
-import { fingerprintSource } from "../utils/fingerprintSource";
+} from "./DefineScopeRecord";
+import { fingerprintSource } from "../syntax/fingerprintSource";
 import {
   firstLineRange,
   isDecidedByProject,
   severityOf,
   statementDiagnostics,
-} from "../utils/loweringDiagnostics";
+} from "../diagnostics/loweringDiagnostics";
 import {
   evaluatedIn,
   FLOW_RUNS,
   PassWorkCounter,
-} from "../utils/passWork";
-import type { PreludeProvider } from "../utils/preludeTypes";
-import { profile } from "../utils/profile";
-import {
-  hasLuauExtension,
-  projectRootUri,
-} from "../utils/projectMembership";
+} from "../diagnostics/passWork";
+import type { PreludeProvider } from "../builtins/preludeTypes";
+import { profile } from "../diagnostics/profile";
+import { hasLuauExtension, projectRootUri } from "../syntax/parser";
 import {
   rebasedSparkleSpans,
   rebaseSparkleSpans,
-} from "../utils/rebaseSparkleSpans";
+} from "./rebaseSparkleSpans";
 import {
   ambiguousRunNameMessage,
   findRunName,
@@ -131,16 +125,16 @@ import {
   runPathNearMisses,
   type RunFix,
   type RunFixData,
-} from "../utils/runOperand";
+} from "./runOperand";
 import {
   isLuauDocument,
   runDeclarationText,
   runFileRecord,
   runWrapperFunctionName,
   runWrapperUri,
-} from "../utils/runWrapper";
-import type { ScannedTexts } from "../utils/scanAssetDirectives";
-import { scopeDefineInstances } from "../utils/scopeDefineInstances";
+} from "./runWrapper";
+import type { ScannedTexts } from "../syntax/scanAssetDirectives";
+import { scopeDefineInstances } from "./scopeDefineInstances";
 import {
   addToWeave,
   assemblyWeave,
@@ -149,22 +143,22 @@ import {
   lastStoryEntry,
   placedContent,
   refusedAtTopLevel,
-} from "../utils/storyAssembly";
-import { SYNTH_TYPE } from "../utils/synthDeclarationAt";
+} from "./storyAssembly";
+import { SYNTH_TYPE } from "../types/inspectionTypes";
 import {
   IDENTIFIER_FIELDS,
   NAME_STRING_FIELDS,
   namesHeldBy,
-} from "../utils/syntheticNameFields";
-import { unreachableBranches } from "../utils/unreachableBranches";
-import { unsupportedConstructMessage } from "../utils/unsupportedConstructMessage";
+} from "./syntheticNameFields";
+import { unreachableBranches } from "./unreachableBranches";
+import { unsupportedConstructMessage } from "./unsupportedConstructMessage";
 import {
   defineVariablesOf,
   variableLiteralOf,
   type VariableFields,
   type VariableLiteral,
   type VariableLiterals,
-} from "../utils/variableLiterals";
+} from "./variableLiterals";
 
 const CANONICAL_SYNTH_NAME = NUMBERED_SYNTHETIC_NAME;
 const BINARY_TABLE_RESEED_RATIO = 1.5;
@@ -490,10 +484,10 @@ export class StoryAssembler {
         message,
         severity,
         diagUri,
-        startLine,
-        startCharacter,
-        endLine,
-        endCharacter,
+        {
+          start: { line: startLine, character: startCharacter },
+          end: { line: endLine, character: endCharacter },
+        },
         tags,
       );
       if (docDiagnostic) {
@@ -2559,10 +2553,10 @@ export class StoryAssembler {
         message,
         severity,
         diagUri,
-        line,
-        startCharacter,
-        dm.endLineNumber - 1,
-        dm.endCharacterNumber - 1,
+        {
+          start: { line, character: startCharacter },
+          end: { line: dm.endLineNumber - 1, character: dm.endCharacterNumber - 1 },
+        },
       );
       if (diagnostic) {
         program.diagnostics ??= {};

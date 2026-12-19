@@ -1,5 +1,5 @@
-import type { FieldSource, FieldSources } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
-import type { Range } from "@impower/sparkdown/src/compiler/types/SparkDiagnostic";
+import type { FieldSource, FieldSources } from "@impower/sparkdown/src/compiler/types";
+import type { Range } from "@impower/sparkdown/src/compiler/types";
 import { useEffect, useRef } from "preact/hooks";
 
 export function sourceOf(fields: FieldSources | undefined, path: string): FieldSource | undefined {

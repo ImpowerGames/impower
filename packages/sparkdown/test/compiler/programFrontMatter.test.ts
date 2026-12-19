@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { programSummary } from "../../src/compiler/utils/programSummary";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { programSummary } from "../../src/compiler/workspace/programSummary";
 
 const MAIN = "inmemory:///main.sd";
 

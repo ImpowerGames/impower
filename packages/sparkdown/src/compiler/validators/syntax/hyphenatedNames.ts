@@ -1,6 +1,6 @@
-import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { configDefineBodyKindAround } from "../../utils/defineParts";
+import type { SparkdownNodeName } from "../../types/documentTypes";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { configDefineBodyKindAround } from "../../syntax/defineSyntax";
 import type { LocalSyntaxRule, NodeView, Outcome } from "../contracts";
 import { viewReader } from "../viewReader";
 

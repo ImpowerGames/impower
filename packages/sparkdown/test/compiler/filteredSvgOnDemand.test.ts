@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildSVGAttributeVocabulary, decodeSVGSource } from "../../src/attributes";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { File } from "../../src/compiler/types/File";
-import { filterImage } from "../../src/compiler/utils/filterImage";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { File } from "../../src/compiler/types/programTypes";
+import { filterImage } from "../../src/compiler/syntax/imageResolution";
 import {
   getOrCreateFilteredSvg,
   serializeImageFilterParam,

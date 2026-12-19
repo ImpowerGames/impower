@@ -1,5 +1,5 @@
-import { filterImage, layeredImageShownKeys, resolveImageAttributes } from "../compiler/utils/filterImage";
-import { resolveImageLayers, type ImageLayer } from "../compiler/utils/resolveImageLayers";
+import { filterImage, layeredImageShownKeys, resolveImageAttributes } from "../compiler/syntax/imageResolution";
+import { resolveImageLayers, type ImageLayer } from "../compiler/syntax/imageResolution";
 import { morphRefsForStruct, shownLook, shownLookStruct, speechMorphsForStruct, type ChangeShare, type ShownBefore } from "./channel";
 import { layeredMorphArtwork, layeredMorphRoot, type LayeredMorphArtwork } from "./layered";
 import { morphRestPose } from "./recipe";

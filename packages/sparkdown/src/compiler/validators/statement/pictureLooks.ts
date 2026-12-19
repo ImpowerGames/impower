@@ -3,12 +3,12 @@ import { resolveAttributes, type AttributeVocabulary } from "../../../attributes
 import { shownLook, shownLookStruct } from "../../../morph/channel";
 import { resolvePictureLook } from "../../../morph/look";
 import { MORPH_PICK_NONE, type MorphProgramChannel } from "../../../morph/types";
-import type { Reference } from "../../classes/annotators/ReferenceAnnotator";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { defineHeader, headerKindNode } from "../../utils/defineParts";
-import { resolveImageAttributes } from "../../utils/filterImage";
-import { getContextEntry } from "../../utils/getContextEntry";
-import { getTypedImageEntry } from "../../utils/resolveImageReference";
+import type { Reference } from "../../documents/annotators/ReferenceAnnotator";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { defineHeader, headerKindNode } from "../../syntax/defineSyntax";
+import { resolveImageAttributes } from "../../syntax/imageResolution";
+import { getContextEntry } from "../../syntax/contextEntries";
+import { getTypedImageEntry } from "../../syntax/imageResolution";
 import type {
   AnnotationItem,
   DerivedTable,

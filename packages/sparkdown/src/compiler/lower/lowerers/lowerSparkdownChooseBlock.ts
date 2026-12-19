@@ -5,10 +5,10 @@ import { Choice } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
 import { Gather } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
-import type { CompiledBlock,InkDiagnostic } from "../../classes/annotators/CompilationAnnotator";
+import type { CompiledBlock,InkDiagnostic } from "../../documents/annotators/CompilationAnnotator";
 import type { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
-import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import type { SparkdownNodeName } from "../../types/documentTypes";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { lower, lowerBodyStatement, lowerStatements } from "../lower";
 import { findChildByName } from "../utils/alternatorArms";
@@ -28,7 +28,7 @@ import {
   chooseOptions,
   holdsOption,
   optionBodyEnd,
-} from "../../utils/chooseOptions";
+} from "../../syntax/alternators";
 
 export function lowerSparkdownChooseBlock(
   nodeRef: SparkdownSyntaxNodeRef,

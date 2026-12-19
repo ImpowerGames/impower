@@ -1,4 +1,4 @@
-import type { File } from "../compiler/types/File";
+import type { File } from "../compiler/types/programTypes";
 import { buildAttributeVocabulary } from "./index";
 import type { AttributeDiagnostic, AttributeLayerInput, AttributeVocabulary } from "./types";
 import { ATTRIBUTE_ROOT } from "./vocabulary";

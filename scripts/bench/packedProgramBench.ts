@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import { performance } from "node:perf_hooks";
-import { SparkdownCompiler } from "../../packages/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { loadProgram, loadProgramUpdate } from "../../packages/sparkdown/src/program/loadProgram";
 import { packProgram, packProgramUpdate } from "../../packages/sparkdown/src/program/packProgram";
 import { decodePacked } from "../../packages/sparkdown/src/program/packedProgramCodec";

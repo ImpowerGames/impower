@@ -1,5 +1,5 @@
 import { buildSVGAttributeVocabulary } from "@impower/sparkdown/src/attributes";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { describe, expect, test } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
 import { completeAt, insertedText } from "./braceCompletionHarness";

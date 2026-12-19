@@ -17,7 +17,7 @@ import {
   type LuauUnit,
   type LuauUnitCheck,
 } from "./LuauDocumentChecker";
-import { withMessageLines } from "./messageLines";
+import { withMessageLines } from "../diagnostics/compilerDiagnostics";
 import { Mode } from "./Module";
 import { Scope } from "./Scope";
 import { follow, persist, TypeArena, TypeFun } from "./Type";

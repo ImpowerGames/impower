@@ -1,17 +1,17 @@
 import { STDLIB_SIGNATURES } from "../../../runtime/StdLibSignatures";
-import type { SparkdownDocumentRegistry } from "../../classes/SparkdownDocumentRegistry";
+import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
 import { modeFromName } from "../../typecheck/LuauDocumentChecker";
 import { Mode } from "../../typecheck/Module";
 import type { SparkdownTypechecker } from "../../typecheck/SparkdownTypechecker";
 import { configTypecheckSetting, frontMatterTypecheckSetting, unknownModeMessage } from "../../typecheck/typecheckSettings";
-import { UNRESOLVED_NAME_CODES, unresolvedNameOf } from "../../types/DiagnosticCode";
-import { DiagnosticSeverity, type Range } from "../../types/SparkDiagnostic";
-import type { SparkProgram } from "../../types/SparkProgram";
-import { LANGUAGE_NAME } from "../../utils/languageName";
-import { isLuauName } from "../../utils/luauName";
-import type { PassWorkCounter } from "../../utils/passWork";
-import { profile } from "../../utils/profile";
-import { rangeContains } from "../../utils/rangeContains";
+import { UNRESOLVED_NAME_CODES, unresolvedNameOf } from "../../types/diagnosticTypes";
+import { DiagnosticSeverity, type Range } from "../../types/diagnosticTypes";
+import type { SparkProgram } from "../../types/programTypes";
+import { LANGUAGE_NAME } from "../../types/documentTypes";
+import { isLuauName } from "../../syntax/ruleNames";
+import type { PassWorkCounter } from "../../diagnostics/passWork";
+import { profile } from "../../diagnostics/profile";
+import { rangeContains } from "../../diagnostics/compilerDiagnostics";
 
 export interface TypeCheckHost {
   documents: Pick<SparkdownDocumentRegistry, "get" | "tree">;

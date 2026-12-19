@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveImageLayers } from "../../../../sparkdown/src/compiler/utils/resolveImageLayers";
+import { resolveImageLayers } from "@impower/sparkdown/src/compiler/syntax";
 import { resolveImageItems } from "../../../src/main/utils/resolveImageItems";
 
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg"><g id='hat' data-name='hat.on'><path/></g><g id='body'><path/></g></svg>`;

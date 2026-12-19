@@ -1,5 +1,5 @@
-import { isExplicitRuleName } from "../../utils/explicitRuleNames";
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { isExplicitRuleName } from "../../syntax/ruleNames";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getDescendents } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendents";
 import { statementSource } from "./statementSource";
@@ -22,7 +22,7 @@ import { Tag as RuntimeTag } from "../../../runtime/Tag";
 import { buildDisplayCall, separateTags } from "./displayCall";
 import { appendPiece, readStoryParts, type PartPiece } from "./displaySpans";
 import { pieceObjects, PartObject } from "./partObjects";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { asOneValue, containerValueNodes, lowerExpression, lowerExpressionFromNodes } from "../expression/lowerExpression";
 import { lower } from "../lower";
@@ -32,11 +32,11 @@ import { wrapInScope } from "./wrapInScope";
 import type { ValuedArms } from "./alternatorValue";
 import { ErrorType } from "../../../runtime/Error";
 import { makeSource } from "./validateDefineStructure";
-import { findChildByName } from "../../utils/findChildByName";
-import { isTrivia } from "../../lint/luauTree";
+import { findChildByName } from "../../syntax/cstTraversal";
+import { isTrivia } from "../../syntax/luauTreeHelpers";
 import { reportReadingErrors, reportSyntaxErrors } from "../expression/lowerFunction";
 import { documentText, offsetAt, readBlockAst, readExpressionAst } from "./luauAst";
-import { enclosingUnclosedIslandEnd } from "../../utils/storyIslands";
+import { enclosingUnclosedIslandEnd } from "../../syntax/storyBlocks";
 import { nextLuauToken, readLuauBlock, readLuauExpression } from "../../typecheck/readLuauAst";
 import { enclosingAlternator, isLuauNodeName, LUAU_STATEMENTS } from "../../typecheck/LuauUnitNodes";
 import {
@@ -59,8 +59,8 @@ import {
   visitAst,
   type AstNode,
 } from "../../typecheck/Ast";
-import { containsUnreadToken } from "../../utils/unreadTokens";
-import { ALTERNATOR_CANDIDATES, alternatorArms, alternatorHeadNodes, headSeparator } from "../../utils/alternatorDecision";
+import { containsUnreadToken } from "../../syntax/ruleNames";
+import { ALTERNATOR_CANDIDATES, alternatorArms, alternatorHeadNodes, headSeparator } from "../../syntax/alternators";
 
 const ARM_VALUES = nodeNameSet([
   "LuauNumericDecimal",

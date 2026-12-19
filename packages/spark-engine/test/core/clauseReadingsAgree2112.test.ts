@@ -1,7 +1,7 @@
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
 import { LAYOUT_VERBS } from "@impower/sparkdown/language/sparkdown.layout-verbs";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
-import { createSparkdownParser } from "@impower/sparkdown/src/compiler/utils/createSparkdownParser";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { createSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
 import {
   DIRECTIVE_CLAUSE_WORDS,
   DIRECTIVE_CONTROL_WORDS,
@@ -11,11 +11,11 @@ import {
   readDirective,
   readSourceDirectives,
   type SourceDirective,
-} from "@impower/sparkdown/src/compiler/utils/readDirective";
+} from "@impower/sparkdown/src/compiler/syntax";
 import { getTimeValue } from "../../src/game/core/utils/getTimeValue";
 import { compareEngines } from "@impower/sparkdown/test/compiler/scopeEquality";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { layoutStreams } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import { beforeAll, describe, expect, test } from "vitest";
 import { MAIN_URI, compileUI, createHarness } from "../ui/harness/uiTestHarness";
 

@@ -12,7 +12,7 @@ import { VSCodeLanguageSupport } from "../../../codemirror-vscode-language/src/c
 import grammar from "../../language/sparkdown.language-grammar.json";
 import { checkLuau } from "../luau-conformance/typecheckTestHarness";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 let official: Awaited<ReturnType<typeof loadOfficialLuau>>;
 beforeAll(async () => { official = await loadOfficialLuau(); });
 

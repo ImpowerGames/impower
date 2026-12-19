@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SourceLocation } from "../../src/compiler/types/ProgramAddress";
+import type { SourceLocation } from "../../src/compiler/types/programAddress";
 import { testCompiler } from "../engineUnderTest";
 
 const URI = "inmemory:///main.sd";

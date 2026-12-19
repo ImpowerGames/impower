@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { programContent } from "../programListing";
 
 const URI = "inmemory:///main.sd";

@@ -2,9 +2,10 @@ import {
   createSceneAssetCapture,
   type SceneAssetCapture,
   type SceneBeat,
-} from "../compiler/types/SceneAssets";
-import { evaluatedIn, type PassWork } from "../compiler/utils/passWork";
-import { scanCompiledDirective, type ScannedTexts } from "../compiler/utils/scanAssetDirectives";
+} from "../compiler/types/programTypes";
+import { evaluatedIn } from "../compiler/diagnostics/passWork";
+import type { PassWork } from "../compiler/types/diagnosticTypes";
+import { scanCompiledDirective, type ScannedTexts } from "../compiler/syntax/scanAssetDirectives";
 import { CALL_TUNNEL, Op, RunKind, auxOf, flagsOf, opOf } from "./ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
 import type { CompiledDirective } from "../display/storyParts";

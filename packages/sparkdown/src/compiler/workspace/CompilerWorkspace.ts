@@ -2,60 +2,54 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
 import GRAMMAR_DEFINITION from "../../../language/sparkdown.language-grammar.json";
-import type { CompilationConfig } from "../classes/annotators/CompilationAnnotator";
-import type { ValidationAnnotatorConfig } from "../classes/annotators/ValidationAnnotator";
-import type { AddCompilerFileParams } from "../classes/messages/AddCompilerFileMessage";
-import type { RemoveCompilerFileParams } from "../classes/messages/RemoveCompilerFileMessage";
-import type { UpdateCompilerDocumentParams } from "../classes/messages/UpdateCompilerDocumentMessage";
-import type { UpdateCompilerFileParams } from "../classes/messages/UpdateCompilerFileMessage";
-import type { SparkdownDocument } from "../classes/SparkdownDocument";
-import { SparkdownDocumentRegistry } from "../classes/SparkdownDocumentRegistry";
-import { SparkdownFileRegistry } from "../classes/SparkdownFileRegistry";
-import type { File } from "../types/File";
-import type { SparkdownCompilerConfig } from "../types/SparkdownCompilerConfig";
-import type { SparkdownNodeName } from "../types/SparkdownNodeName";
-import type { SparkProgram } from "../types/SparkProgram";
-import { assetCollisionDiagnostic } from "../utils/assetCollisionDiagnostic";
-import { cloneBuiltinStructs } from "../utils/cloneBuiltinStructs";
-import { displayScriptPath, lineSourceOf } from "../utils/compilerDiagnostics";
+import type { CompilationConfig } from "../documents/annotators/CompilationAnnotator";
+import type { ValidationAnnotatorConfig } from "../documents/annotators/ValidationAnnotator";
+import type { AddCompilerFileParams } from "../messages/lifecycleMessages";
+import type { RemoveCompilerFileParams } from "../messages/lifecycleMessages";
+import type { UpdateCompilerDocumentParams } from "../messages/lifecycleMessages";
+import type { UpdateCompilerFileParams } from "../messages/lifecycleMessages";
+import type { SparkdownDocument } from "../documents/SparkdownDocument";
+import { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
+import { SparkdownFileRegistry } from "../documents/SparkdownFileRegistry";
+import type { File } from "../types/programTypes";
+import type { SparkdownCompilerConfig } from "../types/configTypes";
+import type { SparkdownNodeName } from "../types/documentTypes";
+import type { SparkProgram } from "../types/programTypes";
+import { assetCollisionDiagnostic } from "../diagnostics/compilerDiagnostics";
+import { cloneBuiltinStructs } from "../builtins/builtinStructs";
+import { displayScriptPath } from "../syntax/parser";
+import { lineSourceOf } from "../diagnostics/compilerDiagnostics";
 import {
   sceneStatementsAfterBranches,
   topLevelStatements,
-} from "../utils/declarationOnly";
-import { configDefineKind, headerKindNode } from "../utils/defineParts";
-import { KeywordIndex } from "../utils/findKeywordNodes";
-import { frontMatterFields } from "../utils/frontMatterFields";
-import { getContextEntry } from "../utils/getContextEntry";
-import { LANGUAGE_NAME } from "../utils/languageName";
-import { type LoweredStatements } from "../utils/loweringDiagnostics";
-import { nodeNameSet } from "../utils/nodeNameSet";
+} from "../syntax/declarations";
+import { configDefineKind, headerKindNode } from "../syntax/defineSyntax";
+import { KeywordIndex } from "../syntax/findKeywordNodes";
+import { frontMatterFields } from "../syntax/serialization";
+import { getContextEntry } from "../syntax/contextEntries";
+import { LANGUAGE_NAME } from "../types/documentTypes";
+import { type LoweredStatements } from "../diagnostics/loweringDiagnostics";
+import { nodeNameSet } from "../syntax/ruleNames";
 import {
   evaluatedIn,
   PassWorkCounter,
   topLevelNodeCount,
   TreeIndex,
-} from "../utils/passWork";
-import type { PreludeProvider } from "../utils/preludeTypes";
-import { profile } from "../utils/profile";
-import {
-  DEFAULT_MAIN_SCRIPT_FILENAME,
-  hasLuauExtension,
-  isInProject,
-  luauFileName,
-  projectLuauFiles,
-  projectRootUri,
-  projectScripts,
-} from "../utils/projectMembership";
-import { resolveFileUsingImpliedExtension } from "../utils/resolveFileUsingImpliedExtension";
+} from "../diagnostics/passWork";
+import type { PreludeProvider } from "../builtins/preludeTypes";
+import { profile } from "../diagnostics/profile";
+import { DEFAULT_MAIN_SCRIPT_FILENAME, isInProject, projectLuauFiles, projectScripts } from "./projectMembership";
+import { hasLuauExtension, luauFileName, projectRootUri } from "../syntax/parser";
+import { resolveFileUsingImpliedExtension } from "./resolveFileUsingImpliedExtension";
 import type {
   ScriptBody,
   ScriptLoop,
   ScriptStructure,
-} from "../types/ScriptStructure";
-import { builtinTypeNames, NO_NAMES, type NameSet } from "../utils/scriptFacts";
-import { SYNTH_TYPE } from "../utils/synthDeclarationAt";
-import type { SynthHost } from "../utils/synthInspection";
-import { topLevelNodes } from "../utils/topLevelNodes";
+} from "../types/programAddress";
+import { builtinTypeNames, NO_NAMES, type NameSet } from "../syntax/ruleNames";
+import { SYNTH_TYPE } from "../types/inspectionTypes";
+import type { SynthHost } from "../types/inspectionTypes";
+import { topLevelNodes } from "../syntax/cstTraversal";
 
 const FILE_TYPES = GRAMMAR_DEFINITION.fileTypes;
 const VALIDATION_ANNOTATORS = ["references", "validations"] as const;

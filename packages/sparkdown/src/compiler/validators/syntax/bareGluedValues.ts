@@ -1,6 +1,6 @@
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { diagnosticMarkup } from "../../utils/diagnosticMarkup";
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LocalSyntaxRule, NodeView } from "../contracts";
 
 export const BARE_GLUED_VALUE_CODE = "bare-glued-value";

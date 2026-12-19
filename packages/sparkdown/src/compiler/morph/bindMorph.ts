@@ -5,7 +5,7 @@ import {
   type AttributeSelection,
   type AttributeVocabulary,
 } from "../../attributes";
-import { resolveImageAttributes } from "../utils/filterImage";
+import { resolveImageAttributes } from "../syntax/imageResolution";
 import { parseMorphConditions } from "./morphSchema";
 import { normalizeMorphKeyframes } from "./normalizeMorphKeyframes";
 

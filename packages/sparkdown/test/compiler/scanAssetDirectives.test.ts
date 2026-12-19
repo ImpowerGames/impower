@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createSceneAssetCapture } from "../../src/compiler/types/SceneAssets";
-import { readDirective } from "../../src/compiler/utils/readDirective";
-import { scanCompiledDirective } from "../../src/compiler/utils/scanAssetDirectives";
+import { createSceneAssetCapture } from "../../src/compiler/types/programTypes";
+import { readDirective } from "../../src/compiler/syntax/directives";
+import { scanCompiledDirective } from "../../src/compiler/syntax/scanAssetDirectives";
 import { compileDirective } from "../../src/display/storyParts";
 
 const directive = (kind: "image" | "audio", body: string) =>

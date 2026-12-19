@@ -7,8 +7,8 @@ import {
   H_FINGERPRINT,
   H_LAYOUT_HASH,
 } from "../../src/program/ProgramChunk";
-import { TOP_LEVEL_STATEMENT_MESSAGE } from "../../src/compiler/utils/declarationOnly";
-import { unsupportedConstructMessage } from "../../src/compiler/utils/unsupportedConstructMessage";
+import { TOP_LEVEL_STATEMENT_MESSAGE } from "../../src/compiler/syntax/declarations";
+import { unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { compileScript, errorsOf, recordedScript, storyBeats } from "./programHarness";
 
 const PREAMBLE_THEN =

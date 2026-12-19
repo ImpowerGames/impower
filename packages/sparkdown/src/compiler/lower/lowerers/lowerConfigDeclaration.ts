@@ -10,7 +10,7 @@ import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarc
 import type {
   CompiledBlock,
   InkDiagnostic,
-} from "../../classes/annotators/CompilationAnnotator";
+} from "../../documents/annotators/CompilationAnnotator";
 import type { LowerContext } from "../context";
 import { wrapInWeave } from "../utils/wrapInWeave";
 import { buildDebugMetadata } from "../utils/debugMetadata";

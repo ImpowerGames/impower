@@ -3,8 +3,8 @@ import { ContentList } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Cont
 import { Sequence } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Sequence/Sequence";
 import { SequenceType } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Sequence/SequenceType";
 import { ErrorType } from "../../../runtime/Error";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import type { CompiledBlock } from "../../documents/annotators/CompilationAnnotator";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import type { ValuedArms } from "../utils/alternatorValue";
 import { findChildByName, lowerArms, reportAlternatorHead } from "../utils/alternatorArms";

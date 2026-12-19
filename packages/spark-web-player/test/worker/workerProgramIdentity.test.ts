@@ -1,5 +1,5 @@
-import { AddCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/AddCompilerFileMessage";
-import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
+import { AddCompilerFileMessage } from "@impower/sparkdown/src/compiler/messages";
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
 import { describe, expect, it } from "vitest";
 import { PlayMessage } from "../../src/main/workers/messages/PlayMessage";
 import { StopPlayMessage } from "../../src/main/workers/messages/StopPlayMessage";

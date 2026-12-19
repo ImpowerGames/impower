@@ -6,7 +6,7 @@ import {
 } from "@impower/spark-engine/src/game/core/classes/messages/GameExecutedMessage";
 import { GameExitedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameExitedMessage";
 import { GamePreviewedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GamePreviewedMessage";
-import { isExecutionGapLine } from "@impower/sparkdown/src/compiler/utils/isExecutionGapLine";
+import { isExecutionGapLine } from "@impower/sparkdown/src/compiler/syntax";
 import { choiceSentence } from "@impower/spark-web-player/src/route/routeView";
 import * as vscode from "vscode";
 import { SparkdownDocumentManager } from "../managers/SparkdownDocumentManager";

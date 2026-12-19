@@ -4,7 +4,7 @@ import {
   LAYER_STRUCT_TYPES,
   sparkleLayerNames,
   structLayerNames,
-} from "../../utils/collectLayerNames";
+} from "../collectLayerNames";
 import type { DerivedTable } from "../contracts";
 import { sameStrings, SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_TREE, type SparkleKind } from "../inputTables";
 

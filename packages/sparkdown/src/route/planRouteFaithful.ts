@@ -3,7 +3,7 @@ import type { Vm } from "../vm";
 import {
   chunkOfAddress,
   type ProgramAddress,
-} from "../compiler/types/ProgramAddress";
+} from "../compiler/types/programAddress";
 import { runFaithfulNode, type FaithfulSearch } from "./faithfulStep";
 import {
   beatenBy,

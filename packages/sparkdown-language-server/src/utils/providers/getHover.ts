@@ -1,26 +1,26 @@
-import { readSourceDirective } from "@impower/sparkdown/src/compiler/utils/readDirective";
-import { directiveOwnLookPick } from "@impower/sparkdown/src/compiler/utils/directiveOwnLook";
-import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/classes/SparkdownCombinedAnnotator";
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types/SparkdownCompilerConfig";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { getExpectedSelectorTypes } from "@impower/sparkdown/src/compiler/utils/getExpectedSelectorTypes";
+import { readSourceDirective } from "@impower/sparkdown/src/compiler/syntax";
+import { directiveOwnLookPick } from "@impower/sparkdown/src/compiler/syntax";
+import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { getExpectedSelectorTypes } from "@impower/sparkdown/src/compiler/validators";
 import {
   getImagePreviewMarkupComposited,
   type ImageCompositeOptions,
-} from "@impower/sparkdown/src/compiler/utils/getImageComposite";
-import { resolveSelector } from "@impower/sparkdown/src/compiler/utils/resolveSelector";
-import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators/programView";
-import { resolveImageRoot } from "@impower/sparkdown/src/compiler/utils/filterImage";
-import { getTypedImageEntry } from "@impower/sparkdown/src/compiler/utils/resolveImageReference";
+} from "@impower/sparkdown/src/compiler/syntax";
+import { resolveSelector } from "@impower/sparkdown/src/compiler/validators";
+import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
+import { resolveImageRoot } from "@impower/sparkdown/src/compiler/syntax";
+import { getTypedImageEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { imageThingsOf } from "@impower/sparkdown/src/attributes/imageFileName";
 import { rasterLayerOfPath } from "@impower/sparkdown/src/attributes/rasterSource";
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { MORPH_CLAUSE_DOC, MORPH_FIELD_DOCS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
-import { configDeclarationAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { MORPH_CLAUSE_DOC, MORPH_FIELD_DOCS } from "@impower/sparkdown/src/compiler/morph";
+import { configDeclarationAt } from "@impower/sparkdown/src/compiler/syntax";
 import { configCursorAt, configDefineKeyAt } from "./configCursor";
 import { readDefineValue } from "./defineValueAt";
-import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/utils/selectorRefusal";
+import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
 import { own } from "@impower/sparkdown/src/morph/own";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";

@@ -3,7 +3,7 @@ import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { vscodeLanguage } from "@impower/codemirror-vscode-language/src";
 import CONFIG_DEFINITION from "@impower/sparkdown/language/sparkdown.language-config.json";
-import { sparkdownGrammarFor } from "@impower/sparkdown/src/compiler/utils/sparkdownGrammarFor";
+import { sparkdownGrammarFor } from "@impower/sparkdown/src/compiler/syntax";
 import { afterEach, describe, expect, it } from "vitest";
 import { scriptAppearance } from "../src/cm-script-appearance/scriptAppearance";
 import type { ScriptAppearance } from "../src/cm-script-appearance/scriptAppearanceOptions";

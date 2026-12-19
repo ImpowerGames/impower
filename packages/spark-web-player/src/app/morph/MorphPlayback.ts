@@ -1,4 +1,4 @@
-import { getImageThing } from "../../../../sparkdown/src/compiler/utils/getImageThing";
+import { getImageThing } from "@impower/sparkdown/src/compiler/syntax";
 import { createMorphHost, MorphArtifactSlot, type MorphHost } from "../../../../sparkdown/src/morph/hosts";
 import {
   morphFrameState,

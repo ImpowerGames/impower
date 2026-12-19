@@ -1,4 +1,4 @@
-import type { ProgramAddress } from "../../src/compiler/types/ProgramAddress";
+import type { ProgramAddress } from "../../src/compiler/types/programAddress";
 import { addressOf, chunkId, codeWords } from "../../src/program/ProgramChunk";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { countIdOf, SymbolKind } from "../../src/program/ProgramSymbols";

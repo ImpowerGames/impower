@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, test } from "vitest";
-import { TOP_LEVEL_START } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+import { TOP_LEVEL_START } from "@impower/sparkdown/src/compiler/types";
 import { startSettingKey, storeKey } from "@impower/sparkdown/src/program/startingValueLiterals";
 import { Game } from "../../src/game/core/classes/Game";
 import { compileSrc, example, newGame, routeTo } from "../harness/startingValuesGame";

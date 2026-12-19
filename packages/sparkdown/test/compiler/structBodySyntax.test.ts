@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { normalizeProgram } from "./normalizeProgram";
 import { parseSource } from "./grammarSnapshot";
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { compileSource } from "./compileSnapshot";
 import { flowListings } from "../programListing";
 

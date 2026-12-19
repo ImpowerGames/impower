@@ -1,5 +1,5 @@
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { nodeNameSet } from "@impower/sparkdown/src/compiler/utils/nodeNameSet";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { nodeNameSet } from "@impower/sparkdown/src/compiler/syntax";
 import { type GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getDescendentInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentInsideParent";

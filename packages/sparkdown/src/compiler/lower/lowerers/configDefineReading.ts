@@ -12,7 +12,7 @@ import {
   AstExprSparkdownInterpString,
 } from "../../typecheck/Ast";
 import { luauPositionOffset, readLuauExpressionAfter } from "../../typecheck/readLuauAst";
-import { configDefineKind, type ConfigDefineKind, defineBody } from "../../utils/defineParts";
+import { configDefineKind, type ConfigDefineKind, defineBody } from "../../syntax/defineSyntax";
 import type { LowerContext } from "../context";
 import type { SourceSpan } from "./structSource";
 import {

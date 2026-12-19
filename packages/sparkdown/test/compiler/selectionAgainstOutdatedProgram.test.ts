@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { SelectedCompilerDocumentMessage } from "../../src/compiler/classes/messages/SelectedCompilerDocumentMessage";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { SelectedCompilerDocumentMessage } from "../../src/compiler/messages/lifecycleMessages";
 
 const URI = "inmemory:///main.sd";
 

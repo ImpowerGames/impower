@@ -1,6 +1,6 @@
-import { closeMatchData, closeMatchDistance, type CloseMatchData } from "../../utils/closeMatch";
-import { resolveSelector } from "../../utils/resolveSelector";
-import type { SparkSelector } from "../../types/SparkSelector";
+import { closeMatchData, closeMatchDistance, type CloseMatchData } from "../../diagnostics/messageFormatting";
+import { resolveSelector } from "../resolveSelector";
+import type { SparkSelector } from "../../types/programTypes";
 import type { DerivedTable } from "../contracts";
 import { FUNCTION_LOCATIONS, IMPLICIT_NAMES, KNOT_LOCATIONS, SCENE_LOCATIONS } from "../inputTables";
 

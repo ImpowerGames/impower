@@ -1,7 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { findChildByName } from "../../utils/findChildByName";
-import { defineHeader, defineParentNode, defineWrittenKindNode, isConfigDefineKind, OWN_KEYWORD_KINDS } from "../../utils/defineParts";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { findChildByName } from "../../syntax/cstTraversal";
+import { defineHeader, defineParentNode, defineWrittenKindNode, isConfigDefineKind, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
 import type { NodeView, ProjectReadView, StatementValidator } from "../contracts";
 import { KIND_REACHED, TYPES_OF_NAME } from "../tables/defineKinds";
 

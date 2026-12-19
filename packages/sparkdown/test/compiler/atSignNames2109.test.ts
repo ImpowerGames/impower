@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
-import { stillExpected } from "../../src/compiler/utils/closeMatch";
-import { filterImage } from "../../src/compiler/utils/filterImage";
-import { getImageThing } from "../../src/compiler/utils/getImageThing";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { stillExpected } from "../../src/compiler/diagnostics/messageFormatting";
+import { filterImage } from "../../src/compiler/syntax/imageResolution";
+import { getImageThing } from "../../src/compiler/syntax/imageResolution";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
 
 const LANGUAGE_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../language");

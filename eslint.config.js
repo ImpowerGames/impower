@@ -46,35 +46,74 @@ const ROUTE_SIZE_RULES = {
 };
 
 const ROUTE_ISOLATION_MESSAGE =
-  "packages/sparkdown/src/route stays independent of the compiler: import no compiler stages, classes or utilities there (only data-only ProgramAddress or type-only ScriptStructure).";
+  "packages/sparkdown/src/route stays independent of the compiler: import no compiler stages, classes or utilities there (only data-only compiler/types/programAddress).";
 
-const SCRIPT_STRUCTURE_SOURCE =
-  "/(^|[\\\\/])compiler[\\\\/]types[\\\\/]ScriptStructure(\\.[cm]?[jt]s)?$/";
-
-const ROUTE_ISOLATION_SYNTAX = [
-  ...importFormSyntax(
-    "/(^|[\\\\/])compiler(?:[\\\\/](?!types[\\\\/](?:ProgramAddress|ScriptStructure)(?:\\.[cm]?[jt]s)?$).*|$)/",
-    ROUTE_ISOLATION_MESSAGE,
-  ),
-  ...[
-    `ImportDeclaration[source.value=${SCRIPT_STRUCTURE_SOURCE}][specifiers.length=0]`,
-    `ImportDeclaration[source.value=${SCRIPT_STRUCTURE_SOURCE}]:has(ImportDefaultSpecifier, ImportNamespaceSpecifier)`,
-    `ImportDeclaration[source.value=${SCRIPT_STRUCTURE_SOURCE}][importKind!="type"]:has(ImportSpecifier[importKind!="type"])`,
-    `ExportNamedDeclaration[source.value=${SCRIPT_STRUCTURE_SOURCE}][exportKind!="type"]:has(ExportSpecifier[exportKind!="type"])`,
-    `ExportAllDeclaration[source.value=${SCRIPT_STRUCTURE_SOURCE}]`,
-    `TSImportEqualsDeclaration[moduleReference.expression.value=${SCRIPT_STRUCTURE_SOURCE}]`,
-    `ImportExpression[source.value=${SCRIPT_STRUCTURE_SOURCE}]`,
-    `ImportExpression[source.quasis.0.value.raw=${SCRIPT_STRUCTURE_SOURCE}]`,
-    `CallExpression[callee.name="require"][arguments.0.value=${SCRIPT_STRUCTURE_SOURCE}]`,
-    `CallExpression[callee.name="require"][arguments.0.quasis.0.value.raw=${SCRIPT_STRUCTURE_SOURCE}]`,
-  ].map((selector) => ({ selector, message: ROUTE_ISOLATION_MESSAGE })),
-];
+const ROUTE_ISOLATION_SYNTAX = importFormSyntax(
+  "/(^|[\\\\/])compiler(?:[\\\\/](?!types[\\\\/]programAddress(?:\\.[cm]?[jt]s)?$).*|$)/",
+  ROUTE_ISOLATION_MESSAGE,
+);
 
 const COMPILER_ALL_FILES = ["packages/sparkdown/src/compiler/**"];
 
-const COMPILER_MESSAGE_FILES = [
-  "packages/sparkdown/src/compiler/classes/messages/**",
+const COMPILER_SIZE_RULES = {
+  "max-lines": ["error", { max: 900, skipBlankLines: true, skipComments: true }],
+  "max-lines-per-function": [
+    "error",
+    { max: 100, skipBlankLines: true, skipComments: true },
+  ],
+  complexity: ["error", 25],
+  "max-params": ["error", 7],
+};
+
+const COMPILER_ENFORCED_SIZE_FILES = [
+  "packages/sparkdown/src/compiler/{types,messages,builtins,syntax,diagnostics,inspector,context}/**/*.{ts,mts,cts,js,mjs,cjs}",
 ];
+
+const COMPILER_MESSAGE_FILES = ["packages/sparkdown/src/compiler/messages/**"];
+
+const COMPILER_BARREL_SUFFIX =
+  "(?:[\\\\/](?:\\.[\\\\/])*(?:index(?:\\.[cm]?[jt]s)?|\\.?))?$";
+
+const COMPILER_ROOT_BARREL_DEEP_PATTERN = `(?:^|[\\\\/])compiler${COMPILER_BARREL_SUFFIX}|^(?:\\.[\\\\/])*\\.\\.(?:[\\\\/](?:\\.[\\\\/])*\\.\\.)+${COMPILER_BARREL_SUFFIX}|(?:^|[\\\\/])\\.\\.[\\\\/][^\\\\/.][^\\\\/]*[\\\\/]\\.\\.${COMPILER_BARREL_SUFFIX}`;
+
+const COMPILER_ROOT_BARREL_SHALLOW_PATTERN = `${COMPILER_ROOT_BARREL_DEEP_PATTERN}|^(?:\\.[\\\\/])*\\.\\.${COMPILER_BARREL_SUFFIX}`;
+
+const COMPILER_LEAF_MORPH_PATTERN =
+  "(?:^|[\\\\/])compiler[\\\\/]morph(?:[\\\\/]|$)|^(?:\\.[\\\\/])*\\.\\.[\\\\/]morph(?:[\\\\/]|$)|(?:^|[\\\\/])morph(?:[\\\\/](?!types(?:\\.[cm]?[jt]s)?$|hash(?:\\.[cm]?[jt]s)?$|look(?:\\.[cm]?[jt]s)?$).*)?$";
+
+const COMPILER_LEAF_SHARED_PATTERN =
+  "(^|[\\\\/])(SparkdownCompiler|compiledPrelude|ProgramResolver|ChunkStore|collectMorphDiagnostics|morphSchema|bindMorph|validateMorph|readMorphBody|normalizeMorphKeyframes)(\\.[cm]?[jt]s)?$";
+
+const compilerLeafSyntax = (forbiddenDomains, message) => (rootBarrelPattern) =>
+  importFormSyntax(
+    `/${COMPILER_LEAF_SHARED_PATTERN}|(^|[\\\\/])(${forbiddenDomains})([\\\\/]|$)|${COMPILER_LEAF_MORPH_PATTERN}|${rootBarrelPattern}/`,
+    message,
+  );
+
+const COMPILER_TYPES_SYNTAX = compilerLeafSyntax(
+  "messages|builtins|syntax|diagnostics|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs",
+  "packages/sparkdown/src/compiler/types is the compiler leaf type layer: import no other compiler domain, compiler root barrel, SparkdownCompiler, ProgramResolver, ChunkStore or inkjs there.",
+);
+
+const COMPILER_MESSAGES_SYNTAX = compilerLeafSyntax(
+  "builtins|syntax|diagnostics|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs",
+  "packages/sparkdown/src/compiler/messages defines compiler protocol contracts: import only compiler/types (and type-only SimulationError/SimulationFailure from src/route), never other compiler domains, SparkdownCompiler, ProgramResolver, ChunkStore or inkjs.",
+);
+
+const COMPILER_BUILTINS_SYNTAX = compilerLeafSyntax(
+  "messages|syntax|diagnostics|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs",
+  "packages/sparkdown/src/compiler/builtins is a compiler leaf layer: import only compiler/types and program bytecode data, never other compiler domains, SparkdownCompiler, ProgramResolver, ChunkStore or inkjs.",
+);
+
+const COMPILER_SYNTAX_LAYER_SYNTAX = compilerLeafSyntax(
+  "messages|builtins|diagnostics|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs",
+  "packages/sparkdown/src/compiler/syntax is a pure syntax and parser layer: import only compiler/types and non-compiler helpers, never higher compiler domains, SparkdownCompiler, ProgramResolver, ChunkStore or inkjs.",
+);
+
+const COMPILER_DIAGNOSTICS_SYNTAX = compilerLeafSyntax(
+  "messages|builtins|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs",
+  "packages/sparkdown/src/compiler/diagnostics sits directly above compiler/types and compiler/syntax: import neither higher compiler domains, messages, builtins, SparkdownCompiler, ProgramResolver, ChunkStore nor inkjs there.",
+);
 
 const COMPILER_NO_ROUTE_MESSAGE =
   "packages/sparkdown/src/compiler must not import from packages/sparkdown/src/route (aside from type-only SimulationError/SimulationFailure in compiler message definitions).";
@@ -113,14 +152,31 @@ const ROUTE_BARREL_SYNTAX = importFormSyntax(
   "Import Sparkdown route planning through its public barrel (@impower/sparkdown/src/route), never by relative path or deep internal subpath.",
 );
 
-const VALIDATOR_FILES = ["packages/sparkdown/src/compiler/validators/**"];
+const COMPILER_BARREL_SYNTAX = importFormSyntax(
+  "/^(?!@impower\\/sparkdown\\/src\\/compiler(?:\\/(?:types|messages|builtins|syntax|diagnostics|documents|workspace|inspector|context|story|lower|morph|validators|typecheck))?$).*?(?:^|[\\\\/])sparkdown[\\\\/]src[\\\\/](?!inkjs[\\\\/]compiler(?:[\\\\/](?!.*\\.\\.[\\\\/])|$))(?:.+[\\\\/])?compiler(?:[\\\\/]|$)/",
+  "Import Sparkdown compiler APIs through @impower/sparkdown/src/compiler or a public compiler domain barrel (@impower/sparkdown/src/compiler/{types,messages,builtins,syntax,diagnostics,documents,workspace,inspector,context,story,lower,morph,validators,typecheck}), never by relative path or deep internal subpath.",
+);
 
-const VALIDATOR_BOUNDARY_EXCEPTIONS = [
+const VALIDATOR_FILES = ["packages/sparkdown/src/compiler/validators/**"];
+const VALIDATOR_SHALLOW_FILES = ["packages/sparkdown/src/compiler/validators/*"];
+
+const VALIDATOR_SHALLOW_EXCEPTIONS = [
   "packages/sparkdown/src/compiler/validators/OpaquePass.ts",
+  "packages/sparkdown/src/compiler/validators/ProjectValidationRunner.ts",
+  "packages/sparkdown/src/compiler/validators/FastTierCopy.ts",
+  "packages/sparkdown/src/compiler/validators/ScriptRuleHost.ts",
+];
+
+const VALIDATOR_DEEP_EXCEPTIONS = [
   "packages/sparkdown/src/compiler/validators/opaque/**",
 ];
 
-const COMPILER_FILES = ["packages/sparkdown/src/compiler/classes/SparkdownCompiler.ts"];
+const VALIDATOR_BOUNDARY_EXCEPTIONS = [
+  ...VALIDATOR_SHALLOW_EXCEPTIONS,
+  ...VALIDATOR_DEEP_EXCEPTIONS,
+];
+
+const COMPILER_FILES = ["packages/sparkdown/src/compiler/SparkdownCompiler.ts"];
 
 const COMPILER_SYNTAX = [
   `ClassDeclaration[id.name="SparkdownCompiler"] > ClassBody > :matches(MethodDefinition, PropertyDefinition, TSAbstractMethodDefinition)[key.name=/^validate/]`,
@@ -135,43 +191,103 @@ const COMPILER_REVERSE_SYNTAX = importFormSyntax(
   "SparkdownCompiler.ts is a thin coordinator facade: delegate syntax-tree, Ink-AST, lowering, morph, lint and typechecker work to its stage classes instead of importing @lezer/common, @impower/textmate-grammar-tree, inkjs, compiler/lower, morph, compiler/lint or compiler/typecheck directly.",
 );
 
-const WORKSPACE_FILES = ["packages/sparkdown/src/compiler/workspace/**"];
+const forbiddenBarrelExportSyntax = (source, symbolPattern, message) =>
+  [
+    `ImportDeclaration[source.value=${source}][specifiers.length=0]`,
+    `ImportDeclaration[source.value=${source}]:has(ImportDefaultSpecifier, ImportNamespaceSpecifier)`,
+    `ImportDeclaration[source.value=${source}]:has(ImportSpecifier[imported.name=${symbolPattern}], ImportSpecifier[imported.value=${symbolPattern}])`,
+    `ExportNamedDeclaration[source.value=${source}]:has(ExportSpecifier[local.name=${symbolPattern}], ExportSpecifier[local.value=${symbolPattern}])`,
+    `ExportAllDeclaration[source.value=${source}]`,
+    `TSImportEqualsDeclaration[moduleReference.expression.value=${source}]`,
+    `ImportExpression[source.value=${source}]`,
+    `ImportExpression[source.quasis.0.value.raw=${source}]`,
+    `CallExpression[callee.name="require"][arguments.0.value=${source}]`,
+    `CallExpression[callee.name="require"][arguments.0.quasis.0.value.raw=${source}]`,
+    `TSImportType[argument.literal.value=${source}]:not([qualifier])`,
+    `TSImportType[argument.literal.value=${source}][qualifier.name=${symbolPattern}]`,
+    `TSImportType[argument.literal.value=${source}] > TSQualifiedName Identifier[name=${symbolPattern}]`,
+  ].map((selector) => ({ selector, message }));
 
-const WORKSPACE_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(SparkdownCompiler|StoryAssembler|IncrementalContextBuilder|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(story|context|validators|inspector|inkjs|lower|morph|lint|typecheck)([\\\\/]|$)/",
-  "A file under packages/sparkdown/src/compiler/workspace owns workspace files, documents and structure queries: import neither SparkdownCompiler, sibling compiler stages, inkjs, compiler/lower, morph, compiler/lint, compiler/typecheck, ProgramResolver nor ChunkStore there.",
-);
+const WORKSPACE_SYNTAX = (rootBarrelPattern) =>
+  importFormSyntax(
+    `/(^|[\\\\/])(SparkdownCompiler|compiledPrelude|StoryAssembler|IncrementalContextBuilder|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(story|context|validators|inspector|inkjs|lower|morph|lint|typecheck)([\\\\/]|$)|${rootBarrelPattern}/`,
+    "A file under packages/sparkdown/src/compiler/workspace owns workspace files, documents and structure queries: import neither SparkdownCompiler, sibling compiler stages, inkjs, compiler/lower, morph, compiler/lint, compiler/typecheck, ProgramResolver nor ChunkStore there.",
+  );
 
-const STORY_FILES = ["packages/sparkdown/src/compiler/story/**"];
+const STORY_SYNTAX = (rootBarrelPattern) =>
+  importFormSyntax(
+    `/(^|[\\\\/])(SparkdownCompiler|compiledPrelude|CompilerWorkspace|IncrementalContextBuilder|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|context|validators|inspector|morph|lint|typecheck)([\\\\/]|$)|${rootBarrelPattern}/`,
+    "A file under packages/sparkdown/src/compiler/story assembles stories and chunks through its host contract: import neither SparkdownCompiler, sibling compiler stages, morph, compiler/lint nor compiler/typecheck there.",
+  );
 
-const STORY_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(SparkdownCompiler|CompilerWorkspace|IncrementalContextBuilder|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|context|validators|inspector|morph|lint|typecheck)([\\\\/]|$)/",
-  "A file under packages/sparkdown/src/compiler/story assembles stories and chunks through its host contract: import neither SparkdownCompiler, sibling compiler stages, morph, compiler/lint nor compiler/typecheck there.",
-);
+const VALIDATOR_MESSAGE =
+  "A file under packages/sparkdown/src/compiler/validators reaches the project only through the ProjectReadView it is handed: import neither SparkProgram, SparkdownCompiler, sibling compiler stages, the document registry, inkjs, ProgramResolver, ChunkStore nor @lezer/common there. An OpaquePass file is the listed exception.";
 
-const VALIDATOR_SYNTAX = importFormSyntax(
-  "/^@lezer\\/common([\\\\/].*)?$|(^|[\\\\/])(SparkProgram|SparkdownCompiler|SparkdownDocumentRegistry|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|context|inspector|inkjs)([\\\\/]|$)/",
-  "A file under packages/sparkdown/src/compiler/validators reaches the project only through the ProjectReadView it is handed: import neither SparkProgram, SparkdownCompiler, sibling compiler stages, the document registry, inkjs, ProgramResolver, ChunkStore nor @lezer/common there. An OpaquePass file is the listed exception.",
-);
+const VALIDATOR_TYPES_SOURCE =
+  "/(?:^|[\\\\/])types(?:[\\\\/](?:\\.[\\\\/])*(?:programTypes(?:\\.[cm]?[jt]s)?|index(?:\\.[cm]?[jt]s)?|\\.?))?$/";
 
-const VALIDATOR_OPAQUE_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(SparkdownCompiler|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|context|inspector|inkjs)([\\\\/]|$)/",
-  "An OpaquePass file under packages/sparkdown/src/compiler/validators reaches other stages only through its host contract: import neither SparkdownCompiler, sibling compiler stages, inkjs, ProgramResolver nor ChunkStore there.",
-);
+const VALIDATOR_DOCUMENTS_BARREL_SOURCE =
+  "/(?:^|[\\\\/])documents(?:[\\\\/](?:\\.[\\\\/])*(?:index(?:\\.[cm]?[jt]s)?|\\.?))?$/";
 
-const CONTEXT_BUILDER_FILES = ["packages/sparkdown/src/compiler/context/**"];
+const VALIDATOR_SYNTAX = (rootBarrelPattern) => [
+  ...importFormSyntax(
+    `/^@lezer\\/common([\\\\/].*)?$|(^|[\\\\/])(SparkProgram|SparkdownCompiler|compiledPrelude|SparkdownDocumentRegistry|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|context|inspector|inkjs)([\\\\/]|$)|${rootBarrelPattern}/`,
+    VALIDATOR_MESSAGE,
+  ),
+  ...forbiddenBarrelExportSyntax(
+    VALIDATOR_TYPES_SOURCE,
+    "/^SparkProgram$/",
+    VALIDATOR_MESSAGE,
+  ),
+  ...forbiddenBarrelExportSyntax(
+    VALIDATOR_DOCUMENTS_BARREL_SOURCE,
+    "/^SparkdownDocumentRegistry$/",
+    VALIDATOR_MESSAGE,
+  ),
+];
 
-const CONTEXT_BUILDER_SYNTAX = importFormSyntax(
-  "/^@lezer\\/common([\\\\/].*)?$|(^|[\\\\/])(SparkdownCompiler|SparkdownDocumentRegistry|CompilerWorkspace|StoryAssembler|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|ProgramResolver|ChunkStore|Story)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|validators|inspector|inkjs)([\\\\/]|$)/",
-  "A file under packages/sparkdown/src/compiler/context builds the context from the sources it is handed: import neither SparkdownCompiler, sibling compiler stages, the document registry, @lezer/common nor Ink's Story there.",
-);
+const VALIDATOR_OPAQUE_SYNTAX = (rootBarrelPattern) =>
+  importFormSyntax(
+    `/(^|[\\\\/])(SparkdownCompiler|compiledPrelude|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|context|inspector|inkjs)([\\\\/]|$)|${rootBarrelPattern}/`,
+    "An OpaquePass file under packages/sparkdown/src/compiler/validators reaches other stages only through its host contract: import neither SparkdownCompiler, sibling compiler stages, inkjs, ProgramResolver nor ChunkStore there.",
+  );
 
-const INSPECTOR_FILES = ["packages/sparkdown/src/compiler/inspector/**"];
+const CONTEXT_BUILDER_SYNTAX = (rootBarrelPattern) =>
+  importFormSyntax(
+    `/^@lezer\\/common([\\\\/].*)?$|(^|[\\\\/])(SparkdownCompiler|compiledPrelude|SparkdownDocumentRegistry|CompilerWorkspace|StoryAssembler|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|ProgramResolver|ChunkStore|Story)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(messages|documents|lower|lint|typecheck|workspace|story|validators|inspector|inkjs)([\\\\/]|$)|${rootBarrelPattern}/`,
+    "A file under packages/sparkdown/src/compiler/context builds the context from the sources it is handed: import neither SparkdownCompiler, sibling compiler stages, the document registry, @lezer/common nor Ink's Story there.",
+  );
 
-const INSPECTOR_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(SparkdownCompiler|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|ProjectValidationRunner|ProgramValidationStage|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|context|validators|inkjs)([\\\\/]|$)/",
-  "A file under packages/sparkdown/src/compiler/inspector inspects definitions from the host and programs it is handed: import neither SparkdownCompiler, sibling compiler stages, ProgramResolver, ChunkStore, inkjs nor compiler/validators there.",
-);
+const INSPECTOR_SYNTAX = (rootBarrelPattern) =>
+  importFormSyntax(
+    `/(^|[\\\\/])(SparkdownCompiler|compiledPrelude|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|ProjectValidationRunner|ProgramValidationStage|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|context|validators|inkjs)([\\\\/]|$)|${rootBarrelPattern}/`,
+    "A file under packages/sparkdown/src/compiler/inspector inspects definitions from the host and programs it is handed: import neither SparkdownCompiler, sibling compiler stages, ProgramResolver, ChunkStore, inkjs nor compiler/validators there.",
+  );
+
+const compilerDomainConfigs = (domain, routeSyntax, buildSyntax) => [
+  {
+    files: [`packages/sparkdown/src/compiler/${domain}/**`],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...routeSyntax,
+        ...buildSyntax(COMPILER_ROOT_BARREL_DEEP_PATTERN),
+      ],
+    },
+  },
+  {
+    files: [`packages/sparkdown/src/compiler/${domain}/*`],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...routeSyntax,
+        ...buildSyntax(COMPILER_ROOT_BARREL_SHALLOW_PATTERN),
+      ],
+    },
+  },
+];
 
 const INTERPRETER_FILES = [
   "packages/spark-engine/src/game/modules/interpreter/**/*.ts",
@@ -200,10 +316,23 @@ const INTERPRETER_FACADE_FILES = [
   "packages/spark-engine/src/game/modules/interpreter/classes/InterpreterModule.ts",
 ];
 
-const INTERPRETER_FACADE_SYNTAX = importFormSyntax(
-  "/^@impower\\/sparkdown\\/src\\/display(\\/|$)|(^|\\/)(sparkdown\\/src\\/display)(\\/|$)|(^|\\/)(readDirective|readCue)(\\.[cm]?[jt]s)?$/",
-  "InterpreterModule.ts is a thin coordinator facade: delegate display scanning, directive reading and cue resolution to InterpreterContextView, StoryLineParser, BeatQueueStore and BeatTimelineCompiler instead of importing @impower/sparkdown/src/display/*, readDirective or readCue directly.",
-);
+const INTERPRETER_FACADE_MESSAGE =
+  "InterpreterModule.ts is a thin coordinator facade: delegate display scanning, directive reading and cue resolution to InterpreterContextView, StoryLineParser, BeatQueueStore and BeatTimelineCompiler instead of importing @impower/sparkdown/src/display/*, readDirective or readCue directly.";
+
+const COMPILER_SYNTAX_BARREL_SOURCE =
+  `/^@impower\\/sparkdown\\/src\\/compiler\\/syntax${COMPILER_BARREL_SUFFIX}/`;
+
+const INTERPRETER_FACADE_SYNTAX = [
+  ...importFormSyntax(
+    "/^@impower\\/sparkdown\\/src\\/display(\\/|$)|(^|\\/)(sparkdown\\/src\\/display)(\\/|$)|(^|\\/)(readDirective|readCue)(\\.[cm]?[jt]s)?$/",
+    INTERPRETER_FACADE_MESSAGE,
+  ),
+  ...forbiddenBarrelExportSyntax(
+    COMPILER_SYNTAX_BARREL_SOURCE,
+    "/^(readDirective|readCue)$/",
+    INTERPRETER_FACADE_MESSAGE,
+  ),
+];
 
 const ASSETS_MODULE_SIZE_RULES = {
   "max-lines": ["error", { max: 900, skipBlankLines: true, skipComments: true }],
@@ -350,13 +479,18 @@ export default [
         "error",
         ...RADIX_SYNTAX,
         ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
       ],
     },
   },
   {
     files: ["packages/impower-ui/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
     rules: {
-      "no-restricted-syntax": ["error", ...ROUTE_BARREL_SYNTAX],
+      "no-restricted-syntax": [
+        "error",
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+      ],
     },
   },
   {
@@ -388,15 +522,16 @@ export default [
     },
   },
   {
-    files: COMPILER_MESSAGE_FILES,
+    files: COMPILER_ENFORCED_SIZE_FILES,
     rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...RADIX_SYNTAX,
-        ...COMPILER_MESSAGES_ROUTE_SYNTAX,
-      ],
+      ...COMPILER_SIZE_RULES,
     },
   },
+  ...compilerDomainConfigs("types", COMPILER_NO_ROUTE_SYNTAX, COMPILER_TYPES_SYNTAX),
+  ...compilerDomainConfigs("messages", COMPILER_MESSAGES_ROUTE_SYNTAX, COMPILER_MESSAGES_SYNTAX),
+  ...compilerDomainConfigs("builtins", COMPILER_NO_ROUTE_SYNTAX, COMPILER_BUILTINS_SYNTAX),
+  ...compilerDomainConfigs("syntax", COMPILER_NO_ROUTE_SYNTAX, COMPILER_SYNTAX_LAYER_SYNTAX),
+  ...compilerDomainConfigs("diagnostics", COMPILER_NO_ROUTE_SYNTAX, COMPILER_DIAGNOSTICS_SYNTAX),
   {
     files: HOST_FREE_FILES,
     rules: {
@@ -404,32 +539,13 @@ export default [
         "error",
         ...RADIX_SYNTAX,
         ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
         ...HOST_FREE_SYNTAX,
       ],
     },
   },
-  {
-    files: WORKSPACE_FILES,
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...RADIX_SYNTAX,
-        ...COMPILER_NO_ROUTE_SYNTAX,
-        ...WORKSPACE_SYNTAX,
-      ],
-    },
-  },
-  {
-    files: STORY_FILES,
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...RADIX_SYNTAX,
-        ...COMPILER_NO_ROUTE_SYNTAX,
-        ...STORY_SYNTAX,
-      ],
-    },
-  },
+  ...compilerDomainConfigs("workspace", COMPILER_NO_ROUTE_SYNTAX, WORKSPACE_SYNTAX),
+  ...compilerDomainConfigs("story", COMPILER_NO_ROUTE_SYNTAX, STORY_SYNTAX),
   {
     files: VALIDATOR_FILES,
     ignores: VALIDATOR_BOUNDARY_EXCEPTIONS,
@@ -438,43 +554,46 @@ export default [
         "error",
         ...RADIX_SYNTAX,
         ...COMPILER_NO_ROUTE_SYNTAX,
-        ...VALIDATOR_SYNTAX,
+        ...VALIDATOR_SYNTAX(COMPILER_ROOT_BARREL_DEEP_PATTERN),
       ],
     },
   },
   {
-    files: VALIDATOR_BOUNDARY_EXCEPTIONS,
+    files: VALIDATOR_SHALLOW_FILES,
+    ignores: VALIDATOR_BOUNDARY_EXCEPTIONS,
     rules: {
       "no-restricted-syntax": [
         "error",
         ...RADIX_SYNTAX,
         ...COMPILER_NO_ROUTE_SYNTAX,
-        ...VALIDATOR_OPAQUE_SYNTAX,
+        ...VALIDATOR_SYNTAX(COMPILER_ROOT_BARREL_SHALLOW_PATTERN),
       ],
     },
   },
   {
-    files: CONTEXT_BUILDER_FILES,
+    files: VALIDATOR_DEEP_EXCEPTIONS,
     rules: {
       "no-restricted-syntax": [
         "error",
         ...RADIX_SYNTAX,
         ...COMPILER_NO_ROUTE_SYNTAX,
-        ...CONTEXT_BUILDER_SYNTAX,
+        ...VALIDATOR_OPAQUE_SYNTAX(COMPILER_ROOT_BARREL_DEEP_PATTERN),
       ],
     },
   },
   {
-    files: INSPECTOR_FILES,
+    files: VALIDATOR_SHALLOW_EXCEPTIONS,
     rules: {
       "no-restricted-syntax": [
         "error",
         ...RADIX_SYNTAX,
         ...COMPILER_NO_ROUTE_SYNTAX,
-        ...INSPECTOR_SYNTAX,
+        ...VALIDATOR_OPAQUE_SYNTAX(COMPILER_ROOT_BARREL_SHALLOW_PATTERN),
       ],
     },
   },
+  ...compilerDomainConfigs("context", COMPILER_NO_ROUTE_SYNTAX, CONTEXT_BUILDER_SYNTAX),
+  ...compilerDomainConfigs("inspector", COMPILER_NO_ROUTE_SYNTAX, INSPECTOR_SYNTAX),
   {
     files: COMPILER_FILES,
     rules: {
@@ -501,6 +620,7 @@ export default [
         "error",
         ...RADIX_SYNTAX,
         ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
         ...INTERPRETER_COLLABORATOR_SYNTAX,
       ],
     },
@@ -512,6 +632,7 @@ export default [
         "error",
         ...RADIX_SYNTAX,
         ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
         ...INTERPRETER_FACADE_SYNTAX,
       ],
     },
@@ -523,6 +644,7 @@ export default [
         "error",
         ...RADIX_SYNTAX,
         ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
         ...FORM_CONTROL_SYNTAX,
         ...BUTTON_DIALOG_SYNTAX,
       ],
@@ -535,6 +657,7 @@ export default [
         "error",
         ...RADIX_SYNTAX,
         ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
         ...IMPOWER_UI_SRC_SYNTAX,
       ],
     },
@@ -546,6 +669,7 @@ export default [
         "error",
         ...RADIX_SYNTAX,
         ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
         ...IMPOWER_UI_SRC_SYNTAX,
         ...FORM_CONTROL_SYNTAX,
         ...BUTTON_DIALOG_SYNTAX,
@@ -563,6 +687,7 @@ export default [
         "error",
         ...RADIX_SYNTAX,
         ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
         ...ASSETS_COLLABORATOR_SYNTAX,
       ],
     },
@@ -574,6 +699,7 @@ export default [
         "error",
         ...RADIX_SYNTAX,
         ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
         ...ASSETS_COLLABORATOR_SYNTAX,
         ...ASSETS_PURE_SYNTAX,
       ],
@@ -586,6 +712,7 @@ export default [
         "error",
         ...RADIX_SYNTAX,
         ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
         ...ASSET_MODULE_REVERSE_SYNTAX,
       ],
     },
@@ -606,6 +733,7 @@ export default [
         "error",
         ...RADIX_SYNTAX,
         ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
         ...AUDIO_UPWARD_SYNTAX,
       ],
     },
@@ -617,6 +745,7 @@ export default [
         "error",
         ...RADIX_SYNTAX,
         ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
         ...AUDIO_UPWARD_SYNTAX,
         ...AUDIO_PURE_SYNTAX,
       ],
@@ -629,6 +758,7 @@ export default [
         "error",
         ...RADIX_SYNTAX,
         ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
         ...AUDIO_UPWARD_SYNTAX,
         ...AUDIO_PURE_SYNTAX,
         ...AUDIO_CATALOG_SYNTAX,
@@ -642,6 +772,7 @@ export default [
         "error",
         ...RADIX_SYNTAX,
         ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
         ...AUDIO_REVERSE_SYNTAX,
       ],
     },

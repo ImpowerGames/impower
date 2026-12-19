@@ -1,10 +1,10 @@
-import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { type ConfigDefineValueAt, readConfigDefine } from "@impower/sparkdown/src/compiler/lower/lowerers/configDefineReading";
-import { MORPH_LITERAL_KEYS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
-import { ancestorMatching } from "@impower/sparkdown/src/compiler/utils/ancestorMatching";
-import { getLocalScope, insideConstScope } from "@impower/sparkdown/src/compiler/utils/localScopes";
-import { VARIABLE_DEFINITION_NAMES } from "@impower/sparkdown/src/compiler/utils/variableDefinitionNames";
+import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { type ConfigDefineValueAt, readConfigDefine } from "@impower/sparkdown/src/compiler/lower";
+import { MORPH_LITERAL_KEYS } from "@impower/sparkdown/src/compiler/morph";
+import { ancestorMatching } from "@impower/sparkdown/src/compiler/syntax";
+import { getLocalScope, insideConstScope } from "@impower/sparkdown/src/compiler/syntax";
+import { VARIABLE_DEFINITION_NAMES } from "@impower/sparkdown/src/compiler/syntax";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";

@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { officialErrorList } from "./officialSyntax";
 import { collectDiagnostics } from "../runtime/runtimeTestHarness";
 import { diagnoseFilesDetailed } from "../luau-conformance/diagnosticTestHarness";
 import { testCompiler } from "../engineUnderTest";
 import { printTree } from "@impower/textmate-grammar-tree/src/tree/utils/printTree";
-import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
+import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 import { stripAnsi } from "./grammarSnapshot";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
 

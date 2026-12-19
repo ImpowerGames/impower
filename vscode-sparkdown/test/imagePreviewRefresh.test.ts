@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getImageCompositeSrc } from "../../packages/sparkdown/src/compiler/utils/getImageComposite";
+import { getImageCompositeSrc } from "@impower/sparkdown/src/compiler/syntax";
 import { getWorkspaceFileWatchers } from "../src/utils/getWorkspaceFileWatchers";
 import { getWorkspaceImageFile } from "../src/utils/getWorkspaceImageFile";
 import { executeLanguageCommand } from "../src/utils/executeLanguageCommand";

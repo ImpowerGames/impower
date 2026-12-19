@@ -1,4 +1,4 @@
-import { nodeNameSet } from "../utils/nodeNameSet";
+import { nodeNameSet } from "../syntax/ruleNames";
 import { type SyntaxNode } from "@lezer/common";
 import { Choice } from "../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
 import { Divert } from "../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
@@ -11,10 +11,10 @@ import type {
   LuauStatementSource,
   LuauSyntaxError,
 } from "../typecheck/readLuauAst";
-import type { CompiledBlock } from "../classes/annotators/CompilationAnnotator";
+import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";
 import type { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
-import type { SparkdownNodeName } from "../types/SparkdownNodeName";
-import type { SparkdownSyntaxNodeRef } from "../types/SparkdownSyntaxNodeRef";
+import type { SparkdownNodeName } from "../types/documentTypes";
+import type { SparkdownSyntaxNodeRef } from "../types/documentTypes";
 import type { LowerContext } from "./context";
 import {
   continuationParts,

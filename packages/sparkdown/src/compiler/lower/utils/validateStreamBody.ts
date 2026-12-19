@@ -1,6 +1,6 @@
 import { ErrorType } from "../../../runtime/Error";
-import type { InkDiagnostic } from "../../classes/annotators/CompilationAnnotator";
-import { directiveValueKind } from "../../utils/readDirective";
+import type { InkDiagnostic } from "../../documents/annotators/CompilationAnnotator";
+import { directiveValueKind } from "../../syntax/directives";
 import type { LowerContext } from "../context";
 import type { SourceSpan, StructSource } from "../lowerers/structSource";
 import { makeSource } from "./validateDefineStructure";

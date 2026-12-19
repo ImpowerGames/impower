@@ -1,7 +1,7 @@
 import { type SyntaxNode } from "@lezer/common";
 import { AlternatorExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/AlternatorExpression";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
-import { explicitRuleNames } from "../../utils/explicitRuleNames";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
+import { explicitRuleNames } from "../../syntax/ruleNames";
 import type { LowerContext } from "../context";
 import type { AstNode } from "../../typecheck/Ast";
 import { lowerSparkdownConditionalAlternatorBlock } from "../lowerers/lowerSparkdownConditionalAlternatorBlock";

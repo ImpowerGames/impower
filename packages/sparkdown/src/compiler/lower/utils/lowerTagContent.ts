@@ -1,4 +1,4 @@
-import { isExplicitRuleName } from "../../utils/explicitRuleNames";
+import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { type SyntaxNode } from "@lezer/common";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";

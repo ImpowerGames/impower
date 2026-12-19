@@ -24,7 +24,7 @@ import {
   STREAM_ORIGIN_ATTRIBUTE,
   STREAM_RESERVED_ATTRIBUTE,
   STREAM_STACK_ATTRIBUTE,
-} from "../../../../sparkdown/src/compiler/constants/dataAttributeProps";
+} from "@impower/sparkdown/src/compiler/syntax";
 import type { TextInstruction } from "../../../../spark-engine/src/game/core/types/Instruction";
 import type { Animation } from "../../../../spark-engine/src/game/modules/ui/types/Animation";
 import { AnimateElementsMessage, type AnimateElementsParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/AnimateElementsMessage";
