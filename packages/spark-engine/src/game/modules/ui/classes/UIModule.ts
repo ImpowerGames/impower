@@ -2385,11 +2385,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected flushUIBatch(lineMarks = true): void {
+  protected flushUIBatch(lineMarks = true, composing = false): void {
     this._uiBatchScheduled = false;
     this.markDisplayTargets();
     this.noteShowing();
-    if (lineMarks) {
+    if (lineMarks && (composing || (!this._compose && !this.deferringLineMarks()))) {
       this.noteLine();
     }
     if (this._uiBatch.length === 0) {
@@ -3882,8 +3882,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected sendCompose(c: Composition, lineMarks = true) {
+    const defersLine = this.deferringLineMarks(c);
     if (this._compose === c) {
-      this.flushUIBatch(lineMarks);
+      this.flushUIBatch(lineMarks && !defersLine, true);
       this._compose = undefined;
     }
     const beat = this.beatOf(c);
@@ -4983,6 +4984,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (beat.held.length > 0) {
       this.emitBatch({ messages: beat.held, time }, beat.number);
     }
+  }
+
+  protected deferringLineMarks(c?: Composition): boolean {
+    const beat = this._beat;
+    if (!beat || beat.leavePlayed || this._beatRemovals || beat.swapSent || c?.swap) {
+      return false;
+    }
+    return beat.motions.some((m) => m.removes);
   }
 
   protected swapsAfterLeave(beat: BeatWait): boolean {
