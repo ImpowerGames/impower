@@ -8,7 +8,7 @@ import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { VARIABLE_DEFINITION_NAMES, isValueListName, valueListAssignmentName } from "../../syntax/declarations";
 import { configDefineKind } from "../../syntax/defineSyntax";
 import { type ConfigField, type ConfigValue, readConfigDefine } from "../../lower/define/configDefineReading";
-import { AstExprGlobal, AstExprIndexName, AstExprLocal } from "../../typecheck/Ast";
+import { AstExprGlobal, AstExprIndexName, AstExprLocal } from "../../typecheck/luau/Ast";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import { SparkdownAnnotator, type SparkdownAnnotatorSnapshot } from "../SparkdownAnnotator";
 import { SemanticDependencies, type Binding, type BindingKind, type SemanticDependenciesSnapshot } from "./SemanticDependencies";

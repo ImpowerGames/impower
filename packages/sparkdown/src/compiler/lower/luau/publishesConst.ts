@@ -17,9 +17,9 @@ import {
   visitAst,
   type AstExpr,
   type AstNode,
-} from "../../typecheck/Ast";
-import type { Location } from "../../typecheck/Location";
-import { isCheckedLuauAt } from "../../typecheck/LuauUnitNodes";
+} from "../../typecheck/luau/Ast";
+import type { Location } from "../../typecheck/luau/Location";
+import { isCheckedLuauAt } from "../../typecheck/bridge/LuauUnitNodes";
 import type { LowerContext } from "../context";
 import { makeSource } from "../weave/debugMetadata";
 import { functionBindings, resolveFunctionBinding } from "./functionBindings";

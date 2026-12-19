@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { NodeType, Tree, TreeBuffer } from "@lezer/common";
 import * as lint from "../../src/compiler/lint/collectLuauLints";
-import { AstExprFunction, AstExprLocal, AstStatFor, AstStatForIn, AstStatLocal, AstStatLocalFunction, visitAst } from "../../src/compiler/typecheck/Ast";
-import { readDocumentUnits } from "../../src/compiler/typecheck/LuauDocumentChecker";
+import { AstExprFunction, AstExprLocal, AstStatFor, AstStatForIn, AstStatLocal, AstStatLocalFunction, visitAst } from "../../src/compiler/typecheck/luau/Ast";
+import { readDocumentUnits } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
 import { getParser } from "./grammarSnapshot";
 import { testCompiler } from "../engineUnderTest";
 import { diagnoseDetailed } from "../luau-conformance/diagnosticTestHarness";

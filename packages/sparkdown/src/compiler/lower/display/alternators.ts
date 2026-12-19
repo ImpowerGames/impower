@@ -50,17 +50,18 @@ import {
   AstStatWhile,
   visitAst,
   type AstNode,
-} from "../../typecheck/Ast";
+} from "../../typecheck/luau/Ast";
 import {
   LUAU_STATEMENTS,
   enclosingAlternator,
   isLuauNodeName,
-} from "../../typecheck/LuauUnitNodes";
+} from "../../typecheck/bridge/LuauUnitNodes";
 import {
+  LuauDocumentCache,
   nextLuauToken,
   readLuauBlock,
   readLuauExpression,
-} from "../../typecheck/readLuauAst";
+} from "../../typecheck/bridge/readLuauAst";
 import { containerValueNodes } from "../../syntax/luauTreeHelpers";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
@@ -384,7 +385,7 @@ function valueArmBody(
   const parts = armParts(nodes, true);
   if (mode === "value") {
     for (const part of parts) {
-      if (part.statement) reportArmExits(readLuauBlock(part.nodes, documentText(ctx)).root, ctx);
+      if (part.statement) reportArmExits(readLuauBlock(part.nodes, documentText(ctx), false, {}, ctx.luauCache).root, ctx);
     }
   }
   const scoped = parts.some((part) => part.statement);
@@ -501,7 +502,7 @@ function untilTrailingValue(
   ctx: LowerContext,
 ): Expression | null {
   if (!isExplicitRuleName(repeatNode.name, "LuauRepeatLoop")) return null;
-  const unit = readLuauBlock([repeatNode, untilNode], documentText(ctx));
+  const unit = readLuauBlock([repeatNode, untilNode], documentText(ctx), false, {}, ctx.luauCache);
   const last = unit.statements[unit.statements.length - 1]?.statement;
   if (!(last instanceof AstStatError) || last.statements.length > 0 || last.expressions.length !== 1) {
     return null;
@@ -637,6 +638,7 @@ export function tokenAfter(
     last.to,
     text,
     cut !== undefined ? Math.min(cut, alternator.to) : alternator.to,
+    ctx.luauCache,
   )?.from;
 }
 
@@ -681,17 +683,22 @@ export function valuedConditionNodes(candidate: SyntaxNode): SyntaxNode[] {
   return alternatorHeadNodes(candidate).filter((node) => !isTrivia(node));
 }
 
-export function alternatorPartsAst(candidate: SyntaxNode, text: string): AlternatorScope[] {
+export function alternatorPartsAst(
+  candidate: SyntaxNode,
+  text: string,
+  cache?: LuauDocumentCache,
+): AlternatorScope[] {
+  const docCache = cache ?? new LuauDocumentCache();
   const groups: AlternatorScope[] = [];
   const readParts = (nodes: readonly SyntaxNode[]) => {
     const parts = armParts(nodes, true).filter((part) => part.nodes.length > 0);
     const group: AstNode[] = [];
     for (const [k, part] of parts.entries()) {
       if (part.statement) {
-        group.push(readLuauBlock(part.nodes, text).root);
+        group.push(readLuauBlock(part.nodes, text, false, {}, docCache).root);
         continue;
       }
-      const expr = readLuauExpression(part.nodes, text).expr;
+      const expr = readLuauExpression(part.nodes, text, docCache).expr;
       if (k === parts.length - 1 || expr instanceof AstExprCall) group.push(expr);
     }
     const first = nodes[0];
@@ -721,7 +728,7 @@ export function alternatorScopesOf(
     return null;
   }
   const candidate = node.source.node as SyntaxNode | undefined;
-  return candidate ? alternatorPartsAst(candidate, documentText(ctx)) : [];
+  return candidate ? alternatorPartsAst(candidate, documentText(ctx), ctx.luauCache) : [];
 }
 
 export interface AlternatorScope {

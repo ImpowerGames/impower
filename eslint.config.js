@@ -66,8 +66,11 @@ const COMPILER_SIZE_RULES = {
 };
 
 const COMPILER_ENFORCED_SIZE_FILES = [
-  "packages/sparkdown/src/compiler/{SparkdownCompiler,CompileSessionTracker}.ts",
-  "packages/sparkdown/src/compiler/{types,messages,builtins,syntax,diagnostics,documents,lower,inspector,context,workspace,story,materialize,validators}/**/*.{ts,mts,cts,js,mjs,cjs}",
+  "packages/sparkdown/src/compiler/**/*.{ts,mts,cts,js,mjs,cjs}",
+];
+
+const COMPILER_SIZE_IGNORES = [
+  "packages/sparkdown/src/compiler/typecheck/luau/**",
 ];
 
 const COMPILER_MESSAGE_FILES = ["packages/sparkdown/src/compiler/messages/**"];
@@ -240,8 +243,35 @@ const LOWER_CONTEXT_SHALLOW_PATTERN =
 
 const LOWER_SYNTAX = (rootBarrelPattern, contextPattern) =>
   importFormSyntax(
-    `/(^|[\\\\/])(SparkdownCompiler|CompileSessionTracker|compiledPrelude|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|ProgramMaterializer|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|SparkdownDocumentRegistry|SparkdownDocument|CompilationAnnotator|SparkdownCombinedAnnotator|SparkdownAnnotator|LoweredScript|DefineTypeNameIndex|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(messages|builtins|documents|workspace|story|materialize|validators|inspector|morph|lint)([\\\\/]|$)|(^|[\\\\/])typecheck(?![\\\\/](?:Ast|Location|readLuauAst|LuauUnitNodes|closureReading|luauStatementError|syntaxErrorRange)(?:\\.[cm]?[jt]s)?$)([\\\\/]|$)|${contextPattern}|${rootBarrelPattern}/`,
-    "A file under packages/sparkdown/src/compiler/lower lowers syntax trees into Ink AST and statement memos through compiler/types, compiler/syntax, compiler/diagnostics and the narrow typecheck Luau AST/reader port (Ast, Location, readLuauAst, LuauUnitNodes, closureReading, luauStatementError, syntaxErrorRange): import neither SparkdownCompiler, ProgramResolver, ChunkStore, compiler/documents, compiler/workspace, compiler/story, compiler/context, compiler/materialize, compiler/validators, compiler/inspector, compiler/morph, compiler/lint, other compiler/typecheck modules nor the compiler root barrel there.",
+    `/(^|[\\\\/])(SparkdownCompiler|CompileSessionTracker|compiledPrelude|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|ProgramMaterializer|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|SparkdownDocumentRegistry|SparkdownDocument|CompilationAnnotator|SparkdownCombinedAnnotator|SparkdownAnnotator|LoweredScript|DefineTypeNameIndex|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(messages|builtins|documents|workspace|story|materialize|validators|inspector|morph|lint)([\\\\/]|$)|(^|[\\\\/])typecheck(?![\\\\/](?:luau[\\\\/](?:Ast|Location)|bridge[\\\\/](?:readLuauAst|LuauUnitNodes|closureReading|luauStatementError|syntaxErrorRange|luauDocumentCache))(?:\\.[cm]?[jt]s)?$)([\\\\/]|$)|${contextPattern}|${rootBarrelPattern}/`,
+    "A file under packages/sparkdown/src/compiler/lower lowers syntax trees into Ink AST and statement memos through compiler/types, compiler/syntax, compiler/diagnostics and the narrow typecheck Luau AST/reader port (typecheck/luau/{Ast,Location} and typecheck/bridge/{readLuauAst,LuauUnitNodes,closureReading,luauStatementError,syntaxErrorRange,luauDocumentCache}): import neither SparkdownCompiler, ProgramResolver, ChunkStore, compiler/documents, compiler/workspace, compiler/story, compiler/context, compiler/materialize, compiler/validators, compiler/inspector, compiler/morph, compiler/lint, other compiler/typecheck modules nor the compiler root barrel there.",
+  );
+
+const LINT_SYNTAX = (rootBarrelPattern) =>
+  importFormSyntax(
+    `/(^|[\\\\/])(SparkdownCompiler|CompileSessionTracker|compiledPrelude|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|ProgramMaterializer|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|SparkdownDocumentRegistry|SparkdownDocument|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(messages|builtins|documents|lower|morph|workspace|story|context|materialize|validators|inspector|inkjs)([\\\\/]|$)|${rootBarrelPattern}/`,
+    "A file under packages/sparkdown/src/compiler/lint performs pure Luau and script linting over compiler/types, compiler/syntax, compiler/diagnostics and compiler/typecheck: import neither SparkdownCompiler, compiler/documents, compiler/lower, compiler/morph, pipeline stages (workspace, story, context, materialize, validators, inspector), inkjs, ProgramResolver, ChunkStore nor the compiler root barrel there.",
+  );
+
+const MORPH_SYNTAX = (rootBarrelPattern) =>
+  importFormSyntax(
+    `/(^|[\\\\/])(SparkdownCompiler|CompileSessionTracker|compiledPrelude|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|ProgramMaterializer|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|SparkdownDocumentRegistry|SparkdownDocument|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(messages|builtins|documents|lint|typecheck|workspace|story|materialize|validators|inspector|inkjs)([\\\\/]|$)|(^|[\\\\/])(?<!lower[\\\\/])context([\\\\/]|$)|${rootBarrelPattern}/`,
+    "A file under packages/sparkdown/src/compiler/morph validates morph definitions through compiler/types, compiler/syntax, compiler/diagnostics, compiler/lower and pure morph helpers: import neither SparkdownCompiler, compiler/documents, compiler/lint, compiler/typecheck, pipeline stages (workspace, story, context, materialize, validators, inspector), inkjs, ProgramResolver, ChunkStore nor the compiler root barrel there.",
+  );
+
+const TYPECHECK_LUAU_FILES = [
+  "packages/sparkdown/src/compiler/typecheck/luau/**",
+];
+
+const TYPECHECK_LUAU_SYNTAX = importFormSyntax(
+  "/^(?!\\.[\\\\/])|(?:^|[\\\\/])\\.\\.(?:[\\\\/]|$)/",
+  "packages/sparkdown/src/compiler/typecheck/luau is the MIT-ported upstream Luau typechecker: import only sibling modules inside typecheck/luau (./*), never Sparkdown modules, parent paths or external packages.",
+);
+
+const TYPECHECK_BRIDGE_SYNTAX = (rootBarrelPattern) =>
+  importFormSyntax(
+    `/(^|[\\\\/])(SparkdownCompiler|CompileSessionTracker|compiledPrelude|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|ProgramMaterializer|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|SparkdownDocumentRegistry|SparkdownDocument|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(messages|builtins|documents|lower|lint|morph|workspace|story|context|materialize|validators|inspector|inkjs)([\\\\/]|$)|${rootBarrelPattern}/`,
+    "A file under packages/sparkdown/src/compiler/typecheck/bridge adapts Sparkdown CSTs to the ported typecheck/luau solver through typecheck/luau, compiler/types, compiler/syntax and compiler/diagnostics: import neither SparkdownCompiler, compiler/documents, compiler/lower, compiler/lint, compiler/morph, pipeline stages (workspace, story, context, materialize, validators, inspector), inkjs, ProgramResolver, ChunkStore nor the compiler root barrel there.",
   );
 
 const WORKSPACE_SYNTAX = (rootBarrelPattern) =>
@@ -576,6 +606,7 @@ export default [
   },
   {
     files: COMPILER_ENFORCED_SIZE_FILES,
+    ignores: COMPILER_SIZE_IGNORES,
     rules: {
       ...COMPILER_SIZE_RULES,
     },
@@ -628,6 +659,20 @@ export default [
         ...ROUTE_BARREL_SYNTAX,
         ...COMPILER_BARREL_SYNTAX,
         ...HOST_FREE_SYNTAX,
+      ],
+    },
+  },
+  ...compilerDomainConfigs("lint", COMPILER_NO_ROUTE_SYNTAX, LINT_SYNTAX),
+  ...compilerDomainConfigs("morph", COMPILER_NO_ROUTE_SYNTAX, MORPH_SYNTAX),
+  ...compilerDomainConfigs("typecheck", COMPILER_NO_ROUTE_SYNTAX, TYPECHECK_BRIDGE_SYNTAX),
+  {
+    files: TYPECHECK_LUAU_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...COMPILER_NO_ROUTE_SYNTAX,
+        ...TYPECHECK_LUAU_SYNTAX,
       ],
     },
   },

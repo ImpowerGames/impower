@@ -23,9 +23,9 @@ import {
   AstExprSparkdownFlowArgument,
   AstExprSparkdownInterpString,
   AstExprSparkdownNew,
-  AstExprSparkdownStoryText,
   AstExprSparkdownRegex,
   AstExprSparkdownSequentialAlternator,
+  AstExprSparkdownStoryText,
   AstExprTable,
   AstExprTypeAssertion,
   AstExprUnary,
@@ -82,7 +82,7 @@ import {
   type AstTableAccess,
   type AstTypeList,
   type AstTypeOrPack,
-} from "./Ast";
+} from "../luau/Ast";
 
 export type AstSubstitution = (node: AstNode) => AstNode | AstNode[] | undefined;
 
@@ -210,6 +210,13 @@ class Printer {
   }
 
   private expr(node: AstExpr, depth: number): void {
+    if (this.printLiteralOrRefExpr(node, depth)) return;
+    if (this.printCompoundExpr(node, depth)) return;
+    if (this.printSparkdownExpr(node, depth)) return;
+    this.line(depth, `(unknown ${node.kind})`);
+  }
+
+  private printLiteralOrRefExpr(node: AstExpr, depth: number): boolean {
     const d = depth + 1;
     if (node instanceof AstExprGroup) {
       this.line(depth, "ExprGroup");
@@ -228,7 +235,21 @@ class Printer {
       this.line(depth, `ExprGlobal ${node.name}`);
     } else if (node instanceof AstExprVarargs) {
       this.line(depth, "ExprVarargs");
-    } else if (node instanceof AstExprCall) {
+    } else if (node instanceof AstExprInterpString) {
+      this.line(depth, `ExprInterpString ${node.strings.map(quote).join(" ")}`);
+      for (const e of node.expressions) this.node(e, d);
+    } else if (node instanceof AstExprError) {
+      this.line(depth, "ExprError");
+      for (const e of node.expressions) this.node(e, d);
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  private printCompoundExpr(node: AstExpr, depth: number): boolean {
+    const d = depth + 1;
+    if (node instanceof AstExprCall) {
       this.line(depth, `ExprCall${node.self ? " self" : ""}`);
       this.node(node.func, d);
       this.typeOrPacks("typeArguments", node.typeArguments, d);
@@ -272,17 +293,19 @@ class Printer {
       this.node(node.condition, d);
       this.node(node.trueExpr, d);
       this.node(node.falseExpr, d);
-    } else if (node instanceof AstExprInterpString) {
-      this.line(depth, `ExprInterpString ${node.strings.map(quote).join(" ")}`);
-      for (const e of node.expressions) this.node(e, d);
     } else if (node instanceof AstExprInstantiate) {
       this.line(depth, "ExprInstantiate");
       this.node(node.expr, d);
       this.typeOrPacks("typeArguments", node.typeArguments, d);
-    } else if (node instanceof AstExprError) {
-      this.line(depth, "ExprError");
-      for (const e of node.expressions) this.node(e, d);
-    } else if (node instanceof AstExprSparkdownDivertTarget) {
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  private printSparkdownExpr(node: AstExpr, depth: number): boolean {
+    const d = depth + 1;
+    if (node instanceof AstExprSparkdownDivertTarget) {
       this.line(depth, `SparkdownDivertTarget ${quote(node.path)}`);
     } else if (node instanceof AstExprSparkdownRegex) {
       this.line(depth, `SparkdownRegex ${quote(node.pattern)} ${quote(node.flags)}`);
@@ -305,11 +328,19 @@ class Printer {
     } else if (node instanceof AstExprSparkdownFlowArgument) {
       this.line(depth, "SparkdownFlowArgument");
     } else {
-      this.line(depth, `(unknown ${node.kind})`);
+      return false;
     }
+    return true;
   }
 
   private stat(node: AstStat, depth: number): void {
+    if (this.printControlStat(node, depth)) return;
+    if (this.printBindingStat(node, depth)) return;
+    if (this.printDeclOrSparkdownStat(node, depth)) return;
+    this.line(depth, `(unknown ${node.kind})`);
+  }
+
+  private printControlStat(node: AstStat, depth: number): boolean {
     const d = depth + 1;
     if (node instanceof AstStatBlock) {
       this.statement(node, `StatBlock${node.hasEnd ? "" : " no-end"}`, depth);
@@ -337,10 +368,6 @@ class Printer {
     } else if (node instanceof AstStatExpr) {
       this.statement(node, "StatExpr", depth);
       this.node(node.expr, d);
-    } else if (node instanceof AstStatLocal) {
-      this.statement(node, `StatLocal${node.isConst ? " const" : ""}${node.isExported ? " exported" : ""}${node.equalsSignLocation ? " =" : ""}`, depth);
-      for (const v of node.values) this.node(v, d);
-      for (const v of node.vars) this.declare(v, d);
     } else if (node instanceof AstStatFor) {
       this.statement(node, `StatFor${node.hasDo ? "" : " no-do"}`, depth);
       this.node(node.from, d);
@@ -353,6 +380,18 @@ class Printer {
       for (const v of node.values) this.node(v, d);
       for (const v of node.vars) this.declare(v, d);
       this.node(node.body, d);
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  private printBindingStat(node: AstStat, depth: number): boolean {
+    const d = depth + 1;
+    if (node instanceof AstStatLocal) {
+      this.statement(node, `StatLocal${node.isConst ? " const" : ""}${node.isExported ? " exported" : ""}${node.equalsSignLocation ? " =" : ""}`, depth);
+      for (const v of node.values) this.node(v, d);
+      for (const v of node.vars) this.declare(v, d);
     } else if (node instanceof AstStatAssign) {
       this.statement(node, "StatAssign", depth);
       for (const v of node.vars) this.node(v, d);
@@ -377,7 +416,15 @@ class Printer {
     } else if (node instanceof AstStatTypeFunction) {
       this.statement(node, `StatTypeFunction ${node.name}${node.exported ? " exported" : ""}`, depth);
       this.node(node.body, d);
-    } else if (node instanceof AstStatDeclareGlobal) {
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  private printDeclOrSparkdownStat(node: AstStat, depth: number): boolean {
+    const d = depth + 1;
+    if (node instanceof AstStatDeclareGlobal) {
       this.statement(node, `StatDeclareGlobal ${node.name}`, depth);
       this.node(node.type, d);
     } else if (node instanceof AstStatDeclareFunction) {
@@ -413,8 +460,9 @@ class Printer {
       this.node(node.body, d);
       this.optional("then", node.gather, d);
     } else {
-      this.line(depth, `(unknown ${node.kind})`);
+      return false;
     }
+    return true;
   }
 
   private type(node: AstType, depth: number): void {

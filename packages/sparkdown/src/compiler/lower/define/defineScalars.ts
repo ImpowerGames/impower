@@ -36,7 +36,7 @@ import {
   BinaryOp,
   QuoteStyle,
   UnaryOp,
-} from "../../typecheck/Ast";
+} from "../../typecheck/luau/Ast";
 import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
 import { containerValueNodes, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
 import type { LowerContext } from "../context";

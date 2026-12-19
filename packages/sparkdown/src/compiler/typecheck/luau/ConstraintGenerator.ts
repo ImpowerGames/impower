@@ -97,7 +97,7 @@ import type { Module, ModuleResolver, RequireCycle } from "./Module";
 import type { Normalizer } from "./Normalize";
 import { Scope, subsumes } from "./Scope";
 import { simplifyUnion } from "./Simplify";
-import { sparkdownValue } from "./SparkdownReading";
+import { sparkdownValue } from "./AstUtils";
 import {
   blockedType,
   blockedTypePack,

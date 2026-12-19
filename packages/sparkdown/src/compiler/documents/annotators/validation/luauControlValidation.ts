@@ -4,8 +4,8 @@ import { authoredIslandEnd, nextSignificantToken, typeCheckerReportsMissingValue
 import { ancestorMatching, firstDescendant } from "../../../syntax/cstTraversal";
 import { findExplicitChild, isExplicitRuleName, nodeNameSet } from "../../../syntax/ruleNames";
 import { isStoryCondition } from "../../../syntax/storyBlocks";
-import { loweredExpressionOf } from "../../../typecheck/LuauUnitNodes";
-import { luauPositionOffset, readLuauExpressionAfter } from "../../../typecheck/readLuauAst";
+import { loweredExpressionOf } from "../../../typecheck/bridge/LuauUnitNodes";
+import { luauPositionOffset, readLuauExpressionAfter } from "../../../typecheck/bridge/readLuauAst";
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import {
   checkerReadsOnToInHost,
@@ -169,10 +169,10 @@ function missingIfExpressionPart(
 function reportTernaryMissingElse(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): boolean {
   const text = host.documentText();
   const start = firstDescendant(nodeRef.node, LUAU_IF_KEYWORD)?.from ?? nodeRef.from;
-  const error = readLuauExpressionAfter(start, text, authoredIslandEnd(nodeRef.node, text)).errors[0];
+  const error = readLuauExpressionAfter(start, text, authoredIslandEnd(nodeRef.node, text), host.luauCache).errors[0];
   if (!error?.message.startsWith(`${IF_EXPRESSION_WITHOUT_ELSE}, got `)) return false;
-  let from = luauPositionOffset(error.location.begin, text);
-  let to = luauPositionOffset(error.location.end, text);
+  let from = luauPositionOffset(error.location.begin, text, host.luauCache);
+  let to = luauPositionOffset(error.location.end, text, host.luauCache);
   let message = error.message;
   if (isRunWrapperEnd(host, from)) {
     from = to = from - 1;
@@ -197,7 +197,7 @@ function validateTernaryExpression(host: LuauValidationHost, nodeRef: SparkdownS
   if (inPureLuau(host, nodeRef.node) && readingReports) return;
   if (
     found.message === IF_EXPRESSION_WITHOUT_VALUE &&
-    typeCheckerReportsMissingValue(nodeRef.node, found.at?.to ?? nodeRef.to, read, () => host.documentText())
+    typeCheckerReportsMissingValue(nodeRef.node, found.at?.to ?? nodeRef.to, read, () => host.documentText(), host.luauCache)
   ) {
     return;
   }
@@ -210,7 +210,11 @@ function validateTernaryExpression(host: LuauValidationHost, nodeRef: SparkdownS
 function conditionExpressionEnd(host: LuauValidationHost, condition: SyntaxNode): number {
   if (condition.name === "LuauSparkdownExplicitIfCondition") {
     const text = host.documentText();
-    return luauPositionOffset(readLuauExpressionAfter(condition.from, text, condition.to).expr.location.end, text);
+    return luauPositionOffset(
+      readLuauExpressionAfter(condition.from, text, condition.to, host.luauCache).expr.location.end,
+      text,
+      host.luauCache,
+    );
   }
   const content = findExplicitChild(condition, `${condition.name}_content`);
   let end = content?.from ?? condition.from;
@@ -227,7 +231,7 @@ function validateIfStatementCondition(host: LuauValidationHost, nodeRef: Sparkdo
   const text = host.documentText();
   const authoredEnd = authoredIslandEnd(nodeRef.node, text);
   if (authoredEnd !== undefined && isStoryCondition(nodeRef.node)) {
-    const expressionError = readLuauExpressionAfter(nodeRef.from, text, authoredEnd).errors[0];
+    const expressionError = readLuauExpressionAfter(nodeRef.from, text, authoredEnd, host.luauCache).errors[0];
     if (expressionError && !expressionError.message.startsWith("Expected the end of the expression")) {
       if (expressionError.message.endsWith("got <eof>")) {
         host.error(expressionError.message, authoredEnd, lineBreakEnd(host, authoredEnd));
@@ -241,6 +245,7 @@ function validateIfStatementCondition(host: LuauValidationHost, nodeRef: Sparkdo
     (from, to) => host.read(from, to),
     () => host.documentText(),
     authoredEnd,
+    host.luauCache,
   );
   const eof = authoredEnd ?? host.tree?.length ?? nodeRef.to;
   const eofEnd = authoredEnd !== undefined && isStoryCondition(nodeRef.node) ? lineBreakEnd(host, eof) : eof;

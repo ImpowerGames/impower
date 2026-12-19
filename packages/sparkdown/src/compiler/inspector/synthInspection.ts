@@ -10,6 +10,7 @@ import {
   type SynthDeclaration,
   type SynthHost,
 } from "../types/inspectionTypes";
+import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import { definitionFieldSources } from "./definitionFieldSources";
 import { invalidSynthField } from "./invalidSynthField";
 
@@ -80,14 +81,16 @@ export function synthNumberFields(
   tree: Tree,
   program: SparkProgram | undefined,
   schema: unknown,
+  cache?: LuauDocumentCache,
 ): SynthNumberField[] {
   const fields: SynthNumberField[] = [];
+  const docCache = cache ?? new LuauDocumentCache();
   for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
     if (node.name !== "LuauDefine") continue;
     const line = document.positionAt(node.from).line;
     const declaration = asSynthDeclaration(defineDeclarationAt(document, tree, line), program);
     if (!declaration || declaration.range.start.line !== line) continue;
-    for (const [path, source] of Object.entries(definitionFieldSources(document, node))) {
+    for (const [path, source] of Object.entries(definitionFieldSources(document, node, docCache))) {
       const calculated = source.kind === "expression";
       if (!calculated && (source.kind !== "literal" || typeof source.value !== "number")) continue;
       const range = schemaRange(schema, path);

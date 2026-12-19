@@ -4,7 +4,7 @@ import { loadOfficialLuau, officialLuauAvailable } from "./officialLuau";
 import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
 import { opensAlternator } from "../../src/compiler/syntax/alternators";
 import { scopeOf } from "../../src/compiler/syntax/declarations";
-import { FLOW_HEADERS, LUAU_SCOPE_MODIFIERS, LUAU_STATEMENTS, NEUTRAL, SPARKDOWN_EXPRESSIONS, SPARKDOWN_ONLY } from "../../src/compiler/typecheck/LuauUnitNodes";
+import { FLOW_HEADERS, LUAU_SCOPE_MODIFIERS, LUAU_STATEMENTS, NEUTRAL, SPARKDOWN_EXPRESSIONS, SPARKDOWN_ONLY } from "../../src/compiler/typecheck/bridge/LuauUnitNodes";
 
 const grammarNames = new Set(Object.keys(GRAMMAR_DEFINITION.repository));
 const ordinaryNames = new Map<string, string>();

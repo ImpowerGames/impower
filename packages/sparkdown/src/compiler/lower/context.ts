@@ -1,5 +1,6 @@
 import { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import type { RootLocals } from "../syntax/rootLocals";
+import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import type { InkDiagnostic } from "../types/diagnosticTypes";
 import type { FunctionBinding } from "./luau/functionBindings";
 import type { StatementMemoSession } from "./memo/StatementMemoSession";
@@ -18,6 +19,7 @@ export interface LowerContext {
   recordRead?: (read: LoweringRead) => void;
   read: (from: number, to: number) => string;
   documentText?: () => string;
+  luauCache?: LuauDocumentCache;
   lineNumber: (pos: number) => number;
   characterNumber: (pos: number) => number;
   filePath?: string;
@@ -85,6 +87,7 @@ export function createLowerContextFromSource(
   return {
     read: (from, to) => source.slice(from, to),
     documentText: () => source,
+    luauCache: new LuauDocumentCache(),
     lineNumber: (pos) => lineFor(pos),
     characterNumber: (pos) => pos - lineStarts()[lineFor(pos)]!,
     config,

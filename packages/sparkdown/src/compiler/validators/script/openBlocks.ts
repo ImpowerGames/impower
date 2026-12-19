@@ -4,7 +4,7 @@ import { UNCLOSED_BLOCK_CODE } from "../../types/diagnosticTypes";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
 import { asBlock, endKeywordOf, LOOPS, MISSING_UNTIL, missingEndMessage, openChain, skippable, type OpenBlock } from "../../syntax/storyBlocks";
-import { luauReportsOpenBlockAt } from "../../typecheck/LuauUnitNodes";
+import { luauReportsOpenBlockAt } from "../../typecheck/bridge/LuauUnitNodes";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
 
 export const UNEXPECTED_END_CODE = "unexpected-end";

@@ -1,6 +1,6 @@
 import { MultiReturnType } from "../../../inkjs/compiler/Parser/ParsedHierarchy/MultiReturnType";
 import { ReturnType } from "../../../inkjs/compiler/Parser/ParsedHierarchy/ReturnType";
-import { AstStatReturn } from "../../typecheck/Ast";
+import { AstStatReturn } from "../../typecheck/luau/Ast";
 import type { CompiledBlock } from "../types";
 import type { LowerContext } from "../context";
 import { lowerCallArguments } from "../expression/lowerExpression";

@@ -10,7 +10,7 @@ import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Ident
 import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/UnaryExpression";
 import type { CompiledBlock } from "../types";
 import { findChildByName } from "../../syntax/cstTraversal";
-import { AstStatRepeat } from "../../typecheck/Ast";
+import { AstStatRepeat } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
 import { lowerExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";

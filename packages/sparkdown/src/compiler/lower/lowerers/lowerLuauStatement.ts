@@ -21,8 +21,8 @@ import {
   AstStatSparkdownExplicit,
   AstStatSparkdownStore,
   AstStatWhile,
-} from "../../typecheck/Ast";
-import type { LuauStatementSource } from "../../typecheck/readLuauAst";
+} from "../../typecheck/luau/Ast";
+import type { LuauStatementSource } from "../../typecheck/bridge/readLuauAst";
 import type { CompiledBlock } from "../types";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { REASSIGNMENT_NAMES } from "../../syntax/ruleNames";

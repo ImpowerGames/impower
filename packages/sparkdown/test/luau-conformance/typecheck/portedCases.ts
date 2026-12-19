@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
-import { Location, Position } from "../../../src/compiler/typecheck/Location";
+import { Location, Position } from "../../../src/compiler/typecheck/luau/Location";
 import {
   checkLuau,
   createLuauCheckSession,

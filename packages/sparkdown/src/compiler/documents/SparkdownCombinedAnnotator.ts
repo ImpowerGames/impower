@@ -9,6 +9,7 @@ import { cachedCompilerProp } from "@impower/textmate-grammar-tree/src/tree/prop
 import { type SyntaxNode, Tree } from "@lezer/common";
 import { nextSignificantToken } from "../lower/validation/validateAssignmentValue";
 import { assignmentListName, VARIABLE_DEFINITION_CONTENT_NAMES } from "../syntax/declarations";
+import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import { DefineTypeNameIndex, type DefineTypeNameIndexSnapshot } from "./DefineTypeNameIndex";
 import { CharacterAnnotator } from "./annotators/CharacterAnnotator";
 import { ColorAnnotator } from "./annotators/ColorAnnotator";
@@ -153,6 +154,8 @@ export class SparkdownCombinedAnnotator {
 
   protected _config?: SparkdownAnnotatorConfigs;
 
+  protected _luauCache: LuauDocumentCache;
+
   protected _currentEntries: [string, SparkdownAnnotator][];
 
   protected _defineTypeNames = new DefineTypeNameIndex();
@@ -169,8 +172,9 @@ export class SparkdownCombinedAnnotator {
     return !annotate || annotate.has("compilations");
   }
 
-  constructor(config?: SparkdownAnnotatorConfigs) {
+  constructor(config?: SparkdownAnnotatorConfigs, luauCache?: LuauDocumentCache) {
     this._config = config;
+    this._luauCache = luauCache ?? new LuauDocumentCache();
     this.current = {
       colors: new ColorAnnotator(),
       characters: new CharacterAnnotator(),
@@ -178,9 +182,10 @@ export class SparkdownCombinedAnnotator {
       compilations: new CompilationAnnotator(
         config?.compilations,
         this._defineTypeNames,
+        this._luauCache,
       ),
       references: new ReferenceAnnotator(),
-      validations: new ValidationAnnotator(config?.validations),
+      validations: new ValidationAnnotator(config?.validations, this._luauCache),
       implicits: new ImplicitAnnotator(),
       formatting: new FormattingAnnotator(),
       links: new LinkAnnotator(),
@@ -529,6 +534,7 @@ export class SparkdownCombinedAnnotator {
   ): SparkdownAnnotations["validations"] {
     const validations: SparkdownAnnotator = new ValidationAnnotator(
       this._config?.validations,
+      this._luauCache,
     );
     validations.update(tree, text, uri);
     const window = this.validationWindow(tree, text, from, to);
@@ -612,7 +618,7 @@ export class SparkdownCombinedAnnotator {
     if (to == null) {
       return { from: windowFrom, to };
     }
-    const next = nextSignificantToken(tree.topNode, text.lineAt(to).to, read, document);
+    const next = nextSignificantToken(tree.topNode, text.lineAt(to).to, read, document, undefined, this._luauCache);
     if (!next) {
       return { from: windowFrom, to: text.length };
     }
@@ -653,7 +659,7 @@ export class SparkdownCombinedAnnotator {
     if (!comment) {
       return false;
     }
-    const next = nextSignificantToken(tree.topNode, comment.to, read, document);
+    const next = nextSignificantToken(tree.topNode, comment.to, read, document, undefined, this._luauCache);
     return next == null || next.from > line.to;
   }
 

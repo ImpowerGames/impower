@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { parseSource } from "./grammarSnapshot";
-import { readLuauUnits } from "../../src/compiler/typecheck/readLuauAst";
+import { readLuauUnits } from "../../src/compiler/typecheck/bridge/readLuauAst";
 import { checkerView } from "./luauCheckerView";
 import { jsonLocation, jsonNodes, parseOfficialTree } from "./officialAstTestUtils";
 import { printOfficialAst } from "./printOfficialAst";

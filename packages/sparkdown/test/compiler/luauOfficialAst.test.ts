@@ -8,9 +8,9 @@ import {
   AstStatAssign,
   AstStatSparkdownStore,
   visitAst,
-} from "../../src/compiler/typecheck/Ast";
-import { Location, Position } from "../../src/compiler/typecheck/Location";
-import { readLuauUnits } from "../../src/compiler/typecheck/readLuauAst";
+} from "../../src/compiler/typecheck/luau/Ast";
+import { Location, Position } from "../../src/compiler/typecheck/luau/Location";
+import { readLuauUnits } from "../../src/compiler/typecheck/bridge/readLuauAst";
 import { parseSource } from "./grammarSnapshot";
 import {
   checkerTextUnits,

@@ -1,17 +1,17 @@
 import { beforeAll, expect, test } from "vitest";
 import { loadOfficialLuau, type Json } from "./officialLuau";
-import { loadDefinitionAst } from "../../src/compiler/typecheck/DefinitionFile";
-import { AstStatDeclareExternType, AstStatDeclareFunction, AstTableAccess } from "../../src/compiler/typecheck/Ast";
+import { loadDefinitionAst } from "../../src/compiler/typecheck/luau/DefinitionFile";
+import { AstStatDeclareExternType, AstStatDeclareFunction, AstTableAccess } from "../../src/compiler/typecheck/luau/Ast";
 import { printOfficialAst } from "./printOfficialAst";
-import builtin from "../../src/compiler/typecheck/definitions/builtin.json";
-import typeFunctions from "../../src/compiler/typecheck/definitions/type-functions.json";
+import builtin from "../../src/compiler/typecheck/luau/definitions/builtin.json";
+import typeFunctions from "../../src/compiler/typecheck/luau/definitions/type-functions.json";
 import checkedAbs from "./definition-fixtures/checked-abs.json";
-import { Frontend, check } from "../../src/compiler/typecheck/Frontend";
-import { Mode, type SourceModule } from "../../src/compiler/typecheck/Module";
-import { errorToString } from "../../src/compiler/typecheck/Error";
-import { toString } from "../../src/compiler/typecheck/ToString";
-import { registerBuiltinGlobals } from "../../src/compiler/typecheck/BuiltinDefinitions";
-import { get, follow } from "../../src/compiler/typecheck/Type";
+import { Frontend, check } from "../../src/compiler/typecheck/luau/Frontend";
+import { Mode, type SourceModule } from "../../src/compiler/typecheck/luau/Module";
+import { errorToString } from "../../src/compiler/typecheck/luau/Error";
+import { toString } from "../../src/compiler/typecheck/luau/ToString";
+import { registerBuiltinGlobals } from "../../src/compiler/typecheck/luau/BuiltinDefinitions";
+import { get, follow } from "../../src/compiler/typecheck/luau/Type";
 
 let parse: Awaited<ReturnType<typeof loadOfficialLuau>>;
 beforeAll(async () => { parse = await loadOfficialLuau(); });

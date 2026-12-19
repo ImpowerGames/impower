@@ -19,9 +19,3 @@ export function syntaxErrorEnd(
   const line = after ? end.line : start.line;
   return line + 1 < lineCount() ? { line: line + 1, character: 0 } : after ? end : start;
 }
-
-export function lineCountOf(text: string): number {
-  let count = 1;
-  for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) count += 1;
-  return count;
-}

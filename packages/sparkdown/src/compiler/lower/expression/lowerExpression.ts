@@ -2,7 +2,7 @@ import { containerValueNodes } from "../../syntax/luauTreeHelpers";
 import { type SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { findExplicitChild, isExplicitRuleName } from "../../syntax/ruleNames";
-import type { LuauSyntaxError } from "../../typecheck/readLuauAst";
+import type { LuauSyntaxError } from "../../typecheck/bridge/readLuauAst";
 import { BinaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/BinaryExpression";
 import { CallValueExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/CallValueExpression";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
@@ -67,8 +67,8 @@ import {
   QuoteStyle,
   binaryOpToString,
   unaryOpToString,
-} from "../../typecheck/Ast";
-import type { Location } from "../../typecheck/Location";
+} from "../../typecheck/luau/Ast";
+import type { Location } from "../../typecheck/luau/Location";
 import GRAMMAR_DEFINITION from "../../../../language/sparkdown.language-grammar.json";
 import { type SparkdownNodeName } from "../../types/documentTypes";
 import { nodeNameSet } from "../../syntax/ruleNames";

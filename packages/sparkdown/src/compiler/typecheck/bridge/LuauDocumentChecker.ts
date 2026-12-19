@@ -1,12 +1,13 @@
 import type { Tree } from "@lezer/common";
-import type { AstStatBlock } from "./Ast";
-import { LuauTypeError } from "./Error";
-import { accumulateErrors, parseMode, type Frontend } from "./Frontend";
-import type { Position } from "./Location";
-import { isLuauFile, runWrapperName } from "../syntax/parser";
-import { Mode, type HotComment, type Module, type SourceModule } from "./Module";
+import type { AstStatBlock } from "../luau/Ast";
+import { LuauTypeError } from "../luau/Error";
+import { accumulateErrors, parseMode, type Frontend } from "../luau/Frontend";
+import type { Position } from "../luau/Location";
+import { isLuauFile, runWrapperName } from "../../syntax/parser";
+import { Mode, type HotComment, type Module, type SourceModule } from "../luau/Module";
+import type { LuauDocumentCache } from "./luauDocumentCache";
 import { readLuauFile, readLuauRunFile, readLuauUnits, type LuauAstUnit, type LuauAstUnits, type LuauSyntaxError } from "./readLuauAst";
-import type { Scope } from "./Scope";
+import type { Scope } from "../luau/Scope";
 import { readSparkdownStatements } from "./SparkdownReading";
 
 export type TypecheckModeName = "strict" | "nonstrict" | "nocheck";
@@ -69,29 +70,41 @@ export interface SparkdownUnits {
 
 const documentUnits = new WeakMap<Tree, LuauAstUnits>();
 
-export function readDocumentUnits(tree: Tree, documentText: string, luauFile = false): LuauAstUnits {
+export function readDocumentUnits(
+  tree: Tree,
+  documentText: string,
+  luauFile = false,
+  cache?: LuauDocumentCache,
+): LuauAstUnits {
   let read = documentUnits.get(tree);
   if (!read) {
-    read = luauFile ? { prelude: readLuauFile(tree, documentText, { unitLines: true }), flows: [] } : readLuauUnits(tree, documentText, { unitLines: true });
+    read = luauFile
+      ? { prelude: readLuauFile(tree, documentText, { unitLines: true }, cache), flows: [] }
+      : readLuauUnits(tree, documentText, { unitLines: true }, cache);
     for (const unit of [read.prelude, ...read.flows]) readSparkdownStatements(unit.root);
     documentUnits.set(tree, read);
   }
   return read;
 }
 
-export function sparkdownUnits(tree: Tree, documentText: string): SparkdownUnits {
-  const read = readDocumentUnits(tree, documentText);
+export function sparkdownUnits(tree: Tree, documentText: string, cache?: LuauDocumentCache): SparkdownUnits {
+  const read = readDocumentUnits(tree, documentText, false, cache);
   return { prelude: checkedUnit(read.prelude), flows: read.flows.map(checkedUnit) };
 }
 
-export function runFileUnit(uri: string, documentText: string, tree: Tree): LuauUnit | undefined {
+export function runFileUnit(
+  uri: string,
+  documentText: string,
+  tree: Tree,
+  cache?: LuauDocumentCache,
+): LuauUnit | undefined {
   if (runWrapperName(uri) === undefined) return undefined;
-  const read = readLuauRunFile(tree, documentText, { unitLines: true });
+  const read = readLuauRunFile(tree, documentText, { unitLines: true }, cache);
   return read && checkedUnit(read);
 }
 
-export function luauFileUnit(documentText: string, tree: Tree): LuauUnit {
-  return checkedUnit(readDocumentUnits(tree, documentText, true).prelude);
+export function luauFileUnit(documentText: string, tree: Tree, cache?: LuauDocumentCache): LuauUnit {
+  return checkedUnit(readDocumentUnits(tree, documentText, true, cache).prelude);
 }
 
 export interface LuauUnitCheck {

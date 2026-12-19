@@ -92,7 +92,7 @@ describe("the scan the check is held to", () => {
   test("passes over names that only contain it, the saved text, other Path modules and files outside src", () => {
     expect(
       withRepo({
-        "packages/sparkdown/src/A.ts": `const n = "runtimeDivertTargetValue";\nconst s = "DivertTargetValue(" + label + ")";\nimport { Path } from "./compiler/typecheck/TypePath";\nimport { P } from "./inkjs/compiler/Parser/ParsedHierarchy/Path";\n`,
+        "packages/sparkdown/src/A.ts": `const n = "runtimeDivertTargetValue";\nconst s = "DivertTargetValue(" + label + ")";\nimport { Path } from "./compiler/typecheck/luau/TypePath";\nimport { P } from "./inkjs/compiler/Parser/ParsedHierarchy/Path";\n`,
         "packages/sparkdown/docs/B.ts": `DivertTargetValue\n`,
       }),
     ).toEqual([]);

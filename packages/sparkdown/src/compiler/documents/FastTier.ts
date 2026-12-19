@@ -6,7 +6,7 @@ import { BUILTINS_PRELUDE_URI } from "../builtins/preludeTypes";
 import { hasLuauExtension } from "../syntax/parser";
 import { NO_NAMES, type NameSet } from "../syntax/ruleNames";
 import { topLevelNodes } from "../syntax/cstTraversal";
-import { luauSyntaxDiagnostics } from "../typecheck/luauSyntaxDiagnostics";
+import { luauSyntaxDiagnostics } from "../typecheck/bridge/luauSyntaxDiagnostics";
 import { loweringWithoutStory } from "./annotators/CompilationAnnotator";
 import { ScriptRuleHost } from "../validators/ScriptRuleHost";
 import type { SparkdownAnnotators } from "./SparkdownCombinedAnnotator";
@@ -77,20 +77,21 @@ export class FastTier {
     }
     const annotations = this.documents.annotations(uri);
     const isPrelude = uri === BUILTINS_PRELUDE_URI;
+    const luauCache = this.documents.luauCacheFor(uri);
     return fastTierDiagnostics(uri, document, annotations.validations, {
       luauSyntax: isPrelude
         ? undefined
-        : luauSyntaxDiagnostics(uri, tree, document.read(0, document.length)),
+        : luauSyntaxDiagnostics(uri, tree, document.read(0, document.length), luauCache),
       rules: isPrelude
         ? NO_RULE_DIAGNOSTICS
-        : this._scriptRules.diagnostics(document, tree, { uri, ...this._names }),
+        : this._scriptRules.diagnostics(document, tree, { uri, ...this._names, luauCache }),
       lowering: hasLuauExtension(uri)
         ? []
         : loweringDiagnostics(uri, document, {
             compilations: annotations.compilations,
             topLevel: () => topLevelStatements(topLevelNodes(tree), (from, to) => document.read(from, to)),
           }),
-      lints: scriptLintDiagnostics(uri, document, tree),
+      lints: scriptLintDiagnostics(uri, document, tree, undefined, luauCache),
     });
   }
 }

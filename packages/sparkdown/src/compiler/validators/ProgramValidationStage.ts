@@ -10,7 +10,7 @@ import { reconcileDiagnostics } from "../diagnostics/reconcileDiagnostics";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import type { VariableLiterals } from "../syntax/contextEntries";
 import { propSpan } from "../syntax/styleSyntax";
-import { SparkdownTypechecker } from "../typecheck/SparkdownTypechecker";
+import { SparkdownTypechecker } from "../typecheck/bridge/SparkdownTypechecker";
 import type { SparkdownCompilerConfig } from "../types/configTypes";
 import {
   DiagnosticSeverity,
@@ -328,6 +328,7 @@ export class ProgramValidationStage {
       facts: (uri) => this._host.scriptFacts(uri),
       lowered: (uri) => this._host.loweredStatements(uri),
       luau: (uri) => uri !== this._host.preludeUri,
+      luauCache: (uri) => this._host.documents.luauCacheFor(uri),
     };
   }
 

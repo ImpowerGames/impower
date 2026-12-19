@@ -1,9 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { Text } from "@codemirror/state";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
-import { lexLuauDocumentForTesting, nextLuauToken, noteLuauDocumentEdit, readLuauExpressionAfter } from "../../src/compiler/typecheck/readLuauAst";
-
-const forget = () => nextLuauToken(0, "");
+import { lexLuauDocumentForTesting, LuauDocumentCache, nextLuauToken, readLuauExpressionAfter } from "../../src/compiler/typecheck/bridge/readLuauAst";
 
 test.each([
   ["a comment", "local x =\n  -- note\n  --[[ a long\n  comment ]]\n  value\n", "value"],
@@ -16,13 +14,14 @@ test.each([
   const source = header + body;
   const from = header.length + body.indexOf("\n");
   for (const fresh of [true, false]) {
-    if (fresh) forget();
-    else {
+    let cache: LuauDocumentCache | undefined;
+    if (!fresh) {
+      cache = new LuauDocumentCache();
       const before = source.slice(0, from) + "\n  other ]] -- [[\n";
-      nextLuauToken(before.length, before);
-      noteLuauDocumentEdit(before, source, from, before.length, source.length);
+      nextLuauToken(before.length, before, before.length, cache);
+      cache.noteEdit(before, source, from, before.length, source.length);
     }
-    const token = nextLuauToken(from, source);
+    const token = nextLuauToken(from, source, source.length, cache);
     expect(token).toEqual(expected == null ? null : { text: expected, from: source.lastIndexOf(expected) });
   }
 });
@@ -30,11 +29,11 @@ test.each([
 function scansBelowComments(lines: number) {
   const head = `local x = 1\n${"-- note\n".repeat(lines)}`;
   const source = `${head}-- edit me\nvalue\n`;
-  forget();
-  expect(nextLuauToken(source.length, source)).toBeNull();
+  const cache = new LuauDocumentCache();
+  expect(nextLuauToken(source.length, source, source.length, cache)).toBeNull();
   const at = head.length + "-- edit".length;
   const edited = `${source.slice(0, at)}s${source.slice(at)}`;
-  noteLuauDocumentEdit(source, edited, at, at, at + 1);
+  cache.noteEdit(source, edited, at, at, at + 1);
   let scans = 0;
   const startsWith = String.prototype.startsWith;
   const spy = vi.spyOn(String.prototype, "startsWith").mockImplementation(function (this: string, search: string, position?: number) {
@@ -42,7 +41,7 @@ function scansBelowComments(lines: number) {
     return startsWith.call(this, search, position);
   });
   try {
-    expect(nextLuauToken(edited.indexOf("\n", at), edited)).toEqual({ text: "value", from: edited.lastIndexOf("value") });
+    expect(nextLuauToken(edited.indexOf("\n", at), edited, edited.length, cache)).toEqual({ text: "value", from: edited.lastIndexOf("value") });
   } finally {
     spy.mockRestore();
   }
@@ -68,12 +67,12 @@ test("lookups after edits read the tokens a lex of the whole edited document giv
   let source = Array.from({ length: 40 }, (_, i) =>
     i % 4 === 0 ? `local v${i} = ${i} -- c${i}\n` : i % 4 === 1 ? `The hero's [[path]] ${i}.\n` : i % 4 === 2 ? `--[=[ long ${i}\n]=] x${i} = "s${i}"\n` : trivia(i)).join("");
   type Step = { source: string; probes: number[]; bound: number; found: unknown };
-  const lookups = ({ source, probes, bound }: Omit<Step, "found">) => ({
-    tokens: probes.map((from) => nextLuauToken(from, source)),
-    expression: readLuauExpressionAfter(probes[0]!, source),
-    bounded: readLuauExpressionAfter(probes[1]!, source, bound),
+  const lookups = ({ source, probes, bound }: Omit<Step, "found">, cache?: LuauDocumentCache) => ({
+    tokens: probes.map((from) => nextLuauToken(from, source, source.length, cache)),
+    expression: readLuauExpressionAfter(probes[0]!, source, undefined, cache),
+    bounded: readLuauExpressionAfter(probes[1]!, source, bound, cache),
   });
-  forget();
+  const cache = new LuauDocumentCache();
   const steps: Step[] = [];
   for (let step = 0; step < 200; step++) {
     const at = random(source.length + 1);
@@ -81,10 +80,10 @@ test("lookups after edits read the tokens a lex of the whole edited document giv
     const inserted = random(3) === 0 ? "" : pieces[random(pieces.length)]!;
     const before = source;
     source = source.slice(0, at) + inserted + source.slice(at + removed);
-    noteLuauDocumentEdit(before, source, at, Math.min(at + removed, before.length), at + inserted.length);
+    cache.noteEdit(before, source, at, Math.min(at + removed, before.length), at + inserted.length);
     const probes = Array.from({ length: 6 }, (_, i) => i % 2 === 0 ? Math.min(source.length, at + random(80)) : random(source.length + 1));
     const bound = Math.min(source.length, probes[1]! + 40);
-    steps.push({ source, probes, bound, found: lookups({ source, probes, bound }) });
+    steps.push({ source, probes, bound, found: lookups({ source, probes, bound }, cache) });
   }
   for (const { found, ...step } of steps) {
     const tokens = lexLuauDocumentForTesting(step.source);
@@ -93,7 +92,6 @@ test("lookups after edits read the tokens a lex of the whole edited document giv
       if (!token) return null;
       return { text: token.kind === "name" || token.kind === "keyword" ? token.text : token.text[0], from: token.from };
     };
-    forget();
     expect(found).toEqual({ ...lookups(step), tokens: step.probes.map(next) });
   }
 });

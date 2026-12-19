@@ -1,4 +1,4 @@
-// License: MIT (see `../typecheck/LICENSE-luau.txt`), ported from Luau's `Common/src/StringUtils.cpp`.
+// License: MIT (see `../typecheck/luau/LICENSE-luau.txt`), ported from Luau's `Common/src/StringUtils.cpp`.
 
 export function editDistance(a: string, b: string): number {
   let start = 0;

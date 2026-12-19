@@ -13,7 +13,7 @@ import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarc
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import type { CompiledBlock } from "../types";
 import { findChildByName } from "../../syntax/cstTraversal";
-import { AstStatFor } from "../../typecheck/Ast";
+import { AstStatFor } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
 import { astIdentifier, lowerExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";

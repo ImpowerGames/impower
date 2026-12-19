@@ -21,7 +21,7 @@ import {
   AstExprConstantString,
   AstExprUnary,
   UnaryOp,
-} from "../typecheck/Ast";
+} from "../typecheck/luau/Ast";
 import { readSelectorPath, subjectsAlong } from "../syntax/styleSyntax";
 
 export const STYLE_PICTURE_HOSTS: ReadonlySet<string> = new Set([

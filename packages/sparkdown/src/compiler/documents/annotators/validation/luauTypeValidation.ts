@@ -5,7 +5,7 @@ import { firstDescendant } from "../../../syntax/cstTraversal";
 import { ownAssignmentOperation, VARIABLE_DEFINITION_CONTENT_NAMES } from "../../../syntax/declarations";
 import { isTrivia, soleVariableName } from "../../../syntax/luauTreeHelpers";
 import { findExplicitChild, isExplicitRuleName, nodeNameSet } from "../../../syntax/ruleNames";
-import { isReadLuau, loweredExpressionOf, RESERVED } from "../../../typecheck/LuauUnitNodes";
+import { isReadLuau, loweredExpressionOf, RESERVED } from "../../../typecheck/bridge/LuauUnitNodes";
 import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import {
   checkerReadsOnToInHost,
@@ -257,7 +257,14 @@ function validateEmptyAtEndOperation(host: LuauValidationHost, nodeRef: Sparkdow
 }
 
 function validateDanglingAccessor(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): void {
-  const got = nextSignificantToken(nodeRef.node, nodeRef.to, (from, to) => host.read(from, to), () => host.documentText());
+  const got = nextSignificantToken(
+    nodeRef.node,
+    nodeRef.to,
+    (from, to) => host.read(from, to),
+    () => host.documentText(),
+    undefined,
+    host.luauCache,
+  );
   const nameOnLaterLine =
     got != null &&
     /^[A-Za-z_]/.test(got.text) &&

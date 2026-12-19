@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/Error";
-import type { LuauUnitCheck } from "../../src/compiler/typecheck/LuauDocumentChecker";
-import type { SparkdownTypechecker } from "../../src/compiler/typecheck/SparkdownTypechecker";
-import { toString } from "../../src/compiler/typecheck/ToString";
-import { equivalentExports } from "../../src/compiler/typecheck/EquivalentExports";
-import { Location } from "../../src/compiler/typecheck/Location";
-import { Scope } from "../../src/compiler/typecheck/Scope";
-import { functionType, genericType, genericTypePack, PrimitiveKind, Property, Props, tableType, TableIndexer, TableState, Type, TypeFun, TypePackVar } from "../../src/compiler/typecheck/Type";
+import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/luau/Error";
+import type { LuauUnitCheck } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
+import type { SparkdownTypechecker } from "../../src/compiler/typecheck/bridge/SparkdownTypechecker";
+import { toString } from "../../src/compiler/typecheck/luau/ToString";
+import { equivalentExports } from "../../src/compiler/typecheck/bridge/EquivalentExports";
+import { Location } from "../../src/compiler/typecheck/luau/Location";
+import { Scope } from "../../src/compiler/typecheck/luau/Scope";
+import { functionType, genericType, genericTypePack, PrimitiveKind, Property, Props, tableType, TableIndexer, TableState, Type, TypeFun, TypePackVar } from "../../src/compiler/typecheck/luau/Type";
 
 const URI = "inmemory:///main.sd";
 

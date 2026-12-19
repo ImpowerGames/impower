@@ -14,7 +14,7 @@ import {
   AstExprIndexExpr,
   AstExprIndexName,
   AstExprLocal,
-} from "../../typecheck/Ast";
+} from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
 import {
   astIdentifier,

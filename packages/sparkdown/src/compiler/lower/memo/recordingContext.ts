@@ -99,7 +99,7 @@ const wholeOf = (value: unknown): string | undefined => {
   return JSON.stringify(entries.map((pair) => pair.map((v) => (typeof v === "bigint" ? `${v}n` : v))));
 };
 
-const POSITIONS: ReadonlySet<string> = new Set(["documentText", "chunkFrom"]);
+const POSITIONS: ReadonlySet<string> = new Set(["documentText", "chunkFrom", "luauCache"]);
 
 const raws = new WeakMap<object, LowerContext>();
 

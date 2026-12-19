@@ -1,7 +1,8 @@
 import type { RangeSet } from "@codemirror/state";
 import type { Tree } from "@lezer/common";
 import { scriptLintDiagnostics } from "../lint/scriptLints";
-import { luauSyntaxDiagnostics } from "../typecheck/luauSyntaxDiagnostics";
+import type { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
+import { luauSyntaxDiagnostics } from "../typecheck/bridge/luauSyntaxDiagnostics";
 import type { SparkProgram } from "../types/programTypes";
 import { fastTierDiagnostics, NO_RULE_DIAGNOSTICS, type FastTierDiagnostics, type RuleDiagnostics } from "../diagnostics/fastTierDiagnostics";
 import { loweringDiagnostics, type LoweredStatements } from "../diagnostics/loweringDiagnostics";
@@ -22,6 +23,7 @@ export interface FastTierScripts {
   facts(uri: string): ScriptFacts | undefined;
   lowered(uri: string): LoweredStatements | undefined;
   luau(uri: string): boolean;
+  luauCache?(uri: string): LuauDocumentCache | undefined;
 }
 
 interface Kept {
@@ -46,7 +48,9 @@ export class FastTierCopy {
       const tree = scripts.tree(uri);
       const validations = scripts.validations(uri);
       const luau = scripts.luau(uri);
-      const facts = tree ? scripts.facts(uri) : undefined;
+      const luauCache = scripts.luauCache?.(uri);
+      const rawFacts = tree ? scripts.facts(uri) : undefined;
+      const facts = rawFacts && !rawFacts.luauCache && luauCache ? { ...rawFacts, luauCache } : rawFacts;
       const rules = tree && facts ? this.scriptRules.diagnostics(document, tree, facts, counter) : NO_RULE_DIAGNOSTICS;
       const lowered = scripts.lowered(uri);
       const compilations = lowered?.compilations;
@@ -58,8 +62,8 @@ export class FastTierCopy {
       } else {
         evaluatedIn(work, uri, validations.size);
         const lowering = lowered && loweringDiagnostics(uri, document, lowered);
-        const lints = tree && scriptLintDiagnostics(uri, document, tree, counter);
-        const luauSyntax = luau && tree ? luauSyntaxDiagnostics(uri, tree, document.read(0, document.length)) : undefined;
+        const lints = tree && scriptLintDiagnostics(uri, document, tree, counter, luauCache);
+        const luauSyntax = luau && tree ? luauSyntaxDiagnostics(uri, tree, document.read(0, document.length), luauCache) : undefined;
         fast = fastTierDiagnostics(uri, document, validations, { luauSyntax, rules, lowering, lints });
         if (tree) this._kept.set(tree, { validations, rules, compilations, luau, fast });
       }

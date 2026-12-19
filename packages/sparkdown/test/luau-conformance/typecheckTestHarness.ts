@@ -8,21 +8,21 @@ import {
   AstStatLocalFunction,
   visitAst,
   type AstStatBlock,
-} from "../../src/compiler/typecheck/Ast";
+} from "../../src/compiler/typecheck/luau/Ast";
 import {
   copyErrors,
   errorFields,
   errorToString,
   type LuauTypeError,
-} from "../../src/compiler/typecheck/Error";
-import { Frontend } from "../../src/compiler/typecheck/Frontend";
+} from "../../src/compiler/typecheck/luau/Error";
+import { Frontend } from "../../src/compiler/typecheck/luau/Frontend";
 import {
   checkLuauUnit,
   modeFromName,
   runFileUnit,
-} from "../../src/compiler/typecheck/LuauDocumentChecker";
-import type { ModuleResolver } from "../../src/compiler/typecheck/Module";
-import { toString, toStringPack } from "../../src/compiler/typecheck/ToString";
+} from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
+import type { ModuleResolver } from "../../src/compiler/typecheck/luau/Module";
+import { toString, toStringPack } from "../../src/compiler/typecheck/luau/ToString";
 import {
   fixtureFrontend as freshFixtureFrontend,
   registerHiddenTypes as addHiddenTypes,
@@ -36,7 +36,7 @@ import {
   Type,
   type TypeId,
   type TypePackId,
-} from "../../src/compiler/typecheck/Type";
+} from "../../src/compiler/typecheck/luau/Type";
 import type { SparkdownDocument } from "../../src/compiler/documents/SparkdownDocument";
 import type { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
@@ -583,7 +583,7 @@ function toLuauDiagnostic(error: LuauTypeError): LuauDiagnostic {
 }
 
 function locationTuple(
-  location: import("../../src/compiler/typecheck/Location").Location,
+  location: import("../../src/compiler/typecheck/luau/Location").Location,
 ): LocationTuple {
   return [
     location.begin.line,

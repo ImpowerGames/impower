@@ -37,8 +37,8 @@ import {
   AstStatTypeAlias,
   AstType,
   AstTypeReference,
-} from "../../typecheck/Ast";
-import type { LuauSyntaxError } from "../../typecheck/readLuauAst";
+} from "../../typecheck/luau/Ast";
+import type { LuauSyntaxError } from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
 import { enclosingNode, offsetAt, type LuauSource } from "./luauAst";
 import { makeSource } from "../weave/debugMetadata";

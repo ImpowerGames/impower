@@ -11,8 +11,8 @@ import {
   AstExprUnary,
   TableItemKind,
   UnaryOp,
-} from "../../typecheck/Ast";
-import { luauPositionOffset, readLuauExpressionAfter } from "../../typecheck/readLuauAst";
+} from "../../typecheck/luau/Ast";
+import { LuauDocumentCache, luauPositionOffset, readLuauExpressionAfter } from "../../typecheck/bridge/readLuauAst";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { defineHeader, defineKindNode, defineMemberContent } from "../../syntax/defineSyntax";
 import { findChildByName } from "../../syntax/cstTraversal";
@@ -38,10 +38,10 @@ const REFERENCE_RESOLUTION_MESSAGE =
 const dimensionMessage = (axis: "width" | "height") =>
   `config.ui.reference_resolution.${axis} must be a positive number`;
 
-function exprRange(expr: AstExpr, docText: string): { from: number; to: number } {
+function exprRange(expr: AstExpr, docText: string, cache: LuauDocumentCache): { from: number; to: number } {
   return {
-    from: luauPositionOffset(expr.location.begin, docText),
-    to: luauPositionOffset(expr.location.end, docText),
+    from: luauPositionOffset(expr.location.begin, docText, cache),
+    to: luauPositionOffset(expr.location.end, docText, cache),
   };
 }
 
@@ -97,18 +97,19 @@ function validateDimensionExpr(
   axis: "width" | "height",
   expr: AstExpr,
   docText: string,
+  cache: LuauDocumentCache,
   outcomes: Outcome[],
 ): void {
   const unwrapped = unwrapGroup(expr);
   if (unwrapped instanceof AstExprTable) {
-    const { from, to } = exprRange(expr, docText);
+    const { from, to } = exprRange(expr, docText, cache);
     outcomes.push(warning(from, to, dimensionMessage(axis)));
     return;
   }
   const literal = scalarLiteralOf(expr);
   if (!literal) return;
   if (literal.kind !== "number" || !Number.isFinite(literal.value) || literal.value <= 0) {
-    const { from, to } = exprRange(expr, docText);
+    const { from, to } = exprRange(expr, docText, cache);
     outcomes.push(warning(from, to, dimensionMessage(axis)));
   }
 }
@@ -130,6 +131,7 @@ function validatePropertyExpr(
   keySpan: { from: number; to: number },
   expr: AstExpr,
   docText: string,
+  cache: LuauDocumentCache,
   outcomes: Outcome[],
 ): void {
   if (key === "root_text_size") {
@@ -139,42 +141,42 @@ function validatePropertyExpr(
   const unwrapped = unwrapGroup(expr);
   if (key === "screen_match_mode") {
     if (unwrapped instanceof AstExprTable) {
-      const { from, to } = exprRange(expr, docText);
+      const { from, to } = exprRange(expr, docText, cache);
       outcomes.push(warning(from, to, SCREEN_MATCH_MODE_MESSAGE));
       return;
     }
     const literal = scalarLiteralOf(expr);
     if (!literal) return;
     if (literal.kind !== "string" || !VALID_SCREEN_MATCH_MODES.has(literal.value)) {
-      const { from, to } = exprRange(expr, docText);
+      const { from, to } = exprRange(expr, docText, cache);
       outcomes.push(warning(from, to, SCREEN_MATCH_MODE_MESSAGE));
     }
     return;
   }
   if (key === "match") {
     if (unwrapped instanceof AstExprTable) {
-      const { from, to } = exprRange(expr, docText);
+      const { from, to } = exprRange(expr, docText, cache);
       outcomes.push(warning(from, to, MATCH_RANGE_MESSAGE));
       return;
     }
     const literal = scalarLiteralOf(expr);
     if (!literal) return;
     if (literal.kind !== "number" || !Number.isFinite(literal.value) || literal.value < 0 || literal.value > 1) {
-      const { from, to } = exprRange(expr, docText);
+      const { from, to } = exprRange(expr, docText, cache);
       outcomes.push(warning(from, to, MATCH_RANGE_MESSAGE));
     }
     return;
   }
   if (key === "scale_with_screen_size") {
     if (unwrapped instanceof AstExprTable) {
-      const { from, to } = exprRange(expr, docText);
+      const { from, to } = exprRange(expr, docText, cache);
       outcomes.push(warning(from, to, SCALE_WITH_SCREEN_SIZE_MESSAGE));
       return;
     }
     const literal = scalarLiteralOf(expr);
     if (!literal) return;
     if (literal.kind !== "boolean") {
-      const { from, to } = exprRange(expr, docText);
+      const { from, to } = exprRange(expr, docText, cache);
       outcomes.push(warning(from, to, SCALE_WITH_SCREEN_SIZE_MESSAGE));
     }
     return;
@@ -186,24 +188,29 @@ function validatePropertyExpr(
         if (!keyExpr) continue;
         const axis = keyExpr.value;
         if (axis === "width" || axis === "height") {
-          validateDimensionExpr(axis, item.value, docText, outcomes);
+          validateDimensionExpr(axis, item.value, docText, cache, outcomes);
         }
       }
       return;
     }
     if (scalarLiteralOf(expr)) {
-      const { from, to } = exprRange(expr, docText);
+      const { from, to } = exprRange(expr, docText, cache);
       outcomes.push(warning(from, to, REFERENCE_RESOLUTION_MESSAGE));
     }
   }
 }
 
-function validateUiTable(table: AstExprTable, docText: string, outcomes: Outcome[]): void {
+function validateUiTable(
+  table: AstExprTable,
+  docText: string,
+  cache: LuauDocumentCache,
+  outcomes: Outcome[],
+): void {
   for (const item of table.items) {
     const keyExpr = tableItemKey(item);
     if (!keyExpr) continue;
-    const keySpan = exprRange(keyExpr, docText);
-    validatePropertyExpr(keyExpr.value, keySpan, item.value, docText, outcomes);
+    const keySpan = exprRange(keyExpr, docText, cache);
+    validatePropertyExpr(keyExpr.value, keySpan, item.value, docText, cache, outcomes);
   }
 }
 
@@ -246,6 +253,7 @@ function validateReferenceResolutionBlock(
   blockContent: SyntaxNodeLike,
   read: (from: number, to: number) => string,
   docText: string,
+  cache: LuauDocumentCache,
   outcomes: Outcome[],
 ): void {
   for (let child = blockContent.firstChild; child; child = child.nextSibling) {
@@ -264,9 +272,9 @@ function validateReferenceResolutionBlock(
     if (!assigned) continue;
     const key = read(assigned.keyNode.from, assigned.keyNode.to).trim();
     if (key !== "width" && key !== "height") continue;
-    const { expr, errors } = readLuauExpressionAfter(assigned.valueFrom, docText, assigned.valueTo);
+    const { expr, errors } = readLuauExpressionAfter(assigned.valueFrom, docText, assigned.valueTo, cache);
     if (errors.length === 0) {
-      validateDimensionExpr(key, expr, docText, outcomes);
+      validateDimensionExpr(key, expr, docText, cache, outcomes);
     }
   }
 }
@@ -275,6 +283,7 @@ function validateUiMembers(
   members: SyntaxNodeLike | null | undefined,
   read: (from: number, to: number) => string,
   docText: string,
+  cache: LuauDocumentCache,
   outcomes: Outcome[],
 ): void {
   for (let property = members?.firstChild ?? null; property; property = property.nextSibling) {
@@ -283,7 +292,7 @@ function validateUiMembers(
     if (blockParts) {
       const key = read(blockParts.keyNode.from, blockParts.keyNode.to).trim();
       if (key === "reference_resolution") {
-        validateReferenceResolutionBlock(blockParts.blockContent, read, docText, outcomes);
+        validateReferenceResolutionBlock(blockParts.blockContent, read, docText, cache, outcomes);
       } else if (key === "root_text_size") {
         outcomes.push(
           warning(blockParts.keyNode.from, blockParts.keyNode.to, REMOVED_ROOT_TEXT_SIZE_MESSAGE),
@@ -316,13 +325,14 @@ function validateUiMembers(
     ) {
       continue;
     }
-    const { expr, errors } = readLuauExpressionAfter(assigned.valueFrom, docText, assigned.valueTo);
+    const { expr, errors } = readLuauExpressionAfter(assigned.valueFrom, docText, assigned.valueTo, cache);
     if (errors.length === 0) {
       validatePropertyExpr(
         key,
         { from: assigned.keyNode.from, to: assigned.keyNode.to },
         expr,
         docText,
+        cache,
         outcomes,
       );
     }
@@ -333,6 +343,7 @@ function checkConfigDefine(
   node: NodeView,
   read: (from: number, to: number) => string,
   documentText: () => string,
+  cache: LuauDocumentCache,
 ): Outcome[] {
   const header = defineHeader(node);
   const nameNode = header ? getDescendent("LuauDefineName", header) : null;
@@ -342,7 +353,7 @@ function checkConfigDefine(
   const kind = kindNode ? read(kindNode.from, kindNode.to).trim() : "";
   const outcomes: Outcome[] = [];
   if (kind === "config" && name === "ui") {
-    validateUiMembers(defineMemberContent(node), read, documentText(), outcomes);
+    validateUiMembers(defineMemberContent(node), read, documentText(), cache, outcomes);
     return outcomes;
   }
   if (!kindNode && name === "config") {
@@ -352,7 +363,7 @@ function checkConfigDefine(
       const blockParts = blockAssignmentParts(property);
       if (blockParts) {
         if (read(blockParts.keyNode.from, blockParts.keyNode.to).trim() === "ui") {
-          validateUiMembers(blockParts.blockContent, read, documentText(), outcomes);
+          validateUiMembers(blockParts.blockContent, read, documentText(), cache, outcomes);
         }
         continue;
       }
@@ -363,11 +374,12 @@ function checkConfigDefine(
         assigned.valueFrom,
         docText,
         assigned.valueTo,
+        cache,
       );
       if (errors.length === 0) {
         const unwrapped = unwrapGroup(expr);
         if (unwrapped instanceof AstExprTable) {
-          validateUiTable(unwrapped, docText, outcomes);
+          validateUiTable(unwrapped, docText, cache, outcomes);
         }
       }
     }
@@ -377,20 +389,19 @@ function checkConfigDefine(
 
 export const CONFIG_UI_SCALING: ScriptRule = {
   name: "configUiScaling",
-  check(statements, _script, { read }) {
+  check(statements, script, { read }) {
     let cachedDocText: string | undefined;
     const documentText = () => {
       if (cachedDocText === undefined) {
-        let top: SyntaxNodeLike = statements[0]!;
-        while (top.parent) top = top.parent;
-        cachedDocText = read(0, top.to);
+        cachedDocText = read(0, Number.MAX_SAFE_INTEGER);
       }
       return cachedDocText;
     };
+    const cache = script.luauCache ?? new LuauDocumentCache();
     const outcomes: Outcome[] = [];
     for (const node of statements) {
       if (node.name !== "LuauDefine") continue;
-      outcomes.push(...checkConfigDefine(node, read, documentText));
+      outcomes.push(...checkConfigDefine(node, read, documentText, cache));
     }
     return outcomes;
   },
