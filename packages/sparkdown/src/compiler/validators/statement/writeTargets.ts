@@ -1,3 +1,4 @@
+import { readTextDirectiveNode } from "../../syntax/directives";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { NodeView, ProjectReadView, StatementValidator } from "../contracts";
 import { ELEMENT_CLOSE_MATCH, ELEMENT_NAMED, ELEMENT_OF_CLASS } from "../tables/layoutElements";
@@ -17,10 +18,64 @@ const hintFor = (target: string, read: ProjectReadView): string => {
   return match ? ` Did you mean \`${match}\`?` : ` Name a layout element after it, such as \`${target} { text }\`.`;
 };
 
+const checkTextDirective = (
+  node: NodeView,
+  read: ProjectReadView,
+  emit: (key: string, fact: true) => void,
+) => {
+  const full = node.text();
+  const parts = readTextDirectiveNode(node, (from, to) =>
+    full.slice(from - node.from, to - node.from),
+  );
+  if (!parts) return [];
+  const written = parts.target.text;
+  const target = written.split("#")[0] ?? "";
+  if (target) emit(target, true);
+  if (!target || !read.get(ELEMENT_NAMED, target)) {
+    return [
+      {
+        kind: "diagnostic" as const,
+        from: parts.target.from,
+        to: parts.target.to,
+        code: WRITE_TARGET_CODE,
+        severity: DiagnosticSeverity.Warning,
+        message: {
+          kind: "markdown" as const,
+          value: `No layout element is named \`${target}\`, so this stays text.${hintFor(target, read)}`,
+        },
+      },
+    ];
+  }
+  if (parts.control.text === "write") {
+    const bodyText = parts.body
+      ? full.slice(parts.body.from - node.from, parts.body.to - node.from)
+      : "";
+    if (!bodyText.trim()) {
+      return [
+        {
+          kind: "diagnostic" as const,
+          from: node.from,
+          to: node.to,
+          code: WRITE_TARGET_CODE,
+          severity: DiagnosticSeverity.Warning,
+          message: {
+            kind: "markdown" as const,
+            value: `\`(write ${written})\` has no text to write. Use \`(erase ${written})\` to empty \`${written}\`, or add text after \`${written}\`.`,
+          },
+        },
+      ];
+    }
+  }
+  return [];
+};
+
 export const WRITE_TARGETS: StatementValidator<NodeView, true> = {
   name: "write-targets",
-  items: { nodes: ["WriteTarget"] },
+  items: { nodes: ["WriteTarget", "TextDirective"] },
   check(node, read, emit) {
+    if (node.name === "TextDirective") {
+      return checkTextDirective(node, read, emit);
+    }
     const text = node.text();
     const written = text.trim();
     const target = written.split("#")[0] ?? "";

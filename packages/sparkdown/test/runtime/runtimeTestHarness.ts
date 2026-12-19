@@ -206,6 +206,11 @@ export function continueShowedSomething(story: {
 }
 
 export function directiveText(directive: CompiledDirective): string {
+  if (directive.kind === "text") {
+    const body = directive.text ? writtenParts(directive.text) : "";
+    const head = [directive.control, directive.target].filter(Boolean).join(" ");
+    return body ? `(${head} ${body})` : `(${head})`;
+  }
   const clauses = Object.entries(directive.clauses).map(([word, value]) =>
     value === true ? word : `${word} ${value}`,
   );

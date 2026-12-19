@@ -12,7 +12,7 @@ import { styledLength } from "./styledParts";
 
 export const SHOWN_AS_SOURCE: ReadonlySet<string> = new Set(["LuauInterpolatedStringExpression", "Divert"]);
 
-const UNPRINTED = new Set(["ImageCommand", "AudioCommand", "TextCommand"]);
+const UNPRINTED = new Set(["ImageCommand", "AudioCommand", "TextCommand", "TextDirective"]);
 
 const ESCAPE_MARKS = new Set(["Escape_c1", "Escape_c3", "Escape_c5"]);
 

@@ -247,7 +247,7 @@ export class BeatQueueStore {
         first?.cutscene ||
         first?.text ||
         first?.layout ||
-        Number(first?.end) > 0 ||
+        (Number(first?.end) > 0 && (!first?.writes || first.timed)) ||
         buffer?.some((beat) => beat.load || beat.cutscene),
     );
   }
@@ -289,6 +289,8 @@ export class BeatQueueStore {
     }
     const text = mergeRecordLists(a.text, b.text, prefix);
     if (text) a.text = text;
+    const writes = mergeRecordLists(a.writes, b.writes, prefix);
+    if (writes) a.writes = writes;
     const audio = mergeRecordLists(a.audio, b.audio, prefix);
     if (audio) a.audio = audio;
     const image = mergeRecordLists(a.image, b.image, prefix);
@@ -301,6 +303,7 @@ export class BeatQueueStore {
     if (cutscene) a.cutscene = cutscene;
     if (b.speech) a.speech = b.speech;
     if (b.waits) a.waits = true;
+    if (b.timed) a.timed = true;
     if (b.onward) a.onward = true;
     if (b.end > a.end) a.end = b.end;
     const choices = mergeListField(a.choices, b.choices, prefix);
@@ -780,6 +783,7 @@ export class BeatQueueStore {
     delete contentInstructions.cutscene;
     const hasOtherContent =
       contentInstructions.text ||
+      contentInstructions.writes ||
       contentInstructions.image ||
       contentInstructions.audio ||
       contentInstructions.layout ||

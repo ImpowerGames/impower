@@ -97,7 +97,8 @@
       "play"
     ],
     "WRITE_CONTROL_KEYWORDS": [
-      "write"
+      "write",
+      "erase"
     ],
     "FLOW_BEAT_KEYWORDS": [
       "scene",
@@ -401,6 +402,13 @@
     "TEXT_COMMAND_CONTENT": "(?:{{TEXT_COMMAND_UNIT}}*?{{TEXT_COMMAND_NOT_ARROW}}|{{TEXT_COMMAND_UNIT}}*[\\\\])",
     "SPAN_DOUBLE_BRACKET_TEXT": "(?:[^\\]\\r\\n]|\\](?!\\]))",
     "SPAN_DOUBLE_PAREN_TEXT": "(?:[^)\\r\\n]|[)](?![)]))",
+    "TEXT_DIRECTIVE_TARGET": "[^() \\t\\r\\n]+",
+    "TEXT_DIRECTIVE_ATOM": "(?:[\\\\][^\\r\\n]|[`][^`\\r\\n]*[`]|[`](?![^`\\r\\n]*[`])|[^()\\\\`\\r\\n])",
+    "TEXT_DIRECTIVE_PARENS_1": "(?:[(]{{TEXT_DIRECTIVE_ATOM}}*[)])",
+    "TEXT_DIRECTIVE_PARENS_2": "(?:[(](?:{{TEXT_DIRECTIVE_ATOM}}|{{TEXT_DIRECTIVE_PARENS_1}})*[)])",
+    "TEXT_DIRECTIVE_PARENS_3": "(?:[(](?:{{TEXT_DIRECTIVE_ATOM}}|{{TEXT_DIRECTIVE_PARENS_2}})*[)])",
+    "TEXT_DIRECTIVE_PARENS_4": "(?:[(](?:{{TEXT_DIRECTIVE_ATOM}}|{{TEXT_DIRECTIVE_PARENS_3}})*[)])",
+    "TEXT_DIRECTIVE_BODY": "(?:(?:{{TEXT_DIRECTIVE_ATOM}}|{{TEXT_DIRECTIVE_PARENS_4}})*)",
     "CHOICE_READ_INTERPOLATION": "(?:(?!{{CHOICE_PLAIN_INTERPOLATION}}){{CHOICE_INTERPOLATION_UNIT}})",
     "CHOICE_TEXT_DOTS": "(?:(?<![.])[.][.](?={{WS}}*(?:{{CHOICE_SPAN_MARK}}|{{CHOICE_READ_INTERPOLATION}}|{{DISPLAY_CHAIN_END}})))",
     "CHOICE_START_TEXT_FREE": "(?:(?!{{CHOICE_START_TEXT_END}}|{{CHOICE_TEXT_UNIT}})[^\\r\\n])",
@@ -2169,7 +2177,7 @@
               "include": "#Annotation"
             },
             {
-              "include": "#DisplayText"
+              "include": "#ChoiceLabelDisplayText"
             }
           ]
         }
@@ -2184,7 +2192,7 @@
               "include": "#Annotation"
             },
             {
-              "include": "#DisplayText"
+              "include": "#ChoiceLabelDisplayText"
             }
           ]
         }
@@ -2273,7 +2281,7 @@
         "1": {
           "patterns": [
             {
-              "include": "#DisplayText"
+              "include": "#ChoiceLabelDisplayText"
             }
           ]
         }
@@ -2984,7 +2992,7 @@
         "1": {
           "patterns": [
             {
-              "include": "#DisplayText"
+              "include": "#ChoiceLabelDisplayText"
             }
           ]
         }
@@ -6706,7 +6714,7 @@
       }
     },
     "ParentheticalLine": {
-      "match": "((?:[^\\S\\n\\r])*)((?:[=].*?[=]|[<].*?[>]|(?:[^\\S\\n\\r])+(?!(?:[^\\S\\n\\r])))*)((?:[^\\S\\n\\r])*)([(][^()\\r\\n]*?[)])((?:[^\\S\\n\\r])*)((?:[=].*?[=]|[<].*?[>]|(?:[^\\S\\n\\r])+(?!(?:[^\\S\\n\\r])))*)($|(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$)|(?=(?:(?:[^\\S\\n\\r])*(?:[>])(?:[^\\S\\n\\r])*))|(?:[\\\\])(?:(?:[^\\S\\n\\r])))",
+      "match": "((?:[^\\S\\n\\r])*)((?:[=].*?[=]|[<].*?[>]|(?:[^\\S\\n\\r])+(?!(?:[^\\S\\n\\r])))*)((?:[^\\S\\n\\r])*)([(](?!(?:[ \\t])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:write|erase)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:(?:[ \\t])+)[^()\\s])[^()\\r\\n]*?[)])((?:[^\\S\\n\\r])*)((?:[=].*?[=]|[<].*?[>]|(?:[^\\S\\n\\r])+(?!(?:[^\\S\\n\\r])))*)($|(?:$|(?:[^\\S\\n\\r])*$|(?:[^\\S\\n\\r])*(?:[#]+(?=$|(?:[^\\S\\n\\r]))).*$)|(?=(?:(?:[^\\S\\n\\r])*(?:[>])(?:[^\\S\\n\\r])*))|(?:[\\\\])(?:(?:[^\\S\\n\\r])))",
       "captures": {
         "1": {
           "patterns": [
@@ -7079,6 +7087,28 @@
           "include": "#AudioCommand"
         },
         {
+          "include": "#TextDirective"
+        },
+        {
+          "include": "#InlineTextAndLogic"
+        }
+      ]
+    },
+    "ChoiceLabelDisplayText": {
+      "patterns": [
+        {
+          "include": "#Annotation"
+        },
+        {
+          "include": "#Escape"
+        },
+        {
+          "include": "#ImageCommand"
+        },
+        {
+          "include": "#AudioCommand"
+        },
+        {
           "include": "#InlineTextAndLogic"
         }
       ]
@@ -7353,7 +7383,7 @@
       }
     },
     "ImageCommandControlled": {
-      "match": "((?:(?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:show|hide|animate)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:play|stop|fade|queue|await)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:load)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:play)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:write)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:open|close|navigate|clear)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])))(?:((?:(?:[ \\t])+))((?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*)))?((?:(?:(?:(?:[ \\t])+)(?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*))*?))((?:(?:(?:[ \\t])+)(?:(?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|with|using|wait|ease|morph|at)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|to|loop|once|mute|unmute|now)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))(?:(?:(?:[ \\t])+)(?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*))*))?)(?:((?:(?:[ \\t])+)(?:[#]+(?:(?:(?:[ \\t])+).*?)?)))?((?:[ \\t])*)$",
+      "match": "((?:(?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:show|hide|animate)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:play|stop|fade|queue|await)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:load)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:play)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:write|erase)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:open|close|navigate|clear)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])))(?:((?:(?:[ \\t])+))((?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*)))?((?:(?:(?:(?:[ \\t])+)(?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*))*?))((?:(?:(?:[ \\t])+)(?:(?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|with|using|wait|ease|morph|at)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|to|loop|once|mute|unmute|now)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))(?:(?:(?:[ \\t])+)(?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*))*))?)(?:((?:(?:[ \\t])+)(?:[#]+(?:(?:(?:[ \\t])+).*?)?)))?((?:[ \\t])*)$",
       "captures": {
         "1": {
           "patterns": [
@@ -7481,7 +7511,7 @@
       ]
     },
     "AudioCommandControlled": {
-      "match": "((?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:show|hide|animate)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:play|stop|fade|queue|await)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:load)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:play)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:write)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])))(?:((?:(?:[ \\t])+))((?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*)))?((?:(?:(?:(?:[ \\t])+)(?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*))*?))((?:(?:(?:[ \\t])+)(?:(?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|with|using|wait|ease|morph|at)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|to|loop|once|mute|unmute|now)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))(?:(?:(?:[ \\t])+)(?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*))*))?)(?:((?:(?:[ \\t])+)(?:[#]+(?:(?:(?:[ \\t])+).*?)?)))?((?:[ \\t])*)$",
+      "match": "((?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:show|hide|animate)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:play|stop|fade|queue|await)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:load)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:play)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:write|erase)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])))(?:((?:(?:[ \\t])+))((?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*)))?((?:(?:(?:(?:[ \\t])+)(?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*))*?))((?:(?:(?:[ \\t])+)(?:(?:(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|with|using|wait|ease|morph|at)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])|(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:over|after|to|loop|once|mute|unmute|now)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))(?:(?:(?:[ \\t])+)(?:[#]*[^ \\t\\r\\n#][^ \\t\\r\\n]*))*))?)(?:((?:(?:[ \\t])+)(?:[#]+(?:(?:(?:[ \\t])+).*?)?)))?((?:[ \\t])*)$",
       "captures": {
         "1": {
           "patterns": [
@@ -7529,6 +7559,115 @@
           "patterns": [
             {
               "include": "#ExtraWhitespace"
+            }
+          ]
+        }
+      }
+    },
+    "TextDirective": {
+      "tag": "macroName",
+      "name": "meta.text-directive.sd",
+      "brackets": true,
+      "match": "([(])(?![(])((?:[ \\t])*)((?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:write|erase)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))((?:(?:[ \\t])+))([^() \\t\\r\\n]+)(?:((?:(?:[ \\t])+))((?:(?:(?:[\\\\][^\\r\\n]|[`][^`\\r\\n]*[`]|[`](?![^`\\r\\n]*[`])|[^()\\\\`\\r\\n])|(?:[(](?:(?:[\\\\][^\\r\\n]|[`][^`\\r\\n]*[`]|[`](?![^`\\r\\n]*[`])|[^()\\\\`\\r\\n])|(?:[(](?:(?:[\\\\][^\\r\\n]|[`][^`\\r\\n]*[`]|[`](?![^`\\r\\n]*[`])|[^()\\\\`\\r\\n])|(?:[(](?:(?:[\\\\][^\\r\\n]|[`][^`\\r\\n]*[`]|[`](?![^`\\r\\n]*[`])|[^()\\\\`\\r\\n])|(?:[(](?:[\\\\][^\\r\\n]|[`][^`\\r\\n]*[`]|[`](?![^`\\r\\n]*[`])|[^()\\\\`\\r\\n])*[)]))*[)]))*[)]))*[)]))*)))?([)])",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#TextDirectiveBeginMark"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#AssetCommandControl"
+            }
+          ]
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#RequiredWhitespace"
+            }
+          ]
+        },
+        "5": {
+          "patterns": [
+            {
+              "include": "#AssetCommandTarget"
+            }
+          ]
+        },
+        "6": {
+          "patterns": [
+            {
+              "include": "#RequiredWhitespace"
+            }
+          ]
+        },
+        "7": {
+          "patterns": [
+            {
+              "include": "#TextDirectiveBody"
+            }
+          ]
+        },
+        "8": {
+          "patterns": [
+            {
+              "include": "#TextDirectiveEndMark"
+            }
+          ]
+        }
+      }
+    },
+    "TextDirectiveBody": {
+      "match": "(.+)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#Escape"
+            },
+            {
+              "include": "#LuauFunctionCallShorthand"
+            },
+            {
+              "include": "#LuauInterpolatedStringExpression"
+            },
+            {
+              "include": "#Raw"
+            },
+            {
+              "include": "#TextCommand"
+            },
+            {
+              "include": "#Underline"
+            },
+            {
+              "include": "#Bold"
+            },
+            {
+              "include": "#Italic"
+            },
+            {
+              "include": "#Strikethrough"
+            },
+            {
+              "include": "#Centered"
+            },
+            {
+              "include": "#Emphasis"
+            },
+            {
+              "include": "#PlainText"
             }
           ]
         }
@@ -7753,6 +7892,16 @@
     "AudioEndMark": {
       "tag": "keyword",
       "name": "keyword.operator.expression.end.audio.sd",
+      "match": "(.+)"
+    },
+    "TextDirectiveBeginMark": {
+      "tag": "keyword",
+      "name": "keyword.operator.expression.begin.text.sd",
+      "match": "(.+)"
+    },
+    "TextDirectiveEndMark": {
+      "tag": "keyword",
+      "name": "keyword.operator.expression.end.text.sd",
       "match": "(.+)"
     },
     "AssetCommandControl": {
@@ -10845,6 +10994,9 @@
         },
         {
           "include": "#InlineLogic"
+        },
+        {
+          "include": "#TextDirective"
         },
         {
           "include": "#TextCommand"

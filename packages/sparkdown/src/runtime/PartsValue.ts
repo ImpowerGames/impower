@@ -44,6 +44,8 @@ export class PartsValue extends Value<readonly StoryPart[]> {
 export type PartMarkData =
   | { readonly kind: "tag"; readonly tag: CompiledTag }
   | { readonly kind: "directive"; readonly directive: CompiledDirective }
+  | { readonly kind: "directiveOpen"; readonly directive: CompiledDirective }
+  | { readonly kind: "directiveClose" }
   | { readonly kind: "raw"; readonly text: string }
   | { readonly kind: "valueOpen" }
   | { readonly kind: "valueClose" };
@@ -60,13 +62,16 @@ export class PartMark extends InkObject {
 
 export const VALUE_OPEN = new PartMark({ kind: "valueOpen" });
 export const VALUE_CLOSE = new PartMark({ kind: "valueClose" });
+export const DIRECTIVE_CLOSE = new PartMark({ kind: "directiveClose" });
 
 export class PartsBuilder {
   protected readonly _parts: StoryPart[] = [];
+  protected readonly _openDirectives: { directive: CompiledDirective; inner: PartsBuilder }[] = [];
   protected _values = 0;
   protected _value = "";
 
   get parts(): StoryPart[] {
+    while (this._openDirectives.length > 0) this.closeDirective();
     this.closeValue();
     return this._parts;
   }
@@ -84,16 +89,41 @@ export class PartsBuilder {
   }
 
   addAll(runs: readonly StoryPart[]): void {
+    const active = this._openDirectives.at(-1);
+    if (active) {
+      active.inner.addAll(runs);
+      return;
+    }
     this.closeValue();
     for (const run of runs) appendPart(this._parts, run);
   }
 
   text(text: string): void {
+    const active = this._openDirectives.at(-1);
+    if (active) {
+      active.inner.text(text);
+      return;
+    }
     if (this._values > 0) this._value += text;
     else appendPart(this._parts, { kind: "text", text });
   }
 
   mark(mark: PartMarkData): void {
+    if (mark.kind === "directiveOpen") {
+      const active = this._openDirectives.at(-1);
+      if (!active) this.closeValue();
+      this._openDirectives.push({ directive: mark.directive, inner: new PartsBuilder() });
+      return;
+    }
+    if (mark.kind === "directiveClose") {
+      this.closeDirective();
+      return;
+    }
+    const active = this._openDirectives.at(-1);
+    if (active) {
+      active.inner.mark(mark);
+      return;
+    }
     if (mark.kind === "valueOpen") {
       this._values += 1;
     } else if (mark.kind === "valueClose") {
@@ -102,6 +132,18 @@ export class PartsBuilder {
       this.closeValue();
       appendPart(this._parts, mark);
     }
+  }
+
+  protected closeDirective(): void {
+    const frame = this._openDirectives.pop();
+    if (!frame) return;
+    const part: StoryPart = {
+      kind: "directive",
+      directive: { ...frame.directive, text: frame.inner.parts },
+    };
+    const parent = this._openDirectives.at(-1);
+    if (parent) parent.inner.addAll([part]);
+    else appendPart(this._parts, part);
   }
 
   protected closeValue(): void {

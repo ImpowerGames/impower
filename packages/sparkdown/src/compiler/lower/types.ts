@@ -33,6 +33,7 @@ export interface CompiledBlock {
   hoistedKnots?: ParsedObject[];
   globalCallableReads?: Map<string, boolean>;
   defineTypeReads?: Map<string, boolean>;
+  layoutElementReads?: Map<string, boolean>;
   node?: string;
   reads?: RecordedRead[];
   statement?: StatementShape;
@@ -57,5 +58,6 @@ export interface CompilationConfig {
   recordLoweringReads?: boolean;
   statementMemo?: StatementMemoHost;
   builtinTypeNames?: Pick<ReadonlySet<string>, "has">;
+  layoutElementNames?: Pick<ReadonlySet<string>, "has">;
   builtinDefault?: (type: string) => unknown;
 }

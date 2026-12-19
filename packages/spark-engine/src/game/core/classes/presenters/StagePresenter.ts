@@ -1,7 +1,9 @@
 import type { Instructions } from "../../types/Instructions";
 import type { Game } from "../Game";
 import type { PresentOptions, Presenter } from "./Presenter";
-import { clearStage, writeStage } from "./stage";
+import { applyLayoutDirectives, clearStage, writeStage } from "./stage";
+import { changesTextLayout } from "./textLayouts";
+import { resolvedBeatWrites, writeBeatWrites } from "./VisualNovelPresenter";
 
 export class StagePresenter implements Presenter {
   protected _game: Game;
@@ -22,11 +24,25 @@ export class StagePresenter implements Presenter {
     const composed = ui.beginCompose("beat", this._options.beat);
     ui.composeSource(this._instructions.source);
     const textOnly = Boolean(this._options.textOnly);
+    const layoutsFirst = !textOnly && changesTextLayout(this._game, this._instructions);
+    if (layoutsFirst) {
+      applyLayoutDirectives(this._game, this._instructions, this._options.instant);
+    }
+    const resolvedWrites = resolvedBeatWrites(this._instructions.writes);
+    const writeTargets = resolvedWrites.write.map(([target]) => target);
+    const eraseTargets = resolvedWrites.erase;
+    if (writeTargets.length > 0) {
+      ui.text.change("line replace", writeTargets);
+    }
+    if (eraseTargets.length > 0) {
+      ui.text.change("text erase", eraseTargets);
+    }
     if (!textOnly) {
       clearStage(this._game, this._instructions, ui.getTransientTargets());
     }
     ui.reveal();
-    writeStage(this._game, this._instructions, this._options.instant, time, false, textOnly);
+    writeBeatWrites(ui, this._instructions, this._options.instant, time);
+    writeStage(this._game, this._instructions, this._options.instant, time, layoutsFirst, textOnly);
     if (composed) {
       void ui.endCompose(time != null ? { time } : {});
     }

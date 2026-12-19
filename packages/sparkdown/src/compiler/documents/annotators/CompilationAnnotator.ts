@@ -415,6 +415,8 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     const globalCallableReads = new Map<string, boolean>();
     const typeNames = this.computeDefineTypeNames();
     const defineTypeReads = new Map<string, boolean>();
+    const layoutElementNames = this.config?.layoutElementNames;
+    const layoutElementReads = new Map<string, boolean>();
     const reads: RecordedRead[] = [];
     const recording = !!this.config?.recordLoweringReads;
     const statement = recording ? topLevelShape(nodeRef.name, nodeRef.from, nodeRef.to) : undefined;
@@ -458,12 +460,20 @@ export class CompilationAnnotator extends SparkdownAnnotator<
         },
       },
       builtinTypeNames: this.config?.builtinTypeNames,
+      layoutElementNames: {
+        has: (name) => {
+          const found = layoutElementNames?.has(name) ?? false;
+          layoutElementReads.set(name, found);
+          innermost()?.reads.other.push(`layoutElement:${name}=${found}`);
+          return found;
+        },
+      },
       declaredLocalsStack: [],
       functionBindingsStack: [],
       siblingSubFlowNamesStack: [],
       scopeDepth: 0,
     };
-    return { ctx, statement, hoistedKnots, chunkDiagnostics, globalCallableReads, defineTypeReads, reads };
+    return { ctx, statement, hoistedKnots, chunkDiagnostics, globalCallableReads, defineTypeReads, layoutElementReads, reads };
   }
 
   protected finalizeCompiledBlock(
@@ -478,6 +488,7 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     if (state.hoistedKnots.length > 0) lowered.hoistedKnots = state.hoistedKnots;
     if (state.globalCallableReads.size > 0) lowered.globalCallableReads = state.globalCallableReads;
     if (state.defineTypeReads.size > 0) lowered.defineTypeReads = state.defineTypeReads;
+    if (state.layoutElementReads.size > 0) lowered.layoutElementReads = state.layoutElementReads;
     if (state.reads.length > 0) {
       lowered.reads = state.reads;
       this._hasReads = true;

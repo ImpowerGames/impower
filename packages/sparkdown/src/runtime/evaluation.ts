@@ -1475,6 +1475,7 @@ export function captureString(state: any): StringValue {
   let contentToRetain: InkObject[] = [];
 
   let outputCountConsumed = 0;
+  let directiveDepth = 0;
   for (let i = state.outputStream.length - 1; i >= 0; --i) {
     let obj = state.outputStream[i];
 
@@ -1486,6 +1487,17 @@ export function captureString(state: any): StringValue {
       command.commandType == ControlCommand.CommandType.BeginString
     ) {
       break;
+    }
+    if (obj instanceof PartMark && obj.mark.kind === "directiveClose") {
+      directiveDepth += 1;
+      continue;
+    }
+    if (obj instanceof PartMark && obj.mark.kind === "directiveOpen") {
+      if (directiveDepth > 0) directiveDepth -= 1;
+      continue;
+    }
+    if (directiveDepth > 0) {
+      continue;
     }
     if (obj instanceof Tag) {
       contentToRetain.push(obj);

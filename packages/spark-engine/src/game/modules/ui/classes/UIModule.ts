@@ -9301,7 +9301,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.enterAfterVacate(element, frame.element);
     }
     const arriving = frame && frame !== framed ? frame.element : element;
-    const restored = Promise.all(this.restorePicturesIn(arriving));
+    const restored = Promise.all([
+      ...this.restorePicturesIn(arriving),
+      ...this.restoreTextsIn(arriving),
+    ]);
     const styled =
       layoutArrivesByStyle("enter", clauses, this.looksOf({ layout: layout.name })) && !instant && this.moving();
     const enter = routed
@@ -10070,21 +10073,28 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         (screensKept.has(screen) ? standing : fresh).add(`screen:${screen}`);
       }
     }
+    const closed = new Set(
+      [
+        ...before.map(({ name }) => `layout:${name}`),
+        ...[...screensBefore].map((screen) => `screen:${screen}`),
+      ].filter((root) => !standing.has(root)),
+    );
     const changed = new Set(
       [
-        ...[...before.map(({ name }) => name), ...opened].map((name) => `layout:${name}`),
-        ...[...screensBefore].map((screen) => `screen:${screen}`),
+        ...closed,
+        ...[...opened].map((name) => `layout:${name}`),
         ...fresh,
       ].filter((root) => !standing.has(root)),
     );
     if (changed.size === 0) {
       return;
     }
-    const leaving = (targets: readonly string[]) =>
-      this.leavingContent(targets, { before, after, standing, changed, fresh });
-    const texts = leaving([
-      ...new Set([...Object.keys(this._state.text ?? {}), ...Object.keys(this._state.lineText ?? {})]),
-    ]);
+    const leaving = (targets: readonly string[], forgotten: ReadonlySet<string>) =>
+      this.leavingContent(targets, { before, after, standing, changed: forgotten, fresh });
+    const texts = leaving(
+      [...new Set([...Object.keys(this._state.text ?? {}), ...Object.keys(this._state.lineText ?? {})])],
+      closed,
+    );
     if (texts.gone.length > 0) {
       void this.text.change("layout close", texts.gone);
     }
@@ -10094,7 +10104,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const held = Object.entries(this._state.styleImageNames ?? {}).flatMap(([name, { holds }]) =>
       Object.keys(holds).map((index) => (index === "*" ? name : `${name}#${index}`)),
     );
-    const pictures = leaving([...new Set([...Object.keys(this._state.image ?? {}), ...held])]);
+    const pictures = leaving(
+      [...new Set([...Object.keys(this._state.image ?? {}), ...held])],
+      changed,
+    );
     this.image.forget(pictures.gone, pictures.emptied);
     this.forgetStyleImagesIn(changed);
   }
@@ -10870,6 +10883,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return [...this.textRestorePlan()].map(([target, elements]) =>
       elements.length > 0 ? this.text.restoreOnto(target, elements) : Promise.resolve(),
     );
+  }
+
+  protected restoreTextsIn(root: Element): Promise<void>[] {
+    if (!this._state.text && !this._state.lineText) {
+      return [];
+    }
+    return [...this.textRestorePlan()].flatMap(([target, elements]) => {
+      const within = elements.filter((el) => this.isWithin(el, root));
+      return within.length > 0 ? [this.text.restoreOnto(target, within)] : [];
+    });
   }
 
   protected hideUnwrittenTargets(layout: Element): void {

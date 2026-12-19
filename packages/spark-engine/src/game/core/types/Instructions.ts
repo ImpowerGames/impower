@@ -41,6 +41,7 @@ export interface Instructions {
    *  its own, so a beat the Coordinator runs holds at most one. */
   cutscene?: CutsceneInstruction[];
   text?: Record<string, TextInstruction[]>;
+  writes?: Record<string, TextInstruction[]>;
   image?: Record<string, ImageInstruction[]>;
   imageOrder?: string[];
   audio?: Record<string, AudioInstruction[]>;
@@ -53,6 +54,7 @@ export interface Instructions {
   auto?: boolean;
   pause?: number;
   waits?: true;
+  timed?: true;
   onward?: true;
   gatherEnds?: true;
   /** Present on a beat queued again for a run that starts on it (#1606):

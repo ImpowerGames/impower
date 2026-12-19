@@ -166,7 +166,16 @@ const mapPartText = (
 ): StoryPart[] => {
   const out: StoryPart[] = [];
   for (const part of parts) {
-    appendPart(out, isTextPart(part) ? { kind: part.kind, text: map(part.text, part) } : part);
+    if (isTextPart(part)) {
+      appendPart(out, { kind: part.kind, text: map(part.text, part) });
+    } else if (part.kind === "directive" && part.directive.text) {
+      appendPart(out, {
+        kind: "directive",
+        directive: { ...part.directive, text: mapPartText(part.directive.text, map) },
+      });
+    } else {
+      appendPart(out, part);
+    }
   }
   return out;
 };
@@ -277,7 +286,18 @@ export function cleanParts(
       if (part.kind === "raw" && !part.text) continue;
       if (spaced && !lineStart) spaceBefore();
       spaced = false;
-      appendPart(out, part);
+      appendPart(
+        out,
+        part.kind === "directive" && part.directive.text
+          ? {
+              kind: "directive",
+              directive: {
+                ...part.directive,
+                text: cleanParts(part.directive.text, false, collapseWhitespace),
+              },
+            }
+          : part,
+      );
       lineStart = part.kind === "raw" && part.text.endsWith("\n");
       continue;
     }
@@ -338,7 +358,7 @@ const recordOf = (value: unknown): Record<string, unknown> | undefined =>
 
 const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
-const DIRECTIVE_KINDS: ReadonlySet<unknown> = new Set(["image", "layout", "load", "cutscene", "audio"]);
+const DIRECTIVE_KINDS: ReadonlySet<unknown> = new Set(["image", "layout", "load", "cutscene", "audio", "text"]);
 
 export function canonicalTag(value: unknown): CompiledTag | undefined {
   if (!isRecord(value) || typeof value["name"] !== "string") return undefined;
@@ -388,6 +408,12 @@ export function canonicalDirective(value: unknown): CompiledDirective | undefine
       withs.push({ name: entry["name"], clauses: entryClauses });
     }
   }
+  let text: StoryPart[] | undefined;
+  if (value["text"] !== undefined) {
+    if (!Array.isArray(value["text"])) return undefined;
+    text = canonicalParts(value["text"]);
+    if (!text) return undefined;
+  }
   return {
     kind: value["kind"] as CompiledDirective["kind"],
     ...(control !== undefined ? { control } : {}),
@@ -395,6 +421,7 @@ export function canonicalDirective(value: unknown): CompiledDirective | undefine
     assets: [...(assets as string[])],
     clauses,
     ...(withs ? { with: withs } : {}),
+    ...(text !== undefined ? { text } : {}),
   };
 }
 

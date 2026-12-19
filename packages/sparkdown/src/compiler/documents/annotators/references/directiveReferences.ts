@@ -168,6 +168,9 @@ function clauseDirectiveReferences(
 }
 
 export function collectDirectiveReferences(directive: SourceDirective): RefRange[] {
+  if (directive.kind === "text") {
+    return [];
+  }
   const owned = DIRECTIVE_KINDS_WITH_SEVERAL_WITHS.includes(directive.kind)
     ? directive.clauses
     : directiveOwners(directive.kind, directive.clauses).line;

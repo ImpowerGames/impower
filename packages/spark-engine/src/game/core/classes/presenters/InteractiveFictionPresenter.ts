@@ -8,7 +8,9 @@ import type { Instructions } from "../../types/Instructions";
 import { pageKey } from "../../utils/pageKey";
 import type { Game } from "../Game";
 import type { PresentOptions, Presenter } from "./Presenter";
-import { clearStage, writeStage } from "./stage";
+import { applyLayoutDirectives, clearStage, writeStage } from "./stage";
+import { changesTextLayout } from "./textLayouts";
+import { resolvedBeatWrites, writeBeatWrites } from "./VisualNovelPresenter";
 
 export const SPEAKER_TARGETS = ["speakername", "speakerparen"];
 
@@ -67,11 +69,30 @@ export class InteractiveFictionPresenter implements Presenter {
     ui.page.onChoose(this._options.choose);
     if (this._options.stage) {
       const textOnly = Boolean(this._options.textOnly);
+      const layoutsFirst = !textOnly && changesTextLayout(game, this._instructions);
+      if (layoutsFirst) {
+        applyLayoutDirectives(game, this._instructions, this._options.instant);
+      }
       if (!textOnly) {
         clearStage(game, this._instructions, ui.getTransientTargets());
       }
+      if (this._instructions.writes) {
+        const { write, erase } = resolvedBeatWrites(this._instructions.writes);
+        if (write.length > 0) {
+          ui.text.change(
+            "line replace",
+            write.map(([target]) => target),
+          );
+        }
+        if (erase.length > 0) {
+          ui.text.change("text erase", erase);
+        }
+      }
       ui.reveal();
-      writeStage(game, this._instructions, this._options.instant, time, false, textOnly);
+      if (this._instructions.writes) {
+        writeBeatWrites(ui, this._instructions, this._options.instant, time);
+      }
+      writeStage(game, this._instructions, this._options.instant, time, layoutsFirst, textOnly);
     }
     ui.page.show(Boolean(this._options.instant), time);
     if (composed) {

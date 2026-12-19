@@ -447,7 +447,9 @@ export class StoryLineParser {
       return index + 1;
     }
     if (cell.kind === "directive") {
-      this.playDirective(state, cell.directive);
+      if (cell.directive.kind !== "text" || !state.hidden) {
+        this.playDirective(state, cell.directive);
+      }
       let next = index + 1;
       while (next < line.cells.length && this.isUnrawSpace(line, next)) next += 1;
       return next;
@@ -470,10 +472,68 @@ export class StoryLineParser {
       startNewPhrase(state);
       return;
     }
+    if (directive.kind === "text") {
+      this.playTextDirective(state, directive);
+      return;
+    }
     const chunk = this.directiveChunk(state, directive);
     const phrase: Phrase = { target: chunk.target, chunks: [chunk] };
     state.linePhrases.push(phrase);
     state.allPhrases.push(phrase);
+    startNewPhrase(state);
+  }
+
+  protected playTextDirective(state: LineScanState, directive: CompiledDirective): void {
+    const target = directive.target;
+    if (!target) {
+      startNewPhrase(state);
+      return;
+    }
+    if (directive.control === "erase") {
+      const phrase: Phrase = {
+        target,
+        writeDirective: true,
+        chunks: [{ tag: "text", control: "erase", target, duration: 0, speed: 1 }],
+      };
+      state.linePhrases.push(phrase);
+      state.allPhrases.push(phrase);
+      startNewPhrase(state);
+      return;
+    }
+    const body = directive.text;
+    if (!body?.length) {
+      startNewPhrase(state);
+      return;
+    }
+    const typewriter = this._contextView.typewriterFor(target);
+    const prefix = typewriter?.prefix ?? "";
+    const suffix = typewriter?.suffix ?? "";
+    const hasPair = Boolean(prefix || suffix);
+    const base = this.parse(body, target, { playsDirectives: false });
+    const hasVisible = base.phrases.some((phrase) =>
+      (phrase.chunks ?? []).some((chunk) => chunk.text != null),
+    );
+    if (!hasVisible) {
+      startNewPhrase(state);
+      return;
+    }
+    const parsed = hasPair
+      ? this.parse(body, target, {
+          playsDirectives: false,
+          ...(prefix ? { prefix } : {}),
+          ...(suffix ? { suffix } : {}),
+        })
+      : base;
+    let markedStart = false;
+    for (const phrase of parsed.phrases) {
+      phrase.writeDirective = true;
+      if (!markedStart && (phrase.chunks ?? []).some((chunk) => chunk.text != null)) {
+        phrase.writeStart = true;
+        markedStart = true;
+      }
+      state.linePhrases.push(phrase);
+      state.allPhrases.push(phrase);
+    }
     startNewPhrase(state);
   }
 

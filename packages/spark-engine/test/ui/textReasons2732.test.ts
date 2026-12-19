@@ -14,6 +14,7 @@ const EXPECTED_RULES: Record<TextReason, Rule> = {
   "line write": { deletesSavedText: false, recordsStamp: true, opensLine: false, reach: "name" },
   "line clear": { deletesSavedText: true, recordsStamp: true, opensLine: true, reach: "marked" },
   "line replace": { deletesSavedText: true, recordsStamp: false, opensLine: false, reach: "line" },
+  "text erase": { deletesSavedText: true, recordsStamp: false, opensLine: false, reach: "name" },
   choose: { deletesSavedText: true, recordsStamp: false, opensLine: false, reach: "name" },
   "leave choices": { deletesSavedText: true, recordsStamp: false, opensLine: false, reach: "name" },
   "rollback cleanup": { deletesSavedText: false, recordsStamp: false, opensLine: false, reach: "name" },

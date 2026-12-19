@@ -31,6 +31,7 @@ export interface CutsceneInstruction extends IInstruction {
 
 export interface TextInstruction extends IInstruction {
   text: string;
+  replace?: true;
   style?: {
     position?: string;
     inset?: string;

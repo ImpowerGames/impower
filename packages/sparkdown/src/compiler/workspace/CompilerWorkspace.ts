@@ -7,7 +7,7 @@ import { lineSourceOf } from "../diagnostics/compilerDiagnostics";
 import { type LoweredStatements } from "../diagnostics/loweringDiagnostics";
 import { PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
-import type { CompilationConfig } from "../documents/annotators/CompilationAnnotator";
+import type { CompiledBlock, CompilationConfig } from "../documents/annotators/CompilationAnnotator";
 import type { ValidationAnnotatorConfig } from "../documents/annotators/ValidationAnnotator";
 import type { SparkdownDocument } from "../documents/SparkdownDocument";
 import { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
@@ -19,6 +19,7 @@ import type {
   UpdateCompilerFileParams,
 } from "../messages/lifecycleMessages";
 import { getContextEntry } from "../syntax/contextEntries";
+import { sparkleElementNames, structElementNames } from "../syntax/layoutElementNames";
 import {
   displayScriptPath,
   hasLuauExtension,
@@ -73,6 +74,8 @@ export class CompilerWorkspace {
     builtinTypes: NO_NAMES,
   };
   protected _compilationConfig: CompilationConfig;
+  protected _layoutElementNames = new Set<string>();
+  protected _preludeLayoutElementNames?: ReadonlySet<string>;
   protected _declarations = new ScriptDeclarationIndex();
   protected _synthHost: SynthHost;
 
@@ -88,6 +91,9 @@ export class CompilerWorkspace {
         has: (name) =>
           this._config.useBuiltinsPrelude === true &&
           this._prelude.typeNames().has(name),
+      },
+      layoutElementNames: {
+        has: (name) => this._layoutElementNames.has(name),
       },
       builtinDefault: (type) =>
         this._config.useBuiltinsPrelude === true
@@ -320,6 +326,87 @@ export class CompilerWorkspace {
     for (const uri of this._documents.keys()) {
       const length = this._documents.get(uri)?.getText().length ?? 0;
       this._documents.relowerCompilations(uri, [{ from: 0, to: length }]);
+    }
+  }
+
+  protected preludeLayoutElementNames(): ReadonlySet<string> {
+    if (!this._preludeLayoutElementNames) {
+      const names = new Set<string>();
+      const compiled = this._prelude.compiled();
+      for (const kind of ["layouts", "screens", "components"] as const) {
+        for (const tree of Object.values(compiled.sparkle?.[kind] ?? {})) {
+          for (const name of sparkleElementNames(tree).named) names.add(name);
+        }
+      }
+      for (const entry of Object.values(compiled.context?.["layout"] ?? {})) {
+        for (const name of structElementNames(entry).named) names.add(name);
+      }
+      this._preludeLayoutElementNames = names;
+    }
+    return this._preludeLayoutElementNames;
+  }
+
+  protected collectBlockLayoutElementNames(
+    block: CompiledBlock,
+    target: Set<string>,
+  ): void {
+    if (block.sparkle) {
+      for (const kind of ["layouts", "screens", "components"] as const) {
+        for (const tree of Object.values(block.sparkle[kind] ?? {})) {
+          for (const name of sparkleElementNames(tree).named) target.add(name);
+        }
+      }
+    }
+    for (const entry of Object.values(block.context?.["layout"] ?? {})) {
+      for (const name of structElementNames(entry).named) target.add(name);
+    }
+  }
+
+  protected staleLayoutElementRanges(
+    scriptUri: string,
+    next: ReadonlySet<string>,
+  ): { from: number; to: number }[] {
+    const stale: { from: number; to: number }[] = [];
+    const iter = this._documents!.annotations(scriptUri).compilations.iter();
+    while (iter.value) {
+      const reads = iter.value.type.layoutElementReads;
+      if (reads) {
+        for (const [name, found] of reads) {
+          if (next.has(name) !== found) {
+            stale.push({ from: iter.from, to: iter.to });
+            break;
+          }
+        }
+      }
+      iter.next();
+    }
+    return stale;
+  }
+
+  syncLayoutElementNames(scripts: readonly string[]): void {
+    if (!this._documents) return;
+    const next = new Set<string>();
+    if (this._config.useBuiltinsPrelude === true) {
+      for (const name of this.preludeLayoutElementNames()) next.add(name);
+    }
+    for (const entry of Object.values(this._builtinStructs["layout"] ?? {})) {
+      for (const name of structElementNames(entry).named) next.add(name);
+    }
+    for (const scriptUri of scripts) {
+      if (!this._documents.has(scriptUri)) continue;
+      const iter = this._documents.annotations(scriptUri).compilations.iter();
+      while (iter.value) {
+        this.collectBlockLayoutElementNames(iter.value.type, next);
+        iter.next();
+      }
+    }
+    this._layoutElementNames = next;
+    for (const scriptUri of scripts) {
+      if (!this._documents.has(scriptUri)) continue;
+      const stale = this.staleLayoutElementRanges(scriptUri, next);
+      if (stale.length > 0) {
+        this._documents.relowerCompilations(scriptUri, stale);
+      }
     }
   }
 
@@ -663,6 +750,8 @@ export class CompilerWorkspace {
       resolveFile: (rootUri: string, relativePath: string) =>
         workspace.resolveFile(rootUri, relativePath),
       projectScriptsOf: (uri: string) => workspace.projectScriptsOf(uri),
+      syncLayoutElementNames: (scripts: readonly string[]) =>
+        workspace.syncLayoutElementNames(scripts),
       projectLuauFilesOf: (uri: string) => workspace.projectLuauFilesOf(uri),
       flowEndsOf: (uri: string) => workspace.flowEndsOf(uri),
       topLevelStatementsOf: (

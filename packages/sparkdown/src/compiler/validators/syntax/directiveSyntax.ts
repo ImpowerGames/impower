@@ -290,7 +290,7 @@ export const DIRECTIVE_SYNTAX: LocalSyntaxRule = {
   check(node, _script, place) {
     if (inPlainDefineKey(node, statementReader(node))) return [];
     const directive = readSourceDirective(node, viewReader(node));
-    if (!directive) return [];
+    if (!directive || directive.kind === "text") return [];
     const outcomes: Outcome[] = [];
     controlIssues(outcomes, directive);
     if (directive.bracket === "image" && directive.kind === "image") {
