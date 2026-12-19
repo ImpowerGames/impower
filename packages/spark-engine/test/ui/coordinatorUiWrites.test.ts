@@ -83,6 +83,7 @@ const UI_WRITES = [
   "observe",
   "unobserve",
   "hideAll",
+  "setWaitingIndicator",
   "runCutscene",
   "skipCutscene",
 ] as const;

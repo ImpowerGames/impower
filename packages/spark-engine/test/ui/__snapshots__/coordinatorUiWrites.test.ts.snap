@@ -90,14 +90,9 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "ui.reveal",
   ],
   [
-    "ui.style.updateWaiting",
+    "ui.setWaitingIndicator",
     "continuemark",
-    {
-      "animation-play-state": "paused",
-      "display": null,
-      "opacity": "0",
-      "transition": "none",
-    },
+    "initial",
   ],
   [
     "ui.text.change",
@@ -227,13 +222,13 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "[function]",
   ],
   [
-    "ui.style.updateWaiting",
+    "ui.setWaitingIndicator",
     "continuemark",
-    {
-      "animation-play-state": "running",
-      "opacity": "1",
-      "transition": null,
-    },
+    "show",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
   ],
   [
     "ui.afterCompose",
@@ -319,14 +314,9 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "ui.reveal",
   ],
   [
-    "ui.style.updateWaiting",
+    "ui.setWaitingIndicator",
     "continuemark",
-    {
-      "animation-play-state": "paused",
-      "display": null,
-      "opacity": "0",
-      "transition": "none",
-    },
+    "initial",
   ],
   [
     "ui.text.change",
@@ -501,16 +491,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "ui.reveal",
   ],
   [
-    "ui.style.updateWaiting",
-    "continuemark",
-    {
-      "animation-play-state": "running",
-      "display": null,
-      "opacity": "1",
-      "transition": "none",
-    },
-  ],
-  [
     "ui.text.change",
     "line write",
     "dialogue",
@@ -633,26 +613,24 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     {},
   ],
   [
-    "ui.style.updateWaiting",
+    "ui.setWaitingIndicator",
     "continuemark",
-    {
-      "animation-play-state": "running",
-      "opacity": "1",
-      "transition": null,
-    },
+    "show",
+    false,
+    true,
   ],
   [
     "ui.afterCompose",
     "[function]",
   ],
   [
-    "ui.style.updateWaiting",
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "ui.setWaitingIndicator",
     "continuemark",
-    {
-      "animation-play-state": "running",
-      "opacity": "1",
-      "transition": null,
-    },
+    "show",
   ],
   [
     "beat",
@@ -728,14 +706,9 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "ui.reveal",
   ],
   [
-    "ui.style.updateWaiting",
+    "ui.setWaitingIndicator",
     "continuemark",
-    {
-      "animation-play-state": "paused",
-      "display": null,
-      "opacity": "0",
-      "transition": "none",
-    },
+    "initial",
   ],
   [
     "ui.observe",
@@ -827,13 +800,13 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "[function]",
   ],
   [
-    "ui.style.updateWaiting",
+    "ui.setWaitingIndicator",
     "continuemark",
-    {
-      "animation-play-state": "running",
-      "opacity": "1",
-      "transition": null,
-    },
+    "show",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
   ],
   [
     "ui.afterCompose",
@@ -980,14 +953,9 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "ui.reveal",
   ],
   [
-    "ui.style.updateWaiting",
+    "ui.setWaitingIndicator",
     "continuemark",
-    {
-      "animation-play-state": "paused",
-      "display": null,
-      "opacity": "0",
-      "transition": "none",
-    },
+    "initial",
   ],
   [
     "ui.text.change",
@@ -1111,13 +1079,13 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "[function]",
   ],
   [
-    "ui.style.updateWaiting",
+    "ui.setWaitingIndicator",
     "continuemark",
-    {
-      "animation-play-state": "running",
-      "opacity": "1",
-      "transition": null,
-    },
+    "show",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
   ],
   [
     "ui.afterCompose",
@@ -1203,14 +1171,9 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "ui.reveal",
   ],
   [
-    "ui.style.updateWaiting",
+    "ui.setWaitingIndicator",
     "continuemark",
-    {
-      "animation-play-state": "paused",
-      "display": null,
-      "opacity": "0",
-      "transition": "none",
-    },
+    "initial",
   ],
   [
     "ui.text.change",
@@ -1379,16 +1342,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "ui.reveal",
   ],
   [
-    "ui.style.updateWaiting",
-    "continuemark",
-    {
-      "animation-play-state": "running",
-      "display": null,
-      "opacity": "1",
-      "transition": "none",
-    },
-  ],
-  [
     "ui.text.change",
     "line write",
     "dialogue",
@@ -1507,26 +1460,24 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "ui.refreshLayouts",
   ],
   [
-    "ui.style.updateWaiting",
+    "ui.setWaitingIndicator",
     "continuemark",
-    {
-      "animation-play-state": "running",
-      "opacity": "1",
-      "transition": null,
-    },
+    "show",
+    false,
+    true,
   ],
   [
     "ui.afterCompose",
     "[function]",
   ],
   [
-    "ui.style.updateWaiting",
+    "ui.afterCompose",
+    "[function]",
+  ],
+  [
+    "ui.setWaitingIndicator",
     "continuemark",
-    {
-      "animation-play-state": "running",
-      "opacity": "1",
-      "transition": null,
-    },
+    "show",
   ],
   [
     "beat",
@@ -1602,14 +1553,9 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "ui.reveal",
   ],
   [
-    "ui.style.updateWaiting",
+    "ui.setWaitingIndicator",
     "continuemark",
-    {
-      "animation-play-state": "paused",
-      "display": null,
-      "opacity": "0",
-      "transition": "none",
-    },
+    "initial",
   ],
   [
     "ui.observe",
@@ -1695,13 +1641,13 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "[function]",
   ],
   [
-    "ui.style.updateWaiting",
+    "ui.setWaitingIndicator",
     "continuemark",
-    {
-      "animation-play-state": "running",
-      "opacity": "1",
-      "transition": null,
-    },
+    "show",
+  ],
+  [
+    "ui.afterCompose",
+    "[function]",
   ],
   [
     "ui.afterCompose",
@@ -1848,14 +1794,9 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a previewed st
     "ui.reveal",
   ],
   [
-    "ui.style.updateWaiting",
+    "ui.setWaitingIndicator",
     "continuemark",
-    {
-      "animation-play-state": "running",
-      "display": null,
-      "opacity": "1",
-      "transition": "none",
-    },
+    "settled",
   ],
   [
     "ui.text.change",
@@ -1975,13 +1916,9 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a previewed st
     "ui.refreshLayouts",
   ],
   [
-    "ui.style.updateWaiting",
+    "ui.setWaitingIndicator",
     "continuemark",
-    {
-      "animation-play-state": "running",
-      "opacity": "1",
-      "transition": null,
-    },
+    "settled",
   ],
   [
     "ui.afterCompose",
@@ -2071,14 +2008,9 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a previewed st
     "ui.reveal",
   ],
   [
-    "ui.style.updateWaiting",
+    "ui.setWaitingIndicator",
     "continuemark",
-    {
-      "animation-play-state": "running",
-      "display": null,
-      "opacity": "1",
-      "transition": "none",
-    },
+    "settled",
   ],
   [
     "ui.text.change",
@@ -2199,13 +2131,9 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a previewed st
     "ui.refreshLayouts",
   ],
   [
-    "ui.style.updateWaiting",
+    "ui.setWaitingIndicator",
     "continuemark",
-    {
-      "animation-play-state": "running",
-      "opacity": "1",
-      "transition": null,
-    },
+    "settled",
   ],
   [
     "ui.afterCompose",
@@ -2289,14 +2217,9 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a previewed st
     "ui.reveal",
   ],
   [
-    "ui.style.updateWaiting",
+    "ui.setWaitingIndicator",
     "continuemark",
-    {
-      "animation-play-state": "running",
-      "display": null,
-      "opacity": "1",
-      "transition": "none",
-    },
+    "settled",
   ],
   [
     "ui.observe",
@@ -2378,13 +2301,9 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a previewed st
     "ui.refreshLayouts",
   ],
   [
-    "ui.style.updateWaiting",
+    "ui.setWaitingIndicator",
     "continuemark",
-    {
-      "animation-play-state": "running",
-      "opacity": "1",
-      "transition": null,
-    },
+    "settled",
   ],
   [
     "ui.afterCompose",

@@ -335,11 +335,14 @@ Each line waits for the bend it causes, and its letters start once the box has s
 
 #### Around the box
 
-The continue indicator and a menu button are drawn as layered pictures too. The indicator's `ui_arrow` bobs with a looping morph while it is on screen, and the button's `ui_button` bends to a raised shape while the pointer is over it and to a pressed shape while it is held:
+The continue indicator and a menu button are drawn as layered pictures too. The continue indicator is driven by `@initial`, `@show`, and `@hide` presence states rather than inline opacity: while a line is typing it rests in `@initial`, when the line finishes it plays `@show` and settles into its normal style, and on the next line it plays `@hide` (if it declares finite hide motion) before returning to `@initial`. Any idle morph (`trigger = "appear"`, the default) inside an element restarts its timing—including any `delay`—whenever that element appears via presence `show`, so `ui_arrow` can hold its rest pose during a reveal transition and begin bobbing right as it settles. The button's `ui_button` bends to a raised shape while the pointer is over it and to a pressed shape while it is held:
 
 ```sparkdown
 define style.continuemark {
   image = "ui_arrow"
+  (@initial) { opacity = 0 }
+  (@show) { transition = "opacity 0.25s linear" }
+  (@hide) { opacity = 0 }
 }
 
 define morph.arrow_bob {
@@ -350,6 +353,7 @@ define morph.arrow_bob {
     (to) { bob { state = "up" } }
   }
   timing {
+    delay = 0.25
     duration = 0.65
     iterations = "infinite"
     easing = "linear"

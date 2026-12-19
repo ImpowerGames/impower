@@ -4684,7 +4684,12 @@ export default class UIManager extends Manager {
           const presence = this._presence.play(
             element,
             effect.presence,
-            effect.presence === "show" ? () => this.reportArrivingStyleImages(element) : undefined,
+            effect.presence === "show"
+              ? () => {
+                  this.morphs?.restartIdleWithin(element);
+                  this.reportArrivingStyleImages(element);
+                }
+              : undefined,
           );
           this._presenceTurn.set(element, presence);
           if (effect.presence === "hide") {

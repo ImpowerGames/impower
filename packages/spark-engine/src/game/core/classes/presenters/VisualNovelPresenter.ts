@@ -61,13 +61,16 @@ export class VisualNovelPresenter implements Presenter {
 
   finish(): void {
     this._finished = true;
-    const indicatorStyle: Record<string, string | null> = {};
-    indicatorStyle["transition"] = null;
-    indicatorStyle["opacity"] = "1";
-    indicatorStyle["animation-play-state"] = "running";
-    this._game.module.ui.style.updateWaiting(
+    if (this._instructions?.auto || this._game.shownEnding) {
+      return;
+    }
+    if (this._options.textOnly) {
+      this._game.module.ui.setWaitingIndicator("continuemark", "show", false, true);
+      return;
+    }
+    this._game.module.ui.setWaitingIndicator(
       "continuemark",
-      indicatorStyle,
+      this._options.instant ? "settled" : "show",
     );
   }
 
@@ -149,16 +152,16 @@ export class VisualNovelPresenter implements Presenter {
     const game = this._game;
     const autoAdvance = this._instructions?.auto;
 
-    const indicatorStyle: Record<string, string | null> = {};
     if (autoAdvance || game.shownEnding) {
-      indicatorStyle["display"] = "none";
+      game.module.ui.setWaitingIndicator("continuemark", "hidden");
+    } else if (this._options.textOnly) {
+      return;
     } else {
-      indicatorStyle["transition"] = "none";
-      indicatorStyle["opacity"] = instant ? "1" : "0";
-      indicatorStyle["animation-play-state"] = instant ? "running" : "paused";
-      indicatorStyle["display"] = null;
+      game.module.ui.setWaitingIndicator(
+        "continuemark",
+        instant ? "settled" : "initial",
+      );
     }
-    game.module.ui.style.updateWaiting("continuemark", indicatorStyle);
   }
 
   protected bindChoices(): void {

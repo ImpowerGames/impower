@@ -122,6 +122,7 @@ const createGame = (
         },
         redrawStylePictures: () => {},
         style: { update: () => {}, updateWaiting: () => {} },
+        setWaitingIndicator: () => {},
         cutsceneEnded: false,
         runCutscene(cutscene: { name: string }) {
           calls.cutscenes.push(cutscene.name);

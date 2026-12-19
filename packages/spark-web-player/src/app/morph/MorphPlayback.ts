@@ -1566,6 +1566,19 @@ export class MorphPlayback {
     for (const layer of this.layersWithin(root)) layer.dispose();
   }
 
+  restartIdleWithin(root: Element) {
+    const restarted = new Set<Occurrence>();
+    for (const layer of this.layersWithin(root)) {
+      layer.collectIdleOccurrences(restarted);
+    }
+    if (restarted.size === 0) return;
+    for (const occurrence of restarted) {
+      this.restart(occurrence);
+    }
+    this.render();
+    this.schedule();
+  }
+
   layersIn(root: Element): MorphLayer[] {
     return this.layersWithin(root).filter((layer) => layer.span.isConnected);
   }
@@ -1828,6 +1841,32 @@ export class MorphLayer {
       (this.images.some((image) => !!this.liveArtifact(image.slot) || image.inner.some((inner) => !!this.liveArtifact(inner.slot))) ||
         this.stills.some((still) => still.canvases))
     );
+  }
+
+  collectIdleOccurrences(out: Set<Occurrence>) {
+    if (this.disposed) return;
+    for (const image of this.images) {
+      for (const play of image.plays) {
+        if (
+          play.occurrence &&
+          play.occurrence.timing.trigger !== "speech" &&
+          play.occurrence.timing.trigger !== "change"
+        ) {
+          out.add(play.occurrence);
+        }
+      }
+      for (const inner of image.inner) {
+        for (const play of inner.plays) {
+          if (
+            play.occurrence &&
+            play.occurrence.timing.trigger !== "speech" &&
+            play.occurrence.timing.trigger !== "change"
+          ) {
+            out.add(play.occurrence);
+          }
+        }
+      }
+    }
   }
 
   start() {

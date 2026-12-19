@@ -77,9 +77,13 @@ const scopeNames = (sparkle: Sparkle, scope: PresenceScope): Set<string> => {
     names.add(screen);
   }
   const add = (element: { node: { tag: string; classes?: string[] } }) => {
-    names.add(element.node.tag);
+    if (element.node.tag !== "continuemark") {
+      names.add(element.node.tag);
+    }
     for (const name of element.node.classes ?? []) {
-      names.add(name);
+      if (name !== "continuemark") {
+        names.add(name);
+      }
     }
   };
   if (scope.layout) {
@@ -128,4 +132,95 @@ export const presenceLooks = (
     cache.set(key, looks);
   }
   return looks;
+};
+
+const ZERO_TIME = /^\s*0+(?:\.0+)?\s*(?:m?s)?\s*$/i;
+const INFINITE_WORD = /(?:^|[\s,])infinite(?:[\s,]|$)/i;
+
+const readProp = (obj: Record<string, unknown>, ...keys: string[]): string | undefined => {
+  for (const key of keys) {
+    const val = obj[key];
+    if (typeof val === "string") {
+      return val.trim();
+    }
+    if (typeof val === "number") {
+      return String(val);
+    }
+  }
+  return undefined;
+};
+
+const transitionState = (obj: Record<string, unknown>): "active" | "none" | "unset" => {
+  const shorthand = readProp(obj, "transition");
+  const duration = readProp(obj, "transition_duration", "transition-duration");
+  if (duration !== undefined) {
+    return ZERO_TIME.test(duration) ? "none" : "active";
+  }
+  if (shorthand !== undefined) {
+    if (!shorthand || shorthand.toLowerCase() === "none" || ZERO_TIME.test(shorthand)) {
+      return "none";
+    }
+    const parts = shorthand.split(",").map((p) => p.trim()).filter(Boolean);
+    const hasNonZero = parts.some((part) => {
+      if (part.toLowerCase() === "none") return false;
+      const times = part.match(/\b\d+(?:\.\d+)?m?s\b/gi);
+      return !times || times.some((t) => !ZERO_TIME.test(t));
+    });
+    return hasNonZero ? "active" : "none";
+  }
+  return "unset";
+};
+
+const hasFiniteAnimation = (obj: Record<string, unknown>): boolean => {
+  const shorthand = readProp(obj, "animation");
+  if (shorthand && shorthand.toLowerCase() !== "none" && !INFINITE_WORD.test(shorthand)) {
+    const times = shorthand.match(/\b\d+(?:\.\d+)?m?s\b/gi);
+    if (!times || times.some((t) => !ZERO_TIME.test(t))) {
+      return true;
+    }
+  }
+  const name = readProp(obj, "animation_name", "animation-name");
+  if (name && name.toLowerCase() !== "none") {
+    const count = readProp(obj, "animation_iteration_count", "animation-iteration-count");
+    const duration = readProp(obj, "animation_duration", "animation-duration");
+    if ((!count || !INFINITE_WORD.test(count)) && (!duration || !ZERO_TIME.test(duration))) {
+      return true;
+    }
+  }
+  return false;
+};
+
+export const hasFiniteHideMotion = (
+  styles: Record<string, unknown> | undefined,
+  name: string,
+): boolean => {
+  if (!styles || !Object.hasOwn(styles, name)) {
+    return false;
+  }
+  const style = styles[name];
+  if (!style || typeof style !== "object") {
+    return false;
+  }
+  const root = style as Record<string, unknown>;
+  const baseTransition = transitionState(root);
+  let foundHide = false;
+  let hideMotion = false;
+  const visit = (value: Record<string, unknown>) => {
+    for (const [key, inner] of Object.entries(value)) {
+      if (!inner || typeof inner !== "object") {
+        continue;
+      }
+      const block = inner as Record<string, unknown>;
+      if (PRESENCE_BLOCKS.hide.test(key)) {
+        foundHide = true;
+        const t = transitionState(block);
+        if (t === "active" || hasFiniteAnimation(block) || (t === "unset" && baseTransition === "active")) {
+          hideMotion = true;
+        }
+      }
+      visit(block);
+    }
+  };
+  visit(root);
+  return foundHide && hideMotion;
 };
