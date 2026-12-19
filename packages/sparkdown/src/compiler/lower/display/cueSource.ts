@@ -113,8 +113,8 @@ export function readCueNode(
   const parentheticalRuns = parenthetical ? trimParts(nodeParts(parenthetical, ctx), { throughDirectives: true }) : [];
   const speakerName = speaker ? ctx.read(speaker.from, speaker.to).trim() : "";
   const hasTextDirective =
-    "lineNumber" in ctx &&
-    directives.some((found) => Boolean(getDescendent("TextDirective", found)));
+    directives.some((found) => Boolean(getDescendent("TextDirective", found))) &&
+    typeof (ctx as Partial<LowerContext>).lineNumber === "function";
   const directiveRuns = joinParts(...directives.map((found) => stripDirectiveSeparators(nodeParts(found, ctx))));
   const nameRuns = name ? nodeParts(name, ctx) : [];
   const lastDirective = directives.at(-1);
@@ -132,7 +132,7 @@ export function readCueNode(
       joinParts(directiveRuns, gapRuns, nameRuns),
       { throughDirectives: true },
     ),
-    ...(hasTextDirective ? { nameObjects: lowerCueNameObjects(directives, name ?? null, ctx) } : {}),
+    ...(hasTextDirective ? { nameObjects: lowerCueNameObjects(directives, name ?? null, ctx as LowerContext) } : {}),
     ...(speakerName ? { speaker: speakerName } : {}),
     ...(parentheticalRuns.length > 0 ? { parenthetical: parentheticalRuns } : {}),
     ...(variant ? { variant } : {}),

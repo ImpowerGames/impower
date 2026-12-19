@@ -485,10 +485,7 @@ export class StoryLineParser {
 
   protected playTextDirective(state: LineScanState, directive: CompiledDirective): void {
     const target = directive.target;
-    if (!target) {
-      startNewPhrase(state);
-      return;
-    }
+    if (!target) return startNewPhrase(state);
     if (directive.control === "erase") {
       const phrase: Phrase = {
         target,
@@ -497,37 +494,25 @@ export class StoryLineParser {
       };
       state.linePhrases.push(phrase);
       state.allPhrases.push(phrase);
-      startNewPhrase(state);
-      return;
+      return startNewPhrase(state);
     }
     const body = directive.text;
-    if (!body?.length) {
-      startNewPhrase(state);
-      return;
-    }
-    const typewriter = this._contextView.typewriterFor(target);
-    const prefix = typewriter?.prefix ?? "";
-    const suffix = typewriter?.suffix ?? "";
-    const hasPair = Boolean(prefix || suffix);
+    if (!body?.length) return startNewPhrase(state);
     const base = this.parse(body, target, { playsDirectives: false });
-    const hasVisible = base.phrases.some((phrase) =>
-      (phrase.chunks ?? []).some((chunk) => chunk.text != null),
-    );
-    if (!hasVisible) {
-      startNewPhrase(state);
-      return;
+    if (!base.phrases.some((p) => (p.chunks ?? []).some((c) => c.text != null))) {
+      return startNewPhrase(state);
     }
-    const parsed = hasPair
-      ? this.parse(body, target, {
-          playsDirectives: false,
-          ...(prefix ? { prefix } : {}),
-          ...(suffix ? { suffix } : {}),
-        })
-      : base;
+    const tw = this._contextView.typewriterFor(target);
+    const prefix = tw?.prefix ?? "";
+    const suffix = tw?.suffix ?? "";
+    const parsed =
+      prefix || suffix
+        ? this.parse(body, target, { playsDirectives: false, ...(prefix ? { prefix } : {}), ...(suffix ? { suffix } : {}) })
+        : base;
     let markedStart = false;
     for (const phrase of parsed.phrases) {
       phrase.writeDirective = true;
-      if (!markedStart && (phrase.chunks ?? []).some((chunk) => chunk.text != null)) {
+      if (!markedStart && (phrase.chunks ?? []).some((c) => c.text != null)) {
         phrase.writeStart = true;
         markedStart = true;
       }
