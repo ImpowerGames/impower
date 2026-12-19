@@ -177,7 +177,7 @@ export class StoryLineParser {
       ? [...options.shown, { kind: "tag", tag: SHOWN_END }, ...(content ?? [])]
       : (content ?? []);
     const trimmed = trimParts(baseRuns);
-    const effectNames = { has: (name: string) => Boolean(this._contextView.textEffectFor(name)) };
+    const effectNames = this._contextView.effectNames;
     const prefixParts = options?.prefix ? parsePairParts(options.prefix, effectNames) : [];
     const suffixParts = options?.suffix ? parsePairParts(options.suffix, effectNames) : [];
     const runs = this.wrapPairRuns(trimmed, prefixParts, suffixParts, options);

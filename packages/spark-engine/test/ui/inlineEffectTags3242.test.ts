@@ -1,7 +1,11 @@
 import { describe, expect, test } from "vitest";
 import ScreenplayParser from "../../../sparkdown-screenplay/src/classes/ScreenplayParser";
 import ScreenplayTypesetter from "../../../sparkdown-screenplay/src/classes/ScreenplayTypesetter";
-import { wrapInnerPair } from "../../src/game/modules/interpreter/parse/storyLineTokens";
+import {
+  hasVisiblePairText,
+  parsePairParts,
+  wrapInnerPair,
+} from "../../src/game/modules/interpreter/parse/storyLineTokens";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const SCREEN = `layout main {
@@ -165,6 +169,34 @@ end
       { kind: "tag", tag: { name: "wobble", closes: true } },
       { kind: "text", text: " " },
     ]);
+    expect(hasVisiblePairText(parsePairParts("</wobble>", effectNames))).toBe(false);
+  });
+
+  test("tag-only custom effect suffix emits no extra closing beat on untaken extension", async () => {
+    const harness = createHarness(`${SCREEN}
+define typewriter.action {
+  prefix = "<wobble>"
+  suffix = "</wobble>"
+}
+
+scene start
+  First.. >
+  Second.
+end
+`);
+    if (harness.errors.length > 0) {
+      harness.game.destroy();
+      throw new Error(`fixture failed to compile: ${harness.errors.join("; ")}`);
+    }
+    await harness.ready;
+    harness.jumpToFlow("start");
+    const first = harness.nextBeat()!;
+    const second = harness.nextBeat()!;
+    const third = harness.nextBeat();
+    harness.game.destroy();
+    expect((first.text?.["action"] ?? []).map((e) => e.text).join("")).toBe("First");
+    expect((second.text?.["action"] ?? []).map((e) => e.text).join("")).toBe("Second.");
+    expect(third).toBeUndefined();
   });
 
   test("screenplay printed text omits opening and closing effect tags", () => {
