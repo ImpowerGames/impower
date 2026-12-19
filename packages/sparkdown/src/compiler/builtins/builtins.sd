@@ -4833,6 +4833,7 @@ define typewriter {
   fade_duration = 0
   animation_offset = 0.06
   letter_pause = 0
+  word_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
   bold_pitch_scale = 1
@@ -4858,6 +4859,7 @@ define typewriter.title {
   fade_duration = 0
   animation_offset = 0.06
   letter_pause = 0
+  word_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
   punctuated_pause_scale = 15
@@ -4872,6 +4874,7 @@ define typewriter.heading {
   fade_duration = 0
   animation_offset = 0.06
   letter_pause = 0.025
+  word_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
   punctuated_pause_scale = 15
@@ -4886,6 +4889,7 @@ define typewriter.transitional {
   fade_duration = 0
   animation_offset = 0.06
   letter_pause = 0.025
+  word_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
   punctuated_pause_scale = 15
@@ -4900,6 +4904,7 @@ define typewriter.dialogue {
   fade_duration = 0
   animation_offset = 0.06
   letter_pause = 0.025
+  word_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
   punctuated_pause_scale = 15
@@ -4914,6 +4919,7 @@ define typewriter.action {
   fade_duration = 0
   animation_offset = 0.06
   letter_pause = 0.025
+  word_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
   punctuated_pause_scale = 15
@@ -4928,6 +4934,7 @@ define typewriter.speakername {
   fade_duration = 0
   animation_offset = 0.06
   letter_pause = 0
+  word_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
   punctuated_pause_scale = 15
@@ -4942,6 +4949,7 @@ define typewriter.speakerparen {
   fade_duration = 0
   animation_offset = 0.06
   letter_pause = 0
+  word_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
   punctuated_pause_scale = 15
@@ -4956,6 +4964,7 @@ define typewriter.portrait {
   fade_duration = 0
   animation_offset = 0.06
   letter_pause = 0
+  word_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
   punctuated_pause_scale = 15
