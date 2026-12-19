@@ -137,6 +137,31 @@ export const presenceLooks = (
 const ZERO_TIME = /^\s*0+(?:\.0+)?\s*(?:m?s)?\s*$/i;
 const INFINITE_WORD = /(?:^|[\s,])infinite(?:[\s,]|$)/i;
 
+const splitTopLevelCommas = (value: string): string[] => {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < value.length; i += 1) {
+    const ch = value[i];
+    if (ch === "(") {
+      depth += 1;
+    } else if (ch === ")" && depth > 0) {
+      depth -= 1;
+    } else if (ch === "," && depth === 0) {
+      const part = value.slice(start, i).trim();
+      if (part) {
+        parts.push(part);
+      }
+      start = i + 1;
+    }
+  }
+  const tail = value.slice(start).trim();
+  if (tail) {
+    parts.push(tail);
+  }
+  return parts;
+};
+
 const readProp = (obj: Record<string, unknown>, ...keys: string[]): string | undefined => {
   for (const key of keys) {
     const val = obj[key];
@@ -153,14 +178,14 @@ const readProp = (obj: Record<string, unknown>, ...keys: string[]): string | und
 const transitionState = (obj: Record<string, unknown>): "active" | "none" | "unset" => {
   const property = readProp(obj, "transition_property", "transition-property");
   if (property !== undefined) {
-    const props = property.split(",").map((p) => p.trim().toLowerCase()).filter(Boolean);
+    const props = splitTopLevelCommas(property).map((p) => p.toLowerCase());
     if (props.length === 0 || props.every((p) => p === "none")) {
       return "none";
     }
   }
   const duration = readProp(obj, "transition_duration", "transition-duration");
   if (duration !== undefined) {
-    const parts = duration.split(",").map((p) => p.trim()).filter(Boolean);
+    const parts = splitTopLevelCommas(duration);
     return parts.some((p) => !ZERO_TIME.test(p)) ? "active" : "none";
   }
   const shorthand = readProp(obj, "transition");
@@ -168,11 +193,11 @@ const transitionState = (obj: Record<string, unknown>): "active" | "none" | "uns
     if (!shorthand || shorthand.toLowerCase() === "none" || ZERO_TIME.test(shorthand)) {
       return "none";
     }
-    const parts = shorthand.split(",").map((p) => p.trim()).filter(Boolean);
+    const parts = splitTopLevelCommas(shorthand);
     const hasNonZero = parts.some((part) => {
       if (part.toLowerCase() === "none") return false;
       const times = part.match(/\b\d+(?:\.\d+)?m?s\b/gi);
-      return !times || times.some((t) => !ZERO_TIME.test(t));
+      return Boolean(times && times.some((t) => !ZERO_TIME.test(t)));
     });
     return hasNonZero ? "active" : "none";
   }
@@ -181,9 +206,16 @@ const transitionState = (obj: Record<string, unknown>): "active" | "none" | "uns
 
 const hasFiniteAnimation = (obj: Record<string, unknown>): boolean => {
   const shorthand = readProp(obj, "animation");
-  if (shorthand && shorthand.toLowerCase() !== "none" && !INFINITE_WORD.test(shorthand)) {
-    const times = shorthand.match(/\b\d+(?:\.\d+)?m?s\b/gi);
-    if (!times || times.some((t) => !ZERO_TIME.test(t))) {
+  if (shorthand && shorthand.toLowerCase() !== "none") {
+    const parts = splitTopLevelCommas(shorthand);
+    const hasFinite = parts.some((part) => {
+      if (part.toLowerCase() === "none" || INFINITE_WORD.test(part)) {
+        return false;
+      }
+      const times = part.match(/\b\d+(?:\.\d+)?m?s\b/gi);
+      return Boolean(times && times.some((t) => !ZERO_TIME.test(t)));
+    });
+    if (hasFinite) {
       return true;
     }
   }
@@ -191,9 +223,11 @@ const hasFiniteAnimation = (obj: Record<string, unknown>): boolean => {
   if (name && name.toLowerCase() !== "none") {
     const count = readProp(obj, "animation_iteration_count", "animation-iteration-count");
     const duration = readProp(obj, "animation_duration", "animation-duration");
-    const durParts = duration ? duration.split(",").map((p) => p.trim()).filter(Boolean) : [];
-    const hasNonZeroDur = !duration || durParts.some((p) => !ZERO_TIME.test(p));
-    if ((!count || !INFINITE_WORD.test(count)) && hasNonZeroDur) {
+    const durParts = duration ? splitTopLevelCommas(duration) : [];
+    const hasNonZeroDur = durParts.some((p) => !ZERO_TIME.test(p));
+    const countParts = count ? splitTopLevelCommas(count) : [];
+    const hasFiniteCount = countParts.length === 0 || countParts.some((c) => !INFINITE_WORD.test(c));
+    if (hasFiniteCount && hasNonZeroDur) {
       return true;
     }
   }

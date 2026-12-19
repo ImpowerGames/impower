@@ -407,6 +407,33 @@ ${styleDecl}
         'continuemark.dog_ear { text "▼" }',
       ),
     ).toEqual(["hide"]);
+
+    expect(
+      await runHideCheck(`define style.continuemark {
+  (@hide) {
+    scale = "0"
+    transition = "scale 0s cubic-bezier(0.25, 0.46, 0.45, 0.94)"
+  }
+}`),
+    ).toEqual([]);
+
+    expect(
+      await runHideCheck(`define style.continuemark {
+  (@hide) {
+    opacity = 0
+    transition = "opacity"
+  }
+}`),
+    ).toEqual([]);
+
+    expect(
+      await runHideCheck(`define style.continuemark {
+  (@hide) {
+    opacity = 0
+    animation = "0.5s bounce, 1s infinite glow"
+  }
+}`),
+    ).toEqual(["hide"]);
   });
 
   test("layout swap mid-typing keeps continuemark in data-presence=initial until finish()", async () => {
@@ -482,11 +509,28 @@ ${styleDecl}
     await press(h, 30);
     await flushMicrotasks(30);
     expect(continuemarkPresenceMessages(h).map((e) => e.presence)).toEqual(["show"]);
+    const sent = wire(h.messages);
+    const writeTextIdx = sent.findIndex((m: any) => m?.method === "ui/write-text");
+    const showPresenceIdx = sent.findIndex(
+      (m: any) =>
+        m?.method === "ui/presence" &&
+        m.params?.effects?.some((e: any) => e.presence === "show"),
+    );
+    expect(writeTextIdx).toBeGreaterThanOrEqual(0);
+    expect(showPresenceIdx).toBeGreaterThan(writeTextIdx);
 
     h.reset();
     await press(h, 30);
     await tick(h, 16, 30);
     expect(lastAttribute(continuemarkUpdates(h), "data-presence")).toBe("initial");
+
+    h.reset();
+    (coordinator(h) as any)._still = true;
+    h.game.module.ui.setMotion(false, true);
+    await press(h, 30);
+    await flushMicrotasks(30);
+    expect(continuemarkPresenceMessages(h)).toEqual([]);
+    expect(lastAttribute(continuemarkUpdates(h), "data-presence")).toBeNull();
   });
 
   test("builtins style.continuemark presence blocks do not make built-in layouts report layout-level presenceLooks", async () => {

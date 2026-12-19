@@ -154,6 +154,14 @@ describe("continuemark default styles and idle morph restart on presence show (#
         easing: "linear",
         frame_rate: 20,
       };
+      const defaultIdleTiming: MorphTiming = {
+        delay: 0.24,
+        duration: 0.65,
+        iterations: "infinite",
+        direction: "normal",
+        easing: "linear",
+        frame_rate: 20,
+      };
       const speechTiming: MorphTiming = {
         trigger: "speech",
         delay: 0,
@@ -174,6 +182,8 @@ describe("continuemark default styles and idle morph restart on presence show (#
       };
 
       const idleRef: MorphRef = { key: "idle-breathe", image: "ui_dog_ear" } as unknown as MorphRef;
+      const defaultIdleRef: MorphRef = { key: "idle-default", image: "ui_dog_ear" } as unknown as MorphRef;
+      const innerIdleRef: MorphRef = { key: "idle-inner", image: "ui_dog_ear_inner" } as unknown as MorphRef;
       const speechRef: MorphRef = { key: "speech-talk", image: "ui_dog_ear" } as unknown as MorphRef;
       const changeRef: MorphRef = { key: "change-pose", image: "ui_dog_ear" } as unknown as MorphRef;
 
@@ -192,7 +202,23 @@ describe("continuemark default styles and idle morph restart on presence show (#
       const content: MorphImageContent = {
         epoch: 0,
         plays: [
-          { morph: "ear_breathe", layer: "l0", ref: idleRef, timing: idleTiming } as any,
+          {
+            morph: "ear_breathe",
+            layer: "l0",
+            ref: idleRef,
+            timing: idleTiming,
+            picture: {
+              span: 1,
+              files: [
+                {
+                  plays: [
+                    { morph: "inner_bob", layer: "l3", ref: innerIdleRef, timing: defaultIdleTiming },
+                  ],
+                },
+              ],
+            },
+          } as any,
+          { morph: "ear_default", layer: "l0b", ref: defaultIdleRef, timing: defaultIdleTiming } as any,
           { morph: "talk", layer: "l1", ref: speechRef, timing: speechTiming } as any,
           { morph: "pose", layer: "l2", ref: changeRef, timing: changeTiming } as any,
         ],
@@ -204,15 +230,21 @@ describe("continuemark default styles and idle morph restart on presence show (#
       playback.advance(0.6);
 
       const occs = (playback as any).occurrences as Map<string, any>;
-      const idleOcc = [...occs.values()].find((o) => o.timing.trigger === "appear");
+      const idleOcc = [...occs.values()].find((o) => String(o.key).includes("ear_breathe"));
+      const defaultIdleOcc = [...occs.values()].find((o) => String(o.key).includes("ear_default"));
+      const innerIdleOcc = [...occs.values()].find((o) => String(o.key).includes("inner_bob"));
       const speechOcc = [...occs.values()].find((o) => o.timing.trigger === "speech");
       const changeOcc = [...occs.values()].find((o) => o.timing.trigger === "change");
 
       expect(idleOcc).toBeDefined();
+      expect(defaultIdleOcc).toBeDefined();
+      expect(innerIdleOcc).toBeDefined();
       expect(speechOcc).toBeDefined();
       expect(changeOcc).toBeDefined();
 
       expect(playback.playhead(idleOcc).phase).toBe("playing");
+      expect(playback.playhead(defaultIdleOcc).phase).toBe("playing");
+      expect(playback.playhead(innerIdleOcc).phase).toBe("playing");
       const speechStartBefore = speechOcc.start;
       const speechCyclesBefore = speechOcc.cycles;
       const changeStartBefore = changeOcc.start;
@@ -221,9 +253,11 @@ describe("continuemark default styles and idle morph restart on presence show (#
       expect(typeof playback.restartIdleWithin).toBe("function");
       playback.restartIdleWithin(container);
 
-      expect(idleOcc.start).toBeCloseTo(0.6, 5);
-      expect(idleOcc.cycles).toBe(1);
-      expect(playback.playhead(idleOcc).phase).toBe("waiting");
+      for (const occ of [idleOcc, defaultIdleOcc, innerIdleOcc]) {
+        expect(occ.start).toBeCloseTo(0.6, 5);
+        expect(occ.cycles).toBe(1);
+        expect(playback.playhead(occ).phase).toBe("waiting");
+      }
 
       expect(speechOcc.start).toBe(speechStartBefore);
       expect(speechOcc.cycles).toBe(speechCyclesBefore);
@@ -232,13 +266,19 @@ describe("continuemark default styles and idle morph restart on presence show (#
 
       playback.advance(0.2);
       expect(playback.playhead(idleOcc).phase).toBe("waiting");
+      expect(playback.playhead(defaultIdleOcc).phase).toBe("waiting");
+      expect(playback.playhead(innerIdleOcc).phase).toBe("waiting");
 
       playback.advance(0.1);
       expect(playback.playhead(idleOcc).phase).toBe("playing");
+      expect(playback.playhead(defaultIdleOcc).phase).toBe("playing");
+      expect(playback.playhead(innerIdleOcc).phase).toBe("playing");
 
       expect(typeof playback.restartIdleWithin).toBe("function");
       playback.restartIdleWithin(container);
       expect(idleOcc.cycles).toBe(2);
+      expect(defaultIdleOcc.cycles).toBe(2);
+      expect(innerIdleOcc.cycles).toBe(2);
       expect(playback.playhead(idleOcc).phase).toBe("waiting");
     } finally {
       env.restore();

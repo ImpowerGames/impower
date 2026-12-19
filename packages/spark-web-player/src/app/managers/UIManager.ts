@@ -4549,6 +4549,14 @@ export default class UIManager extends Manager {
       const element = this.getElement(params.element);
       if (element) {
         const deferred = this.deferredPresence(element, params.attributes);
+        if (
+          params.attributes &&
+          PRESENCE_ATTRIBUTE in params.attributes &&
+          !deferred &&
+          params.attributes[PRESENCE_ATTRIBUTE] == null
+        ) {
+          this._hidden.delete(element);
+        }
         const settled =
           params.attributes && PRESENCE_ATTRIBUTE in params.attributes && !deferred
             ? this._presence.change(

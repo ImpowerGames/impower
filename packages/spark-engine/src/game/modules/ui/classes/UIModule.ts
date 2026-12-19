@@ -5050,15 +5050,43 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       : presented.time + (this._game.storyLag() - (presented.lag ?? 0));
   }
 
+  protected canMove(): boolean {
+    return (
+      this._reactive &&
+      !this._still &&
+      !this._game.replaying &&
+      !this.context?.system?.simulating &&
+      this.context?.system?.transitions !== false
+    );
+  }
+
   protected moving(): boolean {
     return (
       this._motion &&
-      this._reactive &&
-      !this._game.replaying &&
-      !this.context?.system?.simulating &&
-      this.context?.system?.transitions !== false &&
+      this.canMove() &&
       (this._compose?.kind !== "display" || this._beatPlaying)
     );
+  }
+
+  protected saveTargetState(
+    bucket: "style" | "attributes",
+    target: string,
+    patch: Record<string, string | null> | null,
+  ): void {
+    const map = (this._state[bucket] ??= {});
+    map[target] ??= {};
+    const state = map[target]!;
+    if (patch) {
+      for (const [k, v] of Object.entries(patch)) {
+        if (v) {
+          state[k] = v;
+        } else {
+          delete state[k];
+        }
+      }
+    } else {
+      map[target] = {};
+    }
   }
 
   protected readonly _presenceRoots = new WeakMap<Element, PresenceScope>();
@@ -5377,26 +5405,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       mode === "hidden" || mode === "initial"
         ? { [PRESENCE_ATTRIBUTE]: "initial" }
         : { [PRESENCE_ATTRIBUTE]: null };
-    this._state.style ??= {};
-    this._state.style[target] ??= {};
-    const styleState = this._state.style[target]!;
-    for (const [k, v] of Object.entries(stylePatch)) {
-      if (v) {
-        styleState[k] = v;
-      } else {
-        delete styleState[k];
-      }
-    }
-    this._state.attributes ??= {};
-    this._state.attributes[target] ??= {};
-    const attrState = this._state.attributes[target]!;
-    for (const [k, v] of Object.entries(attrPatch)) {
-      if (v) {
-        attrState[k] = v;
-      } else {
-        delete attrState[k];
-      }
-    }
+    this.saveTargetState("style", target, stylePatch);
+    this.saveTargetState("attributes", target, attrPatch);
     this.streams.saveEntryStyle(target, stylePatch, waiting);
     this.streams.saveEntryAttributes(target, attrPatch, waiting);
     if (this.context?.system?.simulating) {
@@ -5407,13 +5417,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
     const hiding: Array<{ el: Element; turn: number }> = [];
     const showing: Array<{ el: Element; turn: number }> = [];
-    const moving =
-      this.moving() ||
-      (animate &&
-        this._reactive &&
-        !this._game.replaying &&
-        !this.context?.system?.simulating &&
-        this.context?.system?.transitions !== false);
+    const moving = animate ? this.canMove() : this.moving();
     const styles = this.context?.style as Record<string, unknown> | undefined;
     for (const el of targets) {
       const turn = ++this._waitingIndicatorSeq;
@@ -12092,20 +12096,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         target: string,
         style: Record<string, string | null> | null,
       ) {
-        $._state.style ??= {};
-        $._state.style[target] ??= {};
-        const state = $._state.style[target]!;
-        if (style) {
-          for (const [k, v] of Object.entries(style)) {
-            if (v) {
-              state[k] = v;
-            } else {
-              delete state[k];
-            }
-          }
-        } else {
-          $._state.style[target] = {};
-        }
+        $.saveTargetState("style", target, style);
       }
 
       async restore(target: string) {
@@ -12158,20 +12149,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         target: string,
         attributes: Record<string, string | null> | null,
       ) {
-        $._state.attributes ??= {};
-        $._state.attributes[target] ??= {};
-        const state = $._state.attributes[target]!;
-        if (attributes) {
-          for (const [k, v] of Object.entries(attributes)) {
-            if (v) {
-              state[k] = v;
-            } else {
-              delete state[k];
-            }
-          }
-        } else {
-          $._state.attributes[target] = {};
-        }
+        $.saveTargetState("attributes", target, attributes);
       }
 
       async restore(target: string) {
