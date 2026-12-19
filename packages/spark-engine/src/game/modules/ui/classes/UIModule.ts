@@ -128,7 +128,7 @@ WithInstruction,
 } from "../../../core/types/Instruction";
 import { endingStatusText } from "../../../core/utils/endingStatusText";
 import { getAllProperties } from "../../../core/utils/getAllProperties";
-import { presenceLooks, type PresenceLooks, type PresenceScope } from "../../../core/utils/presenceStyleBlocks";
+import { hasFiniteHideMotion, presenceLooks, type PresenceLooks, type PresenceScope } from "../../../core/utils/presenceStyleBlocks";
 import { BEAT_LEAD_MS } from "../../../core/utils/sharedClock";
 import type { Animation } from "../types/Animation";
 import { keyframeScale } from "../utils/keyframeScale";
@@ -5059,15 +5059,43 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       : presented.time + (this._game.storyLag() - (presented.lag ?? 0));
   }
 
+  protected canMove(): boolean {
+    return (
+      this._reactive &&
+      !this._still &&
+      !this._game.replaying &&
+      !this.context?.system?.simulating &&
+      this.context?.system?.transitions !== false
+    );
+  }
+
   protected moving(): boolean {
     return (
       this._motion &&
-      this._reactive &&
-      !this._game.replaying &&
-      !this.context?.system?.simulating &&
-      this.context?.system?.transitions !== false &&
+      this.canMove() &&
       (this._compose?.kind !== "display" || this._beatPlaying)
     );
+  }
+
+  protected saveTargetState(
+    bucket: "style" | "attributes",
+    target: string,
+    patch: Record<string, string | null> | null,
+  ): void {
+    const map = (this._state[bucket] ??= {});
+    map[target] ??= {};
+    const state = map[target]!;
+    if (patch) {
+      for (const [k, v] of Object.entries(patch)) {
+        if (v) {
+          state[k] = v;
+        } else {
+          delete state[k];
+        }
+      }
+    } else {
+      map[target] = {};
+    }
   }
 
   protected readonly _presenceRoots = new WeakMap<Element, PresenceScope>();
@@ -5365,6 +5393,143 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       return ended;
     });
+  }
+
+  protected _waitingIndicatorState = new WeakMap<Element, "initial" | "hiding" | "shown">();
+
+  protected _waitingIndicatorTurn = new WeakMap<Element, number>();
+
+  protected _waitingIndicatorSeq = 0;
+
+  setWaitingIndicator(
+    target: string,
+    mode: "initial" | "show" | "settled" | "hidden",
+    all = false,
+    animate = false,
+  ): void {
+    const waiting = !all;
+    const stylePatch: Record<string, string | null> =
+      mode === "hidden" ? { display: "none" } : { display: null };
+    const attrPatch: Record<string, string | null> =
+      mode === "hidden" || mode === "initial"
+        ? { [PRESENCE_ATTRIBUTE]: "initial" }
+        : { [PRESENCE_ATTRIBUTE]: null };
+    this.saveTargetState("style", target, stylePatch);
+    this.saveTargetState("attributes", target, attrPatch);
+    this.streams.saveEntryStyle(target, stylePatch, waiting);
+    this.streams.saveEntryAttributes(target, attrPatch, waiting);
+    if (this.context?.system?.simulating) {
+      return;
+    }
+    const targets = this.findElements(target).filter(
+      (el) => el && (!waiting || this.streams.waits(el)),
+    );
+    const hiding: Array<{ el: Element; turn: number }> = [];
+    const showing: Array<{ el: Element; turn: number }> = [];
+    const moving = animate ? this.canMove() : this.moving();
+    const styles = this.context?.style as Record<string, unknown> | undefined;
+    for (const el of targets) {
+      const turn = ++this._waitingIndicatorSeq;
+      this._waitingIndicatorTurn.set(el, turn);
+      if (mode === "hidden") {
+        this._waitingIndicatorState.set(el, "initial");
+        this.updateElementUncounted(el, {
+          style: { display: "none" },
+          attributes: { [PRESENCE_ATTRIBUTE]: "initial" },
+        });
+      } else if (mode === "settled") {
+        this._waitingIndicatorState.set(el, "shown");
+        this.updateElementUncounted(el, {
+          style: { display: null },
+          attributes: { [PRESENCE_ATTRIBUTE]: null },
+        });
+      } else if (mode === "initial") {
+        const prev = this._waitingIndicatorState.get(el);
+        const elNames = [...new Set([target, ...el.name.split(/\s+/).filter(Boolean)])];
+        const canHide = moving && hasFiniteHideMotion(styles, elNames);
+        if (prev === "shown" && canHide) {
+          this._waitingIndicatorState.set(el, "hiding");
+          this.updateElementUncounted(el, { style: { display: null } });
+          hiding.push({ el, turn });
+        } else {
+          this._waitingIndicatorState.set(el, "initial");
+          this.updateElementUncounted(el, {
+            style: { display: null },
+            attributes: { [PRESENCE_ATTRIBUTE]: "initial" },
+          });
+        }
+      } else {
+        const prev = this._waitingIndicatorState.get(el);
+        this._waitingIndicatorState.set(el, "shown");
+        if (moving) {
+          if (prev !== "shown") {
+            if (prev !== "initial") {
+              this.updateElementUncounted(el, {
+                style: { display: null },
+                attributes: { [PRESENCE_ATTRIBUTE]: "initial" },
+              });
+            } else {
+              this.updateElementUncounted(el, { style: { display: null } });
+            }
+            showing.push({ el, turn });
+          } else {
+            this.updateElementUncounted(el, { style: { display: null } });
+          }
+        } else {
+          this.updateElementUncounted(el, {
+            style: { display: null },
+            attributes: { [PRESENCE_ATTRIBUTE]: null },
+          });
+        }
+      }
+    }
+    if (hiding.length > 0) {
+      this.afterCompose(() => {
+        const active = hiding.filter(
+          ({ el, turn }) => this._waitingIndicatorTurn.get(el) === turn && this.attached(el),
+        );
+        if (active.length === 0) {
+          return;
+        }
+        this.flushUIBatch();
+        void this.emitSettled(
+          PresenceElementsMessage.type.request({
+            effects: active.map(({ el }) => ({
+              element: el.id,
+              presence: "hide" as const,
+            })),
+          }),
+        ).then(() => {
+          for (const { el, turn } of active) {
+            if (this._waitingIndicatorTurn.get(el) === turn && this.attached(el)) {
+              this._waitingIndicatorState.set(el, "initial");
+              this.updateElementUncounted(el, {
+                attributes: { [PRESENCE_ATTRIBUTE]: "initial" },
+              });
+            }
+          }
+        });
+      });
+    }
+    if (showing.length > 0) {
+      this.afterCompose(() => {
+        const active = showing.filter(
+          ({ el, turn }) => this._waitingIndicatorTurn.get(el) === turn && this.attached(el),
+        );
+        if (active.length === 0) {
+          return;
+        }
+        this.flushUIBatch();
+        void this.emitSettled(
+          PresenceElementsMessage.type.request({
+            effects: active.map(({ el }) => ({
+              element: el.id,
+              presence: "show" as const,
+            })),
+          }),
+        );
+      });
+    }
   }
 
   protected arrive(elements: Element[]): void {
@@ -11940,20 +12105,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         target: string,
         style: Record<string, string | null> | null,
       ) {
-        $._state.style ??= {};
-        $._state.style[target] ??= {};
-        const state = $._state.style[target]!;
-        if (style) {
-          for (const [k, v] of Object.entries(style)) {
-            if (v) {
-              state[k] = v;
-            } else {
-              delete state[k];
-            }
-          }
-        } else {
-          $._state.style[target] = {};
-        }
+        $.saveTargetState("style", target, style);
       }
 
       async restore(target: string) {
@@ -12006,20 +12158,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         target: string,
         attributes: Record<string, string | null> | null,
       ) {
-        $._state.attributes ??= {};
-        $._state.attributes[target] ??= {};
-        const state = $._state.attributes[target]!;
-        if (attributes) {
-          for (const [k, v] of Object.entries(attributes)) {
-            if (v) {
-              state[k] = v;
-            } else {
-              delete state[k];
-            }
-          }
-        } else {
-          $._state.attributes[target] = {};
-        }
+        $.saveTargetState("attributes", target, attributes);
       }
 
       async restore(target: string) {
@@ -13009,9 +13148,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return mount.entries[stream.current];
       }
 
-      saveEntryStyle(
+      protected saveEntryMap(
+        field: "styles" | "attributes",
         target: string,
-        style: Record<string, string | null> | null,
+        values: Record<string, string | null> | null,
         waiting: boolean,
       ): void {
         for (const stream of Object.values($._state.streams ?? {})) {
@@ -13021,22 +13161,77 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               waitingId !== undefined
               ? [waitingId]
               : []
-            : Object.keys(stream.styles ?? {})
+            : Object.keys(stream[field] ?? {})
                 .map(Number)
-                .filter((id) => stream.styles?.[id]?.[target]);
+                .filter((id) => stream[field]?.[id]?.[target]);
           for (const id of ids) {
-            stream.styles ??= {};
-            const styles = (stream.styles[id] ??= {});
-            if (!style) {
-              delete styles[target];
+            const map = (stream[field] ??= {});
+            const entries = (map[id] ??= {});
+            if (!values) {
+              delete entries[target];
               continue;
             }
-            const state = (styles[target] ??= {});
-            for (const [k, v] of Object.entries(style)) {
+            const state = (entries[target] ??= {});
+            for (const [k, v] of Object.entries(values)) {
               state[k] = v ?? "";
             }
           }
         }
+      }
+
+      saveEntryStyle(
+        target: string,
+        style: Record<string, string | null> | null,
+        waiting: boolean,
+      ): void {
+        this.saveEntryMap("styles", target, style, waiting);
+      }
+
+      saveEntryAttributes(
+        target: string,
+        attributes: Record<string, string | null> | null,
+        waiting: boolean,
+      ): void {
+        this.saveEntryMap("attributes", target, attributes, waiting);
+      }
+
+      protected applyEntryMap(
+        field: "styles" | "attributes",
+        mount: MountedStream,
+        view: StreamEntryView,
+        index: number,
+      ): void {
+        const stream = $._state.streams?.[mount.key];
+        const id = stream?.entries[index]?.id;
+        const savedMap = id === undefined ? undefined : stream?.[field]?.[id];
+        if (!savedMap) {
+          return;
+        }
+        const roots = $.collectNodes(view.group);
+        for (const [target, saved] of Object.entries(savedMap)) {
+          const patch = Object.fromEntries(
+            Object.entries(saved).map(([k, v]) => [k, v || null]),
+          );
+          for (const root of roots) {
+            for (const el of root.isMatch(target)
+              ? [root, ...$.searchForAll(root, target)]
+              : $.searchForAll(root, target)) {
+              if (field === "styles") {
+                $.updateElement(el, { style: patch });
+              } else {
+                $.updateElementUncounted(el, { attributes: patch });
+              }
+            }
+          }
+        }
+      }
+
+      protected applyAttributes(
+        mount: MountedStream,
+        view: StreamEntryView,
+        index: number,
+      ): void {
+        this.applyEntryMap("attributes", mount, view, index);
       }
 
       protected applyStyles(
@@ -13044,25 +13239,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         view: StreamEntryView,
         index: number,
       ): void {
-        const stream = $._state.streams?.[mount.key];
-        const id = stream?.entries[index]?.id;
-        const styles = id === undefined ? undefined : stream?.styles?.[id];
-        if (!styles) {
-          return;
-        }
-        const roots = $.collectNodes(view.group);
-        for (const [target, saved] of Object.entries(styles)) {
-          const style = Object.fromEntries(
-            Object.entries(saved).map(([k, v]) => [k, v || null]),
-          );
-          for (const root of roots) {
-            for (const el of root.isMatch(target)
-              ? [root, ...$.searchForAll(root, target)]
-              : $.searchForAll(root, target)) {
-              $.updateElement(el, { style });
-            }
-          }
-        }
+        this.applyEntryMap("styles", mount, view, index);
       }
 
       show(instant: boolean, time?: number): void {
@@ -13215,6 +13392,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           for (let i = rewriteFrom ?? current; i < Math.min(kept, started); i += 1) {
             this.write(mount, i, entries[i]!, { complete: true });
             this.applyStyles(mount, mount.entries[i]!, i);
+            this.applyAttributes(mount, mount.entries[i]!, i);
           }
         }
         for (let i = kept; i < entries.length; i += 1) {
@@ -13226,6 +13404,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             this.restate(view, null);
           }
           this.applyStyles(mount, view, i);
+          this.applyAttributes(mount, view, i);
           if (entry.carried) {
             this.mark(view, "data-carried", "");
           }
@@ -13374,6 +13553,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           fresh,
         );
         this.applyStyles(mount, view, index);
+        this.applyAttributes(mount, view, index);
       }
 
       protected enterAfterLeave(

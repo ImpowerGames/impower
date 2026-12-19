@@ -30,6 +30,7 @@ export interface StreamState {
   joined?: StreamEntry;
   ended?: true;
   styles?: Record<number, Record<string, Record<string, string>>>;
+  attributes?: Record<number, Record<string, Record<string, string>>>;
 }
 
 export interface StreamAheadLine {
