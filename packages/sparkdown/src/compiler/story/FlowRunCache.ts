@@ -8,7 +8,7 @@ import { Stitch } from "../../inkjs/compiler/Parser/ParsedHierarchy/Stitch";
 import { StructDefinition } from "../../inkjs/compiler/Parser/ParsedHierarchy/Struct/StructDefinition";
 import { VariableAssignment as ParsedVariableAssignment } from "../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import type { PassWork } from "../types/diagnosticTypes";
-import { isClosedFunctionFlow } from "./storyAssembly";
+import { isClosedFunctionFlow } from "../lower/weave/storyWeave";
 
 export type FlowRun = { flow: FlowBase; contentChunks: object[] };
 

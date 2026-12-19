@@ -1,9 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { readConfigDefineBody } from "../../src/compiler/lower/lowerers/lowerConfigDefine";
+import { readConfigDefineBody } from "../../src/compiler/lower/define/configDefineBody";
 
-vi.mock("../../src/compiler/lower/lowerers/lowerConfigDefine", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../src/compiler/lower/lowerers/lowerConfigDefine")>();
+vi.mock("../../src/compiler/lower/define/configDefineBody", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/compiler/lower/define/configDefineBody")>();
   return { ...actual, readConfigDefineBody: vi.fn(actual.readConfigDefineBody) };
 });
 

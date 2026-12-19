@@ -1,7 +1,7 @@
 import type {
   SourceSpan,
   StructSource,
-} from "../lower/lowerers/structSource";
+} from "../lower/define/structSource";
 import {
   MORPH_BEEP_EXCLUDED_TIMING,
   MORPH_BLENDS,

@@ -12,6 +12,7 @@ import { Function } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/Fu
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { ErrorType } from "../../../runtime/Error";
+import { makeSource } from "../weave/debugMetadata";
 import {
   AstExprCall,
   AstExprFunction,
@@ -38,46 +39,44 @@ import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   functionBindings,
+  mayAnswerDeclaration,
+  rootDeclarationAnswer,
+  rootFlowAnswer,
+  rootLocalAnswer,
+  rootSlotName,
+  syntheticId,
+  VARARGS_LOCAL_NAME,
   type FunctionBinding,
-} from "../utils/functionBindings";
-import { reportErasedConstErrors } from "../utils/publishesConst";
+} from "../luau/functionBindings";
+import { reportErasedConstErrors } from "../luau/publishesConst";
 import { Location, Position } from "../../typecheck/Location";
 import { lineCountOf, syntaxErrorEnd } from "../../typecheck/syntaxErrorRange";
 import { isReadLuau, storyStoreOf } from "../../typecheck/LuauUnitNodes";
 import type { LowerContext, SiblingSubFlowInfo } from "../context";
 import { lowerStatements } from "../lower";
-import { rawContext } from "../recordingContext";
-import { defineMethodReads } from "../lowerers/lowerLuauDefine";
-import { getFunctionBodyContent } from "../utils/getFunctionBodyContent";
-import { alternatorPartsAst, alternatorScopesOf } from "../utils/alternatorArms";
-import { VARARGS_LOCAL_NAME } from "../utils/lowerArguments";
+import { rawContext } from "../memo/recordingContext";
+import { defineMethodReads } from "../define/defineMethods";
+import { alternatorPartsAst, alternatorScopesOf } from "../display/alternators";
 import {
   documentText,
   enclosingNode,
+  getFunctionBodyContent,
   nodeAfterAttributes,
   offsetAt,
   rangeOf,
   readBlockAst,
   type LuauSource,
-} from "../utils/luauAst";
-import { syntheticId } from "../utils/documentTag";
-import {
-  rootDeclarationAnswer,
-  mayAnswerDeclaration,
-  rootFlowAnswer,
-  rootLocalAnswer,
-  rootSlotName,
-} from "../utils/rootLocalReads";
+} from "../luau/luauAst";
 import { ROOT_IN_BLOCK, ROOT_NONE } from "../../syntax/rootLocals";
-import { followsLineEndingComma } from "../utils/lineContinuation";
-import { statementSource } from "../utils/statementSource";
+import { followsLineEndingComma } from "../luau/lineContinuation";
+import { statementSource } from "../weave/debugMetadata";
 import {
   closeFunctionBody,
   openFunctionBody,
-} from "../utils/statementShape";
+} from "../memo/statementShape";
 import { recordCaptureRead, scopeDeclaredLocals } from "./bindings";
 
-export const FUNCTION_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
+const FUNCTION_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
   "LuauFunctionDeclarationName",
   "LuauFunctionParameters",
   "LuauFunctionReturnType",
@@ -89,7 +88,7 @@ const FUNCTION_NODES: ReadonlySet<string> = nodeNameSet([
   "LuauFunctionDefinition",
 ]);
 
-export function functionNode(
+function functionNode(
   func: AstExprFunction,
   source: LuauSource,
   ctx: LowerContext,
@@ -143,14 +142,7 @@ export function reportSyntaxErrors(
     );
     const { from, to } = rangeOf(new Location(begin, new Position(rangeEnd.line, rangeEnd.character)), ctx);
     if (from < bodyFrom) continue;
-    const source = {
-      fileName: null,
-      filePath: ctx.filePath ?? null,
-      startLineNumber: ctx.lineNumber(from) + 1,
-      endLineNumber: ctx.lineNumber(to) + 1,
-      startCharacterNumber: ctx.characterNumber(from) + 1,
-      endCharacterNumber: ctx.characterNumber(to) + 1,
-    };
+    const source = makeSource(from, to, ctx);
     const chunkLine = error.location.begin.line - ctx.lineNumber(from);
     let namesLine = false;
     const message = withMessageLines(error.message, (line) => {
@@ -260,7 +252,7 @@ function loopNames(node: AstNode): string[] {
   return [];
 }
 
-export function immediateBodyDeclarations(
+function immediateBodyDeclarations(
   params: readonly string[],
   body: AstStatBlock | null,
   ctx: LowerContext,
@@ -300,6 +292,122 @@ const STDLIB_NAMES_FOR_FREE_VAR_SCAN: ReadonlySet<string> = new Set([
   "true", "false", "nil",
 ]);
 
+interface FreeVarState {
+  bound: Set<string>;
+  locals: Set<AstLocal>;
+  free: string[];
+  seen: Set<string>;
+  rootSeen: Set<string>;
+  into: string[];
+  alternatorScopes: ReadonlyMap<string, AstLocal>[];
+  ctx: LowerContext;
+  rootReads?: RootRead[];
+  unscoped: boolean;
+}
+
+function isShadowedLocal(name: string, ctx: LowerContext): boolean {
+  const stack = ctx.declaredLocalsStack;
+  if (!stack) return false;
+  for (let i = stack.length - 1; i >= 0; i--) {
+    if (stack[i]!.has(name)) return true;
+  }
+  return false;
+}
+
+function recordFreeReadAt(
+  state: FreeVarState,
+  name: string,
+  at: number,
+  readsLocal = false,
+  declared?: string,
+  blockLocal = false,
+): void {
+  if (state.bound.has(name) || state.seen.has(name)) return;
+  if (!state.unscoped) {
+    const shadowed = isShadowedLocal(name, state.ctx);
+    let takenByLocal = false;
+    if (!readsLocal && !shadowed && !state.rootSeen.has(name)) {
+      state.rootSeen.add(name);
+      const answer = declared ?? rootLocalAnswer(name, at, state.ctx);
+      if (answer !== ROOT_IN_BLOCK) state.rootReads?.push({ name, answer });
+      takenByLocal =
+        !!state.rootReads &&
+        ((answer === ROOT_IN_BLOCK &&
+          (blockLocal || (state.ctx.rootLocals?.blockLocal(name, at) ?? false))) ||
+          mayAnswerDeclaration(rootFlowAnswer(name, at, state.ctx, answer)));
+    }
+    if (!shadowed && !readsLocal && !takenByLocal) {
+      if (state.ctx.globalCallableNames?.has(name)) return;
+      if (STDLIB_NAMES_FOR_FREE_VAR_SCAN.has(name)) return;
+    }
+  }
+  state.seen.add(name);
+  state.into.push(name);
+}
+
+function recordFreeLocalRead(
+  state: FreeVarState,
+  local: AstLocal,
+  location: Location,
+): void {
+  if (state.locals.has(local)) return;
+  const at = offsetAt(location.begin, state.ctx);
+  const declaredAt = offsetAt(local.location.begin, state.ctx);
+  const index = rawContext(state.ctx).rootLocals;
+  if (index?.answer(local.name, at) === ROOT_IN_BLOCK) {
+    recordFreeReadAt(state, local.name, at, false, undefined, true);
+    return;
+  }
+  const declared = index?.declared(local.name, declaredAt)
+    ? rootDeclarationAnswer(local.name, declaredAt, state.ctx)
+    : "";
+  if (declared) recordFreeReadAt(state, local.name, at, false, declared);
+  else recordFreeReadAt(state, local.name, at, true);
+}
+
+function localInAlternatorScope(
+  scopes: readonly ReadonlyMap<string, AstLocal>[],
+  name: string,
+): AstLocal | undefined {
+  for (let i = scopes.length - 1; i >= 0; i--) {
+    const local = scopes[i]!.get(name);
+    if (local) return local;
+  }
+  return undefined;
+}
+
+function scanAlternatorFreeVars(
+  state: FreeVarState,
+  node: AstExprSparkdownSequentialAlternator | AstExprSparkdownConditionalAlternator,
+  readNames: (inner: AstNode) => boolean,
+): void {
+  const candidate = node.source.node as SyntaxNode | undefined;
+  if (!candidate) return;
+  const groups = alternatorPartsAst(candidate, documentText(state.ctx)).map((scope) => scope.parts);
+  for (const part of groups.flat()) {
+    walk(part, (inner) => {
+      for (const local of declaredLocals(inner)) state.locals.add(local);
+      return true;
+    });
+  }
+  state.alternatorScopes.push(node.visibleLocals);
+  for (const group of groups) {
+    const armScope = new Map<string, AstLocal>();
+    state.alternatorScopes.push(armScope);
+    for (const part of group) {
+      walk(part, readNames);
+      if (!(part instanceof AstStatBlock)) continue;
+      for (const written of part.body) {
+        const stat = written instanceof AstStatSparkdownExplicit ? written.statement : written;
+        if (stat instanceof AstStatLocal) for (const local of stat.vars) armScope.set(local.name, local);
+        else if (stat instanceof AstStatLocalFunction) armScope.set(stat.name.name, stat.name);
+      }
+    }
+    state.alternatorScopes.pop();
+  }
+  state.alternatorScopes.pop();
+}
+
 export function freeVariables(
   params: readonly string[],
   body: AstStatBlock | null,
@@ -319,116 +427,47 @@ export function freeVariables(
   if (!body) return [];
   const bound = new Set<string>(params);
   const locals = new Set<AstLocal>();
-  walk(body, (node) => {
+  walk(body, (inner) => {
     const stat =
-      node instanceof AstStatSparkdownExplicit ? node.statement : node;
+      inner instanceof AstStatSparkdownExplicit ? inner.statement : inner;
     if (stat instanceof AstStatSparkdownStore) {
       for (const v of stat.vars) bound.add(v.name);
     }
-    for (const local of declaredLocals(node)) locals.add(local);
+    for (const local of declaredLocals(inner)) locals.add(local);
     return true;
   });
-  const isGlobalCallable = (name: string) =>
-    ctx.globalCallableNames?.has(name) ?? false;
-  const isShadowedLocal = (name: string) => {
-    const stack = ctx.declaredLocalsStack;
-    if (!stack) return false;
-    for (let i = stack.length - 1; i >= 0; i--) {
-      if (stack[i]!.has(name)) return true;
-    }
-    return false;
-  };
   const free: string[] = [];
-  const seen = new Set<string>();
-  const rootSeen = new Set<string>();
-  let into = free;
-  const readAt = (name: string, at: number, readsLocal = false, declared?: string, blockLocal = false) => {
-    if (bound.has(name) || seen.has(name)) return;
-    if (!unscoped) {
-      let takenByLocal = false;
-      if (!readsLocal && !isShadowedLocal(name) && !rootSeen.has(name)) {
-        rootSeen.add(name);
-        const answer = declared ?? rootLocalAnswer(name, at, ctx);
-        if (answer !== ROOT_IN_BLOCK) rootReads?.push({ name, answer });
-        takenByLocal =
-          !!rootReads &&
-          ((answer === ROOT_IN_BLOCK &&
-            (blockLocal || (ctx.rootLocals?.blockLocal(name, at) ?? false))) ||
-            mayAnswerDeclaration(rootFlowAnswer(name, at, ctx, answer)));
-      }
-      if (!isShadowedLocal(name) && !readsLocal && !takenByLocal) {
-        if (isGlobalCallable(name)) return;
-        if (STDLIB_NAMES_FOR_FREE_VAR_SCAN.has(name)) return;
-      }
-    }
-    seen.add(name);
-    into.push(name);
+  const state: FreeVarState = {
+    bound,
+    locals,
+    free,
+    seen: new Set(),
+    rootSeen: new Set(),
+    into: free,
+    alternatorScopes: [],
+    ctx,
+    rootReads,
+    unscoped,
   };
-  const read = (name: string, location: Location) =>
-    readAt(name, offsetAt(location.begin, ctx));
-  const readLocal = (local: AstLocal, location: Location) => {
-    if (locals.has(local)) return;
-    const at = offsetAt(location.begin, ctx);
-    const declaredAt = offsetAt(local.location.begin, ctx);
-    const index = rawContext(ctx).rootLocals;
-    if (index?.answer(local.name, at) === ROOT_IN_BLOCK) {
-      readAt(local.name, at, false, undefined, true);
-    } else {
-      const declared = index?.declared(local.name, declaredAt)
-        ? rootDeclarationAnswer(local.name, declaredAt, ctx)
-        : "";
-      if (declared) readAt(local.name, at, false, declared);
-      else readAt(local.name, at, true);
-    }
-  };
-  const alternatorScopes: ReadonlyMap<string, AstLocal>[] = [];
-  const localInAlternatorScope = (name: string): AstLocal | undefined => {
-    for (let i = alternatorScopes.length - 1; i >= 0; i--) {
-      const local = alternatorScopes[i]!.get(name);
-      if (local) return local;
-    }
-    return undefined;
-  };
-  const readNames = (node: AstNode): boolean => {
-    if (node instanceof AstExprGlobal) {
-      const local = localInAlternatorScope(node.name);
-      if (local) readLocal(local, node.location);
-      else read(node.name, node.location);
-    } else if (node instanceof AstExprSparkdownSequentialAlternator || node instanceof AstExprSparkdownConditionalAlternator) {
-      const candidate = node.source.node as SyntaxNode | undefined;
-      if (!candidate) return false;
-      const groups = alternatorPartsAst(candidate, documentText(ctx)).map((scope) => scope.parts);
-      for (const part of groups.flat()) {
-        walk(part, (inner) => {
-          for (const local of declaredLocals(inner)) locals.add(local);
-          return true;
-        });
-      }
-      alternatorScopes.push(node.visibleLocals);
-      for (const group of groups) {
-        const armScope = new Map<string, AstLocal>();
-        alternatorScopes.push(armScope);
-        for (const part of group) {
-          walk(part, readNames);
-          if (!(part instanceof AstStatBlock)) continue;
-          for (const written of part.body) {
-            const stat = written instanceof AstStatSparkdownExplicit ? written.statement : written;
-            if (stat instanceof AstStatLocal) for (const local of stat.vars) armScope.set(local.name, local);
-            else if (stat instanceof AstStatLocalFunction) armScope.set(stat.name.name, stat.name);
-          }
-        }
-        alternatorScopes.pop();
-      }
-      alternatorScopes.pop();
+  const readNames = (inner: AstNode): boolean => {
+    if (inner instanceof AstExprGlobal) {
+      const local = localInAlternatorScope(state.alternatorScopes, inner.name);
+      if (local) recordFreeLocalRead(state, local, inner.location);
+      else recordFreeReadAt(state, inner.name, offsetAt(inner.location.begin, ctx));
+    } else if (
+      inner instanceof AstExprSparkdownSequentialAlternator ||
+      inner instanceof AstExprSparkdownConditionalAlternator
+    ) {
+      scanAlternatorFreeVars(state, inner, readNames);
       return false;
-    } else if (node instanceof AstExprLocal) {
-      readLocal(node.local, node.location);
-    } else if (node instanceof AstStatFunction) {
-      walk(node.name, readNames);
-      walk(node.func, readNames);
+    } else if (inner instanceof AstExprLocal) {
+      recordFreeLocalRead(state, inner.local, inner.location);
+    } else if (inner instanceof AstStatFunction) {
+      walk(inner.name, readNames);
+      walk(inner.func, readNames);
       return false;
-    } else if (node instanceof AstStatSparkdownStore) {
-      for (const value of node.values) walk(value, readNames);
+    } else if (inner instanceof AstStatSparkdownStore) {
+      for (const value of inner.values) walk(value, readNames);
       return false;
     }
     return true;
@@ -438,10 +477,10 @@ export function freeVariables(
     const defines = outermostDefines(node);
     if (defines.length > 0) {
       const bindsAt = definesBindings(body, ctx);
-      into = defineReads ?? free;
+      state.into = defineReads ?? free;
       for (const define of defines) {
         for (const name of defineMethodReads(define, ctx)) {
-          if (!bindsAt(name, define.from)) readAt(name, define.from);
+          if (!bindsAt(name, define.from)) recordFreeReadAt(state, name, define.from);
         }
       }
     }

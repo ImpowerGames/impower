@@ -125,7 +125,7 @@ function eachElement(
   const tree = parser.parse(text);
   for (const name of bodyTypes) {
     for (const body of descendants(tree.topNode, name)) {
-      walk(readStructBodyEntries(body, undefined as never));
+      walk(readStructBodyEntries(body));
     }
   }
 }

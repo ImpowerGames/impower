@@ -43,33 +43,38 @@ const KNOWN_PRODUCER_SITES: Record<string, { sites: number; carries: string[] }>
       "a value in the output of a tagged choice",
     ],
   },
-  "compiler/lower/lowerers/lowerDisplay.ts": {
-    sites: 5,
+  "compiler/lower/display/alternators.ts": {
+    sites: 2,
+    carries: ["a braced alternator's value", `${NO_VALUE}an arm's text, where braces are text`],
+  },
+  "compiler/lower/display/displayCall.ts": {
+    sites: 3,
+    carries: [`${NO_VALUE}the compiler's route, displayText, which confines every non-text part`],
+  },
+  "compiler/lower/display/displayCalls.ts": {
+    sites: 3,
     carries: [
-      "an interpolation in a display line",
-      "an inline conditional's value",
-      "a braced alternator's value",
-      "a function's return value",
       "a block dialogue line",
       "a line glued to the next",
       "a line carried on after a break",
     ],
   },
-  "compiler/lower/utils/alternatorArms.ts": {
+  "compiler/lower/display/displaySegments.ts": {
     sites: 2,
-    carries: ["a braced alternator's value", `${NO_VALUE}an arm's text, where braces are text`],
+    carries: [
+      "an interpolation in a display line",
+      "an inline conditional's value",
+      "a braced alternator's value",
+      "a function's return value",
+    ],
   },
-  "compiler/lower/utils/buildDivert.ts": {
-    sites: 1,
-    carries: [`${NO_VALUE}a load arrow's directive`],
-  },
-  "compiler/lower/utils/displayCall.ts": {
-    sites: 3,
-    carries: [`${NO_VALUE}the compiler's route, displayText, which confines every non-text part`],
-  },
-  "compiler/lower/utils/lowerTagContent.ts": {
+  "compiler/lower/display/tagContent.ts": {
     sites: 2,
     carries: [`${NO_VALUE}tag content, which currentTags reads as written`],
+  },
+  "compiler/lower/weave/diverts.ts": {
+    sites: 1,
+    carries: [`${NO_VALUE}a load arrow's directive`],
   },
   "inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression.ts": {
     sites: 1,

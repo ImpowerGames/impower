@@ -9,6 +9,15 @@ export const NO_START_SCENE_MESSAGE =
 export const START_SCENE_PARAMETERS_MESSAGE =
   "scene start cannot take parameters; the story starts there with none";
 
+export const CHOICE_OUTSIDE_CHOOSE_MESSAGE =
+  "Choice mark (`*` / `+`) must appear inside a `choose ... end` block. Wrap the choices in `choose` or remove the mark.";
+
+export const quotePathMessage = (operand: string): string =>
+  `Quote a path: run "${operand}"`;
+
+export const closeQuoteMessage = (operand: string): string =>
+  `Close the quote: run ${operand}${operand[0]}`;
+
 export const isStartSceneMessage = (message: string): boolean =>
   message === NO_START_SCENE_MESSAGE || message === START_SCENE_PARAMETERS_MESSAGE;
 

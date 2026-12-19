@@ -8,11 +8,11 @@ import {
   type ImageSliceParseResult,
   type ImageSliceWithVarsResult,
 } from "../../../../sparkle-style-transformer/src/utils/imageSlice";
-import { joinSparkleContinuations } from "../lower/utils/sparkleContinuations";
+import { joinSparkleContinuations } from "../lower/sparkle/sparkleContinuations";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { sparkleElementKeyParts } from "../syntax/braceBlocks";
 import { configDefineKind, defineHeader } from "../syntax/defineSyntax";
-import { configDefineFields, readConfigDefine } from "../lower/lowerers/configDefineReading";
+import { configDefineFields, readConfigDefine } from "../lower/define/configDefineReading";
 import { hashText } from "../../morph/hash";
 import {
   AstExprConstantBool,

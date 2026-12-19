@@ -1,4 +1,4 @@
-import type { CompiledBlock } from "../../documents/annotators/CompilationAnnotator";
+import type { CompiledBlock } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 

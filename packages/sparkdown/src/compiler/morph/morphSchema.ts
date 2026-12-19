@@ -1,4 +1,21 @@
 import { MORPH_DEFAULT_FRAME_RATE, type MorphReplay } from "../../morph/types";
+import {
+  MORPH_CLIP_LIST_FIELDS,
+  MORPH_CONDITION_FIELDS,
+  MORPH_LAYER_FIELDS,
+  MORPH_LITERAL_KEYS,
+  MORPH_LITERAL_LIST_KEYS,
+  morphKey,
+} from "../syntax/morphPoseStates";
+
+export {
+  MORPH_CLIP_LIST_FIELDS,
+  MORPH_CONDITION_FIELDS,
+  MORPH_LAYER_FIELDS,
+  MORPH_LITERAL_KEYS,
+  MORPH_LITERAL_LIST_KEYS,
+  morphKey,
+};
 
 export const MORPH_BLENDS =["morph", "fade", "cut", "scale"] as const;
 export const MORPH_FALLBACKS = ["fade", "cut", "scale"] as const;
@@ -60,11 +77,7 @@ export const MORPH_DEFAULT_VALUES = ["true", "false"] as const;
 export const MORPH_CLAUSE_DOC =
   "Picks the speech morph this directive plays, such as `morph talk_gritted`, among the speech morphs that play on its images and drive the same group; `morph none` plays no speech morph, so the directive's and the art's choices show in those groups. Without the clause, the one marked `default = true` plays, or the only one that plays there. The pick applies to every image in the directive the morph plays on, and lasts until the next directive shows an image on that layer.";
 
-export const MORPH_CONDITION_FIELDS = ["when", "unless"] as const;
-
 export const MORPH_POLICY_FIELDS = ["blend", "method", "fallback", "depth", "spread"] as const;
-
-export const MORPH_LAYER_FIELDS = ["partner"] as const;
 
 export const MORPH_DEPTH_REST = "rest";
 
@@ -108,13 +121,6 @@ export const MORPH_CHANGE_EXCLUDED_TIMING = {
   iteration_delay_min: "it plays once each time the options change",
   iteration_delay_max: "it plays once each time the options change",
 } as const;
-
-const LUAU_RESERVED = new Set([
-  "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "if", "in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while",
-]);
-
-export const morphKey = (name: string): string =>
-  /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !LUAU_RESERVED.has(name) ? name : `(${name})`;
 
 export const MORPH_CHANGE_KEYFRAME_POSITIONS = "A change morph's keyframes hold only `(from)` and `(to)`.";
 
@@ -242,8 +248,6 @@ export const MORPH_CONTAINER_FIELDS = [
   ...MORPH_LAYER_PROPERTIES,
 ] as const;
 
-export const MORPH_CLIP_LIST_FIELDS = ["between", "targets"] as const;
-
 export const MORPH_CLIP_FIELDS = [...MORPH_CLIP_LIST_FIELDS, "spread"] as const;
 
 export const MORPH_CLIP_SPREAD_DEFAULT = 1;
@@ -265,13 +269,6 @@ export function parseMorphSpread(value: unknown): number | undefined {
 export const MORPH_PAINT_FIELDS = ["targets", "state", "when", "fill", "stroke", "opacity", "span"] as const;
 
 export const MORPH_PAINT_SPAN_DEFAULT = 1;
-
-export const MORPH_LITERAL_KEYS: ReadonlySet<string> = new Set(["state", "depth", "when", "unless", "rest", "fill", "stroke", "partner"]);
-export const MORPH_LITERAL_LIST_KEYS: ReadonlySet<string> = new Set([
-  ...MORPH_CLIP_LIST_FIELDS,
-  ...MORPH_LAYER_FIELDS,
-  ...MORPH_CONDITION_FIELDS,
-]);
 
 export function parseMorphConditions(value: unknown): { group: string; state: string }[] | undefined {
   const list = typeof value === "string" ? [value] : Array.isArray(value) ? value : undefined;

@@ -5,25 +5,25 @@ import { Statement } from "../../inkjs/compiler/Parser/ParsedHierarchy/Statement
 import { VariableAssignment as ParsedVariableAssignment } from "../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import type { ChunkStore } from "../../program/ChunkStore";
 import type { StatementRecord } from "../../program/programFlows";
-import {
-  parsedChildren,
-  type MemoCandidate,
-  type ProgramResolver,
+import type {
+  MemoCandidate,
+  ProgramResolver,
 } from "../../program/ProgramResolver";
 import { NUMBERED_SYNTHETIC_NAME } from "../../program/ProgramSymbols";
 import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
+import { parsedChildren } from "../lower/weave/parsedChildren";
 import {
   memosOf,
+  namesHeldBy,
   nestedObjects,
   type StatementMemoEntry,
   type StatementMemoHost,
   type StatementMemoRetry,
-} from "../lower/statementMemo";
-import { ContinuationGroup } from "../lower/utils/displayCall";
-import { isLoopInternal, loopExitOf } from "../lower/utils/statementShape";
+} from "../lower/memo";
+import { ContinuationGroup } from "../lower/display/displayCall";
+import { isLoopInternal, loopExitOf } from "../lower/memo/statementShape";
 import { fingerprintSource } from "../syntax/fingerprintSource";
-import { namesHeldBy } from "./syntheticNameFields";
 
 const CANONICAL_SYNTH_NAME = NUMBERED_SYNTHETIC_NAME;
 

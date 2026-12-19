@@ -92,7 +92,7 @@ test("the legal set follows the grammar and the shared node ids", () => {
 test("the file filter keeps the files the check exists for", () => {
   const files = scannedFiles().map((f) => f.path);
   for (const p of [
-    "packages/sparkdown/src/compiler/lower/lowerers/lowerSparkleBody.ts",
+    "packages/sparkdown/src/compiler/lower/sparkle/sparkleBody.ts",
     "packages/sparkdown/src/compiler/lower/expression/lowerExpression.ts",
     "packages/sparkdown/src/compiler/workspace/CompilerWorkspace.ts",
     "packages/sparkdown-language-server/src/utils/providers/getCompletions.ts",

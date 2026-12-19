@@ -17,7 +17,8 @@ import { Text } from "../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { TunnelOnwards } from "../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
 import { Weave } from "../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import type { StatementRecord } from "../../program/programFlows";
-import { parsedChildren, type MemoCandidate } from "../../program/ProgramResolver";
+import type { MemoCandidate } from "../../program/ProgramResolver";
+import { parsedChildren } from "../lower/weave/parsedChildren";
 import { DebugMetadata } from "../../runtime/DebugMetadata";
 import type { SourceMetadata } from "../../runtime/Error";
 import {
@@ -29,7 +30,7 @@ import { evaluatedIn, type PassWorkCounter } from "../diagnostics/passWork";
 import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";
 import type { SparkdownDocument } from "../documents/SparkdownDocument";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
-import { BINDING_ID_PREFIX } from "../lower/lowerers/lowerSparkleBody";
+import { BINDING_ID_PREFIX } from "../lower/sparkle/sparkleExpressions";
 import type { SparkdownCompilerState } from "../types/configTypes";
 import type { File, SparkProgram } from "../types/programTypes";
 import type { ChunkRecord, FlowRun, FlowRunCache } from "./FlowRunCache";
@@ -42,7 +43,7 @@ import {
   closestWeave,
   lastStoryEntry,
   placedContent,
-} from "./storyAssembly";
+} from "../lower/weave/storyWeave";
 import {
   recordSparkleDeclarations,
   type StoryDiagnosticCallback,

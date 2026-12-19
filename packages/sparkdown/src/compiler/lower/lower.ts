@@ -1,33 +1,22 @@
-import { nodeNameSet } from "../syntax/ruleNames";
+import type { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { type SyntaxNode } from "@lezer/common";
 import { Choice } from "../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
 import { Divert } from "../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
-import { TunnelOnwards } from "../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
 import { memoOf } from "../../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
 import { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
+import { TunnelOnwards } from "../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
 import { Weave } from "../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
+import { nodeNameSet } from "../syntax/ruleNames";
 import { AstStat, AstStatIf } from "../typecheck/Ast";
-import type {
-  LuauStatementSource,
-  LuauSyntaxError,
-} from "../typecheck/readLuauAst";
-import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";
-import type { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
-import type { SparkdownNodeName } from "../types/documentTypes";
-import type { SparkdownSyntaxNodeRef } from "../types/documentTypes";
-import type { LowerContext } from "./context";
 import {
-  continuationParts,
-  continuesInVain,
-  isLineContinuation,
-  leadingReturnTypeQualifier,
-  reportExtraTypeQualifiers,
-  reportUntakenContinuation,
-  continuesIntersection,
-  hasTypeOperatorLineOwner,
-  reportUnownedTypeOperatorLine,
-  startsWithReturnTypeMembers,
-} from "./utils/lineContinuation";
+  readsNoTokens,
+  type LuauStatementSource,
+  type LuauSyntaxError,
+} from "../typecheck/readLuauAst";
+import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../types/documentTypes";
+import type { LowerContext } from "./context";
+import { readConfigDefine } from "./define/configDefineReading";
+import { DISPLAY_LINE_TYPES } from "./display/displayCalls";
 import {
   lowerAudioLine,
   lowerImageAndAudioLine,
@@ -35,8 +24,8 @@ import {
 } from "./lowerers/lowerAssetLine";
 import { lowerBranch } from "./lowerers/lowerBranch";
 import { lowerChoice } from "./lowerers/lowerChoice";
+import { lowerConfigDefine } from "./lowerers/lowerConfigDefine";
 import {
-  DISPLAY_LINE_TYPES,
   lowerBlockAction,
   lowerBlockDialogue,
   lowerBlockHeading,
@@ -58,44 +47,55 @@ import {
   unreachableAfter,
 } from "./lowerers/lowerDoneOrFin";
 import { lowerGlue } from "./lowerers/lowerGlue";
-import { lowerLabelAnchor } from "./lowerers/lowerLabelAnchor";
 import { lowerInclude } from "./lowerers/lowerInclude";
-import { lowerRun } from "./lowerers/lowerRun";
+import { lowerLabelAnchor } from "./lowerers/lowerLabelAnchor";
 import { lowerLuauDefine } from "./lowerers/lowerLuauDefine";
-import { lowerConfigDefine } from "./lowerers/lowerConfigDefine";
-import { readConfigDefine } from "./lowerers/configDefineReading";
-import { lowerLuauUI, lowerLuauScreen } from "./lowerers/lowerLuauUI";
 import { lowerLuauExternalDeclaration } from "./lowerers/lowerLuauExternalDeclaration";
-import { validateTopLevelDeclaration } from "./utils/validateTopLevelDeclaration";
 import {
   LUAU_STATEMENT_NODES,
   lowerLuauStatementNode,
-  readStatements,
   lowerLuauStatementsAt,
+  readStatements,
   statementRange,
   takesLines,
 } from "./lowerers/lowerLuauStatement";
+import { lowerLuauScreen, lowerLuauUI } from "./lowerers/lowerLuauUI";
+import { lowerRun } from "./lowerers/lowerRun";
 import { lowerScene } from "./lowerers/lowerScene";
-import { lowerSparkdownConditionalAlternatorBlock } from "./lowerers/lowerSparkdownConditionalAlternatorBlock";
 import { lowerSparkdownChooseBlock } from "./lowerers/lowerSparkdownChooseBlock";
+import { lowerSparkdownConditionalAlternatorBlock } from "./lowerers/lowerSparkdownConditionalAlternatorBlock";
 import { lowerSparkdownSequentialAlternatorBlock } from "./lowerers/lowerSparkdownSequentialAlternatorBlock";
 import { lowerTags } from "./lowerers/lowerTags";
 import { lowerThread } from "./lowerers/lowerThread";
+import { isLineContinuation } from "../syntax/luauTreeHelpers";
 import {
-  headerLineRange,
-  stampDebugMetadata,
-  statementBounds,
-} from "./utils/debugMetadata";
-import { CONSTRAINT_GENERATOR_RECURSION_LIMIT } from "../typecheck/ConstraintGenerator";
-import { offsetAt, readBlockAst } from "./utils/luauAst";
-import { readsNoTokens } from "../typecheck/readLuauAst";
-import { forwardBlockDiagnostics, unwrapBlockContent } from "./utils/unwrapBlock";
+  continuationParts,
+  continuesInVain,
+  continuesIntersection,
+  hasTypeOperatorLineOwner,
+  leadingReturnTypeQualifier,
+  reportExtraTypeQualifiers,
+  reportUnownedTypeOperatorLine,
+  reportUntakenContinuation,
+  startsWithReturnTypeMembers,
+} from "./luau/lineContinuation";
+import { offsetAt, readBlockAst } from "./luau/luauAst";
 import {
   closeStatement,
   openStatement,
   type BodyShape,
   type StatementShape,
-} from "./utils/statementShape";
+} from "./memo/statementShape";
+import type { CompiledBlock } from "./types";
+import { validateTopLevelDeclaration } from "./validation/validateDefineStructure";
+import { forwardBlockDiagnostics, unwrapBlockContent } from "./weave/blockWrappers";
+import {
+  headerLineRange,
+  stampDebugMetadata,
+  statementBounds,
+} from "./weave/debugMetadata";
+
+const LOWER_BLOCK_RECURSION_LIMIT = 300;
 
 const BLOCK_STATEMENTS: ReadonlySet<string> = nodeNameSet([
   "LuauSparkdownIfBlock",
@@ -178,99 +178,69 @@ function lowerInner(
   return block;
 }
 
+type NodeLowerer = (nodeRef: SparkdownSyntaxNodeRef, ctx: LowerContext) => CompiledBlock | undefined;
+
+const emptyBlock: NodeLowerer = () => ({});
+
+const lowerDefineNode: NodeLowerer = (nodeRef, ctx) => {
+  const reading = readConfigDefine(nodeRef.node, (from, to) => ctx.read(from, to));
+  return reading
+    ? lowerConfigDefine(nodeRef, reading.kind, ctx, reading)
+    : lowerLuauDefine(nodeRef, ctx);
+};
+
+const NODE_LOWERERS: Readonly<Partial<Record<SparkdownNodeName, NodeLowerer>>> = {
+  Include: lowerInclude,
+  Run: lowerRun,
+  Scene: lowerScene,
+  Branch: lowerBranch,
+  Divert: lowerDivert,
+  ArmDivert: lowerDivert,
+  DoneStatement: lowerDoneStatement,
+  FinStatement: lowerFinStatement,
+  Thread: lowerThread,
+  LabelAnchor: lowerLabelAnchor,
+  Choice: lowerChoice,
+  InlineDialogue: lowerInlineDialogue,
+  ImplicitAction: lowerImplicitAction,
+  InlineAction: lowerInlineAction,
+  InlineHeading: lowerInlineHeading,
+  InlineTitle: lowerInlineTitle,
+  InlineTransitional: lowerInlineTransitional,
+  InlineWrite: lowerInlineWrite,
+  BlockDialogue: lowerBlockDialogue,
+  BlockAction: lowerBlockAction,
+  BlockHeading: lowerBlockHeading,
+  BlockTitle: lowerBlockTitle,
+  BlockTransitional: lowerBlockTransitional,
+  BlockWrite: lowerBlockWrite,
+  ImageLine: lowerImageLine,
+  AudioLine: lowerAudioLine,
+  ImageAndAudioLine: lowerImageAndAudioLine,
+  Glue: lowerGlue,
+  LuauSparkdownChooseBlock: lowerSparkdownChooseBlock,
+  LuauSparkdownConditionalAlternatorBlock: lowerSparkdownConditionalAlternatorBlock,
+  LuauSparkdownSingleLineConditionalAlternatorBlock: lowerSparkdownConditionalAlternatorBlock,
+  LuauSparkdownSequentialAlternatorBlock: lowerSparkdownSequentialAlternatorBlock,
+  LuauSparkdownSingleLineSequentialAlternatorBlock: lowerSparkdownSequentialAlternatorBlock,
+  LuauDefine: lowerDefineNode,
+  LuauLayout: (nodeRef, ctx) => lowerLuauUI(nodeRef, ctx, "layout"),
+  LuauScreen: lowerLuauScreen,
+  LuauComponent: (nodeRef, ctx) => lowerLuauUI(nodeRef, ctx, "component"),
+  LuauExternalDeclaration: lowerLuauExternalDeclaration,
+  LuauUntilCondition: emptyBlock,
+  LuauSparkdownExplicitUntilCondition: emptyBlock,
+  LuauStrayUntilStatement: emptyBlock,
+  LuauEndKeyword: emptyBlock,
+  Tags: lowerTags,
+  SparkdownExplicitTags: lowerTags,
+};
+
 function lowerNode(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
 ): CompiledBlock | undefined {
-  switch (nodeRef.name) {
-    case "Include":
-      return lowerInclude(nodeRef, ctx);
-    case "Run":
-      return lowerRun(nodeRef, ctx);
-    case "Scene":
-      return lowerScene(nodeRef, ctx);
-    case "Branch":
-      return lowerBranch(nodeRef, ctx);
-    case "Divert":
-    case "ArmDivert":
-      return lowerDivert(nodeRef, ctx);
-    case "DoneStatement":
-      return lowerDoneStatement(nodeRef, ctx);
-    case "FinStatement":
-      return lowerFinStatement(nodeRef, ctx);
-    case "Thread":
-      return lowerThread(nodeRef, ctx);
-    case "LabelAnchor":
-      return lowerLabelAnchor(nodeRef, ctx);
-    case "Choice":
-      return lowerChoice(nodeRef, ctx);
-    case "InlineDialogue":
-      return lowerInlineDialogue(nodeRef, ctx);
-    case "ImplicitAction":
-      return lowerImplicitAction(nodeRef, ctx);
-    case "InlineAction":
-      return lowerInlineAction(nodeRef, ctx);
-    case "InlineHeading":
-      return lowerInlineHeading(nodeRef, ctx);
-    case "InlineTitle":
-      return lowerInlineTitle(nodeRef, ctx);
-    case "InlineTransitional":
-      return lowerInlineTransitional(nodeRef, ctx);
-    case "InlineWrite":
-      return lowerInlineWrite(nodeRef, ctx);
-    case "BlockDialogue":
-      return lowerBlockDialogue(nodeRef, ctx);
-    case "BlockAction":
-      return lowerBlockAction(nodeRef, ctx);
-    case "BlockHeading":
-      return lowerBlockHeading(nodeRef, ctx);
-    case "BlockTitle":
-      return lowerBlockTitle(nodeRef, ctx);
-    case "BlockTransitional":
-      return lowerBlockTransitional(nodeRef, ctx);
-    case "BlockWrite":
-      return lowerBlockWrite(nodeRef, ctx);
-    case "ImageLine":
-      return lowerImageLine(nodeRef, ctx);
-    case "AudioLine":
-      return lowerAudioLine(nodeRef, ctx);
-    case "ImageAndAudioLine":
-      return lowerImageAndAudioLine(nodeRef, ctx);
-    case "Glue":
-      return lowerGlue(nodeRef, ctx);
-    case "LuauSparkdownChooseBlock":
-      return lowerSparkdownChooseBlock(nodeRef, ctx);
-    case "LuauSparkdownConditionalAlternatorBlock":
-    case "LuauSparkdownSingleLineConditionalAlternatorBlock":
-      return lowerSparkdownConditionalAlternatorBlock(nodeRef, ctx);
-    case "LuauSparkdownSequentialAlternatorBlock":
-    case "LuauSparkdownSingleLineSequentialAlternatorBlock":
-      return lowerSparkdownSequentialAlternatorBlock(nodeRef, ctx);
-    case "LuauDefine": {
-      const reading = readConfigDefine(nodeRef.node, (from, to) => ctx.read(from, to));
-      return reading ? lowerConfigDefine(nodeRef, reading.kind, ctx, reading) : lowerLuauDefine(nodeRef, ctx);
-    }
-    case "LuauLayout":
-      return lowerLuauUI(nodeRef, ctx, "layout");
-    case "LuauScreen":
-      return lowerLuauScreen(nodeRef, ctx);
-    case "LuauComponent":
-      return lowerLuauUI(nodeRef, ctx, "component");
-    case "LuauExternalDeclaration":
-      return lowerLuauExternalDeclaration(nodeRef, ctx);
-    case "LuauUntilCondition":
-    case "LuauSparkdownExplicitUntilCondition":
-      return {};
-    case "LuauStrayUntilStatement":
-      return {};
-    case "LuauEndKeyword":
-      return {};
-    case "Tags":
-    case "SparkdownExplicitTags":
-      return lowerTags(nodeRef, ctx);
-    default:
-      return undefined;
-  }
+  return NODE_LOWERERS[nodeRef.name]?.(nodeRef, ctx);
 }
 
 const TREE_LOWERED_STATEMENTS = nodeNameSet(["LuauSparkdownChooseBlock"]);
@@ -283,7 +253,7 @@ export function lowerStatements(
 ): ParsedObject[] {
   if (!parent) return [];
   const depth = ctx.blockDepth ?? 0;
-  if (depth >= CONSTRAINT_GENERATOR_RECURSION_LIMIT) return [];
+  if (depth >= LOWER_BLOCK_RECURSION_LIMIT) return [];
   ctx.blockDepth = depth + 1;
   try {
     return lowerBlockStatements(parent, ctx, skipNames, body);
@@ -292,24 +262,26 @@ export function lowerStatements(
   }
 }
 
-function lowerBlockStatements(
+interface BlockReadState {
+  readonly nodes: SyntaxNode[];
+  readonly beginning: LuauStatementSource[][];
+  readonly nodeIndex: (ref: { name: string; from: number }) => number | undefined;
+  readonly readFrom: (from: number) => ReturnType<typeof readBlockAst>;
+  reading: ReturnType<typeof readBlockAst>;
+  rereadAt: number | undefined;
+  readonly taken: Set<number>;
+  previous: AstStat | undefined;
+}
+
+function createBlockReadState(
   parent: SyntaxNode,
   ctx: LowerContext,
   skipNames: ReadonlySet<string>,
-  body: BodyShape | undefined,
-): ParsedObject[] {
-  const result: ParsedObject[] = [];
-  const recording = body && ctx.statementStack ? body : undefined;
-  const preamble = ctx as { inChoosePreamble?: boolean };
-  const inPreamble = preamble.inChoosePreamble === true;
+): BlockReadState {
   let first = parent.firstChild;
   const qualifier = leadingReturnTypeQualifier(parent);
   if (qualifier) {
-    reportExtraTypeQualifiers(
-      qualifier.returnType,
-      continuationParts(qualifier.lines),
-      ctx,
-    );
+    reportExtraTypeQualifiers(qualifier.returnType, continuationParts(qualifier.lines), ctx);
     first = qualifier.lines[qualifier.lines.length - 1]?.nextSibling ?? null;
   }
   const afterType = startsWithReturnTypeMembers(parent, first);
@@ -324,13 +296,17 @@ function lowerBlockStatements(
   const beginning: LuauStatementSource[][] = nodes.map(() => []);
   let readEnd = nodes.length;
   while (readEnd > 0 && readsNoTokens(nodes[readEnd - 1]!)) readEnd--;
-  if (readEnd < nodes.length && readEnd > 0 && nodes[readEnd - 1]!.type.isError) readEnd = nodes.length;
+  if (readEnd < nodes.length && readEnd > 0 && nodes[readEnd - 1]!.type.isError) {
+    readEnd = nodes.length;
+  }
   let readStart = 0;
   while (!afterType && readStart < readEnd && readsNoTokens(nodes[readStart]!)) readStart++;
   const readFrom = (from: number) => {
     const start = Math.max(from, readStart);
     const read =
-      start < readEnd ? readBlockAst(nodes.slice(start, readEnd), ctx, afterType && start === 0) : null;
+      start < readEnd
+        ? readBlockAst(nodes.slice(start, readEnd), ctx, afterType && start === 0)
+        : null;
     for (let i = from; i < nodes.length; i++) beginning[i] = [];
     for (const source of read?.unit.statements ?? []) {
       const at = source.nodes[0] && nodeIndex(source.nodes[0]);
@@ -338,78 +314,173 @@ function lowerBlockStatements(
     }
     return read;
   };
-  let reading = readFrom(0);
-  let rereadAt: number | undefined;
-  const cutAt = (
-    statement: LuauStatementSource,
-    i: number,
-    errors: readonly LuauSyntaxError[],
-  ): number | undefined => {
-    let cut: number | undefined;
-    for (const ref of statement.nodes) {
-      const at = nodeIndex(ref);
-      if (at === undefined || at <= i) continue;
-      const node = nodes[at]!;
-      if (isLineContinuation(node) || node.name === "LuauTypeOperatorLineContinuation") {
-        continue;
-      }
-      const text = ctx.read(node.from, node.to);
-      const first = node.from + text.length - text.trimStart().length;
-      if (errors.some((e) => offsetAt(e.location.begin, ctx) === first)) {
-        if (cut === undefined || at < cut) cut = at;
-      }
-    }
-    return cut;
+  return {
+    nodes,
+    beginning,
+    nodeIndex,
+    readFrom,
+    reading: readFrom(0),
+    rereadAt: undefined,
+    taken: new Set<number>(),
+    previous: undefined,
   };
-  const taken = new Set<number>();
-  let previous: AstStat | undefined;
-  for (let i = 0; i < nodes.length; i++) {
-    const child = nodes[i]!;
-    if (rereadAt === i) {
-      rereadAt = undefined;
-      reading = readFrom(i);
+}
+
+function findStatementCut(
+  statement: LuauStatementSource,
+  index: number,
+  errors: readonly LuauSyntaxError[],
+  state: BlockReadState,
+  ctx: LowerContext,
+): number | undefined {
+  let cut: number | undefined;
+  for (const ref of statement.nodes) {
+    const at = state.nodeIndex(ref);
+    if (at === undefined || at <= index) continue;
+    const node = state.nodes[at]!;
+    if (isLineContinuation(node) || node.name === "LuauTypeOperatorLineContinuation") continue;
+    const text = ctx.read(node.from, node.to);
+    const first = node.from + text.length - text.trimStart().length;
+    if (errors.some((e) => offsetAt(e.location.begin, ctx) === first)) {
+      if (cut === undefined || at < cut) cut = at;
     }
-    let readTo = i;
-    const statements =
-      reading && !TREE_LOWERED_STATEMENTS.has(child.name)
-        ? readStatements(child, beginning[i]!, reading.source, ctx).map(
-            (statement) => {
-              for (const ref of statement.nodes) {
-                readTo = Math.max(readTo, nodeIndex(ref) ?? i);
-              }
-              const cut = cutAt(statement, i, reading!.source.errors);
-              if (cut === undefined) return statement;
-              if (rereadAt === undefined || cut < rereadAt) rereadAt = cut;
-              return {
-                ...statement,
-                nodes: statement.nodes.filter((n) => (nodeIndex(n) ?? i) < cut),
-              };
-            },
-          )
-        : [];
-    if (taken.has(i) && statements.length === 0) continue;
-    const ownedTypeLine =
-      child.name === "LuauTypeOperatorLineContinuation" &&
-      (taken.has(i) || hasTypeOperatorLineOwner(child));
-    if (
-      child.name === "LuauTypeOperatorLineContinuation" &&
-      !(ownedTypeLine && statements.length > 0)
-    ) {
+  }
+  return cut;
+}
+
+function readStatementsAt(
+  child: SyntaxNode,
+  index: number,
+  state: BlockReadState,
+  ctx: LowerContext,
+): { statements: LuauStatementSource[]; readTo: number } {
+  let readTo = index;
+  if (!state.reading || TREE_LOWERED_STATEMENTS.has(child.name)) {
+    return { statements: [], readTo };
+  }
+  const statements = readStatements(child, state.beginning[index]!, state.reading.source, ctx).map(
+    (statement) => {
+      for (const ref of statement.nodes) {
+        readTo = Math.max(readTo, state.nodeIndex(ref) ?? index);
+      }
+      const cut = findStatementCut(statement, index, state.reading!.source.errors, state, ctx);
+      if (cut === undefined) return statement;
+      if (state.rereadAt === undefined || cut < state.rereadAt) state.rereadAt = cut;
+      return {
+        ...statement,
+        nodes: statement.nodes.filter((n) => (state.nodeIndex(n) ?? index) < cut),
+      };
+    },
+  );
+  return { statements, readTo };
+}
+
+function shouldSkipContinuation(
+  child: SyntaxNode,
+  index: number,
+  statements: readonly LuauStatementSource[],
+  state: BlockReadState,
+  ctx: LowerContext,
+): boolean {
+  if (state.taken.has(index) && statements.length === 0) return true;
+  if (child.name === "LuauTypeOperatorLineContinuation") {
+    const ownedTypeLine = state.taken.has(index) || hasTypeOperatorLineOwner(child);
+    if (!(ownedTypeLine && statements.length > 0)) {
       if (!ownedTypeLine && !continuesIntersection(child)) {
         reportUnownedTypeOperatorLine(child, ctx);
       }
-      continue;
+      return true;
     }
-    if (isLineContinuation(child)) {
-      if (!taken.has(i)) reportUntakenContinuation(child, previous, ctx);
-      continue;
+  }
+  if (isLineContinuation(child)) {
+    if (!state.taken.has(index)) reportUntakenContinuation(child, state.previous, ctx);
+    return true;
+  }
+  return false;
+}
+
+interface ReadLuauBatch {
+  child: SyntaxNode;
+  index: number;
+  statements: readonly LuauStatementSource[];
+  readTo: number;
+  shape: StatementShape | undefined;
+}
+
+function lowerReadLuauStatements(
+  batch: ReadLuauBatch,
+  state: BlockReadState,
+  ctx: LowerContext,
+  result: ParsedObject[],
+): SyntaxNode {
+  const { child, index, statements, readTo, shape } = batch;
+  const last = state.nodes[readTo]!;
+  const source = state.reading!.source;
+  const lowerRead = (c: LowerContext) =>
+    lowerLuauStatementsAt(child, statements, { node: child, source }, c);
+  const memo = shape ? ctx.statementMemo : undefined;
+  const block =
+    (memo
+      ? memo.lowerStatement(
+          child as GrammarSyntaxNode<SparkdownNodeName>,
+          ctx,
+          shape!,
+          lowerRead,
+          last.to,
+        )
+      : undefined) ?? lowerRead(ctx);
+  if (block.content && statements.length === 1 && !memoOf(block.content[0])) {
+    const statement = statements[0]!;
+    const range = statementRange(
+      statement.statement,
+      statement.nodes.map((n) => state.nodes[state.nodeIndex(n) ?? index]!),
+      ctx,
+    );
+    stampStatement(block.content, statement.statement instanceof AstStatIf, range.from, range.to, ctx);
+  }
+  appendBlockContent(result, block, ctx);
+  for (const statement of statements) {
+    if (!takesLines(statement.statement)) continue;
+    state.previous = statement.statement;
+    for (const ref of statement.nodes) {
+      const at = state.nodeIndex(ref);
+      if (at === undefined || at === index) continue;
+      const node = state.nodes[at]!;
+      if (isLineContinuation(node) && continuesInVain(node, source.errors, ctx)) continue;
+      state.taken.add(at);
     }
+  }
+  return last;
+}
+
+function lowerBlockStatements(
+  parent: SyntaxNode,
+  ctx: LowerContext,
+  skipNames: ReadonlySet<string>,
+  body: BodyShape | undefined,
+): ParsedObject[] {
+  const result: ParsedObject[] = [];
+  const recording = body && ctx.statementStack ? body : undefined;
+  const preamble = ctx as { inChoosePreamble?: boolean };
+  const inPreamble = preamble.inChoosePreamble === true;
+  const state = createBlockReadState(parent, ctx, skipNames);
+
+  for (let i = 0; i < state.nodes.length; i++) {
+    const child = state.nodes[i]!;
+    if (state.rereadAt === i) {
+      state.rereadAt = undefined;
+      state.reading = state.readFrom(i);
+    }
+    const { statements, readTo } = readStatementsAt(child, i, state, ctx);
+    if (shouldSkipContinuation(child, i, statements, state, ctx)) continue;
     if (recording && ctx.statementMemo && statements.length === 0) {
       const carried = ctx.statementMemo.carry(
-        nodes as GrammarSyntaxNode<SparkdownNodeName>[],
+        state.nodes as GrammarSyntaxNode<SparkdownNodeName>[],
         i,
         (at) =>
-          (rereadAt === undefined || at < rereadAt) && !taken.has(at) && beginning[at]!.length === 0,
+          (state.rereadAt === undefined || at < state.rereadAt) &&
+          !state.taken.has(at) &&
+          state.beginning[at]!.length === 0,
         ctx,
         recording,
         result,
@@ -423,69 +494,29 @@ function lowerBlockStatements(
     const shape = recording ? openStatement(ctx, child) : undefined;
     let last: SyntaxNode = child;
     try {
-      if (statements.length > 0 && reading) {
-        last = nodes[readTo]!;
-        const source = reading.source;
-        const lowerRead = (c: LowerContext) =>
-          lowerLuauStatementsAt(child, statements, { node: child, source }, c);
-        const memo = shape ? ctx.statementMemo : undefined;
-        const block =
-          (memo
-            ? memo.lowerStatement(child as GrammarSyntaxNode<SparkdownNodeName>, ctx, shape!, lowerRead, last.to)
-            : undefined) ??
-          lowerRead(ctx);
-        if (
-          block.content &&
-          statements.length === 1 &&
-          !memoOf(block.content[0])
-        ) {
-          const statement = statements[0]!;
-          const range = statementRange(
-            statement.statement,
-            statement.nodes.map((n) => nodes[nodeIndex(n) ?? i]!),
-            ctx,
-          );
-          stampStatement(
-            block.content,
-            statement.statement instanceof AstStatIf,
-            range.from,
-            range.to,
-            ctx,
-          );
-        }
-        appendBlockContent(result, block, ctx);
-        for (const statement of statements) {
-          if (!takesLines(statement.statement)) continue;
-          previous = statement.statement;
-          for (const ref of statement.nodes) {
-            const at = nodeIndex(ref);
-            if (at === undefined || at === i) continue;
-            const node = nodes[at]!;
-            if (
-              isLineContinuation(node) &&
-              continuesInVain(node, reading.source.errors, ctx)
-            ) {
-              continue;
-            }
-            taken.add(at);
-          }
-        }
+      if (statements.length > 0 && state.reading) {
+        last = lowerReadLuauStatements(
+          { child, index: i, statements, readTo, shape },
+          state,
+          ctx,
+          result,
+        );
       } else {
-        const block = lowerBodyStatement(child as GrammarSyntaxNode<SparkdownNodeName>, ctx, shape);
+        const block = lowerBodyStatement(
+          child as GrammarSyntaxNode<SparkdownNodeName>,
+          ctx,
+          shape,
+        );
         if (block) appendBlockContent(result, block, ctx);
       }
     } finally {
-      if (shape) {
-        closeStatement(ctx, shape, recording!, last, result, start);
-      }
+      if (shape) closeStatement(ctx, shape, recording!, last, result, start);
     }
     if (inPreamble && result.slice(start).some((obj) => obj instanceof Choice)) {
       preamble.inChoosePreamble = false;
     }
   }
-  if (inPreamble) {
-    preamble.inChoosePreamble = true;
-  }
+  if (inPreamble) preamble.inChoosePreamble = true;
   return result;
 }
 

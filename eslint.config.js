@@ -67,7 +67,7 @@ const COMPILER_SIZE_RULES = {
 
 const COMPILER_ENFORCED_SIZE_FILES = [
   "packages/sparkdown/src/compiler/{SparkdownCompiler,CompileSessionTracker}.ts",
-  "packages/sparkdown/src/compiler/{types,messages,builtins,syntax,diagnostics,documents,inspector,context,workspace,story,materialize,validators}/**/*.{ts,mts,cts,js,mjs,cjs}",
+  "packages/sparkdown/src/compiler/{types,messages,builtins,syntax,diagnostics,documents,lower,inspector,context,workspace,story,materialize,validators}/**/*.{ts,mts,cts,js,mjs,cjs}",
 ];
 
 const COMPILER_MESSAGE_FILES = ["packages/sparkdown/src/compiler/messages/**"];
@@ -75,11 +75,11 @@ const COMPILER_MESSAGE_FILES = ["packages/sparkdown/src/compiler/messages/**"];
 const COMPILER_BARREL_SUFFIX =
   "(?:[\\\\/](?:\\.[\\\\/])*(?:index(?:\\.[cm]?[jt]s)?|\\.?))?$";
 
-const COMPILER_ROOT_BARREL_DEEP3_PATTERN = `(?:^|[\\\\/])compiler${COMPILER_BARREL_SUFFIX}|^(?:\\.[\\\\/])*\\.\\.(?:[\\\\/](?:\\.[\\\\/])*\\.\\.){2,}${COMPILER_BARREL_SUFFIX}|(?:^|[\\\\/])\\.\\.(?:[\\\\/]\\.\\.){2,}[\\\\/][^\\\\/.][^\\\\/]*[\\\\/]\\.\\.${COMPILER_BARREL_SUFFIX}`;
+const COMPILER_ROOT_BARREL_DEEP3_PATTERN = `(?:^|[\\\\/])compiler${COMPILER_BARREL_SUFFIX}|^(?:\\.[\\\\/])*\\.\\.(?:[\\\\/](?:\\.[\\\\/])*\\.\\.){2,}${COMPILER_BARREL_SUFFIX}|(?:^|[\\\\/])\\.\\.(?:[\\\\/]\\.\\.){2,}[\\\\/][^\\\\/.][^\\\\/]*[\\\\/]\\.\\.${COMPILER_BARREL_SUFFIX}|(?:^|[\\\\/])\\.\\.[\\\\/]\\.\\.[\\\\/][^\\\\/.][^\\\\/]*[\\\\/]\\.\\.[\\\\/]\\.\\.(?:[\\\\/]\\.\\.)*${COMPILER_BARREL_SUFFIX}|(?:^|[\\\\/])\\.\\.[\\\\/][^\\\\/.][^\\\\/]*[\\\\/]\\.\\.[\\\\/]\\.\\.[\\\\/]\\.\\.(?:[\\\\/]\\.\\.)*${COMPILER_BARREL_SUFFIX}|^(?:\\.[\\\\/])*[^\\\\/.][^\\\\/]*[\\\\/]\\.\\.[\\\\/]\\.\\.[\\\\/]\\.\\.[\\\\/]\\.\\.(?:[\\\\/]\\.\\.)*${COMPILER_BARREL_SUFFIX}`;
 
-const COMPILER_ROOT_BARREL_DEEP_PATTERN = `(?:^|[\\\\/])compiler${COMPILER_BARREL_SUFFIX}|^(?:\\.[\\\\/])*\\.\\.(?:[\\\\/](?:\\.[\\\\/])*\\.\\.)+${COMPILER_BARREL_SUFFIX}|(?:^|[\\\\/])\\.\\.[\\\\/][^\\\\/.][^\\\\/]*[\\\\/]\\.\\.${COMPILER_BARREL_SUFFIX}`;
+const COMPILER_ROOT_BARREL_DEEP_PATTERN = `(?:^|[\\\\/])compiler${COMPILER_BARREL_SUFFIX}|^(?:\\.[\\\\/])*\\.\\.(?:[\\\\/](?:\\.[\\\\/])*\\.\\.)+${COMPILER_BARREL_SUFFIX}|(?:^|[\\\\/])\\.\\.(?:[\\\\/]\\.\\.)+[\\\\/][^\\\\/.][^\\\\/]*[\\\\/]\\.\\.${COMPILER_BARREL_SUFFIX}|(?:^|[\\\\/])\\.\\.[\\\\/][^\\\\/.][^\\\\/]*[\\\\/]\\.\\.[\\\\/]\\.\\.(?:[\\\\/]\\.\\.)*${COMPILER_BARREL_SUFFIX}|^(?:\\.[\\\\/])*[^\\\\/.][^\\\\/]*[\\\\/]\\.\\.[\\\\/]\\.\\.[\\\\/]\\.\\.(?:[\\\\/]\\.\\.)*${COMPILER_BARREL_SUFFIX}`;
 
-const COMPILER_ROOT_BARREL_SHALLOW_PATTERN = `${COMPILER_ROOT_BARREL_DEEP_PATTERN}|^(?:\\.[\\\\/])*\\.\\.${COMPILER_BARREL_SUFFIX}`;
+const COMPILER_ROOT_BARREL_SHALLOW_PATTERN = `${COMPILER_ROOT_BARREL_DEEP_PATTERN}|^(?:\\.[\\\\/])*\\.\\.${COMPILER_BARREL_SUFFIX}|(?:^|[\\\\/])\\.\\.[\\\\/][^\\\\/.][^\\\\/]*[\\\\/]\\.\\.${COMPILER_BARREL_SUFFIX}|^(?:\\.[\\\\/])*[^\\\\/.][^\\\\/]*[\\\\/]\\.\\.[\\\\/]\\.\\.${COMPILER_BARREL_SUFFIX}`;
 
 const COMPILER_ROOT_BARREL_ROOT_PATTERN = `(?:^|[\\\\/])compiler${COMPILER_BARREL_SUFFIX}|^\\.${COMPILER_BARREL_SUFFIX}|^(?:\\.[\\\\/])*[^\\\\/.][^\\\\/]*[\\\\/]\\.\\.${COMPILER_BARREL_SUFFIX}`;
 
@@ -227,6 +227,21 @@ const DOCUMENTS_SYNTAX = (rootBarrelPattern) =>
   importFormSyntax(
     `/(^|[\\\\/])(SparkdownCompiler|CompileSessionTracker|compiledPrelude|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|ProgramMaterializer|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|materialize|inspector)([\\\\/]|$)|(^|[\\\\/])(?<!lower[\\\\/])context([\\\\/]|$)|${rootBarrelPattern}/`,
     "A file under packages/sparkdown/src/compiler/documents owns document parsing, fast-tier syntax validation and per-document annotators: import neither SparkdownCompiler, upper pipeline stages (workspace, story, context, materialize, inspector), ProjectValidationRunner, ProgramValidationStage, ProgramResolver, ChunkStore nor the compiler root barrel there.",
+  );
+
+const LOWER_CONTEXT_DEEP3_PATTERN =
+  "(?:^|[\\\\/])compiler[\\\\/]context(?:[\\\\/]|$)|(?:^|[\\\\/])context[\\\\/]|^(?:\\.[\\\\/])*\\.\\.(?:[\\\\/](?:\\.[\\\\/])*\\.\\.){2,}[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$|(?:^|[\\\\/])\\.\\.[\\\\/]\\.\\.[\\\\/]\\.\\.[\\\\/].*[\\\\/]\\.\\.[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$|(?:^|[\\\\/])\\.\\.[\\\\/]\\.\\.[\\\\/][^\\\\/.][^\\\\/]*[\\\\/]\\.\\.[\\\\/]\\.\\.(?:[\\\\/]\\.\\.)*[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$|(?:^|[\\\\/])\\.\\.[\\\\/][^\\\\/.][^\\\\/]*[\\\\/]\\.\\.[\\\\/]\\.\\.[\\\\/]\\.\\.(?:[\\\\/]\\.\\.)*[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$|^(?:\\.[\\\\/])*[^\\\\/.][^\\\\/]*[\\\\/]\\.\\.[\\\\/]\\.\\.[\\\\/]\\.\\.[\\\\/]\\.\\.(?:[\\\\/]\\.\\.)*[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$";
+
+const LOWER_CONTEXT_DEEP_PATTERN =
+  "(?:^|[\\\\/])compiler[\\\\/]context(?:[\\\\/]|$)|(?:^|[\\\\/])context[\\\\/]|^(?:\\.[\\\\/])*\\.\\.(?:[\\\\/](?:\\.[\\\\/])*\\.\\.)+[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$|(?:^|[\\\\/])\\.\\.[\\\\/]\\.\\.[\\\\/].*[\\\\/]\\.\\.[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$|(?:^|[\\\\/])\\.\\.[\\\\/][^\\\\/.][^\\\\/]*[\\\\/]\\.\\.[\\\\/]\\.\\.(?:[\\\\/]\\.\\.)*[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$|^(?:\\.[\\\\/])*[^\\\\/.][^\\\\/]*[\\\\/]\\.\\.[\\\\/]\\.\\.[\\\\/]\\.\\.(?:[\\\\/]\\.\\.)*[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$";
+
+const LOWER_CONTEXT_SHALLOW_PATTERN =
+  "(?:^|[\\\\/])compiler[\\\\/]context(?:[\\\\/]|$)|(?:^|[\\\\/])context[\\\\/]|^(?:\\.[\\\\/])*\\.\\.(?:[\\\\/](?:\\.[\\\\/])*\\.\\.)*[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$|(?:^|[\\\\/])\\.\\.[\\\\/].*[\\\\/]\\.\\.[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$|^(?:\\.[\\\\/])*[^\\\\/.][^\\\\/]*[\\\\/]\\.\\.[\\\\/]\\.\\.(?:[\\\\/]\\.\\.)*[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$";
+
+const LOWER_SYNTAX = (rootBarrelPattern, contextPattern) =>
+  importFormSyntax(
+    `/(^|[\\\\/])(SparkdownCompiler|CompileSessionTracker|compiledPrelude|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|ProgramMaterializer|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|SparkdownDocumentRegistry|SparkdownDocument|CompilationAnnotator|SparkdownCombinedAnnotator|SparkdownAnnotator|LoweredScript|DefineTypeNameIndex|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(messages|builtins|documents|workspace|story|materialize|validators|inspector|morph|lint)([\\\\/]|$)|(^|[\\\\/])typecheck(?![\\\\/](?:Ast|Location|readLuauAst|LuauUnitNodes|closureReading|luauStatementError|syntaxErrorRange)(?:\\.[cm]?[jt]s)?$)([\\\\/]|$)|${contextPattern}|${rootBarrelPattern}/`,
+    "A file under packages/sparkdown/src/compiler/lower lowers syntax trees into Ink AST and statement memos through compiler/types, compiler/syntax, compiler/diagnostics and the narrow typecheck Luau AST/reader port (Ast, Location, readLuauAst, LuauUnitNodes, closureReading, luauStatementError, syntaxErrorRange): import neither SparkdownCompiler, ProgramResolver, ChunkStore, compiler/documents, compiler/workspace, compiler/story, compiler/context, compiler/materialize, compiler/validators, compiler/inspector, compiler/morph, compiler/lint, other compiler/typecheck modules nor the compiler root barrel there.",
   );
 
 const WORKSPACE_SYNTAX = (rootBarrelPattern) =>
@@ -571,6 +586,39 @@ export default [
   ...compilerDomainConfigs("syntax", COMPILER_NO_ROUTE_SYNTAX, COMPILER_SYNTAX_LAYER_SYNTAX),
   ...compilerDomainConfigs("diagnostics", COMPILER_NO_ROUTE_SYNTAX, COMPILER_DIAGNOSTICS_SYNTAX),
   ...compilerDomainConfigs("documents", COMPILER_NO_ROUTE_SYNTAX, DOCUMENTS_SYNTAX),
+  {
+    files: ["packages/sparkdown/src/compiler/lower/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...COMPILER_NO_ROUTE_SYNTAX,
+        ...LOWER_SYNTAX(COMPILER_ROOT_BARREL_DEEP3_PATTERN, LOWER_CONTEXT_DEEP3_PATTERN),
+      ],
+    },
+  },
+  {
+    files: ["packages/sparkdown/src/compiler/lower/*/*"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...COMPILER_NO_ROUTE_SYNTAX,
+        ...LOWER_SYNTAX(COMPILER_ROOT_BARREL_DEEP_PATTERN, LOWER_CONTEXT_DEEP_PATTERN),
+      ],
+    },
+  },
+  {
+    files: ["packages/sparkdown/src/compiler/lower/*"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...COMPILER_NO_ROUTE_SYNTAX,
+        ...LOWER_SYNTAX(COMPILER_ROOT_BARREL_SHALLOW_PATTERN, LOWER_CONTEXT_SHALLOW_PATTERN),
+      ],
+    },
+  },
   {
     files: HOST_FREE_FILES,
     rules: {

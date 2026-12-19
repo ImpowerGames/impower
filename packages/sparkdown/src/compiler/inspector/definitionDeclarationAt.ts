@@ -1,6 +1,6 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { DiagnosticDocument } from "../types/documentTypes";
-import { containerValueNodes } from "../lower/expression/lowerExpression";
+import { containerValueNodes } from "../syntax/luauTreeHelpers";
 import { AstExprConstantString, QuoteStyle } from "../typecheck/Ast";
 import { readLuauExpression } from "../typecheck/readLuauAst";
 import { findWithin } from "../syntax/declarations";

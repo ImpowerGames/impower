@@ -1,6 +1,6 @@
 import type { Range } from "@codemirror/state";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { readCueNode } from "../../../lower/utils/cueSource";
+import { readCueNode } from "../../../lower/display/cueSource";
 import { ancestorMatching } from "../../../syntax/cstTraversal";
 import { CHARACTER_ALIAS_ID, cueNameSpellings } from "../../../syntax/dialogue";
 import { nodeNameSet } from "../../../syntax/ruleNames";
