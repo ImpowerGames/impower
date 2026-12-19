@@ -1,0 +1,285 @@
+import { hyphenateName } from "../../../../../sparkle-style-transformer/src/utils/hyphenateName";
+import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
+import { isPictureWithOptions, readStylePictureProps, STYLE_PICTURE_HOSTS } from "../../documents/stylePictureProp";
+import { FIELD_COLON } from "../../lower/utils/fieldColon";
+import { nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
+import {
+  CUSTOM_PROPERTY_ALIASES,
+  ENGINE_PROPS,
+  isAliasedAttributeProp,
+  isReservedAttribute,
+} from "../../syntax/styleConstants";
+import VALID_STYLE_PROPS_DATA from "../../syntax/validStyleProps.json";
+import { DiagnosticSeverity, VALIDATION_CODE } from "../../types/diagnosticTypes";
+import type { LocalSyntaxRule, NodeView, Outcome } from "../contracts";
+import { childNamed, firstDescendant, hasAncestorNamed, inPlainDefineParenKey, viewReader } from "../viewReader";
+
+const VALID_SPARKLE_EVENTS = new Set([
+  "click", "mousedown", "mouseenter", "mouseleave", "mousemove", "mouseout",
+  "mouseover", "mouseup",
+  "pointercancel", "pointerdown", "pointerenter", "pointerleave", "pointermove",
+  "pointerout", "pointerover", "pointerup", "gotpointercapture",
+  "lostpointercapture",
+  "touchcancel", "touchend", "touchmove", "touchstart",
+  "drag", "dragend", "dragenter", "dragleave", "dragover", "dragstart", "drop",
+  "wheel",
+  "scroll", "scrollend",
+  "input", "change",
+  "keydown", "keyup", "keypress",
+  "focus", "focusin", "focusout", "blur",
+]);
+
+const VALID_STYLE_PROPS = new Set<string>(VALID_STYLE_PROPS_DATA.props);
+
+const TREE_LINE_FORM =
+  "A line in a layout, component or screen is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`).";
+
+const TREE_DECLARATIONS: ReadonlySet<string> = nodeNameSet(["LuauLayout", "LuauComponent", "LuauScreen"]);
+const LAYOUT_NAMES: ReadonlySet<string> = nodeNameSet(["LuauLayout"]);
+const TREE_LINE_OPERATOR: ReadonlySet<string> = nodeNameSet(["LuauSparkleBlockAssignOperator"]);
+const TREE_LINE_NAME: ReadonlySet<string> = nodeNameSet(["LuauSparkleBlockAssignName"]);
+const INVALID_STRUCT_BLOCK_TOKENS: ReadonlySet<string> = nodeNameSet(["LuauStructBlockItemMark"]);
+const INVALID_SPARKLE_BLOCK_TOKENS: ReadonlySet<string> = nodeNameSet([
+  "LuauSparkleBlockUnknown",
+  "LuauSparkleElementInvalid",
+]);
+const PROP_PAREN_OVERFLOW: ReadonlySet<string> = nodeNameSet([
+  "LuauSparklePropParenOverflow",
+  "LuauSparklePropRunOverflow",
+]);
+const ELEMENT_NAME_NODES: ReadonlySet<string> = nodeNameSet([
+  "LuauSparkleElementName",
+  "LuauSparkleEntryElementName",
+  "BuiltinComponentName",
+  "CustomComponentName",
+]);
+const LUAU_SPARKLE_PROP_ATTRIBUTES: ReadonlySet<string> = nodeNameSet([
+  "LuauSparklePropAttribute",
+  "LuauSparklePropClosureAttribute",
+  "LuauSparklePropParenAttribute",
+]);
+const PROP_ATTRIBUTE_NAME: ReadonlySet<string> = nodeNameSet(["StyleAttributeName"]);
+const STYLE_ATTRIBUTE: ReadonlySet<string> = new Set(["StyleAttribute"]);
+const BOUND_PROP_VALUE: ReadonlySet<string> = nodeNameSet([
+  "LuauSparklePropClosure",
+  "LuauInterpolatedStringExpression",
+  "LuauFunctionCallShorthand",
+]);
+
+const report = (
+  message: string,
+  from: number,
+  to: number,
+  severity: DiagnosticSeverity,
+): Outcome => ({
+  kind: "diagnostic",
+  from,
+  to,
+  code: VALIDATION_CODE,
+  severity,
+  message: diagnosticMarkup(message),
+});
+
+function normalizeStylePropName(name: string): string {
+  return name
+    .replace(/_/g, "-")
+    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .toLowerCase();
+}
+
+function elementBeforeOnLine(name: NodeView): NodeView | null {
+  let element: NodeView | null = name.parent;
+  while (element && element.name !== "LuauSparkleElement") element = element.parent;
+  let before = element?.prevSibling ?? null;
+  while (before && before.name === "Whitespace") before = before.prevSibling;
+  if (before?.name !== "LuauSparkleElement") return null;
+  const begin = childNamed(before, "LuauSparkleElement_begin");
+  return begin ? firstDescendant(begin, ELEMENT_NAME_NODES) : null;
+}
+
+function checkStyleAttributeName(node: NodeView): Outcome[] {
+  if (hasAncestorNamed(node, STYLE_ATTRIBUTE)) return [];
+  const name = node.text().trim().replace(/^#/, "");
+  const hyphenated = hyphenateName(name);
+  const isPassThrough =
+    (name.length > 2 && name.startsWith("__")) ||
+    (hyphenated.startsWith("data-") && !isReservedAttribute(hyphenated)) ||
+    hyphenated.startsWith("aria-") ||
+    isAliasedAttributeProp(name) ||
+    ENGINE_PROPS.has(name) ||
+    CUSTOM_PROPERTY_ALIASES.has(normalizeStylePropName(name));
+  if (!name || isPassThrough || VALID_STYLE_PROPS.has(name) || VALID_STYLE_PROPS.has(normalizeStylePropName(name))) {
+    return [];
+  }
+  const customName = name.replace(/^_+/, "") || "name";
+  return [
+    report(
+      `Unrecognized prop \`#${name}\` — not a known style property, so it has no effect\n> Sparkle props are style property names (\`background_color\`, \`gap\`, \`padding\`) or short aliases; use \`#__${customName}\` for a custom CSS variable`,
+      node.from,
+      node.to,
+      DiagnosticSeverity.Warning,
+    ),
+  ];
+}
+
+function checkPropClosure(node: NodeView): Outcome[] {
+  const close = childNamed(node, "LuauSparklePropClosure_end");
+  if (!close || close.from === close.to) {
+    return [
+      report(
+        "This prop's value is missing its closing `}`. Without it, the value runs to the next line that starts with `end`, `else`, `elseif` or `case`, the next `scene` or `branch`, or the end of the file.",
+        node.from,
+        node.from + 1,
+        DiagnosticSeverity.Error,
+      ),
+    ];
+  }
+  if (!propClosureHoldsExpression(node)) {
+    return [
+      report(
+        "This prop's braces hold no expression; write its value between `{` and `}`.",
+        node.from,
+        node.to,
+        DiagnosticSeverity.Error,
+      ),
+    ];
+  }
+  return [];
+}
+
+function checkPropAttributeNode(node: NodeView): Outcome[] {
+  const outcomes: Outcome[] = [];
+  if (node.name === "LuauSparklePropParenAttribute") {
+    const content = childNamed(node, "LuauSparklePropParenAttribute_content");
+    const overflow = content && firstDescendant(content, PROP_PAREN_OVERFLOW);
+    if (content && overflow) {
+      const from =
+        (childNamed(overflow, `${overflow.name}_begin`) ?? childNamed(overflow, `${overflow.name}_c1`))?.to ??
+        overflow.from;
+      if (from < content.to) {
+        outcomes.push(report("Invalid syntax", from, content.to, DiagnosticSeverity.Error));
+      }
+    }
+  }
+  if (STYLE_PICTURE_HOSTS.has(node.name)) {
+    for (const prop of readStylePictureProps(node, viewReader(node))) {
+      if (prop.property === "image" && prop.bound) {
+        outcomes.push(
+          report("`image` takes a written picture, not a bound value.", prop.bound.from, prop.bound.to, DiagnosticSeverity.Warning),
+        );
+      }
+      if (prop.property === "background-image" && prop.value && isPictureWithOptions(prop.value.text)) {
+        outcomes.push(
+          report(
+            "A background image is drawn still and takes no options. Set `image` to choose a layered picture's options.",
+            prop.value.from,
+            prop.value.to,
+            DiagnosticSeverity.Warning,
+          ),
+        );
+      }
+    }
+  }
+  if (LUAU_SPARKLE_PROP_ATTRIBUTES.has(node.name)) {
+    const nameNode = firstDescendant(node, PROP_ATTRIBUTE_NAME);
+    const bound = firstDescendant(node, BOUND_PROP_VALUE);
+    if (nameNode && bound && nameNode.text().trim().replace(/^#/, "") === "clear") {
+      outcomes.push(
+        report(
+          "`#clear` takes no bound value; the mark is read once when the layout is built, so this element is never emptied after its line. Write `#clear` bare, or `#clear=true` or `#clear=false`.",
+          node.from,
+          node.to,
+          DiagnosticSeverity.Error,
+        ),
+      );
+    }
+  }
+  return outcomes;
+}
+
+export const SPARKLE_PROP_SYNTAX: LocalSyntaxRule = {
+  name: "sparklePropSyntax",
+  nodes: [
+    "EventAttributeName",
+    "StyleAttributeName",
+    "SparkleRichTextTagUnknown",
+    "LuauSparklePropClosure",
+    "LuauDefine",
+    ...LUAU_SPARKLE_PROP_ATTRIBUTES,
+  ],
+  check(node) {
+    if (inPlainDefineParenKey(node)) return [];
+    if (node.name === "EventAttributeName") {
+      const name = node.text().trim();
+      if (!name || VALID_SPARKLE_EVENTS.has(name)) return [];
+      return [
+        report(
+          `Unrecognized event \`@${name}\` — Sparkle dispatches a fixed set of events, so this handler never fires\n> e.g. \`@click\`, \`@input\`, \`@change\`, \`@keydown\``,
+          node.from,
+          node.to,
+          DiagnosticSeverity.Warning,
+        ),
+      ];
+    }
+    if (node.name === "StyleAttributeName") return checkStyleAttributeName(node);
+    if (node.name === "SparkleRichTextTagUnknown") {
+      const name = node.text().trim().replace(/^<\/?/, "").replace(/[=>].*$/s, "");
+      if (!name || hasAncestorNamed(node, LUAU_SPARKLE_PROP_ATTRIBUTES)) return [];
+      return [
+        report(
+          `Unrecognized rich text tag \`<${name}>\` — not a known inline tag, so it renders literally instead of styling anything\n> Styling tags are \`<b>\`, \`<i>\`, \`<u>\`, \`<s>\`, \`<sub>\`, \`<sup>\`, \`<mark=…>\`, \`<color=…>\`, \`<size=…>\`; wrap text in \`<noparse>…</noparse>\` to keep angle brackets literal`,
+          node.from,
+          node.to,
+          DiagnosticSeverity.Warning,
+        ),
+      ];
+    }
+    if (node.name === "LuauSparklePropClosure") return checkPropClosure(node);
+    return checkPropAttributeNode(node);
+  },
+};
+
+export const SPARKLE_TREE_SYNTAX: LocalSyntaxRule = {
+  name: "sparkleTreeSyntax",
+  nodes: [
+    "LuauSparkleElementName",
+    "LuauSparkleBlockAssign",
+    "LuauSparkleElementEqual",
+    "LuauStructInvalidColon",
+    ...INVALID_SPARKLE_BLOCK_TOKENS,
+    ...INVALID_STRUCT_BLOCK_TOKENS,
+  ],
+  check(node) {
+    if (inPlainDefineParenKey(node)) return [];
+    if (node.name === "LuauSparkleElementName") {
+      if (node.text() !== "clear") return [];
+      const before = elementBeforeOnLine(node);
+      if (!before || !hasAncestorNamed(node, LAYOUT_NAMES)) return [];
+      const name = before.text();
+      return [
+        report(
+          `\`clear\` here starts a second element named \`clear\`, so \`${name}\` keeps its content after its line\n> Write \`${name} #clear\` to empty \`${name}\` after its line, or put a \`;\` between two elements on one line`,
+          node.from,
+          node.to,
+          DiagnosticSeverity.Warning,
+        ),
+      ];
+    }
+    if (INVALID_SPARKLE_BLOCK_TOKENS.has(node.name) || INVALID_STRUCT_BLOCK_TOKENS.has(node.name)) {
+      return [report("Invalid syntax", node.from, node.to, DiagnosticSeverity.Error)];
+    }
+    if (node.name === "LuauSparkleBlockAssign") {
+      const name = firstDescendant(node, TREE_LINE_NAME);
+      const operator = firstDescendant(node, TREE_LINE_OPERATOR);
+      return [report(TREE_LINE_FORM, name?.from ?? node.from, operator?.to ?? node.to, DiagnosticSeverity.Error)];
+    }
+    if (node.name === "LuauSparkleElementEqual") {
+      return [report(TREE_LINE_FORM, node.from, node.to, DiagnosticSeverity.Error)];
+    }
+    if (node.name === "LuauStructInvalidColon") {
+      const message = hasAncestorNamed(node, TREE_DECLARATIONS) ? TREE_LINE_FORM : FIELD_COLON;
+      return [report(message, node.from, node.to, DiagnosticSeverity.Error)];
+    }
+    return [];
+  },
+};

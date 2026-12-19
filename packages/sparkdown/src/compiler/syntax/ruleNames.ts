@@ -1,6 +1,6 @@
 import type { SparkdownNodeName } from "../types/documentTypes";
 import type { SyntaxNode } from "@lezer/common";
-import { findFrom } from "./cstTraversal";
+import { findChildByName, findFrom } from "./cstTraversal";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 
 export const COMMENT = /^Luau(?!(?:SparkdownExplicit)?TargetTypeCastAfterComment$)\w*Comment(Close|Content|Mark|Tags)?$/;
@@ -265,8 +265,8 @@ export function builtinTypeNames(builtins: object | undefined): NameSet {
   return names;
 }
 
-export function propClosureHoldsExpression(closure: SyntaxNode): boolean {
-  const content = closure.getChild("LuauSparklePropClosure_content");
+export function propClosureHoldsExpression(closure: SyntaxNodeLike): boolean {
+  const content = findChildByName(closure, "LuauSparklePropClosure_content");
   for (let c = content?.firstChild; c; c = c.nextSibling) {
     if (!NEUTRAL.test(c.name) && !COMMENT.test(c.name)) return true;
   }

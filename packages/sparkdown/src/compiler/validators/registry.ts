@@ -36,12 +36,16 @@ import { ALIAS_FORM } from "./syntax/aliasForm";
 import { BARE_GLUED_VALUES } from "./syntax/bareGluedValues";
 import { BUILTIN_TYPE_CONFLICT } from "./syntax/builtinTypeConflict";
 import { CUE_VARIANTS } from "./syntax/cueVariants";
+import { DIRECTIVE_ILLEGAL_CHAR, DIRECTIVE_SYNTAX, UNCLOSED_DIRECTIVE } from "./syntax/directiveSyntax";
+import { HYPHENATED_NAMES } from "./syntax/hyphenatedNames";
 import { MORPH_CLAUSE_FORM } from "./syntax/morphClauseForm";
+import { SELECTOR_SYNTAX } from "./syntax/selectorSyntax";
 import { SHOWING_POSITION } from "./syntax/showingPosition";
+import { SPARKLE_PROP_SYNTAX, SPARKLE_TREE_SYNTAX } from "./syntax/sparkleSyntax";
 import { STORE_SYNTAX } from "./syntax/storeSyntax";
+import { HEADER_TRAILING_TEXT, STORY_TAG_SYNTAX, UNCLOSED_BLOCK_COMMENT } from "./syntax/storyTextSyntax";
 import { STRAY_CLAUSES } from "./syntax/strayClauses";
 import { UNNAMED_CLEAR } from "./syntax/unnamedClear";
-import { HYPHENATED_NAMES } from "./syntax/hyphenatedNames";
 import { USING_LINE_FORM } from "./syntax/usingLineForm";
 import { KIND_REACHED, TYPES_OF_NAME } from "./tables/defineKinds";
 import { CONTENT_NAMED, ELEMENT_CLOSE_MATCH, ELEMENT_LABEL, ELEMENT_NAMED, ELEMENT_OF_CLASS, LAYOUT_NAMED, SHOWING_NAMED, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./tables/layoutElements";
@@ -53,11 +57,20 @@ export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
   BARE_GLUED_VALUES,
   BUILTIN_TYPE_CONFLICT,
   CUE_VARIANTS,
+  DIRECTIVE_ILLEGAL_CHAR,
+  DIRECTIVE_SYNTAX,
+  HEADER_TRAILING_TEXT,
   HYPHENATED_NAMES,
   MORPH_CLAUSE_FORM,
+  SELECTOR_SYNTAX,
   SHOWING_POSITION,
+  SPARKLE_PROP_SYNTAX,
+  SPARKLE_TREE_SYNTAX,
   STORE_SYNTAX,
+  STORY_TAG_SYNTAX,
   STRAY_CLAUSES,
+  UNCLOSED_BLOCK_COMMENT,
+  UNCLOSED_DIRECTIVE,
   UNNAMED_CLEAR,
   USING_LINE_FORM,
 ];

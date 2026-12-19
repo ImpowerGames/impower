@@ -429,23 +429,12 @@ export class SemanticAnnotator extends SparkdownAnnotator<
     }
   }
 
-  override enter(
-    annotations: Range<SparkdownAnnotation<SemanticInfo>>[],
-    nodeRef: SparkdownSyntaxNodeRef,
-  ): Range<SparkdownAnnotation<SemanticInfo>>[] {
-    this.bindingNode = nodeRef.node;
+  private enterScopeBindings(nodeRef: SparkdownSyntaxNodeRef): void {
     if (nodeRef.name === "LuauFunctionDefinition") {
-      const declName = getDescendent(
-        "LuauFunctionDeclarationName",
-        nodeRef.node,
-      );
-      if (declName) {
-        const nameNode = getDescendent("LuauFunctionName", declName);
-        if (nameNode) {
-          const name = this.read(nameNode.from, nameNode.to).trim();
-          if (name) this.bindInCurrentScope(name, "function");
-        }
-      }
+      const declName = getDescendent("LuauFunctionDeclarationName", nodeRef.node);
+      const nameNode = declName ? getDescendent("LuauFunctionName", declName) : null;
+      const name = nameNode ? this.read(nameNode.from, nameNode.to).trim() : "";
+      if (name) this.bindInCurrentScope(name, "function");
       this.scopeStack.push(new Map());
     }
     if (nodeRef.name === "LuauFunctionTypeDeclaration") {
@@ -457,11 +446,8 @@ export class SemanticAnnotator extends SparkdownAnnotator<
     }
     if (VARIABLE_DEFINITION_NAMES.has(nodeRef.name)) {
       const scopeNode = getDescendent("LuauScopeModifier", nodeRef.node);
-      const scopeText = scopeNode
-        ? this.read(scopeNode.from, scopeNode.to).trim()
-        : "";
-      this.pendingDeclKind =
-        scopeText === "const" ? "const-variable" : "variable";
+      const scopeText = scopeNode ? this.read(scopeNode.from, scopeNode.to).trim() : "";
+      this.pendingDeclKind = scopeText === "const" ? "const-variable" : "variable";
     }
     if (
       isExplicitRuleName(nodeRef.name, "LuauVariableAssignment") &&
@@ -469,39 +455,20 @@ export class SemanticAnnotator extends SparkdownAnnotator<
       !valueListAssignmentName(nodeRef.node)
     ) {
       const nameNode = getDescendent("LuauVariableName", nodeRef.node);
-      if (nameNode) {
-        const name = this.read(nameNode.from, nameNode.to).trim();
-        if (name) {
-          let kind: BindingKind = this.pendingDeclKind;
-          const fnLiteral = getDescendent(
-            "LuauFunctionDefinition",
-            nodeRef.node,
-          );
-          if (fnLiteral) kind = "function";
-          this.bindInCurrentScope(name, kind);
-        }
+      const name = nameNode ? this.read(nameNode.from, nameNode.to).trim() : "";
+      if (name) {
+        const kind: BindingKind = getDescendent("LuauFunctionDefinition", nodeRef.node)
+          ? "function"
+          : this.pendingDeclKind;
+        this.bindInCurrentScope(name, kind);
       }
     }
-    if (this.priming) {
-      return annotations;
-    }
-    if (nodeRef.name === "LuauDefine") {
-      this.configTokens = new Set();
-      const read = (from: number, to: number) => this.read(from, to) ?? "";
-      const reading = readConfigDefine(nodeRef.node, read);
-      for (const token of reading ? configDefineTokens(reading.fields, read) : []) {
-        annotations.push(SparkdownAnnotation.mark<SemanticInfo>(token.info).range(token.from, token.to));
-        this.configTokens.add(`${token.from}:${token.to}`);
-      }
-    }
-    if (this.configTokens.has(`${nodeRef.from}:${nodeRef.to}`)) {
-      return annotations;
-    }
-    const defineToken = this.defineFieldToken(nodeRef.node);
-    if (defineToken) {
-      annotations.push(SparkdownAnnotation.mark<SemanticInfo>(defineToken).range(nodeRef.from, nodeRef.to));
-      return annotations;
-    }
+  }
+
+  private emitIdentifierAnnotation(
+    annotations: Range<SparkdownAnnotation<SemanticInfo>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): void {
     if (
       nodeRef.name === "LuauStdLibFunctions" ||
       nodeRef.name === "LuauStdLibConstants" ||
@@ -511,17 +478,11 @@ export class SemanticAnnotator extends SparkdownAnnotator<
       const name = this.read(nodeRef.from, nodeRef.to).trim();
       const binding = this.lookupBinding(name);
       const declaration =
-        (nodeRef.name === "LuauVariableName" ||
-          nodeRef.name === "LuauFunctionName") &&
+        (nodeRef.name === "LuauVariableName" || nodeRef.name === "LuauFunctionName") &&
         isAtDeclarationSite(nodeRef.node);
       this.dependencies.reference(nodeRef.node, name, declaration);
       if (binding) {
-        annotations.push(
-          SparkdownAnnotation.mark(semanticInfo(binding, declaration)).range(
-            nodeRef.from,
-            nodeRef.to,
-          ),
-        );
+        annotations.push(SparkdownAnnotation.mark(semanticInfo(binding, declaration)).range(nodeRef.from, nodeRef.to));
       }
     }
     if (nodeRef.name === "LuauControlKeyword" && namesValue(nodeRef.node)) {
@@ -529,36 +490,59 @@ export class SemanticAnnotator extends SparkdownAnnotator<
       const binding = this.lookupBinding(name);
       this.dependencies.reference(nodeRef.node, name, false, true);
       annotations.push(
-        SparkdownAnnotation.mark<SemanticInfo>(
-          binding ? semanticInfo(binding, false) : UNBOUND_NAME,
-        ).range(nodeRef.from, nodeRef.to),
+        SparkdownAnnotation.mark<SemanticInfo>(binding ? semanticInfo(binding, false) : UNBOUND_NAME).range(
+          nodeRef.from,
+          nodeRef.to,
+        ),
       );
     }
+  }
+
+  private emitSemanticAnnotations(
+    annotations: Range<SparkdownAnnotation<SemanticInfo>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): void {
+    if (nodeRef.name === "LuauDefine") {
+      this.configTokens = new Set();
+      const read = (from: number, to: number) => this.read(from, to) ?? "";
+      const reading = readConfigDefine(nodeRef.node, read);
+      for (const token of reading ? configDefineTokens(reading.fields, read) : []) {
+        annotations.push(SparkdownAnnotation.mark<SemanticInfo>(token.info).range(token.from, token.to));
+        this.configTokens.add(`${token.from}:${token.to}`);
+      }
+    }
+    if (this.configTokens.has(`${nodeRef.from}:${nodeRef.to}`)) return;
+    const defineToken = this.defineFieldToken(nodeRef.node);
+    if (defineToken) {
+      annotations.push(SparkdownAnnotation.mark<SemanticInfo>(defineToken).range(nodeRef.from, nodeRef.to));
+      return;
+    }
+    this.emitIdentifierAnnotation(annotations, nodeRef);
     if (
       nodeRef.name === "SceneDeclarationName" ||
       nodeRef.name === "BranchDeclarationName" ||
       nodeRef.name === "LabelDeclarationName"
     ) {
       annotations.push(
-        SparkdownAnnotation.mark<SemanticInfo>({
-          tokenType: "class",
-          tokenModifiers: ["declaration"],
-        }).range(nodeRef.from, nodeRef.to),
+        SparkdownAnnotation.mark<SemanticInfo>({ tokenType: "class", tokenModifiers: ["declaration"] }).range(
+          nodeRef.from,
+          nodeRef.to,
+        ),
       );
     }
-    if (nodeRef.name === "DivertPart") {
-      annotations.push(
-        SparkdownAnnotation.mark<SemanticInfo>({
-          possibleDivertPath: true,
-        }).range(nodeRef.from, nodeRef.to),
-      );
+    if (nodeRef.name === "DivertPart" || nodeRef.name === "LuauSparkleEventHandlerName") {
+      annotations.push(SparkdownAnnotation.mark<SemanticInfo>({ possibleDivertPath: true }).range(nodeRef.from, nodeRef.to));
     }
-    if (nodeRef.name === "LuauSparkleEventHandlerName") {
-      annotations.push(
-        SparkdownAnnotation.mark<SemanticInfo>({
-          possibleDivertPath: true,
-        }).range(nodeRef.from, nodeRef.to),
-      );
+  }
+
+  override enter(
+    annotations: Range<SparkdownAnnotation<SemanticInfo>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): Range<SparkdownAnnotation<SemanticInfo>>[] {
+    this.bindingNode = nodeRef.node;
+    this.enterScopeBindings(nodeRef);
+    if (!this.priming) {
+      this.emitSemanticAnnotations(annotations, nodeRef);
     }
     return annotations;
   }

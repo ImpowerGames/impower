@@ -67,7 +67,7 @@ const COMPILER_SIZE_RULES = {
 
 const COMPILER_ENFORCED_SIZE_FILES = [
   "packages/sparkdown/src/compiler/{SparkdownCompiler,CompileSessionTracker}.ts",
-  "packages/sparkdown/src/compiler/{types,messages,builtins,syntax,diagnostics,inspector,context,workspace,story,materialize,validators}/**/*.{ts,mts,cts,js,mjs,cjs}",
+  "packages/sparkdown/src/compiler/{types,messages,builtins,syntax,diagnostics,documents,inspector,context,workspace,story,materialize,validators}/**/*.{ts,mts,cts,js,mjs,cjs}",
 ];
 
 const COMPILER_MESSAGE_FILES = ["packages/sparkdown/src/compiler/messages/**"];
@@ -220,6 +220,12 @@ const forbiddenBarrelExportSyntax = (source, symbolPattern, message) =>
     `TSImportType[argument.literal.value=${source}][qualifier.name=${symbolPattern}]`,
     `TSImportType[argument.literal.value=${source}] > TSQualifiedName Identifier[name=${symbolPattern}]`,
   ].map((selector) => ({ selector, message }));
+
+const DOCUMENTS_SYNTAX = (rootBarrelPattern) =>
+  importFormSyntax(
+    `/(^|[\\\\/])(SparkdownCompiler|CompileSessionTracker|compiledPrelude|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|ProgramMaterializer|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|materialize|inspector)([\\\\/]|$)|(^|[\\\\/])(?<!lower[\\\\/])context([\\\\/]|$)|${rootBarrelPattern}/`,
+    "A file under packages/sparkdown/src/compiler/documents owns document parsing, fast-tier syntax validation and per-document annotators: import neither SparkdownCompiler, upper pipeline stages (workspace, story, context, materialize, inspector), ProjectValidationRunner, ProgramValidationStage, ProgramResolver, ChunkStore nor the compiler root barrel there.",
+  );
 
 const WORKSPACE_SYNTAX = (rootBarrelPattern) =>
   importFormSyntax(
@@ -551,6 +557,7 @@ export default [
   ...compilerDomainConfigs("builtins", COMPILER_NO_ROUTE_SYNTAX, COMPILER_BUILTINS_SYNTAX),
   ...compilerDomainConfigs("syntax", COMPILER_NO_ROUTE_SYNTAX, COMPILER_SYNTAX_LAYER_SYNTAX),
   ...compilerDomainConfigs("diagnostics", COMPILER_NO_ROUTE_SYNTAX, COMPILER_DIAGNOSTICS_SYNTAX),
+  ...compilerDomainConfigs("documents", COMPILER_NO_ROUTE_SYNTAX, DOCUMENTS_SYNTAX),
   {
     files: HOST_FREE_FILES,
     rules: {

@@ -5,10 +5,11 @@ import {
   isLuauFile,
   projectPath,
   RUN_QUERY,
+  RUN_WRAPPER_SUFFIX,
   runWrapperName,
 } from "../syntax/parser";
 
-export { isLuauDocument, isLuauFile, RUN_QUERY, runWrapperName };
+export { isLuauDocument, isLuauFile, RUN_QUERY, RUN_WRAPPER_SUFFIX, runWrapperName };
 
 export function runWrapperFunctionName(fileUri: string): string {
   return `__run_${documentTag(fileUri)}`;
@@ -17,8 +18,6 @@ export function runWrapperFunctionName(fileUri: string): string {
 export function runWrapperPrefix(wrapper: string): string {
   return `& ${wrapper}()\nfunction ${wrapper}()\n`;
 }
-
-export const RUN_WRAPPER_SUFFIX = "\nend\n";
 
 export function runWrapperText(wrapper: string, fileText: string): string {
   return `${runWrapperPrefix(wrapper)}${fileText}${RUN_WRAPPER_SUFFIX}`;

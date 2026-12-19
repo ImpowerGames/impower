@@ -349,6 +349,52 @@ export class SparkdownCombinedAnnotator {
     return this.update(tree, text, undefined, undefined, annotate, uri);
   }
 
+  protected updateFull(
+    tree: Tree,
+    text: Text,
+    annotate: Set<keyof SparkdownAnnotators> | undefined,
+    runsCompilations: boolean,
+  ): SparkdownAnnotators {
+    if (runsCompilations) {
+      this._defineTypeNames.rebuild(tree, text);
+    } else {
+      this._defineTypeNames.invalidate();
+    }
+    this.current.compilations.rebuilt = { from: 0, to: text.length };
+    const rebuiltAll = this.annotate(tree, undefined, undefined, annotate);
+    this.current.compilations.settle();
+    this.replace(rebuiltAll, annotate);
+    if (runsCompilations) {
+      this.current.compilations.markDocumentNamesChecked();
+    }
+    return this.current;
+  }
+
+  protected reannotateValidationWindow(
+    tree: Tree,
+    text: Text,
+    editStart: number,
+    windowTo: number | undefined,
+  ): void {
+    let changedFrom = editStart;
+    let changedTo = windowTo;
+    for (const island of this.current.validations.changedCutIslands()) {
+      changedFrom = Math.min(changedFrom, island.from);
+      if (changedTo != null) changedTo = Math.max(changedTo, island.to);
+    }
+    const wide = this.validationWindow(tree, text, changedFrom, changedTo);
+    if (wide.from < editStart || (windowTo != null && (wide.to == null || wide.to > windowTo))) {
+      this.reannotate(
+        tree,
+        wide.from,
+        wide.to,
+        new Set<keyof SparkdownAnnotators>(["validations"]),
+        undefined,
+        wide.from > 0 ? text.lineAt(wide.from - 1).from : 0,
+      );
+    }
+  }
+
   update(
     tree: Tree,
     text: Text,
@@ -368,33 +414,12 @@ export class SparkdownCombinedAnnotator {
     }
     const runsCompilations = this.runsCompilations(annotate);
     if (!changes || reparsedFrom == null) {
-      if (runsCompilations) {
-        this._defineTypeNames.rebuild(tree, text);
-      } else {
-        this._defineTypeNames.invalidate();
-      }
-      this.current.compilations.rebuilt = { from: 0, to: text.length };
-      const rebuiltAll = this.annotate(tree, undefined, undefined, annotate);
-      this.current.compilations.settle();
-      this.replace(rebuiltAll, annotate);
-      if (runsCompilations) {
-        this.current.compilations.markDocumentNamesChecked();
-      }
-      return this.current;
+      return this.updateFull(tree, text, annotate, runsCompilations);
     }
-    const changeDesc = ChangeSet.of(
-      changes,
-      Math.max(tree.length, length),
-    ).desc;
+    const changeDesc = ChangeSet.of(changes, Math.max(tree.length, length)).desc;
     const editStart = extendToAlternatorWord(tree, reparsedFrom);
     if (runsCompilations) {
-      this._defineTypeNames.update(
-        tree,
-        text,
-        changeDesc,
-        editStart,
-        reparsedTo ?? text.length,
-      );
+      this._defineTypeNames.update(tree, text, changeDesc, editStart, reparsedTo ?? text.length);
     } else {
       this._defineTypeNames.invalidate();
     }
@@ -403,46 +428,14 @@ export class SparkdownCombinedAnnotator {
         annotator.mapState(changeDesc);
       }
     }
-    const windowTo = extendToValueListEnd(
-      tree,
-      editStart,
-      reparsedTo ?? undefined,
-    );
+    const windowTo = extendToValueListEnd(tree, editStart, reparsedTo ?? undefined);
     if (runsCompilations) {
-      this.current.compilations.rebuilt = {
-        from: editStart,
-        to: windowTo ?? text.length,
-      };
+      this.current.compilations.rebuilt = { from: editStart, to: windowTo ?? text.length };
     }
-    this.reannotate(
-      tree,
-      editStart,
-      windowTo,
-      annotate,
-      changeDesc,
-    );
+    this.reannotate(tree, editStart, windowTo, annotate, changeDesc);
     this.current.compilations.settle();
     if (!annotate || annotate.has("validations")) {
-      let changedFrom = editStart;
-      let changedTo = windowTo;
-      for (const island of this.current.validations.changedCutIslands()) {
-        changedFrom = Math.min(changedFrom, island.from);
-        if (changedTo != null) changedTo = Math.max(changedTo, island.to);
-      }
-      const wide = this.validationWindow(tree, text, changedFrom, changedTo);
-      if (
-        wide.from < editStart ||
-        (windowTo != null && (wide.to == null || wide.to > windowTo))
-      ) {
-        this.reannotate(
-          tree,
-          wide.from,
-          wide.to,
-          new Set<keyof SparkdownAnnotators>(["validations"]),
-          undefined,
-          wide.from > 0 ? text.lineAt(wide.from - 1).from : 0,
-        );
-      }
+      this.reannotateValidationWindow(tree, text, editStart, windowTo);
     }
     if (runsCompilations) {
       this.relowerStaleCompilations(tree);
