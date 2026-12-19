@@ -4,8 +4,10 @@ import VALID_STYLE_PROPS_DATA from "../../src/compiler/syntax/validStyleProps.js
 import { getCssEquivalent } from "../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import {
   formatImageSlice,
+  getCssImageSlice,
   parseImageSlice,
   parseImageSliceValue,
+  parseImageSliceWithVars,
   resolveImageSliceBands,
 } from "../../../sparkle-style-transformer/src/utils/imageSlice";
 
@@ -104,6 +106,17 @@ describe("image_slice style transformation, band resolution, and validation (#37
     expect(parseImageSliceValue("-5")).toEqual({ kind: "invalid", reason: "negative", token: "-5" });
     expect(parseImageSliceValue("12px")).toEqual({ kind: "invalid", reason: "unit", token: "12px" });
     expect(parseImageSliceValue("1 2 3 4 5")).toEqual({ kind: "invalid", reason: "count" });
+
+    expect(parseImageSliceWithVars("10 var(--slice)").kind).toBe("var");
+    expect(getCssImageSlice("10 var(--slice)")).toBe("10 var(--slice)");
+    expect(parseImageSliceWithVars("VAR(--slice)").kind).toBe("var");
+    expect(getCssImageSlice("VAR(--slice)")).toBe("VAR(--slice)");
+    expect(parseImageSliceWithVars("var(--a, var(--b))").kind).toBe("var");
+    expect(getCssImageSlice("var(--a, var(--b))")).toBe("var(--a, var(--b))");
+    expect(parseImageSliceWithVars("var(--a) 10px")).toEqual({ kind: "invalid", reason: "unit", token: "10px" });
+    expect(getCssImageSlice("var(--a) 10px")).toBe("none");
+    expect(parseImageSliceWithVars("var(--a").kind).toBe("invalid");
+    expect(getCssImageSlice("var(--a")).toBe("none");
   });
 
   test("resolves bands for vertical-only, horizontal-only, 2-axis, source clamping, and proportional underflow", () => {
@@ -207,6 +220,9 @@ define style.panel {
 define style.badge {
   image_slice = 16
   (@hovered) { image_slice = "var(--slice)" }
+  (@focused) { image_slice = "10 var(--slice)" }
+  (@pressed) { image_slice = "VAR(--slice)" }
+  (@disabled) { image_slice = "var(--a, var(--b))" }
 }
 `);
     expect(diagnostics).toEqual([]);

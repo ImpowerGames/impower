@@ -40,6 +40,7 @@ import {
   isPictureWithOptions,
   readStyleImageSliceProps,
   readStylePictureProps,
+  STYLE_IMAGE_SLICE_HOSTS,
   STYLE_PICTURE_HOSTS,
 } from "../stylePictureProp";
 import { configDefineBodyKindAround, isDefineMemberContent } from "../../syntax/defineSyntax";
@@ -2004,6 +2005,8 @@ export class ValidationAnnotator extends SparkdownAnnotator<
           );
         }
       }
+    }
+    if (STYLE_IMAGE_SLICE_HOSTS.has(nodeRef.name)) {
       for (const prop of readStyleImageSliceProps(nodeRef.node, (from, to) => this.read(from, to))) {
         if (prop.result.kind === "invalid") {
           annotations.push(

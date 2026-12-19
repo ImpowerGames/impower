@@ -475,5 +475,31 @@ end
     for (const cb of rafQueue.splice(0)) cb(16);
     await flushMicrotasks(10);
     expect(plainSpan.__sdMorph).toBeDefined();
+
+    const unslicedSource = `layout main {
+  plain { image }
+}
+
+scene start
+  [[show plain panel]]
+  Hello.
+end
+`;
+    const hNoSlice = createDOMHarness(unslicedSource, 0, {
+      files: [{ uri: "inmemory:///panel.png", type: "image", name: "panel", ext: "png", data: PNG_1X1 }],
+    });
+    const noSliceRaf: FrameRequestCallback[] = [];
+    Object.defineProperty(hNoSlice.overlay.ownerDocument.defaultView, "requestAnimationFrame", {
+      configurable: true,
+      value: (cb: FrameRequestCallback) => {
+        noSliceRaf.push(cb);
+        return noSliceRaf.length;
+      },
+    });
+    await hNoSlice.ready;
+    hNoSlice.jumpTo("start");
+    await hNoSlice.display(hNoSlice.nextBeat()!, false);
+    await flushMicrotasks(10);
+    expect(noSliceRaf).toHaveLength(0);
   });
 });

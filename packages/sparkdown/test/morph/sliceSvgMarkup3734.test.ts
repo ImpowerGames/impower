@@ -227,6 +227,21 @@ describe("sliceSvgMarkup vector 9-slicing (#3734)", () => {
     const maskGrad = findAll([root], (el) => el.attributes["id"] === "mg")[0]!;
     expect(Number(maskGrad.attributes["y1"])).toBeCloseTo(10, 3);
     expect(Number(maskGrad.attributes["y2"])).toBeCloseTo(190, 3);
+
+    const cssTransformSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <defs>
+        <linearGradient id="baseG" gradientUnits="userSpaceOnUse" gradientTransform="translate(0, 10)"/>
+        <linearGradient id="childG" href="#baseG" x1="0" y1="0" x2="0" y2="80"/>
+      </defs>
+      <path id="cssT" transform-origin="50 50" transform="rotate(45)" d="M0,10 L100,90"/>
+      <g style="transform: translate(10px, 20px)"><path id="cssChild" d="M0,10 L100,90"/></g>
+    </svg>`;
+    const cssRoot = rootOf(sliceSvgMarkup(cssTransformSvg, "10 0 10 0", 100, 200));
+    expect(findAll([cssRoot], (el) => el.attributes["id"] === "cssT")[0]!.attributes["d"]).toBe("M0,10 L100,90");
+    expect(findAll([cssRoot], (el) => el.attributes["id"] === "cssChild")[0]!.attributes["d"]).toBe("M0,10 L100,90");
+    const childGrad = findAll([cssRoot], (el) => el.attributes["id"] === "childG")[0]!;
+    expect(Number(childGrad.attributes["y1"])).toBeCloseTo(0, 3);
+    expect(Number(childGrad.attributes["y2"])).toBeCloseTo(180, 3);
   });
 
   test("is a no-op for none, all-zero slices, or matching aspect dimensions", () => {

@@ -40,7 +40,7 @@ const styleImageSliceDocumentation = (
 ) =>
   [
     `\`image_slice\` 9-slices the picture drawn in this element's \`image\` slot so borders and corners do not stretch when the box changes size. Write \`${none}\` or 1 to 4 space-separated non-negative values (\`top [right [bottom [left]]]\`) as unitless numbers (\`viewBox\` units for SVGs, intrinsic pixels for raster images) or percentages — e.g. \`${example}\` or \`${percentExample}\`.${inlineNote}`,
-    "Vector SVGs remap vertices and control points in `viewBox` space (preserving straight diagonals, uniform stroke widths, and morphs); raster images draw 9 quads. Applies only to the element's `image` slot, not `background_image`, and does not inherit into nested descendants.",
+    "Vector SVGs remap vertices and control points in `viewBox` space (preserving straight diagonals, stroke proportions, and morphs); raster images draw 9 quads. Applies only to the element's `image` slot, not `background_image`, and does not inherit into nested descendants.",
     `[Slicing an image](${STYLE_PROPS_GUIDE})`,
   ].join("\n\n");
 

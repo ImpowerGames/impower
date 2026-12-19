@@ -2,7 +2,12 @@ import type { SyntaxNode } from "@lezer/common";
 import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { getPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
-import { parseImageSliceValue, type ImageSliceParseResult } from "../../../../sparkle-style-transformer/src/utils/imageSlice";
+import {
+  parseImageSliceValue,
+  parseImageSliceWithVars,
+  type ImageSliceParseResult,
+  type ImageSliceWithVarsResult,
+} from "../../../../sparkle-style-transformer/src/utils/imageSlice";
 import { joinSparkleContinuations } from "../lower/utils/sparkleContinuations";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { sparkleElementKeyParts } from "../syntax/braceBlocks";
@@ -21,6 +26,13 @@ import { readSelectorPath, subjectsAlong } from "../syntax/styleSyntax";
 
 export const STYLE_PICTURE_HOSTS: ReadonlySet<string> = new Set([
   "LuauSparklePropAttribute",
+  "LuauDefine",
+]);
+
+export const STYLE_IMAGE_SLICE_HOSTS: ReadonlySet<string> = new Set([
+  "LuauSparklePropAttribute",
+  "LuauSparklePropClosureAttribute",
+  "LuauSparklePropParenAttribute",
   "LuauDefine",
 ]);
 
@@ -227,7 +239,7 @@ export const pictureNameParts =(text: string): { base: string; options: string[]
 export interface StyleImageSliceProp {
   key: { from: number; to: number };
   value: { from: number; to: number };
-  result: ImageSliceParseResult;
+  result: ImageSliceWithVarsResult;
   inline: boolean;
 }
 
@@ -243,20 +255,6 @@ const INLINE_SLICE_LITERAL = new Set([
 ]);
 const TRAILING_INLINE_SLICE_TOKENS =
   /^[ \t]+(?:[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:%|[a-z]+)?(?:[ \t]+[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:%|[a-z]+)?)*)(?=$|[ \t{}(#),;])/i;
-
-const parseStyleImageSlice = (raw: string): ImageSliceParseResult => {
-  const trimmed = raw.trim();
-  const unquoted =
-    trimmed.length >= 2 &&
-    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
-      (trimmed.startsWith("'") && trimmed.endsWith("'")))
-      ? trimmed.slice(1, -1).trim()
-      : trimmed;
-  if (/var\(/i.test(unquoted)) {
-    return parseImageSliceValue(unquoted.replace(/var\([^)]*\)/gi, "0"));
-  }
-  return parseImageSliceValue(raw);
-};
 
 export const imageSliceDiagnosticMessage = (
   result: Extract<ImageSliceParseResult, { kind: "invalid" }>,
@@ -304,7 +302,7 @@ export const readStyleImageSliceProps = (
         out.push({
           key: field.keySpan,
           value: field.value.span,
-          result: parseStyleImageSlice(expr.value),
+          result: parseImageSliceWithVars(expr.value),
           inline: false,
         });
       } else if (expr instanceof AstExprConstantNumber) {
@@ -370,7 +368,7 @@ export const readStyleImageSliceProps = (
         {
           key: { from: keyNode.from, to: keyNode.to },
           value: { from: literal.from, to: literal.to },
-          result: parseStyleImageSlice(raw),
+          result: parseImageSliceWithVars(raw),
           inline: true,
         },
       ];

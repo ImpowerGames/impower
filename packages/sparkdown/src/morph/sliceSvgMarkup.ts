@@ -23,6 +23,7 @@ import {
 } from "./affine";
 import {
   convertToPath,
+  hasCssTransform,
   isShape,
   localGeometry,
   referencedIds,
@@ -247,6 +248,24 @@ const effectiveGradientUnits = (
   return "objectBoundingBox";
 };
 
+const effectiveGradientTransform = (
+  element: Element,
+  byId: Map<string, Element>,
+): string | undefined => {
+  const seen = new Set<Element>();
+  let current: Element | undefined = element;
+  while (current && !seen.has(current)) {
+    seen.add(current);
+    const value = current.attributes["gradientTransform"]?.trim();
+    if (value) return value;
+    const href =
+      current.attributes["href"] ?? current.attributes["xlink:href"];
+    if (!href?.startsWith("#")) break;
+    current = byId.get(href.slice(1));
+  }
+  return undefined;
+};
+
 const remapGradient = (
   element: Element,
   tag: "lineargradient" | "radialgradient",
@@ -256,7 +275,7 @@ const remapGradient = (
   byId: Map<string, Element>,
 ): void => {
   if (effectiveGradientUnits(element, byId) !== "userSpaceOnUse") return;
-  const gradTransform = parseTransform(element.attributes["gradientTransform"]);
+  const gradTransform = parseTransform(effectiveGradientTransform(element, byId));
   if (!gradTransform) return;
   const matrix = multiply(base, gradTransform);
   const inv = isIdentity(matrix) ? IDENTITY : invert(matrix);
@@ -486,7 +505,11 @@ export function sliceSvgMarkup(
     if (element !== root && SVG_RESOURCE_TAGS.has(tag)) return;
     if (element !== root && tag === "svg") return;
     const own =
-      element === root ? IDENTITY : parseTransform(element.attributes["transform"]);
+      element === root
+        ? IDENTITY
+        : hasCssTransform(element)
+          ? null
+          : parseTransform(element.attributes["transform"]);
     const matrix =
       parentTransform && own ? multiply(parentTransform, own) : null;
     if (element !== root) {
@@ -504,7 +527,9 @@ export function sliceSvgMarkup(
   const walkResourceShapes = (element: Element, parentTransform: Affine | null) => {
     const tag = element.tagName.toLowerCase();
     if (tag === "svg") return;
-    const own = parseTransform(element.attributes["transform"]);
+    const own = hasCssTransform(element)
+      ? null
+      : parseTransform(element.attributes["transform"]);
     const matrix =
       parentTransform && own ? multiply(parentTransform, own) : null;
     if (isShape(element) && matrix) {
@@ -523,7 +548,9 @@ export function sliceSvgMarkup(
       if (ref !== null) {
         const base = ref ?? IDENTITY;
         if ((element.attributes["clipPathUnits"] ?? "").trim() !== "objectBoundingBox") {
-          const own = parseTransform(element.attributes["transform"]);
+          const own = hasCssTransform(element)
+      ? null
+      : parseTransform(element.attributes["transform"]);
           const matrix = own ? multiply(base, own) : null;
           for (const child of elementsOf(element.children)) {
             walkResourceShapes(child, matrix);
@@ -569,7 +596,9 @@ export function sliceSvgMarkup(
         if (
           (element.attributes["maskContentUnits"] ?? "").trim() !== "objectBoundingBox"
         ) {
-          const own = parseTransform(element.attributes["transform"]);
+          const own = hasCssTransform(element)
+      ? null
+      : parseTransform(element.attributes["transform"]);
           const matrix = own ? multiply(base, own) : null;
           for (const child of elementsOf(element.children)) {
             walkResourceShapes(child, matrix);

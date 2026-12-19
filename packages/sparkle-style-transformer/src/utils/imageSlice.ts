@@ -134,17 +134,65 @@ export const formatImageSlice = (spec: ImageSliceSpec): string => {
   return `${edge(spec.top)} ${edge(spec.right)} ${edge(spec.bottom)} ${edge(spec.left)}`;
 };
 
-export const getCssImageSlice = (value: string | number): string => {
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    if (!trimmed) {
-      return "none";
-    }
-    if (trimmed.startsWith("var(")) {
-      return trimmed;
+export type ImageSliceWithVarsResult =
+  | ImageSliceParseResult
+  | { kind: "var"; raw: string };
+
+const replaceBalancedVarCalls = (text: string): { replaced: string; hasVar: boolean } | null => {
+  let out = "";
+  let i = 0;
+  let hasVar = false;
+  while (i < text.length) {
+    if (/^var\(/i.test(text.slice(i, i + 4))) {
+      hasVar = true;
+      let depth = 1;
+      let j = i + 4;
+      while (j < text.length && depth > 0) {
+        const ch = text[j];
+        if (ch === "(") depth++;
+        else if (ch === ")") depth--;
+        j++;
+      }
+      if (depth !== 0) return null;
+      const inner = text.slice(i + 4, j - 1).trim();
+      if (!inner.startsWith("--")) return null;
+      out += "0";
+      i = j;
+    } else {
+      out += text[i];
+      i++;
     }
   }
-  const parsed = parseImageSliceValue(value);
+  return { replaced: out, hasVar };
+};
+
+export const parseImageSliceWithVars = (raw: unknown): ImageSliceWithVarsResult => {
+  if (typeof raw !== "string") {
+    return parseImageSliceValue(raw);
+  }
+  const text = stripQuotes(raw);
+  if (!text) {
+    return { kind: "invalid", reason: "empty" };
+  }
+  if (/var\(/i.test(text)) {
+    const substituted = replaceBalancedVarCalls(text);
+    if (!substituted || !substituted.hasVar) {
+      return { kind: "invalid", reason: "token", token: text };
+    }
+    const check = parseImageSliceValue(substituted.replaced);
+    if (check.kind === "invalid") {
+      return check;
+    }
+    return { kind: "var", raw: text };
+  }
+  return parseImageSliceValue(text);
+};
+
+export const getCssImageSlice = (value: string | number): string => {
+  const parsed = parseImageSliceWithVars(value);
+  if (parsed.kind === "var") {
+    return parsed.raw;
+  }
   if (parsed.kind === "slice") {
     return parsed.normalized;
   }

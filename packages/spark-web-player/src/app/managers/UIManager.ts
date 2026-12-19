@@ -1065,7 +1065,11 @@ export default class UIManager extends Manager {
   }
 
   protected removePicture(el: HTMLElement) {
-    this._unslicedPictures.delete(el);
+    for (const span of [...this._unslicedPictures.keys()]) {
+      if (span === el || el.contains(span)) {
+        this._unslicedPictures.delete(span);
+      }
+    }
     this.releaseMovies(el);
     this.morphs?.releaseWithin(el);
     endTravelsWithin(el);
@@ -1166,10 +1170,24 @@ export default class UIManager extends Manager {
     this.watchStyleImages();
   }
 
+  protected hasImageSliceStyle(): boolean {
+    const overlay = this.app.overlay;
+    if (!overlay) {
+      return false;
+    }
+    for (const styleEl of Array.from(overlay.querySelectorAll("style"))) {
+      if ((styleEl.textContent ?? "").includes("--image-slice")) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   protected watchStyleImages() {
+    const watchUnsliced = this._unslicedPictures.size > 0 && this.hasImageSliceStyle();
     if (
       this._styleImagesFrame ||
-      (this._imageHolders.size === 0 && this._unslicedPictures.size === 0) ||
+      (this._imageHolders.size === 0 && !watchUnsliced) ||
       this._disposed
     ) {
       return;
