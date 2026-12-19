@@ -118,7 +118,7 @@ describe("the edited file's shape diagnostics are published from the language se
 
     workspace.hold();
     const delivered = vi.spyOn(workspace, "onCompiledTextDocument");
-    await edit(workspace, MAIN, 2, point(1, 8), "\n  Typing [[ here <bogus>.");
+    await edit(workspace, MAIN, 2, point(1, 8), "\n  Typing [[ here <b2:xx>.");
     await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(2), { timeout: 10_000 });
     let shown = latest(MAIN)!.diagnostics.map(described);
     expect(shown.filter((d) => UNCLOSED.test(d))).toEqual([expect.stringMatching(/^2:9-2:11 /)]);
@@ -136,7 +136,7 @@ describe("the edited file's shape diagnostics are published from the language se
     expect(shown.filter((d) => /missing_b/.test(d))).toEqual([expect.stringMatching(/^5:9-5:18 /)]);
 
     workspace.open();
-    const text = "scene start\n  Hello.\n  Typing [[ here <bogus>.\n  [[show missing_c]]\n  Middle line.\n  [[show missing_b]]\nend\n";
+    const text = "scene start\n  Hello.\n  Typing [[ here <b2:xx>.\n  [[show missing_c]]\n  Middle line.\n  [[show missing_b]]\nend\n";
     await vi.waitFor(() => expect(latest(MAIN)!.diagnostics.some((d) => /missing_c/.test(messageOf(d.message)))).toBe(true), { timeout: 20_000 });
     expect(latest(MAIN)!.version).toBe(3);
     expect(latest(MAIN)!.diagnostics.map(described).sort()).toEqual(coldDiagnostics(workspace, { [MAIN]: text }, MAIN));

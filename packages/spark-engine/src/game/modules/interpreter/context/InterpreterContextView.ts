@@ -8,6 +8,7 @@ import {
   nameText,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
+import type { EffectNameLookup } from "@impower/sparkdown/src/display/storyTags";
 import {
   storyTextValueOf,
   valuePart,
@@ -206,6 +207,10 @@ export class InterpreterContextView {
     return getContextEntry(this.context as any, "texteffect", name) as
       | TextEffect
       | undefined;
+  }
+
+  get effectNames(): EffectNameLookup {
+    return { has: (name: string) => Boolean(this.textEffectFor(name)) };
   }
 
   hasCharacter(name: string): boolean {

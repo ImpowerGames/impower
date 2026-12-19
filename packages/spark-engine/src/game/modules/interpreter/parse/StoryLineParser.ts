@@ -200,8 +200,9 @@ export class StoryLineParser {
       ? [...options.shown, { kind: "tag", tag: SHOWN_END }, ...(content ?? [])]
       : (content ?? []);
     const trimmed = trimParts(baseRuns);
-    const prefixParts = options?.prefix ? parsePairParts(options.prefix) : [];
-    const suffixParts = options?.suffix ? parsePairParts(options.suffix) : [];
+    const effectNames = this._contextView.effectNames;
+    const prefixParts = options?.prefix ? parsePairParts(options.prefix, effectNames) : [];
+    const suffixParts = options?.suffix ? parsePairParts(options.suffix, effectNames) : [];
     const runs = this.wrapPairRuns(trimmed, prefixParts, suffixParts, options);
     const lines = splitPartLines(runs);
     const pairDepth = { value: 0 };
@@ -499,15 +500,10 @@ export class StoryLineParser {
       return;
     }
     if (directive.kind === "text") {
-      const phrases = buildTextDirectivePhrases(
-        directive,
-        (body, target, opts) => this.parse(body, target, opts),
-        (target) => this._contextView.typewriterFor(target),
-      );
+      const phrases = buildTextDirectivePhrases(directive, (b, t, o) => this.parse(b, t, o), (t) => this._contextView.typewriterFor(t));
       state.linePhrases.push(...phrases);
       state.allPhrases.push(...phrases);
-      startNewPhrase(state);
-      return;
+      return startNewPhrase(state);
     }
     const chunk = this.directiveChunk(state, directive);
     const phrase: Phrase = { target: chunk.target, chunks: [chunk] };
@@ -600,6 +596,18 @@ export class StoryLineParser {
       this.closeTag(state, tag.name);
       return;
     }
+    if (this.applyControlTag(state, tag, cells, index)) return;
+    if (LOOK_TAGS.includes(tag.name)) {
+      state.looks.push({
+        name: tag.name,
+        ...(tag.className ? { className: tag.className } : {}),
+        ...(tag.look && Object.keys(tag.look).length > 0 ? { style: { ...tag.look } } : {}),
+        ...(tag.level !== undefined ? { level: tag.level } : {}),
+        ...(state.inPrefix ? { persistsAcrossLines: true } : {}),
+      });
+      this.refreshLook(state);
+      return;
+    }
     if (EFFECT_TAGS.includes(tag.name)) {
       const effectName =
         tag.name === "wavy"
@@ -616,16 +624,14 @@ export class StoryLineParser {
       });
       return;
     }
-    if (this.applyControlTag(state, tag, cells, index)) return;
-    if (LOOK_TAGS.includes(tag.name)) {
-      state.looks.push({
+    if (this._contextView.textEffectFor(tag.name)) {
+      state.effects.push({
+        tag: tag.name,
         name: tag.name,
-        ...(tag.className ? { className: tag.className } : {}),
-        ...(tag.look && Object.keys(tag.look).length > 0 ? { style: { ...tag.look } } : {}),
-        ...(tag.level !== undefined ? { level: tag.level } : {}),
+        level: 1,
+        letters: 0,
         ...(state.inPrefix ? { persistsAcrossLines: true } : {}),
       });
-      this.refreshLook(state);
     }
   }
 
