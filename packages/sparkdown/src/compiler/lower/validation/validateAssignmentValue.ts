@@ -1,6 +1,6 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
-import { ErrorType, type SourceMetadata } from "../../../runtime/Error";
+import { ErrorType } from "../../../runtime/Error";
 import {
   TRAILING_STATEMENT_NAMES,
   VARIABLE_DEFINITION_BEGIN_NAMES,
@@ -47,6 +47,7 @@ import {
 import type { LowerContext } from "../context";
 import { commaBeforeStatement, typeOperatorLineValue } from "../luau/lineContinuation";
 import { offsetAt, readExpressionAst } from "../luau/luauAst";
+import { makeSource } from "../weave/debugMetadata";
 
 const COMMENT_NAMES: ReadonlySet<string> = nodeNameSet([
   "LuauLineComment",
@@ -196,13 +197,13 @@ export function validateAssignmentValue(opNode: SyntaxNode, ctx: LowerContext): 
     (LUAU_STATEMENT_KEYWORDS.has(got.text) || got.text === "}") &&
     ctx.lineNumber(got.from) > ctx.lineNumber(range.to) &&
     !checkerReadsOnTo(opNode, got.from, read);
+  const sourceRange = atKeyword
+    ? { from: got.from, to: got.from + got.text.length }
+    : range;
   ctx.diagnostics.push({
     message: `Expected identifier when parsing expression, got ${display(got)}`,
     severity: ErrorType.Error,
-    source: makeSource(
-      atKeyword ? { from: got.from, to: got.from + got.text.length } : range,
-      ctx,
-    ),
+    source: makeSource(sourceRange.from, sourceRange.to, ctx),
   });
 }
 
@@ -238,7 +239,7 @@ export function validateListComma(
   ctx.diagnostics.push({
     message: `Expected identifier when parsing ${parsing}, got ${display(got)}`,
     severity: ErrorType.Error,
-    source: makeSource({ from: at, to: at + 1 }, ctx),
+    source: makeSource(at, at + 1, ctx),
   });
 }
 
@@ -251,7 +252,7 @@ export function validateSecondAssignment(opNode: SyntaxNode, ctx: LowerContext):
   ctx.diagnostics.push({
     message: `Expected identifier when parsing expression, got '${got}'`,
     severity: ErrorType.Error,
-    source: makeSource(range, ctx),
+    source: makeSource(range.from, range.to, ctx),
   });
 }
 
@@ -680,20 +681,6 @@ function reportParseError(
   ctx.diagnostics?.push({
     message,
     severity: ErrorType.Error,
-    source: makeSource(range, ctx),
+    source: makeSource(range.from, range.to, ctx),
   });
-}
-
-function makeSource(
-  range: { from: number; to: number },
-  ctx: LowerContext,
-): SourceMetadata {
-  return {
-    fileName: null,
-    filePath: ctx.filePath ?? null,
-    startLineNumber: ctx.lineNumber(range.from) + 1,
-    endLineNumber: ctx.lineNumber(range.to) + 1,
-    startCharacterNumber: ctx.characterNumber(range.from) + 1,
-    endCharacterNumber: ctx.characterNumber(range.to) + 1,
-  };
 }

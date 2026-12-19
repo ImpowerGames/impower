@@ -1,7 +1,5 @@
 import { CHOICE_OUTSIDE_CHOOSE_MESSAGE } from "../diagnostics/compilerDiagnostics";
 
-export { CHOICE_OUTSIDE_CHOOSE_MESSAGE };
-
 export const FUNCTION_DIVERT = "a divert to a function";
 
 export const functionDivertMessage = (name: string): string =>

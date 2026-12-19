@@ -1,6 +1,6 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
-import { ErrorType, type SourceMetadata } from "../../../runtime/Error";
+import { ErrorType } from "../../../runtime/Error";
 import { findChildByName } from "../../syntax/cstTraversal";
 import {
   OWN_KEYWORD_KINDS,
@@ -13,6 +13,7 @@ import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { blockIsClosed } from "../define/structSource";
+import { makeSource } from "../weave/debugMetadata";
 
 const TRIVIA = new Set([
   "Newline",
@@ -24,21 +25,6 @@ const TRIVIA = new Set([
 
 export function isTrivia(node: { readonly name: string }): boolean {
   return TRIVIA.has(node.name) || node.name.includes("Comment");
-}
-
-export function makeSource(
-  from: number,
-  to: number,
-  ctx: LowerContext,
-): SourceMetadata {
-  return {
-    fileName: null,
-    filePath: ctx.filePath ?? null,
-    startLineNumber: ctx.lineNumber(from) + 1,
-    endLineNumber: ctx.lineNumber(to) + 1,
-    startCharacterNumber: ctx.characterNumber(from) + 1,
-    endCharacterNumber: ctx.characterNumber(to) + 1,
-  };
 }
 
 export function lineTextSpan(

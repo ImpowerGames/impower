@@ -1,35 +1,86 @@
-import { nodeNameSet } from "../../syntax/ruleNames";
 import { type SyntaxNode } from "@lezer/common";
+import { setStructField } from "../../../runtime/StructDefinition";
+import { firstDescendant } from "../../syntax/cstTraversal";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LowerContext } from "../context";
+import type { SourceSpan } from "../define/structSource";
+import { unescapeString } from "../luau/luauAst";
 import {
-  type StructEntry,
-} from "../define/structSource";
-import {
+  sparkleBlockContent,
+  sparkleBlockEntries,
   sparkleClosureAttributeEnd,
+  sparkleControlBranches,
   sparkleElementParts,
   sparklePartNodes,
-} from "../sparkle/sparkleBlockEntries";
-import { unescapeString } from "../luau/luauAst";
-import { setStructField } from "../../../runtime/StructDefinition";
+} from "./sparkleBlockEntries";
+import { joinSparkleContinuations, type SparkleJoins } from "./sparkleContinuations";
+
+export type StructEntryKind = "header" | "other";
+
+export interface StructEntry {
+  kind: StructEntryKind;
+  shape: SyntaxNode;
+  line: SourceSpan;
+  children: StructEntry[] | null;
+  element?: boolean;
+  continuations?: SyntaxNode[];
+}
+
+export function readStructBodyEntries(contentNode: SyntaxNode | null): StructEntry[] {
+  if (!contentNode) return [];
+  const joins = joinSparkleContinuations(contentNode);
+  const entries: StructEntry[] = [];
+  const walk = (node: SyntaxNode) => {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.name === "LuauSparkleBraceBody") {
+        entries.push(...elementEntries(sparkleBlockEntries(child), joins));
+      } else {
+        walk(child);
+      }
+    }
+  };
+  walk(contentNode);
+  return entries;
+}
+
+function elementEntries(nodes: SyntaxNode[], joins: SparkleJoins): StructEntry[] {
+  const entries: StructEntry[] = [];
+  for (const node of nodes) {
+    if (node.name === "LuauSparkleElementContinuation" || joins.joined.has(node.from)) continue;
+    if (node.name === "LuauSparkleElement") {
+      const parts = sparkleElementParts(node);
+      const block = parts.block ?? joins.blocks.get(node.from);
+      const content = block ? sparkleBlockContent(block) : null;
+      const children = block
+        ? content
+          ? elementEntries(sparkleBlockEntries(content), joins)
+          : []
+        : null;
+      if (!parts.args) {
+        entries.push({
+          kind: block ? "header" : "other",
+          shape: node,
+          line: node,
+          element: true,
+          children,
+          continuations: joins.continuations.get(node.from)?.flatMap(sparklePartNodes),
+        });
+      } else if (children) {
+        entries.push(...children);
+      }
+    } else {
+      for (const branch of sparkleControlBranches(node)) {
+        entries.push(...elementEntries(sparkleBlockEntries(branch.content), joins));
+      }
+    }
+  }
+  return entries;
+}
 
 const FIELD_VALUE_NAMES: ReadonlySet<string> = nodeNameSet([
   "LuauElementContentStringInterpolated",
   "LuauElementContentStringPlain",
 ]);
-
-function firstDescendant(
-  node: SyntaxNode,
-  names: ReadonlySet<string>,
-): SyntaxNode | null {
-  if (names.has(node.name)) return node;
-  let c = node.firstChild;
-  while (c) {
-    const found = firstDescendant(c, names);
-    if (found) return found;
-    c = c.nextSibling;
-  }
-  return null;
-}
 
 const ATTRIBUTE_NAMES: ReadonlySet<string> = nodeNameSet([
   "LuauSparkleEventAttribute",

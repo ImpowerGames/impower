@@ -116,7 +116,7 @@ export function retainedBy(snapshot, isParsedName, { isBaseConstructor } = {}) {
     if (nodes[i * N + TYPE] !== objectType) continue;
     const name = strings[nodes[i * N + NAME]];
     if (!isParsedName(name)) continue;
-    if (hierarchy && hierarchy.bases.size > 0 && !inheritsFromBase(i, hierarchy.protoOf, hierarchy.bases)) continue;
+    if (hierarchy && !inheritsFromBase(i, hierarchy.protoOf, hierarchy.bases)) continue;
     parsed[i] = 1;
     parsedSelf += nodes[i * N + SIZE];
     const c = (byClass[name] ??= { count: 0, selfBytes: 0 });

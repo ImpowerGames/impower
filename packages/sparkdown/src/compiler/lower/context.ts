@@ -59,18 +59,25 @@ export function createLowerContextFromSource(
   source: string,
   config?: CompilationConfig,
 ): LowerContext {
-  const lineStarts: number[] = [0];
-  for (let i = 0; i < source.length; i++) {
-    if (source.charCodeAt(i) === 10) {
-      lineStarts.push(i + 1);
+  let starts: number[] | undefined;
+  const lineStarts = (): number[] => {
+    if (!starts) {
+      starts = [0];
+      for (let i = 0; i < source.length; i++) {
+        if (source.charCodeAt(i) === 10) {
+          starts.push(i + 1);
+        }
+      }
     }
-  }
+    return starts;
+  };
   const lineFor = (pos: number): number => {
+    const lines = lineStarts();
     let lo = 0;
-    let hi = lineStarts.length - 1;
+    let hi = lines.length - 1;
     while (lo < hi) {
       const mid = (lo + hi + 1) >>> 1;
-      if (lineStarts[mid]! <= pos) lo = mid;
+      if (lines[mid]! <= pos) lo = mid;
       else hi = mid - 1;
     }
     return lo;
@@ -79,7 +86,7 @@ export function createLowerContextFromSource(
     read: (from, to) => source.slice(from, to),
     documentText: () => source,
     lineNumber: (pos) => lineFor(pos),
-    characterNumber: (pos) => pos - lineStarts[lineFor(pos)]!,
+    characterNumber: (pos) => pos - lineStarts()[lineFor(pos)]!,
     config,
   };
 }

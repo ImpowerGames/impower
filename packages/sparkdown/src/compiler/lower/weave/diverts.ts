@@ -16,9 +16,9 @@ import {
   containerValueNodes,
   lowerExpressionFromNodes,
 } from "../expression/lowerExpression";
-import { identifierAt } from "./debugMetadata";
+import { identifierAt, makeSource } from "./debugMetadata";
 
-export function divertPartIdentifier(
+function divertPartIdentifier(
   part: SyntaxNode,
   ctx: LowerContext,
 ): Identifier {
@@ -148,14 +148,7 @@ function reportTargetError(
   ctx.diagnostics?.push({
     message,
     severity: ErrorType.Error,
-    source: {
-      fileName: null,
-      filePath: ctx.filePath ?? null,
-      startLineNumber: ctx.lineNumber(from) + 1,
-      endLineNumber: ctx.lineNumber(to) + 1,
-      startCharacterNumber: ctx.characterNumber(from) + 1,
-      endCharacterNumber: ctx.characterNumber(to) + 1,
-    },
+    source: makeSource(from, to, ctx),
   });
 }
 

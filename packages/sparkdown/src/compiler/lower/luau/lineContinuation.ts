@@ -41,8 +41,7 @@ import {
 import type { LuauSyntaxError } from "../../typecheck/readLuauAst";
 import type { LowerContext } from "../context";
 import { enclosingNode, offsetAt, type LuauSource } from "./luauAst";
-
-export { isLineContinuation };
+import { makeSource } from "../weave/debugMetadata";
 
 const BLOCK_NAMES = nodeNameSet([
   "LuauSparkdownInlineGluedSequentialAlternatorBlock",
@@ -191,14 +190,7 @@ export function reportUnownedTypeOperatorLine(line: SyntaxNode, ctx: LowerContex
   ctx.diagnostics?.push({
     message: `\`${text}\` continues a type, but the line before it does not end in one.`,
     severity: ErrorType.Error,
-    source: {
-      fileName: null,
-      filePath: ctx.filePath ?? null,
-      startLineNumber: ctx.lineNumber(from) + 1,
-      endLineNumber: ctx.lineNumber(line.to) + 1,
-      startCharacterNumber: ctx.characterNumber(from) + 1,
-      endCharacterNumber: ctx.characterNumber(line.to) + 1,
-    },
+    source: makeSource(from, line.to, ctx),
   });
 }
 
@@ -411,14 +403,7 @@ export function reportUntakenLineContinuation(
     ctx.diagnostics?.push({
       message: `\`${text}\` continues the line before it, which does not end in a value it can continue. ${advice}`,
       severity: ErrorType.Error,
-      source: {
-        fileName: null,
-        filePath: ctx.filePath ?? null,
-        startLineNumber: ctx.lineNumber(from) + 1,
-        endLineNumber: ctx.lineNumber(to) + 1,
-        startCharacterNumber: ctx.characterNumber(from) + 1,
-        endCharacterNumber: ctx.characterNumber(to) + 1,
-      },
+      source: makeSource(from, to, ctx),
     });
   }
 }
@@ -429,7 +414,7 @@ export function isTypeQualifierContinuation(nodes: SyntaxNode[]): boolean {
     if (SKIPPABLE.has(node.name)) continue;
     if (!isLineContinuation(node)) return false;
     lines++;
-    for (let part = lineContinuationContent(node); part; part = part.nextSibling) {
+    for (let part = firstContentChild(node); part; part = part.nextSibling) {
       if (SKIPPABLE.has(part.name)) continue;
       if (
         !isExplicitRuleName(part.name, "LuauAccessPart") ||
@@ -484,7 +469,7 @@ export function continuationParts(nodes: SyntaxNode[]): SyntaxNode[] {
   for (const node of nodes) {
     if (isExplicitRuleName(node.name, "LuauAccessPart")) parts.push(node);
     if (!isLineContinuation(node)) continue;
-    for (let part = lineContinuationContent(node); part; part = part.nextSibling) {
+    for (let part = firstContentChild(node); part; part = part.nextSibling) {
       if (isExplicitRuleName(part.name, "LuauAccessPart")) parts.push(part);
     }
   }
@@ -511,14 +496,7 @@ function reportExtraQualifiers(
   ctx.diagnostics?.push({
     message: TYPE_NAME_EXTRA_QUALIFIER,
     severity: ErrorType.Error,
-    source: {
-      fileName: null,
-      filePath: ctx.filePath ?? null,
-      startLineNumber: ctx.lineNumber(first.from) + 1,
-      endLineNumber: ctx.lineNumber(last.to) + 1,
-      startCharacterNumber: ctx.characterNumber(first.from) + 1,
-      endCharacterNumber: ctx.characterNumber(last.to) + 1,
-    },
+    source: makeSource(first.from, last.to, ctx),
   });
 }
 
@@ -530,13 +508,6 @@ function hasDescendant(node: SyntaxNode, name: string): boolean {
 }
 
 function firstContentChild(node: SyntaxNode): SyntaxNode | null {
-  for (let child = node.firstChild; child; child = child.nextSibling) {
-    if (child.name === `${node.name}_content`) return child.firstChild;
-  }
-  return null;
-}
-
-function lineContinuationContent(node: SyntaxNode): SyntaxNode | null {
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (child.name === `${node.name}_content`) return child.firstChild;
   }

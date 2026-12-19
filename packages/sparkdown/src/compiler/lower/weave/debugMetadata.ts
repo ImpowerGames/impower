@@ -69,6 +69,21 @@ export function stampDebugMetadata(
   }
 }
 
+export function makeSource(
+  from: number,
+  to: number,
+  ctx: LowerContext,
+): SourceMetadata {
+  return {
+    fileName: null,
+    filePath: ctx.filePath ?? null,
+    startLineNumber: ctx.lineNumber(from) + 1,
+    endLineNumber: ctx.lineNumber(to) + 1,
+    startCharacterNumber: ctx.characterNumber(from) + 1,
+    endCharacterNumber: ctx.characterNumber(to) + 1,
+  };
+}
+
 export function statementSource(
   node: { from: number; to: number },
   ctx: LowerContext,
@@ -76,13 +91,5 @@ export function statementSource(
   const text = ctx.read(node.from, node.to);
   // value-level: the statement text, measuring its indentation
   const indentation = text.length - text.replace(/^[ \t]+/, "").length;
-  const from = node.from + indentation;
-  return {
-    fileName: null,
-    filePath: ctx.filePath ?? null,
-    startLineNumber: ctx.lineNumber(from) + 1,
-    endLineNumber: ctx.lineNumber(node.to) + 1,
-    startCharacterNumber: ctx.characterNumber(from) + 1,
-    endCharacterNumber: ctx.characterNumber(node.to) + 1,
-  };
+  return makeSource(node.from + indentation, node.to, ctx);
 }

@@ -26,7 +26,8 @@ import { asOneValue, containerValueNodes, lowerExpression } from "../expression/
 import { reportReadingErrors } from "../expression/lowerFunction";
 import { positionAt, rangeOf, readExpressionAst } from "../luau/luauAst";
 import { validateAssignmentValue } from "../validation/validateAssignmentValue";
-import { isTrivia, makeSource } from "../validation/validateDefineStructure";
+import { isTrivia } from "../validation/validateDefineStructure";
+import { makeSource } from "../weave/debugMetadata";
 import { stampDebugMetadata } from "../weave/debugMetadata";
 import {
   ASSIGNMENT_RHS_SKIP,
@@ -189,14 +190,7 @@ function reportStatementErrors(
     (dotErrorsAt.has(error.from) || (dotAtEnd && error.message === "Expected identifier, got <eof>"));
   for (const error of errors) {
     if (dotError(error)) continue;
-    const source = {
-      fileName: null,
-      filePath: ctx.filePath ?? null,
-      startLineNumber: ctx.lineNumber(error.from) + 1,
-      endLineNumber: ctx.lineNumber(error.to) + 1,
-      startCharacterNumber: ctx.characterNumber(error.from) + 1,
-      endCharacterNumber: ctx.characterNumber(error.to) + 1,
-    };
+    const source = makeSource(error.from, error.to, ctx);
     if (structureErrors.some((reported) => sameRange(reported.source, source))) continue;
     const shift = positionAt(error.from, ctx).line - ctx.lineNumber(error.from);
     let namesLine = false;

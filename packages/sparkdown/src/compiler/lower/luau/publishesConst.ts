@@ -21,7 +21,7 @@ import {
 import type { Location } from "../../typecheck/Location";
 import { isCheckedLuauAt } from "../../typecheck/LuauUnitNodes";
 import type { LowerContext } from "../context";
-import { makeSource } from "../validation/validateDefineStructure";
+import { makeSource } from "../weave/debugMetadata";
 import { functionBindings, resolveFunctionBinding } from "./functionBindings";
 import { offsetAt, rangeOf } from "./luauAst";
 

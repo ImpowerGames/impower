@@ -1,6 +1,6 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { SyntaxNode } from "@lezer/common";
-import { ErrorType, type SourceMetadata } from "../../../runtime/Error";
+import { ErrorType } from "../../../runtime/Error";
 import {
   lookupStdLibBuiltin,
   lookupStdLibDeprecation,
@@ -26,6 +26,7 @@ import {
 } from "../../typecheck/readLuauAst";
 import type { LowerContext } from "../context";
 import { reportNestedAlternators } from "../display/alternators";
+import { makeSource } from "../weave/debugMetadata";
 
 export interface LuauSource<N extends SyntaxNodeLike = SyntaxNode> {
   top: N;
@@ -277,20 +278,6 @@ export function mapStdLibCallToBuiltin(
 
 const DIAGNOSTIC_TAG_DEPRECATED = 2;
 
-function deprecationSource(
-  node: { from: number; to: number },
-  ctx: LowerContext,
-): SourceMetadata {
-  return {
-    fileName: null,
-    filePath: ctx.filePath ?? null,
-    startLineNumber: ctx.lineNumber(node.from) + 1,
-    endLineNumber: ctx.lineNumber(node.to) + 1,
-    startCharacterNumber: ctx.characterNumber(node.from) + 1,
-    endCharacterNumber: ctx.characterNumber(node.to) + 1,
-  };
-}
-
 export function validateStdLibDeprecation(
   resolvedName: string,
   range: { from: number; to: number },
@@ -301,7 +288,7 @@ export function validateStdLibDeprecation(
   ctx.diagnostics.push({
     message,
     severity: ErrorType.Information,
-    source: deprecationSource(range, ctx),
+    source: makeSource(range.from, range.to, ctx),
     tags: [DIAGNOSTIC_TAG_DEPRECATED],
   });
 }

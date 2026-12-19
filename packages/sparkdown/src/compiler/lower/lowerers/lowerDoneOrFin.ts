@@ -7,6 +7,7 @@ import type { CompiledBlock, InkDiagnostic } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { wrapInWeave } from "../weave/blockWrappers";
+import { makeSource } from "../weave/debugMetadata";
 
 const UNNECESSARY_TAG = 1;
 
@@ -91,14 +92,7 @@ export function unreachableAfter(
   return {
     message: UNREACHABLE_STATEMENT_MESSAGE,
     severity: ErrorType.Hint,
-    source: {
-      fileName: null,
-      filePath: ctx.filePath ?? null,
-      startLineNumber: ctx.lineNumber(unreachable.from.from) + 1,
-      endLineNumber: ctx.lineNumber(unreachable.to.to) + 1,
-      startCharacterNumber: ctx.characterNumber(unreachable.from.from) + 1,
-      endCharacterNumber: ctx.characterNumber(unreachable.to.to) + 1,
-    },
+    source: makeSource(unreachable.from.from, unreachable.to.to, ctx),
     tags: [UNNECESSARY_TAG],
   };
 }

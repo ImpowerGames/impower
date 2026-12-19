@@ -2,7 +2,7 @@ import type { NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/
 import { lineBreakValues } from "../../syntax/luauTreeHelpers";
 import { type SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { isExplicitRuleName } from "../../syntax/ruleNames";
+import { findExplicitChild, isExplicitRuleName } from "../../syntax/ruleNames";
 import type { LuauSyntaxError } from "../../typecheck/readLuauAst";
 import { BinaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/BinaryExpression";
 import { CallValueExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/CallValueExpression";
@@ -29,10 +29,8 @@ import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Obj
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { ErrorType } from "../../../runtime/Error";
-import {
-  lookupStdLibConstant,
-  METHOD_PREFIX,
-} from "../../../runtime/StdLib";
+import { lookupStdLibConstant, METHOD_PREFIX } from "../../../runtime/StdLib";
+import { makeSource } from "../weave/debugMetadata";
 import {
   isBuiltinMethod,
   lookupGlobalStdLibBuiltin,
@@ -158,16 +156,9 @@ export function lowerExpressionFromContainer(
 
 const IF_CLAUSE_TRIVIA = new Set(["ExtraWhitespace", "Whitespace", "OptionalWhitespace", "RequiredWhitespace", "Newline"]);
 
-function directChild(parent: SyntaxNode, name: string): SyntaxNode | null {
-  for (let child = parent.firstChild; child; child = child.nextSibling) {
-    if (isExplicitRuleName(child.name, name)) return child;
-  }
-  return null;
-}
-
 export function ifClauseValueNodes(clause: SyntaxNode): SyntaxNode[] {
   const body: SyntaxNode[] = [];
-  const content = directChild(clause, `${clause.name}_content`) ?? clause;
+  const content = findExplicitChild(clause, `${clause.name}_content`) ?? clause;
   for (let child = content.firstChild; child; child = child.nextSibling) {
     if (child.name === "LuauThenNextLineArm") {
       body.push(...ifClauseValueNodes(child));
@@ -184,8 +175,8 @@ export function ifClauseValueNodes(clause: SyntaxNode): SyntaxNode[] {
 
 function inlineIfOf(brace: SyntaxNode): SyntaxNode | null {
   if (FUNCTION_CALL_SHORTHAND_NODES.has(brace.name)) return null;
-  const content = directChild(brace, `${brace.name}_content`) ?? brace;
-  const ifExpr = directChild(content, "LuauTernaryExpression");
+  const content = findExplicitChild(brace, `${brace.name}_content`) ?? brace;
+  const ifExpr = findExplicitChild(content, "LuauTernaryExpression");
   return ifExpr && getDescendent("LuauTernaryExpressionCondition_content", ifExpr) ? ifExpr : null;
 }
 
@@ -197,7 +188,7 @@ export function reportInlineIfReading(brace: SyntaxNode, ctx: LowerContext): voi
   const reading = readExpressionAst(nodes, ctx, end);
   if (!reading) return;
   let errors = reading.source.errors;
-  const ifContent = directChild(ifExpr, `${ifExpr.name}_content`) ?? ifExpr;
+  const ifContent = findExplicitChild(ifExpr, `${ifExpr.name}_content`) ?? ifExpr;
   let lastClause: SyntaxNode | null = null;
   let hasElse = false;
   for (let child = ifContent.firstChild; child; child = child.nextSibling) {
@@ -709,14 +700,7 @@ function coerceFunctionCallShorthand(
       message:
         "Expected a function name — `{{...}}` is the function-call shorthand (`{{fn}}` or `{{fn(args)}}`). For a literal brace, write `\\{`",
       severity: ErrorType.Error,
-      source: {
-        fileName: null,
-        filePath: ctx.filePath ?? null,
-        startLineNumber: ctx.lineNumber(range.from) + 1,
-        endLineNumber: ctx.lineNumber(range.to) + 1,
-        startCharacterNumber: ctx.characterNumber(range.from) + 1,
-        endCharacterNumber: ctx.characterNumber(range.to) + 1,
-      },
+      source: makeSource(range.from, range.to, ctx),
     });
   }
   return null;

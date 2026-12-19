@@ -1,6 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../runtime/Error";
+import { firstDescendant } from "../../syntax/cstTraversal";
 import { recordDroppedEntries, type DroppedEntry } from "../../syntax/layoutStreams";
 import { isTemplated, TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/layoutTree";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
@@ -14,24 +15,24 @@ import type {
   MatchNode,
 } from "../../types/sparkleTypes";
 import type { LowerContext } from "../context";
+import { makeSource } from "../weave/debugMetadata";
 import {
   sparkleBlockContent,
   sparkleBlockEntries,
   sparkleElementParts,
   sparklePartNodes,
-} from "../sparkle/sparkleBlockEntries";
-import { joinSparkleContinuations } from "../sparkle/sparkleContinuations";
+} from "./sparkleBlockEntries";
+import { joinSparkleContinuations } from "./sparkleContinuations";
 import {
   PROP_NAME,
   bindingSpan,
   childrenByName,
-  firstDescendant,
   lowerBinding,
   lowerBindingFromNodes,
   partClasses,
   readComponentArgs,
   readParts,
-} from "../sparkle/sparkleExpressions";
+} from "./sparkleExpressions";
 
 function buildBodyEntries(content: SyntaxNode | null, ctx: LowerContext): BodyNode[] {
   if (!content) return [];
@@ -242,14 +243,7 @@ export function warnAt(from: number, to: number, message: string, ctx: LowerCont
   ctx.diagnostics?.push({
     message,
     severity: ErrorType.Warning,
-    source: {
-      fileName: null,
-      filePath: ctx.filePath ?? null,
-      startLineNumber: ctx.lineNumber(from) + 1,
-      endLineNumber: ctx.lineNumber(to) + 1,
-      startCharacterNumber: ctx.characterNumber(from) + 1,
-      endCharacterNumber: ctx.characterNumber(to) + 1,
-    },
+    source: makeSource(from, to, ctx),
   });
 }
 

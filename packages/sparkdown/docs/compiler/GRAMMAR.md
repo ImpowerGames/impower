@@ -402,7 +402,7 @@ When a lowerer reaches for a regex over a node's text — `/^(\w+)\s*=/`, `text.
 
 A borderline case — splitting an already-isolated `Type.name` reference into `{$type, $name}` — leans toward "promote to a grammar node" the moment the two halves need to highlight, complete, or validate differently.
 
-**To re-audit a body of lowerer work:** grep everything under `src/compiler/lower/` for regex literals (`/.../`, `new RegExp`, `.match(`, `.exec(`, `.test(`) and the classify/split string methods above. Each hit is either a value-level interpretation (rare — it should carry a comment) or a missing grammar rule (fix it). For example, `lowerStructBody.ts`, which builds the static `context` struct of a layout, component or screen body, dispatches on the names of the grammar's shape nodes and reads brace blocks (§11.7) by the block that holds each entry, so the struct's nesting comes only from explicit block ownership and source columns classify no entry. `node scripts/check-lowerer-conventions.mjs` runs this audit, and `scripts/lowerer-conventions-baseline.json` counts, per file, the hits not yet marked as value-level or fixed.
+**To re-audit a body of lowerer work:** grep everything under `src/compiler/lower/` for regex literals (`/.../`, `new RegExp`, `.match(`, `.exec(`, `.test(`) and the classify/split string methods above. Each hit is either a value-level interpretation (rare — it should carry a comment) or a missing grammar rule (fix it). For example, `sparkle/sparkleStructBody.ts`, which builds the static `context` struct of a layout, component or screen body, dispatches on the names of the grammar's shape nodes and reads brace blocks (§11.7) by the block that holds each entry, so the struct's nesting comes only from explicit block ownership and source columns classify no entry. `node scripts/check-lowerer-conventions.mjs` runs this audit, and `scripts/lowerer-conventions-baseline.json` counts, per file, the hits not yet marked as value-level or fixed.
 
 ---
 
@@ -1115,7 +1115,7 @@ The grammar only decides how a name is read; one rule reports a hyphen in an aut
 
 A block left open, and a control block in one left without its `end`, stop where the other's closer stands, so neither reads past it: an element block ends where a line starts with `end`, `else`, `elseif` or `case`, or at a beat (`SPARKLE_BLOCK_BAIL`), and a control block ends before the `}` of the block around it. `validateSparkleBlocks` reports both as the declaration is lowered.
 
-The layout tree builder (`lowerSparkleBody`) reads a block line's entries by their braces (`buildBracedEntries`). The static struct reader (`lowerStructBody.ts`) uses the same explicit block ownership.
+The layout tree builder (`sparkle/sparkleBody.ts`) reads a block line's entries by their braces (`buildBracedEntries`). The static struct reader (`sparkle/sparkleStructBody.ts`) uses the same explicit block ownership.
 
 **An element over several lines (#1225).** An element's parts may go on over later lines, its `{` may sit on a line of its own, and an `@event={ … }` or `#prop={ … }` closure may span lines. Whether a line continues the element above it is decided by that line, which no pattern on the element's line can see (§11.6), so the element ends at its line as before and each later line is a node of its own:
 

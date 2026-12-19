@@ -67,12 +67,12 @@ import { lowerSparkdownConditionalAlternatorBlock } from "./lowerers/lowerSparkd
 import { lowerSparkdownSequentialAlternatorBlock } from "./lowerers/lowerSparkdownSequentialAlternatorBlock";
 import { lowerTags } from "./lowerers/lowerTags";
 import { lowerThread } from "./lowerers/lowerThread";
+import { isLineContinuation } from "../syntax/luauTreeHelpers";
 import {
   continuationParts,
   continuesInVain,
   continuesIntersection,
   hasTypeOperatorLineOwner,
-  isLineContinuation,
   leadingReturnTypeQualifier,
   reportExtraTypeQualifiers,
   reportUnownedTypeOperatorLine,

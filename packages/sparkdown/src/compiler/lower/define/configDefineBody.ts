@@ -33,9 +33,9 @@ import {
   capitalizedArticle,
   isTrivia,
   lineTextSpan,
-  makeSource,
   validateDefineStructure,
 } from "../validation/validateDefineStructure";
+import { makeSource } from "../weave/debugMetadata";
 import {
   type ConfigEvaluation,
   type ConfigField,

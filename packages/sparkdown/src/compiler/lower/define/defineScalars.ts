@@ -42,7 +42,8 @@ import { PartsExpression, pieceObjects, staticStoryParts } from "../display/part
 import { containerValueNodes, pathNames } from "../expression/lowerExpression";
 import { staticStoryText } from "../expression/lowerStoryText";
 import { rangeOf, readExpressionAst, readPlainValueAst, type LuauSource } from "../luau/luauAst";
-import { isTrivia, makeSource } from "../validation/validateDefineStructure";
+import { isTrivia } from "../validation/validateDefineStructure";
+import { makeSource } from "../weave/debugMetadata";
 import { blockIsClosed, blockOpenBrace } from "./structSource";
 
 export class ConfigVariable {

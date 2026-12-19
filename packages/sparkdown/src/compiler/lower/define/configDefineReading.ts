@@ -13,7 +13,7 @@ import {
   type AstExpr,
 } from "../../typecheck/Ast";
 import { luauPositionOffset, readLuauExpressionAfter } from "../../typecheck/readLuauAst";
-import type { LowerContext } from "../context";
+import { createLowerContextFromSource, type LowerContext } from "../context";
 import {
   readConfigDefineBody,
   readConfigDefineFields,
@@ -31,35 +31,6 @@ export interface ConfigDefineReading extends ConfigDefineBody {
 
 type Read = (from: number, to: number) => string;
 
-const documentContext = (text: string): LowerContext => {
-  let starts: number[] | undefined;
-  const lineStarts = () => {
-    if (!starts) {
-      starts = [0];
-      // value-level: document text, mapping AST line positions to offsets
-      for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) starts.push(i + 1);
-    }
-    return starts;
-  };
-  const lineNumber = (pos: number) => {
-    const lines = lineStarts();
-    let low = 0;
-    let high = lines.length - 1;
-    while (low < high) {
-      const mid = (low + high + 1) >> 1;
-      if (lines[mid]! <= pos) low = mid;
-      else high = mid - 1;
-    }
-    return low;
-  };
-  return {
-    read: (from, to) => text.slice(from, to),
-    documentText: () => text,
-    lineNumber,
-    characterNumber: (pos) => pos - lineStarts()[lineNumber(pos)]!,
-  };
-};
-
 interface TreeReadings {
   context: LowerContext;
   readings: Map<number, ConfigDefineReading>;
@@ -75,7 +46,7 @@ function readingsOf(define: SyntaxNodeLike, read: Read): TreeReadings {
   const known = tree ? treeReadings.get(tree) : undefined;
   if (known) return known;
   const created = {
-    context: documentContext(read(0, top.to)),
+    context: createLowerContextFromSource(read(0, top.to)),
     readings: new Map<number, ConfigDefineReading>(),
     tree: tree ?? undefined,
   };

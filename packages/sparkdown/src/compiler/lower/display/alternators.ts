@@ -76,7 +76,7 @@ import { LUAU_STATEMENT_NODES, lowerLuauStatementNode } from "../lowerers/lowerL
 import { lowerSparkdownConditionalAlternatorBlock } from "../lowerers/lowerSparkdownConditionalAlternatorBlock";
 import { lowerSparkdownSequentialAlternatorBlock } from "../lowerers/lowerSparkdownSequentialAlternatorBlock";
 import { documentText, offsetAt, readBlockAst, readExpressionAst } from "../luau/luauAst";
-import { makeSource } from "../validation/validateDefineStructure";
+import { makeSource } from "../weave/debugMetadata";
 import { forwardBlockDiagnostics, unwrapBlockContent, wrapInScope } from "../weave/blockWrappers";
 import { statementSource } from "../weave/debugMetadata";
 import { lowerDivertPath } from "../weave/diverts";

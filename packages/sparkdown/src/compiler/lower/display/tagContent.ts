@@ -4,7 +4,7 @@ import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Ident
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
-import { isExplicitRuleName } from "../../syntax/ruleNames";
+import { findExplicitChild, isExplicitRuleName } from "../../syntax/ruleNames";
 import type { LowerContext } from "../context";
 import {
   FUNCTION_CALL_SHORTHAND_NODES,
@@ -33,7 +33,7 @@ export function lowerTagContent(
       if (child.from > cursor) {
         segs.push({ kind: "text", raw: ctx.read(cursor, child.from) });
       }
-      const content = findWrapperChild(child, "LuauInterpolatedStringExpression_content");
+      const content = findExplicitChild(child, "LuauInterpolatedStringExpression_content");
       const variable = content ? loneVariable(content) : null;
       if (variable) {
         segs.push({ kind: "ref", name: ctx.read(variable.from, variable.to) });
@@ -107,7 +107,7 @@ function loneVariable(container: SyntaxNode): SyntaxNode | null {
   if (!only) return null;
   if (only.name === "LuauVariable") return only;
   if (isExplicitRuleName(only.name, "LuauAccessPath")) {
-    const content = findWrapperChild(only, "LuauAccessPath_content");
+    const content = findExplicitChild(only, "LuauAccessPath_content");
     return content ? loneVariable(content) : null;
   }
   return isExplicitRuleName(only.name, "LuauAccessPart") ? loneVariable(only) : null;
@@ -117,18 +117,6 @@ function firstContentChild(
   parent: SyntaxNode,
   wrapperName: string,
 ): SyntaxNode | null {
-  const wrapper = findWrapperChild(parent, wrapperName);
+  const wrapper = findExplicitChild(parent, wrapperName);
   return wrapper ? wrapper.firstChild : null;
-}
-
-function findWrapperChild(
-  parent: SyntaxNode,
-  wrapperName: string,
-): SyntaxNode | null {
-  let child = parent.firstChild;
-  while (child) {
-    if (isExplicitRuleName(child.name, wrapperName)) return child;
-    child = child.nextSibling;
-  }
-  return null;
 }

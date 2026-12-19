@@ -35,13 +35,13 @@ import { MultiVariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHi
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import { Wrap } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Wrap";
-import { parsedChildren } from "../../../program/ProgramResolver";
 import { ControlCommand as RuntimeControlCommand } from "../../../runtime/ControlCommand";
 import { DebugMetadata } from "../../../runtime/DebugMetadata";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { buildDebugMetadata, statementBounds } from "../weave/debugMetadata";
+import { parsedChildren } from "../weave/parsedChildren";
 import {
   type MemoAssignmentGroup,
   type MemoDiagnostic,

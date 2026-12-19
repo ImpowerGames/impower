@@ -1,5 +1,4 @@
 import { type SyntaxNode } from "@lezer/common";
-import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import {
@@ -43,7 +42,7 @@ import {
   unwrapBlockContent,
   wrapInWeave,
 } from "../weave/blockWrappers";
-import { makeSource } from "../validation/validateDefineStructure";
+import { makeSource } from "../weave/debugMetadata";
 import { validateStatementNode } from "../validation/validateAssignmentValue";
 import { armRunAlternator, soleLocalAlternators } from "../display/alternators";
 import { lowerExplicitStatement } from "./lowerExplicitStatement";
@@ -339,8 +338,4 @@ export function takesLines(stat: AstStat): boolean {
     return stat.func.body.hasEnd;
   }
   return true;
-}
-
-export function explicitDeclaration(node: SyntaxNode): SyntaxNode | null {
-  return getDescendent(["LuauSparkdownVariableDefinition"], node) ?? null;
 }

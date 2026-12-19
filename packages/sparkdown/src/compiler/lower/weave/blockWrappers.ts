@@ -12,9 +12,7 @@ import { isStoryHeaderOnlyLoop } from "../../syntax/storyBlocks";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import type { CompiledBlock } from "../types";
-import { buildDebugMetadata } from "./debugMetadata";
-
-export { loopBodyBlock };
+import { buildDebugMetadata, makeSource } from "./debugMetadata";
 
 export function wrapInScope(body: ParsedObject[]): ParsedObject[] {
   return [
@@ -85,14 +83,7 @@ export function findLoopDoBlock(
   ctx.diagnostics?.push({
     message: `Expected \`do\` after the \`${name}\` loop's condition. Write \`${name} ... do\`, the body, then \`end\`.`,
     severity: ErrorType.Error,
-    source: {
-      fileName: null,
-      filePath: ctx.filePath ?? null,
-      startLineNumber: ctx.lineNumber(keyword.from) + 1,
-      endLineNumber: ctx.lineNumber(keyword.to) + 1,
-      startCharacterNumber: ctx.characterNumber(keyword.from) + 1,
-      endCharacterNumber: ctx.characterNumber(keyword.to) + 1,
-    },
+    source: makeSource(keyword.from, keyword.to, ctx),
   });
   return undefined;
 }

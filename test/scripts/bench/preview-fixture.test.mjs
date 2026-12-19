@@ -491,6 +491,38 @@ await check("heap-retained counts a WeakMap value whose key only a parsed object
   }
 });
 
+await check("heap-retained isBaseConstructor excludes same-named classes outside the base hierarchy and does not fall back when no base matches", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "impower-heap-retained-base-test-"));
+  try {
+    const script = [
+      `import v8 from "node:v8";`,
+      `import { readSnapshot, retainedBy } from ${JSON.stringify(pathToFileURL(path.join(HERE, "heap-retained.mjs")).href)};`,
+      `class BaseParsed {}`,
+      `const makeParsedText = () => { class SharedName extends BaseParsed { constructor(v) { super(); this.v = v; } } return SharedName; };`,
+      `const makeUnrelatedText = () => { class SharedName { constructor(v) { this.v = v; } } return SharedName; };`,
+      `const ParsedText = makeParsedText();`,
+      `const UnrelatedText = makeUnrelatedText();`,
+      `globalThis.holder = [new ParsedText(1), new ParsedText(2), new UnrelatedText(3), new UnrelatedText(4), new UnrelatedText(5)];`,
+      `globalThis.gc(); globalThis.gc();`,
+      `const snap = readSnapshot(v8.writeHeapSnapshot(${JSON.stringify(path.join(dir, "h.heapsnapshot"))}));`,
+      `const countOf = (r) => Object.values(r.byClass).reduce((a, c) => a + c.count, 0);`,
+      `const unfiltered = countOf(retainedBy(snap, (n) => n === "SharedName"));`,
+      `const filtered = countOf(retainedBy(snap, (n) => n === "SharedName", { isBaseConstructor: (n) => n === "BaseParsed" }));`,
+      `const missingBase = countOf(retainedBy(snap, (n) => n === "SharedName", { isBaseConstructor: (n) => n === "NoSuchBaseClass" }));`,
+      `console.log(JSON.stringify({ unfiltered, filtered, missingBase }));`,
+    ].join("\n");
+    fs.writeFileSync(path.join(dir, "probe.mjs"), script);
+    const run = spawnSync(process.execPath, ["--expose-gc", path.join(dir, "probe.mjs")], { encoding: "utf8", windowsHide: true, timeout: 120_000 });
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    const result = JSON.parse(run.stdout.trim().split("\n").at(-1));
+    assert.equal(result.unfiltered, 5, JSON.stringify(result));
+    assert.equal(result.filtered, 2, JSON.stringify(result));
+    assert.equal(result.missingBase, 0, JSON.stringify(result));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 const root = path.resolve(HERE, "..", "..");
 if (!fs.existsSync(path.join(root, "packages", "sparkdown", "package.json"))) {
   console.log("SKIP: the workspace alias check needs the package manifests under packages/ (a sparse checkout has none)");

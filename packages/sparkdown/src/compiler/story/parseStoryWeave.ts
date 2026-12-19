@@ -17,7 +17,8 @@ import { Text } from "../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { TunnelOnwards } from "../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
 import { Weave } from "../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import type { StatementRecord } from "../../program/programFlows";
-import { parsedChildren, type MemoCandidate } from "../../program/ProgramResolver";
+import type { MemoCandidate } from "../../program/ProgramResolver";
+import { parsedChildren } from "../lower/weave/parsedChildren";
 import { DebugMetadata } from "../../runtime/DebugMetadata";
 import type { SourceMetadata } from "../../runtime/Error";
 import {

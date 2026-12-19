@@ -4,12 +4,12 @@ import { findChildByName } from "../../syntax/cstTraversal";
 import type { CompiledBlock } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
-import { parseStructBody } from "./lowerStructBody";
-import { readStructBodyEntries } from "../define/structSource";
-import { buildSparkleBody, warnAt } from "./lowerSparkleBody";
+import { parseStructBody, readStructBodyEntries } from "../sparkle/sparkleStructBody";
+import { buildSparkleBody, warnAt } from "../sparkle/sparkleBody";
 import { TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/layoutTree";
 import { validateSparkleBlocks } from "../validation/validateSparkleStructure";
 import { validateBlockStructure } from "../validation/validateBlockEnds";
+import { makeSource } from "../weave/debugMetadata";
 import { ErrorType } from "../../../runtime/Error";
 import { entryTemplateWarnings, type TemplateRoot } from "../../syntax/entryTemplates";
 import { propSpan } from "../../syntax/styleSyntax";
@@ -50,14 +50,7 @@ function reportTemplateWarnings(root: TemplateRoot, ctx: LowerContext): void {
     ctx.diagnostics?.push({
       message: warning.message,
       severity: ErrorType.Warning,
-      source: {
-        fileName: null,
-        filePath: ctx.filePath ?? null,
-        startLineNumber: ctx.lineNumber(from) + 1,
-        endLineNumber: ctx.lineNumber(to) + 1,
-        startCharacterNumber: ctx.characterNumber(from) + 1,
-        endCharacterNumber: ctx.characterNumber(to) + 1,
-      },
+      source: makeSource(from, to, ctx),
       code: warning.code,
     });
   }
@@ -103,7 +96,7 @@ export function lowerLuauUI(
     nodeRef.node,
     `Luau${uiType === "layout" ? "Layout" : "Component"}_content`,
   );
-  const body = parseStructBody(readStructBodyEntries(contentNode, ctx), ctx);
+  const body = parseStructBody(readStructBodyEntries(contentNode), ctx);
 
   const struct: Record<string, unknown> = {
     $type: uiType,
@@ -170,7 +163,7 @@ export function lowerLuauScreen(
   if (!name) return { content: [] };
 
   const contentNode = findChildByName(nodeRef.node, "LuauScreen_content");
-  const body = parseStructBody(readStructBodyEntries(contentNode, ctx), ctx);
+  const body = parseStructBody(readStructBodyEntries(contentNode), ctx);
 
   const struct: Record<string, unknown> = {
     $type: "screen",

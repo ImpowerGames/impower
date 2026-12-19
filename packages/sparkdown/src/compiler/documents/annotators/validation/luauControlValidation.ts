@@ -1,5 +1,5 @@
 import type { SyntaxNode } from "@lezer/common";
-import { isLineContinuation } from "../../../lower/luau/lineContinuation";
+import { isLineContinuation } from "../../../syntax/luauTreeHelpers";
 import { authoredIslandEnd, nextSignificantToken, typeCheckerReportsMissingValue } from "../../../lower/validation/validateAssignmentValue";
 import { ancestorMatching, firstDescendant } from "../../../syntax/cstTraversal";
 import { findExplicitChild, isExplicitRuleName, nodeNameSet } from "../../../syntax/ruleNames";

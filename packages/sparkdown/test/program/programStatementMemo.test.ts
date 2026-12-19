@@ -46,7 +46,8 @@ vi.mock("../../src/compiler/lower/lowerers/lowerAssetLine", async (importOrigina
 
 vi.resetModules();
 
-const { parsedChildren, ProgramResolver } = await import("../../src/program/ProgramResolver");
+const { parsedChildren } = await import("../../src/compiler/lower/weave/parsedChildren");
+const { ProgramResolver } = await import("../../src/program/ProgramResolver");
 const { describeRoot, MAIN_URI, programCompiler, rootChunks } = await import("./programHarness");
 const { programStatements } = await import("./programStatements");
 const { memosOf, StatementMemoSession } = await import("../../src/compiler/lower/memo");

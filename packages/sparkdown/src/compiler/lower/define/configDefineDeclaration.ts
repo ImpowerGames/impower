@@ -15,17 +15,17 @@ import {
   contextValueToExpression,
   onlyVariables,
   withoutVariables,
-} from "../define/defineScalars";
+} from "./defineScalars";
 import {
   KEYFRAMES_KEY,
   keyframesAsList,
   type SourceSpan,
   type StructSource,
-} from "../define/structSource";
+} from "./structSource";
 import {
   validateFramingBody,
   validateStreamBody,
-} from "../validation/validateSparkleStructure";
+} from "../validation/validateConfigDefineBody";
 
 export type StructKind = "style" | "animation" | "theme" | "framing" | "morph" | "stream";
 

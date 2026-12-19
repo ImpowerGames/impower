@@ -14,7 +14,6 @@ import {
   localsDeclaredIn,
 } from "../inkjs/compiler/Parser/ParsedHierarchy/Flow/FlowBase";
 import { FlowLevel } from "../inkjs/compiler/Parser/ParsedHierarchy/Flow/FlowLevel";
-import { FunctionCall } from "../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
 import { Gather } from "../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
 import { Identifier } from "../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { MultiReturnType } from "../inkjs/compiler/Parser/ParsedHierarchy/MultiReturnType";
@@ -66,15 +65,7 @@ import {
   loopExitOf,
   loopOf,
 } from "../compiler/lower/memo/statementShape";
-
-export function parsedChildren(node: ParsedObject): ParsedObject[] {
-  const content = node.content ?? [];
-  if (!(node instanceof FunctionCall) || content.includes(node.proxyDivert)) {
-    return content;
-  }
-  const args = node.args.filter((arg) => !content.includes(arg));
-  return args.length > 0 ? [...content, ...args] : content;
-}
+import { parsedChildren } from "../compiler/lower/weave/parsedChildren";
 
 export function resetSubtreeRuntime(node: ParsedObject): void {
   node.ResetRuntime();

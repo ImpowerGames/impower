@@ -29,7 +29,7 @@ import type { LowerContext } from "../context";
 import { lowerNamePath, type PathName, pathNames } from "../expression/lowerExpression";
 import { rangeOf } from "../luau/luauAst";
 import type { InkDiagnostic } from "../types";
-import { makeSource } from "../validation/validateDefineStructure";
+import { makeSource } from "../weave/debugMetadata";
 import { ConfigVariable } from "./defineScalars";
 import {
   type HeaderEntry,

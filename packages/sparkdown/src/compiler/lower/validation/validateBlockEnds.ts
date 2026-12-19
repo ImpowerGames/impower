@@ -24,11 +24,11 @@ import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { blockIsClosed, blockOpenBrace } from "../define/structSource";
+import { makeSource } from "../weave/debugMetadata";
 import {
   capitalizedArticle,
   isTrivia,
   lineTextSpan,
-  makeSource,
 } from "./validateDefineStructure";
 
 const boundedMissingMessage = (label: string, closer: "end" | "until"): string =>

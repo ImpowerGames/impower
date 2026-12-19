@@ -8,7 +8,7 @@ import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Obj
 import { Tag } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { opensAlternator } from "../../syntax/alternators";
-import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
+import { findExplicitChild, isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import {
@@ -21,6 +21,7 @@ import {
 import { lowerSparkdownConditionalAlternatorBlock } from "../lowerers/lowerSparkdownConditionalAlternatorBlock";
 import { lowerSparkdownSequentialAlternatorBlock } from "../lowerers/lowerSparkdownSequentialAlternatorBlock";
 import { forwardBlockDiagnostics } from "../weave/blockWrappers";
+import { makeSource } from "../weave/debugMetadata";
 import {
   buildDivert,
   divertLoadShapeProblem,
@@ -123,18 +124,6 @@ export function makeAltNodeRef(node: SyntaxNode): SparkdownSyntaxNodeRef {
   } as unknown as SparkdownSyntaxNodeRef;
 }
 
-export function findChildByNameDirect(
-  parent: SyntaxNode,
-  name: string,
-): SyntaxNode | null {
-  let scan = parent.firstChild;
-  while (scan) {
-    if (isExplicitRuleName(scan.name, name)) return scan;
-    scan = scan.nextSibling;
-  }
-  return null;
-}
-
 function findFirstDirectChild(
   parent: SyntaxNode,
   name: string,
@@ -189,7 +178,7 @@ function injectionFrom(node: SyntaxNode, kind: BodyInjection["kind"]): number {
     return getDescendent("DivertMark", node)?.from ?? node.from;
   }
   if (kind === "inlineGluedAlt") {
-    const begin = findChildByNameDirect(node, `${node.name}_begin`);
+    const begin = findExplicitChild(node, `${node.name}_begin`);
     return (begin && getDescendent("AlternatorGlue", begin)?.from) ?? node.from;
   }
   if (kind === "glue") return node.to - 2;
@@ -595,14 +584,7 @@ function appendDivertSegment(
     ctx.diagnostics.push({
       message: loadProblem,
       severity: ErrorType.Warning,
-      source: {
-        fileName: null,
-        filePath: ctx.filePath ?? null,
-        startLineNumber: ctx.lineNumber(node.from) + 1,
-        endLineNumber: ctx.lineNumber(node.to) + 1,
-        startCharacterNumber: ctx.characterNumber(node.from) + 1,
-        endCharacterNumber: ctx.characterNumber(node.to) + 1,
-      },
+      source: makeSource(node.from, node.to, ctx),
     });
   }
   divertTail.bodyIndex = out.length;
@@ -667,7 +649,7 @@ function appendDisplayTags(
   ctx: LowerContext,
   out: ParsedObject[],
 ): void {
-  const contentNode = findChildByNameDirect(tagsNode, "Tags_content") ?? tagsNode;
+  const contentNode = findExplicitChild(tagsNode, "Tags_content") ?? tagsNode;
   let child = contentNode.firstChild;
   while (child) {
     if (isExplicitRuleName(child.name, "Tag")) {
@@ -798,7 +780,7 @@ export function tryLowerInlineConditional(
     name === "RequiredWhitespace" ||
     name === "Newline";
 
-  const ifContent = findChildByNameDirect(ifExpr, "LuauTernaryExpression_content") ?? ifExpr;
+  const ifContent = findExplicitChild(ifExpr, "LuauTernaryExpression_content") ?? ifExpr;
   let elseifCondNode: SyntaxNode | null = null;
   let child = ifContent.firstChild;
   while (child) {

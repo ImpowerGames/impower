@@ -6,10 +6,11 @@ import { Divert } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Di
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { TunnelOnwards } from "../../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
-import { nodeNameSet } from "../../syntax/ruleNames";
+import { findExplicitChild, nodeNameSet } from "../../syntax/ruleNames";
 import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { reportInlineIfReading } from "../expression/lowerExpression";
+import { makeSource } from "../weave/debugMetadata";
 import { readCueNode } from "./cueSource";
 import {
   buildDisplayCall,
@@ -26,7 +27,6 @@ import {
   type SourceReader,
   collectBodySegments,
   collectTopLevelInjections,
-  findChildByNameDirect,
   hasBodyContent,
   isBlankPieces,
   joinMidBodyGlue,
@@ -120,14 +120,7 @@ function reportLoadGlue(
   ctx.diagnostics?.push({
     message: LOAD_GLUE_MESSAGE,
     severity: ErrorType.Error,
-    source: {
-      fileName: null,
-      filePath: ctx.filePath ?? null,
-      startLineNumber: ctx.lineNumber(mark.from) + 1,
-      endLineNumber: ctx.lineNumber(mark.to) + 1,
-      startCharacterNumber: ctx.characterNumber(mark.from) + 1,
-      endCharacterNumber: ctx.characterNumber(mark.to) + 1,
-    },
+    source: makeSource(mark.from, mark.to, ctx),
   });
 }
 
@@ -324,7 +317,7 @@ export function extractBlockBodyRange(
 }
 
 export function leadingGlue(node: SyntaxNode): SyntaxNode | null {
-  const begin = findChildByNameDirect(node, `${node.name}_begin`);
+  const begin = findExplicitChild(node, `${node.name}_begin`);
   return (begin && getDescendent("LeadingGlue", begin)) ?? null;
 }
 

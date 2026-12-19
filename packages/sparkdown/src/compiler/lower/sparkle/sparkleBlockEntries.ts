@@ -2,8 +2,6 @@ import { type SyntaxNode } from "@lezer/common";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 
-export const FIELD_COLON = "Expected '=' when parsing field, got ':'";
-
 const ENTRY_NAMES = nodeNameSet([
   "LuauSparkleElement",
   "LuauSparkleBlockIf",

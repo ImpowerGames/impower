@@ -12,6 +12,7 @@ import { Function } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/Fu
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { ErrorType } from "../../../runtime/Error";
+import { makeSource } from "../weave/debugMetadata";
 import {
   AstExprCall,
   AstExprFunction,
@@ -141,14 +142,7 @@ export function reportSyntaxErrors(
     );
     const { from, to } = rangeOf(new Location(begin, new Position(rangeEnd.line, rangeEnd.character)), ctx);
     if (from < bodyFrom) continue;
-    const source = {
-      fileName: null,
-      filePath: ctx.filePath ?? null,
-      startLineNumber: ctx.lineNumber(from) + 1,
-      endLineNumber: ctx.lineNumber(to) + 1,
-      startCharacterNumber: ctx.characterNumber(from) + 1,
-      endCharacterNumber: ctx.characterNumber(to) + 1,
-    };
+    const source = makeSource(from, to, ctx);
     const chunkLine = error.location.begin.line - ctx.lineNumber(from);
     let namesLine = false;
     const message = withMessageLines(error.message, (line) => {

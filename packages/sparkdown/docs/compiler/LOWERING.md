@@ -349,7 +349,7 @@ Real example: alternator arms come in `LuauSparkdownAlternatorArm` (block form, 
 
 ### 10.2 Keep one file per node-type
 
-One file per top-level node-type handler. Shared utilities go in `utils/`. Don't bundle `lowerScene` and `lowerBranch` together "because they're similar" — the similarity belongs in a `utils/lowerFlowBase.ts` helper they both call.
+One file per top-level node-type handler in `lowerers/`. Shared helpers live in their cohesive domain subfolder (`memo/`, `display/`, `define/`, `sparkle/`, `luau/`, `validation/`, `weave/`). Don't bundle `lowerScene` and `lowerBranch` together "because they're similar" — the similarity belongs in a domain helper such as `weave/flowBase.ts` that they both call.
 
 ### 10.3 Wrap in `Weave` for statement-shaped things
 

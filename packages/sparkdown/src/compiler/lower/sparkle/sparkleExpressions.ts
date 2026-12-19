@@ -4,6 +4,7 @@ import { Function } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/Fu
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { ReturnType } from "../../../inkjs/compiler/Parser/ParsedHierarchy/ReturnType";
 import { ErrorType } from "../../../runtime/Error";
+import { firstDescendant } from "../../syntax/cstTraversal";
 import { isExplicitRuleName, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
 import { locateProp } from "../../syntax/styleSyntax";
 import { closureReadingErrors } from "../../typecheck/closureReading";
@@ -15,6 +16,7 @@ import type {
   PropValue,
 } from "../../types/sparkleTypes";
 import type { LowerContext } from "../context";
+import { makeSource } from "../weave/debugMetadata";
 import {
   lowerExpressionFromContainer,
   lowerExpressionFromNodes,
@@ -90,21 +92,7 @@ export function bindingSpan(from: number, to: number, ctx: LowerContext): SparkR
   };
 }
 
-export function firstDescendant(
-  node: SyntaxNode,
-  names: Set<string>,
-): SyntaxNode | null {
-  if (names.has(node.name)) return node;
-  let c = node.firstChild;
-  while (c) {
-    const found = firstDescendant(c, names);
-    if (found) return found;
-    c = c.nextSibling;
-  }
-  return null;
-}
-
-export function childrenByName(node: SyntaxNode, names: Set<string>): SyntaxNode[] {
+export function childrenByName(node: SyntaxNode, names: ReadonlySet<string>): SyntaxNode[] {
   const out: SyntaxNode[] = [];
   let c = node.firstChild;
   while (c) {
@@ -116,7 +104,7 @@ export function childrenByName(node: SyntaxNode, names: Set<string>): SyntaxNode
 
 function firstContentDescendant(
   node: SyntaxNode,
-  names: Set<string>,
+  names: ReadonlySet<string>,
 ): SyntaxNode | null {
   if (names.has(node.name)) return node;
   let c = node.firstChild;
@@ -343,14 +331,7 @@ function lowerHandlerClosure(
         ? UNCLOSED_HANDLER_CLOSURE
         : "This handler is missing its closing `}`.",
       severity: ErrorType.Error,
-      source: {
-        fileName: null,
-        filePath: ctx.filePath ?? null,
-        startLineNumber: ctx.lineNumber(open) + 1,
-        endLineNumber: ctx.lineNumber(open + 1) + 1,
-        startCharacterNumber: ctx.characterNumber(open) + 1,
-        endCharacterNumber: ctx.characterNumber(open + 1) + 1,
-      },
+      source: makeSource(open, open + 1, ctx),
     });
   }
   const already = ctx.hoistedKnots?.some(

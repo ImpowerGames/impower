@@ -11,7 +11,7 @@ import {
   evaluateConfigDefine,
 } from "../define/configDefineEval";
 import type { CompiledBlock, InkDiagnostic } from "../types";
-import { lowerStructDeclaration } from "./lowerConfigDeclaration";
+import { lowerStructDeclaration } from "../define/configDefineDeclaration";
 
 export function lowerConfigDefine(
   nodeRef: SparkdownSyntaxNodeRef,
