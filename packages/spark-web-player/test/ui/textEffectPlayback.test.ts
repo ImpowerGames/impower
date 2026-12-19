@@ -2,7 +2,7 @@ import { BatchElementsMessage } from "@impower/spark-engine/src/game/modules/ui/
 import { WriteTextMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
-import { animations, useTimedAnimations } from "./timedAnimation";
+import { useTimedAnimations } from "./timedAnimation";
 
 const SCREEN = `layout main {
   action #clear {
@@ -32,8 +32,15 @@ async function renderBeat(source: string, instant: boolean) {
   }
 }
 
-describe("web player per-letter texteffect playback", () => {
-  test("~~ab~~ letters run Web Animations matching compiled wavy keyframes and stagger", async () => {
+function textEffectSheet(h: { overlay: HTMLElement }): string {
+  return (
+    h.overlay.ownerDocument.getElementById("spark-texteffect-styles")
+      ?.textContent ?? ""
+  );
+}
+
+describe("web player CSS-class texteffect playback", () => {
+  test("~~ab~~ emits .texteffect-wavy with negative infinite stagger and sets only --letter-index on letter spans", async () => {
     const { h, restore } = await renderBeat(
       `${SCREEN}
 scene start
@@ -43,46 +50,43 @@ end
       true,
     );
     try {
+      const css = textEffectSheet(h);
+      expect(css).toContain("@keyframes texteffect-wavy");
+      expect(css).toContain("0% { translate: 0px 0px; }");
+      expect(css).toContain("50% { translate: 0px -15%; }");
+      expect(css).toContain("100% { translate: 0px 0px; }");
+      expect(css).toContain("spark-web-player #game .textletter .texteffect-wavy, .texteffect-wavy {");
+      expect(css).toContain("display: inline-block;");
+      expect(css).toContain("animation-name: texteffect-wavy;");
+      expect(css).toContain("animation-duration: 0.75s;");
+      expect(css).toContain("animation-timing-function: ease-in-out;");
+      expect(css).toContain("animation-iteration-count: infinite;");
+      expect(css).toContain("animation-delay: calc(0s - var(--letter-index, 0) * 0.06s);");
+
       const letters = Array.from(
         h.overlay.querySelectorAll(".action .text .textletter"),
       ) as HTMLElement[];
       expect(letters.map((el) => el.textContent)).toEqual(["a", "b"]);
-      expect(letters[0]!.style.display).toBe("inline-block");
+      expect(letters[0]!.style.getPropertyValue("--letter-index")).toBe("0");
+      expect(letters[1]!.style.getPropertyValue("--letter-index")).toBe("1");
+      expect(letters[0]!.style.animationName).toBe("");
+      expect(letters[0]!.style.animationDelay).toBe("");
+      expect(letters[0]!.style.display).toBe("");
 
-      const animsA = animations.filter(
-        (a) => a.effect.target === letters[0] && (a as any).__sdTextEffect,
-      );
-      const animsB = animations.filter(
-        (a) => a.effect.target === letters[1] && (a as any).__sdTextEffect,
-      );
-      expect(animsA).toHaveLength(1);
-      expect(animsB).toHaveLength(1);
-
-      expect(animsA[0]!.playState).toBe("running");
-      expect(animsA[0]!.effect.getKeyframes()).toEqual([
-        { translate: "0px 0px" },
-        { translate: "0px -15%" },
-        { translate: "0px 0px" },
-      ]);
-      expect(animsA[0]!.effect.getTiming()).toMatchObject({
-        duration: 750,
-        delay: 0,
-        iterations: Infinity,
-        easing: "ease-in-out",
-      });
-      expect(animsB[0]!.playState).toBe("running");
-      expect(animsB[0]!.effect.getTiming()).toMatchObject({
-        duration: 750,
-        delay: -60,
-        iterations: Infinity,
-      });
+      const fxA = letters[0]!.firstElementChild as HTMLElement;
+      const fxB = letters[1]!.firstElementChild as HTMLElement;
+      expect(fxA.className).toBe("texteffect-wavy");
+      expect(fxA.textContent).toBe("a");
+      expect(fxA.style.animationName).toBe("");
+      expect(fxB.className).toBe("texteffect-wavy");
+      expect(fxB.textContent).toBe("b");
     } finally {
       restore();
       h.dispose();
     }
   });
 
-  test("~~::a::~~ runs both effects with movement added and inner winning for opacity and color", async () => {
+  test("~~a ::b::~~ renders nested effect spans with independent --letter-index and both effect classes", async () => {
     const { h, restore } = await renderBeat(
       `${SCREEN}
 define texteffect.wavy {
@@ -110,58 +114,53 @@ define texteffect.shaky {
 }
 
 scene start
-  ~~::a::~~
+  ~~a ::b::~~
 end
 `,
       true,
     );
     try {
+      const css = textEffectSheet(h);
+      expect(css).toContain("@keyframes texteffect-wavy");
+      expect(css).toContain("color: rgba(255,0,0,1);");
+      expect(css).toContain("@keyframes texteffect-shaky");
+      expect(css).toContain("color: rgba(0,0,255,1);");
+
       const letters = Array.from(
         h.overlay.querySelectorAll(".action .text .textletter"),
       ) as HTMLElement[];
-      expect(letters.map((el) => el.textContent)).toEqual(["a"]);
-      const letterAnims = animations.filter(
-        (a) => a.effect.target === letters[0] && (a as any).__sdTextEffect,
-      );
-      expect(letterAnims.length).toBe(3);
-      expect(letterAnims.every((a) => a.playState === "running")).toBe(true);
+      expect(letters.map((el) => el.textContent)).toEqual(["a", " ", "b"]);
 
-      const added = letterAnims.find(
-        (a) => (a.effect.getTiming() as KeyframeEffectOptions).composite === "add",
-      );
-      expect(added).toBeDefined();
-      expect(added!.effect.getKeyframes()).toEqual([
-        { translate: "2px 2px" },
-        { translate: "-2px -2px" },
-      ]);
+      expect(letters[1]!.children.length).toBe(0);
+      expect(letters[1]!.style.display).toBe("inline");
 
-      const replacedInner = letterAnims.find(
-        (a) =>
-          (a.effect.getTiming() as KeyframeEffectOptions).composite !== "add" &&
-          a.effect.getTiming().duration === 300,
-      );
-      expect(replacedInner).toBeDefined();
-      expect(replacedInner!.effect.getKeyframes()).toEqual([
-        { opacity: "0.8", color: "rgba(0, 0, 255, 1)" },
-        { opacity: "0.9", color: "rgba(255, 255, 255, 1)" },
-      ]);
+      const bLetter = letters[2]!;
+      expect(bLetter.style.getPropertyValue("--letter-index")).toBe("2");
+      const outer = bLetter.firstElementChild as HTMLElement;
+      expect(outer.className).toBe("texteffect-wavy");
+      expect(outer.style.getPropertyValue("--letter-index")).toBe("");
+      const inner = outer.firstElementChild as HTMLElement;
+      expect(inner.className).toBe("texteffect-shaky");
+      expect(inner.style.getPropertyValue("--letter-index")).toBe("0");
+      expect(inner.textContent).toBe("b");
     } finally {
       restore();
       h.dispose();
     }
   });
 
-  test("redefining texteffect wavy with a rotate keyframe plays rotate keyframes on ~~ text and pauses/resumes with the player", async () => {
+  test("finite texteffect uses positive stagger delay and redefining wavy with rotate updates @keyframes", async () => {
     const { h, restore } = await renderBeat(
       `${SCREEN}
 define texteffect.wavy {
   keyframes {
-    { rotate = "-10deg" }
-    { rotate = "10deg" }
+    { rotate = "-10deg", opacity = 0.5 }
+    { rotate = "10deg", opacity = 1 }
   }
   timing {
     duration = 0.5
-    iterations = "infinite"
+    delay = 0.1
+    iterations = 1
     stagger_delay = 0.04
   }
 }
@@ -173,31 +172,25 @@ end
       false,
     );
     try {
+      const css = textEffectSheet(h);
+      expect(css).toContain("@keyframes texteffect-wavy");
+      expect(css).toContain("0% { rotate: -10deg; opacity: 0.5; }");
+      expect(css).toContain("100% { rotate: 10deg; opacity: 1; }");
+      expect(css).toContain("animation-iteration-count: 1;");
+      expect(css).toContain("animation-delay: calc(0.1s + var(--letter-index, 0) * 0.04s);");
+
       const letters = Array.from(
         h.overlay.querySelectorAll(".action .text .textletter"),
       ) as HTMLElement[];
-      const anims = animations.filter(
-        (a) => a.effect.target === letters[0] && (a as any).__sdTextEffect,
-      );
-      expect(anims).toHaveLength(1);
-      expect(anims[0]!.effect.getKeyframes()).toEqual([
-        { rotate: "-10deg" },
-        { rotate: "10deg" },
-      ]);
-      expect(anims[0]!.playState).toBe("running");
-
-      h.ui.onPause();
-      expect(anims[0]!.playState).toBe("paused");
-
-      h.ui.onUnpause();
-      expect(anims[0]!.playState).toBe("running");
+      expect(letters.map((el) => el.textContent)).toEqual(["h", "i"]);
+      expect(letters[0]!.firstElementChild?.className).toBe("texteffect-wavy");
     } finally {
       restore();
       h.dispose();
     }
   });
 
-  test("editing a texteffect with identical text instructions replaces animations without duplicating letters in both batched and unbatched paths", async () => {
+  test("editing a texteffect with identical text instructions updates stylesheet and rebuilds letters without duplication in batched and unbatched paths", async () => {
     const initialSource = `${SCREEN}
 define texteffect.wavy {
   keyframes {
@@ -226,36 +219,22 @@ end
       await h.preview(lineIndex);
       await flushMicrotasks(40);
 
+      expect(textEffectSheet(h)).toContain("translate: 0px -15%;");
       const initialLetters = Array.from(
         h.overlay.querySelectorAll(".action .text .textletter"),
       ) as HTMLElement[];
       expect(initialLetters.map((el) => el.textContent)).toEqual(["h", "i"]);
-      const initialAnims = animations.filter(
-        (a) => a.effect.target === initialLetters[0] && (a as any).__sdTextEffect,
-      );
-      expect(initialAnims).toHaveLength(1);
-      expect(initialAnims[0]!.effect.getKeyframes()).toEqual([
-        { translate: "0px -15%" },
-        { translate: "0px 0px" },
-      ]);
 
       await h.edit(editedSource, lineIndex);
       await flushMicrotasks(40);
 
-      expect(initialAnims[0]!.playState).toBe("idle");
+      expect(textEffectSheet(h)).toContain("rotate: -10deg;");
+      expect(textEffectSheet(h)).not.toContain("translate: 0px -15%;");
       const editedLetters = Array.from(
         h.overlay.querySelectorAll(".action .text .textletter"),
       ) as HTMLElement[];
       expect(editedLetters.map((el) => el.textContent)).toEqual(["h", "i"]);
-      const editedAnims = animations.filter(
-        (a) => a.effect.target === editedLetters[0] && (a as any).__sdTextEffect,
-      );
-      expect(editedAnims).toHaveLength(1);
-      expect(editedAnims[0]!.playState).toBe("running");
-      expect(editedAnims[0]!.effect.getKeyframes()).toEqual([
-        { rotate: "-10deg" },
-        { rotate: "10deg" },
-      ]);
+      expect(editedLetters[0]).not.toBe(initialLetters[0]);
 
       const actionEl = h.overlay.querySelector(".action") as HTMLElement;
       const sameInstructions = JSON.parse((actionEl as any).__sdTxt);
@@ -263,8 +242,19 @@ end
         wavy: {
           $type: "texteffect" as const,
           $name: "wavy",
-          keyframes: [{ scale: [1.1, 1.1] as [number, number] }, { scale: [1, 1] as [number, number] }],
-          timing: { duration: 0.4, delay: 0, easing: "linear", iterations: "infinite" as const, direction: "normal" as const, fill: "both" as const, stagger_delay: 0 },
+          keyframes: [
+            { scale: [1.1, 1.1] as [number, number] },
+            { scale: [1, 1] as [number, number] },
+          ],
+          timing: {
+            duration: 0.4,
+            delay: 0,
+            easing: "linear",
+            iterations: "infinite" as const,
+            direction: "normal" as const,
+            fill: "both" as const,
+            stagger_delay: 0,
+          },
         },
       };
       await h.router.receive(
@@ -282,27 +272,27 @@ end
       );
       await flushMicrotasks(40);
 
-      expect(editedAnims[0]!.playState).toBe("idle");
+      expect(textEffectSheet(h)).toContain("scale: 1.1 1.1;");
       const batchLetters = Array.from(
         h.overlay.querySelectorAll(".action .text .textletter"),
       ) as HTMLElement[];
       expect(batchLetters.map((el) => el.textContent)).toEqual(["h", "i"]);
-      const batchAnims = animations.filter(
-        (a) => a.effect.target === batchLetters[0] && (a as any).__sdTextEffect,
-      );
-      expect(batchAnims).toHaveLength(1);
-      expect(batchAnims[0]!.playState).toBe("running");
-      expect(batchAnims[0]!.effect.getKeyframes()).toEqual([
-        { scale: "1.1 1.1" },
-        { scale: "1 1" },
-      ]);
+      expect(batchLetters[0]).not.toBe(editedLetters[0]);
 
       const unbatchedUpdatedEffects = {
         wavy: {
           $type: "texteffect" as const,
           $name: "wavy",
           keyframes: [{ opacity: 0.3 }, { opacity: 1 }],
-          timing: { duration: 0.4, delay: 0, easing: "linear", iterations: "infinite" as const, direction: "normal" as const, fill: "both" as const, stagger_delay: 0 },
+          timing: {
+            duration: 0.4,
+            delay: 0,
+            easing: "linear",
+            iterations: "infinite" as const,
+            direction: "normal" as const,
+            fill: "both" as const,
+            stagger_delay: 0,
+          },
         },
       };
       await h.router.receive(
@@ -315,20 +305,12 @@ end
       );
       await flushMicrotasks(40);
 
-      expect(batchAnims[0]!.playState).toBe("idle");
+      expect(textEffectSheet(h)).toContain("opacity: 0.3;");
       const unbatchedLetters = Array.from(
         h.overlay.querySelectorAll(".action .text .textletter"),
       ) as HTMLElement[];
       expect(unbatchedLetters.map((el) => el.textContent)).toEqual(["h", "i"]);
-      const unbatchedAnims = animations.filter(
-        (a) => a.effect.target === unbatchedLetters[0] && (a as any).__sdTextEffect,
-      );
-      expect(unbatchedAnims).toHaveLength(1);
-      expect(unbatchedAnims[0]!.playState).toBe("running");
-      expect(unbatchedAnims[0]!.effect.getKeyframes()).toEqual([
-        { opacity: "0.3" },
-        { opacity: "1" },
-      ]);
+      expect(unbatchedLetters[0]).not.toBe(batchLetters[0]);
     } finally {
       restore();
       h.dispose();

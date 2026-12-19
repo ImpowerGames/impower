@@ -24,7 +24,7 @@ const errorsOf = (text: string): string[] => {
     .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
 };
 
-const KINDS = ["style", "animation", "theme", "framing", "stream"];
+const KINDS = ["style", "animation", "theme", "framing", "stream", "texteffect"];
 
 describe("a config define's `as` parent declared under a type of its kind", () => {
   test.each(KINDS)("a %s accepts a parent declared under a builtin kind that is one of its defines", (kind) => {

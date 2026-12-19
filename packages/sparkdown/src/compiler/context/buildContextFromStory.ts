@@ -125,8 +125,17 @@ function listAnimationKeyframes(
       const animation = struct as Record<string, unknown>;
       const keyframes = animation["keyframes"];
       if (Array.isArray(keyframes)) continue;
-      animation["keyframes"] =
-        keyframes && typeof keyframes === "object" ? [keyframes] : [];
+      if (
+        kind === "texteffect" &&
+        keyframes &&
+        typeof keyframes === "object" &&
+        Object.keys(keyframes).length === 0
+      ) {
+        animation["keyframes"] = [];
+      } else {
+        animation["keyframes"] =
+          keyframes && typeof keyframes === "object" ? [keyframes] : [];
+      }
     }
   }
 }

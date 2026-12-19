@@ -230,6 +230,15 @@ function buildDefineContext(
     if (value === undefined) value = expressionToContextValue(prop.expr);
     if (value !== undefined) setStructField(struct, prop.name, value);
   }
+  if (
+    type === "texteffect" &&
+    struct[KEYFRAMES_KEY] &&
+    typeof struct[KEYFRAMES_KEY] === "object" &&
+    !Array.isArray(struct[KEYFRAMES_KEY]) &&
+    Object.keys(struct[KEYFRAMES_KEY] as Record<string, unknown>).length === 0
+  ) {
+    struct[KEYFRAMES_KEY] = [];
+  }
   return { [type]: { $default: struct } };
 }
 

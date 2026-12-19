@@ -135,23 +135,41 @@ define texteffect.bad {
       rotate = "1rad"
       opacity = 0.75
     }
+    {
+      translate = "2.px"
+      rotate = "+10deg"
+    }
   }
   timing {
-    duration = 0.5
+    duration = "1e2ms"
     playback_rate = 2
   }
 }
 `);
-    expect(errors.length).toBeGreaterThanOrEqual(4);
+    expect(errors.length).toBeGreaterThanOrEqual(7);
     expect(errors.some((e) => e.text === "left")).toBe(true);
     expect(errors.some((e) => e.text.includes("2rem 1vh"))).toBe(true);
     expect(errors.some((e) => e.text.includes("1rad"))).toBe(true);
+    expect(errors.some((e) => e.text.includes("2.px"))).toBe(true);
+    expect(errors.some((e) => e.text.includes("+10deg"))).toBe(true);
+    expect(errors.some((e) => e.text.includes("1e2ms"))).toBe(true);
     expect(errors.some((e) => e.text === "playback_rate")).toBe(true);
 
     const bad = (program.context as any)?.texteffect?.bad;
-    expect(bad.keyframes).toEqual([{ opacity: 0.75 }]);
-    expect(bad.timing.duration).toBe(0.5);
+    expect(bad.keyframes).toEqual([{ opacity: 0.75 }, {}]);
+    expect(bad.timing.duration).toBe(0);
     expect(bad.timing.playback_rate).toBeUndefined();
+  });
+
+  test("empty keyframes = {} compiles to [] on both user defines and the built-in texteffect default", () => {
+    const { program, errors } = compileWithErrors(`
+define texteffect.empty {
+  keyframes = {}
+}
+`);
+    expect(errors).toEqual([]);
+    expect((program.context as any)?.texteffect?.empty?.keyframes).toEqual([]);
+    expect((program.context as any)?.texteffect?.$default?.keyframes).toEqual([]);
   });
 
   test("reports errors on offending text for disallowed top-level fields, wrong separator, and header mistakes without applying disallowed fields", () => {
@@ -174,7 +192,13 @@ define texteffect.broken as wavy
 define texteffect big_wave as wavy {
 }
 `);
-    expect(missingDot.errors.length).toBeGreaterThan(0);
+    expect(
+      missingDot.errors.some(
+        (e) =>
+          e.message.includes("define KIND.NAME") &&
+          e.text.includes("texteffect"),
+      ),
+    ).toBe(true);
 
     const unknownKind = compileWithErrors(`
 define text_effect.foo {
