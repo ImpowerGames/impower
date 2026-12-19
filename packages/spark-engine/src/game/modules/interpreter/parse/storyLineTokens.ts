@@ -1,9 +1,11 @@
 import {
+  compileTag,
   plainText,
   type CompiledDirective,
   type CompiledTag,
   type StoryPart,
 } from "@impower/sparkdown/src/display/storyParts";
+import { EFFECT_TAGS, LOOK_TAGS } from "@impower/sparkdown/src/display/storyTags";
 import type { Chunk } from "../types/Chunk";
 
 export type Cell =
@@ -97,3 +99,70 @@ export const stressPauseScale = (
   }
   return largest;
 };
+
+export const parsePairParts = (text: string): StoryPart[] => {
+  if (!text) return [];
+  const parts: StoryPart[] = [];
+  let cursor = 0;
+  let plain = "";
+  const flush = () => {
+    if (plain) {
+      parts.push({ kind: "text", text: plain });
+      plain = "";
+    }
+  };
+  while (cursor < text.length) {
+    const ch = text[cursor]!;
+    if (ch === "\\" && cursor + 1 < text.length) {
+      plain += ch + text[cursor + 1]!;
+      cursor += 2;
+      continue;
+    }
+    if (ch === "<") {
+      const close = text.indexOf(">", cursor + 1);
+      if (close > cursor + 1) {
+        const tag = compileTag(text.slice(cursor + 1, close));
+        if (tag) {
+          flush();
+          parts.push({ kind: "tag", tag });
+          cursor = close + 1;
+          continue;
+        }
+      }
+    }
+    plain += ch;
+    cursor += 1;
+  }
+  flush();
+  return parts;
+};
+
+export const unclosedLookTags = (
+  prefixParts: readonly StoryPart[],
+  suffixParts: readonly StoryPart[],
+): StoryPart[] => {
+  const open: string[] = [];
+  for (const part of [...prefixParts, ...suffixParts]) {
+    if (part.kind !== "tag") continue;
+    const { name, closes } = part.tag;
+    if (closes) {
+      const idx = open.lastIndexOf(name);
+      if (idx >= 0) open.splice(idx, 1);
+    } else if (
+      (LOOK_TAGS.includes(name) && name !== "br") ||
+      EFFECT_TAGS.includes(name)
+    ) {
+      open.push(name);
+    }
+  }
+  return open.reverse().map((name) => ({ kind: "tag", tag: { name, closes: true } }));
+};
+
+export const hasVisiblePairText = (parts: readonly StoryPart[]): boolean =>
+  parts.some(
+    (part) =>
+      (part.kind === "text" || part.kind === "raw")
+        ? part.text.length > 0
+        : part.kind === "tag" &&
+          (part.tag.name === "br" || part.tag.name === "wait" || part.tag.name === "w"),
+  );

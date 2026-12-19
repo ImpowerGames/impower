@@ -175,6 +175,17 @@ export class InterpreterContextView {
     return "$default";
   }
 
+  typewriterNameFor(
+    target: string,
+    options?: InstructionOptions,
+  ): string {
+    const variant = options?.spoken ? options.variant : undefined;
+    if (variant && getContextEntry(this.context as any, "typewriter", variant)) {
+      return variant;
+    }
+    return this.lookupContextValueName("typewriter", target);
+  }
+
   typewriterFor(
     target: string,
     options?: InstructionOptions,

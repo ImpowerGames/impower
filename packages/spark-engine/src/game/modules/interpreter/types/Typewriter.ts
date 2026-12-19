@@ -23,4 +23,6 @@ export interface Typewriter extends Reference<"typewriter"> {
   voiced: string;
   yelled: string;
   punctuated: string;
+  prefix: string;
+  suffix: string;
 }

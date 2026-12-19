@@ -139,6 +139,8 @@ define typewriter.receive {
 }
 ```
 
+Every typewriter — `dialogue`, `action`, `speakername`, `speakerparen` and any variant typewriter — also takes `prefix` and `suffix` strings (plain text and `<tags>`), typed before the first text and after the last text of each box or stream entry ([Prefix and suffix](./Variants.md#prefix-and-suffix)). Setting `prefix` or `suffix` on a built-in typewriter keeps the rest of its built-in fields.
+
 ## 22.7 Streams
 
 A `text` element holds one line. A `stream` adds a copy of one of the `template` elements written inside it for each line that goes to it, and each copy is an entry ([Streams and Casts](./Streams.md)). `define stream.NAME { … }` sets the streams in the layout of that name ([A stream that advances by itself](./Streams.md#a-stream-that-advances-by-itself)):
