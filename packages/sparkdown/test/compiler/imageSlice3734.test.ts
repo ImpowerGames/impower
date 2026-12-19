@@ -153,6 +153,18 @@ describe("image_slice style transformation, band resolution, and validation (#37
     expect(clamped.src.left + clamped.src.right).toBeCloseTo(100, 6);
     expect(clamped.src.left).toBeCloseTo(50, 6);
     expect(clamped.src.right).toBeCloseTo(50, 6);
+    expect(clamped.dst.top + clamped.dst.bottom).toBeCloseTo(100, 6);
+    expect(clamped.dst.top).toBeCloseTo(60, 6);
+    expect(clamped.dst.bottom).toBeCloseTo(40, 6);
+    expect(clamped.dst.left + clamped.dst.right).toBeCloseTo(200, 6);
+    expect(clamped.dst.left).toBeCloseTo(100, 6);
+    expect(clamped.dst.right).toBeCloseTo(100, 6);
+
+    for (const raw of ["50%", "60%", "100%"]) {
+      const full = resolveImageSliceBands(parseImageSlice(raw)!, 96, 96, 619, 100, { width: 96, height: 96 })!;
+      expect(full.dst.left + full.dst.right).toBeCloseTo(619, 6);
+      expect(full.dst.top + full.dst.bottom).toBeCloseTo(100, 6);
+    }
 
     const underflow = resolveImageSliceBands(parseImageSlice("30 40 10 20")!, 100, 100, 30, 20)!;
     expect(underflow.dst.top + underflow.dst.bottom).toBeCloseTo(20, 6);
@@ -170,7 +182,7 @@ describe("image_slice style transformation, band resolution, and validation (#37
 layout main {
   panel #image_slice="16 24" { image }
   badge #image_slice=none { image }
-  chip #image_slice=12 { image }
+  chip #image_slice=12 #width=100 { image }
   pill #image_slice=20% { image }
 }
 
@@ -199,12 +211,14 @@ define style.badge {
     expect(diagnostics).toEqual([]);
   });
 
-  test("reports diagnostics for negative numbers, >4 tokens, unsupported units, and non-numeric tokens", () => {
+  test("reports diagnostics for negative numbers, >4 tokens, unsupported units, separators, empty values, and unquoted multi-token inline values", () => {
     const { diagnostics } = compile(`${SCREEN}
 layout main {
   a #image_slice=-5 { image }
   b #image_slice=10px { image }
   c #image_slice="1 2 3 4 5" { image }
+  d #image_slice=24 0 0 0 { image }
+  e #image_slice=13.5 0 6.5 0 { image }
 }
 
 define style.box {
@@ -214,11 +228,33 @@ define style.box {
   (@focused) { image_slice = "2em" }
   (@pressed) { image_slice = "auto" }
   (@disabled) { image_slice = -4 }
+  (@checked) { image_slice = "" }
+  (@first) { image_slice = "24, 24, 24, 24" }
+  (@last) { image_slice = "24 / 12" }
 }
 `);
-    expect(diagnostics.length).toBe(9);
+    expect(diagnostics.map((d) => d.message)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("-5"),
+        expect.stringContaining("10px"),
+        expect.stringContaining("at most 4"),
+        expect.stringContaining('#image_slice="24 0 0 0"'),
+        expect.stringContaining('#image_slice="13.5 0 6.5 0"'),
+        expect.stringContaining("-10"),
+        expect.stringContaining("12px"),
+        expect.stringContaining("2em"),
+        expect.stringContaining("auto"),
+        expect.stringContaining("-4"),
+        expect.stringContaining("24,"),
+        expect.stringContaining("/"),
+      ]),
+    );
+    expect(diagnostics.map((d) => d.message).length).toBe(14);
     for (const d of diagnostics) {
       expect(d.message).toContain("image_slice");
     }
+    const messages = diagnostics.map((d) => d.message);
+    expect(messages.some((m) => m.includes('#image_slice="24 0 0 0"'))).toBe(true);
+    expect(messages.some((m) => m.includes('#image_slice="13.5 0 6.5 0"'))).toBe(true);
   });
 });

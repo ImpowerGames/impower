@@ -32,14 +32,24 @@ const DEFINE_STYLE_IMAGE_DOCUMENTATION = styleImageDocumentation('"ui_box:shape.
 
 export const DEFINE_STYLE_IMAGE_COMPLETION_DOCUMENTATION = { kind: MarkupKind.Markdown, value: DEFINE_STYLE_IMAGE_DOCUMENTATION };
 
-const styleImageSliceDocumentation = (example: string, percentExample: string, none: string) =>
+const styleImageSliceDocumentation = (
+  example: string,
+  percentExample: string,
+  none: string,
+  inlineNote = "",
+) =>
   [
-    `\`image_slice\` 9-slices the picture drawn in this element's \`image\` slot so borders and corners do not stretch when the box changes size. Write \`${none}\` or 1 to 4 space-separated non-negative values (\`top [right [bottom [left]]]\`) as unitless numbers (\`viewBox\` units for SVGs, intrinsic pixels for raster images) or percentages — e.g. \`${example}\` or \`${percentExample}\`.`,
+    `\`image_slice\` 9-slices the picture drawn in this element's \`image\` slot so borders and corners do not stretch when the box changes size. Write \`${none}\` or 1 to 4 space-separated non-negative values (\`top [right [bottom [left]]]\`) as unitless numbers (\`viewBox\` units for SVGs, intrinsic pixels for raster images) or percentages — e.g. \`${example}\` or \`${percentExample}\`.${inlineNote}`,
     "Vector SVGs remap vertices and control points in `viewBox` space (preserving straight diagonals, uniform stroke widths, and morphs); raster images draw 9 quads. Applies only to the element's `image` slot, not `background_image`, and does not inherit into nested descendants.",
     `[Slicing an image](${STYLE_PROPS_GUIDE})`,
   ].join("\n\n");
 
-export const STYLE_IMAGE_SLICE_DOCUMENTATION = styleImageSliceDocumentation("13.5 0 6.5 0", "30% 0 15% 0", "none");
+export const STYLE_IMAGE_SLICE_DOCUMENTATION = styleImageSliceDocumentation(
+  '"13.5 0 6.5 0"',
+  '"30% 0 15% 0"',
+  "none",
+  " Quote multi-value inline shorthands (e.g. `#image_slice=\"13.5 0 6.5 0\"`); single values like `#image_slice=24` or `#image_slice=none` need no quotes.",
+);
 
 const DEFINE_STYLE_IMAGE_SLICE_DOCUMENTATION = styleImageSliceDocumentation('"13.5 0 6.5 0"', '"30% 0 15% 0"', '"none"');
 

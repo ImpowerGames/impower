@@ -15,7 +15,7 @@ export interface ImageSliceSpec {
 export type ImageSliceParseResult =
   | { kind: "none" }
   | { kind: "slice"; spec: ImageSliceSpec; normalized: string }
-  | { kind: "invalid"; reason: "empty" | "count" | "negative" | "unit" | "token"; token?: string };
+  | { kind: "invalid"; reason: "empty" | "count" | "negative" | "unit" | "token" | "unquoted"; token?: string };
 
 export interface ResolvedImageSliceBands {
   srcW: number;
@@ -204,18 +204,24 @@ export const resolveImageSliceBands = (
 
   let dstTop = top * scaleY;
   let dstBottom = bottom * scaleY;
-  if (dstTop + dstBottom > dstH) {
-    const shrink = dstH / (dstTop + dstBottom);
-    dstTop *= shrink;
-    dstBottom *= shrink;
+  if (sliceY && (top + bottom >= srcH - 1e-6 || dstTop + dstBottom > dstH)) {
+    const sum = dstTop + dstBottom;
+    if (sum > 0) {
+      const factor = dstH / sum;
+      dstTop *= factor;
+      dstBottom *= factor;
+    }
   }
 
   let dstLeft = left * scaleX;
   let dstRight = right * scaleX;
-  if (dstLeft + dstRight > dstW) {
-    const shrink = dstW / (dstLeft + dstRight);
-    dstLeft *= shrink;
-    dstRight *= shrink;
+  if (sliceX && (left + right >= srcW - 1e-6 || dstLeft + dstRight > dstW)) {
+    const sum = dstLeft + dstRight;
+    if (sum > 0) {
+      const factor = dstW / sum;
+      dstLeft *= factor;
+      dstRight *= factor;
+    }
   }
 
   const targetVbW = dstW / scaleX;

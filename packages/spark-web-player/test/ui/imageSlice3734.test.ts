@@ -393,6 +393,19 @@ end
     expect(underflow[1]).toEqual({ sx: 60, sy: 0, sw: 40, sh: 30, dx: 10, dy: 0, dw: 20, dh: 15 });
     expect(underflow[2]).toEqual({ sx: 0, sy: 90, sw: 20, sh: 10, dx: 0, dy: 15, dw: 10, dh: 5 });
     expect(underflow[3]).toEqual({ sx: 60, sy: 90, sw: 40, sh: 10, dx: 10, dy: 15, dw: 20, dh: 5 });
+
+    for (const raw of ["50%", "60%", "100%"]) {
+      const fullSlice = await mountRaster(raw, 600, 100, {
+        image: { width: 96, height: 96 } as never,
+        width: 96,
+        height: 96,
+      });
+      expect(fullSlice).toHaveLength(4);
+      expect(fullSlice[0]).toEqual({ sx: 0, sy: 0, sw: 48, sh: 48, dx: 0, dy: 0, dw: 300, dh: 50 });
+      expect(fullSlice[1]).toEqual({ sx: 48, sy: 0, sw: 48, sh: 48, dx: 300, dy: 0, dw: 300, dh: 50 });
+      expect(fullSlice[2]).toEqual({ sx: 0, sy: 48, sw: 48, sh: 48, dx: 0, dy: 50, dw: 300, dh: 50 });
+      expect(fullSlice[3]).toEqual({ sx: 48, sy: 48, sw: 48, sh: 48, dx: 300, dy: 50, dw: 300, dh: 50 });
+    }
   });
 
   test("single-file raster picture mounts no MorphLayer when unsliced and mounts on demand when --image-slice activates", async () => {

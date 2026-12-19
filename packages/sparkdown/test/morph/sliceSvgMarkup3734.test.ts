@@ -179,6 +179,21 @@ describe("sliceSvgMarkup vector 9-slicing (#3734)", () => {
     expect(ys[2]).toBeCloseTo(20, 3);
     expect(ys[3]).toBeCloseTo(20, 3);
     expect(ys[4]).toBeCloseTo(40, 3);
+
+    const splitSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+      <path id="left" d="M0,0 L48,0 L48,96 L0,96 Z" />
+      <path id="right" d="M48,0 L96,0 L96,96 L48,96 Z" />
+    </svg>`;
+    const fullRoot = rootOf(sliceSvgMarkup(splitSvg, "60%", 600, 100));
+    const leftSegs = parsePathData(
+      findAll([fullRoot], (el) => el.attributes["id"] === "left")[0]!.attributes["d"]!,
+    )[0]!.segments;
+    const rightSegs = parsePathData(
+      findAll([fullRoot], (el) => el.attributes["id"] === "right")[0]!.attributes["d"]!,
+    )[0]!.segments;
+    expect(leftSegs[1]!.p0[0]).toBeCloseTo(300, 2);
+    expect(rightSegs[0]!.p0[0]).toBeCloseTo(300, 2);
+    expect(rightSegs[1]!.p0[0]).toBeCloseTo(600, 2);
   });
 
   test("is a no-op for none, all-zero slices, or matching aspect dimensions", () => {

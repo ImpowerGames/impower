@@ -242,6 +242,8 @@ const INLINE_SLICE_LITERAL = new Set([
   "LuauSparklePropWord",
 ]);
 const INLINE_SLICE_ASSIGN = new Set(["EqualOperator"]);
+const TRAILING_INLINE_SLICE_TOKENS =
+  /^[ \t]+(?:[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:%|[a-z]+)?(?:[ \t]+[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:%|[a-z]+)?)*)(?=$|[ \t{}(#),;])/i;
 
 const isVarReference = (raw: string): boolean => {
   const trimmed = raw.trim();
@@ -264,6 +266,8 @@ export const imageSliceDiagnosticMessage = (
       return "`image_slice` takes at most 4 space-separated values (`top right bottom left`)\n> e.g. `image_slice = \"13.5 0 6.5 0\"` or `image_slice = \"16\"`";
     case "unit":
       return `\`image_slice\` does not support the unit in \`${result.token}\`; use unitless numbers (\`viewBox\` units or image pixels) or \`%\`\n> e.g. \`image_slice = "13.5 0 6.5 0"\` or \`image_slice = "30% 0 15% 0"\``;
+    case "unquoted":
+      return `Multi-value inline \`image_slice\` must be quoted (\`#image_slice="${result.token ?? "13.5 0 6.5 0"}"\`); unquoted trailing values are ignored`;
     default:
       return `Invalid \`image_slice\` value${result.token ? ` \`${result.token}\`` : ""}; expected \`none\` or 1 to 4 non-negative numbers or percentages\n> e.g. \`image_slice = "13.5 0 6.5 0"\`, \`image_slice = "16"\`, or \`image_slice = "none"\``;
   }
@@ -344,6 +348,24 @@ export const readStyleImageSliceProps = (
     if (literal) {
       const raw = read(literal.from, literal.to);
       if (isVarReference(raw)) return [];
+      if (!quoted) {
+        let root: SyntaxNodeLike = node;
+        while (root.parent) root = root.parent;
+        const tail = read(literal.to, Math.min(root.to, literal.to + 200));
+        const sameLine = tail.split(/\r?\n/, 1)[0] ?? "";
+        const trailing = TRAILING_INLINE_SLICE_TOKENS.exec(sameLine);
+        if (trailing) {
+          const fullToken = `${raw}${trailing[0]}`.trim();
+          return [
+            {
+              key: { from: keyNode.from, to: keyNode.to },
+              value: { from: literal.from, to: literal.to + trailing[0].length },
+              result: { kind: "invalid", reason: "unquoted", token: fullToken },
+              inline: true,
+            },
+          ];
+        }
+      }
       return [
         {
           key: { from: keyNode.from, to: keyNode.to },
