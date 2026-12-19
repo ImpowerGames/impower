@@ -1,3 +1,4 @@
+import type { TextEffect } from "@impower/sparkdown/src/compiler/types";
 import type { Character } from "./Character";
 import type { Inflection } from "./Inflection";
 import type { Prosody } from "./Prosody";
@@ -19,4 +20,5 @@ export interface InterpreterBuiltins {
   character: Record<string, Character>;
   prosody: Record<string, Prosody>;
   inflection: Record<string, Inflection>;
+  texteffect?: Record<string, TextEffect>;
 }

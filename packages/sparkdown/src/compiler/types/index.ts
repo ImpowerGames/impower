@@ -6,3 +6,4 @@ export * from "./inspectionTypes";
 export * from "./programAddress";
 export * from "./programTypes";
 export * from "./sparkleTypes";
+export * from "./textEffectTypes";

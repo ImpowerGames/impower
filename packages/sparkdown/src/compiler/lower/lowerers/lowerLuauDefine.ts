@@ -258,9 +258,15 @@ export function lowerLuauDefine(
   const parentNode = defineParentNode(nodeRef.node);
   const parentIdentifier = parentNode ? identifierAt(parentNode, ctx) : null;
   const defineType = (kindIdentifier ?? nameIdentifier).name;
-  if (defineType === "animation") {
+  if (defineType === "animation" || defineType === "texteffect") {
     for (const prop of properties) {
-      if (!prop.key && prop.name === KEYFRAMES_KEY && isMapTable(prop.expr)) {
+      if (
+        !prop.key &&
+        prop.name === KEYFRAMES_KEY &&
+        isMapTable(prop.expr) &&
+        (defineType !== "texteffect" ||
+          (prop.expr instanceof ObjectExpression && prop.expr.entries.length > 0))
+      ) {
         prop.expr = new ObjectExpression([new ObjectExpressionEntry(1, prop.expr)]);
       }
     }

@@ -16,6 +16,14 @@ import { getCssTokenValue } from "../../../../spark-dom/src/utils/getCssTokenVal
 import { getElementContent } from "../../../../spark-dom/src/utils/getElementContent";
 import { getHiddenUntilAnimation } from "../../../../spark-dom/src/utils/getHiddenUntilAnimation";
 import { getRevealAnimation } from "../../../../spark-dom/src/utils/getRevealAnimation";
+import {
+  textEffectTimingForLetter,
+  textEffectToWebKeyframes,
+} from "../../../../spark-dom/src/utils/textEffectKeyframes";
+import type {
+  TextEffect,
+  TextEffectApplication,
+} from "@impower/sparkdown/src/compiler/types";
 import { whenUnseen } from "../../../../spark-dom/src/utils/whenUnseen";
 import { BatchMarks } from "../utils/BatchMarks";
 import { BatchPage, findTargets } from "./BatchPage";
@@ -1000,6 +1008,7 @@ export default class UIManager extends Manager {
       ...this.getContentElements(el, "stroke"),
     ]) {
       if (all) {
+        this.cancelTextEffectsWithin(leaf);
         leaf.replaceChildren();
       } else {
         this.removeWritten(leaf);
@@ -1008,6 +1017,7 @@ export default class UIManager extends Manager {
     (el as any).__sdWait?.cancel();
     delete (el as any).__sdWait;
     delete (el as any).__sdTxt;
+    delete (el as any).__sdTxtFx;
     delete (el as any).__sdTxtRev;
     (el as any).__sdAll = [];
     (el as any).__sdAllRev = (el as any).__sdLeafRev ?? 0;
@@ -1016,7 +1026,22 @@ export default class UIManager extends Manager {
   protected removeWritten(leaf: HTMLElement) {
     for (const child of Array.from(leaf.children)) {
       if (!(child as any).__sdId) {
+        this.cancelTextEffectsWithin(child);
         child.remove();
+      }
+    }
+  }
+
+  protected cancelTextEffectsWithin(root: Element) {
+    for (const letter of Array.from(root.querySelectorAll(".textletter"))) {
+      const effects = (letter as any).__sdTextEffects as
+        | globalThis.Animation[]
+        | undefined;
+      if (effects) {
+        for (const animation of effects) {
+          animation.cancel();
+        }
+        delete (letter as any).__sdTextEffects;
       }
     }
   }
@@ -4711,6 +4736,7 @@ export default class UIManager extends Manager {
         params.elements,
         decision,
         params.held,
+        params.textEffects,
       );
       return WriteTextMessage.type.result(params.target);
     }
@@ -4824,7 +4850,14 @@ export default class UIManager extends Manager {
   }
 
   protected playedAnimations(): globalThis.Animation[] {
-    return this.overlayAnimations(scriptDriven);
+    return this.overlayAnimations(
+      (animation) =>
+        scriptDriven(animation) &&
+        !(
+          (animation as any).__sdTextEffect &&
+          animation.effect?.getComputedTiming?.().iterations === Infinity
+        ),
+    );
   }
 
   protected overlayAnimations(keep: (animation: globalThis.Animation) => boolean): globalThis.Animation[] {
@@ -5012,6 +5045,7 @@ export default class UIManager extends Manager {
     enter: { element: HTMLElement; animation: ReturnType<typeof getRevealAnimation> }[],
     shown: number,
     enterNow: { element: HTMLElement; animation: ReturnType<typeof getRevealAnimation> }[],
+    effectTasks?: { element: HTMLElement; effects: TextEffectApplication[] }[],
   ) {
     let lineWrapperEl: HTMLElement | undefined = undefined;
     let wordWrapperEl: HTMLElement | undefined = undefined;
@@ -5073,6 +5107,8 @@ export default class UIManager extends Manager {
       };
       if (text === "\n" || text === " " || text === "\t") {
         style["display"] = "inline";
+      } else if (e.effects?.length) {
+        style["display"] = "inline-block";
       }
       if (text === "\n" || isSpace) {
         wordWrapperEl = createEl(
@@ -5106,6 +5142,9 @@ export default class UIManager extends Manager {
         style,
         text === "\n" ? "" : text,
       );
+      if (text !== "\n" && e.effects?.length && effectTasks) {
+        effectTasks.push({ element: newSpanEl, effects: e.effects });
+      }
       const atOnce = index < shown;
       index += 1;
       (atOnce ? enterNow : enter).push({
@@ -5229,6 +5268,7 @@ export default class UIManager extends Manager {
     elements?: string[],
     decision?: WriteDecision,
     held = false,
+    textEffects?: Record<string, TextEffect>,
   ) {
     let targetEls = this.writeTargets(target, elements);
     const stale = this._passBegun
@@ -5238,6 +5278,7 @@ export default class UIManager extends Manager {
       this._staleTextTargets.delete(el);
     }
     const sig = JSON.stringify(instructions);
+    const fxSig = textEffects ? JSON.stringify(textEffects) : "";
     const holdsNoWrite = (el: HTMLElement) => {
       const txt = (el as any).__sdTxt;
       return txt === undefined || txt === "[]";
@@ -5252,6 +5293,7 @@ export default class UIManager extends Manager {
       const a = el as any;
       return (
         a.__sdTxt === sig &&
+        (a.__sdTxtFx ?? "") === fxSig &&
         kept(el) &&
         (!stale.includes(el) ||
           (JSON.stringify(a.__sdAll) === sig &&
@@ -5309,6 +5351,7 @@ export default class UIManager extends Manager {
         this.clearWrittenText(el, true);
       }
       (el as any).__sdTxt = sig;
+      (el as any).__sdTxtFx = fxSig;
       (el as any).__sdLeaves = leavesOf(el);
 
       (el as any).__sdTxtRev = (el as any).__sdLeafRev ?? 0;
@@ -5319,6 +5362,7 @@ export default class UIManager extends Manager {
       animation: ReturnType<typeof getRevealAnimation>;
     }[] = [];
     const enterNow: typeof enter = [];
+    const effectTasks: { element: HTMLElement; effects: TextEffectApplication[] }[] = [];
     const atOnce = !instant && shown > 0;
     const wait = instructions.reduce(
       (min, e) => Math.min(min, e.after ?? 0),
@@ -5342,10 +5386,10 @@ export default class UIManager extends Manager {
       }
       if (instructions.length > 0) {
         for (const textEl of textEls) {
-          this.processText(textEl, instructions, instant, enter, shown, enterNow);
+          this.processText(textEl, instructions, instant, enter, shown, enterNow, effectTasks);
         }
         for (const strokeEl of strokeEls) {
-          this.processText(strokeEl, instructions, instant, enter, shown, enterNow);
+          this.processText(strokeEl, instructions, instant, enter, shown, enterNow, effectTasks);
         }
         const held: unknown[] | undefined = (targetEl as any).__sdAll;
         if (empty) {
@@ -5363,6 +5407,35 @@ export default class UIManager extends Manager {
         (targetEl as any).__sdAll = [];
         (targetEl as any).__sdAllRev = (targetEl as any).__sdLeafRev ?? 0;
       }
+    }
+    if (effectTasks.length > 0 && textEffects) {
+      const effectPlayer = new AnimationPlayer(this._theme, this._hold);
+      for (const { element, effects } of effectTasks) {
+        const created: globalThis.Animation[] = [];
+        for (const entry of effects) {
+          const effect = Object.hasOwn(textEffects, entry.name)
+            ? textEffects[entry.name]
+            : undefined;
+          if (!effect?.keyframes?.length) continue;
+          const keyframes = textEffectToWebKeyframes(effect);
+          if (keyframes.length === 0) continue;
+          const timing = textEffectTimingForLetter(effect, entry.index);
+          for (const animation of effectPlayer.addCombinedKeyframes(
+            element,
+            keyframes,
+            timing,
+          )) {
+            (animation as any).__sdTextEffect = true;
+            created.push(animation);
+          }
+        }
+        if (created.length > 0) {
+          (element as any).__sdTextEffects = created;
+        }
+      }
+      const now = this.documentNow();
+      const effectStart = startTime ?? (Number.isFinite(now) ? now : undefined);
+      void effectPlayer.play(effectStart);
     }
     const settle = (reveal: ReturnType<AnimationPlayer["add"]>[number]) =>
       this.settleReveal(reveal);

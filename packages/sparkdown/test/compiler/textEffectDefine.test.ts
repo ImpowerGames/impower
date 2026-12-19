@@ -1,0 +1,178 @@
+import { describe, expect, test } from "vitest";
+import { compileScript } from "../program/programHarness";
+
+const SCENE = "\nscene start\n  Hi.\nend\n";
+
+function compileWithErrors(source: string) {
+  const { program } = compileScript(`${source}${SCENE}`);
+  const diagnostics = Object.values(program.diagnostics ?? {})
+    .flat()
+    .map((d) => ({
+      severity: d.severity,
+      line: d.range.start.line,
+      start: d.range.start.character,
+      end: d.range.end.character,
+      message: typeof d.message === "string" ? d.message : d.message.value,
+    }));
+  const lines = `${source}${SCENE}`.split("\n");
+  const errors = diagnostics
+    .filter((d) => d.severity === 1)
+    .map((d) => ({
+      ...d,
+      text: (lines[d.line] ?? "").slice(d.start, d.end),
+    }));
+  return { program, errors };
+}
+
+function collectStrings(value: unknown, out: string[] = []): string[] {
+  if (typeof value === "string") {
+    out.push(value);
+  } else if (Array.isArray(value)) {
+    for (const item of value) collectStrings(item, out);
+  } else if (value && typeof value === "object") {
+    for (const v of Object.values(value)) collectStrings(v, out);
+  }
+  return out;
+}
+
+describe("texteffect definition lowering and validation", () => {
+  test("lowers lengths with units, angles in degrees, colours as four numbers, and defaults stagger_delay to 0", () => {
+    const { program, errors } = compileWithErrors(`
+define texteffect.wobble {
+  keyframes {
+    (from) {
+      translate = "2px -15%"
+      rotate = "-6deg"
+      scale = "1.2 0.8"
+      opacity = 0.5
+      color = "#ff8000"
+    }
+    (to) {
+      translate = "0.5em"
+      rotate = "0.25turn"
+      scale = 1
+      opacity = 1
+      color = "rgba(10, 20, 30, 0.5)"
+    }
+  }
+  timing {
+    duration = "600ms"
+    iterations = "infinite"
+  }
+}
+`);
+    expect(errors).toEqual([]);
+    const wobble = (program.context as any)?.texteffect?.wobble;
+    expect(wobble).toBeDefined();
+    expect(wobble.$type).toBe("texteffect");
+    expect(wobble.$name).toBe("wobble");
+    expect(wobble.keyframes).toEqual([
+      {
+        offset: 0,
+        translate: { x: { value: 2, unit: "px" }, y: { value: -15, unit: "%" } },
+        rotate: -6,
+        scale: [1.2, 0.8],
+        opacity: 0.5,
+        color: [255, 128, 0, 1],
+      },
+      {
+        offset: 1,
+        translate: { x: { value: 0.5, unit: "em" }, y: { value: 0, unit: "px" } },
+        rotate: 90,
+        scale: [1, 1],
+        opacity: 1,
+        color: [10, 20, 30, 0.5],
+      },
+    ]);
+    expect(wobble.timing).toMatchObject({
+      duration: 0.6,
+      delay: 0,
+      easing: "ease",
+      iterations: "infinite",
+      direction: "normal",
+      fill: "both",
+      stagger_delay: 0,
+    });
+  });
+
+  test("child effect with `as parent` inherits parent keyframes and timing", () => {
+    const { program, errors } = compileWithErrors(`
+define texteffect.wobble {
+  keyframes {
+    { rotate = "-6deg" }
+    { rotate = "6deg" }
+  }
+  timing {
+    duration = 0.6
+    iterations = "infinite"
+    stagger_delay = 0.08
+  }
+}
+
+define texteffect.slow_wobble as wobble {
+  timing {
+    duration = 1.2
+  }
+}
+`);
+    expect(errors).toEqual([]);
+    const slow = (program.context as any)?.texteffect?.slow_wobble;
+    expect(slow.keyframes).toEqual([{ rotate: -6 }, { rotate: 6 }]);
+    expect(slow.timing).toMatchObject({
+      duration: 1.2,
+      iterations: "infinite",
+      stagger_delay: 0.08,
+    });
+  });
+
+  test("reports errors on offending text for disallowed keyframe properties, timing fields, and units without applying them", () => {
+    const { program, errors } = compileWithErrors(`
+define texteffect.bad {
+  keyframes {
+    {
+      left = "4px"
+      translate = "2rem 1vh"
+      rotate = "1rad"
+      opacity = 0.75
+    }
+  }
+  timing {
+    duration = 0.5
+    playback_rate = 2
+  }
+}
+`);
+    expect(errors.length).toBeGreaterThanOrEqual(4);
+    expect(errors.some((e) => e.text === "left")).toBe(true);
+    expect(errors.some((e) => e.text.includes("2rem 1vh"))).toBe(true);
+    expect(errors.some((e) => e.text.includes("1rad"))).toBe(true);
+    expect(errors.some((e) => e.text === "playback_rate")).toBe(true);
+
+    const bad = (program.context as any)?.texteffect?.bad;
+    expect(bad.keyframes).toEqual([{ opacity: 0.75 }]);
+    expect(bad.timing.duration).toBe(0.5);
+    expect(bad.timing.playback_rate).toBeUndefined();
+  });
+
+  test("compiled built-in effects wavy and shaky contain no CSS function and no unit string", () => {
+    const { program, errors } = compileWithErrors("");
+    expect(errors).toEqual([]);
+    const wavy = (program.context as any)?.texteffect?.wavy;
+    const shaky = (program.context as any)?.texteffect?.shaky;
+    expect(wavy).toBeDefined();
+    expect(shaky).toBeDefined();
+    expect(wavy.timing.stagger_delay).toBe(0.06);
+    expect(shaky.timing.stagger_delay).toBe(0.06);
+    expect(wavy.keyframes.length).toBe(3);
+    expect(shaky.keyframes.length).toBe(11);
+
+    const allStrings = [...collectStrings(wavy), ...collectStrings(shaky)];
+    for (const text of allStrings) {
+      expect(text, `unexpected CSS function in ${text}`).not.toMatch(/\(/);
+      expect(
+        text,
+        `unexpected numeric unit string in ${text}`,
+      ).not.toMatch(/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:em|px|%|ms|s|deg|turn|rad|vh|vw|rem)$/i);
+    }
+  });
+});

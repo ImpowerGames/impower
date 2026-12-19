@@ -51,11 +51,8 @@ export async function renderedBeats(source: string, count: number) {
     await flushMicrotasks();
     beats.push(beat);
   }
-  const animation = (harness.game.context as any)?.animation ?? {};
-  const wavy = animation["wavy"]?.$name;
-  const shaky = animation["shaky"]?.$name;
   harness.game.destroy();
-  return beats.map((beat) => cellsIn(beat, wavy, shaky));
+  return beats.map((beat) => cellsIn(beat));
 }
 
 export async function renderedChoiceBeats(source: string, choice = 0) {
@@ -77,19 +74,16 @@ export async function renderedChoiceBeats(source: string, choice = 0) {
   const menu = await nextBeat();
   harness.game.story.ChooseChoiceIndex(choice);
   const echo = await nextBeat();
-  const animation = (harness.game.context as any)?.animation ?? {};
-  const wavy = animation["wavy"]?.$name;
-  const shaky = animation["shaky"]?.$name;
   harness.game.destroy();
-  return { menu: cellsIn(menu, wavy, shaky), echo: cellsIn(echo, wavy, shaky) };
+  return { menu: cellsIn(menu), echo: cellsIn(echo) };
 }
 
-function cellsIn(beat: Instructions, wavy: unknown, shaky: unknown) {
+function cellsIn(beat: Instructions) {
   const cellsOf = (target: string): Cell[] => {
     const cells: Cell[] = [];
     for (const event of beat.text?.[target] ?? []) {
       const style = (event.style ?? {}) as Record<string, unknown>;
-      const animations = String(style["animation_name"] ?? "").split(",");
+      const effects = (event.effects ?? []).map((effect) => effect.name);
       const decorations = String(style["text-decoration-line"] ?? "").split(" ");
       const styles = [
         style["text-weight"] === "700" ? "bold" : "",
@@ -98,8 +92,8 @@ function cellsIn(beat: Instructions, wavy: unknown, shaky: unknown) {
         decorations.includes("line-through") ? "strike" : "",
         style["text-align"] === "center" ? "centered" : "",
         style["white-space"] === "pre" ? "raw" : "",
-        typeof wavy === "string" && animations.includes(wavy) ? "wavy" : "",
-        typeof shaky === "string" && animations.includes(shaky) ? "shaky" : "",
+        effects.includes("wavy") ? "wavy" : "",
+        effects.includes("shaky") ? "shaky" : "",
       ].filter(Boolean);
       for (const char of event.text ?? "") {
         cells.push({ char, style: styles.sort().join(" ") });

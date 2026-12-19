@@ -102,7 +102,6 @@ export class BeatTimelineCompiler {
     if (chunk.text == null) return;
     const fadeDuration = typewriter?.fade_duration ?? 0;
     const letterPause = typewriter?.letter_pause ?? 0;
-    const animationOffset = typewriter?.animation_offset ?? 0;
     const event: TextInstruction = { control: "show", text: chunk.text };
     if (state.time) event.after = state.time;
     if (fadeDuration && !chunk.shown) event.over = fadeDuration;
@@ -117,7 +116,7 @@ export class BeatTimelineCompiler {
     if (chunk.look) {
       event.style = { ...event.style, ...chunk.look };
     }
-    this.applyTextAnimationsAndDebug(event, chunk, letterPause, animationOffset, state.debug);
+    this.applyTextAnimationsAndDebug(event, chunk, letterPause, state.debug);
     state.result.text ??= {};
     ownList(state.result.text, target);
     state.result.text[target]!.push(event);
@@ -243,36 +242,17 @@ export class BeatTimelineCompiler {
     event: TextInstruction,
     chunk: Chunk,
     letterPause: number,
-    animationOffset: number,
     debug: boolean,
   ): void {
-    const animations = (
-      [
-        ["wavy", chunk.wavy ?? 0],
-        ["shaky", chunk.shaky ?? 0],
-      ] as const
-    ).flatMap(([name, offset]) => {
-      const animation = offset ? this._contextView.animationFor(name) : undefined;
-      return animation
-        ? [
-            {
-              animation_name: animation.$name,
-              animation_timing_function: animation.timing.easing,
-              animation_iteration_count: animation.timing.iterations,
-              animation_duration: animation.timing.duration,
-              animation_delay: offset * animationOffset * -1,
-            },
-          ]
-        : [];
-    });
-    if (chunk.wavy || chunk.shaky) event.style ??= {};
-    if (animations.length > 0) {
-      event.style!["display"] = "inline-block";
-      for (const key of Object.keys(animations[0]!) as (keyof (typeof animations)[0])[]) {
-        event.style![key] =
-          animations.length === 1
-            ? animations[0]![key]
-            : animations.map((a) => a[key]).join(",");
+    if (chunk.effects?.length) {
+      const effects = chunk.effects.filter((entry) =>
+        Boolean(this._contextView.textEffectFor(entry.name)),
+      );
+      if (effects.length > 0) {
+        event.effects = effects.map((entry) => ({
+          name: entry.name,
+          index: entry.index,
+        }));
       }
     }
     if (debug) {

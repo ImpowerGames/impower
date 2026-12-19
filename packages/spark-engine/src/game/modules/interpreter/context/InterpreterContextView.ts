@@ -1,5 +1,5 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import type { SparkProgram, TextEffect } from "@impower/sparkdown/src/compiler/types";
 import {
   type CharacterNames,
   characterNames,
@@ -195,6 +195,12 @@ export class InterpreterContextView {
     return (this.context as Record<string, any> | undefined)?.["animation"]?.[
       name
     ];
+  }
+
+  textEffectFor(name: string): TextEffect | undefined {
+    return getContextEntry(this.context as any, "texteffect", name) as
+      | TextEffect
+      | undefined;
   }
 
   hasCharacter(name: string): boolean {

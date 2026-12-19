@@ -119,13 +119,15 @@ export function readProgramDefine(
 function listAnimationKeyframes(
   context: Record<string, Record<string, unknown>>,
 ): void {
-  for (const struct of Object.values(context["animation"] ?? {})) {
-    if (!struct || typeof struct !== "object") continue;
-    const animation = struct as Record<string, unknown>;
-    const keyframes = animation["keyframes"];
-    if (Array.isArray(keyframes)) continue;
-    animation["keyframes"] =
-      keyframes && typeof keyframes === "object" ? [keyframes] : [];
+  for (const kind of ["animation", "texteffect"]) {
+    for (const struct of Object.values(context[kind] ?? {})) {
+      if (!struct || typeof struct !== "object") continue;
+      const animation = struct as Record<string, unknown>;
+      const keyframes = animation["keyframes"];
+      if (Array.isArray(keyframes)) continue;
+      animation["keyframes"] =
+        keyframes && typeof keyframes === "object" ? [keyframes] : [];
+    }
   }
 }
 

@@ -1,4 +1,5 @@
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
+import type { TextEffect } from "@impower/sparkdown/src/compiler/types";
 import type { TextInstruction } from "../../../../core/types/Instruction";
 
 export type WriteTextMethod = typeof WriteTextMessage.method;
@@ -6,6 +7,7 @@ export type WriteTextMethod = typeof WriteTextMessage.method;
 export interface WriteTextParams {
   target: string;
   instructions: TextInstruction[];
+  textEffects?: Record<string, TextEffect>;
   instant: boolean;
   time?: number;
   shown?: number;

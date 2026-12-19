@@ -3698,6 +3698,81 @@ define framing.bottomright {
   y = "100%"
 }
 
+define texteffect {
+  keyframes = {}
+  timing = { delay = 0, duration = 0, easing = "ease", iterations = 1, fill = "both", direction = "normal", stagger_delay = 0 }
+}
+
+define texteffect.wavy {
+  keyframes {
+    {
+      translate = "0 0"
+    }
+    {
+      translate = "0 -15%"
+    }
+    {
+      translate = "0 0"
+    }
+  }
+  timing {
+    delay = 0
+    duration = 0.75
+    easing = "ease-in-out"
+    iterations = "infinite"
+    fill = "none"
+    direction = "normal"
+    stagger_delay = 0.06
+  }
+}
+
+define texteffect.shaky {
+  keyframes {
+    {
+      translate = "0.016667em 0.016667em"
+    }
+    {
+      translate = "-0.016667em -0.033333em"
+    }
+    {
+      translate = "-0.033333em 0em"
+    }
+    {
+      translate = "0.033333em 0.033333em"
+    }
+    {
+      translate = "0.016667em -0.016667em"
+    }
+    {
+      translate = "-0.016667em 0.033333em"
+    }
+    {
+      translate = "-0.033333em 0.016667em"
+    }
+    {
+      translate = "0.033333em 0.016667em"
+    }
+    {
+      translate = "-0.016667em -0.016667em"
+    }
+    {
+      translate = "0.016667em 0.033333em"
+    }
+    {
+      translate = "0.016667em -0.033333em"
+    }
+  }
+  timing {
+    delay = 0
+    duration = 0.3
+    easing = "ease-in-out"
+    iterations = "infinite"
+    fill = "none"
+    direction = "normal"
+    stagger_delay = 0.06
+  }
+}
+
 define animation {
   target = layer.self
   keyframes = {}
@@ -4839,7 +4914,6 @@ define channel.movie {
 define typewriter {
   ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
   fade_duration = 0
-  animation_offset = 0.06
   letter_pause = 0
   word_pause = 0
   phrase_pause_scale = 5
@@ -4865,7 +4939,6 @@ define typewriter {
 define typewriter.title {
   ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
   fade_duration = 0
-  animation_offset = 0.06
   letter_pause = 0
   word_pause = 0
   phrase_pause_scale = 5
@@ -4880,7 +4953,6 @@ define typewriter.title {
 define typewriter.heading {
   ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
   fade_duration = 0
-  animation_offset = 0.06
   letter_pause = 0.025
   word_pause = 0
   phrase_pause_scale = 5
@@ -4895,7 +4967,6 @@ define typewriter.heading {
 define typewriter.transitional {
   ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
   fade_duration = 0
-  animation_offset = 0.06
   letter_pause = 0.025
   word_pause = 0
   phrase_pause_scale = 5
@@ -4910,7 +4981,6 @@ define typewriter.transitional {
 define typewriter.dialogue {
   ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
   fade_duration = 0
-  animation_offset = 0.06
   letter_pause = 0.025
   word_pause = 0
   phrase_pause_scale = 5
@@ -4925,7 +4995,6 @@ define typewriter.dialogue {
 define typewriter.action {
   ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
   fade_duration = 0
-  animation_offset = 0.06
   letter_pause = 0.025
   word_pause = 0
   phrase_pause_scale = 5
@@ -4940,7 +5009,6 @@ define typewriter.action {
 define typewriter.speakername {
   ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
   fade_duration = 0
-  animation_offset = 0.06
   letter_pause = 0
   word_pause = 0
   phrase_pause_scale = 5
@@ -4955,7 +5023,6 @@ define typewriter.speakername {
 define typewriter.speakerparen {
   ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
   fade_duration = 0
-  animation_offset = 0.06
   letter_pause = 0
   word_pause = 0
   phrase_pause_scale = 5
@@ -4970,7 +5037,6 @@ define typewriter.speakerparen {
 define typewriter.portrait {
   ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
   fade_duration = 0
-  animation_offset = 0.06
   letter_pause = 0
   word_pause = 0
   phrase_pause_scale = 5

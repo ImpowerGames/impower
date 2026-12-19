@@ -26,8 +26,9 @@ import {
   validateFramingBody,
   validateStreamBody,
 } from "../validation/validateConfigDefineBody";
+import { validateAndLowerTextEffectBody } from "../validation/validateTextEffectBody";
 
-export type StructKind = "style" | "animation" | "theme" | "framing" | "morph" | "stream";
+export type StructKind = "style" | "animation" | "theme" | "framing" | "morph" | "stream" | "texteffect";
 
 export interface StructDeclarationInput {
   type: StructKind;
@@ -56,8 +57,11 @@ export function lowerStructDeclaration({
   if (type === "stream") {
     diagnostics.push(...validateStreamBody(body, sources.get(body), nameNode, ctx));
   }
-  if (type === "animation" && KEYFRAMES_KEY in body) {
+  if ((type === "animation" || type === "texteffect") && KEYFRAMES_KEY in body) {
     body[KEYFRAMES_KEY] = keyframesAsList(body[KEYFRAMES_KEY]);
+  }
+  if (type === "texteffect") {
+    diagnostics.push(...validateAndLowerTextEffectBody(body, sources, nameNode, ctx));
   }
 
   const literal = withoutVariables(body);
