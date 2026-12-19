@@ -143,7 +143,6 @@ export const parsePairParts = (
 export const unclosedLookTags = (
   prefixParts: readonly StoryPart[],
   suffixParts: readonly StoryPart[],
-  effectNames?: EffectNameLookup,
 ): StoryPart[] => {
   const open: string[] = [];
   for (const part of [...prefixParts, ...suffixParts]) {
@@ -154,8 +153,7 @@ export const unclosedLookTags = (
       if (idx >= 0) open.splice(idx, 1);
     } else if (
       (LOOK_TAGS.includes(name) && name !== "br") ||
-      EFFECT_TAGS.includes(name) ||
-      Boolean(effectNames?.has(name))
+      EFFECT_TAGS.includes(name)
     ) {
       open.push(name);
     }

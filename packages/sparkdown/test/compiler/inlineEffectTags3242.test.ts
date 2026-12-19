@@ -140,6 +140,14 @@ ${wrap("A <mark=#ff0000>bc</mark> d.")}`;
     expect(warnings[0]!.message).toContain("value");
   });
 
+  test("closing effect tag with a value gets closing-tag wording", () => {
+    const source = `${WOBBLE}scene main\n  A <wobble>bc</wobble=2> d.\nend\n`;
+    const warnings = warningsOf(source);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]!.text).toBe("=2");
+    expect(warnings[0]!.message).toContain("Closing effect tag `</wobble>`");
+  });
+
   test("effect defined in another file silences unknown-tag warning", () => {
     const source = "scene main\n  A <wobble>bc</wobble> d.\nend\n";
     expect(

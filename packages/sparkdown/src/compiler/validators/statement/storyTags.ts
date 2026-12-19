@@ -18,9 +18,12 @@ export const STORY_TAGS: StatementValidator<NodeView> = {
       const eqIndex = content.indexOf("=");
       const from = eqIndex >= 0 ? node.from + 1 + eqIndex : node.from;
       const to = eqIndex >= 0 ? node.to - 1 : node.to;
+      const message = tag.closes
+        ? `Closing effect tag \`</${tag.name}>\` takes no value; the player ignores \`=${tag.argument}\``
+        : `Effect tag \`<${tag.name}>\` takes no value; the player ignores \`=${tag.argument}\` and plays \`<${tag.name}>\``;
       return [
         validationDiagnostic(
-          `Effect tag \`<${tag.name}>\` takes no value; the player ignores \`=${tag.argument}\` and plays \`<${tag.name}>\``,
+          message,
           from,
           to,
           DiagnosticSeverity.Warning,
