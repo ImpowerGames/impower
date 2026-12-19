@@ -7,7 +7,7 @@ import { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import { parsedChildren } from "../../program/ProgramResolver";
 import { NUMBERED_SYNTHETIC_NAME } from "../../program/ProgramSymbols";
 import { noteResolved } from "../../program/StatementWatch";
-import { ContinuationGroup } from "../lower/utils/displayCall";
+import { ContinuationGroup } from "../lower/display/displayCall";
 import {
   IDENTIFIER_FIELDS,
   NAME_STRING_FIELDS,

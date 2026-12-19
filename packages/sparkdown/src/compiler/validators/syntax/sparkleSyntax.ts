@@ -7,7 +7,7 @@ import {
   STYLE_IMAGE_SLICE_HOSTS,
   STYLE_PICTURE_HOSTS,
 } from "../../documents/stylePictureProp";
-import { FIELD_COLON } from "../../lower/utils/fieldColon";
+import { FIELD_COLON } from "../../lower/sparkle/sparkleBlockEntries";
 import { firstDescendant, hasAncestorNamed } from "../../syntax/cstTraversal";
 import { findExplicitChild, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
 import {

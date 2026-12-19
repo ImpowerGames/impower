@@ -11,18 +11,16 @@ import { NumberExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy
 import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/UnaryExpression";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
-import type { CompiledBlock } from "../../documents/annotators/CompilationAnnotator";
+import type { CompiledBlock } from "../types";
 import { AstStatFor } from "../../typecheck/Ast";
 import type { LowerContext } from "../context";
 import { astIdentifier, lowerExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";
-import { findChildByName } from "../utils/alternatorArms";
-import { wrapInScope } from "../utils/wrapInScope";
-import { wrapInWeave } from "../utils/wrapInWeave";
+import { findChildByName } from "../display/alternators";
+import { findLoopDoBlock, wrapInScope, wrapInWeave } from "../weave/blockWrappers";
 import { statementNodeAt, unreadStatement, type StatementSite } from "./lowerLuauStatement";
-import { syntheticId } from "../utils/documentTag";
-import { findLoopDoBlock } from "../utils/loopDoBlock";
-import { openBody, recordLoop } from "../utils/statementShape";
+import { syntheticId } from "../luau/functionBindings";
+import { openBody, recordLoop } from "../memo/statementShape";
 
 const FOR_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
   "LuauForCondition",
@@ -33,6 +31,43 @@ const FOR_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
 
 const FOR_NODES = nodeNameSet(["LuauForLoop", "LuauSparkdownForLoop", "LuauSparkdownExplicitLoop"]);
 
+function coerceNumericBound(expr: Expression): Expression {
+  const isNumeric =
+    expr instanceof NumberExpression ||
+    (expr instanceof UnaryExpression &&
+      expr.innerExpression instanceof NumberExpression);
+  return isNumeric ? expr : new FunctionCall(new Identifier("tonumber"), [expr]);
+}
+
+function lowerForBounds(
+  stat: AstStatFor,
+  site: StatementSite,
+  ctx: LowerContext,
+): { start: Expression; stop: Expression; step: Expression } | null {
+  const rawStart = lowerExpression(stat.from, site.source, ctx);
+  if (!rawStart) return null;
+  const rawStop = lowerExpression(stat.to, site.source, ctx);
+  if (!rawStop) return null;
+  const step = stat.step
+    ? coerceNumericBound(
+        lowerExpression(stat.step, site.source, ctx) ?? new NumberExpression(1, "int"),
+      )
+    : new NumberExpression(1, "int");
+  return {
+    start: coerceNumericBound(rawStart),
+    stop: coerceNumericBound(rawStop),
+    step,
+  };
+}
+
+function makeTempInit(name: string, assignedExpression: Expression): VariableAssignment {
+  return new VariableAssignment({
+    variableIdentifier: new Identifier(name),
+    assignedExpression,
+    isTemporaryNewDeclaration: true,
+  });
+}
+
 export function lowerLuauForLoop(
   stat: AstStatFor,
   site: StatementSite,
@@ -41,28 +76,10 @@ export function lowerLuauForLoop(
   const node = statementNodeAt(stat, site, FOR_NODES, ctx);
   if (!node) return unreadStatement(stat, site, "for", ctx);
   const doBlock = findLoopDoBlock(node, ctx);
-  const bodyContent = doBlock
-    ? findChildByName(doBlock, `${doBlock.name}_content`)
-    : null;
   if (!doBlock) return {};
-
-  const staticallyNumeric = (e: Expression): boolean =>
-    e instanceof NumberExpression ||
-    (e instanceof UnaryExpression &&
-      e.innerExpression instanceof NumberExpression);
-  const coerce = (e: Expression): Expression =>
-    staticallyNumeric(e)
-      ? e
-      : new FunctionCall(new Identifier("tonumber"), [e]);
-  const rawStartExpr = lowerExpression(stat.from, site.source, ctx);
-  if (!rawStartExpr) return {};
-  const startExpr = coerce(rawStartExpr);
-  const rawStopExpr = lowerExpression(stat.to, site.source, ctx);
-  if (!rawStopExpr) return {};
-  const stopExpr = coerce(rawStopExpr);
-  const stepExpr = stat.step
-    ? coerce(lowerExpression(stat.step, site.source, ctx) ?? new NumberExpression(1, "int"))
-    : new NumberExpression(1, "int");
+  const bodyContent = findChildByName(doBlock, `${doBlock.name}_content`);
+  const bounds = lowerForBounds(stat, site, ctx);
+  if (!bounds) return {};
 
   const id = syntheticId(node.from, ctx);
   const idxName = `__forIdx_${id}`;
@@ -84,16 +101,9 @@ export function lowerLuauForLoop(
     bodyContent?.from ?? doBlock.from,
     bodyContent?.to ?? doBlock.to,
   );
-  const bodyStatements = lowerStatements(
-    bodyContent,
-    ctx,
-    FOR_BODY_SKIP,
-    body,
-  );
+  const bodyStatements = lowerStatements(bodyContent, ctx, FOR_BODY_SKIP, body);
   ctx.loopStack?.pop();
   ctx.scopeDepth--;
-
-  const condExpr = buildLoopCondition(idxName, stopName, stepName);
 
   const copyLoopVar = new VariableAssignment({
     variableIdentifier: astIdentifier(stat.variable, ctx),
@@ -102,47 +112,28 @@ export function lowerLuauForLoop(
   });
 
   const toStep = new Divert([new Identifier(stepLabel)]);
-  const branch = new ConditionalSingleBranch([
-    copyLoopVar,
-    ...bodyStatements,
-    toStep,
-  ]);
-  branch.ownExpression = condExpr;
+  const branch = new ConditionalSingleBranch([copyLoopVar, ...bodyStatements, toStep]);
+  branch.ownExpression = buildLoopCondition(idxName, stopName, stepName);
   branch.isElse = false;
-  const conditional = new Conditional(null as never, [branch]);
 
   const loopGather = new Gather(new Identifier(loopLabel), 1);
-  loopGather.AddContent(conditional);
+  loopGather.AddContent(new Conditional(null as never, [branch]));
   const toBreak = new Divert([new Identifier(breakLabel)]);
   loopGather.AddContent(toBreak);
 
+  const stepAssign = new VariableAssignment({
+    variableIdentifier: new Identifier(idxName),
+    assignedExpression: buildAdd(idxName, stepName),
+  });
   const stepGather = new Gather(new Identifier(stepLabel), 1);
-  stepGather.AddContent(
-    new VariableAssignment({
-      variableIdentifier: new Identifier(idxName),
-      assignedExpression: buildAdd(idxName, stepName),
-    }),
-  );
+  stepGather.AddContent(stepAssign);
   const toLoop = new Divert([new Identifier(loopLabel)]);
   stepGather.AddContent(toLoop);
 
   const breakGather = new Gather(new Identifier(breakLabel), 1);
-
-  const initIdx = new VariableAssignment({
-    variableIdentifier: new Identifier(idxName),
-    assignedExpression: startExpr,
-    isTemporaryNewDeclaration: true,
-  });
-  const initStop = new VariableAssignment({
-    variableIdentifier: new Identifier(stopName),
-    assignedExpression: stopExpr,
-    isTemporaryNewDeclaration: true,
-  });
-  const initStep = new VariableAssignment({
-    variableIdentifier: new Identifier(stepName),
-    assignedExpression: stepExpr,
-    isTemporaryNewDeclaration: true,
-  });
+  const initIdx = makeTempInit(idxName, bounds.start);
+  const initStop = makeTempInit(stopName, bounds.stop);
+  const initStep = makeTempInit(stepName, bounds.step);
 
   const scoped = wrapInScope([
     initIdx,
@@ -153,15 +144,19 @@ export function lowerLuauForLoop(
     breakGather,
   ]);
   if (body) {
-    recordLoop(scoped[0]!, {
-      kind: "for",
-      body,
-      objects: scoped,
-      test: branch,
-      init: [initIdx, initStop, initStep],
-      copy: copyLoopVar,
-      step: stepGather.content[0] as VariableAssignment,
-    }, [loopGather, stepGather, breakGather, toStep, toBreak, toLoop]);
+    recordLoop(
+      scoped[0]!,
+      {
+        kind: "for",
+        body,
+        objects: scoped,
+        test: branch,
+        init: [initIdx, initStop, initStep],
+        copy: copyLoopVar,
+        step: stepAssign,
+      },
+      [loopGather, stepGather, breakGather, toStep, toBreak, toLoop],
+    );
   }
   return wrapInWeave(scoped);
 }

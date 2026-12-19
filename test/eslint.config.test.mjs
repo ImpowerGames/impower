@@ -1743,6 +1743,7 @@ test("completed compiler domains enforce max-lines, max-lines-per-function, comp
     "syntax",
     "diagnostics",
     "documents",
+    "lower",
     "inspector",
     "context",
     "workspace",
@@ -1793,7 +1794,7 @@ test("completed compiler domains enforce max-lines, max-lines-per-function, comp
 
   const domainResults = await eslint().lintFiles([
     "packages/sparkdown/src/compiler/{SparkdownCompiler,CompileSessionTracker}.ts",
-    "packages/sparkdown/src/compiler/{types,messages,builtins,syntax,diagnostics,documents,inspector,context,workspace,story,materialize,validators}/**/*.{ts,mts,cts,js,mjs,cjs}",
+    "packages/sparkdown/src/compiler/{types,messages,builtins,syntax,diagnostics,documents,lower,inspector,context,workspace,story,materialize,validators}/**/*.{ts,mts,cts,js,mjs,cjs}",
   ]);
   assert.ok(domainResults.length >= 100, `expected consolidated domain files, got ${domainResults.length}`);
   assert.deepEqual(
@@ -1895,6 +1896,129 @@ test("compiler/documents refuses SparkdownCompiler, upper pipeline stages, Proje
     await lint(
       DOCUMENTS_DEPTH3_PROBE,
       'import { SparkdownAnnotator } from "../..";\nimport type { Reference } from "../ReferenceAnnotator";\nimport type { LowerContext } from "../../../lower/context";\nexport type T = [Reference, LowerContext];\nexport const a = SparkdownAnnotator;\n',
+    ),
+    [],
+  );
+});
+
+test("compiler/lower refuses SparkdownCompiler, documents, upper stages, morph, lint, non-port typecheck and compiler root barrel while permitting lower/context and the narrow typecheck AST/reader port", async () => {
+  const LOWER_PROBE = "packages/sparkdown/src/compiler/lower/probe.ts";
+  const LOWER_DEEP_PROBE = "packages/sparkdown/src/compiler/lower/memo/probe.ts";
+  const LOWER_DEPTH3_PROBE = "packages/sparkdown/src/compiler/lower/memo/sub/probe.ts";
+
+  for (const spec of [
+    "../SparkdownCompiler",
+    "../SparkdownCompiler.ts",
+    "../CompileSessionTracker",
+    "../compiledPrelude",
+    "..",
+    "./..",
+    "../index",
+    "../../compiler",
+    "@impower/sparkdown/src/compiler",
+    "../messages/compilationMessages",
+    "../builtins/builtinsPrelude",
+    "../documents/annotators/CompilationAnnotator",
+    "../documents/SparkdownDocumentRegistry",
+    "../documents/LoweredScript",
+    "../workspace/CompilerWorkspace",
+    "../story/StoryAssembler",
+    "../story/storyAssembly",
+    "../context",
+    "../context/",
+    "../context/IncrementalContextBuilder",
+    "@impower/sparkdown/src/compiler/context",
+    "../materialize/ProgramMaterializer",
+    "../validators/registry",
+    "../validators/contracts",
+    "../inspector/DefinitionInspectorService",
+    "../morph/morphSchema",
+    "../morph/readMorphBody",
+    "../../morph/channel",
+    "../lint/collectLuauLints",
+    "../typecheck",
+    "../typecheck/",
+    "../typecheck/index",
+    "../typecheck/SparkdownTypechecker",
+    "../typecheck/LuauDocumentChecker",
+    "../typecheck/ConstraintGenerator",
+    "../typecheck/ConstraintSolver",
+    "../typecheck/TypeChecker2",
+    "../typecheck/Ast/sub",
+  ]) {
+    for (const code of IMPORT_FORMS(spec)) {
+      const messages = await lint(LOWER_PROBE, code);
+      assert.equal(messages.length, 1, `${spec} (${code}): ${messages.join("; ")}`);
+      assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      assert.match(messages[0], /packages\/sparkdown\/src\/compiler\/lower/);
+    }
+  }
+
+  for (const spec of [
+    "../..",
+    "../../index",
+    "../../SparkdownCompiler",
+    "../../documents/annotators/CompilationAnnotator",
+    "../../workspace/CompilerWorkspace",
+    "../../story/StoryAssembler",
+    "../../context",
+    "../../context/IncrementalContextBuilder",
+    "../context/IncrementalContextBuilder",
+    "../../materialize/ProgramMaterializer",
+    "../../validators/registry",
+    "../../inspector/DefinitionInspectorService",
+    "../../morph/readMorphBody",
+    "../../lint/collectLuauLints",
+    "../../typecheck",
+    "../../typecheck/SparkdownTypechecker",
+    "../../typecheck/ConstraintGenerator",
+    "@impower/sparkdown/src/compiler",
+  ]) {
+    const messages = await lint(LOWER_DEEP_PROBE, `import { probe } from "${spec}";\nexport const p = probe;\n`);
+    assert.equal(messages.length, 1, `${spec}: ${messages.join("; ")}`);
+    assert.match(messages[0], /packages\/sparkdown\/src\/compiler\/lower/);
+  }
+
+  for (const spec of [
+    "../../..",
+    "../../../index",
+    "../../../SparkdownCompiler",
+    "../../../documents/annotators/CompilationAnnotator",
+    "../../../context",
+    "../../../context/IncrementalContextBuilder",
+    "../../../typecheck/SparkdownTypechecker",
+    "@impower/sparkdown/src/compiler",
+  ]) {
+    const messages = await lint(LOWER_DEPTH3_PROBE, `import { probe } from "${spec}";\nexport const p = probe;\n`);
+    assert.equal(messages.length, 1, `${spec}: ${messages.join("; ")}`);
+    assert.match(messages[0], /packages\/sparkdown\/src\/compiler\/lower/);
+  }
+
+  const disabled = await lint(
+    LOWER_PROBE,
+    '// eslint-disable-next-line no-restricted-syntax\nimport { SparkdownCompiler } from "../SparkdownCompiler";\nexport const c = SparkdownCompiler;\n',
+  );
+  assert.equal(disabled.length, 1, disabled.join("; "));
+  await assertRefused(LOWER_PROBE, PROBE, "no-restricted-syntax");
+
+  assert.deepEqual(
+    await lint(
+      LOWER_PROBE,
+      'import type { LowerContext } from "./context";\nimport type { CompiledBlock } from "./types";\nimport { AstStatIf } from "../typecheck/Ast";\nimport { Location } from "../typecheck/Location";\nimport { readLuauAst } from "../typecheck/readLuauAst";\nimport { isReadLuau } from "../typecheck/LuauUnitNodes";\nimport { readClosure } from "../typecheck/closureReading";\nimport { luauStatementError } from "../typecheck/luauStatementError";\nimport { syntaxErrorEnd } from "../typecheck/syntaxErrorRange";\nimport { readDirective } from "../syntax/directives";\nimport { withMessageLines } from "../diagnostics/compilerDiagnostics";\nexport type T = [LowerContext, CompiledBlock];\nexport const probe = [AstStatIf, Location, readLuauAst, isReadLuau, readClosure, luauStatementError, syntaxErrorEnd, readDirective, withMessageLines];\n',
+    ),
+    [],
+  );
+  assert.deepEqual(
+    await lint(
+      LOWER_DEEP_PROBE,
+      'import type { LowerContext } from "../context";\nimport { lower } from "..";\nimport { AstExpr } from "../../typecheck/Ast";\nexport type C = LowerContext;\nexport const probe = [lower, AstExpr];\n',
+    ),
+    [],
+  );
+  assert.deepEqual(
+    await lint(
+      LOWER_DEPTH3_PROBE,
+      'import type { LowerContext } from "../../context";\nimport { lower } from "../..";\nimport { AstExpr } from "../../../typecheck/Ast";\nexport type C = LowerContext;\nexport const probe = [lower, AstExpr];\n',
     ),
     [],
   );

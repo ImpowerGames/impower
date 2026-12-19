@@ -1,6 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
-import { isLineContinuation } from "../../../lower/utils/lineContinuation";
-import { authoredIslandEnd, nextSignificantToken, typeCheckerReportsMissingValue } from "../../../lower/utils/validateAssignmentValue";
+import { isLineContinuation } from "../../../lower/luau/lineContinuation";
+import { authoredIslandEnd, nextSignificantToken, typeCheckerReportsMissingValue } from "../../../lower/validation/validateAssignmentValue";
 import { ancestorMatching, firstDescendant } from "../../../syntax/cstTraversal";
 import { findExplicitChild, isExplicitRuleName, nodeNameSet } from "../../../syntax/ruleNames";
 import { isStoryCondition } from "../../../syntax/storyBlocks";

@@ -1,4 +1,3 @@
-export { storyTextRun } from "./expression/lowerStoryText";
 export {
   configDefineCursor,
   configDefineFields,
@@ -8,26 +7,33 @@ export {
   type ConfigDefineFieldAt,
   type ConfigDefineValueAt,
   type ConfigField,
-} from "./lowerers/configDefineReading";
+} from "./define/configDefineReading";
+export {
+  readStructBodyEntries,
+  type StructEntry,
+} from "./define/structSource";
+export {
+  collectStoryParts,
+  spanTags,
+  writePartRange,
+  type PartCode,
+} from "./display/displaySpans";
+export { storyTextRun } from "./expression/lowerStoryText";
 export {
   constantNumber,
   GLOBAL_NUMBERS,
 } from "./lowerers/lowerConfigDefine";
 export { displayCaptionText } from "./lowerers/lowerDisplay";
 export { INCLUDE_LINE_MESSAGE } from "./lowerers/lowerInclude";
-export {
-  collectStoryParts,
-  spanTags,
-  writePartRange,
-  type PartCode,
-} from "./utils/displaySpans";
-export { isStatementNodeName } from "./utils/lineContinuation";
+export { isStatementNodeName } from "./luau/lineContinuation";
 export {
   sparkleElementParts,
   sparklePartNodes,
-} from "./utils/sparkleBlockEntries";
+} from "./sparkle/sparkleBlockEntries";
 export {
-  readStructBodyEntries,
-  type StructEntry,
-} from "./utils/structBodyEntries";
-export { STREAM_STACKS } from "./utils/validateStreamBody";
+  type CompilationConfig,
+  type CompiledBlock,
+  type RecordedRead,
+  type RunOperand,
+} from "./types";
+export { STREAM_STACKS } from "./validation/validateSparkleStructure";

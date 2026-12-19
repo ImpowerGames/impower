@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
-import { isStatementNodeName } from "../../src/compiler/lower/utils/lineContinuation";
+import { isStatementNodeName } from "../../src/compiler/lower/luau/lineContinuation";
 
 type Rule = { patterns?: { include: string }[]; begin?: string; match?: string };
 const repository = GRAMMAR_DEFINITION.repository as unknown as Record<string, Rule>;

@@ -3,11 +3,14 @@ import { FunctionCall } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Fun
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { lookupGlobalStdLibBuiltin } from "../../../runtime/StdLibSignatures";
 import type { LowerContext } from "../context";
-import { takesOffset } from "../recordingContext";
-import type { FunctionBinding } from "../utils/functionBindings";
-import { answersDeclaration, rootFlowAnswer } from "../utils/rootLocalReads";
-import { currentStatement } from "../utils/statementShape";
-import { validateStdLibDeprecation } from "../utils/validateStdLibDeprecation";
+import { takesOffset } from "../memo/recordingContext";
+import {
+  answersDeclaration,
+  rootFlowAnswer,
+  type FunctionBinding,
+} from "../luau/functionBindings";
+import { currentStatement } from "../memo/statementShape";
+import { validateStdLibDeprecation } from "../luau/luauAst";
 
 export function makeGlobalFunctionCall(
   name: Identifier,

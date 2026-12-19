@@ -55,7 +55,7 @@ import type {
   MemoReported,
   MemoResolution,
   StatementMemoEntry,
-} from "../compiler/lower/statementMemo";
+} from "../compiler/lower/memo";
 import {
   MemoizedStatement,
   isHolder,
@@ -65,7 +65,7 @@ import {
   isLoopInternal,
   loopExitOf,
   loopOf,
-} from "../compiler/lower/utils/statementShape";
+} from "../compiler/lower/memo/statementShape";
 
 export function parsedChildren(node: ParsedObject): ParsedObject[] {
   const content = node.content ?? [];

@@ -1,5 +1,5 @@
 import type { RunFile } from "../../program/ProgramRoot";
-import { documentTag } from "../lower/utils/documentTag";
+import { documentTag } from "../lower/luau/functionBindings";
 import {
   isLuauDocument,
   isLuauFile,

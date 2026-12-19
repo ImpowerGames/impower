@@ -9,8 +9,8 @@ import {
   collectStoryParts,
   writePartRange,
   type PartCursor,
-} from "../utils/displaySpans";
-import { PartsExpression, pieceObjects, valueObjects } from "../utils/partObjects";
+} from "../display/displaySpans";
+import { PartsExpression, pieceObjects, valueObjects } from "../display/partObjects";
 
 export const STORY_TEXT_INTERPOLATION = "LuauStoryTextInterpolation";
 

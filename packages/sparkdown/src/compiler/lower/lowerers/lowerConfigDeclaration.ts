@@ -7,36 +7,49 @@ import { FunctionCall } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Fun
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
-import type {
-  CompiledBlock,
-  InkDiagnostic,
-} from "../../documents/annotators/CompilationAnnotator";
+import type { CompiledBlock, InkDiagnostic } from "../types";
 import type { LowerContext } from "../context";
-import { wrapInWeave } from "../utils/wrapInWeave";
-import { buildDebugMetadata } from "../utils/debugMetadata";
-import { contextValueToExpression } from "./lowerLuauDefine";
+import { wrapInWeave } from "../weave/blockWrappers";
+import { buildDebugMetadata } from "../weave/debugMetadata";
+import {
+  contextValueToExpression,
+  onlyVariables,
+  withoutVariables,
+} from "../define/defineScalars";
 import {
   KEYFRAMES_KEY,
   keyframesAsList,
   type SourceSpan,
   type StructSource,
-} from "./structSource";
-import { validateFramingBody } from "../utils/validateFramingBody";
-import { validateStreamBody } from "../utils/validateStreamBody";
-import { onlyVariables, withoutVariables } from "../utils/configVariable";
+} from "../define/structSource";
+import {
+  validateFramingBody,
+  validateStreamBody,
+} from "../validation/validateSparkleStructure";
 
 export type StructKind = "style" | "animation" | "theme" | "framing" | "morph" | "stream";
 
-export function lowerStructDeclaration(
-  type: StructKind,
-  name: string,
-  parent: string,
-  body: Record<string, unknown>,
-  sources: WeakMap<object, StructSource>,
-  nameNode: SourceSpan,
-  ctx: LowerContext,
-  diagnostics: InkDiagnostic[],
-): CompiledBlock {
+export interface StructDeclarationInput {
+  type: StructKind;
+  name: string;
+  parent: string;
+  body: Record<string, unknown>;
+  sources: WeakMap<object, StructSource>;
+  nameNode: SourceSpan;
+  ctx: LowerContext;
+  diagnostics: InkDiagnostic[];
+}
+
+export function lowerStructDeclaration({
+  type,
+  name,
+  parent,
+  body,
+  sources,
+  nameNode,
+  ctx,
+  diagnostics,
+}: StructDeclarationInput): CompiledBlock {
   if (type === "framing") {
     diagnostics.push(...validateFramingBody(body, sources.get(body), nameNode, ctx));
   }

@@ -1,10 +1,10 @@
 import { type SyntaxNode } from "@lezer/common";
 import { ExternalDeclaration } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ExternalDeclaration";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
-import type { CompiledBlock } from "../../documents/annotators/CompilationAnnotator";
+import type { CompiledBlock } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
-import { findChildByName } from "../utils/alternatorArms";
+import { findChildByName } from "../display/alternators";
 
 export function lowerLuauExternalDeclaration(
   nodeRef: SparkdownSyntaxNodeRef,

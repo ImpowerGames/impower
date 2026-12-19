@@ -22,7 +22,7 @@ import { profile } from "../diagnostics/profile";
 import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";
 import type { SparkdownDocument } from "../documents/SparkdownDocument";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
-import { StatementMemoRetry, type StatementMemoEntry, type StatementMemoHost } from "../lower/statementMemo";
+import { StatementMemoRetry, type StatementMemoEntry, type StatementMemoHost } from "../lower/memo";
 import { hasLuauExtension } from "../syntax/parser";
 import { debugFileName } from "../syntax/serialization";
 import type { SparkdownCompilerConfig, SparkdownCompilerState } from "../types/configTypes";

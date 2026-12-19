@@ -27,7 +27,7 @@ import { VariableAssignment } from "../../src/inkjs/compiler/Parser/ParsedHierar
 import { VariableReference } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { Weave } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import { CompiledBlock } from "../../src/compiler/documents/annotators/CompilationAnnotator";
-import { PartObject, PartsExpression } from "../../src/compiler/lower/utils/partObjects";
+import { PartObject, PartsExpression } from "../../src/compiler/lower/display/partObjects";
 import { collectDefineTypeNames } from "../../src/compiler/syntax/defineSyntax";
 import { scopeDefineInstances } from "../../src/compiler/story/scopeDefineInstances";
 import { createLowerContextFromSource } from "../../src/compiler/lower/context";

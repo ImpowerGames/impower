@@ -1,57 +1,41 @@
-import { isExplicitRuleName } from "../../syntax/ruleNames";
-import { nodeNameSet } from "../../syntax/ruleNames";
-import { type SyntaxNode } from "@lezer/common";
-import type { LowerContext } from "../context";
-import { ErrorType } from "../../../runtime/Error";
-import { Argument } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Argument";
-import { Function } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/Function";
-import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
-import { ReturnType } from "../../../inkjs/compiler/Parser/ParsedHierarchy/ReturnType";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import {
-  lowerExpressionFromContainer,
-  lowerExpressionFromNodes,
-} from "../expression/lowerExpression";
-import {
-  inFunctionScopes,
-  reportBodySyntaxErrors,
-  type ReadingErrorScope,
-} from "../expression/lowerFunction";
-import { closureBodyAst, closureSyntaxErrors, documentText } from "../utils/luauAst";
-import { closureReadingErrors } from "../../typecheck/closureReading";
-import { reportErasedConstErrors } from "../utils/publishesConst";
-import { lowerStatements } from "../lower";
-import {
-  type Binding,
-  type BodyNode,
-  type ContentPart,
-  type ElementNode,
-  type EventBinding,
-  type ForNode,
-  type IfNode,
-  type MatchNode,
-  type PropValue,
-} from "../../types/sparkleTypes";
-import { type SparkRange } from "../../types/programTypes";
-import { stampDebugMetadata } from "../utils/debugMetadata";
-import {
-  closeFunctionBody,
-  lowerEvaluatorStatement,
-  openEvaluatorBody,
-} from "../utils/statementShape";
-import { documentTag } from "../utils/documentTag";
-import { unescapeString } from "../utils/unescapeString";
+import { type SyntaxNode } from "@lezer/common";
+import { ErrorType } from "../../../runtime/Error";
 import { recordDroppedEntries, type DroppedEntry } from "../../syntax/layoutStreams";
 import { isTemplated, TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/layoutTree";
+import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import { locateProp } from "../../syntax/styleSyntax";
+import type {
+  Binding,
+  BodyNode,
+  ElementNode,
+  ForNode,
+  IfNode,
+  MatchNode,
+} from "../../types/sparkleTypes";
+import type { LowerContext } from "../context";
 import {
   sparkleBlockContent,
   sparkleBlockEntries,
   sparkleElementParts,
   sparklePartNodes,
-} from "../utils/sparkleBlockEntries";
-import { joinSparkleContinuations } from "../utils/sparkleContinuations";
-import { propClosureHoldsExpression } from "../../syntax/ruleNames";
+} from "../sparkle/sparkleBlockEntries";
+import { joinSparkleContinuations } from "../sparkle/sparkleContinuations";
+import {
+  BINDING_ID_PREFIX,
+  PROP_NAME,
+  UNCLOSED_HANDLER_CLOSURE,
+  bindingSpan,
+  childrenByName,
+  firstDescendant,
+  lowerBinding,
+  lowerBindingFromNodes,
+  partClasses,
+  readComponentArgs,
+  readParts,
+} from "../sparkle/sparkleExpressions";
+
+export { BINDING_ID_PREFIX, UNCLOSED_HANDLER_CLOSURE };
 
 function buildBodyEntries(content: SyntaxNode | null, ctx: LowerContext): BodyNode[] {
   if (!content) return [];
@@ -66,553 +50,10 @@ function buildBodyEntries(content: SyntaxNode | null, ctx: LowerContext): BodyNo
   return children;
 }
 
-const FIELD_VALUE_NAMES = nodeNameSet([
-  "LuauElementContentStringInterpolated",
-  "LuauElementContentStringPlain",
-  "LuauElementContentStringSingleQuoted",
-]);
-
-const INTERP_CONTENT_NODES = nodeNameSet([
-  "LuauElementContentStringInterpolated",
-]);
-const PLAIN_CONTENT_NODES = nodeNameSet([
-  "LuauElementContentStringPlain",
-  "LuauElementContentStringSingleQuoted",
-]);
-
-export const BINDING_ID_PREFIX = "__binding$";
-
-function bindingId(from: number, ctx: LowerContext): string {
-  const tag = documentTag(ctx.filePath);
-  if (ctx.chunkFrom === undefined || ctx.sparkleOwner === undefined) {
-    return `${BINDING_ID_PREFIX}${tag}${from}`;
-  }
-  return `${BINDING_ID_PREFIX}${tag}${ctx.sparkleOwner}_${from - ctx.chunkFrom}`;
-}
-
-function bindingSpan(from: number, to: number, ctx: LowerContext): SparkRange {
-  const chunkFrom = ctx.chunkFrom ?? 0;
-  return {
-    file: ctx.filePath,
-    line: ctx.lineNumber(from),
-    from: from - chunkFrom,
-    to: to - chunkFrom,
-  };
-}
-
-function firstDescendant(
-  node: SyntaxNode,
-  names: Set<string>,
-): SyntaxNode | null {
-  if (names.has(node.name)) return node;
-  let c = node.firstChild;
-  while (c) {
-    const found = firstDescendant(c, names);
-    if (found) return found;
-    c = c.nextSibling;
-  }
-  return null;
-}
-
-const ATTRIBUTE_NODES = nodeNameSet([
-  "LuauEventAttribute",
-  "LuauSparkleEventAttribute",
-  "LuauSparklePropAttribute",
-  "LuauSparkleEventClosureAttribute",
-  "LuauSparklePropClosureAttribute",
-  "LuauSparkleEventParenAttribute",
-  "LuauSparklePropParenAttribute",
-]);
-
 function isContinuation(entry: SyntaxNode, ctx: LowerContext): boolean {
   return (
     entry.name === "LuauSparkleElementContinuation" ||
     !!ctx.sparkleJoins?.joined.has(entry.from)
-  );
-}
-
-function firstContentDescendant(
-  node: SyntaxNode,
-  names: Set<string>,
-): SyntaxNode | null {
-  if (names.has(node.name)) return node;
-  let c = node.firstChild;
-  while (c) {
-    if (!ATTRIBUTE_NODES.has(c.name)) {
-      const found = firstContentDescendant(c, names);
-      if (found) return found;
-    }
-    c = c.nextSibling;
-  }
-  return null;
-}
-
-function descendants(node: SyntaxNode, names: Set<string>): SyntaxNode[] {
-  const out: SyntaxNode[] = [];
-  const walk = (n: SyntaxNode) => {
-    let c = n.firstChild;
-    while (c) {
-      if (names.has(c.name)) {
-        out.push(c);
-      } else if (!ATTRIBUTE_NODES.has(c.name)) {
-        walk(c);
-      }
-      c = c.nextSibling;
-    }
-  };
-  walk(node);
-  return out;
-}
-
-function lowerBinding(
-  interpNode: SyntaxNode,
-  ctx: LowerContext,
-  extraParams: string[] = [],
-  scope: ReadingErrorScope = "string",
-): Binding {
-  const exprId = bindingId(interpNode.from, ctx);
-  const source = ctx.read(interpNode.from, interpNode.to);
-  const span = bindingSpan(interpNode.from, interpNode.to, ctx);
-  const loopVars = [...new Set([...(ctx.sparkleLoopVars ?? []), ...extraParams])];
-  const already = ctx.hoistedKnots?.some(
-    (o) => o instanceof Function && o.identifier?.name === exprId,
-  );
-  if (!already && ctx.hoistedKnots) {
-    const body = openEvaluatorBody(ctx, interpNode.from, interpNode.to);
-    const fn = new Function(
-      new Identifier(exprId),
-      lowerEvaluatorStatement(ctx, body, interpNode, interpNode, () => [
-        new ReturnType(lowerExpressionFromContainer(interpNode, ctx, scope) ?? null),
-      ]),
-      loopVars.map((n) => new Argument(new Identifier(n), false, false)),
-    );
-    stampDebugMetadata([fn], interpNode.from, interpNode.to, ctx);
-    closeFunctionBody(ctx, body, fn, interpNode, [], true);
-    ctx.hoistedKnots.push(fn);
-  }
-  return {
-    exprId,
-    source,
-    span,
-    ...(loopVars.length > 0 ? { params: [...loopVars] } : {}),
-  };
-}
-
-const COMPONENT_CALL_CONTENT = nodeNameSet([
-  "LuauSparkleCallArguments_content",
-]);
-const ARG_SKIP_RE = /Whitespace|Newline|Comment|Separator/;
-
-function readComponentArgs(callNode: SyntaxNode, ctx: LowerContext): PropValue[] {
-  const content = firstDescendant(callNode, COMPONENT_CALL_CONTENT);
-  if (!content) return [];
-  const args: PropValue[] = [];
-  let group: SyntaxNode[] = [];
-  const flush = () => {
-    if (group.length > 0) {
-      args.push(lowerComponentArg(group, ctx));
-      group = [];
-    }
-  };
-  let child = content.firstChild;
-  while (child) {
-    if (child.name === "LuauCommaSeparator") {
-      flush();
-    } else if (!ARG_SKIP_RE.test(child.name)) {
-      group.push(child);
-    }
-    child = child.nextSibling;
-  }
-  flush();
-  return args;
-}
-
-function lowerComponentArg(
-  argNodes: SyntaxNode[],
-  ctx: LowerContext,
-): PropValue {
-  if (
-    argNodes.length === 1 &&
-    (INTERP_CONTENT_NODES.has(argNodes[0]!.name) ||
-      PLAIN_CONTENT_NODES.has(argNodes[0]!.name))
-  ) {
-    return { kind: "content", content: readContentParts(argNodes[0]!, ctx) };
-  }
-  const first = argNodes[0]!;
-  const last = argNodes[argNodes.length - 1]!;
-  const exprId = bindingId(first.from, ctx);
-  const source = ctx.read(first.from, last.to);
-  const span = bindingSpan(first.from, last.to, ctx);
-  const loopVars = [...new Set(ctx.sparkleLoopVars ?? [])];
-  const already = ctx.hoistedKnots?.some(
-    (o) => o instanceof Function && o.identifier?.name === exprId,
-  );
-  if (!already && ctx.hoistedKnots) {
-    const body = openEvaluatorBody(ctx, first.from, last.to);
-    const fn = new Function(
-      new Identifier(exprId),
-      lowerEvaluatorStatement(ctx, body, first, last, () => [
-        new ReturnType(lowerExpressionFromNodes(argNodes, ctx) ?? null),
-      ]),
-      loopVars.map((n) => new Argument(new Identifier(n), false, false)),
-    );
-    stampDebugMetadata([fn], first.from, last.to, ctx);
-    closeFunctionBody(ctx, body, fn, { from: first.from, to: last.to }, [], true);
-    ctx.hoistedKnots.push(fn);
-  }
-  return {
-    kind: "binding",
-    binding: {
-      exprId,
-      source,
-      span,
-      ...(loopVars.length > 0 ? { params: [...loopVars] } : {}),
-    },
-  };
-}
-
-const EVENT_ATTR = nodeNameSet([
-  "LuauEventAttribute",
-  "LuauSparkleEventAttribute",
-  "LuauSparkleEventClosureAttribute",
-  "LuauSparkleEventParenAttribute",
-]);
-const EVENT_NAME = nodeNameSet(["EventAttributeName"]);
-const EVENT_CONTENT = nodeNameSet([
-  "LuauEventAttribute_content",
-  "LuauSparkleEventHandler",
-  "LuauSparkleEventParenAttribute_content",
-]);
-const EVENT_HANDLER_NAME = nodeNameSet(["LuauSparkleEventHandlerName"]);
-const EVENT_CLOSURE = nodeNameSet(["LuauSparkleHandlerClosure"]);
-const EVENT_CLOSURE_BODY = nodeNameSet(["LuauSparkleHandlerClosure_content"]);
-const EVENT_CLOSURE_END = nodeNameSet(["LuauSparkleHandlerClosure_end"]);
-
-function eventAttributes(node: SyntaxNode): SyntaxNode[] {
-  if (EVENT_ATTR.has(node.name)) return [node];
-  const out: SyntaxNode[] = [];
-  const walk = (n: SyntaxNode) => {
-    let c = n.firstChild;
-    while (c) {
-      if (EVENT_ATTR.has(c.name)) out.push(c);
-      else walk(c);
-      c = c.nextSibling;
-    }
-  };
-  walk(node);
-  return out;
-}
-
-function readEvents(lineNode: SyntaxNode, ctx: LowerContext): EventBinding[] {
-  const events: EventBinding[] = [];
-  for (const attr of eventAttributes(lineNode)) {
-    const nameNode = firstDescendant(attr, EVENT_NAME);
-    const event = nameNode ? ctx.read(nameNode.from, nameNode.to).trim() : "";
-    if (!event) continue;
-    const closureNode = firstDescendant(attr, EVENT_CLOSURE);
-    if (closureNode) {
-      events.push({
-        event,
-        handler: {
-          kind: "closure",
-          binding: lowerHandlerClosure(closureNode, ctx, ["event"]),
-        },
-      });
-      continue;
-    }
-    const refNode = firstDescendant(attr, EVENT_HANDLER_NAME);
-    if (refNode) {
-      events.push({
-        event,
-        handler: { kind: "ref", name: ctx.read(refNode.from, refNode.to).trim() },
-      });
-      continue;
-    }
-    const handlerNode = handlerContent(firstDescendant(attr, EVENT_CONTENT));
-    if (handlerNode) {
-      events.push({
-        event,
-        handler: {
-          kind: "call",
-          binding: lowerBinding(handlerNode, ctx, ["event"]),
-        },
-      });
-    }
-  }
-  return events;
-}
-
-function handlerContent(node: SyntaxNode | null): SyntaxNode | null {
-  if (node?.name === "LuauSparkleEventHandler") return node.firstChild ?? node;
-  return node;
-}
-
-export const UNCLOSED_HANDLER_CLOSURE =
-  "This handler is missing its closing `}`. Without it, the handler runs to the next line that starts with `end`, `else`, `elseif` or `case`, the next `scene` or `branch`, or the end of the file.";
-
-function lowerHandlerClosure(
-  closureNode: SyntaxNode,
-  ctx: LowerContext,
-  extraParams: string[] = [],
-): Binding {
-  const exprId = bindingId(closureNode.from, ctx);
-  const source = ctx.read(closureNode.from, closureNode.to);
-  const span = bindingSpan(closureNode.from, closureNode.to, ctx);
-  const loopVars = [...new Set([...(ctx.sparkleLoopVars ?? []), ...extraParams])];
-  const closeBrace = childrenByName(closureNode, EVENT_CLOSURE_END)[0];
-  if ((!closeBrace || closeBrace.to === closeBrace.from) && ctx.diagnostics) {
-    const open = closureNode.from;
-    ctx.diagnostics.push({
-      message: closeBrace
-        ? UNCLOSED_HANDLER_CLOSURE
-        : "This handler is missing its closing `}`.",
-      severity: ErrorType.Error,
-      source: {
-        fileName: null,
-        filePath: ctx.filePath ?? null,
-        startLineNumber: ctx.lineNumber(open) + 1,
-        endLineNumber: ctx.lineNumber(open + 1) + 1,
-        startCharacterNumber: ctx.characterNumber(open) + 1,
-        endCharacterNumber: ctx.characterNumber(open + 1) + 1,
-      },
-    });
-  }
-  const already = ctx.hoistedKnots?.some(
-    (o) => o instanceof Function && o.identifier?.name === exprId,
-  );
-  if (!already && ctx.hoistedKnots) {
-    const body = firstDescendant(closureNode, EVENT_CLOSURE_BODY);
-    const shape = openEvaluatorBody(ctx, closureNode.from, closureNode.to);
-    const localConsts = ctx.localConsts;
-    ctx.localConsts = true;
-    const closureBody = body ? closureBodyAst(body, ctx) : null;
-    const { result: stmts, hoisted, nested } = inFunctionScopes(
-      loopVars.map((name) => ({ name })),
-      loopVars,
-      closureBody,
-      ctx,
-      () => {
-        const stmts = lowerStatements(body, ctx, undefined, shape);
-        if (closureBody) reportErasedConstErrors(closureBody, closureNode, ctx);
-        return stmts;
-      },
-    );
-    ctx.localConsts = localConsts;
-    if (body) reportBodySyntaxErrors(closureReadingErrors(closureSyntaxErrors(body, ctx), closureNode, documentText(ctx)), ctx);
-    const fn = new Function(
-      new Identifier(exprId),
-      [...hoisted, ...stmts, ...nested],
-      loopVars.map((n) => new Argument(new Identifier(n), false, false)),
-    );
-    stampDebugMetadata([fn], closureNode.from, closureNode.to, ctx);
-    closeFunctionBody(ctx, shape, fn, closureNode, hoisted, true);
-    ctx.hoistedKnots.push(fn);
-  }
-  return {
-    exprId,
-    source,
-    span,
-    ...(loopVars.length > 0 ? { params: [...loopVars] } : {}),
-  };
-}
-
-const PROP_ATTR = nodeNameSet([
-  "LuauSparklePropAttribute",
-  "LuauSparklePropClosureAttribute",
-  "LuauSparklePropParenAttribute",
-]);
-const PROP_CLOSURE = nodeNameSet(["LuauSparklePropClosure"]);
-const PROP_OVERFLOW = nodeNameSet(["LuauSparklePropParenOverflow", "LuauSparklePropRunOverflow"]);
-const PROP_NAME = nodeNameSet(["StyleAttributeName"]);
-const PROP_ASSIGN = nodeNameSet(["EqualOperator"]);
-const PROP_INTERP = nodeNameSet([
-  "LuauInterpolatedStringExpression",
-  "LuauFunctionCallShorthand",
-]);
-const PROP_QUOTED = nodeNameSet(["InlinePropQuotedValue"]);
-const PROP_LITERAL = nodeNameSet([
-  "InlinePropNumericValue", "InlinePropBooleanValue", "InlinePropWordValue", "LuauSparklePropWord",
-]);
-
-function propAttributes(node: SyntaxNode): SyntaxNode[] {
-  if (PROP_ATTR.has(node.name)) return [node];
-  const out: SyntaxNode[] = [];
-  const walk = (n: SyntaxNode) => {
-    let c = n.firstChild;
-    while (c) {
-      if (PROP_ATTR.has(c.name)) out.push(c);
-      else walk(c);
-      c = c.nextSibling;
-    }
-  };
-  walk(node);
-  return out;
-}
-
-function readProps(
-  lineNode: SyntaxNode,
-  ctx: LowerContext,
-): Record<string, PropValue> {
-  const props: Record<string, PropValue> = {};
-  for (const attr of propAttributes(lineNode)) {
-    const nameNode = firstDescendant(attr, PROP_NAME);
-    const name = nameNode ? ctx.read(nameNode.from, nameNode.to).trim() : "";
-    if (!name) continue;
-    const value = readProp(attr, ctx);
-    if (value) {
-      props[name] = locateProp(value, bindingSpan(attr.from, attr.to, ctx));
-    }
-  }
-  return props;
-}
-
-function readProp(attr: SyntaxNode, ctx: LowerContext): PropValue | undefined {
-  const closure = firstDescendant(attr, PROP_CLOSURE);
-  if (closure) {
-    if (!propClosureHoldsExpression(closure)) return undefined;
-    const spansLines =
-      ctx.lineNumber(closure.from) !== ctx.lineNumber(closure.to);
-    return {
-      kind: "binding",
-      binding: lowerBinding(
-        closure,
-        ctx,
-        [],
-        spansLines ? "expression" : "string",
-      ),
-    };
-  }
-  const contentStr = firstDescendant(attr, INTERP_CONTENT_NODES);
-  if (contentStr) {
-    return { kind: "content", content: readContentParts(contentStr, ctx) };
-  }
-  const interp = firstDescendant(attr, PROP_INTERP);
-  if (interp) {
-    return { kind: "binding", binding: lowerBinding(interp, ctx) };
-  }
-  const quoted = firstDescendant(attr, PROP_QUOTED);
-  if (quoted) {
-    const raw = ctx.read(quoted.from, quoted.to);
-    return { kind: "literal", value: raw.replace(/^"|"$/g, "") };
-  }
-  const literal = firstDescendant(attr, PROP_LITERAL);
-  if (literal) {
-    const to = firstDescendant(literal, PROP_OVERFLOW)?.from ?? literal.to;
-    return {
-      kind: "literal",
-      value: literal.name === "InlinePropNumericValue"
-        ? Number(ctx.read(literal.from, to))
-        : literal.name === "InlinePropBooleanValue"
-          ? ctx.read(literal.from, to) === "true"
-          : ctx.read(literal.from, to),
-    };
-  }
-  if (attr.name === "LuauSparklePropAttribute" && !firstDescendant(attr, PROP_ASSIGN)) {
-    return { kind: "literal", value: true };
-  }
-  return undefined;
-}
-
-function readContentParts(
-  value: SyntaxNode | null,
-  ctx: LowerContext,
-): ContentPart[] {
-  if (value && INTERP_CONTENT_NODES.has(value.name)) {
-    const inner = firstDescendant(value, new Set([`${value.name}_content`]));
-    const parts: ContentPart[] = [];
-    let textBuf = "";
-    const flush = () => {
-      if (textBuf.length > 0) {
-        parts.push({ kind: "literal", text: unescapeString(textBuf) });
-        textBuf = "";
-      }
-    };
-    let child = inner?.firstChild ?? null;
-    while (child) {
-      if (
-        isExplicitRuleName(child.name, "LuauInterpolatedStringExpression") ||
-        isExplicitRuleName(child.name, "LuauFunctionCallShorthand")
-      ) {
-        flush();
-        parts.push({ kind: "binding", binding: lowerBinding(child, ctx) });
-      } else {
-        textBuf += ctx.read(child.from, child.to);
-      }
-      child = child.nextSibling;
-    }
-    flush();
-    return parts.length > 0 ? parts : [{ kind: "literal", text: "" }];
-  }
-  const literal = readLiteralValue(value, ctx);
-  if (literal.kind === "literal") {
-    const text =
-      typeof literal.value === "string"
-        ? unescapeString(literal.value)
-        : String(literal.value);
-    return [{ kind: "literal", text }];
-  }
-  if (literal.kind === "content") {
-    return literal.content;
-  }
-  return [{ kind: "binding", binding: literal.binding }];
-}
-
-const PLAIN_STRING_CONTENT = nodeNameSet([
-  "PlainStringContent",
-  "PlainStringContentSingleQuoted",
-]);
-
-function readLiteralValue(value: SyntaxNode | null, ctx: LowerContext): PropValue {
-  if (!value) return { kind: "literal", value: "" };
-  if (PLAIN_CONTENT_NODES.has(value.name)) {
-    const inner = firstDescendant(value, PLAIN_STRING_CONTENT);
-    if (inner) {
-      return { kind: "literal", value: ctx.read(inner.from, inner.to) };
-    }
-    const raw = ctx.read(value.from, value.to).trim();
-    return { kind: "literal", value: raw.replace(/^"|"$/g, "") };
-  }
-  return { kind: "literal", value: ctx.read(value.from, value.to).trim() };
-}
-
-interface ElementParts {
-  classes: string[];
-  content?: ContentPart[];
-  props: Record<string, PropValue>;
-  events: EventBinding[];
-}
-
-function readParts(parts: SyntaxNode[], ctx: LowerContext): ElementParts {
-  const out: ElementParts = { classes: partClasses(parts, ctx), props: {}, events: [] };
-  for (const part of parts) {
-    if (part.name === "LuauSparklePropClosureAttribute") {
-      Object.assign(out.props, readProps(part, ctx));
-      continue;
-    }
-    if (part.name !== "LuauSparkleEventClosureAttribute") {
-      if (!out.content) {
-        const contentNode = firstContentDescendant(part, FIELD_VALUE_NAMES);
-        if (contentNode) out.content = readContentParts(contentNode, ctx);
-      }
-      Object.assign(out.props, readProps(part, ctx));
-    }
-    out.events.push(...readEvents(part, ctx));
-  }
-  return out;
-}
-
-const CLOSURE_ATTRIBUTES = nodeNameSet([
-  "LuauSparkleEventClosureAttribute",
-  "LuauSparklePropClosureAttribute",
-]);
-
-function partClasses(parts: SyntaxNode[], ctx: LowerContext): string[] {
-  return parts.flatMap((part) =>
-    CLOSURE_ATTRIBUTES.has(part.name)
-      ? []
-      : descendants(part, HEAD_CLASS_NAMES)
-          .map((t) => ctx.read(t.from, t.to).trim())
-          .filter(Boolean),
   );
 }
 
@@ -622,20 +63,11 @@ function continuationPartNodes(key: number, ctx: LowerContext): SyntaxNode[] {
   );
 }
 
-const HEAD_CLASS_NAMES = nodeNameSet([
-  "LuauSparkleClassName",
-]);
-
-function buildBracedEntries(
-  container: SyntaxNode,
-  ctx: LowerContext,
-): BodyNode[] {
+function buildBracedEntries(container: SyntaxNode, ctx: LowerContext): BodyNode[] {
   const children: BodyNode[] = [];
   const owner = ctx.sparkleTemplateOwner;
   for (const entry of sparkleBlockEntries(container)) {
-    if (isContinuation(entry, ctx)) {
-      continue;
-    }
+    if (isContinuation(entry, ctx)) continue;
     if (entry.name === "LuauSparkleElement") {
       const element = buildBracedElement(entry, ctx);
       const name = sparkleElementParts(entry).name;
@@ -657,10 +89,7 @@ function buildBracedEntries(
 function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
   const { name, args, block } = sparkleElementParts(node);
   const tag = name ? ctx.read(name.from, name.to).trim() : "";
-  const parts = [
-    ...sparklePartNodes(node),
-    ...continuationPartNodes(node.from, ctx),
-  ];
+  const parts = [...sparklePartNodes(node), ...continuationPartNodes(node.from, ctx)];
   const blockContent = block
     ? sparkleBlockContent(block)
     : (() => {
@@ -677,12 +106,12 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
     }
   };
   if (tag === "slot" || tag === "fill") {
-    const name = partClasses(parts, ctx)[0];
+    const slotName = partClasses(parts, ctx)[0];
     return tag === "slot"
-      ? { kind: "slot", ...(name ? { name } : {}) }
+      ? { kind: "slot", ...(slotName ? { name: slotName } : {}) }
       : {
           kind: "fill",
-          ...(name ? { name } : {}),
+          ...(slotName ? { name: slotName } : {}),
           children: buildBlockEntries(),
         };
   }
@@ -776,12 +205,7 @@ function streamClearProps(container: SyntaxNode, ctx: LowerContext): SyntaxNode[
 function nonTemplateEntries(container: SyntaxNode, ctx: LowerContext): DroppedEntry[] {
   const found: DroppedEntry[] = [];
   for (const entry of sparkleBlockEntries(container)) {
-    if (isContinuation(entry, ctx)) {
-      continue;
-    }
-    if (entry.name !== "LuauSparkleElement") {
-      continue;
-    }
+    if (isContinuation(entry, ctx) || entry.name !== "LuauSparkleElement") continue;
     const name = sparkleElementParts(entry).name;
     const tag = name ? ctx.read(name.from, name.to).trim() : "";
     if (!name || !tag || tag === TEMPLATE_TAG || tag === "slot" || tag === "fill" || TEMPLATED_TAGS.has(tag)) {
@@ -793,9 +217,7 @@ function nonTemplateEntries(container: SyntaxNode, ctx: LowerContext): DroppedEn
   return found;
 }
 
-const STREAM_KEPT_ENTRIES = nodeNameSet([
-  "LuauSparkleElementBlock",
-]);
+const STREAM_KEPT_ENTRIES = nodeNameSet(["LuauSparkleElementBlock"]);
 
 function streamIgnoredEntries(
   container: SyntaxNode,
@@ -803,9 +225,7 @@ function streamIgnoredEntries(
 ): { from: number; to: number; text: string }[] {
   const ignored: { from: number; to: number; text: string }[] = [];
   for (const entry of sparkleBlockEntries(container)) {
-    if (isContinuation(entry, ctx) || STREAM_KEPT_ENTRIES.has(entry.name)) {
-      continue;
-    }
+    if (isContinuation(entry, ctx) || STREAM_KEPT_ENTRIES.has(entry.name)) continue;
     if (entry.name === "LuauSparkleElement") {
       const name = sparkleElementParts(entry).name;
       const tag = name ? ctx.read(name.from, name.to).trim() : "";
@@ -815,9 +235,7 @@ function streamIgnoredEntries(
       continue;
     }
     let keyword = entry.firstChild;
-    while (keyword?.firstChild) {
-      keyword = keyword.firstChild;
-    }
+    while (keyword?.firstChild) keyword = keyword.firstChild;
     const at = keyword ?? entry;
     ignored.push({ from: at.from, to: at.to, text: ctx.read(at.from, at.to).trim() });
   }
@@ -839,16 +257,6 @@ export function warnAt(from: number, to: number, message: string, ctx: LowerCont
   });
 }
 
-function childrenByName(node: SyntaxNode, names: Set<string>): SyntaxNode[] {
-  const out: SyntaxNode[] = [];
-  let c = node.firstChild;
-  while (c) {
-    if (names.has(c.name)) out.push(c);
-    c = c.nextSibling;
-  }
-  return out;
-}
-
 const IF_CONTENT = nodeNameSet(["LuauSparkleBlockIf_content"]);
 const ELSEIF_CLAUSE = nodeNameSet(["LuauSparkleBlockElseif"]);
 const ELSEIF_CONTENT = nodeNameSet(["LuauSparkleBlockElseif_content"]);
@@ -859,10 +267,7 @@ const MATCH_CONTENT = nodeNameSet(["LuauSparkleBlockMatch_content"]);
 const CASE_CLAUSE = nodeNameSet(["LuauSparkleBlockCase"]);
 const CASE_CONTENT = nodeNameSet(["LuauSparkleBlockCase_content"]);
 
-function buildBranchChildren(
-  content: SyntaxNode | null,
-  ctx: LowerContext,
-): BodyNode[] {
+function buildBranchChildren(content: SyntaxNode | null, ctx: LowerContext): BodyNode[] {
   return content ? buildBracedEntries(content, ctx) : [];
 }
 
@@ -875,19 +280,12 @@ function lowerCondition(
   contentNames: Set<string>,
   ctx: LowerContext,
 ): Binding {
-  return lowerBinding(
-    firstDescendant(conditionNode, contentNames) ?? conditionNode,
-    ctx,
-  );
+  return lowerBinding(firstDescendant(conditionNode, contentNames) ?? conditionNode, ctx);
 }
 
 function buildControl(node: SyntaxNode, ctx: LowerContext): BodyNode {
-  if (node.name === "LuauSparkleBlockFor") {
-    return buildForNode(node, ctx);
-  }
-  if (node.name === "LuauSparkleBlockMatch") {
-    return buildMatchNode(node, ctx);
-  }
+  if (node.name === "LuauSparkleBlockFor") return buildForNode(node, ctx);
+  if (node.name === "LuauSparkleBlockMatch") return buildMatchNode(node, ctx);
   return buildIfNode(node, ctx);
 }
 
@@ -900,18 +298,12 @@ function buildMatchNode(matchBlock: SyntaxNode, ctx: LowerContext): MatchNode {
   let elseChildren: BodyNode[] | undefined;
   let exprBinding: Binding | undefined;
   if (content) {
-    const condNode = firstDescendant(
-      content,
-      nodeNameSet(["LuauSparkleMatchCondition"]),
-    );
+    const condNode = firstDescendant(content, nodeNameSet(["LuauSparkleMatchCondition"]));
     if (condNode) {
       exprBinding = lowerCondition(condNode, MATCH_CONDITION_CONTENT, ctx);
     }
     for (const clause of childrenByName(content, CASE_CLAUSE)) {
-      const valueNode = firstDescendant(
-        clause,
-        nodeNameSet(["LuauSparkleCaseValue"]),
-      );
+      const valueNode = firstDescendant(clause, nodeNameSet(["LuauSparkleCaseValue"]));
       const clauseContent = firstDescendant(clause, CASE_CONTENT);
       if (valueNode) {
         cases.push({
@@ -942,37 +334,6 @@ const WS_NODE_NAMES = nodeNameSet([
   "Newline",
 ]);
 
-function lowerBindingFromNodes(nodes: SyntaxNode[], ctx: LowerContext): Binding {
-  const first = nodes[0]!;
-  const last = nodes[nodes.length - 1]!;
-  const exprId = bindingId(first.from, ctx);
-  const source = ctx.read(first.from, last.to);
-  const span = bindingSpan(first.from, last.to, ctx);
-  const loopVars = [...new Set(ctx.sparkleLoopVars ?? [])];
-  const already = ctx.hoistedKnots?.some(
-    (o) => o instanceof Function && o.identifier?.name === exprId,
-  );
-  if (!already && ctx.hoistedKnots) {
-    const body = openEvaluatorBody(ctx, first.from, last.to);
-    const fn = new Function(
-      new Identifier(exprId),
-      lowerEvaluatorStatement(ctx, body, first, last, () => [
-        new ReturnType(lowerExpressionFromNodes(nodes, ctx) ?? null),
-      ]),
-      loopVars.map((n) => new Argument(new Identifier(n), false, false)),
-    );
-    stampDebugMetadata([fn], first.from, last.to, ctx);
-    closeFunctionBody(ctx, body, fn, { from: first.from, to: last.to }, [], true);
-    ctx.hoistedKnots.push(fn);
-  }
-  return {
-    exprId,
-    source,
-    span,
-    ...(loopVars.length > 0 ? { params: [...loopVars] } : {}),
-  };
-}
-
 function buildForNode(forBlock: SyntaxNode, ctx: LowerContext): ForNode {
   const content = firstDescendant(forBlock, FOR_CONTENT);
   const condContent = content
@@ -988,14 +349,10 @@ function buildForNode(forBlock: SyntaxNode, ctx: LowerContext): ForNode {
       const iterableNodes: SyntaxNode[] = [];
       let c = condContent.firstChild;
       while (c) {
-        if (c.from >= inKw.to && !WS_NODE_NAMES.has(c.name)) {
-          iterableNodes.push(c);
-        }
+        if (c.from >= inKw.to && !WS_NODE_NAMES.has(c.name)) iterableNodes.push(c);
         c = c.nextSibling;
       }
-      if (iterableNodes.length > 0) {
-        each = lowerBindingFromNodes(iterableNodes, ctx);
-      }
+      if (iterableNodes.length > 0) each = lowerBindingFromNodes(iterableNodes, ctx);
     } else {
       const parsed = parseNumericForHeader(condContent, ctx);
       if (parsed) {
@@ -1028,21 +385,11 @@ function parseNumericForHeader(
   condContent: SyntaxNode,
   ctx: LowerContext,
 ): { loopVar: string; numeric: NonNullable<ForNode["numeric"]> } | null {
-  const asn = firstDescendant(
-    condContent,
-    nodeNameSet(["LuauAssignmentOperation"]),
-  );
-  if (!asn) {
-    return null;
-  }
+  const asn = firstDescendant(condContent, nodeNameSet(["LuauAssignmentOperation"]));
+  if (!asn) return null;
   const loopVar = collectForLoopTargetNames(condContent, ctx)[0];
-  if (!loopVar) {
-    return null;
-  }
-  const asnContent = firstDescendant(
-    asn,
-    nodeNameSet(["LuauAssignmentOperation_content"]),
-  );
+  if (!loopVar) return null;
+  const asnContent = firstDescendant(asn, nodeNameSet(["LuauAssignmentOperation_content"]));
   const fromNodes: SyntaxNode[] = [];
   let cc = asnContent?.firstChild ?? null;
   while (cc) {
@@ -1069,9 +416,7 @@ function parseNumericForHeader(
   const nonEmpty = groups.filter((g) => g.length > 0);
   const toNodes = nonEmpty[0];
   const stepNodes = nonEmpty[1];
-  if (fromNodes.length === 0 || !toNodes || toNodes.length === 0) {
-    return null;
-  }
+  if (fromNodes.length === 0 || !toNodes || toNodes.length === 0) return null;
   return {
     loopVar,
     numeric: {
@@ -1097,10 +442,7 @@ function buildIfNode(ifBlock: SyntaxNode, ctx: LowerContext): IfNode {
     }
     for (const elseif of childrenByName(ifContent, ELSEIF_CLAUSE)) {
       const elseifContent = firstDescendant(elseif, ELSEIF_CONTENT);
-      const cond = firstDescendant(
-        elseif,
-        nodeNameSet(["LuauElseifBlockCondition"]),
-      );
+      const cond = firstDescendant(elseif, nodeNameSet(["LuauElseifBlockCondition"]));
       if (cond) {
         branches.push({
           condition: lowerCondition(cond, ELSEIF_CONDITION_CONTENT, ctx),
@@ -1132,10 +474,8 @@ export function buildSparkleBody(
     ctx.sparkleJoins = prevJoins;
   }
 }
-function collectForLoopTargetNames(
-  condContent: SyntaxNode,
-  ctx: LowerContext,
-): string[] {
+
+function collectForLoopTargetNames(condContent: SyntaxNode, ctx: LowerContext): string[] {
   const names: string[] = [];
   for (let child = condContent.firstChild; child; child = child.nextSibling) {
     if (

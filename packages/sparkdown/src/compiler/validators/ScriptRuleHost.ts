@@ -6,7 +6,7 @@ import { evaluatedIn, topLevelNodeCount, type PassWorkCounter } from "../diagnos
 import type { ScriptFacts, ScriptRule } from "./contracts";
 import { SCRIPT_RULES } from "./registry";
 import { ruleMark } from "../documents/annotators/ValidationAnnotator";
-import { LoweredScript } from "../lower/LoweredScript";
+import { LoweredScript } from "../documents/LoweredScript";
 import type { ValidatedDocument } from "./ProjectValidationRunner";
 import { TreeNodeView } from "../documents/TreeNodeView";
 

@@ -42,7 +42,49 @@ export function readSnapshot(file) {
   return { meta, nodes, edges, strings };
 }
 
-export function retainedBy(snapshot, isParsedName) {
+function findBasePrototypes(snapshot, firstEdge, isBaseConstructor) {
+  const { meta, nodes, edges, strings } = snapshot;
+  const nf = meta.meta.node_fields;
+  const ef = meta.meta.edge_fields;
+  const N = nf.length;
+  const E = ef.length;
+  const NAME = nf.indexOf("name");
+  const TYPE = nf.indexOf("type");
+  const ETYPE = ef.indexOf("type");
+  const TO = ef.indexOf("to_node");
+  const ENAME = ef.indexOf("name_or_index");
+  const objectType = meta.meta.node_types[TYPE].indexOf("object");
+  const propType = meta.meta.edge_types[ETYPE].indexOf("property");
+  const protoStr = strings.indexOf("__proto__");
+  const ctorStr = strings.indexOf("constructor");
+  const count = nodes.length / N;
+  const protoOf = new Int32Array(count).fill(-1);
+  const bases = new Set();
+  for (let i = 0; i < count; i++) {
+    for (let e = firstEdge[i]; e < firstEdge[i + 1]; e += E) {
+      if (edges[e + ETYPE] !== propType) continue;
+      const edgeName = edges[e + ENAME];
+      if (edgeName === protoStr) {
+        protoOf[i] = edges[e + TO] / N;
+      } else if (edgeName === ctorStr && nodes[i * N + TYPE] === objectType) {
+        const ctorName = strings[nodes[(edges[e + TO] / N) * N + NAME]];
+        if (isBaseConstructor(ctorName)) bases.add(i);
+      }
+    }
+  }
+  return { protoOf, bases };
+}
+
+function inheritsFromBase(nodeIndex, protoOf, bases) {
+  let cur = nodeIndex;
+  for (let step = 0; step < 32 && cur >= 0; step++) {
+    if (bases.has(cur)) return true;
+    cur = protoOf[cur];
+  }
+  return false;
+}
+
+export function retainedBy(snapshot, isParsedName, { isBaseConstructor } = {}) {
   const { meta, nodes, edges, strings } = snapshot;
   const nf = meta.meta.node_fields;
   const ef = meta.meta.edge_fields;
@@ -66,6 +108,7 @@ export function retainedBy(snapshot, isParsedName) {
     e += nodes[i * N + EDGES] * E;
     firstEdge[i + 1] = e;
   }
+  const hierarchy = isBaseConstructor ? findBasePrototypes(snapshot, firstEdge, isBaseConstructor) : null;
   const parsed = new Uint8Array(count);
   const byClass = {};
   let parsedSelf = 0;
@@ -73,6 +116,7 @@ export function retainedBy(snapshot, isParsedName) {
     if (nodes[i * N + TYPE] !== objectType) continue;
     const name = strings[nodes[i * N + NAME]];
     if (!isParsedName(name)) continue;
+    if (hierarchy && hierarchy.bases.size > 0 && !inheritsFromBase(i, hierarchy.protoOf, hierarchy.bases)) continue;
     parsed[i] = 1;
     parsedSelf += nodes[i * N + SIZE];
     const c = (byClass[name] ??= { count: 0, selfBytes: 0 });
@@ -137,7 +181,9 @@ function main(args) {
   if (!base) throw new Error("pass the --heap-probe path with its mode, e.g. <file>.edit");
   const probe = JSON.parse(fs.readFileSync(`${base}.parsed.json`, "utf8"));
   const names = new Set(Object.keys(probe.byClass));
-  const result = retainedBy(readSnapshot(`${base}.heapsnapshot`), (name) => names.has(name));
+  const result = retainedBy(readSnapshot(`${base}.heapsnapshot`), (name) => names.has(name), {
+    isBaseConstructor: (name) => /^_?ParsedObject\d*$/.test(name),
+  });
   const mb = (b) => (b / 1048576).toFixed(1);
   const counted = Object.values(result.byClass).reduce((a, c) => a + c.count, 0);
   console.log(

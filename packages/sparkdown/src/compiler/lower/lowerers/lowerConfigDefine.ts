@@ -4,7 +4,7 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { ErrorType } from "../../../runtime/Error";
 import { lookupStdLibConstant } from "../../../runtime/StdLib";
 import { setStructField } from "../../../runtime/StructDefinition";
-import type { CompiledBlock, InkDiagnostic } from "../../documents/annotators/CompilationAnnotator";
+import type { CompiledBlock, InkDiagnostic } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import {
@@ -25,11 +25,21 @@ import {
   UnaryOp,
 } from "../../typecheck/Ast";
 import { containerValueNodes, lowerExpression, lowerNamePath, type PathName, pathNames } from "../expression/lowerExpression";
-import { ConfigVariable } from "../utils/configVariable";
+import {
+  BLOCK_SEPARATORS,
+  ConfigVariable,
+  VALUE_ENDS,
+  constantBracketKey,
+  fieldEndLine,
+  modifiersOf,
+  propertyValueNodes,
+  propertyValuesOf,
+  reportUnclosedBlock,
+  reportUnseparated,
+} from "../define/defineScalars";
 import type { LuauSyntaxError } from "../../typecheck/readLuauAst";
-import type { VariableLookup } from "../../story/variableLiterals";
-import { isDefineMethodCall } from "../../syntax/defineSyntax";
-import { isDefineStatementStart } from "../../syntax/defineSyntax";
+import type { VariableLookup } from "../../syntax/contextEntries";
+import { isDefineMethodCall, isDefineStatementStart } from "../../syntax/defineSyntax";
 import {
   type ConfigDefineKind,
   defineHeader,
@@ -39,30 +49,21 @@ import {
   propertyKeyNode,
 } from "../../syntax/defineSyntax";
 import { processLuauEscapes, stringLiteralValue, stripQuotes } from "../../syntax/literals";
-import { findChildByName } from "../utils/alternatorArms";
+import { findChildByName } from "../display/alternators";
 import { findOwnDeclarationName } from "../../syntax/luauTreeHelpers";
-import { offsetAt, rangeOf, readExpressionAst, readPlainValueAst } from "../utils/luauAst";
+import { offsetAt, rangeOf, readExpressionAst, readPlainValueAst } from "../luau/luauAst";
 import { Position } from "../../typecheck/Location";
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
-import { capitalizedArticle, isTrivia, lineTextSpan, makeSource, validateDefineStructure } from "../utils/validateDefineStructure";
+import { capitalizedArticle, isTrivia, lineTextSpan, makeSource, validateDefineStructure } from "../validation/validateDefineStructure";
 import { reportReadingErrors } from "../expression/lowerFunction";
 import { UNREAD_TOKENS } from "../../syntax/ruleNames";
 import {
-  BLOCK_SEPARATORS,
-  constantBracketKey,
-  modifiersOf,
-  propertyValueNodes,
-  propertyValuesOf,
   type PropertyKeyAndValue,
   readPropertyDefinition,
   readPropertyKeyAndValue,
   reportDefineProperty,
   reportDefineStatement,
-  reportUnclosedBlock,
-  reportUnseparated,
-  fieldEndLine,
-  VALUE_ENDS,
-} from "./lowerLuauDefine";
+} from "../define/defineMethods";
 import {
   type HeaderEntry,
   KEYFRAMES_KEY,
@@ -70,10 +71,14 @@ import {
   newSource,
   type SourceSpan,
   type StructSource,
-} from "./structSource";
+} from "../define/structSource";
 import { lowerStructDeclaration } from "./lowerConfigDeclaration";
-import { settleMorphPoseStates, type MorphIssue } from "../../morph/readMorphBody";
-import { MORPH_LITERAL_KEYS, MORPH_LITERAL_LIST_KEYS } from "../../morph/morphSchema";
+import {
+  MORPH_LITERAL_KEYS,
+  MORPH_LITERAL_LIST_KEYS,
+  settleMorphPoseStates,
+  type MorphIssue,
+} from "../../syntax/morphPoseStates";
 
 export type ConfigValue =
   | { kind: "scalar"; expr: AstExpr; span: SourceSpan; reported: boolean }
@@ -138,7 +143,16 @@ export function lowerConfigDefine(
   if (!nameNode || !name) return {};
   const parentNode = header ? getDescendent("LuauDefineParentName", header) : null;
   const parent = parentNode ? ctx.read(parentNode.from, parentNode.to).trim() : "";
-  return lowerStructDeclaration(kind, name, parent, body, sources, nameNode, ctx, diagnostics);
+  return lowerStructDeclaration({
+    type: kind,
+    name,
+    parent,
+    body,
+    sources,
+    nameNode,
+    ctx,
+    diagnostics,
+  });
 }
 
 interface ReportedProperty {
@@ -212,16 +226,21 @@ export function readConfigDefineBody(define: SyntaxNode, kind: ConfigDefineKind,
   const structureErrors = validateDefineStructure(define, recording);
   diagnostics.push(...structureErrors);
   const report: ConfigDefineReport = { diagnostics, lowerings: [] };
-  return { ...readBody(define, kind, ctx, new ConfigBodyReader<SyntaxNode>(kind, recording, recordingReports(recording, structureErrors, report))), report };
+  const reader: ConfigBodyReaderState<SyntaxNode> = {
+    kind,
+    ctx: recording,
+    reports: recordingReports(recording, structureErrors, report),
+  };
+  return { ...readBody(define, kind, ctx, reader), report };
 }
 
 export function readConfigDefineFields<N extends SyntaxNodeLike>(define: N, kind: ConfigDefineKind, ctx: LowerContext): ConfigDefineBody {
-  return { ...readBody(define, kind, ctx, new ConfigBodyReader<N>(kind, ctx, null)), report: null };
+  return { ...readBody(define, kind, ctx, { kind, ctx, reports: null }), report: null };
 }
 
-function readBody<N extends SyntaxNodeLike>(define: N, kind: ConfigDefineKind, ctx: LowerContext, reader: ConfigBodyReader<N>) {
+function readBody<N extends SyntaxNodeLike>(define: N, kind: ConfigDefineKind, ctx: LowerContext, reader: ConfigBodyReaderState<N>) {
   const contentNode = defineMemberContent(define);
-  const fields = reader.members(contentNode, true);
+  const fields = readConfigMembers(reader, contentNode, true);
   return {
     ...evaluateConfigDefine(fields, kind, ctx),
     fields,
@@ -238,7 +257,17 @@ export function evaluateConfigDefine(
   const sources = new WeakMap<object, StructSource>();
   const named: string[] = [];
   const defaults = ctx.config?.builtinDefault?.(kind);
-  const evaluated = evaluate(fields, { ...scalarOptions(kind), variables, lookup, named, dropped }, ctx, diagnostics, sources, "", defaults);
+  const evaluated = evaluate(
+    fields,
+    {
+      options: { ...scalarOptions(kind), variables, lookup, named, dropped },
+      ctx,
+      diagnostics,
+      sources,
+    },
+    "",
+    defaults,
+  );
   const body = Array.isArray(evaluated.value) ? { ...evaluated.value } : evaluated.value;
   if (body !== evaluated.value) sources.set(body, newSource());
   const issues = kind === "morph" ? settleMorphPoseStates(body, sources) : [];
@@ -286,253 +315,337 @@ function scalarOptions(kind: ConfigDefineKind): ScalarOptions {
   return { reading: "typed" };
 }
 
-class ConfigBodyReader<N extends SyntaxNodeLike> {
-  constructor(
-    private readonly kind: ConfigDefineKind,
-    private readonly ctx: LowerContext,
-    private readonly reports: ConfigBodyReports<N> | null,
-  ) {}
+interface ConfigBodyReaderState<N extends SyntaxNodeLike> {
+  readonly kind: ConfigDefineKind;
+  readonly ctx: LowerContext;
+  readonly reports: ConfigBodyReports<N> | null;
+}
 
-  members(content: SyntaxNodeLike | null, top: boolean): ConfigField[] {
-    const ctx = this.ctx;
-    const fields: ConfigField[] = [];
-    let openLine: number | null = null;
-    const skipThrough = (first: SyntaxNodeLike, end: number): SyntaxNodeLike => {
-      let last = first;
-      while (last.nextSibling && last.nextSibling.from < end) last = last.nextSibling;
-      return last;
-    };
-    const startEntry = (node: SyntaxNodeLike) => {
-      if (openLine !== null && openLine === ctx.lineNumber(node.from)) this.reports?.unseparated(node as N);
-    };
-    let child = content?.firstChild ?? null;
-    while (child) {
-      if (BLOCK_SEPARATORS.has(child.name)) {
-        openLine = null;
-      } else if (child.name === "LuauPropertyDefinition") {
-        startEntry(child);
-        const end = this.property(child, fields);
-        if (end !== null) child = skipThrough(child, end);
-        openLine = fieldEndLine(child.from, Math.max(end ?? child.to, child.to), ctx);
-      } else if (child.name === "LuauDefineBlock") {
-        startEntry(child);
-        const span = { from: child.from, to: child.to };
-        fields.push({ kind: "item", line: span, value: this.block(child) });
-        openLine = ctx.lineNumber(child.to);
-      } else if (top && child.name === "LuauMethodDefinition" && !isDefineMethodCall(child, (pos) => ctx.lineNumber(pos))) {
-        this.method(getDescendent("LuauFunctionName", child) ?? null, child);
-        openLine = null;
-      } else if (top && child.name === "LuauFunctionDefinition" && this.namedFunction(child)) {
-        this.method(this.namedFunction(child), child);
-        openLine = null;
-      } else if (top && !isTrivia(child)) {
-        if (
-          this.reports &&
-          (isDefineMethodCall(child, (pos) => ctx.lineNumber(pos)) ||
-            isDefineStatementStart(child, (pos) => ctx.lineNumber(pos)) ||
-            child.name === "LuauFunctionDefinition")
-        ) {
-          child = this.reports.statement(child as N);
-        } else if (!UNREAD_TOKENS.has(child.name) && child.name !== "LuauStrayCloser") {
-          const line = lineTextSpan(child.from, content?.to ?? child.to, ctx);
-          if (line) {
-            this.reports?.at(NOT_A_FIELD, line.from, line.to);
-            child = skipThrough(child, line.to);
-          }
-        }
-        openLine = null;
-      } else if (!top && !isTrivia(child)) {
-        let ruleBlock = child.name === "LuauAttribute" ? child.nextSibling : null;
-        while (ruleBlock && isTrivia(ruleBlock)) ruleBlock = ruleBlock.nextSibling;
-        if (ruleBlock?.name === "LuauDefineBlock") {
-          this.reports?.at(NOT_A_FIELD, child.from, ruleBlock.to);
-          openLine = null;
-          child = ruleBlock.nextSibling;
-          continue;
-        }
-        startEntry(child);
-        const candidates: SyntaxNodeLike[] = [];
-        for (let next: SyntaxNodeLike | null = child; next; next = next.nextSibling) {
-          if (VALUE_ENDS.has(next.name) || next.name === "LuauPropertyDefinition" || next.name === "Newline") break;
-          candidates.push(next);
-        }
-        const reading = readPlainValueAst(candidates, ctx) ?? readExpressionAst(candidates, ctx);
-        if (reading) {
-          this.reports?.reading(reading.source.errors, child as N);
-          const span = rangeOf(reading.expr.location, ctx);
-          fields.push({ kind: "item", line: span, value: this.expression(reading.expr, reading.source.errors.length > 0) });
-          child = skipThrough(child, span.to);
-        }
-        openLine = ctx.lineNumber(child.to);
-      }
-      child = child.nextSibling;
-    }
-    return fields;
+function skipSiblingThrough(first: SyntaxNodeLike, end: number): SyntaxNodeLike {
+  let last = first;
+  while (last.nextSibling && last.nextSibling.from < end) last = last.nextSibling;
+  return last;
+}
+
+function namedFunctionOf(node: SyntaxNodeLike): SyntaxNodeLike | null {
+  const declName = findOwnDeclarationName(node);
+  return declName ? (getDescendent("LuauFunctionName", declName) ?? null) : null;
+}
+
+function reportDisallowedMethod<N extends SyntaxNodeLike>(
+  reader: ConfigBodyReaderState<N>,
+  nameNode: SyntaxNodeLike | null,
+  node: SyntaxNodeLike,
+): void {
+  const at = nameNode ?? node;
+  const name = nameNode ? reader.ctx.read(nameNode.from, nameNode.to) : "";
+  reader.reports?.at(methodError(reader.kind, name || "this method"), at.from, at.to);
+}
+
+function readTopLevelExtraMember<N extends SyntaxNodeLike>(
+  reader: ConfigBodyReaderState<N>,
+  child: SyntaxNodeLike,
+  contentTo: number,
+): SyntaxNodeLike {
+  const { ctx, reports } = reader;
+  if (
+    child.name === "LuauMethodDefinition" &&
+    !isDefineMethodCall(child, (pos) => ctx.lineNumber(pos))
+  ) {
+    reportDisallowedMethod(reader, getDescendent("LuauFunctionName", child) ?? null, child);
+    return child;
   }
-
-  private namedFunction(node: SyntaxNodeLike): SyntaxNodeLike | null {
-    const declName = findOwnDeclarationName(node);
-    return declName ? (getDescendent("LuauFunctionName", declName) ?? null) : null;
+  const fnName = child.name === "LuauFunctionDefinition" ? namedFunctionOf(child) : null;
+  if (fnName) {
+    reportDisallowedMethod(reader, fnName, child);
+    return child;
   }
-
-  private method(nameNode: SyntaxNodeLike | null, node: SyntaxNodeLike): void {
-    const at = nameNode ?? node;
-    const name = nameNode ? this.ctx.read(nameNode.from, nameNode.to) : "";
-    this.reports?.at(methodError(this.kind, name || "this method"), at.from, at.to);
+  if (
+    reports &&
+    (isDefineMethodCall(child, (pos) => ctx.lineNumber(pos)) ||
+      isDefineStatementStart(child, (pos) => ctx.lineNumber(pos)) ||
+      child.name === "LuauFunctionDefinition")
+  ) {
+    return reports.statement(child as N);
   }
+  if (!UNREAD_TOKENS.has(child.name) && child.name !== "LuauStrayCloser") {
+    const line = lineTextSpan(child.from, contentTo, ctx);
+    if (line) {
+      reports?.at(NOT_A_FIELD, line.from, line.to);
+      return skipSiblingThrough(child, line.to);
+    }
+  }
+  return child;
+}
 
-  private property(propNode: SyntaxNodeLike, fields: ConfigField[]): number | null {
-    const ctx = this.ctx;
-    const { scope, access } = modifiersOf(propNode, ctx);
-    const modifier = [scope, access].find((word) => STORED_MODIFIERS.has(word));
-    if (modifier) {
-      const begin = findChildByName(propNode, "LuauPropertyDefinition_begin");
-      const word = begin ? (getDescendent(["LuauScopeModifier", "LuauAccessModifier"], begin) ?? null) : null;
-      const at = word ?? propNode;
-      this.reports?.at(storedFieldError(this.kind, modifier), at.from, at.to);
-      const { consumed } = propertyValueNodes(propNode, ctx);
-      const last = consumed[consumed.length - 1];
-      return last ? Math.max(last.to, propNode.to) : propNode.to;
+function readNestedListItem<N extends SyntaxNodeLike>(
+  reader: ConfigBodyReaderState<N>,
+  child: SyntaxNodeLike,
+  fields: ConfigField[],
+  openLine: number | null,
+): { next: SyntaxNodeLike | null; openLine: number | null } {
+  const { ctx, reports } = reader;
+  let ruleBlock = child.name === "LuauAttribute" ? child.nextSibling : null;
+  while (ruleBlock && isTrivia(ruleBlock)) ruleBlock = ruleBlock.nextSibling;
+  if (ruleBlock?.name === "LuauDefineBlock") {
+    reports?.at(NOT_A_FIELD, child.from, ruleBlock.to);
+    return { next: ruleBlock.nextSibling, openLine: null };
+  }
+  if (openLine !== null && openLine === ctx.lineNumber(child.from)) {
+    reports?.unseparated(child as N);
+  }
+  const candidates: SyntaxNodeLike[] = [];
+  for (let next: SyntaxNodeLike | null = child; next; next = next.nextSibling) {
+    if (
+      VALUE_ENDS.has(next.name) ||
+      next.name === "LuauPropertyDefinition" ||
+      next.name === "Newline"
+    ) {
+      break;
     }
-    const content = findChildByName(propNode, "LuauPropertyDefinition_content");
-    const blockAssignment = content ? findChildByName(content, "LuauDefineBlockAssignment") : null;
-    if (blockAssignment) {
-      const keyNode = propertyKeyNode(propNode);
-      const assigned = findChildByName(blockAssignment, "LuauDefineBlockAssignment_content");
-      const block = assigned ? findChildByName(assigned, "LuauDefineBlock") : null;
-      const key = keyNode ? this.keyText(keyNode) : null;
-      if (!keyNode || !block) return null;
-      if (key === null) {
-        this.reportComputedKey(keyNode);
-        return null;
+    candidates.push(next);
+  }
+  const reading = readPlainValueAst(candidates, ctx) ?? readExpressionAst(candidates, ctx);
+  let last = child;
+  if (reading) {
+    reports?.reading(reading.source.errors, child as N);
+    const span = rangeOf(reading.expr.location, ctx);
+    fields.push({
+      kind: "item",
+      line: span,
+      value: readConfigExpression(reader, reading.expr, reading.source.errors.length > 0),
+    });
+    last = skipSiblingThrough(child, span.to);
+  }
+  return { next: last.nextSibling, openLine: ctx.lineNumber(last.to) };
+}
+
+function readConfigMembers<N extends SyntaxNodeLike>(
+  reader: ConfigBodyReaderState<N>,
+  content: SyntaxNodeLike | null,
+  top: boolean,
+): ConfigField[] {
+  const { ctx, reports } = reader;
+  const fields: ConfigField[] = [];
+  let openLine: number | null = null;
+  let child: SyntaxNodeLike | null = content?.firstChild ?? null;
+  while (child) {
+    if (BLOCK_SEPARATORS.has(child.name)) {
+      openLine = null;
+    } else if (child.name === "LuauPropertyDefinition") {
+      if (openLine !== null && openLine === ctx.lineNumber(child.from)) reports?.unseparated(child as N);
+      const end = readConfigProperty(reader, child, fields);
+      if (end !== null) child = skipSiblingThrough(child, end);
+      openLine = fieldEndLine(child.from, Math.max(end ?? child.to, child.to), ctx);
+    } else if (child.name === "LuauDefineBlock") {
+      if (openLine !== null && openLine === ctx.lineNumber(child.from)) reports?.unseparated(child as N);
+      const span = { from: child.from, to: child.to };
+      fields.push({ kind: "item", line: span, value: readConfigBlock(reader, child) });
+      openLine = ctx.lineNumber(child.to);
+    } else if (top && !isTrivia(child)) {
+      child = readTopLevelExtraMember(reader, child, content?.to ?? child.to);
+      openLine = null;
+    } else if (!top && !isTrivia(child)) {
+      const step: { next: SyntaxNodeLike | null; openLine: number | null } =
+        readNestedListItem(reader, child, fields, openLine);
+      child = step.next;
+      openLine = step.openLine;
+      continue;
+    }
+    child = child.nextSibling;
+  }
+  return fields;
+}
+
+function readBlockAssignedProperty<N extends SyntaxNodeLike>(
+  reader: ConfigBodyReaderState<N>,
+  propNode: SyntaxNodeLike,
+  blockAssignment: SyntaxNodeLike,
+  fields: ConfigField[],
+): number | null {
+  const keyNode = propertyKeyNode(propNode);
+  const assigned = findChildByName(blockAssignment, "LuauDefineBlockAssignment_content");
+  const block = assigned ? findChildByName(assigned, "LuauDefineBlock") : null;
+  const key = keyNode ? readConfigKeyText(reader.ctx, keyNode) : null;
+  if (!keyNode || !block) return null;
+  if (key === null) {
+    if (keyNode.name === "LuauTableIndexDeclaration") {
+      reader.reports?.at(COMPUTED_KEY, keyNode.from, keyNode.to);
+    }
+    return null;
+  }
+  fields.push({
+    kind: "field",
+    key,
+    keySpan: { from: keyNode.from, to: keyNode.to },
+    line: { from: keyNode.from, to: block.to },
+    value: readConfigBlock(reader, block),
+  });
+  return propNode.to;
+}
+
+function readReportedScalarProperty<N extends SyntaxNodeLike>(
+  reader: ConfigBodyReaderState<N>,
+  propNode: SyntaxNodeLike,
+  keySpan: SourceSpan,
+  fields: ConfigField[],
+): number | null {
+  const reports = reader.reports!;
+  const { readEnd, reported, parts, deferredTo } = reports.property(propNode as N);
+  if (deferredTo !== undefined) return deferredTo;
+  if (!parts) return readEnd;
+  const reading = parts.reading;
+  if (!reading) {
+    fields.push({ kind: "pending", key: parts.key.name, keySpan, line: { from: keySpan.from, to: propNode.to } });
+    return readEnd;
+  }
+  const readTo = rangeOf(reading.expr.location, reader.ctx).to;
+  const field: ConfigField = {
+    kind: "field",
+    key: parts.key.name,
+    keySpan,
+    line: { from: keySpan.from, to: readTo },
+    value: readConfigExpression(reader, reading.expr, reported || reading.source.errors.length > 0),
+  };
+  fields.push(field);
+  reports.lower((lowering, dropped) => {
+    if (!lowerExpression(reading.expr, reading.source, lowering)) dropped.add(field);
+  });
+  return readTo;
+}
+
+function readConfigProperty<N extends SyntaxNodeLike>(
+  reader: ConfigBodyReaderState<N>,
+  propNode: SyntaxNodeLike,
+  fields: ConfigField[],
+): number | null {
+  const { ctx, reports } = reader;
+  const { scope, access } = modifiersOf(propNode, ctx);
+  const modifier = [scope, access].find((word) => STORED_MODIFIERS.has(word));
+  if (modifier) {
+    const begin = findChildByName(propNode, "LuauPropertyDefinition_begin");
+    const word = begin ? (getDescendent(["LuauScopeModifier", "LuauAccessModifier"], begin) ?? null) : null;
+    const at = word ?? propNode;
+    reports?.at(storedFieldError(reader.kind, modifier), at.from, at.to);
+    const { consumed } = propertyValueNodes(propNode, ctx);
+    const last = consumed[consumed.length - 1];
+    return last ? Math.max(last.to, propNode.to) : propNode.to;
+  }
+  const content = findChildByName(propNode, "LuauPropertyDefinition_content");
+  const blockAssignment = content ? findChildByName(content, "LuauDefineBlockAssignment") : null;
+  if (blockAssignment) {
+    return readBlockAssignedProperty(reader, propNode, blockAssignment, fields);
+  }
+  const keyNode = scalarKeyNodeOf(propNode) ?? propNode;
+  const keySpan = { from: keyNode.from, to: keyNode.to };
+  if (reports) {
+    return readReportedScalarProperty(reader, propNode, keySpan, fields);
+  }
+  const { consumed, reading: whole } = propertyValueNodes(propNode, ctx);
+  const reading = consumed.length > 0 ? (whole ?? readExpressionAst(consumed, ctx)) : null;
+  const end = reading ? rangeOf(reading.expr.location, ctx).to : propNode.to;
+  const key = keyNode === propNode ? null : readConfigKeyText(ctx, keyNode);
+  const expr = reading?.expr ?? null;
+  if (key !== null && !expr) {
+    fields.push({ kind: "pending", key, keySpan, line: { from: keySpan.from, to: Math.max(end, propNode.to) } });
+  }
+  if (key === null || !expr) return end;
+  fields.push({
+    kind: "field",
+    key,
+    keySpan,
+    line: { from: keySpan.from, to: end },
+    value: readConfigExpression(reader, expr, reading ? reading.source.errors.length > 0 : false),
+  });
+  return end;
+}
+
+function scalarKeyNodeOf(propNode: SyntaxNodeLike): SyntaxNodeLike | null {
+  const paren = propertyKeyNode(propNode);
+  if (paren) return paren;
+  return (
+    getDescendent(["LuauDefineKeywordKey", "LuauTableIndexDeclaration", "LuauVariableName"], propNode) ?? null
+  );
+}
+
+function readConfigKeyText(ctx: LowerContext, keyNode: SyntaxNodeLike): string | null {
+  if (keyNode.name === "LuauDefineParenKey") {
+    return parenKeyText(keyNode, (from, to) => ctx.read(from, to));
+  }
+  if (keyNode.name === "LuauTableIndexDeclaration") {
+    const key = readExpressionAst(containerValueNodes(keyNode), ctx);
+    return constantBracketKey(key?.expr, ctx)?.name ?? null;
+  }
+  return ctx.read(keyNode.from, keyNode.to);
+}
+
+function readConfigBlock<N extends SyntaxNodeLike>(
+  reader: ConfigBodyReaderState<N>,
+  block: SyntaxNodeLike,
+): ConfigValue {
+  reader.reports?.unclosed(block as N);
+  const content = findChildByName(block, "LuauDefineBlock_content");
+  const begin = findChildByName(block, "LuauDefineBlock_begin");
+  const end = findChildByName(block, "LuauDefineBlock_end");
+  return {
+    kind: "table",
+    form: "block",
+    fields: readConfigMembers(reader, content, false),
+    span: { from: block.from, to: block.to },
+    open: begin ? begin.to : block.from + 1,
+    close: end && end.to > end.from ? end.from : block.to,
+  };
+}
+
+function readConfigExpression<N extends SyntaxNodeLike>(
+  reader: ConfigBodyReaderState<N>,
+  expr: AstExpr,
+  reported = false,
+): ConfigValue {
+  let inner = expr;
+  while (inner instanceof AstExprGroup) inner = inner.expr;
+  const span = rangeOf(inner.location, reader.ctx);
+  if (!(inner instanceof AstExprTable)) return { kind: "scalar", expr: inner, span, reported };
+  const fields: ConfigField[] = [];
+  for (const item of inner.items) {
+    const line = rangeOf(item.value.location, reader.ctx);
+    if (item.kind === TableItemKind.List) {
+      fields.push({ kind: "item", line, value: readConfigExpression(reader, item.value, reported) });
+      continue;
+    }
+    const key = item.key ? readTableKey(reader.ctx, item.key) : null;
+    if (key === null || !item.key) {
+      if (item.key) {
+        const keySpan = rangeOf(item.key.location, reader.ctx);
+        reader.reports?.at(COMPUTED_KEY, keySpan.from, keySpan.to);
       }
-      fields.push({
-        kind: "field",
-        key,
-        keySpan: { from: keyNode.from, to: keyNode.to },
-        line: { from: keyNode.from, to: block.to },
-        value: this.block(block),
-      });
-      return propNode.to;
+      continue;
     }
-    const keyNode = this.scalarKeyNode(propNode) ?? propNode;
-    const keySpan = { from: keyNode.from, to: keyNode.to };
-    if (this.reports) {
-      const { readEnd, reported, parts, deferredTo } = this.reports.property(propNode as N);
-      if (deferredTo !== undefined) return deferredTo;
-      if (!parts) return readEnd;
-      const reading = parts.reading;
-      if (!reading) {
-        fields.push({ kind: "pending", key: parts.key.name, keySpan, line: { from: keySpan.from, to: propNode.to } });
-        return readEnd;
-      }
-      const readTo = rangeOf(reading.expr.location, ctx).to;
-      const field: ConfigField = {
-        kind: "field",
-        key: parts.key.name,
-        keySpan,
-        line: { from: keySpan.from, to: readTo },
-        value: this.expression(reading.expr, reported || reading.source.errors.length > 0),
-      };
-      fields.push(field);
-      this.reports.lower((lowering, dropped) => {
-        if (!lowerExpression(reading.expr, reading.source, lowering)) dropped.add(field);
-      });
-      return readTo;
-    }
-    const { consumed, reading: whole } = propertyValueNodes(propNode, ctx);
-    const reading = consumed.length > 0 ? (whole ?? readExpressionAst(consumed, ctx)) : null;
-    const end = reading ? rangeOf(reading.expr.location, ctx).to : propNode.to;
-    const key = keyNode === propNode ? null : this.keyText(keyNode);
-    const expr = reading?.expr ?? null;
-    if (key !== null && !expr) fields.push({ kind: "pending", key, keySpan, line: { from: keySpan.from, to: Math.max(end, propNode.to) } });
-    if (key === null || !expr) return end;
+    const keySpan = rangeOf(item.key.location, reader.ctx);
     fields.push({
       kind: "field",
       key,
       keySpan,
-      line: { from: keySpan.from, to: end },
-      value: this.expression(expr, reading ? reading.source.errors.length > 0 : false),
+      line: { from: keySpan.from, to: line.to },
+      value: readConfigExpression(reader, item.value, reported),
     });
-    return end;
   }
+  const lastEnd = fields.reduce((end, field) => Math.max(end, field.line.to), span.from + 1);
+  const closed = span.to - 1 >= lastEnd && reader.ctx.read(span.to - 1, span.to) === "}";
+  return {
+    kind: "table",
+    form: "table",
+    fields,
+    span,
+    open: span.from + 1,
+    close: closed ? span.to - 1 : Number.MAX_SAFE_INTEGER,
+  };
+}
 
-  private scalarKeyNode(propNode: SyntaxNodeLike): SyntaxNodeLike | null {
-    const paren = propertyKeyNode(propNode);
-    if (paren) return paren;
-    return (
-      getDescendent(["LuauDefineKeywordKey", "LuauTableIndexDeclaration", "LuauVariableName"], propNode) ?? null
-    );
-  }
-
-  private reportComputedKey(keyNode: SyntaxNodeLike): void {
-    if (keyNode.name === "LuauTableIndexDeclaration") this.reports?.at(COMPUTED_KEY, keyNode.from, keyNode.to);
-  }
-
-  private keyText(keyNode: SyntaxNodeLike): string | null {
-    const ctx = this.ctx;
-    if (keyNode.name === "LuauDefineParenKey") return parenKeyText(keyNode, (from, to) => ctx.read(from, to));
-    if (keyNode.name === "LuauTableIndexDeclaration") {
-      const key = readExpressionAst(containerValueNodes(keyNode), ctx);
-      return constantBracketKey(key?.expr, ctx)?.name ?? null;
-    }
-    return ctx.read(keyNode.from, keyNode.to);
-  }
-
-  private block(block: SyntaxNodeLike): ConfigValue {
-    this.reports?.unclosed(block as N);
-    const content = findChildByName(block, "LuauDefineBlock_content");
-    const begin = findChildByName(block, "LuauDefineBlock_begin");
-    const end = findChildByName(block, "LuauDefineBlock_end");
-    return {
-      kind: "table",
-      form: "block",
-      fields: this.members(content, false),
-      span: { from: block.from, to: block.to },
-      open: begin ? begin.to : block.from + 1,
-      close: end && end.to > end.from ? end.from : block.to,
-    };
-  }
-
-  private expression(expr: AstExpr, reported = false): ConfigValue {
-    let inner = expr;
-    while (inner instanceof AstExprGroup) inner = inner.expr;
-    const span = rangeOf(inner.location, this.ctx);
-    if (!(inner instanceof AstExprTable)) return { kind: "scalar", expr: inner, span, reported };
-    const fields: ConfigField[] = [];
-    for (const item of inner.items) {
-      const line = rangeOf(item.value.location, this.ctx);
-      if (item.kind === TableItemKind.List) {
-        fields.push({ kind: "item", line, value: this.expression(item.value, reported) });
-        continue;
-      }
-      const key = item.key ? this.tableKey(item.key) : null;
-      if (key === null || !item.key) {
-        if (item.key) {
-          const keySpan = rangeOf(item.key.location, this.ctx);
-          this.reports?.at(COMPUTED_KEY, keySpan.from, keySpan.to);
-        }
-        continue;
-      }
-      const keySpan = rangeOf(item.key.location, this.ctx);
-      fields.push({
-        kind: "field",
-        key,
-        keySpan,
-        line: { from: keySpan.from, to: line.to },
-        value: this.expression(item.value, reported),
-      });
-    }
-    const lastEnd = fields.reduce((end, field) => Math.max(end, field.line.to), span.from + 1);
-    const closed = span.to - 1 >= lastEnd && this.ctx.read(span.to - 1, span.to) === "}";
-    return { kind: "table", form: "table", fields, span, open: span.from + 1, close: closed ? span.to - 1 : Number.MAX_SAFE_INTEGER };
-  }
-
-  private tableKey(key: AstExpr): string | null {
-    if (key instanceof AstExprConstantString) return key.value;
-    const text = scalarText(key, this.ctx);
-    return typeof text === "string" ? text : null;
-  }
+function readTableKey(ctx: LowerContext, key: AstExpr): string | null {
+  if (key instanceof AstExprConstantString) return key.value;
+  const text = scalarText(key, ctx);
+  return typeof text === "string" ? text : null;
 }
 
 function scalarText(expr: AstExpr, ctx: LowerContext): string | null {
@@ -656,12 +769,121 @@ function keyframeOffset(key: string): number | null {
   return Number(key.slice(0, -1)) / 100;
 }
 
+interface EvaluateConfigContext {
+  options: ScalarOptions;
+  ctx: LowerContext;
+  diagnostics: InkDiagnostic[] | undefined;
+  sources: WeakMap<object, StructSource>;
+}
+
+function reportUnreadableConfigValue(
+  value: { expr: AstExpr; span: SourceSpan; reported: boolean },
+  evalCtx: EvaluateConfigContext,
+): void {
+  if (value.reported) return;
+  const message =
+    (pathNames(value.expr)?.length ?? 0) > 2
+      ? "Property cannot reference another property."
+      : "Initial value must be a number, string, boolean, or reference";
+  evalCtx.diagnostics?.push({
+    message,
+    severity: ErrorType.Error,
+    source: makeSource(value.span.from, value.span.to, evalCtx.ctx),
+  });
+}
+
+function evaluateScalarConfigValue(
+  value: Extract<ConfigValue, { kind: "scalar" }>,
+  reading: ScalarReading,
+  fallback: unknown,
+  evalCtx: EvaluateConfigContext,
+): { ok: true; value: unknown } | { ok: false } {
+  const { options, ctx } = evalCtx;
+  const name = variableName(value.expr, reading);
+  if (name) {
+    options.named?.push(name[0]!.name);
+    const known = options.variables
+      ? new ConfigVariable(lowerNamePath(name, value.expr.location, ctx))
+      : variableLiteral(name, reading, options, fallback);
+    return known !== undefined ? { ok: true, value: known } : { ok: false };
+  }
+  const scalar = readScalar(value.expr, reading, ctx, fallback);
+  if (scalar === undefined) {
+    reportUnreadableConfigValue(value, evalCtx);
+    return { ok: false };
+  }
+  return { ok: true, value: scalar };
+}
+
+function evaluateItemField(
+  field: Extract<ConfigField, { kind: "item" }>,
+  arr: unknown[],
+  source: StructSource,
+  literalItems: boolean,
+  defaults: unknown,
+  evalCtx: EvaluateConfigContext,
+): void {
+  if (field.value.kind === "table") {
+    arr.push(evaluate(field.value.fields, evalCtx, "", defaultItem(defaults), field.line).value);
+    source.items.push(field.line);
+    source.itemValues.push(null);
+    return;
+  }
+  const reading = literalItems ? "literal" : evalCtx.options.reading;
+  const resolved = evaluateScalarConfigValue(field.value, reading, defaultItem(defaults), evalCtx);
+  if (!resolved.ok) return;
+  arr.push(resolved.value);
+  source.items.push(field.line);
+  source.itemValues.push(field.value.span);
+}
+
+function evaluateNamedField(
+  field: Extract<ConfigField, { kind: "field" }>,
+  state: {
+    obj: Record<string, unknown>;
+    headers: HeaderEntry[];
+    loose: { key: string; span: SourceSpan }[];
+    source: StructSource;
+  },
+  defaults: unknown,
+  evalCtx: EvaluateConfigContext,
+): void {
+  const { key, keySpan, line } = field;
+  const { obj, headers, loose, source } = state;
+  if (field.value.kind === "table") {
+    const sub = evaluate(field.value.fields, evalCtx, key, defaultAt(defaults, key), line);
+    const keyed =
+      key === KEYFRAMES_KEY
+        ? keyframesFromPositionKeys(
+            sub.headers,
+            sub.hasArrayItems,
+            sub.loose,
+            sub.value,
+            evalCtx.ctx,
+            evalCtx.diagnostics,
+            evalCtx.sources,
+          )
+        : null;
+    setStructField(obj, key, keyed ?? sub.value);
+    headers.push({ key, node: line, keyNode: keySpan, offset: keyframeOffset(key), value: obj[key] });
+    source.keys.set(key, keySpan);
+    source.lines.set(key, line);
+    return;
+  }
+  const reading = evalCtx.options.literalKeys?.has(key) ? "literal" : evalCtx.options.reading;
+  const name = variableName(field.value.expr, reading);
+  const resolved = evaluateScalarConfigValue(field.value, reading, defaultAt(defaults, key), evalCtx);
+  if (!resolved.ok && !name) return;
+  if (resolved.ok) setStructField(obj, key, resolved.value);
+  source.keys.set(key, keySpan);
+  source.lines.set(key, line);
+  source.values.set(key, field.value.span);
+  loose.push({ key, span: line });
+}
+
 function evaluate(
   fields: ConfigField[],
-  options: ScalarOptions,
-  ctx: LowerContext,
-  diagnostics: InkDiagnostic[] | undefined,
-  sources: WeakMap<object, StructSource>,
+  evalCtx: EvaluateConfigContext,
   containerKey: string,
   defaults: unknown,
   containerLine?: SourceSpan,
@@ -670,85 +892,18 @@ function evaluate(
   const headers: HeaderEntry[] = [];
   const loose: { key: string; span: SourceSpan }[] = [];
   const source = newSource(containerLine);
-  const literalItems = options.literalListKeys?.has(containerKey) ?? false;
-  const unreadable = (value: { expr: AstExpr; span: SourceSpan; reported: boolean }) => {
-    if (value.reported) return;
-    const message =
-      (pathNames(value.expr)?.length ?? 0) > 2
-        ? "Property cannot reference another property."
-        : "Initial value must be a number, string, boolean, or reference";
-    diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(value.span.from, value.span.to, ctx) });
-  };
+  const literalItems = evalCtx.options.literalListKeys?.has(containerKey) ?? false;
   let arr: unknown[] | null = null;
   for (const field of fields) {
-    if (field.kind === "pending" || options.dropped?.has(field)) continue;
+    if (field.kind === "pending" || evalCtx.options.dropped?.has(field)) continue;
     if (field.kind === "item") {
       arr = arr ?? [];
-      if (field.value.kind === "table") {
-        arr.push(evaluate(field.value.fields, options, ctx, diagnostics, sources, "", defaultItem(defaults), field.line).value);
-        source.items.push(field.line);
-        source.itemValues.push(null);
-      } else {
-        const reading = literalItems ? "literal" : options.reading;
-        const name = variableName(field.value.expr, reading);
-        if (name) {
-          options.named?.push(name[0]!.name);
-          const known = options.variables ? new ConfigVariable(lowerNamePath(name, field.value.expr.location, ctx)) : variableLiteral(name, reading, options, defaultItem(defaults));
-          if (known !== undefined) {
-            arr.push(known);
-            source.items.push(field.line);
-            source.itemValues.push(field.value.span);
-          }
-          continue;
-        }
-        const value = readScalar(field.value.expr, reading, ctx, defaultItem(defaults));
-        if (value === undefined) {
-          unreadable(field.value);
-          continue;
-        }
-        arr.push(value);
-        source.items.push(field.line);
-        source.itemValues.push(field.value.span);
-      }
-      continue;
+      evaluateItemField(field, arr, source, literalItems, defaults, evalCtx);
+    } else {
+      evaluateNamedField(field, { obj, headers, loose, source }, defaults, evalCtx);
     }
-    const { key, keySpan, line } = field;
-    if (field.value.kind === "table") {
-      const sub = evaluate(field.value.fields, options, ctx, diagnostics, sources, key, defaultAt(defaults, key), line);
-      const keyed =
-        key === KEYFRAMES_KEY
-          ? keyframesFromPositionKeys(sub.headers, sub.hasArrayItems, sub.loose, sub.value, ctx, diagnostics, sources)
-          : null;
-      setStructField(obj, key, keyed ?? sub.value);
-      headers.push({ key, node: line, keyNode: keySpan, offset: keyframeOffset(key), value: obj[key] });
-      source.keys.set(key, keySpan);
-      source.lines.set(key, line);
-      continue;
-    }
-    const reading = options.literalKeys?.has(key) ? "literal" : options.reading;
-    const name = variableName(field.value.expr, reading);
-    if (name) {
-      options.named?.push(name[0]!.name);
-      const known = options.variables ? new ConfigVariable(lowerNamePath(name, field.value.expr.location, ctx)) : variableLiteral(name, reading, options, defaultAt(defaults, key));
-      if (known !== undefined) setStructField(obj, key, known);
-      source.keys.set(key, keySpan);
-      source.lines.set(key, line);
-      source.values.set(key, field.value.span);
-      loose.push({ key, span: line });
-      continue;
-    }
-    const value = readScalar(field.value.expr, reading, ctx, defaultAt(defaults, key));
-    if (value === undefined) {
-      unreadable(field.value);
-      continue;
-    }
-    setStructField(obj, key, value);
-    source.keys.set(key, keySpan);
-    source.lines.set(key, line);
-    source.values.set(key, field.value.span);
-    loose.push({ key, span: line });
   }
   const value = arr ?? obj;
-  sources.set(value, source);
+  evalCtx.sources.set(value, source);
   return { value, headers, hasArrayItems: arr !== null, loose };
 }

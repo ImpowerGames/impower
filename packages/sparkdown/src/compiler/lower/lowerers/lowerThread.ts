@@ -1,14 +1,14 @@
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
-import type { CompiledBlock } from "../../documents/annotators/CompilationAnnotator";
+import type { CompiledBlock } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import {
   buildDivert,
   divertLoadShapeProblem,
   withDivertLoad,
-} from "../utils/buildDivert";
-import { statementSource } from "../utils/statementSource";
-import { wrapInWeave } from "../utils/wrapInWeave";
+} from "../weave/diverts";
+import { statementSource } from "../weave/debugMetadata";
+import { wrapInWeave } from "../weave/blockWrappers";
 
 export function lowerThread(
   nodeRef: SparkdownSyntaxNodeRef,

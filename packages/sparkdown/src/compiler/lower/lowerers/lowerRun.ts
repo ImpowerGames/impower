@@ -2,15 +2,11 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { RunCall } from "../../../inkjs/compiler/Parser/ParsedHierarchy/RunCall";
 import type { SourceMetadata } from "../../../runtime/Error";
-import type {
-  CompiledBlock,
-  RunOperand,
-} from "../../documents/annotators/CompilationAnnotator";
+import type { CompiledBlock, RunOperand } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
-import { closeQuoteMessage, quotePathMessage } from "../../story/runOperand";
+import { closeQuoteMessage, quotePathMessage } from "../../diagnostics/compilerDiagnostics";
 import type { LowerContext } from "../context";
-import { statementBounds } from "../utils/debugMetadata";
-import { statementSource } from "../utils/statementSource";
+import { statementBounds, statementSource } from "../weave/debugMetadata";
 
 export function lowerRun(
   nodeRef: SparkdownSyntaxNodeRef,

@@ -24,7 +24,7 @@ import {
   AstStatWhile,
 } from "../../typecheck/Ast";
 import type { LuauStatementSource } from "../../typecheck/readLuauAst";
-import type { CompiledBlock } from "../../documents/annotators/CompilationAnnotator";
+import type { CompiledBlock } from "../types";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { REASSIGNMENT_NAMES } from "../../syntax/ruleNames";
 import { VARIABLE_DEFINITION_NAMES } from "../../syntax/declarations";
@@ -37,16 +37,15 @@ import {
   offsetAt,
   readBlockAst,
   type LuauSource,
-} from "../utils/luauAst";
+} from "../luau/luauAst";
 import {
   forwardBlockDiagnostics,
   unwrapBlockContent,
-} from "../utils/unwrapBlock";
-import { makeSource } from "../utils/validateDefineStructure";
-import { validateStatementNode } from "../utils/validateAssignmentValue";
-import { wrapInWeave } from "../utils/wrapInWeave";
-import { armRunAlternator } from "../utils/alternatorArms";
-import { soleLocalAlternators } from "../utils/alternatorValue";
+  wrapInWeave,
+} from "../weave/blockWrappers";
+import { makeSource } from "../validation/validateDefineStructure";
+import { validateStatementNode } from "../validation/validateAssignmentValue";
+import { armRunAlternator, soleLocalAlternators } from "../display/alternators";
 import { lowerExplicitStatement } from "./lowerExplicitStatement";
 import { lowerLuauBreakStatement, lowerLuauContinueStatement } from "./lowerLuauBreakContinue";
 import { lowerLuauDoBlock } from "./lowerLuauDoBlock";

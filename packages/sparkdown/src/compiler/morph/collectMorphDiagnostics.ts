@@ -4,7 +4,7 @@ import type { LowerContext } from "../lower/context";
 import type {
   SourceSpan,
   StructSource,
-} from "../lower/lowerers/structSource";
+} from "../lower/define/structSource";
 import { findKeywordNodes } from "../syntax/findKeywordNodes";
 import { getContextEntry } from "../syntax/contextEntries";
 import {
@@ -21,7 +21,7 @@ import { isChangeMorph, parseMorphQualifiedState, withoutMorphOwnFields } from "
 import { plainPoseStates, poseStateProblems, type MorphBody, type MorphIssue } from "./readMorphBody";
 import { validateMorphDeclaration, type MorphDeclaration } from "./validateMorph";
 import { configDefineKind } from "../syntax/defineSyntax";
-import { readConfigDefine } from "../lower/lowerers/configDefineReading";
+import { readConfigDefine } from "../lower/define/configDefineReading";
 import { evaluateConfigDefine } from "../lower/lowerers/lowerConfigDefine";
 import type { VariableLookup } from "../story/variableLiterals";
 

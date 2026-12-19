@@ -1,6 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
-import { TYPE_NAME_EXTRA_QUALIFIER } from "../../../lower/utils/lineContinuation";
-import { authoredIslandEnd, nextSignificantToken } from "../../../lower/utils/validateAssignmentValue";
+import { TYPE_NAME_EXTRA_QUALIFIER } from "../../../lower/luau/lineContinuation";
+import { authoredIslandEnd, nextSignificantToken } from "../../../lower/validation/validateAssignmentValue";
 import { firstDescendant } from "../../../syntax/cstTraversal";
 import { ownAssignmentOperation, VARIABLE_DEFINITION_CONTENT_NAMES } from "../../../syntax/declarations";
 import { isTrivia, soleVariableName } from "../../../syntax/luauTreeHelpers";

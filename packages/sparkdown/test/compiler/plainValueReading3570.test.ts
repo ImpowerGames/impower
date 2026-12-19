@@ -4,7 +4,7 @@ import { SparkdownDocumentRegistry } from "../../src/compiler/documents/Sparkdow
 import type { LowerContext } from "../../src/compiler/lower/context";
 import { containerValueNodes } from "../../src/compiler/lower/expression/lowerExpression";
 import { propertyValueNodes } from "../../src/compiler/lower/lowerers/lowerLuauDefine";
-import { readExpressionAst, readPlainValueAst } from "../../src/compiler/lower/utils/luauAst";
+import { readExpressionAst, readPlainValueAst } from "../../src/compiler/lower/luau/luauAst";
 import { Location, Position } from "../../src/compiler/typecheck/Location";
 
 const URI = "file:///plain-values.sd";

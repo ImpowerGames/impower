@@ -19,9 +19,9 @@ import {
   type StatementMemoEntry,
   type StatementMemoHost,
   type StatementMemoRetry,
-} from "../lower/statementMemo";
-import { ContinuationGroup } from "../lower/utils/displayCall";
-import { isLoopInternal, loopExitOf } from "../lower/utils/statementShape";
+} from "../lower/memo";
+import { ContinuationGroup } from "../lower/display/displayCall";
+import { isLoopInternal, loopExitOf } from "../lower/memo/statementShape";
 import { fingerprintSource } from "../syntax/fingerprintSource";
 import { namesHeldBy } from "./syntheticNameFields";
 

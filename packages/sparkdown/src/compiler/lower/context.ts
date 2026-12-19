@@ -1,7 +1,11 @@
 import { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import type { CompilationConfig } from "../documents/annotators/CompilationAnnotator";
 import type { RootLocals } from "../syntax/rootLocals";
-import type { SparkleJoins } from "./utils/sparkleContinuations";
+import type { InkDiagnostic } from "../types/diagnosticTypes";
+import type { FunctionBinding } from "./luau/functionBindings";
+import type { StatementMemoSession } from "./memo/StatementMemoSession";
+import type { StatementShape } from "./memo/statementShape";
+import type { SparkleJoins } from "./sparkle/sparkleContinuations";
+import type { CompilationConfig } from "./types";
 
 export interface LoweringRead {
   kind: "routing" | "unreachable" | "rootLocal" | "rootDeclaration" | "rootLocalIgnoringBlocks";
@@ -25,11 +29,11 @@ export interface LowerContext {
   hoistedKnots?: ParsedObject[];
   sparkleLoopVars?: string[];
   localConsts?: boolean;
-  functionBindingsStack?: import("./utils/functionBindings").FunctionBinding[][];
+  functionBindingsStack?: FunctionBinding[][];
   sparkleJoins?: SparkleJoins;
   stampExpressionSpans?: boolean;
   functionScopeStack?: ParsedObject[][];
-  diagnostics?: import("../documents/annotators/CompilationAnnotator").InkDiagnostic[];
+  diagnostics?: InkDiagnostic[];
   loopStack?: {
     continueLabel: string;
     breakLabel: string;
@@ -43,8 +47,8 @@ export interface LowerContext {
   builtinTypeNames?: Pick<ReadonlySet<string>, "has">;
   declaredLocalsStack?: Set<string>[];
   siblingSubFlowNamesStack?: Map<string, SiblingSubFlowInfo>[];
-  statementStack?: import("./utils/statementShape").StatementShape[];
-  statementMemo?: import("./statementMemo").StatementMemoSession;
+  statementStack?: StatementShape[];
+  statementMemo?: StatementMemoSession;
 }
 
 export interface SiblingSubFlowInfo {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { memosOf } from "../../src/compiler/lower/statementMemo";
+import { memosOf } from "../../src/compiler/lower/memo";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, programCompiler, programSession } from "./programHarness";
 

@@ -3,13 +3,13 @@ import { type SyntaxNode } from "@lezer/common";
 import type { LowerContext } from "../context";
 import {
   type StructEntry,
-} from "../utils/structBodyEntries";
+} from "../define/structSource";
 import {
   sparkleClosureAttributeEnd,
   sparkleElementParts,
   sparklePartNodes,
-} from "../utils/sparkleBlockEntries";
-import { unescapeString } from "../utils/unescapeString";
+} from "../sparkle/sparkleBlockEntries";
+import { unescapeString } from "../luau/luauAst";
 import { setStructField } from "../../../runtime/StructDefinition";
 
 const FIELD_VALUE_NAMES: ReadonlySet<string> = nodeNameSet([

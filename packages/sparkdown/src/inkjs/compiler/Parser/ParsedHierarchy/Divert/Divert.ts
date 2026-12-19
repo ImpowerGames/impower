@@ -32,7 +32,7 @@ import {
 import {
   isLoopInternal,
   loopExitOf,
-} from "../../../../../compiler/lower/utils/statementShape";
+} from "../../../../../compiler/lower/memo/statementShape";
 import {
   FUNCTION_DIVERT,
   functionDivertMessage,

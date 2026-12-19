@@ -2,7 +2,7 @@ import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { documentString } from "../documentString";
 import { type ChangeDesc, Range, type Text } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { collectMemos, noMemoStats, REUSE_WITHOUT_STORY, StatementMemoSession, type MemoStats, type StatementMemoEntry, type StatementMemoHost } from "../../lower/statementMemo";
+import { collectMemos, noMemoStats, REUSE_WITHOUT_STORY, StatementMemoSession, type MemoStats, type StatementMemoEntry, type StatementMemoHost } from "../../lower/memo";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { ConstantDeclaration } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ConstantDeclaration";
 import { ExternalDeclaration } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ExternalDeclaration";
@@ -10,9 +10,21 @@ import { FlowBase } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/Fl
 import { StorePropertyAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/StorePropertyAssignment";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
-import type { InkDiagnostic } from "../../types/diagnosticTypes";
+import type {
+  CompilationConfig,
+  CompiledBlock,
+  InkDiagnostic,
+  RecordedRead,
+  RunOperand,
+} from "../../lower/types";
 
-export type { InkDiagnostic };
+export type {
+  CompilationConfig,
+  CompiledBlock,
+  InkDiagnostic,
+  RecordedRead,
+  RunOperand,
+};
 
 const isHoistedDeclaration = (obj: ParsedObject): boolean =>
   (obj instanceof VariableAssignment && obj.isGlobalDeclaration) ||
@@ -27,74 +39,20 @@ const onlyDeclaresContent = (content: readonly ParsedObject[] | undefined): bool
       (obj instanceof StorePropertyAssignment && obj.definesFunction) ||
       (obj instanceof Weave && onlyDeclaresContent(obj.content)),
   );
-import type { SourceMetadata } from "../../../runtime/Error";
 import { DefineTypeNameIndex } from "../../lower/DefineTypeNameIndex";
 import type { LowerContext, LoweringRead } from "../../lower/context";
 import { lower } from "../../lower/lower";
-import { takesOffset } from "../../lower/recordingContext";
+import { takesOffset } from "../../lower/memo/recordingContext";
 import { continuationRoutingRead } from "../../lower/lowerers/lowerDisplay";
 import { unreachableRead } from "../../lower/lowerers/lowerDoneOrFin";
-import { topLevelShape, type StatementShape } from "../../lower/utils/statementShape";
-import { validateBlockEnds } from "../../lower/utils/validateBlockEnds";
+import { topLevelShape } from "../../lower/memo/statementShape";
+import { validateBlockEnds } from "../../lower/validation/validateBlockEnds";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { VARIABLE_DEFINITION_CONTENT_NAMES, VARIABLE_DEFINITION_NAMES, valueListAssignmentName, scopeOf } from "../../syntax/declarations";
 import { rootLocalsOf, type RootLocals } from "../../syntax/rootLocals";
 import { topLevelNodes } from "../../syntax/cstTraversal";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import { SparkdownAnnotator, type SparkdownAnnotatorSnapshot } from "../SparkdownAnnotator";
-
-export interface RunOperand {
-  path: string;
-  written: string;
-  quote: string;
-  source: SourceMetadata;
-  line: SourceMetadata;
-}
-
-export interface CompiledBlock {
-  diagnostics?: InkDiagnostic[];
-  content?: ParsedObject[];
-  onlyDeclares?: boolean;
-  run?: RunOperand;
-  context?: {
-    [type: string]: { [name: string]: any };
-  };
-  sparkle?: {
-    layouts?: { [name: string]: any };
-    screens?: { [name: string]: any };
-    components?: { [name: string]: any };
-  };
-  defaultDefinitions?: { [type: string]: any };
-  uuid?: string;
-  hoistedKnots?: ParsedObject[];
-  globalCallableReads?: Map<string, boolean>;
-  defineTypeReads?: Map<string, boolean>;
-  node?: string;
-  reads?: RecordedRead[];
-  statement?: StatementShape;
-  memoized?: ParsedObject[];
-}
-
-export interface RecordedRead {
-  kind: LoweringRead["kind"];
-  value: string;
-  node: string;
-  at: number;
-}
-
-export interface CompilationConfig {
-  definitions?: {
-    builtins?: {
-      [type: string]: {
-        [name: string]: any;
-      };
-    };
-  };
-  recordLoweringReads?: boolean;
-  statementMemo?: StatementMemoHost;
-  builtinTypeNames?: Pick<ReadonlySet<string>, "has">;
-  builtinDefault?: (type: string) => unknown;
-}
 
 export const loweringWithoutStory = (): CompilationConfig => ({
   recordLoweringReads: true,
@@ -538,16 +496,16 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     const state = this.createLowerState(nodeRef);
     const session =
       state.statement && host?.enabled
-        ? new StatementMemoSession(
+        ? new StatementMemoSession({
             host,
-            this.memoLookup(nodeRef.from, nodeRef.to),
-            (pos) => this.before(pos),
-            this.rebuilt,
-            this.memoStats,
-            this._served,
-            (kind, node, from) => this.loweringReadAt(kind, node, from),
-            (from, to) => this._inverse !== undefined && this._inverse.touchesRange(from, to) === false,
-          )
+            lookup: this.memoLookup(nodeRef.from, nodeRef.to),
+            before: (pos) => this.before(pos),
+            rebuilt: this.rebuilt,
+            stats: this.memoStats,
+            used: this._served,
+            askAgain: (kind, node, from) => this.loweringReadAt(kind, node, from),
+            unchanged: (from, to) => this._inverse !== undefined && this._inverse.touchesRange(from, to) === false,
+          })
         : undefined;
     state.ctx.statementMemo = session;
     let lowered = lower(nodeRef, state.ctx);

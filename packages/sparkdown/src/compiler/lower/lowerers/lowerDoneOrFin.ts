@@ -3,10 +3,10 @@ import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { Divert } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
-import type { CompiledBlock,InkDiagnostic } from "../../documents/annotators/CompilationAnnotator";
+import type { CompiledBlock, InkDiagnostic } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
-import { wrapInWeave } from "../utils/wrapInWeave";
+import { wrapInWeave } from "../weave/blockWrappers";
 
 const UNNECESSARY_TAG = 1;
 

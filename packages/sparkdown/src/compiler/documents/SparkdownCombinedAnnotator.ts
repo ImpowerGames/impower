@@ -7,7 +7,7 @@ import type { SparkdownSyntaxNodeRef } from "../types/documentTypes";
 import { ChangeDesc, ChangeSet, type ChangeSpec, Range, RangeSet, Text } from "@codemirror/state";
 import { cachedCompilerProp } from "@impower/textmate-grammar-tree/src/tree/props/cachedCompilerProp";
 import { type SyntaxNode, Tree } from "@lezer/common";
-import { nextSignificantToken } from "../lower/utils/validateAssignmentValue";
+import { nextSignificantToken } from "../lower/validation/validateAssignmentValue";
 import { assignmentListName, VARIABLE_DEFINITION_CONTENT_NAMES } from "../syntax/declarations";
 import { DefineTypeNameIndex, type DefineTypeNameIndexSnapshot } from "../lower/DefineTypeNameIndex";
 import { CharacterAnnotator } from "./annotators/CharacterAnnotator";

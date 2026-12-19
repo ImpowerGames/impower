@@ -5,7 +5,7 @@ import type { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/O
 import type { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import { memoOf } from "../../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
 import { parsedChildren } from "../../program/ProgramResolver";
-import type { StatementMemoEntry } from "../lower/statementMemo";
+import type { StatementMemoEntry } from "../lower/memo";
 
 const isBranch = (obj: ParsedObject): obj is FlowBase =>
   obj instanceof FlowBase && obj.flowLevel === FlowLevel.Stitch && !obj.isFunction;
