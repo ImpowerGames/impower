@@ -2472,7 +2472,6 @@ spark-web-player #game .chatreply {
   }
 }
 spark-web-player #game .continuemark {
-  opacity: 0;
   line-height: 1;
   width: 24px;
   height: 24px;
@@ -2480,9 +2479,18 @@ spark-web-player #game .continuemark {
   right: 24px;
   bottom: 24px;
   font-size: 24px;
-  transition: opacity 0.25s linear;
   animation: 0.5s infinite bounce;
-  animation-play-state: paused;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+    animation-play-state: paused;
+  }
+  &:is([data-presence="show"],[data-presence="show"] *) {
+    transition: opacity 0.25s linear;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    animation-play-state: paused;
+  }
 }
 spark-web-player #game .ending {
   z-index: 900;
@@ -3456,7 +3464,6 @@ spark-web-player #game .textstreamend {
                         },
                       ],
                       "class": "continuemark",
-                      "style": "opacity: 1; animation-play-state: running;",
                       "tag": "div",
                     },
                   ],

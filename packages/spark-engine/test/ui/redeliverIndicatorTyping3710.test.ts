@@ -34,8 +34,8 @@ scene start
 end
 `;
 
-function continuemarkStyle(h: UIHarness): Record<string, string | null> {
-  return (h.game.module.ui as any)._state.style?.continuemark ?? {};
+function continuemarkPresence(h: UIHarness): string | null | undefined {
+  return (h.game.module.ui as any)._state.attributes?.continuemark?.["data-presence"];
 }
 
 async function createPlayingHarness(): Promise<UIHarness> {
@@ -92,16 +92,12 @@ describe("continuemark stays hidden during typing across layout switches (#3710)
     await flushMicrotasks(30);
 
     expect(h.game.module.ui.findIds("action").length).toBeGreaterThan(0);
-    const midTyping = continuemarkStyle(h);
-    expect(midTyping["opacity"]).toBe("0");
-    expect(midTyping["animation-play-state"]).toBe("paused");
+    expect(continuemarkPresence(h)).toBe("initial");
 
     second.finish();
     await flushMicrotasks(10);
 
-    const finished = continuemarkStyle(h);
-    expect(finished["opacity"]).toBe("1");
-    expect(finished["animation-play-state"]).toBe("running");
+    expect(continuemarkPresence(h)).toBeUndefined();
   });
 
   test("instant layout switch reveals continuemark immediately after layouts settle", async () => {
@@ -141,9 +137,7 @@ describe("continuemark stays hidden during typing across layout switches (#3710)
     await flushMicrotasks(30);
 
     expect(h.game.module.ui.findIds("action").length).toBeGreaterThan(0);
-    const style = continuemarkStyle(h);
-    expect(style["opacity"]).toBe("1");
-    expect(style["animation-play-state"]).toBe("running");
+    expect(continuemarkPresence(h)).toBeUndefined();
   });
 
   test("finish() called before layouts settle keeps continuemark visible after redelivery", async () => {
@@ -181,8 +175,6 @@ describe("continuemark stays hidden during typing across layout switches (#3710)
     await flushMicrotasks(30);
 
     expect(h.game.module.ui.findIds("action").length).toBeGreaterThan(0);
-    const style = continuemarkStyle(h);
-    expect(style["opacity"]).toBe("1");
-    expect(style["animation-play-state"]).toBe("running");
+    expect(continuemarkPresence(h)).toBeUndefined();
   });
 });

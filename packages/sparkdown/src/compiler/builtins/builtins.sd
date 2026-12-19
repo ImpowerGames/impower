@@ -3293,7 +3293,6 @@ define style.chatreply {
 }
 
 define style.continuemark {
-  opacity = 0
   line_height = 1
   width = "24px"
   height = "24px"
@@ -3301,9 +3300,18 @@ define style.continuemark {
   right = "24px"
   bottom = "24px"
   font_size = "24px"
-  transition = "opacity 0.25s linear"
   animation = "0.5s infinite bounce"
-  animation_play_state = "paused"
+  (@initial) {
+    opacity = 0
+    animation_play_state = "paused"
+  }
+  (@show) {
+    transition = "opacity 0.25s linear"
+  }
+  (@hide) {
+    opacity = 0
+    animation_play_state = "paused"
+  }
 }
 
 define style.ending {

@@ -28,8 +28,8 @@ scene start
 end
 `;
 
-const WAITING = "opacity 0, transition none";
-const FINISHED = "opacity 1, transition unset";
+const WAITING = "initial";
+const FINISHED = "settled";
 
 type IndicatorPresenter = {
   finish(): void;
@@ -62,7 +62,7 @@ async function show(h: DOMHarness) {
 }
 
 const indicator = (el: HTMLElement) =>
-  `opacity ${el.style.opacity}, transition ${el.style.transition || "unset"}`;
+  el.getAttribute("data-presence") ?? "settled";
 
 const entryIndicators = (h: DOMHarness) =>
   [
