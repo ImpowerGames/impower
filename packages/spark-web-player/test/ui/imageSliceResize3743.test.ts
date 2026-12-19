@@ -354,4 +354,229 @@ end
     );
     expect(initialPoseSet.released).toBe(true);
   });
+
+  test("drawReslicedRaster preserves explicit root width/height intrinsic scale on 4-sided slices and ignores nested <symbol> viewBox", async () => {
+    const env = installJSDOM();
+    restore = env.restore;
+    const canvas = recordingCanvas();
+    const rafs: ((now: number) => void)[] = [];
+    let deferRaster = false;
+    let seq = 0;
+
+    const mountAndResize = async (
+      svgText: string,
+      naturalW: number,
+      naturalH: number,
+      slice: string,
+      from: [number, number],
+      to: [number, number],
+    ) => {
+      deferRaster = false;
+      canvas.frames.length = 0;
+      const bitmap: PictureBitmap = {
+        image: { src: `box-${seq}.svg`, width: naturalW, height: naturalH } as never,
+        width: naturalW,
+        height: naturalH,
+        vector: { text: svgText, viewBox: svgText.includes("viewBox") },
+      };
+      const playback = new MorphPlayback(env.overlay, {
+        requestFrame: (cb) => rafs.push(cb),
+        cancelFrame: () => {},
+        pictureCanvas: canvas.factory,
+        loadPicture: async () => bitmap,
+        rasterizeSvgLayer: async (_s, _n, width, height) => {
+          const id = ++seq;
+          if (!deferRaster) return { image: { id, width, height } as never, release: () => {} };
+          return new Promise(() => {});
+        },
+      });
+      const doc = env.overlay.ownerDocument;
+      const box = doc.createElement("div");
+      box.style.setProperty("--image-slice", slice);
+      const slot = doc.createElement("div");
+      slot.className = "image";
+      const span = doc.createElement("span");
+      span.className = "instance";
+      span.style.setProperty("width", `${from[0]}px`);
+      span.style.setProperty("height", `${from[1]}px`);
+      span.style.setProperty("background-size", "100% 100%");
+      span.style.setProperty("background-position", "center");
+      span.style.setProperty("background-repeat", "no-repeat");
+      span.style.setProperty("background-image", `url("box-${seq}.svg")`);
+      slot.appendChild(span);
+      box.appendChild(slot);
+      env.overlay.appendChild(box);
+      const layer = playback.mount(
+        span,
+        { plays: [], epoch: 0 },
+        `url("box-${seq}.svg")`,
+        "background",
+        `box:${seq}`,
+        undefined,
+        [{ layer: 0, span: 1, vector: true, files: [{ src: `box-${seq}.svg`, name: `box-${seq}.svg` }] }],
+      );
+      await flushMicrotasks(10);
+      for (const cb of rafs.splice(0)) cb(0);
+      await flushMicrotasks(10);
+
+      deferRaster = true;
+      span.style.setProperty("width", `${to[0]}px`);
+      span.style.setProperty("height", `${to[1]}px`);
+      layer.layout();
+      const draws = [...(canvas.frames.at(-1) ?? [])];
+      layer.dispose();
+      box.remove();
+      return draws;
+    };
+
+    const fourSidedSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 100 100"><rect width="100" height="100"/></svg>`;
+    const fourDraws = await mountAndResize(fourSidedSvg, 200, 200, "20", [300, 200], [400, 300]);
+    expect(fourDraws).toHaveLength(9);
+    expect(fourDraws[0]!.sw).toBeCloseTo(40, 2);
+    expect(fourDraws[0]!.sh).toBeCloseTo(40, 2);
+    expect(fourDraws[0]!.dw).toBeCloseTo(40, 2);
+    expect(fourDraws[0]!.dh).toBeCloseTo(40, 2);
+
+    const symbolSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="44"><defs><symbol id="icon" viewBox="0 0 16 16"><rect width="16" height="16"/></symbol></defs><rect width="160" height="44"/></svg>`;
+    const symDraws = await mountAndResize(symbolSvg, 160, 44, "10 0 6 0", [320, 88], [320, 200]);
+    expect(symDraws).toHaveLength(3);
+    expect(symDraws[0]!.dh).toBeCloseTo(20, 2);
+    expect(symDraws[2]!.dh).toBeCloseTo(12, 2);
+  });
+
+  test("unfinished fallback PoseSet stays showing and unreleased when settle plans a new PoseSet after an intermediate still raster lands", async () => {
+    const source = `screen textbox {
+  frame {
+    box { image }
+    slot
+  }
+}
+
+layout dialogue in textbox {
+  dialogue #clear { text }
+}
+
+define style.box {
+  width = "880px"
+  height = "246px"
+  image_slice = "14 0 6.5 0"
+}
+
+define morph.rim_pulse {
+  method = "match"
+  timing {
+    duration = 0.5
+    easing = "linear"
+    iterations = "infinite"
+  }
+  keyframes {
+    (0%) { rim { state = "dialogue" } }
+    (100%) { rim { state = "action" } }
+  }
+}
+
+scene start
+  [[show box ui_box morph rim_pulse]]
+  Hello.
+end
+`;
+    const h = createDOMHarness(source, 0, {
+      files: [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX_SVG }],
+    });
+    unlayOut = layOutPictures(h.overlay.ownerDocument);
+    const win = h.overlay.ownerDocument.defaultView as Window & typeof globalThis;
+    Object.defineProperty(win, "devicePixelRatio", { configurable: true, value: 1 });
+    Object.defineProperty(win, "screen", { configurable: true, value: { width: 1920, height: 1080 } });
+
+    const canvas = recordingCanvas();
+    const pendingStill: { width: number; height: number; resolve: () => void }[] = [];
+    let seq = 0;
+    let initialBaked = 0;
+    const playback = MorphPlayback.for(h.overlay);
+    playback.configure({
+      host: inProcessHost(() => h.game.program),
+      seed: "test",
+      requestFrame: () => 0,
+      cancelFrame: () => {},
+      pictureCanvas: canvas.factory,
+      loadPicture: async (src): Promise<PictureBitmap | undefined> => {
+        const verdict = readSvgLayer(BOX_SVG, new DOMParser(), { natural: { width: 163.016, height: 44.52 } });
+        if ("reason" in verdict) return undefined;
+        return { image: { src } as never, width: 163.016, height: 44.52, vector: verdict.source };
+      },
+      rasterizeSvgLayer: async (_src, _natural, width, height) => {
+        const id = ++seq;
+        if (width === 880 && height === 246) {
+          if (initialBaked < 6) {
+            initialBaked++;
+            return { image: { id, width, height } as never, release: vi.fn() };
+          }
+          return new Promise(() => {});
+        }
+        if (width === 890 && height === 340) {
+          return new Promise((resolve) => {
+            pendingStill.push({
+              width,
+              height,
+              resolve: () => resolve({ image: { id, width, height } as never, release: vi.fn() }),
+            });
+          });
+        }
+        if (width === 900 && height === 440) {
+          return new Promise(() => {});
+        }
+        return { image: { id, width, height } as never, release: vi.fn() };
+      },
+    });
+
+    await h.ready;
+    h.jumpTo("start");
+    await h.display(h.nextBeat()!, false);
+    await flushMicrotasks(10);
+
+    const boxEl = h.overlay.querySelector(".box") as HTMLElement;
+    const spanEl = h.overlay.querySelector(".box .image > .instance") as HTMLElement;
+    boxEl.style.setProperty("--image-slice", "14 0 6.5 0");
+    spanEl.style.setProperty("width", "880px");
+    spanEl.style.setProperty("height", "246px");
+    spanEl.style.setProperty("background-size", "100% 100%");
+    const layer = (spanEl as HTMLElement & { __sdMorph?: any }).__sdMorph;
+    layer.layout();
+
+    await until(
+      () => {
+        const set0 = layer.images[0]?.poses?.sets?.[0];
+        if (!set0) return false;
+        let baked = 0;
+        for (const f of set0.frames.values()) if (f.raster) baked++;
+        return baked >= 2 && set0.queue.length > 0;
+      },
+      "partially baked initial pose set",
+    );
+    const poses = layer.images[0].poses;
+    const set0 = poses.sets[0];
+    playback.advance(0.05);
+    await until(() => poses.showing === set0 && poses.shown !== "rest", "partial set0 showing a non-rest pose");
+    const shownBefore = poses.shown;
+
+    spanEl.style.setProperty("width", "890px");
+    spanEl.style.setProperty("height", "340px");
+    layer.layout();
+    expect(pendingStill).toHaveLength(1);
+
+    spanEl.style.setProperty("width", "900px");
+    spanEl.style.setProperty("height", "440px");
+    layer.layout();
+    pendingStill.shift()!.resolve();
+    await flushMicrotasks(10);
+
+    await until(() => poses.sets.length === 2, "settle timer to plan 900x440 set");
+    expect(set0.released).not.toBe(true);
+    expect(poses.showing).toBe(set0);
+    expect(poses.shown).toBe(shownBefore);
+
+    layer.wantPoses(layer.images[0]);
+    expect(set0.released).not.toBe(true);
+    expect(poses.showing).toBe(set0);
+  });
 });

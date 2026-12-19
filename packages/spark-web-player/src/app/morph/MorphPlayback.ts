@@ -5,7 +5,7 @@ import {
   resolveImageSliceBands,
   type ImageSliceSpec,
 } from "../../../../sparkle-style-transformer/src/utils/imageSlice";
-import { sliceSvgMarkup } from "../../../../sparkdown/src/morph/sliceSvgMarkup";
+import { readSvgSliceGeometry, sliceSvgMarkup, type SvgSliceGeometry } from "../../../../sparkdown/src/morph/sliceSvgMarkup";
 import { createMorphHost, MorphArtifactSlot, type MorphHost } from "../../../../sparkdown/src/morph/hosts";
 import {
   morphFrameState,
@@ -3541,7 +3541,7 @@ export class MorphLayer {
       if (!bitmap?.vector) continue;
       const raster = picture.rasters.get(index);
       const want = raster?.want;
-      if (!raster?.image || !want) return;
+      if (!raster?.image || !want || (!want.slice && !raster.sliceKey && !sameWant(raster, want))) return;
       const pose = this.poseRaster(picture, index);
       const departing = pose ? undefined : this.departureAt(picture, index, want);
       if (departing && !departing.image) return;
@@ -3914,6 +3914,13 @@ export class MorphLayer {
     if (poses.image.canvas) this.paint(poses.image.canvas);
   }
 
+  protected hasBakedPose(set: PoseSet): boolean {
+    for (const frame of set.frames.values()) {
+      if (frame.raster) return true;
+    }
+    return false;
+  }
+
   protected wantPoses(owner: PoseOwner, settled = false) {
     const poses = owner.poses;
     if (!poses || !this.active) return;
@@ -3923,9 +3930,15 @@ export class MorphLayer {
     const replaced = !!this.readyPoseSet(poses, want);
     const compatible = (set: PoseSet, size: RasterWant | undefined) =>
       !set.released && !!size?.slice && sameSliceSpec(set.slice, size.slice);
+    const matchesAny = (set: PoseSet) => sizes.some((size) => compatible(set, size));
     const fallback = !replaced
-      ? (poses.sets.find((set) => !set.released && poseSetFinished(set) && sizes.some((size) => compatible(set, size))) ??
-          [...poses.sets].reverse().find((set) => !set.released && sizes.some((size) => compatible(set, size))))
+      ? (poses.source && !poses.source.released && matchesAny(poses.source)
+          ? poses.source
+          : poses.sets.find((set) => !set.released && poseSetFinished(set) && matchesAny(set)) ??
+            (poses.showing && !poses.showing.released && matchesAny(poses.showing)
+              ? poses.showing
+              : [...poses.sets].reverse().find((set) => !set.released && this.hasBakedPose(set) && matchesAny(set)) ??
+                [...poses.sets].reverse().find((set) => !set.released && matchesAny(set))))
       : undefined;
     const kept = (set: PoseSet) =>
       sizes.length === 0 ||
@@ -4235,6 +4248,19 @@ export class MorphLayer {
     return undefined;
   }
 
+  protected compatiblePoseSets(poses: PoseFrames, size: RasterWant | undefined): PoseSet[] {
+    if (!size?.slice) return [];
+    const finished: PoseSet[] = [];
+    const partial: PoseSet[] = [];
+    for (let i = poses.sets.length - 1; i >= 0; i--) {
+      const set = poses.sets[i]!;
+      if (set.released || !sameSliceSpec(set.slice, size.slice)) continue;
+      if (poseSetFinished(set)) finished.push(set);
+      else partial.push(set);
+    }
+    return [...finished, ...partial];
+  }
+
   protected renderPoses(owner: PoseOwner) {
     const poses = owner.poses;
     if (!poses || this.frozen || this.disposed) return;
@@ -4246,8 +4272,11 @@ export class MorphLayer {
       if (fallbackReady) poses.source = fallbackReady;
     }
     const source = poses.source && !poses.source.released ? poses.source : undefined;
-    const fallback = this.compatiblePoseSet(poses, want, false);
-    const sets = [ready, source, this.shownPoseSet(poses), fallback];
+    const currentShowing =
+      poses.showing && !poses.showing.released && sameSliceSpec(poses.showing.slice, want?.slice)
+        ? poses.showing
+        : undefined;
+    const sets = [ready, source, this.shownPoseSet(poses), currentShowing, ...this.compatiblePoseSets(poses, want)];
     const candidates = sets.filter((set, i): set is PoseSet => !!set && sets.indexOf(set) === i);
     const heads = this.poseHeads(owner.plays, owner.turned);
     const signature = `${candidates.map((set) => `${set.width}x${set.height}:${set.sliceKey ?? ""}`).join(";")}|${heads.join(",")}`;
@@ -4563,7 +4592,8 @@ export class MorphLayer {
     });
     const { canvas, context } = view;
     const smooth = view.smooth !== false;
-    const key = `${canvas.width}x${canvas.height}|${smooth}|${sliceSig}|${layers.map(({ file, alpha, matrix, fades, pose }) => `${file}:${alpha}:${fades.join(" ")}${matrix ? `:${matrix.join(" ")}` : ""}${pose ? `:${pose.id}` : ""}`).join(",")}`;
+    const snapSig = view.snap ? `${Math.round(view.snap.width * 100)}x${Math.round(view.snap.height * 100)}` : "";
+    const key = `${canvas.width}x${canvas.height}|${snapSig}|${smooth}|${sliceSig}|${layers.map(({ file, alpha, matrix, fades, pose }) => `${file}:${alpha}:${fades.join(" ")}${matrix ? `:${matrix.join(" ")}` : ""}${pose ? `:${pose.id}` : ""}:${view.files.rasters.get(file)?.sliceKey ?? ""}`).join(",")}`;
     if (view.painted === key) return;
     view.painted = key;
     clearCanvas(context, canvas, smooth);
@@ -4614,8 +4644,8 @@ export class MorphLayer {
     if ("imageSmoothingQuality" in context) context.imageSmoothingQuality = raster && (raster.width > canvas.width || raster.height > canvas.height) ? "high" : "low";
     if (raster) {
       const want = bitmap.vector ? this.canvasVectorWant(bitmap, view) : undefined;
-      if (
-        want?.slice &&
+      const resliced =
+        !!want?.slice &&
         (raster.sliceKey ?? "") !== (want.sliceKey ?? "") &&
         drawReslicedRaster(
           context,
@@ -4633,9 +4663,8 @@ export class MorphLayer {
           want.slice,
           view.snap?.width ?? canvas.width,
           view.snap?.height ?? canvas.height,
-        )
-      ) {
-      } else {
+        );
+      if (!resliced) {
         const slicedVector = sliceSpec ? undefined : bitmap.vector;
         drawFitted(context, raster.image, slicedVector, bitmap, 0, 0, canvas.width, canvas.height);
       }
@@ -5177,15 +5206,30 @@ function drawFitted(context: Pick<PictureCanvasContext, "drawImage">, image: Can
   if (source.width > 0 && source.height > 0) context.drawImage(image, source.x, source.y, source.width, source.height, target.x, target.y, target.width, target.height);
 }
 
-function vectorSliceSourceBox(bitmap: PictureBitmap): { width: number; height: number } {
-  const match = bitmap.vector?.text ? /\bviewBox\s*=\s*["']([^"']+)["']/i.exec(bitmap.vector.text) : null;
-  if (match) {
-    const parts = match[1]!.trim().split(/[\s,]+/).map(Number);
-    if (parts.length === 4 && parts.every(Number.isFinite) && parts[2]! > 0 && parts[3]! > 0) {
-      return { width: parts[2]!, height: parts[3]! };
+const vectorSliceGeometries = new WeakMap<SvgLayerSource, SvgSliceGeometry | null>();
+
+function vectorSliceGeometry(bitmap: PictureBitmap): {
+  srcBox: { width: number; height: number };
+  intrinsicCss?: { width: number; height: number };
+} {
+  const vector = bitmap.vector;
+  if (vector) {
+    let cached = vectorSliceGeometries.get(vector);
+    if (cached === undefined) {
+      cached = readSvgSliceGeometry(vector.text, vector.intrinsic) ?? null;
+      vectorSliceGeometries.set(vector, cached);
+    }
+    if (cached) {
+      return {
+        srcBox: { width: cached.srcBox.width, height: cached.srcBox.height },
+        ...(cached.intrinsicCss ? { intrinsicCss: cached.intrinsicCss } : {}),
+      };
     }
   }
-  return { width: bitmap.width, height: bitmap.height };
+  return {
+    srcBox: { width: bitmap.width, height: bitmap.height },
+    ...(vector?.intrinsic ? { intrinsicCss: vector.intrinsic } : {}),
+  };
 }
 
 function drawReslicedRaster(
@@ -5208,8 +5252,7 @@ function drawReslicedRaster(
   if (!(imgW > 0 && imgH > 0 && width > 0 && height > 0 && dstCssW > 0 && dstCssH > 0)) return false;
   if ((image as { width?: unknown }).width === 0) return true;
   if (srcSlice && !sameSliceSpec(srcSlice, dstSlice)) return false;
-  const srcBox = vectorSliceSourceBox(bitmap);
-  const intrinsicCss = bitmap.vector?.intrinsic;
+  const { srcBox, intrinsicCss } = vectorSliceGeometry(bitmap);
   const dstBands = resolveImageSliceBands(dstSlice, srcBox.width, srcBox.height, dstCssW, dstCssH, intrinsicCss);
   if (!dstBands) return false;
   let srcL: number;

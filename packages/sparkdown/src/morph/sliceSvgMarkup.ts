@@ -392,6 +392,39 @@ const remapGradient = (
   remapRadius(fr, "fr");
 };
 
+export interface SvgSliceGeometry {
+  srcBox: { minX: number; minY: number; width: number; height: number };
+  intrinsicCss?: { width: number; height: number };
+}
+
+export function readSvgSliceGeometry(
+  svgText: string,
+  intrinsicCss?: { width: number; height: number },
+): SvgSliceGeometry | undefined {
+  const parsed = parse(svgText);
+  const roots = Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
+  const root = elementsOf(roots).find((e) => e.tagName.toLowerCase() === "svg");
+  if (!root) return undefined;
+  const rawWidth = parseAbsoluteLength(root.attributes["width"]);
+  const rawHeight = parseAbsoluteLength(root.attributes["height"]);
+  const viewBox = parseViewBox(root.attributes["viewBox"]);
+  const srcBox =
+    viewBox ??
+    (rawWidth && rawHeight
+      ? { minX: 0, minY: 0, width: rawWidth, height: rawHeight }
+      : intrinsicCss && intrinsicCss.width > 0 && intrinsicCss.height > 0
+        ? { minX: 0, minY: 0, width: intrinsicCss.width, height: intrinsicCss.height }
+        : undefined);
+  if (!srcBox) return undefined;
+  const resolvedIntrinsic =
+    intrinsicCss && intrinsicCss.width > 0 && intrinsicCss.height > 0
+      ? intrinsicCss
+      : rawWidth && rawHeight
+        ? { width: rawWidth, height: rawHeight }
+        : undefined;
+  return { srcBox, ...(resolvedIntrinsic ? { intrinsicCss: resolvedIntrinsic } : {}) };
+}
+
 export function sliceSvgMarkup(
   svgText: string,
   slice: ImageSliceSpec | string | null | undefined,
@@ -491,7 +524,8 @@ export function sliceSvgMarkup(
   const visited = new WeakSet<Element>();
   const matchedNestedSvgs: Element[] = [];
 
-  const isSameSpaceNestedSvg = (element: Element): boolean => {
+  const isSameSpaceNestedSvg = (element: Element, parentTransform: Affine | null): boolean => {
+    if (!parentTransform || !isIdentity(parentTransform)) return false;
     if (hasCssTransform(element)) return false;
     const own = parseTransform(element.attributes["transform"]);
     if (!own || !isIdentity(own)) return false;
@@ -500,14 +534,10 @@ export function sliceSvgMarkup(
     if ((w !== undefined && w !== "100%") || (h !== undefined && h !== "100%")) return false;
     const xRaw = element.attributes["x"]?.trim();
     const yRaw = element.attributes["y"]?.trim();
-    if (xRaw !== undefined) {
-      const x = Number(xRaw);
-      if (!Number.isFinite(x) || Math.abs(x - srcBox.minX) > 1e-4) return false;
-    }
-    if (yRaw !== undefined) {
-      const y = Number(yRaw);
-      if (!Number.isFinite(y) || Math.abs(y - srcBox.minY) > 1e-4) return false;
-    }
+    const x = xRaw === undefined ? 0 : Number(xRaw);
+    const y = yRaw === undefined ? 0 : Number(yRaw);
+    if (!Number.isFinite(x) || Math.abs(x - srcBox.minX) > 1e-4) return false;
+    if (!Number.isFinite(y) || Math.abs(y - srcBox.minY) > 1e-4) return false;
     const vbAttr = element.attributes["viewBox"];
     if (vbAttr !== undefined) {
       const childVb = parseViewBox(vbAttr);
@@ -538,7 +568,8 @@ export function sliceSvgMarkup(
     const tag = element.tagName.toLowerCase();
     if (element !== root && SVG_RESOURCE_TAGS.has(tag)) return;
     if (element !== root && tag === "svg") {
-      if (!isSameSpaceNestedSvg(element)) return;
+      if (!isSameSpaceNestedSvg(element, parentTransform)) return;
+      recordRefs(element, parentTransform);
       matchedNestedSvgs.push(element);
       for (const child of elementsOf(element.children)) {
         walkDrawn(child, parentTransform);

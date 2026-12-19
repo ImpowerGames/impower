@@ -68,4 +68,28 @@ describe("sliceSvgMarkup nested morph part <svg> (#3743)", () => {
     const icon = findAll(roots, (el) => el.attributes["id"] === "icon")[0]!;
     expect(icon.attributes["d"]).toBe("M0,0 L40,0 L40,20 L0,20 Z");
   });
+
+  test("skips nested <svg> with omitted x/y under non-zero root viewBox origin or inside a transformed parent <g>", () => {
+    const omittedOrigin = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="35.238 83.52 163.016 44.52" preserveAspectRatio="none">
+  <svg width="100%" height="100%" viewBox="35.238 83.52 163.016 44.52" preserveAspectRatio="none">
+    <path id="p" d="M35.238,83.52 L198.254,83.52 L198.254,97.52 L35.238,97.52 Z"/>
+  </svg>
+</svg>`;
+    const parsedA = parse(sliceSvgMarkup(omittedOrigin, "14 0 6.5 0", 326.032, 267.12));
+    const rootsA = Array.isArray(parsedA) ? parsedA : parsedA ? [parsedA] : [];
+    const svgsA = findAll(rootsA, (el) => el.tagName.toLowerCase() === "svg");
+    expect(svgsA[1]!.attributes["viewBox"]).toBe("35.238 83.52 163.016 44.52");
+
+    const transformedParent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 44" preserveAspectRatio="none">
+  <g transform="translate(10, 20)">
+    <svg x="0" y="0" width="100%" height="100%" viewBox="0 0 160 44" preserveAspectRatio="none">
+      <path id="p" d="M0,0 L160,0 L160,14 L0,14 Z"/>
+    </svg>
+  </g>
+</svg>`;
+    const parsedB = parse(sliceSvgMarkup(transformedParent, "14 0 6.5 0", 320, 264));
+    const rootsB = Array.isArray(parsedB) ? parsedB : parsedB ? [parsedB] : [];
+    const svgsB = findAll(rootsB, (el) => el.tagName.toLowerCase() === "svg");
+    expect(svgsB[1]!.attributes["viewBox"]).toBe("0 0 160 44");
+  });
 });
