@@ -1,3 +1,4 @@
+import { classifyTextDirective } from "../../syntax/directives";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { NodeView, ProjectReadView, StatementValidator } from "../contracts";
 import { ELEMENT_CLOSE_MATCH, ELEMENT_NAMED, ELEMENT_OF_CLASS } from "../tables/layoutElements";
@@ -17,10 +18,77 @@ const hintFor = (target: string, read: ProjectReadView): string => {
   return match ? ` Did you mean \`${match}\`?` : ` Name a layout element after it, such as \`${target} { text }\`.`;
 };
 
+const checkTextDirective = (
+  node: NodeView,
+  read: ProjectReadView,
+  emit: (key: string, fact: true) => void,
+) => {
+  const full = node.text();
+  const classified = classifyTextDirective(
+    node,
+    (from, to) => full.slice(from - node.from, to - node.from),
+    (name) => Boolean(read.get(ELEMENT_NAMED, name)),
+  );
+  if (!classified) return [];
+  const written = classified.target.text;
+  if (classified.baseTarget) emit(classified.baseTarget, true);
+  if (classified.kind === "undeclared") {
+    return [
+      {
+        kind: "diagnostic" as const,
+        from: classified.target.from,
+        to: classified.target.to,
+        code: WRITE_TARGET_CODE,
+        severity: DiagnosticSeverity.Warning,
+        message: {
+          kind: "markdown" as const,
+          value: `No layout element is named \`${classified.baseTarget}\`, so this stays text.${hintFor(classified.baseTarget, read)}`,
+        },
+      },
+    ];
+  }
+  if (classified.kind === "empty-write") {
+    return [
+      {
+        kind: "diagnostic" as const,
+        from: node.from,
+        to: node.to,
+        code: WRITE_TARGET_CODE,
+        severity: DiagnosticSeverity.Warning,
+        message: {
+          kind: "markdown" as const,
+          value: `\`(write ${written})\` has no text to write. Use \`(erase ${written})\` to empty \`${written}\`, or add text after \`${written}\`.`,
+        },
+      },
+    ];
+  }
+  if (classified.kind === "erase-with-body" && classified.body) {
+    const lead = classified.bodyText.length - classified.bodyText.trimStart().length;
+    const trail = classified.bodyText.length - classified.bodyText.trimEnd().length;
+    return [
+      {
+        kind: "diagnostic" as const,
+        from: classified.body.from + lead,
+        to: classified.body.to - trail,
+        code: WRITE_TARGET_CODE,
+        severity: DiagnosticSeverity.Warning,
+        message: {
+          kind: "markdown" as const,
+          value: `\`(erase ${written})\` takes no text after \`${written}\`, so this stays text. Remove the extra text to erase \`${written}\`, or use \`(write ${written} ...)\` to write to it.`,
+        },
+      },
+    ];
+  }
+  return [];
+};
+
 export const WRITE_TARGETS: StatementValidator<NodeView, true> = {
   name: "write-targets",
-  items: { nodes: ["WriteTarget"] },
+  items: { nodes: ["WriteTarget", "TextDirective"] },
   check(node, read, emit) {
+    if (node.name === "TextDirective") {
+      return checkTextDirective(node, read, emit);
+    }
     const text = node.text();
     const written = text.trim();
     const target = written.split("#")[0] ?? "";

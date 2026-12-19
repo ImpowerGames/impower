@@ -56,18 +56,31 @@ export class BeatTimelineCompiler {
     const state = this.createTimelineState(uuids, target, options);
     for (const phrase of allPhrases) {
       const phraseTarget = phrase.target || "";
-      const typewriter = this._contextView.typewriterFor(phraseTarget, options);
+      const isWrite = Boolean(phrase.writeDirective);
+      const typewriter = this._contextView.typewriterFor(
+        phraseTarget,
+        isWrite ? undefined : options,
+      );
       const fadeDuration = typewriter?.fade_duration ?? 0;
+      let startsWrite = Boolean(phrase.writeStart);
       for (const chunk of phrase.chunks ?? []) {
         if (chunk.shown) this.settleShownChunk(chunk);
         if (chunk.text != null) {
-          this.emitTextAndSpeech(state, phraseTarget, chunk, typewriter);
+          if (isWrite) {
+            this.emitWriteText(state, phraseTarget, chunk, typewriter, startsWrite);
+            startsWrite = false;
+          } else {
+            this.emitTextAndSpeech(state, phraseTarget, chunk, typewriter);
+          }
         }
         if (chunk.tag) {
           this.emitDirectiveInstructions(state, phraseTarget, chunk, fadeDuration);
         }
         if (chunk.duration) {
-          this.recordSyllableTone(state, phraseTarget, chunk);
+          if (!isWrite) {
+            if (chunk.text == null) state.result.timed = true;
+            this.recordSyllableTone(state, phraseTarget, chunk);
+          }
         }
         state.time += chunk.duration;
       }
@@ -80,29 +93,28 @@ export class BeatTimelineCompiler {
   applyPunctuationAndProsody(allPhrases: Phrase[], options?: InstructionOptions): void {
     for (const phrase of allPhrases) {
       if (phrase.chunks) {
-        this.applyPhrasePunctuation(phrase, options);
+        this.applyPhrasePunctuation(phrase, phrase.writeDirective ? undefined : options);
       }
     }
     const character = options?.character;
     if (character && this._contextView.shouldApplyProsody) {
+      const spoken = allPhrases.filter((phrase) => !phrase.writeDirective);
       const prosody = this._contextView.lookupContextValue("prosody", character);
       const inflection = this._contextView.lookupContextValue("inflection", character);
-      stressPhrases(allPhrases, prosody, inflection, (phraseTarget) =>
+      stressPhrases(spoken, prosody, inflection, (phraseTarget) =>
         this._contextView.typewriterFor(phraseTarget, options),
       );
     }
   }
 
-  emitTextAndSpeech(
+  protected buildTextEvent(
     state: TimelineState,
-    target: string,
     chunk: Chunk,
     typewriter: Typewriter | undefined,
-  ): void {
-    if (chunk.text == null) return;
+  ): TextInstruction {
     const fadeDuration = typewriter?.fade_duration ?? 0;
     const letterPause = typewriter?.letter_pause ?? 0;
-    const event: TextInstruction = { control: "show", text: chunk.text };
+    const event: TextInstruction = { control: "show", text: chunk.text! };
     if (state.time) event.after = state.time;
     if (fadeDuration && !chunk.shown) event.over = fadeDuration;
     if (chunk.centered) {
@@ -120,6 +132,33 @@ export class BeatTimelineCompiler {
       event.style = { ...event.style, ...chunk.look };
     }
     this.applyTextAnimationsAndDebug(event, chunk, letterPause, state.debug);
+    return event;
+  }
+
+  protected emitWriteText(
+    state: TimelineState,
+    target: string,
+    chunk: Chunk,
+    typewriter: Typewriter | undefined,
+    replace: boolean,
+  ): void {
+    if (chunk.text == null) return;
+    const event = this.buildTextEvent(state, chunk, typewriter);
+    if (replace) event.replace = true;
+    state.result.writes ??= {};
+    ownList(state.result.writes, target);
+    state.result.writes[target]!.push(event);
+  }
+
+  emitTextAndSpeech(
+    state: TimelineState,
+    target: string,
+    chunk: Chunk,
+    typewriter: Typewriter | undefined,
+  ): void {
+    if (chunk.text == null) return;
+    const letterPause = typewriter?.letter_pause ?? 0;
+    const event = this.buildTextEvent(state, chunk, typewriter);
     state.result.text ??= {};
     ownList(state.result.text, target);
     state.result.text[target]!.push(event);
@@ -141,7 +180,13 @@ export class BeatTimelineCompiler {
     chunk: Chunk,
     fadeDuration: number,
   ): void {
-    if (chunk.tag === "image") {
+    if (chunk.tag === "text" && chunk.control === "erase") {
+      const event: TextInstruction = { control: "erase", text: "" };
+      if (state.time) event.after = state.time;
+      state.result.writes ??= {};
+      ownList(state.result.writes, target);
+      state.result.writes[target]!.push(event);
+    } else if (chunk.tag === "image") {
       this.emitImageInstruction(state, target, chunk, fadeDuration);
     } else if (chunk.tag === "load") {
       this.emitLoadInstructions(state, chunk);

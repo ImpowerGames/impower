@@ -1,6 +1,7 @@
 import { holdsWords } from "../../../modules/ui/utils/streamTemplate";
 import type { Instructions } from "../../types/Instructions";
 import type { Game } from "../Game";
+import { planBeatWrites, prepareBeatWrites, writeBeatWrites } from "./beatWrites";
 import type { PresentOptions, Presenter } from "./Presenter";
 import { applyLayoutDirectives, clearStage, writeStage } from "./stage";
 import {
@@ -16,16 +17,26 @@ export function writeBeatText(
   instant = false,
   time?: number,
 ): Promise<void>[] {
-  return Object.entries(instructions.text ?? {}).map(([target, events]) =>
-    ui.text.change(
-      "line write",
-      target,
-      events,
-      instant,
-      time,
-      instant ? 0 : (instructions.extended?.[target] ?? 0),
-    ),
-  );
+  const plan = planBeatWrites(instructions.writes, instant);
+  const ownedByWrite = new Set([
+    ...plan.dispatches.map(([target]) => target),
+    ...plan.immediateEraseTargets,
+  ]);
+  return [
+    ...Object.entries(instructions.text ?? {})
+      .filter(([target]) => !ownedByWrite.has(target))
+      .map(([target, events]) =>
+        ui.text.change(
+          "line write",
+          target,
+          events,
+          instant,
+          time,
+          instant ? 0 : (instructions.extended?.[target] ?? 0),
+        ),
+      ),
+    ...writeBeatWrites(ui, instructions, instant, time),
+  ];
 }
 
 export class VisualNovelPresenter implements Presenter {
@@ -92,16 +103,31 @@ export class VisualNovelPresenter implements Presenter {
       applyLayoutDirectives(game, instructions, instant);
     }
 
-    if (!extended || instructions.text) {
-      const written = Object.keys(instructions.text ?? {});
+    const writePlan = planBeatWrites(instructions.writes, Boolean(instant));
+
+    const writesOnly =
+      Boolean(instructions.writes) &&
+      !instructions.text &&
+      !instructions.choices &&
+      !instructions.image &&
+      !instructions.audio &&
+      !instructions.timed &&
+      !instructions.pause;
+
+    if ((!extended || instructions.text) && !writesOnly) {
+      const textWritten = Object.keys(instructions.text ?? {});
+      const written = [...textWritten, ...writePlan.writeTargets];
+      const writtenEvents = (target: string) =>
+        writePlan.finalWriteEvents.get(target) ?? instructions.text?.[target];
       game.module.ui.text.change(
         "line clear",
         transientLayers.filter(
-          (target) => !written.includes(target) || !holdsWords(instructions.text?.[target]),
+          (target) => !written.includes(target) || !holdsWords(writtenEvents(target)),
         ),
       );
-      game.module.ui.text.change("line replace", written);
+      game.module.ui.text.change("line replace", textWritten);
     }
+    prepareBeatWrites(game.module.ui, writePlan);
     if (stage && !textOnly) {
       clearStage(game, instructions, transientLayers);
     }
@@ -185,6 +211,7 @@ export class VisualNovelPresenter implements Presenter {
   protected textTargets(): string[] {
     return [
       ...Object.keys(this._instructions.text ?? {}),
+      ...Object.keys(this._instructions.writes ?? {}),
       ...(this._instructions.choices ?? []),
     ];
   }
@@ -202,7 +229,7 @@ export class VisualNovelPresenter implements Presenter {
     const game = this._game;
     const ui = game.module.ui;
     if (
-      !presentsText(this._instructions) ||
+      (!presentsText(this._instructions) && !this._instructions.writes) ||
       game.context.system.simulating ||
       game.replaying
     ) {

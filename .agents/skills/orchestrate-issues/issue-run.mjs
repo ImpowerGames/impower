@@ -523,7 +523,7 @@ export function initRecord(options, { defaults = readWriterDefaults(), freeBytes
     version: RECORD_VERSION, revision: 1, runId: randomUUID(), repository, ...(ticketsRepository !== undefined && { ticketsRepository }), issue, checkout, coordinator: self,
     invocation: { text: invocation, merging, ...(options.writerModel !== undefined && { writerModel: options.writerModel }), ...(options.concurrency !== undefined && { concurrency: options.concurrency }) },
     authority: authorityFor(merging),
-    writer, ...(assigned && Object.keys(assigned).length && { ticketWriters: assigned }), concurrency, tickets: carried.tickets ?? {}, diskRecoveries: carried.diskRecoveries ?? [], previousCoordinators: carried.previousCoordinators ?? [], ...(carried.filed && { filed: carried.filed }), ...(carried.filedDismissed && { filedDismissed: carried.filedDismissed }),
+    writer, ...(assigned && Object.keys(assigned).length && { ticketWriters: assigned }), concurrency, tickets: carried.tickets ?? {}, ...(carried.flakes && Object.keys(carried.flakes).length && { flakes: carried.flakes }), diskRecoveries: carried.diskRecoveries ?? [], previousCoordinators: carried.previousCoordinators ?? [], ...(carried.filed && { filed: carried.filed }), ...(carried.filedDismissed && { filedDismissed: carried.filedDismissed }),
     ...(title && { title }), ...carried.run,
     log: [{ time: self.since, event: carried.tickets ? "takeover" : "init", coordinator, writer: writer.model, ...(assigned && Object.keys(assigned).length && { ticketWriters: assigned }), concurrency: concurrency.limit }],
     };
@@ -549,7 +549,7 @@ export function initRecord(options, { defaults = readWriterDefaults(), freeBytes
     try {
       const old = readRecord(existing.record);
       if (!sameRepository(repositoriesOf(old).tickets, ticketsRepository ?? repository)) throw new Error(`Takeover refused: the run's tickets live in ${repositoriesOf(old).tickets}, but this takeover would read them from ${ticketsRepository ?? repository}; the cutover switch in .agents/repos.json moved since the run started, so finish the run where it started`);
-      writeExclusive(file, fresh({ tickets: old.tickets, ticketWriters: old.ticketWriters, diskRecoveries: old.diskRecoveries, filed: old.filed, filedDismissed: old.filedDismissed, previousCoordinators: [...old.previousCoordinators, { ...old.coordinator, record: existing.record, ended: prior.reason }], run: carriedRun(old, { file, record: { issue, coordinator: self }, defaults }) }));
+      writeExclusive(file, fresh({ tickets: old.tickets, flakes: old.flakes, ticketWriters: old.ticketWriters, diskRecoveries: old.diskRecoveries, filed: old.filed, filedDismissed: old.filedDismissed, previousCoordinators: [...old.previousCoordinators, { ...old.coordinator, record: existing.record, ended: prior.reason }], run: carriedRun(old, { file, record: { issue, coordinator: self }, defaults }) }));
       writeAtomic(pointer, { record: file, coordinator, host, since: self.since });
     } finally { releaseOld(); }
     return { action: "takeover", record: readRecord(file), pointer };
@@ -792,6 +792,13 @@ export function githubClient(names, checkout, { run = (cmd, args) => execFileSyn
     },
     mergedAt: (pr) => JSON.parse(run("gh", ["api", `repos/${code}/pulls/${pr}`])).merged_at ?? null,
     worktrees: () => parseWorktrees(run("git", ["worktree", "list", "--porcelain"])),
+    parentOf: (n) => {
+      try { return JSON.parse(run("gh", ["api", `repos/${tickets}/issues/${n}/parent`]))?.number ?? null; }
+      catch (error) {
+        if (/HTTP 404|No parent issue found/i.test(`${error?.stderr ?? ""} ${error?.message ?? ""}`)) return null;
+        throw error;
+      }
+    },
     mainRuns: (branch) => JSON.parse(run("gh", ["run", "list", "--repo", code, "--workflow", SUITE_FILE, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
     mainRunJobs: (id) => pages([`repos/${code}/actions/runs/${id}/jobs?per_page=100`]).flatMap((p) => p.jobs ?? []).map((j) => ({ name: j.name, conclusion: j.conclusion })),
   };
@@ -1084,7 +1091,7 @@ export function recordedAnswer(facts, ticket, { what, kinds = ["decision"], fall
   return { request: facts.number, url: facts.url, state: facts.state, text: answerText(facts) };
 }
 
-export function takeSnapshot({ repository, issue, tickets: ticketsRepository = repository, scope = null, approver = approverLogin(readRepos()) }, client) {
+export function takeSnapshot({ repository, issue, tickets: ticketsRepository = repository, scope = null, flakeNumbers = [], repos = readRepos(), approver = approverLogin(repos) }, client) {
   const originMain = client.fetchMain();
   const worktrees = client.worktrees();
   const pullsOf = pullsFilter(client, ticketsRepository, repositoriesOf({ repository, ticketsRepository }).split);
@@ -1132,7 +1139,32 @@ export function takeSnapshot({ repository, issue, tickets: ticketsRepository = r
     t.delivered = t.state === "closed" && t.deliveredBy.merged;
   }
   for (const t of tickets) for (const b of t.blockers) { const x = byNumber.get(b.number); if (x?.deliveredBy) b.delivered = x.delivered; }
-  return { repository, issue: { number: issue, state: parent.state, title: parent.title, type: parent.type?.name ?? null, criteria: parseCriteria(parent.body), acceptanceSha256: acceptanceHash(parent.body) }, observedAt: new Date().toISOString(), originMain, ...(scope !== null && { scope: { ticket: scope } }), ...(client.mainRuns && { mainCi: mainState(client) }), tickets };
+  const treeNumbers = new Set(tickets.map((t) => t.number));
+  const wantedFlakes = [...new Set((flakeNumbers ?? []).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0 && !treeNumbers.has(n)))].filter((n) => scope === null || scope === n);
+  const flakes = wantedFlakes.map((n) => {
+    const raw = client.issue(n);
+    const parentNumber = typeof client.parentOf === "function" ? client.parentOf(n) : raw.parent ?? null;
+    const prs = pullsOf(n).map((p) => ({ number: p.number, state: p.state, isDraft: p.isDraft, branch: p.headRefName, head: p.headRefOid, base: p.baseRefName, mergeCommit: p.mergeCommit?.oid ?? null, closes: (p.closingIssuesReferences ?? []).map((r) => r.number), ...(p.state === "MERGED" && { onMain: mergedOnMain(p) }), ...(p.state === "OPEN" && scope === null && { checks: client.checks(p.number), approved: approvalOf(client.reviews(p.number), { login: approver, head: p.headRefOid }) !== null }) }));
+    const { effort, priority } = scope !== null ? { effort: null, priority: null } : Array.isArray(raw.issue_field_values) ? fieldOptions(raw.issue_field_values) : client.fields(n);
+    return {
+      number: n,
+      title: raw.title ?? "",
+      state: String(raw.state ?? "open").toLowerCase(),
+      stateReason: raw.state_reason ?? null,
+      closedAt: raw.closed_at ?? null,
+      type: raw.type?.name ?? null,
+      labels: labelNames(raw),
+      parent: parentNumber,
+      container: false,
+      effort,
+      priority,
+      delivered: String(raw.state ?? "").toLowerCase() === "closed" && prs.some((p) => p.onMain),
+      blockers: !hasNoBlockers(raw) ? client.blockedBy(n).map((b) => (isRequest(b) ? { number: b.number, state: b.state, delivered: false, request: true } : { number: b.number, state: b.state, delivered: b.state === "closed" && delivered(b.number) })) : [],
+      prs,
+      worktrees: worktrees.filter((w) => branchTicket(w.branch) === n),
+    };
+  });
+  return { repository, issue: { number: issue, state: parent.state, title: parent.title, type: parent.type?.name ?? null, criteria: parseCriteria(parent.body), acceptanceSha256: acceptanceHash(parent.body) }, observedAt: new Date().toISOString(), originMain, ...(scope !== null && { scope: { ticket: scope } }), ...(client.mainRuns && { mainCi: mainState(client) }), tickets, ...(flakes.length ? { flakes } : {}) };
 }
 
 const scopeLine = (t) => [`#${t.number}`, t.state, ...(t.state === "closed" ? [t.stateReason, t.closedAt].filter(Boolean) : [])].join(" ");
@@ -1340,7 +1372,38 @@ const writerPull = (owner, report, number, branch) => number === report.pr && (!
 
 export const writerKnownEnded = (own) => !own.owner && !own.pending && Boolean(own.history?.some((h) => h.released || h.ended || h.priorEnded));
 
-const RANKED_ACTIONS = new Set(["dispatch", "adopt-pr", "adopt-worktree"]);
+export const MAX_ACTIVE_FLAKES_PER_RUN = 1;
+
+export function registerFlake(record, { ticket: number, source = "ci", runId = null, pr = null }) {
+  if (!isTicketNumber(number)) throw new Error("--ticket must be the flake Bug's positive issue number");
+  if (number === record.issue) throw new Error(`#${number} is this run's parent issue, not a cross-tree flake Bug`);
+  const existing = (record.flakes ??= {})[number];
+  if (existing) return existing;
+  const entry = {
+    ticket: number,
+    source,
+    ...(runId !== null && { runId }),
+    ...(pr !== null && { pr }),
+    addedAt: new Date().toISOString(),
+  };
+  record.flakes[number] = entry;
+  log(record, "flake-registered", entry);
+  return entry;
+}
+
+function externalFlakeOwner(record, number, machine) {
+  for (const entry of machine?.records ?? []) {
+    if (!entry?.record || entry.record.runId === record.runId) continue;
+    const other = entry.record;
+    const t = other.tickets?.[number];
+    if (t?.owner || t?.pending) {
+      return `coordinator ${other.coordinator?.session ?? other.runId} (issue #${other.issue}) already owns a writer or pending start on #${number}`;
+    }
+  }
+  return null;
+}
+
+export const RANKED_ACTIONS = new Set(["dispatch", "adopt-pr", "adopt-worktree"]);
 
 export function planDispatch({ record, snapshot, observations = {}, preflights = [], freeBytes, defaults, host = os.hostname(), identify = processIdentity, now = Date.now(), env = process.env, machine }) {
   if (snapshot.repository !== record.repository || snapshot.issue.number !== record.issue) throw new Error("The snapshot is of another repository or parent issue");
@@ -1568,10 +1631,87 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
     eligible.push(t);
   }
   const listed = new Set(snapshot.tickets.map((t) => t.number));
+  const flakeSet = new Set(Object.keys(record.flakes ?? {}).map(Number));
   for (const [n, own] of Object.entries(record.tickets)) {
-    if (listed.has(Number(n)) || (!own.owner && !own.pending)) continue;
+    if (listed.has(Number(n)) || flakeSet.has(Number(n)) || (!own.owner && !own.pending)) continue;
     holdPlace(Number(n), own);
     tickets.push({ number: Number(n), action: "decision-needed", decides: "coordinator", reason: "the record holds a writer or pending start for a ticket that is no longer one of the parent issue's sub-issues; settle it before reusing its capacity" });
+  }
+  const flakes = [], eligibleFlakes = [];
+  const reposConfig = readRepos();
+  let activeFlakeWriters = 0;
+  for (const n of flakeSet) {
+    const own = record.tickets[n] ?? {};
+    if (own.owner || own.pending) {
+      activeFlakeWriters++;
+      holdPlace(n, own);
+    }
+  }
+  const addFlake = (t, action, reason, extra = {}) => {
+    const assigned = record.ticketWriters?.[t.number];
+    const entry = { number: t.number, title: t.title, lane: "flake", parent: t.parent ?? null, effort: assigned?.effort ?? writerEffortOf(t.effort), ...(assigned && { model: assigned.model }), action, reason, ...extra };
+    flakes.push(entry);
+    return entry;
+  };
+  for (const t of snapshot.flakes ?? []) {
+    if (!flakeSet.has(t.number)) continue;
+    const own = record.tickets[t.number] ?? {};
+    const open = (t.prs ?? []).filter((p) => p.state === "OPEN");
+    if (t.parent !== reposConfig.testFlakesUmbrella) {
+      addFlake(t, "decision-needed", `#${t.number} is ${t.parent ? `parented under #${t.parent}` : "unparented"}, not a sub-issue of the standing Test Flakes umbrella #${reposConfig.testFlakesUmbrella}; cross-tree flake lane admits only sub-issues of #${reposConfig.testFlakesUmbrella}`, { decides: "coordinator" });
+      continue;
+    }
+    if (t.type !== "Bug" || !(t.labels ?? []).includes(reposConfig.flakeLabel)) {
+      addFlake(t, "decision-needed", `#${t.number} must have issue type Bug and carry label "${reposConfig.flakeLabel}" (found type=${t.type ?? "none"}, labels=[${(t.labels ?? []).join(", ")}])`, { decides: "coordinator" });
+      continue;
+    }
+    if (t.state === "closed") {
+      if (own.pending) { addFlake(t, "reconcile-pending", `closed, but ${pendingNext(own.pending)}`, { pending: own.pending }); continue; }
+      if (own.owner && statusOf(t.number, own.owner).status === "exited") { addFlake(t, "release", `closed; its flake writer ended (${statusOf(t.number, own.owner).reason}): read its transcript, then record release`, { owner: { route: own.owner.route, launchId: own.owner.launchId ?? null, sessionId: sessionOf(own.owner), handle: own.owner.handle, status: "exited" }, transcript: { from: transcriptOf(own.owner) } }); continue; }
+      const report = own.owner && idleReleaseReport(own, statusOf(t.number, own.owner), observations);
+      if (report && t.delivered && t.prs.some((p) => p.onMain && writerPull(own.owner, report, p.number, p.branch))) {
+        addFlake(t, "release", `closed with merged PR #${report.pr} on origin/main; record release`, { owner: { route: own.owner.route, launchId: own.owner.launchId ?? null, sessionId: sessionOf(own.owner), handle: own.owner.handle, status: "waiting" }, transcript: { from: transcriptOf(own.owner) } });
+        continue;
+      }
+      addFlake(t, t.delivered || t.stateReason === "completed" ? "done" : "decision-needed", t.delivered ? "closed with its merged flake fix on origin/main" : `closed (${t.stateReason ?? "unknown"}) without a merged PR on origin/main`, { ...(!t.delivered && t.stateReason !== "completed" && { decides: "coordinator" }) });
+      continue;
+    }
+    if (own.pending) {
+      addFlake(t, own.pending.host && own.pending.host !== host ? "blocked-owner-unknown" : "reconcile-pending", pendingNext(own.pending), { pending: own.pending });
+      continue;
+    }
+    if (own.owner) {
+      const s = statusOf(t.number, own.owner);
+      const transcript = ["waiting", "exited"].includes(s.status) ? { from: transcriptOf(own.owner) } : null;
+      const extra = { owner: { route: own.owner.route, launchId: own.owner.launchId ?? null, sessionId: sessionOf(own.owner), handle: own.owner.handle, status: s.status }, ...(transcript && { transcript }), ...(open.length === 1 && { pr: open[0].number }) };
+      const ready = s.status === "exited" && open.length === 1 ? readyAction(record, open[0], `; ${s.reason}`) : null;
+      if (ready) { addFlake(t, ready[0], ready[1], extra); continue; }
+      const action = { live: "observe", waiting: "collect-report", unknown: "blocked-owner-unknown", exited: "release" }[s.status];
+      addFlake(t, action, s.reason, extra);
+      continue;
+    }
+    const otherOwner = externalFlakeOwner(record, t.number, machine);
+    if (otherOwner) {
+      addFlake(t, "owned-elsewhere", `${otherOwner}; single-owner deduplication leaves it with that coordinator rather than launching a duplicate writer`);
+      continue;
+    }
+    if (open.length === 1 && writerKnownEnded(own)) {
+      const ready = readyAction(record, open[0]);
+      if (ready) { addFlake(t, ready[0], ready[1], { pr: open[0].number, branch: open[0].branch, worktrees: t.worktrees }); continue; }
+    }
+    if (open.length >= 1) {
+      addFlake(t, "owned-elsewhere", `open PR ${open.map((p) => `#${p.number}`).join(", ")} already exists on GitHub for flake Bug #${t.number}; do not launch a duplicate writer`, { pr: open[0].number });
+      continue;
+    }
+    if (!t.effort) {
+      addFlake(t, "assign-effort", "the flake Bug has no Effort value: estimate one, publish and read it back through the issue-fields procedure, then snapshot and plan again");
+      continue;
+    }
+    if (!writerEffortOf(t.effort)) {
+      addFlake(t, "decision-needed", `Effort ${t.effort} has no writer effort`, { decides: "maintainer" });
+      continue;
+    }
+    eligibleFlakes.push(t);
   }
   askMaintainer(record, snapshot, tickets);
   const free = freeBytes ?? Infinity;
@@ -1607,9 +1747,27 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
     if (full) { add(t, "wait-capacity", full); continue; }
     add(t, "dispatch", `every blocker is delivered, merged on origin/main or recorded with external-delivery`, startWith(choice));
   }
+  const parentDispatched = tickets.filter((t) => t.action === "dispatch").length;
+  const flakeCapacityLeft = Math.max(0, capacityNow - parentDispatched);
+  let plannedFlakeDispatches = 0;
+  for (const t of eligibleFlakes) {
+    if (activeFlakeWriters + plannedFlakeDispatches >= MAX_ACTIVE_FLAKES_PER_RUN) {
+      addFlake(t, "wait-flake-capacity", `flake lane is capped at ${MAX_ACTIVE_FLAKES_PER_RUN} active flake writer per coordinator so flakes never starve the parent run`);
+      continue;
+    }
+    const choice = chooseRoute(t), { model, effort, chosen, reasons } = choice;
+    if (!chosen) { addFlake(t, "blocked-route", `no supported route runs ${model} at ${effort}: ${reasons.join("; ")}`); continue; }
+    if (unlaunchable) { addFlake(t, "blocked-route", unlaunchable); continue; }
+    if (full || plannedFlakeDispatches >= flakeCapacityLeft) {
+      addFlake(t, "wait-capacity", full ?? "remaining writer capacity is reserved for ready parent-tree slices");
+      continue;
+    }
+    plannedFlakeDispatches++;
+    addFlake(t, "dispatch", `unowned flake Bug under standing Test Flakes umbrella #${reposConfig.testFlakesUmbrella}`, startWith(choice));
+  }
   if (record.handoff) {
     const why = `a planned handoff stopped new dispatch at ${record.handoff.since}`;
-    for (const t of tickets) {
+    for (const t of [...tickets, ...flakes]) {
       if (t.action === "dispatch") Object.assign(t, { action: "wait-handoff", reason: why });
       if (t.continueWith) { delete t.continueWith; t.continueBlocked = why; }
     }
@@ -1640,6 +1798,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
     if (delivers.length) entry.delivers = delivers;
     if (RANKED_ACTIONS.has(entry.action)) Object.assign(entry, { priority: byNumber.get(entry.number).priority ?? null, dependents: dependentsOf(entry.number) });
   }
+  flakes.sort((a, b) => a.number - b.number);
   const complete = verificationHolds(record, snapshot) && tickets.every((t) => ["done", "container"].includes(t.action));
   const main = redMain(record, snapshot.mainCi, snapshot);
   const remaining = remainingFor(record, complete);
@@ -1647,7 +1806,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
     ...(main && { main }),
     repository: record.repository, issue: record.issue, parent: { type: snapshot.issue.type ?? null, title: snapshot.issue.title ?? null }, runId: record.runId, revision: record.revision, coordinator: record.coordinator.session,
     writer: record.writer, ...(record.ticketWriters && { ticketWriters: record.ticketWriters }), concurrency: { limit: record.concurrency.limit, basis: record.concurrency.basis, active, capacityNow, ...(load && { machine: load }) },
-    routes, tickets, filed: filedActions(record), sweep, checkIn: checkInStatus(record, now, { defaults, env, identify }), remaining: main?.owned ? [main.reason, ...remaining] : remaining, complete,
+    routes, tickets, ...(flakes.length ? { flakes } : {}), filed: filedActions(record), sweep, checkIn: checkInStatus(record, now, { defaults, env, identify }), remaining: main?.owned ? [main.reason, ...remaining] : remaining, complete,
   };
 }
 
@@ -1661,7 +1820,7 @@ function readPlan(planFile, record) {
 }
 
 function planEntry(plan, number, actions) {
-  const entry = plan.tickets.find((t) => t.number === number);
+  const entry = [...(plan.tickets ?? []), ...(plan.flakes ?? [])].find((t) => t.number === number);
   if (!entry || !actions.includes(entry.action)) throw new Error(`The plan's action for #${number} is ${entry?.action ?? "missing"}, not ${actions.join(" or ")}`);
   return entry;
 }
@@ -1681,6 +1840,14 @@ export function claim(record, { plan, ticket: number, worktree, branch, artifact
     throw new Error(`The plan admits no new writer: ${active} writer places are held against a limit of ${limit}${why ? `, and ${why}` : ""}; plan again once a place frees`);
   }
   const entry = planEntry(planned, number, CLAIM_ACTIONS[operation]);
+  if (entry.lane === "flake") {
+    const other = externalFlakeOwner(record, number, machine);
+    if (other) throw new Error(`Flake Bug #${number} cannot be claimed: ${other}`);
+    const activeFlakes = Object.keys(record.flakes ?? {}).map(Number).filter((n) => n !== number && (record.tickets[n]?.owner || record.tickets[n]?.pending));
+    if (activeFlakes.length >= MAX_ACTIVE_FLAKES_PER_RUN) {
+      throw new Error(`Flake lane already holds active flake writer #${activeFlakes[0]}; at most ${MAX_ACTIVE_FLAKES_PER_RUN} active flake writer is permitted per coordinator`);
+    }
+  }
   if (!path.isAbsolute(worktree ?? "") || !path.isAbsolute(artifactParent ?? "")) throw new Error("--worktree and --artifact-parent must be absolute paths");
   let start = entry, continues = null;
   if (operation === "continue") {
@@ -1705,7 +1872,11 @@ export function claim(record, { plan, ticket: number, worktree, branch, artifact
   assertFree(ticket, number);
   const permissionMode = routeVendor(start.model) === "claude" ? record.coordinator.permissionMode ?? null : null;
   ticket.pending = { operation: "dispatch", launchId: randomUUID(), route: start.route, model: start.model, effort: start.effort, coordinator: record.coordinator.session, ...(permissionMode && { permissionMode }), worktree, branch, artifactParent, host, reportFields: [...REPORT_FIELDS], ...(continues && { continues }), time: new Date().toISOString() };
-  log(record, { dispatch: "dispatch-intent", continue: "continue-intent" }[operation], { ticket: number, route: start.route, launchId: ticket.pending.launchId, ...(continues && { continues }) });
+  if (entry.lane === "flake" && record.flakes?.[number]) {
+    record.flakes[number].claimed = true;
+    record.flakes[number].claimedAt = ticket.pending.time;
+  }
+  log(record, { dispatch: "dispatch-intent", continue: "continue-intent" }[operation], { ticket: number, ...(entry.lane === "flake" && { lane: "flake" }), route: start.route, launchId: ticket.pending.launchId, ...(continues && { continues }) });
   return ticket.pending;
 }
 
@@ -1804,6 +1975,10 @@ export function withdraw(record, { ticket: number, evidence, observedOn, host = 
   log(record, "withdrawn", { ticket: number, launchId: ticket.pending.launchId, evidence, ...(observedOn && { observedOn }) });
   ticket.history.push(settledStart(ticket.pending, { withdrawn: evidence, ...(observedOn && { observedOn }) }));
   ticket.pending = null;
+  if (record.flakes?.[number] && !(ticket.history ?? []).some((h) => h.released || h.ended)) {
+    delete record.flakes[number].claimed;
+    delete record.flakes[number].claimedAt;
+  }
 }
 
 export function verify(record, { ticket: number, preflight: file }) {
@@ -2622,7 +2797,7 @@ function namingCoordinator(owner, record, text, defaults = readWriterDefaults())
 }
 
 function briefBody(record, planFile, number, decisions, defaults) {
-  const plan = readJson(planFile), entry = plan.tickets.find((t) => t.number === number);
+  const plan = readJson(planFile), entry = [...(plan.tickets ?? []), ...(plan.flakes ?? [])].find((t) => t.number === number);
   const ticket = record.tickets[number], work = ticket?.pending ?? ticket?.owner;
   if (!entry || !work) throw new Error(`#${number} has no claimed or owned work to brief`);
   const vendorRoutes = defaults.routes[routeVendor(work.model)] ?? [];
@@ -2635,7 +2810,7 @@ function briefBody(record, planFile, number, decisions, defaults) {
   const mode = work.permissionMode ? ` in permission mode ${work.permissionMode}` : "";
   const confirmed = work.permissionMode ? "model, effort and permission mode" : "model and effort";
   const { tickets, split } = repositoriesOf(record);
-  const parent = `${plan.parent?.type ?? "issue"} #${record.issue}`;
+  const parent = entry.lane === "flake" ? `standing Test Flakes umbrella #${entry.parent ?? readRepos().testFlakesUmbrella}` : `${plan.parent?.type ?? "issue"} #${record.issue}`;
   return [
     `${work.launchId ? `Assignment ${work.launchId}. ` : ""}You are the writer for ${tickets} ticket #${number} (${entry.title}), a sub-issue of ${parent}, coordinated by ${coordinator} on ${record.coordinator.host}.`,
     `Route: ${work.route}, model ${work.model} at effort ${work.effort}${mode}. Before any work and before building any reviewer plan, confirm your own ${confirmed}: ${route.selfCheck}. If any of them differs, stop and report the mismatch as a blocker; never substitute another model, effort or mode.`,
@@ -2743,9 +2918,9 @@ export function main(argv, { defaults = readWriterDefaults(), github, runners = 
     case "snapshot": {
       const record = recordSessions(absolute(o.record, "record"));
       const client = clientFor(record, record.checkout);
-      const snap = takeSnapshot({ repository: record.repository, issue: record.issue, tickets: repositoriesOf(record).tickets }, client);
+      const snap = takeSnapshot({ repository: record.repository, issue: record.issue, tickets: repositoriesOf(record).tickets, flakeNumbers: Object.keys(record.flakes ?? {}).map(Number) }, client);
       fs.writeFileSync(absolute(o.out, "out"), JSON.stringify(snap, null, 2) + "\n");
-      return { revision: record.revision, tickets: snap.tickets.length, originMain: snap.originMain, writers: writerIdentities(record), subIssueAllowance: client.allowance?.() ?? null, ...(client.cacheFailure?.() && { conditionalCacheFailure: client.cacheFailure() }) };
+      return { revision: record.revision, tickets: snap.tickets.length, ...(snap.flakes?.length ? { flakes: snap.flakes.length } : {}), originMain: snap.originMain, writers: writerIdentities(record), subIssueAllowance: client.allowance?.() ?? null, ...(client.cacheFailure?.() && { conditionalCacheFailure: client.cacheFailure() }) };
     }
     case "allowance": {
       const record = readRecord(absolute(o.record, "record"));
@@ -2811,6 +2986,7 @@ export function main(argv, { defaults = readWriterDefaults(), github, runners = 
     case "result": return mutate((r) => result(r, { ticket: number(), report: absolute(o.report, "report") }));
     case "disk-recovery": return mutate((r) => diskRecovery(r, { removed: o.removed, branch: o.branch, classifier: o.classifier }));
     case "clean-artifacts": return mutate((r) => cleanArtifacts(r, { ticket: number() }));
+    case "flake": return mutate((r) => registerFlake(r, { ticket: number(), source: o.source ?? "ci", runId: o.run === undefined ? null : integer(o.run, "run"), pr: o.pr === undefined ? null : integer(o.pr, "pr") }));
     case "filed": return mutate((r) => filed(r, { filed: integer(o.filed, "filed"), ticket: o.ticket === undefined ? undefined : number(), pr: o.pr === undefined ? undefined : integer(o.pr, "pr"), source: o.source, reading: o.reading }));
     case "external-delivery": {
       if ((o.repo === undefined) !== (o.pr === undefined)) throw new Error("--repo and --pr go together: they name the pull request that delivered the ticket");
@@ -2853,7 +3029,7 @@ export function main(argv, { defaults = readWriterDefaults(), github, runners = 
       if (!samePath(work, path.dirname(file))) throw new Error(`--work-dir must be the record's folder, ${path.dirname(file)}, where the gate reads the heartbeat`);
       return startWatch({ workDir: work, record: file, intervalMinutes: intervalMinutes ?? WATCH_DEFAULTS.intervalMinutes, ...liveness, run: (beat) => runWatch({ observe: liveness.observe ?? observe, recordQuiet: liveness.recordQuiet ?? recordQuiet, beat, now: liveness.now, sleep: liveness.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms))), intervalMinutes, maxHours: o.maxHours === undefined ? undefined : Number(o.maxHours) }) });
     }
-    default: throw new Error("Usage: issue-run.mjs init|snapshot|allowance|plan|watch|claim|launch|launched|acknowledged|deliver|delivered|request|relay|asked|answer|answered|adopt|reconcile|withdraw|verify|writer-session|release|result|open|opened|resume|contact|contacted|schedule|check-in|checked-in|disk-recovery|clean-artifacts|filed|dismiss|triage|interim|brief|recover-lock --option value ...");
+    default: throw new Error("Usage: issue-run.mjs init|snapshot|allowance|plan|watch|claim|launch|launched|acknowledged|deliver|delivered|request|relay|asked|answer|answered|adopt|reconcile|withdraw|verify|writer-session|release|result|open|opened|resume|contact|contacted|schedule|check-in|checked-in|disk-recovery|clean-artifacts|flake|filed|dismiss|triage|interim|brief|recover-lock --option value ...");
   }
 }
 

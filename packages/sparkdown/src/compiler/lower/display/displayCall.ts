@@ -25,8 +25,13 @@ export class ContinuationGroup extends Text {
   }
 }
 
-function cueExpression(cue: StoryCue): ObjectExpression {
-  const entries = [new ObjectExpressionEntry("name", new PartsExpression(pieceObjects(cue.name)))];
+function cueExpression(cue: StoryCue & { nameObjects?: ParsedObject[] }): ObjectExpression {
+  const entries = [
+    new ObjectExpressionEntry(
+      "name",
+      new PartsExpression(cue.nameObjects ? displayText(cue.nameObjects) : pieceObjects(cue.name)),
+    ),
+  ];
   if (cue.speaker) {
     entries.push(new ObjectExpressionEntry("speaker", new StringExpression([new Text(cue.speaker)])));
   }

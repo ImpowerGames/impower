@@ -17,6 +17,10 @@ import { getElementContent } from "../../../../spark-dom/src/utils/getElementCon
 import { getHiddenUntilAnimation } from "../../../../spark-dom/src/utils/getHiddenUntilAnimation";
 import { getRevealAnimation } from "../../../../spark-dom/src/utils/getRevealAnimation";
 import {
+  splitBeatWritePhases,
+  type BeatWritePhase,
+} from "../../../../spark-engine/src/game/core/classes/presenters/beatWrites";
+import {
   getTextEffectKeyframes,
   getTextEffectStylesheet,
   getTextEffectTiming,
@@ -5442,10 +5446,27 @@ export default class UIManager extends Manager {
         return;
       }
     }
+    const hasControl = instructions.some((e) => e.control === "erase" || e.replace);
+    const phases = hasControl ? splitBeatWritePhases(instructions) : undefined;
+    const timedPhased = Boolean(
+      !instant &&
+        phases &&
+        phases.length > 0 &&
+        (phases.length > 1 ||
+          phases[0]!.kind === "erase" ||
+          phases[0]!.after > 0),
+    );
+    if (hasControl && !timedPhased) {
+      const last = phases?.at(-1);
+      instructions = last?.kind === "write" ? last.events : [];
+    }
+    const keepsPriorUntilPhase = Boolean(timedPhased && (phases![0]!.after > 0));
     for (const el of targetEls) {
       if (
         instructions.length > 0 &&
-        (decision === "rebuild" ||
+        !keepsPriorUntilPhase &&
+        (hasControl ||
+          decision === "rebuild" ||
           replays ||
           stale.includes(el) ||
           holdsNoWrite(el) ||
@@ -5487,14 +5508,56 @@ export default class UIManager extends Manager {
         contentEls.length > 0 && contentEls.every((el) => !el.hasChildNodes());
       if (instant) {
         this.revealAtOnce(targetEl);
-      } else if (instructions.length === 0 || empty) {
-        (targetEl as any).__sdWait?.cancel();
-        delete (targetEl as any).__sdWait;
+      } else {
+        (targetEl as any).__sdReveal?.cancel();
+        delete (targetEl as any).__sdReveal;
+        if (instructions.length === 0 || empty) {
+          (targetEl as any).__sdWait?.cancel();
+          delete (targetEl as any).__sdWait;
+        }
       }
       if (!instant && !atOnce && !held && instructions.length > 0 && empty) {
         waiting.push(targetEl);
       }
-      if (instructions.length > 0) {
+      if (timedPhased) {
+        for (const contentEl of contentEls) {
+          this.processPhasedText(
+            contentEl,
+            phases!,
+            enter,
+            enterNow,
+            enterFx,
+            instantFx,
+          );
+        }
+        const lastPhase = phases!.at(-1);
+        if (
+          lastPhase?.kind === "erase" &&
+          this.getContentElements(targetEl, "image").every(
+            (el) => !el.hasChildNodes(),
+          )
+        ) {
+          enter.push({
+            element: targetEl,
+            animation: {
+              $type: "animation",
+              $name: "text_phase_hide",
+              target: { $type: "layer", $name: "self" },
+              keyframes: [{ display: "none" }, { display: "none" }],
+              timing: {
+                delay: `${lastPhase.after}s`,
+                duration: "0s",
+                iterations: 1,
+                easing: "step-end",
+                fill: "forwards",
+                direction: "normal",
+              },
+            },
+          });
+        }
+        (targetEl as any).__sdAll = [...instructions];
+        (targetEl as any).__sdAllRev = (targetEl as any).__sdLeafRev ?? 0;
+      } else if (instructions.length > 0) {
         for (const textEl of textEls) {
           this.processText(
             textEl,
@@ -5634,6 +5697,133 @@ export default class UIManager extends Manager {
     }
     reveal.cancel();
     delete (element as any).__sdReveal;
+    if (
+      element.classList.contains("textphase") &&
+      element.dataset["superseded"] === "1" &&
+      element.style.display === "none"
+    ) {
+      this.cancelTextEffectsWithin(element);
+      element.remove();
+    }
+  }
+
+  protected processPhasedText(
+    contentEl: HTMLElement,
+    phases: readonly BeatWritePhase[],
+    enter: { element: HTMLElement; animation: ReturnType<typeof getRevealAnimation> }[],
+    enterNow: { element: HTMLElement; animation: ReturnType<typeof getRevealAnimation> }[],
+    enterFx: {
+      letterEl: HTMLElement;
+      element: HTMLElement;
+      keyframes: Keyframe[];
+      timing: AnimationTiming;
+    }[],
+    instantFx: {
+      letterEl: HTMLElement;
+      element: HTMLElement;
+      keyframes: Keyframe[];
+      timing: AnimationTiming;
+    }[],
+  ) {
+    const phaseAnim = (
+      showAt: number,
+      hideAt?: number,
+    ): ReturnType<typeof getRevealAnimation> => {
+      if (hideAt == null) {
+        return {
+          $type: "animation",
+          $name: "text_phase_show",
+          target: { $type: "layer", $name: "self" },
+          keyframes: [{ display: "contents" }, { display: "contents" }],
+          timing: {
+            delay: `${showAt}s`,
+            duration: "0s",
+            iterations: 1,
+            easing: "step-end",
+            fill: "forwards",
+            direction: "normal",
+          },
+        };
+      }
+      if (showAt <= 0) {
+        return {
+          $type: "animation",
+          $name: "text_phase_hide",
+          target: { $type: "layer", $name: "self" },
+          keyframes: [{ display: "none" }, { display: "none" }],
+          timing: {
+            delay: `${hideAt}s`,
+            duration: "0s",
+            iterations: 1,
+            easing: "step-end",
+            fill: "forwards",
+            direction: "normal",
+          },
+        };
+      }
+      const span = hideAt - showAt;
+      return {
+        $type: "animation",
+        $name: "text_phase_window",
+        target: { $type: "layer", $name: "self" },
+        keyframes: [{ display: "contents" }, { display: "none" }],
+        timing: {
+          delay: `${showAt}s`,
+          duration: `${span}s`,
+          iterations: 1,
+          easing: "step-end",
+          fill: "forwards",
+          direction: "normal",
+        },
+      };
+    };
+    const firstAfter = phases[0]!.after;
+    if (contentEl.hasChildNodes()) {
+      if (firstAfter > 0) {
+        const prior = document.createElement("span");
+        prior.className = "textphase";
+        prior.dataset["superseded"] = "1";
+        prior.style.display = "contents";
+        while (contentEl.firstChild) {
+          prior.appendChild(contentEl.firstChild);
+        }
+        contentEl.appendChild(prior);
+        enter.push({ element: prior, animation: phaseAnim(0, firstAfter) });
+      } else {
+        this.removeWritten(contentEl);
+      }
+    }
+    for (let i = 0; i < phases.length; i += 1) {
+      const phase = phases[i]!;
+      if (phase.kind !== "write") continue;
+      const next = phases[i + 1];
+      if (next && next.after <= phase.after) continue;
+      const wrapper = document.createElement("span");
+      wrapper.className = "textphase";
+      if (next) {
+        wrapper.dataset["superseded"] = "1";
+      }
+      if (phase.after > 0) {
+        wrapper.style.display = "none";
+        enter.push({ element: wrapper, animation: phaseAnim(phase.after, next?.after) });
+      } else {
+        wrapper.style.display = "contents";
+        if (next) {
+          enter.push({ element: wrapper, animation: phaseAnim(0, next.after) });
+        }
+      }
+      contentEl.appendChild(wrapper);
+      this.processText(
+        wrapper,
+        phase.events,
+        false,
+        enter,
+        0,
+        enterNow,
+        enterFx,
+        instantFx,
+      );
+    }
   }
 
   protected dropSettledAnimation(
@@ -5674,11 +5864,24 @@ export default class UIManager extends Manager {
   protected revealAtOnce(targetEl: HTMLElement) {
     (targetEl as any).__sdWait?.cancel();
     delete (targetEl as any).__sdWait;
+    (targetEl as any).__sdReveal?.cancel();
+    delete (targetEl as any).__sdReveal;
     delete (targetEl as any).__sdHeldReveal;
     for (const contentEl of [
       ...this.getContentElements(targetEl, "text"),
       ...this.getContentElements(targetEl, "stroke"),
     ]) {
+      for (const phase of Array.from(contentEl.querySelectorAll(".textphase"))) {
+        const el = phase as HTMLElement;
+        (el as any).__sdReveal?.cancel();
+        delete (el as any).__sdReveal;
+        if (el.dataset["superseded"] === "1") {
+          this.cancelTextEffectsWithin(el);
+          el.remove();
+        } else {
+          el.style.display = "contents";
+        }
+      }
       for (const letter of Array.from(
         contentEl.querySelectorAll(".textletter"),
       )) {

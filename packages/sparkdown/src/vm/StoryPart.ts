@@ -15,7 +15,7 @@ export interface CompiledWith {
   readonly clauses: Readonly<Record<string, ClauseValue>>;
 }
 
-export type DirectiveKind = "image" | "layout" | "load" | "cutscene" | "audio";
+export type DirectiveKind = "image" | "layout" | "load" | "cutscene" | "audio" | "text";
 
 export interface CompiledDirective {
   readonly kind: DirectiveKind;
@@ -24,6 +24,7 @@ export interface CompiledDirective {
   readonly assets: readonly string[];
   readonly clauses: Readonly<Record<string, ClauseValue>>;
   readonly with?: readonly CompiledWith[];
+  readonly text?: StoryText;
 }
 
 export type StoryPart =

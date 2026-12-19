@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { readRepos } from "../../repos.mjs";
+import { readRepos, ticketsRepo } from "../../repos.mjs";
 import { resolveIdentity } from "../../github-app.mjs";
+import { SUITE_FILE, collectPriorFailedSuiteAttempts, priorAttemptBlockers } from "../orchestrate-issues/suite-run.mjs";
 
 export const APPROVER_PERMISSIONS = Object.freeze({ pull_requests: "write" });
 export const DISMISS_MESSAGE = "The pull request changed after this approval.";
@@ -69,7 +70,47 @@ const appOnly = (identity, what) => {
 
 const stateOf = (pull) => (pull?.merged ? "merged" : pull?.state === "open" ? (pull.draft ? "a draft" : "ready") : pull?.state ?? "unreadable");
 
-export async function approve({ pr, head, repos = readRepos(), identity, fetch = globalThis.fetch }) {
+export function checkApprovalPriorAttempts({
+  pr,
+  head,
+  repos = readRepos(),
+  checkout = process.cwd(),
+  run = (args) => execFileSync("gh", args, { encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 }),
+  git = (args) => execFileSync("git", args, { cwd: checkout, encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }).trim(),
+} = {}) {
+  const treeIdentical = [head];
+  try {
+    const headTree = git(["rev-parse", `${head}^{tree}`]);
+    for (let at = head; ;) {
+      const parents = git(["rev-list", "--parents", "-n", "1", at]).split(" ").slice(1);
+      if (parents.length !== 1 || git(["rev-parse", `${parents[0]}^{tree}`]) !== headTree) break;
+      treeIdentical.push(parents[0]);
+      at = parents[0];
+    }
+  } catch (error) {
+    throw new ApprovalRefusal(`Cannot inspect commit lineage for ${head} in ${checkout} (${error.message}); fetch the pull request head locally before approving`);
+  }
+  const runsForSha = (sha) => {
+    const pages = JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repos.code}/actions/workflows/${SUITE_FILE}/runs?head_sha=${sha}&event=pull_request&per_page=100`]));
+    return pages.flatMap((p) => p?.workflow_runs ?? []);
+  };
+  const attemptJobs = (runId, attempt) => {
+    const pages = JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repos.code}/actions/runs/${runId}/attempts/${attempt}/jobs?per_page=100`]));
+    return pages.flatMap((p) => p?.jobs ?? []);
+  };
+  const failures = collectPriorFailedSuiteAttempts({ codeRepo: repos.code, pr, head, treeIdenticalShas: treeIdentical, runsForSha, attemptJobs });
+  if (!failures.length) return [];
+  const tickets = ticketsRepo(repos);
+  const label = encodeURIComponent(repos.flakeLabel ?? "test: flake");
+  const rawIssues = JSON.parse(run(["api", "--paginate", "--slurp", `repos/${tickets}/issues?state=all&labels=${label}&per_page=100`])).flat().filter((i) => !i.pull_request);
+  const flakeIssues = rawIssues.map((issue) => ({
+    ...issue,
+    comments: issue.comments > 0 ? JSON.parse(run(["api", "--paginate", "--slurp", `repos/${tickets}/issues/${issue.number}/comments?per_page=100`])).flat() : [],
+  }));
+  return priorAttemptBlockers({ failures, flakeIssues, requireClaim: false });
+}
+
+export async function approve({ pr, head, repos = readRepos(), identity, fetch = globalThis.fetch, checkPriorAttempts = null }) {
   if (!Number.isSafeInteger(pr) || pr < 1) throw new ApprovalRefusal("Name the pull request as a positive number");
   if (!SHA.test(head ?? "")) throw new ApprovalRefusal("Name the head to approve as its full 40-character SHA with --head");
   appOnly(identity, `approve pull request #${pr}`);
@@ -79,6 +120,12 @@ export async function approve({ pr, head, repos = readRepos(), identity, fetch =
   if (pull?.state !== "open") throw new ApprovalRefusal(`Pull request #${pr} is ${stateOf(pull)}; only an open pull request is approved`);
   if (pull.draft) throw new ApprovalRefusal(`Pull request #${pr} is a draft; mark it ready on its final head before approving it`);
   if (pull.head?.sha !== head) throw new ApprovalRefusal(`Pull request #${pr}'s head is ${pull.head?.sha ?? "unreadable"}, not ${head}; an approval names the current head only`);
+  if (typeof checkPriorAttempts === "function") {
+    const priorBlockers = await checkPriorAttempts({ pr, head, repos });
+    if (priorBlockers?.length) {
+      throw new ApprovalRefusal(`Pull request #${pr} cannot be approved at ${head}: ${priorBlockers.join("; ")}`);
+    }
+  }
   const existing = approvalOf(await gh.pages(`${pullUrl}/reviews?per_page=100`), { login: identity.login, head });
   let id = existing?.id;
   if (!existing) {
@@ -126,7 +173,7 @@ export function readApproval(pr, { repos = readRepos(), login = approverLogin(re
   return { pr, state: pull.state, isDraft: pull.isDraft, head: pull.headRefOid, login, approval: approvalOf(reviews, { login, head: pull.headRefOid }) };
 }
 
-export async function main(argv, { repos = readRepos(), resolve = () => approverIdentity(repos), fetch = globalThis.fetch, run, out = console.log } = {}) {
+export async function main(argv, { repos = readRepos(), resolve = () => approverIdentity(repos), fetch = globalThis.fetch, run, git, checkPriorAttempts, out = console.log } = {}) {
   const [command, number, ...rest] = argv;
   const pr = Number(number);
   const head = rest[0] === "--head" && rest.length === 2 ? rest[1] : rest[0]?.startsWith("--head=") && rest.length === 1 ? rest[0].slice("--head=".length) : undefined;
@@ -142,7 +189,12 @@ export async function main(argv, { repos = readRepos(), resolve = () => approver
     }
     const identity = await resolve();
     if (command === "approve") {
-      const r = await approve({ pr, head, repos, identity, fetch });
+      const priorCheck = checkPriorAttempts !== undefined
+        ? checkPriorAttempts
+        : fetch === globalThis.fetch
+          ? ({ pr: p, head: h, repos: r }) => checkApprovalPriorAttempts({ pr: p, head: h, repos: r, ...(run && { run }), ...(git && { git }) })
+          : null;
+      const r = await approve({ pr, head, repos, identity, fetch, checkPriorAttempts: priorCheck });
       out(`${r.already ? "Already approved" : "Approved"}: pull request #${pr} at ${head} by ${r.login} (review ${r.review}).`);
       return 0;
     }

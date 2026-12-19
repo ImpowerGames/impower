@@ -18,7 +18,7 @@ VS Code extension bug (label `app: vscode-extension`): invoke `/drive-vscode-web
 
 Performance bug: the symptom is a number. Measure it with a harness (a script that times the operation, or the driver with a probe) before and, if you have one, on a control case, and record how each figure was taken and on what. A perception ("feels slow") is a report, not a reproduction.
 
-Non-deterministic bug: raise the rate rather than hunting for a clean repro. Loop the trigger, add stress, narrow timing, and report the rate you reached ("fails 40 of 100 runs").
+Non-deterministic bug or CI test flake: raise the rate rather than hunting for a clean single-shot repro. Loop the trigger, add stress, narrow timing, and report the rate you reached ("fails 40 of 100 runs"). When the report comes with a preserved CI failure (the run and attempt URL, commit SHA, job or shard name, failing test file/name, and assertion or worker-crash log excerpt) or a `scripts/test-suite.mjs` fail-to-pass marker on the same tree hash, that preserved failure is already confirmed evidence of the intermittent bug—never decline to file or mark it "Not reproduced" just because a local run passed once. File it with the `test: flake` label under the standing Test Flakes umbrella (`node .agents/repos.mjs flakes`), quoting the exact CI attempt URL and log excerpt in Reproduction and Actual behavior, and link any closed prior flake Bug for the same test as a recurrence rather than reopening a closed umbrella.
 
 Then minimise. Cut inputs, steps, and script lines one at a time, re-running after each cut, until every remaining element is load-bearing. A minimal repro is the ticket's Reproduction section and, unchanged, the fixer's regression test.
 

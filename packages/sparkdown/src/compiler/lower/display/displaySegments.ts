@@ -8,6 +8,7 @@ import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Obj
 import { Tag } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { opensAlternator } from "../../syntax/alternators";
+import { classifyTextDirective } from "../../syntax/directives";
 import { findExplicitChild, isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
@@ -34,7 +35,7 @@ import {
   collectStoryParts,
   type PartPiece,
 } from "./displaySpans";
-import { pieceObjects } from "./partObjects";
+import { PartObject, pieceObjects } from "./partObjects";
 import { lowerTagContent } from "./tagContent";
 
 export type SourceReader = Pick<LowerContext, "read" | "characterNumber">;
@@ -69,6 +70,7 @@ export interface BodyInjection {
   kind:
     | "load"
     | "expr"
+    | "textDirective"
     | "divert"
     | "inlineGluedAlt"
     | "tag"
@@ -86,6 +88,7 @@ export type BodySegment =
   | { kind: "text"; pieces: PartPiece[]; start: number }
   | { kind: "load"; node: SyntaxNode }
   | { kind: "expr"; node: SyntaxNode }
+  | { kind: "textDirective"; node: SyntaxNode }
   | { kind: "divert"; node: SyntaxNode }
   | { kind: "inlineGluedAlt"; node: SyntaxNode }
   | { kind: "tag"; node: SyntaxNode }
@@ -149,6 +152,7 @@ function injectionKind(
   node: SyntaxNode,
 ): BodyInjection["kind"] | "opaque" | null {
   if (node.name === "DisplayLoadKeyword") return "load";
+  if (node.name === "TextDirective") return "textDirective";
   if (node.name === "LuauInterpolatedString") return "opaque";
   if (
     isExplicitRuleName(node.name, "LuauInterpolatedStringExpression") ||
@@ -356,6 +360,8 @@ function injectionToSegment(injection: BodyInjection): BodySegment | null {
       return { kind: "load", node: injection.node };
     case "expr":
       return { kind: "expr", node: injection.node };
+    case "textDirective":
+      return { kind: "textDirective", node: injection.node };
     case "divert":
       return { kind: "divert", node: injection.node };
     case "tag":
@@ -572,6 +578,73 @@ function appendExprSegment(node: SyntaxNode, ctx: LowerContext, out: ParsedObjec
   }
 }
 
+function appendTextDirectiveSegment(
+  node: SyntaxNode,
+  ctx: LowerContext,
+  out: ParsedObject[],
+): void {
+  const classified = classifyTextDirective(
+    node,
+    ctx.read,
+    (name) => ctx.layoutElementNames?.has(name) ?? false,
+  );
+  if (!classified) {
+    out.push(new Text(applyDisplayEscapes(ctx.read(node.from, node.to))));
+    return;
+  }
+  if (classified.kind === "undeclared" || classified.kind === "erase-with-body") {
+    if (!classified.body) {
+      out.push(new Text(applyDisplayEscapes(ctx.read(node.from, node.to))));
+      return;
+    }
+    const prefix = ctx.read(node.from, classified.body.from);
+    if (prefix) out.push(new Text(applyDisplayEscapes(prefix)));
+    out.push(
+      ...processDisplayBody(node, classified.body.from, classified.body.to, ctx, "inline", {
+        divertTail: { objects: [], bodyIndex: -1 },
+      }),
+    );
+    const suffix = ctx.read(classified.body.to, node.to);
+    if (suffix) out.push(new Text(applyDisplayEscapes(suffix)));
+    return;
+  }
+  if (classified.kind === "erase") {
+    out.push(
+      new PartObject({
+        kind: "directive",
+        directive: {
+          kind: "text",
+          control: "erase",
+          target: classified.target.text,
+          assets: [],
+          clauses: {},
+        },
+      }),
+    );
+    return;
+  }
+  if (classified.kind === "empty-write" || !classified.body) {
+    return;
+  }
+  const bodyObjects = processDisplayBody(node, classified.body.from, classified.body.to, ctx, "inline", {
+    divertTail: { objects: [], bodyIndex: -1 },
+  });
+  out.push(
+    new PartObject({
+      kind: "directiveOpen",
+      directive: {
+        kind: "text",
+        control: "write",
+        target: classified.target.text,
+        assets: [],
+        clauses: {},
+      },
+    }),
+    ...bodyObjects,
+    new PartObject("directiveClose"),
+  );
+}
+
 function appendDivertSegment(
   node: SyntaxNode,
   ctx: LowerContext,
@@ -635,6 +708,9 @@ export function processDisplayBody(
         break;
       case "expr":
         appendExprSegment(seg.node, ctx, out);
+        break;
+      case "textDirective":
+        appendTextDirectiveSegment(seg.node, ctx, out);
         break;
       case "divert":
         appendDivertSegment(seg.node, ctx, out, options.divertTail);

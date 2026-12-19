@@ -26,6 +26,7 @@ import {
   type Cell,
   type StressPauseMark,
 } from "./storyLineTokens";
+import { buildTextDirectivePhrases } from "./textDirectivePhrases";
 
 const SHOWN_END: CompiledTag = { name: "" };
 const PREFIX_START: CompiledTag = { name: "$prefix_start" };
@@ -473,7 +474,9 @@ export class StoryLineParser {
       return index + 1;
     }
     if (cell.kind === "directive") {
-      this.playDirective(state, cell.directive);
+      if (cell.directive.kind !== "text" || !state.hidden) {
+        this.playDirective(state, cell.directive);
+      }
       let next = index + 1;
       while (next < line.cells.length && this.isUnrawSpace(line, next)) next += 1;
       return next;
@@ -495,6 +498,12 @@ export class StoryLineParser {
     if (state.showing || state.options?.playsDirectives === false) {
       startNewPhrase(state);
       return;
+    }
+    if (directive.kind === "text") {
+      const phrases = buildTextDirectivePhrases(directive, (b, t, o) => this.parse(b, t, o), (t) => this._contextView.typewriterFor(t));
+      state.linePhrases.push(...phrases);
+      state.allPhrases.push(...phrases);
+      return startNewPhrase(state);
     }
     const chunk = this.directiveChunk(state, directive);
     const phrase: Phrase = { target: chunk.target, chunks: [chunk] };

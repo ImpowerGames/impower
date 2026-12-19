@@ -377,6 +377,35 @@ function characterPropertyReferences(
   return [];
 }
 
+function typewriterPropertyReferences(
+  propName: string,
+  propertyNode: SyntaxNode,
+  read: ReadText,
+): RefRange[] {
+  if (propName !== "tilde_effect" && propName !== "colon_effect") {
+    return [];
+  }
+  const values = assignmentValues(propertyNode);
+  const stringNode =
+    values.length === 1 && STRING_INDEX.has(values[0]!.name) ? values[0]! : null;
+  const contentNode = stringNode
+    ? findChildByName(stringNode, `${stringNode.name}_content`)
+    : null;
+  const value = contentNode
+    ? processLuauEscapes(read(contentNode.from, contentNode.to))
+    : "";
+  if (!contentNode || !value) {
+    return [];
+  }
+  return [
+    SparkdownAnnotation.mark<Reference>({
+      symbolIds: [`texteffect.${value}`],
+      kind: "read",
+      linkable: true,
+    }).range(contentNode.from, contentNode.to),
+  ];
+}
+
 export function collectDefinePropertyReferences(
   nodeRef: SparkdownSyntaxNodeRef,
   state: DefineTraversalState,
@@ -395,6 +424,9 @@ export function collectDefinePropertyReferences(
   }
   if (state.defineType === "character") {
     references.push(...characterPropertyReferences(state.defineName, propName, nodeRef.node, read));
+  }
+  if (state.defineType === "typewriter") {
+    references.push(...typewriterPropertyReferences(propName, nodeRef.node, read));
   }
   return references;
 }

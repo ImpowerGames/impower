@@ -124,6 +124,7 @@ const declaredDirectives = (root: ProgramRoot, uris: Iterable<string>): Map<stri
 class DisplayCallReader {
   private readonly stack: DisplayValue[] = [];
   private depth = 0;
+  private directiveDepth = 0;
   private built = "";
   private builtShows = false;
   private unknown = false;
@@ -136,10 +137,17 @@ class DisplayCallReader {
       } else if (op === Op.EndString) {
         this.depth -= 1;
         if (this.depth === 0) {
+          this.directiveDepth = 0;
           this.stack.push({ text: this.built, shows: this.builtShows });
           this.built = "";
           this.builtShows = false;
         }
+      } else if (op === Op.Run && aux === RunKind.DirectiveOpen) {
+        this.directiveDepth += 1;
+      } else if (op === Op.Run && aux === RunKind.DirectiveClose) {
+        if (this.directiveDepth > 0) this.directiveDepth -= 1;
+      } else if (this.directiveDepth > 0) {
+        return true;
       } else if (op === Op.Str || op === Op.Text) {
         this.built += text ?? "";
         this.builtShows ||= textShows(text);
