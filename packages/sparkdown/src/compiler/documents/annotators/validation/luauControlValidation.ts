@@ -1,16 +1,14 @@
 import type { SyntaxNode } from "@lezer/common";
 import { isLineContinuation } from "../../../lower/utils/lineContinuation";
 import { authoredIslandEnd, nextSignificantToken, typeCheckerReportsMissingValue } from "../../../lower/utils/validateAssignmentValue";
-import { ancestorMatching } from "../../../syntax/cstTraversal";
-import { isExplicitRuleName, nodeNameSet } from "../../../syntax/ruleNames";
+import { ancestorMatching, firstDescendant } from "../../../syntax/cstTraversal";
+import { findExplicitChild, isExplicitRuleName, nodeNameSet } from "../../../syntax/ruleNames";
 import { isStoryCondition } from "../../../syntax/storyBlocks";
 import { loweredExpressionOf } from "../../../typecheck/LuauUnitNodes";
 import { luauPositionOffset, readLuauExpressionAfter } from "../../../typecheck/readLuauAst";
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import {
   checkerReadsOnToInHost,
-  childNamed,
-  firstDescendant,
   inLuauDocument,
   inPureLuau,
   isRunWrapperEnd,
@@ -91,7 +89,7 @@ function firstPart(node: SyntaxNode | null, start: SyntaxNode | null = node?.fir
 
 function isValue(part: SyntaxNode, read: (from: number, to: number) => string): boolean {
   if (OPERATOR_FIRST_OPERATIONS.has(part.name)) {
-    const operator = firstPart(childNamed(part, `${part.name}_content`));
+    const operator = firstPart(findExplicitChild(part, `${part.name}_content`));
     return !!operator && isValue(operator, read);
   }
   if (!part.name.endsWith("Operator")) return true;
@@ -101,10 +99,10 @@ function isValue(part: SyntaxNode, read: (from: number, to: number) => string): 
 }
 
 function clauseHasValue(clause: SyntaxNode, read: (from: number, to: number) => string): boolean {
-  const content = childNamed(clause, `${clause.name}_content`);
+  const content = findExplicitChild(clause, `${clause.name}_content`);
   let part = firstPart(content);
   if (part?.name === "LuauThenNextLineArm") {
-    part = firstPart(childNamed(part, `${part.name}_content`));
+    part = firstPart(findExplicitChild(part, `${part.name}_content`));
   }
   return !!part && !isLineContinuation(part) && isValue(part, read);
 }
@@ -116,7 +114,7 @@ function* ifExpressionParts(content: SyntaxNode | null): Generator<SyntaxNode | 
       continue;
     }
     yield firstDescendant(c, LUAU_ELSEIF_KEYWORD);
-    for (let part = childNamed(c, `${c.name}_content`)?.firstChild; part; part = part.nextSibling) {
+    for (let part = findExplicitChild(c, `${c.name}_content`)?.firstChild; part; part = part.nextSibling) {
       yield part;
     }
   }
@@ -126,7 +124,7 @@ function missingIfExpressionPart(
   node: SyntaxNode,
   read: (from: number, to: number) => string,
 ): { message: string; at: SyntaxNode | null } | null {
-  const content = childNamed(node, "LuauTernaryExpression_content");
+  const content = findExplicitChild(node, "LuauTernaryExpression_content");
   let at = firstDescendant(node, LUAU_IF_KEYWORD);
   let expecting: "condition" | "then" | "then value" | "else" = "condition";
   const missing = () => ({
@@ -143,7 +141,7 @@ function missingIfExpressionPart(
     if (isExplicitRuleName(c.name, "LuauTernaryExpressionCondition")) {
       if (expecting !== "condition") return missing();
       if (!clauseHasValue(c, read)) return { message: IF_EXPRESSION_WITHOUT_VALUE, at };
-      const end = childNamed(c, `${c.name}_end`);
+      const end = findExplicitChild(c, `${c.name}_end`);
       const gluedThen = end && firstDescendant(end, LUAU_THEN_KEYWORD);
       if (gluedThen) at = gluedThen;
       expecting = gluedThen ? "then value" : "then";
@@ -214,7 +212,7 @@ function conditionExpressionEnd(host: LuauValidationHost, condition: SyntaxNode)
     const text = host.documentText();
     return luauPositionOffset(readLuauExpressionAfter(condition.from, text, condition.to).expr.location.end, text);
   }
-  const content = childNamed(condition, `${condition.name}_content`);
+  const content = findExplicitChild(condition, `${condition.name}_content`);
   let end = content?.from ?? condition.from;
   for (let c = content?.firstChild; c; c = c.nextSibling) {
     if (c.type.isError) break;
@@ -224,7 +222,7 @@ function conditionExpressionEnd(host: LuauValidationHost, condition: SyntaxNode)
 }
 
 function validateIfStatementCondition(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): void {
-  const end = childNamed(nodeRef.node, `${nodeRef.name}_end`);
+  const end = findExplicitChild(nodeRef.node, `${nodeRef.name}_end`);
   if (end && firstDescendant(end, LUAU_THEN_KEYWORD)) return;
   const text = host.documentText();
   const authoredEnd = authoredIslandEnd(nodeRef.node, text);
@@ -258,15 +256,15 @@ export function validateLuauControlFlow(host: LuauValidationHost, nodeRef: Spark
     validateTernaryExpression(host, nodeRef);
   }
   if (STORY_CONDITION_BLOCKS.has(nodeRef.name)) {
-    const content = childNamed(nodeRef.node, `${nodeRef.name}_content`);
+    const content = findExplicitChild(nodeRef.node, `${nodeRef.name}_content`);
     if (!content?.getChild("LuauSparkdownExplicitIfCondition")) {
-      const begin = childNamed(nodeRef.node, `${nodeRef.name}_begin`);
+      const begin = findExplicitChild(nodeRef.node, `${nodeRef.name}_begin`);
       const at = host.text?.lineAt(begin?.to ?? nodeRef.from).to ?? nodeRef.to;
       host.error(`${MISSING_EXPRESSION}, got <eof>`, at, lineBreakEnd(host, at));
     }
   }
   if (nodeRef.name === "LuauSparkdownRepeatLoop") {
-    const end = childNamed(nodeRef.node, `${nodeRef.name}_end`);
+    const end = findExplicitChild(nodeRef.node, `${nodeRef.name}_end`);
     const until = end ? firstDescendant(end, LUAU_UNTIL_KEYWORD) : null;
     if (until) {
       const at = host.text?.lineAt(until.to).to ?? until.to;

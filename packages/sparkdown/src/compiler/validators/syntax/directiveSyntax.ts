@@ -17,9 +17,10 @@ import {
   type UsingRefusal,
 } from "../../syntax/directives";
 import { nodeNameSet } from "../../syntax/ruleNames";
+import { inPlainDefineKey } from "../../syntax/styleSyntax";
 import { DiagnosticSeverity, VALIDATION_CODE } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule, NodeView, Outcome, ScriptPlace } from "../contracts";
-import { inPlainDefineParenKey, statementReader, viewReader } from "../viewReader";
+import { statementReader, viewReader } from "../viewReader";
 
 const UNCLOSED_DIRECTIVE_CLOSERS: Readonly<Record<string, string>> = { "[[": "]]", "((": "))" };
 
@@ -301,7 +302,7 @@ export const DIRECTIVE_SYNTAX: LocalSyntaxRule = {
   name: "directiveSyntax",
   nodes: Object.keys(DIRECTIVE_NODE_BRACKETS),
   check(node, _script, place) {
-    if (inPlainDefineParenKey(node)) return [];
+    if (inPlainDefineKey(node, statementReader(node))) return [];
     const directive = readSourceDirective(node, viewReader(node));
     if (!directive) return [];
     const outcomes: Outcome[] = [];
@@ -348,7 +349,7 @@ export const UNCLOSED_DIRECTIVE: LocalSyntaxRule = {
   name: "unclosedDirective",
   nodes: ["LiteralDirectiveOpener"],
   check(node) {
-    if (inPlainDefineParenKey(node)) return [];
+    if (inPlainDefineKey(node, statementReader(node))) return [];
     const opener = node.text();
     if (!Object.hasOwn(UNCLOSED_DIRECTIVE_CLOSERS, opener)) return [];
     const message = unclosedDirectiveMessage(
@@ -364,7 +365,7 @@ export const DIRECTIVE_ILLEGAL_CHAR: LocalSyntaxRule = {
   name: "directiveIllegalChar",
   nodes: ["IllegalChar"],
   check(node) {
-    if (inPlainDefineParenKey(node)) return [];
+    if (inPlainDefineKey(node, statementReader(node))) return [];
     const command = ancestorMatching(node, ASSET_COMMAND, Infinity) as NodeView | null;
     if (!command) return [];
     const directive = readSourceDirective(command, statementReader(node));

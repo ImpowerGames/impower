@@ -2,7 +2,7 @@ import type { Range } from "@codemirror/state";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { SyntaxNode } from "@lezer/common";
 import { storyTextRun } from "../../../lower/expression/lowerStoryText";
-import { findChildByName, findFrom } from "../../../syntax/cstTraversal";
+import { findChildByName, firstDescendant } from "../../../syntax/cstTraversal";
 import { assignmentValues, listValue, propertyNameNode } from "../../../syntax/declarations";
 import {
   configDefineKind,
@@ -72,9 +72,6 @@ export function resetDefineTraversalState(state: DefineTraversalState): void {
   state.oopKind = "";
   state.oopKindWritten = false;
 }
-
-const firstDescendant = (node: SyntaxNode, names: ReadonlySet<string>): SyntaxNode | null =>
-  findFrom(node, (n) => names.has(n.name));
 
 const textOf = (node: SyntaxNode | null | undefined, read: ReadText): string =>
   node ? read(node.from, node.to).trim() : "";

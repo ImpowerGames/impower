@@ -75,6 +75,8 @@ const COMPILER_MESSAGE_FILES = ["packages/sparkdown/src/compiler/messages/**"];
 const COMPILER_BARREL_SUFFIX =
   "(?:[\\\\/](?:\\.[\\\\/])*(?:index(?:\\.[cm]?[jt]s)?|\\.?))?$";
 
+const COMPILER_ROOT_BARREL_DEEP3_PATTERN = `(?:^|[\\\\/])compiler${COMPILER_BARREL_SUFFIX}|^(?:\\.[\\\\/])*\\.\\.(?:[\\\\/](?:\\.[\\\\/])*\\.\\.){2,}${COMPILER_BARREL_SUFFIX}|(?:^|[\\\\/])\\.\\.(?:[\\\\/]\\.\\.){2,}[\\\\/][^\\\\/.][^\\\\/]*[\\\\/]\\.\\.${COMPILER_BARREL_SUFFIX}`;
+
 const COMPILER_ROOT_BARREL_DEEP_PATTERN = `(?:^|[\\\\/])compiler${COMPILER_BARREL_SUFFIX}|^(?:\\.[\\\\/])*\\.\\.(?:[\\\\/](?:\\.[\\\\/])*\\.\\.)+${COMPILER_BARREL_SUFFIX}|(?:^|[\\\\/])\\.\\.[\\\\/][^\\\\/.][^\\\\/]*[\\\\/]\\.\\.${COMPILER_BARREL_SUFFIX}`;
 
 const COMPILER_ROOT_BARREL_SHALLOW_PATTERN = `${COMPILER_ROOT_BARREL_DEEP_PATTERN}|^(?:\\.[\\\\/])*\\.\\.${COMPILER_BARREL_SUFFIX}`;
@@ -292,6 +294,17 @@ const INSPECTOR_SYNTAX = (rootBarrelPattern) =>
 const compilerDomainConfigs = (domain, routeSyntax, buildSyntax) => [
   {
     files: [`packages/sparkdown/src/compiler/${domain}/**`],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...routeSyntax,
+        ...buildSyntax(COMPILER_ROOT_BARREL_DEEP3_PATTERN),
+      ],
+    },
+  },
+  {
+    files: [`packages/sparkdown/src/compiler/${domain}/*/*`],
     rules: {
       "no-restricted-syntax": [
         "error",

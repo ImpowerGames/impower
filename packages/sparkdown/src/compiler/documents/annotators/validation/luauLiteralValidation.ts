@@ -2,13 +2,12 @@ import type { Range } from "@codemirror/state";
 import type { SyntaxNode } from "@lezer/common";
 import { ancestorMatching } from "../../../syntax/cstTraversal";
 import { MALFORMED_NUMBER, UNSUPPORTED_INTEGER } from "../../../syntax/literals";
-import { explicitRuleNames, isExplicitRuleName, LUAU_STATEMENT_KEYWORDS, nodeNameSet } from "../../../syntax/ruleNames";
+import { explicitRuleNames, findExplicitChild, isExplicitRuleName, LUAU_STATEMENT_KEYWORDS, nodeNameSet } from "../../../syntax/ruleNames";
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import { SparkdownAnnotation } from "../../SparkdownAnnotation";
 import type { Diagnostic } from "../ValidationAnnotator";
 import {
   checkerReadsOnToInHost,
-  childNamed,
   endsTrailingTypeComment,
   LUAU_BLOCK_COMMENT_OPENING,
   luauTokenAt,
@@ -69,20 +68,20 @@ function validateLuauString(host: LuauValidationHost, nodeRef: SparkdownSyntaxNo
   const name = nodeRef.name as string;
   if (name === "LuauInterpolatedString") return false;
   if (!LUAU_QUOTED_STRING.has(name)) {
-    if (!childNamed(nodeRef.node, `${name}_end`)) {
+    if (!findExplicitChild(nodeRef.node, `${name}_end`)) {
       host.error(MALFORMED_STRING, nodeRef.from, nodeRef.to);
       return true;
     }
     return false;
   }
-  const content = childNamed(nodeRef.node, `${name}_content`);
+  const content = findExplicitChild(nodeRef.node, `${name}_content`);
   for (let c = content?.firstChild; c; c = c.nextSibling) {
     if (isMalformedEscape(c, host.read(c.from, c.to))) {
       host.error(MALFORMED_ESCAPE, c.from, c.to);
       return true;
     }
   }
-  const end = childNamed(nodeRef.node, `${name}_end`);
+  const end = findExplicitChild(nodeRef.node, `${name}_end`);
   if (!end || end.from === end.to) {
     if (ancestorMatching(nodeRef.node, BACKTICK_INTERPOLATION_ENDS)) {
       return true;
@@ -142,7 +141,7 @@ export function validateLuauLiteral(
     return validateLuauNumber(host, nodeRef);
   }
   if (LUAU_BLOCK_COMMENT_OPENING.has(name)) {
-    if (!childNamed(nodeRef.node, `${name}_end`)) {
+    if (!findExplicitChild(nodeRef.node, `${name}_end`)) {
       host.error(UNFINISHED_COMMENT, nodeRef.from, nodeRef.to);
       return true;
     }
@@ -189,7 +188,7 @@ export function validateLuauInterpolation(
     }
     return true;
   }
-  const end = backtick ? childNamed(nodeRef.node, `${nodeRef.name}_end`) : null;
+  const end = backtick ? findExplicitChild(nodeRef.node, `${nodeRef.name}_end`) : null;
   const closed = backtick ? !!end && host.read(end.from, end.to).startsWith("}") : raw.trimEnd().endsWith("}");
   if (!closed) {
     if (!backtick && nodeRef.name !== "LuauStoryTextInterpolation") {

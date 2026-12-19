@@ -1,7 +1,7 @@
 import type { Range } from "@codemirror/state";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { SyntaxNode } from "@lezer/common";
-import { ancestorMatching, findChildByName, findFrom } from "../../../syntax/cstTraversal";
+import { ancestorMatching, findChildByName, firstDescendant } from "../../../syntax/cstTraversal";
 import {
   declaredVariableDefinition,
   isPropertyAssignmentName,
@@ -28,9 +28,6 @@ function onlyTrivia(node: SyntaxNode | null, direction: "prevSibling" | "nextSib
   }
   return true;
 }
-
-const firstDescendant = (node: SyntaxNode, names: ReadonlySet<string>): SyntaxNode | null =>
-  findFrom(node, (n) => names.has(n.name));
 
 function significantBefore(node: SyntaxNode): SyntaxNode | null {
   let sibling = node.prevSibling;

@@ -1,9 +1,11 @@
 import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
-import { nodeNameSet } from "../../syntax/ruleNames";
+import { firstDescendant } from "../../syntax/cstTraversal";
+import { findExplicitChild, nodeNameSet } from "../../syntax/ruleNames";
 import { isKnownSelectorState, selectorStateArguments } from "../../syntax/styleConstants";
+import { inPlainDefineKey } from "../../syntax/styleSyntax";
 import { DiagnosticSeverity, VALIDATION_CODE } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule, NodeView, Outcome, ScriptPlace } from "../contracts";
-import { childNamed, firstDescendant, inPlainDefineParenKey } from "../viewReader";
+import { statementReader, viewReader } from "../viewReader";
 
 const PAREN_CLOSED_LISTS = nodeNameSet([
   "RecursiveSelectorFunctionParameters",
@@ -34,7 +36,7 @@ function readAfter(node: NodeView, place: ScriptPlace, length: number): string {
   let root = node;
   while (root.parent) root = root.parent;
   if (node.to + length <= root.to) {
-    return root.text().slice(node.to, node.to + length);
+    return viewReader(root)(node.to, node.to + length);
   }
   const placed = place.node();
   return place.documentText().slice(placed.to, placed.to + length);
@@ -115,9 +117,9 @@ function checkSelectorState(node: NodeView, place: ScriptPlace): Outcome[] {
 }
 
 function checkParenClosedList(node: NodeView): Outcome[] {
-  const end = childNamed(node, `${node.name}_end`);
+  const end = findExplicitChild(node, `${node.name}_end`);
   if (end && firstDescendant(end, PAREN_CLOSE)) return [];
-  const begin = childNamed(node, `${node.name}_begin`);
+  const begin = findExplicitChild(node, `${node.name}_begin`);
   const open = (begin && firstDescendant(begin, PAREN_OPEN)) ?? node;
   return [report("Missing ')' to close the selector's parameter list", open.from, open.from + 1, DiagnosticSeverity.Error)];
 }
@@ -126,7 +128,7 @@ export const SELECTOR_SYNTAX: LocalSyntaxRule = {
   name: "selectorSyntax",
   nodes: ["SelectorStateName", ...PAREN_CLOSED_LISTS],
   check(node, _script, place) {
-    if (inPlainDefineParenKey(node)) return [];
+    if (inPlainDefineKey(node, statementReader(node))) return [];
     if (node.name === "SelectorStateName") return checkSelectorState(node, place);
     if (PAREN_CLOSED_LISTS.has(node.name)) return checkParenClosedList(node);
     return [];

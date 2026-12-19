@@ -2,17 +2,19 @@ import { hyphenateName } from "../../../../../sparkle-style-transformer/src/util
 import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
 import { isPictureWithOptions, readStylePictureProps, STYLE_PICTURE_HOSTS } from "../../documents/stylePictureProp";
 import { FIELD_COLON } from "../../lower/utils/fieldColon";
-import { nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
+import { firstDescendant } from "../../syntax/cstTraversal";
+import { findExplicitChild, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
 import {
   CUSTOM_PROPERTY_ALIASES,
   ENGINE_PROPS,
   isAliasedAttributeProp,
   isReservedAttribute,
 } from "../../syntax/styleConstants";
+import { inPlainDefineKey } from "../../syntax/styleSyntax";
 import VALID_STYLE_PROPS_DATA from "../../syntax/validStyleProps.json";
 import { DiagnosticSeverity, VALIDATION_CODE } from "../../types/diagnosticTypes";
-import type { LocalSyntaxRule, NodeView, Outcome } from "../contracts";
-import { childNamed, firstDescendant, hasAncestorNamed, inPlainDefineParenKey, viewReader } from "../viewReader";
+import type { LocalSyntaxRule, NodeView, Outcome, ScriptPlace } from "../contracts";
+import { documentOrStatementReader, hasAncestorNamed, statementReader } from "../viewReader";
 
 const VALID_SPARKLE_EVENTS = new Set([
   "click", "mousedown", "mouseenter", "mouseleave", "mousemove", "mouseout",
@@ -93,7 +95,7 @@ function elementBeforeOnLine(name: NodeView): NodeView | null {
   let before = element?.prevSibling ?? null;
   while (before && before.name === "Whitespace") before = before.prevSibling;
   if (before?.name !== "LuauSparkleElement") return null;
-  const begin = childNamed(before, "LuauSparkleElement_begin");
+  const begin = findExplicitChild(before, "LuauSparkleElement_begin");
   return begin ? firstDescendant(begin, ELEMENT_NAME_NODES) : null;
 }
 
@@ -123,7 +125,7 @@ function checkStyleAttributeName(node: NodeView): Outcome[] {
 }
 
 function checkPropClosure(node: NodeView): Outcome[] {
-  const close = childNamed(node, "LuauSparklePropClosure_end");
+  const close = findExplicitChild(node, "LuauSparklePropClosure_end");
   if (!close || close.from === close.to) {
     return [
       report(
@@ -147,14 +149,14 @@ function checkPropClosure(node: NodeView): Outcome[] {
   return [];
 }
 
-function checkPropAttributeNode(node: NodeView): Outcome[] {
+function checkPropAttributeNode(node: NodeView, place: ScriptPlace): Outcome[] {
   const outcomes: Outcome[] = [];
   if (node.name === "LuauSparklePropParenAttribute") {
-    const content = childNamed(node, "LuauSparklePropParenAttribute_content");
+    const content = findExplicitChild(node, "LuauSparklePropParenAttribute_content");
     const overflow = content && firstDescendant(content, PROP_PAREN_OVERFLOW);
     if (content && overflow) {
       const from =
-        (childNamed(overflow, `${overflow.name}_begin`) ?? childNamed(overflow, `${overflow.name}_c1`))?.to ??
+        (findExplicitChild(overflow, `${overflow.name}_begin`) ?? findExplicitChild(overflow, `${overflow.name}_c1`))?.to ??
         overflow.from;
       if (from < content.to) {
         outcomes.push(report("Invalid syntax", from, content.to, DiagnosticSeverity.Error));
@@ -162,7 +164,7 @@ function checkPropAttributeNode(node: NodeView): Outcome[] {
     }
   }
   if (STYLE_PICTURE_HOSTS.has(node.name)) {
-    for (const prop of readStylePictureProps(node, viewReader(node))) {
+    for (const prop of readStylePictureProps(node, documentOrStatementReader(node, place))) {
       if (prop.property === "image" && prop.bound) {
         outcomes.push(
           report("`image` takes a written picture, not a bound value.", prop.bound.from, prop.bound.to, DiagnosticSeverity.Warning),
@@ -207,8 +209,8 @@ export const SPARKLE_PROP_SYNTAX: LocalSyntaxRule = {
     "LuauDefine",
     ...LUAU_SPARKLE_PROP_ATTRIBUTES,
   ],
-  check(node) {
-    if (inPlainDefineParenKey(node)) return [];
+  check(node, _script, place) {
+    if (inPlainDefineKey(node, statementReader(node))) return [];
     if (node.name === "EventAttributeName") {
       const name = node.text().trim();
       if (!name || VALID_SPARKLE_EVENTS.has(name)) return [];
@@ -235,7 +237,7 @@ export const SPARKLE_PROP_SYNTAX: LocalSyntaxRule = {
       ];
     }
     if (node.name === "LuauSparklePropClosure") return checkPropClosure(node);
-    return checkPropAttributeNode(node);
+    return checkPropAttributeNode(node, place);
   },
 };
 
@@ -250,7 +252,7 @@ export const SPARKLE_TREE_SYNTAX: LocalSyntaxRule = {
     ...INVALID_STRUCT_BLOCK_TOKENS,
   ],
   check(node) {
-    if (inPlainDefineParenKey(node)) return [];
+    if (inPlainDefineKey(node, statementReader(node))) return [];
     if (node.name === "LuauSparkleElementName") {
       if (node.text() !== "clear") return [];
       const before = elementBeforeOnLine(node);

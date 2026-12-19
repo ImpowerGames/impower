@@ -1,16 +1,15 @@
 import type { SyntaxNode } from "@lezer/common";
 import { TYPE_NAME_EXTRA_QUALIFIER } from "../../../lower/utils/lineContinuation";
 import { authoredIslandEnd, nextSignificantToken } from "../../../lower/utils/validateAssignmentValue";
+import { firstDescendant } from "../../../syntax/cstTraversal";
 import { ownAssignmentOperation, VARIABLE_DEFINITION_CONTENT_NAMES } from "../../../syntax/declarations";
 import { isTrivia, soleVariableName } from "../../../syntax/luauTreeHelpers";
-import { isExplicitRuleName, nodeNameSet } from "../../../syntax/ruleNames";
+import { findExplicitChild, isExplicitRuleName, nodeNameSet } from "../../../syntax/ruleNames";
 import { isReadLuau, loweredExpressionOf, RESERVED } from "../../../typecheck/LuauUnitNodes";
 import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import {
   checkerReadsOnToInHost,
-  childNamed,
   endOfTokenBefore,
-  firstDescendant,
   inPureLuau,
   lineBreakEnd,
   LUAU_NON_TYPE_KEYWORDS,
@@ -72,7 +71,7 @@ function followsForBinding(node: SyntaxNode): boolean {
   if (!path || !isExplicitRuleName(path.name, "LuauAccessPath") || path.parent?.name !== "LuauForCondition_content") {
     return false;
   }
-  const content = childNamed(path, `${path.name}_content`);
+  const content = findExplicitChild(path, `${path.name}_content`);
   const part = content?.firstChild;
   let after = part?.nextSibling;
   while (after && isTrivia(after)) after = after.nextSibling;
@@ -290,7 +289,7 @@ function validateSimpleTypeToken(
   }
   if (nodeRef.name === "LuauTypeStrayColon") {
     if (!checkerReportsType) {
-      const colon = childNamed(nodeRef.node, "LuauTypeStrayColon_c1")!;
+      const colon = findExplicitChild(nodeRef.node, "LuauTypeStrayColon_c1")!;
       host.error(`${MISSING_TYPE}, got '${host.read(colon.from, colon.to)}'`, endOfTokenBefore(host, colon.from), colon.to);
     }
     return true;
@@ -310,7 +309,7 @@ function validateSimpleTypeToken(
     return false;
   }
   if (nodeRef.name === "LuauTypeOptionalOperator" && !checkerReportsType) {
-    const operator = childNamed(nodeRef.node, "LuauTypeOptionalOperator_c2")!;
+    const operator = findExplicitChild(nodeRef.node, "LuauTypeOptionalOperator_c2")!;
     const before = startBeforeBlockComments(host, operator.from);
     if (before !== null && !LUAU_TYPE_END_BEFORE_OPTIONAL.test(host.read(Math.max(0, before - 2), before))) {
       host.error(STRAY_OPTIONAL, endOfTokenBefore(host, operator.from), operator.to);

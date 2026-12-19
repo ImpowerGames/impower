@@ -1,9 +1,8 @@
 import type { Text } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import GRAMMAR_DEFINITION from "../../../../../language/sparkdown.language-grammar.json";
-import { findFrom } from "../../../syntax/cstTraversal";
 import { isLuauDocument, isLuauFile, RUN_WRAPPER_SUFFIX, runWrapperName } from "../../../syntax/parser";
-import { isExplicitRuleName, LUAU_NAME_SOURCE, luauNameAtStart, nodeNameSet } from "../../../syntax/ruleNames";
+import { LUAU_NAME_SOURCE, luauNameAtStart, nodeNameSet } from "../../../syntax/ruleNames";
 import { checkerReadsOnTo, isReadLuau, luauReadingReportsAllAt } from "../../../typecheck/LuauUnitNodes";
 import type { SparkdownNodeName } from "../../../types/documentTypes";
 
@@ -47,7 +46,7 @@ const LUAU_TRAILING_BLOCK_COMMENTS: SparkdownNodeName[] = [
   "LuauCallableValueTrailingBlockComment",
 ];
 
-export const LUAU_TRAILING_BLOCK_COMMENT = nodeNameSet(LUAU_TRAILING_BLOCK_COMMENTS);
+const LUAU_TRAILING_BLOCK_COMMENT = nodeNameSet(LUAU_TRAILING_BLOCK_COMMENTS);
 
 const LUAU_BLOCK_COMMENT_OPENINGS: SparkdownNodeName[] = [
   "LuauBlockComment",
@@ -60,22 +59,12 @@ export const LUAU_BLOCK_COMMENT_NAMES: SparkdownNodeName[] = [
 ];
 
 export const LUAU_BLOCK_COMMENT_OPENING = nodeNameSet(LUAU_BLOCK_COMMENT_OPENINGS);
-export const LUAU_BLOCK_COMMENT = nodeNameSet(LUAU_BLOCK_COMMENT_NAMES);
-export const LUAU_COMMENT = nodeNameSet([
+const LUAU_BLOCK_COMMENT = nodeNameSet(LUAU_BLOCK_COMMENT_NAMES);
+const LUAU_COMMENT = nodeNameSet([
   ...LUAU_BLOCK_COMMENT_NAMES,
   "LuauDocLineComment",
   "LuauLineComment",
 ]);
-
-export function childNamed(node: SyntaxNode, name: string): SyntaxNode | null {
-  for (let child = node.firstChild; child; child = child.nextSibling) {
-    if (isExplicitRuleName(child.name, name)) return child;
-  }
-  return null;
-}
-
-export const firstDescendant = (node: SyntaxNode, names: ReadonlySet<string>): SyntaxNode | null =>
-  findFrom(node, (n) => names.has(n.name));
 
 export function isRunWrapperEnd(host: LuauValidationHost, pos: number): boolean {
   const length = host.text?.length ?? 0;

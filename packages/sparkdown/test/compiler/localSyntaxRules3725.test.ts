@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
+import { SparkdownCombinedAnnotator } from "../../src/compiler/documents/SparkdownCombinedAnnotator";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { TreeNodeView } from "../../src/compiler/documents/TreeNodeView";
+import { documentText } from "../../src/compiler/documents/documentString";
 import { sharedSparkdownParser } from "../../src/compiler/syntax/parser";
 import { NO_NAMES } from "../../src/compiler/syntax/ruleNames";
 import { DiagnosticSeverity, VALIDATION_CODE } from "../../src/compiler/types/diagnosticTypes";
@@ -17,7 +19,12 @@ const FACTS: ScriptFacts = {
   builtinTypes: NO_NAMES,
 };
 
-function runRuleStandalone(rule: LocalSyntaxRule, source: string, facts: ScriptFacts = FACTS): { from: number; to: number; severity: DiagnosticSeverity; code: string; message: string }[] {
+function runRuleStandalone(
+  rule: LocalSyntaxRule,
+  source: string,
+  facts: ScriptFacts = FACTS,
+  placed = false,
+): { from: number; to: number; severity: DiagnosticSeverity; code: string; message: string }[] {
   const parser = sharedSparkdownParser(facts.uri);
   const tree = parser.parse(source);
   const read = (from: number, to: number) => source.slice(from, to);
@@ -34,7 +41,8 @@ function runRuleStandalone(rule: LocalSyntaxRule, source: string, facts: ScriptF
       depth += 1;
     }
     if (!statement.parent) continue;
-    const view = TreeNodeView.within(node, statement, depth, read);
+    const view = placed ? TreeNodeView.placed(node, depth, read) : TreeNodeView.within(node, statement, depth, read);
+    const offset = placed ? 0 : statement.from;
     const outcomes: Outcome[] = rule.check(view, facts, {
       node: () => TreeNodeView.placed(node, depth, read),
       documentText: () => source,
@@ -42,8 +50,8 @@ function runRuleStandalone(rule: LocalSyntaxRule, source: string, facts: ScriptF
     for (const outcome of outcomes) {
       if (outcome.kind !== "diagnostic") continue;
       results.push({
-        from: statement.from + outcome.from,
-        to: statement.from + outcome.to,
+        from: offset + outcome.from,
+        to: offset + outcome.to,
         severity: outcome.severity,
         code: outcome.code,
         message: typeof outcome.message === "string" ? outcome.message : outcome.message.value,
@@ -177,6 +185,85 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
     expect(headerOutcomes[0]?.message).toContain("Unexpected text after the scene's header");
   });
 
+  test("SPARKLE_PROP_SYNTAX validates nested define style in validations-only FastTier without poisoning picture-prop cache", () => {
+    const defineBlock = [
+      "define style.nested_picture_3725 {",
+      '  background_image = "portrait:happy"',
+      '  image = "hero:smile"',
+      "}",
+    ].join("\n");
+    const nestedSource = `function wrap()\n${defineBlock}\nend\n`;
+    const registry = new SparkdownDocumentRegistry(["validations"]);
+    const nestedUri = "file:///nested-style-3725.sd";
+    registry.add({ textDocument: { uri: nestedUri, text: nestedSource, version: 1, languageId: "sparkdown" } });
+    const collectValidations = (target: SparkdownDocumentRegistry, uri: string) => {
+      const messages: string[] = [];
+      const iter = target.annotations(uri).validations.iter();
+      while (iter.value) {
+        messages.push(iter.value.type.message ?? "");
+        iter.next();
+      }
+      return messages;
+    };
+    expect(collectValidations(registry, nestedUri)).toContainEqual(
+      expect.stringContaining("A background image is drawn still and takes no options"),
+    );
+
+    const topLevelRegistry = new SparkdownDocumentRegistry(["validations", "references"]);
+    const topUri = "file:///top-style-3725.sd";
+    topLevelRegistry.add({ textDocument: { uri: topUri, text: `${defineBlock}\n`, version: 1, languageId: "sparkdown" } });
+    expect(collectValidations(topLevelRegistry, topUri)).toContainEqual(
+      expect.stringContaining("A background image is drawn still and takes no options"),
+    );
+    const symbolIds: string[] = [];
+    const refIter = topLevelRegistry.annotations(topUri).references.iter();
+    while (refIter.value) {
+      symbolIds.push(...(refIter.value.type.symbolIds ?? []));
+      refIter.next();
+    }
+    expect(symbolIds).toContain("image.hero:smile");
+
+    const placedSource = `define style.first_3725 {\n  color = "blue"\n}\n\n${defineBlock}\n`;
+    const placedOutcomes = runRuleStandalone(SPARKLE_PROP_SYNTAX, placedSource, FACTS, true);
+    expect(placedOutcomes.map((o) => o.message)).toContainEqual(
+      expect.stringContaining("A background image is drawn still and takes no options"),
+    );
+  });
+
+  test("SELECTOR_SYNTAX reads placed NodeViews using root-relative offsets", () => {
+    const source = [
+      "define style.first {",
+      '  color = "blue"',
+      "}",
+      "",
+      "define style.second {",
+      "  (@theme(dark)) {",
+      '    color = "red"',
+      "  }",
+      "  (@showing(hero)) {",
+      '    color = "green"',
+      "    padding = 10",
+      "    margin = 10",
+      "    gap = 10",
+      "    width = 100",
+      "    height = 100",
+      "    opacity = 1",
+      "    background_color = \"black\"",
+      "    border_color = \"white\"",
+      "    text_color = \"white\"",
+      "    font_size = 16",
+      "  }",
+      "  (@theme(sepia)) {",
+      '    color = "yellow"',
+      "  }",
+      "}",
+    ].join("\n");
+    const outcomes = runRuleStandalone(SELECTOR_SYNTAX, source, FACTS, true);
+    expect(outcomes).toHaveLength(1);
+    expect(outcomes[0]?.message).toContain("`@theme` takes `(light)` or `(dark)`, not `(sepia)`");
+    expect(source.slice(outcomes[0]!.from, outcomes[0]!.to)).toBe("@theme(sepia)");
+  });
+
   test("incremental reannotation clears a SelectorStateName diagnostic spanning @ before the node", () => {
     const registry = new SparkdownDocumentRegistry(["validations"]);
     const uri = "file:///selector.sd";
@@ -204,5 +291,58 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
       ],
     });
     expect(collectMessages()).toEqual([]);
+  });
+
+  test("pre-context walkFrom < windowFrom reannotation drops stale beforeStart rule diagnostics via rederived()", () => {
+    let reportStale = true;
+    const beforeStartRule: LocalSyntaxRule = {
+      name: "selectorBeforeStartProbe",
+      nodes: ["SelectorStateName"],
+      check(node) {
+        if (!reportStale) return [];
+        return [
+          {
+            kind: "diagnostic",
+            from: node.from - 1,
+            to: node.to,
+            code: VALIDATION_CODE,
+            severity: DiagnosticSeverity.Warning,
+            message: "stale-before-start",
+          },
+        ];
+      },
+    };
+
+    const source = [
+      "define style.card {",
+      '  (@hovered) { color = "red" }',
+      "  width = 10",
+      "  height = 20",
+      "  opacity = 1",
+      "}",
+      "",
+    ].join("\n");
+    const uri = "file:///pre-context-3725.sd";
+    const tree = sharedSparkdownParser(uri).parse(source);
+    const text = documentText(source);
+    const combined = new SparkdownCombinedAnnotator({ validations: { rules: [beforeStartRule] } });
+    combined.create(tree, text, new Set(["validations"]), uri);
+
+    const countMarks = () => {
+      let count = 0;
+      const iter = combined.get().validations.iter();
+      while (iter.value) {
+        count += 1;
+        iter.next();
+      }
+      return count;
+    };
+    expect(countMarks()).toBe(1);
+
+    reportStale = false;
+    const editLine = text.line(5);
+    (combined as unknown as { reannotateValidationWindow: (t: typeof tree, d: typeof text, from: number, to: number) => void })
+      .reannotateValidationWindow(tree, text, editLine.from, editLine.to);
+    expect(countMarks()).toBe(0);
   });
 });

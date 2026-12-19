@@ -69,6 +69,11 @@ export function findFrom<N extends SyntaxNodeLike>(node: N, matches: (node: Node
   return null;
 }
 
+export const firstDescendant = <N extends SyntaxNodeLike>(
+  node: N,
+  names: ReadonlySet<string>,
+): NodeOf<N> | null => findFrom(node, (n) => names.has(n.name));
+
 export function nodeAt(within: SyntaxNodeLike, offset: number, side: -1 | 1): SyntaxNodeLike | null {
   const covers = (node: SyntaxNodeLike) =>
     side > 0 ? node.from <= offset && node.to > offset : node.from < offset && node.to >= offset;

@@ -15,7 +15,7 @@ import type { Reference } from "../ReferenceAnnotator";
 
 type RefRange = Range<SparkdownAnnotation<Reference>>;
 
-export function loadTargetReference(
+function loadTargetReference(
   name: string,
   nodeRef: { from: number; to: number },
 ): RefRange {

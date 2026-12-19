@@ -1,10 +1,11 @@
 import { readStoryTag, storyTagLevel } from "../../../display/storyTags";
 import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
 import { isLuauDocument } from "../../syntax/parser";
-import { nodeNameSet } from "../../syntax/ruleNames";
+import { findExplicitChild, nodeNameSet } from "../../syntax/ruleNames";
+import { inPlainDefineKey } from "../../syntax/styleSyntax";
 import { DiagnosticSeverity, VALIDATION_CODE } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule, Outcome } from "../contracts";
-import { childNamed, inPlainDefineParenKey } from "../viewReader";
+import { statementReader } from "../viewReader";
 
 const UNCLOSED_BLOCK_COMMENT_MESSAGE =
   "This comment is missing its closing `*/`. Without it, the rest of the script is read as part of this comment.";
@@ -29,7 +30,7 @@ export const STORY_TAG_SYNTAX: LocalSyntaxRule = {
   name: "storyTagSyntax",
   nodes: ["TextCommand"],
   check(node) {
-    if (inPlainDefineParenKey(node)) return [];
+    if (inPlainDefineKey(node, statementReader(node))) return [];
     const content = node.text().slice(1, -1);
     const tag = readStoryTag(content);
     const problem = storyTagLevel(tag)?.problem;
@@ -59,10 +60,10 @@ export const UNCLOSED_BLOCK_COMMENT: LocalSyntaxRule = {
   name: "unclosedBlockComment",
   nodes: ["SparkdownBlockComment"],
   check(node) {
-    if (inPlainDefineParenKey(node)) return [];
-    if (childNamed(node, "SparkdownBlockComment_end")) return [];
-    const begin = childNamed(node, "SparkdownBlockComment_begin");
-    const opener = begin && childNamed(begin, "SparkdownBlockComment_begin_c2");
+    if (inPlainDefineKey(node, statementReader(node))) return [];
+    if (findExplicitChild(node, "SparkdownBlockComment_end")) return [];
+    const begin = findExplicitChild(node, "SparkdownBlockComment_begin");
+    const opener = begin && findExplicitChild(begin, "SparkdownBlockComment_begin_c2");
     return [
       report(
         UNCLOSED_BLOCK_COMMENT_MESSAGE,
@@ -78,7 +79,7 @@ export const HEADER_TRAILING_TEXT: LocalSyntaxRule = {
   name: "headerTrailingText",
   nodes: ["Unknown"],
   check(node, script) {
-    if (inPlainDefineParenKey(node) || isLuauDocument(script.uri)) return [];
+    if (inPlainDefineKey(node, statementReader(node)) || isLuauDocument(script.uri)) return [];
     const parentName = node.parent?.name ?? "";
     if (!HEADER_CONTENT.has(parentName)) return [];
     const raw = node.text();

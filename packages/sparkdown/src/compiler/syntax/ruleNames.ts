@@ -1,7 +1,7 @@
 import type { SparkdownNodeName } from "../types/documentTypes";
 import type { SyntaxNode } from "@lezer/common";
 import { findChildByName, findFrom } from "./cstTraversal";
-import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 
 export const COMMENT = /^Luau(?!(?:SparkdownExplicit)?TargetTypeCastAfterComment$)\w*Comment(Close|Content|Mark|Tags)?$/;
 
@@ -111,6 +111,13 @@ export const nodeNameSet = (names: SparkdownNodeName[]): Set<string> =>
 
 export function isExplicitRuleName(actual: string | undefined | null, original: string): boolean {
   return actual != null && (actual === original || actual === explicitRuleName(original) || actual === narrativeRuleName(original));
+}
+
+export function findExplicitChild<N extends SyntaxNodeLike>(parent: N, name: string): NodeOf<N> | null {
+  for (let child = (parent as unknown as LinkedNode).firstChild; child; child = child.nextSibling) {
+    if (isExplicitRuleName(child.name, name)) return child as NodeOf<N>;
+  }
+  return null;
 }
 
 export const CALL_LIKE_OPENERS: ReadonlySet<string> = new Set(["(", "[", "{"]);

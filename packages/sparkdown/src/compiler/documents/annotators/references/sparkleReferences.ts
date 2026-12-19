@@ -9,7 +9,7 @@ import {
   sparkleElementKeyParts,
   sparklePartWords,
 } from "../../../syntax/braceBlocks";
-import { findChildByName, findFrom } from "../../../syntax/cstTraversal";
+import { findChildByName, firstDescendant } from "../../../syntax/cstTraversal";
 import { isLuauName, nodeNameSet } from "../../../syntax/ruleNames";
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import { SparkdownAnnotation } from "../../SparkdownAnnotation";
@@ -37,9 +37,6 @@ const EVENT_HANDLER_NAME = nodeNameSet([
   "LuauFunctionName",
   "LuauVariableName",
 ]);
-
-const firstDescendant = (node: SyntaxNode, names: ReadonlySet<string>): SyntaxNode | null =>
-  findFrom(node, (n) => names.has(n.name));
 
 function pushPropAssetPath(annotations: RefRange[], attribute: SyntaxNode, read: ReadText): void {
   const literal = getDescendent("InlinePropWordValue", attribute);

@@ -1871,4 +1871,31 @@ test("compiler/documents refuses SparkdownCompiler, upper pipeline stages, Proje
     ),
     [],
   );
+  const DOCUMENTS_DEPTH3_PROBE = "packages/sparkdown/src/compiler/documents/annotators/references/probe.ts";
+  for (const spec of [
+    "../../..",
+    "../../../index",
+    "../../../SparkdownCompiler",
+    "../../../workspace/CompilerWorkspace",
+    "../../../story/StoryAssembler",
+    "../../../context/IncrementalContextBuilder",
+    "../../../materialize/ProgramMaterializer",
+    "../../../inspector/DefinitionInspectorService",
+    "../../../validators/ProjectValidationRunner",
+    "../../../validators/ProgramValidationStage",
+    "../../../../program/ProgramResolver",
+    "../../../../program/ChunkStore",
+    "@impower/sparkdown/src/compiler",
+  ]) {
+    const messages = await lint(DOCUMENTS_DEPTH3_PROBE, `import { probe } from "${spec}";\nexport const p = probe;\n`);
+    assert.equal(messages.length, 1, `${spec}: ${messages.join("; ")}`);
+    assert.match(messages[0], /packages\/sparkdown\/src\/compiler\/documents/);
+  }
+  assert.deepEqual(
+    await lint(
+      DOCUMENTS_DEPTH3_PROBE,
+      'import { SparkdownAnnotator } from "../..";\nimport type { Reference } from "../ReferenceAnnotator";\nimport type { LowerContext } from "../../../lower/context";\nexport type T = [Reference, LowerContext];\nexport const a = SparkdownAnnotator;\n',
+    ),
+    [],
+  );
 });
