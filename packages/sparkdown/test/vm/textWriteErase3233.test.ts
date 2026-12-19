@@ -183,4 +183,54 @@ describe("text directive parts transport through the binary program and VM (#323
     const removed = session.edit("location { text }", "day { text }");
     expect(readDirectives(removed)).toEqual([]);
   });
+
+  test("preserves inner formatting on undeclared cue directives and evaluates interpolations in cue-position writes", () => {
+    const source = script(
+      "store score = 42",
+      "define character.mc {",
+      '  name = "MC"',
+      "}",
+      "layout hud {",
+      "  banner { text }",
+      "}",
+      "scene start",
+      "  (write banner Score: *bold* {score}) MC: Hi!",
+      "  (write locaton *Beach*) MC: Still bold!",
+      "end",
+    );
+    const { vm } = vmOf(source);
+    vm.start({ kind: "flow", name: "start" });
+    const cues: (readonly StoryPart[])[] = [];
+    for (let guard = 0; guard < 10; guard += 1) {
+      const stop = vm.run().stop;
+      if (stop.kind === "beat") {
+        for (const table of stop.beat.display) {
+          const cue = (table as { cue?: { name?: readonly StoryPart[] } }).cue;
+          if (Array.isArray(cue?.name)) cues.push(cue.name);
+        }
+      } else if (stop.kind === "ended") {
+        break;
+      }
+    }
+    expect(cues[0]).toMatchObject([
+      {
+        kind: "directive",
+        directive: {
+          kind: "text",
+          control: "write",
+          target: "banner",
+          text: [
+            { kind: "text", text: "Score: " },
+            { kind: "tag", tag: { name: "b" } },
+            { kind: "text", text: "bold" },
+            { kind: "tag", tag: { name: "b", closes: true } },
+            { kind: "text", text: " 42" },
+          ],
+        },
+      },
+      { kind: "text", text: "MC" },
+    ]);
+    expect(cues[1]?.some((p) => p.kind === "tag" && p.tag.name === "b")).toBe(true);
+    expect(cues[1]?.some((p) => p.kind === "text" && p.text.includes("Beach"))).toBe(true);
+  });
 });

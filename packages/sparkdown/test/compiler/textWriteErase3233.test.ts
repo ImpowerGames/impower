@@ -123,6 +123,21 @@ describe("text directives (write TARGET text) and (erase TARGET) compiler & guid
     expect(doubleBacktickRaw).toContain("TextDirective [10..34]");
     expect(doubleBacktickRaw).toContain('TextDirectiveEndMark [33..34]: ")"');
 
+    const tripleAndUnclosedRaw = stripAnsi(
+      dumpTree("scene s\n  (write location ```a)b```)\n  (write location `unclosed)\nend\n"),
+    );
+    expect(tripleAndUnclosedRaw).toContain("TextDirective [10..36]");
+    expect(tripleAndUnclosedRaw).toContain('TextDirectiveEndMark [35..36]: ")"');
+    expect(tripleAndUnclosedRaw).toContain("TextDirective [39..65]");
+    expect(tripleAndUnclosedRaw).toContain('TextDirectiveEndMark [64..65]: ")"');
+
+    const speakerParentheticalWrite = stripAnsi(
+      dumpTree("scene s\n  Alice (write a note): Hello!\nend\n"),
+    );
+    expect(speakerParentheticalWrite).toContain("InlineDialogue");
+    expect(speakerParentheticalWrite).toContain("DialogueCharacterName");
+    expect(speakerParentheticalWrite).toContain("DialogueCharacterParenthetical");
+
     const quotedParenInInterp = stripAnsi(
       dumpTree('scene s\n  (write location {greet("a)")})\n  (write location {x == ")" and "y" or "z"})\nend\n'),
     );
@@ -176,9 +191,14 @@ end
     expect(diagnosticsOf(multi)).toEqual([]);
 
     const cueLead = compile(
-      'define character.mc {\n  name = "MC"\n}\nlayout hud {\n  banner { text }\n}\nscene start\n  (write banner Score: 42)\n  (write banner Hello) MC: Hi!\n  (write banner Block) MC:\n    Block reply.\nend\n',
+      'store score = 42\ndefine character.mc {\n  name = "MC"\n}\nlayout hud {\n  banner { text }\n}\nscene start\n  (write banner Score: 42)\n  (write banner Score: {score}) MC: Hi!\n  (write banner Block: {score}) MC:\n    Block reply.\nend\n',
     );
     expect(diagnosticsOf(cueLead)).toEqual([]);
+
+    const undeclaredCueBold = compile(
+      'define character.mc {\n  name = "MC"\n}\nlayout hud {\n  location { text }\n}\nscene start\n  (write locaton *Beach*) MC: Hi!\nend\n',
+    );
+    expect(diagnosticsOf(undeclaredCueBold).some((d) => d.code === "write-target")).toBe(true);
   });
 
   test("guide chapter 'Writing Text to the Screen' is listed, linked from Screens.md, and all examples compile cleanly", () => {

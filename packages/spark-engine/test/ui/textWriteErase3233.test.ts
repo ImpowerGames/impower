@@ -295,6 +295,8 @@ end
     await advance(h);
     expect(elementText(h, "location")).toBe("Pier");
     expect(elementText(h, "day")).toBe("");
+    await typed(h);
+    const savedErased = h.game.save();
 
     expect(h.game.restoreCheckpoint(checkpointAfterFirst)).toBe(true);
     await flushMicrotasks(15);
@@ -308,6 +310,14 @@ end
     await flushMicrotasks(15);
     expect(elementText(loaded, "location")).toBe("Beach");
     expect(elementText(loaded, "day")).toBe("Saturday");
+
+    const reloadedAfterErase = createHarness(source, 0, { autoOpenAll: false });
+    await reloadedAfterErase.ready;
+    reloadedAfterErase.game.context.system.previewing = undefined;
+    expect(reloadedAfterErase.game.load(savedErased)).toBe(true);
+    await flushMicrotasks(15);
+    expect(elementText(reloadedAfterErase, "location")).toBe("Pier");
+    expect(elementText(reloadedAfterErase, "day")).toBe("");
   });
 
   test("{value} holding (write location Beach) shows as text and writes nothing, and the interpreter never scans text for a single-paren directive", async () => {
@@ -355,13 +365,10 @@ end
     const printed = lines
       .map((line) => line.content.map((c) => c.text).join(""))
       .join("\n");
-    expect(printed).toContain("We're at the beach!");
-    expect(printed).not.toContain("write");
-    expect(printed).not.toContain("erase");
-    expect(printed).not.toContain("Saturday");
+    expect(printed).toBe("start\nBeach\nWe're at the beach!");
   });
 
-  test("handles colons in write text, writes leading a dialogue cue, and keeps (erase TARGET extra) as literal text", async () => {
+  test("handles colons in write text, cue writes with interpolation, and keeps (erase TARGET extra) as literal text", async () => {
     const source = `store score = 42
 
 define character.MC {
@@ -376,8 +383,8 @@ scene start
   [[open hud]]
   (write banner Score: {score})
   (erase banner oops)
-  (write banner Hello) MC: Hi!
-  (write banner Block) MC:
+  (write banner Score: {score}) MC: Hi!
+  (write banner Block: {score}) MC:
     Block reply.
 end
 `;
@@ -386,13 +393,121 @@ end
     expect(elementText(h, "action")).toBe("(erase banner oops)");
 
     await advance(h);
-    expect(elementText(h, "banner")).toBe("Hello");
+    expect(elementText(h, "banner")).toBe("Score: 42");
     expect(elementText(h, "speakername")).toBe("MC");
     expect(elementText(h, "dialogue")).toBe("Hi!");
 
     await advance(h);
-    expect(elementText(h, "banner")).toBe("Block");
+    expect(elementText(h, "banner")).toBe("Block: 42");
     expect(elementText(h, "speakername")).toBe("MC");
     expect(elementText(h, "dialogue")).toBe("Block reply.");
+  });
+
+  test("mid-line erase preserves after timing and multiple mid-line writes keep every phase in ui/write-text", async () => {
+    const source = `define typewriter.action {
+  letter_pause = 0.05
+}
+
+define typewriter.location {
+  letter_pause = 0.04
+}
+
+layout hud {
+  location { text }
+}
+
+scene start
+  [[open hud]]
+  (write location Initial)
+  Before erase.
+  Hello (erase location) world.
+  Hello (write location First) middle (write location Second) end.
+  Hello (write location Temp) middle (erase location) end.
+end
+`;
+    const h = await play(source);
+    const messagesFor = (target: string) =>
+      h.messages
+        .flatMap((m: any) =>
+          m?.method === "ui/batch" && Array.isArray(m.params?.messages)
+            ? m.params.messages
+            : [m],
+        )
+        .filter(
+          (m: any) =>
+            m?.method === "ui/write-text" &&
+            (m.params as { target?: string })?.target === target,
+        );
+
+    expect(elementText(h, "location")).toBe("Initial");
+
+    await advance(h);
+    const eraseMsgs = messagesFor("location");
+    const lastErase = eraseMsgs.at(-1)?.params as {
+      instructions: { control?: string; text: string; after?: number }[];
+    };
+    expect(lastErase.instructions).toHaveLength(1);
+    expect(lastErase.instructions[0]?.control).toBe("erase");
+    expect(lastErase.instructions[0]?.after ?? 0).toBeGreaterThan(0);
+    expect(elementText(h, "location")).toBe("");
+
+    await advance(h);
+    const multiMsgs = messagesFor("location");
+    const multiWrite = multiMsgs.at(-1)?.params as {
+      instructions: { text: string; after?: number; replace?: true }[];
+    };
+    const multiText = multiWrite.instructions.map((e) => e.text).join("");
+    expect(multiText).toBe("FirstSecond");
+    const replaces = multiWrite.instructions.filter((e) => e.replace);
+    expect(replaces).toHaveLength(2);
+    expect(replaces[0]!.after ?? 0).toBeGreaterThan(0);
+    expect(replaces[1]!.after ?? 0).toBeGreaterThan(replaces[0]!.after ?? 0);
+    expect(elementText(h, "location")).toBe("Second");
+
+    await advance(h);
+    const writeThenEraseMsgs = messagesFor("location");
+    const writeThenErase = writeThenEraseMsgs.at(-1)?.params as {
+      instructions: { control?: string; text: string; after?: number; replace?: true }[];
+    };
+    expect(
+      writeThenErase.instructions
+        .filter((e) => e.control !== "erase")
+        .map((e) => e.text)
+        .join(""),
+    ).toBe("Temp");
+    const trailingErase = writeThenErase.instructions.at(-1)!;
+    expect(trailingErase.control).toBe("erase");
+    expect(trailingErase.after ?? 0).toBeGreaterThan(writeThenErase.instructions[0]!.after ?? 0);
+    expect(elementText(h, "location")).toBe("");
+  });
+
+  test("non-write @target text on a closed layout clears on [[open hud]] consistently across live play and save/load", async () => {
+    const source = `layout hud {
+  location { text }
+}
+
+scene start
+  @location: Old
+  [[open hud]]
+  After open.
+  End line.
+end
+`;
+    const h = await play(source);
+    expect(h.game.module.ui.state.text?.["location"]?.[0]?.text).toBe("Old");
+    await advance(h);
+    await typed(h);
+    expect(elementText(h, "action")).toBe("After open.");
+    expect(elementText(h, "location")).toBe("");
+    expect(h.game.module.ui.state.text?.["location"]).toBeUndefined();
+
+    await typed(h);
+    const saved = h.game.save();
+    const loaded = createHarness(source, 0, { autoOpenAll: false });
+    await loaded.ready;
+    loaded.game.context.system.previewing = undefined;
+    expect(loaded.game.load(saved)).toBe(true);
+    await flushMicrotasks(15);
+    expect(elementText(loaded, "location")).toBe("");
   });
 });

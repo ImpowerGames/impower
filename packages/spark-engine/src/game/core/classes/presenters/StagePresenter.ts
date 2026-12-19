@@ -3,7 +3,7 @@ import type { Game } from "../Game";
 import type { PresentOptions, Presenter } from "./Presenter";
 import { applyLayoutDirectives, clearStage, writeStage } from "./stage";
 import { changesTextLayout } from "./textLayouts";
-import { resolvedBeatWrites, writeBeatWrites } from "./VisualNovelPresenter";
+import { planBeatWrites, prepareBeatWrites, writeBeatWrites } from "./beatWrites";
 
 export class StagePresenter implements Presenter {
   protected _game: Game;
@@ -28,15 +28,11 @@ export class StagePresenter implements Presenter {
     if (layoutsFirst) {
       applyLayoutDirectives(this._game, this._instructions, this._options.instant);
     }
-    const resolvedWrites = resolvedBeatWrites(this._instructions.writes);
-    const writeTargets = resolvedWrites.write.map(([target]) => target);
-    const eraseTargets = resolvedWrites.erase;
-    if (writeTargets.length > 0) {
-      ui.text.change("line replace", writeTargets);
-    }
-    if (eraseTargets.length > 0) {
-      ui.text.change("text erase", eraseTargets);
-    }
+    const writePlan = planBeatWrites(
+      this._instructions.writes,
+      Boolean(this._options.instant),
+    );
+    prepareBeatWrites(ui, writePlan);
     if (!textOnly) {
       clearStage(this._game, this._instructions, ui.getTransientTargets());
     }

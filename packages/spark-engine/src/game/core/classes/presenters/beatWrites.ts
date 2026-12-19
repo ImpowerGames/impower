@@ -1,0 +1,110 @@
+import type { TextInstruction } from "../../types/Instruction";
+import type { Instructions } from "../../types/Instructions";
+import type { Game } from "../Game";
+
+export type BeatWritePhase =
+  | { kind: "erase"; after: number }
+  | { kind: "write"; after: number; replace: boolean; events: TextInstruction[] };
+
+export function splitBeatWritePhases(
+  events: readonly TextInstruction[],
+): BeatWritePhase[] {
+  const phases: BeatWritePhase[] = [];
+  for (const event of events) {
+    if (event.control === "erase") {
+      phases.push({ kind: "erase", after: event.after ?? 0 });
+      continue;
+    }
+    const prev = phases.at(-1);
+    if (!prev || prev.kind === "erase" || event.replace) {
+      phases.push({
+        kind: "write",
+        after: event.after ?? 0,
+        replace: Boolean(event.replace),
+        events: [event],
+      });
+    } else {
+      prev.events.push(event);
+    }
+  }
+  return phases;
+}
+
+export function finalBeatWritePhase(
+  events: readonly TextInstruction[],
+): BeatWritePhase | undefined {
+  return splitBeatWritePhases(events).at(-1);
+}
+
+export interface BeatWritePlan {
+  immediateReplaceTargets: string[];
+  immediateEraseTargets: string[];
+  writeTargets: string[];
+  dispatches: [target: string, events: TextInstruction[]][];
+  finalWriteEvents: Map<string, TextInstruction[]>;
+}
+
+export function planBeatWrites(
+  writes: Record<string, TextInstruction[]> | undefined,
+  instant = false,
+): BeatWritePlan {
+  const immediateReplaceTargets: string[] = [];
+  const immediateEraseTargets: string[] = [];
+  const writeTargets: string[] = [];
+  const dispatches: [string, TextInstruction[]][] = [];
+  const finalWriteEvents = new Map<string, TextInstruction[]>();
+  for (const [target, events] of Object.entries(writes ?? {})) {
+    const phases = splitBeatWritePhases(events);
+    if (phases.length === 0) continue;
+    const first = phases[0]!;
+    const last = phases.at(-1)!;
+    if (last.kind === "write") {
+      writeTargets.push(target);
+      finalWriteEvents.set(target, last.events);
+    }
+    if (instant || (phases.length === 1 && first.after <= 0)) {
+      if (last.kind === "erase") {
+        immediateEraseTargets.push(target);
+      } else {
+        immediateReplaceTargets.push(target);
+        dispatches.push([target, last.events]);
+      }
+      continue;
+    }
+    if (first.after <= 0 && first.kind === "write") {
+      immediateReplaceTargets.push(target);
+    }
+    dispatches.push([target, events]);
+  }
+  return {
+    immediateReplaceTargets,
+    immediateEraseTargets,
+    writeTargets,
+    dispatches,
+    finalWriteEvents,
+  };
+}
+
+export function prepareBeatWrites(
+  ui: Game["module"]["ui"],
+  plan: BeatWritePlan,
+): void {
+  if (plan.immediateReplaceTargets.length > 0) {
+    ui.text.change("line replace", plan.immediateReplaceTargets);
+  }
+  if (plan.immediateEraseTargets.length > 0) {
+    ui.text.change("text erase", plan.immediateEraseTargets);
+  }
+}
+
+export function writeBeatWrites(
+  ui: Game["module"]["ui"],
+  instructions: Instructions,
+  instant = false,
+  time?: number,
+): Promise<void>[] {
+  const plan = planBeatWrites(instructions.writes, instant);
+  return plan.dispatches.map(([target, events]) =>
+    ui.text.change("text write", target, events, instant, time, 0),
+  );
+}

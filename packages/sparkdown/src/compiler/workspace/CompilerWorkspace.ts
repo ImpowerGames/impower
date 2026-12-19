@@ -74,7 +74,7 @@ export class CompilerWorkspace {
     builtinTypes: NO_NAMES,
   };
   protected _compilationConfig: CompilationConfig;
-  protected _layoutElementNames = new Set<string>();
+  protected _layoutElementNamesByUri = new Map<string, ReadonlySet<string>>();
   protected _preludeLayoutElementNames?: ReadonlySet<string>;
   protected _declarations = new ScriptDeclarationIndex();
   protected _synthHost: SynthHost;
@@ -92,9 +92,7 @@ export class CompilerWorkspace {
           this._config.useBuiltinsPrelude === true &&
           this._prelude.typeNames().has(name),
       },
-      layoutElementNames: {
-        has: (name) => this._layoutElementNames.has(name),
-      },
+      layoutElementNamesFor: (uri) => this._layoutElementNamesByUri.get(uri),
       builtinDefault: (type) =>
         this._config.useBuiltinsPrelude === true
           ? getContextEntry(this._prelude.compiled().context, type, "$default")
@@ -400,7 +398,9 @@ export class CompilerWorkspace {
         iter.next();
       }
     }
-    this._layoutElementNames = next;
+    for (const scriptUri of scripts) {
+      this._layoutElementNamesByUri.set(scriptUri, next);
+    }
     for (const scriptUri of scripts) {
       if (!this._documents.has(scriptUri)) continue;
       const stale = this.staleLayoutElementRanges(scriptUri, next);

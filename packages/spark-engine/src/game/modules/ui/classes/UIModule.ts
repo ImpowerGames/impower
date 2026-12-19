@@ -33,6 +33,7 @@ import { linePick } from "@impower/sparkdown/src/compiler/syntax";
 import { default_morph } from "../constructors/default_morph";
 import { pageKey } from "../../../core/utils/pageKey";
 import { streamSettings, type StreamRun } from "../../../core/classes/presenters/streamRuns";
+import { finalBeatWritePhase } from "../../../core/classes/presenters/beatWrites";
 import { isLayeredImage, isPictureFile, isVectorFile } from "../utils/imageFiles";
 import { holdsWords, lineLabelled, streamAt, streamKey, streamTemplate, writesWords } from "../utils/streamTemplate";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
@@ -10093,15 +10094,28 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const leaving = (targets: readonly string[], forgotten: ReadonlySet<string>) =>
       this.leavingContent(targets, { before, after, standing, changed: forgotten, fresh });
-    const texts = leaving(
-      [...new Set([...Object.keys(this._state.text ?? {}), ...Object.keys(this._state.lineText ?? {})])],
-      closed,
-    );
-    if (texts.gone.length > 0) {
-      void this.text.change("layout close", texts.gone);
+    const allTexts = [
+      ...new Set([
+        ...Object.keys(this._state.text ?? {}),
+        ...Object.keys(this._state.lineText ?? {}),
+      ]),
+    ];
+    const writtenTexts = this._state.writtenTexts;
+    const writtenKeys = writtenTexts
+      ? allTexts.filter((target) => ownEntry(writtenTexts, target))
+      : [];
+    const otherKeys = writtenTexts
+      ? allTexts.filter((target) => !ownEntry(writtenTexts, target))
+      : allTexts;
+    const writtenLeaving = leaving(writtenKeys, closed);
+    const otherLeaving = leaving(otherKeys, changed);
+    const gone = [...writtenLeaving.gone, ...otherLeaving.gone];
+    const emptied = [...writtenLeaving.emptied, ...otherLeaving.emptied];
+    if (gone.length > 0) {
+      void this.text.change("layout close", gone);
     }
-    if (texts.emptied.length > 0) {
-      void this.text.change("layout open", texts.emptied);
+    if (emptied.length > 0) {
+      void this.text.change("layout open", emptied);
     }
     const held = Object.entries(this._state.styleImageNames ?? {}).flatMap(([name, { holds }]) =>
       Object.keys(holds).map((index) => (index === "*" ? name : `${name}#${index}`)),
@@ -11047,15 +11061,29 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         const rendering = !$.context?.system?.simulating && rule.reach !== "saved" && rule.reach !== "path";
         if (typeof targets === "string") {
-          if (rule.deletesSavedText) {
+          const finalPhase =
+            reason === "text write" ? finalBeatWritePhase(sequence!) : undefined;
+          const clearsPrior =
+            rule.deletesSavedText ||
+            (reason === "text write" &&
+              sequence!.some((e) => e.control === "erase" || e.replace));
+          if (clearsPrior) {
             delete $._state.text?.[targets];
             delete $._state.writtenTexts?.[targets];
             delete $._state.lineText?.[targets];
             delete $._state.textWritten?.[targets];
             this.#presented.delete(targets);
           }
-          this.#present(targets, sequence!, instant, time, shown);
-          this.#save(targets, sequence!);
+          if (finalPhase?.kind === "erase") {
+            if (rendering) {
+              await this.applyChanges(targets, sequence!, instant, time, shown);
+            }
+            return;
+          }
+          const savedSequence =
+            finalPhase?.kind === "write" ? finalPhase.events : sequence!;
+          this.#present(targets, savedSequence, instant, time, shown);
+          this.#save(targets, savedSequence);
           if (reason === "text write") {
             $._state.writtenTexts ??= {};
             $._state.writtenTexts[targets] = true;
@@ -11330,13 +11358,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         subset = false,
         held = false,
       ) {
+        const finalPhase = sequence ? finalBeatWritePhase(sequence) : undefined;
+        const finalEvents =
+          finalPhase?.kind === "erase"
+            ? null
+            : finalPhase?.kind === "write"
+              ? finalPhase.events
+              : sequence;
+        const timedClear = Boolean(sequence && !instant && !finalEvents);
+        const emittedSequence = instant ? (finalEvents ?? []) : (sequence ?? []);
         if (!sequence) {
           targetEls = targetEls.filter((el) => !$._heldRoom.has(el));
         }
         if (!sequence && $.knownEmpty("text", targetEls)) {
           return;
         }
-        if (sequence) {
+        if (finalEvents) {
           for (const el of targetEls) {
             $._overwritten.text.add(el);
           }
@@ -11354,9 +11391,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.noteHidden(targetEl, true);
         }
         const writing = targetEls.filter((el) => !leaving.includes(el));
-        const released = sequence ? writing.filter((el) => $._heldRoom.delete(el)) : [];
+        const released = finalEvents ? writing.filter((el) => $._heldRoom.delete(el)) : [];
         for (const targetEl of writing) {
-          if (sequence) {
+          if (finalEvents) {
             $.noteHidden(targetEl, false);
             const arrives = $.arrives(targetEl, "text", moving);
             if (arrives) {
@@ -11365,12 +11402,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             $.updateElementUncounted(targetEl, {
               style: { display: null },
               attributes: {
-                text: sequence?.map((t) => t.text).join("") ?? null,
+                text: finalEvents.map((t) => t.text).join(""),
                 ...(released.includes(targetEl) ? { [HELD_ROOM_ATTRIBUTE]: null } : {}),
                 ...$.presenceMark(targetEl, arrives),
               },
             });
-          } else if ($.contentsOf(targetEl).size > 0) {
+          } else if (timedClear || $.contentsOf(targetEl).size > 0) {
             $.updateElementUncounted(targetEl, { attributes: { text: null } });
           } else {
             $.noteHidden(targetEl, true);
@@ -11383,16 +11420,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             });
           }
         }
-        $.noteContent("text", writing, !sequence);
+        $.noteContent("text", writing, !finalEvents);
         for (const el of writing) {
-          if (sequence) {
+          if (finalEvents) {
             $._slots.set(el, $.slotsOf(el));
           } else {
             $._slots.delete(el);
           }
         }
         if (targetEls.length === 0) {
-          if (sequence) {
+          if (finalEvents) {
             $.warnUndeclaredWriteTarget(target);
           }
           return;
@@ -11408,7 +11445,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.onBeat(
             WriteTextMessage.type.request({
               target,
-              instructions: sequence ?? [],
+              instructions: emittedSequence,
               instant,
               ...(time != null ? { time } : {}),
               ...(shown > 0 ? { shown } : {}),
@@ -11418,7 +11455,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 : {}),
             }),
             !instant &&
-              Boolean(sequence?.slice(shown).some((e) => (e.after ?? 0) > 0)),
+              Boolean(emittedSequence.slice(shown).some((e) => (e.after ?? 0) > 0)),
           ),
         );
       }

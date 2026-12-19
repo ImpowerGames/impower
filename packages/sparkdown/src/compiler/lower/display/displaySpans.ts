@@ -220,8 +220,8 @@ export function collectStoryParts(
       if (resolved.hide) {
         hide(node.from, node.to);
         if (resolved.part) codes.push({ at: node.from, part: resolved.part, closes: false, depth });
+        return;
       }
-      return;
     }
     if (DIRECTIVE_NODES.has(node.name) && node.from >= from && node.to <= to) {
       hide(node.from, directiveEnd(node));

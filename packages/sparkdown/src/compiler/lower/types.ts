@@ -59,5 +59,6 @@ export interface CompilationConfig {
   statementMemo?: StatementMemoHost;
   builtinTypeNames?: Pick<ReadonlySet<string>, "has">;
   layoutElementNames?: Pick<ReadonlySet<string>, "has">;
+  layoutElementNamesFor?: (uri: string) => Pick<ReadonlySet<string>, "has"> | undefined;
   builtinDefault?: (type: string) => unknown;
 }

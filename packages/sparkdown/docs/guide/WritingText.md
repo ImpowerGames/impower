@@ -32,6 +32,7 @@ Unlike `@location: Beach` (which is a story line of its own and waits for a clic
 - A second write to the same target replaces the first.
 - `(erase TARGET)` empties `TARGET` without a click. An empty `(write TARGET)` warns and writes nothing; write `(erase TARGET)` instead.
 - If `TARGET` does not match any declared element, the editor warns (`write-target`) and the story shows the parentheses as written.
+- Inside choice labels (`+ [...]`), `(write ...)` and `(erase ...)` stay literal text rather than running as directives.
 
 ```sparkdown
 define typewriter.location {

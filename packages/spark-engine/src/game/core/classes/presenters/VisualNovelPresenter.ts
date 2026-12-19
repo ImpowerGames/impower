@@ -1,7 +1,7 @@
 import { holdsWords } from "../../../modules/ui/utils/streamTemplate";
-import type { TextInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
 import type { Game } from "../Game";
+import { planBeatWrites, prepareBeatWrites, writeBeatWrites } from "./beatWrites";
 import type { PresentOptions, Presenter } from "./Presenter";
 import { applyLayoutDirectives, clearStage, writeStage } from "./stage";
 import {
@@ -11,61 +11,20 @@ import {
   presentsText,
 } from "./textLayouts";
 
-export function resolvedBeatWrites(
-  writes: Record<string, TextInstruction[]> | undefined,
-): { write: [target: string, events: TextInstruction[]][]; erase: string[] } {
-  const write: [string, TextInstruction[]][] = [];
-  const erase: string[] = [];
-  for (const [target, events] of Object.entries(writes ?? {})) {
-    if (events.length === 0) continue;
-    let start = 0;
-    let erased = false;
-    for (let i = 0; i < events.length; i += 1) {
-      const event = events[i]!;
-      if (event.control === "erase") {
-        erased = true;
-        start = i + 1;
-      } else if (event.replace) {
-        erased = false;
-        start = i;
-      } else if (erased) {
-        erased = false;
-        start = i;
-      }
-    }
-    if (erased || start >= events.length) {
-      erase.push(target);
-    } else {
-      write.push([target, events.slice(start)]);
-    }
-  }
-  return { write, erase };
-}
-
-export function writeBeatWrites(
-  ui: Game["module"]["ui"],
-  instructions: Instructions,
-  instant = false,
-  time?: number,
-): Promise<void>[] {
-  const { write } = resolvedBeatWrites(instructions.writes);
-  return write.map(([target, events]) =>
-    ui.text.change("text write", target, events, instant, time, 0),
-  );
-}
-
 export function writeBeatText(
   ui: Game["module"]["ui"],
   instructions: Instructions,
   instant = false,
   time?: number,
 ): Promise<void>[] {
-  const { write, erase } = resolvedBeatWrites(instructions.writes);
-  const replaced = new Set(write.map(([target]) => target));
-  const erased = new Set(erase);
+  const plan = planBeatWrites(instructions.writes, instant);
+  const ownedByWrite = new Set([
+    ...plan.dispatches.map(([target]) => target),
+    ...plan.immediateEraseTargets,
+  ]);
   return [
     ...Object.entries(instructions.text ?? {})
-      .filter(([target]) => !replaced.has(target) && !erased.has(target))
+      .filter(([target]) => !ownedByWrite.has(target))
       .map(([target, events]) =>
         ui.text.change(
           "line write",
@@ -76,9 +35,7 @@ export function writeBeatText(
           instant ? 0 : (instructions.extended?.[target] ?? 0),
         ),
       ),
-    ...write.map(([target, events]) =>
-      ui.text.change("text write", target, events, instant, time, 0),
-    ),
+    ...writeBeatWrites(ui, instructions, instant, time),
   ];
 }
 
@@ -146,9 +103,7 @@ export class VisualNovelPresenter implements Presenter {
       applyLayoutDirectives(game, instructions, instant);
     }
 
-    const resolvedWrites = resolvedBeatWrites(instructions.writes);
-    const writeTargets = resolvedWrites.write.map(([target]) => target);
-    const eraseTargets = resolvedWrites.erase;
+    const writePlan = planBeatWrites(instructions.writes, Boolean(instant));
 
     const writesOnly =
       Boolean(instructions.writes) &&
@@ -161,10 +116,9 @@ export class VisualNovelPresenter implements Presenter {
 
     if ((!extended || instructions.text) && !writesOnly) {
       const textWritten = Object.keys(instructions.text ?? {});
-      const written = [...textWritten, ...writeTargets];
+      const written = [...textWritten, ...writePlan.writeTargets];
       const writtenEvents = (target: string) =>
-        resolvedWrites.write.find(([name]) => name === target)?.[1] ??
-        instructions.text?.[target];
+        writePlan.finalWriteEvents.get(target) ?? instructions.text?.[target];
       game.module.ui.text.change(
         "line clear",
         transientLayers.filter(
@@ -173,12 +127,7 @@ export class VisualNovelPresenter implements Presenter {
       );
       game.module.ui.text.change("line replace", textWritten);
     }
-    if (writeTargets.length > 0) {
-      game.module.ui.text.change("line replace", writeTargets);
-    }
-    if (eraseTargets.length > 0) {
-      game.module.ui.text.change("text erase", eraseTargets);
-    }
+    prepareBeatWrites(game.module.ui, writePlan);
     if (stage && !textOnly) {
       clearStage(game, instructions, transientLayers);
     }

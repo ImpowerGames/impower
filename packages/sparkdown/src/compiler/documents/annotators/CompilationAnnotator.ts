@@ -415,7 +415,9 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     const globalCallableReads = new Map<string, boolean>();
     const typeNames = this.computeDefineTypeNames();
     const defineTypeReads = new Map<string, boolean>();
-    const layoutElementNames = this.config?.layoutElementNames;
+    const layoutElementNames =
+      (this.uri ? this.config?.layoutElementNamesFor?.(this.uri) : undefined) ??
+      this.config?.layoutElementNames;
     const layoutElementReads = new Map<string, boolean>();
     const reads: RecordedRead[] = [];
     const recording = !!this.config?.recordLoweringReads;
