@@ -1,7 +1,9 @@
 import type { Instructions } from "../../types/Instructions";
 import type { Game } from "../Game";
 import type { PresentOptions, Presenter } from "./Presenter";
-import { clearStage, writeStage } from "./stage";
+import { applyLayoutDirectives, clearStage, writeStage } from "./stage";
+import { changesTextLayout } from "./textLayouts";
+import { planBeatWrites, prepareBeatWrites, writeBeatWrites } from "./beatWrites";
 
 export class StagePresenter implements Presenter {
   protected _game: Game;
@@ -22,11 +24,21 @@ export class StagePresenter implements Presenter {
     const composed = ui.beginCompose("beat", this._options.beat);
     ui.composeSource(this._instructions.source);
     const textOnly = Boolean(this._options.textOnly);
+    const layoutsFirst = !textOnly && changesTextLayout(this._game, this._instructions);
+    if (layoutsFirst) {
+      applyLayoutDirectives(this._game, this._instructions, this._options.instant);
+    }
+    const writePlan = planBeatWrites(
+      this._instructions.writes,
+      Boolean(this._options.instant),
+    );
+    prepareBeatWrites(ui, writePlan);
     if (!textOnly) {
       clearStage(this._game, this._instructions, ui.getTransientTargets());
     }
     ui.reveal();
-    writeStage(this._game, this._instructions, this._options.instant, time, false, textOnly);
+    writeBeatWrites(ui, this._instructions, this._options.instant, time);
+    writeStage(this._game, this._instructions, this._options.instant, time, layoutsFirst, textOnly);
     if (composed) {
       void ui.endCompose(time != null ? { time } : {});
     }

@@ -60,6 +60,7 @@ variables:
   LOAD_CONTROL_KEYWORDS: ["load"]
   MOVIE_CONTROL_KEYWORDS: ["play"]
   WRITE_CONTROL_KEYWORDS: ["write"]
+  TEXT_DIRECTIVE_CONTROL_KEYWORDS: ["write", "erase"]
 
   FLOW_BEAT_KEYWORDS: ["scene", "branch"]
   # referenced-from: packages/sparkdown-language-server/src/utils/providers/getCompletions.ts
@@ -143,6 +144,18 @@ variables:
   CHAIN: (?:[\\])
   GLUE: (?:(?<![.])[.][.]{{GLUE_END}})
   GLUE_END: (?={{WS}}*(?:$|{{TAG_START}}|[/]{2}(?:$|{{WS}})|{{SPARKDOWN_BLOCK_COMMENT_START}}|{{BREAK_MARK}}))
+  DIALOGUE_CHARACTER_TEXT_PAREN: (?:[(][^()\r\n]*[)])
+  DIALOGUE_CHARACTER_TEXT_BODY: (?:[^()\r\n]|{{DIALOGUE_CHARACTER_TEXT_PAREN}})*
+  DIALOGUE_CHARACTER_TEXT_COLON_TAIL: (?:{{DIRECTIVE_SEPARATOR}}{{DIALOGUE_CHARACTER_TEXT_BODY}}[:]|[:])
+  # lookaround: TextDirective owns `(write TARGET ...)` and `(erase TARGET)`
+  # (and colon typos `(write: ...)` / `(erase: ...)`). BlockDialogue and
+  # InlineDialogue match the whole cue up to a colon in one begin regex where
+  # neither pattern order, Switch splitting, nor a parent `end:` can yield;
+  # tightening `(` here refuses a text-directive opener only when a colon
+  # occurs inside it before `)`, so `Alice (write banner Score: 42)` and
+  # `[[show a]] (write banner Score: 42)` stay ActionLineEnd while
+  # `Alice (write a note): Hello!` still parses as dialogue with a parenthetical.
+  DIALOGUE_CHARACTER_TEXT_OPEN: (?:[(](?!{{DIRECTIVE_SPACE}}*{{TEXT_DIRECTIVE_CONTROL_KEYWORDS}}{{DIALOGUE_CHARACTER_TEXT_COLON_TAIL}}))
   # lookaround: SparkdownInlineComment owns a `//` followed by whitespace or
   # the line end, and SparkdownBlockComment a `/*`. BlockDialogue and
   # InlineDialogue begin at the line's first character, or right after an
@@ -150,8 +163,9 @@ variables:
   # matches first under every order of DisplayStatements, and a begin that
   # reads to a colon cannot be stopped by any rule's `end:`. The name's
   # character is the variable to tighten: a slash is a name character unless
-  # it opens one of those comments.
-  DIALOGUE_CHARACTER_NAME_CHARACTER: (?:\\.|[/](?![/](?:$|{{WS}})|[*])|[^{}:/\\\r\n])
+  # it opens one of those comments, and `(` unless DIALOGUE_CHARACTER_TEXT_OPEN
+  # refuses it.
+  DIALOGUE_CHARACTER_NAME_CHARACTER: (?:\\.|[/](?![/](?:$|{{WS}})|[*])|{{DIALOGUE_CHARACTER_TEXT_OPEN}}|[^{}:/\\(\r\n])
   # lookaround: leading directives lead a cue only when neither a tag nor another directive the cue can read follows them. A line whose directives are followed by a tag is an AssetLine, which the dialogue begin is tried before and cannot yield to once it has read on to a colon; trying AssetLine first would also take lines such as `[[show a]] # note: later`, which are dialogue on main, so the order stays. Refusing a following readable directive keeps a backtracking sequence from stopping short of the tag, while an opener that cannot close before the separator begins the cue's name.
   DIALOGUE_CHARACTER_HEAD: (?:(?:{{DIALOGUE_CHARACTER_DIRECTIVES}}(?!{{WS}}*{{DIALOGUE_CHARACTER_DIRECTIVES_END}}){{WS}}*)?{{DIALOGUE_CHARACTER_NAME_CHARACTER}}+)
   DIALOGUE_CHARACTER_DIRECTIVES_END: (?:{{TAG_START}}|{{DIALOGUE_CHARACTER_DIRECTIVE}})
@@ -161,7 +175,8 @@ variables:
   DIALOGUE_CHARACTER_IMAGE_CHAR: (?:(?!{{DIALOGUE_CHARACTER_SEPARATOR}})[^\]\r\n])
   # lookaround: as DIALOGUE_CHARACTER_IMAGE_CHAR, for an audio directive.
   DIALOGUE_CHARACTER_AUDIO_CHAR: (?:(?!{{DIALOGUE_CHARACTER_SEPARATOR}})[^)\r\n])
-  DIALOGUE_CHARACTER_DIRECTIVE: (?:\[\[{{DIALOGUE_CHARACTER_IMAGE_CHAR}}*?\]\]|[(][(]{{DIALOGUE_CHARACTER_AUDIO_CHAR}}*?[)][)])
+  DIALOGUE_CHARACTER_TEXT_DIRECTIVE: (?:[(]{{DIRECTIVE_SPACE}}*{{TEXT_DIRECTIVE_CONTROL_KEYWORDS}}{{DIRECTIVE_SEPARATOR}}{{TEXT_DIRECTIVE_TARGET}}(?:{{DIRECTIVE_SEPARATOR}}{{TEXT_DIRECTIVE_BODY}})?[)])
+  DIALOGUE_CHARACTER_DIRECTIVE: (?:\[\[{{DIALOGUE_CHARACTER_IMAGE_CHAR}}*?\]\]|[(][(]{{DIALOGUE_CHARACTER_AUDIO_CHAR}}*?[)][)]|{{DIALOGUE_CHARACTER_TEXT_DIRECTIVE}})
   DIALOGUE_CHARACTER_DIRECTIVES: (?:{{DIALOGUE_CHARACTER_DIRECTIVE}}(?:{{WS}}*{{DIALOGUE_CHARACTER_DIRECTIVE}})*)
   DIALOGUE_CHARACTER_NAME_TEXT: (?:(?:\S.*?)?)
   # lookaround: a choice cue reads a slash unless it opens a SparkdownInlineComment or a SparkdownBlockComment, as DIALOGUE_CHARACTER_NAME_CHARACTER does: the comment rules begin after the cue's characters are read, so only the slash's own bound keeps a comment out of a cue.
@@ -768,6 +783,43 @@ variables:
   SPAN_DOUBLE_BRACKET_TEXT: (?:[^\]\r\n]|\](?!\]))
   # lookaround: AudioCommand ends at the first `))`, which its text leaves to it.
   SPAN_DOUBLE_PAREN_TEXT: (?:[^)\r\n]|[)](?![)]))
+  TEXT_DIRECTIVE_TARGET: "[^() \\t\\r\\n]+"
+  # lookaround: matches an isolated 1-backtick run opening or closing a Raw span inside TextDirective so `)` inside the span never closes TextDirective early.
+  TEXT_DIRECTIVE_RAW_1_MARK: (?:(?<![`])[`](?![`]))
+  # lookaround: matches an isolated 2-backtick run opening or closing a Raw span inside TextDirective.
+  TEXT_DIRECTIVE_RAW_2_MARK: (?:(?<![`])[`]{2}(?![`]))
+  # lookaround: matches an isolated 3-backtick run opening or closing a Raw span inside TextDirective.
+  TEXT_DIRECTIVE_RAW_3_MARK: (?:(?<![`])[`]{3}(?![`]))
+  TEXT_DIRECTIVE_RAW_1_CHAR: (?:[^`\r\n]|[`]{2,})
+  # lookaround: body unit of a 2-backtick Raw span inside TextDirective; consumes single backticks without splitting a closing 2-backtick run.
+  TEXT_DIRECTIVE_RAW_2_CHAR: (?:[^`\r\n]|[`](?![`])|[`]{3,})
+  # lookaround: body unit of a 3-backtick Raw span inside TextDirective; consumes 1- or 2-backtick runs without splitting a closing 3-backtick run.
+  TEXT_DIRECTIVE_RAW_3_CHAR: (?:[^`\r\n]|[`]{1,2}(?![`])|[`]{4,})
+  TEXT_DIRECTIVE_RAW_1: (?:{{TEXT_DIRECTIVE_RAW_1_MARK}}{{TEXT_DIRECTIVE_RAW_1_CHAR}}*{{TEXT_DIRECTIVE_RAW_1_MARK}})
+  TEXT_DIRECTIVE_RAW_2: (?:{{TEXT_DIRECTIVE_RAW_2_MARK}}{{TEXT_DIRECTIVE_RAW_2_CHAR}}*{{TEXT_DIRECTIVE_RAW_2_MARK}})
+  TEXT_DIRECTIVE_RAW_3: (?:{{TEXT_DIRECTIVE_RAW_3_MARK}}{{TEXT_DIRECTIVE_RAW_3_CHAR}}*{{TEXT_DIRECTIVE_RAW_3_MARK}})
+  # lookaround: inside TextDirective, an unclosed 1-backtick run is literal only when no closing 1-backtick Raw mark follows on the line.
+  TEXT_DIRECTIVE_UNCLOSED_RAW_1: (?:{{TEXT_DIRECTIVE_RAW_1_MARK}}(?!{{TEXT_DIRECTIVE_RAW_1_CHAR}}*{{TEXT_DIRECTIVE_RAW_1_MARK}}))
+  # lookaround: inside TextDirective, an unclosed 2-backtick run is literal only when no closing 2-backtick Raw mark follows on the line.
+  TEXT_DIRECTIVE_UNCLOSED_RAW_2: (?:{{TEXT_DIRECTIVE_RAW_2_MARK}}(?!{{TEXT_DIRECTIVE_RAW_2_CHAR}}*{{TEXT_DIRECTIVE_RAW_2_MARK}}))
+  # lookaround: inside TextDirective, an unclosed 3-backtick run is literal only when no closing 3-backtick Raw mark follows on the line.
+  TEXT_DIRECTIVE_UNCLOSED_RAW_3: (?:{{TEXT_DIRECTIVE_RAW_3_MARK}}(?!{{TEXT_DIRECTIVE_RAW_3_CHAR}}*{{TEXT_DIRECTIVE_RAW_3_MARK}}))
+  # lookaround: inside TextDirective, a 4+-backtick run is kept whole at its run start rather than split into shorter Raw spans.
+  TEXT_DIRECTIVE_UNCLOSED_RAW_4: (?:(?<![`])[`]{4,})
+  TEXT_DIRECTIVE_RAW: (?:{{TEXT_DIRECTIVE_RAW_1}}|{{TEXT_DIRECTIVE_RAW_2}}|{{TEXT_DIRECTIVE_RAW_3}})
+  TEXT_DIRECTIVE_UNCLOSED_RAW: (?:{{TEXT_DIRECTIVE_UNCLOSED_RAW_1}}|{{TEXT_DIRECTIVE_UNCLOSED_RAW_2}}|{{TEXT_DIRECTIVE_UNCLOSED_RAW_3}}|{{TEXT_DIRECTIVE_UNCLOSED_RAW_4}})
+  TEXT_DIRECTIVE_INTERP_BACKTICK: (?:[`](?:[^`\\\r\n]|[\\][^\r\n])*[`])
+  TEXT_DIRECTIVE_INTERP_UNIT: (?:{{CHOICE_PLAIN_STRING}}|{{TEXT_DIRECTIVE_INTERP_BACKTICK}}|[^{}"'`\r\n])
+  TEXT_DIRECTIVE_INTERP_INNER: (?:{{TEXT_DIRECTIVE_INTERP_UNIT}}|[{]{{TEXT_DIRECTIVE_INTERP_UNIT}}*[}])
+  TEXT_DIRECTIVE_INTERP: (?:[{][{]{{TEXT_DIRECTIVE_INTERP_UNIT}}*[}][}]|[{]{{TEXT_DIRECTIVE_INTERP_INNER}}*[}])
+  # lookaround: inside TextDirective, a lone `{` is taken as literal text only when no closed LuauInterpolatedStringExpression or LuauFunctionCallShorthand starts there, so a `)` inside a quoted string never closes TextDirective early.
+  TEXT_DIRECTIVE_UNCLOSED_BRACE: (?:(?!{{TEXT_DIRECTIVE_INTERP}})[{])
+  TEXT_DIRECTIVE_ATOM: (?:[\\][^\r\n]|{{TEXT_DIRECTIVE_RAW}}|{{TEXT_DIRECTIVE_UNCLOSED_RAW}}|{{TEXT_DIRECTIVE_INTERP}}|{{TEXT_DIRECTIVE_UNCLOSED_BRACE}}|[^()\\`{\r\n])
+  TEXT_DIRECTIVE_PARENS_1: (?:[(]{{TEXT_DIRECTIVE_ATOM}}*[)])
+  TEXT_DIRECTIVE_PARENS_2: (?:[(](?:{{TEXT_DIRECTIVE_ATOM}}|{{TEXT_DIRECTIVE_PARENS_1}})*[)])
+  TEXT_DIRECTIVE_PARENS_3: (?:[(](?:{{TEXT_DIRECTIVE_ATOM}}|{{TEXT_DIRECTIVE_PARENS_2}})*[)])
+  TEXT_DIRECTIVE_PARENS_4: (?:[(](?:{{TEXT_DIRECTIVE_ATOM}}|{{TEXT_DIRECTIVE_PARENS_3}})*[)])
+  TEXT_DIRECTIVE_BODY: (?:(?:{{TEXT_DIRECTIVE_ATOM}}|{{TEXT_DIRECTIVE_PARENS_4}})*)
   # lookaround: LuauInterpolatedStringExpression reads a `{` as a unit
   # (ChoiceTextUnit) only where CHOICE_PLAIN_INTERPOLATION cannot keep it in the
   # text segment.
@@ -1804,7 +1856,7 @@ repository:
       1:
         patterns:
           - { include: "#Annotation" }
-          - { include: "#DisplayText" }
+          - { include: "#ChoiceLabelDisplayText" }
 
   ChoiceOnlyTextContent:
     match: ({{CHOICE_ONLY_TEXT_CHARACTER}}+)
@@ -1812,14 +1864,14 @@ repository:
       1:
         patterns:
           - { include: "#Annotation" }
-          - { include: "#DisplayText" }
+          - { include: "#ChoiceLabelDisplayText" }
 
   ChoiceInnerTextContent:
     match: ({{CHOICE_INNER_TEXT_CHARACTER}}+)
     captures:
       1:
         patterns:
-          - { include: "#DisplayText" }
+          - { include: "#ChoiceLabelDisplayText" }
 
   ChoiceTextDots:
     match: ({{CHOICE_TEXT_DOTS}})
@@ -1859,7 +1911,7 @@ repository:
     captures:
       1:
         patterns:
-          - { include: "#DisplayText" }
+          - { include: "#ChoiceLabelDisplayText" }
 
   ChoiceStartRawContent:
     patterns:
@@ -2229,7 +2281,7 @@ repository:
     captures:
       1:
         patterns:
-          - { include: "#DisplayText" }
+          - { include: "#ChoiceLabelDisplayText" }
 
   ChoiceOnlyRawContent:
     patterns:
@@ -2599,7 +2651,7 @@ repository:
     captures:
       1:
         patterns:
-          - { include: "#DisplayText" }
+          - { include: "#ChoiceLabelDisplayText" }
 
   ChoiceInnerRawContent:
     patterns:
@@ -4223,8 +4275,9 @@ repository:
         patterns:
           - { include: "#DisplayLoadKeyword" }
 
+  # lookaround: TextDirective owns `(write TARGET ...)` and `(erase TARGET)` inside ActionLineEnd/LineEnd, while ParentheticalLine sits earlier in InlineDialogue/BlockLineContinue/ImplicitAction to claim standalone `(note)` lines as one match before falling through to LineEnd/ActionLineEnd. Moving LineEnd/ActionLineEnd before ParentheticalLine would swallow every bare `(note)` as plain text, splitting the Switch cannot tell `(write` from `(whisper` on `(` alone, and tightening the parenthetical character class cannot exclude a keyword; so ParentheticalLine's `(` steps aside when followed by TEXT_DIRECTIVE_CONTROL_KEYWORDS + separator + target.
   ParentheticalLine:
-    match: ({{WS}}*)((?:[=].*?[=]|[<].*?[>]|{{WS}}+(?!{{WS}}))*)({{WS}}*)([(][^()\r\n]*?[)])({{WS}}*)((?:[=].*?[=]|[<].*?[>]|{{WS}}+(?!{{WS}}))*)($|{{EOL}}|(?={{BREAK}})|{{CHAIN}}(?:{{WS}}))
+    match: ({{WS}}*)((?:[=].*?[=]|[<].*?[>]|{{WS}}+(?!{{WS}}))*)({{WS}}*)([(](?!{{DIRECTIVE_SPACE}}*{{TEXT_DIRECTIVE_CONTROL_KEYWORDS}}{{DIRECTIVE_SEPARATOR}}[^()\s])[^()\r\n]*?[)])({{WS}}*)((?:[=].*?[=]|[<].*?[>]|{{WS}}+(?!{{WS}}))*)($|{{EOL}}|(?={{BREAK}})|{{CHAIN}}(?:{{WS}}))
     captures:
       1:
         patterns:
@@ -4401,6 +4454,15 @@ repository:
     end: (?=$|{{WS}}*{{CHAIN}}(?:$|{{WS}})|{{GLUE}}|{{INLINE_GLUED_ALTERNATOR_START}}|{{EOL}}|{{WS}}*[/]{2}(?=$|{{WS}})|{{WS}}*{{SPARKDOWN_BLOCK_COMMENT_START}}|{{WS}}*{{BREAK_MARK}})
 
   DisplayText:
+    patterns:
+      - { include: "#Annotation" }
+      - { include: "#Escape" }
+      - { include: "#ImageCommand" }
+      - { include: "#AudioCommand" }
+      - { include: "#TextDirective" }
+      - { include: "#InlineTextAndLogic" }
+
+  ChoiceLabelDisplayText:
     patterns:
       - { include: "#Annotation" }
       - { include: "#Escape" }
@@ -4634,6 +4696,55 @@ repository:
         patterns:
           - { include: "#ExtraWhitespace" }
 
+  TextDirective:
+    tag: macroName
+    name: meta.text-directive.sd
+    brackets: true
+    match: ([(])({{DIRECTIVE_SPACE}}*)({{TEXT_DIRECTIVE_CONTROL_KEYWORDS}})({{DIRECTIVE_SEPARATOR}})({{TEXT_DIRECTIVE_TARGET}})(?:({{DIRECTIVE_SEPARATOR}})({{TEXT_DIRECTIVE_BODY}}))?([)])
+    captures:
+      1:
+        patterns:
+          - { include: "#TextDirectiveBeginMark" }
+      2:
+        patterns:
+          - { include: "#ExtraWhitespace" }
+      3:
+        patterns:
+          - { include: "#AssetCommandControl" }
+      4:
+        patterns:
+          - { include: "#RequiredWhitespace" }
+      5:
+        patterns:
+          - { include: "#AssetCommandTarget" }
+      6:
+        patterns:
+          - { include: "#RequiredWhitespace" }
+      7:
+        patterns:
+          - { include: "#TextDirectiveBody" }
+      8:
+        patterns:
+          - { include: "#TextDirectiveEndMark" }
+
+  TextDirectiveBody:
+    match: (.+)
+    captures:
+      1:
+        patterns:
+          - { include: "#Escape" }
+          - { include: "#LuauFunctionCallShorthand" }
+          - { include: "#LuauInterpolatedStringExpression" }
+          - { include: "#Raw" }
+          - { include: "#TextCommand" }
+          - { include: "#Underline" }
+          - { include: "#Bold" }
+          - { include: "#Italic" }
+          - { include: "#Strikethrough" }
+          - { include: "#Centered" }
+          - { include: "#Emphasis" }
+          - { include: "#PlainText" }
+
   AssetCommandUncontrolled:
     patterns:
       - { include: "#AssetCommandClausesFirst" }
@@ -4748,6 +4859,14 @@ repository:
   AudioEndMark:
     tag: keyword
     name: keyword.operator.expression.end.audio.sd
+
+  TextDirectiveBeginMark:
+    tag: keyword
+    name: keyword.operator.expression.begin.text.sd
+
+  TextDirectiveEndMark:
+    tag: keyword
+    name: keyword.operator.expression.end.text.sd
 
   AssetCommandControl:
     tag: controlKeyword

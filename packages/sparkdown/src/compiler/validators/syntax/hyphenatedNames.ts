@@ -73,6 +73,7 @@ export const OTHER_NAME_NODES: Readonly<Record<string, readonly SparkdownNodeNam
     "InlineTransitional",
     "NameValue",
     "TextCommand",
+    "TextDirective",
     "WriteTarget",
   ],
   "the operator before a name": [

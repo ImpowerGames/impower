@@ -17,7 +17,7 @@ import { VariableAssignment } from "./VariableAssignment";
 import { NativeFunctionCall } from "./NativeFunctionCall";
 import { Void } from "./Void";
 import { Tag } from "./Tag";
-import { PartMark, PartsValue, VALUE_CLOSE, VALUE_OPEN } from "./PartsValue";
+import { DIRECTIVE_CLOSE, PartMark, PartsValue, VALUE_CLOSE, VALUE_OPEN } from "./PartsValue";
 import { canonicalParts, deepFreeze, type StoryPart } from "../display/storyParts";
 import { InkObject } from "./Object";
 import { asOrNull } from "./TypeAssertion";
@@ -736,7 +736,13 @@ export class JsonSerialisation {
 
       if (typeof obj["^run"] === "string") {
         const mark = JSON.parse(obj["^run"]);
-        return mark.kind === "valueOpen" ? VALUE_OPEN : mark.kind === "valueClose" ? VALUE_CLOSE : new PartMark(mark);
+        return mark.kind === "valueOpen"
+          ? VALUE_OPEN
+          : mark.kind === "valueClose"
+            ? VALUE_CLOSE
+            : mark.kind === "directiveClose"
+              ? DIRECTIVE_CLOSE
+              : new PartMark(mark);
       }
 
       if (typeof obj["^symsave"] === "string") {

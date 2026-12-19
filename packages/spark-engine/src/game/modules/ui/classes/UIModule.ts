@@ -33,6 +33,10 @@ import { linePick } from "@impower/sparkdown/src/compiler/syntax";
 import { default_morph } from "../constructors/default_morph";
 import { pageKey } from "../../../core/utils/pageKey";
 import { streamSettings, type StreamRun } from "../../../core/classes/presenters/streamRuns";
+import {
+  finalBeatWritePhase,
+  splitBeatWritePhases,
+} from "../../../core/classes/presenters/beatWrites";
 import { isLayeredImage, isPictureFile, isVectorFile } from "../utils/imageFiles";
 import { holdsWords, lineLabelled, streamAt, streamKey, streamTemplate, writesWords } from "../utils/streamTemplate";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
@@ -634,6 +638,7 @@ const ELEMENT_SUBJECT_TREE: StyleSubjectTree<Element> = {
 
 export interface UIState {
   text?: Record<string, TextState[]>;
+  writtenTexts?: Record<string, true>;
   lineText?: Record<string, LineText[]>;
   line?: LineLabels;
   textLine?: number;
@@ -658,6 +663,7 @@ export interface UIState {
 
 type ContentStateKey =
   | "text"
+  | "writtenTexts"
   | "lineText"
   | "line"
   | "textLine"
@@ -667,7 +673,7 @@ type ContentStateKey =
   | "image";
 
 const screenStateOf = (state: UIState): ScreenState => {
-  const { text, lineText, line, textLine, textWritten, textCleared, pictureCleared, image, page, ...screen } = state;
+  const { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, image, page, ...screen } = state;
   const { shown, beat, key, ...entries } = page ?? { entries: [], current: 0 };
   return { ...screen, page: entries };
 };
@@ -675,8 +681,8 @@ const screenStateOf = (state: UIState): ScreenState => {
 type ContentRecords = Pick<UIState, ContentStateKey>;
 
 const contentRecordsOf = (state: UIState): ContentRecords => {
-  const { text, lineText, line, textLine, textWritten, textCleared, pictureCleared, image } = state;
-  return { text, lineText, line, textLine, textWritten, textCleared, pictureCleared, image };
+  const { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, image } = state;
+  return { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, image };
 };
 
 const changedKeys = (a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined): string[] =>
@@ -9369,7 +9375,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.enterAfterVacate(element, frame.element);
     }
     const arriving = frame && frame !== framed ? frame.element : element;
-    const restored = Promise.all(this.restorePicturesIn(arriving));
+    const restored = Promise.all([
+      ...this.restorePicturesIn(arriving),
+      ...this.restoreTextsIn(arriving),
+    ]);
     const styled =
       layoutArrivesByStyle("enter", clauses, this.looksOf({ layout: layout.name })) && !instant && this.moving();
     const enter = routed
@@ -10138,31 +10147,54 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         (screensKept.has(screen) ? standing : fresh).add(`screen:${screen}`);
       }
     }
+    const closed = new Set(
+      [
+        ...before.map(({ name }) => `layout:${name}`),
+        ...[...screensBefore].map((screen) => `screen:${screen}`),
+      ].filter((root) => !standing.has(root)),
+    );
     const changed = new Set(
       [
-        ...[...before.map(({ name }) => name), ...opened].map((name) => `layout:${name}`),
-        ...[...screensBefore].map((screen) => `screen:${screen}`),
+        ...closed,
+        ...[...opened].map((name) => `layout:${name}`),
         ...fresh,
       ].filter((root) => !standing.has(root)),
     );
     if (changed.size === 0) {
       return;
     }
-    const leaving = (targets: readonly string[]) =>
-      this.leavingContent(targets, { before, after, standing, changed, fresh });
-    const texts = leaving([
-      ...new Set([...Object.keys(this._state.text ?? {}), ...Object.keys(this._state.lineText ?? {})]),
-    ]);
-    if (texts.gone.length > 0) {
-      void this.text.change("layout close", texts.gone);
+    const leaving = (targets: readonly string[], forgotten: ReadonlySet<string>) =>
+      this.leavingContent(targets, { before, after, standing, changed: forgotten, fresh });
+    const allTexts = [
+      ...new Set([
+        ...Object.keys(this._state.text ?? {}),
+        ...Object.keys(this._state.lineText ?? {}),
+      ]),
+    ];
+    const writtenTexts = this._state.writtenTexts;
+    const writtenKeys = writtenTexts
+      ? allTexts.filter((target) => ownEntry(writtenTexts, target))
+      : [];
+    const otherKeys = writtenTexts
+      ? allTexts.filter((target) => !ownEntry(writtenTexts, target))
+      : allTexts;
+    const writtenLeaving = leaving(writtenKeys, closed);
+    const otherLeaving = leaving(otherKeys, changed);
+    const gone = [...writtenLeaving.gone, ...otherLeaving.gone];
+    const emptied = [...writtenLeaving.emptied, ...otherLeaving.emptied];
+    if (gone.length > 0) {
+      void this.text.change("layout close", gone);
     }
-    if (texts.emptied.length > 0) {
-      void this.text.change("layout open", texts.emptied);
+    if (emptied.length > 0) {
+      void this.text.change("layout open", emptied);
     }
     const held = Object.entries(this._state.styleImageNames ?? {}).flatMap(([name, { holds }]) =>
       Object.keys(holds).map((index) => (index === "*" ? name : `${name}#${index}`)),
     );
-    const pictures = leaving([...new Set([...Object.keys(this._state.image ?? {}), ...held])]);
+    const pictures = leaving(
+      [...new Set([...Object.keys(this._state.image ?? {}), ...held])],
+      changed,
+    );
     this.image.forget(pictures.gone, pictures.emptied);
     this.forgetStyleImagesIn(changed);
   }
@@ -10940,6 +10972,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
+  protected restoreTextsIn(root: Element): Promise<void>[] {
+    const written = this._state.writtenTexts;
+    if (!written || (!this._state.text && !this._state.lineText)) {
+      return [];
+    }
+    return [...this.textRestorePlan()].flatMap(([target, elements]) => {
+      if (!ownEntry(written, target)) {
+        return [];
+      }
+      const within = elements.filter((el) => this.isWithin(el, root));
+      return within.length > 0 ? [this.text.restoreOnto(target, within)] : [];
+    });
+  }
+
   protected hideUnwrittenTargets(layout: Element): void {
     const inLayout = (el: Element) => {
       for (let node: Element | null = el; node; node = node.parent) {
@@ -11086,14 +11132,33 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         const rendering = !$.context?.system?.simulating && rule.reach !== "saved" && rule.reach !== "path";
         if (typeof targets === "string") {
-          if (rule.deletesSavedText) {
+          const finalPhase =
+            reason === "text write" ? finalBeatWritePhase(sequence!) : undefined;
+          const clearsPrior =
+            rule.deletesSavedText ||
+            (reason === "text write" &&
+              sequence!.some((e) => e.control === "erase" || e.replace));
+          if (clearsPrior) {
             delete $._state.text?.[targets];
+            delete $._state.writtenTexts?.[targets];
             delete $._state.lineText?.[targets];
             delete $._state.textWritten?.[targets];
             this.#presented.delete(targets);
           }
-          this.#present(targets, sequence!, instant, time, shown);
-          this.#save(targets, sequence!);
+          if (finalPhase?.kind === "erase") {
+            if (rendering) {
+              await this.applyChanges(targets, sequence!, instant, time, shown);
+            }
+            return;
+          }
+          const savedSequence =
+            finalPhase?.kind === "write" ? finalPhase.events : sequence!;
+          this.#present(targets, savedSequence, instant, time, shown);
+          this.#save(targets, savedSequence);
+          if (reason === "text write") {
+            $._state.writtenTexts ??= {};
+            $._state.writtenTexts[targets] = true;
+          }
           if (rule.recordsStamp) {
             this.#mark("textWritten", [targets]);
           }
@@ -11110,6 +11175,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               (rule.reach === "name" || rule.reach === "line" || rule.reach === "saved" || $.fullyMarked(target))
             ) {
               delete $._state.text?.[target];
+              delete $._state.writtenTexts?.[target];
               if (rule.reach === "line") {
                 $.replaceLineText(target);
               } else if (rule.reach === "marked") {
@@ -11340,7 +11406,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const elements = $.textElements(target).filter(staying);
         const admitted = sequence
           ? $.lineTargets(target, $._state.line).filter(
-              (el) => staying(el) && (holdsWords(sequence) || !$._clearMarked.has(el)),
+              (el) =>
+                staying(el) &&
+                (holdsWords(sequence) ||
+                  sequence.some((e) => e.control === "erase") ||
+                  !$._clearMarked.has(el)),
             )
           : elements;
         if (admitted.length === 0 && elements.length > 0) {
@@ -11367,22 +11437,42 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         subset = false,
         held = false,
       ) {
+        const finalPhase = sequence ? finalBeatWritePhase(sequence) : undefined;
+        const finalEvents =
+          finalPhase?.kind === "erase"
+            ? null
+            : finalPhase?.kind === "write"
+              ? finalPhase.events
+              : sequence;
+        const timedClear = Boolean(sequence && !instant && !finalEvents);
+        const writePhases =
+          timedClear && sequence ? splitBeatWritePhases(sequence) : undefined;
+        const hasWritePhase = Boolean(
+          writePhases?.some(
+            (phase, i) =>
+              phase.kind === "write" &&
+              !(writePhases[i + 1] && writePhases[i + 1]!.after <= phase.after),
+          ),
+        );
+        const showsDuringBeat = Boolean(finalEvents || hasWritePhase);
+        const emittedSequence = instant ? (finalEvents ?? []) : (sequence ?? []);
         if (!sequence) {
           targetEls = targetEls.filter((el) => !$._heldRoom.has(el));
         }
         if (!sequence && $.knownEmpty("text", targetEls)) {
           return;
         }
-        if (sequence) {
+        if (showsDuringBeat) {
           for (const el of targetEls) {
             $._overwritten.text.add(el);
           }
         }
         const moving = !instant && $.moving();
         const arriving: Element[] = [];
+        const immediateErase = !showsDuringBeat && !timedClear;
         const leaving = targetEls.filter(
           (targetEl) =>
-            !sequence &&
+            immediateErase &&
             $.leaves(targetEl, "text", (keepShown) =>
               this.hide(target, targetEl, keepShown),
             ),
@@ -11391,9 +11481,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.noteHidden(targetEl, true);
         }
         const writing = targetEls.filter((el) => !leaving.includes(el));
-        const released = sequence ? writing.filter((el) => $._heldRoom.delete(el)) : [];
+        const released = showsDuringBeat
+          ? writing.filter((el) => $._heldRoom.delete(el))
+          : [];
         for (const targetEl of writing) {
-          if (sequence) {
+          if (showsDuringBeat) {
             $.noteHidden(targetEl, false);
             const arrives = $.arrives(targetEl, "text", moving);
             if (arrives) {
@@ -11402,12 +11494,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             $.updateElementUncounted(targetEl, {
               style: { display: null },
               attributes: {
-                text: sequence?.map((t) => t.text).join("") ?? null,
+                text: finalEvents ? finalEvents.map((t) => t.text).join("") : null,
                 ...(released.includes(targetEl) ? { [HELD_ROOM_ATTRIBUTE]: null } : {}),
                 ...$.presenceMark(targetEl, arrives),
               },
             });
-          } else if ($.contentsOf(targetEl).size > 0) {
+          } else if (timedClear || $.contentsOf(targetEl).size > 0) {
             $.updateElementUncounted(targetEl, { attributes: { text: null } });
           } else {
             $.noteHidden(targetEl, true);
@@ -11420,16 +11512,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             });
           }
         }
-        $.noteContent("text", writing, !sequence);
+        $.noteContent("text", writing, !finalEvents);
         for (const el of writing) {
-          if (sequence) {
+          if (finalEvents) {
             $._slots.set(el, $.slotsOf(el));
           } else {
+            $.contentsOf(el).delete("text");
             $._slots.delete(el);
           }
         }
         if (targetEls.length === 0) {
-          if (sequence) {
+          if (showsDuringBeat) {
             $.warnUndeclaredWriteTarget(target);
           }
           return;
@@ -11441,12 +11534,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (arriving.length > 0) {
           void $.present(arriving, "show");
         }
-        const textEffects = $.textEffectsFor(sequence);
+        const textEffects = $.textEffectsFor(emittedSequence);
         await $.emitSettled(
           $.onBeat(
             WriteTextMessage.type.request({
               target,
-              instructions: sequence ?? [],
+              instructions: emittedSequence,
               ...(textEffects ? { textEffects } : {}),
               instant,
               ...(time != null ? { time } : {}),
@@ -11458,9 +11551,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             }),
             !instant &&
               Boolean(
-                sequence?.slice(shown).some((e) => (e.after ?? 0) > 0) ||
+                emittedSequence.slice(shown).some((e) => (e.after ?? 0) > 0) ||
                   (writing.some((el) => !arriving.includes(el)) &&
-                    sequence?.slice(shown).some((e) => Boolean(e.text))),
+                    emittedSequence.slice(shown).some((e) => Boolean(e.text))),
               ),
           ),
         );

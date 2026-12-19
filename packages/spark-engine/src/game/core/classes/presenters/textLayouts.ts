@@ -153,7 +153,7 @@ export function changesTextLayout(
   game: Game,
   instructions: Instructions,
 ): boolean {
-  if (!presentsText(instructions)) {
+  if (!presentsText(instructions) && !instructions.writes) {
     return false;
   }
   const ui = game.module.ui;
@@ -162,7 +162,11 @@ export function changesTextLayout(
   const holds = (names: string[], target: string) =>
     names.some((name) => ui.layoutHolds(name, [target]));
   const closed = before.filter((name) => !after.includes(name));
-  return beatTargets(instructions).some(
+  const targets = [
+    ...beatTargets(instructions),
+    ...Object.keys(instructions.writes ?? {}).map(elementName),
+  ];
+  return targets.some(
     (target) => (!holds(before, target) && holds(after, target)) || holds(closed, target),
   );
 }
@@ -183,7 +187,7 @@ function takesTime(instructions: Instructions): boolean {
       instructions.audio ||
       instructions.load ||
       instructions.cutscene ||
-      Number(instructions.end) > 0 ||
+      (Number(instructions.end) > 0 && (!instructions.writes || instructions.timed)) ||
       layoutEvents(instructions).some((event) => event.wait),
   );
 }

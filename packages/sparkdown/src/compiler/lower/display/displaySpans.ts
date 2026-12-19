@@ -1,12 +1,13 @@
 import { type SyntaxNode } from "@lezer/common";
 import { markTags } from "../../../display/shorthandTags";
 import { compileCandidateTag, compileDirective, compileTag, type StoryPart } from "../../../display/storyParts";
-import { readDirectiveNode } from "../../syntax/directives";
+import { classifyTextDirective, readDirectiveNode } from "../../syntax/directives";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 
-type SourceReader = Pick<LowerContext, "read">;
+type SourceReader = Pick<LowerContext, "read"> &
+  Pick<Partial<LowerContext>, "layoutElementNames">;
 
 const SPAN_NAMES = [
   "Bold",
@@ -90,6 +91,58 @@ export function directivePart(node: SyntaxNode, ctx: SourceReader): StoryPart | 
   return reading ? { kind: "directive", directive: compileDirective(reading) } : undefined;
 }
 
+function textDirectivePart(
+  node: SyntaxNode,
+  ctx: SourceReader,
+): { hide: boolean; part?: StoryPart } {
+  const classified = classifyTextDirective(
+    node,
+    ctx.read,
+    (name) => ctx.layoutElementNames?.has(name) ?? false,
+  );
+  if (!classified || classified.kind === "undeclared" || classified.kind === "erase-with-body") {
+    return { hide: false };
+  }
+  if (classified.kind === "erase") {
+    return {
+      hide: true,
+      part: {
+        kind: "directive",
+        directive: {
+          kind: "text",
+          control: "erase",
+          target: classified.target.text,
+          assets: [],
+          clauses: {},
+        },
+      },
+    };
+  }
+  if (classified.kind === "empty-write" || !classified.body) {
+    return { hide: true };
+  }
+  const innerParts: StoryPart[] = [];
+  for (const piece of readStoryParts(node, classified.body.from, classified.body.to, ctx)) {
+    innerParts.push(
+      typeof piece === "string" ? { kind: "text", text: applyDisplayEscapes(piece) } : piece,
+    );
+  }
+  return {
+    hide: true,
+    part: {
+      kind: "directive",
+      directive: {
+        kind: "text",
+        control: "write",
+        target: classified.target.text,
+        assets: [],
+        clauses: {},
+        text: innerParts,
+      },
+    },
+  };
+}
+
 const DIRECTIVE_END_MARKS: ReadonlySet<string> = new Set(["ImageEndMark", "AudioEndMark"]);
 
 const directiveEnd = (node: SyntaxNode): number => {
@@ -162,6 +215,14 @@ export function collectStoryParts(
   const visit = (node: SyntaxNode, depth: number): void => {
     if (node.to <= from || node.from >= to) return;
     if (node !== root && isOpaque(node)) return;
+    if (node.name === "TextDirective" && node.from >= from && node.to <= to) {
+      const resolved = textDirectivePart(node, ctx);
+      if (resolved.hide) {
+        hide(node.from, node.to);
+        if (resolved.part) codes.push({ at: node.from, part: resolved.part, closes: false, depth });
+        return;
+      }
+    }
     if (DIRECTIVE_NODES.has(node.name) && node.from >= from && node.to <= to) {
       hide(node.from, directiveEnd(node));
       const part = directivePart(node, ctx);

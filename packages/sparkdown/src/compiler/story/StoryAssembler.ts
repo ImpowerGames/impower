@@ -43,14 +43,12 @@ import type { VariableFields, VariableLiterals } from "./variableLiterals";
 export interface StoryWorkspaceHost {
   readonly config: SparkdownCompilerConfig;
   readonly filesEpoch: number;
-  readonly documents: Pick<
-    SparkdownDocumentRegistry,
-    "get" | "has" | "tree" | "annotations" | "add" | "relowerCompilations"
-  >;
+  readonly documents: Pick<SparkdownDocumentRegistry, "get" | "has" | "tree" | "annotations" | "add" | "relowerCompilations">;
   allFiles(): Iterable<File>;
   ensurePreludeDocument(): void;
   resolveFile(rootUri: string, relativePath: string): string;
   projectScriptsOf(uri: string): string[];
+  syncLayoutElementNames(scripts: readonly string[]): void;
   projectLuauFilesOf(uri: string): string[];
   flowEndsOf(uri: string): [headerLine: number, endLine: number][];
   topLevelStatementsOf(
@@ -275,6 +273,7 @@ export class StoryAssembler {
     const state: SparkdownCompilerState = {
       projectScripts: this._workspace.projectScriptsOf(uri),
     };
+    this._workspace.syncLayoutElementNames([uri, ...state.projectScripts!]);
     for (const member of state.projectScripts!) {
       program.scripts[member] =
         this._workspace.documents.get(member)?.version ?? -1;

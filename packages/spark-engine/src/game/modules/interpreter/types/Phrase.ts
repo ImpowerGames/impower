@@ -8,6 +8,8 @@ export interface Phrase {
   control?: string;
   assets?: string[];
   args?: string[];
+  writeDirective?: true;
+  writeStart?: true;
 
   chunks?: Chunk[];
 }

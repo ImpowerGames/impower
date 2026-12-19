@@ -29,7 +29,7 @@ export const DIRECTIVE_CLAUSE_WORDS: readonly string[] = [...DIRECTIVE_VALUE_WOR
 
 export type DirectiveBracket = "image" | "audio";
 
-export type DirectiveKind = "image" | "layout" | "load" | "cutscene" | "audio";
+export type DirectiveKind = "image" | "layout" | "load" | "cutscene" | "audio" | "text";
 
 export interface DirectiveWord {
   text: string;
@@ -152,6 +152,7 @@ export function directiveKind(bracket: DirectiveBracket, content: string): Direc
 }
 
 export function isDirectiveControl(kind: DirectiveKind, word: string): boolean {
+  if (kind === "text") return word === "write" || word === "erase";
   return kind === "layout" ? isLayoutVerb(word) : DIRECTIVE_CONTROL_WORDS.includes(word);
 }
 
@@ -298,6 +299,78 @@ export const DIRECTIVE_NODE_BRACKETS: Readonly<Record<string, DirectiveBracket>>
   ImageCommand: "image",
   AudioCommand: "audio",
 };
+
+export interface TextDirectiveNodeParts {
+  readonly control: DirectiveWord;
+  readonly target: DirectiveWord;
+  readonly body?: { readonly from: number; readonly to: number };
+}
+
+export type TextDirectiveClassification =
+  | "undeclared"
+  | "write"
+  | "empty-write"
+  | "erase"
+  | "erase-with-body";
+
+export interface ClassifiedTextDirective extends TextDirectiveNodeParts {
+  readonly baseTarget: string;
+  readonly bodyText: string;
+  readonly kind: TextDirectiveClassification;
+}
+
+export function readTextDirectiveNode(
+  node: DirectiveNode,
+  read: (from: number, to: number) => string,
+): TextDirectiveNodeParts | undefined {
+  if (node.name !== "TextDirective") return undefined;
+  let control: DirectiveWord | undefined;
+  let target: DirectiveWord | undefined;
+  let body: { from: number; to: number } | undefined;
+  const visit = (parent: DirectiveNode) => {
+    for (let child = parent.firstChild; child; child = child.nextSibling) {
+      if (child.name === "AssetCommandControl" && !control) {
+        const text = read(child.from, child.to).trim();
+        control = { text, from: child.from, to: child.from + text.length };
+      } else if (child.name === "AssetCommandTarget" && !target) {
+        const text = read(child.from, child.to).trim();
+        target = { text, from: child.from, to: child.from + text.length };
+      } else if (child.name === "TextDirectiveBody" && !body) {
+        body = { from: child.from, to: child.to };
+      } else if (
+        child.name !== "TextDirectiveBody" &&
+        child.name !== "TextDirectiveBeginMark" &&
+        child.name !== "TextDirectiveEndMark"
+      ) {
+        visit(child);
+      }
+    }
+  };
+  visit(node);
+  if (!control || !target) return undefined;
+  return body ? { control, target, body } : { control, target };
+}
+
+export function classifyTextDirective(
+  node: DirectiveNode,
+  read: (from: number, to: number) => string,
+  hasTarget: (name: string) => boolean,
+): ClassifiedTextDirective | undefined {
+  const parts = readTextDirectiveNode(node, read);
+  if (!parts) return undefined;
+  const baseTarget = parts.target.text.split("#")[0] ?? "";
+  const bodyText = parts.body ? read(parts.body.from, parts.body.to) : "";
+  const hasBody = bodyText.trim().length > 0;
+  let kind: TextDirectiveClassification;
+  if (!baseTarget || !hasTarget(baseTarget)) {
+    kind = "undeclared";
+  } else if (parts.control.text === "erase") {
+    kind = hasBody ? "erase-with-body" : "erase";
+  } else {
+    kind = hasBody ? "write" : "empty-write";
+  }
+  return { ...parts, baseTarget, bodyText, kind };
+}
 
 export function readSourceDirective(
   node: { name: string; from: number; to: number },

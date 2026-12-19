@@ -1,4 +1,4 @@
-import { appendPart, type StoryPart } from "../../../display/storyParts";
+import { appendPart, type CompiledDirective, type StoryPart } from "../../../display/storyParts";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
@@ -6,7 +6,12 @@ import type { ProgramEmitter } from "../../../program/ProgramEmitter";
 import { Op, RunKind, STRING_RUNS } from "../../../program/ProgramInstructions";
 import type { PartPiece } from "./displaySpans";
 
-export type PartMarker = Exclude<StoryPart, { kind: "text" }> | "valueOpen" | "valueClose";
+export type PartMarker =
+  | Exclude<StoryPart, { kind: "text" }>
+  | { readonly kind: "directiveOpen"; readonly directive: CompiledDirective }
+  | "directiveClose"
+  | "valueOpen"
+  | "valueClose";
 
 export class PartObject extends ParsedObject {
   constructor(public readonly part: PartMarker) {
@@ -27,10 +32,14 @@ export class PartObject extends ParsedObject {
       emitter.emit(Op.Run, 0, RunKind.ValueOpen);
     } else if (run === "valueClose") {
       emitter.emit(Op.Run, 0, RunKind.ValueClose);
+    } else if (run === "directiveClose") {
+      emitter.emit(Op.Run, 0, RunKind.DirectiveClose);
     } else if (run.kind === "tag") {
       emitter.emit(Op.Run, emitter.tag(run.tag), RunKind.Tag);
     } else if (run.kind === "directive") {
       emitter.emit(Op.Run, emitter.directive(run.directive), RunKind.Directive);
+    } else if (run.kind === "directiveOpen") {
+      emitter.emit(Op.Run, emitter.directive(run.directive), RunKind.DirectiveOpen);
     } else {
       emitter.emit(Op.Run, emitter.string(run.text), RunKind.Raw);
     }
@@ -90,8 +99,13 @@ export function staticStoryParts(expression: PartsExpression): StoryPart[] | und
   const parts: StoryPart[] = [];
   for (const obj of expression.content) {
     if (obj instanceof Text) appendPart(parts, { kind: "text", text: obj.text });
-    else if (obj instanceof PartObject && typeof obj.part !== "string") appendPart(parts, obj.part);
-    else return undefined;
+    else if (
+      obj instanceof PartObject &&
+      typeof obj.part !== "string" &&
+      obj.part.kind !== "directiveOpen"
+    ) {
+      appendPart(parts, obj.part);
+    } else return undefined;
   }
   return parts;
 }

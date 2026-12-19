@@ -79,6 +79,8 @@ export const RunKind = {
   Raw: 2,
   ValueOpen: 3,
   ValueClose: 4,
+  DirectiveOpen: 5,
+  DirectiveClose: 6,
 } as const;
 
 export const STRING_RUNS = 1;

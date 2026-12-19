@@ -79,6 +79,9 @@ const scanCompiled = (directive: CompiledDirective, names: ScannedNames): void =
     if (!control || !NON_LOADING_CONTROLS.has(control)) names.audio.push(...shownNames(directive.assets));
     return;
   }
+  if (directive.kind === "text") {
+    return;
+  }
   if (directive.kind === "cutscene") {
     if (directive.target) names.image.push(directive.target);
     return;

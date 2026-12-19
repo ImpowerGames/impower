@@ -501,7 +501,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
   protected describeRun(kind: number, arg: number): string {
     return kind === RunKind.Tag
       ? JSON.stringify(this.table.tags[arg])
-      : kind === RunKind.Directive
+      : kind === RunKind.Directive || kind === RunKind.DirectiveOpen
         ? JSON.stringify(this.table.directives[arg])
         : kind === RunKind.Raw
           ? JSON.stringify(this.table.strings[arg])
@@ -1608,9 +1608,13 @@ export const describeInstruction = (
         ? `${name} tag ${JSON.stringify(table.tags[arg])}`
         : aux === RunKind.Directive
           ? `${name} directive ${JSON.stringify(table.directives[arg])}`
-          : aux === RunKind.Raw
-            ? `${name} raw ${JSON.stringify(table.strings[arg])}`
-            : `${name} ${aux === RunKind.ValueOpen ? "valueOpen" : "valueClose"}`;
+          : aux === RunKind.DirectiveOpen
+            ? `${name} directiveOpen ${JSON.stringify(table.directives[arg])}`
+            : aux === RunKind.DirectiveClose
+              ? `${name} directiveClose`
+              : aux === RunKind.Raw
+                ? `${name} raw ${JSON.stringify(table.strings[arg])}`
+                : `${name} ${aux === RunKind.ValueOpen ? "valueOpen" : "valueClose"}`;
     case Op.CallStd:
     case Op.Native:
       return `${name} ${table.strings[arg]}/${aux}${flagText}`;
