@@ -2193,14 +2193,8 @@ export default class UIManager extends Manager {
         changed = true;
       }
     }
-    const root = overlay.getRootNode();
-    const isShadow = typeof ShadowRoot !== "undefined" && root instanceof ShadowRoot;
-    const host = isShadow ? root : (doc.head ?? doc.documentElement);
-    let sheet = (
-      isShadow
-        ? root.querySelector(`#${TEXT_EFFECT_SHEET_ID}`)
-        : doc.getElementById(TEXT_EFFECT_SHEET_ID)
-    ) as HTMLStyleElement | null;
+    const host = doc.head ?? doc.documentElement;
+    let sheet = doc.getElementById(TEXT_EFFECT_SHEET_ID) as HTMLStyleElement | null;
     if (!changed && sheet) {
       return;
     }
@@ -5186,12 +5180,14 @@ export default class UIManager extends Manager {
       if (hasEffects && e.effects) {
         const primaryIndex = e.effects[0]!.index;
         newSpanEl.style.setProperty("--letter-index", String(primaryIndex));
+        let inheritedIndex = primaryIndex;
         let host = newSpanEl;
         for (const entry of e.effects) {
           const fxSpan = document.createElement("span");
           fxSpan.className = `texteffect-${entry.name}`;
-          if (entry.index !== primaryIndex) {
+          if (entry.index !== inheritedIndex) {
             fxSpan.style.setProperty("--letter-index", String(entry.index));
+            inheritedIndex = entry.index;
           }
           host.appendChild(fxSpan);
           host = fxSpan;

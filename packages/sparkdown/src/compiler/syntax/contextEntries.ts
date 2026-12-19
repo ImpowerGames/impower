@@ -313,6 +313,24 @@ export function holdsVariableReads(
 
 export function normalizeKeyframes(value: unknown, emptyAsArray = false): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return value;
   if (emptyAsArray && Object.keys(value as Record<string, unknown>).length === 0) return [];
   return [value];
+}
+
+const SAFE_CSS_EASING = /^[a-zA-Z0-9_().,%\s+-]+$/;
+
+export function isSafeCssEasing(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed || !SAFE_CSS_EASING.test(trimmed)) return false;
+  let depth = 0;
+  for (const ch of trimmed) {
+    if (ch === "(") depth += 1;
+    else if (ch === ")") {
+      depth -= 1;
+      if (depth < 0) return false;
+    }
+  }
+  return depth === 0;
 }

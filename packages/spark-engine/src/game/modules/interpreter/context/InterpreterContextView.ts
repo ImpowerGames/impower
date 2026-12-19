@@ -191,12 +191,6 @@ export class InterpreterContextView {
     );
   }
 
-  animationFor(name: string): any {
-    return (this.context as Record<string, any> | undefined)?.["animation"]?.[
-      name
-    ];
-  }
-
   textEffectFor(name: string): TextEffect | undefined {
     return getContextEntry(this.context as any, "texteffect", name) as
       | TextEffect

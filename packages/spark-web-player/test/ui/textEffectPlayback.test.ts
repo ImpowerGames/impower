@@ -2,7 +2,7 @@ import { BatchElementsMessage } from "@impower/spark-engine/src/game/modules/ui/
 import { WriteTextMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
-import { useTimedAnimations } from "./timedAnimation";
+import { advanceTo, useTimedAnimations } from "./timedAnimation";
 
 const SCREEN = `layout main {
   action #clear {
@@ -144,15 +144,23 @@ end
       expect(inner.className).toBe("texteffect-shaky");
       expect(inner.style.getPropertyValue("--letter-index")).toBe("0");
       expect(inner.textContent).toBe("b");
+      expect(outer.contains(inner)).toBe(true);
+      expect(inner.firstChild?.nodeType).toBe(3);
     } finally {
       restore();
       h.dispose();
     }
   });
 
-  test("finite texteffect uses positive stagger delay and redefining wavy with rotate updates @keyframes", async () => {
+  test("finite opacity texteffect uses positive stagger, reveals and settles cleanly, and yields to author style overrides", async () => {
     const { h, restore } = await renderBeat(
       `${SCREEN}
+define style.action {
+  (>> .texteffect-wavy) {
+    animation_duration = "2s"
+  }
+}
+
 define texteffect.wavy {
   keyframes {
     { rotate = "-10deg", opacity = 0.5 }
@@ -180,6 +188,17 @@ end
       expect(css).toContain("animation-iteration-count: 1;");
       expect(css).toContain("animation-delay: calc(0.1s + var(--letter-index, 0) * 0.04s);");
 
+      const fxStyleEl = h.overlay.ownerDocument.getElementById("spark-texteffect-styles")!;
+      const authorStyleEl = Array.from(h.overlay.querySelectorAll("style")).find(
+        (el) => el.textContent?.includes(".texteffect-wavy"),
+      );
+      expect(authorStyleEl).toBeTruthy();
+      expect(authorStyleEl!.textContent).toContain(".action");
+      expect(authorStyleEl!.textContent).toContain("animation-duration: 2s");
+      expect(
+        Boolean(fxStyleEl.compareDocumentPosition(authorStyleEl!) & 4),
+      ).toBe(true);
+
       const letters = Array.from(
         h.overlay.querySelectorAll(".action .text .textletter"),
       ) as HTMLElement[];
@@ -187,6 +206,11 @@ end
       expect(letters[0]!.firstElementChild?.className).toBe("texteffect-wavy");
       expect(letters[0]!.style.opacity).toBe("1");
       expect(letters[1]!.style.opacity).toBe("0");
+
+      await advanceTo(500);
+      expect(letters[0]!.style.opacity).toBe("1");
+      expect(letters[1]!.style.opacity).toBe("1");
+      expect(letters[1]!.firstElementChild?.className).toBe("texteffect-wavy");
     } finally {
       restore();
       h.dispose();

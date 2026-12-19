@@ -1,5 +1,6 @@
 import { ErrorType } from "../../../runtime/Error";
 import { readAlpha, readColor } from "../../syntax/color";
+import { isSafeCssEasing } from "../../syntax/contextEntries";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type {
   TextEffectColor,
@@ -267,7 +268,7 @@ function validateKeyframeField(
       ? undefined
       : "`offset` takes a number from 0 to 1.";
   }
-  return typeof value === "string" && value.trim()
+  return typeof value === "string" && isSafeCssEasing(value)
     ? undefined
     : "`easing` takes an easing name or function string.";
 }
@@ -366,7 +367,7 @@ function validateTimingField(
       ? undefined
       : '`fill` takes `"none"`, `"forwards"`, `"backwards"`, `"both"` or `"auto"`.';
   }
-  return typeof value === "string" && value.trim()
+  return typeof value === "string" && isSafeCssEasing(value)
     ? undefined
     : "`easing` takes an easing name or function string.";
 }

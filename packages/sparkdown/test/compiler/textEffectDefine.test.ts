@@ -1,4 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
+import { ChunkStore } from "../../src/program/ChunkStore";
 import { compileScript } from "../program/programHarness";
 
 const SCENE = "\nscene start\n  Hi.\nend\n";
@@ -207,24 +209,45 @@ define text_effect.foo {
     expect(unknownKind.errors.some((e) => e.message.includes("`text_effect` is not a builtin kind"))).toBe(true);
   });
 
-  test("rejects variable references inside texteffect keyframes and timing without letting raw values reach runtime", () => {
+  test("rejects unsafe easing strings and variable references inside texteffect without letting raw values reach runtime", () => {
     const { program, errors } = compileWithErrors(`
 var offset = "0 -15%"
 var dur = 0.5
+var kf_list = {}
+var t_block = {}
 define texteffect.dyn {
   keyframes {
-    { translate = offset, opacity = 0.8 }
+    { translate = offset, opacity = 0.8, easing = "ease; color: red" }
   }
   timing {
     duration = dur
+    easing = 'ease } .other { display: none'
   }
+}
+define texteffect.dyn_top {
+  keyframes = kf_list
+  timing = t_block
 }
 `);
     expect(errors.some((e) => e.text === "offset" && e.message.includes("literal value"))).toBe(true);
     expect(errors.some((e) => e.text === "dur" && e.message.includes("literal value"))).toBe(true);
+    expect(errors.some((e) => e.text.includes("ease; color: red") && e.message.includes("easing"))).toBe(true);
+    expect(errors.some((e) => e.text.includes("ease } .other") && e.message.includes("easing"))).toBe(true);
+    expect(errors.some((e) => e.text === "kf_list")).toBe(true);
+    expect(errors.some((e) => e.text === "t_block")).toBe(true);
+
     const dyn = (program.context as any)?.texteffect?.dyn;
     expect(dyn?.keyframes).toEqual([{ opacity: 0.8 }]);
     expect(dyn?.timing?.duration).toBe(0);
+    expect(dyn?.timing?.easing).toBe("ease");
+
+    const runtime = buildDefinesContext(
+      new ChunkStore().runtimeDefines(program.chunks!),
+    ) as Record<string, any>;
+    expect(runtime["texteffect"]?.dyn?.keyframes).toEqual([{ opacity: 0.8 }]);
+    expect(runtime["texteffect"]?.dyn?.timing).toEqual({});
+    expect(runtime["texteffect"]?.dyn_top?.keyframes).toEqual([]);
+    expect(runtime["texteffect"]?.dyn_top?.timing).toBeUndefined();
   });
 
   test("compiled built-in effects wavy and shaky contain no CSS function and no unit string", () => {
