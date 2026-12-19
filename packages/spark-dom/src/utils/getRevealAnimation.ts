@@ -11,7 +11,7 @@ export const getRevealAnimation = (
     $type: "animation",
     $name: "show",
     target: { $type: "layer", $name: "self" },
-    keyframes: [{ opacity: "0" }, { opacity: "1" }],
+    keyframes: [{ opacity: "1" }],
     timing: {
       delay,
       duration,

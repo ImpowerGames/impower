@@ -153,14 +153,6 @@ export default class AnimationPlayer {
     return created;
   }
 
-  addCombinedKeyframes(
-    element: Element,
-    keyframes: Keyframe[],
-    timing: AnimationTiming,
-  ): Animation[] {
-    return this.addCombined(element, keyframes, timing);
-  }
-
   protected addCombined(
     element: Element,
     keyframes: Keyframe[],

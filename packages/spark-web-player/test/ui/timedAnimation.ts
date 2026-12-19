@@ -25,33 +25,21 @@ export class TimedEffect {
     return this.timing;
   }
   getComputedTiming() {
-    const {
-      delay = 0,
-      duration = 0,
-      endDelay = 0,
-      fill = "auto",
-      iterations = 1,
-    } = this.timing;
+    const { delay = 0, duration = 0, endDelay = 0, fill = "auto" } = this.timing;
     const length = Number(duration);
-    const activeDuration =
-      iterations === Infinity
-        ? length > 0
-          ? Infinity
-          : 0
-        : length * Number(iterations);
     const time = this.animation?.currentTime;
     let progress: number | null = null;
     if (time != null) {
       const active = time - delay;
       if (active < 0) {
         progress = fill === "backwards" || fill === "both" ? 0 : null;
-      } else if (active >= activeDuration) {
+      } else if (active >= length) {
         progress = fill === "forwards" || fill === "both" ? 1 : null;
-      } else if (length > 0) {
-        progress = (active % length) / length;
+      } else {
+        progress = active / length;
       }
     }
-    return { endTime: delay + activeDuration + endDelay, progress, iterations };
+    return { endTime: delay + length + endDelay, progress };
   }
 }
 
