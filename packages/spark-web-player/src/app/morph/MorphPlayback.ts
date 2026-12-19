@@ -3956,7 +3956,7 @@ export class MorphLayer {
       const size = this.canvasPoseSize(poses);
       return size ? { drawn: size, want: size } : {};
     }
-    const raster = poses.still.rasters.get(poses.index);
+    const raster = poses.still.rasters?.get(poses.index);
     return { ...(raster?.image ? { drawn: raster } : {}), ...(raster?.want ? { want: raster.want } : {}) };
   }
 
