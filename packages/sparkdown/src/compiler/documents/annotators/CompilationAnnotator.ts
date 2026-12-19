@@ -27,10 +27,9 @@ const onlyDeclaresContent = (content: readonly ParsedObject[] | undefined): bool
       (obj instanceof StorePropertyAssignment && obj.definesFunction) ||
       (obj instanceof Weave && onlyDeclaresContent(obj.content)),
   );
-import type { FunctionBinding } from "../../lower/utils/functionBindings";
 import type { SourceMetadata } from "../../../runtime/Error";
 import { DefineTypeNameIndex } from "../../lower/DefineTypeNameIndex";
-import type { LowerContext, LoweringRead, SiblingSubFlowInfo } from "../../lower/context";
+import type { LowerContext, LoweringRead } from "../../lower/context";
 import { lower } from "../../lower/lower";
 import { takesOffset } from "../../lower/recordingContext";
 import { continuationRoutingRead } from "../../lower/lowerers/lowerDisplay";
@@ -448,146 +447,123 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     return this._inverse ? this._inverse.mapPos(pos, 1) : pos;
   }
 
+  protected createLowerState(nodeRef: SparkdownSyntaxNodeRef) {
+    const text = this.text;
+    const chunkStartLine0 = text ? text.lineAt(nodeRef.from).number - 1 : 0;
+    const hoistedKnots: ParsedObject[] = [];
+    const chunkDiagnostics: InkDiagnostic[] = [];
+    const callableNames = this.computeGlobalCallableNames();
+    const globalCallableReads = new Map<string, boolean>();
+    const typeNames = this.computeDefineTypeNames();
+    const defineTypeReads = new Map<string, boolean>();
+    const reads: RecordedRead[] = [];
+    const recording = !!this.config?.recordLoweringReads;
+    const statement = recording ? topLevelShape(nodeRef.name, nodeRef.from, nodeRef.to) : undefined;
+    const statementStack = statement ? [statement] : undefined;
+    const innermost = () => statementStack?.[statementStack.length - 1];
+    const ctx: LowerContext = {
+      recordRead: recording
+        ? (read: LoweringRead) => {
+            reads.push({ kind: read.kind, value: read.value, node: read.node, at: read.from - nodeRef.from });
+            if (read.kind !== "unreachable") innermost()?.reads.other.push(`${read.kind}:${read.value}`);
+          }
+        : undefined,
+      statementStack,
+      filePath: this.uri,
+      chunkFrom: nodeRef.from,
+      read: (from, to) => this.read(from, to),
+      documentText: () => this.documentText(),
+      lineNumber: (pos) => (text ? text.lineAt(pos).number - 1 - chunkStartLine0 : 0),
+      characterNumber: (pos) => (text ? pos - text.lineAt(pos).from : 0),
+      config: this.config,
+      hoistedKnots,
+      functionScopeStack: [],
+      loopStack: [],
+      diagnostics: chunkDiagnostics,
+      rootLocals: this.rootLocalsForLowering(),
+      globalCallableNames: {
+        has: (name) => {
+          const found = callableNames.has(name);
+          globalCallableReads.set(name, found);
+          innermost()?.reads.callable.set(name, found);
+          return found;
+        },
+      },
+      defineTypeNames: {
+        has: (name) => {
+          const found = typeNames.has(name);
+          defineTypeReads.set(name, found);
+          innermost()?.reads.defineType.set(name, found);
+          return found;
+        },
+      },
+      builtinTypeNames: this.config?.builtinTypeNames,
+      declaredLocalsStack: [],
+      functionBindingsStack: [],
+      siblingSubFlowNamesStack: [],
+      scopeDepth: 0,
+    };
+    return { ctx, statement, hoistedKnots, chunkDiagnostics, globalCallableReads, defineTypeReads, reads };
+  }
+
+  protected finalizeCompiledBlock(
+    lowered: CompiledBlock | undefined,
+    nodeName: string,
+    state: ReturnType<CompilationAnnotator["createLowerState"]>,
+    session: StatementMemoSession | undefined,
+  ): CompiledBlock | undefined {
+    if (!lowered) return lowered;
+    if (state.statement) lowered.statement = state.statement;
+    if (session && session.served.length > 0) lowered.memoized = session.served;
+    if (state.hoistedKnots.length > 0) lowered.hoistedKnots = state.hoistedKnots;
+    if (state.globalCallableReads.size > 0) lowered.globalCallableReads = state.globalCallableReads;
+    if (state.defineTypeReads.size > 0) lowered.defineTypeReads = state.defineTypeReads;
+    if (state.reads.length > 0) {
+      lowered.reads = state.reads;
+      this._hasReads = true;
+    }
+    if (state.chunkDiagnostics.length > 0) {
+      lowered.diagnostics = [...(lowered.diagnostics ?? []), ...state.chunkDiagnostics];
+    }
+    lowered.onlyDeclares = onlyDeclaresContent(lowered.content);
+    lowered.node = nodeName;
+    if (isExplicitRuleName(nodeName, "Tags")) lowered.uuid = "tags";
+    return lowered;
+  }
+
   protected lowerTopLevel(
     nodeRef: SparkdownSyntaxNodeRef,
     host: StatementMemoHost | undefined,
   ): CompiledBlock | undefined | null {
-    {
-      const text = this.text;
-      const chunkStartLine0 = text ? text.lineAt(nodeRef.from).number - 1 : 0;
-      const hoistedKnots: ParsedObject[] = [];
-      const functionScopeStack: ParsedObject[][] = [];
-      const loopStack: { continueLabel: string; breakLabel: string }[] = [];
-      const chunkDiagnostics: InkDiagnostic[] = [];
-      const declaredLocalsStack: Set<string>[] = [];
-      const functionBindingsStack: FunctionBinding[][] = [];
-      const siblingSubFlowNamesStack: Map<string, SiblingSubFlowInfo>[] = [];
-      const callableNames = this.computeGlobalCallableNames();
-      const globalCallableReads = new Map<string, boolean>();
-      const typeNames = this.computeDefineTypeNames();
-      const defineTypeReads = new Map<string, boolean>();
-      const reads: RecordedRead[] = [];
-      const recording = !!this.config?.recordLoweringReads;
-      const statement = recording
-        ? topLevelShape(nodeRef.name, nodeRef.from, nodeRef.to)
+    const state = this.createLowerState(nodeRef);
+    const session =
+      state.statement && host?.enabled
+        ? new StatementMemoSession(
+            host,
+            this.memoLookup(nodeRef.from, nodeRef.to),
+            (pos) => this.before(pos),
+            this.rebuilt,
+            this.memoStats,
+            this._served,
+            (kind, node, from) => this.loweringReadAt(kind, node, from),
+            (from, to) => this._inverse !== undefined && this._inverse.touchesRange(from, to) === false,
+          )
         : undefined;
-      const statementStack = statement ? [statement] : undefined;
-      const innermost = () => statementStack?.[statementStack.length - 1];
-      const ctx: LowerContext = {
-        recordRead: recording
-          ? (read: LoweringRead) => {
-              reads.push({
-                kind: read.kind,
-                value: read.value,
-                node: read.node,
-                at: read.from - nodeRef.from,
-              });
-              if (read.kind !== "unreachable") {
-                innermost()?.reads.other.push(`${read.kind}:${read.value}`);
-              }
-            }
-          : undefined,
-        statementStack,
-        filePath: this.uri,
-        chunkFrom: nodeRef.from,
-        read: (from, to) => this.read(from, to),
-        documentText: () => this.documentText(),
-        lineNumber: (pos) =>
-          text ? text.lineAt(pos).number - 1 - chunkStartLine0 : 0,
-        characterNumber: (pos) => {
-          if (!text) return 0;
-          const line = text.lineAt(pos);
-          return pos - line.from;
-        },
-        config: this.config,
-        hoistedKnots,
-        functionScopeStack,
-        loopStack,
-        diagnostics: chunkDiagnostics,
-        rootLocals: this.rootLocalsForLowering(),
-        globalCallableNames: {
-          has: (name) => {
-            const found = callableNames.has(name);
-            globalCallableReads.set(name, found);
-            innermost()?.reads.callable.set(name, found);
-            return found;
-          },
-        },
-        defineTypeNames: {
-          has: (name) => {
-            const found = typeNames.has(name);
-            defineTypeReads.set(name, found);
-            innermost()?.reads.defineType.set(name, found);
-            return found;
-          },
-        },
-        builtinTypeNames: this.config?.builtinTypeNames,
-        declaredLocalsStack,
-        functionBindingsStack,
-        siblingSubFlowNamesStack,
-        scopeDepth: 0,
-      };
-      const session =
-        statement && host?.enabled
-          ? new StatementMemoSession(
-              host,
-              this.memoLookup(nodeRef.from, nodeRef.to),
-              (pos) => this.before(pos),
-              this.rebuilt,
-              this.memoStats,
-              this._served,
-              (kind, node, from) => this.loweringReadAt(kind, node, from),
-              (from, to) => this._inverse !== undefined && this._inverse.touchesRange(from, to) === false,
-            )
-          : undefined;
-      ctx.statementMemo = session;
-      let lowered = lower(nodeRef, ctx);
-      if (session && statement && !session.finish(statement)) {
-        return null;
-      }
-      const unclosed = validateBlockEnds(
-        nodeRef.node,
-        ctx,
-        session ? (node) => session.servedWithoutBlocks(node) : undefined,
-      );
-      if (unclosed.length > 0) {
-        lowered ??= {};
-        chunkDiagnostics.push(...unclosed);
-      }
-      if (lowered && statement) {
-        lowered.statement = statement;
-      }
-      if (lowered && session && session.served.length > 0) {
-        lowered.memoized = session.served;
-      }
-      if (lowered && hoistedKnots.length > 0) {
-        lowered.hoistedKnots = hoistedKnots;
-      }
-      if (lowered && globalCallableReads.size > 0) {
-        lowered.globalCallableReads = globalCallableReads;
-      }
-      if (lowered && defineTypeReads.size > 0) {
-        lowered.defineTypeReads = defineTypeReads;
-      }
-      if (lowered && reads.length > 0) {
-        lowered.reads = reads;
-        this._hasReads = true;
-      }
-      if (lowered && chunkDiagnostics.length > 0) {
-        lowered.diagnostics = [
-          ...(lowered.diagnostics ?? []),
-          ...chunkDiagnostics,
-        ];
-      }
-      if (lowered !== undefined) {
-        lowered.onlyDeclares = onlyDeclaresContent(lowered.content);
-        lowered.node = nodeRef.name;
-        if (isExplicitRuleName(nodeRef.name, "Tags")) {
-          lowered.uuid = "tags";
-        }
-      }
-      return lowered;
+    state.ctx.statementMemo = session;
+    let lowered = lower(nodeRef, state.ctx);
+    if (session && state.statement && !session.finish(state.statement)) {
+      return null;
     }
+    const unclosed = validateBlockEnds(
+      nodeRef.node,
+      state.ctx,
+      session ? (node) => session.servedWithoutBlocks(node) : undefined,
+    );
+    if (unclosed.length > 0) {
+      lowered ??= {};
+      state.chunkDiagnostics.push(...unclosed);
+    }
+    return this.finalizeCompiledBlock(lowered, nodeRef.name, state, session);
   }
 
   protected loweringReadAt(

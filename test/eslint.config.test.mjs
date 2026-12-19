@@ -527,7 +527,7 @@ test("the inspector's own imports, and the same forbidden imports outside its di
   assert.deepEqual(await lint(INSPECTOR_PROBE, 'import { synthBinding } from "./synthInspection";\nexport const b = synthBinding;\n'), []);
   assert.deepEqual(await lint(INSPECTOR_PROBE, 'import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";\nexport type R = SparkdownDocumentRegistry;\n'), []);
   assert.deepEqual(await lint(INSPECTOR_PROBE, 'import type { SparkProgram } from "../types/programTypes";\nexport type P = SparkProgram;\n'), []);
-  assert.deepEqual(await lint("packages/sparkdown/src/compiler/documents/probe.ts", 'import { SparkdownCompiler } from "../SparkdownCompiler";\nexport const c = SparkdownCompiler;\n'), []);
+  assert.deepEqual(await lint("packages/sparkdown/src/compiler/probe.ts", 'import { SparkdownCompiler } from "./SparkdownCompiler";\nexport const c = SparkdownCompiler;\n'), []);
   const results = await eslint().lintFiles(["packages/sparkdown/src/compiler/inspector/**/*.ts"]);
   const violations = results.flatMap((result) =>
     result.messages.map((m) => `${path.relative(ROOT, result.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`),
@@ -1742,6 +1742,7 @@ test("completed compiler domains enforce max-lines, max-lines-per-function, comp
     "builtins",
     "syntax",
     "diagnostics",
+    "documents",
     "inspector",
     "context",
     "workspace",
@@ -1792,11 +1793,109 @@ test("completed compiler domains enforce max-lines, max-lines-per-function, comp
 
   const domainResults = await eslint().lintFiles([
     "packages/sparkdown/src/compiler/{SparkdownCompiler,CompileSessionTracker}.ts",
-    "packages/sparkdown/src/compiler/{types,messages,builtins,syntax,diagnostics,inspector,context,workspace,story,materialize,validators}/**/*.{ts,mts,cts,js,mjs,cjs}",
+    "packages/sparkdown/src/compiler/{types,messages,builtins,syntax,diagnostics,documents,inspector,context,workspace,story,materialize,validators}/**/*.{ts,mts,cts,js,mjs,cjs}",
   ]);
   assert.ok(domainResults.length >= 100, `expected consolidated domain files, got ${domainResults.length}`);
   assert.deepEqual(
     domainResults.flatMap((r) => r.messages.map((m) => `${path.relative(ROOT, r.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`)),
+    [],
+  );
+});
+
+test("compiler/documents refuses SparkdownCompiler, upper pipeline stages, ProjectValidationRunner, ProgramValidationStage, ProgramResolver, ChunkStore and compiler root barrel in every import form", async () => {
+  const DOCUMENTS_PROBE = "packages/sparkdown/src/compiler/documents/probe.ts";
+  const DOCUMENTS_DEEP_PROBE = "packages/sparkdown/src/compiler/documents/annotators/probe.ts";
+  for (const spec of [
+    "../SparkdownCompiler",
+    "../SparkdownCompiler.ts",
+    "../CompileSessionTracker",
+    "../compiledPrelude",
+    "..",
+    "./..",
+    "../index",
+    "../../compiler",
+    "@impower/sparkdown/src/compiler",
+    "../workspace/CompilerWorkspace",
+    "../story/StoryAssembler",
+    "../story/runWrapper",
+    "../context/IncrementalContextBuilder",
+    "../materialize/ProgramMaterializer",
+    "../inspector/DefinitionInspectorService",
+    "../validators/ProjectValidationRunner",
+    "../validators/ProgramValidationStage",
+    "../../program/ProgramResolver",
+    "../../program/ChunkStore",
+  ]) {
+    for (const code of IMPORT_FORMS(spec)) {
+      const messages = await lint(DOCUMENTS_PROBE, code);
+      assert.equal(messages.length, 1, `${spec} (${code}): ${messages.join("; ")}`);
+      assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      assert.match(messages[0], /packages\/sparkdown\/src\/compiler\/documents/);
+    }
+  }
+  for (const spec of [
+    "../..",
+    "../../index",
+    "../../SparkdownCompiler",
+    "../../workspace/CompilerWorkspace",
+    "../../story/StoryAssembler",
+    "../../context/IncrementalContextBuilder",
+    "../../materialize/ProgramMaterializer",
+    "../../inspector/DefinitionInspectorService",
+    "../../validators/ProjectValidationRunner",
+    "../../validators/ProgramValidationStage",
+    "../../../program/ProgramResolver",
+    "../../../program/ChunkStore",
+  ]) {
+    const messages = await lint(DOCUMENTS_DEEP_PROBE, `import { probe } from "${spec}";\nexport const p = probe;\n`);
+    assert.equal(messages.length, 1, `${spec}: ${messages.join("; ")}`);
+    assert.match(messages[0], /packages\/sparkdown\/src\/compiler\/documents/);
+  }
+  const disabled = await lint(
+    DOCUMENTS_PROBE,
+    '// eslint-disable-next-line no-restricted-syntax\nimport { SparkdownCompiler } from "../SparkdownCompiler";\nexport const c = SparkdownCompiler;\n',
+  );
+  assert.equal(disabled.length, 1, disabled.join("; "));
+  await assertRefused(DOCUMENTS_PROBE, PROBE, "no-restricted-syntax");
+  assert.deepEqual(
+    await lint(
+      DOCUMENTS_PROBE,
+      'import type { SyntaxNode } from "@lezer/common";\nimport { LOCAL_SYNTAX_RULES } from "../validators/registry";\nimport { ScriptRuleHost } from "../validators/ScriptRuleHost";\nimport type { LocalSyntaxRule } from "../validators/contracts";\nimport { readSourceDirective } from "../syntax/directives";\nexport type T = [SyntaxNode, LocalSyntaxRule];\nexport const probe = [LOCAL_SYNTAX_RULES, ScriptRuleHost, readSourceDirective];\n',
+    ),
+    [],
+  );
+  assert.deepEqual(
+    await lint(
+      DOCUMENTS_DEEP_PROBE,
+      'import { SparkdownAnnotator } from "..";\nimport type { LowerContext } from "../../lower/context";\nexport type C = LowerContext;\nexport const a = SparkdownAnnotator;\n',
+    ),
+    [],
+  );
+  const DOCUMENTS_DEPTH3_PROBE = "packages/sparkdown/src/compiler/documents/annotators/references/probe.ts";
+  for (const spec of [
+    "../../..",
+    "../../../index",
+    "../../../SparkdownCompiler",
+    "../../../workspace/CompilerWorkspace",
+    "../../../story/StoryAssembler",
+    "../../../context/IncrementalContextBuilder",
+    "../../../materialize/ProgramMaterializer",
+    "../../../inspector/DefinitionInspectorService",
+    "../../../validators/ProjectValidationRunner",
+    "../../../validators/ProgramValidationStage",
+    "../../../../program/ProgramResolver",
+    "../../../../program/ChunkStore",
+    "@impower/sparkdown/src/compiler",
+  ]) {
+    const messages = await lint(DOCUMENTS_DEPTH3_PROBE, `import { probe } from "${spec}";\nexport const p = probe;\n`);
+    assert.equal(messages.length, 1, `${spec}: ${messages.join("; ")}`);
+    assert.match(messages[0], /packages\/sparkdown\/src\/compiler\/documents/);
+  }
+  assert.deepEqual(
+    await lint(
+      DOCUMENTS_DEPTH3_PROBE,
+      'import { SparkdownAnnotator } from "../..";\nimport type { Reference } from "../ReferenceAnnotator";\nimport type { LowerContext } from "../../../lower/context";\nexport type T = [Reference, LowerContext];\nexport const a = SparkdownAnnotator;\n',
+    ),
     [],
   );
 });

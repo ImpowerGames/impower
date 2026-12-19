@@ -67,13 +67,15 @@ const COMPILER_SIZE_RULES = {
 
 const COMPILER_ENFORCED_SIZE_FILES = [
   "packages/sparkdown/src/compiler/{SparkdownCompiler,CompileSessionTracker}.ts",
-  "packages/sparkdown/src/compiler/{types,messages,builtins,syntax,diagnostics,inspector,context,workspace,story,materialize,validators}/**/*.{ts,mts,cts,js,mjs,cjs}",
+  "packages/sparkdown/src/compiler/{types,messages,builtins,syntax,diagnostics,documents,inspector,context,workspace,story,materialize,validators}/**/*.{ts,mts,cts,js,mjs,cjs}",
 ];
 
 const COMPILER_MESSAGE_FILES = ["packages/sparkdown/src/compiler/messages/**"];
 
 const COMPILER_BARREL_SUFFIX =
   "(?:[\\\\/](?:\\.[\\\\/])*(?:index(?:\\.[cm]?[jt]s)?|\\.?))?$";
+
+const COMPILER_ROOT_BARREL_DEEP3_PATTERN = `(?:^|[\\\\/])compiler${COMPILER_BARREL_SUFFIX}|^(?:\\.[\\\\/])*\\.\\.(?:[\\\\/](?:\\.[\\\\/])*\\.\\.){2,}${COMPILER_BARREL_SUFFIX}|(?:^|[\\\\/])\\.\\.(?:[\\\\/]\\.\\.){2,}[\\\\/][^\\\\/.][^\\\\/]*[\\\\/]\\.\\.${COMPILER_BARREL_SUFFIX}`;
 
 const COMPILER_ROOT_BARREL_DEEP_PATTERN = `(?:^|[\\\\/])compiler${COMPILER_BARREL_SUFFIX}|^(?:\\.[\\\\/])*\\.\\.(?:[\\\\/](?:\\.[\\\\/])*\\.\\.)+${COMPILER_BARREL_SUFFIX}|(?:^|[\\\\/])\\.\\.[\\\\/][^\\\\/.][^\\\\/]*[\\\\/]\\.\\.${COMPILER_BARREL_SUFFIX}`;
 
@@ -221,6 +223,12 @@ const forbiddenBarrelExportSyntax = (source, symbolPattern, message) =>
     `TSImportType[argument.literal.value=${source}] > TSQualifiedName Identifier[name=${symbolPattern}]`,
   ].map((selector) => ({ selector, message }));
 
+const DOCUMENTS_SYNTAX = (rootBarrelPattern) =>
+  importFormSyntax(
+    `/(^|[\\\\/])(SparkdownCompiler|CompileSessionTracker|compiledPrelude|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|ProgramMaterializer|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|materialize|inspector)([\\\\/]|$)|(^|[\\\\/])(?<!lower[\\\\/])context([\\\\/]|$)|${rootBarrelPattern}/`,
+    "A file under packages/sparkdown/src/compiler/documents owns document parsing, fast-tier syntax validation and per-document annotators: import neither SparkdownCompiler, upper pipeline stages (workspace, story, context, materialize, inspector), ProjectValidationRunner, ProgramValidationStage, ProgramResolver, ChunkStore nor the compiler root barrel there.",
+  );
+
 const WORKSPACE_SYNTAX = (rootBarrelPattern) =>
   importFormSyntax(
     `/(^|[\\\\/])(SparkdownCompiler|CompileSessionTracker|compiledPrelude|StoryAssembler|IncrementalContextBuilder|ProgramMaterializer|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(story|context|materialize|validators|inspector|inkjs|lower|morph|lint|typecheck)([\\\\/]|$)|${rootBarrelPattern}/`,
@@ -286,6 +294,17 @@ const INSPECTOR_SYNTAX = (rootBarrelPattern) =>
 const compilerDomainConfigs = (domain, routeSyntax, buildSyntax) => [
   {
     files: [`packages/sparkdown/src/compiler/${domain}/**`],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...routeSyntax,
+        ...buildSyntax(COMPILER_ROOT_BARREL_DEEP3_PATTERN),
+      ],
+    },
+  },
+  {
+    files: [`packages/sparkdown/src/compiler/${domain}/*/*`],
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -551,6 +570,7 @@ export default [
   ...compilerDomainConfigs("builtins", COMPILER_NO_ROUTE_SYNTAX, COMPILER_BUILTINS_SYNTAX),
   ...compilerDomainConfigs("syntax", COMPILER_NO_ROUTE_SYNTAX, COMPILER_SYNTAX_LAYER_SYNTAX),
   ...compilerDomainConfigs("diagnostics", COMPILER_NO_ROUTE_SYNTAX, COMPILER_DIAGNOSTICS_SYNTAX),
+  ...compilerDomainConfigs("documents", COMPILER_NO_ROUTE_SYNTAX, DOCUMENTS_SYNTAX),
   {
     files: HOST_FREE_FILES,
     rules: {

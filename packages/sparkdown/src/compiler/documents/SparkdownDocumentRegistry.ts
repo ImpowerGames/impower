@@ -217,6 +217,107 @@ export class SparkdownDocumentRegistry {
     return newState;
   }
 
+  protected applyIncrementalChanges(
+    state: TextDocumentState,
+    active: Set<keyof SparkdownAnnotators>,
+    beforeDocument: SparkdownDocument,
+    afterDocument: SparkdownDocument,
+    changes: readonly TextDocumentContentChangeEvent[],
+  ): Tree {
+    profile("start", this._profilerId, "incrementalParse", beforeDocument.uri);
+    let validationNodes = 0;
+    const changeDocument = beforeDocument.clone();
+    for (const c of changes) {
+      const change: { range: Range; text: string } =
+        "range" in c
+          ? { range: c.range, text: c.text }
+          : {
+              range: { start: { line: 0, character: 0 }, end: changeDocument.positionAt(Number.MAX_VALUE) },
+              text: c.text,
+            };
+      const fromA = changeDocument.offsetAt(change.range.start);
+      const toA = changeDocument.offsetAt(change.range.end);
+      const fromB = fromA;
+      const toB = fromA + change.text.length;
+      const treeChange: ChangedRange = { fromA, toA, fromB, toB };
+      const annotationChange: ChangeSpec = { from: fromA, to: toA, insert: change.text };
+      state.treeFragments = TreeFragment.applyChanges(state.treeFragments!, [treeChange]);
+      const documentLengthBeforeChange = changeDocument.length;
+      if (state.warming) {
+        state.warming.at =
+          state.warming.at >= toA
+            ? state.warming.at + change.text.length - (toA - fromA)
+            : Math.min(state.warming.at, fromA);
+      }
+      this.noteSnapshotEdit(afterDocument.uri, fromA, documentLengthBeforeChange - toA);
+      changeDocument.update([change], changeDocument.version + 1);
+      const documentLengthAfterChange = changeDocument.length;
+      const text =
+        state.text && state.text.length === documentLengthBeforeChange
+          ? editedDocumentText(state.text, fromA, toA, change.text, changeDocument.getText())
+          : documentText(changeDocument.getText());
+      if (state.text) {
+        noteLuauDocumentEdit(documentString(state.text), documentString(text), fromA, toA, toB);
+      }
+      state.text = text;
+      const treeBeforeChange = state.tree;
+      state.tree = this.parserFor(afterDocument.uri).parse(changeDocument, state.treeFragments);
+      carryRootLocals(treeBeforeChange, state.tree, treeChange, (from, to) => text.sliceString(from, to));
+      noteTreeEdit(treeBeforeChange, state.tree, treeChange);
+      state.treeFragments = TreeFragment.addTree(state.tree, state.treeFragments);
+      const warming = state.warming;
+      const restartsWarming =
+        warming !== undefined && (!("range" in c) || state.tree.prop(cachedCompilerProp)?.reparsedFrom == null);
+      state.annotators.update(
+        state.tree,
+        text,
+        [annotationChange],
+        Math.max(toA + change.text.length, state.tree.length, documentLengthBeforeChange, documentLengthAfterChange),
+        restartsWarming ? new Set([...active].filter((key) => key !== warming.key)) : active,
+        afterDocument.uri,
+      );
+      if (restartsWarming) {
+        state.annotators.beginLowering(state.tree, text, afterDocument.uri);
+        warming.at = 0;
+      }
+      validationNodes += state.annotators.validationNodes;
+    }
+    state.treeVersion = afterDocument.version;
+    state.skipped = this.skippedAnnotators(state);
+    state.validationNodes = validationNodes;
+    profile("end", this._profilerId, "incrementalParse", beforeDocument.uri, { validationNodes });
+    if (DEBUG) this.print(afterDocument.uri);
+    return state.tree!;
+  }
+
+  protected parseFullDocument(
+    state: TextDocumentState,
+    active: Set<keyof SparkdownAnnotators>,
+    beforeDocument: SparkdownDocument,
+    afterDocument: SparkdownDocument,
+    parsed?: Tree,
+  ): Tree {
+    profile("start", this._profilerId, "fullParse", beforeDocument.uri);
+    this.noteSnapshotEdit(afterDocument.uri, 0, 0);
+    const text = documentText(afterDocument.getText());
+    state.text = text;
+    state.tree = parsed ?? this.parserFor(afterDocument.uri).parse(afterDocument);
+    state.treeFragments = TreeFragment.addTree(state.tree);
+    const warming = state.warming;
+    if (warming) active.delete(warming.key);
+    state.annotators.create(state.tree, text, active, afterDocument.uri);
+    if (warming) {
+      state.annotators.beginLowering(state.tree, text, afterDocument.uri);
+      warming.at = 0;
+    }
+    state.treeVersion = afterDocument.version;
+    state.skipped = this.skippedAnnotators(state);
+    state.validationNodes = state.annotators.validationNodes;
+    profile("end", this._profilerId, "fullParse", beforeDocument.uri, { validationNodes: state.validationNodes });
+    if (DEBUG) this.print(beforeDocument.uri);
+    return state.tree;
+  }
+
   protected updateSyntaxTree(
     beforeDocument: SparkdownDocument,
     afterDocument: SparkdownDocument,
@@ -228,137 +329,9 @@ export class SparkdownDocumentRegistry {
       return state.tree;
     }
     const active = this.activeAnnotators(state);
-    if (changes && state.treeFragments) {
-      profile(
-        "start",
-        this._profilerId,
-        "incrementalParse",
-        beforeDocument.uri,
-      );
-      let validationNodes = 0;
-      const changeDocument = beforeDocument.clone();
-      for (const c of changes) {
-        const change: {
-          range: Range;
-          text: string;
-        } =
-          "range" in c
-            ? {
-                range: c.range,
-                text: c.text,
-              }
-            : {
-                range: {
-                  start: { line: 0, character: 0 },
-                  end: changeDocument.positionAt(Number.MAX_VALUE),
-                },
-                text: c.text,
-              };
-        const fromA = changeDocument.offsetAt(change.range.start);
-        const toA = changeDocument.offsetAt(change.range.end);
-        const fromB = changeDocument.offsetAt(change.range.start);
-        const toB =
-          changeDocument.offsetAt(change.range.start) + change.text.length;
-        const treeChange: ChangedRange = {
-          fromA,
-          toA,
-          fromB,
-          toB,
-        };
-        const annotationChange: ChangeSpec = {
-          from: fromA,
-          to: toA,
-          insert: change.text,
-        };
-        state.treeFragments = TreeFragment.applyChanges(state.treeFragments, [
-          treeChange,
-        ]);
-        const documentLengthBeforeChange = changeDocument.length;
-        if (state.warming) {
-          state.warming.at =
-            state.warming.at >= toA
-              ? state.warming.at + change.text.length - (toA - fromA)
-              : Math.min(state.warming.at, fromA);
-        }
-        this.noteSnapshotEdit(
-          afterDocument.uri,
-          fromA,
-          documentLengthBeforeChange - toA,
-        );
-        changeDocument.update([change], changeDocument.version + 1);
-        const documentLengthAfterChange = changeDocument.length;
-        const text =
-          state.text && state.text.length === documentLengthBeforeChange
-            ? editedDocumentText(state.text, fromA, toA, change.text, changeDocument.getText())
-            : documentText(changeDocument.getText());
-        if (state.text) {
-          noteLuauDocumentEdit(documentString(state.text), documentString(text), fromA, toA, toB);
-        }
-        state.text = text;
-        const treeBeforeChange = state.tree;
-        state.tree = this.parserFor(afterDocument.uri).parse(changeDocument, state.treeFragments);
-        carryRootLocals(treeBeforeChange, state.tree, treeChange, (from, to) => text.sliceString(from, to));
-        noteTreeEdit(treeBeforeChange, state.tree, treeChange);
-        state.treeFragments = TreeFragment.addTree(
-          state.tree,
-          state.treeFragments,
-        );
-        const warming = state.warming;
-        const restartsWarming =
-          warming !== undefined &&
-          (!("range" in c) || state.tree.prop(cachedCompilerProp)?.reparsedFrom == null);
-        state.annotators.update(
-          state.tree,
-          text,
-          [annotationChange],
-          Math.max(
-            toA + change.text.length,
-            state.tree.length,
-            documentLengthBeforeChange,
-            documentLengthAfterChange,
-          ),
-          restartsWarming ? new Set([...active].filter((key) => key !== warming.key)) : active,
-          afterDocument.uri,
-        );
-        if (restartsWarming) {
-          state.annotators.beginLowering(state.tree, text, afterDocument.uri);
-          warming.at = 0;
-        }
-        validationNodes += state.annotators.validationNodes;
-      }
-      state.treeVersion = afterDocument.version;
-      state.skipped = this.skippedAnnotators(state);
-      state.validationNodes = validationNodes;
-      profile("end", this._profilerId, "incrementalParse", beforeDocument.uri, { validationNodes });
-      if (DEBUG) {
-        this.print(afterDocument.uri);
-      }
-      return state.tree!;
-    } else {
-      profile("start", this._profilerId, "fullParse", beforeDocument.uri);
-      this.noteSnapshotEdit(afterDocument.uri, 0, 0);
-      const text = documentText(afterDocument.getText());
-      state.text = text;
-      state.tree = parsed ?? this.parserFor(afterDocument.uri).parse(afterDocument);
-      state.treeFragments = TreeFragment.addTree(state.tree);
-      const warming = state.warming;
-      if (warming) {
-        active.delete(warming.key);
-      }
-      state.annotators.create(state.tree, text, active, afterDocument.uri);
-      if (warming) {
-        state.annotators.beginLowering(state.tree, text, afterDocument.uri);
-        warming.at = 0;
-      }
-      state.treeVersion = afterDocument.version;
-      state.skipped = this.skippedAnnotators(state);
-      state.validationNodes = state.annotators.validationNodes;
-      profile("end", this._profilerId, "fullParse", beforeDocument.uri, { validationNodes: state.validationNodes });
-      if (DEBUG) {
-        this.print(beforeDocument.uri);
-      }
-      return state.tree;
-    }
+    return changes && state.treeFragments
+      ? this.applyIncrementalChanges(state, active, beforeDocument, afterDocument, changes)
+      : this.parseFullDocument(state, active, beforeDocument, afterDocument, parsed);
   }
 
   protected ensureParsed(uri: string) {

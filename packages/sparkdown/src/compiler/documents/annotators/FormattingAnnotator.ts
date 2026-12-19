@@ -241,10 +241,21 @@ export class FormattingAnnotator extends SparkdownAnnotator<
     return true;
   }
 
-  override enter(
+  private readonly readText = (from: number, to: number): string => this.read(from, to);
+
+  private mark(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    type: FormatType,
+    from: number,
+    to: number = from,
+  ): void {
+    annotations.push(SparkdownAnnotation.mark<FormatType>(type).range(from, to));
+  }
+
+  private markLineStartIndent(
     annotations: Range<SparkdownAnnotation<FormatType>>[],
     nodeRef: SparkdownSyntaxNodeRef,
-  ): Range<SparkdownAnnotation<FormatType>>[] {
+  ): void {
     if (
       nodeRef.from > this.processedLineFrom &&
       (nodeRef.from === 0 || this.read(nodeRef.from - 1, nodeRef.from) === "\n")
@@ -252,64 +263,197 @@ export class FormattingAnnotator extends SparkdownAnnotator<
       const firstChar = this.read(nodeRef.from, nodeRef.from + 1);
       if (firstChar !== "" && !/\s/.test(firstChar)) {
         this.processedLineFrom = nodeRef.from;
-        annotations.push(
-          SparkdownAnnotation.mark<FormatType>("indent").range(
-            nodeRef.from,
-            nodeRef.from,
-          ),
-        );
+        this.mark(annotations, "indent", nodeRef.from);
       }
     }
+  }
+
+  private handleWhitespaceBoundary(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): boolean {
     if (
-      nodeRef.name === "Whitespace" ||
-      nodeRef.name === "ExtraWhitespace" ||
-      nodeRef.name === "OptionalWhitespace" ||
-      nodeRef.name === "RequiredWhitespace" ||
-      nodeRef.name === "TrailingWhitespace"
+      nodeRef.name !== "Whitespace" &&
+      nodeRef.name !== "ExtraWhitespace" &&
+      nodeRef.name !== "OptionalWhitespace" &&
+      nodeRef.name !== "RequiredWhitespace" &&
+      nodeRef.name !== "TrailingWhitespace"
     ) {
-      const currentLine = this.getLineAt(nodeRef.from);
-      if (currentLine.from === nodeRef.from) {
-        if (this.processedLineFrom < currentLine.from) {
-          this.processedLineFrom = currentLine.from;
-          const indentMatch = currentLine.text.match(INDENT_REGEX);
-          const currentIndentation = indentMatch?.[0] || "";
-          annotations.push(
-            SparkdownAnnotation.mark<FormatType>("indent").range(
-              currentLine.from,
-              currentLine.from + currentIndentation.length,
-            ),
-          );
-        }
-        return annotations;
+      return false;
+    }
+    const currentLine = this.getLineAt(nodeRef.from);
+    if (currentLine.from === nodeRef.from) {
+      if (this.processedLineFrom < currentLine.from) {
+        this.processedLineFrom = currentLine.from;
+        const currentIndentation = currentLine.text.match(INDENT_REGEX)?.[0] || "";
+        this.mark(annotations, "indent", currentLine.from, currentLine.from + currentIndentation.length);
+      }
+      return true;
+    }
+    const nextChar = this.read(nodeRef.to, nodeRef.to + 1);
+    if (nextChar === "\n" || nextChar === "\r" || nextChar === "") {
+      this.mark(annotations, "trailing", nodeRef.from, nodeRef.to);
+      return true;
+    }
+    return false;
+  }
+
+  private markLogicalOperatorSpacing(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): void {
+    if (!isExplicitRuleName(nodeRef.name, "LuauLogicalOperator")) return;
+    let kwStart = nodeRef.from;
+    while (kwStart < nodeRef.to && (this.read(kwStart, kwStart + 1) === " " || this.read(kwStart, kwStart + 1) === "\t")) {
+      kwStart += 1;
+    }
+    for (const kw of ["and", "or", "not"]) {
+      if (this.read(kwStart, kwStart + kw.length) !== kw) continue;
+      const kwEnd = kwStart + kw.length;
+      let scan = kwEnd;
+      while (this.read(scan, scan + 1) === " " || this.read(scan, scan + 1) === "\t") scan += 1;
+      if (CALL_LIKE_OPENERS.has(this.read(scan, scan + 1))) {
+        this.mark(annotations, "keyword_separator", kwEnd);
+      }
+      break;
+    }
+  }
+
+  private markSpacedPunctuationOperator(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): void {
+    const spacedOperator = spacedPunctuationOperator(nodeRef.name);
+    if (!spacedOperator || inEventValueTop(nodeRef.node)) return;
+    let opStart = nodeRef.from;
+    while (opStart < nodeRef.to && (this.read(opStart, opStart + 1) === " " || this.read(opStart, opStart + 1) === "\t")) {
+      opStart += 1;
+    }
+    const { spelling, forceAfter } = spacedOperator;
+    if (this.read(opStart, opStart + spelling.length) !== spelling) return;
+    const opEnd = opStart + spelling.length;
+    const isLineBreak = (c: string) => c === "\n" || c === "\r" || c === "";
+    let beforeScan = opStart - 1;
+    while (beforeScan >= 0 && (this.read(beforeScan, beforeScan + 1) === " " || this.read(beforeScan, beforeScan + 1) === "\t")) {
+      beforeScan -= 1;
+    }
+    const before = beforeScan < 0 ? "" : this.read(beforeScan, beforeScan + 1);
+    let afterScan = opEnd;
+    while (this.read(afterScan, afterScan + 1) === " " || this.read(afterScan, afterScan + 1) === "\t") {
+      afterScan += 1;
+    }
+    const after = this.read(afterScan, afterScan + 1);
+    if (!isLineBreak(before)) this.mark(annotations, "keyword_separator", opStart);
+    if (forceAfter && !isLineBreak(after)) this.mark(annotations, "keyword_separator", opEnd);
+  }
+
+  private markKeywordSpacing(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): void {
+    if (KEYWORDS_REQUIRING_TRAILING_SPACE.has(nodeRef.name)) {
+      let scanPos = nodeRef.to;
+      while (this.read(scanPos, scanPos + 1) === " " || this.read(scanPos, scanPos + 1) === "\t") scanPos += 1;
+      if (CALL_LIKE_OPENERS.has(this.read(scanPos, scanPos + 1))) {
+        const insideInline =
+          nodeRef.name === "LuauControlKeyword" &&
+          (namesValue(nodeRef.node) || isInsideAnyInlineAlternator(nodeRef, this.readText));
+        if (!insideInline) this.mark(annotations, "keyword_separator", nodeRef.to);
+      }
+    }
+    if (KEYWORDS_REQUIRING_LEADING_SPACE.has(nodeRef.name)) {
+      const prevChar = this.read(nodeRef.from - 1, nodeRef.from);
+      if (nodeRef.from > this.getLineAt(nodeRef.from).from && prevChar !== " " && prevChar !== "\t") {
+        this.mark(annotations, "keyword_separator", nodeRef.from);
       }
       const nextChar = this.read(nodeRef.to, nodeRef.to + 1);
-      if (nextChar === "\n" || nextChar === "\r" || nextChar === "") {
-        annotations.push(
-          SparkdownAnnotation.mark<FormatType>("trailing").range(
-            nodeRef.from,
-            nodeRef.to,
-          ),
-        );
-        return annotations;
+      if (nextChar !== "" && !/\s/.test(nextChar) && !isInsideAnyInlineAlternator(nodeRef, this.readText)) {
+        this.mark(annotations, "separator", nodeRef.to);
       }
     }
+  }
+
+  private markTableAndBraceSpacing(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): void {
+    const tableGaps = tableOuterGaps(nodeRef.node, this.readText);
+    for (const gap of [tableGaps.before, tableGaps.after]) {
+      if (gap != null) this.mark(annotations, "keyword_separator", gap);
+    }
+    const tableBraces = oneLineTableBraces(nodeRef.node, this.readText);
+    if (tableBraces) {
+      this.mark(annotations, "keyword_separator", tableBraces.open + 1);
+      this.mark(annotations, "keyword_separator", tableBraces.close);
+    }
+    for (const mark of braceBodySpacing(nodeRef.node, this.readText)) {
+      this.mark(annotations, mark.type, mark.from, mark.to);
+    }
+  }
+
+  private markRequiredOrOptionalWhitespace(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): void {
+    if (isInsideInlineAlternator(nodeRef, this.readText)) return;
+    if (followsLeadingGlue(nodeRef.node) || isInDefineParenKey(nodeRef.node)) return;
+    if (nodeRef.name === "OptionalWhitespace" && inEventValueTop(nodeRef.node)) return;
+    if (
+      nodeRef.name === "OptionalWhitespace" &&
+      this.read(nodeRef.from - 1, nodeRef.from) === "@" &&
+      (ancestorNamed(nodeRef.node, "InlineWrite") || ancestorNamed(nodeRef.node, "BlockWrite"))
+    ) {
+      return;
+    }
+    if (
+      (this.read(nodeRef.from - 1, nodeRef.from) === ":" &&
+        (precedesLeadingGlue(nodeRef.node) || endsCue(nodeRef.node))) ||
+      isBeforeMidLineTag(nodeRef.node, this.readText) ||
+      keepsSpaceBeforeClass(nodeRef.node) ||
+      endsParenValue(nodeRef.node) ||
+      isSpacedBraceEdge(nodeRef.node, this.readText) ||
+      precedesKeywordBraceBody(nodeRef.node)
+    ) {
+      this.mark(annotations, "keyword_separator", nodeRef.from, nodeRef.to);
+      return;
+    }
+    const tightInline = isInsideAnyInlineAlternator(nodeRef, this.readText);
+    const tightUnary =
+      (isAfterUnaryOperator(nodeRef) && this.read(nodeRef.to, nodeRef.to + 1) !== "-") ||
+      isBetweenLengthAndOperator(nodeRef);
+    this.mark(annotations, tightInline || tightUnary ? "extra" : "separator", nodeRef.from, nodeRef.to);
+  }
+
+  private markExtraWhitespace(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): void {
+    if (isInsideInlineAlternator(nodeRef, this.readText) || isInDefineParenKey(nodeRef.node)) return;
+    if (
+      ancestorNamed(nodeRef.node, "LuauSparkleValueOverflow") ||
+      ancestorNamed(nodeRef.node, "LuauSparklePropParenOverflow") ||
+      ancestorNamed(nodeRef.node, "LuauSparklePropRunOverflow")
+    ) {
+      return;
+    }
+    const kind: FormatType =
+      isSpacedBraceEdge(nodeRef.node, this.readText) || precedesKeywordBraceBody(nodeRef.node)
+        ? "keyword_separator"
+        : "extra";
+    this.mark(annotations, kind, nodeRef.from, nodeRef.to);
+  }
+
+  private markTopLevelAndStructural(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): boolean {
     if (nodeRef.name === "FrontMatter_begin") {
-      annotations.push(
-        SparkdownAnnotation.mark<FormatType>("frontmatter_begin").range(
-          nodeRef.from,
-          nodeRef.to,
-        ),
-      );
-      return annotations;
+      this.mark(annotations, "frontmatter_begin", nodeRef.from, nodeRef.to);
+      return true;
     }
     if (nodeRef.name === "SceneKeyword") {
-      annotations.push(
-        SparkdownAnnotation.mark<FormatType>("scene_begin").range(
-          nodeRef.from,
-          nodeRef.to,
-        ),
-      );
-      return annotations;
+      this.mark(annotations, "scene_begin", nodeRef.from, nodeRef.to);
+      return true;
     }
     if (
       nodeRef.name === "LuauFunctionDefinition" ||
@@ -319,337 +463,63 @@ export class FormattingAnnotator extends SparkdownAnnotator<
       nodeRef.name === "LuauScreen" ||
       nodeRef.name === "LuauComponent"
     ) {
-      if (this.isTopLevel(nodeRef)) {
-        annotations.push(
-          SparkdownAnnotation.mark<FormatType>("top_level_begin").range(
-            nodeRef.from,
-            nodeRef.from,
-          ),
-        );
-      }
+      if (this.isTopLevel(nodeRef)) this.mark(annotations, "top_level_begin", nodeRef.from);
+      return false;
     }
     if (nodeRef.name === "BranchKeyword") {
-      annotations.push(
-        SparkdownAnnotation.mark<FormatType>("branch_begin").range(
-          nodeRef.from,
-          nodeRef.to,
-        ),
-      );
-      return annotations;
+      this.mark(annotations, "branch_begin", nodeRef.from, nodeRef.to);
+      return true;
     }
-    if (isExplicitRuleName(nodeRef.name, "LuauLogicalOperator")) {
-      let kwStart = nodeRef.from;
-      while (
-        kwStart < nodeRef.to &&
-        (this.read(kwStart, kwStart + 1) === " " ||
-          this.read(kwStart, kwStart + 1) === "\t")
-      ) {
-        kwStart += 1;
-      }
-      for (const kw of ["and", "or", "not"]) {
-        const slice = this.read(kwStart, kwStart + kw.length);
-        if (slice !== kw) continue;
-        const kwEnd = kwStart + kw.length;
-        let scan = kwEnd;
-        while (
-          this.read(scan, scan + 1) === " " ||
-          this.read(scan, scan + 1) === "\t"
-        ) {
-          scan += 1;
-        }
-        if (CALL_LIKE_OPENERS.has(this.read(scan, scan + 1))) {
-          annotations.push(
-            SparkdownAnnotation.mark<FormatType>("keyword_separator").range(
-              kwEnd,
-              kwEnd,
-            ),
-          );
-        }
-        break;
-      }
-    }
-    const spacedOperator = spacedPunctuationOperator(nodeRef.name);
-    if (spacedOperator && !inEventValueTop(nodeRef.node)) {
-      let opStart = nodeRef.from;
-      while (
-        opStart < nodeRef.to &&
-        (this.read(opStart, opStart + 1) === " " ||
-          this.read(opStart, opStart + 1) === "\t")
-      ) {
-        opStart += 1;
-      }
-      const { spelling, forceAfter } = spacedOperator;
-      if (this.read(opStart, opStart + spelling.length) === spelling) {
-        const opEnd = opStart + spelling.length;
-        const isLineBreak = (c: string) => c === "\n" || c === "\r" || c === "";
-        let beforeScan = opStart - 1;
-        while (beforeScan >= 0) {
-          const c = this.read(beforeScan, beforeScan + 1);
-          if (c === " " || c === "\t") {
-            beforeScan -= 1;
-            continue;
-          }
-          break;
-        }
-        const before =
-          beforeScan < 0 ? "" : this.read(beforeScan, beforeScan + 1);
-        let afterScan = opEnd;
-        while (true) {
-          const c = this.read(afterScan, afterScan + 1);
-          if (c === " " || c === "\t") {
-            afterScan += 1;
-            continue;
-          }
-          break;
-        }
-        const after = this.read(afterScan, afterScan + 1);
-        if (!isLineBreak(before)) {
-          annotations.push(
-            SparkdownAnnotation.mark<FormatType>("keyword_separator").range(
-              opStart,
-              opStart,
-            ),
-          );
-        }
-        if (forceAfter && !isLineBreak(after)) {
-          annotations.push(
-            SparkdownAnnotation.mark<FormatType>("keyword_separator").range(
-              opEnd,
-              opEnd,
-            ),
-          );
-        }
-      }
-    }
-    if (KEYWORDS_REQUIRING_TRAILING_SPACE.has(nodeRef.name)) {
-      let scanPos = nodeRef.to;
-      while (true) {
-        const ch = this.read(scanPos, scanPos + 1);
-        if (ch === " " || ch === "\t") {
-          scanPos += 1;
-          continue;
-        }
-        break;
-      }
-      const nextChar = this.read(scanPos, scanPos + 1);
-      if (CALL_LIKE_OPENERS.has(nextChar)) {
-        const insideInline =
-          nodeRef.name === "LuauControlKeyword" &&
-          (namesValue(nodeRef.node) ||
-            isInsideAnyInlineAlternator(nodeRef, (from, to) =>
-              this.read(from, to),
-            ));
-        if (!insideInline) {
-          annotations.push(
-            SparkdownAnnotation.mark<FormatType>("keyword_separator").range(
-              nodeRef.to,
-              nodeRef.to,
-            ),
-          );
-        }
-      }
-    }
-    if (KEYWORDS_REQUIRING_LEADING_SPACE.has(nodeRef.name)) {
-      const prevChar = this.read(nodeRef.from - 1, nodeRef.from);
-      if (
-        nodeRef.from > this.getLineAt(nodeRef.from).from &&
-        prevChar !== " " &&
-        prevChar !== "\t"
-      ) {
-        annotations.push(
-          SparkdownAnnotation.mark<FormatType>("keyword_separator").range(
-            nodeRef.from,
-            nodeRef.from,
-          ),
-        );
-      }
-      const nextChar = this.read(nodeRef.to, nodeRef.to + 1);
-      if (
-        nextChar !== "" &&
-        !/\s/.test(nextChar) &&
-        !isInsideAnyInlineAlternator(nodeRef, (from, to) => this.read(from, to))
-      ) {
-        annotations.push(
-          SparkdownAnnotation.mark<FormatType>("separator").range(
-            nodeRef.to,
-            nodeRef.to,
-          ),
-        );
-      }
-    }
-    const read = (from: number, to: number) => this.read(from, to);
-    const tableGaps = tableOuterGaps(nodeRef.node, read);
-    for (const gap of [tableGaps.before, tableGaps.after]) {
-      if (gap != null) {
-        annotations.push(
-          SparkdownAnnotation.mark<FormatType>("keyword_separator").range(
-            gap,
-            gap,
-          ),
-        );
-      }
-    }
-    const tableBraces = oneLineTableBraces(nodeRef.node, read);
-    if (tableBraces) {
-      annotations.push(
-        SparkdownAnnotation.mark<FormatType>("keyword_separator").range(
-          tableBraces.open + 1,
-          tableBraces.open + 1,
-        ),
-        SparkdownAnnotation.mark<FormatType>("keyword_separator").range(
-          tableBraces.close,
-          tableBraces.close,
-        ),
-      );
-    }
-    for (const mark of braceBodySpacing(nodeRef.node, read)) {
-      annotations.push(
-        SparkdownAnnotation.mark<FormatType>(mark.type).range(
-          mark.from,
-          mark.to,
-        ),
-      );
-    }
+    return false;
+  }
+
+  private markStoryAndWhitespace(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): void {
     if (nodeRef.name === "ChoiceMark") {
-      annotations.push(
-        SparkdownAnnotation.mark<FormatType>("choice_mark").range(
-          nodeRef.from,
-          nodeRef.to,
-        ),
-      );
-      return annotations;
+      this.mark(annotations, "choice_mark", nodeRef.from, nodeRef.to);
+      return;
     }
-    if (isExplicitRuleName(nodeRef.name, "Tag")) {
-      if (nodeRef.from === this.getLineAt(nodeRef.from).from) {
-        annotations.push(
-          SparkdownAnnotation.mark<FormatType>("sol_comment").range(
-            nodeRef.from,
-            nodeRef.to,
-          ),
-        );
-        return annotations;
-      }
+    if (isExplicitRuleName(nodeRef.name, "Tag") && nodeRef.from === this.getLineAt(nodeRef.from).from) {
+      this.mark(annotations, "sol_comment", nodeRef.from, nodeRef.to);
+      return;
     }
     if (nodeRef.name === "Divert") {
-      const tunnelMarkNode = getDescendent("TunnelMark", nodeRef.node);
-      if (!tunnelMarkNode) {
-        annotations.push(
-          SparkdownAnnotation.mark<FormatType>("eol_divert").range(
-            nodeRef.from,
-            nodeRef.to,
-          ),
-        );
-      }
-      return annotations;
+      if (!getDescendent("TunnelMark", nodeRef.node)) this.mark(annotations, "eol_divert", nodeRef.from, nodeRef.to);
+      return;
     }
-    if (
-      nodeRef.name === "RequiredWhitespace" ||
-      nodeRef.name === "OptionalWhitespace"
-    ) {
-      const read = (from: number, to: number) => this.read(from, to);
-      if (isInsideInlineAlternator(nodeRef, read)) return annotations;
-      if (followsLeadingGlue(nodeRef.node)) return annotations;
-      if (isInDefineParenKey(nodeRef.node)) return annotations;
-      if (nodeRef.name === "OptionalWhitespace" && inEventValueTop(nodeRef.node)) return annotations;
-      if (
-        nodeRef.name === "OptionalWhitespace" &&
-        this.read(nodeRef.from - 1, nodeRef.from) === "@" &&
-        (ancestorNamed(nodeRef.node, "InlineWrite") ||
-          ancestorNamed(nodeRef.node, "BlockWrite"))
-      )
-        return annotations;
-      if (
-        this.read(nodeRef.from - 1, nodeRef.from) === ":" &&
-        (precedesLeadingGlue(nodeRef.node) || endsCue(nodeRef.node))
-      ) {
-        annotations.push(
-          SparkdownAnnotation.mark<FormatType>("keyword_separator").range(
-            nodeRef.from,
-            nodeRef.to,
-          ),
-        );
-        return annotations;
-      }
-      if (isBeforeMidLineTag(nodeRef.node, read)) {
-        annotations.push(
-          SparkdownAnnotation.mark<FormatType>("keyword_separator").range(
-            nodeRef.from,
-            nodeRef.to,
-          ),
-        );
-        return annotations;
-      }
-      if (
-        keepsSpaceBeforeClass(nodeRef.node) ||
-        endsParenValue(nodeRef.node) ||
-        isSpacedBraceEdge(nodeRef.node, read) ||
-        precedesKeywordBraceBody(nodeRef.node)
-      ) {
-        annotations.push(
-          SparkdownAnnotation.mark<FormatType>("keyword_separator").range(
-            nodeRef.from,
-            nodeRef.to,
-          ),
-        );
-        return annotations;
-      }
-      const tightInline = isInsideAnyInlineAlternator(nodeRef, read);
-      const tightUnary =
-        (isAfterUnaryOperator(nodeRef) &&
-          this.read(nodeRef.to, nodeRef.to + 1) !== "-") ||
-        isBetweenLengthAndOperator(nodeRef);
-      annotations.push(
-        SparkdownAnnotation.mark<FormatType>(
-          tightInline || tightUnary ? "extra" : "separator",
-        ).range(nodeRef.from, nodeRef.to),
-      );
-      return annotations;
+    if (nodeRef.name === "RequiredWhitespace" || nodeRef.name === "OptionalWhitespace") {
+      this.markRequiredOrOptionalWhitespace(annotations, nodeRef);
+      return;
     }
     if (nodeRef.name === "ExtraWhitespace") {
-      if (isInsideInlineAlternator(nodeRef, (from, to) => this.read(from, to)))
-        return annotations;
-      if (isInDefineParenKey(nodeRef.node)) return annotations;
-      if (
-        ancestorNamed(nodeRef.node, "LuauSparkleValueOverflow") ||
-        ancestorNamed(nodeRef.node, "LuauSparklePropParenOverflow") ||
-        ancestorNamed(nodeRef.node, "LuauSparklePropRunOverflow")
-      ) {
-        return annotations;
-      }
-      annotations.push(
-        SparkdownAnnotation.mark<FormatType>(
-          isSpacedBraceEdge(nodeRef.node, (from, to) => this.read(from, to)) ||
-            precedesKeywordBraceBody(nodeRef.node)
-            ? "keyword_separator"
-            : "extra",
-        ).range(
-          nodeRef.from,
-          nodeRef.to,
-        ),
-      );
-      return annotations;
+      this.markExtraWhitespace(annotations, nodeRef);
+      return;
     }
     if (nodeRef.name === "Newline") {
-      annotations.push(
-        SparkdownAnnotation.mark<FormatType>("newline").range(
-          nodeRef.from,
-          nodeRef.to,
-        ),
-      );
+      this.mark(annotations, "newline", nodeRef.from, nodeRef.to);
       const nextLine = this.getLineAt(nodeRef.to);
-      const indentMatch = nextLine.text.match(INDENT_REGEX);
       if (this.processedLineFrom < nextLine.from) {
         this.processedLineFrom = nextLine.from;
-        let currentIndentation = indentMatch?.[0] || "";
-        annotations.push(
-          SparkdownAnnotation.mark<FormatType>("indent").range(
-            nodeRef.to,
-            nodeRef.to + currentIndentation.length,
-          ),
-        );
+        const currentIndentation = nextLine.text.match(INDENT_REGEX)?.[0] || "";
+        this.mark(annotations, "indent", nodeRef.to, nodeRef.to + currentIndentation.length);
       }
-      return annotations;
     }
+  }
+
+  override enter(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): Range<SparkdownAnnotation<FormatType>>[] {
+    this.markLineStartIndent(annotations, nodeRef);
+    if (this.handleWhitespaceBoundary(annotations, nodeRef)) return annotations;
+    if (this.markTopLevelAndStructural(annotations, nodeRef)) return annotations;
+    this.markLogicalOperatorSpacing(annotations, nodeRef);
+    this.markSpacedPunctuationOperator(annotations, nodeRef);
+    this.markKeywordSpacing(annotations, nodeRef);
+    this.markTableAndBraceSpacing(annotations, nodeRef);
+    this.markStoryAndWhitespace(annotations, nodeRef);
     return annotations;
   }
 

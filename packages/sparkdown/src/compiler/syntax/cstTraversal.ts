@@ -31,7 +31,7 @@ export const traverse = <T>(
 
 export function ancestorMatching(
   node: { parent?: any } | undefined,
-  names: Set<string>,
+  names: ReadonlySet<string>,
   max = 10,
 ): any {
   let cur = node?.parent;
@@ -40,6 +40,13 @@ export function ancestorMatching(
     cur = cur.parent;
   }
   return null;
+}
+
+export function hasAncestorNamed(node: SyntaxNodeLike, names: ReadonlySet<string>): boolean {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (names.has(parent.name)) return true;
+  }
+  return false;
 }
 
 export function findChildByName<N extends SyntaxNodeLike>(parent: N, name: string): NodeOf<N> | null {
@@ -68,6 +75,11 @@ export function findFrom<N extends SyntaxNodeLike>(node: N, matches: (node: Node
   } while (at && at.from < node.to);
   return null;
 }
+
+export const firstDescendant = <N extends SyntaxNodeLike>(
+  node: N,
+  names: ReadonlySet<string>,
+): NodeOf<N> | null => findFrom(node, (n) => names.has(n.name));
 
 export function nodeAt(within: SyntaxNodeLike, offset: number, side: -1 | 1): SyntaxNodeLike | null {
   const covers = (node: SyntaxNodeLike) =>

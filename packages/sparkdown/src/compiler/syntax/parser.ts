@@ -11,6 +11,8 @@ export const LUAU_EXTENSION = ".luau";
 
 export const RUN_QUERY = "?run=";
 
+export const RUN_WRAPPER_SUFFIX = "\nend\n";
+
 export const hasLuauExtension = (uri: string): boolean =>
   uri.endsWith(LUAU_EXTENSION);
 
