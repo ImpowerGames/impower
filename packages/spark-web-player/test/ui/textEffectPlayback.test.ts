@@ -1,3 +1,5 @@
+import { BatchElementsMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
+import { WriteTextMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { animations, useTimedAnimations } from "./timedAnimation";
@@ -189,6 +191,144 @@ end
 
       h.ui.onUnpause();
       expect(anims[0]!.playState).toBe("running");
+    } finally {
+      restore();
+      h.dispose();
+    }
+  });
+
+  test("editing a texteffect with identical text instructions replaces animations without duplicating letters in both batched and unbatched paths", async () => {
+    const initialSource = `${SCREEN}
+define texteffect.wavy {
+  keyframes {
+    { translate = "0 -15%" }
+    { translate = "0 0" }
+  }
+  timing {
+    duration = 0.75
+    iterations = "infinite"
+    stagger_delay = 0.06
+  }
+}
+
+scene start
+  ~~hi~~
+end
+`;
+    const editedSource = initialSource
+      .replace('translate = "0 -15%"', 'rotate = "-10deg"')
+      .replace('translate = "0 0"', 'rotate = "10deg"');
+    const h = createDOMHarness(initialSource);
+    const restore = useTimedAnimations(h);
+    try {
+      await h.ready;
+      const lineIndex = initialSource.split("\n").indexOf("  ~~hi~~");
+      await h.preview(lineIndex);
+      await flushMicrotasks(40);
+
+      const initialLetters = Array.from(
+        h.overlay.querySelectorAll(".action .text .textletter"),
+      ) as HTMLElement[];
+      expect(initialLetters.map((el) => el.textContent)).toEqual(["h", "i"]);
+      const initialAnims = animations.filter(
+        (a) => a.effect.target === initialLetters[0] && (a as any).__sdTextEffect,
+      );
+      expect(initialAnims).toHaveLength(1);
+      expect(initialAnims[0]!.effect.getKeyframes()).toEqual([
+        { translate: "0px -15%" },
+        { translate: "0px 0px" },
+      ]);
+
+      await h.edit(editedSource, lineIndex);
+      await flushMicrotasks(40);
+
+      expect(initialAnims[0]!.playState).toBe("idle");
+      const editedLetters = Array.from(
+        h.overlay.querySelectorAll(".action .text .textletter"),
+      ) as HTMLElement[];
+      expect(editedLetters.map((el) => el.textContent)).toEqual(["h", "i"]);
+      const editedAnims = animations.filter(
+        (a) => a.effect.target === editedLetters[0] && (a as any).__sdTextEffect,
+      );
+      expect(editedAnims).toHaveLength(1);
+      expect(editedAnims[0]!.playState).toBe("running");
+      expect(editedAnims[0]!.effect.getKeyframes()).toEqual([
+        { rotate: "-10deg" },
+        { rotate: "10deg" },
+      ]);
+
+      const actionEl = h.overlay.querySelector(".action") as HTMLElement;
+      const sameInstructions = JSON.parse((actionEl as any).__sdTxt);
+      const batchUpdatedEffects = {
+        wavy: {
+          $type: "texteffect" as const,
+          $name: "wavy",
+          keyframes: [{ scale: [1.1, 1.1] as [number, number] }, { scale: [1, 1] as [number, number] }],
+          timing: { duration: 0.4, delay: 0, easing: "linear", iterations: "infinite" as const, direction: "normal" as const, fill: "both" as const, stagger_delay: 0 },
+        },
+      };
+      await h.router.receive(
+        BatchElementsMessage.type.notification({
+          beat: 99,
+          messages: [
+            WriteTextMessage.type.request({
+              target: "action",
+              instructions: sameInstructions,
+              instant: true,
+              textEffects: batchUpdatedEffects,
+            }),
+          ],
+        }),
+      );
+      await flushMicrotasks(40);
+
+      expect(editedAnims[0]!.playState).toBe("idle");
+      const batchLetters = Array.from(
+        h.overlay.querySelectorAll(".action .text .textletter"),
+      ) as HTMLElement[];
+      expect(batchLetters.map((el) => el.textContent)).toEqual(["h", "i"]);
+      const batchAnims = animations.filter(
+        (a) => a.effect.target === batchLetters[0] && (a as any).__sdTextEffect,
+      );
+      expect(batchAnims).toHaveLength(1);
+      expect(batchAnims[0]!.playState).toBe("running");
+      expect(batchAnims[0]!.effect.getKeyframes()).toEqual([
+        { scale: "1.1 1.1" },
+        { scale: "1 1" },
+      ]);
+
+      const unbatchedUpdatedEffects = {
+        wavy: {
+          $type: "texteffect" as const,
+          $name: "wavy",
+          keyframes: [{ opacity: 0.3 }, { opacity: 1 }],
+          timing: { duration: 0.4, delay: 0, easing: "linear", iterations: "infinite" as const, direction: "normal" as const, fill: "both" as const, stagger_delay: 0 },
+        },
+      };
+      await h.router.receive(
+        WriteTextMessage.type.request({
+          target: "action",
+          instructions: sameInstructions,
+          instant: true,
+          textEffects: unbatchedUpdatedEffects,
+        }),
+      );
+      await flushMicrotasks(40);
+
+      expect(batchAnims[0]!.playState).toBe("idle");
+      const unbatchedLetters = Array.from(
+        h.overlay.querySelectorAll(".action .text .textletter"),
+      ) as HTMLElement[];
+      expect(unbatchedLetters.map((el) => el.textContent)).toEqual(["h", "i"]);
+      const unbatchedAnims = animations.filter(
+        (a) => a.effect.target === unbatchedLetters[0] && (a as any).__sdTextEffect,
+      );
+      expect(unbatchedAnims).toHaveLength(1);
+      expect(unbatchedAnims[0]!.playState).toBe("running");
+      expect(unbatchedAnims[0]!.effect.getKeyframes()).toEqual([
+        { opacity: "0.3" },
+        { opacity: "1" },
+      ]);
     } finally {
       restore();
       h.dispose();

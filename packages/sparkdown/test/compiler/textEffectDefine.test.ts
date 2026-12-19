@@ -154,6 +154,35 @@ define texteffect.bad {
     expect(bad.timing.playback_rate).toBeUndefined();
   });
 
+  test("reports errors on offending text for disallowed top-level fields, wrong separator, and header mistakes without applying disallowed fields", () => {
+    const { program, errors } = compileWithErrors(`
+define texteffect.bad {
+  stagger_delay: 0.05
+}
+`);
+    expect(errors.some((e) => e.message.includes("`stagger_delay` is not a `texteffect` field"))).toBe(true);
+    expect(errors.some((e) => e.message.includes("Expected '='"))).toBe(true);
+    const bad = (program.context as any)?.texteffect?.bad;
+    expect(bad?.stagger_delay).toBeUndefined();
+
+    const missingBraces = compileWithErrors(`
+define texteffect.broken as wavy
+`);
+    expect(missingBraces.errors.some((e) => e.message.includes("A define's body goes in braces"))).toBe(true);
+
+    const missingDot = compileWithErrors(`
+define texteffect big_wave as wavy {
+}
+`);
+    expect(missingDot.errors.length).toBeGreaterThan(0);
+
+    const unknownKind = compileWithErrors(`
+define text_effect.foo {
+}
+`);
+    expect(unknownKind.errors.some((e) => e.message.includes("`text_effect` is not a builtin kind"))).toBe(true);
+  });
+
   test("compiled built-in effects wavy and shaky contain no CSS function and no unit string", () => {
     const { program, errors } = compileWithErrors("");
     expect(errors).toEqual([]);

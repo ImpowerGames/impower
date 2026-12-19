@@ -161,10 +161,16 @@ const offsetTopOf = (node: HTMLElement) => {
   return top;
 };
 
-type WriteParams = { target: string; instructions: any[]; elements?: string[] };
+type WriteParams = {
+  target: string;
+  instructions: any[];
+  elements?: string[];
+  textEffects?: Record<string, TextEffect>;
+};
 
 interface HeldState {
   txt?: string;
+  txtFx?: string;
   txtRev?: number;
   all?: unknown[];
   allRev?: number;
@@ -4010,6 +4016,7 @@ export default class UIManager extends Manager {
         const a = el as any;
         s = {
           txt: a.__sdTxt,
+          txtFx: a.__sdTxtFx,
           txtRev: a.__sdTxtRev,
           all: a.__sdAll,
           allRev: a.__sdAllRev,
@@ -4116,6 +4123,7 @@ export default class UIManager extends Manager {
         const at = w.at.get(el)!.rev;
         if (w.kind === WriteTextMessage.type) {
           s.txt = "[]";
+          s.txtFx = "";
           s.txtRev = at;
           s.all = [];
           s.allRev = at;
@@ -4249,6 +4257,10 @@ export default class UIManager extends Manager {
         kind === WriteTextMessage.type
           ? JSON.stringify(p.instructions)
           : imageSignature(p.instructions);
+      const fxSig =
+        kind === WriteTextMessage.type && p.textEffects
+          ? JSON.stringify(p.textEffects)
+          : "";
       if (kind === WriteTextMessage.type && els) {
         const replaced = els.filter(
           (el) =>
@@ -4298,12 +4310,19 @@ export default class UIManager extends Manager {
             const at = w.at.get(el)!;
             const h = at.held;
             if (kind === WriteTextMessage.type && leafless(el)) {
-              return h.txt === sig && JSON.stringify(h.all) === sig;
+              return (
+                h.txt === sig &&
+                (h.txtFx ?? "") === fxSig &&
+                JSON.stringify(h.all) === sig
+              );
             }
             return (
               revOf(kind, el) === at.rev &&
               (kind === WriteTextMessage.type
-                ? h.txt === sig && JSON.stringify(h.all) === sig && h.allRev === at.rev
+                ? h.txt === sig &&
+                  (h.txtFx ?? "") === fxSig &&
+                  JSON.stringify(h.all) === sig &&
+                  h.allRev === at.rev
                 : h.img === sig && h.imgRev === at.rev)
             );
           });
@@ -4353,14 +4372,17 @@ export default class UIManager extends Manager {
       }
       let decision: WriteDecision;
       if (kind === WriteTextMessage.type) {
-        const shown = els.every((el) => state(el).txt === sig);
-        decision = !shown
+        const sameText = els.every((el) => state(el).txt === sig);
+        const sameFx = els.every((el) => (state(el).txtFx ?? "") === fxSig);
+        decision = !sameText
           ? "write"
-          : els.every((el) => leafless(el) || state(el).txtRev === leafRev(el))
-            ? "same"
-            : els.every((el) => JSON.stringify(state(el).all) === sig)
-              ? "rebuild"
-              : "same";
+          : !sameFx
+            ? "rebuild"
+            : els.every((el) => leafless(el) || state(el).txtRev === leafRev(el))
+              ? "same"
+              : els.every((el) => JSON.stringify(state(el).all) === sig)
+                ? "rebuild"
+                : "same";
       } else {
         decision = els.every((el) => state(el).img === sig && state(el).imgRev === rev(el))
           ? "same"
@@ -4379,6 +4401,7 @@ export default class UIManager extends Manager {
             s.allRev = leafRev(el);
           }
           s.txt = sig;
+          s.txtFx = fxSig;
           s.txtRev = leafRev(el);
           s.empty = false;
         } else {
@@ -5346,7 +5369,8 @@ export default class UIManager extends Manager {
           replays ||
           stale.includes(el) ||
           holdsNoWrite(el) ||
-          !kept(el))
+          !kept(el) ||
+          ((el as any).__sdTxt === sig && ((el as any).__sdTxtFx ?? "") !== fxSig))
       ) {
         this.clearWrittenText(el, true);
       }

@@ -26,9 +26,10 @@ import {
   validateFramingBody,
   validateStreamBody,
 } from "../validation/validateConfigDefineBody";
+import type { ConfigDefineKind } from "../../syntax/defineSyntax";
 import { validateAndLowerTextEffectBody } from "../validation/validateTextEffectBody";
 
-export type StructKind = "style" | "animation" | "theme" | "framing" | "morph" | "stream" | "texteffect";
+export type StructKind = ConfigDefineKind;
 
 export interface StructDeclarationInput {
   type: StructKind;
