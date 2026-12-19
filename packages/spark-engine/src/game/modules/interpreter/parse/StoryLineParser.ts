@@ -255,6 +255,19 @@ export class StoryLineParser {
     };
   }
 
+  protected resolvePauseScales(
+    typewriter: ReturnType<InterpreterContextView["typewriterFor"]>,
+  ): [StressPauseMark, number][] {
+    return [
+      ["bolded", Number(typewriter?.bold_pause_scale) || 0],
+      ["italicized", Number(typewriter?.italic_pause_scale) || 0],
+      ["underlined", Number(typewriter?.underline_pause_scale) || 0],
+      ["struck", Number(typewriter?.strikethrough_pause_scale) || 0],
+      ["yelled", Number(typewriter?.yelled_pause_scale) || 0],
+      ["tilde", Number(typewriter?.lilt_pause_scale) || 0],
+    ];
+  }
+
   protected resolveLineTiming(textTarget: string, options?: InstructionOptions): LineTimingConfig {
     const typewriter = this._contextView.typewriterFor(textTarget, options);
     const typewriterSynth = this._contextView.lookupContextValue("synth", textTarget, "typewriter");
@@ -270,18 +283,17 @@ export class StoryLineParser {
       wordPause: typewriter?.word_pause ?? 0,
       phrasePause: typewriter?.phrase_pause_scale ?? 1,
       emDashPause: typewriter?.em_dash_pause_scale ?? 1,
-      pauseScales: [
-        ["bolded", Number(typewriter?.bold_pause_scale) || 0],
-        ["italicized", Number(typewriter?.italic_pause_scale) || 0],
-        ["underlined", Number(typewriter?.underline_pause_scale) || 0],
-        ["struck", Number(typewriter?.strikethrough_pause_scale) || 0],
-        ["yelled", Number(typewriter?.yelled_pause_scale) || 0],
-        ["tilde", Number(typewriter?.lilt_pause_scale) || 0],
-      ],
+      pauseScales: this.resolvePauseScales(typewriter),
       syllableLength: getSyllableLength(minSynthDuration, typewriter),
       voicedMatcher: this._contextView.getMatcher(typewriter?.voiced),
       yelledMatcher: this._contextView.getMatcher(typewriter?.yelled),
     };
+  }
+
+  protected currentSpeed(state: LineScanState): number {
+    const activeWavy = state.effects.findLast((entry) => entry.name === "wavy");
+    const activeShaky = state.effects.findLast((entry) => entry.name === "shaky");
+    return state.speedModifier / (activeWavy?.level ?? 1) / (activeShaky?.level ?? 1);
   }
 
   protected appendLineBreak(
@@ -290,7 +302,7 @@ export class StoryLineParser {
     linePhrases: Phrase[],
     hasFollowingLineWord = false,
   ): void {
-    const speed = state.speedModifier;
+    const speed = this.currentSpeed(state);
     const duration =
       state.hadWord && hasFollowingLineWord && state.timing.wordPause > 0 && speed > 0
         ? state.timing.wordPause / speed
@@ -345,7 +357,7 @@ export class StoryLineParser {
   protected consumeCell(state: LineScanState, line: ScannedLine, index: number): number | null {
     const cell = line.cells[index]!;
     if (cell.kind === "tag") {
-      this.actOnTag(state, cell.tag);
+      this.actOnTag(state, cell.tag, line.chars, index);
       return index + 1;
     }
     if (cell.kind === "directive") {
@@ -437,7 +449,12 @@ export class StoryLineParser {
       : undefined;
   }
 
-  protected actOnTag(state: LineScanState, tag: CompiledTag | undefined): void {
+  protected actOnTag(
+    state: LineScanState,
+    tag: CompiledTag | undefined,
+    chars: readonly string[] = [],
+    index = -1,
+  ): void {
     if (!tag) return;
     if (tag === SHOWN_END) {
       this.closeShown(state);
@@ -451,7 +468,7 @@ export class StoryLineParser {
       state.effects.push({ name: tag.name, level: tag.level ?? 1, letters: 0 });
       return;
     }
-    if (this.applyControlTag(state, tag)) return;
+    if (this.applyControlTag(state, tag, chars, index)) return;
     if (LOOK_TAGS.includes(tag.name)) {
       state.looks.push({
         name: tag.name,
@@ -472,7 +489,12 @@ export class StoryLineParser {
     if (effectIndex >= 0) state.effects.splice(effectIndex, 1);
   }
 
-  protected applyControlTag(state: LineScanState, tag: CompiledTag): boolean {
+  protected applyControlTag(
+    state: LineScanState,
+    tag: CompiledTag,
+    chars: readonly string[],
+    index: number,
+  ): boolean {
     const { name } = tag;
     if (name === "speed") {
       state.speedModifier = tag.value ?? 1;
@@ -503,28 +525,39 @@ export class StoryLineParser {
       return true;
     }
     if (name === "br") {
-      this.appendBrTag(state);
+      this.appendBrTag(state, chars, index);
       return true;
     }
     return false;
   }
 
-  protected appendBrTag(state: LineScanState): void {
+  protected appendBrTag(state: LineScanState, chars: readonly string[], index: number): void {
     if (state.hidden) return;
+    const speed = this.currentSpeed(state);
+    const duration =
+      state.hadWord &&
+      state.spaceLength === 0 &&
+      this.hasFollowingWord(chars, index) &&
+      state.timing.wordPause > 0 &&
+      speed > 0
+        ? state.timing.wordPause / speed
+        : 0;
     const currentPhrase = state.linePhrases.at(-1);
     if (currentPhrase?.text) {
       currentPhrase.text += "\n";
       currentPhrase.chunks ??= [];
-      currentPhrase.chunks.push({ text: "\n", duration: 0, speed: 1 });
+      currentPhrase.chunks.push({ text: "\n", duration, speed: speed || 1 });
     } else {
       const phrase: Phrase = {
         target: state.textTarget,
         text: "\n",
-        chunks: [{ text: "\n", duration: 0, speed: 1 }],
+        chunks: [{ text: "\n", duration, speed: speed || 1 }],
       };
       state.linePhrases.push(phrase);
       state.allPhrases.push(phrase);
     }
+    state.word = "";
+    state.spaceLength += 1;
     state.currChunk = undefined;
   }
 
@@ -606,7 +639,7 @@ export class StoryLineParser {
     const bolded = levelOf("b");
     const underlined = levelOf("u");
     const struck = levelOf("s");
-    const speed = state.speedModifier / (activeWavy?.level ?? 1) / (activeShaky?.level ?? 1);
+    const speed = this.currentSpeed(state);
     const emDashBoundary = this.isEmDashBoundary(chars, index);
     const phraseBoundary = state.spaceLength > 1 || emDashBoundary;
     const stressPause =

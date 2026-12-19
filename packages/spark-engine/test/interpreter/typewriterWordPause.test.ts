@@ -158,4 +158,36 @@ describe("typewriter word_pause", () => {
     const dialogue = compileTitle("ACT ONE", { letter_pause: 0.025, word_pause: 0 }, "dialogue");
     expect(dialogue.instructions.end).toBeCloseTo(7 * 0.025, 6);
   });
+
+  it("applies word_pause across inline <br> tags without double-pausing adjacent spaces", () => {
+    const bare = compileTitle(`ACT${tagCode("br")}ONE`, {
+      letter_pause: 0,
+      word_pause: 0.26,
+    });
+    expect(wordStartTimes(bare.events)).toEqual([
+      { word: "ACT", after: 0 },
+      { word: "ONE", after: 0.26 },
+    ]);
+    expect(bare.instructions.end).toBeCloseTo(0.26, 6);
+
+    const spaceBefore = compileTitle(`ACT ${tagCode("br")}ONE`, {
+      letter_pause: 0,
+      word_pause: 0.26,
+    });
+    expect(wordStartTimes(spaceBefore.events)).toEqual([
+      { word: "ACT", after: 0 },
+      { word: "ONE", after: 0.26 },
+    ]);
+    expect(spaceBefore.instructions.end).toBeCloseTo(0.26, 6);
+
+    const spaceAfter = compileTitle(`ACT${tagCode("br")} ONE`, {
+      letter_pause: 0,
+      word_pause: 0.26,
+    });
+    expect(wordStartTimes(spaceAfter.events)).toEqual([
+      { word: "ACT", after: 0 },
+      { word: "ONE", after: 0.26 },
+    ]);
+    expect(spaceAfter.instructions.end).toBeCloseTo(0.26, 6);
+  });
 });
