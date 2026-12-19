@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
@@ -9,13 +9,13 @@ import {
   visitAst,
   type AstNode,
   type AstVisitor,
-} from "../../src/compiler/typecheck/Ast";
+} from "../../src/compiler/typecheck/luau/Ast";
 import { parseOfficialTree, withoutLocations, jsonNodes, jsonLocation } from "./officialAstTestUtils";
 import { printOfficialAst } from "./printOfficialAst";
 import type { Json } from "./officialLuau";
 import { checkerTextUnits, normalizeNarrativeReturnScopes, rawIslandSyntaxErrors, textDocumentPosition, type LuauTextUnit } from "./luauCheckerText";
-import { printAst } from "../../src/compiler/typecheck/printAst";
-import { readLuauExpression, readLuauRunFile, readLuauUnits, statementAt, type LuauAstUnit } from "../../src/compiler/typecheck/readLuauAst";
+import { printAst } from "../../src/compiler/typecheck/bridge/printAst";
+import { readLuauExpression, readLuauRunFile, readLuauUnits, statementAt, type LuauAstUnit } from "../../src/compiler/typecheck/bridge/readLuauAst";
 import { runWrapperText } from "../../src/compiler/story/runWrapper";
 import { parseSource } from "./grammarSnapshot";
 import { checkerView, NoCheckerView } from "./luauCheckerView";
@@ -603,7 +603,11 @@ describe("The other entry points", () => {
 });
 
 test("the converter reads the tree, not the text through Luau's parser", () => {
-  const source = readFileSync(join(__dirname, "../../src/compiler/typecheck/readLuauAst.ts"), "utf8");
-  expect(source).not.toMatch(/from "\.\/DefinitionParser"/);
-  expect(source).not.toMatch(/\bparseLuau\(/);
+  const bridgeDir = join(__dirname, "../../src/compiler/typecheck/bridge");
+  for (const file of readdirSync(bridgeDir)) {
+    if (!file.endsWith(".ts")) continue;
+    const source = readFileSync(join(bridgeDir, file), "utf8");
+    expect(source, file).not.toMatch(/from "\.\.?\/(?:luau\/)?DefinitionParser"/);
+    expect(source, file).not.toMatch(/\bparseLuau\(/);
+  }
 });

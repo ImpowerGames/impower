@@ -26,9 +26,9 @@ import {
   AstExprGroup,
   AstExprTable,
   TableItemKind,
-} from "../../typecheck/Ast";
-import { Position } from "../../typecheck/Location";
-import type { LuauSyntaxError } from "../../typecheck/readLuauAst";
+} from "../../typecheck/luau/Ast";
+import { Position } from "../../typecheck/luau/Location";
+import type { LuauSyntaxError } from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
 import { lowerExpression } from "../expression/lowerExpression";
 import { reportReadingErrors } from "../expression/lowerFunction";

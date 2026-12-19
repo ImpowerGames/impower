@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/Error";
+import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/luau/Error";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { programContent } from "../programListing";
 

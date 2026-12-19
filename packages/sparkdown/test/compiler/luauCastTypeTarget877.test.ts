@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from "vitest";
-import { printAst } from "../../src/compiler/typecheck/printAst";
-import { readLuauUnits } from "../../src/compiler/typecheck/readLuauAst";
+import { printAst } from "../../src/compiler/typecheck/bridge/printAst";
+import { readLuauUnits } from "../../src/compiler/typecheck/bridge/readLuauAst";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 import { compareEnginesFull, formatDivergences, treeScopeStackAt } from "./scopeEquality";
 import { tokenize } from "./vscodeGrammarSnapshot";

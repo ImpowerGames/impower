@@ -17,7 +17,7 @@ import {
   visitAst,
   type AstNode,
   type AstStat,
-} from "../../typecheck/Ast";
+} from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
 import { alternatorScopesOf } from "../display/alternators";
 import { offsetAt } from "./luauAst";

@@ -24,7 +24,7 @@ import {
   BinaryOp,
   QuoteStyle,
   UnaryOp,
-} from "../../typecheck/Ast";
+} from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
 import { lowerNamePath, type PathName, pathNames } from "../expression/lowerExpression";
 import { rangeOf } from "../luau/luauAst";

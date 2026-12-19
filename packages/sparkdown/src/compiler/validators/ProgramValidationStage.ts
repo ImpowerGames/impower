@@ -10,7 +10,7 @@ import { reconcileDiagnostics } from "../diagnostics/reconcileDiagnostics";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import type { VariableLiterals } from "../syntax/contextEntries";
 import { propSpan } from "../syntax/styleSyntax";
-import { SparkdownTypechecker } from "../typecheck/SparkdownTypechecker";
+import { SparkdownTypechecker } from "../typecheck/bridge/SparkdownTypechecker";
 import type { SparkdownCompilerConfig } from "../types/configTypes";
 import {
   DiagnosticSeverity,

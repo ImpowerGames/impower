@@ -1,7 +1,7 @@
 import { findChildByName } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { CompiledBlock } from "../types";
-import { AstStatBlock } from "../../typecheck/Ast";
+import { AstStatBlock } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
 import { lowerStatements } from "../lower";
 import { wrapInScope, wrapInWeave } from "../weave/blockWrappers";

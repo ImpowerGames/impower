@@ -11,8 +11,8 @@ import {
   AstExprUnary,
   TableItemKind,
   UnaryOp,
-} from "../../typecheck/Ast";
-import { luauPositionOffset, readLuauExpressionAfter } from "../../typecheck/readLuauAst";
+} from "../../typecheck/luau/Ast";
+import { luauPositionOffset, readLuauExpressionAfter } from "../../typecheck/bridge/readLuauAst";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { defineHeader, defineKindNode, defineMemberContent } from "../../syntax/defineSyntax";
 import { findChildByName } from "../../syntax/cstTraversal";

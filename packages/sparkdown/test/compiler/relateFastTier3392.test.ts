@@ -7,7 +7,7 @@ import type { SparkdownDocument } from "../../src/compiler/documents/SparkdownDo
 import { FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
 import { fastTierDiagnostics, relateFastTier, type FastTierDiagnostics, type FastTierRelation } from "../../src/compiler/diagnostics/fastTierDiagnostics";
 import { reconcileDiagnostics } from "../../src/compiler/diagnostics/reconcileDiagnostics";
-import { luauSyntaxDiagnostics } from "../../src/compiler/typecheck/luauSyntaxDiagnostics";
+import { luauSyntaxDiagnostics } from "../../src/compiler/typecheck/bridge/luauSyntaxDiagnostics";
 
 const range = (from: number, to: number, line = 0): Range => ({ start: { line, character: from }, end: { line, character: to } });
 

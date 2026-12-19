@@ -6,6 +6,7 @@ import { NO_NAMES, type NameSet } from "../../syntax/ruleNames";
 import { cutIslands } from "../../syntax/storyBlocks";
 import { DiagnosticSeverity, type RuleDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
+import type { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import { mapScope, type LocalSyntaxRule, type Outcome, type OutcomeSpan, type ScriptFacts, type ScriptPlace } from "../../validators/contracts";
 import { LOCAL_SYNTAX_RULES } from "../../validators/registry";
 import { documentString } from "../documentString";
@@ -114,6 +115,13 @@ export class ValidationAnnotator extends SparkdownAnnotator<
   private readings = new Map<string, { from: number; to: number; depth: number }[]>();
   private plainKeyTo = -1;
   private activeAnnotations: Range<SparkdownAnnotation<Diagnostic>>[] = [];
+  private readonly luauCache?: LuauDocumentCache;
+
+  constructor(config?: ValidationAnnotatorConfig, luauCache?: LuauDocumentCache) {
+    super(config);
+    this.luauCache = luauCache;
+  }
+
   private readonly luauHost: LuauValidationHost = (() => {
     const annotator = this;
     return {
@@ -125,6 +133,9 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       },
       get uri() {
         return annotator.uri;
+      },
+      get luauCache() {
+        return annotator.luauCache;
       },
       read: (from, to) => annotator.read(from, to),
       documentText: () => annotator.statementDocumentText(),
@@ -239,6 +250,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     const place: ScriptPlace = {
       node: () => TreeNodeView.placed(node, depth, (from, to) => this.read(from, to)),
       documentText: () => this.statementDocumentText(),
+      luauCache: this.luauCache,
     };
     for (const rule of rules) {
       let read = this.readings.get(rule.name);
@@ -286,7 +298,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
   }
 
   private loweredReadingErrors(node: SyntaxNode | null): readonly LoweredReadingError[] | undefined {
-    return loweredReadingErrorsFor(node, this.statementDocumentText, this.loweredReadings);
+    return loweredReadingErrorsFor(node, this.statementDocumentText, this.loweredReadings, this.luauCache);
   }
 
   private error(
@@ -321,7 +333,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     this.activeAnnotations = annotations;
     const host = this.luauHost;
     validateLineEndOperator(host, nodeRef);
-    if (this.walksUnreadTokens() && ownedByUnreadReadingIn(nodeRef.node, this.statementDocumentText, this.unreadReadings)) {
+    if (this.walksUnreadTokens() && ownedByUnreadReadingIn(nodeRef.node, this.statementDocumentText, this.unreadReadings, this.luauCache)) {
       return annotations;
     }
     if (validateLuauLiteral(host, nodeRef)) {

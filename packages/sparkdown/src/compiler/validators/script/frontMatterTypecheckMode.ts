@@ -1,5 +1,5 @@
-import { modeFromName } from "../../typecheck/LuauDocumentChecker";
-import { frontMatterSetting, unknownModeMessage } from "../../typecheck/typecheckSettings";
+import { modeFromName } from "../../typecheck/bridge/LuauDocumentChecker";
+import { frontMatterSetting, unknownModeMessage } from "../../typecheck/bridge/typecheckSettings";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { ScriptRule } from "../contracts";
 

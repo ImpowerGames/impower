@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { errorToString } from "../../src/compiler/typecheck/Error";
-import { Frontend } from "../../src/compiler/typecheck/Frontend";
-import { Location } from "../../src/compiler/typecheck/Location";
+import { errorToString } from "../../src/compiler/typecheck/luau/Error";
+import { Frontend } from "../../src/compiler/typecheck/luau/Frontend";
+import { Location } from "../../src/compiler/typecheck/luau/Location";
 import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 import checkedAbsDefinition from "../compiler/definition-fixtures/checked-abs.json";
-import { checkLuauUnit, luauFileUnit, type LuauUnit } from "../../src/compiler/typecheck/LuauDocumentChecker";
-import { Mode } from "../../src/compiler/typecheck/Module";
+import { checkLuauUnit, luauFileUnit, type LuauUnit } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
+import { Mode } from "../../src/compiler/typecheck/luau/Module";
 import {
   toString,
   toStringDetailed,
@@ -13,7 +13,7 @@ import {
   toStringPack,
   type ToStringNameMap,
   type ToStringOptions,
-} from "../../src/compiler/typecheck/ToString";
+} from "../../src/compiler/typecheck/luau/ToString";
 import {
   blockedType,
   blockedTypePack,
@@ -53,8 +53,8 @@ import {
   type BuiltinTypes,
   type FunctionType,
   type TypeId,
-} from "../../src/compiler/typecheck/Type";
-import type { TypeFunction, TypePackFunction } from "../../src/compiler/typecheck/TypeFunction";
+} from "../../src/compiler/typecheck/luau/Type";
+import type { TypeFunction, TypePackFunction } from "../../src/compiler/typecheck/luau/TypeFunction";
 import { checkLuau, describeDiagnostic, type LuauDiagnostic } from "./typecheckTestHarness";
 
 function getBuiltins(): BuiltinTypes {

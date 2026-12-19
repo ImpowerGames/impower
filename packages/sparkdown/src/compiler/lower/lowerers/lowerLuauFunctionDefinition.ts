@@ -19,7 +19,7 @@ import {
   AstExprLocal,
   AstStatFunction,
   AstStatLocalFunction,
-} from "../../typecheck/Ast";
+} from "../../typecheck/luau/Ast";
 import type { CompiledBlock } from "../types";
 import type { LowerContext } from "../context";
 import { recordCaptureRead, recordRebind } from "../expression/bindings";

@@ -1,5 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
-import { Location, Position } from "./Location";
+import { Location, Position } from "../luau/Location";
+import type { LuauDocumentCache } from "./luauDocumentCache";
 import { loweredReadingEnd } from "./LuauUnitNodes";
 import { luauPositionOffset, type LuauSyntaxError } from "./readLuauAst";
 
@@ -7,14 +8,15 @@ export function closureReadingErrors(
   errors: readonly LuauSyntaxError[],
   body: SyntaxNode,
   documentText: string,
+  cache?: LuauDocumentCache,
 ): LuauSyntaxError[] {
   if (body.name !== "LuauSparkleHandlerClosure") return [...errors];
   const end = loweredReadingEnd(body);
   const brace = body.getChild("LuauSparkleHandlerClosure_end");
   const out: LuauSyntaxError[] = [];
   for (const error of errors) {
-    const from = luauPositionOffset(error.location.begin, documentText);
-    const to = luauPositionOffset(error.location.end, documentText);
+    const from = luauPositionOffset(error.location.begin, documentText, cache);
+    const to = luauPositionOffset(error.location.end, documentText, cache);
     if (to !== end) {
       out.push(error);
       continue;

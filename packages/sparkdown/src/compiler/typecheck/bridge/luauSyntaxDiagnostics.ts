@@ -1,10 +1,10 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
-import type { LuauSyntaxDiagnostic } from "../types/diagnosticTypes";
-import { cutIslands } from "../syntax/storyBlocks";
-import { isExplicitRuleName } from "../syntax/ruleNames";
+import type { LuauSyntaxDiagnostic } from "../../types/diagnosticTypes";
+import { cutIslands } from "../../syntax/storyBlocks";
+import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { documentLine, documentPosition, isLuauFile, luauFileUnit, runFileUnit, sparkdownUnits, type LuauUnit } from "./LuauDocumentChecker";
 import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "./LuauUnitNodes";
-import { withMessageLines } from "../diagnostics/compilerDiagnostics";
+import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { syntaxErrorEnd } from "./syntaxErrorRange";
 
 export type { LuauSyntaxDiagnostic };

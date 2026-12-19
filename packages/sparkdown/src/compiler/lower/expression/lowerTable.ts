@@ -11,7 +11,7 @@ import {
   AstExprTable,
   QuoteStyle,
   TableItemKind,
-} from "../../typecheck/Ast";
+} from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { stringLiteralBytes } from "../../syntax/literals";

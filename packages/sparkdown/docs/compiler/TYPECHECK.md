@@ -1,6 +1,6 @@
 # Type checking
 
-Sparkdown type checks Luau code with a port of Luau's own type checker, the "new solver", in `src/compiler/typecheck/`. The port follows Luau at commit `7d5f73364fdbbaa984fa545071630eba73cfea98` (the commit `test/luau-conformance/upstream/typecheck-cases.json` pins), configured as Luau's CI runs the new solver: every flag whose name does not start with `Debug` or `Test` is on. Each file is named after the Luau file it ports (`ConstraintSolver.cpp` is `ConstraintSolver.ts`) and says so in its header; `LICENSE-luau.txt` in that directory holds Luau's license. Its types print exactly as Luau's `toString` prints them, and its warnings carry Luau's messages, so Luau's own tests are its specification (see `test/luau-conformance/typecheck/README.md`).
+Sparkdown type checks Luau code with a port of Luau's own type checker, the "new solver", in `src/compiler/typecheck/luau/` (with Sparkdown's CST bridge in `src/compiler/typecheck/bridge/`). The port follows Luau at commit `7d5f73364fdbbaa984fa545071630eba73cfea98` (the commit `test/luau-conformance/upstream/typecheck-cases.json` pins), configured as Luau's CI runs the new solver: every flag whose name does not start with `Debug` or `Test` is on. Each file is named after the Luau file it ports (`ConstraintSolver.cpp` is `ConstraintSolver.ts`) and says so in its header; `LICENSE-luau.txt` in `src/compiler/typecheck/luau/` holds Luau's license. Its types print exactly as Luau's `toString` prints them, and its warnings carry Luau's messages, so Luau's own tests are its specification (see `test/luau-conformance/typecheck/README.md`).
 
 ## What is checked
 
@@ -15,7 +15,7 @@ Narrative is left out: where story stands between two Luau tokens, the statement
 
 Every unit sees Luau's builtin globals (Luau's builtin definitions, loaded as Luau loads them) and, typed `any`, every name the program declares in Sparkdown (scenes, branches, defines, stores, functions in other files) and the namespaces Sparkdown's runtime adds to Luau's standard library, such as `count`. Each of those names is a type as well, since a define declares one, so `c: companion` needs no Luau declaration of `companion`.
 
-`LuauDocumentChecker.ts` turns a document into units and checks one; `SparkdownTypechecker.ts` holds the environment and the cache; `SparkdownCompiler.validateTypes` runs them after the program's context is built.
+`bridge/LuauDocumentChecker.ts` turns a document into units and checks one; `bridge/SparkdownTypechecker.ts` holds the environment and the cache; `validators/opaque/TypecheckPass.ts` runs them after the program's context is built.
 
 ## Modes
 

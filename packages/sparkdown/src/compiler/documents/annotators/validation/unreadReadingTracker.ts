@@ -2,14 +2,15 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import { eachNodeTouching } from "../../../syntax/cstTraversal";
 import { isDefineMemberContent } from "../../../syntax/defineSyntax";
 import { containsUnreadToken, nodeNameSet, UNREAD_TOKENS } from "../../../syntax/ruleNames";
-import { closureReadingErrors } from "../../../typecheck/closureReading";
-import { loweredLuauBodyOf, SPARKDOWN_ONLY } from "../../../typecheck/LuauUnitNodes";
+import { closureReadingErrors } from "../../../typecheck/bridge/closureReading";
+import type { LuauDocumentCache } from "../../../typecheck/bridge/luauDocumentCache";
+import { loweredLuauBodyOf, SPARKDOWN_ONLY } from "../../../typecheck/bridge/LuauUnitNodes";
 import {
   luauPositionOffset,
   readLuauBlock,
   readLuauMethod,
   readLuauStatements,
-} from "../../../typecheck/readLuauAst";
+} from "../../../typecheck/bridge/readLuauAst";
 import type { LoweredReadingError } from "./luauScanContext";
 
 const PURE_LUAU_BODY_CONTENT = nodeNameSet([
@@ -82,6 +83,7 @@ export function loweredReadingErrorsFor(
   node: SyntaxNode | null,
   documentText: () => string,
   cache: Map<string, readonly LoweredReadingError[]>,
+  luauCache?: LuauDocumentCache,
 ): readonly LoweredReadingError[] | undefined {
   const body = loweredLuauBodyOf(node);
   if (!body) return undefined;
@@ -92,16 +94,16 @@ export function loweredReadingErrorsFor(
     const content = body.getChild("LuauSparkleHandlerClosure_content");
     const reading =
       body.name === "LuauMethodDefinition"
-        ? readLuauMethod(body, text)
+        ? readLuauMethod(body, text, luauCache)
         : content
-          ? readLuauStatements([content], text)
-          : readLuauBlock([body], text);
-    errors = closureReadingErrors(reading.errors, body, text)
+          ? readLuauStatements([content], text, luauCache)
+          : readLuauBlock([body], text, false, {}, luauCache);
+    errors = closureReadingErrors(reading.errors, body, text, luauCache)
       .filter((error) => !error.sparkdown && !error.pastChunkEnd)
       .map((error) => ({
         message: error.message,
-        from: luauPositionOffset(error.location.begin, text),
-        to: luauPositionOffset(error.location.end, text),
+        from: luauPositionOffset(error.location.begin, text, luauCache),
+        to: luauPositionOffset(error.location.end, text, luauCache),
       }));
     cache.set(key, errors);
   }
@@ -126,6 +128,7 @@ function unreadStatementsIn(
   reading: SyntaxNode,
   documentText: () => string,
   cache: Map<string, ReadonlySet<string>>,
+  luauCache?: LuauDocumentCache,
 ): ReadonlySet<string> {
   const key = `${reading.name}:${reading.from}:${reading.to}`;
   const owned = cache.get(key);
@@ -135,10 +138,10 @@ function unreadStatementsIn(
     const text = documentText();
     const ranges =
       reading.name === "LuauMethodDefinition"
-        ? readLuauMethod(reading, text).unreadStatements
+        ? readLuauMethod(reading, text, luauCache).unreadStatements
         : reading.name === "LuauSparkleHandlerClosure_content"
-          ? readLuauStatements([reading], text).unreadStatements
-          : readLuauBlock([reading], text).unreadStatements ?? [];
+          ? readLuauStatements([reading], text, luauCache).unreadStatements
+          : readLuauBlock([reading], text, false, {}, luauCache).unreadStatements ?? [];
     for (const range of ranges) {
       const statement = bodyStatementOf(reading.resolveInner(range.from, 1));
       if (statement) found.add(`${statement.from}:${statement.to}`);
@@ -152,6 +155,7 @@ export function ownedByUnreadReadingIn(
   node: SyntaxNode,
   documentText: () => string,
   cache: Map<string, ReadonlySet<string>>,
+  luauCache?: LuauDocumentCache,
 ): boolean {
   const arm = armNodeOf(node);
   if (arm) return armHoldsUnreadToken(arm);
@@ -162,5 +166,5 @@ export function ownedByUnreadReadingIn(
     return UNREAD_TOKENS.has(statement.name);
   }
   const reading = top.parent?.name === "LuauSparkleHandlerClosure_content" ? top.parent : top;
-  return unreadStatementsIn(reading, documentText, cache).has(`${statement.from}:${statement.to}`);
+  return unreadStatementsIn(reading, documentText, cache, luauCache).has(`${statement.from}:${statement.to}`);
 }

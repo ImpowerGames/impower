@@ -1,7 +1,8 @@
 import { readLuauStatementCandidate, luauPositionOffset, nextLuauToken } from "./readLuauAst";
+import type { LuauDocumentCache } from "./luauDocumentCache";
 import type { SyntaxNode } from "@lezer/common";
-import type { Location } from "./Location";
-import { braceBodyParts } from "../syntax/braceBlocks";
+import type { Location } from "../luau/Location";
+import { braceBodyParts } from "../../syntax/braceBlocks";
 
 export interface LuauStatementError {
   message: string;
@@ -18,6 +19,7 @@ interface CandidateScanContext {
   trimmedEnd: number;
   next: { from: number; text: string } | null;
   documentText: string;
+  cache?: LuauDocumentCache;
 }
 
 function resolveDocumentText(
@@ -38,7 +40,7 @@ function collectCandidateErrors(
   const errors: LuauStatementError[] = [];
   let pastChunkEnd = false;
   for (const error of result.errors) {
-    const found = locate(error, scan.documentText);
+    const found = locate(error, scan.documentText, scan.cache);
     const isPastEnd = BLOCK_KEYWORD_PAST_END.test(error.message);
     if (isPastEnd && found.from > scan.from && found.from >= scan.nodeEnd) break;
     if (pastChunkEnd && found.from >= scan.bodyClose) continue;
@@ -48,8 +50,8 @@ function collectCandidateErrors(
       errors.push(found);
       continue;
     }
-    const last = lastStatementBefore(result.root.body, scan.nodeEnd, scan.documentText);
-    if (!last || locate({ message: "", location: last.location }, scan.documentText).to <= scan.next.from) {
+    const last = lastStatementBefore(result.root.body, scan.nodeEnd, scan.documentText, scan.cache);
+    if (!last || locate({ message: "", location: last.location }, scan.documentText, scan.cache).to <= scan.next.from) {
       continue;
     }
     if (found.from < scan.trimmedEnd || scan.to === scan.lineEnd) {
@@ -76,7 +78,7 @@ function ownedPastNodeEnd<T extends { location: Location }>(
     owner = beginning;
   }
   if (!owner) return false;
-  const start = locate({ message: "", location: owner.location }, scan.documentText).from;
+  const start = locate({ message: "", location: owner.location }, scan.documentText, scan.cache).from;
   return start > scan.from && start >= scan.nodeEnd;
 }
 
@@ -86,15 +88,16 @@ export function luauStatementErrors(
   read: (from: number, to: number) => string,
   nodeEnd: number = from,
   document: (() => string) | undefined = undefined,
+  cache?: LuauDocumentCache,
 ): { errors: LuauStatementError[]; to: number } {
   const documentText = resolveDocumentText(node, read, document);
   let lineEnd = endOfLine(Math.max(from, nodeEnd - 1), read);
   const bodyClose = defineBodyCloseFrom(node);
   for (;;) {
-    const next = nextLuauToken(lineEnd, documentText);
+    const next = nextLuauToken(lineEnd, documentText, documentText.length, cache);
     const to = next ? endOfLine(next.from + next.text.length, read) : lineEnd;
     const text = read(from, to);
-    const result = readLuauStatementCandidate(node, documentText, from, to);
+    const result = readLuauStatementCandidate(node, documentText, from, to, {}, cache);
     const collected = collectCandidateErrors(result, {
       from,
       nodeEnd,
@@ -104,6 +107,7 @@ export function luauStatementErrors(
       trimmedEnd: from + text.trimEnd().length,
       next,
       documentText,
+      cache,
     });
     if (collected === "extend") {
       lineEnd = to;
@@ -111,7 +115,7 @@ export function luauStatementErrors(
     }
     let end = nodeEnd;
     for (const statement of result.root.body) {
-      const span = locate({ message: "", location: statement.location }, documentText);
+      const span = locate({ message: "", location: statement.location }, documentText, cache);
       if (span.from < nodeEnd) end = Math.max(end, span.to);
     }
     return { errors: collected, to: end };
@@ -147,10 +151,15 @@ function statementHolding<T extends { location: { begin: { line: number; column:
   return holding;
 }
 
-function lastStatementBefore<T extends { location: Location }>(statements: T[], end: number, documentText: string): T | null {
+function lastStatementBefore<T extends { location: Location }>(
+  statements: T[],
+  end: number,
+  documentText: string,
+  cache?: LuauDocumentCache,
+): T | null {
   let last: T | null = null;
   for (const statement of statements) {
-    if (locate({ message: "", location: statement.location }, documentText).from < end) last = statement;
+    if (locate({ message: "", location: statement.location }, documentText, cache).from < end) last = statement;
   }
   return last;
 }
@@ -165,11 +174,12 @@ function locate(
     location: Location;
   },
   documentText: string,
+  cache?: LuauDocumentCache,
 ): LuauStatementError {
   return {
     message: error.message,
-    from: luauPositionOffset(error.location.begin, documentText),
-    to: luauPositionOffset(error.location.end, documentText),
+    from: luauPositionOffset(error.location.begin, documentText, cache),
+    to: luauPositionOffset(error.location.end, documentText, cache),
   };
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { parseOfficialTree, withoutLocations } from "./officialAstTestUtils";
 import { printOfficialAst } from "./printOfficialAst";
-import { readLuauUnits } from "../../src/compiler/typecheck/readLuauAst";
+import { readLuauUnits } from "../../src/compiler/typecheck/bridge/readLuauAst";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 
 function expectLuauReading(source: string): void {

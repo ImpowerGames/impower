@@ -35,6 +35,7 @@ import {
 } from "../../syntax/declarations";
 import { rootLocalsOf, type RootLocals } from "../../syntax/rootLocals";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
+import type { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { documentString } from "../documentString";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
@@ -124,10 +125,16 @@ export class CompilationAnnotator extends SparkdownAnnotator<
   private _checkedDefineTypeNames?: Set<string>;
 
   private _defineTypeNameIndex?: DefineTypeNameIndex;
+  private _luauCache?: LuauDocumentCache;
 
-  constructor(config?: CompilationConfig, defineTypeNames?: DefineTypeNameIndex) {
+  constructor(
+    config?: CompilationConfig,
+    defineTypeNames?: DefineTypeNameIndex,
+    luauCache?: LuauDocumentCache,
+  ) {
     super(config);
     this._defineTypeNameIndex = defineTypeNames;
+    this._luauCache = luauCache;
   }
 
   private _documentText = "";
@@ -425,6 +432,7 @@ export class CompilationAnnotator extends SparkdownAnnotator<
       chunkFrom: nodeRef.from,
       read: (from, to) => this.read(from, to),
       documentText: () => this.documentText(),
+      luauCache: this._luauCache,
       lineNumber: (pos) => (text ? text.lineAt(pos).number - 1 - chunkStartLine0 : 0),
       characterNumber: (pos) => (text ? pos - text.lineAt(pos).from : 0),
       config: this.config,

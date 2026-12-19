@@ -31,19 +31,20 @@ import {
   AstExprIndexExpr,
   AstExprIndexName,
   AstExprUnary,
-} from "../../typecheck/Ast";
+} from "../../typecheck/luau/Ast";
 import {
   checkerReadsOnTo,
   loweredLuauBodyOf,
   luauReadingReportsAllAt,
   readingCarriesOnTo,
-} from "../../typecheck/LuauUnitNodes";
+} from "../../typecheck/bridge/LuauUnitNodes";
+import type { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import {
   isLuauNameAt,
   luauPositionOffset,
   nextLuauToken,
   readLuauExpressionAfter,
-} from "../../typecheck/readLuauAst";
+} from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
 import { commaBeforeStatement, typeOperatorLineValue } from "../luau/lineContinuation";
 import { offsetAt, readExpressionAst } from "../luau/luauAst";
@@ -182,15 +183,15 @@ export function validateAssignmentValue(opNode: SyntaxNode, ctx: LowerContext): 
   const doc = wholeDocument(opNode, read, ctx.documentText);
   if (enclosingUnclosedIslandEnd(opNode, doc) !== undefined) return;
   const islandEnd = authoredIslandEnd(opNode, doc);
-  const next = nextSignificantToken(opNode, operator.to, read, ctx.documentText, islandEnd);
+  const next = nextSignificantToken(opNode, operator.to, read, ctx.documentText, islandEnd, ctx.luauCache);
   if (next && luauReadingReportsUnread(opNode, next.from, read)) return;
   if (checkerReadsOnTo(opNode, next?.from, read)) {
-    const value = readLuauExpressionAfter(operator.to, doc, islandEnd);
+    const value = readLuauExpressionAfter(operator.to, doc, islandEnd, ctx.luauCache);
     if (value.errors.every((error) => error.message.startsWith("Expected the end of the expression"))) {
       return;
     }
   }
-  if (typeCheckerReportsMissingValue(opNode, operator.to, read, ctx.documentText)) return;
+  if (typeCheckerReportsMissingValue(opNode, operator.to, read, ctx.documentText, ctx.luauCache)) return;
   const got = nextTokenAfter(opNode, range.to, ctx);
   const atKeyword =
     got !== null &&
@@ -216,7 +217,7 @@ function validateListComma(
   const text = ctx.read(comma.from, comma.to);
   const at = comma.from + text.length - text.trimStart().length;
   const read = (from: number, to: number) => ctx.read(from, to);
-  if (afterAssignment && typeCheckerReportsMissingValue(comma, at + 1, read, ctx.documentText)) {
+  if (afterAssignment && typeCheckerReportsMissingValue(comma, at + 1, read, ctx.documentText, ctx.luauCache)) {
     return;
   }
   const doc = wholeDocument(comma, read, ctx.documentText);
@@ -226,9 +227,10 @@ function validateListComma(
     read,
     ctx.documentText,
     authoredIslandEnd(comma, doc),
+    ctx.luauCache,
   );
   if (after && luauReadingReportsUnread(comma, after.from, read)) return;
-  if (!afterAssignment && after && isLuauNameAt(after.from, doc) && readingCarriesOnTo(comma, after.from, read)) {
+  if (!afterAssignment && after && isLuauNameAt(after.from, doc, ctx.luauCache) && readingCarriesOnTo(comma, after.from, read)) {
     return;
   }
   if (!afterAssignment && after && luauReadingReportsAllAt(comma, read) && checkerReadsOnTo(comma, after.from, read)) {
@@ -292,7 +294,7 @@ function stepReassignmentChild(
   } else if (state.compound && isListCommaName(child.name)) {
     const text = ctx.read(child.from, child.to);
     const at = child.from + text.length - text.trimStart().length;
-    if (typeCheckerReportsMissingValue(child, at, (from, to) => ctx.read(from, to), ctx.documentText)) {
+    if (typeCheckerReportsMissingValue(child, at, (from, to) => ctx.read(from, to), ctx.documentText, ctx.luauCache)) {
       return true;
     }
     reportParseError(
@@ -612,10 +614,11 @@ export function typeCheckerReportsMissingValue(
   pos: number,
   read: (from: number, to: number) => string,
   document?: () => string,
+  cache?: LuauDocumentCache,
 ): boolean {
   const text = wholeDocument(node, read, document);
   const authoredEnd = authoredIslandEnd(node, text);
-  const reading = readLuauExpressionAfter(pos, text, authoredEnd);
+  const reading = readLuauExpressionAfter(pos, text, authoredEnd, cache);
   let expr = reading.expr;
   for (;;) {
     if (expr instanceof AstExprUnary) expr = expr.expr;
@@ -627,8 +630,8 @@ export function typeCheckerReportsMissingValue(
   if (!(expr instanceof AstExprError) || expr.expressions.length > 0) return false;
   const error = reading.errors[expr.messageIndex];
   if (!error?.message.startsWith("Expected identifier when parsing expression")) return false;
-  const at = luauPositionOffset(error.location.begin, text);
-  const got = nextLuauToken(at, text, authoredEnd);
+  const at = luauPositionOffset(error.location.begin, text, cache);
+  const got = nextLuauToken(at, text, authoredEnd, cache);
   if ((got?.text === ":" || got?.text === "@") && !luauReadingReportsAllAt(node, read)) {
     return false;
   }
@@ -655,8 +658,9 @@ export function nextSignificantToken(
   read: (from: number, to: number) => string,
   document?: () => string,
   to?: number,
+  cache?: LuauDocumentCache,
 ): { text: string; from: number } | null {
-  return nextLuauToken(pos, wholeDocument(node, read, document), to);
+  return nextLuauToken(pos, wholeDocument(node, read, document), to, cache);
 }
 
 function operatorTokenRange(

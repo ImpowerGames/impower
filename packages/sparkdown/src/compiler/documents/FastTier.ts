@@ -6,7 +6,7 @@ import { BUILTINS_PRELUDE_URI } from "../builtins/preludeTypes";
 import { hasLuauExtension } from "../syntax/parser";
 import { NO_NAMES, type NameSet } from "../syntax/ruleNames";
 import { topLevelNodes } from "../syntax/cstTraversal";
-import { luauSyntaxDiagnostics } from "../typecheck/luauSyntaxDiagnostics";
+import { luauSyntaxDiagnostics } from "../typecheck/bridge/luauSyntaxDiagnostics";
 import { loweringWithoutStory } from "./annotators/CompilationAnnotator";
 import { ScriptRuleHost } from "../validators/ScriptRuleHost";
 import type { SparkdownAnnotators } from "./SparkdownCombinedAnnotator";

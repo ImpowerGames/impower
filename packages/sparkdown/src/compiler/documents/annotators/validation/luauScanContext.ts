@@ -3,7 +3,8 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import GRAMMAR_DEFINITION from "../../../../../language/sparkdown.language-grammar.json";
 import { isLuauDocument, isLuauFile, RUN_WRAPPER_SUFFIX, runWrapperName } from "../../../syntax/parser";
 import { LUAU_NAME_SOURCE, luauNameAtStart, nodeNameSet } from "../../../syntax/ruleNames";
-import { checkerReadsOnTo, isReadLuau, luauReadingReportsAllAt } from "../../../typecheck/LuauUnitNodes";
+import { checkerReadsOnTo, isReadLuau, luauReadingReportsAllAt } from "../../../typecheck/bridge/LuauUnitNodes";
+import type { LuauDocumentCache } from "../../../typecheck/bridge/luauDocumentCache";
 import type { SparkdownNodeName } from "../../../types/documentTypes";
 
 export interface LoweredReadingError {
@@ -16,6 +17,7 @@ export interface LuauValidationHost {
   readonly tree: Tree | undefined;
   readonly text: Text | undefined;
   readonly uri: string | undefined;
+  readonly luauCache?: LuauDocumentCache;
   read(from: number, to: number): string;
   documentText(): string;
   error(message: string, from: number, to: number): void;

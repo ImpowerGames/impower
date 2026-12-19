@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { collectLuauLints } from "../../src/compiler/lint/collectLuauLints";
-import { type AstNode, visitAst } from "../../src/compiler/typecheck/Ast";
+import { type AstNode, visitAst } from "../../src/compiler/typecheck/luau/Ast";
 import { LocalBindings } from "../../src/compiler/syntax/localBinding";
 
 const REPOSITORY = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");

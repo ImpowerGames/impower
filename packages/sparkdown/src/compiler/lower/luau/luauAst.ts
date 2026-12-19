@@ -12,9 +12,11 @@ import {
   type AstExprError,
   type AstStatBlock,
   type AstStatError,
-} from "../../typecheck/Ast";
-import { Location, Position } from "../../typecheck/Location";
+} from "../../typecheck/luau/Ast";
+import { Location, Position } from "../../typecheck/luau/Location";
 import {
+  luauOffsetPosition,
+  luauPositionOffset,
   nextLuauToken,
   readLuauBlock,
   readLuauExpression,
@@ -23,7 +25,7 @@ import {
   readLuauStatements,
   type LuauAstUnit,
   type LuauSyntaxError,
-} from "../../typecheck/readLuauAst";
+} from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
 import { reportNestedAlternators } from "../display/alternators";
 import { makeSource } from "../weave/debugMetadata";
@@ -41,26 +43,8 @@ export function documentText(ctx: LowerContext): string {
   return text;
 }
 
-let lastLines: { text: string; starts: number[] } | undefined;
-
-function lineStarts(text: string): number[] {
-  if (lastLines?.text !== text) {
-    const starts = [0];
-    // value-level: document text, mapping AST line positions to offsets
-    for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) {
-      starts.push(i + 1);
-    }
-    lastLines = { text, starts };
-  } else {
-    lastLines.text = text;
-  }
-  return lastLines.starts;
-}
-
 export function offsetAt(position: Position, ctx: LowerContext): number {
-  const text = documentText(ctx);
-  const start = lineStarts(text)[position.line];
-  return start === undefined ? text.length : start + position.column;
+  return luauPositionOffset(position, documentText(ctx), ctx.luauCache);
 }
 
 export function nodeAfterAttributes(
@@ -98,15 +82,7 @@ function topOf<N extends SyntaxNodeLike>(node: N): N {
 }
 
 export function positionAt(offset: number, ctx: LowerContext): Position {
-  const starts = lineStarts(documentText(ctx));
-  let low = 0;
-  let high = starts.length - 1;
-  while (low < high) {
-    const mid = (low + high + 1) >> 1;
-    if (starts[mid]! <= offset) low = mid;
-    else high = mid - 1;
-  }
-  return new Position(low, offset - starts[low]!);
+  return luauOffsetPosition(offset, documentText(ctx), ctx.luauCache);
 }
 
 export function readExpressionAst<N extends SyntaxNodeLike>(
@@ -116,7 +92,7 @@ export function readExpressionAst<N extends SyntaxNodeLike>(
 ): { expr: AstExpr; source: LuauSource<N> } | null {
   const first = nodes[0];
   if (!first) return null;
-  const { expr, errors } = readLuauExpression(nodes, documentText(ctx));
+  const { expr, errors } = readLuauExpression(nodes, documentText(ctx), ctx.luauCache);
   reportNestedAlternators(expr, ctx);
   return {
     expr,
@@ -131,7 +107,7 @@ export function readPlainValueAst<N extends SyntaxNodeLike>(
   nodes: readonly N[],
   ctx: LowerContext,
 ): { expr: AstExpr; source: LuauSource<N> } | null {
-  const plain = readLuauPlainValue(nodes, documentText(ctx));
+  const plain = readLuauPlainValue(nodes, documentText(ctx), ctx.luauCache);
   return plain ? { expr: plain.expr, source: { top: topOf(plain.node), errors: [] } } : null;
 }
 
@@ -143,9 +119,9 @@ function endingAt(
   end: number,
   ctx: LowerContext,
 ): readonly LuauSyntaxError[] {
-  const token = nextLuauToken(end, documentText(ctx));
-  if (!token || token.from !== end) return errors;
   const text = documentText(ctx);
+  const token = nextLuauToken(end, text, text.length, ctx.luauCache);
+  if (!token || token.from !== end) return errors;
   const begin = positionAt(token.from, ctx);
   const location = new Location(begin, positionAt(token.from + token.text.length, ctx));
   return errors.map((error) => {
@@ -154,7 +130,7 @@ function endingAt(
     const message = error.message.replace(GOT_EOF, `got '${token.text}'`);
     const from = offsetAt(error.location.begin, ctx);
     const to = offsetAt(error.location.end, ctx);
-    const atEnd = nextLuauToken(to, text)?.from === token.from;
+    const atEnd = nextLuauToken(to, text, text.length, ctx.luauCache)?.from === token.from;
     if (from === to && atEnd) return { ...error, message, location };
     return {
       ...error,
@@ -171,7 +147,7 @@ export function readBlockAst(
 ): { unit: LuauAstUnit; source: LuauSource } | null {
   const first = nodes[0];
   if (!first) return null;
-  const unit = readLuauBlock(nodes, documentText(ctx), afterType);
+  const unit = readLuauBlock(nodes, documentText(ctx), afterType, {}, ctx.luauCache);
   reportNestedAlternators(unit.root, ctx);
   return { unit, source: { top: topOf(first), errors: unit.errors } };
 }
@@ -180,21 +156,21 @@ export function methodSyntaxErrors(
   node: SyntaxNode,
   ctx: LowerContext,
 ): readonly LuauSyntaxError[] {
-  return readLuauMethod(node, documentText(ctx)).errors;
+  return readLuauMethod(node, documentText(ctx), ctx.luauCache).errors;
 }
 
 export function closureSyntaxErrors(
   content: SyntaxNode,
   ctx: LowerContext,
 ): readonly LuauSyntaxError[] {
-  return readLuauStatements([content], documentText(ctx)).errors;
+  return readLuauStatements([content], documentText(ctx), ctx.luauCache).errors;
 }
 
 export function closureBodyAst(
   content: SyntaxNode,
   ctx: LowerContext,
 ): AstStatBlock | null {
-  const { expr } = readLuauStatements([content], documentText(ctx));
+  const { expr } = readLuauStatements([content], documentText(ctx), ctx.luauCache);
   reportNestedAlternators(expr, ctx);
   return expr instanceof AstExprFunction ? expr.body : null;
 }

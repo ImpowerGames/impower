@@ -33,8 +33,8 @@ import {
   visitAst,
   type AstLocal,
   type AstNode,
-} from "../../typecheck/Ast";
-import type { LuauAstUnit, LuauSyntaxError } from "../../typecheck/readLuauAst";
+} from "../../typecheck/luau/Ast";
+import type { LuauAstUnit, LuauSyntaxError } from "../../typecheck/bridge/readLuauAst";
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
@@ -49,9 +49,9 @@ import {
   type FunctionBinding,
 } from "../luau/functionBindings";
 import { reportErasedConstErrors } from "../luau/publishesConst";
-import { Location, Position } from "../../typecheck/Location";
-import { lineCountOf, syntaxErrorEnd } from "../../typecheck/syntaxErrorRange";
-import { isReadLuau, storyStoreOf } from "../../typecheck/LuauUnitNodes";
+import { Location, Position } from "../../typecheck/luau/Location";
+import { lineCountOf, syntaxErrorEnd } from "../../typecheck/bridge/syntaxErrorRange";
+import { isReadLuau, storyStoreOf } from "../../typecheck/bridge/LuauUnitNodes";
 import type { LowerContext, SiblingSubFlowInfo } from "../context";
 import { lowerStatements } from "../lower";
 import { rawContext } from "../memo/recordingContext";

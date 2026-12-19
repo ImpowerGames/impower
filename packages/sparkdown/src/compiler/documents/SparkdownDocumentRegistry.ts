@@ -9,7 +9,7 @@ import type { ParsedText } from "../types/documentTypes";
 import { isLuauFile } from "../syntax/parser";
 
 export type { ParsedText };
-import { noteLuauDocumentEdit } from "../typecheck/readLuauAst";
+import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import { collectDefineTypeNames } from "../syntax/defineSyntax";
 import { sharedSparkdownParser } from "../syntax";
 import { documentString, documentText, editedDocumentText } from "./documentString";
@@ -35,6 +35,7 @@ interface TextDocumentState {
   treeFragments?: readonly TreeFragment[];
   treeVersion?: number;
   text?: Text;
+  luauCache: LuauDocumentCache;
   annotators: SparkdownCombinedAnnotator;
   validationNodes?: number;
   skipped: Set<keyof SparkdownAnnotators>;
@@ -202,13 +203,19 @@ export class SparkdownDocumentRegistry {
     );
   }
 
+  luauCacheFor(uri: string): LuauDocumentCache | undefined {
+    return this._documentStates.get(uri)?.luauCache;
+  }
+
   protected getDocumentState(uri: string): TextDocumentState {
     const state = this._documentStates.get(uri);
     if (state) {
       return state;
     }
+    const luauCache = new LuauDocumentCache();
     const newState: TextDocumentState = {
-      annotators: new SparkdownCombinedAnnotator(this._config),
+      luauCache,
+      annotators: new SparkdownCombinedAnnotator(this._config, luauCache),
       skipped: new Set(),
       requested: new Set(),
     };
@@ -257,7 +264,7 @@ export class SparkdownDocumentRegistry {
           ? editedDocumentText(state.text, fromA, toA, change.text, changeDocument.getText())
           : documentText(changeDocument.getText());
       if (state.text) {
-        noteLuauDocumentEdit(documentString(state.text), documentString(text), fromA, toA, toB);
+        state.luauCache.noteEdit(documentString(state.text), documentString(text), fromA, toA, toB);
       }
       state.text = text;
       const treeBeforeChange = state.tree;
@@ -651,7 +658,7 @@ export class SparkdownDocumentRegistry {
     const state = this.getDocumentState(snapshot.uri);
     const edited = snapshot.edited;
     if (edited && state.text && snapshot.text) {
-      noteLuauDocumentEdit(
+      state.luauCache.noteEdit(
         documentString(state.text),
         documentString(snapshot.text),
         edited.from,

@@ -1,7 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 import type { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import type { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
-import type { AstExpr, AstExprSparkdownStoryText } from "../../typecheck/Ast";
+import type { AstExpr, AstExprSparkdownStoryText } from "../../typecheck/luau/Ast";
 import { appendPart, type StoryPart } from "../../../display/storyParts";
 import type { LowerContext } from "../context";
 import {

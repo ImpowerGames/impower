@@ -1,7 +1,7 @@
 import type { RangeSet } from "@codemirror/state";
 import type { Tree } from "@lezer/common";
 import { scriptLintDiagnostics } from "../lint/scriptLints";
-import { luauSyntaxDiagnostics } from "../typecheck/luauSyntaxDiagnostics";
+import { luauSyntaxDiagnostics } from "../typecheck/bridge/luauSyntaxDiagnostics";
 import type { SparkProgram } from "../types/programTypes";
 import { fastTierDiagnostics, NO_RULE_DIAGNOSTICS, type FastTierDiagnostics, type RuleDiagnostics } from "../diagnostics/fastTierDiagnostics";
 import { loweringDiagnostics, type LoweredStatements } from "../diagnostics/loweringDiagnostics";

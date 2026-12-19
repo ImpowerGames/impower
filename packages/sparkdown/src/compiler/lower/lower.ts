@@ -7,12 +7,12 @@ import { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object
 import { TunnelOnwards } from "../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
 import { Weave } from "../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import { nodeNameSet } from "../syntax/ruleNames";
-import { AstStat, AstStatIf } from "../typecheck/Ast";
+import { AstStat, AstStatIf } from "../typecheck/luau/Ast";
 import {
   readsNoTokens,
   type LuauStatementSource,
   type LuauSyntaxError,
-} from "../typecheck/readLuauAst";
+} from "../typecheck/bridge/readLuauAst";
 import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../types/documentTypes";
 import type { LowerContext } from "./context";
 import { readConfigDefine } from "./define/configDefineReading";

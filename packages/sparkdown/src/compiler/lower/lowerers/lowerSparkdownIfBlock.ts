@@ -6,7 +6,7 @@ import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expre
 import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/UnaryExpression";
 import { NativeFunctionCall } from "../../../runtime/NativeFunctionCall";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import { AstStatIf } from "../../typecheck/Ast";
+import { AstStatIf } from "../../typecheck/luau/Ast";
 import { findChildByName } from "../../syntax/cstTraversal";
 import type { CompiledBlock } from "../types";
 import type { LowerContext } from "../context";

@@ -3,7 +3,7 @@ import {
   LUAU_LINT_CODES,
   type LuauLintCode,
 } from "../../src/compiler/lint/collectLuauLints";
-import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/Error";
+import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/luau/Error";
 import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { testCompiler } from "../engineUnderTest";

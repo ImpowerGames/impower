@@ -8,7 +8,7 @@
 
 import type { Location } from "./Location";
 import type { HotComment } from "./Module";
-import { editDistance } from "../diagnostics/stringDistance";
+import { editDistance } from "./StringUtils";
 
 export interface LintWarning {
   location: Location;

@@ -1,4 +1,4 @@
-import { skipComment } from "../../typecheck/readLuauAst";
+import { skipComment } from "../../typecheck/bridge/readLuauAst";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { findWithin } from "../../syntax/declarations";
 import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { SyntaxNode } from "@lezer/common";
 import { readFileSync } from "node:fs";
 import { parseSource } from "./grammarSnapshot";
-import { luauStatementErrors } from "../../src/compiler/typecheck/luauStatementError";
+import { luauStatementErrors } from "../../src/compiler/typecheck/bridge/luauStatementError";
 
 function find(node: SyntaxNode, from: number): SyntaxNode | undefined {
   if (node.name === "LuauAccessPath" && node.from <= from && node.to > from) return node;

@@ -11,8 +11,8 @@ import {
   AstExprLocal,
   AstExprSparkdownInterpString,
   type AstExpr,
-} from "../../typecheck/Ast";
-import { luauPositionOffset, readLuauExpressionAfter } from "../../typecheck/readLuauAst";
+} from "../../typecheck/luau/Ast";
+import { luauPositionOffset, readLuauExpressionAfter } from "../../typecheck/bridge/readLuauAst";
 import { createLowerContextFromSource, type LowerContext } from "../context";
 import {
   readConfigDefineBody,

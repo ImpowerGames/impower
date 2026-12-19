@@ -1,11 +1,11 @@
 import type { Tree } from "@lezer/common";
-import { registerBuiltinGlobals } from "./BuiltinDefinitions";
-import { cloneTypeFun, TypeCloner } from "./Clone";
-import { errorToString, UnknownSymbolContext } from "./Error";
+import { registerBuiltinGlobals } from "../luau/BuiltinDefinitions";
+import { cloneTypeFun, TypeCloner } from "../luau/Clone";
+import { errorToString, UnknownSymbolContext } from "../luau/Error";
 import { equivalentExports } from "./EquivalentExports";
-import { Frontend } from "./Frontend";
-import { lintComments } from "./Linter";
-import { Location } from "./Location";
+import { Frontend } from "../luau/Frontend";
+import { lintComments } from "../luau/Linter";
+import { Location } from "../luau/Location";
 import {
   checkLuauUnit,
   documentLine,
@@ -17,10 +17,10 @@ import {
   type LuauUnit,
   type LuauUnitCheck,
 } from "./LuauDocumentChecker";
-import { withMessageLines } from "../diagnostics/compilerDiagnostics";
-import { Mode } from "./Module";
-import { Scope } from "./Scope";
-import { follow, persist, TypeArena, TypeFun } from "./Type";
+import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
+import { Mode } from "../luau/Module";
+import { Scope } from "../luau/Scope";
+import { follow, persist, TypeArena, TypeFun } from "../luau/Type";
 
 export interface TypecheckDiagnostic {
   start: { line: number; character: number };

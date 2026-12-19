@@ -8,7 +8,7 @@ import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/
 import { NativeFunctionCall } from "../../../runtime/NativeFunctionCall";
 import type { CompiledBlock } from "../types";
 import { findChildByName } from "../../syntax/cstTraversal";
-import { AstStatWhile } from "../../typecheck/Ast";
+import { AstStatWhile } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
 import { lowerExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";

@@ -4,14 +4,14 @@ import type { PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
 import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
 import { isLuauName } from "../../syntax/ruleNames";
-import { modeFromName } from "../../typecheck/LuauDocumentChecker";
-import { Mode } from "../../typecheck/Module";
-import type { SparkdownTypechecker } from "../../typecheck/SparkdownTypechecker";
+import { modeFromName } from "../../typecheck/bridge/LuauDocumentChecker";
+import { Mode } from "../../typecheck/luau/Module";
+import type { SparkdownTypechecker } from "../../typecheck/bridge/SparkdownTypechecker";
 import {
   configTypecheckSetting,
   frontMatterTypecheckSetting,
   unknownModeMessage,
-} from "../../typecheck/typecheckSettings";
+} from "../../typecheck/bridge/typecheckSettings";
 import {
   DiagnosticSeverity,
   UNRESOLVED_NAME_CODES,

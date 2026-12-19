@@ -75,7 +75,7 @@ import type { Module, SourceModule } from "./Module";
 import { Normalizer, type UnifierSharedState } from "./Normalize";
 import type { Scope } from "./Scope";
 import { simplifyIntersection, simplifyUnion } from "./Simplify";
-import { sparkdownValue } from "./SparkdownReading";
+import { sparkdownValue } from "./AstUtils";
 import { Subtyping } from "./Subtyping";
 import {
   emplaceTypePack,

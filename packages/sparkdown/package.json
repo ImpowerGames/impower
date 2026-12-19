@@ -5,7 +5,7 @@
   "version": "0.0.1",
   "type": "module",
   "sideEffects": [
-    "./src/compiler/typecheck/BuiltinTypeFunctions.ts",
+    "./src/compiler/typecheck/luau/BuiltinTypeFunctions.ts",
     "./src/worker/morph.worker.ts",
     "./src/worker/sparkdown.worker.ts"
   ],

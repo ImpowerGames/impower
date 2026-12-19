@@ -1,7 +1,20 @@
 // Helpers over the syntax tree, ported from Luau's `AstUtils.h`/`.cpp`; Luau
 // is MIT-licensed (see `LICENSE-luau.txt`).
 
-import { AstExpr, AstExprCall, AstExprConstantString, AstExprGlobal, AstExprTable, BinaryOp, visitAst, type AstNode } from "./Ast";
+import {
+  AstExpr,
+  AstExprCall,
+  AstExprConstantString,
+  AstExprGlobal,
+  AstExprSparkdownInterpString,
+  AstExprSparkdownNew,
+  AstExprSparkdownStoryText,
+  AstExprTable,
+  BinaryOp,
+  isSparkdownNode,
+  visitAst,
+  type AstNode,
+} from "./Ast";
 import type { TypeId } from "./Type";
 
 export interface TypeGuard {
@@ -41,4 +54,17 @@ export function findUniqueTypesIn(uniqueTypes: Set<TypeId>, exprs: readonly AstE
   for (const expr of exprs) {
     if (expr instanceof AstExprTable) findUniqueTypes(uniqueTypes, expr, astTypes);
   }
+}
+
+export interface SparkdownValue {
+  type: "any" | "string" | "storyText";
+  operands: AstExpr[];
+}
+
+export function sparkdownValue(expr: AstExpr): SparkdownValue | undefined {
+  if (!isSparkdownNode(expr)) return undefined;
+  if (expr instanceof AstExprSparkdownInterpString) return { type: "string", operands: [] };
+  if (expr instanceof AstExprSparkdownNew) return { type: "any", operands: expr.args };
+  if (expr instanceof AstExprSparkdownStoryText) return { type: "storyText", operands: expr.expressions };
+  return { type: "any", operands: [] };
 }

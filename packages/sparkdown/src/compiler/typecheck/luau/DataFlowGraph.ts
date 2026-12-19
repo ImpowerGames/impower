@@ -65,7 +65,7 @@ import {
 } from "./Ast";
 import { collectOperands, containsSubscriptedDefinition, DefArena, getPhi, RefinementKeyArena, type DefId, type LuauSymbol, type RefinementKey } from "./Def";
 import type { Location } from "./Location";
-import { sparkdownValue } from "./SparkdownReading";
+import { sparkdownValue } from "./AstUtils";
 
 export const enum ControlFlow {
   None = 0b00001,

@@ -92,7 +92,7 @@ import { NormalizationResult, Normalizer, type NormalizedType, type UnifierShare
 import { OverloadResolver } from "./OverloadResolver";
 import type { Scope } from "./Scope";
 import { simplifyIntersection } from "./Simplify";
-import { sparkdownValue } from "./SparkdownReading";
+import { sparkdownValue } from "./AstUtils";
 import { Subtyping, SubtypingVariance, type SubtypingResult } from "./Subtyping";
 import { toString, toStringPack, toStringTypeOrPack } from "./ToString";
 import {

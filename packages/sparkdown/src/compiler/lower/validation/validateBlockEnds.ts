@@ -19,7 +19,7 @@ import {
   skippable,
   untilKeywordOf,
 } from "../../syntax/storyBlocks";
-import { luauReportsOpenBlockAt } from "../../typecheck/LuauUnitNodes";
+import { luauReportsOpenBlockAt } from "../../typecheck/bridge/LuauUnitNodes";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";

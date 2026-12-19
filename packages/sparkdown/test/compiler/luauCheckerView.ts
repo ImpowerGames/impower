@@ -18,8 +18,8 @@ import {
   AstStatSparkdownStore,
   QuoteStyle,
   type AstExpr,
-} from "../../src/compiler/typecheck/Ast";
-import type { AstSubstitution } from "../../src/compiler/typecheck/printAst";
+} from "../../src/compiler/typecheck/luau/Ast";
+import type { AstSubstitution } from "../../src/compiler/typecheck/bridge/printAst";
 
 export class NoCheckerView extends Error {}
 

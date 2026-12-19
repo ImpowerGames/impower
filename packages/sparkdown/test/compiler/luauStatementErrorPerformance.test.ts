@@ -3,7 +3,7 @@ import { Text } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { SparkdownCombinedAnnotator } from "../../src/compiler/documents/SparkdownCombinedAnnotator";
 import { parseSource } from "./grammarSnapshot";
-import { luauStatementErrors } from "../../src/compiler/typecheck/luauStatementError";
+import { luauStatementErrors } from "../../src/compiler/typecheck/bridge/luauStatementError";
 
 function candidates(node: SyntaxNode, source: string, result: SyntaxNode[] = []): SyntaxNode[] {
   if (node.name === "LuauAccessPath") {

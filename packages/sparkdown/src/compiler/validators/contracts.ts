@@ -1,4 +1,5 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import type { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import {
   mapScope,
   type Outcome,
@@ -82,6 +83,7 @@ export interface ScriptFacts {
 export interface ScriptPlace {
   node(): NodeView;
   documentText(): string;
+  luauCache?: LuauDocumentCache;
 }
 
 export interface LocalSyntaxRule {

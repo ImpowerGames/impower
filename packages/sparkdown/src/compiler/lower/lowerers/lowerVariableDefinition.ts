@@ -9,7 +9,7 @@ import {
   AstExprVarargs,
   AstStatLocal,
   AstStatSparkdownStore,
-} from "../../typecheck/Ast";
+} from "../../typecheck/luau/Ast";
 import type { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import type { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import type { CompiledBlock } from "../types";

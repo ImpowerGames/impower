@@ -18,9 +18,9 @@ import {
 } from "../../syntax/defineSyntax";
 import { containerValueNodes, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
 import { nodeNameSet } from "../../syntax/ruleNames";
-import { checkerReadsOnTo } from "../../typecheck/LuauUnitNodes";
-import { luauStatementErrors, type LuauStatementError } from "../../typecheck/luauStatementError";
-import { nextLuauToken } from "../../typecheck/readLuauAst";
+import { checkerReadsOnTo } from "../../typecheck/bridge/LuauUnitNodes";
+import { luauStatementErrors, type LuauStatementError } from "../../typecheck/bridge/luauStatementError";
+import { nextLuauToken } from "../../typecheck/bridge/readLuauAst";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
 import { asOneValue, lowerExpression } from "../expression/lowerExpression";
@@ -89,7 +89,7 @@ export function reportDefineStatement(
   const lineOf = (pos: number) => ctx.lineNumber(pos);
   let errors: LuauStatementError[];
   for (;;) {
-    const reading = luauStatementErrors(start, start.from, read, last.to, ctx.documentText);
+    const reading = luauStatementErrors(start, start.from, read, last.to, ctx.documentText, ctx.luauCache);
     const through = defineStatementThrough(last, reading.to, read, lineOf);
     if (through === last) {
       errors = reading.errors;
@@ -177,7 +177,7 @@ function reportStatementErrors(
     while (root.parent) root = root.parent;
     const documentText = ctx.documentText?.() ?? ctx.read(0, root.to);
     for (const dot of dots) {
-      const after = nextLuauToken(dot.to, documentText);
+      const after = nextLuauToken(dot.to, documentText, documentText.length, ctx.luauCache);
       if (checkerReadsOnTo(dot, after?.from, read)) continue;
       if (after) dotErrorsAt.add(after.from);
       else dotAtEnd = true;

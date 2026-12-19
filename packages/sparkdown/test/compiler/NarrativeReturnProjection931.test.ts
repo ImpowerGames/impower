@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { readLuauUnits } from "../../src/compiler/typecheck/readLuauAst";
+import { readLuauUnits } from "../../src/compiler/typecheck/bridge/readLuauAst";
 import { parseSource } from "./grammarSnapshot";
 import { checkerTextUnits, normalizeNarrativeReturnScopes, rawIslandSyntaxErrors, textDocumentPosition } from "./luauCheckerText";
 import { checkerView } from "./luauCheckerView";

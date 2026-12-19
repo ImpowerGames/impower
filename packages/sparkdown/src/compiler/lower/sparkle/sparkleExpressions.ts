@@ -8,7 +8,7 @@ import { firstDescendant } from "../../syntax/cstTraversal";
 import { documentTag } from "../../syntax/parser";
 import { isExplicitRuleName, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
 import { locateProp } from "../../syntax/styleSyntax";
-import { closureReadingErrors } from "../../typecheck/closureReading";
+import { closureReadingErrors } from "../../typecheck/bridge/closureReading";
 import type { SparkRange } from "../../types/programTypes";
 import type {
   Binding,

@@ -1,12 +1,12 @@
 import type { Tree } from "@lezer/common";
-import type { AstStatBlock } from "./Ast";
-import { LuauTypeError } from "./Error";
-import { accumulateErrors, parseMode, type Frontend } from "./Frontend";
-import type { Position } from "./Location";
-import { isLuauFile, runWrapperName } from "../syntax/parser";
-import { Mode, type HotComment, type Module, type SourceModule } from "./Module";
+import type { AstStatBlock } from "../luau/Ast";
+import { LuauTypeError } from "../luau/Error";
+import { accumulateErrors, parseMode, type Frontend } from "../luau/Frontend";
+import type { Position } from "../luau/Location";
+import { isLuauFile, runWrapperName } from "../../syntax/parser";
+import { Mode, type HotComment, type Module, type SourceModule } from "../luau/Module";
 import { readLuauFile, readLuauRunFile, readLuauUnits, type LuauAstUnit, type LuauAstUnits, type LuauSyntaxError } from "./readLuauAst";
-import type { Scope } from "./Scope";
+import type { Scope } from "../luau/Scope";
 import { readSparkdownStatements } from "./SparkdownReading";
 
 export type TypecheckModeName = "strict" | "nonstrict" | "nocheck";

@@ -1,8 +1,8 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { DiagnosticDocument } from "../types/documentTypes";
 import { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
-import { AstExprCall, AstExprConstantBool, AstExprConstantNumber, AstExprConstantString, AstExprTable, AstExprUnary, AstExprVarargs, TableItemKind, UnaryOp, type AstExpr } from "../typecheck/Ast";
-import { readLuauExpressionAfter, readLuauTrivia } from "../typecheck/readLuauAst";
+import { AstExprCall, AstExprConstantBool, AstExprConstantNumber, AstExprConstantString, AstExprTable, AstExprUnary, AstExprVarargs, TableItemKind, UnaryOp, type AstExpr } from "../typecheck/luau/Ast";
+import { readLuauExpressionAfter, readLuauTrivia } from "../typecheck/bridge/readLuauAst";
 import { findWithin } from "../syntax/declarations";
 import { formatFieldNumber } from "../diagnostics/messageFormatting";
 import { isLuauName, RESERVED, luauNumberText, quoteLuauString } from "../syntax/ruleNames";

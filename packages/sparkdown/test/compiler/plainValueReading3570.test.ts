@@ -5,7 +5,7 @@ import type { LowerContext } from "../../src/compiler/lower/context";
 import { containerValueNodes } from "../../src/compiler/syntax/luauTreeHelpers";
 import { propertyValueNodes } from "../../src/compiler/lower/define/defineScalars";
 import { readExpressionAst, readPlainValueAst } from "../../src/compiler/lower/luau/luauAst";
-import { Location, Position } from "../../src/compiler/typecheck/Location";
+import { Location, Position } from "../../src/compiler/typecheck/luau/Location";
 
 const URI = "file:///plain-values.sd";
 
