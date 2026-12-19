@@ -411,7 +411,7 @@ Each beat becomes an entry below the last:
 - A menu is a list of option buttons. Pick one by clicking it, by pressing its number (1 to 9), or by moving to it with the arrow keys and pressing Enter. The picked option stays on the page as a muted line marked ▸, and the others are removed. The number and arrow keys work in the `choices` layout's menus too.
 - When the story ends, a centred line in small capitals at the foot of the page says how: "End of story" after `fin`, "Story ran out" when nothing is left to run, or "Stopped by an error" in the alert colour. Stepping back past the end or playing again removes it, and a save taken at the end loads with it.
 
-Text is typed out with the same timing as the dialogue box, so pauses read as pauses, a click finishes the line, and bold, italic, underline, centring and the wavy and shaky effects all show. Set the typing speed to 0 to show each entry at once.
+Text is typed out with the same timing as the dialogue box, so pauses read as pauses, a click finishes the line, and bold, italic, underline, centring and the wavy, shaky and custom [text effects](./TextEffects.md) all show. Set the typing speed to 0 to show each entry at once.
 
 Pictures and sounds still play on the stage and through the audio channels, and leave nothing on the page. The page is opaque, so the stage only shows through if a game restyles the page's ground to be see-through.
 
