@@ -24,7 +24,7 @@ export interface ChunkRecord {
   to: number;
 }
 
-export const chunkFlowKind = (
+const chunkFlowKind = (
   block: any,
 ): "knot" | "stitch" | "external" | "body" | "none" => {
   const first = block?.content?.[0];
@@ -35,7 +35,7 @@ export const chunkFlowKind = (
   return "none";
 };
 
-export const isClosedFunctionChunk = (block: any): boolean =>
+const isClosedFunctionChunk = (block: any): boolean =>
   isClosedFunctionFlow(block?.content?.[0]);
 
 export class FlowRunCache {

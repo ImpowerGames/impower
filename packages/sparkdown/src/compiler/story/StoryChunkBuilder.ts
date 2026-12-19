@@ -58,7 +58,7 @@ function bindingSiteOf(
   return undefined;
 }
 
-export function extractStoryBindings(
+function extractStoryBindings(
   parsedStory: Story,
   program: SparkProgram,
 ): {

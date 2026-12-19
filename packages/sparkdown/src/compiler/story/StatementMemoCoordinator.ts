@@ -27,7 +27,7 @@ import { namesHeldBy } from "./syntheticNameFields";
 
 const CANONICAL_SYNTH_NAME = NUMBERED_SYNTHETIC_NAME;
 
-export const ownsItsNumbering = (candidate: MemoCandidate): boolean => {
+const ownsItsNumbering = (candidate: MemoCandidate): boolean => {
   const names = new Set<string>();
   const own = new Set<string>();
   let other = false;

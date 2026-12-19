@@ -682,9 +682,19 @@ test("CompileSessionTracker refuses SparkdownCompiler, compiler stages, @lezer/c
     "./SparkdownCompiler.ts",
     "./compiledPrelude",
     ".",
+    "./",
+    "./.",
     "./index",
+    "././index",
     "../compiler",
+    "../compiler/",
+    "../compiler/.",
+    "../../src/compiler",
     "@impower/sparkdown/src/compiler",
+    "@impower/sparkdown/src/compiler/",
+    "@impower/sparkdown/src/compiler/.",
+    "./types/..",
+    "./diagnostics/..",
     "./workspace/CompilerWorkspace",
     "./story/StoryAssembler",
     "./context/IncrementalContextBuilder",
@@ -706,6 +716,12 @@ test("CompileSessionTracker refuses SparkdownCompiler, compiler stages, @lezer/c
       assert.match(messages[0], /CompileSessionTracker\.ts/);
     }
   }
+  const disabled = await lint(
+    SESSION_TRACKER_FILE,
+    '// eslint-disable-next-line no-restricted-syntax\nimport { SparkdownCompiler } from "./SparkdownCompiler";\nexport const c = SparkdownCompiler;\n',
+  );
+  assert.equal(disabled.length, 1, disabled.join("; "));
+  await assertRefused(SESSION_TRACKER_FILE, PROBE, "no-restricted-syntax");
   assert.deepEqual(
     await lint(
       SESSION_TRACKER_FILE,

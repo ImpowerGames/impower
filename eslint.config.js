@@ -79,6 +79,8 @@ const COMPILER_ROOT_BARREL_DEEP_PATTERN = `(?:^|[\\\\/])compiler${COMPILER_BARRE
 
 const COMPILER_ROOT_BARREL_SHALLOW_PATTERN = `${COMPILER_ROOT_BARREL_DEEP_PATTERN}|^(?:\\.[\\\\/])*\\.\\.${COMPILER_BARREL_SUFFIX}`;
 
+const COMPILER_ROOT_BARREL_ROOT_PATTERN = `(?:^|[\\\\/])compiler${COMPILER_BARREL_SUFFIX}|^\\.${COMPILER_BARREL_SUFFIX}|^(?:\\.[\\\\/])*[^\\\\/.][^\\\\/]*[\\\\/]\\.\\.${COMPILER_BARREL_SUFFIX}`;
+
 const COMPILER_LEAF_MORPH_PATTERN =
   "(?:^|[\\\\/])compiler[\\\\/]morph(?:[\\\\/]|$)|^(?:\\.[\\\\/])*\\.\\.[\\\\/]morph(?:[\\\\/]|$)|(?:^|[\\\\/])morph(?:[\\\\/](?!types(?:\\.[cm]?[jt]s)?$|hash(?:\\.[cm]?[jt]s)?$|look(?:\\.[cm]?[jt]s)?$).*)?$";
 
@@ -185,7 +187,7 @@ const COMPILER_SESSION_TRACKER_FILES = [
 ];
 
 const COMPILER_SESSION_TRACKER_SYNTAX = importFormSyntax(
-  "/^@lezer\\/common([\\\\/].*)?$|^@impower\\/textmate-grammar-tree([\\\\/].*)?$|(^|[\\\\/])(SparkdownCompiler|compiledPrelude|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|ProgramMaterializer|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|context|materialize|validators|inspector|inkjs|lower|morph|lint|typecheck)([\\\\/]|$)|^(?:\\.|\\.[\\\\/]index(?:\\.[cm]?[jt]s)?|(?:\\.\\.[\\\\/])*compiler(?:[\\\\/]index(?:\\.[cm]?[jt]s)?)?|@impower[\\\\/]sparkdown[\\\\/]src[\\\\/]compiler(?:[\\\\/]index(?:\\.[cm]?[jt]s)?)?)$/",
+  `/^@lezer\\/common([\\\\/].*)?$|^@impower\\/textmate-grammar-tree([\\\\/].*)?$|(^|[\\\\/])(SparkdownCompiler|compiledPrelude|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|ProgramMaterializer|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|context|materialize|validators|inspector|inkjs|lower|morph|lint|typecheck)([\\\\/]|$)|${COMPILER_ROOT_BARREL_ROOT_PATTERN}/`,
   "CompileSessionTracker.ts tracks compile session caching and change summaries only: import neither SparkdownCompiler, compiler stage modules, @lezer/common, @impower/textmate-grammar-tree, inkjs, compiler/lower, morph, compiler/lint, compiler/typecheck nor the compiler root barrel there.",
 );
 

@@ -60,7 +60,7 @@ export function collectChunkRecords(
   return chunkRecords;
 }
 
-export function saveParent(
+function saveParent(
   obj: ParsedObject,
   previewUndo?: (() => void)[],
 ): void {
@@ -71,7 +71,7 @@ export function saveParent(
   });
 }
 
-export function saveWeaveParents(
+function saveWeaveParents(
   content: readonly ParsedObject[],
   previewUndo?: (() => void)[],
 ): void {
@@ -131,7 +131,7 @@ function restampMetadata(
   metadata.filePath = params.uri;
 }
 
-export function restampContent(
+function restampContent(
   content: ParsedObject[],
   lineNumberOffset: number,
   params: RestampParams,

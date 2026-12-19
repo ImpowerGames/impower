@@ -87,7 +87,7 @@ function scanAnnotationLine(
   return false;
 }
 
-export function readStoreTypeAnnotation(
+function readStoreTypeAnnotation(
   rest: string,
   lineAfter: (index: number) => string | undefined,
 ): string | undefined {
@@ -110,7 +110,7 @@ export function readStoreTypeAnnotation(
   }
 }
 
-export function extractFrontMatter(
+function extractFrontMatter(
   doc: SparkdownDocument | undefined,
   tree: Tree | undefined,
 ): Record<string, string[]> | undefined {
@@ -121,7 +121,7 @@ export function extractFrontMatter(
   return Object.keys(frontMatter).length > 0 ? frontMatter : undefined;
 }
 
-export function extractScriptStructure(
+function extractScriptStructure(
   doc: SparkdownDocument | undefined,
   tree: Tree | undefined,
 ): ScriptStructure {

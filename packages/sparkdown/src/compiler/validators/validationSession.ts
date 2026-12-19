@@ -114,7 +114,7 @@ export const freezeProjectOutcome = (outcome: ProjectOutcome): void => {
   Object.freeze(outcome);
 };
 
-export const sameKeys = (a: readonly string[], b: readonly string[]) =>
+const sameKeys = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((key, i) => key === b[i]);
 
 const hasOwnKey = (record: object | undefined) => {

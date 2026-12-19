@@ -34,7 +34,7 @@ export interface RunResolutionHost {
   projectLuauFilesOf(uri: string): string[];
 }
 
-export function resolveRunOperand(
+function resolveRunOperand(
   run: RunOperand,
   scriptUri: string,
   program: SparkProgram,
