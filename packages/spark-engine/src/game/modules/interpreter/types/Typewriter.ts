@@ -24,4 +24,6 @@ export interface Typewriter extends Reference<"typewriter"> {
   punctuated: string;
   prefix: string;
   suffix: string;
+  tilde_effect?: string;
+  colon_effect?: string;
 }
