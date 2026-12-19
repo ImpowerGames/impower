@@ -2272,13 +2272,20 @@ test("compiler/typecheck/bridge refuses SparkdownCompiler, documents, lower, lin
 const VITEST_RETRY_TEST_FILES = [
   "packages/sparkdown/test/compiler/probe.test.ts",
   "packages/sparkdown/test/compiler/probe.spec.tsx",
+  "packages/sparkdown/src/compiler/validators/probe.test.ts",
   "packages/impower-ui/test/components/probe.test.tsx",
+  "packages/spark-debug-adapter/test/probe.test.ts",
+  "packages/spark-engine/src/game/modules/audio/catalog/probe.test.ts",
   "impower-dev/test/workspace/probe.test.ts",
+  "impower-dev/test/components/probe.test.tsx",
+  "impower-dev/src/modules/spark-editor/components/probe/Probe.test.tsx",
   "vscode-sparkdown/test/probe.test.ts",
 ];
 
 const VITEST_RETRY_CONFIG_FILES = [
   "packages/sparkdown/vitest.config.ts",
+  "packages/impower-ui/vitest.config.ts",
+  "packages/spark-debug-adapter/vitest.config.ts",
   "impower-dev/vitest.config.mts",
   "vitest.workspace.ts",
 ];
@@ -2290,7 +2297,7 @@ const assertVitestRetryRefused = async (relativePath, code) => {
   assert.match(messages[0], /Vitest test-level retries are forbidden/);
 };
 
-test("Vitest test, it, describe, suite and vi.setConfig retry options fail across test files", async () => {
+test("Vitest test, it, describe, suite and vi.setConfig retry options fail across test files while preserving domain boundaries and the corpusRecorder exemption", async () => {
   const forbiddenTestForms = [
     'import { test } from "vitest";\ntest("flaky", { retry: 2 }, () => {});\n',
     'import { it } from "vitest";\nit("flaky", { "retry": 1 }, () => {});\n',
@@ -2313,6 +2320,43 @@ test("Vitest test, it, describe, suite and vi.setConfig retry options fail acros
       await assertVitestRetryRefused(file, code);
     }
   }
+
+  await assertRefused(
+    "packages/sparkdown/test/corpus/corpusRecorder.test.ts",
+    PROBE,
+    "no-restricted-syntax",
+  );
+  assert.deepEqual(
+    await lint(
+      "packages/sparkdown/test/corpus/corpusRecorder.test.ts",
+      'import { test } from "vitest";\ntest("recorder multi-attempt exclusion", { retry: 1 }, () => {});\n',
+    ),
+    [],
+  );
+
+  const debugAdapterDual = await lint(
+    "packages/spark-debug-adapter/test/probe.test.ts",
+    'import fs from "node:fs";\nimport { test } from "vitest";\nexport const p = fs;\ntest("flaky", { retry: 1 }, () => {});\n',
+  );
+  assert.equal(debugAdapterDual.length, 2, debugAdapterDual.join("; "));
+  assert.ok(debugAdapterDual.some((m) => /packages\/spark-debug-adapter runs in a browser page/.test(m)));
+  assert.ok(debugAdapterDual.some((m) => /Vitest test-level retries are forbidden/.test(m)));
+
+  const impowerDevDual = await lint(
+    "impower-dev/src/modules/spark-editor/components/probe/Probe.test.tsx",
+    'import { test } from "vitest";\nexport const Probe = () => <button />;\ntest("flaky", { retry: 1 }, () => {});\n',
+  );
+  assert.equal(impowerDevDual.length, 2, impowerDevDual.join("; "));
+  assert.ok(impowerDevDual.some((m) => /Render buttons, dialogs and menus only inside packages\/impower-ui/.test(m)));
+  assert.ok(impowerDevDual.some((m) => /Vitest test-level retries are forbidden/.test(m)));
+
+  const validatorDual = await lint(
+    "packages/sparkdown/src/compiler/validators/probe.test.ts",
+    'import { SparkdownCompiler } from "../SparkdownCompiler";\nimport { test } from "vitest";\nexport const c = SparkdownCompiler;\ntest("flaky", { retry: 1 }, () => {});\n',
+  );
+  assert.equal(validatorDual.length, 2, validatorDual.join("; "));
+  assert.ok(validatorDual.some((m) => /reaches the project only through the ProjectReadView/.test(m)));
+  assert.ok(validatorDual.some((m) => /Vitest test-level retries are forbidden/.test(m)));
 });
 
 test("Vitest config files refuse test.retry in object literals and assignments", async () => {

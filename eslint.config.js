@@ -585,118 +585,36 @@ const VITEST_CONFIG_RETRY_SYNTAX = [
   ].map((selector) => ({ selector, message: VITEST_RETRY_MESSAGE })),
 ];
 
-const VITEST_RETRY_CONFIGS = [
-  {
-    files: VITEST_TEST_FILES,
-    ignores: [
-      "packages/impower-ui/**",
-      "packages/sparkdown/**",
-      "packages/spark-debug-adapter/**",
-      "impower-dev/**/*.{tsx,jsx}",
-      ...VITEST_RETRY_EXEMPT_TEST_FILES,
-    ],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...RADIX_SYNTAX,
-        ...ROUTE_BARREL_SYNTAX,
-        ...COMPILER_BARREL_SYNTAX,
-        ...VITEST_TEST_RETRY_SYNTAX,
-      ],
-    },
-  },
-  {
-    files: ["packages/impower-ui/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...ROUTE_BARREL_SYNTAX,
-        ...COMPILER_BARREL_SYNTAX,
-        ...VITEST_TEST_RETRY_SYNTAX,
-      ],
-    },
-  },
-  {
-    files: ["packages/sparkdown/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
-    ignores: VITEST_RETRY_EXEMPT_TEST_FILES,
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...RADIX_SYNTAX,
-        ...VITEST_TEST_RETRY_SYNTAX,
-      ],
-    },
-  },
-  {
-    files: ["packages/spark-debug-adapter/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...RADIX_SYNTAX,
-        ...ROUTE_BARREL_SYNTAX,
-        ...COMPILER_BARREL_SYNTAX,
-        ...HOST_FREE_SYNTAX,
-        ...VITEST_TEST_RETRY_SYNTAX,
-      ],
-    },
-  },
-  {
-    files: ["impower-dev/**/*.{test,spec}.{tsx,jsx}"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...RADIX_SYNTAX,
-        ...ROUTE_BARREL_SYNTAX,
-        ...COMPILER_BARREL_SYNTAX,
-        ...FORM_CONTROL_SYNTAX,
-        ...BUTTON_DIALOG_SYNTAX,
-        ...VITEST_TEST_RETRY_SYNTAX,
-      ],
-    },
-  },
-  {
-    files: VITEST_CONFIG_FILES,
-    ignores: ["packages/impower-ui/**", "packages/sparkdown/**"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...RADIX_SYNTAX,
-        ...ROUTE_BARREL_SYNTAX,
-        ...COMPILER_BARREL_SYNTAX,
-        ...VITEST_CONFIG_RETRY_SYNTAX,
-      ],
-    },
-  },
-  {
-    files: [
-      "packages/impower-ui/**/{vitest,vite}.config.{ts,mts,cts,js,mjs,cjs}",
-      "packages/impower-ui/**/vitest.workspace.{ts,mts,cts,js,mjs,cjs}",
-    ],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...ROUTE_BARREL_SYNTAX,
-        ...COMPILER_BARREL_SYNTAX,
-        ...VITEST_CONFIG_RETRY_SYNTAX,
-      ],
-    },
-  },
-  {
-    files: [
-      "packages/sparkdown/**/{vitest,vite}.config.{ts,mts,cts,js,mjs,cjs}",
-      "packages/sparkdown/**/vitest.workspace.{ts,mts,cts,js,mjs,cjs}",
-    ],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...RADIX_SYNTAX,
-        ...VITEST_CONFIG_RETRY_SYNTAX,
-      ],
-    },
-  },
-];
+const withVitestRetryRules = (configs) =>
+  configs.flatMap((config) => {
+    const baseRules = config.rules?.["no-restricted-syntax"];
+    if (!baseRules || !Array.isArray(config.files)) {
+      return [config];
+    }
+    return [
+      config,
+      ...VITEST_TEST_FILES.map((testPattern) => ({
+        files: config.files.map((filePattern) => [filePattern, testPattern]),
+        ignores: [
+          ...(config.ignores ?? []),
+          ...VITEST_RETRY_EXEMPT_TEST_FILES,
+          ...VITEST_CONFIG_FILES,
+        ],
+        rules: {
+          "no-restricted-syntax": [...baseRules, ...VITEST_TEST_RETRY_SYNTAX],
+        },
+      })),
+      ...VITEST_CONFIG_FILES.map((configPattern) => ({
+        files: config.files.map((filePattern) => [filePattern, configPattern]),
+        ...(config.ignores ? { ignores: config.ignores } : {}),
+        rules: {
+          "no-restricted-syntax": [...baseRules, ...VITEST_CONFIG_RETRY_SYNTAX],
+        },
+      })),
+    ];
+  });
 
-export default [
+export default withVitestRetryRules([
   {
     ignores: ["**/dist/**", "**/out/**", "**/.tmp/**", "**/coverage/**"],
   },
@@ -1080,5 +998,4 @@ export default [
       ],
     },
   },
-  ...VITEST_RETRY_CONFIGS,
-];
+]);
