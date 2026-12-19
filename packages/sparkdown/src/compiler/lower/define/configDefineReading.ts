@@ -19,9 +19,8 @@ import {
   readConfigDefineFields,
   type ConfigDefineBody,
   type ConfigDefineReport,
-  type ConfigField,
-  type ConfigValue,
-} from "../lowerers/lowerConfigDefine";
+} from "./configDefineBody";
+import type { ConfigField, ConfigValue } from "./configDefineEval";
 import type { SourceSpan } from "./structSource";
 
 export type { ConfigField, ConfigValue };

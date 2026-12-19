@@ -72,7 +72,7 @@ const ATTRIBUTE_NODES = nodeNameSet([
   "LuauSparklePropParenAttribute",
 ]);
 
-export function bindingId(from: number, ctx: LowerContext): string {
+function bindingId(from: number, ctx: LowerContext): string {
   const tag = documentTag(ctx.filePath);
   if (ctx.chunkFrom === undefined || ctx.sparkleOwner === undefined) {
     return `${BINDING_ID_PREFIX}${tag}${from}`;

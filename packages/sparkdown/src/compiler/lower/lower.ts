@@ -16,6 +16,7 @@ import {
 import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../types/documentTypes";
 import type { LowerContext } from "./context";
 import { readConfigDefine } from "./define/configDefineReading";
+import { DISPLAY_LINE_TYPES } from "./display/displayCalls";
 import {
   lowerAudioLine,
   lowerImageAndAudioLine,
@@ -25,7 +26,6 @@ import { lowerBranch } from "./lowerers/lowerBranch";
 import { lowerChoice } from "./lowerers/lowerChoice";
 import { lowerConfigDefine } from "./lowerers/lowerConfigDefine";
 import {
-  DISPLAY_LINE_TYPES,
   lowerBlockAction,
   lowerBlockDialogue,
   lowerBlockHeading,

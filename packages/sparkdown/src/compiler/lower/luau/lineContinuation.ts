@@ -40,10 +40,49 @@ import {
 } from "../../typecheck/Ast";
 import type { LuauSyntaxError } from "../../typecheck/readLuauAst";
 import type { LowerContext } from "../context";
-import { BLOCK_NAMES } from "../weave/debugMetadata";
 import { enclosingNode, offsetAt, type LuauSource } from "./luauAst";
 
 export { isLineContinuation };
+
+const BLOCK_NAMES = nodeNameSet([
+  "LuauSparkdownInlineGluedSequentialAlternatorBlock",
+  "LuauSparkdownInlineGluedConditionalAlternatorBlock",
+  "FrontMatterStringBlock",
+  "LuauSparkleElementBlock",
+  "LuauSparkdownControlBlock",
+  "LuauControlBlock",
+  "LuauSparkdownForLoop",
+  "LuauForLoop",
+  "LuauSparkdownWhileLoop",
+  "LuauWhileLoop",
+  "LuauSparkdownRepeatLoop",
+  "LuauRepeatLoop",
+  "LuauSparkdownDoBlock",
+  "LuauSparkdownExplicitDoBlock",
+  "LuauSparkdownExplicitIfBlock",
+  "LuauSparkdownExplicitElseifBlock",
+  "LuauSparkdownExplicitElseBlock",
+  "LuauSparkdownExplicitLoop",
+  "LuauSparkdownExplicitRepeatLoop",
+  "LuauDoBlock",
+  "LuauSparkdownIfBlock",
+  "LuauIfBlock",
+  "LuauSparkdownElseifBlock",
+  "LuauElseifBlock",
+  "LuauSparkdownElseBlock",
+  "LuauElseBlock",
+  "LuauSparkdownChooseBlock",
+  "LuauSparkdownAlternatorBlocks",
+  "LuauAlternatorBlocks",
+  "LuauSparkdownConditionalAlternatorBlock",
+  "LuauConditionalAlternatorBlock",
+  "LuauSparkdownSequentialAlternatorBlock",
+  "LuauSparkdownSingleLineSequentialAlternatorBlock",
+  "LuauSparkdownSingleLineConditionalAlternatorBlock",
+  "LuauSequentialAlternatorBlock",
+  "LuauConditionalAlternatorLineStart",
+  "LuauSequentialAlternatorLineStart",
+]);
 
 export function leadingReturnTypeQualifier(
   bodyContent: SyntaxNode,

@@ -14,11 +14,11 @@ import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Obj
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import type { CompiledBlock } from "../types";
+import { findChildByName } from "../../syntax/cstTraversal";
 import { AstStatForIn } from "../../typecheck/Ast";
 import type { LowerContext } from "../context";
 import { astIdentifier, lowerExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";
-import { findChildByName } from "../display/alternators";
 import { findLoopDoBlock, wrapInScope, wrapInWeave } from "../weave/blockWrappers";
 import { syntheticId } from "../luau/functionBindings";
 import { openBody, recordLoop } from "../memo/statementShape";

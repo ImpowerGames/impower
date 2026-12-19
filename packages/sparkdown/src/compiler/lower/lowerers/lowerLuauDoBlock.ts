@@ -1,9 +1,9 @@
+import { findChildByName } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { CompiledBlock } from "../types";
 import { AstStatBlock } from "../../typecheck/Ast";
 import type { LowerContext } from "../context";
 import { lowerStatements } from "../lower";
-import { findChildByName } from "../display/alternators";
 import { wrapInScope, wrapInWeave } from "../weave/blockWrappers";
 import { bodyOfBlock, openBody } from "../memo/statementShape";
 import { statementNodeAt, unreadStatement, type StatementSite } from "./lowerLuauStatement";

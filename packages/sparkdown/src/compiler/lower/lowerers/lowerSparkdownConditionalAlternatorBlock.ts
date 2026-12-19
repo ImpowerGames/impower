@@ -15,20 +15,20 @@ import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { containerValueNodes, lowerExpressionFromNodes } from "../expression/lowerExpression";
 import {
-  findChildByName,
   lowerArms,
+  oneLineValueNeedsBrackets,
   reportAlternatorHead,
   tokenAfter,
   valuedConditionNodes,
   type ValuedArms,
 } from "../display/alternators";
-
-type LoweredArm = ReturnType<typeof lowerArms>[number];
 import { alternatorHeadNodes, isOneLineStorySet, STORY_CONDITIONAL_HEAD, STORY_SETS, storyArmsContent } from "../../syntax/alternators";
-import { oneLineValueNeedsBrackets } from "../define/defineScalars";
+import { findChildByName } from "../../syntax/cstTraversal";
 import { isTrivia } from "../../syntax/luauTreeHelpers";
 import { statementSource } from "../weave/debugMetadata";
 import { wrapInWeave } from "../weave/blockWrappers";
+
+type LoweredArm = ReturnType<typeof lowerArms>[number];
 
 const NOT_A_LINE = nodeNameSet([
   "LuauConditionalAlternatorCondition",

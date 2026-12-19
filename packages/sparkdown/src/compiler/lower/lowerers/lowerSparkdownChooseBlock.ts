@@ -8,9 +8,9 @@ import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import type { CompiledBlock, InkDiagnostic } from "../types";
 import type { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../../types/documentTypes";
+import { findChildByName } from "../../syntax/cstTraversal";
 import type { LowerContext } from "../context";
 import { lower, lowerBodyStatement, lowerStatements } from "../lower";
-import { findChildByName } from "../display/alternators";
 import { captionDisplayCall, isDisplayCall } from "../display/displayCall";
 import {
   closeStatement,

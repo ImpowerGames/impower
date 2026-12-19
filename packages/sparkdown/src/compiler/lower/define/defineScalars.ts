@@ -15,9 +15,9 @@ import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { luauStringText } from "../../../program/luauBytes";
 import { setStructField } from "../../../runtime/StructDefinition";
+import { findChildByName } from "../../syntax/cstTraversal";
 import { isDefineMember } from "../../syntax/defineSyntax";
 import { luauEscapedBytes, processLuauEscapes, stripQuotes } from "../../syntax/literals";
-import { isTrivia as isLuauTrivia } from "../../syntax/luauTreeHelpers";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import {
   AstExpr,
@@ -38,7 +38,6 @@ import {
   UnaryOp,
 } from "../../typecheck/Ast";
 import type { LowerContext } from "../context";
-import { findChildByName } from "../display/alternators";
 import { PartsExpression, pieceObjects, staticStoryParts } from "../display/partObjects";
 import { containerValueNodes, pathNames } from "../expression/lowerExpression";
 import { staticStoryText } from "../expression/lowerStoryText";
@@ -94,49 +93,6 @@ export function onlyVariables(value: Record<string, unknown>): Record<string, un
     }
   }
   return kept;
-}
-
-const BARE_NUMBERS = nodeNameSet(["LuauNumericDecimal", "LuauNumericHex", "LuauNumericBinary"]);
-
-function bareContentChildren(node: SyntaxNode): SyntaxNode[] {
-  const children: SyntaxNode[] = [];
-  const content = node.getChild(`${node.name}_content`);
-  for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
-    if (!isLuauTrivia(child)) children.push(child);
-  }
-  return children;
-}
-
-function isDottedName(node: SyntaxNode): boolean {
-  if (node.name !== "LuauAccessPath") return false;
-  const parts = bareContentChildren(node);
-  return (
-    parts.length > 0 &&
-    parts.every(
-      (part, i) =>
-        part.name === "LuauAccessPart" &&
-        part.getChild(i === 0 ? "LuauVariable" : "LuauPropertyAccessor") !== null,
-    )
-  );
-}
-
-function isBareNumber(node: SyntaxNode): boolean {
-  if (BARE_NUMBERS.has(node.name)) return true;
-  if (node.name !== "LuauArithmeticOperation") return false;
-  const [operator, operand, ...rest] = bareContentChildren(node);
-  return (
-    rest.length === 0 &&
-    operator?.name === "LuauArithmeticOperator" &&
-    !!operand &&
-    BARE_NUMBERS.has(operand.name)
-  );
-}
-
-export function oneLineValueNeedsBrackets(valueNodes: readonly SyntaxNode[]): boolean {
-  const values = valueNodes.filter((node) => !isLuauTrivia(node));
-  if (values.length !== 1) return values.length > 1;
-  const [value] = values as [SyntaxNode];
-  return !(value.name === "LuauParenthetical" || isDottedName(value) || isBareNumber(value));
 }
 
 export interface DefineValue {

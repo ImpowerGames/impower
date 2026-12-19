@@ -3,11 +3,11 @@ import { ContentList } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Cont
 import { Sequence } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Sequence/Sequence";
 import { SequenceType } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Sequence/SequenceType";
 import { ErrorType } from "../../../runtime/Error";
+import { findChildByName } from "../../syntax/cstTraversal";
 import type { CompiledBlock } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import {
-  findChildByName,
   lowerArms,
   reportAlternatorHead,
   type ValuedArms,

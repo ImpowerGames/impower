@@ -22,8 +22,8 @@ export { storyTextRun } from "./expression/lowerStoryText";
 export {
   constantNumber,
   GLOBAL_NUMBERS,
-} from "./lowerers/lowerConfigDefine";
-export { displayCaptionText } from "./lowerers/lowerDisplay";
+} from "./define/configDefineEval";
+export { displayCaptionText } from "./display/displayCalls";
 export { INCLUDE_LINE_MESSAGE } from "./lowerers/lowerInclude";
 export { isStatementNodeName } from "./luau/lineContinuation";
 export {

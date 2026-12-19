@@ -31,31 +31,23 @@ import { findOwnDeclarationName } from "../../syntax/luauTreeHelpers";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
+import { lowerDefineMethod } from "../define/defineMethods";
 import {
-  defineMethodReads,
-  lowerDefineMethod,
   readPropertyDefinition,
-  readPropertyKeyAndValue,
   reportDefineProperty,
   reportDefineStatement,
   reportStoryTextDirectives,
-} from "../define/defineMethods";
+} from "../define/defineProperties";
 import {
   BLOCK_SEPARATORS,
   type DefineProperty,
-  VALUE_ENDS,
   coerceScalarLiteral,
-  constantBracketKey,
-  contextValueToExpression,
   expressionToContextValue,
   fieldEndLine,
   holdsStructRef,
   isMapTable,
-  modifiersOf,
   nameExpression,
-  propertyValueNodes,
   propertyValuesOf,
-  reportUnclosedBlock,
   reportUnseparated,
   withStructRefs,
 } from "../define/defineScalars";
@@ -65,24 +57,6 @@ import type { CompiledBlock } from "../types";
 import { isTrivia, validateDefineStructure } from "../validation/validateDefineStructure";
 import { wrapInWeave } from "../weave/blockWrappers";
 import { identifierAt } from "../weave/debugMetadata";
-
-export {
-  BLOCK_SEPARATORS,
-  VALUE_ENDS,
-  constantBracketKey,
-  contextValueToExpression,
-  defineMethodReads,
-  fieldEndLine,
-  modifiersOf,
-  propertyValueNodes,
-  propertyValuesOf,
-  readPropertyDefinition,
-  readPropertyKeyAndValue,
-  reportDefineProperty,
-  reportDefineStatement,
-  reportUnclosedBlock,
-  reportUnseparated,
-};
 
 interface CollectedDefineMembers {
   properties: DefineProperty[];

@@ -1,6 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType, type SourceMetadata } from "../../../runtime/Error";
+import { findChildByName } from "../../syntax/cstTraversal";
 import {
   OWN_KEYWORD_KINDS,
   configDefineKind,
@@ -12,7 +13,6 @@ import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { blockIsClosed } from "../define/structSource";
-import { findChildByName } from "../display/alternators";
 
 const TRIVIA = new Set([
   "Newline",

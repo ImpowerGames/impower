@@ -29,7 +29,7 @@ import { evaluatedIn, type PassWorkCounter } from "../diagnostics/passWork";
 import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";
 import type { SparkdownDocument } from "../documents/SparkdownDocument";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
-import { BINDING_ID_PREFIX } from "../lower/lowerers/lowerSparkleBody";
+import { BINDING_ID_PREFIX } from "../lower/sparkle/sparkleExpressions";
 import type { SparkdownCompilerState } from "../types/configTypes";
 import type { File, SparkProgram } from "../types/programTypes";
 import type { ChunkRecord, FlowRun, FlowRunCache } from "./FlowRunCache";
@@ -42,7 +42,7 @@ import {
   closestWeave,
   lastStoryEntry,
   placedContent,
-} from "./storyAssembly";
+} from "../lower/weave/storyWeave";
 import {
   recordSparkleDeclarations,
   type StoryDiagnosticCallback,

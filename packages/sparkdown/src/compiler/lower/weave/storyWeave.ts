@@ -65,7 +65,7 @@ const isHoistedDeclaration = (obj: ParsedObject): boolean =>
   obj instanceof ConstantDeclaration ||
   obj instanceof ExternalDeclaration;
 
-const onlyDeclares = (content: readonly ParsedObject[] | undefined): boolean =>
+export const onlyDeclares = (content: readonly ParsedObject[] | undefined): boolean =>
   (content ?? []).every(
     (obj) =>
       obj instanceof FlowBase ||

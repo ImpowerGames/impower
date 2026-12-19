@@ -1,6 +1,6 @@
 {
   "scans": {
-    "packages/sparkdown/src/compiler/lower/define/defineMethods.ts": 1,
+    "packages/sparkdown/src/compiler/lower/define/defineProperties.ts": 1,
     "packages/sparkdown/src/compiler/lower/display/displayCalls.ts": 3,
     "packages/sparkdown/src/compiler/lower/display/displaySegments.ts": 13,
     "packages/sparkdown/src/compiler/lower/display/tagContent.ts": 2,

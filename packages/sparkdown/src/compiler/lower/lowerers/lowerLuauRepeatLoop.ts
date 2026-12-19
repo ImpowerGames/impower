@@ -9,11 +9,11 @@ import { Gather } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Gather/Ga
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/UnaryExpression";
 import type { CompiledBlock } from "../types";
+import { findChildByName } from "../../syntax/cstTraversal";
 import { AstStatRepeat } from "../../typecheck/Ast";
 import type { LowerContext } from "../context";
 import { lowerExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";
-import { findChildByName } from "../display/alternators";
 import { wrapInScope, wrapInWeave } from "../weave/blockWrappers";
 import { untilKeywordOf } from "../../syntax/storyBlocks";
 import { syntheticId } from "../luau/functionBindings";

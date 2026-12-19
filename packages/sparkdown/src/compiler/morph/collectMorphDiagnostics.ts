@@ -22,7 +22,7 @@ import { plainPoseStates, poseStateProblems, type MorphBody, type MorphIssue } f
 import { validateMorphDeclaration, type MorphDeclaration } from "./validateMorph";
 import { configDefineKind } from "../syntax/defineSyntax";
 import { readConfigDefine } from "../lower/define/configDefineReading";
-import { evaluateConfigDefine } from "../lower/lowerers/lowerConfigDefine";
+import { evaluateConfigDefine } from "../lower/define/configDefineEval";
 import type { VariableLookup } from "../story/variableLiterals";
 
 type Context = { [type: string]: { [name: string]: any } };

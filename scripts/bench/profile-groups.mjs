@@ -20,7 +20,7 @@ export const BYPASS = [
   ["parsed hierarchy: the weave (Weave.ts)", under(PARSED, "Weave.ts:")],
   ["parsed hierarchy: every other class (construction, Prepare, resolution, naming)", under(PARSED)],
   ["the compilation annotator (CompilationAnnotator.ts)", under(`${SPARKDOWN}compiler/documents/annotators/`, "CompilationAnnotator.ts:")],
-  ["the other annotators", /^packages\/sparkdown\/src\/compiler\/documents\/(annotators\/|SparkdownCombinedAnnotator[.]ts|SparkdownAnnotator[.]ts)/],
+  ["the other annotators", /^packages\/sparkdown\/src\/compiler\/documents\/(annotators\/|SparkdownCombinedAnnotator[.]ts|SparkdownAnnotator[.]ts|LoweredScript[.]ts)/],
   ["the program resolver (ProgramResolver.ts)", under(`${SPARKDOWN}program/`, "ProgramResolver.ts:")],
   ["writing chunks: the writer, emitter, chunk store and root", under(`${SPARKDOWN}program/`)],
   ["SparkdownCompiler.ts (assembly, flow reuse, numbering, scoping)", new RegExp(`^${SPARKDOWN}compiler/(SparkdownCompiler|CompileSessionTracker|story/(StoryAssembler|FlowRunCache|StatementMemoCoordinator|SyntheticNameCanonicalizer|StoryChunkBuilder|parseStoryWeave|runLuauResolution|storyDiagnostics)|materialize/(ProgramMaterializer|workspaceChannels|sceneAssetsChannel|contextChannels|morphChannel))[.]ts:`)],

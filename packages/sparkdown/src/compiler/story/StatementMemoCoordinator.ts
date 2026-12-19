@@ -15,6 +15,7 @@ import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import {
   memosOf,
+  namesHeldBy,
   nestedObjects,
   type StatementMemoEntry,
   type StatementMemoHost,
@@ -23,7 +24,6 @@ import {
 import { ContinuationGroup } from "../lower/display/displayCall";
 import { isLoopInternal, loopExitOf } from "../lower/memo/statementShape";
 import { fingerprintSource } from "../syntax/fingerprintSource";
-import { namesHeldBy } from "./syntheticNameFields";
 
 const CANONICAL_SYNTH_NAME = NUMBERED_SYNTHETIC_NAME;
 

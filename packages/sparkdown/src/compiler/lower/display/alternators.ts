@@ -84,7 +84,52 @@ import { buildDisplayCall, separateTags } from "./displayCall";
 import { appendPiece, readStoryParts, type PartPiece } from "./displaySpans";
 import { PartObject, pieceObjects } from "./partObjects";
 
-export { findChildByName };
+const BARE_NUMBERS = nodeNameSet([
+  "LuauNumericDecimal",
+  "LuauNumericHex",
+  "LuauNumericBinary",
+]);
+
+function bareContentChildren(node: SyntaxNode): SyntaxNode[] {
+  const children: SyntaxNode[] = [];
+  const content = node.getChild(`${node.name}_content`);
+  for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
+    if (!isTrivia(child)) children.push(child);
+  }
+  return children;
+}
+
+function isDottedName(node: SyntaxNode): boolean {
+  if (node.name !== "LuauAccessPath") return false;
+  const parts = bareContentChildren(node);
+  return (
+    parts.length > 0 &&
+    parts.every(
+      (part, i) =>
+        part.name === "LuauAccessPart" &&
+        part.getChild(i === 0 ? "LuauVariable" : "LuauPropertyAccessor") !== null,
+    )
+  );
+}
+
+function isBareNumber(node: SyntaxNode): boolean {
+  if (BARE_NUMBERS.has(node.name)) return true;
+  if (node.name !== "LuauArithmeticOperation") return false;
+  const [operator, operand, ...rest] = bareContentChildren(node);
+  return (
+    rest.length === 0 &&
+    operator?.name === "LuauArithmeticOperator" &&
+    !!operand &&
+    BARE_NUMBERS.has(operand.name)
+  );
+}
+
+export function oneLineValueNeedsBrackets(valueNodes: readonly SyntaxNode[]): boolean {
+  const values = valueNodes.filter((node) => !isTrivia(node));
+  if (values.length !== 1) return values.length > 1;
+  const [value] = values as [SyntaxNode];
+  return !(value.name === "LuauParenthetical" || isDottedName(value) || isBareNumber(value));
+}
 
 export type ValuedArms = "value" | "exits";
 

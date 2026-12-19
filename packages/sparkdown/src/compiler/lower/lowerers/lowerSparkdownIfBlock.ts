@@ -7,11 +7,11 @@ import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/
 import { NativeFunctionCall } from "../../../runtime/NativeFunctionCall";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { AstStatIf } from "../../typecheck/Ast";
+import { findChildByName } from "../../syntax/cstTraversal";
 import type { CompiledBlock } from "../types";
 import type { LowerContext } from "../context";
 import { lowerExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";
-import { findChildByName } from "../display/alternators";
 import { headerLineRange, stampDebugMetadata } from "../weave/debugMetadata";
 import { rangeOf } from "../luau/luauAst";
 import {

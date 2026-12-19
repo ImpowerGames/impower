@@ -3,32 +3,15 @@ import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../../types/docu
 import type { LowerContext } from "../context";
 import { readCueNode } from "../display/cueSource";
 import {
-  DISPLAY_LINE_TYPES,
   beginsItsText,
   buildDisplayCalls,
-  continuationRoutingRead,
-  displayCaptionText,
   extractBlockBodyRange,
   extractInlineBodyRange,
   leadingGlue,
 } from "../display/displayCalls";
-import {
-  hasBodyContent,
-  inlineGluedAlternatorFrom,
-  isInlineGluedAlternator,
-  lowerInlineGluedAlternator,
-} from "../display/displaySegments";
+import { hasBodyContent } from "../display/displaySegments";
 import type { CompiledBlock } from "../types";
 import { wrapInWeave } from "../weave/blockWrappers";
-
-export {
-  DISPLAY_LINE_TYPES,
-  continuationRoutingRead,
-  displayCaptionText,
-  inlineGluedAlternatorFrom,
-  isInlineGluedAlternator,
-  lowerInlineGluedAlternator,
-};
 
 function readIdentifier(
   nodeRef: SparkdownSyntaxNodeRef,

@@ -79,7 +79,7 @@ const COMPILER_ROOT_BARREL_DEEP3_PATTERN = `(?:^|[\\\\/])compiler${COMPILER_BARR
 
 const COMPILER_ROOT_BARREL_DEEP_PATTERN = `(?:^|[\\\\/])compiler${COMPILER_BARREL_SUFFIX}|^(?:\\.[\\\\/])*\\.\\.(?:[\\\\/](?:\\.[\\\\/])*\\.\\.)+${COMPILER_BARREL_SUFFIX}|(?:^|[\\\\/])\\.\\.[\\\\/][^\\\\/.][^\\\\/]*[\\\\/]\\.\\.${COMPILER_BARREL_SUFFIX}`;
 
-const COMPILER_ROOT_BARREL_SHALLOW_PATTERN = `${COMPILER_ROOT_BARREL_DEEP_PATTERN}|^(?:\\.[\\\\/])*\\.\\.${COMPILER_BARREL_SUFFIX}`;
+const COMPILER_ROOT_BARREL_SHALLOW_PATTERN = `${COMPILER_ROOT_BARREL_DEEP_PATTERN}|^(?:\\.[\\\\/])*\\.\\.${COMPILER_BARREL_SUFFIX}|^(?:\\.[\\\\/])*[^\\\\/.][^\\\\/]*[\\\\/]\\.\\.[\\\\/]\\.\\.${COMPILER_BARREL_SUFFIX}`;
 
 const COMPILER_ROOT_BARREL_ROOT_PATTERN = `(?:^|[\\\\/])compiler${COMPILER_BARREL_SUFFIX}|^\\.${COMPILER_BARREL_SUFFIX}|^(?:\\.[\\\\/])*[^\\\\/.][^\\\\/]*[\\\\/]\\.\\.${COMPILER_BARREL_SUFFIX}`;
 
@@ -230,13 +230,13 @@ const DOCUMENTS_SYNTAX = (rootBarrelPattern) =>
   );
 
 const LOWER_CONTEXT_DEEP3_PATTERN =
-  "(?:^|[\\\\/])compiler[\\\\/]context(?:[\\\\/]|$)|(?:^|[\\\\/])context[\\\\/]|^(?:\\.[\\\\/])*\\.\\.(?:[\\\\/](?:\\.[\\\\/])*\\.\\.){2,}[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$";
+  "(?:^|[\\\\/])compiler[\\\\/]context(?:[\\\\/]|$)|(?:^|[\\\\/])context[\\\\/]|^(?:\\.[\\\\/])*\\.\\.(?:[\\\\/](?:\\.[\\\\/])*\\.\\.){2,}[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$|(?:^|[\\\\/])\\.\\.[\\\\/]\\.\\.[\\\\/]\\.\\.[\\\\/].*[\\\\/]\\.\\.[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$";
 
 const LOWER_CONTEXT_DEEP_PATTERN =
-  "(?:^|[\\\\/])compiler[\\\\/]context(?:[\\\\/]|$)|(?:^|[\\\\/])context[\\\\/]|^(?:\\.[\\\\/])*\\.\\.(?:[\\\\/](?:\\.[\\\\/])*\\.\\.)+[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$";
+  "(?:^|[\\\\/])compiler[\\\\/]context(?:[\\\\/]|$)|(?:^|[\\\\/])context[\\\\/]|^(?:\\.[\\\\/])*\\.\\.(?:[\\\\/](?:\\.[\\\\/])*\\.\\.)+[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$|(?:^|[\\\\/])\\.\\.[\\\\/]\\.\\.[\\\\/].*[\\\\/]\\.\\.[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$|^(?:\\.[\\\\/])*[^\\\\/.][^\\\\/]*[\\\\/]\\.\\.[\\\\/]\\.\\.[\\\\/]\\.\\.(?:[\\\\/]\\.\\.)*[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$";
 
 const LOWER_CONTEXT_SHALLOW_PATTERN =
-  "(?:^|[\\\\/])compiler[\\\\/]context(?:[\\\\/]|$)|(?:^|[\\\\/])context[\\\\/]|^(?:\\.[\\\\/])*\\.\\.(?:[\\\\/](?:\\.[\\\\/])*\\.\\.)*[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$";
+  "(?:^|[\\\\/])compiler[\\\\/]context(?:[\\\\/]|$)|(?:^|[\\\\/])context[\\\\/]|^(?:\\.[\\\\/])*\\.\\.(?:[\\\\/](?:\\.[\\\\/])*\\.\\.)*[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$|(?:^|[\\\\/])\\.\\.[\\\\/].*[\\\\/]\\.\\.[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$|^(?:\\.[\\\\/])*[^\\\\/.][^\\\\/]*[\\\\/]\\.\\.[\\\\/]\\.\\.(?:[\\\\/]\\.\\.)*[\\\\/](?:\\.[\\\\/])*context(?:\\.[cm]?[jt]s)?$";
 
 const LOWER_SYNTAX = (rootBarrelPattern, contextPattern) =>
   importFormSyntax(

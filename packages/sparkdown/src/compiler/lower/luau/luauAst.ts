@@ -5,6 +5,7 @@ import {
   lookupStdLibBuiltin,
   lookupStdLibDeprecation,
 } from "../../../runtime/StdLibSignatures";
+import { findChildByName } from "../../syntax/cstTraversal";
 import {
   AstExprFunction,
   type AstExpr,
@@ -24,7 +25,7 @@ import {
   type LuauSyntaxError,
 } from "../../typecheck/readLuauAst";
 import type { LowerContext } from "../context";
-import { findChildByName, reportNestedAlternators } from "../display/alternators";
+import { reportNestedAlternators } from "../display/alternators";
 
 export interface LuauSource<N extends SyntaxNodeLike = SyntaxNode> {
   top: N;

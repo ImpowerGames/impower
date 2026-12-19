@@ -1,9 +1,9 @@
 import type { SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { findChildByName } from "../../syntax/cstTraversal";
 import type { CompiledBlock } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
-import { findChildByName } from "../display/alternators";
 import { parseStructBody } from "./lowerStructBody";
 import { readStructBodyEntries } from "../define/structSource";
 import { buildSparkleBody, warnAt } from "./lowerSparkleBody";

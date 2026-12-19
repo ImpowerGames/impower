@@ -22,9 +22,7 @@ import {
 } from "../sparkle/sparkleBlockEntries";
 import { joinSparkleContinuations } from "../sparkle/sparkleContinuations";
 import {
-  BINDING_ID_PREFIX,
   PROP_NAME,
-  UNCLOSED_HANDLER_CLOSURE,
   bindingSpan,
   childrenByName,
   firstDescendant,
@@ -34,8 +32,6 @@ import {
   readComponentArgs,
   readParts,
 } from "../sparkle/sparkleExpressions";
-
-export { BINDING_ID_PREFIX, UNCLOSED_HANDLER_CLOSURE };
 
 function buildBodyEntries(content: SyntaxNode | null, ctx: LowerContext): BodyNode[] {
   if (!content) return [];

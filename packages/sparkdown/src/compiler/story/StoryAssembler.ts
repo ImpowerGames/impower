@@ -33,7 +33,7 @@ import { FlowRunCache, type ChunkRecord, type FlowRun } from "./FlowRunCache";
 import { autoTerminateFlow, collectChunkRecords, processChunkRecord, type ChunkPassContext } from "./parseStoryWeave";
 import { scopeDefineInstances } from "./scopeDefineInstances";
 import { StatementMemoCoordinator } from "./StatementMemoCoordinator";
-import { refusedAtTopLevel } from "./storyAssembly";
+import { refusedAtTopLevel } from "../lower/weave/storyWeave";
 import { buildDeferredStoryDiagnostics, makeDiagnosticHandler, reportBuiltinGlobalCollisions, reportUnreachableBranches, type StoryDiagnosticCallback } from "./storyDiagnostics";
 import { StoryChunkBuilder } from "./StoryChunkBuilder";
 import { SyntheticNameCanonicalizer } from "./SyntheticNameCanonicalizer";

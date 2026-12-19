@@ -11,7 +11,7 @@ import { ContinuationGroup } from "../lower/display/displayCall";
 import {
   IDENTIFIER_FIELDS,
   NAME_STRING_FIELDS,
-} from "./syntheticNameFields";
+} from "../lower/memo/syntheticNameFields";
 
 const RAW_SYNTH =
   /^(?:__anon_fn_|__define_fn_|__mcall_|__forIdx_|__forStop_|__forStep_|__pa_base_|__pa_key_)\w*\$\d+$|^(?:__for_|__forIn_|__while_|__repeat_)\w*\$\d+_[A-Za-z]+$|^__mt_\w*\$\d+_\d+$/;

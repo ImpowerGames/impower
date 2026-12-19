@@ -1,15 +1,22 @@
-import { isExplicitRuleName } from "../../syntax/ruleNames";
-import { documentString } from "../documentString";
 import { type ChangeDesc, Range, type Text } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { collectMemos, noMemoStats, REUSE_WITHOUT_STORY, StatementMemoSession, type MemoStats, type StatementMemoEntry, type StatementMemoHost } from "../../lower/memo";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import { ConstantDeclaration } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ConstantDeclaration";
-import { ExternalDeclaration } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ExternalDeclaration";
-import { FlowBase } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/FlowBase";
-import { StorePropertyAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/StorePropertyAssignment";
-import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
-import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
+import { DefineTypeNameIndex } from "../../lower/DefineTypeNameIndex";
+import type { LowerContext, LoweringRead } from "../../lower/context";
+import { continuationRoutingRead } from "../../lower/display/displayCalls";
+import { lower } from "../../lower/lower";
+import { unreachableRead } from "../../lower/lowerers/lowerDoneOrFin";
+import {
+  collectMemos,
+  noMemoStats,
+  REUSE_WITHOUT_STORY,
+  StatementMemoSession,
+  type MemoStats,
+  type StatementMemoEntry,
+  type StatementMemoHost,
+} from "../../lower/memo";
+import { takesOffset } from "../../lower/memo/recordingContext";
+import { topLevelShape } from "../../lower/memo/statementShape";
 import type {
   CompilationConfig,
   CompiledBlock,
@@ -17,6 +24,21 @@ import type {
   RecordedRead,
   RunOperand,
 } from "../../lower/types";
+import { validateBlockEnds } from "../../lower/validation/validateBlockEnds";
+import { onlyDeclares } from "../../lower/weave/storyWeave";
+import { topLevelNodes } from "../../syntax/cstTraversal";
+import {
+  scopeOf,
+  valueListAssignmentName,
+  VARIABLE_DEFINITION_CONTENT_NAMES,
+  VARIABLE_DEFINITION_NAMES,
+} from "../../syntax/declarations";
+import { rootLocalsOf, type RootLocals } from "../../syntax/rootLocals";
+import { isExplicitRuleName } from "../../syntax/ruleNames";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
+import { documentString } from "../documentString";
+import { SparkdownAnnotation } from "../SparkdownAnnotation";
+import { SparkdownAnnotator, type SparkdownAnnotatorSnapshot } from "../SparkdownAnnotator";
 
 export type {
   CompilationConfig,
@@ -25,34 +47,6 @@ export type {
   RecordedRead,
   RunOperand,
 };
-
-const isHoistedDeclaration = (obj: ParsedObject): boolean =>
-  (obj instanceof VariableAssignment && obj.isGlobalDeclaration) ||
-  obj instanceof ConstantDeclaration ||
-  obj instanceof ExternalDeclaration;
-
-const onlyDeclaresContent = (content: readonly ParsedObject[] | undefined): boolean =>
-  (content ?? []).every(
-    (obj) =>
-      obj instanceof FlowBase ||
-      isHoistedDeclaration(obj) ||
-      (obj instanceof StorePropertyAssignment && obj.definesFunction) ||
-      (obj instanceof Weave && onlyDeclaresContent(obj.content)),
-  );
-import { DefineTypeNameIndex } from "../../lower/DefineTypeNameIndex";
-import type { LowerContext, LoweringRead } from "../../lower/context";
-import { lower } from "../../lower/lower";
-import { takesOffset } from "../../lower/memo/recordingContext";
-import { continuationRoutingRead } from "../../lower/lowerers/lowerDisplay";
-import { unreachableRead } from "../../lower/lowerers/lowerDoneOrFin";
-import { topLevelShape } from "../../lower/memo/statementShape";
-import { validateBlockEnds } from "../../lower/validation/validateBlockEnds";
-import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
-import { VARIABLE_DEFINITION_CONTENT_NAMES, VARIABLE_DEFINITION_NAMES, valueListAssignmentName, scopeOf } from "../../syntax/declarations";
-import { rootLocalsOf, type RootLocals } from "../../syntax/rootLocals";
-import { topLevelNodes } from "../../syntax/cstTraversal";
-import { SparkdownAnnotation } from "../SparkdownAnnotation";
-import { SparkdownAnnotator, type SparkdownAnnotatorSnapshot } from "../SparkdownAnnotator";
 
 export const loweringWithoutStory = (): CompilationConfig => ({
   recordLoweringReads: true,
@@ -483,7 +477,7 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     if (state.chunkDiagnostics.length > 0) {
       lowered.diagnostics = [...(lowered.diagnostics ?? []), ...state.chunkDiagnostics];
     }
-    lowered.onlyDeclares = onlyDeclaresContent(lowered.content);
+    lowered.onlyDeclares = onlyDeclares(lowered.content);
     lowered.node = nodeName;
     if (isExplicitRuleName(nodeName, "Tags")) lowered.uuid = "tags";
     return lowered;
