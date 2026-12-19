@@ -34,7 +34,7 @@ Establish the reported failure before editing and retain before-evidence.
 
 ## 4. Fix it
 
-Make the scoped change. Follow repository-wide artifact, generated-source, concurrency and comment rules; a comment the code seems to need means the code is unfinished. Note out-of-scope findings in one line with a `file:line`; reproducing, investigating or filing them waits for the sweep after review. For new standalone checks, stage them and confirm discovery by `node .agents/scripts/check-agent-tooling.mjs`; review its manifest validation, CI triggers and sparse-checkout inputs together.
+Make the scoped change. Follow repository-wide artifact, generated-source, concurrency and comment rules; a comment the code seems to need means the code is unfinished. On a `test: flake` ticket, classify the nondeterminism mechanism and fix the root cause (retries, sleeps, weakened assertions and unjustified timeouts are forbidden). Note out-of-scope findings in one line with `file:line`; filing waits for the post-review sweep. Stage new standalone checks and confirm discovery by `node .agents/scripts/check-agent-tooling.mjs` alongside manifest, trigger and sparse-checkout inputs.
 
 ## 5. Regression test
 
@@ -50,11 +50,11 @@ For `vscode-sparkdown/` changes and the shared language server, invoke `/drive-v
 
 Read [commit and publishing](references/publishing.md) before publishing. Stage deliberately by path, remove only your scratch files, read the commit back, push and create a draft from its template. Include the closing reference, test evidence, limitations and any known performance cost. Read the PR back.
 
-Opening the draft starts the other workflows; the Test Suite workflow skips a draft and runs when review-pr marks the PR ready for a reviewer and on every push while it is ready, as [commit and publishing](references/publishing.md) describes with its dispatch for an earlier result. Without waiting, read the checks for the current head with `gh pr checks`, cite each as passed, failed or pending and whether the package jobs ran in Testing and verification, and fix any failure as your own correction, even after approval, except [main's own](references/ci-evidence.md#a-failure-that-is-mains-own).
+Opening the draft starts the other workflows; Test Suite skips drafts and runs once review-pr marks the PR ready and on pushes while ready, per [commit and publishing](references/publishing.md). Without waiting, read `gh pr checks`, cite each check as passed, failed or pending (and whether package jobs ran) in Testing and verification, and fix any failure except [main's own](references/ci-evidence.md#a-failure-that-is-mains-own).
 
 ## 8. Adversarial review
 
-Check CI for the current head. For cancelled/timed-out runs, read [CI evidence](references/ci-evidence.md) and diagnose before rerunning or changing bounds; an unexplained cancellation is not a verified gate.
+Check CI for the current head. For cancelled, timed-out or flaky runs, read [CI evidence](references/ci-evidence.md) and diagnose first; guarded reruns use `node .agents/scripts/rerun-ci.mjs`, and unexplained cancellations fail verification.
 
 Invoke `/review-pr` now (skill name `review-pr`), supplying the writer identity and effort read from the runner. The launcher resolves a missing reviewer route from the reviewer defaults; an explicit cross-vendor route from the user or caller overrides it. It owns reviewer counts, risk selection, correction rounds, readiness and approval. Do not approve before its gates pass; invoking it again does not reset the cycle count. The default review cap is three rounds; only an explicit user request (a named bounded limit or a delegated choice) may extend it.
 
