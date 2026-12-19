@@ -671,17 +671,27 @@ export class StoryLineParser {
     const char = chars[index] ?? "";
     const nextChar = chars[index + 1] ?? "";
     const voiced = Boolean(state.timing.voicedMatcher?.test(char));
-    const activeWavy = state.effects.findLast((entry) => entry.name === "wavy");
-    const activeShaky = state.effects.findLast((entry) => entry.name === "shaky");
-    if (activeWavy) activeWavy.letters += 1;
-    if (activeShaky) activeShaky.letters += 1;
+    const effects =
+      state.effects.length > 0
+        ? state.effects.map((entry) => ({ name: entry.name, index: entry.letters }))
+        : undefined;
+    for (const entry of state.effects) {
+      entry.letters += 1;
+    }
 
     this.advanceWordAndBoundary(state, chars, index, char, voiced);
 
     const isYelled =
       Boolean(state.timing.yelledMatcher?.test(state.word)) &&
       (Boolean(state.timing.yelledMatcher?.test(nextChar)) || state.word.length > 1);
-    const chunk = this.buildCharacterChunk(state, line, index, voiced, isYelled ? 1 : 0);
+    const chunk = this.buildCharacterChunk(
+      state,
+      line,
+      index,
+      voiced,
+      isYelled ? 1 : 0,
+      effects,
+    );
     this.placeCharacterChunk(state, char, chunk);
   }
 
@@ -730,11 +740,10 @@ export class StoryLineParser {
     index: number,
     voiced: boolean,
     yelled: number,
+    effects?: Chunk["effects"],
   ): Chunk {
     const chars = line.chars;
     const char = chars[index] ?? "";
-    const activeWavy = state.effects.findLast((entry) => entry.name === "wavy");
-    const activeShaky = state.effects.findLast((entry) => entry.name === "shaky");
     const tilde = char === "~";
     const centered = state.alignModifier === "center" ? 1 : 0;
     const levelOf = (name: string): number =>
@@ -786,8 +795,7 @@ export class StoryLineParser {
       italicized,
       underlined,
       struck,
-      wavy: activeWavy?.letters ?? 0,
-      shaky: activeShaky?.letters ?? 0,
+      ...(effects ? { effects } : {}),
       tilde,
       pitch: state.pitchModifier,
       ...(state.look ? { look: state.look } : {}),
@@ -870,8 +878,8 @@ export class StoryLineParser {
         next.bolded === prev.bolded &&
         next.italicized === prev.italicized &&
         next.underlined === prev.underlined &&
-        next.wavy === prev.wavy &&
-        next.shaky === prev.shaky &&
+        !next.effects?.length &&
+        !prev.effects?.length &&
         next.speed === prev.speed,
     );
   }

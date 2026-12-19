@@ -1,6 +1,7 @@
 export * from "./alternators";
 export * from "./braceBlocks";
 export * from "./braceFormatting";
+export * from "./color";
 export * from "./contextEntries";
 export * from "./cstTraversal";
 export * from "./declarationPlacement";

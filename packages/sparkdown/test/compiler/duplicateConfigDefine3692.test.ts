@@ -24,7 +24,7 @@ const errorsOf = (text: string): string[] => {
     .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
 };
 
-const CONFIG_KINDS = ["animation", "theme", "framing", "stream"];
+const CONFIG_KINDS = ["animation", "theme", "framing", "stream", "texteffect"];
 
 describe("duplicate config defines (#3692)", () => {
   test.each(CONFIG_KINDS)(
