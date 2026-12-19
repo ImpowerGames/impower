@@ -1,6 +1,22 @@
 import type { TextInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
-import type { Game } from "../Game";
+
+interface BeatWriteUI {
+  text: {
+    change(
+      reason: "text write",
+      target: string,
+      sequence: TextInstruction[],
+      instant?: boolean,
+      time?: number,
+      shown?: number,
+    ): Promise<void>;
+    change(
+      reason: "line replace" | "text erase",
+      targets: readonly string[],
+    ): Promise<void>;
+  };
+}
 
 export type BeatWritePhase =
   | { kind: "erase"; after: number }
@@ -86,7 +102,7 @@ export function planBeatWrites(
 }
 
 export function prepareBeatWrites(
-  ui: Game["module"]["ui"],
+  ui: BeatWriteUI,
   plan: BeatWritePlan,
 ): void {
   if (plan.immediateReplaceTargets.length > 0) {
@@ -98,7 +114,7 @@ export function prepareBeatWrites(
 }
 
 export function writeBeatWrites(
-  ui: Game["module"]["ui"],
+  ui: BeatWriteUI,
   instructions: Instructions,
   instant = false,
   time?: number,
