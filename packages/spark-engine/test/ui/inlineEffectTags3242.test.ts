@@ -123,6 +123,16 @@ end
     expect(valChars[0]).toMatchObject({ text: "h", effects: [{ name: "wobble", index: 0 }] });
     expect(valChars[1]).toMatchObject({ text: "i", effects: [{ name: "wobble", index: 1 }] });
 
+    const extraBeat = await runFirstBeat(`${SCREEN}
+scene start
+  <wobble extra>hi</wobble extra>
+end
+`);
+    const extraChars = (extraBeat.text?.["action"] ?? []).filter((e) => e.text !== "\n");
+    expect(extraChars.map((e) => e.text).join("")).toBe("hi");
+    expect(extraChars[0]).toMatchObject({ text: "h", effects: [{ name: "wobble", index: 0 }] });
+    expect(extraChars[1]).toMatchObject({ text: "i", effects: [{ name: "wobble", index: 1 }] });
+
     const clashBeat = await runFirstBeat(`${SCREEN}
 define texteffect.mark {
   keyframes {

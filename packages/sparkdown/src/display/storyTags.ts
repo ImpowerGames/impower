@@ -114,7 +114,7 @@ export function parseStoryTag(content: string): ParsedStoryTag | undefined {
   if (!match) return undefined;
   const written = match[2] ?? "";
   const unread = (match[7] ?? "") + content.slice(match.index + match[0].length);
-  if (!written || unread.trim().length > 0) return undefined;
+  if (!written || /^\s*:/.test(unread)) return undefined;
   if (written.startsWith("/")) {
     const name = written.slice(1);
     if (!name) return undefined;
