@@ -453,4 +453,106 @@ end
     );
     expect(showsAfterMorph).toHaveLength(1);
   });
+
+  test("mixed-phase condition change on endCompose #1 and composeRemovals emits a single ui/style-images request", async () => {
+    const source = `define config.ui {
+  layouts_initial = { "textbox" }
+}
+
+define character.BUNNY {
+  name = "BUNNY"
+}
+
+define typewriter.dialogue {
+  letter_pause = 0.04
+}
+
+define morph.box_screen_on {
+  method = "match"
+  timing {
+    trigger = "change"
+    duration = 1.5
+  }
+}
+
+screen textbox {
+  textbox {
+    box { image }
+    slot
+  }
+}
+
+layout action in textbox {
+  action #clear { text }
+}
+
+layout dialogue in textbox {
+  dialogue #clear { text }
+}
+
+define style.textbox {
+  transition_property = "opacity, translate, layout"
+  transition_duration = "0.2s, 0.14s, 0.2s"
+  (@hide) { opacity = 0 }
+}
+
+define style.action {
+  transition_property = "opacity"
+  transition_duration = "0.2s"
+  (@hide) { opacity = 0 }
+}
+
+define style.box {
+  image = "ui_box:rim.action"
+  (@speaker(bunny)) { image = "ui_box:rim.action:screen.on" }
+  (@showing(dialogue)) { image = "ui_box:rim.action:screen.on" }
+}
+
+scene start
+  Turnstile reads.
+
+  BUNNY:
+    Insufficient Funds
+end
+`;
+    const h = createHarness(source, 0, {
+      reactive: true,
+      autoOpenAll: false,
+      holdPresence: true,
+      holdLayout: true,
+      beforeConnect: live,
+      assets: ASSETS,
+    });
+    expect(h.errors).toEqual([]);
+    await h.ready;
+    await flushMicrotasks(10);
+    h.jumpToFlow("start");
+
+    await advanceBeat(h);
+    const [boxId] = idsOf(h, "box");
+    expect(boxId).toBeTruthy();
+    h.game.connection.receive({
+      jsonrpc: "2.0",
+      method: "ui/style-image",
+      params: { element: boxId, image: "ui_box:rim.action" },
+    } as any);
+    await flushMicrotasks(20);
+    h.reset();
+
+    const { resolveLeave, resolveBends } = await advanceBeat(h, {
+      styleAnswer: "ui_box:rim.action:screen.on",
+      holdLeave: true,
+      holdBend: true,
+    });
+
+    expect(presenceRequests(h, "hide")).toHaveLength(1);
+    await resolveLeave();
+
+    expect(syncs(h)).toHaveLength(1);
+    expect(imageBends(h, "box")).toHaveLength(1);
+    expect(textWrites(h, "dialogue").some((m: any) => !m.params.held)).toBe(false);
+
+    await resolveBends();
+    expect(textWrites(h, "dialogue").some((m: any) => !m.params.held)).toBe(true);
+  });
 });

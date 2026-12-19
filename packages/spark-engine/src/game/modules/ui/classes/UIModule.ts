@@ -3375,6 +3375,32 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.image.writeStyle(target, element, drawn, before, instant, !instant, false, beat);
   }
 
+  protected registerStyleBends(
+    beat: BeatWait | undefined,
+    c: Composition | undefined,
+    phase: MotionPhase,
+  ): boolean {
+    this.pruneStyleImageRecords();
+    const changed = this.noteStyleConditions();
+    const bending = [
+      ...new Set([...(c?.bending ?? []), ...changed]),
+    ].filter((element) => this.attached(element));
+    if (c) {
+      c.bending = bending;
+    }
+    if (!beat || bending.length === 0 || !this.moving()) {
+      return false;
+    }
+    const fresh = bending.filter(
+      (element) => ![...this._bends].some((b) => b.beat === beat && b.elements.has(element)),
+    );
+    if (fresh.length === 0) {
+      return false;
+    }
+    this.ownStyleBend(beat, fresh, phase);
+    return true;
+  }
+
   protected ownStyleBend(beat: BeatWait, elements: Element[], phase: MotionPhase): void {
     const bend: StyleBend = { beat, elements: new Set(elements), queued: new Map(), pending: new Map(), settled: false };
     this._bends.add(bend);
@@ -3881,13 +3907,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     const beat = this.beatOf(c);
-    this.pruneStyleImageRecords();
-    this.noteStyleConditions();
-    const bending = [...new Set(c.bending ?? [])].filter((element) => this.attached(element));
-    c.bending = bending;
-    if (beat && bending.length > 0 && this.moving()) {
-      this.ownStyleBend(beat, bending, beat.motions.some((m) => m.removes) ? "move" : "leave");
-    }
+    this.registerStyleBends(beat, c, beat?.motions.some((m) => m.removes) ? "move" : "leave");
     if (beat) {
       if (this.transitionsLayout()) {
         this.ownLayoutMotion(beat, "leave");
@@ -5038,16 +5058,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (swap || this.transitionsLayout() || Boolean(beat.entering?.length)) {
       this.startPhase(beat, "move");
     }
-    this.pruneStyleImageRecords();
-    const changed = this.noteStyleConditions();
-    const bending = [
-      ...new Set([...(this._compose?.bending ?? []), ...changed]),
-    ].filter((element) => this.attached(element));
-    if (this._compose) {
-      this._compose.bending = bending;
-    }
-    if (bending.length > 0 && this.moving()) {
-      this.ownStyleBend(beat, bending, "move");
+    if (this.registerStyleBends(beat, composed ? this._compose : undefined, "move")) {
       this.startPhase(beat, "move");
     }
     if (swap) {
