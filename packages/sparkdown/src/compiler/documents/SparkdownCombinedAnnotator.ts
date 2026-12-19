@@ -9,7 +9,7 @@ import { cachedCompilerProp } from "@impower/textmate-grammar-tree/src/tree/prop
 import { type SyntaxNode, Tree } from "@lezer/common";
 import { nextSignificantToken } from "../lower/validation/validateAssignmentValue";
 import { assignmentListName, VARIABLE_DEFINITION_CONTENT_NAMES } from "../syntax/declarations";
-import { DefineTypeNameIndex, type DefineTypeNameIndexSnapshot } from "../lower/DefineTypeNameIndex";
+import { DefineTypeNameIndex, type DefineTypeNameIndexSnapshot } from "./DefineTypeNameIndex";
 import { CharacterAnnotator } from "./annotators/CharacterAnnotator";
 import { ColorAnnotator } from "./annotators/ColorAnnotator";
 import { CompilationAnnotator } from "./annotators/CompilationAnnotator";

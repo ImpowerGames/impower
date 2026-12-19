@@ -1,6 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../runtime/Error";
+import { blockIsClosed } from "../../syntax/braceBlocks";
 import { findChildByName } from "../../syntax/cstTraversal";
 import {
   OWN_KEYWORD_KINDS,
@@ -9,42 +10,11 @@ import {
   defineHeader,
   defineKindNode,
 } from "../../syntax/defineSyntax";
+import { isCommentNode, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
-import { blockIsClosed } from "../define/structSource";
 import { makeSource } from "../weave/debugMetadata";
-
-const TRIVIA = new Set([
-  "Newline",
-  "Whitespace",
-  "OptionalWhitespace",
-  "ExtraWhitespace",
-  "RequiredWhitespace",
-]);
-
-export function isTrivia(node: { readonly name: string }): boolean {
-  return TRIVIA.has(node.name) || node.name.includes("Comment");
-}
-
-export function lineTextSpan(
-  from: number,
-  limit: number,
-  ctx: Pick<LowerContext, "read">,
-): { from: number; to: number; text: string } | null {
-  const text = ctx.read(from, limit);
-  const start = text.search(/\S/);
-  if (start < 0) return null;
-  const lineBreak = text.slice(start).search(/[\r\n]/);
-  const lineText =
-    lineBreak < 0 ? text.slice(start) : text.slice(start, start + lineBreak);
-  const trimmed = lineText.trimEnd();
-  return {
-    from: from + start,
-    to: from + start + trimmed.length,
-    text: trimmed,
-  };
-}
 
 const VOWELS: ReadonlySet<string> = new Set(["a", "e", "i", "o", "u"]);
 
@@ -132,7 +102,7 @@ function firstCommentFrom(define: SyntaxNode, from: number, to: number): number 
   const cursor = define.cursor();
   do {
     if (cursor.from >= to) return null;
-    if (cursor.from >= from && isTrivia(cursor.node) && !TRIVIA.has(cursor.name)) {
+    if (cursor.from >= from && isCommentNode(cursor.node)) {
       return cursor.from;
     }
   } while (cursor.next());
@@ -173,7 +143,7 @@ function headerTrailingDiagnostic(
     : null;
   let commented = false;
   for (let next = header.nextSibling; next; next = next.nextSibling) {
-    if (isTrivia(next) && !TRIVIA.has(next.name)) commented = true;
+    if (isCommentNode(next)) commented = true;
   }
   if (parent && !commented) {
     return error(

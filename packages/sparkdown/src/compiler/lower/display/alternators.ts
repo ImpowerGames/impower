@@ -61,11 +61,11 @@ import {
   readLuauBlock,
   readLuauExpression,
 } from "../../typecheck/readLuauAst";
+import { containerValueNodes } from "../../syntax/luauTreeHelpers";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import {
   asOneValue,
-  containerValueNodes,
   lowerExpression,
   lowerExpressionFromNodes,
 } from "../expression/lowerExpression";
@@ -76,9 +76,8 @@ import { LUAU_STATEMENT_NODES, lowerLuauStatementNode } from "../lowerers/lowerL
 import { lowerSparkdownConditionalAlternatorBlock } from "../lowerers/lowerSparkdownConditionalAlternatorBlock";
 import { lowerSparkdownSequentialAlternatorBlock } from "../lowerers/lowerSparkdownSequentialAlternatorBlock";
 import { documentText, offsetAt, readBlockAst, readExpressionAst } from "../luau/luauAst";
-import { makeSource } from "../weave/debugMetadata";
 import { forwardBlockDiagnostics, unwrapBlockContent, wrapInScope } from "../weave/blockWrappers";
-import { statementSource } from "../weave/debugMetadata";
+import { makeSource, statementSource } from "../weave/debugMetadata";
 import { lowerDivertPath } from "../weave/diverts";
 import { buildDisplayCall, separateTags } from "./displayCall";
 import { appendPiece, readStoryParts, type PartPiece } from "./displaySpans";
@@ -641,7 +640,7 @@ export function tokenAfter(
   )?.from;
 }
 
-export function reportAlternatorValue(candidate: SyntaxNode, ctx: LowerContext): void {
+function reportAlternatorValue(candidate: SyntaxNode, ctx: LowerContext): void {
   reportAlternatorHead(candidate, ctx);
   for (const nodes of armNodesOf(candidate, documentText(ctx))) {
     reportArmReading(nodes, ctx, true);

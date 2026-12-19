@@ -168,7 +168,7 @@ export function sparkleControlBranches(
   return out;
 }
 
-export function braceControlContent(node: SyntaxNode): SyntaxNode | null {
+function braceControlContent(node: SyntaxNode): SyntaxNode | null {
   switch (node.name) {
     case "LuauSparkleBlockIf":
       return findChildByName(node, "LuauSparkleBlockIf_content");

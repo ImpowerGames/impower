@@ -1,7 +1,7 @@
 import { type ChangeDesc, Range, type Text } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import { DefineTypeNameIndex } from "../../lower/DefineTypeNameIndex";
+import { DefineTypeNameIndex } from "../DefineTypeNameIndex";
 import type { LowerContext, LoweringRead } from "../../lower/context";
 import { continuationRoutingRead } from "../../lower/display/displayCalls";
 import { lower } from "../../lower/lower";

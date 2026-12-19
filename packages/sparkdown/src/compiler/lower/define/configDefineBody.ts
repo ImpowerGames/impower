@@ -13,7 +13,12 @@ import {
   parenKeyText,
   propertyKeyNode,
 } from "../../syntax/defineSyntax";
-import { findOwnDeclarationName } from "../../syntax/luauTreeHelpers";
+import {
+  containerValueNodes,
+  findOwnDeclarationName,
+  isSyntaxTrivia as isTrivia,
+  lineTextSpan,
+} from "../../syntax/luauTreeHelpers";
 import { UNREAD_TOKENS } from "../../syntax/ruleNames";
 import {
   type AstExpr,
@@ -25,14 +30,12 @@ import {
 import { Position } from "../../typecheck/Location";
 import type { LuauSyntaxError } from "../../typecheck/readLuauAst";
 import type { LowerContext } from "../context";
-import { containerValueNodes, lowerExpression } from "../expression/lowerExpression";
+import { lowerExpression } from "../expression/lowerExpression";
 import { reportReadingErrors } from "../expression/lowerFunction";
 import { offsetAt, rangeOf, readExpressionAst, readPlainValueAst } from "../luau/luauAst";
 import type { InkDiagnostic } from "../types";
 import {
   capitalizedArticle,
-  isTrivia,
-  lineTextSpan,
   validateDefineStructure,
 } from "../validation/validateDefineStructure";
 import { makeSource } from "../weave/debugMetadata";

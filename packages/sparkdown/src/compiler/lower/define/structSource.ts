@@ -1,7 +1,4 @@
-import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../runtime/Error";
-import { braceBodyParts } from "../../syntax/braceBlocks";
 import { KEYFRAMES_MIXED_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
 import { statementSource } from "../weave/debugMetadata";
@@ -74,7 +71,7 @@ const writtenItem = (item: unknown): string => {
     : "";
 };
 
-export const KEYFRAMES_MIXED_PROBLEM =
+const KEYFRAMES_MIXED_PROBLEM =
   "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position (`(from) { … }`, `(40%) { … }`, `(to) { … }`) or every keyframe as a `{ … }` entry with an `offset`.";
 
 interface PositionedFrame {
@@ -195,14 +192,4 @@ export function keyframesFromPositionKeys(
   const result = frames.map((f) => f.frame);
   if (sources) recordKeyframeSources(frames, result, loose, sources);
   return result;
-}
-
-export function blockOpenBrace(body: SyntaxNode): SyntaxNode | null {
-  const { begin } = braceBodyParts(body);
-  return begin ? (getDescendent("LuauStructBlockOpen", begin) ?? null) : null;
-}
-
-export function blockIsClosed(body: SyntaxNode): boolean {
-  const { end } = braceBodyParts(body);
-  return !!end && end.to > end.from && !!getDescendent("LuauStructBlockClose", end);
 }

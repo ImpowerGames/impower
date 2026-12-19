@@ -5,6 +5,7 @@ import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Ident
 import { ReturnType } from "../../../inkjs/compiler/Parser/ParsedHierarchy/ReturnType";
 import { ErrorType } from "../../../runtime/Error";
 import { firstDescendant } from "../../syntax/cstTraversal";
+import { documentTag } from "../../syntax/parser";
 import { isExplicitRuleName, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
 import { locateProp } from "../../syntax/styleSyntax";
 import { closureReadingErrors } from "../../typecheck/closureReading";
@@ -27,7 +28,6 @@ import {
   type ReadingErrorScope,
 } from "../expression/lowerFunction";
 import { lowerStatements } from "../lower";
-import { documentTag } from "../luau/functionBindings";
 import {
   closureBodyAst,
   closureSyntaxErrors,
@@ -44,7 +44,7 @@ import { stampDebugMetadata } from "../weave/debugMetadata";
 
 export const BINDING_ID_PREFIX = "__binding$";
 
-export const UNCLOSED_HANDLER_CLOSURE =
+const UNCLOSED_HANDLER_CLOSURE =
   "This handler is missing its closing `}`. Without it, the handler runs to the next line that starts with `end`, `else`, `elseif` or `case`, the next `scene` or `branch`, or the end of the file.";
 
 export const PROP_NAME = nodeNameSet(["StyleAttributeName"]);

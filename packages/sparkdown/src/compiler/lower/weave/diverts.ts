@@ -8,14 +8,12 @@ import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Ident
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { TunnelOnwards } from "../../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
+import { containerValueNodes } from "../../syntax/luauTreeHelpers";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LowerContext } from "../context";
 import { buildDisplayCall } from "../display/displayCall";
 import { PartObject } from "../display/partObjects";
-import {
-  containerValueNodes,
-  lowerExpressionFromNodes,
-} from "../expression/lowerExpression";
+import { lowerExpressionFromNodes } from "../expression/lowerExpression";
 import { identifierAt, makeSource } from "./debugMetadata";
 
 function divertPartIdentifier(

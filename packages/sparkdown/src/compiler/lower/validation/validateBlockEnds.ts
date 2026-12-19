@@ -23,13 +23,10 @@ import { luauReportsOpenBlockAt } from "../../typecheck/LuauUnitNodes";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
-import { blockIsClosed, blockOpenBrace } from "../define/structSource";
+import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
+import { isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { makeSource } from "../weave/debugMetadata";
-import {
-  capitalizedArticle,
-  isTrivia,
-  lineTextSpan,
-} from "./validateDefineStructure";
+import { capitalizedArticle } from "./validateDefineStructure";
 
 const boundedMissingMessage = (label: string, closer: "end" | "until"): string =>
   `This ${label} is missing its closing \`${closer}\` keyword on this \`&\` line. The following line remains story text.`;

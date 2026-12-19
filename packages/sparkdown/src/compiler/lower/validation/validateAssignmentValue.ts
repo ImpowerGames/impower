@@ -207,7 +207,7 @@ export function validateAssignmentValue(opNode: SyntaxNode, ctx: LowerContext): 
   });
 }
 
-export function validateListComma(
+function validateListComma(
   comma: SyntaxNode,
   afterAssignment: boolean,
   ctx: LowerContext,
@@ -243,7 +243,7 @@ export function validateListComma(
   });
 }
 
-export function validateSecondAssignment(opNode: SyntaxNode, ctx: LowerContext): void {
+function validateSecondAssignment(opNode: SyntaxNode, ctx: LowerContext): void {
   if (!ctx.diagnostics) return;
   const operator = getDescendent("LuauAssignmentOperator", opNode);
   if (!operator) return;
@@ -332,7 +332,7 @@ function finishReassignmentWithoutAssignment(
   );
 }
 
-export function validateReassignmentList(
+function validateReassignmentList(
   parts: readonly SyntaxNode[],
   continuation: readonly SyntaxNode[],
   ctx: LowerContext,
@@ -450,7 +450,7 @@ function findContinuationOp(continuation: readonly SyntaxNode[]): SyntaxNode | n
   return null;
 }
 
-export function validateVariableDefinition(
+function validateVariableDefinition(
   node: SyntaxNode,
   continuation: readonly SyntaxNode[],
   ctx: LowerContext,
@@ -496,7 +496,7 @@ export function validateVariableDefinition(
   if (firstOp) validateAssignmentValue(firstOp, ctx);
 }
 
-export function cannotBeginValue(node: SyntaxNode, ctx: LowerContext): boolean {
+function cannotBeginValue(node: SyntaxNode, ctx: LowerContext): boolean {
   const reading = readExpressionAst([node], ctx);
   if (!reading || !(reading.expr instanceof AstExprError)) return false;
   const error = reading.source.errors[0];

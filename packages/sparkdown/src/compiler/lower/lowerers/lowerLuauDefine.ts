@@ -27,7 +27,7 @@ import {
   isDefineMethodCall,
   isDefineStatementStart,
 } from "../../syntax/defineSyntax";
-import { findOwnDeclarationName } from "../../syntax/luauTreeHelpers";
+import { findOwnDeclarationName, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
@@ -54,7 +54,7 @@ import {
 import { KEYFRAMES_KEY } from "../define/structSource";
 import { rangeOf } from "../luau/luauAst";
 import type { CompiledBlock } from "../types";
-import { isTrivia, validateDefineStructure } from "../validation/validateDefineStructure";
+import { validateDefineStructure } from "../validation/validateDefineStructure";
 import { wrapInWeave } from "../weave/blockWrappers";
 import { identifierAt } from "../weave/debugMetadata";
 

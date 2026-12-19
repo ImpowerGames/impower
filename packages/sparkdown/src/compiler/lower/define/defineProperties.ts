@@ -16,19 +16,18 @@ import {
   readsDefineProperty,
   readsDefineStatement,
 } from "../../syntax/defineSyntax";
+import { containerValueNodes, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { checkerReadsOnTo } from "../../typecheck/LuauUnitNodes";
 import { luauStatementErrors, type LuauStatementError } from "../../typecheck/luauStatementError";
 import { nextLuauToken } from "../../typecheck/readLuauAst";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
-import { asOneValue, containerValueNodes, lowerExpression } from "../expression/lowerExpression";
+import { asOneValue, lowerExpression } from "../expression/lowerExpression";
 import { reportReadingErrors } from "../expression/lowerFunction";
 import { positionAt, rangeOf, readExpressionAst } from "../luau/luauAst";
 import { validateAssignmentValue } from "../validation/validateAssignmentValue";
-import { isTrivia } from "../validation/validateDefineStructure";
-import { makeSource } from "../weave/debugMetadata";
-import { stampDebugMetadata } from "../weave/debugMetadata";
+import { makeSource, stampDebugMetadata } from "../weave/debugMetadata";
 import {
   ASSIGNMENT_RHS_SKIP,
   BLOCK_SEPARATORS,

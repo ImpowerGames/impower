@@ -387,7 +387,7 @@ function astTypeNameSegments(type: AstType): number {
   return 0;
 }
 
-export function reportUntakenLineContinuation(
+function reportUntakenLineContinuation(
   nodes: SyntaxNode[],
   ctx: LowerContext,
   advice = "Join it to the value it continues.",
@@ -408,7 +408,7 @@ export function reportUntakenLineContinuation(
   }
 }
 
-export function isTypeQualifierContinuation(nodes: SyntaxNode[]): boolean {
+function isTypeQualifierContinuation(nodes: SyntaxNode[]): boolean {
   let lines = 0;
   for (const node of nodes) {
     if (SKIPPABLE.has(node.name)) continue;
@@ -430,7 +430,7 @@ export function isTypeQualifierContinuation(nodes: SyntaxNode[]): boolean {
 export const TYPE_NAME_EXTRA_QUALIFIER =
   "A type name takes at most one module prefix\n> e.g. `types.Button`, not `types.ui.Button`";
 
-export function typeNameSegments(node: SyntaxNode): number {
+function typeNameSegments(node: SyntaxNode): number {
   for (let n = lastSignificantLeaf(node); n && n !== node; n = n.parent) {
     if (
       n.name === "LuauTypeNameExtraQualifier" ||
@@ -460,7 +460,7 @@ export function typeNameSegments(node: SyntaxNode): number {
   return 0;
 }
 
-export function endsInTypeName(node: SyntaxNode): boolean {
+function endsInTypeName(node: SyntaxNode): boolean {
   return typeNameSegments(node) > 0;
 }
 

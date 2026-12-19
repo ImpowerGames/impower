@@ -12,7 +12,7 @@ import {
 } from "../display/displaySpans";
 import { PartsExpression, pieceObjects, valueObjects } from "../display/partObjects";
 
-export const STORY_TEXT_INTERPOLATION = "LuauStoryTextInterpolation";
+const STORY_TEXT_INTERPOLATION = "LuauStoryTextInterpolation";
 
 const isInterpolation = (node: SyntaxNode): boolean => node.name === STORY_TEXT_INTERPOLATION;
 
@@ -24,7 +24,7 @@ function interpolationNodes(node: SyntaxNode, found: SyntaxNode[] = []): SyntaxN
   return found;
 }
 
-export function storyTextContent(node: SyntaxNode): { from: number; to: number } {
+function storyTextContent(node: SyntaxNode): { from: number; to: number } {
   let from = node.from;
   let to = node.to;
   for (let child = node.firstChild; child; child = child.nextSibling) {

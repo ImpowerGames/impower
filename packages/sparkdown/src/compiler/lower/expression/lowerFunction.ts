@@ -76,7 +76,7 @@ import {
 } from "../memo/statementShape";
 import { recordCaptureRead, scopeDeclaredLocals } from "./bindings";
 
-export const FUNCTION_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
+const FUNCTION_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
   "LuauFunctionDeclarationName",
   "LuauFunctionParameters",
   "LuauFunctionReturnType",
@@ -88,7 +88,7 @@ const FUNCTION_NODES: ReadonlySet<string> = nodeNameSet([
   "LuauFunctionDefinition",
 ]);
 
-export function functionNode(
+function functionNode(
   func: AstExprFunction,
   source: LuauSource,
   ctx: LowerContext,
@@ -252,7 +252,7 @@ function loopNames(node: AstNode): string[] {
   return [];
 }
 
-export function immediateBodyDeclarations(
+function immediateBodyDeclarations(
   params: readonly string[],
   body: AstStatBlock | null,
   ctx: LowerContext,

@@ -4,11 +4,11 @@ import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Ident
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
+import { containerValueNodes } from "../../syntax/luauTreeHelpers";
 import { findExplicitChild, isExplicitRuleName } from "../../syntax/ruleNames";
 import type { LowerContext } from "../context";
 import {
   FUNCTION_CALL_SHORTHAND_NODES,
-  containerValueNodes,
   lowerExpressionFromContainer,
 } from "../expression/lowerExpression";
 import { reportReadingErrors } from "../expression/lowerFunction";

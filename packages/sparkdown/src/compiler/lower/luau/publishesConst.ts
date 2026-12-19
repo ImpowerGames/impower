@@ -29,7 +29,7 @@ export function publishesConst(ctx: LowerContext): boolean {
   return !ctx.functionScopeStack?.length && !ctx.localConsts;
 }
 
-export function reportLuauConstError(
+function reportLuauConstError(
   message: string,
   location: Location,
   node: SyntaxNode,

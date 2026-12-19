@@ -1,7 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 import { readFileSync, readdirSync, statSync } from "fs";
 import { join, relative } from "path";
-import { blockIsClosed } from "../../src/compiler/lower/define/structSource";
+import { blockIsClosed } from "../../src/compiler/syntax/braceBlocks";
 import {
   braceBodyParts,
   keywordBraceBody,

@@ -1,3 +1,4 @@
+import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { findChildByName } from "./cstTraversal";
 import { nodeNameSet } from "./ruleNames";
@@ -30,6 +31,16 @@ export function braceBodyParts(body: SyntaxNode): {
     content: findChildByName(body, `${body.name}_content`),
     end: findChildByName(body, `${body.name}_end`),
   };
+}
+
+export function blockOpenBrace(body: SyntaxNode): SyntaxNode | null {
+  const { begin } = braceBodyParts(body);
+  return begin ? (getDescendent("LuauStructBlockOpen", begin) ?? null) : null;
+}
+
+export function blockIsClosed(body: SyntaxNode): boolean {
+  const { end } = braceBodyParts(body);
+  return !!end && end.to > end.from && !!getDescendent("LuauStructBlockClose", end);
 }
 
 export function braceBodyCloseFrom(body: SyntaxNode): number {

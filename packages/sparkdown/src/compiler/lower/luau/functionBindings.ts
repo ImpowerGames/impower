@@ -3,6 +3,7 @@ import { getDescendents } from "@impower/textmate-grammar-tree/src/tree/utils/ge
 import { type SyntaxNode } from "@lezer/common";
 import { Argument } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Argument";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
+import { documentTag } from "../../syntax/parser";
 import { ROOT_IN_BLOCK, ROOT_MAYBE, ROOT_NONE, ROOT_ONLY } from "../../syntax/rootLocals";
 import {
   AstExprFunction,
@@ -22,26 +23,6 @@ import { alternatorScopesOf } from "../display/alternators";
 import { offsetAt } from "./luauAst";
 
 export const VARARGS_LOCAL_NAME = "__varargs$";
-
-export function documentTag(filePath: string | undefined | null): string {
-  if (!filePath) {
-    return "";
-  }
-  let tag = "";
-  for (const ch of filePath) {
-    // value-level: one character of a file path
-    if (/[A-Za-z0-9]/.test(ch)) {
-      tag += ch;
-    } else {
-      const code = ch.codePointAt(0)!;
-      tag +=
-        code <= 0xff
-          ? `_${code.toString(16).padStart(2, "0")}`
-          : `_u${code.toString(16).padStart(6, "0")}`;
-    }
-  }
-  return `${tag}__`;
-}
 
 export function syntheticId(from: number, ctx: LowerContext): string {
   return `${documentTag(ctx.filePath)}$${from}`;
@@ -72,7 +53,7 @@ export function rootLocalAnswer(name: string, at: number, ctx: LowerContext): st
   return answer;
 }
 
-export function rootLocalAnswerIgnoringBlocks(name: string, at: number, ctx: LowerContext): string {
+function rootLocalAnswerIgnoringBlocks(name: string, at: number, ctx: LowerContext): string {
   const answer = ctx.rootLocals?.answerIgnoringBlocks(name, at) ?? "";
   ctx.recordRead?.({ kind: "rootLocalIgnoringBlocks", value: `${name}=${answer}`, node: name, from: at });
   return answer;

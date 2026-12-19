@@ -13,7 +13,8 @@ import { ErrorType } from "../../../runtime/Error";
 import type { CompiledBlock, InkDiagnostic } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
-import { containerValueNodes, lowerExpressionFromNodes } from "../expression/lowerExpression";
+import { containerValueNodes } from "../../syntax/luauTreeHelpers";
+import { lowerExpressionFromNodes } from "../expression/lowerExpression";
 import {
   lowerArms,
   oneLineValueNeedsBrackets,

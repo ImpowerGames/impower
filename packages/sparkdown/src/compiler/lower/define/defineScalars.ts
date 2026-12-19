@@ -37,14 +37,14 @@ import {
   QuoteStyle,
   UnaryOp,
 } from "../../typecheck/Ast";
+import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
+import { containerValueNodes, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
 import type { LowerContext } from "../context";
 import { PartsExpression, pieceObjects, staticStoryParts } from "../display/partObjects";
-import { containerValueNodes, pathNames } from "../expression/lowerExpression";
+import { pathNames } from "../expression/lowerExpression";
 import { staticStoryText } from "../expression/lowerStoryText";
 import { rangeOf, readExpressionAst, readPlainValueAst, type LuauSource } from "../luau/luauAst";
-import { isTrivia } from "../validation/validateDefineStructure";
 import { makeSource } from "../weave/debugMetadata";
-import { blockIsClosed, blockOpenBrace } from "./structSource";
 
 export class ConfigVariable {
   constructor(readonly expression: Expression) {}

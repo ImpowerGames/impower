@@ -1,19 +1,19 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../runtime/Error";
+import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
 import { findChildByName } from "../../syntax/cstTraversal";
+import { lineTextSpan } from "../../syntax/luauTreeHelpers";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
-import { blockIsClosed, blockOpenBrace } from "../define/structSource";
 import { sparkleBlockHasElement } from "../sparkle/sparkleBlockEntries";
 import { joinSparkleContinuations } from "../sparkle/sparkleContinuations";
 import { makeSource } from "../weave/debugMetadata";
-import { lineTextSpan } from "./validateDefineStructure";
 
-export const UNCLOSED_SPARKLE_BLOCK =
+const UNCLOSED_SPARKLE_BLOCK =
   "This block is missing its closing `}`. Without it, every line up to the next line that starts with `end`, `else`, `elseif` or `case`, the next `scene` or `branch`, or the end of the file is read as part of this block.";
 
-export const STRAY_SPARKLE_CONTINUATION =
+const STRAY_SPARKLE_CONTINUATION =
   "There is no element for this line to continue. A line that starts with `.`, `#`, `@` or a quote adds to the element just before it, and an `if`, `for` or `match` block, or the element's `{ … }` block ends that element.";
 
 const CONTROLS: Readonly<Record<string, string>> = {

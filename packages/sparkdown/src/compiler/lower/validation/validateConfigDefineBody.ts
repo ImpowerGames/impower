@@ -55,7 +55,7 @@ export function validateFramingBody(
   return diagnostics;
 }
 
-export const STREAM_FIELDS: ReadonlySet<string> = new Set([
+const STREAM_FIELDS: ReadonlySet<string> = new Set([
   "advance",
   "pause",
   "clear",
@@ -63,8 +63,8 @@ export const STREAM_FIELDS: ReadonlySet<string> = new Set([
   "stack",
 ]);
 
-export const STREAM_ADVANCES: ReadonlySet<string> = new Set(["click", "auto"]);
-export const STREAM_CLEARS: ReadonlySet<string> = new Set(["never", "run"]);
+const STREAM_ADVANCES: ReadonlySet<string> = new Set(["click", "auto"]);
+const STREAM_CLEARS: ReadonlySet<string> = new Set(["never", "run"]);
 export const STREAM_STACKS: ReadonlySet<string> = new Set(["top", "bottom"]);
 
 const isSeconds = (value: number): boolean => Number.isFinite(value) && value >= 0;

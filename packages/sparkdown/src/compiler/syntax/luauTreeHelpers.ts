@@ -159,3 +159,56 @@ export function loopBodyBlock<N extends SyntaxNodeLike>(loop: N): NodeOf<N> | un
     | NodeOf<N>
     | undefined;
 }
+
+const SYNTAX_TRIVIA = new Set([
+  "Newline",
+  "Whitespace",
+  "OptionalWhitespace",
+  "ExtraWhitespace",
+  "RequiredWhitespace",
+]);
+
+export function isCommentNode(node: { readonly name: string }): boolean {
+  return node.name.includes("Comment");
+}
+
+export function isSyntaxTrivia(node: { readonly name: string }): boolean {
+  return SYNTAX_TRIVIA.has(node.name) || isCommentNode(node);
+}
+
+export function lineTextSpan(
+  from: number,
+  limit: number,
+  ctx: { read: (from: number, to: number) => string },
+): { from: number; to: number; text: string } | null {
+  const text = ctx.read(from, limit);
+  const start = text.search(/\S/);
+  if (start < 0) return null;
+  const lineBreak = text.slice(start).search(/[\r\n]/);
+  const lineText =
+    lineBreak < 0 ? text.slice(start) : text.slice(start, start + lineBreak);
+  const trimmed = lineText.trimEnd();
+  return {
+    from: from + start,
+    to: from + start + trimmed.length,
+    text: trimmed,
+  };
+}
+
+const RULE_DELIMITER = /_(begin|end)(_c\d+)*$/;
+const NOT_CONTAINER_VALUE = nodeNameSet(["LuauAssignmentOperator"]);
+
+export function containerValueNodes<N extends SyntaxNodeLike>(parent: N): NodeOf<N>[] {
+  let content: SyntaxNodeLike | null = null;
+  for (let child = parent.firstChild; child; child = child.nextSibling) {
+    if (child.name === `${parent.name}_content`) content = child;
+  }
+  const nodes: SyntaxNodeLike[] = [];
+  for (let child = (content ?? parent).firstChild; child; child = child.nextSibling) {
+    if (child.name === "LuauAssignmentLineBreak") nodes.push(...lineBreakValues(child));
+    else if (!RULE_DELIMITER.test(child.name) && !NOT_CONTAINER_VALUE.has(child.name)) {
+      nodes.push(child);
+    }
+  }
+  return nodes as NodeOf<N>[];
+}
