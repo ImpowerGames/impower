@@ -87,7 +87,9 @@ export function checkApprovalPriorAttempts({
       treeIdentical.push(parents[0]);
       at = parents[0];
     }
-  } catch {}
+  } catch (error) {
+    throw new ApprovalRefusal(`Cannot inspect commit lineage for ${head} in ${checkout} (${error.message}); fetch the pull request head locally before approving`);
+  }
   const runsForSha = (sha) => {
     const pages = JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repos.code}/actions/workflows/${SUITE_FILE}/runs?head_sha=${sha}&event=pull_request&per_page=100`]));
     return pages.flatMap((p) => p?.workflow_runs ?? []);

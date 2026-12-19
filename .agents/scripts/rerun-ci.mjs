@@ -4,13 +4,14 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { readRepos, ticketsRepo } from "../repos.mjs";
+import { isInfraOnlyJob } from "../skills/orchestrate-issues/suite-run.mjs";
 
 const ANSI = /\x1b\[[0-9;]*[A-Za-z]/g;
 const ACTIONS_TS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+Z\s?/gm;
 const FAILED_CONCLUSIONS = new Set(["failure", "timed_out", "startup_failure"]);
-const TEST_STEP_PATTERN = /\b(vitest|check-agent-tooling|test-suite|require summary lines)\b/i;
 
 export const stripAnsi = (text) => String(text ?? "").replace(ANSI, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+export const isPreVitestInfraFailure = isInfraOnlyJob;
 
 export function parseRunId(input) {
   const raw = String(input ?? "").trim();
@@ -22,24 +23,6 @@ export function parseRunId(input) {
 
 export function attemptUrlOf(codeRepo, runId, attempt) {
   return `https://github.com/${codeRepo}/actions/runs/${runId}/attempts/${attempt}`;
-}
-
-export function isPreVitestInfraFailure(job) {
-  if (!job || !FAILED_CONCLUSIONS.has(String(job.conclusion ?? "").toLowerCase())) return false;
-  if (String(job.conclusion ?? "").toLowerCase() === "startup_failure") return true;
-  const steps = Array.isArray(job.steps) ? job.steps : [];
-  if (!steps.length) return true;
-  let sawFailureBeforeTests = false;
-  for (const step of steps) {
-    const name = String(step?.name ?? "");
-    const conclusion = String(step?.conclusion ?? "").toLowerCase();
-    if (TEST_STEP_PATTERN.test(name)) {
-      if (FAILED_CONCLUSIONS.has(conclusion)) return false;
-      return sawFailureBeforeTests && (conclusion === "skipped" || conclusion === "" || conclusion === "cancelled");
-    }
-    if (FAILED_CONCLUSIONS.has(conclusion) || conclusion === "cancelled") sawFailureBeforeTests = true;
-  }
-  return sawFailureBeforeTests;
 }
 
 function inferPackageFromJobName(jobName) {
@@ -252,9 +235,6 @@ export function readMachineClaimedBugs(checkout = process.cwd()) {
         const pointer = JSON.parse(fs.readFileSync(path.join(pointerDir, entry.name), "utf8"));
         if (!pointer?.record || !fs.existsSync(pointer.record)) continue;
         const record = JSON.parse(fs.readFileSync(pointer.record, "utf8"));
-        for (const [n, f] of Object.entries(record?.flakes ?? {})) {
-          if (f && (f.claimed || f.owner || record?.tickets?.[n]?.owner || record?.tickets?.[n]?.pending)) claimed.add(Number(n));
-        }
         for (const [n, t] of Object.entries(record?.tickets ?? {})) {
           if (t && (t.owner || t.pending)) claimed.add(Number(n));
         }
@@ -408,16 +388,21 @@ export function rerunCi({
   }
 
   const isMainPush = run.event === "push" && run.head_branch === "main";
-  let prNumber = explicitPr ?? run.pull_requests?.[0]?.number ?? null;
+  const linkedPrs = (run.pull_requests ?? []).map((p) => Number(p?.number)).filter((n) => Number.isSafeInteger(n) && n > 0);
+  if (!isMainPush && explicitPr !== null && linkedPrs.length && !linkedPrs.includes(Number(explicitPr))) {
+    throw new Error(`Refusing rerun for run ${id}: --pr ${explicitPr} does not match the run's pull request(s) (${linkedPrs.map((n) => `#${n}`).join(", ")})`);
+  }
+  let prNumber = explicitPr ?? linkedPrs[0] ?? null;
   if (!isMainPush && !prNumber && typeof tracker.findPrForHead === "function") {
     prNumber = tracker.findPrForHead(run.head_sha);
+  }
+  if (!isMainPush && !prNumber) {
+    throw new Error(`Refusing flake rerun for run ${id}: could not resolve a pull request for head ${run.head_sha} (event=${run.event ?? "unknown"}); pass --pr <number> so touched-file and package scope guards can be verified`);
   }
 
   const changedFiles = isMainPush
     ? (tracker.getCommitFiles(run.head_sha) ?? []).map((f) => f.filename ?? f)
-    : prNumber
-      ? (tracker.getPrFiles(prNumber) ?? []).map((f) => f.filename ?? f)
-      : [];
+    : (tracker.getPrFiles(prNumber) ?? []).map((f) => f.filename ?? f);
   const changedSet = new Set(changedFiles.map((f) => String(f).replace(/\\/g, "/")));
   const changedScopes = new Set([...changedSet].map(packageScopeOf));
 

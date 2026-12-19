@@ -479,7 +479,10 @@ export async function execute({ directory, packageRoot, retry = [], waitMs = 0, 
   const finish = () => {
     summary = aggregate(run);
     if (run?.root && run?.identity) {
-      const confirmedFlakes = recordLocalFlakeObservation({ worktreeRoot: run.root, treeHash: run.identity, attempts: observedAttempts });
+      const localTree = (dependencies.treeIdentity ?? worktreeTreeHash)(run.root);
+      const confirmedFlakes = localTree
+        ? recordLocalFlakeObservation({ worktreeRoot: localTree.root, treeHash: localTree.treeHash, attempts: observedAttempts })
+        : [];
       if (confirmedFlakes.length) summary.failToPassFlakes = confirmedFlakes;
     }
     if (!reservationError && !journalError && !attemptError) {

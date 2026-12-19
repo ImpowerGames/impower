@@ -113,9 +113,6 @@ export function gatherFacts({ record, ticket, pr, client, git }) {
 
 export function collectOwnedFlakes(record, client = null, machine = null) {
   const owned = new Set();
-  for (const [n, f] of Object.entries(record.flakes ?? {})) {
-    if (f && (f.claimed || record.tickets?.[n]?.owner || record.tickets?.[n]?.pending)) owned.add(Number(n));
-  }
   for (const [n, t] of Object.entries(record.tickets ?? {})) {
     if (t && (t.owner || t.pending)) owned.add(Number(n));
   }
@@ -126,9 +123,6 @@ export function collectOwnedFlakes(record, client = null, machine = null) {
   for (const entry of observed?.records ?? []) {
     const other = entry?.record;
     if (!other) continue;
-    for (const [n, f] of Object.entries(other.flakes ?? {})) {
-      if (f && (f.claimed || other.tickets?.[n]?.owner || other.tickets?.[n]?.pending)) owned.add(Number(n));
-    }
     for (const [n, t] of Object.entries(other.tickets ?? {})) {
       if (t && (t.owner || t.pending)) owned.add(Number(n));
     }
@@ -188,7 +182,8 @@ export function admission(record, { ticket: number, pr, snapshot, facts, git, ru
     : undefined;
   if (snapshot.repository !== record.repository || snapshot.issue?.number !== record.issue) blockers.push("the snapshot is of another repository or parent issue");
   else if (!t) blockers.push(isFlakeLane ? `flake Bug #${number} is missing from the snapshot of ${snapshot.observedAt}; snapshot again` : `#${number} is not a sub-issue of issue #${record.issue} in the snapshot of ${snapshot.observedAt}`);
-  else if (isFlakeLane && t.parent !== null && t.parent !== undefined && t.parent !== reposConfig.testFlakesUmbrella) blockers.push(`flake Bug #${number} is parented under #${t.parent}, not the standing Test Flakes umbrella #${reposConfig.testFlakesUmbrella}`);
+  else if (isFlakeLane && t.parent !== reposConfig.testFlakesUmbrella) blockers.push(`flake Bug #${number} is ${t.parent ? `parented under #${t.parent}` : "unparented"}, not a sub-issue of the standing Test Flakes umbrella #${reposConfig.testFlakesUmbrella}`);
+  else if (isFlakeLane && (t.type !== "Bug" || !(t.labels ?? []).includes(reposConfig.flakeLabel))) blockers.push(`flake Bug #${number} must have issue type Bug and carry label "${reposConfig.flakeLabel}" (found type=${t.type ?? "none"}, labels=[${(t.labels ?? []).join(", ")}])`);
   else if (t.container) blockers.push(`#${number} is a container; its sub-issues merge their own PRs`);
   else if (t.deliveredBy) blockers.push(`#${number} is delivered by #${t.deliveredBy.ticket}'s PR; the merge is #${t.deliveredBy.ticket}'s`);
   else if (!t.prs.some((p) => p.number === pr)) blockers.push(`PR #${pr} is not one of #${number}'s PRs in the snapshot of ${snapshot.observedAt}`);

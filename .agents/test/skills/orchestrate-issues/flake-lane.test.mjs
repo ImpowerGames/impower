@@ -7,6 +7,7 @@ import { readRepos } from "../../../repos.mjs";
 import * as run from "../../../skills/orchestrate-issues/issue-run.mjs";
 import * as ig from "../../../skills/orchestrate-issues/integration.mjs";
 import { collectPriorFailedSuiteAttempts, priorAttemptBlockers, suiteAttemptUrl } from "../../../skills/orchestrate-issues/suite-run.mjs";
+import { readMachineClaimedBugs } from "../../../scripts/rerun-ci.mjs";
 
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "flake-lane-")));
 console.log(`Scratch directory: ${tmp}`);
@@ -162,16 +163,59 @@ try {
     ...overrides,
   });
 
+  const observePlenty = (r) => ({
+    ...run.observeWriterMachine(r),
+    resources: { totalBytes: 64 * 2 ** 30, physicalAvailableBytes: 32 * 2 ** 30, commitHeadroomBytes: 32 * 2 ** 30 },
+  });
+
   const planMissingEffort = run.planDispatch({
     record: rec1,
     snapshot: baseSnapshot(),
     preflights,
     freeBytes: 80 * 2 ** 30,
     defaults,
-    machine: run.observeWriterMachine(rec1),
+    machine: observePlenty(rec1),
   });
   assert.equal(planMissingEffort.flakes.find((f) => f.number === 901)?.action, "assign-effort", "missing Effort on flake Bug plans assign-effort");
   assert.equal(planMissingEffort.flakes.find((f) => f.number === 902)?.action, "dispatch", "second flake with Effort plans dispatch while 901 awaits Effort");
+
+  {
+    const snapUnparented = baseSnapshot();
+    snapUnparented.flakes[1].parent = null;
+    const planUnparented = run.planDispatch({
+      record: rec1,
+      snapshot: snapUnparented,
+      preflights,
+      freeBytes: 80 * 2 ** 30,
+      defaults,
+      machine: observePlenty(rec1),
+    });
+    assert.equal(planUnparented.flakes.find((f) => f.number === 902)?.action, "decision-needed", "unparented issue is refused by flake lane");
+
+    const snapWrongType = baseSnapshot();
+    snapWrongType.flakes[1].type = "Task";
+    const planWrongType = run.planDispatch({
+      record: rec1,
+      snapshot: snapWrongType,
+      preflights,
+      freeBytes: 80 * 2 ** 30,
+      defaults,
+      machine: observePlenty(rec1),
+    });
+    assert.equal(planWrongType.flakes.find((f) => f.number === 902)?.action, "decision-needed", "non-Bug issue is refused by flake lane");
+
+    const snapMissingLabel = baseSnapshot();
+    snapMissingLabel.flakes[1].labels = ["workflow: testing"];
+    const planMissingLabel = run.planDispatch({
+      record: rec1,
+      snapshot: snapMissingLabel,
+      preflights,
+      freeBytes: 80 * 2 ** 30,
+      defaults,
+      machine: observePlenty(rec1),
+    });
+    assert.equal(planMissingLabel.flakes.find((f) => f.number === 902)?.action, "decision-needed", "Bug missing test: flake label is refused by flake lane");
+  }
 
   const snapBothEffort = baseSnapshot();
   snapBothEffort.flakes[0].effort = "Low";
@@ -181,7 +225,7 @@ try {
     preflights,
     freeBytes: 80 * 2 ** 30,
     defaults,
-    machine: run.observeWriterMachine(rec1),
+    machine: observePlenty(rec1),
   });
   assert.equal(planCapped.flakes.find((f) => f.number === 901)?.action, "dispatch");
   assert.equal(planCapped.flakes.find((f) => f.number === 902)?.action, "wait-flake-capacity", "second eligible flake is capped at 1 active flake writer per coordinator");
@@ -195,7 +239,7 @@ try {
       worktree: path.join(tmp, "wt-901"),
       branch: "fix/901-stabilize-timer",
       artifactParent: coord1Dir,
-      machine: run.observeWriterMachine(r),
+      machine: observePlenty(r),
       freeBytes: 80 * 2 ** 30,
     });
   }).record;
@@ -216,7 +260,7 @@ try {
     preflights,
     freeBytes: 80 * 2 ** 30,
     defaults,
-    machine: run.observeWriterMachine(rec2),
+    machine: observePlenty(rec2),
   });
   assert.equal(plan2.flakes.find((f) => f.number === 901)?.action, "owned-elsewhere", "second coordinator sees machine-wide claim and does not launch a duplicate writer");
 
@@ -347,6 +391,121 @@ try {
   });
   assert.equal(flakeGate.admitted, true, `claimed flake Bug parented under #${umbrella} is admitted by integration.mjs: ${flakeGate.blockers.join("; ")}`);
 
+  {
+    const snapUnparentedGate = structuredClone(snapWithFlakePr);
+    snapUnparentedGate.flakes[0].parent = null;
+    const unparentedGate = ig.admission(rec1, {
+      ticket: 901,
+      pr: 590,
+      snapshot: snapUnparentedGate,
+      facts: {
+        pull: {
+          state: "OPEN",
+          isDraft: false,
+          head: head901,
+          approver: "impower-agents[bot]",
+          approved: true,
+          branch: "fix/901-stabilize-timer",
+          base: "main",
+          mergeable: "MERGEABLE",
+          mergeState: "CLEAN",
+          closes: [901],
+          checks: [
+            { name: "test-suite", workflow: "Test Suite", state: "SUCCESS", event: "pull_request", runHead: head901, runPath: ".github/workflows/test-suite.yml", runPrs: [590] },
+          ],
+        },
+        comments: [],
+        originMain: mainSha,
+        chain: [head901],
+        protection: { required: ["test-suite"], mergeQueue: false, source: "rulesets" },
+        mainRuns: [{ id: 1, headSha: mainSha, status: "completed", conclusion: "success", createdAt: "2026-12-19T11:00:00Z" }],
+        redRepair: null,
+        filed: {},
+        priorFailedAttempts: [],
+        flakeIssues: [],
+        ownedFlakes: new Set([901]),
+        containsMain: true,
+        ciMain: mainSha,
+      },
+      git: {},
+    });
+    assert.equal(unparentedGate.admitted, false, "integration.mjs refuses unparented flake lane ticket");
+
+    const snapNonBugGate = structuredClone(snapWithFlakePr);
+    snapNonBugGate.flakes[0].type = "Task";
+    const nonBugGate = ig.admission(rec1, {
+      ticket: 901,
+      pr: 590,
+      snapshot: snapNonBugGate,
+      facts: {
+        pull: {
+          state: "OPEN",
+          isDraft: false,
+          head: head901,
+          approver: "impower-agents[bot]",
+          approved: true,
+          branch: "fix/901-stabilize-timer",
+          base: "main",
+          mergeable: "MERGEABLE",
+          mergeState: "CLEAN",
+          closes: [901],
+          checks: [
+            { name: "test-suite", workflow: "Test Suite", state: "SUCCESS", event: "pull_request", runHead: head901, runPath: ".github/workflows/test-suite.yml", runPrs: [590] },
+          ],
+        },
+        comments: [],
+        originMain: mainSha,
+        chain: [head901],
+        protection: { required: ["test-suite"], mergeQueue: false, source: "rulesets" },
+        mainRuns: [{ id: 1, headSha: mainSha, status: "completed", conclusion: "success", createdAt: "2026-12-19T11:00:00Z" }],
+        redRepair: null,
+        filed: {},
+        priorFailedAttempts: [],
+        flakeIssues: [],
+        ownedFlakes: new Set([901]),
+        containsMain: true,
+        ciMain: mainSha,
+      },
+      git: {},
+    });
+    assert.equal(nonBugGate.admitted, false, "integration.mjs refuses non-Bug flake lane ticket");
+  }
+
+  rec1 = run.updateRecord(record1File, { expectRevision: rec1.revision, coordinator: coord1Id }, (r) => {
+    run.withdraw(r, { ticket: 901, evidence: "no writer launched on first pending start" });
+  }).record;
+  assert.equal(rec1.flakes[901].claimed, undefined, "withdrawing a never-launched pending start clears the claim marker");
+  assert.equal(ig.collectOwnedFlakes(rec1).has(901), false, "withdrawn flake Bug without an active writer or open PR is no longer counted as actively owned");
+  assert.equal(readMachineClaimedBugs(repoDir).has(901), false, "withdrawn flake Bug is not treated as actively claimed for red-main reruns");
+
+  const replan = run.planDispatch({
+    record: rec1,
+    snapshot: snapBothEffort,
+    preflights,
+    freeBytes: 80 * 2 ** 30,
+    defaults,
+    machine: observePlenty(rec1),
+  });
+  const replanFile = path.join(coord1Dir, "plan-2.json");
+  fs.writeFileSync(replanFile, JSON.stringify(replan));
+  const writerSession = "33333333-3333-4333-8333-333333333333";
+  rec1 = run.updateRecord(record1File, { expectRevision: rec1.revision, coordinator: coord1Id }, (r) => {
+    run.claim(r, {
+      plan: replanFile,
+      ticket: 901,
+      worktree: path.join(tmp, "wt-901"),
+      branch: "fix/901-stabilize-timer",
+      artifactParent: coord1Dir,
+      machine: observePlenty(r),
+      freeBytes: 80 * 2 ** 30,
+    });
+    r.tickets[901].pending.route = "codex-app";
+    run.launched(r, { ticket: 901, handleKind: "session", handle: writerSession });
+  }).record;
+  assert.equal(rec1.flakes[901].claimed, true);
+  assert.equal(ig.collectOwnedFlakes(rec1).has(901), true);
+  assert.equal(readMachineClaimedBugs(repoDir).has(901), true);
+
   const snapParentDoneFlakeOpen = structuredClone(snapBothEffort);
   snapParentDoneFlakeOpen.tickets[0] = {
     ...snapParentDoneFlakeOpen.tickets[0],
@@ -362,12 +521,19 @@ try {
   });
   assert.equal(verified.verdict, "complete", "parent issue verify-issue succeeds while cross-tree flake Bug #901 is still in progress");
 
-  const retireWhileFlakeActive = ig.retireBlockers(rec1, snapParentDoneFlakeOpen);
-  assert.ok(retireWhileFlakeActive.some((b) => b.includes("#901")), `retire refuses while claimed flake writer/Bug #901 is unfinished: ${retireWhileFlakeActive.join("; ")}`);
-
   rec1 = run.updateRecord(record1File, { expectRevision: rec1.revision, coordinator: coord1Id }, (r) => {
-    run.withdraw(r, { ticket: 901, evidence: "test settlement after flake PR merged" });
+    run.release(r, {
+      ticket: 901,
+      observations: { sessions: { [writerSession]: { state: "completed", host: r.coordinator.host } } },
+      evidence: "writer exited before opening a PR",
+    });
   }).record;
+  assert.equal(ig.collectOwnedFlakes(rec1).has(901), false, "released flake writer with no open PR is no longer counted as actively owned");
+  assert.equal(readMachineClaimedBugs(repoDir).has(901), false, "released flake writer with no open PR does not satisfy red-main active claim check");
+
+  const retireWhileFlakeActive = ig.retireBlockers(rec1, snapParentDoneFlakeOpen);
+  assert.ok(retireWhileFlakeActive.some((b) => b.includes("#901")), `retire still refuses while coordinator-spawned flake Bug #901 remains open: ${retireWhileFlakeActive.join("; ")}`);
+
   const snapAllDone = structuredClone(snapParentDoneFlakeOpen);
   snapAllDone.flakes[0] = {
     ...snapAllDone.flakes[0],

@@ -794,7 +794,10 @@ export function githubClient(names, checkout, { run = (cmd, args) => execFileSyn
     worktrees: () => parseWorktrees(run("git", ["worktree", "list", "--porcelain"])),
     parentOf: (n) => {
       try { return JSON.parse(run("gh", ["api", `repos/${tickets}/issues/${n}/parent`]))?.number ?? null; }
-      catch { return null; }
+      catch (error) {
+        if (/HTTP 404|No parent issue found/i.test(`${error?.stderr ?? ""} ${error?.message ?? ""}`)) return null;
+        throw error;
+      }
     },
     mainRuns: (branch) => JSON.parse(run("gh", ["run", "list", "--repo", code, "--workflow", SUITE_FILE, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
     mainRunJobs: (id) => pages([`repos/${code}/actions/runs/${id}/jobs?per_page=100`]).flatMap((p) => p.jobs ?? []).map((j) => ({ name: j.name, conclusion: j.conclusion })),
@@ -1654,8 +1657,12 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
     if (!flakeSet.has(t.number)) continue;
     const own = record.tickets[t.number] ?? {};
     const open = (t.prs ?? []).filter((p) => p.state === "OPEN");
-    if (t.parent !== null && t.parent !== undefined && t.parent !== reposConfig.testFlakesUmbrella) {
-      addFlake(t, "decision-needed", `#${t.number} is parented under #${t.parent}, not the standing Test Flakes umbrella #${reposConfig.testFlakesUmbrella}; cross-tree flake lane admits only sub-issues of #${reposConfig.testFlakesUmbrella}`, { decides: "coordinator" });
+    if (t.parent !== reposConfig.testFlakesUmbrella) {
+      addFlake(t, "decision-needed", `#${t.number} is ${t.parent ? `parented under #${t.parent}` : "unparented"}, not a sub-issue of the standing Test Flakes umbrella #${reposConfig.testFlakesUmbrella}; cross-tree flake lane admits only sub-issues of #${reposConfig.testFlakesUmbrella}`, { decides: "coordinator" });
+      continue;
+    }
+    if (t.type !== "Bug" || !(t.labels ?? []).includes(reposConfig.flakeLabel)) {
+      addFlake(t, "decision-needed", `#${t.number} must have issue type Bug and carry label "${reposConfig.flakeLabel}" (found type=${t.type ?? "none"}, labels=[${(t.labels ?? []).join(", ")}])`, { decides: "coordinator" });
       continue;
     }
     if (t.state === "closed") {
@@ -1968,6 +1975,10 @@ export function withdraw(record, { ticket: number, evidence, observedOn, host = 
   log(record, "withdrawn", { ticket: number, launchId: ticket.pending.launchId, evidence, ...(observedOn && { observedOn }) });
   ticket.history.push(settledStart(ticket.pending, { withdrawn: evidence, ...(observedOn && { observedOn }) }));
   ticket.pending = null;
+  if (record.flakes?.[number] && !(ticket.history ?? []).some((h) => h.released || h.ended)) {
+    delete record.flakes[number].claimed;
+    delete record.flakes[number].claimedAt;
+  }
 }
 
 export function verify(record, { ticket: number, preflight: file }) {

@@ -66,6 +66,22 @@ const baseRepos = {
     }),
     false,
   );
+  assert.equal(
+    isPreVitestInfraFailure({
+      conclusion: "failure",
+      steps: [],
+    }),
+    false,
+    "empty steps array fails closed instead of treating missing step conclusions as infra-only",
+  );
+  assert.equal(
+    isPreVitestInfraFailure({
+      conclusion: "startup_failure",
+      steps: [],
+    }),
+    true,
+    "startup_failure remains infra-only even without step entries",
+  );
 }
 
 function fakeTracker({
@@ -392,6 +408,45 @@ function fakeTracker({
     assert.equal(ok.bugs[0].action, "already-recorded", "retry after claiming does not post a duplicate recurrence comment for the same run attempt and job");
     assert.equal((mainUnclaimed.comments.get(4100) ?? []).length, 0);
     assert.deepEqual(mainUnclaimed.reruns, [9051]);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+{
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "rerun-ci-pr-guard-"));
+  try {
+    const noPrResolved = fakeTracker({
+      run: {
+        id: 9060,
+        name: "Test Suite",
+        path: ".github/workflows/test-suite.yml",
+        event: "workflow_dispatch",
+        head_branch: "feat/100-other-work",
+        head_sha: "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        status: "completed",
+        conclusion: "failure",
+        run_attempt: 1,
+        html_url: "https://github.com/ImpowerGames/impower/actions/runs/9060",
+        pull_requests: [],
+      },
+      prFiles: [{ filename: "packages/spark-web-player/src/app/plugins/p.ts" }],
+    });
+    assert.throws(
+      () => rerunCi({ runId: 9060, repos: baseRepos, tracker: noPrResolved, scratchDir: scratch }),
+      /could not resolve a pull request.*--pr/i,
+      "fails closed when a non-main run has no resolved PR instead of bypassing touched-file guards",
+    );
+    assert.deepEqual(noPrResolved.reruns, []);
+
+    const mismatchPr = fakeTracker({
+      prFiles: [{ filename: "packages/sparkdown/src/compiler/lexer.ts" }],
+    });
+    assert.throws(
+      () => rerunCi({ runId: 9001, pr: 999, repos: baseRepos, tracker: mismatchPr, scratchDir: scratch }),
+      /does not match the run's pull request/i,
+      "refuses explicit --pr when it conflicts with the run's linked pull_requests",
+    );
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
   }

@@ -247,6 +247,17 @@ try {
       checkPriorAttempts: () => filed,
     });
     assert.equal(approved.review, 900);
+    assert.throws(
+      () => checkApprovalPriorAttempts({
+        pr: 7,
+        head,
+        repos,
+        run: fakeRun([]),
+        git: () => { throw new Error("bad object"); },
+      }),
+      (error) => error instanceof ApprovalRefusal && /Cannot inspect commit lineage/.test(error.message),
+      "unfetched local commit fails closed rather than silently skipping tree-identical checks",
+    );
     console.log("ok: readiness approval checks prior failed Test Suite attempts on head and tree-identical commits against filed flake Bugs");
   }
 } finally {
