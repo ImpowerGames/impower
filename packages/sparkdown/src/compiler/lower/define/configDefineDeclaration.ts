@@ -59,18 +59,7 @@ export function lowerStructDeclaration({
     diagnostics.push(...validateStreamBody(body, sources.get(body), nameNode, ctx));
   }
   if ((type === "animation" || type === "texteffect") && KEYFRAMES_KEY in body) {
-    const rawKeyframes = body[KEYFRAMES_KEY];
-    if (
-      type === "texteffect" &&
-      rawKeyframes &&
-      typeof rawKeyframes === "object" &&
-      !Array.isArray(rawKeyframes) &&
-      Object.keys(rawKeyframes).length === 0
-    ) {
-      body[KEYFRAMES_KEY] = [];
-    } else {
-      body[KEYFRAMES_KEY] = keyframesAsList(rawKeyframes);
-    }
+    body[KEYFRAMES_KEY] = keyframesAsList(body[KEYFRAMES_KEY], type === "texteffect");
   }
   if (type === "texteffect") {
     diagnostics.push(...validateAndLowerTextEffectBody(body, sources, nameNode, ctx));

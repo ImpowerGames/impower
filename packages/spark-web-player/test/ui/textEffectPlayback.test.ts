@@ -55,8 +55,9 @@ end
       expect(css).toContain("0% { translate: 0px 0px; }");
       expect(css).toContain("50% { translate: 0px -15%; }");
       expect(css).toContain("100% { translate: 0px 0px; }");
-      expect(css).toContain("spark-web-player #game .textletter .texteffect-wavy, .texteffect-wavy {");
-      expect(css).toContain("display: inline-block;");
+      expect(css).toContain("spark-web-player #game .textletter .texteffect-wavy {\n  display: inline-block;\n}");
+      expect(css).toContain("spark-web-player #game .texteffect-wavy {");
+      expect(css).not.toContain(", .texteffect-wavy");
       expect(css).toContain("animation-name: texteffect-wavy;");
       expect(css).toContain("animation-duration: 0.75s;");
       expect(css).toContain("animation-timing-function: ease-in-out;");
@@ -184,6 +185,8 @@ end
       ) as HTMLElement[];
       expect(letters.map((el) => el.textContent)).toEqual(["h", "i"]);
       expect(letters[0]!.firstElementChild?.className).toBe("texteffect-wavy");
+      expect(letters[0]!.style.opacity).toBe("1");
+      expect(letters[1]!.style.opacity).toBe("0");
     } finally {
       restore();
       h.dispose();

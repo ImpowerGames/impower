@@ -2,6 +2,7 @@ import type { Define, Value, ValueMap } from "../../vm";
 import { MORPH_OWN_FIELDS } from "../morph/morphSchema";
 import type { SparkProgram } from "../types/programTypes";
 import { applyBuiltinDefaults, inheritDefaults } from "../builtins/builtinStructs";
+import { normalizeKeyframes } from "../syntax/contextEntries";
 
 const OWN_FIELDS: Partial<Record<string, ReadonlySet<string>>> = { morph: MORPH_OWN_FIELDS };
 
@@ -125,17 +126,8 @@ function listAnimationKeyframes(
       const animation = struct as Record<string, unknown>;
       const keyframes = animation["keyframes"];
       if (Array.isArray(keyframes)) continue;
-      if (
-        kind === "texteffect" &&
-        keyframes &&
-        typeof keyframes === "object" &&
-        Object.keys(keyframes).length === 0
-      ) {
-        animation["keyframes"] = [];
-      } else {
-        animation["keyframes"] =
-          keyframes && typeof keyframes === "object" ? [keyframes] : [];
-      }
+      const normalized = normalizeKeyframes(keyframes, kind === "texteffect");
+      animation["keyframes"] = Array.isArray(normalized) ? normalized : [];
     }
   }
 }

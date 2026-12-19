@@ -310,3 +310,9 @@ export function holdsVariableReads(
   }
   return true;
 }
+
+export function normalizeKeyframes(value: unknown, emptyAsArray = false): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  if (emptyAsArray && Object.keys(value as Record<string, unknown>).length === 0) return [];
+  return [value];
+}

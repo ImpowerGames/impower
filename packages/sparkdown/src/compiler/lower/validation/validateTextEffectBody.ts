@@ -163,7 +163,10 @@ function lookupColorToken(
   token: string,
   builtinColors: BuiltinColors,
 ): TextEffectColor | undefined {
-  const builtin = builtinColors?.[token]?.value;
+  const builtin =
+    builtinColors && Object.hasOwn(builtinColors, token)
+      ? builtinColors[token]?.value
+      : undefined;
   const candidate = typeof builtin === "string" ? builtin : token;
   const parsed = readColor(candidate);
   if (parsed?.kind !== "color") return undefined;
@@ -216,7 +219,9 @@ function validateKeyframeField(
   if (!KEYFRAME_FIELDS.has(key)) {
     return `\`${key}\` is not a \`texteffect\` keyframe property. A keyframe sets \`translate\`, \`rotate\`, \`scale\`, \`opacity\`, \`color\`, \`offset\` and \`easing\`.`;
   }
-  if (value instanceof ConfigVariable) return undefined;
+  if (value instanceof ConfigVariable) {
+    return `\`${key}\` in a \`texteffect\` must be a literal value (variables are not supported).`;
+  }
   if (key === "translate") {
     const parsed = parseTranslate(value);
     if (!parsed) {
@@ -326,7 +331,9 @@ function validateTimingField(
   if (!TIMING_FIELDS.has(key)) {
     return `\`${key}\` is not a \`texteffect\` timing field. \`timing\` takes \`duration\`, \`delay\`, \`easing\`, \`iterations\`, \`direction\`, \`fill\` and \`stagger_delay\`.`;
   }
-  if (value instanceof ConfigVariable) return undefined;
+  if (value instanceof ConfigVariable) {
+    return `\`${key}\` in a \`texteffect\` must be a literal value (variables are not supported).`;
+  }
   if (key === "duration" || key === "stagger_delay") {
     const parsed = parseTimeSeconds(value, false);
     if (parsed === undefined) {

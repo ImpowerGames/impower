@@ -1,9 +1,19 @@
-import { formatColor } from "../../../sparkdown/src/compiler/syntax/color";
+import { formatColor } from "@impower/sparkdown/src/compiler/syntax";
 import type {
   TextEffect,
   TextEffectKeyframe,
   TextEffectLength,
-} from "../../../sparkdown/src/compiler/types";
+} from "@impower/sparkdown/src/compiler/types";
+
+function isLength(value: unknown): value is TextEffectLength {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    typeof (value as TextEffectLength).value === "number" &&
+    Number.isFinite((value as TextEffectLength).value) &&
+    typeof (value as TextEffectLength).unit === "string"
+  );
+}
 
 function formatLength(length: TextEffectLength): string {
   return `${length.value}${length.unit}`;
@@ -44,19 +54,28 @@ function resolveOffsets(keyframes: readonly TextEffectKeyframe[]): number[] {
 
 function formatKeyframeDeclarations(kf: TextEffectKeyframe): string[] {
   const decls: string[] = [];
-  if (kf.translate) {
+  if (kf.translate && isLength(kf.translate.x) && isLength(kf.translate.y)) {
     decls.push(`translate: ${formatLength(kf.translate.x)} ${formatLength(kf.translate.y)};`);
   }
-  if (typeof kf.rotate === "number") {
+  if (typeof kf.rotate === "number" && Number.isFinite(kf.rotate)) {
     decls.push(`rotate: ${kf.rotate}deg;`);
   }
-  if (kf.scale) {
+  if (
+    Array.isArray(kf.scale) &&
+    kf.scale.length === 2 &&
+    typeof kf.scale[0] === "number" &&
+    typeof kf.scale[1] === "number"
+  ) {
     decls.push(`scale: ${kf.scale[0]} ${kf.scale[1]};`);
   }
-  if (typeof kf.opacity === "number") {
+  if (typeof kf.opacity === "number" && Number.isFinite(kf.opacity)) {
     decls.push(`opacity: ${kf.opacity};`);
   }
-  if (kf.color) {
+  if (
+    Array.isArray(kf.color) &&
+    kf.color.length === 4 &&
+    kf.color.every((c) => typeof c === "number" && Number.isFinite(c))
+  ) {
     decls.push(`color: ${formatColor(kf.color)};`);
   }
   if (typeof kf.easing === "string" && kf.easing.trim()) {
@@ -100,14 +119,15 @@ export function getTextEffectStylesheet(
     const staggerDelay =
       typeof timing.stagger_delay === "number" ? timing.stagger_delay : 0;
     const staggerOp = iterations === "infinite" ? "-" : "+";
-    const selector = scope
-      ? `${scope} .textletter .texteffect-${name}, .texteffect-${name}`
-      : `.texteffect-${name}`;
     blocks.push(`@keyframes texteffect-${name} {\n${stops.join("\n")}\n}`);
+    if (scope) {
+      blocks.push(`${scope} .textletter .texteffect-${name} {\n  display: inline-block;\n}`);
+    }
+    const effectSelector = scope ? `${scope} .texteffect-${name}` : `.texteffect-${name}`;
     blocks.push(
       [
-        `${selector} {`,
-        `  display: inline-block;`,
+        `${effectSelector} {`,
+        ...(scope ? [] : [`  display: inline-block;`]),
         `  animation-name: texteffect-${name};`,
         `  animation-duration: ${duration}s;`,
         `  animation-timing-function: ${easing};`,

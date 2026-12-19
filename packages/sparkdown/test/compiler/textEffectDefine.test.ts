@@ -207,6 +207,26 @@ define text_effect.foo {
     expect(unknownKind.errors.some((e) => e.message.includes("`text_effect` is not a builtin kind"))).toBe(true);
   });
 
+  test("rejects variable references inside texteffect keyframes and timing without letting raw values reach runtime", () => {
+    const { program, errors } = compileWithErrors(`
+var offset = "0 -15%"
+var dur = 0.5
+define texteffect.dyn {
+  keyframes {
+    { translate = offset, opacity = 0.8 }
+  }
+  timing {
+    duration = dur
+  }
+}
+`);
+    expect(errors.some((e) => e.text === "offset" && e.message.includes("literal value"))).toBe(true);
+    expect(errors.some((e) => e.text === "dur" && e.message.includes("literal value"))).toBe(true);
+    const dyn = (program.context as any)?.texteffect?.dyn;
+    expect(dyn?.keyframes).toEqual([{ opacity: 0.8 }]);
+    expect(dyn?.timing?.duration).toBe(0);
+  });
+
   test("compiled built-in effects wavy and shaky contain no CSS function and no unit string", () => {
     const { program, errors } = compileWithErrors("");
     expect(errors).toEqual([]);
