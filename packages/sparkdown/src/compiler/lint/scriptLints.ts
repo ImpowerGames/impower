@@ -5,6 +5,7 @@ import { FAST_TIER_ORIGIN } from "../types/diagnosticTypes";
 import { DiagnosticSeverity, DiagnosticTag, type SparkDiagnostic } from "../types/diagnosticTypes";
 import { LANGUAGE_NAME } from "../types/documentTypes";
 import { evaluatedIn, topLevelNodeCount, type PassWorkCounter } from "../diagnostics/passWork";
+import type { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import { collectLuauLints, type LuauLint, type LuauScriptLints } from "./collectLuauLints";
 
 export interface LintDocument {
@@ -16,7 +17,13 @@ export const SCRIPT_LINTS = "scriptLints";
 
 const kept = new WeakMap<Tree, LuauScriptLints>();
 
-export function scriptLints(uri: string, document: LintDocument, tree: Tree, counter?: PassWorkCounter): LuauScriptLints {
+export function scriptLints(
+  uri: string,
+  document: LintDocument,
+  tree: Tree,
+  counter?: PassWorkCounter,
+  cache?: LuauDocumentCache,
+): LuauScriptLints {
   const work = counter?.pass(SCRIPT_LINTS, "top-level nodes");
   let lints = kept.get(tree);
   if (lints) {
@@ -24,7 +31,7 @@ export function scriptLints(uri: string, document: LintDocument, tree: Tree, cou
     return lints;
   }
   if (work) evaluatedIn(work, uri, topLevelNodeCount(tree));
-  lints = collectLuauLints(tree, (from, to) => document.read(from, to), { luauFile: isLuauFile(uri) });
+  lints = collectLuauLints(tree, (from, to) => document.read(from, to), { luauFile: isLuauFile(uri), cache });
   kept.set(tree, lints);
   return lints;
 }
@@ -45,6 +52,12 @@ export function lintDiagnostics(document: LintDocument, lints: readonly LuauLint
   });
 }
 
-export function scriptLintDiagnostics(uri: string, document: LintDocument, tree: Tree, counter?: PassWorkCounter): SparkDiagnostic[] {
-  return lintDiagnostics(document, scriptLints(uri, document, tree, counter).lints).map((d) => ({ ...d, origin: FAST_TIER_ORIGIN }));
+export function scriptLintDiagnostics(
+  uri: string,
+  document: LintDocument,
+  tree: Tree,
+  counter?: PassWorkCounter,
+  cache?: LuauDocumentCache,
+): SparkDiagnostic[] {
+  return lintDiagnostics(document, scriptLints(uri, document, tree, counter, cache).lints).map((d) => ({ ...d, origin: FAST_TIER_ORIGIN }));
 }

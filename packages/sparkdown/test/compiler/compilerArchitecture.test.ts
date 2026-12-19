@@ -192,7 +192,7 @@ describe("Sparkdown compiler architecture and doc drift guard", () => {
     for (const file of bridgeFiles) {
       const source = readFileSync(join(bridgeDir, file), "utf8");
       expect(source, `typecheck/bridge/${file}`).not.toMatch(/\bnoteLuauDocumentEdit\b/);
-      expect(source, `typecheck/bridge/${file}`).not.toMatch(/^let\s+(lastIndex|indexEdit|lastAhead|aheadEdit)\b/m);
+      expect(source, `typecheck/bridge/${file}`).not.toMatch(/^let\s+\w+/m);
     }
   });
 
@@ -235,9 +235,29 @@ describe("Sparkdown compiler architecture and doc drift guard", () => {
       expect(existsSync(join(REPO_ROOT, relPath)), relPath).toBe(true);
     }
 
+    const classesMatch = doc.match(/- \*\*Classes\*\*[^(]+\(([^)]+)\)/);
+    expect(classesMatch).not.toBeNull();
+    const documentedClasses = [...classesMatch![1]!.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
+    expect(documentedClasses.length).toBeGreaterThanOrEqual(10);
+    const allCompilerTsFiles = (dir: string): string[] => {
+      const out: string[] = [];
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) out.push(...allCompilerTsFiles(full));
+        else if (entry.name.endsWith(".ts")) out.push(full);
+      }
+      return out;
+    };
+    const compilerSources = allCompilerTsFiles(COMPILER_ROOT).map((file) => readFileSync(file, "utf8"));
+    for (const className of documentedClasses) {
+      const declared = compilerSources.some((src) => new RegExp(`\\bexport\\s+class\\s+${className}\\b`).test(src));
+      expect(declared, `documented class ${className}`).toBe(true);
+    }
+
     const eslintSource = readFileSync(ESLINT_CONFIG_PATH, "utf8");
     for (const fragment of [
       "packages/sparkdown/src/compiler/**/*.{ts,mts,cts,js,mjs,cjs}",
+      "packages/sparkdown/src/compiler/typecheck/*",
       "packages/sparkdown/src/compiler/typecheck/luau/**",
       "packages/sparkdown/src/compiler/typecheck/bridge/**",
       "packages/sparkdown/src/compiler/SparkdownCompiler.ts",

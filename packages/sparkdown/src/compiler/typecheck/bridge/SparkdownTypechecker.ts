@@ -17,6 +17,7 @@ import {
   type LuauUnit,
   type LuauUnitCheck,
 } from "./LuauDocumentChecker";
+import type { LuauDocumentCache } from "./luauDocumentCache";
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { Mode } from "../luau/Module";
 import { Scope } from "../luau/Scope";
@@ -90,7 +91,7 @@ export class SparkdownTypechecker {
     for (const uri of [...this.previousPreludes.keys()]) if (!this.documentChecks.has(uri)) this.previousPreludes.delete(uri);
   }
 
-  checkDocument(uri: string, text: string, tree: Tree, mode: Mode): TypecheckDiagnostic[] {
+  checkDocument(uri: string, text: string, tree: Tree, mode: Mode, cache?: LuauDocumentCache): TypecheckDiagnostic[] {
     if (!this.programScope) this.beginCompile([]);
     const program = this.programScope!;
     const diagnostics: TypecheckDiagnostic[] = [];
@@ -118,7 +119,7 @@ export class SparkdownTypechecker {
       }
     };
 
-    const fileUnit = isLuauFile(uri) ? luauFileUnit(text, tree) : runFileUnit(uri, text, tree);
+    const fileUnit = isLuauFile(uri) ? luauFileUnit(text, tree, cache) : runFileUnit(uri, text, tree, cache);
     if (fileUnit) {
       const entry = this.checkUnit(uri, fileUnit, mode, program.scope, program.key, false);
       report(entry, fileUnit);
@@ -133,7 +134,7 @@ export class SparkdownTypechecker {
       return diagnostics;
     }
 
-    const units = sparkdownUnits(tree, text);
+    const units = sparkdownUnits(tree, text, cache);
     const prelude = this.checkUnit(uri, units.prelude, mode, program.scope, program.key, true);
     report(prelude, units.prelude);
     const exports = prelude.exports!;

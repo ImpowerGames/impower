@@ -347,7 +347,7 @@ export function paintFormProblems(entry: Record<string, unknown>): { field: stri
   return problems;
 }
 
-export function secondsProblem(field: string, value: unknown, positive: boolean): string | null {
+function secondsProblem(field: string, value: unknown, positive: boolean): string | null {
   if (typeof value === "string") {
     return `Timing values are numbers of seconds: write \`${field} = ${value.replace(/m?s$/, "")}\`${/ms$/.test(value) ? " (in seconds)" : ""}.`;
   }
@@ -416,7 +416,7 @@ export function replayPairProblems(
   return problems;
 }
 
-export function replayDelayProblems(
+function replayDelayProblems(
   replay: Record<string, unknown>,
   variable: (field: string) => boolean,
 ): { field: string; message: string }[] {

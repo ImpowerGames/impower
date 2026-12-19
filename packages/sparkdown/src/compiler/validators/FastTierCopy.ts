@@ -1,6 +1,7 @@
 import type { RangeSet } from "@codemirror/state";
 import type { Tree } from "@lezer/common";
 import { scriptLintDiagnostics } from "../lint/scriptLints";
+import type { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import { luauSyntaxDiagnostics } from "../typecheck/bridge/luauSyntaxDiagnostics";
 import type { SparkProgram } from "../types/programTypes";
 import { fastTierDiagnostics, NO_RULE_DIAGNOSTICS, type FastTierDiagnostics, type RuleDiagnostics } from "../diagnostics/fastTierDiagnostics";
@@ -22,6 +23,7 @@ export interface FastTierScripts {
   facts(uri: string): ScriptFacts | undefined;
   lowered(uri: string): LoweredStatements | undefined;
   luau(uri: string): boolean;
+  luauCache?(uri: string): LuauDocumentCache | undefined;
 }
 
 interface Kept {
@@ -57,9 +59,10 @@ export class FastTierCopy {
         fast = kept.fast;
       } else {
         evaluatedIn(work, uri, validations.size);
+        const luauCache = scripts.luauCache?.(uri);
         const lowering = lowered && loweringDiagnostics(uri, document, lowered);
-        const lints = tree && scriptLintDiagnostics(uri, document, tree, counter);
-        const luauSyntax = luau && tree ? luauSyntaxDiagnostics(uri, tree, document.read(0, document.length)) : undefined;
+        const lints = tree && scriptLintDiagnostics(uri, document, tree, counter, luauCache);
+        const luauSyntax = luau && tree ? luauSyntaxDiagnostics(uri, tree, document.read(0, document.length), luauCache) : undefined;
         fast = fastTierDiagnostics(uri, document, validations, { luauSyntax, rules, lowering, lints });
         if (tree) this._kept.set(tree, { validations, rules, compilations, luau, fast });
       }

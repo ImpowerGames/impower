@@ -433,10 +433,10 @@ export function lintStdlibCalls(
       lintFormatStringCall(node, runtimeValue, formatString);
       if (node.self) return true;
       const { func, args } = node;
-      if (func instanceof AstExprGlobal && (func.name === "getfenv" || func.name === "setfenv") && args[0] instanceof AstExprConstantNumber) {
+      if (func instanceof AstExprGlobal && (func.name === "getfenv" || func.name === "setfenv") && args[0] instanceof AstExprConstantNumber) { // not a node name
         report("DeprecatedApi", node, `Function '${func.name}' is deprecated${func.name === "getfenv" ? "; consider using 'debug.info' instead" : ""}`);
       }
-      if (func instanceof AstExprIndexName && func.expr instanceof AstExprGlobal && func.expr.name === "table") {
+      if (func instanceof AstExprIndexName && func.expr instanceof AstExprGlobal && func.expr.name === "table") { // not a node name
         lintTableOperation(func.index, args, report, zero);
       }
       return true;

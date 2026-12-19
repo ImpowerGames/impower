@@ -123,7 +123,7 @@ export function reportDefineProperty(
   const documentText = colon
     ? () => withEquals(ctx.documentText?.() ?? ctx.read(0, end), 0)
     : ctx.documentText;
-  const { errors } = luauStatementErrors(propNode, propNode.from, read, end, documentText);
+  const { errors } = luauStatementErrors(propNode, propNode.from, read, end, documentText, colon ? undefined : ctx.luauCache);
   if (errors.length === 0 && value) return null;
   reportStatementErrors(
     propNode,

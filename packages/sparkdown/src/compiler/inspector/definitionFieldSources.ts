@@ -2,7 +2,7 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import type { DiagnosticDocument } from "../types/documentTypes";
 import { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import { AstExprCall, AstExprConstantBool, AstExprConstantNumber, AstExprConstantString, AstExprTable, AstExprUnary, AstExprVarargs, TableItemKind, UnaryOp, type AstExpr } from "../typecheck/luau/Ast";
-import { readLuauExpressionAfter, readLuauTrivia } from "../typecheck/bridge/readLuauAst";
+import { LuauDocumentCache, readLuauExpressionAfter, readLuauTrivia } from "../typecheck/bridge/readLuauAst";
 import { findWithin } from "../syntax/declarations";
 import { formatFieldNumber } from "../diagnostics/messageFormatting";
 import { isLuauName, RESERVED, luauNumberText, quoteLuauString } from "../syntax/ruleNames";
@@ -107,25 +107,25 @@ function readValue(document: DiagnosticDocument, expr: AstExpr, from: number, to
   return { kind: "literal", value: literal, text };
 }
 
-function blockValue(document: DiagnosticDocument, block: SyntaxNode): Value {
+function blockValue(document: DiagnosticDocument, block: SyntaxNode, cache: LuauDocumentCache): Value {
   const content = block.getChild("LuauDefineBlock_content");
   const children: SyntaxNode[] = [];
   for (let child = content?.firstChild; child; child = child.nextSibling) {
     if (!BLOCK_TRIVIA.has(child.name) && !child.name.endsWith("Comment")) children.push(child);
   }
   if (children.length > 0 && children.every((child) => child.name !== "LuauPropertyDefinition")) {
-    return listBlockValue(document, block, content!);
+    return listBlockValue(document, block, content!, cache);
   }
   const entries: Entry[] = [];
   for (const child of children) {
-    const entry = child.name === "LuauPropertyDefinition" ? propertyEntry(document, child) : undefined;
+    const entry = child.name === "LuauPropertyDefinition" ? propertyEntry(document, child, cache) : undefined;
     if (!entry) return { kind: "expression" };
     entries.push(entry);
   }
   return { kind: "table", open: block.from, close: block.to - 1, entries };
 }
 
-function listBlockValue(document: DiagnosticDocument, block: SyntaxNode, content: SyntaxNode): Value {
+function listBlockValue(document: DiagnosticDocument, block: SyntaxNode, content: SyntaxNode, cache: LuauDocumentCache): Value {
   const items: { from: number; to: number; block?: SyntaxNode }[] = [];
   let open = false;
   for (let child = content.firstChild; child; child = child.nextSibling) {
@@ -145,9 +145,9 @@ function listBlockValue(document: DiagnosticDocument, block: SyntaxNode, content
   for (const [index, item] of items.entries()) {
     let value: Value;
     if (item.block) {
-      value = blockValue(document, item.block);
+      value = blockValue(document, item.block, cache);
     } else {
-      const { expr, errors } = readLuauExpressionAfter(item.from, text, item.to);
+      const { expr, errors } = readLuauExpressionAfter(item.from, text, item.to, cache);
       if (errors.length) return { kind: "expression" };
       if (index === items.length - 1 && (expr instanceof AstExprCall || expr instanceof AstExprVarargs)) {
         return { kind: "expression" };
@@ -171,7 +171,7 @@ const BLOCK_TRIVIA = new Set([
 
 const LIST_ITEM_BREAKS = new Set(["Newline", "LuauCommaSeparator", "LuauSemicolonSeparator"]);
 
-function propertyEntry(document: DiagnosticDocument, property: SyntaxNode): Entry | undefined {
+function propertyEntry(document: DiagnosticDocument, property: SyntaxNode, cache: LuauDocumentCache): Entry | undefined {
   const key = readPropertyKey(document, property);
   const blockAssignment = property.getChild("LuauPropertyDefinition_content")?.getChild("LuauDefineBlockAssignment");
   if (blockAssignment) {
@@ -184,7 +184,7 @@ function propertyEntry(document: DiagnosticDocument, property: SyntaxNode): Entr
       to: block.to,
       valueFrom: block.from,
       valueTo: block.to,
-      value: blockValue(document, block),
+      value: blockValue(document, block, cache),
     };
   }
   const assignment = findWithin(property, "LuauAssignmentOperation");
@@ -198,7 +198,7 @@ function propertyEntry(document: DiagnosticDocument, property: SyntaxNode): Entr
   while (valueFrom < valueTo && /\s/.test(text[valueFrom]!)) valueFrom += 1;
   const begin = property.getChild("LuauPropertyDefinition_begin");
   const from = begin ? begin.to : property.from;
-  const { expr, errors } = readLuauExpressionAfter(valueFrom, text, valueTo);
+  const { expr, errors } = readLuauExpressionAfter(valueFrom, text, valueTo, cache);
   const value: Value = errors.length ? { kind: "expression" } : readValue(document, expr, valueFrom, valueTo);
   return { key, from, to: valueTo, valueFrom, valueTo, value };
 }
@@ -224,10 +224,11 @@ function readBody(document: DiagnosticDocument, define: SyntaxNode): Body {
   const braceBody = defineBody(define);
   const header = braceBody ? braceBody.getChild("LuauDefineBody_begin") : define.getChild("LuauDefine_begin");
   const content = defineMemberContent(define);
+  const cache = new LuauDocumentCache();
   const entries: Entry[] = [];
   for (let child = content?.firstChild; child; child = child.nextSibling) {
     if (child.name !== "LuauPropertyDefinition") continue;
-    const entry = propertyEntry(document, child);
+    const entry = propertyEntry(document, child, cache);
     if (entry) entries.push(entry);
   }
   const closing = braceBody?.getChild("LuauDefineBody_end");

@@ -2232,4 +2232,32 @@ test("compiler/typecheck/bridge refuses SparkdownCompiler, documents, lower, lin
     ),
     [],
   );
+
+  const TYPECHECK_SHALLOW_PROBE = "packages/sparkdown/src/compiler/typecheck/index.ts";
+  for (const spec of [
+    "../SparkdownCompiler",
+    "..",
+    "../index",
+    "@impower/sparkdown/src/compiler",
+    "../documents/SparkdownDocument",
+    "../lower/lower",
+    "../lint/collectLuauLints",
+    "../morph/validateMorph",
+    "../workspace/CompilerWorkspace",
+    "../validators/registry",
+  ]) {
+    for (const code of IMPORT_FORMS(spec)) {
+      const messages = await lint(TYPECHECK_SHALLOW_PROBE, code);
+      assert.equal(messages.length, 1, `${spec} (${code}): ${messages.join("; ")}`);
+      assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      assert.match(messages[0], /packages\/sparkdown\/src\/compiler\/typecheck\/bridge/);
+    }
+  }
+  assert.deepEqual(
+    await lint(
+      TYPECHECK_SHALLOW_PROBE,
+      'export { AstExpr } from "./luau/Ast";\nexport { readLuauTrivia } from "./bridge/readLuauAst";\n',
+    ),
+    [],
+  );
 });

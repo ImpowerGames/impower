@@ -22,7 +22,7 @@ import { LANGUAGE_NAME } from "../../types/documentTypes";
 import type { SparkProgram } from "../../types/programTypes";
 
 export interface TypeCheckHost {
-  documents: Pick<SparkdownDocumentRegistry, "get" | "tree">;
+  documents: Pick<SparkdownDocumentRegistry, "get" | "tree" | "luauCacheFor">;
   passWork: PassWorkCounter;
   typechecker: SparkdownTypechecker;
   censusEntries: readonly string[] | undefined;
@@ -135,6 +135,7 @@ function checkScriptTypes(
     doc.read(0, doc.length),
     tree,
     mode,
+    host.documents.luauCacheFor(scriptUri),
   )) {
     if (
       d.unknownGlobal !== undefined &&

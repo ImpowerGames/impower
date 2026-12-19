@@ -665,6 +665,17 @@ export default [
   ...compilerDomainConfigs("lint", COMPILER_NO_ROUTE_SYNTAX, LINT_SYNTAX),
   ...compilerDomainConfigs("morph", COMPILER_NO_ROUTE_SYNTAX, MORPH_SYNTAX),
   {
+    files: ["packages/sparkdown/src/compiler/typecheck/*"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...COMPILER_NO_ROUTE_SYNTAX,
+        ...TYPECHECK_BRIDGE_SYNTAX(COMPILER_ROOT_BARREL_SHALLOW_PATTERN),
+      ],
+    },
+  },
+  {
     files: TYPECHECK_LUAU_FILES,
     rules: {
       "no-restricted-syntax": [

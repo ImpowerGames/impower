@@ -20,7 +20,6 @@ import {
   hasClosingBacktick,
   hasInterpolation,
   isFinished,
-  LineIndex,
   quotedValue,
   stringPartNodes,
 } from "./luauLexUtils";
@@ -50,7 +49,7 @@ export function parseString(p: LuauParserState): AstExpr {
 }
 
 function interpolationTokens(p: LuauParserState, node: SyntaxNodeLike, shorthand: boolean): { body: Token[]; opened: boolean; closed: boolean; closers: Token[] } {
-  const tokenizer = new LuauTokenizer(p.ctx.text, p.ctx.index as LineIndex);
+  const tokenizer = new LuauTokenizer(p.ctx.text, p.ctx.index);
   tokenizer.readChildren(node);
   const inner = tokenizer.tokens;
   const braces = shorthand ? 2 : 1;
@@ -94,7 +93,7 @@ export function interpLexemes(p: LuauParserState, token: Token): Token[] | undef
   const rest = stringRest(p, token, body, parts);
   const end = rest[rest.length - 1]?.to ?? to;
   if (end < token.to) {
-    const tokenizer = new LuauTokenizer(p.ctx.text, p.ctx.index as LineIndex);
+    const tokenizer = new LuauTokenizer(p.ctx.text, p.ctx.index);
     tokenizer.lex(end, token.to);
     rest.push(...tokenizer.tokens.map((t) => ({ ...t, source: token.source, unread: true as const, authoredIsland: token.authoredIsland })));
   }
@@ -120,7 +119,7 @@ interface InterpolationOptions {
 }
 
 function parseContinuedBacktick(p: LuauParserState, inner: Token, string: { from: number; to: number }): { continued: ContinuedString; stray: Token[] } {
-  const tokenizer = new LuauTokenizer(p.ctx.text, p.ctx.index as LineIndex);
+  const tokenizer = new LuauTokenizer(p.ctx.text, p.ctx.index);
   tokenizer.lex(inner.from, string.to, [0]);
   const lexed = tokenizer.tokens.map((t): Token => ({ ...t, source: inner.source, unread: true, authoredIsland: inner.authoredIsland }));
   const stringEnd = p.locationOf(string.to, string.to);
@@ -321,7 +320,7 @@ export function parseStoryText(p: LuauParserState, token: Token): AstExpr {
   return new AstExprSparkdownStoryText(token.location, expressions, source);
 }
 
-export function parseSparkdownString(p: LuauParserState, token: Token): AstExpr {
+function parseSparkdownString(p: LuauParserState, token: Token): AstExpr {
   const luauValue = quotedValue(token.text.slice(1, token.text.length - 1));
   p.sparkdownDepth++;
   let parts: ReturnType<typeof stringParts>;

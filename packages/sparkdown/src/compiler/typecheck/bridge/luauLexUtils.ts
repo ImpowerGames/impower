@@ -22,74 +22,20 @@ import {
   type AstTypeList,
   type SparkdownSource,
 } from "../luau/Ast";
-import { Location, Position } from "../luau/Location";
+import { Location } from "../luau/Location";
 import { COMMENT, isSparkdownExpression, NEUTRAL } from "./LuauUnitNodes";
 import {
   BACKTICK_INTERPOLATION,
   CALL_SHORTHANDS,
   DOUBLE_QUOTED_INTERPOLATION,
   INTERPOLATED_STRING,
+  LineIndex,
   RAW_STRING,
-  type LineIndexLike,
+  UnitLineIndex,
   type Token,
 } from "./luauReadTypes";
 
-export class LineIndex implements LineIndexLike {
-  readonly starts: number[];
-
-  constructor(
-    public text: string,
-    starts?: number[],
-  ) {
-    this.starts = starts ?? [0];
-    if (!starts) for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) this.starts.push(i + 1);
-  }
-
-  lineAt(offset: number): number {
-    let lo = 0;
-    let hi = this.starts.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1;
-      if (this.starts[mid]! <= offset) lo = mid;
-      else hi = mid - 1;
-    }
-    return lo;
-  }
-
-  lineEnd(line: number): number {
-    const next = this.starts[line + 1];
-    return next === undefined ? this.text.length : next - 1;
-  }
-
-  position(offset: number): Position {
-    const line = this.lineAt(offset);
-    return new Position(line, offset - this.starts[line]!);
-  }
-}
-
-export class UnitLineIndex extends LineIndex {
-  constructor(
-    index: LineIndexLike,
-    readonly lines: number[],
-  ) {
-    super(index.text, index.starts);
-  }
-
-  unitPosition(position: Position): Position {
-    let lo = 0;
-    let hi = this.lines.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1;
-      if (this.lines[mid]! <= position.line) lo = mid;
-      else hi = mid - 1;
-    }
-    return new Position(lo, position.column);
-  }
-
-  override position(offset: number): Position {
-    return this.unitPosition(super.position(offset));
-  }
-}
+export { LineIndex, UnitLineIndex };
 
 const IF_EXPRESSION_RULES = ["LuauTernaryExpression", "LuauTernaryElseifClause", "LuauElseOperator"];
 
@@ -140,7 +86,7 @@ export function trimmedRange(text: string, from: number, to: number): [number, n
   return [from, to];
 }
 
-export function returnSuffixSpan(text: string, index: LineIndexLike, from: number): { to: number; triviaEnd: number; unfinished?: number } {
+export function returnSuffixSpan(text: string, index: LineIndex, from: number): { to: number; triviaEnd: number; unfinished?: number } {
   let to = index.lineEnd(index.lineAt(from));
   let at = from;
   while (at < to) {

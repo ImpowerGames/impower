@@ -30,7 +30,7 @@ import { FatalReadError, TYPE_LENGTH_LIMIT, type Token } from "./luauReadTypes";
 import { parseExpr, parseIndexName, parseName, parseNameOpt } from "./readLuauExpressions";
 import { interpLexemes, parseInterpString, parseLexedInterpString } from "./readLuauStrings";
 
-export function shouldParseTypePack(p: LuauParserState): boolean {
+function shouldParseTypePack(p: LuauParserState): boolean {
   if (p.is("...")) return true;
   return p.isName() && p.is("...", p.lookahead());
 }
@@ -41,7 +41,7 @@ export function parseOptionalType(p: LuauParserState): AstType | undefined {
   return parseType(p);
 }
 
-export function parseTypeList(p: LuauParserState, result: AstType[], resultNames: (AstArgumentName | undefined)[]): AstTypePack | undefined {
+function parseTypeList(p: LuauParserState, result: AstType[], resultNames: (AstArgumentName | undefined)[]): AstTypePack | undefined {
   for (;;) {
     if (shouldParseTypePack(p)) return parseTypePack(p);
     if (p.isName() && p.is(":", p.lookahead())) {
@@ -77,7 +77,7 @@ export function parseOptionalReturnType(p: LuauParserState): AstTypePack | undef
   return result;
 }
 
-export function parseReturnType(p: LuauParserState): AstTypePack {
+function parseReturnType(p: LuauParserState): AstTypePack {
   const reportsBefore = p.reports;
   p.incrementRecursionCounter("type annotation");
   const begin = p.current();
@@ -421,7 +421,7 @@ export function parseVariadicArgumentTypePack(p: LuauParserState): AstTypePack {
   return new AstTypePackVariadic(variadicAnnotation.location, variadicAnnotation);
 }
 
-export function parseTypePack(p: LuauParserState): AstTypePack {
+function parseTypePack(p: LuauParserState): AstTypePack {
   if (p.is("...")) {
     const start = p.current().location;
     p.next();

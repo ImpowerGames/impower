@@ -1,7 +1,7 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { VALUE_EXPECTED_TOKENS } from "../../syntax/luauTreeHelpers";
 import { AstAttrType, AstExpr, AstStat, AstStatBlock, AstType, BinaryOp } from "../luau/Ast";
-import type { Location } from "../luau/Location";
+import { Position, type Location } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
 
 export interface LuauSyntaxError {
@@ -120,7 +120,7 @@ export interface Token {
   luauCodeStore?: true;
 }
 
-export interface BinaryOpPriority {
+interface BinaryOpPriority {
   left: number;
   right: number;
 }
@@ -142,17 +142,66 @@ export interface FunctionState {
   luau?: boolean;
 }
 
-export interface LineIndexLike {
-  text: string;
+export class LineIndex {
   readonly starts: number[];
-  lineAt(offset: number): number;
-  lineEnd(line: number): number;
-  position(offset: number): import("../luau/Location").Position;
+
+  constructor(
+    public text: string,
+    starts?: number[],
+  ) {
+    this.starts = starts ?? [0];
+    if (!starts) for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) this.starts.push(i + 1);
+  }
+
+  lineAt(offset: number): number {
+    let lo = 0;
+    let hi = this.starts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (this.starts[mid]! <= offset) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  }
+
+  lineEnd(line: number): number {
+    const next = this.starts[line + 1];
+    return next === undefined ? this.text.length : next - 1;
+  }
+
+  position(offset: number): Position {
+    const line = this.lineAt(offset);
+    return new Position(line, offset - this.starts[line]!);
+  }
+}
+
+export class UnitLineIndex extends LineIndex {
+  constructor(
+    index: LineIndex,
+    readonly lines: number[],
+  ) {
+    super(index.text, index.starts);
+  }
+
+  unitPosition(position: Position): Position {
+    let lo = 0;
+    let hi = this.lines.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (this.lines[mid]! <= position.line) lo = mid;
+      else hi = mid - 1;
+    }
+    return new Position(lo, position.column);
+  }
+
+  override position(offset: number): Position {
+    return this.unitPosition(super.position(offset));
+  }
 }
 
 export interface ReadContext {
   text: string;
-  index: LineIndexLike;
+  index: LineIndex;
 }
 
 export interface OpenBlock {

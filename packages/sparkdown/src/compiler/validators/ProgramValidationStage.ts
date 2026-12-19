@@ -328,6 +328,7 @@ export class ProgramValidationStage {
       facts: (uri) => this._host.scriptFacts(uri),
       lowered: (uri) => this._host.loweredStatements(uri),
       luau: (uri) => uri !== this._host.preludeUri,
+      luauCache: (uri) => this._host.documents.luauCacheFor(uri),
     };
   }
 

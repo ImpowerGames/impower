@@ -35,7 +35,7 @@ import {
 } from "../../syntax/declarations";
 import { rootLocalsOf, type RootLocals } from "../../syntax/rootLocals";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
-import type { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
+import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { documentString } from "../documentString";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
@@ -125,7 +125,7 @@ export class CompilationAnnotator extends SparkdownAnnotator<
   private _checkedDefineTypeNames?: Set<string>;
 
   private _defineTypeNameIndex?: DefineTypeNameIndex;
-  private _luauCache?: LuauDocumentCache;
+  private _luauCache: LuauDocumentCache;
 
   constructor(
     config?: CompilationConfig,
@@ -134,7 +134,7 @@ export class CompilationAnnotator extends SparkdownAnnotator<
   ) {
     super(config);
     this._defineTypeNameIndex = defineTypeNames;
-    this._luauCache = luauCache;
+    this._luauCache = luauCache ?? new LuauDocumentCache();
   }
 
   private _documentText = "";

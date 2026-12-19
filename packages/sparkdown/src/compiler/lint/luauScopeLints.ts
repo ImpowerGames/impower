@@ -180,7 +180,7 @@ function scanLocalsInRoot(scan: UnusedLocalScan, root: AstNode, offsets: Offsets
       } else if (node instanceof AstExprLocal) {
         scan.used.add(node.local);
       } else if (node instanceof AstExprGlobal) {
-        if (!own && node.name !== "self") scan.methodReads.push({ name: node.name, at: offsets.of(node.location.begin) });
+        if (!own && node.name !== "self") scan.methodReads.push({ name: node.name, at: offsets.of(node.location.begin) }); // not a node name
       } else if (node instanceof AstTypeReference) {
         if (own) scan.typeNames.push({ name: node.prefix ?? node.name, at: offsets.of(node.location.begin) });
       }
@@ -377,7 +377,7 @@ export function lintDuplicateFunctions(
 }
 
 export function lintPlaceholderReads(fn: AstExprFunction, offsets: Offsets, out: LuauLint[]): void {
-  const isPlaceholder = (expr: AstExpr) => (expr instanceof AstExprLocal && expr.local.name === "_") || (expr instanceof AstExprGlobal && expr.name === "_");
+  const isPlaceholder = (expr: AstExpr) => (expr instanceof AstExprLocal && expr.local.name === "_") || (expr instanceof AstExprGlobal && expr.name === "_"); // not a node name
   visitAst(fn, {
     visit(node) {
       if (node instanceof AstStatAssign) {
@@ -492,7 +492,7 @@ export function lintDuplicateLocals(
     const own = new Set(declared);
     for (const local of checked) {
       const shadow = local.shadow;
-      if (!shadow || !own.has(shadow) || local.name === "_" || !isAuthoredLuauName(local.name) || published(local) || flowParameter(offsets, local)) continue;
+      if (!shadow || !own.has(shadow) || local.name === "_" || !isAuthoredLuauName(local.name) || published(local) || flowParameter(offsets, local)) continue; // not a node name
       if (errors.some(({ location }) => location.end.ge(owner.location.begin) && inList(location))) return;
       const line = offsets.line(shadow.location.begin);
       const message =

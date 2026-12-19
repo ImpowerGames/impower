@@ -40,7 +40,6 @@ import {
   appendAll,
   describe,
   isEnoughValues,
-  LineIndex,
   returnSuffixSpan,
   sparkdownExpression,
   UnitLineIndex,
@@ -150,7 +149,7 @@ function checkStoryReturnSuffix(
   const from = p.ctx.index.starts[line]! + returned.location.end.column;
   const { to, unfinished } = returnSuffixSpan(p.ctx.text, p.ctx.index, from);
   p.recordSourceDependency(from, to);
-  const tokenizer = new LuauTokenizer(p.ctx.text, p.ctx.index as LineIndex);
+  const tokenizer = new LuauTokenizer(p.ctx.text, p.ctx.index);
   tokenizer.lex(from, to);
   if (unfinished !== undefined) tokenizer.push("unfinishedComment", unfinished, to);
   const follower = tokenizer.tokens[!returned.hasSemicolon && tokenizer.tokens[0]?.text === ";" ? 1 : 0];
@@ -252,7 +251,7 @@ function parseBlockStatementStep(
   state.repeatCondition = checkFinalStatementTrailing(p, stat, start, reportsBefore, block, begin, closer);
 }
 
-export function parseBlockNoScope(p: LuauParserState, begin?: Token, closer = "end"): AstStatBlock {
+function parseBlockNoScope(p: LuauParserState, begin?: Token, closer = "end"): AstStatBlock {
   const body: AstStat[] = [];
   const prevPosition = p.previousLocation().end;
   p.blockDepth++;
@@ -342,7 +341,7 @@ function parseContextualIdentStat(p: LuauParserState, expr: AstExpr): AstStat | 
   return undefined;
 }
 
-export function parseStat(p: LuauParserState): AstStat {
+function parseStat(p: LuauParserState): AstStat {
   const token = p.current();
   const special = parseSpecialStat(p, token);
   if (special) return special;
@@ -756,7 +755,7 @@ function parseReturn(p: LuauParserState): AstStat {
   if (!delimiter && !p.currentFunction().luau) {
     const line = p.ctx.index instanceof UnitLineIndex ? p.ctx.index.lines[end.end.line]! : end.end.line;
     const from = p.ctx.index.starts[line]! + end.end.column;
-    const tokenizer = new LuauTokenizer(p.ctx.text, p.ctx.index as LineIndex);
+    const tokenizer = new LuauTokenizer(p.ctx.text, p.ctx.index);
     tokenizer.lex(from, p.ctx.index.lineEnd(line));
     if (tokenizer.tokens[0]?.text === ";") delimiter = tokenizer.tokens[0];
   }

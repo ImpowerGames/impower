@@ -2,6 +2,7 @@ import type { Tree } from "@lezer/common";
 import { AstExpr, AstExprFunction, AstStatIf, type AstLocal, type AstNode } from "../typecheck/luau/Ast";
 import type { Location } from "../typecheck/luau/Location";
 import { readDocumentUnits } from "../typecheck/bridge/LuauDocumentChecker";
+import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import type { NameRange } from "./luauNames";
 import { getDocumentLintFacts, type DocumentLintFacts } from "./luauLintFacts";
 import {
@@ -97,11 +98,16 @@ function lintStatementExpressions(
   lintStdlibCalls(node, run.text, offsets, run.out, errors, localNames);
 }
 
-export function collectLuauLints(tree: Tree, read: (from: number, to: number) => string, { luauFile = false }: { luauFile?: boolean } = {}): LuauScriptLints {
+export function collectLuauLints(
+  tree: Tree,
+  read: (from: number, to: number) => string,
+  { luauFile = false, cache }: { luauFile?: boolean; cache?: LuauDocumentCache } = {},
+): LuauScriptLints {
+  const docCache = cache ?? new LuauDocumentCache();
   const text = read(0, tree.length);
   const starts = lineStarts(text);
-  const units = readDocumentUnits(tree, text, luauFile);
-  const facts = getDocumentLintFacts(tree, text, starts, units);
+  const units = readDocumentUnits(tree, text, luauFile, docCache);
+  const facts = getDocumentLintFacts(tree, text, starts, units, docCache);
   const declaredLocals = new Set(facts.names.declarations.map((d) => d.local));
   const documentOffsets = new Offsets(starts, undefined);
   const run: ScriptLintRun = {

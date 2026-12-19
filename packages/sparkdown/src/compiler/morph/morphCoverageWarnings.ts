@@ -9,11 +9,9 @@ import {
   type MorphBinding,
 } from "./bindMorph";
 import { isChangeMorph, parseMorphQualifiedState } from "./morphSchema";
+import { isRecord } from "./morphValidationRules";
 import type { MorphBody } from "./readMorphBody";
 import { inheritedFields, type LocatedMorphIssue, type MorphContext, type MorphLayer, type WrittenMorph } from "./morphInheritance";
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value != null && typeof value === "object" && !Array.isArray(value);
 
 type FieldWarn = (field: string, span: SourceSpan | undefined, message: string) => void;
 type SourceLookup = (obj: unknown) => StructSource | undefined;

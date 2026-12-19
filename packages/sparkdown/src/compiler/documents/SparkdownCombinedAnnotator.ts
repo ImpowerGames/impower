@@ -9,7 +9,7 @@ import { cachedCompilerProp } from "@impower/textmate-grammar-tree/src/tree/prop
 import { type SyntaxNode, Tree } from "@lezer/common";
 import { nextSignificantToken } from "../lower/validation/validateAssignmentValue";
 import { assignmentListName, VARIABLE_DEFINITION_CONTENT_NAMES } from "../syntax/declarations";
-import type { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
+import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import { DefineTypeNameIndex, type DefineTypeNameIndexSnapshot } from "./DefineTypeNameIndex";
 import { CharacterAnnotator } from "./annotators/CharacterAnnotator";
 import { ColorAnnotator } from "./annotators/ColorAnnotator";
@@ -154,7 +154,7 @@ export class SparkdownCombinedAnnotator {
 
   protected _config?: SparkdownAnnotatorConfigs;
 
-  protected _luauCache?: LuauDocumentCache;
+  protected _luauCache: LuauDocumentCache;
 
   protected _currentEntries: [string, SparkdownAnnotator][];
 
@@ -174,7 +174,7 @@ export class SparkdownCombinedAnnotator {
 
   constructor(config?: SparkdownAnnotatorConfigs, luauCache?: LuauDocumentCache) {
     this._config = config;
-    this._luauCache = luauCache;
+    this._luauCache = luauCache ?? new LuauDocumentCache();
     this.current = {
       colors: new ColorAnnotator(),
       characters: new CharacterAnnotator(),
@@ -182,10 +182,10 @@ export class SparkdownCombinedAnnotator {
       compilations: new CompilationAnnotator(
         config?.compilations,
         this._defineTypeNames,
-        luauCache,
+        this._luauCache,
       ),
       references: new ReferenceAnnotator(),
-      validations: new ValidationAnnotator(config?.validations, luauCache),
+      validations: new ValidationAnnotator(config?.validations, this._luauCache),
       implicits: new ImplicitAnnotator(),
       formatting: new FormattingAnnotator(),
       links: new LinkAnnotator(),

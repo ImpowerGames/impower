@@ -77,10 +77,11 @@ export class FastTier {
     }
     const annotations = this.documents.annotations(uri);
     const isPrelude = uri === BUILTINS_PRELUDE_URI;
+    const luauCache = this.documents.luauCacheFor(uri);
     return fastTierDiagnostics(uri, document, annotations.validations, {
       luauSyntax: isPrelude
         ? undefined
-        : luauSyntaxDiagnostics(uri, tree, document.read(0, document.length)),
+        : luauSyntaxDiagnostics(uri, tree, document.read(0, document.length), luauCache),
       rules: isPrelude
         ? NO_RULE_DIAGNOSTICS
         : this._scriptRules.diagnostics(document, tree, { uri, ...this._names }),
@@ -90,7 +91,7 @@ export class FastTier {
             compilations: annotations.compilations,
             topLevel: () => topLevelStatements(topLevelNodes(tree), (from, to) => document.read(from, to)),
           }),
-      lints: scriptLintDiagnostics(uri, document, tree),
+      lints: scriptLintDiagnostics(uri, document, tree, undefined, luauCache),
     });
   }
 }

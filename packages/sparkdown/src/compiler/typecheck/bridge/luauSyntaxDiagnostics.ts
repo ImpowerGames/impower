@@ -3,6 +3,7 @@ import type { LuauSyntaxDiagnostic } from "../../types/diagnosticTypes";
 import { cutIslands } from "../../syntax/storyBlocks";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { documentLine, documentPosition, isLuauFile, luauFileUnit, runFileUnit, sparkdownUnits, type LuauUnit } from "./LuauDocumentChecker";
+import type { LuauDocumentCache } from "./luauDocumentCache";
 import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "./LuauUnitNodes";
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { syntaxErrorEnd } from "./syntaxErrorRange";
@@ -28,7 +29,12 @@ function inReportOrder(unit: LuauUnit) {
     .map(({ error }) => error);
 }
 
-export function luauSyntaxDiagnostics(uri: string, tree: Tree, text: string): LuauSyntaxDiagnostic[] {
+export function luauSyntaxDiagnostics(
+  uri: string,
+  tree: Tree,
+  text: string,
+  cache?: LuauDocumentCache,
+): LuauSyntaxDiagnostic[] {
   const diagnostics: LuauSyntaxDiagnostic[] = [];
   let lineStarts: number[] | undefined;
   const lineStartsOf = () => {
@@ -96,12 +102,12 @@ export function luauSyntaxDiagnostics(uri: string, tree: Tree, text: string): Lu
     }
   };
 
-  const fileUnit = isLuauFile(uri) ? luauFileUnit(text, tree) : runFileUnit(uri, text, tree);
+  const fileUnit = isLuauFile(uri) ? luauFileUnit(text, tree, cache) : runFileUnit(uri, text, tree, cache);
   if (fileUnit) {
     report(fileUnit, true);
     return diagnostics;
   }
-  const units = sparkdownUnits(tree, text);
+  const units = sparkdownUnits(tree, text, cache);
   report(units.prelude, false);
   for (const flow of units.flows) report(flow, false);
   return diagnostics;

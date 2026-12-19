@@ -29,7 +29,7 @@ test.each([
 });
 
 test("statement diagnostics use the converter without a ported parser dependency", () => {
-  const source = readFileSync(new URL("../../src/compiler/typecheck/luauStatementError.ts", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../../src/compiler/typecheck/bridge/luauStatementError.ts", import.meta.url), "utf8");
   expect(source).not.toMatch(/DefinitionParser|\bparseLuau\(/);
 });
 

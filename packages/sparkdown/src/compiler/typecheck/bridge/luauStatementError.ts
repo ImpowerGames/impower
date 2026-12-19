@@ -1,5 +1,5 @@
 import { readLuauStatementCandidate, luauPositionOffset, nextLuauToken } from "./readLuauAst";
-import type { LuauDocumentCache } from "./luauDocumentCache";
+import { LuauDocumentCache } from "./luauDocumentCache";
 import type { SyntaxNode } from "@lezer/common";
 import type { Location } from "../luau/Location";
 import { braceBodyParts } from "../../syntax/braceBlocks";
@@ -90,14 +90,15 @@ export function luauStatementErrors(
   document: (() => string) | undefined = undefined,
   cache?: LuauDocumentCache,
 ): { errors: LuauStatementError[]; to: number } {
+  const docCache = cache ?? new LuauDocumentCache();
   const documentText = resolveDocumentText(node, read, document);
   let lineEnd = endOfLine(Math.max(from, nodeEnd - 1), read);
   const bodyClose = defineBodyCloseFrom(node);
   for (;;) {
-    const next = nextLuauToken(lineEnd, documentText, documentText.length, cache);
+    const next = nextLuauToken(lineEnd, documentText, documentText.length, docCache);
     const to = next ? endOfLine(next.from + next.text.length, read) : lineEnd;
     const text = read(from, to);
-    const result = readLuauStatementCandidate(node, documentText, from, to, {}, cache);
+    const result = readLuauStatementCandidate(node, documentText, from, to, {}, docCache);
     const collected = collectCandidateErrors(result, {
       from,
       nodeEnd,
@@ -107,7 +108,7 @@ export function luauStatementErrors(
       trimmedEnd: from + text.trimEnd().length,
       next,
       documentText,
-      cache,
+      cache: docCache,
     });
     if (collected === "extend") {
       lineEnd = to;
@@ -115,7 +116,7 @@ export function luauStatementErrors(
     }
     let end = nodeEnd;
     for (const statement of result.root.body) {
-      const span = locate({ message: "", location: statement.location }, documentText, cache);
+      const span = locate({ message: "", location: statement.location }, documentText, docCache);
       if (span.from < nodeEnd) end = Math.max(end, span.to);
     }
     return { errors: collected, to: end };

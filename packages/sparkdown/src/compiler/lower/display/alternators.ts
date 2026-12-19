@@ -57,6 +57,7 @@ import {
   isLuauNodeName,
 } from "../../typecheck/bridge/LuauUnitNodes";
 import {
+  LuauDocumentCache,
   nextLuauToken,
   readLuauBlock,
   readLuauExpression,
@@ -682,17 +683,22 @@ export function valuedConditionNodes(candidate: SyntaxNode): SyntaxNode[] {
   return alternatorHeadNodes(candidate).filter((node) => !isTrivia(node));
 }
 
-export function alternatorPartsAst(candidate: SyntaxNode, text: string): AlternatorScope[] {
+export function alternatorPartsAst(
+  candidate: SyntaxNode,
+  text: string,
+  cache?: LuauDocumentCache,
+): AlternatorScope[] {
+  const docCache = cache ?? new LuauDocumentCache();
   const groups: AlternatorScope[] = [];
   const readParts = (nodes: readonly SyntaxNode[]) => {
     const parts = armParts(nodes, true).filter((part) => part.nodes.length > 0);
     const group: AstNode[] = [];
     for (const [k, part] of parts.entries()) {
       if (part.statement) {
-        group.push(readLuauBlock(part.nodes, text).root);
+        group.push(readLuauBlock(part.nodes, text, false, {}, docCache).root);
         continue;
       }
-      const expr = readLuauExpression(part.nodes, text).expr;
+      const expr = readLuauExpression(part.nodes, text, docCache).expr;
       if (k === parts.length - 1 || expr instanceof AstExprCall) group.push(expr);
     }
     const first = nodes[0];
@@ -722,7 +728,7 @@ export function alternatorScopesOf(
     return null;
   }
   const candidate = node.source.node as SyntaxNode | undefined;
-  return candidate ? alternatorPartsAst(candidate, documentText(ctx)) : [];
+  return candidate ? alternatorPartsAst(candidate, documentText(ctx), ctx.luauCache) : [];
 }
 
 export interface AlternatorScope {

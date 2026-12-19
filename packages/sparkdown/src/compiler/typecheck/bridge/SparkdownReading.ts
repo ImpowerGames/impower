@@ -9,7 +9,6 @@ import {
   type AstNode,
   type AstStat,
 } from "../luau/Ast";
-export { sparkdownValue, type SparkdownValue } from "../luau/AstUtils";
 
 function luauStatements(stat: AstStat): AstStat[] {
   if (stat instanceof AstStatSparkdownExplicit) return luauStatements(stat.statement);

@@ -6,7 +6,7 @@ import { NO_NAMES, type NameSet } from "../../syntax/ruleNames";
 import { cutIslands } from "../../syntax/storyBlocks";
 import { DiagnosticSeverity, type RuleDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
-import type { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
+import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import { mapScope, type LocalSyntaxRule, type Outcome, type OutcomeSpan, type ScriptFacts, type ScriptPlace } from "../../validators/contracts";
 import { LOCAL_SYNTAX_RULES } from "../../validators/registry";
 import { documentString } from "../documentString";
@@ -115,11 +115,11 @@ export class ValidationAnnotator extends SparkdownAnnotator<
   private readings = new Map<string, { from: number; to: number; depth: number }[]>();
   private plainKeyTo = -1;
   private activeAnnotations: Range<SparkdownAnnotation<Diagnostic>>[] = [];
-  private readonly luauCache?: LuauDocumentCache;
+  private readonly luauCache: LuauDocumentCache;
 
   constructor(config?: ValidationAnnotatorConfig, luauCache?: LuauDocumentCache) {
     super(config);
-    this.luauCache = luauCache;
+    this.luauCache = luauCache ?? new LuauDocumentCache();
   }
 
   private readonly luauHost: LuauValidationHost = (() => {

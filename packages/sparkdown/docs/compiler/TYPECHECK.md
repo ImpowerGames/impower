@@ -15,7 +15,7 @@ Narrative is left out: where story stands between two Luau tokens, the statement
 
 Every unit sees Luau's builtin globals (Luau's builtin definitions, loaded as Luau loads them) and, typed `any`, every name the program declares in Sparkdown (scenes, branches, defines, stores, functions in other files) and the namespaces Sparkdown's runtime adds to Luau's standard library, such as `count`. Each of those names is a type as well, since a define declares one, so `c: companion` needs no Luau declaration of `companion`.
 
-`bridge/LuauDocumentChecker.ts` turns a document into units and checks one; `bridge/SparkdownTypechecker.ts` holds the environment and the cache; `validators/opaque/TypecheckPass.ts` runs them after the program's context is built.
+`bridge/LuauDocumentChecker.ts` turns a document into units and checks one; `bridge/SparkdownTypechecker.ts` holds the environment and the cache; `validators/opaque/typeCheck.ts` runs them after the program's context is built.
 
 ## Modes
 

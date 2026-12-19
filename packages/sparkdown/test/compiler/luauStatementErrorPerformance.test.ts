@@ -4,6 +4,7 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import { SparkdownCombinedAnnotator } from "../../src/compiler/documents/SparkdownCombinedAnnotator";
 import { parseSource } from "./grammarSnapshot";
 import { luauStatementErrors } from "../../src/compiler/typecheck/bridge/luauStatementError";
+import { LuauDocumentCache } from "../../src/compiler/typecheck/bridge/luauDocumentCache";
 
 function candidates(node: SyntaxNode, source: string, result: SyntaxNode[] = []): SyntaxNode[] {
   if (node.name === "LuauAccessPath") {
@@ -46,6 +47,7 @@ function measure(count: number, oneFunction: boolean) {
     if (search === "\n") newlineSearches++;
     return indexOf.call(this, search, position);
   });
+  const cache = new LuauDocumentCache();
   try {
     for (const node of nodes) {
       const line = source.slice(node.from, node.to);
@@ -61,6 +63,7 @@ function measure(count: number, oneFunction: boolean) {
           if (cached === undefined) { documentLoads++; cached = source; }
           return cached;
         },
+        cache,
       );
       expect(errors[0]).toEqual({
         message: "Incomplete statement: expected assignment or a function call",

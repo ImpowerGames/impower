@@ -8,6 +8,7 @@ import { getContextEntry, type VariableLookup } from "../syntax/contextEntries";
 import { configDefineKind } from "../syntax/defineSyntax";
 import { findKeywordNodes } from "../syntax/findKeywordNodes";
 import { withoutMorphOwnFields } from "./morphSchema";
+import { isRecord } from "./morphValidationRules";
 import { plainPoseStates, poseStateProblems, type MorphBody, type MorphIssue } from "./readMorphBody";
 import { validateMorphDeclaration, type MorphDeclaration } from "./validateMorph";
 
@@ -44,9 +45,6 @@ export interface MorphLookups {
   has(type: string, name: string): boolean;
   entry(type: string, name: string): unknown;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value != null && typeof value === "object" && !Array.isArray(value);
 
 export const MORPH_WORDS = ["morph"];
 
