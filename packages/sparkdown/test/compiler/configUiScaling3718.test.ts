@@ -340,4 +340,82 @@ describe("static config.ui scaling validation (#3718)", () => {
     expect(preludeDiags.filter((d) => d.code === "InvalidUIScaleConfig")).toEqual([]);
     expect(userDiags.filter((d) => d.code === "InvalidUIScaleConfig")).toHaveLength(1);
   });
+
+  test("warns on invalid config.ui overrides preceded by frontmatter, comments, or another statement", () => {
+    const invalidBlock = [
+      "define config.ui {",
+      '  screen_match_mode = "stretch"',
+      "  match = 2",
+      '  scale_with_screen_size = "yes"',
+      "  reference_resolution = { width = 0, height = -1080 }",
+      "}",
+      "scene start",
+      "  Hello.",
+      "end",
+      "",
+    ].join("\n");
+    for (const prefix of [
+      "---\ntypecheck: strict\n---\n",
+      "-- leading comment\n\n",
+      "define style.intro {\n  padding = \"1rem\"\n}\n",
+    ]) {
+      const source = prefix + invalidBlock;
+      const warnings = diagnosticsOf(source).filter((d) => d.code === "InvalidUIScaleConfig");
+      expect(warnings).toHaveLength(5);
+      expect(warnings.map((d) => sliceRange(source, d))).toEqual([
+        '"stretch"',
+        "2",
+        '"yes"',
+        "0",
+        "-1080",
+      ]);
+    }
+  });
+
+  test("does not evict FastTier's incremental LuauDocumentCache when validating config.ui in a large script", () => {
+    const body = Array.from(
+      { length: 1500 },
+      (_, i) => `function f_${i}(x: number): number\n  return x + ${i}\nend`,
+    ).join("\n\n");
+    const header = "define config.ui {\n  match = 0.5\n}\n\n";
+    const initial = `${header}${body}\n`;
+    const tier = new FastTier();
+    tier.documents.add({
+      textDocument: {
+        uri: URI,
+        languageId: "sparkdown",
+        version: 1,
+        text: initial,
+      },
+    });
+    expect(tier.diagnostics(URI)?.diagnostics.filter((d) => d.code === "InvalidUIScaleConfig")).toEqual([]);
+
+    const lines = initial.split("\n");
+    const targetLine = lines.length - 3;
+    tier.documents.update({
+      textDocument: { uri: URI, version: 2 },
+      contentChanges: [
+        {
+          range: {
+            start: { line: targetLine, character: lines[targetLine]!.length },
+            end: { line: targetLine, character: lines[targetLine]!.length },
+          },
+          text: " + 1",
+        },
+      ],
+    });
+
+    const originalIndexOf = String.prototype.indexOf;
+    let newlineSearches = 0;
+    String.prototype.indexOf = function (searchString: string, position?: number): number {
+      if (searchString === "\n") newlineSearches += 1;
+      return originalIndexOf.call(this, searchString, position);
+    };
+    try {
+      expect(tier.diagnostics(URI)?.diagnostics.filter((d) => d.code === "InvalidUIScaleConfig")).toEqual([]);
+    } finally {
+      String.prototype.indexOf = originalIndexOf;
+    }
+    expect(newlineSearches).toBeLessThan(200);
+  });
 });

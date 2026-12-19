@@ -59,7 +59,13 @@ function literalOf(expr: AstExpr): FieldValue | undefined {
   return undefined;
 }
 
-function readValue(document: DiagnosticDocument, expr: AstExpr, from: number, to: number): Value {
+function readValue(
+  document: DiagnosticDocument,
+  expr: AstExpr,
+  from: number,
+  to: number,
+  cache: LuauDocumentCache,
+): Value {
   if (expr instanceof AstExprTable) {
     const entries: Entry[] = [];
     if (expr.items.length && expr.items.every((item) => item.kind === TableItemKind.List)) {
@@ -74,7 +80,7 @@ function readValue(document: DiagnosticDocument, expr: AstExpr, from: number, to
           to: valueTo,
           valueFrom,
           valueTo,
-          value: readValue(document, item.value, valueFrom, valueTo),
+          value: readValue(document, item.value, valueFrom, valueTo, cache),
         });
       });
       return { kind: "list", open: from, close: to - 1, entries };
@@ -88,7 +94,7 @@ function readValue(document: DiagnosticDocument, expr: AstExpr, from: number, to
       const keyStart = offsetOf(document, item.key.location.begin);
       const scanFrom = entries[entries.length - 1]?.to ?? from + 1;
       const keyFrom = item.kind === TableItemKind.General
-        ? readLuauTrivia(document.getText(), scanFrom, keyStart).tokens.findLast((token) => token.text === "[")?.from ?? keyStart
+        ? readLuauTrivia(document.getText(), scanFrom, keyStart, cache).tokens.findLast((token) => token.text === "[")?.from ?? keyStart
         : keyStart;
       entries.push({
         key: item.key.value,
@@ -96,7 +102,7 @@ function readValue(document: DiagnosticDocument, expr: AstExpr, from: number, to
         to: valueTo,
         valueFrom,
         valueTo,
-        value: readValue(document, item.value, valueFrom, valueTo),
+        value: readValue(document, item.value, valueFrom, valueTo, cache),
       });
     }
     return { kind: "table", open: from, close: to - 1, entries };
@@ -152,7 +158,7 @@ function listBlockValue(document: DiagnosticDocument, block: SyntaxNode, content
       if (index === items.length - 1 && (expr instanceof AstExprCall || expr instanceof AstExprVarargs)) {
         return { kind: "expression" };
       }
-      value = readValue(document, expr, item.from, item.to);
+      value = readValue(document, expr, item.from, item.to, cache);
     }
     entries.push({ key: String(index), from: item.from, to: item.to, valueFrom: item.from, valueTo: item.to, value });
   }
@@ -172,7 +178,7 @@ const BLOCK_TRIVIA = new Set([
 const LIST_ITEM_BREAKS = new Set(["Newline", "LuauCommaSeparator", "LuauSemicolonSeparator"]);
 
 function propertyEntry(document: DiagnosticDocument, property: SyntaxNode, cache: LuauDocumentCache): Entry | undefined {
-  const key = readPropertyKey(document, property);
+  const key = readPropertyKey(document, property, cache);
   const blockAssignment = property.getChild("LuauPropertyDefinition_content")?.getChild("LuauDefineBlockAssignment");
   if (blockAssignment) {
     const block = blockAssignment.getChild("LuauDefineBlockAssignment_content")?.getChild("LuauDefineBlock");
@@ -199,7 +205,7 @@ function propertyEntry(document: DiagnosticDocument, property: SyntaxNode, cache
   const begin = property.getChild("LuauPropertyDefinition_begin");
   const from = begin ? begin.to : property.from;
   const { expr, errors } = readLuauExpressionAfter(valueFrom, text, valueTo, cache);
-  const value: Value = errors.length ? { kind: "expression" } : readValue(document, expr, valueFrom, valueTo);
+  const value: Value = errors.length ? { kind: "expression" } : readValue(document, expr, valueFrom, valueTo, cache);
   return { key, from, to: valueTo, valueFrom, valueTo, value };
 }
 
@@ -220,15 +226,15 @@ export function defineNodeAt(tree: Tree, document: DiagnosticDocument, line: num
   return found;
 }
 
-function readBody(document: DiagnosticDocument, define: SyntaxNode): Body {
+function readBody(document: DiagnosticDocument, define: SyntaxNode, cache?: LuauDocumentCache): Body {
   const braceBody = defineBody(define);
   const header = braceBody ? braceBody.getChild("LuauDefineBody_begin") : define.getChild("LuauDefine_begin");
   const content = defineMemberContent(define);
-  const cache = new LuauDocumentCache();
+  const docCache = cache ?? new LuauDocumentCache();
   const entries: Entry[] = [];
   for (let child = content?.firstChild; child; child = child.nextSibling) {
     if (child.name !== "LuauPropertyDefinition") continue;
-    const entry = propertyEntry(document, child, cache);
+    const entry = propertyEntry(document, child, docCache);
     if (entry) entries.push(entry);
   }
   const closing = braceBody?.getChild("LuauDefineBody_end");
@@ -254,9 +260,13 @@ function collect(document: DiagnosticDocument, entries: Entry[], prefix: string,
   }
 }
 
-export function definitionFieldSources(document: DiagnosticDocument, define: SyntaxNode): FieldSources {
+export function definitionFieldSources(
+  document: DiagnosticDocument,
+  define: SyntaxNode,
+  cache?: LuauDocumentCache,
+): FieldSources {
   const sources: FieldSources = {};
-  collect(document, readBody(document, define).entries, "", sources);
+  collect(document, readBody(document, define, cache).entries, "", sources);
   return sources;
 }
 

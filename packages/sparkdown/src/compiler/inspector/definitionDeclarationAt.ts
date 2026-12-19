@@ -2,14 +2,18 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import type { DiagnosticDocument } from "../types/documentTypes";
 import { containerValueNodes } from "../syntax/luauTreeHelpers";
 import { AstExprConstantString, QuoteStyle } from "../typecheck/luau/Ast";
-import { readLuauExpression } from "../typecheck/bridge/readLuauAst";
+import { type LuauDocumentCache, readLuauExpression } from "../typecheck/bridge/readLuauAst";
 import { findWithin } from "../syntax/declarations";
 import { defineKindNode, defineMemberContent, defineParentNode, parenKeyText, propertyKeyNode } from "../syntax/defineSyntax";
 import { stringLiteralValue } from "../syntax/literals";
 
 import type { DefinitionDeclaration } from "../types/inspectionTypes";
 
-export function readPropertyKey(document: DiagnosticDocument, property: SyntaxNode): string | undefined {
+export function readPropertyKey(
+  document: DiagnosticDocument,
+  property: SyntaxNode,
+  cache?: LuauDocumentCache,
+): string | undefined {
   const content = property.getChild("LuauPropertyDefinition_content") ?? property;
   const fieldKey = propertyKeyNode(property);
   if (fieldKey?.name === "LuauDefineParenKey") {
@@ -20,7 +24,7 @@ export function readPropertyKey(document: DiagnosticDocument, property: SyntaxNo
   if (bracket) {
     const index = bracket.name === "LuauTableIndexDeclaration" ? bracket : findWithin(bracket, "LuauTableIndexDeclaration");
     if (!index) return undefined;
-    const { expr, errors } = readLuauExpression(containerValueNodes(index), document.getText());
+    const { expr, errors } = readLuauExpression(containerValueNodes(index), document.getText(), cache);
     if (errors.length || !(expr instanceof AstExprConstantString)) return undefined;
     const { begin, end } = expr.location;
     return stringLiteralValue(document.getText({

@@ -393,9 +393,7 @@ export const CONFIG_UI_SCALING: ScriptRule = {
     let cachedDocText: string | undefined;
     const documentText = () => {
       if (cachedDocText === undefined) {
-        let top: SyntaxNodeLike = statements[0]!;
-        while (top.parent) top = top.parent;
-        cachedDocText = read(0, top.to);
+        cachedDocText = read(0, Number.MAX_SAFE_INTEGER);
       }
       return cachedDocText;
     };

@@ -324,7 +324,7 @@ export class DefinitionInspectorService {
         scripts: program.scripts,
         synth: diagnostic ? undefined : synth,
         ...(cadence ? { cadence } : {}),
-        ...(define ? { fields: definitionFieldSources(document, define) } : {}),
+        ...(define ? { fields: definitionFieldSources(document, define, this._host.documents.luauCacheFor(document.uri)) } : {}),
         ...(inherited && !diagnostic ? { inherited } : {}),
         ...(defaults && !diagnostic ? { defaults } : {}),
       },
