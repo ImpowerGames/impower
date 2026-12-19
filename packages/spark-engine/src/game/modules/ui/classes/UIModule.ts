@@ -3882,15 +3882,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected sendCompose(c: Composition, lineMarks = true) {
-    const beat = this.beatOf(c);
-    const holder = beat ?? this.adoptedBeat(c);
-    const waits = holder != null && holder.motions.length > 0;
-    const defersLine =
-      beat != null && waits && (beat.motions.some((m) => m.removes) || this.swapsAfterLeave(beat));
+    const defersLine = this.deferringLineMarks(c);
     if (this._compose === c) {
       this.flushUIBatch(lineMarks && !defersLine, true);
       this._compose = undefined;
     }
+    const beat = this.beatOf(c);
+    const holder = beat ?? this.adoptedBeat(c);
+    const waits = holder != null && holder.motions.length > 0;
     const swaps = beat != null && waits && this.swapsAfterLeave(beat);
     const pictures = waits
       ? c.messages.filter((m) => holder.held.includes(m) && WriteImageMessage.type.isRequest(m as RequestMessage))
@@ -4987,15 +4986,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected deferringLineMarks(): boolean {
+  protected deferringLineMarks(c?: Composition): boolean {
     const beat = this._beat;
-    return (
-      beat != null &&
-      !beat.leavePlayed &&
-      !this._beatRemovals &&
-      !beat.swapSent &&
-      (beat.motions.some((m) => m.removes) || this.swapsAfterLeave(beat))
-    );
+    if (!beat || beat.leavePlayed || this._beatRemovals || beat.swapSent || c?.swap) {
+      return false;
+    }
+    return beat.motions.some((m) => m.removes);
   }
 
   protected swapsAfterLeave(beat: BeatWait): boolean {

@@ -328,4 +328,61 @@ describe("data-speaker updates with layout retirement rather than an earlier bat
     expect(batches[lineSetIndex]?.params?.beat).toBeDefined();
     expect(lineMarksOutsideBeats(h.messages)).toEqual([]);
   });
+
+  test("non-owner display composition during pending leave does not leak data-speaker clear", async () => {
+    const h = createHarness(SOURCE, 0, {
+      reactive: true,
+      autoOpenAll: false,
+      beforeConnect: live,
+      holdPresence: true,
+    });
+    await h.ready;
+    await flushMicrotasks(10);
+    h.jumpToFlow("start");
+    const beat1 = h.nextBeat()!;
+    const c1 = new Coordinator(h.game, beat1);
+    await flushMicrotasks(20);
+    c1.onUpdate({ deltaMS: 100 } as Clock);
+    await flushMicrotasks(20);
+    h.releasePresence();
+    await flushMicrotasks(30);
+
+    h.messages.length = 0;
+    const beat2 = h.nextBeat()!;
+    const c2 = new Coordinator(h.game, beat2);
+    await flushMicrotasks(20);
+    c2.onUpdate({ deltaMS: 100 } as Clock);
+    await flushMicrotasks(20);
+
+    const ui = h.game.module.ui as any;
+    expect(ui.beginCompose("display")).toBe(true);
+    ui.sendCompose(ui._compose);
+    await flushMicrotasks(20);
+
+    const leaked = h.messages.some((b: any) =>
+      flattenBatch(b.params?.messages ?? []).some(
+        (m: any) => m?.method === "ui/showing" && m.params?.line !== undefined && m.params.line.speaker === undefined,
+      ),
+    );
+    expect(leaked).toBe(false);
+
+    h.releasePresence();
+    await flushMicrotasks(30);
+
+    const batches = h.messages.filter((m: any) => m?.method === "ui/batch");
+    const lineClearIndex = batches.findIndex((b: any) =>
+      flattenBatch(b.params?.messages ?? []).some(
+        (m: any) => m?.method === "ui/showing" && m.params?.line !== undefined && m.params.line.speaker === undefined,
+      ),
+    );
+    const actionCommitIndex = batches.findIndex((b: any) =>
+      flattenBatch(b.params?.messages ?? []).some(
+        (m: any) => m?.method === "ui/showing" && m.params?.changes?.action === 1,
+      ),
+    );
+    expect(lineClearIndex).toBeGreaterThan(0);
+    expect(lineClearIndex).toBe(actionCommitIndex);
+    expect(batches[lineClearIndex]?.params?.beat).toBeDefined();
+    expect(lineMarksOutsideBeats(h.messages)).toEqual([]);
+  });
 });
