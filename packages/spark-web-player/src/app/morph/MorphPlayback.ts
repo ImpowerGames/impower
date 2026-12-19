@@ -422,6 +422,11 @@ interface StillPicture {
   departs?: Map<number, Departure>;
 }
 
+interface SliceSourceGeometry {
+  srcBox: { width: number; height: number };
+  intrinsicCss?: { width: number; height: number };
+}
+
 interface DepartureSource {
   source: SvgLayerSource;
   byText: boolean;
@@ -432,6 +437,7 @@ interface DepartureSource {
   slice?: ImageSliceSpec;
   targetWidth?: number;
   targetHeight?: number;
+  sliceGeometry?: SliceSourceGeometry;
 }
 
 interface Departure {
@@ -445,6 +451,7 @@ interface Departure {
   slice?: ImageSliceSpec;
   targetWidth?: number;
   targetHeight?: number;
+  sliceGeometry?: SliceSourceGeometry;
   generation: number;
   busy?: boolean;
   refused?: string;
@@ -2219,6 +2226,26 @@ export class MorphLayer {
     return still.unders.find((entry) => entry.layer - still.layer <= index && index < entry.layer - still.layer + entry.span);
   }
 
+  protected departureSourceFor(bitmap: PictureBitmap, want: RasterWant): DepartureSource {
+    const { source, byText } = this.slicedVectorRequest(bitmap.vector!, want);
+    return {
+      source,
+      byText,
+      natural: { width: bitmap.width, height: bitmap.height },
+      width: want.width,
+      height: want.height,
+      ...(want.sliceKey
+        ? {
+            sliceKey: want.sliceKey,
+            slice: want.slice,
+            targetWidth: want.targetWidth,
+            targetHeight: want.targetHeight,
+          }
+        : {}),
+      sliceGeometry: vectorSliceGeometry(bitmap),
+    };
+  }
+
   protected shownSource(still: StillPicture, index: number): DepartureSource | undefined {
     const image = this.underAt(still, index);
     const poses = image?.poses;
@@ -2231,28 +2258,23 @@ export class MorphLayer {
       const bitmap = departing.file?.bitmap;
       if (bitmap?.vector) {
         if (departing.sliceKey && departing.slice && departing.targetWidth && departing.targetHeight) {
-          const want: RasterWant = {
+          return this.departureSourceFor(bitmap, {
             width: departing.width,
             height: departing.height,
             sliceKey: departing.sliceKey,
             slice: departing.slice,
             targetWidth: departing.targetWidth,
             targetHeight: departing.targetHeight,
-          };
-          const { source, byText } = this.slicedVectorRequest(bitmap.vector, want);
-          return {
-            source,
-            byText,
-            natural: { width: bitmap.width, height: bitmap.height },
-            width: departing.width,
-            height: departing.height,
-            sliceKey: departing.sliceKey,
-            slice: departing.slice,
-            targetWidth: departing.targetWidth,
-            targetHeight: departing.targetHeight,
-          };
+          });
         }
-        return { source: bitmap.vector, byText: false, natural: { width: bitmap.width, height: bitmap.height }, width: departing.width, height: departing.height };
+        return {
+          source: bitmap.vector,
+          byText: false,
+          natural: { width: bitmap.width, height: bitmap.height },
+          width: departing.width,
+          height: departing.height,
+          sliceGeometry: vectorSliceGeometry(bitmap),
+        };
       }
     }
     const bitmap = still.files?.bitmaps.get(index);
@@ -2273,9 +2295,17 @@ export class MorphLayer {
               targetHeight: raster.targetHeight,
             }
           : {}),
+        sliceGeometry: vectorSliceGeometry(bitmap),
       };
     }
-    return { source: bitmap.vector, byText: false, natural: { width: bitmap.width, height: bitmap.height }, width: raster.width, height: raster.height };
+    return {
+      source: bitmap.vector,
+      byText: false,
+      natural: { width: bitmap.width, height: bitmap.height },
+      width: raster.width,
+      height: raster.height,
+      sliceGeometry: vectorSliceGeometry(bitmap),
+    };
   }
 
   protected awaitingAt(still: StillPicture, index: number): boolean {
@@ -2344,6 +2374,7 @@ export class MorphLayer {
         entry.slice = source.slice;
         entry.targetWidth = source.targetWidth;
         entry.targetHeight = source.targetHeight;
+        entry.sliceGeometry = source.sliceGeometry;
         entry.generation = ++this.departures;
         this.repaintStill(still, index);
       });
@@ -2366,18 +2397,7 @@ export class MorphLayer {
     const bitmap = entry.file?.bitmap;
     const refusedKey = `${want.width}x${want.height}|${want.sliceKey ?? ""}`;
     if (bitmap?.vector && !entry.busy && !sameWant(entry, want) && entry.refused !== refusedKey) {
-      const { source, byText } = this.slicedVectorRequest(bitmap.vector, want);
-      this.acquireDeparture(still, index, entry, {
-        source,
-        byText,
-        natural: { width: bitmap.width, height: bitmap.height },
-        width: want.width,
-        height: want.height,
-        sliceKey: want.sliceKey,
-        slice: want.slice,
-        targetWidth: want.targetWidth,
-        targetHeight: want.targetHeight,
-      });
+      this.acquireDeparture(still, index, entry, this.departureSourceFor(bitmap, want));
     }
     return entry;
   }
@@ -3569,6 +3589,7 @@ export class MorphLayer {
         slice?: ImageSliceSpec;
         targetWidth?: number;
         targetHeight?: number;
+        srcGeometry?: SliceSourceGeometry;
         bitmap: PictureBitmap;
         want: RasterWant;
       }
@@ -3592,6 +3613,7 @@ export class MorphLayer {
             slice: departing.slice,
             targetWidth: departing.targetWidth,
             targetHeight: departing.targetHeight,
+            srcGeometry: departing.sliceGeometry,
           }
         : undefined;
       const shown = pose ?? away ?? {
@@ -3618,6 +3640,7 @@ export class MorphLayer {
           slice: shown.slice,
           targetWidth: shown.targetWidth,
           targetHeight: shown.targetHeight,
+          ...("srcGeometry" in shown && shown.srcGeometry ? { srcGeometry: shown.srcGeometry } : {}),
           bitmap,
           want,
         });
@@ -3735,6 +3758,7 @@ export class MorphLayer {
                 reslice.want.slice!,
                 cssW,
                 cssH,
+                reslice.srcGeometry,
               )
             ) {
               drawPicture(
@@ -3794,6 +3818,7 @@ export class MorphLayer {
                 reslice.want.slice!,
                 cssW,
                 cssH,
+                reslice.srcGeometry,
               )
             ) {
               continue;
@@ -4213,6 +4238,7 @@ export class MorphLayer {
       ? ((ahead ? this.keptText(owner, poses, id, set.sliceKey) : undefined) ?? this.poseMarkup(owner, poses.artifact, frame, set))
       : undefined;
     if (ahead && text !== undefined) this.keepText(owner, poses, id, text, set.sliceKey);
+    const poseBitmap = files?.bitmaps.get(poses.index);
     return text && files
       ? {
           source: { text, viewBox: !!poses.artifact.viewBox || Boolean(set.slice) },
@@ -4228,6 +4254,7 @@ export class MorphLayer {
                 targetHeight: set.targetHeight,
               }
             : {}),
+          ...(poseBitmap ? { sliceGeometry: vectorSliceGeometry(poseBitmap) } : {}),
         }
       : undefined;
   }
@@ -5260,10 +5287,7 @@ function drawFitted(context: Pick<PictureCanvasContext, "drawImage">, image: Can
 
 const vectorSliceGeometries = new WeakMap<SvgLayerSource, SvgSliceGeometry | null>();
 
-function vectorSliceGeometry(bitmap: PictureBitmap): {
-  srcBox: { width: number; height: number };
-  intrinsicCss?: { width: number; height: number };
-} {
+function vectorSliceGeometry(bitmap: PictureBitmap): SliceSourceGeometry {
   const vector = bitmap.vector;
   if (vector) {
     let cached = vectorSliceGeometries.get(vector);
@@ -5300,29 +5324,36 @@ function drawReslicedRaster(
   dstSlice: ImageSliceSpec,
   dstCssW: number,
   dstCssH: number,
+  srcGeometry?: SliceSourceGeometry,
 ): boolean {
   if (!(imgW > 0 && imgH > 0 && width > 0 && height > 0 && dstCssW > 0 && dstCssH > 0)) return false;
   if ((image as { width?: unknown }).width === 0) return true;
   if (srcSlice && !sameSliceSpec(srcSlice, dstSlice)) return false;
-  const { srcBox, intrinsicCss } = vectorSliceGeometry(bitmap);
-  const dstBands = resolveImageSliceBands(dstSlice, srcBox.width, srcBox.height, dstCssW, dstCssH, intrinsicCss);
+  const dstGeom = vectorSliceGeometry(bitmap);
+  const dstBands = resolveImageSliceBands(dstSlice, dstGeom.srcBox.width, dstGeom.srcBox.height, dstCssW, dstCssH, dstGeom.intrinsicCss);
   if (!dstBands) return false;
+  const srcGeom = srcGeometry ?? dstGeom;
   let srcL: number;
   let srcR: number;
   let srcT: number;
   let srcB: number;
   if (srcSlice && srcTargetW && srcTargetH && srcTargetW > 0 && srcTargetH > 0) {
-    const srcBands = resolveImageSliceBands(srcSlice, srcBox.width, srcBox.height, srcTargetW, srcTargetH, intrinsicCss);
+    const srcBands = resolveImageSliceBands(srcSlice, srcGeom.srcBox.width, srcGeom.srcBox.height, srcTargetW, srcTargetH, srcGeom.intrinsicCss);
     if (!srcBands) return false;
     srcL = (srcBands.dst.left / srcTargetW) * imgW;
     srcR = (srcBands.dst.right / srcTargetW) * imgW;
     srcT = (srcBands.dst.top / srcTargetH) * imgH;
     srcB = (srcBands.dst.bottom / srcTargetH) * imgH;
   } else {
-    srcL = (dstBands.src.left / dstBands.srcW) * imgW;
-    srcR = (dstBands.src.right / dstBands.srcW) * imgW;
-    srcT = (dstBands.src.top / dstBands.srcH) * imgH;
-    srcB = (dstBands.src.bottom / dstBands.srcH) * imgH;
+    const srcBands =
+      srcGeom === dstGeom
+        ? dstBands
+        : resolveImageSliceBands(dstSlice, srcGeom.srcBox.width, srcGeom.srcBox.height, dstCssW, dstCssH, srcGeom.intrinsicCss);
+    if (!srcBands) return false;
+    srcL = (srcBands.src.left / srcBands.srcW) * imgW;
+    srcR = (srcBands.src.right / srcBands.srcW) * imgW;
+    srcT = (srcBands.src.top / srcBands.srcH) * imgH;
+    srcB = (srcBands.src.bottom / srcBands.srcH) * imgH;
   }
   const dstUnitX = width / dstCssW;
   const dstUnitY = height / dstCssH;

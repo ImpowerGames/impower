@@ -672,12 +672,70 @@ end
     expect(stillSource.slice).toBeTruthy();
     expect(stillSource.targetWidth).toBe(880);
     expect(stillSource.targetHeight).toBe(440);
+    expect(stillSource.sliceGeometry?.srcBox).toEqual({ width: 163.016, height: 44.52 });
 
     playback.advance(0.1);
+    const poses = layer.images[0].poses;
+    expect(poses.showing).toBeTruthy();
+    expect(poses.shown).not.toBe("rest");
     const poseSource = layer.shownSource(still, 0);
+    expect(poseSource).not.toBe(stillSource);
     expect(poseSource.sliceKey).toContain("14 0 6.5 0");
     expect(poseSource.slice).toBeTruthy();
     expect(poseSource.targetWidth).toBe(880);
     expect(poseSource.targetHeight).toBe(440);
+    expect(poseSource.sliceGeometry?.srcBox).toEqual({ width: 163.016, height: 44.52 });
+
+    const departSvgA = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><rect width="100" height="100" fill="#111"/></svg>`;
+    const departBitmapA: PictureBitmap = {
+      image: { src: "departA.svg", width: 100, height: 100 } as never,
+      width: 100,
+      height: 100,
+      vector: { text: departSvgA, viewBox: true },
+    };
+    const destSvgB = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100" preserveAspectRatio="none"><rect width="200" height="100" fill="#222"/></svg>`;
+    const destBitmapB: PictureBitmap = {
+      image: { src: "destB.svg", width: 200, height: 100 } as never,
+      width: 200,
+      height: 100,
+      vector: { text: destSvgB, viewBox: true },
+    };
+    still.files.bitmaps.set(0, destBitmapB);
+    layer.images[0].poses = undefined;
+    layer.awaitingAt = () => true;
+    const departImg = { id: 999, width: 880, height: 246 } as never;
+    still.departs = new Map([
+      [
+        0,
+        {
+          file: { src: "departA.svg", bitmap: departBitmapA },
+          image: departImg,
+          width: 880,
+          height: 246,
+          sliceKey: "14 0 6.5 0@88000x24600",
+          slice: stillSource.slice,
+          targetWidth: 880,
+          targetHeight: 246,
+          sliceGeometry: { srcBox: { width: 100, height: 100 } },
+          generation: 1,
+          busy: true,
+        },
+      ],
+    ]);
+
+    const departSource = layer.shownSource(still, 0);
+    expect(departSource.sliceKey).toBe("14 0 6.5 0@88000x24600");
+    expect(departSource.sliceGeometry?.srcBox).toEqual({ width: 100, height: 100 });
+
+    spanEl.style.setProperty("width", "900px");
+    spanEl.style.setProperty("height", "440px");
+    layer.layout();
+    const departDraw = canvas.frames.at(-1)!;
+    expect(departDraw).toHaveLength(3);
+    expect(departDraw[0]!.image).toBe(departImg);
+    expect(departDraw[0]!.sh).toBeCloseTo((14 / 100) * 880, 1);
+    expect(departDraw[2]!.sh).toBeCloseTo((6.5 / 100) * 880, 1);
+    expect(departDraw[0]!.dh).toBeCloseTo((14 / 200) * 900, 1);
+    expect(departDraw[2]!.dh).toBeCloseTo((6.5 / 200) * 900, 1);
   });
 });
