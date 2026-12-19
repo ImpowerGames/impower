@@ -1,11 +1,33 @@
-export * from "./expression/lowerStoryText";
-export * from "./lowerers/configDefineReading";
-export * from "./lowerers/lowerConfigDefine";
-export * from "./lowerers/lowerDisplay";
-export * from "./lowerers/lowerInclude";
-export * from "./stylePictureProp";
-export * from "./utils/displaySpans";
-export * from "./utils/lineContinuation";
-export * from "./utils/sparkleBlockEntries";
-export * from "./utils/structBodyEntries";
-export * from "./utils/validateStreamBody";
+export { storyTextRun } from "./expression/lowerStoryText";
+export {
+  configDefineCursor,
+  configDefineFields,
+  configDefineKeyAt,
+  readConfigDefine,
+  type ConfigDefineCursor,
+  type ConfigDefineFieldAt,
+  type ConfigDefineValueAt,
+  type ConfigField,
+} from "./lowerers/configDefineReading";
+export {
+  constantNumber,
+  GLOBAL_NUMBERS,
+} from "./lowerers/lowerConfigDefine";
+export { displayCaptionText } from "./lowerers/lowerDisplay";
+export { INCLUDE_LINE_MESSAGE } from "./lowerers/lowerInclude";
+export {
+  collectStoryParts,
+  spanTags,
+  writePartRange,
+  type PartCode,
+} from "./utils/displaySpans";
+export { isStatementNodeName } from "./utils/lineContinuation";
+export {
+  sparkleElementParts,
+  sparklePartNodes,
+} from "./utils/sparkleBlockEntries";
+export {
+  readStructBodyEntries,
+  type StructEntry,
+} from "./utils/structBodyEntries";
+export { STREAM_STACKS } from "./utils/validateStreamBody";

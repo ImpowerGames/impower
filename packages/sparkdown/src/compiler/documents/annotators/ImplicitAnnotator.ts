@@ -3,7 +3,7 @@ import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import { SparkdownAnnotator } from "../SparkdownAnnotator";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { readSourceDirective } from "../../syntax/directives";
-import { readStylePictureProps, STYLE_PICTURE_HOSTS } from "../../lower/stylePictureProp";
+import { readStylePictureProps, STYLE_PICTURE_HOSTS } from "../stylePictureProp";
 
 export class ImplicitAnnotator extends SparkdownAnnotator<
   SparkdownAnnotation<string>

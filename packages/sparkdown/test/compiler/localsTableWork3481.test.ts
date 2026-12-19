@@ -55,7 +55,7 @@ function siblingMovesForLocals(scenes: number) {
 
   let moves = 0;
   const count = () => {
-    if (/[\\/]utils[\\/]rootLocal/.test(new Error().stack ?? "")) moves++;
+    if (/[\\/]syntax[\\/]rootLocal/.test(new Error().stack ?? "")) moves++;
   };
   const limit = Error.stackTraceLimit;
   Error.stackTraceLimit = 12;

@@ -18,4 +18,5 @@ export * from "./SparkdownCombinedAnnotator";
 export * from "./SparkdownDocument";
 export * from "./SparkdownDocumentRegistry";
 export * from "./SparkdownFileRegistry";
+export * from "./stylePictureProp";
 export * from "./TreeNodeView";

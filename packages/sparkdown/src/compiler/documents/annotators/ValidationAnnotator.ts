@@ -34,7 +34,7 @@ import { LOCAL_SYNTAX_RULES } from "../../validators/registry";
 import { SparkdownAnnotator, type SparkdownAnnotatorSnapshot } from "../SparkdownAnnotator";
 import { RUN_WRAPPER_SUFFIX, runWrapperName } from "../../story/runWrapper";
 import { usingRefusalOf, type UsingRefusal, DIRECTIVE_CLAUSE_WORDS, DIRECTIVE_FLAG_WORDS, DIRECTIVE_NODE_BRACKETS, DIRECTIVE_TIMING_WORDS, directiveClauseWords, directiveOwners, directiveValueKind, readSourceDirective, type SourceDirective } from "../../syntax/directives";
-import { isPictureWithOptions, readStylePictureProps, STYLE_PICTURE_HOSTS } from "../../lower/stylePictureProp";
+import { isPictureWithOptions, readStylePictureProps, STYLE_PICTURE_HOSTS } from "../stylePictureProp";
 import { configDefineBodyKindAround, isDefineMemberContent } from "../../syntax/defineSyntax";
 
 const UNCLOSED_DIRECTIVE_CLOSERS: Readonly<Record<string, string>> = { "[[": "]]", "((": "))" };

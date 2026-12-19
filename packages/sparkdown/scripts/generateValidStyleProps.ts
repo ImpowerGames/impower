@@ -9,7 +9,7 @@ import {
   ARIA_ATTRIBUTE_ALIASES,
   ATTRIBUTE_PROPS,
   DATA_ATTRIBUTE_PROPS,
-} from "../src/compiler/syntax/styleConstants";
+} from "../src/compiler/syntax/styleConstants.ts";
 
 const cssProps = Object.keys(mdn.css.properties).filter(
   (k) => !k.startsWith("--"),

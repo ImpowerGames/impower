@@ -1,7 +1,6 @@
-import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { readStylePictureProps, STYLE_PICTURE_HOSTS, type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
-import { readStylePictureProps, STYLE_PICTURE_HOSTS } from "@impower/sparkdown/src/compiler/lower";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { configKindAt } from "@impower/sparkdown/src/compiler/syntax";

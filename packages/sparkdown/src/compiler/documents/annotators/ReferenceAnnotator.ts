@@ -12,7 +12,7 @@ import { LayoutVerb } from "../../../../language/sparkdown.layout-verbs";
 import { usingRefusalOf, type UsingRefusal, pictureNamesOf, DIRECTIVE_KINDS_WITH_SEVERAL_WITHS, DIRECTIVE_NODE_BRACKETS, directiveOwners, directiveValueKind, readSourceDirective, type DirectiveWord, type SourceDirective } from "../../syntax/directives";
 import { layoutDirectiveTargetTypes } from "../../syntax/styleSyntax";
 import type { SparkDeclaration, SparkSelector } from "../../types/programTypes";
-import { type ContinuationOwners, pictureNameParts, readImageElementContent, readStylePictureProps, STYLE_PICTURE_HOSTS } from "../../lower/stylePictureProp";
+import { type ContinuationOwners, pictureNameParts, readImageElementContent, readStylePictureProps, STYLE_PICTURE_HOSTS } from "../stylePictureProp";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import { SparkdownAnnotator } from "../SparkdownAnnotator";
 import { CHARACTER_ALIAS_ID, cueNameSpellings } from "../../syntax/dialogue";

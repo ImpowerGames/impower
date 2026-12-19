@@ -1,8 +1,5 @@
 import { hyphenateName } from "../../../../sparkle-style-transformer/src/utils/hyphenateName";
 import { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE, GAME_WIDE_STATES, isAtRuleState, PRESENCE_STATES, type Presence, selectorStateArguments, SHOWING_STATE, SPEAKER_STATE, VARIANT_STATE, WRITTEN_SELECTOR_STATES } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
-import VALID_STYLE_PROPS from "./validStyleProps.json";
-
-export { VALID_STYLE_PROPS };
 
 export const ASSET_TYPES = [
   "image",

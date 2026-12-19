@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import "../../src/compiler/SparkdownCompiler";
-import { PRELUDE_PROVIDER } from "../../src/compiler/builtins/builtinsPrelude";
+import { PRELUDE_PROVIDER } from "../../src/compiler/compiledPrelude";
 import { StoryAssembler } from "../../src/compiler/story/StoryAssembler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { PassWorkCounter } from "../../src/compiler/diagnostics/passWork";

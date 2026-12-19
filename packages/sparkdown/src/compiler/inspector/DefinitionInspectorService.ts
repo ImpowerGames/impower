@@ -12,6 +12,8 @@ import {
   SYNTH_TYPE,
   type DefinitionDeclaration,
   type DefinitionEditResult,
+  type DefinitionPoint,
+  type DefinitionResolver,
   type InspectSynthParams,
   type InspectSynthResponse,
   type SynthCadence,
@@ -23,7 +25,6 @@ import type { SparkProgram } from "../types/programTypes";
 import { getContextEntry } from "../syntax/contextEntries";
 import { defineDeclarationAt, mapDeclarationStart } from "./definitionDeclarationAt";
 import { defineNodeAt, definitionFieldSources, planDefinitionEdits } from "./definitionFieldSources";
-import type { DefinitionInspection } from "./definitionInspectionTypes";
 import {
   asSynthDeclaration,
   declarationKind,
@@ -33,6 +34,20 @@ import {
   synthBinding,
   synthParentBinding,
 } from "./synthInspection";
+
+export interface DefinitionInspectionContext {
+  readonly documents: SparkdownDocumentRegistry;
+  readonly programs: readonly SparkProgram[];
+  resolve: DefinitionResolver;
+  currentPrograms(uri: string): SparkProgram[];
+  declarationError(declaration: DefinitionDeclaration, document: SparkdownDocument, program?: SparkProgram): string | undefined;
+  declarationId(uri: string, start: { line: number; character: number }, allocate: boolean): number | undefined;
+}
+
+export interface DefinitionInspection {
+  noun: string;
+  inspect(point: DefinitionPoint, context: DefinitionInspectionContext): InspectDefinitionResponse;
+}
 
 export interface DefinitionInspectorHost extends SynthHost {
   readonly documents: SparkdownDocumentRegistry;
@@ -365,14 +380,17 @@ export class DefinitionInspectorService {
   collectSynthFieldDiagnostics(
     program: SparkProgram,
     preludeUri: string,
-    resolve: (binding: string) => Record<string, unknown> | undefined,
+    createResolver: () => ((binding: string) => Record<string, unknown> | undefined) | undefined,
   ): void {
     const bindings = program.defineBindings;
-    const sites = [...(bindings?.values() ?? [])]
-      .filter(({ kind }) => kind === SYNTH_TYPE)
-      .map(({ site }) => site);
-    for (const site of [program.authoredDefaultSynth, ...sites]) {
-      if (!site || site.uri === preludeUri) continue;
+    const sites = [
+      program.authoredDefaultSynth,
+      ...[...(bindings?.values() ?? [])].filter(({ kind }) => kind === SYNTH_TYPE).map(({ site }) => site),
+    ].filter((site): site is NonNullable<typeof site> => Boolean(site && site.uri !== preludeUri));
+    if (sites.length === 0) return;
+    const resolve = createResolver();
+    if (!resolve) return;
+    for (const site of sites) {
       const document = this._host.documents.get(site.uri);
       const tree = this._host.documents.tree(site.uri);
       const declaration =

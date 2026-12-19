@@ -1087,7 +1087,7 @@ describe("the story VM's surface", () => {
         .filter(
           (specifier) =>
             !/^\.\/[A-Za-z]+$/.test(specifier) &&
-            specifier !== "../compiler/types/ProgramAddress",
+            specifier !== "../compiler/types/programAddress",
         )
         .map((specifier) => `${file} -> ${specifier}`),
     );

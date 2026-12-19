@@ -106,13 +106,19 @@ export function unclosedIslandEnd(node: SyntaxNodeLike, text: string): number | 
   return opener ? lastLineEnd(text, opener.to) : undefined;
 }
 
+const enclosingEndsByTree = new WeakMap<Tree, Map<string, number | null>>();
+
 export function enclosingUnclosedIslandEnd(node: SyntaxNodeLike, text: string): number | undefined {
   const parent = node.parent;
   if (!parent) return undefined;
-  if (enclosingEnds.text !== text) enclosingEnds = { text, byParent: new Map() };
-  else enclosingEnds.text = text;
-  const key = `${parent.name}:${parent.from}:${parent.to}`;
-  const known = enclosingEnds.byParent.get(key);
+  const tree = (parent as Partial<SyntaxNode>).tree;
+  let byParent = tree ? enclosingEndsByTree.get(tree) : undefined;
+  if (tree && !byParent) {
+    byParent = new Map();
+    enclosingEndsByTree.set(tree, byParent);
+  }
+  const key = byParent ? `${parent.name}:${parent.from}:${parent.to}` : "";
+  const known = byParent?.get(key);
   if (known !== undefined) return known ?? undefined;
   let end: number | undefined;
   for (let n: SyntaxNodeLike | null = parent; n && n.name.startsWith("Luau"); n = n.parent) {
@@ -121,11 +127,9 @@ export function enclosingUnclosedIslandEnd(node: SyntaxNodeLike, text: string): 
       break;
     }
   }
-  enclosingEnds.byParent.set(key, end ?? null);
+  byParent?.set(key, end ?? null);
   return end;
 }
-
-let enclosingEnds: { text: string; byParent: Map<string, number | null> } = { text: "", byParent: new Map() };
 
 const isCutIsland = (node: SyntaxNodeLike, text: string): boolean =>
   (node.name === "LuauSparkdownVariableDefinition" || node.name === "LuauSparkdownReassignment") &&
@@ -343,19 +347,28 @@ const CUE_BAR = String.raw`\2`;
 export const DIALOGUE_BLOCK_END: string =
   GRAMMAR_DEFINITION.repository.BlockDialogue.end;
 
+const MAX_END_PATTERNS = 64;
+
 const endPatterns = new Map<string, RegExp>();
 
 const endPatternFor = (cueIndent: string): RegExp => {
   let pattern = endPatterns.get(cueIndent);
-  if (!pattern) {
-    if (!/^[ \t]*$/.test(cueIndent)) {
-      throw new Error(`A cue indent is spaces and tabs, not ${JSON.stringify(cueIndent)}`);
-    }
-    pattern = new RegExp(
-      DIALOGUE_BLOCK_END.split(CUE_INDENT).join(cueIndent).split(CUE_BAR).join(""),
-    );
+  if (pattern) {
+    endPatterns.delete(cueIndent);
     endPatterns.set(cueIndent, pattern);
+    return pattern;
   }
+  if (!/^[ \t]*$/.test(cueIndent)) {
+    throw new Error(`A cue indent is spaces and tabs, not ${JSON.stringify(cueIndent)}`);
+  }
+  pattern = new RegExp(
+    DIALOGUE_BLOCK_END.split(CUE_INDENT).join(cueIndent).split(CUE_BAR).join(""),
+  );
+  if (endPatterns.size >= MAX_END_PATTERNS) {
+    const oldest = endPatterns.keys().next();
+    if (!oldest.done) endPatterns.delete(oldest.value);
+  }
+  endPatterns.set(cueIndent, pattern);
   return pattern;
 };
 

@@ -1,4 +1,4 @@
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { describe, expect, it } from "vitest";
 
 describe("typewriter word_pause compilation", () => {

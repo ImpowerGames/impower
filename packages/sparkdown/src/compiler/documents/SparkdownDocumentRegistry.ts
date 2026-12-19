@@ -11,7 +11,7 @@ import { isLuauFile } from "../syntax/parser";
 export type { ParsedText };
 import { noteLuauDocumentEdit } from "../typecheck/readLuauAst";
 import { collectDefineTypeNames } from "../syntax/defineSyntax";
-import { sharedSparkdownParser } from "../syntax/parser";
+import { sharedSparkdownParser } from "../syntax";
 import { documentString, documentText, editedDocumentText } from "./documentString";
 import { profile } from "../diagnostics/profile";
 import { carryRootLocals } from "../syntax/rootLocals";

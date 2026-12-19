@@ -8,8 +8,7 @@ import { IncrementalContextBuilder } from "./context/IncrementalContextBuilder";
 import { buildDefinesContext, readProgramDefine } from "./context/buildContextFromStory";
 import { inheritDefaults } from "./context/inheritDefaults";
 import { inheritDefaults as inheritBuiltinDefaults } from "./builtins/builtinStructs";
-import { DefinitionInspectorService } from "./inspector/DefinitionInspectorService";
-import type { DefinitionInspection } from "./inspector/definitionInspectionTypes";
+import { DefinitionInspectorService, type DefinitionInspection } from "./inspector/DefinitionInspectorService";
 import { StoryAssembler } from "./story/StoryAssembler";
 import { SYNTH_TYPE, type DefinitionEditResult, type InspectSynthParams, type InspectSynthResponse, type TypedDefinitionResolver } from "./types/inspectionTypes";
 import type { ProgramChangeSummary, SparkProgram } from "./types/programTypes";
@@ -18,7 +17,7 @@ import { getContextEntry } from "./syntax/contextEntries";
 import { invertContentChanges } from "./workspace/invertContentChanges";
 import { profile } from "./diagnostics/profile";
 import { ProgramValidationStage } from "./validators/opaque/ProgramValidationStage";
-import { declaredGlobalNames, lintBuiltinNames, PRELUDE_PROVIDER, setPreludeCompilerFactory } from "./builtins/builtinsPrelude";
+import { declaredGlobalNames, lintBuiltinNames, PRELUDE_PROVIDER } from "./compiledPrelude";
 import { type AddCompilerFileParams, type RemoveCompilerFileParams, RemovedCompilerFileMessage, type RemovedCompilerFileParams, type SelectCompilerDocumentParams, SelectedCompilerDocumentMessage, type SelectedCompilerDocumentParams, type UpdateCompilerDocumentParams, type UpdateCompilerFileParams } from "./messages/lifecycleMessages";
 import { CompiledProgramMessage, type CompiledProgramParams, type CompileProgramParams, type PreviewCompileProgramParams, type PreviewCompileProgramResult } from "./messages/compilationMessages";
 import type { EditDefinitionParams, InspectDefinitionParams, InspectDefinitionResponse } from "./messages/inspectionMessages";
@@ -357,15 +356,17 @@ export class SparkdownCompiler {
       authoredContext: (program: SparkProgram) => compiler._context.authored(program.context) ?? program.context,
       implicitAdded: (program: SparkProgram) => compiler._context.implicitAdded(program.context),
       validateSynthFields: (program: SparkProgram) => {
-        const defines = program.chunks ? compiler._story.chunkStore?.runtimeDefines(program.chunks) : undefined;
-        if (!defines) return;
-        const defaults = inheritBuiltinDefaults(getContextEntry(buildDefinesContext(defines, SYNTH_TYPE), SYNTH_TYPE, "$default"), workspace.synthHost.defaults());
-        compiler._inspector.collectSynthFieldDiagnostics(program, workspace.preludeUri, (binding) =>
-          binding === "$default" ? defaults : readProgramDefine(defines, program, binding, defaults),
-        );
+        compiler._inspector.collectSynthFieldDiagnostics(program, workspace.preludeUri, () => {
+          const defines = program.chunks ? compiler._story.chunkStore?.runtimeDefines(program.chunks) : undefined;
+          if (!defines) return undefined;
+          const defaults = inheritBuiltinDefaults(
+            getContextEntry(buildDefinesContext(defines, SYNTH_TYPE), SYNTH_TYPE, "$default"),
+            workspace.synthHost.defaults(),
+          );
+          return (binding) =>
+            binding === "$default" ? defaults : readProgramDefine(defines, program, binding, defaults);
+        });
       },
     };
   }
 }
-
-setPreludeCompilerFactory(() => new SparkdownCompiler());

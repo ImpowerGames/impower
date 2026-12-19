@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import "../../src/compiler/lower/lower";
-import { getCompiledPrelude } from "../../src/compiler/builtins/builtinsPrelude";
+import { getCompiledPrelude } from "../../src/compiler/compiledPrelude";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { defineMemberContent } from "../../src/compiler/syntax/defineSyntax";
 

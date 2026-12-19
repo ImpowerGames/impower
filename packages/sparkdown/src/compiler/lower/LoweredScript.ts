@@ -90,7 +90,7 @@ export class LoweredScript implements ScriptStory {
     if (before?.entry instanceof FlowBase) return [];
     const entries = this.weavesBefore(index, before);
     const open = closestWeave(entries);
-    return !open || entries.includes(open) ? flows : [];
+    return !open || entries.some((entry) => entry === open) ? flows : [];
   }
 
   protected entryBefore(index: number, matches: (entry: StoryEntry["entry"]) => boolean = () => true): StoryEntry | undefined {

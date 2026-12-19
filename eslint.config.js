@@ -82,27 +82,27 @@ const COMPILER_DIAGNOSTICS_FILES = [
 ];
 
 const COMPILER_TYPES_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(SparkdownCompiler|ProgramResolver|ChunkStore|collectMorphDiagnostics|morphSchema)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(messages|builtins|syntax|diagnostics|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs)([\\\\/]|$)|(^|[\\\\/])compiler[\\\\/]morph([\\\\/]|$)|^\\.\\.[\\\\/]morph([\\\\/]|$)|^\\.\\.([\\\\/]index(\\.[cm]?[jt]s)?)?$|^@impower\\/sparkdown\\/src\\/compiler(\\/index(\\.[cm]?[jt]s)?)?$/",
+  "/(^|[\\\\/])(SparkdownCompiler|compiledPrelude|ProgramResolver|ChunkStore|collectMorphDiagnostics|morphSchema|bindMorph|validateMorph|readMorphBody|normalizeMorphKeyframes)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(messages|builtins|syntax|diagnostics|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs)([\\\\/]|$)|(^|[\\\\/])compiler[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.(?:[\\\\/]\\.\\.)*(?:[\\\\/]index(\\.[cm]?[jt]s)?)?$|^@impower\\/sparkdown\\/src\\/compiler(\\/index(\\.[cm]?[jt]s)?)?$/",
   "packages/sparkdown/src/compiler/types is the compiler leaf type layer: import no other compiler domain, compiler root barrel, SparkdownCompiler, ProgramResolver, ChunkStore or inkjs there.",
 );
 
 const COMPILER_MESSAGES_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(SparkdownCompiler|ProgramResolver|ChunkStore|collectMorphDiagnostics|morphSchema)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(builtins|syntax|diagnostics|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs)([\\\\/]|$)|(^|[\\\\/])compiler[\\\\/]morph([\\\\/]|$)|^\\.\\.[\\\\/]morph([\\\\/]|$)|^\\.\\.([\\\\/]index(\\.[cm]?[jt]s)?)?$|^@impower\\/sparkdown\\/src\\/compiler(\\/index(\\.[cm]?[jt]s)?)?$/",
+  "/(^|[\\\\/])(SparkdownCompiler|compiledPrelude|ProgramResolver|ChunkStore|collectMorphDiagnostics|morphSchema|bindMorph|validateMorph|readMorphBody|normalizeMorphKeyframes)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(builtins|syntax|diagnostics|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs)([\\\\/]|$)|(^|[\\\\/])compiler[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.(?:[\\\\/]\\.\\.)*(?:[\\\\/]index(\\.[cm]?[jt]s)?)?$|^@impower\\/sparkdown\\/src\\/compiler(\\/index(\\.[cm]?[jt]s)?)?$/",
   "packages/sparkdown/src/compiler/messages defines compiler protocol contracts: import only compiler/types (and type-only SimulationError/SimulationFailure from src/route), never other compiler domains, SparkdownCompiler, ProgramResolver, ChunkStore or inkjs.",
 );
 
 const COMPILER_BUILTINS_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(SparkdownCompiler|ProgramResolver|ChunkStore|collectMorphDiagnostics|morphSchema)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(messages|syntax|diagnostics|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs)([\\\\/]|$)|(^|[\\\\/])compiler[\\\\/]morph([\\\\/]|$)|^\\.\\.[\\\\/]morph([\\\\/]|$)|^\\.\\.([\\\\/]index(\\.[cm]?[jt]s)?)?$|^@impower\\/sparkdown\\/src\\/compiler(\\/index(\\.[cm]?[jt]s)?)?$/",
+  "/(^|[\\\\/])(SparkdownCompiler|compiledPrelude|ProgramResolver|ChunkStore|collectMorphDiagnostics|morphSchema|bindMorph|validateMorph|readMorphBody|normalizeMorphKeyframes)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(messages|syntax|diagnostics|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs)([\\\\/]|$)|(^|[\\\\/])compiler[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.(?:[\\\\/]\\.\\.)*(?:[\\\\/]index(\\.[cm]?[jt]s)?)?$|^@impower\\/sparkdown\\/src\\/compiler(\\/index(\\.[cm]?[jt]s)?)?$/",
   "packages/sparkdown/src/compiler/builtins is a compiler leaf layer: import only compiler/types and program bytecode data, never other compiler domains, SparkdownCompiler, ProgramResolver, ChunkStore or inkjs.",
 );
 
 const COMPILER_SYNTAX_LAYER_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(SparkdownCompiler|ProgramResolver|ChunkStore|collectMorphDiagnostics|morphSchema)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(messages|builtins|diagnostics|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs)([\\\\/]|$)|(^|[\\\\/])compiler[\\\\/]morph([\\\\/]|$)|^\\.\\.[\\\\/]morph([\\\\/]|$)|^\\.\\.([\\\\/]index(\\.[cm]?[jt]s)?)?$|^@impower\\/sparkdown\\/src\\/compiler(\\/index(\\.[cm]?[jt]s)?)?$/",
+  "/(^|[\\\\/])(SparkdownCompiler|compiledPrelude|ProgramResolver|ChunkStore|collectMorphDiagnostics|morphSchema|bindMorph|validateMorph|readMorphBody|normalizeMorphKeyframes)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(messages|builtins|diagnostics|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs)([\\\\/]|$)|(^|[\\\\/])compiler[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.(?:[\\\\/]\\.\\.)*(?:[\\\\/]index(\\.[cm]?[jt]s)?)?$|^@impower\\/sparkdown\\/src\\/compiler(\\/index(\\.[cm]?[jt]s)?)?$/",
   "packages/sparkdown/src/compiler/syntax is a pure syntax and parser layer: import only compiler/types and non-compiler helpers, never higher compiler domains, SparkdownCompiler, ProgramResolver, ChunkStore or inkjs.",
 );
 
 const COMPILER_DIAGNOSTICS_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(SparkdownCompiler|ProgramResolver|ChunkStore|collectMorphDiagnostics|morphSchema)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(messages|builtins|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs)([\\\\/]|$)|(^|[\\\\/])compiler[\\\\/]morph([\\\\/]|$)|^\\.\\.[\\\\/]morph([\\\\/]|$)|^\\.\\.([\\\\/]index(\\.[cm]?[jt]s)?)?$|^@impower\\/sparkdown\\/src\\/compiler(\\/index(\\.[cm]?[jt]s)?)?$/",
+  "/(^|[\\\\/])(SparkdownCompiler|compiledPrelude|ProgramResolver|ChunkStore|collectMorphDiagnostics|morphSchema|bindMorph|validateMorph|readMorphBody|normalizeMorphKeyframes)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(messages|builtins|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs)([\\\\/]|$)|(^|[\\\\/])compiler[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.(?:[\\\\/]\\.\\.)*(?:[\\\\/]index(\\.[cm]?[jt]s)?)?$|^@impower\\/sparkdown\\/src\\/compiler(\\/index(\\.[cm]?[jt]s)?)?$/",
   "packages/sparkdown/src/compiler/diagnostics sits directly above compiler/types and compiler/syntax: import neither higher compiler domains, messages, builtins, SparkdownCompiler, ProgramResolver, ChunkStore nor inkjs there.",
 );
 
@@ -144,7 +144,7 @@ const ROUTE_BARREL_SYNTAX = importFormSyntax(
 );
 
 const COMPILER_BARREL_SYNTAX = importFormSyntax(
-  "/^(?!@impower\\/sparkdown\\/src\\/compiler(?:\\/(?:types|messages|builtins|syntax|diagnostics|documents|workspace|inspector|context|story|lower|morph|validators|typecheck))?$).*?(?:^|[\\\\/])sparkdown[\\\\/]src[\\\\/](?:(?:[^\\\\/]+[\\\\/])?\\.\\.[\\\\/])*compiler(?:[\\\\/]|$)/",
+  "/^(?!@impower\\/sparkdown\\/src\\/compiler(?:\\/(?:types|messages|builtins|syntax|diagnostics|documents|workspace|inspector|context|story|lower|morph|validators|typecheck))?$).*?(?:^|[\\\\/])sparkdown[\\\\/]src[\\\\/](?!inkjs[\\\\/])(?:.+[\\\\/])?compiler(?:[\\\\/]|$)/",
   "Import Sparkdown compiler APIs through @impower/sparkdown/src/compiler or a public compiler domain barrel (@impower/sparkdown/src/compiler/{types,messages,builtins,syntax,diagnostics,documents,workspace,inspector,context,story,lower,morph,validators,typecheck}), never by relative path or deep internal subpath.",
 );
 

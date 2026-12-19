@@ -1,12 +1,12 @@
-/// <reference path="../../sd-raw.d.ts" />
+/// <reference path="../sd-raw.d.ts" />
 
-import { H_CODE_WORDS, HEADER_WORDS } from "../../program/ProgramChunk";
-import { flagsOf, Op, opOf, SET_DECLARE, SET_GLOBAL } from "../../program/ProgramInstructions";
-import type { ProgramRoot } from "../../program/ProgramRoot";
-import BUILTINS_PRELUDE from "./builtins.sd?raw";
-import type { SparkProgram } from "../types/programTypes";
-import { LANGUAGE_NAME, type ParsedText } from "../types/documentTypes";
-import { BUILTINS_PRELUDE_URI, type CompiledPrelude, type PreludeProvider } from "./preludeTypes";
+import { H_CODE_WORDS, HEADER_WORDS } from "../program/ProgramChunk";
+import { flagsOf, Op, opOf, SET_DECLARE, SET_GLOBAL } from "../program/ProgramInstructions";
+import type { ProgramRoot } from "../program/ProgramRoot";
+import BUILTINS_PRELUDE from "./builtins/builtins.sd?raw";
+import { BUILTINS_PRELUDE_URI, type CompiledPrelude, type PreludeProvider } from "./builtins/preludeTypes";
+import { SparkdownCompiler } from "./SparkdownCompiler";
+import { LANGUAGE_NAME, type ParsedText } from "./types/documentTypes";
 
 export { BUILTINS_PRELUDE_URI };
 
@@ -42,22 +42,6 @@ const weakParse = (
 
 let _cachedPrelude: CachedPrelude | null = null;
 
-interface PreludeCompilerLike {
-  configure(config: Record<string, unknown>): unknown;
-  compile(params: { textDocument: { uri: string } }): { program: SparkProgram };
-  readonly documents: {
-    parsedText(uri: string): ParsedText | undefined;
-  };
-}
-
-let _preludeCompilerFactory: (() => PreludeCompilerLike) | undefined;
-
-export function setPreludeCompilerFactory(
-  factory: () => PreludeCompilerLike,
-): void {
-  _preludeCompilerFactory = factory;
-}
-
 export function getCompiledPrelude(): CompiledPrelude {
   if (_cachedPrelude) {
     return {
@@ -66,9 +50,6 @@ export function getCompiledPrelude(): CompiledPrelude {
       sparkle: _cachedPrelude.sparkle,
       parsed: heldParse(_cachedPrelude.parsed),
     };
-  }
-  if (!_preludeCompilerFactory) {
-    throw new Error("Builtins prelude compiler factory has not been registered");
   }
   const preludeConfig = {
     useBuiltinsPrelude: false,
@@ -86,7 +67,7 @@ export function getCompiledPrelude(): CompiledPrelude {
       } as any,
     ],
   };
-  const compiler = _preludeCompilerFactory();
+  const compiler = new SparkdownCompiler();
   compiler.configure(preludeConfig);
   const { program } = compiler.compile({
     textDocument: { uri: BUILTINS_PRELUDE_URI },
