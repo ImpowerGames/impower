@@ -195,11 +195,11 @@ define style.line {
   (@initial) { scale = 0.85 }
   (#variant=left) {
     align_self = "flex-start"
-    (@initial) { translate = "-150px 0" }
+    (@initial) { translate = "-225px 0" }
   }
   (#variant=right) {
     align_self = "flex-end"
-    (@initial) { translate = "150px 0" }
+    (@initial) { translate = "225px 0" }
   }
   (@show) {
     transition_duration = "0.26s"
@@ -208,15 +208,15 @@ define style.line {
 }
 ```
 
-Each line arrives from 150px off its side over 260ms with a little overshoot, and when the next line lands it dims and shrinks over 400ms. The room for every line is made before the first one shows, so each line appears in its own place and the lines before it stay where they are.
+Each line arrives from 225px off its side over 260ms with a little overshoot, and when the next line lands it dims and shrinks over 400ms. The room for every line is made before the first one shows, so each line appears in its own place and the lines before it stay where they are.
 
 Last, the frame widens for the exchange and leans toward whoever is speaking, the two names share one row with one at each end, and each name dims when its side is not speaking:
 
 ```sparkdown
 define style.frame {
   (@showing(exchange)) { width = "92%" }
-  (@variant(left)) { translate = "-6px 0" }
-  (@variant(right)) { translate = "6px 0" }
+  (@variant(left)) { translate = "-9px 0" }
+  (@variant(right)) { translate = "9px 0" }
 }
 
 define style.names {
@@ -296,7 +296,7 @@ define style.bubble {
   opacity = 1
   transition_property = "opacity, translate, layout"
   transition_duration = "0.38s"
-  (@initial) { opacity = 0, translate = "0 12px" }
+  (@initial) { opacity = 0, translate = "0 18px" }
   (@hide) { opacity = 0, transition_duration = "0.22s" }
   (#variant=earlier) {
     (@initial) { opacity = 1, translate = "0 0" }
@@ -365,11 +365,11 @@ define style.actor {
   left = "50%"
   transition_property = "left, translate"
   transition_duration = "0.18s"
-  (@initial) { translate = "64px 0" }
+  (@initial) { translate = "96px 0" }
   (#variant=left) {
     left = "26%"
     scale = "-1 1"
-    (@initial) { translate = "-64px 0" }
+    (@initial) { translate = "-96px 0" }
   }
   (#variant=right) { left = "74%" }
   (@latest) { (> portrait) { filter = "none" } }
@@ -384,7 +384,7 @@ define style.portrait {
 
 In the sample this gives:
 
-- A newcomer slides in. Sam's first picture makes a new entry, which arrives from its `@initial`, 64px to the side.
+- A newcomer slides in. Sam's first picture makes a new entry, which arrives from its `@initial`, 96px to the side.
 - The speaker who is not talking is dimmed, because only the speaker's entry is `@latest`.
 - A speaker slides between spots. In the exchange Sam's newest line is `[right]`, so his entry stands at 74%; at `SAM: Fine.` his newest line has no variant and the same entry slides to 50% over 180ms.
 - A speaker who returns after a line of narration appears in place: the entry stayed, unseen, while its picture was empty. To fade them back in, write the transition on the line that shows the picture again, `[[mia@happy using fade]]`, as the sample does ([Bringing a portrait in and out](./Portraits.md#bringing-a-portrait-in-and-out)).
@@ -468,14 +468,14 @@ define style.phone {
   flex_direction = "column"
   justify_content = "flex-end"
   align_items = "center"
-  padding_bottom = "7vh"
+  padding_bottom = "76px"
 }
 
 define style.handset {
   width = "95%"
-  max_width = "900px"
+  max_width = "1350px"
   padding = "1.3em 0 1.45em"
-  font_size = "min(25px, 3.6vh, 4vw)"
+  font_size = "38px"
   background_color = "#0c0a08"
   translate = "0 0"
   transition_property = "translate, layout"
@@ -486,9 +486,9 @@ define style.handset {
 }
 ```
 
-The `phone` layout's own element fills the screen and holds the handset at its bottom centre, 7% of the screen's height above the edge, so a handset that grows or shrinks keeps its bottom where it is. The handset sets no height. Each page's run is gathered before its first message shows, so the thread already has the page's height and the handset fits it from the start ([Runs are gathered](./Streams.md#runs-are-gathered)). At a send, the handset keeps the old page's height while those messages leave, then takes the new page's height in one move by its `layout` transition. The handset slides up from below the screen when the thread opens and drops away when it closes ([How an element appears and leaves](#222-how-an-element-appears-and-leaves)).
+The `phone` layout's own element fills the screen and holds the handset at its bottom centre, 76px in the `1920×1080` reference frame (about 7% of its height) above the edge, so a handset that grows or shrinks keeps its bottom where it is. The handset sets no height. Each page's run is gathered before its first message shows, so the thread already has the page's height and the handset fits it from the start ([Runs are gathered](./Streams.md#runs-are-gathered)). At a send, the handset keeps the old page's height while those messages leave, then takes the new page's height in one move by its `layout` transition. The handset slides up from below the screen when the thread opens and drops away when it closes ([How an element appears and leaves](#222-how-an-element-appears-and-leaves)).
 
-The handset's `font_size` is the smallest of 25px, 3.6% of the screen's height and 4% of its width, and the header, the bubbles, the strip and the spacing between them are sized in `em`, so the whole phone shrinks together on a small screen, such as a phone held upright or the VS Code Game Preview, and its tallest page still fits.
+The handset sets `font_size = "38px"` in `1920×1080` reference pixels, and the header, the bubbles, the strip and the spacing between them are sized in `em`, so the whole phone scales uniformly with `config.ui`'s screen scaling across small preview panes, desktop windows and phones.
 
 ### The bubbles
 
@@ -518,7 +518,7 @@ define style.incoming {
   align_self = "flex-start"
   background_color = "#b22a38"
   color = "#ffffff"
-  (@initial) { opacity = 0, translate = "-26px 0" }
+  (@initial) { opacity = 0, translate = "-39px 0" }
   (@show) {
     (> dots) { display = "flex", animation = "typing" }
     (> text) { opacity = 0 }
@@ -602,7 +602,7 @@ define style.draft {
 
 define style.rule {
   align_self = "stretch"
-  height = "4px"
+  height = "6px"
   background_color = "#e5bd2f"
 }
 

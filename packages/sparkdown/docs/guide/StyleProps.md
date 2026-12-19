@@ -90,7 +90,7 @@ define style.button {
   descendant. Add a class to a selector with a dot: `> text.headline`.
 - `(+ selector) { … }` targets an element that comes straight after the styled element, in the same parent. See [Styling an element by the one before it](#styling-an-element-by-the-one-before-it).
 - `(&.class) { … }` targets the styled element itself when it also has that class.
-- `(@screen_size(xs|sm|md|lg|xl)) { … }` is a responsive breakpoint.
+- `(@screen_size(xs|sm|md|lg|xl)) { … }` is a responsive breakpoint. The default `config.ui.breakpoints` are `{ xs = 600, sm = 960, md = 1152, lg = 1536, xl = 1920 }`. When `config.ui.scale_with_screen_size = true` (the default), both `px` lengths and `@screen_size(...)` resolve in `#game-ui`'s logical scaled coordinate space rather than raw physical CSS pixels: at the default `1920×1080` reference resolution with `match = 1`, any `16:9` viewport has a logical width of `1920px` regardless of window size, while a narrow `9:16` portrait viewport has a logical width of `607.5px` (`<= 960px`, matching `sm`). See [Scaling with screen size](./Screens.md#66-scaling-with-screen-size).
 - `(@hovered) { … }` / `(@focused) { … }` / `(@pressed) { … }` / `(@checked) { … }` /
   `(@disabled) { … }` target interaction states.
 - `(@showing(name)) { … }` applies while a layout or an element named `name` is on screen (see [What is on screen](#what-is-on-screen)).

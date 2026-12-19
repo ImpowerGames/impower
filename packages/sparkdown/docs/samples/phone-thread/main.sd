@@ -50,14 +50,14 @@ define style.phone {
   flex_direction = "column"
   justify_content = "flex-end"
   align_items = "center"
-  padding_bottom = "7vh"
+  padding_bottom = "76px"
 }
 
 define style.handset {
   width = "95%"
-  max_width = "900px"
+  max_width = "1350px"
   padding = "1.3em 0 1.45em"
-  font_size = "min(25px, 3.6vh, 4vw)"
+  font_size = "38px"
   background_color = "#0c0a08"
   translate = "0 0"
   transition_property = "translate, layout"
@@ -88,7 +88,7 @@ define style.spade {
 }
 
 define style.header_rule {
-  height = "4px"
+  height = "6px"
   margin_top = "0.45em"
   background_color = "#e5bd2f"
 }
@@ -115,7 +115,7 @@ define style.incoming {
   align_self = "flex-start"
   background_color = "#b22a38"
   color = "#ffffff"
-  (@initial) { opacity = 0, translate = "-26px 0" }
+  (@initial) { opacity = 0, translate = "-39px 0" }
   (@show) {
     (> dots) { display = "flex", animation = "typing" }
     (> text) { opacity = 0 }
@@ -177,7 +177,7 @@ define style.draft {
 
 define style.rule {
   align_self = "stretch"
-  height = "4px"
+  height = "6px"
   background_color = "#e5bd2f"
 }
 
