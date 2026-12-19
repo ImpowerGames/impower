@@ -2,13 +2,21 @@ import type { SyntaxNode } from "@lezer/common";
 import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { getPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
+import { parseImageSliceValue, type ImageSliceParseResult } from "../../../../sparkle-style-transformer/src/utils/imageSlice";
 import { joinSparkleContinuations } from "../lower/utils/sparkleContinuations";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { sparkleElementKeyParts } from "../syntax/braceBlocks";
 import { configDefineKind, defineHeader } from "../syntax/defineSyntax";
 import { configDefineFields, readConfigDefine } from "../lower/lowerers/configDefineReading";
 import { hashText } from "../../morph/hash";
-import { AstExprConstantString } from "../typecheck/Ast";
+import {
+  AstExprConstantBool,
+  AstExprConstantNil,
+  AstExprConstantNumber,
+  AstExprConstantString,
+  AstExprUnary,
+  UnaryOp,
+} from "../typecheck/Ast";
 import { readSelectorPath, subjectsAlong } from "../syntax/styleSyntax";
 
 export const STYLE_PICTURE_HOSTS: ReadonlySet<string> = new Set([
@@ -214,4 +222,147 @@ export const isPictureWithOptions = (text: string): boolean => {
 export const pictureNameParts =(text: string): { base: string; options: string[] } => {
   const [base = "", ...options] = text.split(":").map((part) => part.trim());
   return { base, options: options.filter(Boolean) };
+};
+
+export interface StyleImageSliceProp {
+  key: { from: number; to: number };
+  value: { from: number; to: number };
+  result: ImageSliceParseResult;
+  inline: boolean;
+}
+
+const SLICE_WORD = /image[_-]slice|\\/i;
+
+const INLINE_SLICE_QUOTED = new Set(["InlinePropQuotedValue"]);
+const INLINE_SLICE_LITERAL = new Set([
+  "InlinePropLiteralValue",
+  "InlinePropNumericValue",
+  "InlinePropBooleanValue",
+  "InlinePropWordValue",
+  "LuauSparklePropWord",
+]);
+const INLINE_SLICE_ASSIGN = new Set(["EqualOperator"]);
+
+const isVarReference = (raw: string): boolean => {
+  const trimmed = raw.trim();
+  const unquoted =
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+      ? trimmed.slice(1, -1).trim()
+      : trimmed;
+  return unquoted.startsWith("var(");
+};
+
+export const imageSliceDiagnosticMessage = (
+  result: Extract<ImageSliceParseResult, { kind: "invalid" }>,
+): string => {
+  switch (result.reason) {
+    case "negative":
+      return `\`image_slice\` values cannot be negative (\`${result.token}\`)\n> e.g. \`image_slice = "13.5 0 6.5 0"\`, \`image_slice = "30% 0 15% 0"\`, or \`image_slice = "none"\``;
+    case "count":
+      return "`image_slice` takes at most 4 space-separated values (`top right bottom left`)\n> e.g. `image_slice = \"13.5 0 6.5 0\"` or `image_slice = \"16\"`";
+    case "unit":
+      return `\`image_slice\` does not support the unit in \`${result.token}\`; use unitless numbers (\`viewBox\` units or image pixels) or \`%\`\n> e.g. \`image_slice = "13.5 0 6.5 0"\` or \`image_slice = "30% 0 15% 0"\``;
+    default:
+      return `Invalid \`image_slice\` value${result.token ? ` \`${result.token}\`` : ""}; expected \`none\` or 1 to 4 non-negative numbers or percentages\n> e.g. \`image_slice = "13.5 0 6.5 0"\`, \`image_slice = "16"\`, or \`image_slice = "none"\``;
+  }
+};
+
+export const readStyleImageSliceProps = (
+  node: SyntaxNodeLike,
+  read: (from: number, to: number) => string,
+): StyleImageSliceProp[] => {
+  if (node.name === "LuauDefine") {
+    if (configDefineKind(node, read) !== "style") return [];
+    const text = read(node.from, node.to);
+    if (!SLICE_WORD.test(text)) return [];
+    const reading = readConfigDefine(node, read);
+    if (!reading) return [];
+    const out: StyleImageSliceProp[] = [];
+    for (const { field } of configDefineFields(
+      reading.fields,
+      (key) => getSparklePropertyName(key) === "image-slice",
+    )) {
+      if (field.value.kind !== "scalar") {
+        out.push({
+          key: field.keySpan,
+          value: field.value.span,
+          result: { kind: "invalid", reason: "token" },
+          inline: false,
+        });
+        continue;
+      }
+      const expr = field.value.expr;
+      if (expr instanceof AstExprConstantString) {
+        if (isVarReference(expr.value)) continue;
+        out.push({
+          key: field.keySpan,
+          value: field.value.span,
+          result: parseImageSliceValue(expr.value),
+          inline: false,
+        });
+      } else if (expr instanceof AstExprConstantNumber) {
+        out.push({
+          key: field.keySpan,
+          value: field.value.span,
+          result: parseImageSliceValue(expr.value),
+          inline: false,
+        });
+      } else if (expr instanceof AstExprUnary && expr.op === UnaryOp.Minus) {
+        const raw = read(field.value.span.from, field.value.span.to).trim();
+        out.push({
+          key: field.keySpan,
+          value: field.value.span,
+          result: { kind: "invalid", reason: "negative", token: raw },
+          inline: false,
+        });
+      } else if (expr instanceof AstExprConstantBool || expr instanceof AstExprConstantNil) {
+        const raw = read(field.value.span.from, field.value.span.to).trim();
+        out.push({
+          key: field.keySpan,
+          value: field.value.span,
+          result: { kind: "invalid", reason: "token", token: raw },
+          inline: false,
+        });
+      }
+    }
+    return out;
+  }
+  if (
+    node.name === "LuauSparklePropAttribute" ||
+    node.name === "LuauSparklePropClosureAttribute" ||
+    node.name === "LuauSparklePropParenAttribute"
+  ) {
+    const keyNode = firstDescendantIn(node, new Set(["StyleAttributeName"]));
+    if (!keyNode) return [];
+    const name = getSparklePropertyName(read(keyNode.from, keyNode.to).trim().replace(/^#/, ""));
+    if (name !== "image-slice") return [];
+    if (firstDescendantIn(node, BOUND_VALUES)) return [];
+    const quoted = firstDescendantIn(node, INLINE_SLICE_QUOTED);
+    const literal = quoted ?? firstDescendantIn(node, INLINE_SLICE_LITERAL);
+    if (literal) {
+      const raw = read(literal.from, literal.to);
+      if (isVarReference(raw)) return [];
+      return [
+        {
+          key: { from: keyNode.from, to: keyNode.to },
+          value: { from: literal.from, to: literal.to },
+          result: parseImageSliceValue(raw),
+          inline: true,
+        },
+      ];
+    }
+    if (!firstDescendantIn(node, INLINE_SLICE_ASSIGN)) {
+      return [
+        {
+          key: { from: keyNode.from, to: keyNode.to },
+          value: { from: keyNode.from, to: keyNode.to },
+          result: { kind: "invalid", reason: "empty" },
+          inline: true,
+        },
+      ];
+    }
+  }
+  return [];
 };

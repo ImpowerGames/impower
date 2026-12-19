@@ -32,14 +32,33 @@ const DEFINE_STYLE_IMAGE_DOCUMENTATION = styleImageDocumentation('"ui_box:shape.
 
 export const DEFINE_STYLE_IMAGE_COMPLETION_DOCUMENTATION = { kind: MarkupKind.Markdown, value: DEFINE_STYLE_IMAGE_DOCUMENTATION };
 
+const styleImageSliceDocumentation = (example: string, percentExample: string, none: string) =>
+  [
+    `\`image_slice\` 9-slices the picture drawn in this element's \`image\` slot so borders and corners do not stretch when the box changes size. Write \`${none}\` or 1 to 4 space-separated non-negative values (\`top [right [bottom [left]]]\`) as unitless numbers (\`viewBox\` units for SVGs, intrinsic pixels for raster images) or percentages — e.g. \`${example}\` or \`${percentExample}\`.`,
+    "Vector SVGs remap vertices and control points in `viewBox` space (preserving straight diagonals, uniform stroke widths, and morphs); raster images draw 9 quads. Applies only to the element's `image` slot, not `background_image`, and does not inherit into nested descendants.",
+    `[Slicing an image](${STYLE_PROPS_GUIDE})`,
+  ].join("\n\n");
+
+export const STYLE_IMAGE_SLICE_DOCUMENTATION = styleImageSliceDocumentation("13.5 0 6.5 0", "30% 0 15% 0", "none");
+
+const DEFINE_STYLE_IMAGE_SLICE_DOCUMENTATION = styleImageSliceDocumentation('"13.5 0 6.5 0"', '"30% 0 15% 0"', '"none"');
+
+export const DEFINE_STYLE_IMAGE_SLICE_COMPLETION_DOCUMENTATION = { kind: MarkupKind.Markdown, value: DEFINE_STYLE_IMAGE_SLICE_DOCUMENTATION };
+
 const KEY_NODES = new Set(["BuiltinComponentName", "StyleAttributeName"]);
 
 const HOSTS = STYLE_PICTURE_HOSTS;
 
+const INLINE_PROP_HOSTS = new Set([
+  "LuauSparklePropAttribute",
+  "LuauSparklePropClosureAttribute",
+  "LuauSparklePropParenAttribute",
+]);
+
 export const getStyleImageHover = (document: SparkdownDocument, tree: Tree, position: Position): Hover | null => {
   const offset = document.offsetAt(position);
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
-  const host = stack.find((node) => HOSTS.has(node.name));
+  const host = stack.find((node) => HOSTS.has(node.name) || INLINE_PROP_HOSTS.has(node.name));
   if (!host) {
     return null;
   }
@@ -47,18 +66,38 @@ export const getStyleImageHover = (document: SparkdownDocument, tree: Tree, posi
   if (host.name === "LuauDefine") {
     const cursor = configCursorAt(tree, offset, read);
     const key = cursor?.reading.kind === "style" ? configDefineKeyAt(cursor, offset, read) : null;
-    if (!key || getSparklePropertyName(key.field.key) !== "image") {
+    if (!key) {
       return null;
     }
-    return {
-      contents: { kind: MarkupKind.Markdown, value: DEFINE_STYLE_IMAGE_DOCUMENTATION },
-      range: document.range(key.from, key.to),
-    };
+    const propName = getSparklePropertyName(key.field.key);
+    if (propName === "image") {
+      return {
+        contents: { kind: MarkupKind.Markdown, value: DEFINE_STYLE_IMAGE_DOCUMENTATION },
+        range: document.range(key.from, key.to),
+      };
+    }
+    if (propName === "image-slice") {
+      return {
+        contents: { kind: MarkupKind.Markdown, value: DEFINE_STYLE_IMAGE_SLICE_DOCUMENTATION },
+        range: document.range(key.from, key.to),
+      };
+    }
+    return null;
+  }
+  const keyNode = stack.find((node) => KEY_NODES.has(node.name));
+  if (keyNode && INLINE_PROP_HOSTS.has(host.name)) {
+    const propName = getSparklePropertyName(read(keyNode.from, keyNode.to).trim().replace(/^#/, ""));
+    if (propName === "image-slice") {
+      return {
+        contents: { kind: MarkupKind.Markdown, value: STYLE_IMAGE_SLICE_DOCUMENTATION },
+        range: document.range(keyNode.from, keyNode.to),
+      };
+    }
   }
   const prop = readStylePictureProps(host.node, read).find(
     (candidate) => candidate.key.from <= offset && offset <= candidate.key.to,
   );
-  if (prop?.property !== "image" || !stack.some((node) => KEY_NODES.has(node.name))) {
+  if (prop?.property !== "image" || !keyNode) {
     return null;
   }
   return {
