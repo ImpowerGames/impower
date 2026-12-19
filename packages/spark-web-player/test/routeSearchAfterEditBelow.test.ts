@@ -1,6 +1,6 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
-import { lastSearchStats } from "@impower/sparkdown/src/compiler/utils/planRoute";
+import { lastSearchStats } from "@impower/sparkdown/src/route";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
 import { searchRouteTo } from "../src/main/workers/searchRouteTo";

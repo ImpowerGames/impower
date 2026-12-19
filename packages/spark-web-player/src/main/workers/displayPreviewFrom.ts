@@ -3,7 +3,7 @@ import type { Message } from "@impower/jsonrpc/src/common/types/Message";
 import type { GameEnding } from "@impower/spark-engine/src/game/core/types/GameEnding";
 import type { PreviewRoute } from "@impower/spark-engine/src/game/core/types/PreviewRoute";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import type { SimulationFailure } from "@impower/sparkdown/src/compiler/types/SimulationFailure";
+import type { SimulationFailure } from "@impower/sparkdown/src/route";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { resolvePreviewPoint, type PreviewFrom } from "./resolvePreviewPoint";
 

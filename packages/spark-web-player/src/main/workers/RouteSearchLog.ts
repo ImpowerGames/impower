@@ -5,8 +5,10 @@ import type {
   RunMenu,
 } from "@impower/spark-engine/src/game/core/types/PreviewRoute";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
-import type { SimulationFailure } from "@impower/sparkdown/src/compiler/types/SimulationFailure";
+import type {
+  SimulationError,
+  SimulationFailure,
+} from "@impower/sparkdown/src/route";
 
 export interface RouteSearchOutcome {
   address: ProgramAddress;

@@ -1,6 +1,8 @@
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
-import type { SimulationFailure } from "@impower/sparkdown/src/compiler/types/SimulationFailure";
+import type {
+  SimulationError,
+  SimulationFailure,
+} from "@impower/sparkdown/src/route";
 import { profile } from "../../utils/profile";
 import { programIdentity, type IdentifiableProgram } from "../../utils/programIdentity";
 

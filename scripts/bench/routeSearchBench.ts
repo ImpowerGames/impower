@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import { performance } from "node:perf_hooks";
 import { SparkdownCompiler } from "../../packages/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { lastSearchStats } from "../../packages/sparkdown/src/compiler/utils/planRoute";
+import { lastSearchStats } from "@impower/sparkdown/src/route";
 import { Game } from "../../packages/spark-engine/src/game/core/classes/Game";
 import { MAIN_URI, benchSystem, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats } from "./benchProject";
 

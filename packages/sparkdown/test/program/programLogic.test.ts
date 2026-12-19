@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planRoute, routeVerdicts } from "../../src/compiler/utils/planRoute";
+import { planRoute, routeVerdicts } from "../../src/route";
 import { Identifier } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { IncDecExpression } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Expression/IncDecExpression";
 import { MultipleConditionExpression } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Expression/MultipleConditionExpression";

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { extendSeq } from "@impower/sparkdown/src/compiler/utils/planRoute";
+import { extendSeq } from "@impower/sparkdown/src/route";
 import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";
 

@@ -4,7 +4,7 @@ import {
   faithfulBudget,
   type LevelZeroStore,
   type LevelZeroWork,
-} from "@impower/sparkdown/src/compiler/utils/planRoute";
+} from "@impower/sparkdown/src/route";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
 import { searchRouteTo } from "../src/main/workers/searchRouteTo";

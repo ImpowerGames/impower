@@ -3,7 +3,7 @@ import {
   faithfulBudget,
   lastSearchStats,
   planRoute,
-} from "../../src/compiler/utils/planRoute";
+} from "../../src/route";
 import { MultiValue, ObjectValue, StringValue } from "../../src/runtime/Value";
 import {
   MAX_BRIDGED_KEYFRAMES,

@@ -2,7 +2,7 @@ import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { ResponseMessage } from "@impower/jsonrpc/src/common/types/ResponseMessage";
 import type { Range } from "../../types/SparkDiagnostic";
-import type { SimulationFailure } from "../../types/SimulationFailure";
+import type { SimulationFailure } from "../../../route";
 
 export type SelectCompilerDocumentMethod =
   typeof SelectCompilerDocumentMessage.method;

@@ -1,11 +1,21 @@
-import type { ProgramAddress } from "../types/ProgramAddress";
-import type { ConditionOverride, RoutePlan, RouteStep } from "./planRoute";
+import type { ProgramAddress } from "../compiler/types/ProgramAddress";
+import type {
+  ScriptBody,
+  ScriptLoop,
+  ScriptStructure,
+} from "../compiler/types/ScriptStructure";
 import {
   NO_PINS,
   pinnedAtMenu,
   pinnedNotOffered,
   type PinnedOptions,
 } from "./routePins";
+import type {
+  ChoiceOverride,
+  ConditionOverride,
+  RoutePlan,
+  RouteStep,
+} from "./routeTypes";
 
 export type RouteDecisionKind = "pinned" | "auto" | "forced" | "clipped";
 
@@ -31,22 +41,6 @@ export interface RouteDecision {
   loop?: { script: number; line: number };
 }
 
-export interface ScriptLoop {
-  header: number;
-  end: number;
-  repeat: boolean;
-}
-
-export interface ScriptBody {
-  start: number;
-  end: number;
-}
-
-export interface ScriptStructure {
-  loops: readonly ScriptLoop[];
-  bodies: readonly ScriptBody[];
-}
-
 export type LineOf = (
   address: ProgramAddress,
 ) => { script: number; line: number } | undefined;
@@ -56,6 +50,68 @@ export type StructureOf = (script: number) => ScriptStructure;
 const STEPS_READ = 4096;
 const DECISIONS_READ = 100_000;
 
+interface ChoiceTracking {
+  readonly offers: Map<string, number>;
+  readonly missed: Set<string>;
+  readonly offeredAt: Map<ProgramAddress, Set<string>>;
+  menus: number;
+}
+
+const formatChoiceDecision = (
+  route: RoutePlan,
+  decision: ChoiceOverride,
+  index: number,
+  pinned: PinnedOptions,
+  tracking: ChoiceTracking,
+): RouteDecision => {
+  const menu = route.choices[tracking.menus];
+  tracking.menus += 1;
+  const sources = menu?.sources ?? [decision.value];
+  const pinnedHere = new Set(
+    pinnedAtMenu(pinned, sources, tracking.offers).map((i) => sources[i]!),
+  );
+  let notFollowed = [...pinnedHere].some((s) => s !== decision.value);
+  const unoffered: { site: ProgramAddress; offer: number }[] = [];
+  let offeredBefore = tracking.offeredAt.get(decision.site);
+  if (!offeredBefore) {
+    offeredBefore = new Set();
+    tracking.offeredAt.set(decision.site, offeredBefore);
+  }
+  for (const { source, offer } of pinnedNotOffered(
+    pinned,
+    sources,
+    tracking.offers,
+    offeredBefore,
+  )) {
+    const key = `${source}:${offer}`;
+    if (!tracking.missed.has(key)) {
+      tracking.missed.add(key);
+      notFollowed = true;
+      unoffered.push({ site: Number(source), offer });
+    }
+  }
+  for (const source of sources) {
+    tracking.offers.set(source, (tracking.offers.get(source) ?? 0) + 1);
+    offeredBefore.add(source);
+  }
+  return {
+    kind: pinnedHere.has(decision.value) ? "pinned" : "auto",
+    site: Number(decision.value),
+    override: index,
+    option: menu?.options[menu.selected] ?? "",
+    meeting: tracking.offers.get(decision.value) ?? 1,
+    menu: decision.site,
+    options: sources.map((source, i) => ({
+      site: Number(source),
+      text: menu?.options[i] ?? "",
+      offer: tracking.offers.get(source) ?? 1,
+      ...(pinnedHere.has(source) ? { pinned: true as const } : {}),
+    })),
+    ...(notFollowed ? { notFollowed: true as const } : {}),
+    ...(unoffered.length > 0 ? { unoffered } : {}),
+  };
+};
+
 export const routeDecisions = (
   route: RoutePlan,
   lineOf: LineOf,
@@ -63,58 +119,17 @@ export const routeDecisions = (
   pinned: PinnedOptions = NO_PINS,
 ): RouteDecision[] => {
   const decisions: RouteDecision[] = [];
-  const offers = new Map<string, number>();
-  const missed = new Set<string>();
-  const offeredAt = new Map<ProgramAddress, Set<string>>();
-  let menus = 0;
+  const tracking: ChoiceTracking = {
+    offers: new Map<string, number>(),
+    missed: new Set<string>(),
+    offeredAt: new Map<ProgramAddress, Set<string>>(),
+    menus: 0,
+  };
   route.decisions.forEach((decision, index) => {
     if (decision.kind === "choice") {
-      const menu = route.choices[menus];
-      menus += 1;
-      const sources = menu?.sources ?? [decision.value];
-      const pinnedHere = new Set(
-        pinnedAtMenu(pinned, sources, offers).map((i) => sources[i]!),
+      decisions.push(
+        formatChoiceDecision(route, decision, index, pinned, tracking),
       );
-      let notFollowed = [...pinnedHere].some((s) => s !== decision.value);
-      const unoffered: { site: ProgramAddress; offer: number }[] = [];
-      let offeredBefore = offeredAt.get(decision.site);
-      if (!offeredBefore) {
-        offeredBefore = new Set();
-        offeredAt.set(decision.site, offeredBefore);
-      }
-      for (const { source, offer } of pinnedNotOffered(
-        pinned,
-        sources,
-        offers,
-        offeredBefore,
-      )) {
-        const key = `${source}:${offer}`;
-        if (!missed.has(key)) {
-          missed.add(key);
-          notFollowed = true;
-          unoffered.push({ site: Number(source), offer });
-        }
-      }
-      for (const source of sources) {
-        offers.set(source, (offers.get(source) ?? 0) + 1);
-        offeredBefore.add(source);
-      }
-      decisions.push({
-        kind: pinnedHere.has(decision.value) ? "pinned" : "auto",
-        site: Number(decision.value),
-        override: index,
-        option: menu?.options[menu.selected] ?? "",
-        meeting: offers.get(decision.value) ?? 1,
-        menu: decision.site,
-        options: sources.map((source, i) => ({
-          site: Number(source),
-          text: menu?.options[i] ?? "",
-          offer: offers.get(source) ?? 1,
-          ...(pinnedHere.has(source) ? { pinned: true as const } : {}),
-        })),
-        ...(notFollowed ? { notFollowed: true as const } : {}),
-        ...(unoffered.length > 0 ? { unoffered } : {}),
-      });
       return;
     }
     if (!decision.departs) {

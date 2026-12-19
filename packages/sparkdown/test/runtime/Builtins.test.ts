@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { enterStart } from "../../src/compiler/utils/planRoute";
+import { enterStart } from "../../src/route";
 import { START_FLOW_NAME } from "../../src/program/ProgramSymbols";
 import { testVm } from "../engineUnderTest";
 import {
