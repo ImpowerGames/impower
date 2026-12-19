@@ -177,8 +177,9 @@ export class StoryLineParser {
       ? [...options.shown, { kind: "tag", tag: SHOWN_END }, ...(content ?? [])]
       : (content ?? []);
     const trimmed = trimParts(baseRuns);
-    const prefixParts = options?.prefix ? parsePairParts(options.prefix) : [];
-    const suffixParts = options?.suffix ? parsePairParts(options.suffix) : [];
+    const effectNames = { has: (name: string) => Boolean(this._contextView.textEffectFor(name)) };
+    const prefixParts = options?.prefix ? parsePairParts(options.prefix, effectNames) : [];
+    const suffixParts = options?.suffix ? parsePairParts(options.suffix, effectNames) : [];
     const runs = this.wrapPairRuns(trimmed, prefixParts, suffixParts, options);
     const lines = splitPartLines(runs);
     const pairDepth = { value: 0 };
@@ -561,15 +562,6 @@ export class StoryLineParser {
       this.closeTag(state, tag.name);
       return;
     }
-    if (EFFECT_TAGS.includes(tag.name)) {
-      state.effects.push({
-        name: tag.name,
-        level: tag.level ?? 1,
-        letters: 0,
-        ...(state.inPrefix ? { persistsAcrossLines: true } : {}),
-      });
-      return;
-    }
     if (this.applyControlTag(state, tag, cells, index)) return;
     if (LOOK_TAGS.includes(tag.name)) {
       state.looks.push({
@@ -579,6 +571,15 @@ export class StoryLineParser {
         ...(state.inPrefix ? { persistsAcrossLines: true } : {}),
       });
       this.refreshLook(state);
+      return;
+    }
+    if (EFFECT_TAGS.includes(tag.name) || Boolean(this._contextView.textEffectFor(tag.name))) {
+      state.effects.push({
+        name: tag.name,
+        level: EFFECT_TAGS.includes(tag.name) ? (tag.level ?? 1) : 1,
+        letters: 0,
+        ...(state.inPrefix ? { persistsAcrossLines: true } : {}),
+      });
     }
   }
 

@@ -10,7 +10,9 @@ import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarc
 import type { CompiledBlock, InkDiagnostic } from "../types";
 import type { LowerContext } from "../context";
 import { wrapInWeave } from "../weave/blockWrappers";
-import { buildDebugMetadata } from "../weave/debugMetadata";
+import { isBuiltInTagName } from "../../../display/storyTags";
+import { ErrorType } from "../../../runtime/Error";
+import { buildDebugMetadata, makeSource } from "../weave/debugMetadata";
 import {
   contextValueToExpression,
   onlyVariables,
@@ -62,6 +64,13 @@ export function lowerStructDeclaration({
     body[KEYFRAMES_KEY] = keyframesAsList(body[KEYFRAMES_KEY], type === "texteffect");
   }
   if (type === "texteffect") {
+    if (isBuiltInTagName(name)) {
+      diagnostics.push({
+        message: `Text effect \`${name}\` shares its name with the built-in \`<${name.toLowerCase()}>\` tag; \`<${name}>\` will play the built-in tag, not this effect.`,
+        severity: ErrorType.Warning,
+        source: makeSource(nameNode.from, nameNode.to, ctx),
+      });
+    }
     diagnostics.push(...validateAndLowerTextEffectBody(body, sources, nameNode, ctx));
   }
 

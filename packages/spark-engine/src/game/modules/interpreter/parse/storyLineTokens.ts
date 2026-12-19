@@ -5,7 +5,7 @@ import {
   type CompiledTag,
   type StoryPart,
 } from "@impower/sparkdown/src/display/storyParts";
-import { EFFECT_TAGS, LOOK_TAGS } from "@impower/sparkdown/src/display/storyTags";
+import { EFFECT_TAGS, LOOK_TAGS, type EffectNameLookup } from "@impower/sparkdown/src/display/storyTags";
 import type { Chunk } from "../types/Chunk";
 
 export type Cell =
@@ -100,7 +100,10 @@ export const stressPauseScale = (
   return largest;
 };
 
-export const parsePairParts = (text: string): StoryPart[] => {
+export const parsePairParts = (
+  text: string,
+  effectNames?: EffectNameLookup,
+): StoryPart[] => {
   if (!text) return [];
   const parts: StoryPart[] = [];
   let cursor = 0;
@@ -121,7 +124,7 @@ export const parsePairParts = (text: string): StoryPart[] => {
     if (ch === "<") {
       const close = text.indexOf(">", cursor + 1);
       if (close > cursor + 1) {
-        const tag = compileTag(text.slice(cursor + 1, close));
+        const tag = compileTag(text.slice(cursor + 1, close), effectNames);
         if (tag) {
           flush();
           parts.push({ kind: "tag", tag });
@@ -140,6 +143,7 @@ export const parsePairParts = (text: string): StoryPart[] => {
 export const unclosedLookTags = (
   prefixParts: readonly StoryPart[],
   suffixParts: readonly StoryPart[],
+  effectNames?: EffectNameLookup,
 ): StoryPart[] => {
   const open: string[] = [];
   for (const part of [...prefixParts, ...suffixParts]) {
@@ -150,7 +154,8 @@ export const unclosedLookTags = (
       if (idx >= 0) open.splice(idx, 1);
     } else if (
       (LOOK_TAGS.includes(name) && name !== "br") ||
-      EFFECT_TAGS.includes(name)
+      EFFECT_TAGS.includes(name) ||
+      Boolean(effectNames?.has(name))
     ) {
       open.push(name);
     }

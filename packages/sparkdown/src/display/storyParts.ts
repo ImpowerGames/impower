@@ -4,7 +4,14 @@ import {
   type DirectiveReading,
 } from "../compiler/syntax/directives";
 import { tagMarks } from "./shorthandTags";
-import { LOOK_TAGS, readStoryTag, storyTagLevel, type StoryTag } from "./storyTags";
+import {
+  LOOK_TAGS,
+  parseStoryTag,
+  readStoryTag,
+  storyTagLevel,
+  type EffectNameLookup,
+  type StoryTag,
+} from "./storyTags";
 import { tagLook } from "./tagLooks";
 
 import type {
@@ -313,13 +320,16 @@ const numberOr = (written: string | undefined, fallback: number): number => {
   return Number.isFinite(value) ? value : fallback;
 };
 
-export function compileTag(content: string): CompiledTag | undefined {
-  const tag = readStoryTag(content);
+export function compileTag(
+  content: string,
+  effectNames?: EffectNameLookup,
+): CompiledTag | undefined {
+  const tag = readStoryTag(content, effectNames);
   if (!tag.known) return undefined;
   if (tag.closes) return { name: tag.name, closes: true };
   const level = storyTagLevel(tag)?.level;
   const value = tagValue(tag);
-  const looks = LOOK_TAGS.includes(tag.name) && tag.name !== "br";
+  const looks = !tag.effect && LOOK_TAGS.includes(tag.name) && tag.name !== "br";
   const look = looks ? tagLook(tag.name, level === undefined ? (tag.argument ?? "") : "") : undefined;
   return {
     name: tag.name,
@@ -327,6 +337,16 @@ export function compileTag(content: string): CompiledTag | undefined {
     ...(level !== undefined ? { level } : {}),
     ...(value !== undefined ? { value } : {}),
     ...(look ? { look } : {}),
+  };
+}
+
+export function compileCandidateTag(content: string): CompiledTag | undefined {
+  const parsed = parseStoryTag(content);
+  if (!parsed) return undefined;
+  if (parsed.closes) return { name: parsed.name, closes: true };
+  return {
+    name: parsed.name,
+    ...(parsed.argument !== undefined ? { argument: parsed.argument } : {}),
   };
 }
 

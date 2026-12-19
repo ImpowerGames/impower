@@ -46,26 +46,82 @@ export interface StoryTag {
   known: boolean;
   closes: boolean;
   argument?: string;
+  effect?: boolean;
 }
 
-const knownName = (name: string): string | undefined =>
-  DELIVERY_TAGS.includes(name)
-    ? name
-    : LOOK_TAGS.includes(name.toLowerCase()) || EFFECT_TAGS.includes(name.toLowerCase())
-      ? name.toLowerCase()
-      : undefined;
+export interface ParsedStoryTag {
+  name: string;
+  closes: boolean;
+  argument?: string;
+}
 
-export function readStoryTag(content: string): StoryTag {
+export type EffectNameLookup = Pick<ReadonlySet<string>, "has">;
+
+export function isBuiltInTagName(name: string): boolean {
+  return DELIVERY_TAGS.includes(name) || LOOK_TAGS.includes(name.toLowerCase());
+}
+
+const knownBuiltInTag = (name: string): { name: string; effect?: boolean } | undefined => {
+  if (DELIVERY_TAGS.includes(name)) return { name };
+  const lower = name.toLowerCase();
+  if (LOOK_TAGS.includes(lower)) return { name: lower };
+  if (EFFECT_TAGS.includes(lower)) return { name: lower, effect: true };
+  return undefined;
+};
+
+const knownName = (
+  name: string,
+  effectNames?: EffectNameLookup,
+): { name: string; effect?: boolean } | undefined =>
+  knownBuiltInTag(name) ?? (effectNames?.has(name) ? { name, effect: true } : undefined);
+
+export function hasColonTagSyntax(content: string): boolean {
+  return /^[^=]*:/.test(content);
+}
+
+export function readStoryTag(content: string, effectNames?: EffectNameLookup): StoryTag {
   const match = TAG_CONTENT.exec(content);
   const written = match?.[2] ?? "";
   const unread = match ? (match[7] ?? "") + content.slice(match.index + match[0].length) : "";
   if (/^\s*:/.test(unread)) return { name: written, known: false, closes: false };
   const argument = match?.[4] ? { argument: (match[6] ?? "").trim() } : {};
-  const name = knownName(written);
-  if (name) return { name, known: true, closes: false, ...argument };
-  const closed = written.startsWith("/") ? knownName(written.slice(1)) : undefined;
-  if (closed) return { name: closed, known: true, closes: true, ...argument };
+  const open = knownName(written, effectNames);
+  if (open) {
+    return {
+      name: open.name,
+      known: true,
+      closes: false,
+      ...argument,
+      ...(open.effect ? { effect: true } : {}),
+    };
+  }
+  const closed = written.startsWith("/") ? knownName(written.slice(1), effectNames) : undefined;
+  if (closed) {
+    return {
+      name: closed.name,
+      known: true,
+      closes: true,
+      ...argument,
+      ...(closed.effect ? { effect: true } : {}),
+    };
+  }
   return { name: written, known: false, closes: false, ...argument };
+}
+
+export function parseStoryTag(content: string): ParsedStoryTag | undefined {
+  if (hasColonTagSyntax(content)) return undefined;
+  const match = TAG_CONTENT.exec(content);
+  if (!match) return undefined;
+  const written = match[2] ?? "";
+  const unread = (match[7] ?? "") + content.slice(match.index + match[0].length);
+  if (!written || unread.trim().length > 0) return undefined;
+  if (written.startsWith("/")) {
+    const name = written.slice(1);
+    if (!name || match[4]) return undefined;
+    return { name, closes: true };
+  }
+  const argument = match[4] ? { argument: (match[6] ?? "").trim() } : {};
+  return { name: written, closes: false, ...argument };
 }
 
 interface TagLevel {

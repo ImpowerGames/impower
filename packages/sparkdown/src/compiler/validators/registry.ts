@@ -26,7 +26,8 @@ import { MORPH_CLAUSES } from "./statement/morphClauses";
 import { PICTURE_CYCLES, PICTURE_DEFINES, PICTURE_LOOK, PICTURE_LOOK_FINDINGS, PICTURE_REFERENCES, PICTURE_VOCABULARY } from "./statement/pictureLooks";
 import { ENTRY_TEMPLATES, LAYOUT_VARIANT_CLAIMS, LAYOUT_VARIANT_LIMITS, SPEAKER_NAMES, VARIANT_LAYOUTS } from "./project/layoutChecks";
 import { SHOWING_NAMES } from "./statement/showingNames";
-import { SCENE_DECLARED, START_SCENE } from "./statement/startScene";
+import { START_SCENE, SCENE_DECLARED } from "./statement/startScene";
+import { STORY_TAGS } from "./statement/storyTags";
 import { STREAM_LAYOUTS } from "./statement/streamLayouts";
 import { STYLE_IMAGE_HOLDERS } from "./statement/styleImageHolders";
 import { UNSEEN_HIDES } from "./statement/unseenHides";
@@ -96,6 +97,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   PICTURE_REFERENCES,
   SHOWING_NAMES,
   START_SCENE,
+  STORY_TAGS,
   STREAM_LAYOUTS,
   STYLE_IMAGE_HOLDERS,
   UNSEEN_HIDES,
