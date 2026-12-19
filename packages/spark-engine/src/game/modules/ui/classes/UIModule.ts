@@ -2389,7 +2389,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._uiBatchScheduled = false;
     this.markDisplayTargets();
     this.noteShowing();
-    if (lineMarks && (composing || !this._compose)) {
+    if (lineMarks && (composing || (!this._compose && !this.deferringLineMarks()))) {
       this.noteLine();
     }
     if (this._uiBatch.length === 0) {
@@ -3885,10 +3885,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const beat = this.beatOf(c);
     const holder = beat ?? this.adoptedBeat(c);
     const waits = holder != null && holder.motions.length > 0;
-    const leaves =
-      beat != null && waits && beat.motions.some((m) => m.phase === "leave" && !m.late);
+    const defersLine =
+      beat != null && waits && (beat.motions.some((m) => m.removes) || this.swapsAfterLeave(beat));
     if (this._compose === c) {
-      this.flushUIBatch(lineMarks && !leaves, true);
+      this.flushUIBatch(lineMarks && !defersLine, true);
       this._compose = undefined;
     }
     const swaps = beat != null && waits && this.swapsAfterLeave(beat);
@@ -4944,8 +4944,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.runAfterLeave(beat);
     if (removes && !swaps) {
       this.composeRemovals(beat, false);
-    } else if (!removes && !swaps) {
-      this.flushUIBatch();
     }
     if ((removes || beat.motions.some((m) => m.phase === "move")) && !(await play("move"))) {
       return;
@@ -4987,6 +4985,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (beat.held.length > 0) {
       this.emitBatch({ messages: beat.held, time }, beat.number);
     }
+  }
+
+  protected deferringLineMarks(): boolean {
+    const beat = this._beat;
+    return (
+      beat != null &&
+      !beat.leavePlayed &&
+      !this._beatRemovals &&
+      !beat.swapSent &&
+      (beat.motions.some((m) => m.removes) || this.swapsAfterLeave(beat))
+    );
   }
 
   protected swapsAfterLeave(beat: BeatWait): boolean {
