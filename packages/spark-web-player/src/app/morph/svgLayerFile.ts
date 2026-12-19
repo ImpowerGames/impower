@@ -1,3 +1,5 @@
+import { SVG_PX_PER_UNIT as PX_PER_UNIT } from "../../../../sparkdown/src/attributes/svg";
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const SMIL = ["animate", "animateMotion", "animateTransform", "animateColor", "set"];
@@ -5,8 +7,6 @@ const SMIL = ["animate", "animateMotion", "animateTransform", "animateColor", "s
 const CSS_ANIMATION = /(?:^|[;{\s])(?:-[a-z]+-)?animation(?:-name)?\s*:/i;
 
 const MAX_LENGTH = 100000;
-
-const PX_PER_UNIT: Record<string, number> = { "": 1, px: 1, in: 96, cm: 96 / 2.54, mm: 96 / 25.4, q: 96 / 101.6, pt: 96 / 72, pc: 16 };
 
 export const ROOT_PROPERTIES: readonly string[] = [
   "width",

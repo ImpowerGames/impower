@@ -241,11 +241,10 @@ const INLINE_SLICE_LITERAL = new Set([
   "InlinePropWordValue",
   "LuauSparklePropWord",
 ]);
-const INLINE_SLICE_ASSIGN = new Set(["EqualOperator"]);
 const TRAILING_INLINE_SLICE_TOKENS =
   /^[ \t]+(?:[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:%|[a-z]+)?(?:[ \t]+[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:%|[a-z]+)?)*)(?=$|[ \t{}(#),;])/i;
 
-const isVarReference = (raw: string): boolean => {
+const parseStyleImageSlice = (raw: string): ImageSliceParseResult => {
   const trimmed = raw.trim();
   const unquoted =
     trimmed.length >= 2 &&
@@ -253,7 +252,10 @@ const isVarReference = (raw: string): boolean => {
       (trimmed.startsWith("'") && trimmed.endsWith("'")))
       ? trimmed.slice(1, -1).trim()
       : trimmed;
-  return unquoted.startsWith("var(");
+  if (/var\(/i.test(unquoted)) {
+    return parseImageSliceValue(unquoted.replace(/var\([^)]*\)/gi, "0"));
+  }
+  return parseImageSliceValue(raw);
 };
 
 export const imageSliceDiagnosticMessage = (
@@ -299,11 +301,10 @@ export const readStyleImageSliceProps = (
       }
       const expr = field.value.expr;
       if (expr instanceof AstExprConstantString) {
-        if (isVarReference(expr.value)) continue;
         out.push({
           key: field.keySpan,
           value: field.value.span,
-          result: parseImageSliceValue(expr.value),
+          result: parseStyleImageSlice(expr.value),
           inline: false,
         });
       } else if (expr instanceof AstExprConstantNumber) {
@@ -347,7 +348,6 @@ export const readStyleImageSliceProps = (
     const literal = quoted ?? firstDescendantIn(node, INLINE_SLICE_LITERAL);
     if (literal) {
       const raw = read(literal.from, literal.to);
-      if (isVarReference(raw)) return [];
       if (!quoted) {
         let root: SyntaxNodeLike = node;
         while (root.parent) root = root.parent;
@@ -370,21 +370,19 @@ export const readStyleImageSliceProps = (
         {
           key: { from: keyNode.from, to: keyNode.to },
           value: { from: literal.from, to: literal.to },
-          result: parseImageSliceValue(raw),
+          result: parseStyleImageSlice(raw),
           inline: true,
         },
       ];
     }
-    if (!firstDescendantIn(node, INLINE_SLICE_ASSIGN)) {
-      return [
-        {
-          key: { from: keyNode.from, to: keyNode.to },
-          value: { from: keyNode.from, to: keyNode.to },
-          result: { kind: "invalid", reason: "empty" },
-          inline: true,
-        },
-      ];
-    }
+    return [
+      {
+        key: { from: keyNode.from, to: keyNode.to },
+        value: { from: keyNode.from, to: keyNode.to },
+        result: { kind: "invalid", reason: "empty" },
+        inline: true,
+      },
+    ];
   }
   return [];
 };

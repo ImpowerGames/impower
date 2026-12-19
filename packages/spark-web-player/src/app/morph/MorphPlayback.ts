@@ -420,6 +420,7 @@ interface DepartureSource {
   natural: { width: number; height: number };
   width: number;
   height: number;
+  sliceKey?: string;
 }
 
 interface Departure {
@@ -2261,7 +2262,7 @@ export class MorphLayer {
         }
         if (!made) {
           if (entry.image) {
-            entry.refused = `${source.width}x${source.height}|${entry.sliceKey ?? ""}`;
+            entry.refused = `${source.width}x${source.height}|${source.sliceKey ?? ""}`;
             return;
           }
           this.dropDeparture(still, index);
@@ -2273,6 +2274,7 @@ export class MorphLayer {
         entry.release = made.release;
         entry.width = source.width;
         entry.height = source.height;
+        entry.sliceKey = source.sliceKey;
         entry.generation = ++this.departures;
         this.repaintStill(still, index);
       });
@@ -2296,8 +2298,14 @@ export class MorphLayer {
     const refusedKey = `${want.width}x${want.height}|${want.sliceKey ?? ""}`;
     if (bitmap?.vector && !entry.busy && !sameWant(entry, want) && entry.refused !== refusedKey) {
       const { source, byText } = this.slicedVectorRequest(bitmap.vector, want);
-      entry.sliceKey = want.sliceKey;
-      this.acquireDeparture(still, index, entry, { source, byText, natural: { width: bitmap.width, height: bitmap.height }, width: want.width, height: want.height });
+      this.acquireDeparture(still, index, entry, {
+        source,
+        byText,
+        natural: { width: bitmap.width, height: bitmap.height },
+        width: want.width,
+        height: want.height,
+        sliceKey: want.sliceKey,
+      });
     }
     return entry;
   }
@@ -3366,12 +3374,11 @@ export class MorphLayer {
     if (!slice || !(tile.width > 0 && tile.height > 0)) {
       return this.vectorRasterSize(bitmap);
     }
-    const backing = cappedSize(
-      Math.max(1, Math.round(tile.width * paint.unitX)),
-      Math.max(1, Math.round(tile.height * paint.unitY)),
-    );
-    const targetWidth = paint.unitX > 0 ? backing.width / paint.unitX : tile.width;
-    const targetHeight = paint.unitY > 0 ? backing.height / paint.unitY : tile.height;
+    const rawBackingW = Math.max(1, Math.round(tile.width * paint.unitX));
+    const rawBackingH = Math.max(1, Math.round(tile.height * paint.unitY));
+    const backing = cappedSize(rawBackingW, rawBackingH);
+    const targetWidth = paint.unitX > 0 ? rawBackingW / paint.unitX : tile.width;
+    const targetHeight = paint.unitY > 0 ? rawBackingH / paint.unitY : tile.height;
     return {
       width: backing.width,
       height: backing.height,
@@ -3712,8 +3719,8 @@ export class MorphLayer {
     const backing = cappedSize(view.backing.width, view.backing.height);
     const unitX = view.backing.width / view.snap.width;
     const unitY = view.backing.height / view.snap.height;
-    const targetWidth = unitX > 0 ? backing.width / unitX : view.snap.width;
-    const targetHeight = unitY > 0 ? backing.height / unitY : view.snap.height;
+    const targetWidth = unitX > 0 ? view.backing.width / unitX : view.snap.width;
+    const targetHeight = unitY > 0 ? view.backing.height / unitY : view.snap.height;
     return {
       width: backing.width,
       height: backing.height,

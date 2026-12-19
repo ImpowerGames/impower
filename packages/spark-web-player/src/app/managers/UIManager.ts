@@ -357,10 +357,15 @@ function singleFileSlicePicture(
     return undefined;
   }
   const name = content.imageNames || src;
+  const vector =
+    /\.svg(?:$|[?#])/i.test(src) ||
+    /\.svg$/i.test(name) ||
+    /^data:image\/svg\+xml[;,]/i.test(src);
   return {
     layer: 0,
     span: 1,
     sliced: true,
+    ...(vector ? { vector: true } : {}),
     name,
     files: [{ src, name }],
   };
@@ -1121,7 +1126,7 @@ export default class UIManager extends Manager {
 
   protected _unslicedPictures = new Map<
     HTMLElement,
-    { background: string; picture: LayeredPicture; base: string }
+    { background: string; picture: LayeredPicture; base: string; reach?: { zoom?: number; scale?: number } }
   >();
 
   protected syncSlicedPictures() {
@@ -1145,6 +1150,7 @@ export default class UIManager extends Manager {
           new MorphGroup(),
           [entry.picture],
           false,
+          entry.reach !== undefined ? { reach: entry.reach } : undefined,
         );
       }
     }
@@ -1161,7 +1167,11 @@ export default class UIManager extends Manager {
   }
 
   protected watchStyleImages() {
-    if (this._styleImagesFrame || this._imageHolders.size === 0 || this._disposed) {
+    if (
+      this._styleImagesFrame ||
+      (this._imageHolders.size === 0 && this._unslicedPictures.size === 0) ||
+      this._disposed
+    ) {
       return;
     }
     const view = this.app.overlay?.ownerDocument.defaultView;
@@ -5871,9 +5881,22 @@ export default class UIManager extends Manager {
                 false,
                 { reach: this.pictureReach(target, instruction, instructions, this.batchPage(), this._batchOps, elements) },
               );
-            } else if (this.morphs && property === "background_image" && !video) {
+            } else if (
+              this.morphs &&
+              instruction.control !== "hide" &&
+              property === "background_image" &&
+              !video
+            ) {
               const single = singleFileSlicePicture(content);
               if (single) {
+                const reach = this.pictureReach(
+                  target,
+                  instruction,
+                  instructions,
+                  this.batchPage(),
+                  this._batchOps,
+                  elements,
+                );
                 if (parseImageSlice(readElementImageSlice(newSpanEl))) {
                   mountPicture(
                     this.morphs,
@@ -5885,14 +5908,16 @@ export default class UIManager extends Manager {
                     morphGroup,
                     [single],
                     false,
-                    { reach: this.pictureReach(target, instruction, instructions, this.batchPage(), this._batchOps, elements) },
+                    { reach },
                   );
                 } else {
                   this._unslicedPictures.set(newSpanEl, {
                     background: content.background,
                     picture: single,
                     base,
+                    reach,
                   });
+                  this.watchStyleImages();
                 }
               }
             }

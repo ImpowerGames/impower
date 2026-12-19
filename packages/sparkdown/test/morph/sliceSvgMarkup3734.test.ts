@@ -196,6 +196,39 @@ describe("sliceSvgMarkup vector 9-slicing (#3734)", () => {
     expect(rightSegs[1]!.p0[0]).toBeCloseTo(600, 2);
   });
 
+  test("resolves percentage shape attributes, skips conflicting shared resource spaces, and recurses into mask gradients", () => {
+    const pctSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+      <defs>
+        <clipPath id="sharedClip"><rect id="sc" x="10" y="10" width="20" height="20"/></clipPath>
+        <mask id="m1">
+          <linearGradient id="mg" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="90"/>
+          <rect id="mr" x="0" y="0" width="100%" height="100%" fill="url(#mg)"/>
+        </mask>
+      </defs>
+      <rect id="bg" width="100%" height="100%" fill="#000"/>
+      <g transform="translate(10, 20)" clip-path="url(#sharedClip)"><rect x="0" y="0" width="10" height="10"/></g>
+      <g transform="translate(50, 60)" clip-path="url(#sharedClip)"><rect x="0" y="0" width="10" height="10"/></g>
+    </svg>`;
+    const root = rootOf(sliceSvgMarkup(pctSvg, "10 0 10 0", 200, 200));
+    const bgSegs = parsePathData(
+      findAll([root], (el) => el.attributes["id"] === "bg")[0]!.attributes["d"]!,
+    )[0]!.segments;
+    const xs = bgSegs.map((s) => s.p0[0]);
+    const ys = bgSegs.map((s) => s.p0[1]);
+    expect(Math.min(...xs)).toBeCloseTo(0, 3);
+    expect(Math.max(...xs)).toBeCloseTo(200, 3);
+    expect(Math.min(...ys)).toBeCloseTo(0, 3);
+    expect(Math.max(...ys)).toBeCloseTo(200, 3);
+
+    const sharedRect = findAll([root], (el) => el.attributes["id"] === "sc")[0]!;
+    expect(sharedRect.tagName.toLowerCase()).toBe("rect");
+    expect(sharedRect.attributes["y"]).toBe("10");
+
+    const maskGrad = findAll([root], (el) => el.attributes["id"] === "mg")[0]!;
+    expect(Number(maskGrad.attributes["y1"])).toBeCloseTo(10, 3);
+    expect(Number(maskGrad.attributes["y2"])).toBeCloseTo(190, 3);
+  });
+
   test("is a no-op for none, all-zero slices, or matching aspect dimensions", () => {
     expect(sliceSvgMarkup(UI_BOX_SVG, "none", 326.032, 178.08)).toBe(UI_BOX_SVG);
     expect(sliceSvgMarkup(UI_BOX_SVG, "0", 326.032, 178.08)).toBe(UI_BOX_SVG);

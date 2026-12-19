@@ -10,6 +10,7 @@ import {
   resolveImageSliceBands,
   type ImageSliceSpec,
 } from "../../../sparkle-style-transformer/src/utils/imageSlice";
+import { SVG_PX_PER_UNIT, SVG_RESOURCE_TAGS } from "../attributes/svg";
 import { parse, type Node } from "../txml/txml";
 import {
   applyPoint,
@@ -26,37 +27,25 @@ import {
   localGeometry,
   referencedIds,
   serialize,
+  unreadableGeometry,
   type Element,
 } from "./svgDocument";
-
-const PX_PER_UNIT: Record<string, number> = {
-  "": 1,
-  px: 1,
-  in: 96,
-  cm: 96 / 2.54,
-  mm: 96 / 25.4,
-  q: 96 / 101.6,
-  pt: 96 / 72,
-  pc: 16,
-};
 
 const ABSOLUTE_LENGTH =
   /^\s*\+?((?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)(px|in|cm|mm|q|pt|pc)?\s*$/i;
 
+const SIGNED_LENGTH =
+  /^\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)(%|px|in|cm|mm|q|pt|pc)?\s*$/i;
+
 const NUMERIC_COORD =
   /^\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)(%)?\s*$/i;
 
-const RESOURCE_CONTAINERS = new Set([
-  "defs",
-  "clippath",
-  "mask",
-  "lineargradient",
-  "radialgradient",
-  "pattern",
-  "symbol",
-  "marker",
-  "filter",
-]);
+const SHAPE_LENGTH_AXES: Readonly<Record<string, Readonly<Record<string, "x" | "y" | "diag">>>> = {
+  rect: { x: "x", y: "y", width: "x", height: "y", rx: "x", ry: "y" },
+  circle: { cx: "x", cy: "y", r: "diag" },
+  ellipse: { cx: "x", cy: "y", rx: "x", ry: "y" },
+  line: { x1: "x", y1: "y", x2: "x", y2: "y" },
+};
 
 const elementsOf = (children: Node[]): Element[] =>
   children.filter((c): c is Element => !!c && typeof c === "object");
@@ -73,7 +62,7 @@ const parseAbsoluteLength = (value: string | undefined): number | undefined => {
   const amount = Number(match[1]);
   if (!Number.isFinite(amount) || !(amount > 0)) return undefined;
   const unit = (match[2] ?? "").toLowerCase();
-  const scale = PX_PER_UNIT[unit];
+  const scale = SVG_PX_PER_UNIT[unit];
   return scale === undefined ? undefined : amount * scale;
 };
 
@@ -166,16 +155,60 @@ const remapSubpaths = (
     ),
   }));
 
+const normalizedShapeElement = (
+  element: Element,
+  srcBox: { minX: number; minY: number; width: number; height: number },
+): Element | undefined => {
+  const axes = SHAPE_LENGTH_AXES[element.tagName.toLowerCase()];
+  if (!axes) {
+    return unreadableGeometry(element) ? undefined : element;
+  }
+  let attrs: Record<string, string> | undefined;
+  for (const [name, axis] of Object.entries(axes)) {
+    const raw = element.attributes[name];
+    if (raw === undefined) continue;
+    const trimmed = raw.trim().toLowerCase();
+    if ((name === "rx" || name === "ry") && trimmed === "auto") continue;
+    const match = SIGNED_LENGTH.exec(raw);
+    if (!match) return undefined;
+    const unit = (match[2] ?? "").toLowerCase();
+    if (unit === "" || unit === "px") continue;
+    const num = Number(match[1]);
+    if (!Number.isFinite(num)) return undefined;
+    let resolved: number;
+    if (unit === "%") {
+      const ref =
+        axis === "x"
+          ? srcBox.width
+          : axis === "y"
+            ? srcBox.height
+            : Math.hypot(srcBox.width, srcBox.height) / Math.SQRT2;
+      resolved = (num / 100) * ref;
+    } else {
+      const scale = SVG_PX_PER_UNIT[unit];
+      if (scale === undefined) return undefined;
+      resolved = num * scale;
+    }
+    if (!attrs) attrs = { ...element.attributes };
+    attrs[name] = String(resolved);
+  }
+  const candidate = attrs ? { ...element, attributes: attrs } : element;
+  return unreadableGeometry(candidate) ? undefined : candidate;
+};
+
 const remapShape = (
   element: Element,
   matrix: Affine,
+  srcBox: { minX: number; minY: number; width: number; height: number },
   mapPoint: (p: Point) => Point,
   visited: WeakSet<Element>,
 ): void => {
   if (visited.has(element)) return;
   const inv = isIdentity(matrix) ? IDENTITY : invert(matrix);
   if (!inv) return;
-  const subpaths = localGeometry(element);
+  const normalized = normalizedShapeElement(element, srcBox);
+  if (!normalized) return;
+  const subpaths = localGeometry(normalized);
   if (!subpaths || subpaths.length === 0) return;
   visited.add(element);
   const transformPoint = isIdentity(matrix)
@@ -450,7 +483,7 @@ export function sliceSvgMarkup(
 
   const walkDrawn = (element: Element, parentTransform: Affine | null) => {
     const tag = element.tagName.toLowerCase();
-    if (element !== root && RESOURCE_CONTAINERS.has(tag)) return;
+    if (element !== root && SVG_RESOURCE_TAGS.has(tag)) return;
     if (element !== root && tag === "svg") return;
     const own =
       element === root ? IDENTITY : parseTransform(element.attributes["transform"]);
@@ -459,7 +492,7 @@ export function sliceSvgMarkup(
     if (element !== root) {
       recordRefs(element, matrix);
       if (isShape(element) && matrix) {
-        remapShape(element, matrix, mapPoint, visited);
+        remapShape(element, matrix, srcBox, mapPoint, visited);
       }
     }
     for (const child of elementsOf(element.children)) {
@@ -475,7 +508,7 @@ export function sliceSvgMarkup(
     const matrix =
       parentTransform && own ? multiply(parentTransform, own) : null;
     if (isShape(element) && matrix) {
-      remapShape(element, matrix, mapPoint, visited);
+      remapShape(element, matrix, srcBox, mapPoint, visited);
     }
     for (const child of elementsOf(element.children)) {
       walkResourceShapes(child, matrix);
@@ -485,59 +518,73 @@ export function sliceSvgMarkup(
   const walkResources = (element: Element) => {
     const tag = element.tagName.toLowerCase();
     const id = element.attributes["id"];
-    const base = (id !== undefined ? refSpace.get(id) : undefined) ?? IDENTITY;
+    const ref = id !== undefined && refSpace.has(id) ? refSpace.get(id) : IDENTITY;
     if (tag === "clippath") {
-      if ((element.attributes["clipPathUnits"] ?? "").trim() !== "objectBoundingBox") {
-        const own = parseTransform(element.attributes["transform"]);
-        const matrix = own ? multiply(base, own) : null;
-        for (const child of elementsOf(element.children)) {
-          walkResourceShapes(child, matrix);
+      if (ref !== null) {
+        const base = ref ?? IDENTITY;
+        if ((element.attributes["clipPathUnits"] ?? "").trim() !== "objectBoundingBox") {
+          const own = parseTransform(element.attributes["transform"]);
+          const matrix = own ? multiply(base, own) : null;
+          for (const child of elementsOf(element.children)) {
+            walkResourceShapes(child, matrix);
+          }
         }
+      }
+      for (const child of elementsOf(element.children)) {
+        walkResources(child);
       }
       return;
     }
     if (tag === "mask") {
-      if ((element.attributes["maskUnits"] ?? "").trim() === "userSpaceOnUse") {
-        const inv = isIdentity(base) ? IDENTITY : invert(base);
-        const mx = parseCoord(element.attributes["x"]);
-        const my = parseCoord(element.attributes["y"]);
-        const mw = parseCoord(element.attributes["width"]);
-        const mh = parseCoord(element.attributes["height"]);
+      if (ref !== null) {
+        const base = ref ?? IDENTITY;
+        if ((element.attributes["maskUnits"] ?? "").trim() === "userSpaceOnUse") {
+          const inv = isIdentity(base) ? IDENTITY : invert(base);
+          const mx = parseCoord(element.attributes["x"]);
+          const my = parseCoord(element.attributes["y"]);
+          const mw = parseCoord(element.attributes["width"]);
+          const mh = parseCoord(element.attributes["height"]);
+          if (
+            inv &&
+            mx &&
+            !mx.percent &&
+            my &&
+            !my.percent &&
+            mw &&
+            !mw.percent &&
+            mh &&
+            !mh.percent
+          ) {
+            const ptMap = isIdentity(base)
+              ? mapPoint
+              : (p: Point): Point => applyPoint(inv, mapPoint(applyPoint(base, p)));
+            const p0 = ptMap([mx.value, my.value]);
+            const p1 = ptMap([mx.value + mw.value, my.value + mh.value]);
+            element.attributes["x"] = fmt(Math.min(p0[0], p1[0]));
+            element.attributes["y"] = fmt(Math.min(p0[1], p1[1]));
+            element.attributes["width"] = fmt(Math.abs(p1[0] - p0[0]));
+            element.attributes["height"] = fmt(Math.abs(p1[1] - p0[1]));
+          }
+        }
         if (
-          inv &&
-          mx &&
-          !mx.percent &&
-          my &&
-          !my.percent &&
-          mw &&
-          !mw.percent &&
-          mh &&
-          !mh.percent
+          (element.attributes["maskContentUnits"] ?? "").trim() !== "objectBoundingBox"
         ) {
-          const ptMap = isIdentity(base)
-            ? mapPoint
-            : (p: Point): Point => applyPoint(inv, mapPoint(applyPoint(base, p)));
-          const p0 = ptMap([mx.value, my.value]);
-          const p1 = ptMap([mx.value + mw.value, my.value + mh.value]);
-          element.attributes["x"] = fmt(Math.min(p0[0], p1[0]));
-          element.attributes["y"] = fmt(Math.min(p0[1], p1[1]));
-          element.attributes["width"] = fmt(Math.abs(p1[0] - p0[0]));
-          element.attributes["height"] = fmt(Math.abs(p1[1] - p0[1]));
+          const own = parseTransform(element.attributes["transform"]);
+          const matrix = own ? multiply(base, own) : null;
+          for (const child of elementsOf(element.children)) {
+            walkResourceShapes(child, matrix);
+          }
         }
       }
-      if (
-        (element.attributes["maskContentUnits"] ?? "").trim() !== "objectBoundingBox"
-      ) {
-        const own = parseTransform(element.attributes["transform"]);
-        const matrix = own ? multiply(base, own) : null;
-        for (const child of elementsOf(element.children)) {
-          walkResourceShapes(child, matrix);
-        }
+      for (const child of elementsOf(element.children)) {
+        walkResources(child);
       }
       return;
     }
     if (tag === "lineargradient" || tag === "radialgradient") {
-      remapGradient(element, tag, base, srcBox, mapPoint, byId);
+      if (ref !== null) {
+        remapGradient(element, tag, ref ?? IDENTITY, srcBox, mapPoint, byId);
+      }
       return;
     }
     for (const child of elementsOf(element.children)) {

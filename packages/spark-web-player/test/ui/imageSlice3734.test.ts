@@ -438,6 +438,14 @@ end
         },
       },
     });
+    const rafQueue: FrameRequestCallback[] = [];
+    Object.defineProperty(win, "requestAnimationFrame", {
+      configurable: true,
+      value: (cb: FrameRequestCallback) => {
+        rafQueue.push(cb);
+        return rafQueue.length;
+      },
+    });
     await h.ui.onInit();
     expect(registered).toEqual(
       expect.arrayContaining([
@@ -460,10 +468,11 @@ end
     expect(slicedSpan).toBeTruthy();
     expect(plainSpan.__sdMorph).toBeUndefined();
     expect(slicedSpan.__sdMorph).toBeDefined();
+    expect(rafQueue.length).toBeGreaterThan(0);
 
     const plainHolder = h.overlay.querySelector(".plain") as HTMLElement;
     plainHolder.style.setProperty("--image-slice", "12");
-    (h.ui as any).syncSlicedPictures();
+    for (const cb of rafQueue.splice(0)) cb(16);
     await flushMicrotasks(10);
     expect(plainSpan.__sdMorph).toBeDefined();
   });

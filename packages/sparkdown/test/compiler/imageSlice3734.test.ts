@@ -206,6 +206,7 @@ define style.panel {
 
 define style.badge {
   image_slice = 16
+  (@hovered) { image_slice = "var(--slice)" }
 }
 `);
     expect(diagnostics).toEqual([]);
@@ -219,6 +220,8 @@ layout main {
   c #image_slice="1 2 3 4 5" { image }
   d #image_slice=24 0 0 0 { image }
   e #image_slice=13.5 0 6.5 0 { image }
+  f #image_slice= #width=100 { image }
+  g #image_slice { image }
 }
 
 define style.box {
@@ -231,6 +234,7 @@ define style.box {
   (@checked) { image_slice = "" }
   (@first) { image_slice = "24, 24, 24, 24" }
   (@last) { image_slice = "24 / 12" }
+  (@before) { image_slice = "var(--a) 10px" }
 }
 `);
     expect(diagnostics.map((d) => d.message)).toEqual(
@@ -249,7 +253,7 @@ define style.box {
         expect.stringContaining("/"),
       ]),
     );
-    expect(diagnostics.map((d) => d.message).length).toBe(14);
+    expect(diagnostics.map((d) => d.message).length).toBe(17);
     for (const d of diagnostics) {
       expect(d.message).toContain("image_slice");
     }
