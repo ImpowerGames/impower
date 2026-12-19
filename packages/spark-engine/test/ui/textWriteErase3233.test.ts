@@ -481,6 +481,48 @@ end
     expect(elementText(h, "location")).toBe("");
   });
 
+  test("timed write-then-erase unhides a newly opened hidden text slot so the intermediate write is visible", async () => {
+    const source = `define typewriter.action {
+  letter_pause = 0.05
+}
+
+define typewriter.location {
+  letter_pause = 0.02
+}
+
+layout hud {
+  location { text }
+}
+
+scene start
+  [[open hud]]
+  Hello (write location Temp) middle (erase location) end.
+end
+`;
+    const h = await play(source);
+    const flat = h.messages.flatMap((m: any) =>
+      m?.method === "ui/batch" && Array.isArray(m.params?.messages)
+        ? m.params.messages
+        : [m],
+    );
+    const created = flat.find(
+      (m: any) => m?.method === "ui/create" && m.params?.name === "location",
+    );
+    expect(created).toBeDefined();
+    const locId = created.params.element;
+    const displayUpdates = flat
+      .filter(
+        (m: any) =>
+          m?.method === "ui/update" &&
+          m.params?.element === locId &&
+          m.params?.style &&
+          "display" in m.params.style,
+      )
+      .map((m: any) => m.params.style.display);
+    expect(displayUpdates.at(-1)).toBeNull();
+    expect(elementText(h, "location")).toBe("");
+  });
+
   test("non-write @target text on a closed layout clears on [[open hud]] consistently across live play and save/load", async () => {
     const source = `layout hud {
   location { text }

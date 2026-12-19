@@ -33,7 +33,10 @@ import { linePick } from "@impower/sparkdown/src/compiler/syntax";
 import { default_morph } from "../constructors/default_morph";
 import { pageKey } from "../../../core/utils/pageKey";
 import { streamSettings, type StreamRun } from "../../../core/classes/presenters/streamRuns";
-import { finalBeatWritePhase } from "../../../core/classes/presenters/beatWrites";
+import {
+  finalBeatWritePhase,
+  splitBeatWritePhases,
+} from "../../../core/classes/presenters/beatWrites";
 import { isLayeredImage, isPictureFile, isVectorFile } from "../utils/imageFiles";
 import { holdsWords, lineLabelled, streamAt, streamKey, streamTemplate, writesWords } from "../utils/streamTemplate";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
@@ -11357,7 +11360,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const elements = $.textElements(target).filter(staying);
         const admitted = sequence
           ? $.lineTargets(target, $._state.line).filter(
-              (el) => staying(el) && (holdsWords(sequence) || !$._clearMarked.has(el)),
+              (el) =>
+                staying(el) &&
+                (holdsWords(sequence) ||
+                  sequence.some((e) => e.control === "erase") ||
+                  !$._clearMarked.has(el)),
             )
           : elements;
         if (admitted.length === 0 && elements.length > 0) {
@@ -11392,6 +11399,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               ? finalPhase.events
               : sequence;
         const timedClear = Boolean(sequence && !instant && !finalEvents);
+        const writePhases =
+          timedClear && sequence ? splitBeatWritePhases(sequence) : undefined;
+        const hasWritePhase = Boolean(
+          writePhases?.some(
+            (phase, i) =>
+              phase.kind === "write" &&
+              !(writePhases[i + 1] && writePhases[i + 1]!.after <= phase.after),
+          ),
+        );
+        const showsDuringBeat = Boolean(finalEvents || hasWritePhase);
         const emittedSequence = instant ? (finalEvents ?? []) : (sequence ?? []);
         if (!sequence) {
           targetEls = targetEls.filter((el) => !$._heldRoom.has(el));
@@ -11399,16 +11416,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (!sequence && $.knownEmpty("text", targetEls)) {
           return;
         }
-        if (finalEvents) {
+        if (showsDuringBeat) {
           for (const el of targetEls) {
             $._overwritten.text.add(el);
           }
         }
         const moving = !instant && $.moving();
         const arriving: Element[] = [];
+        const immediateErase = !showsDuringBeat && !timedClear;
         const leaving = targetEls.filter(
           (targetEl) =>
-            !sequence &&
+            immediateErase &&
             $.leaves(targetEl, "text", (keepShown) =>
               this.hide(target, targetEl, keepShown),
             ),
@@ -11417,9 +11435,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.noteHidden(targetEl, true);
         }
         const writing = targetEls.filter((el) => !leaving.includes(el));
-        const released = finalEvents ? writing.filter((el) => $._heldRoom.delete(el)) : [];
+        const released = showsDuringBeat
+          ? writing.filter((el) => $._heldRoom.delete(el))
+          : [];
         for (const targetEl of writing) {
-          if (finalEvents) {
+          if (showsDuringBeat) {
             $.noteHidden(targetEl, false);
             const arrives = $.arrives(targetEl, "text", moving);
             if (arrives) {
@@ -11428,7 +11448,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             $.updateElementUncounted(targetEl, {
               style: { display: null },
               attributes: {
-                text: finalEvents.map((t) => t.text).join(""),
+                text: finalEvents ? finalEvents.map((t) => t.text).join("") : null,
                 ...(released.includes(targetEl) ? { [HELD_ROOM_ATTRIBUTE]: null } : {}),
                 ...$.presenceMark(targetEl, arrives),
               },
@@ -11451,11 +11471,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           if (finalEvents) {
             $._slots.set(el, $.slotsOf(el));
           } else {
+            $.contentsOf(el).delete("text");
             $._slots.delete(el);
           }
         }
         if (targetEls.length === 0) {
-          if (finalEvents) {
+          if (showsDuringBeat) {
             $.warnUndeclaredWriteTarget(target);
           }
           return;

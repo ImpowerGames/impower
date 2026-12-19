@@ -144,8 +144,9 @@ variables:
   CHAIN: (?:[\\])
   GLUE: (?:(?<![.])[.][.]{{GLUE_END}})
   GLUE_END: (?={{WS}}*(?:$|{{TAG_START}}|[/]{2}(?:$|{{WS}})|{{SPARKDOWN_BLOCK_COMMENT_START}}|{{BREAK_MARK}}))
-  DIALOGUE_CHARACTER_TEXT_COLON: (?:[:](?:{{WS}}|$|[#]))
-  DIALOGUE_CHARACTER_TEXT_COLON_TAIL: (?:{{DIRECTIVE_SEPARATOR}}[^()\r\n]*{{DIALOGUE_CHARACTER_TEXT_COLON}}|[:])
+  DIALOGUE_CHARACTER_TEXT_PAREN: (?:[(][^()\r\n]*[)])
+  DIALOGUE_CHARACTER_TEXT_BODY: (?:[^()\r\n]|{{DIALOGUE_CHARACTER_TEXT_PAREN}})*
+  DIALOGUE_CHARACTER_TEXT_COLON_TAIL: (?:{{DIRECTIVE_SEPARATOR}}{{DIALOGUE_CHARACTER_TEXT_BODY}}[:]|[:])
   # lookaround: TextDirective owns `(write TARGET ...)` and `(erase TARGET)`
   # (and colon typos `(write: ...)` / `(erase: ...)`). BlockDialogue and
   # InlineDialogue match the whole cue up to a colon in one begin regex where

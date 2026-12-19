@@ -199,6 +199,14 @@ end
       'define character.mc {\n  name = "MC"\n}\nlayout hud {\n  location { text }\n}\nscene start\n  (write locaton *Beach*) MC: Hi!\nend\n',
     );
     expect(diagnosticsOf(undeclaredCueBold).some((d) => d.code === "write-target")).toBe(true);
+
+    const parenColonTree = stripAnsi(
+      dumpTree(
+        'layout hud {\n  banner { text }\n}\nscene start\n  Alice (write banner (a) b: c)\n  Alice (write banner Score:) foo: bar\n  Alice (write a note): Hello!\n  Alice (write (a) note): Hello!\nend\n',
+      ),
+    );
+    expect(parenColonTree.match(/\bTextDirective\b/g)).toHaveLength(2);
+    expect(parenColonTree.match(/\bInlineDialogue\b/g)).toHaveLength(2);
   });
 
   test("guide chapter 'Writing Text to the Screen' is listed, linked from Screens.md, and all examples compile cleanly", () => {

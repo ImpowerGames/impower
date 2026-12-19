@@ -195,7 +195,8 @@ describe("text directive parts transport through the binary program and VM (#323
       "}",
       "scene start",
       "  (write banner Score: *bold* {score}) MC: Hi!",
-      "  (write locaton *Beach*) MC: Still bold!",
+      "  (write locaton *Beach* {score}) MC: Still spaced!",
+      "  (write locaton *Beach* *Sand*) MC: Both bold!",
       "end",
     );
     const { vm } = vmOf(source);
@@ -212,6 +213,11 @@ describe("text directive parts transport through the binary program and VM (#323
         break;
       }
     }
+    const textOf = (parts: readonly StoryPart[] | undefined) =>
+      (parts ?? [])
+        .filter((p): p is { kind: "text"; text: string } => p.kind === "text")
+        .map((p) => p.text)
+        .join("");
     expect(cues[0]).toMatchObject([
       {
         kind: "directive",
@@ -231,6 +237,8 @@ describe("text directive parts transport through the binary program and VM (#323
       { kind: "text", text: "MC" },
     ]);
     expect(cues[1]?.some((p) => p.kind === "tag" && p.tag.name === "b")).toBe(true);
-    expect(cues[1]?.some((p) => p.kind === "text" && p.text.includes("Beach"))).toBe(true);
+    expect(textOf(cues[1])).toBe("(write locaton Beach 42) MC");
+    expect(cues[2]?.filter((p) => p.kind === "tag" && p.tag.name === "b")).toHaveLength(4);
+    expect(textOf(cues[2])).toBe("(write locaton Beach Sand) MC");
   });
 });

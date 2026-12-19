@@ -398,6 +398,11 @@ export class CompilerWorkspace {
         iter.next();
       }
     }
+    for (const uri of this._layoutElementNamesByUri.keys()) {
+      if (!this._documents.has(uri)) {
+        this._layoutElementNamesByUri.delete(uri);
+      }
+    }
     for (const scriptUri of scripts) {
       this._layoutElementNamesByUri.set(scriptUri, next);
     }
@@ -508,6 +513,7 @@ export class CompilerWorkspace {
   removeFile(params: RemoveCompilerFileParams) {
     this._filesEpoch++;
     this._files.remove(params);
+    this._layoutElementNamesByUri.delete(params.file.uri);
     return this.documents.remove({ textDocument: { uri: params.file.uri } });
   }
 

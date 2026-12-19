@@ -5412,7 +5412,8 @@ export default class UIManager extends Manager {
       if (
         instructions.length > 0 &&
         !keepsPriorUntilPhase &&
-        (decision === "rebuild" ||
+        (hasControl ||
+          decision === "rebuild" ||
           replays ||
           stale.includes(el) ||
           holdsNoWrite(el) ||
@@ -5447,23 +5448,45 @@ export default class UIManager extends Manager {
         contentEls.length > 0 && contentEls.every((el) => !el.hasChildNodes());
       if (instant) {
         this.revealAtOnce(targetEl);
-      } else if (instructions.length === 0 || empty) {
-        (targetEl as any).__sdWait?.cancel();
-        delete (targetEl as any).__sdWait;
+      } else {
+        (targetEl as any).__sdReveal?.cancel();
+        delete (targetEl as any).__sdReveal;
+        if (instructions.length === 0 || empty) {
+          (targetEl as any).__sdWait?.cancel();
+          delete (targetEl as any).__sdWait;
+        }
       }
-      if (
-        !instant &&
-        !atOnce &&
-        !held &&
-        instructions.length > 0 &&
-        empty &&
-        !timedPhased
-      ) {
+      if (!instant && !atOnce && !held && instructions.length > 0 && empty) {
         waiting.push(targetEl);
       }
       if (timedPhased) {
         for (const contentEl of contentEls) {
           this.processPhasedText(contentEl, phases!, enter, enterNow);
+        }
+        const lastPhase = phases!.at(-1);
+        if (
+          lastPhase?.kind === "erase" &&
+          this.getContentElements(targetEl, "image").every(
+            (el) => !el.hasChildNodes(),
+          )
+        ) {
+          enter.push({
+            element: targetEl,
+            animation: {
+              $type: "animation",
+              $name: "text_phase_hide",
+              target: { $type: "layer", $name: "self" },
+              keyframes: [{ display: "none" }, { display: "none" }],
+              timing: {
+                delay: `${lastPhase.after}s`,
+                duration: "0s",
+                iterations: 1,
+                easing: "step-end",
+                fill: "forwards",
+                direction: "normal",
+              },
+            },
+          });
         }
         (targetEl as any).__sdAll = [...instructions];
         (targetEl as any).__sdAllRev = (targetEl as any).__sdLeafRev ?? 0;
@@ -5629,7 +5652,7 @@ export default class UIManager extends Manager {
           },
         };
       }
-      const span = Math.max(0.0001, hideAt - showAt);
+      const span = hideAt - showAt;
       return {
         $type: "animation",
         $name: "text_phase_window",
@@ -5665,6 +5688,7 @@ export default class UIManager extends Manager {
       const phase = phases[i]!;
       if (phase.kind !== "write") continue;
       const next = phases[i + 1];
+      if (next && next.after <= phase.after) continue;
       const wrapper = document.createElement("span");
       wrapper.className = "textphase";
       if (next) {
@@ -5722,6 +5746,8 @@ export default class UIManager extends Manager {
   protected revealAtOnce(targetEl: HTMLElement) {
     (targetEl as any).__sdWait?.cancel();
     delete (targetEl as any).__sdWait;
+    (targetEl as any).__sdReveal?.cancel();
+    delete (targetEl as any).__sdReveal;
     delete (targetEl as any).__sdHeldReveal;
     for (const contentEl of [
       ...this.getContentElements(targetEl, "text"),

@@ -31,6 +31,28 @@ export function readCueNameParts(
   return trimParts(nodeParts(node, ctx), { throughDirectives: true });
 }
 
+const isDirectiveObject = (obj: ParsedObject | undefined): boolean =>
+  obj instanceof PartObject &&
+  (obj.part === "directiveClose" ||
+    (typeof obj.part === "object" &&
+      (obj.part.kind === "directive" || obj.part.kind === "directiveOpen")));
+
+function stripDirectiveSeparators(parts: readonly StoryPart[]): StoryPart[] {
+  const out: StoryPart[] = [];
+  for (let i = 0; i < parts.length; i += 1) {
+    const part = parts[i]!;
+    if (part.kind === "text" && !part.text.trim()) {
+      const prev = out.at(-1);
+      const next = parts[i + 1];
+      if (!prev || !next || prev.kind === "directive" || next.kind === "directive") {
+        continue;
+      }
+    }
+    out.push(part);
+  }
+  return out;
+}
+
 function lowerCueNameObjects(
   directives: readonly SyntaxNode[],
   name: SyntaxNode | null,
@@ -42,17 +64,36 @@ function lowerCueNameObjects(
     const objs = processDisplayBody(found, found.from, found.to, ctx, "inline", {
       divertTail: { objects: [], bodyIndex: -1 },
     });
-    for (const obj of objs) {
+    for (let i = 0; i < objs.length; i += 1) {
+      const obj = objs[i]!;
       if (obj instanceof PartObject) {
         if (typeof obj.part === "object" && obj.part.kind === "directiveOpen") depth += 1;
         else if (obj.part === "directiveClose") depth = Math.max(0, depth - 1);
         out.push(obj);
-      } else if (depth > 0 || !(obj instanceof Text) || obj.text.trim()) {
+      } else if (depth === 0 && obj instanceof Text && !obj.text.trim()) {
+        const prev = objs[i - 1];
+        const next = objs[i + 1];
+        if (prev && next && !isDirectiveObject(prev) && !isDirectiveObject(next)) {
+          out.push(obj);
+        }
+      } else {
         out.push(obj);
       }
     }
   }
+  const lastDirective = directives.at(-1);
   const nameParts = name ? trimParts(nodeParts(name, ctx), { throughDirectives: true }) : [];
+  if (
+    lastDirective &&
+    name &&
+    nameParts.length > 0 &&
+    out.length > 0 &&
+    !isDirectiveObject(out.at(-1)) &&
+    lastDirective.to < name.from
+  ) {
+    const gap = ctx.read(lastDirective.to, name.from);
+    if (gap) out.push(new Text(gap));
+  }
   out.push(...pieceObjects(nameParts));
   return out;
 }
@@ -74,12 +115,21 @@ export function readCueNode(
   const hasTextDirective =
     "lineNumber" in ctx &&
     directives.some((found) => Boolean(getDescendent("TextDirective", found)));
+  const directiveRuns = joinParts(...directives.map((found) => stripDirectiveSeparators(nodeParts(found, ctx))));
+  const nameRuns = name ? nodeParts(name, ctx) : [];
+  const lastDirective = directives.at(-1);
+  const gapRuns: StoryPart[] =
+    lastDirective &&
+    name &&
+    nameRuns.length > 0 &&
+    directiveRuns.length > 0 &&
+    directiveRuns.at(-1)!.kind !== "directive" &&
+    lastDirective.to < name.from
+      ? [{ kind: "text", text: ctx.read(lastDirective.to, name.from) }]
+      : [];
   return {
     name: trimParts(
-      joinParts(
-        ...directives.map((found) => nodeParts(found, ctx).filter((run) => run.kind !== "text" || run.text.trim())),
-        name ? nodeParts(name, ctx) : [],
-      ),
+      joinParts(directiveRuns, gapRuns, nameRuns),
       { throughDirectives: true },
     ),
     ...(hasTextDirective ? { nameObjects: lowerCueNameObjects(directives, name ?? null, ctx) } : {}),
