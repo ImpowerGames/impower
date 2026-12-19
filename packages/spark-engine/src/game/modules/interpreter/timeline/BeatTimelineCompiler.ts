@@ -125,6 +125,9 @@ export class BeatTimelineCompiler {
       event.style ??= {};
       event.style["white-space"] = "pre";
     }
+    if (chunk.classes?.length) {
+      event.classes = [...chunk.classes];
+    }
     if (chunk.look) {
       event.style = { ...event.style, ...chunk.look };
     }

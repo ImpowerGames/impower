@@ -160,7 +160,7 @@ describe("a save made now", () => {
     const cue = cueOf(story.currentDisplayInstructions);
     expect(cue.name).toEqual([
       { kind: "text", text: "ADA " },
-      { kind: "tag", tag: { name: "b", argument: "1", level: 1, look: { "text-weight": "700" } } },
+      { kind: "tag", tag: { name: "b", argument: "1", level: 1, className: "bold" } },
       { kind: "text", text: "the" },
       { kind: "tag", tag: { name: "b", closes: true } },
       {

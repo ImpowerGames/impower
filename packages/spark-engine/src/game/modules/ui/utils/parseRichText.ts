@@ -1,10 +1,11 @@
 import { shownText, type StoryText } from "@impower/sparkdown/src/display/storyParts";
-import { FLAG_TAGS, VALUE_TAGS } from "@impower/sparkdown/src/display/tagLooks";
+import { FLAG_TAGS, VALUE_TAGS, tagClass } from "@impower/sparkdown/src/display/tagLooks";
 
 export { FLAG_TAGS, VALUE_TAGS };
 
 export interface RichTextSegment {
   text: string;
+  classes?: string[];
   style?: Record<string, string>;
   tag?: string;
 }
@@ -15,6 +16,34 @@ const ELEMENT_RUN_TAGS: Record<string, string> = {
 };
 
 const JOINED_STYLES: ReadonlySet<string> = new Set(["text-decoration-line"]);
+
+export function mergeClasses(
+  lists: readonly (readonly string[] | undefined)[],
+): string[] | undefined {
+  const merged: string[] = [];
+  for (const list of lists) {
+    if (!list) continue;
+    for (const cls of list) {
+      if (cls && !merged.includes(cls)) {
+        merged.push(cls);
+      }
+    }
+  }
+  return merged.length > 0 ? merged : undefined;
+}
+
+export function sameClasses(
+  a: readonly string[] | undefined,
+  b: readonly string[] | undefined,
+): boolean {
+  const aLen = a?.length ?? 0;
+  const bLen = b?.length ?? 0;
+  if (aLen !== bLen) return false;
+  for (let i = 0; i < aLen; i += 1) {
+    if (a![i] !== b![i]) return false;
+  }
+  return true;
+}
 
 export function mergeStyles(
   styles: readonly Record<string, string>[],
@@ -43,15 +72,21 @@ export interface RichTextWriter {
 
 export function richTextWriter(): RichTextWriter {
   const runs: RichTextSegment[] = [];
-  const open: { tag: string; style: Record<string, string> }[] = [];
+  const open: { tag: string; className?: string; style?: Record<string, string> }[] = [];
   let buffer = "";
   let inNoParse = false;
 
+  const activeClasses = (): string[] | undefined =>
+    mergeClasses(open.map((entry) => (entry.className ? [entry.className] : undefined)));
+
   const activeStyle = (): Record<string, string> | undefined => {
-    if (open.length === 0) {
+    const styles = open
+      .map((entry) => entry.style)
+      .filter((s): s is Record<string, string> => Boolean(s && Object.keys(s).length > 0));
+    if (styles.length === 0) {
       return undefined;
     }
-    return mergeStyles(open.map((entry) => entry.style));
+    return mergeStyles(styles);
   };
 
   const activeTag = (): string | undefined => {
@@ -64,13 +99,21 @@ export function richTextWriter(): RichTextWriter {
     return undefined;
   };
 
-  const push = (text: string, style: Record<string, string> | undefined, tag: string | undefined): void => {
+  const push = (
+    text: string,
+    classes: string[] | undefined,
+    style: Record<string, string> | undefined,
+    tag: string | undefined,
+  ): void => {
     const prev = runs[runs.length - 1];
-    if (prev && prev.tag === tag && sameStyle(prev.style, style)) {
+    if (prev && prev.tag === tag && sameClasses(prev.classes, classes) && sameStyle(prev.style, style)) {
       prev.text += text;
     } else {
       const run: RichTextSegment = { text };
-      if (style) {
+      if (classes && classes.length > 0) {
+        run.classes = classes;
+      }
+      if (style && Object.keys(style).length > 0) {
         run.style = style;
       }
       if (tag) {
@@ -84,7 +127,7 @@ export function richTextWriter(): RichTextWriter {
     if (!buffer) {
       return;
     }
-    push(buffer, activeStyle(), activeTag());
+    push(buffer, activeClasses(), activeStyle(), activeTag());
     buffer = "";
   };
 
@@ -162,22 +205,27 @@ export function richTextWriter(): RichTextWriter {
       }
 
       const value = rawValue?.trim().replace(/^"|"$/g, "") ?? "";
-      const style =
-        Object.hasOwn(VALUE_TAGS, name) ? VALUE_TAGS[name]!(value) : Object.hasOwn(FLAG_TAGS, name) ? FLAG_TAGS[name]! : {};
+      const className = tagClass(name);
+      const style = Object.hasOwn(VALUE_TAGS, name) ? VALUE_TAGS[name]!(value) : undefined;
       flush();
-      open.push({ tag: name, style });
+      open.push({
+        tag: name,
+        ...(className ? { className } : {}),
+        ...(style ? { style } : {}),
+      });
       i += raw.length;
     }
-
   };
 
   const insert = (segments: readonly RichTextSegment[]): void => {
     flush();
-    const outer = activeStyle();
+    const outerClasses = activeClasses();
+    const outerStyle = activeStyle();
     const outerTag = activeTag();
     for (const segment of segments) {
-      const style = outer ? mergeStyles([outer, segment.style ?? {}]) : segment.style;
-      push(segment.text, style, segment.tag ?? outerTag);
+      const classes = mergeClasses([outerClasses, segment.classes]);
+      const style = outerStyle ? mergeStyles([outerStyle, segment.style ?? {}]) : segment.style;
+      push(segment.text, classes, style, segment.tag ?? outerTag);
     }
   };
 
@@ -217,23 +265,28 @@ export function hasRichText(text: string): boolean {
 }
 
 export function isPlainRichText(runs: RichTextSegment[]): boolean {
-  return runs.length <= 1 && !runs[0]?.style;
+  return runs.length <= 1 && !runs[0]?.style && !runs[0]?.classes?.length && !runs[0]?.tag;
 }
 
 export function storyTextSegments(parts: StoryText): RichTextSegment[] {
   const runs: RichTextSegment[] = [];
-  const open: { name: string; style: Record<string, string>; tag?: string }[] = [];
+  const open: { name: string; className?: string; style?: Record<string, string>; tag?: string }[] = [];
   const append = (text: string) => {
     if (!text) return;
-    const merged = open.length ? mergeStyles(open.map((entry) => entry.style)) : undefined;
+    const classes = mergeClasses(open.map((entry) => (entry.className ? [entry.className] : undefined)));
+    const styles = open
+      .map((entry) => entry.style)
+      .filter((s): s is Record<string, string> => Boolean(s && Object.keys(s).length > 0));
+    const merged = styles.length > 0 ? mergeStyles(styles) : undefined;
     const style = merged && Object.keys(merged).length > 0 ? merged : undefined;
     const tag = open.findLast((entry) => entry.tag)?.tag;
     const previous = runs.at(-1);
-    if (previous && previous.tag === tag && sameStyle(previous.style, style)) {
+    if (previous && previous.tag === tag && sameClasses(previous.classes, classes) && sameStyle(previous.style, style)) {
       previous.text += text;
       return;
     }
     const run: RichTextSegment = { text };
+    if (classes) run.classes = classes;
     if (style) run.style = style;
     if (tag) run.tag = tag;
     runs.push(run);
@@ -242,14 +295,19 @@ export function storyTextSegments(parts: StoryText): RichTextSegment[] {
     if (part.kind === "raw") append(part.text);
     else if (part.kind === "text") append(shownText([part]));
     else if (part.kind === "tag") {
-      const { name, closes, look } = part.tag;
+      const { name, closes, className, look } = part.tag;
       if (closes) {
         const at = open.findLastIndex((entry) => entry.name === name);
         if (at >= 0) open.splice(at, 1);
       } else if (name === "br") {
         append("\n");
-      } else if (look || ELEMENT_RUN_TAGS[name]) {
-        open.push({ name, style: { ...(look ?? {}) }, ...(ELEMENT_RUN_TAGS[name] ? { tag: ELEMENT_RUN_TAGS[name] } : {}) });
+      } else if (className || look || ELEMENT_RUN_TAGS[name]) {
+        open.push({
+          name,
+          ...(className ? { className } : {}),
+          ...(look && Object.keys(look).length > 0 ? { style: { ...look } } : {}),
+          ...(ELEMENT_RUN_TAGS[name] ? { tag: ELEMENT_RUN_TAGS[name] } : {}),
+        });
       }
     }
   }

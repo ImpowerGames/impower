@@ -1502,6 +1502,11 @@ exports[`style > authored style block content payload 1`] = `
       "transition": "transform 0.15s linear",
       "width": "100%",
     },
+    "lowercase": {
+      "$name": "lowercase",
+      "$type": "style",
+      "text_case": "lowercase",
+    },
     "main": {
       "$name": "main",
       "$type": "style",
@@ -1699,6 +1704,11 @@ exports[`style > authored style block content payload 1`] = `
       "child_gap": "24px",
       "child_layout": "row",
       "display": "flex",
+    },
+    "nobr": {
+      "$name": "nobr",
+      "$type": "style",
+      "white_space": "nowrap",
     },
     "object": {
       "$name": "object",
@@ -1986,6 +1996,11 @@ exports[`style > authored style block content payload 1`] = `
       "$type": "style",
       "text_size": "0.875em",
     },
+    "smallcaps": {
+      "$name": "smallcaps",
+      "$type": "style",
+      "font_variant": "small-caps",
+    },
     "speakerinfo": {
       "$name": "speakerinfo",
       "$type": "style",
@@ -2071,6 +2086,16 @@ exports[`style > authored style block content payload 1`] = `
       "$type": "style",
       "display": "inline",
       "text_weight": "700",
+    },
+    "sub": {
+      "$name": "sub",
+      "$type": "style",
+      "vertical_align": "sub",
+    },
+    "sup": {
+      "$name": "sup",
+      "$type": "style",
+      "vertical_align": "super",
     },
     "switch": {
       "$name": "switch",
@@ -2410,7 +2435,15 @@ exports[`style > authored style block content payload 1`] = `
     "underline": {
       "$name": "underline",
       "$type": "style",
+      "&.strikethrough": {
+        "text_decoration_line": "underline line-through",
+      },
       "text_decoration_line": "underline",
+    },
+    "uppercase": {
+      "$name": "uppercase",
+      "$type": "style",
+      "text_case": "uppercase",
     },
     "valid": {
       "$name": "valid",
@@ -5159,6 +5192,11 @@ exports[`style > style + variables construction stream 1`] = `
             "transition": "transform 0.15s linear",
             "width": "100%",
           },
+          "lowercase": {
+            "$name": "lowercase",
+            "$type": "style",
+            "text_case": "lowercase",
+          },
           "main": {
             "$name": "main",
             "$type": "style",
@@ -5356,6 +5394,11 @@ exports[`style > style + variables construction stream 1`] = `
             "child_gap": "24px",
             "child_layout": "row",
             "display": "flex",
+          },
+          "nobr": {
+            "$name": "nobr",
+            "$type": "style",
+            "white_space": "nowrap",
           },
           "object": {
             "$name": "object",
@@ -5643,6 +5686,11 @@ exports[`style > style + variables construction stream 1`] = `
             "$type": "style",
             "text_size": "0.875em",
           },
+          "smallcaps": {
+            "$name": "smallcaps",
+            "$type": "style",
+            "font_variant": "small-caps",
+          },
           "speakerinfo": {
             "$name": "speakerinfo",
             "$type": "style",
@@ -5728,6 +5776,16 @@ exports[`style > style + variables construction stream 1`] = `
             "$type": "style",
             "display": "inline",
             "text_weight": "700",
+          },
+          "sub": {
+            "$name": "sub",
+            "$type": "style",
+            "vertical_align": "sub",
+          },
+          "sup": {
+            "$name": "sup",
+            "$type": "style",
+            "vertical_align": "super",
           },
           "switch": {
             "$name": "switch",
@@ -6067,7 +6125,15 @@ exports[`style > style + variables construction stream 1`] = `
           "underline": {
             "$name": "underline",
             "$type": "style",
+            "&.strikethrough": {
+              "text_decoration_line": "underline line-through",
+            },
             "text_decoration_line": "underline",
+          },
+          "uppercase": {
+            "$name": "uppercase",
+            "$type": "style",
+            "text_case": "uppercase",
           },
           "valid": {
             "$name": "valid",

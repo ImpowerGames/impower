@@ -83,13 +83,14 @@ function cellsIn(beat: Instructions) {
     const cells: Cell[] = [];
     for (const event of beat.text?.[target] ?? []) {
       const style = (event.style ?? {}) as Record<string, unknown>;
+      const classes = event.classes ?? [];
       const effects = (event.effects ?? []).map((effect) => effect.name);
       const decorations = String(style["text-decoration-line"] ?? "").split(" ");
       const styles = [
-        style["text-weight"] === "700" ? "bold" : "",
-        style["text-style"] === "italic" ? "italic" : "",
-        decorations.includes("underline") ? "underline" : "",
-        decorations.includes("line-through") ? "strike" : "",
+        classes.includes("bold") || style["text-weight"] === "700" ? "bold" : "",
+        classes.includes("italic") || style["text-style"] === "italic" ? "italic" : "",
+        classes.includes("underline") || decorations.includes("underline") ? "underline" : "",
+        classes.includes("strikethrough") || decorations.includes("line-through") ? "strike" : "",
         style["text-align"] === "center" ? "centered" : "",
         style["white-space"] === "pre" ? "raw" : "",
         effects.includes("wavy") ? "wavy" : "",

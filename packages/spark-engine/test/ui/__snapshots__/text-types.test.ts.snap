@@ -184,82 +184,82 @@ exports[`text targets > inline color via underline / centered styling 1`] = `
         },
         {
           "after": 0.125,
+          "classes": [
+            "underline",
+          ],
           "control": "show",
-          "style": {
-            "text-decoration-line": "underline",
-          },
           "text": "u",
         },
         {
           "after": 0.15,
+          "classes": [
+            "underline",
+          ],
           "control": "show",
-          "style": {
-            "text-decoration-line": "underline",
-          },
           "text": "n",
         },
         {
           "after": 0.175,
+          "classes": [
+            "underline",
+          ],
           "control": "show",
-          "style": {
-            "text-decoration-line": "underline",
-          },
           "text": "d",
         },
         {
           "after": 0.19999999999999998,
+          "classes": [
+            "underline",
+          ],
           "control": "show",
-          "style": {
-            "text-decoration-line": "underline",
-          },
           "text": "e",
         },
         {
           "after": 0.22499999999999998,
+          "classes": [
+            "underline",
+          ],
           "control": "show",
-          "style": {
-            "text-decoration-line": "underline",
-          },
           "text": "r",
         },
         {
           "after": 0.24999999999999997,
+          "classes": [
+            "underline",
+          ],
           "control": "show",
-          "style": {
-            "text-decoration-line": "underline",
-          },
           "text": "l",
         },
         {
           "after": 0.27499999999999997,
+          "classes": [
+            "underline",
+          ],
           "control": "show",
-          "style": {
-            "text-decoration-line": "underline",
-          },
           "text": "i",
         },
         {
           "after": 0.3,
+          "classes": [
+            "underline",
+          ],
           "control": "show",
-          "style": {
-            "text-decoration-line": "underline",
-          },
           "text": "n",
         },
         {
           "after": 0.325,
+          "classes": [
+            "underline",
+          ],
           "control": "show",
-          "style": {
-            "text-decoration-line": "underline",
-          },
           "text": "e",
         },
         {
           "after": 0.35000000000000003,
+          "classes": [
+            "underline",
+          ],
           "control": "show",
-          "style": {
-            "text-decoration-line": "underline",
-          },
           "text": "d",
         },
         {

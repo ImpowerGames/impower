@@ -48,5 +48,6 @@ export interface Chunk {
   struck?: number;
   effects?: TextEffectApplication[];
 
+  classes?: string[];
   look?: Record<string, string>;
 }

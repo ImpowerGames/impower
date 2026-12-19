@@ -5174,10 +5174,13 @@ export default class UIManager extends Manager {
       wasSpace = isSpace;
       const textParentEl = wordWrapperEl || lineWrapperEl || contentEl;
       const hasEffects = !isSpace && Boolean(e.effects?.length);
+      const letterClassName = e.classes?.length
+        ? `textletter ${e.classes.join(" ")}`
+        : "textletter";
       const newSpanEl = createEl(
         textParentEl,
         "span",
-        "textletter",
+        letterClassName,
         style,
         text === "\n" ? "" : hasEffects ? undefined : text,
       );
