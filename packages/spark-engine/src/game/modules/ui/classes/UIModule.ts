@@ -5035,7 +5035,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (this.transitionsLayout()) {
       this.ownLayoutMotion(beat, "move");
     }
-    if (swap || this.transitionsLayout()) {
+    if (swap || this.transitionsLayout() || Boolean(beat.entering?.length)) {
+      this.startPhase(beat, "move");
+    }
+    this.pruneStyleImageRecords();
+    const changed = this.noteStyleConditions();
+    const bending = [
+      ...new Set([...(this._compose?.bending ?? []), ...changed]),
+    ].filter((element) => this.attached(element));
+    if (this._compose) {
+      this._compose.bending = bending;
+    }
+    if (bending.length > 0 && this.moving()) {
+      this.ownStyleBend(beat, bending, "move");
       this.startPhase(beat, "move");
     }
     if (swap) {
