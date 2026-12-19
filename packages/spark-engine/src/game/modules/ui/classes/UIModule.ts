@@ -11112,6 +11112,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const prev = state.at(-1);
           if (
             prev &&
+            !prev.effects?.length &&
+            !e.effects?.length &&
             sameClasses(prev.classes, e.classes) &&
             JSON.stringify(prev.style || {}) === JSON.stringify(e.style || {})
           ) {
@@ -11123,6 +11125,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             }
             if (e.style) {
               s.style = e.style;
+            }
+            if (e.effects?.length) {
+              s.effects = e.effects.map((entry) => ({ ...entry }));
             }
             state.push(s);
           }

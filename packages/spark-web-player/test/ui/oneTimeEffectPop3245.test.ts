@@ -379,4 +379,45 @@ end
       h.dispose();
     }
   });
+
+  test("restoring a saved line via onRestore leaves one-time effects in their end state", async () => {
+    const source = `${SCREEN}
+scene start
+  <pop>hi</pop>
+end
+`;
+    const h = createDOMHarness(source);
+    const restore = useTimedAnimations(h);
+    try {
+      await h.ready;
+      h.jumpTo("start");
+      const beat = h.nextBeat()!;
+      await h.display(beat, true);
+      await flushMicrotasks(40);
+
+      const actionEl = h.overlay.querySelector(".action") as HTMLElement;
+      const textEl = actionEl.querySelector(".text") as HTMLElement;
+      textEl.replaceChildren();
+      delete (actionEl as any).__sdTxt;
+      animations.length = 0;
+
+      await h.game.module.ui.onRestore();
+      await flushMicrotasks(40);
+
+      const restoredLetters = Array.from(
+        h.overlay.querySelectorAll(".action .text .textletter"),
+      ) as HTMLElement[];
+      expect(restoredLetters.map((el) => el.textContent)).toEqual(["h", "i"]);
+      for (const letter of restoredLetters) {
+        expect(letter.style.opacity).toBe("1");
+        const anim = effectAnimationsFor(letter)[0]!;
+        expect(anim).toBeDefined();
+        expect(anim.playState).toBe("finished");
+        expect(anim.effect.getComputedTiming().progress).toBe(1);
+      }
+    } finally {
+      restore();
+      h.dispose();
+    }
+  });
 });

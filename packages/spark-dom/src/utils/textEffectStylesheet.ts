@@ -73,13 +73,34 @@ function resolveOffsets(keyframes: readonly TextEffectKeyframe[]): number[] {
   return offsets as number[];
 }
 
-function formatKeyframeDeclarations(kf: TextEffectKeyframe): string[] {
-  const decls: string[] = [];
+interface NormalizedTextEffectKeyframe {
+  translate?: string;
+  rotate?: string;
+  scale?: string;
+  opacity?: number;
+  color?: string;
+  easing?: string;
+}
+
+interface NormalizedTextEffectTiming {
+  duration: number;
+  delay: number;
+  easing: string;
+  iterations: number | "infinite";
+  direction: NonNullable<AnimationTiming["direction"]>;
+  fill: NonNullable<AnimationTiming["fill"]>;
+  staggerDelay: number;
+}
+
+function normalizeTextEffectKeyframe(
+  kf: TextEffectKeyframe,
+): NormalizedTextEffectKeyframe {
+  const normalized: NormalizedTextEffectKeyframe = {};
   if (kf.translate && isLength(kf.translate.x) && isLength(kf.translate.y)) {
-    decls.push(`translate: ${formatLength(kf.translate.x)} ${formatLength(kf.translate.y)};`);
+    normalized.translate = `${formatLength(kf.translate.x)} ${formatLength(kf.translate.y)}`;
   }
   if (isFiniteNumber(kf.rotate)) {
-    decls.push(`rotate: ${kf.rotate}deg;`);
+    normalized.rotate = `${kf.rotate}deg`;
   }
   if (
     Array.isArray(kf.scale) &&
@@ -87,20 +108,71 @@ function formatKeyframeDeclarations(kf: TextEffectKeyframe): string[] {
     isFiniteNumber(kf.scale[0]) &&
     isFiniteNumber(kf.scale[1])
   ) {
-    decls.push(`scale: ${kf.scale[0]} ${kf.scale[1]};`);
+    normalized.scale = `${kf.scale[0]} ${kf.scale[1]}`;
   }
   if (isFiniteNumber(kf.opacity)) {
-    decls.push(`opacity: ${kf.opacity};`);
+    normalized.opacity = kf.opacity;
   }
   if (
     Array.isArray(kf.color) &&
     kf.color.length === 4 &&
     kf.color.every(isFiniteNumber)
   ) {
-    decls.push(`color: ${formatColor(kf.color)};`);
+    normalized.color = formatColor(kf.color);
   }
   if (typeof kf.easing === "string" && isSafeCssEasing(kf.easing)) {
-    decls.push(`animation-timing-function: ${kf.easing.trim()};`);
+    normalized.easing = kf.easing.trim();
+  }
+  return normalized;
+}
+
+function normalizeTextEffectTiming(effect: TextEffect): NormalizedTextEffectTiming {
+  const timing = effect.timing ?? {};
+  return {
+    duration: isFiniteNumber(timing.duration) ? timing.duration : 0,
+    delay: isFiniteNumber(timing.delay) ? timing.delay : 0,
+    easing:
+      typeof timing.easing === "string" && isSafeCssEasing(timing.easing)
+        ? timing.easing.trim()
+        : "ease",
+    iterations:
+      timing.iterations === "infinite"
+        ? "infinite"
+        : isFiniteNumber(timing.iterations)
+          ? timing.iterations
+          : 1,
+    direction:
+      typeof timing.direction === "string" && VALID_DIRECTIONS.has(timing.direction)
+        ? (timing.direction as NonNullable<AnimationTiming["direction"]>)
+        : "normal",
+    fill:
+      typeof timing.fill === "string" && VALID_FILLS.has(timing.fill)
+        ? (timing.fill as NonNullable<AnimationTiming["fill"]>)
+        : "both",
+    staggerDelay: isFiniteNumber(timing.stagger_delay) ? timing.stagger_delay : 0,
+  };
+}
+
+function formatKeyframeDeclarations(kf: TextEffectKeyframe): string[] {
+  const normalized = normalizeTextEffectKeyframe(kf);
+  const decls: string[] = [];
+  if (normalized.translate !== undefined) {
+    decls.push(`translate: ${normalized.translate};`);
+  }
+  if (normalized.rotate !== undefined) {
+    decls.push(`rotate: ${normalized.rotate};`);
+  }
+  if (normalized.scale !== undefined) {
+    decls.push(`scale: ${normalized.scale};`);
+  }
+  if (normalized.opacity !== undefined) {
+    decls.push(`opacity: ${normalized.opacity};`);
+  }
+  if (normalized.color !== undefined) {
+    decls.push(`color: ${normalized.color};`);
+  }
+  if (normalized.easing !== undefined) {
+    decls.push(`animation-timing-function: ${normalized.easing};`);
   }
   return decls;
 }
@@ -119,33 +191,25 @@ export function getTextEffectKeyframes(effect: TextEffect): Keyframe[] {
   if (!keyframes || keyframes.length === 0) return [];
   const offsets = resolveOffsets(keyframes);
   return keyframes.map((kf, i) => {
+    const normalized = normalizeTextEffectKeyframe(kf);
     const frame: Keyframe = { offset: offsets[i]! };
-    if (kf.translate && isLength(kf.translate.x) && isLength(kf.translate.y)) {
-      frame["translate"] = `${formatLength(kf.translate.x)} ${formatLength(kf.translate.y)}`;
+    if (normalized.translate !== undefined) {
+      frame["translate"] = normalized.translate;
     }
-    if (isFiniteNumber(kf.rotate)) {
-      frame["rotate"] = `${kf.rotate}deg`;
+    if (normalized.rotate !== undefined) {
+      frame["rotate"] = normalized.rotate;
     }
-    if (
-      Array.isArray(kf.scale) &&
-      kf.scale.length === 2 &&
-      isFiniteNumber(kf.scale[0]) &&
-      isFiniteNumber(kf.scale[1])
-    ) {
-      frame["scale"] = `${kf.scale[0]} ${kf.scale[1]}`;
+    if (normalized.scale !== undefined) {
+      frame["scale"] = normalized.scale;
     }
-    if (isFiniteNumber(kf.opacity)) {
-      frame["opacity"] = kf.opacity;
+    if (normalized.opacity !== undefined) {
+      frame["opacity"] = normalized.opacity;
     }
-    if (
-      Array.isArray(kf.color) &&
-      kf.color.length === 4 &&
-      kf.color.every(isFiniteNumber)
-    ) {
-      frame["color"] = formatColor(kf.color);
+    if (normalized.color !== undefined) {
+      frame["color"] = normalized.color;
     }
-    if (typeof kf.easing === "string" && isSafeCssEasing(kf.easing)) {
-      frame.easing = kf.easing.trim();
+    if (normalized.easing !== undefined) {
+      frame.easing = normalized.easing;
     }
     return frame;
   });
@@ -156,30 +220,8 @@ export function getTextEffectTiming(
   after: number,
   letterIndex: number,
 ): AnimationTiming {
-  const timing = effect.timing ?? {};
-  const duration = isFiniteNumber(timing.duration) ? timing.duration : 0;
-  const delay = isFiniteNumber(timing.delay) ? timing.delay : 0;
-  const easing =
-    typeof timing.easing === "string" && isSafeCssEasing(timing.easing)
-      ? timing.easing.trim()
-      : "ease";
-  const iterations =
-    timing.iterations === "infinite"
-      ? "infinite"
-      : isFiniteNumber(timing.iterations)
-        ? timing.iterations
-        : 1;
-  const direction =
-    typeof timing.direction === "string" && VALID_DIRECTIONS.has(timing.direction)
-      ? (timing.direction as AnimationTiming["direction"])
-      : "normal";
-  const fill =
-    typeof timing.fill === "string" && VALID_FILLS.has(timing.fill)
-      ? (timing.fill as AnimationTiming["fill"])
-      : "both";
-  const staggerDelay = isFiniteNumber(timing.stagger_delay)
-    ? timing.stagger_delay
-    : 0;
+  const { duration, delay, easing, iterations, direction, fill, staggerDelay } =
+    normalizeTextEffectTiming(effect);
   return {
     duration,
     delay: after + delay + letterIndex * staggerDelay,
@@ -205,13 +247,8 @@ export function getTextEffectStylesheet(
     if (!SAFE_EFFECT_NAME.test(name)) continue;
     const keyframes = effect?.keyframes;
     if (!keyframes || keyframes.length === 0) continue;
-    const timing = effect.timing ?? {};
-    const iterations =
-      timing.iterations === "infinite"
-        ? "infinite"
-        : isFiniteNumber(timing.iterations)
-          ? timing.iterations
-          : 1;
+    const { duration, delay, easing, iterations, direction, fill, staggerDelay } =
+      normalizeTextEffectTiming(effect);
     if (iterations !== "infinite") {
       if (scope) {
         blocks.push(`${scope} .textletter .texteffect-${name} {\n  display: inline-block;\n}`);
@@ -226,23 +263,6 @@ export function getTextEffectStylesheet(
       const decls = formatKeyframeDeclarations(keyframes[i]!);
       stops.push(`  ${formatOffsetPercent(offsets[i]!)} { ${decls.join(" ")} }`);
     }
-    const duration = isFiniteNumber(timing.duration) ? timing.duration : 0;
-    const delay = isFiniteNumber(timing.delay) ? timing.delay : 0;
-    const easing =
-      typeof timing.easing === "string" && isSafeCssEasing(timing.easing)
-        ? timing.easing.trim()
-        : "ease";
-    const direction =
-      typeof timing.direction === "string" && VALID_DIRECTIONS.has(timing.direction)
-        ? timing.direction
-        : "normal";
-    const fill =
-      typeof timing.fill === "string" && VALID_FILLS.has(timing.fill)
-        ? timing.fill
-        : "both";
-    const staggerDelay = isFiniteNumber(timing.stagger_delay)
-      ? timing.stagger_delay
-      : 0;
     blocks.push(`@keyframes texteffect-${name} {\n${stops.join("\n")}\n}`);
     if (scope) {
       blocks.push(`${scope} .textletter .texteffect-${name} {\n  display: inline-block;\n}`);
