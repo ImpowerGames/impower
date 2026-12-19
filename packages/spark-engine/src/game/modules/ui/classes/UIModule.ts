@@ -71,6 +71,7 @@ import type {
   LayoutNode,
   ScreenNode,
   StreamNode,
+  TextEffect,
 } from "@impower/sparkdown/src/compiler/types";
 import {
   addsAfter,
@@ -6471,6 +6472,31 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       : layoutName;
   }
 
+  protected textEffectsFor(
+    instructions: readonly TextInstruction[] | null | undefined,
+  ): Record<string, TextEffect> | undefined {
+    if (!instructions?.length) {
+      return undefined;
+    }
+    let effects: Record<string, TextEffect> | undefined;
+    for (const instruction of instructions) {
+      for (const entry of instruction.effects ?? []) {
+        if (effects && Object.hasOwn(effects, entry.name)) {
+          continue;
+        }
+        const def = getContextEntry(
+          this.context as any,
+          "texteffect",
+          entry.name,
+        ) as TextEffect | undefined;
+        if (def) {
+          (effects ??= {})[entry.name] = def;
+        }
+      }
+    }
+    return effects;
+  }
+
   protected getThemeVariables(): Record<string, string> {
     const variablesStyle: Record<string, string> = {};
     const images = this.context?.image;
@@ -11441,11 +11467,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (arriving.length > 0) {
           void $.present(arriving, "show");
         }
+        const textEffects = $.textEffectsFor(emittedSequence);
         await $.emitSettled(
           $.onBeat(
             WriteTextMessage.type.request({
               target,
               instructions: emittedSequence,
+              ...(textEffects ? { textEffects } : {}),
               instant,
               ...(time != null ? { time } : {}),
               ...(shown > 0 ? { shown } : {}),
@@ -13175,10 +13203,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               elements: [el.id],
             }),
           );
+          const heldTextEffects = $.textEffectsFor(next.events);
           void $.emitSettled(
             WriteTextMessage.type.request({
               target: next.target,
               instructions: next.events,
+              ...(heldTextEffects ? { textEffects: heldTextEffects } : {}),
               instant: false,
               held: true,
               elements: [el.id],

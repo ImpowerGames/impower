@@ -19,7 +19,7 @@ const DEFINE_MEMBER_CONTENT =nodeNameSet(["LuauDefine_content", "LuauDefineBody_
 
 export const OWN_KEYWORD_KINDS: ReadonlySet<string> = new Set(["layout", "component", "screen"]);
 
-export type ConfigDefineKind = "style" | "animation" | "theme" | "framing" | "morph" | "stream";
+export type ConfigDefineKind = "style" | "animation" | "theme" | "framing" | "morph" | "stream" | "texteffect";
 
 const CONFIG_DEFINE_KINDS: ReadonlySet<string> = new Set<ConfigDefineKind>([
   "style",
@@ -28,6 +28,7 @@ const CONFIG_DEFINE_KINDS: ReadonlySet<string> = new Set<ConfigDefineKind>([
   "framing",
   "morph",
   "stream",
+  "texteffect",
 ]);
 
 export function isConfigDefineKind(kind: string): kind is ConfigDefineKind {

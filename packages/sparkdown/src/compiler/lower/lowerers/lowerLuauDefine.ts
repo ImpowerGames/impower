@@ -51,7 +51,7 @@ import {
   reportUnseparated,
   withStructRefs,
 } from "../define/defineScalars";
-import { KEYFRAMES_KEY } from "../define/structSource";
+import { KEYFRAMES_KEY, keyframesAsList } from "../define/structSource";
 import { rangeOf } from "../luau/luauAst";
 import type { CompiledBlock } from "../types";
 import { validateDefineStructure } from "../validation/validateDefineStructure";
@@ -230,6 +230,9 @@ function buildDefineContext(
     if (value === undefined) value = expressionToContextValue(prop.expr);
     if (value !== undefined) setStructField(struct, prop.name, value);
   }
+  if (type === "texteffect" && KEYFRAMES_KEY in struct) {
+    struct[KEYFRAMES_KEY] = keyframesAsList(struct[KEYFRAMES_KEY], true);
+  }
   return { [type]: { $default: struct } };
 }
 
@@ -258,9 +261,15 @@ export function lowerLuauDefine(
   const parentNode = defineParentNode(nodeRef.node);
   const parentIdentifier = parentNode ? identifierAt(parentNode, ctx) : null;
   const defineType = (kindIdentifier ?? nameIdentifier).name;
-  if (defineType === "animation") {
+  if (defineType === "animation" || defineType === "texteffect") {
     for (const prop of properties) {
-      if (!prop.key && prop.name === KEYFRAMES_KEY && isMapTable(prop.expr)) {
+      if (
+        !prop.key &&
+        prop.name === KEYFRAMES_KEY &&
+        isMapTable(prop.expr) &&
+        (defineType !== "texteffect" ||
+          (prop.expr instanceof ObjectExpression && prop.expr.entries.length > 0))
+      ) {
         prop.expr = new ObjectExpression([new ObjectExpressionEntry(1, prop.expr)]);
       }
     }

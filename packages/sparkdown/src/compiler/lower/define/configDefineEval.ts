@@ -97,7 +97,7 @@ export const GLOBAL_NUMBERS: ReadonlyMap<string, number> = new Map([
 ]);
 
 // value-level: an already-read string value, holding only a number
-const NUMBER_TEXT = /^[-+]?(?:\d+(?:[.]\d*)?|[.]\d+)(?:[eE][-+]?\d+)?$/;
+export const NUMBER_TEXT = /^[-+]?(?:\d+(?:[.]\d*)?|[.]\d+)(?:[eE][-+]?\d+)?$/;
 
 // value-level: the already-read text of a keyframe key, naming its position
 const KEYFRAME_POSITION = /^(?:from|to|[-+]?(?:\d*[.])?\d+%)$/;

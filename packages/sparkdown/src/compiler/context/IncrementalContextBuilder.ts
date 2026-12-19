@@ -627,6 +627,17 @@ export class IncrementalContextBuilder {
     for (const { kind, name, parent } of bindings?.values() ?? []) {
       if (parent && Object.hasOwn(draft[kind] ?? {}, name)) parentOf.set(`${kind}/${name}`, parent);
     }
+    for (const [name, struct] of Object.entries(draft["texteffect"] ?? {})) {
+      if (
+        !name.startsWith("$") &&
+        isStructMap(struct) &&
+        typeof struct["$extends"] === "string" &&
+        struct["$extends"] &&
+        !parentOf.has(`texteffect/${name}`)
+      ) {
+        parentOf.set(`texteffect/${name}`, struct["$extends"]);
+      }
+    }
     if (parentOf.size === 0) return;
     const effective = new Map<string, any>();
     const resolving = new Set<string>();

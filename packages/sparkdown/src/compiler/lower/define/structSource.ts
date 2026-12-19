@@ -1,4 +1,5 @@
 import { ErrorType } from "../../../runtime/Error";
+import { normalizeKeyframes } from "../../syntax/contextEntries";
 import { KEYFRAMES_MIXED_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
 import { statementSource } from "../weave/debugMetadata";
@@ -33,10 +34,8 @@ export function newSource(line?: SourceSpan): StructSource {
 
 export const KEYFRAMES_KEY = "keyframes";
 
-export function keyframesAsList(value: unknown): unknown {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? [value]
-    : value;
+export function keyframesAsList(value: unknown, emptyAsArray = false): unknown {
+  return normalizeKeyframes(value, emptyAsArray);
 }
 
 export interface HeaderEntry {

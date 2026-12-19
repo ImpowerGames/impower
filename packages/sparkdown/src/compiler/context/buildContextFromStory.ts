@@ -2,6 +2,7 @@ import type { Define, Value, ValueMap } from "../../vm";
 import { MORPH_OWN_FIELDS } from "../morph/morphSchema";
 import type { SparkProgram } from "../types/programTypes";
 import { applyBuiltinDefaults, inheritDefaults } from "../builtins/builtinStructs";
+import { normalizeKeyframes } from "../syntax/contextEntries";
 
 const OWN_FIELDS: Partial<Record<string, ReadonlySet<string>>> = { morph: MORPH_OWN_FIELDS };
 
@@ -119,13 +120,15 @@ export function readProgramDefine(
 function listAnimationKeyframes(
   context: Record<string, Record<string, unknown>>,
 ): void {
-  for (const struct of Object.values(context["animation"] ?? {})) {
-    if (!struct || typeof struct !== "object") continue;
-    const animation = struct as Record<string, unknown>;
-    const keyframes = animation["keyframes"];
-    if (Array.isArray(keyframes)) continue;
-    animation["keyframes"] =
-      keyframes && typeof keyframes === "object" ? [keyframes] : [];
+  for (const kind of ["animation", "texteffect"]) {
+    for (const struct of Object.values(context[kind] ?? {})) {
+      if (!struct || typeof struct !== "object") continue;
+      const animation = struct as Record<string, unknown>;
+      const keyframes = animation["keyframes"];
+      if (Array.isArray(keyframes)) continue;
+      const normalized = normalizeKeyframes(keyframes, kind === "texteffect");
+      animation["keyframes"] = Array.isArray(normalized) ? normalized : [];
+    }
   }
 }
 

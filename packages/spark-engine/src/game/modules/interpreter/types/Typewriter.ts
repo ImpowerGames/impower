@@ -2,7 +2,6 @@ import { type Reference } from "../../../core/types/Reference";
 
 export interface Typewriter extends Reference<"typewriter"> {
   fade_duration: number;
-  animation_offset: number;
   letter_pause: number;
   word_pause?: number;
   phrase_pause_scale: number;

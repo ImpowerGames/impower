@@ -20,6 +20,8 @@ import {
   splitBeatWritePhases,
   type BeatWritePhase,
 } from "../../../../spark-engine/src/game/core/classes/presenters/beatWrites";
+import { getTextEffectStylesheet } from "../../../../spark-dom/src/utils/textEffectStylesheet";
+import type { TextEffect } from "@impower/sparkdown/src/compiler/types";
 import { whenUnseen } from "../../../../spark-dom/src/utils/whenUnseen";
 import { BatchMarks } from "../utils/BatchMarks";
 import { BatchPage, findTargets } from "./BatchPage";
@@ -157,10 +159,16 @@ const offsetTopOf = (node: HTMLElement) => {
   return top;
 };
 
-type WriteParams = { target: string; instructions: any[]; elements?: string[] };
+type WriteParams = {
+  target: string;
+  instructions: any[];
+  elements?: string[];
+  textEffects?: Record<string, TextEffect>;
+};
 
 interface HeldState {
   txt?: string;
+  txtFx?: string;
   txtRev?: number;
   all?: unknown[];
   allRev?: number;
@@ -479,6 +487,7 @@ function movesPicture(instruction: WriteImageInstruction): boolean {
 }
 
 const STYLE_SCOPE = "spark-web-player #game";
+const TEXT_EFFECT_SHEET_ID = "spark-texteffect-styles";
 
 const updatedOnly = (el: Element, created: Record<string, unknown> | null | undefined): string[] =>
   [...(((el as any).__sdUpdatedAttrs as Set<string> | undefined) ?? [])].filter(
@@ -806,6 +815,8 @@ export default class UIManager extends Manager {
 
   protected _theme: ThemeVariables = new Set();
 
+  protected _textEffects = new Map<string, TextEffect>();
+
   protected _scaling?: UIScalingConfig;
 
   protected _scaleObserver?: ResizeObserver;
@@ -1012,6 +1023,7 @@ export default class UIManager extends Manager {
     (el as any).__sdWait?.cancel();
     delete (el as any).__sdWait;
     delete (el as any).__sdTxt;
+    delete (el as any).__sdTxtFx;
     delete (el as any).__sdTxtRev;
     (el as any).__sdAll = [];
     (el as any).__sdAllRev = (el as any).__sdLeafRev ?? 0;
@@ -2168,10 +2180,50 @@ export default class UIManager extends Manager {
     (doc.head ?? doc.documentElement).appendChild(sheet);
   }
 
+  protected syncTextEffectStyles(textEffects?: Record<string, TextEffect>): void {
+    if (!textEffects) {
+      return;
+    }
+    const overlay = this.app.overlay;
+    const doc = overlay?.ownerDocument;
+    if (!overlay || !doc) {
+      return;
+    }
+    let changed = false;
+    for (const [name, effect] of Object.entries(textEffects)) {
+      const prev = this._textEffects.get(name);
+      if (!prev || JSON.stringify(prev) !== JSON.stringify(effect)) {
+        this._textEffects.set(name, effect);
+        changed = true;
+      }
+    }
+    const host = doc.head ?? doc.documentElement;
+    let sheet = doc.getElementById(TEXT_EFFECT_SHEET_ID) as HTMLStyleElement | null;
+    if (!changed && sheet) {
+      return;
+    }
+    const css = getTextEffectStylesheet(this._textEffects, STYLE_SCOPE);
+    if (!css) {
+      if (sheet) {
+        sheet.textContent = "";
+      }
+      return;
+    }
+    if (!sheet) {
+      sheet = doc.createElement("style");
+      sheet.id = TEXT_EFFECT_SHEET_ID;
+      host.prepend(sheet);
+    }
+    if (sheet.textContent !== css) {
+      sheet.textContent = css;
+    }
+  }
+
   protected structuralSelectors(doc: Document): string[] {
     const selectors: string[] = [];
     for (const sheet of Array.from(doc.styleSheets)) {
-      if ((sheet.ownerNode as Element | null)?.id === STAGED_ATTRIBUTE) {
+      const ownerId = (sheet.ownerNode as Element | null)?.id;
+      if (ownerId === STAGED_ATTRIBUTE || ownerId === TEXT_EFFECT_SHEET_ID) {
         continue;
       }
       let found = STRUCTURAL_SELECTORS.get(sheet);
@@ -3989,6 +4041,7 @@ export default class UIManager extends Manager {
         const a = el as any;
         s = {
           txt: a.__sdTxt,
+          txtFx: a.__sdTxtFx,
           txtRev: a.__sdTxtRev,
           all: a.__sdAll,
           allRev: a.__sdAllRev,
@@ -4095,6 +4148,7 @@ export default class UIManager extends Manager {
         const at = w.at.get(el)!.rev;
         if (w.kind === WriteTextMessage.type) {
           s.txt = "[]";
+          s.txtFx = "";
           s.txtRev = at;
           s.all = [];
           s.allRev = at;
@@ -4228,6 +4282,10 @@ export default class UIManager extends Manager {
         kind === WriteTextMessage.type
           ? JSON.stringify(p.instructions)
           : imageSignature(p.instructions);
+      const fxSig =
+        kind === WriteTextMessage.type && p.textEffects
+          ? JSON.stringify(p.textEffects)
+          : "";
       if (kind === WriteTextMessage.type && els) {
         const replaced = els.filter(
           (el) =>
@@ -4277,12 +4335,19 @@ export default class UIManager extends Manager {
             const at = w.at.get(el)!;
             const h = at.held;
             if (kind === WriteTextMessage.type && leafless(el)) {
-              return h.txt === sig && JSON.stringify(h.all) === sig;
+              return (
+                h.txt === sig &&
+                (h.txtFx ?? "") === fxSig &&
+                JSON.stringify(h.all) === sig
+              );
             }
             return (
               revOf(kind, el) === at.rev &&
               (kind === WriteTextMessage.type
-                ? h.txt === sig && JSON.stringify(h.all) === sig && h.allRev === at.rev
+                ? h.txt === sig &&
+                  (h.txtFx ?? "") === fxSig &&
+                  JSON.stringify(h.all) === sig &&
+                  h.allRev === at.rev
                 : h.img === sig && h.imgRev === at.rev)
             );
           });
@@ -4332,14 +4397,17 @@ export default class UIManager extends Manager {
       }
       let decision: WriteDecision;
       if (kind === WriteTextMessage.type) {
-        const shown = els.every((el) => state(el).txt === sig);
-        decision = !shown
+        const sameText = els.every((el) => state(el).txt === sig);
+        const sameFx = els.every((el) => (state(el).txtFx ?? "") === fxSig);
+        decision = !sameText
           ? "write"
-          : els.every((el) => leafless(el) || state(el).txtRev === leafRev(el))
-            ? "same"
-            : els.every((el) => JSON.stringify(state(el).all) === sig)
-              ? "rebuild"
-              : "same";
+          : !sameFx
+            ? "rebuild"
+            : els.every((el) => leafless(el) || state(el).txtRev === leafRev(el))
+              ? "same"
+              : els.every((el) => JSON.stringify(state(el).all) === sig)
+                ? "rebuild"
+                : "same";
       } else {
         decision = els.every((el) => state(el).img === sig && state(el).imgRev === rev(el))
           ? "same"
@@ -4358,6 +4426,7 @@ export default class UIManager extends Manager {
             s.allRev = leafRev(el);
           }
           s.txt = sig;
+          s.txtFx = fxSig;
           s.txtRev = leafRev(el);
           s.empty = false;
         } else {
@@ -4715,6 +4784,7 @@ export default class UIManager extends Manager {
         params.elements,
         decision,
         params.held,
+        params.textEffects,
       );
       return WriteTextMessage.type.result(params.target);
     }
@@ -5103,13 +5173,31 @@ export default class UIManager extends Manager {
       wasNewline = isNewline;
       wasSpace = isSpace;
       const textParentEl = wordWrapperEl || lineWrapperEl || contentEl;
+      const hasEffects = !isSpace && Boolean(e.effects?.length);
       const newSpanEl = createEl(
         textParentEl,
         "span",
         "textletter",
         style,
-        text === "\n" ? "" : text,
+        text === "\n" ? "" : hasEffects ? undefined : text,
       );
+      if (hasEffects && e.effects) {
+        const primaryIndex = e.effects[0]!.index;
+        newSpanEl.style.setProperty("--letter-index", String(primaryIndex));
+        let inheritedIndex = primaryIndex;
+        let host = newSpanEl;
+        for (const entry of e.effects) {
+          const fxSpan = document.createElement("span");
+          fxSpan.className = `texteffect-${entry.name}`;
+          if (entry.index !== inheritedIndex) {
+            fxSpan.style.setProperty("--letter-index", String(entry.index));
+            inheritedIndex = entry.index;
+          }
+          host.appendChild(fxSpan);
+          host = fxSpan;
+        }
+        host.textContent = text;
+      }
       const atOnce = index < shown;
       index += 1;
       (atOnce ? enterNow : enter).push({
@@ -5233,7 +5321,9 @@ export default class UIManager extends Manager {
     elements?: string[],
     decision?: WriteDecision,
     held = false,
+    textEffects?: Record<string, TextEffect>,
   ) {
+    this.syncTextEffectStyles(textEffects);
     let targetEls = this.writeTargets(target, elements);
     const stale = this._passBegun
       ? targetEls.filter((el) => this._staleTextTargets.has(el))
@@ -5242,6 +5332,7 @@ export default class UIManager extends Manager {
       this._staleTextTargets.delete(el);
     }
     const sig = JSON.stringify(instructions);
+    const fxSig = textEffects ? JSON.stringify(textEffects) : "";
     const holdsNoWrite = (el: HTMLElement) => {
       const txt = (el as any).__sdTxt;
       return txt === undefined || txt === "[]";
@@ -5256,6 +5347,7 @@ export default class UIManager extends Manager {
       const a = el as any;
       return (
         a.__sdTxt === sig &&
+        (a.__sdTxtFx ?? "") === fxSig &&
         kept(el) &&
         (!stale.includes(el) ||
           (JSON.stringify(a.__sdAll) === sig &&
@@ -5324,11 +5416,13 @@ export default class UIManager extends Manager {
           replays ||
           stale.includes(el) ||
           holdsNoWrite(el) ||
-          !kept(el))
+          !kept(el) ||
+          ((el as any).__sdTxt === sig && ((el as any).__sdTxtFx ?? "") !== fxSig))
       ) {
         this.clearWrittenText(el, true);
       }
       (el as any).__sdTxt = sig;
+      (el as any).__sdTxtFx = fxSig;
       (el as any).__sdLeaves = leavesOf(el);
 
       (el as any).__sdTxtRev = (el as any).__sdLeafRev ?? 0;

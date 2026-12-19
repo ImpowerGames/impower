@@ -48,4 +48,4 @@ const QUOTED_CONTENT: ReadonlySet<string> = new Set(["LuauDoubleQuotedString_con
 
 const COLOR_NAME = /^[_\p{L}][_\p{L}0-9]*(?:@[_\p{L}0-9][_\p{L}0-9]*)*$/u;
 
-const COLOR_KINDS: ReadonlySet<string> = new Set(["style", "theme", "animation"]);
+const COLOR_KINDS: ReadonlySet<string> = new Set(["style", "theme", "animation", "texteffect"]);
