@@ -65,6 +65,25 @@ const checkTextDirective = (
         },
       ];
     }
+  } else if (parts.control.text === "erase" && parts.body) {
+    const bodyText = full.slice(parts.body.from - node.from, parts.body.to - node.from);
+    if (bodyText.trim()) {
+      const lead = bodyText.length - bodyText.trimStart().length;
+      const trail = bodyText.length - bodyText.trimEnd().length;
+      return [
+        {
+          kind: "diagnostic" as const,
+          from: parts.body.from + lead,
+          to: parts.body.to - trail,
+          code: WRITE_TARGET_CODE,
+          severity: DiagnosticSeverity.Warning,
+          message: {
+            kind: "markdown" as const,
+            value: `\`(erase ${written})\` takes no text after \`${written}\`, so this stays text. Remove the extra text to erase \`${written}\`, or use \`(write ${written} ...)\` to write to it.`,
+          },
+        },
+      ];
+    }
   }
   return [];
 };

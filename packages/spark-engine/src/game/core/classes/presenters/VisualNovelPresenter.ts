@@ -50,7 +50,7 @@ export function writeBeatWrites(
 ): Promise<void>[] {
   const { write } = resolvedBeatWrites(instructions.writes);
   return write.map(([target, events]) =>
-    ui.text.change("line write", target, events, instant, time, 0),
+    ui.text.change("text write", target, events, instant, time, 0),
   );
 }
 
@@ -77,7 +77,7 @@ export function writeBeatText(
         ),
       ),
     ...write.map(([target, events]) =>
-      ui.text.change("line write", target, events, instant, time, 0),
+      ui.text.change("text write", target, events, instant, time, 0),
     ),
   ];
 }

@@ -360,4 +360,39 @@ end
     expect(printed).not.toContain("erase");
     expect(printed).not.toContain("Saturday");
   });
+
+  test("handles colons in write text, writes leading a dialogue cue, and keeps (erase TARGET extra) as literal text", async () => {
+    const source = `store score = 42
+
+define character.MC {
+  name = "MC"
+}
+
+layout hud {
+  banner { text }
+}
+
+scene start
+  [[open hud]]
+  (write banner Score: {score})
+  (erase banner oops)
+  (write banner Hello) MC: Hi!
+  (write banner Block) MC:
+    Block reply.
+end
+`;
+    const h = await play(source);
+    expect(elementText(h, "banner")).toBe("Score: 42");
+    expect(elementText(h, "action")).toBe("(erase banner oops)");
+
+    await advance(h);
+    expect(elementText(h, "banner")).toBe("Hello");
+    expect(elementText(h, "speakername")).toBe("MC");
+    expect(elementText(h, "dialogue")).toBe("Hi!");
+
+    await advance(h);
+    expect(elementText(h, "banner")).toBe("Block");
+    expect(elementText(h, "speakername")).toBe("MC");
+    expect(elementText(h, "dialogue")).toBe("Block reply.");
+  });
 });

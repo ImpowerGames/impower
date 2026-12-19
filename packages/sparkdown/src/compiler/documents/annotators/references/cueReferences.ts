@@ -1,6 +1,6 @@
 import type { Range } from "@codemirror/state";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { readCueNode } from "../../../lower/display/cueSource";
+import { readCueNameParts } from "../../../lower/display/cueSource";
 import { ancestorMatching } from "../../../syntax/cstTraversal";
 import { CHARACTER_ALIAS_ID, cueNameSpellings } from "../../../syntax/dialogue";
 import { nodeNameSet } from "../../../syntax/ruleNames";
@@ -29,8 +29,7 @@ export function collectCueReference(nodeRef: SparkdownSyntaxNodeRef, read: ReadT
       return null;
     }
     const written = read(nodeRef.from, nodeRef.to);
-    const compiled = cue && readCueNode(cue, { read });
-    const spellings = compiled ? cueNameSpellings(compiled.name) : [written];
+    const spellings = cueNameSpellings(readCueNameParts(nodeRef.node, { read }));
     return SparkdownAnnotation.mark<Reference>({
       symbolIds: spellings.flatMap((name) => [
         "character." + name,

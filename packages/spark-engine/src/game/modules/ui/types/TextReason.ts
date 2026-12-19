@@ -1,4 +1,4 @@
-export type TextWriteReason = "line write";
+export type TextWriteReason = "line write" | "text write";
 
 export type TextClearReason =
   | "line clear"
@@ -24,6 +24,7 @@ export interface TextReasonRule {
 
 export const TEXT_REASONS: Readonly<Record<TextReason, Readonly<TextReasonRule>>> = {
   "line write": { deletesSavedText: false, recordsStamp: true, opensLine: false, reach: "name" },
+  "text write": { deletesSavedText: false, recordsStamp: true, opensLine: false, reach: "name" },
   "line clear": { deletesSavedText: true, recordsStamp: true, opensLine: true, reach: "marked" },
   "line replace": { deletesSavedText: true, recordsStamp: false, opensLine: false, reach: "line" },
   "text erase": { deletesSavedText: true, recordsStamp: false, opensLine: false, reach: "name" },

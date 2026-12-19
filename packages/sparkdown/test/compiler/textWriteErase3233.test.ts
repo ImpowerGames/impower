@@ -76,6 +76,27 @@ describe("text directives (write TARGET text) and (erase TARGET) compiler & guid
       dumpTree("scene s\n  choose\n    + [(write location Beach)]\n      Hi.\n  end\nend\n"),
     );
     expect(choiceLabel).not.toContain("TextDirective");
+
+    const colonInBody = stripAnsi(dumpTree("scene s\n  (write location Score: *bold* {score})\nend\n"));
+    expect(colonInBody).toContain("TextDirective");
+    expect(colonInBody).not.toContain("InlineDialogue");
+    expect(colonInBody).not.toContain("BlockDialogue");
+
+    const beforeInlineSpeaker = stripAnsi(dumpTree("scene s\n  (write location Beach) MC: Hi!\nend\n"));
+    expect(beforeInlineSpeaker).toContain("TextDirective");
+    expect(beforeInlineSpeaker).toContain("InlineDialogue");
+    expect(beforeInlineSpeaker).toContain('DialogueCharacterName');
+
+    const beforeBlockSpeaker = stripAnsi(dumpTree("scene s\n  (write location Beach) MC:\n    Hi!\nend\n"));
+    expect(beforeBlockSpeaker).toContain("TextDirective");
+    expect(beforeBlockSpeaker).toContain("BlockDialogue");
+    expect(beforeBlockSpeaker).toContain('DialogueCharacterName');
+
+    const colonMistakes = stripAnsi(
+      dumpTree("scene s\n  (write location: Beach)\n  (write: location Beach)\n  (erase: location)\nend\n"),
+    );
+    expect(colonMistakes).not.toContain("InlineDialogue");
+    expect(colonMistakes).not.toContain("BlockDialogue");
   });
 
   test("warns on unknown targets with write-target hints, accepts multi-file layouts, and warns on empty write naming erase", () => {
@@ -91,6 +112,10 @@ scene start
   (write this down.)
   (write location)
   (erase locaton)
+  (erase location oops)
+  (write location: Beach)
+  (write: location Beach)
+  (erase: location)
   (write location Beach)
   (erase location)
 end
@@ -101,7 +126,10 @@ end
     expect(diags.some((d) => d.code === "write-target" && d.message.includes("write to `location`"))).toBe(true);
     expect(diags.some((d) => d.code === "write-target" && d.message.includes("`this`"))).toBe(true);
     expect(diags.some((d) => d.code === "write-target" && d.message.includes("(erase location)"))).toBe(true);
-    expect(diags.filter((d) => d.code === "write-target")).toHaveLength(6);
+    expect(diags.some((d) => d.code === "write-target" && d.message.includes("takes no text after `location`"))).toBe(true);
+    expect(diags.some((d) => d.code === "write-target" && d.message.includes("`location:`"))).toBe(true);
+    expect(diags.some((d) => d.message.includes("Cannot find character named"))).toBe(false);
+    expect(diags.filter((d) => d.code === "write-target")).toHaveLength(8);
     expect(diags.every((d) => d.code === "write-target")).toBe(true);
 
     const multi = compile({
@@ -109,6 +137,11 @@ end
       "file:///proj/hud.sd": "layout hud {\n  location { text }\n}\n",
     });
     expect(diagnosticsOf(multi)).toEqual([]);
+
+    const cueLead = compile(
+      'define character.mc {\n  name = "MC"\n}\nlayout hud {\n  banner { text }\n}\nscene start\n  (write banner Score: 42)\n  (write banner Hello) MC: Hi!\n  (write banner Block) MC:\n    Block reply.\nend\n',
+    );
+    expect(diagnosticsOf(cueLead)).toEqual([]);
   });
 
   test("guide chapter 'Writing Text to the Screen' is listed, linked from Screens.md, and all examples compile cleanly", () => {

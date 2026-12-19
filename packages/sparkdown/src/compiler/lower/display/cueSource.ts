@@ -6,7 +6,8 @@ import { cueVariant } from "../../syntax/dialogue";
 import type { LowerContext } from "../context";
 import { readStoryParts, type PartPiece } from "./displaySpans";
 
-type SourceReader = Pick<LowerContext, "read">;
+type SourceReader = Pick<LowerContext, "read"> &
+  Pick<Partial<LowerContext>, "layoutElementNames">;
 
 function piecesToParts(pieces: readonly PartPiece[]): StoryPart[] {
   return joinParts(
@@ -16,6 +17,13 @@ function piecesToParts(pieces: readonly PartPiece[]): StoryPart[] {
 
 const nodeParts = (node: SyntaxNode, ctx: SourceReader): StoryPart[] =>
   piecesToParts(readStoryParts(node, node.from, node.to, ctx));
+
+export function readCueNameParts(
+  node: SyntaxNode,
+  ctx: SourceReader,
+): StoryPart[] {
+  return trimParts(nodeParts(node, ctx), { throughDirectives: true });
+}
 
 export function readCueNode(
   node: SyntaxNode,

@@ -632,6 +632,7 @@ const ELEMENT_SUBJECT_TREE: StyleSubjectTree<Element> = {
 
 export interface UIState {
   text?: Record<string, TextState[]>;
+  writtenTexts?: Record<string, true>;
   lineText?: Record<string, LineText[]>;
   line?: LineLabels;
   textLine?: number;
@@ -656,6 +657,7 @@ export interface UIState {
 
 type ContentStateKey =
   | "text"
+  | "writtenTexts"
   | "lineText"
   | "line"
   | "textLine"
@@ -665,7 +667,7 @@ type ContentStateKey =
   | "image";
 
 const screenStateOf = (state: UIState): ScreenState => {
-  const { text, lineText, line, textLine, textWritten, textCleared, pictureCleared, image, page, ...screen } = state;
+  const { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, image, page, ...screen } = state;
   const { shown, beat, key, ...entries } = page ?? { entries: [], current: 0 };
   return { ...screen, page: entries };
 };
@@ -673,8 +675,8 @@ const screenStateOf = (state: UIState): ScreenState => {
 type ContentRecords = Pick<UIState, ContentStateKey>;
 
 const contentRecordsOf = (state: UIState): ContentRecords => {
-  const { text, lineText, line, textLine, textWritten, textCleared, pictureCleared, image } = state;
-  return { text, lineText, line, textLine, textWritten, textCleared, pictureCleared, image };
+  const { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, image } = state;
+  return { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, image };
 };
 
 const changedKeys = (a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined): string[] =>
@@ -10886,10 +10888,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected restoreTextsIn(root: Element): Promise<void>[] {
-    if (!this._state.text && !this._state.lineText) {
+    const written = this._state.writtenTexts;
+    if (!written || (!this._state.text && !this._state.lineText)) {
       return [];
     }
     return [...this.textRestorePlan()].flatMap(([target, elements]) => {
+      if (!ownEntry(written, target)) {
+        return [];
+      }
       const within = elements.filter((el) => this.isWithin(el, root));
       return within.length > 0 ? [this.text.restoreOnto(target, within)] : [];
     });
@@ -11043,12 +11049,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (typeof targets === "string") {
           if (rule.deletesSavedText) {
             delete $._state.text?.[targets];
+            delete $._state.writtenTexts?.[targets];
             delete $._state.lineText?.[targets];
             delete $._state.textWritten?.[targets];
             this.#presented.delete(targets);
           }
           this.#present(targets, sequence!, instant, time, shown);
           this.#save(targets, sequence!);
+          if (reason === "text write") {
+            $._state.writtenTexts ??= {};
+            $._state.writtenTexts[targets] = true;
+          }
           if (rule.recordsStamp) {
             this.#mark("textWritten", [targets]);
           }
@@ -11065,6 +11076,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               (rule.reach === "name" || rule.reach === "line" || rule.reach === "saved" || $.fullyMarked(target))
             ) {
               delete $._state.text?.[target];
+              delete $._state.writtenTexts?.[target];
               if (rule.reach === "line") {
                 $.replaceLineText(target);
               } else if (rule.reach === "marked") {

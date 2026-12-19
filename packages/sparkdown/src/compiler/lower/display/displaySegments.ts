@@ -588,9 +588,13 @@ function appendTextDirectiveSegment(
     out.push(new Text(applyDisplayEscapes(ctx.read(node.from, node.to))));
     return;
   }
+  // value-level: instance suffix in a grammar-isolated AssetCommandTarget
   const targetName = parts.target.text.split("#")[0] ?? "";
   const declared = targetName ? (ctx.layoutElementNames?.has(targetName) ?? false) : false;
-  if (!declared) {
+  const eraseHasExtra =
+    parts.control.text === "erase" &&
+    Boolean(parts.body && ctx.read(parts.body.from, parts.body.to).trim());
+  if (!declared || eraseHasExtra) {
     if (!parts.body) {
       out.push(new Text(applyDisplayEscapes(ctx.read(node.from, node.to))));
       return;

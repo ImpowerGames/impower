@@ -152,8 +152,9 @@ variables:
   # character is the variable to tighten: a slash is a name character unless
   # it opens one of those comments.
   DIALOGUE_CHARACTER_NAME_CHARACTER: (?:\\.|[/](?![/](?:$|{{WS}})|[*])|[^{}:/\\\r\n])
-  # lookaround: leading directives lead a cue only when neither a tag nor another directive the cue can read follows them. A line whose directives are followed by a tag is an AssetLine, which the dialogue begin is tried before and cannot yield to once it has read on to a colon; trying AssetLine first would also take lines such as `[[show a]] # note: later`, which are dialogue on main, so the order stays. Refusing a following readable directive keeps a backtracking sequence from stopping short of the tag, while an opener that cannot close before the separator begins the cue's name.
-  DIALOGUE_CHARACTER_HEAD: (?:(?:{{DIALOGUE_CHARACTER_DIRECTIVES}}(?!{{WS}}*{{DIALOGUE_CHARACTER_DIRECTIVES_END}}){{WS}}*)?{{DIALOGUE_CHARACTER_NAME_CHARACTER}}+)
+  # lookaround: leading directives lead a cue only when neither a tag nor another directive the cue can read follows them. A line whose directives are followed by a tag is an AssetLine, which the dialogue begin is tried before and cannot yield to once it has read on to a colon; trying AssetLine first would also take lines such as `[[show a]] # note: later`, which are dialogue on main, so the order stays. Refusing a following readable directive keeps a backtracking sequence from stopping short of the tag, while an opener that cannot close before the separator begins the cue's name. The name itself also refuses DIALOGUE_CHARACTER_TEXT_START so BlockDialogue and InlineDialogue (tried before ActionLineEnd in DisplayStatements, and reading to a later colon in one begin regex where neither reordering, Switch splitting, nor a parent end can yield once matched) never swallow `(write TARGET a: b)` or `(write: ...)`/`(erase: ...)` as a speaker name.
+  DIALOGUE_CHARACTER_HEAD: (?:(?:{{DIALOGUE_CHARACTER_DIRECTIVES}}(?!{{WS}}*{{DIALOGUE_CHARACTER_DIRECTIVES_END}}){{WS}}*)?(?!{{DIALOGUE_CHARACTER_TEXT_START}}){{DIALOGUE_CHARACTER_NAME_CHARACTER}}+)
+  DIALOGUE_CHARACTER_TEXT_START: (?:[(]{{DIRECTIVE_SPACE}}*{{WRITE_CONTROL_KEYWORDS}}(?:{{DIRECTIVE_SEPARATOR}}|[:]))
   DIALOGUE_CHARACTER_DIRECTIVES_END: (?:{{TAG_START}}|{{DIALOGUE_CHARACTER_DIRECTIVE}})
   # lookaround: the colon BlockDialogue and InlineDialogue end their cue on: one not escaped by a backslash, followed by whitespace, a tag or the line end.
   DIALOGUE_CHARACTER_SEPARATOR: (?:(?<!\\):(?:{{WS}}|$|{{TAG_START}}))
@@ -161,7 +162,9 @@ variables:
   DIALOGUE_CHARACTER_IMAGE_CHAR: (?:(?!{{DIALOGUE_CHARACTER_SEPARATOR}})[^\]\r\n])
   # lookaround: as DIALOGUE_CHARACTER_IMAGE_CHAR, for an audio directive.
   DIALOGUE_CHARACTER_AUDIO_CHAR: (?:(?!{{DIALOGUE_CHARACTER_SEPARATOR}})[^)\r\n])
-  DIALOGUE_CHARACTER_DIRECTIVE: (?:\[\[{{DIALOGUE_CHARACTER_IMAGE_CHAR}}*?\]\]|[(][(]{{DIALOGUE_CHARACTER_AUDIO_CHAR}}*?[)][)])
+  # lookaround: as TextDirective's `(?![(])`, keeps double-paren `((...))` AudioCommand out of DIALOGUE_CHARACTER_TEXT_DIRECTIVE inside the single-regex DIALOGUE_CHARACTER_DIRECTIVE alternation where neither rule order nor parent `end:` separates `(` from `((`.
+  DIALOGUE_CHARACTER_TEXT_DIRECTIVE: (?:[(](?!{{WS}}*[(]){{DIRECTIVE_SPACE}}*{{WRITE_CONTROL_KEYWORDS}}{{DIRECTIVE_SEPARATOR}}{{TEXT_DIRECTIVE_TARGET}}(?:{{DIRECTIVE_SEPARATOR}}{{TEXT_DIRECTIVE_BODY}})?[)])
+  DIALOGUE_CHARACTER_DIRECTIVE: (?:\[\[{{DIALOGUE_CHARACTER_IMAGE_CHAR}}*?\]\]|[(][(]{{DIALOGUE_CHARACTER_AUDIO_CHAR}}*?[)][)]|{{DIALOGUE_CHARACTER_TEXT_DIRECTIVE}})
   DIALOGUE_CHARACTER_DIRECTIVES: (?:{{DIALOGUE_CHARACTER_DIRECTIVE}}(?:{{WS}}*{{DIALOGUE_CHARACTER_DIRECTIVE}})*)
   DIALOGUE_CHARACTER_NAME_TEXT: (?:(?:\S.*?)?)
   # lookaround: a choice cue reads a slash unless it opens a SparkdownInlineComment or a SparkdownBlockComment, as DIALOGUE_CHARACTER_NAME_CHARACTER does: the comment rules begin after the cue's characters are read, so only the slash's own bound keeps a comment out of a cue.
@@ -769,7 +772,7 @@ variables:
   # lookaround: AudioCommand ends at the first `))`, which its text leaves to it.
   SPAN_DOUBLE_PAREN_TEXT: (?:[^)\r\n]|[)](?![)]))
   TEXT_DIRECTIVE_TARGET: "[^() \\t\\r\\n]+"
-  # lookaround: a lone backtick in a text directive is literal text only when no closing backtick follows on the line; paired backticks are consumed whole so a `)` inside a raw span never closes TextDirective early.
+  # lookaround: inside TextDirective's single match regex (which must locate the balanced closing `)` before capturing the body, so neither pattern reordering, Switch splitting, nor a parent `end:` applies), paired backtick Raw spans must be consumed whole so a `)` inside `` `...` `` never closes TextDirective early; a lone backtick is literal only when no closing backtick follows on the line.
   TEXT_DIRECTIVE_ATOM: (?:[\\][^\r\n]|[`][^`\r\n]*[`]|[`](?![^`\r\n]*[`])|[^()\\`\r\n])
   TEXT_DIRECTIVE_PARENS_1: (?:[(]{{TEXT_DIRECTIVE_ATOM}}*[)])
   TEXT_DIRECTIVE_PARENS_2: (?:[(](?:{{TEXT_DIRECTIVE_ATOM}}|{{TEXT_DIRECTIVE_PARENS_1}})*[)])
@@ -1827,7 +1830,7 @@ repository:
     captures:
       1:
         patterns:
-          - { include: "#DisplayText" }
+          - { include: "#ChoiceLabelDisplayText" }
 
   ChoiceTextDots:
     match: ({{CHOICE_TEXT_DOTS}})
@@ -2607,7 +2610,7 @@ repository:
     captures:
       1:
         patterns:
-          - { include: "#DisplayText" }
+          - { include: "#ChoiceLabelDisplayText" }
 
   ChoiceInnerRawContent:
     patterns:
@@ -4231,7 +4234,7 @@ repository:
         patterns:
           - { include: "#DisplayLoadKeyword" }
 
-  # lookaround: TextDirective owns `(write TARGET ...)` and `(erase TARGET)` so ParentheticalLine steps aside when a parenthetical begins with a write control keyword and a target word.
+  # lookaround: TextDirective owns `(write TARGET ...)` and `(erase TARGET)` inside ActionLineEnd/LineEnd, while ParentheticalLine sits earlier in InlineDialogue/BlockLineContinue/ImplicitAction to claim standalone `(note)` lines as one match before falling through to LineEnd/ActionLineEnd. Moving LineEnd/ActionLineEnd before ParentheticalLine would swallow every bare `(note)` as plain text, splitting the Switch cannot tell `(write` from `(whisper` on `(` alone, and tightening the parenthetical character class cannot exclude a keyword; so ParentheticalLine's `(` steps aside when followed by WRITE_CONTROL_KEYWORDS + separator + target.
   ParentheticalLine:
     match: ({{WS}}*)((?:[=].*?[=]|[<].*?[>]|{{WS}}+(?!{{WS}}))*)({{WS}}*)([(](?!{{DIRECTIVE_SPACE}}*{{WRITE_CONTROL_KEYWORDS}}{{DIRECTIVE_SEPARATOR}}[^()\s])[^()\r\n]*?[)])({{WS}}*)((?:[=].*?[=]|[<].*?[>]|{{WS}}+(?!{{WS}}))*)($|{{EOL}}|(?={{BREAK}})|{{CHAIN}}(?:{{WS}}))
     captures:
@@ -4424,7 +4427,10 @@ repository:
       - { include: "#Escape" }
       - { include: "#ImageCommand" }
       - { include: "#AudioCommand" }
-      - { include: "#InlineTextAndLogic" }
+      - { include: "#InlineLogic" }
+      - { include: "#Glue" }
+      - { include: "#TextCommand" }
+      - { include: "#PlainText" }
 
   ImageLine:
     match: ^({{WS}}*)(?=\S)((?:\[\[{{IMAGE_COMMAND_CHAR}}*?\]\]|{{WS}}+)+)({{EOL}})
@@ -4652,7 +4658,7 @@ repository:
         patterns:
           - { include: "#ExtraWhitespace" }
 
-  # lookaround: AudioCommand owns `((...))` and Punctuation owns an unclosed `(`, so `(?![(])` leaves double-paren audio openers alone and the single match reads to the matching `)` on the line.
+  # lookaround: AudioCommand owns `((...))` and Punctuation owns an unclosed `(` in DisplayText; AudioCommand is tried before TextDirective in DisplayText, but inside SpanContent (where InlineLogic precedes TextDirective) and in DIALOGUE_CHARACTER_TEXT_DIRECTIVE `(?![(])` ensures an unclosed or malformed `((write ...)` never falls through to TextDirective as a single-paren directive. Reordering alone cannot stop an unclosed `((write x)` from matching `(` on the second paren if the outer failed, and tightening WRITE_CONTROL_KEYWORDS cannot exclude `(` because DIRECTIVE_SPACE allows optional spaces after `(`.
   TextDirective:
     tag: macroName
     name: meta.text-directive.sd
