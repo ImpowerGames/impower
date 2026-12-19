@@ -11435,7 +11435,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             }),
             !instant &&
               Boolean(
-                sequence?.slice(shown).some((e) => (e.after ?? 0) > 0) ||
+                sequence?.slice(shown).some(
+                  (e) =>
+                    (e.after ?? 0) > 0 ||
+                    e.effects?.some((entry) => {
+                      const fx = textEffects?.[entry.name];
+                      return (
+                        fx != null &&
+                        fx.timing?.iterations !== "infinite" &&
+                        (fx.timing?.iterations == null ||
+                          Number.isFinite(fx.timing.iterations))
+                      );
+                    }),
+                ) ||
                   (writing.some((el) => !arriving.includes(el)) &&
                     sequence?.slice(shown).some((e) => Boolean(e.text))),
               ),

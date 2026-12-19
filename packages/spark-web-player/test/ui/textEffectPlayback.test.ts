@@ -152,7 +152,7 @@ end
     }
   });
 
-  test("finite opacity texteffect uses positive stagger, reveals and settles cleanly, and yields to author style overrides", async () => {
+  test("looping opacity texteffect yields to author style overrides and reveals cleanly, while finite effect omits CSS animation rules", async () => {
     const { h, restore } = await renderBeat(
       `${SCREEN}
 define style.action {
@@ -169,13 +169,26 @@ define texteffect.wavy {
   timing {
     duration = 0.5
     delay = 0.1
+    iterations = "infinite"
+    stagger_delay = 0.04
+  }
+}
+
+define texteffect.once {
+  keyframes {
+    { rotate = "-10deg", opacity = 0.5 }
+    { rotate = "10deg", opacity = 1 }
+  }
+  timing {
+    duration = 0.5
+    delay = 0.1
     iterations = 1
     stagger_delay = 0.04
   }
 }
 
 scene start
-  ~~hi~~
+  ~~hi~~ <once>yo</once>
 end
 `,
       false,
@@ -185,8 +198,10 @@ end
       expect(css).toContain("@keyframes texteffect-wavy");
       expect(css).toContain("0% { rotate: -10deg; opacity: 0.5; }");
       expect(css).toContain("100% { rotate: 10deg; opacity: 1; }");
-      expect(css).toContain("animation-iteration-count: 1;");
-      expect(css).toContain("animation-delay: calc(0.1s + var(--letter-index, 0) * 0.04s);");
+      expect(css).toContain("animation-iteration-count: infinite;");
+      expect(css).toContain("animation-delay: calc(0.1s - var(--letter-index, 0) * 0.04s);");
+      expect(css).not.toContain("@keyframes texteffect-once");
+      expect(css).toContain("spark-web-player #game .textletter .texteffect-once {\n  display: inline-block;\n}");
 
       const fxStyleEl = h.overlay.ownerDocument.getElementById("spark-texteffect-styles")!;
       const authorStyleEl = Array.from(h.overlay.querySelectorAll("style")).find(
@@ -202,8 +217,9 @@ end
       const letters = Array.from(
         h.overlay.querySelectorAll(".action .text .textletter"),
       ) as HTMLElement[];
-      expect(letters.map((el) => el.textContent)).toEqual(["h", "i"]);
+      expect(letters.map((el) => el.textContent)).toEqual(["h", "i", " ", "y", "o"]);
       expect(letters[0]!.firstElementChild?.className).toBe("texteffect-wavy");
+      expect(letters[3]!.firstElementChild?.className).toBe("texteffect-once");
       expect(letters[0]!.style.opacity).toBe("1");
       expect(letters[1]!.style.opacity).toBe("0");
 
@@ -211,6 +227,8 @@ end
       expect(letters[0]!.style.opacity).toBe("1");
       expect(letters[1]!.style.opacity).toBe("1");
       expect(letters[1]!.firstElementChild?.className).toBe("texteffect-wavy");
+      expect(letters[3]!.style.opacity).toBe("1");
+      expect(letters[4]!.style.opacity).toBe("1");
     } finally {
       restore();
       h.dispose();
