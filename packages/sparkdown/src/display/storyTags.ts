@@ -72,30 +72,42 @@ const knownBuiltInTag = (name: string): { name: string; effect?: boolean } | und
 const knownName = (
   name: string,
   effectNames?: EffectNameLookup,
+  allowEffect = true,
 ): { name: string; effect?: boolean } | undefined =>
-  knownBuiltInTag(name) ?? (effectNames?.has(name) ? { name, effect: true } : undefined);
+  knownBuiltInTag(name) ?? (allowEffect && effectNames?.has(name) ? { name, effect: true } : undefined);
 
 export function hasColonTagSyntax(content: string): boolean {
   return /^[^=]*:/.test(content);
 }
 
+export function hasUnreadTagSyntax(content: string): boolean {
+  return matchTagContent(content).hasUnread;
+}
+
 const matchTagContent = (
   content: string,
-): { written: string; hasColonUnread: boolean; argument: { argument?: string } } => {
+): {
+  written: string;
+  hasColonUnread: boolean;
+  hasUnread: boolean;
+  argument: { argument?: string };
+} => {
   const match = TAG_CONTENT.exec(content);
   const written = match?.[2] ?? "";
   const unread = match ? (match[7] ?? "") + content.slice(match.index + match[0].length) : "";
   return {
     written,
     hasColonUnread: /^\s*:/.test(unread),
+    hasUnread: unread.trim().length > 0,
     argument: match?.[4] ? { argument: (match[6] ?? "").trim() } : {},
   };
 };
 
 export function readStoryTag(content: string, effectNames?: EffectNameLookup): StoryTag {
-  const { written, hasColonUnread, argument } = matchTagContent(content);
+  const { written, hasColonUnread, hasUnread, argument } = matchTagContent(content);
   if (hasColonUnread) return { name: written, known: false, closes: false };
-  const open = knownName(written, effectNames);
+  const allowEffect = !hasUnread;
+  const open = knownName(written, effectNames, allowEffect);
   if (open) {
     return {
       name: open.name,
@@ -105,7 +117,9 @@ export function readStoryTag(content: string, effectNames?: EffectNameLookup): S
       ...(open.effect ? { effect: true } : {}),
     };
   }
-  const closed = written.startsWith("/") ? knownName(written.slice(1), effectNames) : undefined;
+  const closed = written.startsWith("/")
+    ? knownName(written.slice(1), effectNames, allowEffect)
+    : undefined;
   if (closed) {
     return {
       name: closed.name,
@@ -120,8 +134,8 @@ export function readStoryTag(content: string, effectNames?: EffectNameLookup): S
 
 export function parseStoryTag(content: string): ParsedStoryTag | undefined {
   if (hasColonTagSyntax(content)) return undefined;
-  const { written, hasColonUnread, argument } = matchTagContent(content);
-  if (!written || hasColonUnread) return undefined;
+  const { written, hasUnread, argument } = matchTagContent(content);
+  if (!written || hasUnread) return undefined;
   if (written.startsWith("/")) {
     const name = written.slice(1);
     if (!name) return undefined;

@@ -1,4 +1,9 @@
-import { hasColonTagSyntax, readStoryTag, storyTagLevel } from "../../../display/storyTags";
+import {
+  hasColonTagSyntax,
+  hasUnreadTagSyntax,
+  readStoryTag,
+  storyTagLevel,
+} from "../../../display/storyTags";
 import { isLuauDocument } from "../../syntax/parser";
 import { findExplicitChild, nodeNameSet } from "../../syntax/ruleNames";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
@@ -23,7 +28,7 @@ export const STORY_TAG_SYNTAX: LocalSyntaxRule = {
     if (problem) {
       return [validationDiagnostic(problem, node.from, node.to, DiagnosticSeverity.Warning)];
     }
-    if (!tag.known && hasColonTagSyntax(content)) {
+    if (!tag.known && (hasColonTagSyntax(content) || hasUnreadTagSyntax(content))) {
       const [, before, after] = /^([^:]*):(.*)$/s.exec(content) ?? [];
       const equalsForm =
         before !== undefined && readStoryTag(`${before}=${after}`).known

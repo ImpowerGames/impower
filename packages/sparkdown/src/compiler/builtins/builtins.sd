@@ -4971,6 +4971,8 @@ define typewriter {
   punctuated = @/(?:^|\s)(?:[.]\s*?)+(?:$|\s)/u
   prefix = ""
   suffix = ""
+  tilde_effect = "wavy"
+  colon_effect = "shaky"
 }
 
 define typewriter.title {

@@ -67,6 +67,7 @@ interface ActiveLook {
 }
 
 interface ActiveEffect {
+  tag: string;
   name: string;
   level: number;
   letters: number;
@@ -82,6 +83,8 @@ interface LineTimingConfig {
   syllableLength: number;
   voicedMatcher: Matcher | undefined;
   yelledMatcher: Matcher | undefined;
+  tildeEffect: string;
+  colonEffect: string;
 }
 
 interface LineScanState {
@@ -369,12 +372,14 @@ export class StoryLineParser {
       syllableLength: getSyllableLength(minSynthDuration, typewriter),
       voicedMatcher: this._contextView.getMatcher(typewriter?.voiced),
       yelledMatcher: this._contextView.getMatcher(typewriter?.yelled),
+      tildeEffect: typeof typewriter?.tilde_effect === "string" ? typewriter.tilde_effect : "wavy",
+      colonEffect: typeof typewriter?.colon_effect === "string" ? typewriter.colon_effect : "shaky",
     };
   }
 
   protected currentSpeed(state: LineScanState): number {
-    const activeWavy = state.effects.findLast((entry) => entry.name === "wavy");
-    const activeShaky = state.effects.findLast((entry) => entry.name === "shaky");
+    const activeWavy = state.effects.findLast((entry) => entry.tag === "wavy");
+    const activeShaky = state.effects.findLast((entry) => entry.tag === "shaky");
     return state.speedModifier / (activeWavy?.level ?? 1) / (activeShaky?.level ?? 1);
   }
 
@@ -573,10 +578,27 @@ export class StoryLineParser {
       this.refreshLook(state);
       return;
     }
-    if (EFFECT_TAGS.includes(tag.name) || Boolean(this._contextView.textEffectFor(tag.name))) {
+    if (EFFECT_TAGS.includes(tag.name)) {
+      const effectName =
+        tag.name === "wavy"
+          ? state.timing.tildeEffect
+          : tag.name === "shaky"
+            ? state.timing.colonEffect
+            : tag.name;
       state.effects.push({
+        tag: tag.name,
+        name: effectName,
+        level: tag.level ?? 1,
+        letters: 0,
+        ...(state.inPrefix ? { persistsAcrossLines: true } : {}),
+      });
+      return;
+    }
+    if (this._contextView.textEffectFor(tag.name)) {
+      state.effects.push({
+        tag: tag.name,
         name: tag.name,
-        level: EFFECT_TAGS.includes(tag.name) ? (tag.level ?? 1) : 1,
+        level: 1,
         letters: 0,
         ...(state.inPrefix ? { persistsAcrossLines: true } : {}),
       });
@@ -589,7 +611,7 @@ export class StoryLineParser {
       state.looks.splice(lookIndex, 1);
       this.refreshLook(state);
     }
-    const effectIndex = state.effects.findLastIndex((entry) => entry.name === name);
+    const effectIndex = state.effects.findLastIndex((entry) => entry.tag === name);
     if (effectIndex >= 0) state.effects.splice(effectIndex, 1);
   }
 

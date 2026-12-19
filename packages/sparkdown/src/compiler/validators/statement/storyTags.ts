@@ -1,4 +1,9 @@
-import { EFFECT_TAGS, hasColonTagSyntax, readStoryTag } from "../../../display/storyTags";
+import {
+  EFFECT_TAGS,
+  hasColonTagSyntax,
+  hasUnreadTagSyntax,
+  readStoryTag,
+} from "../../../display/storyTags";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { NodeView, StatementValidator } from "../contracts";
@@ -11,7 +16,13 @@ export const STORY_TAGS: StatementValidator<NodeView> = {
   check(node, read) {
     if (inPlainDefineKey(node, statementReader(node))) return [];
     const content = node.text().slice(1, -1);
-    if (hasColonTagSyntax(content) || readStoryTag(content).known) return [];
+    if (
+      hasColonTagSyntax(content) ||
+      hasUnreadTagSyntax(content) ||
+      readStoryTag(content).known
+    ) {
+      return [];
+    }
     const effectNames = { has: (name: string) => read.has("texteffect", name) };
     const tag = readStoryTag(content, effectNames);
     if (tag.known && tag.effect && !EFFECT_TAGS.includes(tag.name) && tag.argument !== undefined) {

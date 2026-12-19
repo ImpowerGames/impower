@@ -148,6 +148,22 @@ ${wrap("A <mark=#ff0000>bc</mark> d.")}`;
     expect(warnings[0]!.message).toContain("Closing effect tag `</wobble>`");
   });
 
+  test("effect tag with trailing words is reported as unknown", () => {
+    const source = `${WOBBLE}scene main\n  A <wobble extra>bc</wobble extra> d.\nend\n`;
+    expect(warningsOf(source)).toEqual([
+      {
+        message: "Unknown tag `<wobble extra>`; the player removes it from the text and does nothing else",
+        severity: 2,
+        text: "<wobble extra>",
+      },
+      {
+        message: "Unknown tag `</wobble extra>`; the player removes it from the text and does nothing else",
+        severity: 2,
+        text: "</wobble extra>",
+      },
+    ]);
+  });
+
   test("effect defined in another file silences unknown-tag warning", () => {
     const source = "scene main\n  A <wobble>bc</wobble> d.\nend\n";
     expect(
