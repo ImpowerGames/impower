@@ -43,6 +43,21 @@ const coordinator = () => game?._coordinator;
 const shown = (): string =>
   (coordinator()?._instructions?.text?.["dialogue"] ?? []).map((event: any) => event.text).join("");
 
+let activeAnimationFrame: number | null = null;
+let onAnimationFrameStart: ((time: number) => void) | undefined;
+const requestFrame = window.requestAnimationFrame.bind(window);
+window.requestAnimationFrame = ((callback: FrameRequestCallback) =>
+  requestFrame((time) => {
+    onAnimationFrameStart?.(time);
+    const previous = activeAnimationFrame;
+    activeAnimationFrame = time;
+    try {
+      callback(time);
+    } finally {
+      activeAnimationFrame = previous;
+    }
+  })) as typeof window.requestAnimationFrame;
+
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
 async function tick(ms: number) {
@@ -651,10 +666,18 @@ async function readsAfterFire(text: string) {
   let deferred = 0;
   let moved = 0;
   let firing = false;
+  let firedFrame: number | null = null;
+  let fireToken = 0;
   let applying = false;
   const note = (name: string) => {
     if (firing) {
       (window.event?.type === "scroll" ? scrolling : reads).push(name);
+    }
+  };
+  onAnimationFrameStart = (time) => {
+    if (firing && firedFrame !== time) {
+      firing = false;
+      firedFrame = null;
     }
   };
   const marks = ui._batchMarks;
@@ -666,13 +689,19 @@ async function readsAfterFire(text: string) {
       deferred += 1;
     }
     firing = true;
+    firedFrame = activeAnimationFrame;
+    const token = ++fireToken;
     setTimeout(() => {
-      firing = false;
+      if (fireToken === token) {
+        firing = false;
+        firedFrame = null;
+      }
     }, 0);
   };
   const applyBatch = ui.applyBatch;
   ui.applyBatch = function (this: unknown, ...args: unknown[]) {
     firing = false;
+    firedFrame = null;
     applying = true;
     try {
       return applyBatch.apply(this, args);
@@ -702,6 +731,7 @@ async function readsAfterFire(text: string) {
     }
     await new Promise((resolve) => setTimeout(resolve, 0));
   } finally {
+    onAnimationFrameStart = undefined;
     marks.fired = fired;
     ui.applyBatch = applyBatch;
     motion.measure = measure;
