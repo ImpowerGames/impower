@@ -5329,31 +5329,25 @@ function drawReslicedRaster(
   if (!(imgW > 0 && imgH > 0 && width > 0 && height > 0 && dstCssW > 0 && dstCssH > 0)) return false;
   if ((image as { width?: unknown }).width === 0) return true;
   if (srcSlice && !sameSliceSpec(srcSlice, dstSlice)) return false;
-  const dstGeom = vectorSliceGeometry(bitmap);
-  const dstBands = resolveImageSliceBands(dstSlice, dstGeom.srcBox.width, dstGeom.srcBox.height, dstCssW, dstCssH, dstGeom.intrinsicCss);
+  const geom = srcGeometry ?? vectorSliceGeometry(bitmap);
+  const dstBands = resolveImageSliceBands(dstSlice, geom.srcBox.width, geom.srcBox.height, dstCssW, dstCssH, geom.intrinsicCss);
   if (!dstBands) return false;
-  const srcGeom = srcGeometry ?? dstGeom;
   let srcL: number;
   let srcR: number;
   let srcT: number;
   let srcB: number;
   if (srcSlice && srcTargetW && srcTargetH && srcTargetW > 0 && srcTargetH > 0) {
-    const srcBands = resolveImageSliceBands(srcSlice, srcGeom.srcBox.width, srcGeom.srcBox.height, srcTargetW, srcTargetH, srcGeom.intrinsicCss);
+    const srcBands = resolveImageSliceBands(srcSlice, geom.srcBox.width, geom.srcBox.height, srcTargetW, srcTargetH, geom.intrinsicCss);
     if (!srcBands) return false;
     srcL = (srcBands.dst.left / srcTargetW) * imgW;
     srcR = (srcBands.dst.right / srcTargetW) * imgW;
     srcT = (srcBands.dst.top / srcTargetH) * imgH;
     srcB = (srcBands.dst.bottom / srcTargetH) * imgH;
   } else {
-    const srcBands =
-      srcGeom === dstGeom
-        ? dstBands
-        : resolveImageSliceBands(dstSlice, srcGeom.srcBox.width, srcGeom.srcBox.height, dstCssW, dstCssH, srcGeom.intrinsicCss);
-    if (!srcBands) return false;
-    srcL = (srcBands.src.left / srcBands.srcW) * imgW;
-    srcR = (srcBands.src.right / srcBands.srcW) * imgW;
-    srcT = (srcBands.src.top / srcBands.srcH) * imgH;
-    srcB = (srcBands.src.bottom / srcBands.srcH) * imgH;
+    srcL = (dstBands.src.left / dstBands.srcW) * imgW;
+    srcR = (dstBands.src.right / dstBands.srcW) * imgW;
+    srcT = (dstBands.src.top / dstBands.srcH) * imgH;
+    srcB = (dstBands.src.bottom / dstBands.srcH) * imgH;
   }
   const dstUnitX = width / dstCssW;
   const dstUnitY = height / dstCssH;

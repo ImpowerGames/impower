@@ -703,30 +703,36 @@ end
     still.files.bitmaps.set(0, destBitmapB);
     layer.images[0].poses = undefined;
     layer.awaitingAt = () => true;
-    const departImg = { id: 999, width: 880, height: 246 } as never;
-    still.departs = new Map([
-      [
-        0,
-        {
-          file: { src: "departA.svg", bitmap: departBitmapA },
-          image: departImg,
-          width: 880,
-          height: 246,
-          sliceKey: "14 0 6.5 0@88000x24600",
-          slice: stillSource.slice,
-          targetWidth: 880,
-          targetHeight: 246,
-          sliceGeometry: { srcBox: { width: 100, height: 100 } },
-          generation: 1,
-          busy: true,
-        },
-      ],
-    ]);
+    const departEntry: any = {
+      file: { src: "departA.svg", bitmap: departBitmapA },
+      width: 0,
+      height: 0,
+      generation: 0,
+    };
+    still.departs = new Map([[0, departEntry]]);
+    layer.acquireDeparture(
+      still,
+      0,
+      departEntry,
+      layer.departureSourceFor(departBitmapA, {
+        width: 880,
+        height: 246,
+        sliceKey: "14 0 6.5 0@88000x24600",
+        slice: stillSource.slice,
+        targetWidth: 880,
+        targetHeight: 246,
+      }),
+    );
+    await flushMicrotasks(10);
+    expect(departEntry.sliceGeometry?.srcBox).toEqual({ width: 100, height: 100 });
+    const departImg = departEntry.image;
+    expect(departImg).toBeTruthy();
 
     const departSource = layer.shownSource(still, 0);
-    expect(departSource.sliceKey).toBe("14 0 6.5 0@88000x24600");
+    expect(departSource.sliceKey).toBe("14 0 6.5 0@88000x44000");
     expect(departSource.sliceGeometry?.srcBox).toEqual({ width: 100, height: 100 });
 
+    departEntry.busy = true;
     spanEl.style.setProperty("width", "900px");
     spanEl.style.setProperty("height", "440px");
     layer.layout();
@@ -735,7 +741,7 @@ end
     expect(departDraw[0]!.image).toBe(departImg);
     expect(departDraw[0]!.sh).toBeCloseTo((14 / 100) * 880, 1);
     expect(departDraw[2]!.sh).toBeCloseTo((6.5 / 100) * 880, 1);
-    expect(departDraw[0]!.dh).toBeCloseTo((14 / 200) * 900, 1);
-    expect(departDraw[2]!.dh).toBeCloseTo((6.5 / 200) * 900, 1);
+    expect(departDraw[0]!.dh).toBeCloseTo((14 / 100) * 900, 1);
+    expect(departDraw[2]!.dh).toBeCloseTo((6.5 / 100) * 900, 1);
   });
 });
