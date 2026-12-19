@@ -68,6 +68,11 @@ const wordStartTimes = (events: readonly { text?: string; after?: number }[]) =>
   return words;
 };
 
+const charTimes = (events: readonly { text?: string; after?: number }[]) =>
+  events.flatMap((event) =>
+    [...(event.text ?? "")].map((ch) => ({ ch, after: event.after ?? 0 })),
+  );
+
 describe("typewriter word_pause", () => {
   it("reveals ACT ONE word-by-word with letter_pause = 0 and word_pause = 0.26 with no trailing pause", () => {
     const { instructions, events } = compileTitle("ACT ONE", {
@@ -75,10 +80,14 @@ describe("typewriter word_pause", () => {
       word_pause: 0.26,
     });
 
-    const words = wordStartTimes(events);
-    expect(words).toEqual([
-      { word: "ACT", after: 0 },
-      { word: "ONE", after: 0.26 },
+    expect(charTimes(events)).toEqual([
+      { ch: "A", after: 0 },
+      { ch: "C", after: 0 },
+      { ch: "T", after: 0 },
+      { ch: " ", after: 0 },
+      { ch: "O", after: 0.26 },
+      { ch: "N", after: 0.26 },
+      { ch: "E", after: 0.26 },
     ]);
     expect(instructions.end).toBeCloseTo(0.26, 6);
   });
@@ -189,5 +198,63 @@ describe("typewriter word_pause", () => {
       { word: "ONE", after: 0.26 },
     ]);
     expect(spaceAfter.instructions.end).toBeCloseTo(0.26, 6);
+  });
+
+  it("does not regress word_pause = 0 across <br> with trailing space and keeps <br> symmetric with letter_pause > 0", () => {
+    const baseline = compileTitle(`ACT${tagCode("br")} ONE`, {
+      letter_pause: 0.025,
+      word_pause: 0,
+      phrase_pause_scale: 5,
+    });
+    expect(baseline.instructions.end).toBeCloseTo(0.175, 6);
+
+    const brThenSpace = compileTitle(`ACT${tagCode("br")} ONE`, {
+      letter_pause: 0.025,
+      word_pause: 0.2,
+      phrase_pause_scale: 5,
+    });
+    const spaceThenBr = compileTitle(`ACT ${tagCode("br")}ONE`, {
+      letter_pause: 0.025,
+      word_pause: 0.2,
+      phrase_pause_scale: 5,
+    });
+    expect(brThenSpace.instructions.end).toBeCloseTo(0.375, 6);
+    expect(spaceThenBr.instructions.end).toBeCloseTo(0.375, 6);
+  });
+
+  it("does not double-pause word_pause around <wait=...> tags", () => {
+    const spacedWait = compileTitle(`ACT ${tagCode("wait=0.5")} ONE`, {
+      letter_pause: 0,
+      word_pause: 0.26,
+    });
+    expect(wordStartTimes(spacedWait.events)).toEqual([
+      { word: "ACT", after: 0 },
+      { word: "ONE", after: 0.76 },
+    ]);
+    expect(spacedWait.instructions.end).toBeCloseTo(0.76, 6);
+
+    const waitThenBr = compileTitle(`ACT ${tagCode("wait=0.5")}${tagCode("br")}ONE`, {
+      letter_pause: 0,
+      word_pause: 0.26,
+    });
+    expect(wordStartTimes(waitThenBr.events)).toEqual([
+      { word: "ACT", after: 0 },
+      { word: "ONE", after: 0.76 },
+    ]);
+    expect(waitThenBr.instructions.end).toBeCloseTo(0.76, 6);
+  });
+
+  it("does not add a trailing word_pause before hidden <!>...</!> text", () => {
+    const inlineHidden = compileTitle(`ACT ${tagCode("!")}hidden${tagCode("/!")}`, {
+      letter_pause: 0,
+      word_pause: 0.26,
+    });
+    expect(inlineHidden.instructions.end).toBe(0);
+
+    const nextLineHidden = compileTitle(`ACT\n${tagCode("!")}hidden${tagCode("/!")}`, {
+      letter_pause: 0,
+      word_pause: 0.26,
+    });
+    expect(nextLineHidden.instructions.end).toBe(0);
   });
 });
