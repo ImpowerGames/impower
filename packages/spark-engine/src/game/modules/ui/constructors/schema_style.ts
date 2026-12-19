@@ -176,6 +176,7 @@ export const schema_style: Create<Schema<any>> = () => {
       { $type: "gradient" },
     ],
     image: ["none", { $type: "filteredimage" }, { $type: "layeredimage" }, { $type: "image" }],
+    image_slice: ["none"],
     background_repeat: ["no-repeat", "repeat"],
     background_align: ["center", "top", "bottom", "left", "right"],
     background_fit: ["cover", "fill", "contain", "auto"],

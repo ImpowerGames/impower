@@ -76,8 +76,8 @@ describe("editor help for a style's `image` (#3062)", () => {
   });
 
   test("offers `image` among an element's inline props in a layout and a screen", () => {
-    expect(labels(`layout main {\n  box #ima@0 { image }\n}\n`, "#")).toEqual(["image"]);
-    expect(labels(`screen textbox {\n  box #ima@0 { image }\n}\n`, "#")).toEqual(["image"]);
+    expect(labels(`layout main {\n  box #ima@0 { image }\n}\n`, "#")).toEqual(["image", "image_slice"]);
+    expect(labels(`screen textbox {\n  box #ima@0 { image }\n}\n`, "#")).toEqual(["image", "image_slice"]);
   });
 
   test("after `image =`, offers the project's pictures, named looks and `none`", () => {

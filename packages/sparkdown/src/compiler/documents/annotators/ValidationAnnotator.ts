@@ -35,7 +35,14 @@ import { LOCAL_SYNTAX_RULES } from "../../validators/registry";
 import { SparkdownAnnotator, type SparkdownAnnotatorSnapshot } from "../SparkdownAnnotator";
 import { RUN_WRAPPER_SUFFIX, runWrapperName } from "../../story/runWrapper";
 import { usingRefusalOf, type UsingRefusal, DIRECTIVE_CLAUSE_WORDS, DIRECTIVE_FLAG_WORDS, DIRECTIVE_NODE_BRACKETS, DIRECTIVE_TIMING_WORDS, directiveClauseWords, directiveOwners, directiveValueKind, readSourceDirective, type SourceDirective } from "../../syntax/directives";
-import { isPictureWithOptions, readStylePictureProps, STYLE_PICTURE_HOSTS } from "../stylePictureProp";
+import {
+  imageSliceDiagnosticMessage,
+  isPictureWithOptions,
+  readStyleImageSliceProps,
+  readStylePictureProps,
+  STYLE_IMAGE_SLICE_HOSTS,
+  STYLE_PICTURE_HOSTS,
+} from "../stylePictureProp";
 import { configDefineBodyKindAround, isDefineMemberContent } from "../../syntax/defineSyntax";
 
 const UNCLOSED_DIRECTIVE_CLOSERS: Readonly<Record<string, string>> = { "[[": "]]", "((": "))" };
@@ -1993,6 +2000,18 @@ export class ValidationAnnotator extends SparkdownAnnotator<
           annotations.push(
             SparkdownAnnotation.mark<Diagnostic>({
               message: "A background image is drawn still and takes no options. Set `image` to choose a layered picture's options.",
+              severity: "warning",
+            }).range(prop.value.from, prop.value.to),
+          );
+        }
+      }
+    }
+    if (STYLE_IMAGE_SLICE_HOSTS.has(nodeRef.name)) {
+      for (const prop of readStyleImageSliceProps(nodeRef.node, (from, to) => this.read(from, to))) {
+        if (prop.result.kind === "invalid") {
+          annotations.push(
+            SparkdownAnnotation.mark<Diagnostic>({
+              message: imageSliceDiagnosticMessage(prop.result),
               severity: "warning",
             }).range(prop.value.from, prop.value.to),
           );

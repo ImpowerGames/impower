@@ -90,6 +90,8 @@ import { escapeCssIdentifier } from "../../../../sparkle-style-transformer/src/u
 import { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { getCssEquivalent } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { readCssPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
+import { parseImageSlice } from "../../../../sparkle-style-transformer/src/utils/imageSlice";
+import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import { answeredInBatch } from "../utils/answeredInBatch";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
@@ -97,7 +99,7 @@ import type { StreamMessage } from "../../../../spark-engine/src/game/core/class
 import { isAdvanceKey } from "../../../../spark-engine/src/game/core/utils/isAdvanceKey";
 import { Manager } from "../Manager";
 import type { LiveClip } from "./AudioManager";
-import { MorphGroup, MorphPlayback, type MorphLayer, type PictureBitmap } from "../morph/MorphPlayback";
+import { MorphGroup, MorphPlayback, readElementImageSlice, type MorphLayer, type PictureBitmap } from "../morph/MorphPlayback";
 import { keyframeScale, keyframesScale } from "@impower/spark-engine/src/game/modules/ui/utils/keyframeScale";
 import { ConfigureAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/ConfigureAssetsMessage";
 import { DrawAheadMessage, type DrawAheadPicture } from "../../../../spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
@@ -338,12 +340,36 @@ const registerStyleImageProperty = (view: (Window & typeof globalThis) | null | 
   if (typeof css?.registerProperty !== "function") {
     return;
   }
-  try {
-    css.registerProperty({ name: "--image", syntax: "*", inherits: false });
-  } catch {
-    return;
+  for (const name of ["--image", "--image-slice"]) {
+    try {
+      css.registerProperty({ name, syntax: "*", inherits: false });
+    } catch {
+      continue;
+    }
   }
 };
+
+function singleFileSlicePicture(
+  content: NonNullable<WriteImageInstruction["content"]>,
+): LayeredPicture | undefined {
+  const src = content.src ?? content.sources?.[0] ?? content.srcs?.[0];
+  if (!src || cssList(content.background).length !== 1) {
+    return undefined;
+  }
+  const name = content.imageNames || src;
+  const vector =
+    /\.svg(?:$|[?#])/i.test(src) ||
+    /\.svg$/i.test(name) ||
+    /^data:image\/svg\+xml[;,]/i.test(src);
+  return {
+    layer: 0,
+    span: 1,
+    sliced: true,
+    ...(vector ? { vector: true } : {}),
+    name,
+    files: [{ src, name }],
+  };
+}
 
 const COMMIT_WAIT_LIMIT_MS = 1_000;
 
@@ -1001,6 +1027,7 @@ export default class UIManager extends Manager {
         for (const child of Array.from(contentEl.children) as HTMLElement[]) {
           endTravelsWithin(child);
           if (!(child as any).__sdId) {
+            this.forgetUnslicedWithin(child);
             this.releaseMovies(child);
             this.morphs?.releaseWithin(child);
             child.remove();
@@ -1038,7 +1065,16 @@ export default class UIManager extends Manager {
     }
   }
 
+  protected forgetUnslicedWithin(root: Element) {
+    for (const span of [...this._unslicedPictures.keys()]) {
+      if (span === root || root.contains(span)) {
+        this._unslicedPictures.delete(span);
+      }
+    }
+  }
+
   protected removePicture(el: HTMLElement) {
+    this.forgetUnslicedWithin(el);
     this.releaseMovies(el);
     this.morphs?.releaseWithin(el);
     endTravelsWithin(el);
@@ -1059,6 +1095,7 @@ export default class UIManager extends Manager {
           this._staleIds.delete(childId);
         }
       });
+      this.forgetUnslicedWithin(el);
       this.releaseMovies(el);
       this.morphs?.releaseWithin(el);
       endTravelsWithin(el);
@@ -1097,6 +1134,38 @@ export default class UIManager extends Manager {
 
   protected _styleImageSampled = new WeakMap<HTMLElement, string>();
 
+  protected _unslicedPictures = new Map<
+    HTMLElement,
+    { background: string; picture: LayeredPicture; base: string; reach?: { zoom?: number; scale?: number } }
+  >();
+
+  protected syncSlicedPictures() {
+    if (this._unslicedPictures.size === 0 || !this.morphs) {
+      return;
+    }
+    for (const [span, entry] of [...this._unslicedPictures]) {
+      if (!span.isConnected || (span as HTMLElement & { __sdMorph?: MorphLayer }).__sdMorph) {
+        this._unslicedPictures.delete(span);
+        continue;
+      }
+      if (parseImageSlice(readElementImageSlice(span))) {
+        this._unslicedPictures.delete(span);
+        mountPicture(
+          this.morphs,
+          span,
+          { plays: [], epoch: 0 },
+          entry.background,
+          "background",
+          entry.base,
+          new MorphGroup(),
+          [entry.picture],
+          false,
+          entry.reach !== undefined ? { reach: entry.reach } : undefined,
+        );
+      }
+    }
+  }
+
   protected _styleImagesAsked = new Map<string, number>();
 
   protected _styleImagesFrame?: object;
@@ -1107,8 +1176,26 @@ export default class UIManager extends Manager {
     this.watchStyleImages();
   }
 
+  protected hasImageSliceStyle(): boolean {
+    const overlay = this.app.overlay;
+    if (!overlay) {
+      return false;
+    }
+    for (const styleEl of Array.from(overlay.querySelectorAll("style"))) {
+      if ((styleEl.textContent ?? "").includes("--image-slice")) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   protected watchStyleImages() {
-    if (this._styleImagesFrame || this._imageHolders.size === 0 || this._disposed) {
+    const watchUnsliced = this._unslicedPictures.size > 0 && this.hasImageSliceStyle();
+    if (
+      this._styleImagesFrame ||
+      (this._imageHolders.size === 0 && !watchUnsliced) ||
+      this._disposed
+    ) {
       return;
     }
     const view = this.app.overlay?.ownerDocument.defaultView;
@@ -1197,6 +1284,7 @@ export default class UIManager extends Manager {
         this.app.emit(StyleImageMessage.type.notification({ element: id, image: picture }));
       }
     }
+    this.syncSlicedPictures();
     return values;
   }
 
@@ -1290,6 +1378,7 @@ export default class UIManager extends Manager {
     this._listeners = {};
     this._elements.clear();
     this._followed.clear();
+    this._unslicedPictures.clear();
     this._disposed = true;
     this._unsettledMovies.clear();
     this.clearPreviewReplays();
@@ -3334,6 +3423,7 @@ export default class UIManager extends Manager {
       return;
     }
     this.markShowing(overlay, params);
+    this.syncSlicedPictures();
   }
 
   protected markShowing(overlay: OverlayWithShowing, params: ShowingParams) {
@@ -4605,6 +4695,7 @@ export default class UIManager extends Manager {
           }
         }
         this.updateStyle(element, params.style);
+        this.syncSlicedPictures();
         settled?.();
       }
       return UpdateElementMessage.type.result(params.element);
@@ -5814,6 +5905,45 @@ export default class UIManager extends Manager {
                 false,
                 { reach: this.pictureReach(target, instruction, instructions, this.batchPage(), this._batchOps, elements) },
               );
+            } else if (
+              this.morphs &&
+              instruction.control !== "hide" &&
+              property === "background_image" &&
+              !video
+            ) {
+              const single = singleFileSlicePicture(content);
+              if (single) {
+                const reach = this.pictureReach(
+                  target,
+                  instruction,
+                  instructions,
+                  this.batchPage(),
+                  this._batchOps,
+                  elements,
+                );
+                if (parseImageSlice(readElementImageSlice(newSpanEl))) {
+                  mountPicture(
+                    this.morphs,
+                    newSpanEl,
+                    { plays: [], epoch: 0 },
+                    content.background,
+                    "background",
+                    base,
+                    morphGroup,
+                    [single],
+                    false,
+                    { reach },
+                  );
+                } else {
+                  this._unslicedPictures.set(newSpanEl, {
+                    background: content.background,
+                    picture: single,
+                    base,
+                    reach,
+                  });
+                  this.watchStyleImages();
+                }
+              }
             }
             if (instruction.control === "show") {
               retire(prevSpanEls);
