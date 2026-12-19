@@ -2552,32 +2552,32 @@ sparkdown [0..1131]
  │   │   └─ ImplicitAction_begin_c1 [1042..1046]
  │   │       └─ OptionalWhitespace [1042..1046]: "    "
  │   ├─ ImplicitAction_content [1046..1058]
- │   │   ├─ ParentheticalLine [1046..1055]
- │   │   │   ├─ ParentheticalLine_c1 1046
- │   │   │   │   └─ OptionalWhitespace 1046
- │   │   │   ├─ ParentheticalLine_c2 1046
- │   │   │   ├─ ParentheticalLine_c3 1046
- │   │   │   ├─ ParentheticalLine_c4 [1046..1054]
- │   │   │   │   └─ ParentheticalLineContent [1046..1054]
- │   │   │   │       ├─ ParentheticalLineContent_c1 1046
- │   │   │   │       ├─ ParentheticalLineContent_c2 [1046..1047]: "("
- │   │   │   │       ├─ ParentheticalLineContent_c3 1047
- │   │   │   │       ├─ ParentheticalLineContent_c4 [1047..1053]
- │   │   │   │       │   └─ Word [1047..1053]: "softly"
- │   │   │   │       ├─ ParentheticalLineContent_c5 1053
- │   │   │   │       ├─ ParentheticalLineContent_c6 [1053..1054]: ")"
- │   │   │   │       └─ ParentheticalLineContent_c7 1054
- │   │   │   ├─ ParentheticalLine_c5 [1054..1055]
- │   │   │   │   └─ ExtraWhitespace [1054..1055]: " "
- │   │   │   ├─ ParentheticalLine_c6 1055
- │   │   │   └─ ParentheticalLine_c7 1055
- │   │   └─ ActionLineEnd [1055..1058]
- │   │       ├─ ActionLineEnd_begin 1055
- │   │       │   └─ ActionLineEnd_begin_c1 1055
- │   │       │       └─ OptionalWhitespace 1055
- │   │       ├─ ActionLineEnd_content [1055..1058]
- │   │       │   ├─ Break [1055..1057]
- │   │       │   │   └─ Break_c1 [1055..1057]: "> "
+ │   │   └─ ActionLineEnd [1046..1058]
+ │   │       ├─ ActionLineEnd_begin 1046
+ │   │       │   └─ ActionLineEnd_begin_c1 1046
+ │   │       │       └─ OptionalWhitespace 1046
+ │   │       ├─ ActionLineEnd_content [1046..1058]
+ │   │       │   ├─ TextChunk [1046..1054]
+ │   │       │   │   ├─ TextChunk_begin 1046
+ │   │       │   │   ├─ TextChunk_content [1046..1054]
+ │   │       │   │   │   └─ TextDirective [1046..1054]
+ │   │       │   │   │       ├─ TextDirective_c1 [1046..1047]
+ │   │       │   │   │       │   └─ TextDirectiveBeginMark [1046..1047]: "("
+ │   │       │   │   │       ├─ TextDirective_c2 1047
+ │   │       │   │   │       ├─ TextDirective_c3 1047
+ │   │       │   │   │       ├─ TextDirective_c4 1047
+ │   │       │   │   │       ├─ TextDirective_c5 1047
+ │   │       │   │   │       ├─ TextDirective_c6 1047
+ │   │       │   │   │       ├─ TextDirective_c7 1047
+ │   │       │   │   │       ├─ TextDirective_c8 [1047..1053]
+ │   │       │   │   │       │   └─ TextDirectiveBody [1047..1053]
+ │   │       │   │   │       │       └─ TextDirectiveBody_c1 [1047..1053]
+ │   │       │   │   │       │           └─ Word [1047..1053]: "softly"
+ │   │       │   │   │       └─ TextDirective_c9 [1053..1054]
+ │   │       │   │   │           └─ TextDirectiveEndMark [1053..1054]: ")"
+ │   │       │   │   └─ TextChunk_end 1054
+ │   │       │   ├─ Break [1054..1057]
+ │   │       │   │   └─ Break_c1 [1054..1057]: " > "
  │   │       │   └─ TextChunk [1057..1058]
  │   │       │       ├─ TextChunk_begin 1057
  │   │       │       ├─ TextChunk_content [1057..1058]
@@ -2591,29 +2591,30 @@ sparkdown [0..1131]
  │   │   └─ ImplicitAction_begin_c1 [1059..1063]
  │   │       └─ OptionalWhitespace [1059..1063]: "    "
  │   ├─ ImplicitAction_content [1063..1073]
- │   │   ├─ ParentheticalLine [1063..1071]
- │   │   │   ├─ ParentheticalLine_c1 1063
- │   │   │   │   └─ OptionalWhitespace 1063
- │   │   │   ├─ ParentheticalLine_c2 1063
- │   │   │   ├─ ParentheticalLine_c3 1063
- │   │   │   ├─ ParentheticalLine_c4 [1063..1071]
- │   │   │   │   └─ ParentheticalLineContent [1063..1071]
- │   │   │   │       ├─ ParentheticalLineContent_c1 1063
- │   │   │   │       ├─ ParentheticalLineContent_c2 [1063..1064]: "("
- │   │   │   │       ├─ ParentheticalLineContent_c3 1064
- │   │   │   │       ├─ ParentheticalLineContent_c4 [1064..1070]
- │   │   │   │       │   └─ Word [1064..1070]: "softly"
- │   │   │   │       ├─ ParentheticalLineContent_c5 1070
- │   │   │   │       ├─ ParentheticalLineContent_c6 [1070..1071]: ")"
- │   │   │   │       └─ ParentheticalLineContent_c7 1071
- │   │   │   ├─ ParentheticalLine_c5 1071
- │   │   │   ├─ ParentheticalLine_c6 1071
- │   │   │   └─ ParentheticalLine_c7 1071
- │   │   └─ ActionLineEnd [1071..1073]
- │   │       ├─ ActionLineEnd_begin 1071
- │   │       │   └─ ActionLineEnd_begin_c1 1071
- │   │       │       └─ OptionalWhitespace 1071
- │   │       ├─ ActionLineEnd_content [1071..1073]
+ │   │   └─ ActionLineEnd [1063..1073]
+ │   │       ├─ ActionLineEnd_begin 1063
+ │   │       │   └─ ActionLineEnd_begin_c1 1063
+ │   │       │       └─ OptionalWhitespace 1063
+ │   │       ├─ ActionLineEnd_content [1063..1073]
+ │   │       │   ├─ TextChunk [1063..1071]
+ │   │       │   │   ├─ TextChunk_begin 1063
+ │   │       │   │   ├─ TextChunk_content [1063..1071]
+ │   │       │   │   │   └─ TextDirective [1063..1071]
+ │   │       │   │   │       ├─ TextDirective_c1 [1063..1064]
+ │   │       │   │   │       │   └─ TextDirectiveBeginMark [1063..1064]: "("
+ │   │       │   │   │       ├─ TextDirective_c2 1064
+ │   │       │   │   │       ├─ TextDirective_c3 1064
+ │   │       │   │   │       ├─ TextDirective_c4 1064
+ │   │       │   │   │       ├─ TextDirective_c5 1064
+ │   │       │   │   │       ├─ TextDirective_c6 1064
+ │   │       │   │   │       ├─ TextDirective_c7 1064
+ │   │       │   │   │       ├─ TextDirective_c8 [1064..1070]
+ │   │       │   │   │       │   └─ TextDirectiveBody [1064..1070]
+ │   │       │   │   │       │       └─ TextDirectiveBody_c1 [1064..1070]
+ │   │       │   │   │       │           └─ Word [1064..1070]: "softly"
+ │   │       │   │   │       └─ TextDirective_c9 [1070..1071]
+ │   │       │   │   │           └─ TextDirectiveEndMark [1070..1071]: ")"
+ │   │       │   │   └─ TextChunk_end 1071
  │   │       │   ├─ Break [1071..1072]
  │   │       │   │   └─ Break_c1 [1071..1072]: ">"
  │   │       │   └─ TextChunk [1072..1073]
@@ -2629,32 +2630,32 @@ sparkdown [0..1131]
  │   │   └─ ImplicitAction_begin_c1 [1074..1078]
  │   │       └─ OptionalWhitespace [1074..1078]: "    "
  │   ├─ ImplicitAction_content [1078..1090]
- │   │   ├─ ParentheticalLine [1078..1087]
- │   │   │   ├─ ParentheticalLine_c1 1078
- │   │   │   │   └─ OptionalWhitespace 1078
- │   │   │   ├─ ParentheticalLine_c2 1078
- │   │   │   ├─ ParentheticalLine_c3 1078
- │   │   │   ├─ ParentheticalLine_c4 [1078..1086]
- │   │   │   │   └─ ParentheticalLineContent [1078..1086]
- │   │   │   │       ├─ ParentheticalLineContent_c1 1078
- │   │   │   │       ├─ ParentheticalLineContent_c2 [1078..1079]: "("
- │   │   │   │       ├─ ParentheticalLineContent_c3 1079
- │   │   │   │       ├─ ParentheticalLineContent_c4 [1079..1085]
- │   │   │   │       │   └─ Word [1079..1085]: "softly"
- │   │   │   │       ├─ ParentheticalLineContent_c5 1085
- │   │   │   │       ├─ ParentheticalLineContent_c6 [1085..1086]: ")"
- │   │   │   │       └─ ParentheticalLineContent_c7 1086
- │   │   │   ├─ ParentheticalLine_c5 [1086..1087]
- │   │   │   │   └─ ExtraWhitespace [1086..1087]: " "
- │   │   │   ├─ ParentheticalLine_c6 1087
- │   │   │   └─ ParentheticalLine_c7 1087
- │   │   └─ ActionLineEnd [1087..1090]
- │   │       ├─ ActionLineEnd_begin 1087
- │   │       │   └─ ActionLineEnd_begin_c1 1087
- │   │       │       └─ OptionalWhitespace 1087
- │   │       ├─ ActionLineEnd_content [1087..1090]
- │   │       │   ├─ Break [1087..1088]
- │   │       │   │   └─ Break_c1 [1087..1088]: ">"
+ │   │   └─ ActionLineEnd [1078..1090]
+ │   │       ├─ ActionLineEnd_begin 1078
+ │   │       │   └─ ActionLineEnd_begin_c1 1078
+ │   │       │       └─ OptionalWhitespace 1078
+ │   │       ├─ ActionLineEnd_content [1078..1090]
+ │   │       │   ├─ TextChunk [1078..1086]
+ │   │       │   │   ├─ TextChunk_begin 1078
+ │   │       │   │   ├─ TextChunk_content [1078..1086]
+ │   │       │   │   │   └─ TextDirective [1078..1086]
+ │   │       │   │   │       ├─ TextDirective_c1 [1078..1079]
+ │   │       │   │   │       │   └─ TextDirectiveBeginMark [1078..1079]: "("
+ │   │       │   │   │       ├─ TextDirective_c2 1079
+ │   │       │   │   │       ├─ TextDirective_c3 1079
+ │   │       │   │   │       ├─ TextDirective_c4 1079
+ │   │       │   │   │       ├─ TextDirective_c5 1079
+ │   │       │   │   │       ├─ TextDirective_c6 1079
+ │   │       │   │   │       ├─ TextDirective_c7 1079
+ │   │       │   │   │       ├─ TextDirective_c8 [1079..1085]
+ │   │       │   │   │       │   └─ TextDirectiveBody [1079..1085]
+ │   │       │   │   │       │       └─ TextDirectiveBody_c1 [1079..1085]
+ │   │       │   │   │       │           └─ Word [1079..1085]: "softly"
+ │   │       │   │   │       └─ TextDirective_c9 [1085..1086]
+ │   │       │   │   │           └─ TextDirectiveEndMark [1085..1086]: ")"
+ │   │       │   │   └─ TextChunk_end 1086
+ │   │       │   ├─ Break [1086..1088]
+ │   │       │   │   └─ Break_c1 [1086..1088]: " >"
  │   │       │   └─ TextChunk [1088..1090]
  │   │       │       ├─ TextChunk_begin 1088
  │   │       │       ├─ TextChunk_content [1088..1090]
@@ -2669,32 +2670,32 @@ sparkdown [0..1131]
  │   │   └─ ImplicitAction_begin_c1 [1091..1095]
  │   │       └─ OptionalWhitespace [1091..1095]: "    "
  │   ├─ ImplicitAction_content [1095..1108]
- │   │   ├─ ParentheticalLine [1095..1104]
- │   │   │   ├─ ParentheticalLine_c1 1095
- │   │   │   │   └─ OptionalWhitespace 1095
- │   │   │   ├─ ParentheticalLine_c2 1095
- │   │   │   ├─ ParentheticalLine_c3 1095
- │   │   │   ├─ ParentheticalLine_c4 [1095..1103]
- │   │   │   │   └─ ParentheticalLineContent [1095..1103]
- │   │   │   │       ├─ ParentheticalLineContent_c1 1095
- │   │   │   │       ├─ ParentheticalLineContent_c2 [1095..1096]: "("
- │   │   │   │       ├─ ParentheticalLineContent_c3 1096
- │   │   │   │       ├─ ParentheticalLineContent_c4 [1096..1102]
- │   │   │   │       │   └─ Word [1096..1102]: "softly"
- │   │   │   │       ├─ ParentheticalLineContent_c5 1102
- │   │   │   │       ├─ ParentheticalLineContent_c6 [1102..1103]: ")"
- │   │   │   │       └─ ParentheticalLineContent_c7 1103
- │   │   │   ├─ ParentheticalLine_c5 [1103..1104]
- │   │   │   │   └─ ExtraWhitespace [1103..1104]: " "
- │   │   │   ├─ ParentheticalLine_c6 1104
- │   │   │   └─ ParentheticalLine_c7 1104
- │   │   └─ ActionLineEnd [1104..1108]
- │   │       ├─ ActionLineEnd_begin 1104
- │   │       │   └─ ActionLineEnd_begin_c1 1104
- │   │       │       └─ OptionalWhitespace 1104
- │   │       ├─ ActionLineEnd_content [1104..1108]
- │   │       │   ├─ Break [1104..1105]
- │   │       │   │   └─ Break_c1 [1104..1105]: ">"
+ │   │   └─ ActionLineEnd [1095..1108]
+ │   │       ├─ ActionLineEnd_begin 1095
+ │   │       │   └─ ActionLineEnd_begin_c1 1095
+ │   │       │       └─ OptionalWhitespace 1095
+ │   │       ├─ ActionLineEnd_content [1095..1108]
+ │   │       │   ├─ TextChunk [1095..1103]
+ │   │       │   │   ├─ TextChunk_begin 1095
+ │   │       │   │   ├─ TextChunk_content [1095..1103]
+ │   │       │   │   │   └─ TextDirective [1095..1103]
+ │   │       │   │   │       ├─ TextDirective_c1 [1095..1096]
+ │   │       │   │   │       │   └─ TextDirectiveBeginMark [1095..1096]: "("
+ │   │       │   │   │       ├─ TextDirective_c2 1096
+ │   │       │   │   │       ├─ TextDirective_c3 1096
+ │   │       │   │   │       ├─ TextDirective_c4 1096
+ │   │       │   │   │       ├─ TextDirective_c5 1096
+ │   │       │   │   │       ├─ TextDirective_c6 1096
+ │   │       │   │   │       ├─ TextDirective_c7 1096
+ │   │       │   │   │       ├─ TextDirective_c8 [1096..1102]
+ │   │       │   │   │       │   └─ TextDirectiveBody [1096..1102]
+ │   │       │   │   │       │       └─ TextDirectiveBody_c1 [1096..1102]
+ │   │       │   │   │       │           └─ Word [1096..1102]: "softly"
+ │   │       │   │   │       └─ TextDirective_c9 [1102..1103]
+ │   │       │   │   │           └─ TextDirectiveEndMark [1102..1103]: ")"
+ │   │       │   │   └─ TextChunk_end 1103
+ │   │       │   ├─ Break [1103..1105]
+ │   │       │   │   └─ Break_c1 [1103..1105]: " >"
  │   │       │   ├─ Break [1105..1107]
  │   │       │   │   └─ Break_c1 [1105..1107]: "> "
  │   │       │   └─ TextChunk [1107..1108]
@@ -2718,9 +2719,21 @@ sparkdown [0..1131]
  │   │       │   └─ TextChunk [1113..1126]
  │   │       │       ├─ TextChunk_begin 1113
  │   │       │       ├─ TextChunk_content [1113..1126]
- │   │       │       │   ├─ Punctuation [1113..1114]: "("
- │   │       │       │   ├─ Word [1114..1120]: "softly"
- │   │       │       │   ├─ Punctuation [1120..1121]: ")"
+ │   │       │       │   ├─ TextDirective [1113..1121]
+ │   │       │       │   │   ├─ TextDirective_c1 [1113..1114]
+ │   │       │       │   │   │   └─ TextDirectiveBeginMark [1113..1114]: "("
+ │   │       │       │   │   ├─ TextDirective_c2 1114
+ │   │       │       │   │   ├─ TextDirective_c3 1114
+ │   │       │       │   │   ├─ TextDirective_c4 1114
+ │   │       │       │   │   ├─ TextDirective_c5 1114
+ │   │       │       │   │   ├─ TextDirective_c6 1114
+ │   │       │       │   │   ├─ TextDirective_c7 1114
+ │   │       │       │   │   ├─ TextDirective_c8 [1114..1120]
+ │   │       │       │   │   │   └─ TextDirectiveBody [1114..1120]
+ │   │       │       │   │   │       └─ TextDirectiveBody_c1 [1114..1120]
+ │   │       │       │   │   │           └─ Word [1114..1120]: "softly"
+ │   │       │       │   │   └─ TextDirective_c9 [1120..1121]
+ │   │       │       │   │       └─ TextDirectiveEndMark [1120..1121]: ")"
  │   │       │       │   ├─ Space [1121..1122]: " "
  │   │       │       │   ├─ Punctuation [1122..1123]: "-"
  │   │       │       │   └─ Divert [1123..1126]

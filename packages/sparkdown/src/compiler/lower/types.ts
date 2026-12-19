@@ -34,6 +34,7 @@ export interface CompiledBlock {
   globalCallableReads?: Map<string, boolean>;
   defineTypeReads?: Map<string, boolean>;
   layoutElementReads?: Map<string, boolean>;
+  textFallbackRead?: string;
   node?: string;
   reads?: RecordedRead[];
   statement?: StatementShape;
@@ -60,5 +61,7 @@ export interface CompilationConfig {
   builtinTypeNames?: Pick<ReadonlySet<string>, "has">;
   layoutElementNames?: Pick<ReadonlySet<string>, "has">;
   layoutElementNamesFor?: (uri: string) => Pick<ReadonlySet<string>, "has"> | undefined;
+  textFallback?: string;
+  textFallbackFor?: (uri: string) => string | undefined;
   builtinDefault?: (type: string) => unknown;
 }

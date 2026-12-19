@@ -13,7 +13,7 @@ import { PartObject, pieceObjects } from "./partObjects";
 export type LoweredCue = StoryCue & { nameObjects?: ParsedObject[] };
 
 type SourceReader = Pick<LowerContext, "read"> &
-  Pick<Partial<LowerContext>, "layoutElementNames">;
+  Pick<Partial<LowerContext>, "layoutElementNames" | "textFallback">;
 
 function piecesToParts(pieces: readonly PartPiece[]): StoryPart[] {
   return joinParts(
@@ -31,11 +31,36 @@ export function readCueNameParts(
   return trimParts(nodeParts(node, ctx), { throughDirectives: true });
 }
 
-const isDirectiveObject = (obj: ParsedObject | undefined): boolean =>
-  obj instanceof PartObject &&
-  (obj.part === "directiveClose" ||
-    (typeof obj.part === "object" &&
-      (obj.part.kind === "directive" || obj.part.kind === "directiveOpen")));
+const isNonInlineDirectivePart = (part: StoryPart | undefined): boolean =>
+  part?.kind === "directive" && !part.directive.inline;
+
+const isNonInlineDirectiveObject = (
+  objs: readonly ParsedObject[],
+  index: number,
+): boolean => {
+  const obj = objs[index];
+  if (!(obj instanceof PartObject)) return false;
+  if (typeof obj.part === "object") {
+    return (
+      (obj.part.kind === "directive" || obj.part.kind === "directiveOpen") &&
+      !obj.part.directive.inline
+    );
+  }
+  if (obj.part === "directiveClose") {
+    let depth = 0;
+    for (let j = index - 1; j >= 0; j -= 1) {
+      const prev = objs[j];
+      if (!(prev instanceof PartObject)) continue;
+      if (prev.part === "directiveClose") depth += 1;
+      else if (typeof prev.part === "object" && prev.part.kind === "directiveOpen") {
+        if (depth === 0) return !prev.part.directive.inline;
+        depth -= 1;
+      }
+    }
+    return true;
+  }
+  return false;
+};
 
 function stripDirectiveSeparators(parts: readonly StoryPart[]): StoryPart[] {
   const out: StoryPart[] = [];
@@ -44,7 +69,7 @@ function stripDirectiveSeparators(parts: readonly StoryPart[]): StoryPart[] {
     if (part.kind === "text" && !part.text.trim()) {
       const prev = out.at(-1);
       const next = parts[i + 1];
-      if (!prev || !next || prev.kind === "directive" || next.kind === "directive") {
+      if (!prev || !next || isNonInlineDirectivePart(prev) || isNonInlineDirectivePart(next)) {
         continue;
       }
     }
@@ -71,9 +96,12 @@ function lowerCueNameObjects(
         else if (obj.part === "directiveClose") depth = Math.max(0, depth - 1);
         out.push(obj);
       } else if (depth === 0 && obj instanceof Text && !obj.text.trim()) {
-        const prev = objs[i - 1];
-        const next = objs[i + 1];
-        if (prev && next && !isDirectiveObject(prev) && !isDirectiveObject(next)) {
+        if (
+          i > 0 &&
+          i + 1 < objs.length &&
+          !isNonInlineDirectiveObject(objs, i - 1) &&
+          !isNonInlineDirectiveObject(objs, i + 1)
+        ) {
           out.push(obj);
         }
       } else {
@@ -88,7 +116,7 @@ function lowerCueNameObjects(
     name &&
     nameParts.length > 0 &&
     out.length > 0 &&
-    !isDirectiveObject(out.at(-1)) &&
+    !isNonInlineDirectiveObject(out, out.length - 1) &&
     lastDirective.to < name.from
   ) {
     const gap = ctx.read(lastDirective.to, name.from);
@@ -123,7 +151,7 @@ export function readCueNode(
     name &&
     nameRuns.length > 0 &&
     directiveRuns.length > 0 &&
-    directiveRuns.at(-1)!.kind !== "directive" &&
+    !isNonInlineDirectivePart(directiveRuns.at(-1)) &&
     lastDirective.to < name.from
       ? [{ kind: "text", text: ctx.read(lastDirective.to, name.from) }]
       : [];

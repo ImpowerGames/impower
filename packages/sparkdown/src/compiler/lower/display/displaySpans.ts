@@ -1,13 +1,15 @@
 import { type SyntaxNode } from "@lezer/common";
 import { markTags } from "../../../display/shorthandTags";
-import { compileCandidateTag, compileDirective, compileTag, type StoryPart } from "../../../display/storyParts";
+import { compileCandidateTag, compileDirective, compileTag, trimParts, type StoryPart } from "../../../display/storyParts";
 import { classifyTextDirective, readDirectiveNode } from "../../syntax/directives";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 
 type SourceReader = Pick<LowerContext, "read"> &
-  Pick<Partial<LowerContext>, "layoutElementNames">;
+  Pick<Partial<LowerContext>, "layoutElementNames" | "textFallback"> & {
+    readonly rawTextDirectives?: boolean;
+  };
 
 const SPAN_NAMES = [
   "Bold",
@@ -95,13 +97,43 @@ function textDirectivePart(
   node: SyntaxNode,
   ctx: SourceReader,
 ): { hide: boolean; part?: StoryPart } {
+  if (ctx.rawTextDirectives) return { hide: false };
   const classified = classifyTextDirective(
     node,
     ctx.read,
     (name) => ctx.layoutElementNames?.has(name) ?? false,
   );
-  if (!classified || classified.kind === "undeclared" || classified.kind === "erase-with-body") {
+  if (!classified || classified.kind === "erase-with-body") {
     return { hide: false };
+  }
+  if (classified.kind === "bare" || classified.kind === "undeclared") {
+    const target = ctx.textFallback ? ctx.textFallback() : "parenthetical";
+    const declared = Boolean(target && ctx.layoutElementNames?.has(target));
+    const range =
+      classified.kind === "bare" && classified.body ? classified.body : classified.inner;
+    const rawParts: StoryPart[] = [];
+    for (const piece of readStoryParts(node, range.from, range.to, ctx)) {
+      rawParts.push(
+        typeof piece === "string" ? { kind: "text", text: applyDisplayEscapes(piece) } : piece,
+      );
+    }
+    const innerParts = trimParts(rawParts);
+    if (innerParts.length === 0) return { hide: true };
+    return {
+      hide: true,
+      part: {
+        kind: "directive",
+        directive: {
+          kind: "text",
+          control: "write",
+          target,
+          ...(declared ? {} : { inline: true as const }),
+          assets: [],
+          clauses: {},
+          text: innerParts,
+        },
+      },
+    };
   }
   if (classified.kind === "erase") {
     return {
@@ -111,7 +143,7 @@ function textDirectivePart(
         directive: {
           kind: "text",
           control: "erase",
-          target: classified.target.text,
+          target: classified.target!.text,
           assets: [],
           clauses: {},
         },
@@ -134,7 +166,7 @@ function textDirectivePart(
       directive: {
         kind: "text",
         control: "write",
-        target: classified.target.text,
+        target: classified.target!.text,
         assets: [],
         clauses: {},
         text: innerParts,

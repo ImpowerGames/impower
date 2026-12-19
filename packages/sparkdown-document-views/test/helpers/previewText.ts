@@ -2,7 +2,8 @@ import { language } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import type { Range } from "@codemirror/state";
 import type { Decoration } from "@codemirror/view";
-import type { Tree } from "@lezer/common";
+import type { SyntaxNode, Tree } from "@lezer/common";
+import { isStandaloneBareParenthetical } from "../../../sparkdown-screenplay/src/utils/leadingLinePieces";
 import {
   SCREENPLAY_LANGUAGE_SUPPORT,
   decorate,
@@ -70,21 +71,34 @@ const sliceVisible = (
   return out;
 };
 
-const blockKindAt = (tree: Tree, pos: number): string => {
+const blockKindAt = (tree: Tree, pos: number, lineEnd: number): string => {
   const ancestors: string[] = [];
-  let node: any = tree.resolve(pos, 1);
+  let node: SyntaxNode | null = tree.resolve(pos, 1);
   while (node) {
     ancestors.push(node.name);
     node = node.parent;
   }
   const has = (n: string) => ancestors.includes(n);
-  if (has("ParentheticalLineContent")) return "parenthetical";
   if (has("DialogueCharacter") || has("DialogueCharacterName")) return "character";
   if (has("BlockHeading") || has("InlineHeading")) return "scene_heading";
   if (has("BlockTransitional") || has("InlineTransitional")) return "transitional";
   if (has("BlockTitle") || has("InlineTitle")) return "centered_title";
   if (has("Choice")) return "choice";
-  if (has("BlockDialogue") || has("InlineDialogue")) return "dialogue";
+  if (has("BlockDialogue") || has("InlineDialogue")) {
+    let standalone = false;
+    tree.iterate({
+      from: pos,
+      to: lineEnd,
+      enter: (ref) => {
+        if (ref.name === "TextChunk" && ref.from >= pos && ref.to <= lineEnd && isStandaloneBareParenthetical(ref.node)) {
+          standalone = true;
+          return false;
+        }
+        return undefined;
+      },
+    });
+    return standalone ? "parenthetical" : "dialogue";
+  }
   if (has("BlockAction") || has("InlineAction") || has("ImplicitAction"))
     return "action";
   return "unknown";
@@ -104,7 +118,7 @@ export const extractPreviewText = (source: string): string => {
     const visible = sliceVisible(source, pos, lineEnd, hides);
     const trimmed = visible.replace(/\r/g, "").trimEnd();
     if (trimmed) {
-      const kind = blockKindAt(tree, pos);
+      const kind = blockKindAt(tree, pos, lineEnd);
       lines.push(`<${kind}> ${trimmed}`);
       lastBlank = false;
     } else {

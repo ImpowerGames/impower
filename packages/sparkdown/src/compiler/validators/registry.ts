@@ -51,7 +51,7 @@ import { UNNAMED_CLEAR } from "./syntax/unnamedClear";
 import { USING_LINE_FORM } from "./syntax/usingLineForm";
 import { KIND_REACHED, TYPES_OF_NAME } from "./tables/defineKinds";
 import { CONTENT_NAMED, ELEMENT_CLOSE_MATCH, ELEMENT_LABEL, ELEMENT_NAMED, ELEMENT_OF_CLASS, LAYOUT_NAMED, SHOWING_NAMED, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./tables/layoutElements";
-import { CLEARS_NO_STREAM, IMAGE_HOLDERS, REACHED_COMPONENTS, SUBJECT_HOLDS_IMAGE } from "./tables/layoutTrees";
+import { CLEARS_NO_STREAM, IMAGE_HOLDERS, LINE_LAYOUT_HOLDS_ELEMENT, REACHED_COMPONENTS, SUBJECT_HOLDS_IMAGE, TEXT_FALLBACK } from "./tables/layoutTrees";
 import { PICTURE_SPEECH, SPEECH_MORPH } from "./tables/pictureSpeech";
 
 export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
@@ -137,6 +137,7 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   LAYOUT_VARIANT_CLAIMS,
   LAYOUT_VARIANT_LIMITS,
   LAYOUT_NAMED,
+  LINE_LAYOUT_HOLDS_ELEMENT,
   PICTURED_CHARACTER,
   PICTURE_LOOK,
   PICTURE_LOOK_FINDINGS,
@@ -153,5 +154,6 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   STRUCT_ELEMENTS,
   STRUCT_LAYER_NAMES,
   SUBJECT_HOLDS_IMAGE,
+  TEXT_FALLBACK,
   TYPES_OF_NAME,
 ];

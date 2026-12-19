@@ -5,6 +5,7 @@ import {
   spanTags,
   writePartRange,
 } from "@impower/sparkdown/src/compiler/lower";
+import { isControlledTextDirective } from "../../../sparkdown/src/compiler/syntax/directives";
 import { appendPart, compileTag, type CompiledTag, type PrintedPart, type StoryPart } from "../../../sparkdown/src/display/storyParts";
 import { readStoryTag } from "../../../sparkdown/src/display/storyTags";
 import { isPrintedTag } from "./styleText";
@@ -12,7 +13,7 @@ import { styledLength } from "./styledParts";
 
 export const SHOWN_AS_SOURCE: ReadonlySet<string> = new Set(["LuauInterpolatedStringExpression", "Divert"]);
 
-const UNPRINTED = new Set(["ImageCommand", "AudioCommand", "TextCommand", "TextDirective"]);
+const UNPRINTED = new Set(["ImageCommand", "AudioCommand", "TextCommand"]);
 
 const ESCAPE_MARKS = new Set(["Escape_c1", "Escape_c3", "Escape_c5"]);
 
@@ -130,9 +131,12 @@ export const readStyled = (
   positions = false,
   range: { from: number; to: number } = node,
 ): StyledReading => {
-  const ctx = { read };
+  const ctx = { read, rawTextDirectives: true as const };
   const hidden = (child: SyntaxNode) =>
-    skipped(child) || UNPRINTED.has(child.name) || ESCAPE_MARKS.has(child.name);
+    skipped(child) ||
+    UNPRINTED.has(child.name) ||
+    isControlledTextDirective(child) ||
+    ESCAPE_MARKS.has(child.name);
   const printedTag = (child: SyntaxNode) =>
     child.name === "TextCommand" && isPrintedTag(read(child.from + 1, child.to - 1));
   const spans = collectStoryParts(

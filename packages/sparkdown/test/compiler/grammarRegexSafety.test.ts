@@ -55,17 +55,18 @@ describe("grammar regex safety (#280)", () => {
     ).toEqual([]);
   });
 
-  test("ParentheticalLine fails fast on a deeply indented non-matching line", () => {
-    const source = grammar.repository?.ParentheticalLine?.match;
-    expect(source, "ParentheticalLine.match exists").toBeTruthy();
+  test("TextDirective fails fast on a deeply indented or unclosed paren line", () => {
+    const source = grammar.repository?.TextDirective?.match;
+    expect(source, "TextDirective.match exists").toBeTruthy();
     const re = new RegExp(source, "muy");
-    const line = " ".repeat(28) + "[Seen 7:21 PM]";
-    re.lastIndex = 0;
-    const t0 = performance.now();
-    const result = re.exec(line);
-    const ms = performance.now() - t0;
-    expect(result).toBeNull();
-    expect(ms, `ParentheticalLine took ${ms.toFixed(1)}ms on the adversarial line`).toBeLessThan(250);
+    for (const line of [" ".repeat(28) + "[Seen 7:21 PM]", "(" + "a ".repeat(1000) + "unclosed"]) {
+      re.lastIndex = 0;
+      const t0 = performance.now();
+      const result = re.exec(line);
+      const ms = performance.now() - t0;
+      expect(result).toBeNull();
+      expect(ms, `TextDirective took ${ms.toFixed(1)}ms on the adversarial line`).toBeLessThan(250);
+    }
   });
 
   test("every grammar pattern completes quickly on whitespace-heavy adversarial lines", () => {

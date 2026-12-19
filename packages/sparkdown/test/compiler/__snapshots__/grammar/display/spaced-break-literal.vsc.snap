@@ -75,9 +75,10 @@ text.source.sparkdown [0..197]
  │   ├─ entity.name.type.dialogue.character.name.sd [103..120]
  │   │   ├─ markup.raw.text.sd [103..107]: "HERO"
  │   │   ├─ markup.raw.space.sd [107..108]: " "
- │   │   ├─ markup.raw.punctuation.sd [108..109]: "("
- │   │   ├─ markup.raw.text.sd [109..117]: "cheerful"
- │   │   ├─ markup.raw.punctuation.sd [117..118]: ")"
+ │   │   ├─ meta.text-directive.sd [108..118]
+ │   │   │   ├─ keyword.operator.expression.begin.text.sd [108..109]: "("
+ │   │   │   ├─ markup.raw.text.sd [109..117]: "cheerful"
+ │   │   │   └─ keyword.operator.expression.end.text.sd [117..118]: ")"
  │   │   ├─ markup.raw.space.sd [118..119]: " "
  │   │   └─ markup.raw.punctuation.sd [119..120]: ">"
  │   ├─ meta.template.expression.operator.colon.sd [120..121]: ":"

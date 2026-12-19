@@ -69,8 +69,9 @@ describe("text directives (write TARGET text) and (erase TARGET) compiler & guid
     expect(unclosed).not.toContain("TextDirective");
 
     const bareParen = stripAnsi(dumpTree("scene s\n  (whispering)\nend\n"));
-    expect(bareParen).toContain("ParentheticalLine");
-    expect(bareParen).not.toContain("TextDirective");
+    expect(bareParen).toContain("TextDirective");
+    expect(bareParen).not.toContain("ParentheticalLine");
+    expect(bareParen).not.toContain("AssetCommandControl");
 
     const choiceLabel = stripAnsi(
       dumpTree(
@@ -205,7 +206,8 @@ end
         'layout hud {\n  banner { text }\n}\nscene start\n  Alice (write banner (a) b: c)\n  Alice (write banner Score:) foo: bar\n  Alice (write a note): Hello!\n  Alice (write (a) note): Hello!\nend\n',
       ),
     );
-    expect(parenColonTree.match(/\bTextDirective\b/g)).toHaveLength(2);
+    expect(parenColonTree.match(/\bAssetCommandControl\b/g)).toHaveLength(2);
+    expect(parenColonTree.match(/\bTextDirective\b/g)).toHaveLength(3);
     expect(parenColonTree.match(/\bInlineDialogue\b/g)).toHaveLength(2);
   });
 

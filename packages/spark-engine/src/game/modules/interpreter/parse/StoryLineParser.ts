@@ -19,41 +19,22 @@ import {
   isDash,
   isSpace,
   isWhitespace,
-  parentheticalText,
   parsePairParts,
   sameLook,
   stressPauseScale,
   type Cell,
   type StressPauseMark,
 } from "./storyLineTokens";
-import { buildTextDirectivePhrases } from "./textDirectivePhrases";
+import {
+  buildInlineTextDirectivePhrases,
+  buildTextDirectivePhrases,
+} from "./textDirectivePhrases";
 
 const SHOWN_END: CompiledTag = { name: "" };
 const PREFIX_START: CompiledTag = { name: "$prefix_start" };
 const PREFIX_END: CompiledTag = { name: "$prefix_end" };
 const SUFFIX_START: CompiledTag = { name: "$suffix_start" };
 const SUFFIX_END: CompiledTag = { name: "$suffix_end" };
-
-const stripPairParts = (
-  parts: readonly StoryPart[],
-  depth: { value: number },
-): StoryPart[] => {
-  const out: StoryPart[] = [];
-  for (const part of parts) {
-    if (part.kind === "tag") {
-      if (part.tag === PREFIX_START || part.tag === SUFFIX_START) {
-        depth.value += 1;
-        continue;
-      }
-      if (part.tag === PREFIX_END || part.tag === SUFFIX_END) {
-        depth.value = Math.max(0, depth.value - 1);
-        continue;
-      }
-    }
-    if (depth.value === 0) out.push(part);
-  }
-  return out;
-};
 
 interface ScannedLine {
   readonly cells: readonly Cell[];
@@ -194,8 +175,9 @@ export class StoryLineParser {
     content: readonly StoryPart[],
     target: string,
     options?: InstructionOptions,
+    inherited?: { looks: readonly ActiveLook[]; effects: readonly ActiveEffect[] },
   ): StoryLineParseResult {
-    const state = this.createScanState(target, options);
+    const state = this.createScanState(target, options, inherited);
     const baseRuns: readonly StoryPart[] = options?.shown
       ? [...options.shown, { kind: "tag", tag: SHOWN_END }, ...(content ?? [])]
       : (content ?? []);
@@ -205,19 +187,14 @@ export class StoryLineParser {
     const suffixParts = options?.suffix ? parsePairParts(options.suffix, effectNames) : [];
     const runs = this.wrapPairRuns(trimmed, prefixParts, suffixParts, options);
     const lines = splitPartLines(runs);
-    const pairDepth = { value: 0 };
     for (let l = 0; l < lines.length; l += 1) {
-      const line =
-        l === 0 && prefixParts.length > 0
-          ? lines[l]!
-          : trimParts(lines[l]!, { end: false });
+      const firstPart = lines[l]![0];
+      const startsWithPrefix =
+        firstPart?.kind === "tag" && firstPart.tag === PREFIX_START;
+      const line = startsWithPrefix
+        ? lines[l]!
+        : trimParts(lines[l]!, { end: false });
       resetLineTags(state);
-      if (parentheticalText(stripPairParts(line, pairDepth)) !== undefined) {
-        state.alignModifier = "center";
-        state.speedModifier = 0;
-        this.processLine(state, line);
-        continue;
-      }
       const linePhrases = this.processLine(state, line);
       if (l < lines.length - 1) {
         const hasFollowingLineWord = lines
@@ -249,18 +226,40 @@ export class StoryLineParser {
         ...prefixParts,
         { kind: "tag", tag: PREFIX_END },
       ];
+      let insertAt = 0;
       if (options?.shown && !options.prefixShown) {
         const shownEndIndex = out.findIndex(
           (part) => part.kind === "tag" && part.tag === SHOWN_END,
         );
-        if (shownEndIndex >= 0) {
-          out.splice(shownEndIndex + 1, 0, ...wrapped);
-        } else {
-          out.unshift(...wrapped);
-        }
-      } else {
-        out.unshift(...wrapped);
+        if (shownEndIndex >= 0) insertAt = shownEndIndex + 1;
       }
+      let sawNonInlineDirective = false;
+      while (insertAt < out.length) {
+        const part = out[insertAt]!;
+        if (part.kind === "directive" && !part.directive.inline) {
+          sawNonInlineDirective = true;
+          insertAt += 1;
+          continue;
+        }
+        if (sawNonInlineDirective && part.kind === "text") {
+          const match = /^[ \t\r\n]+/.exec(part.text);
+          if (match) {
+            if (match[0].length === part.text.length) {
+              insertAt += 1;
+              continue;
+            }
+            out.splice(
+              insertAt,
+              1,
+              { kind: "text", text: match[0] },
+              { kind: "text", text: part.text.slice(match[0].length) },
+            );
+            insertAt += 1;
+          }
+        }
+        break;
+      }
+      out.splice(insertAt, 0, ...wrapped);
     }
     if (suffixParts.length > 0) {
       out.push(
@@ -326,7 +325,21 @@ export class StoryLineParser {
     }
   }
 
-  protected createScanState(textTarget: string, options?: InstructionOptions): LineScanState {
+  protected createScanState(
+    textTarget: string,
+    options?: InstructionOptions,
+    inherited?: { looks: readonly ActiveLook[]; effects: readonly ActiveEffect[] },
+  ): LineScanState {
+    const looks: ActiveLook[] = (inherited?.looks ?? []).map((entry) => ({
+      ...entry,
+      ...(entry.style ? { style: { ...entry.style } } : {}),
+      persistsAcrossLines: true,
+    }));
+    const effects: ActiveEffect[] = (inherited?.effects ?? []).map((entry) => ({
+      ...entry,
+      persistsAcrossLines: true,
+    }));
+    const computed = computeLook(looks);
     return {
       textTarget,
       character: options?.character,
@@ -354,10 +367,10 @@ export class StoryLineParser {
       alignModifier: "",
       speedModifier: 1,
       pitchModifier: undefined,
-      looks: [],
-      effects: [],
-      classes: undefined,
-      look: undefined,
+      looks,
+      effects,
+      classes: computed.classes,
+      look: computed.look,
     };
   }
 
@@ -420,7 +433,7 @@ export class StoryLineParser {
     const duration = shouldPause ? state.timing.wordPause / speed : 0;
     if (shouldPause) state.wordPaused = true;
     if (line.length > 0) {
-      const lastTextPhrase = linePhrases.findLast((phrase) => phrase.text);
+      const lastTextPhrase = linePhrases.findLast((phrase) => phrase.text && !phrase.writeDirective);
       if (lastTextPhrase) {
         lastTextPhrase.text += "\n";
         lastTextPhrase.chunks ??= [];
@@ -474,6 +487,15 @@ export class StoryLineParser {
       return index + 1;
     }
     if (cell.kind === "directive") {
+      if (cell.directive.kind === "text" && cell.directive.inline) {
+        if (!state.hidden) {
+          this.playInlineTextDirective(state, cell.directive);
+          return index + 1;
+        }
+        let next = index + 1;
+        while (next < line.cells.length && this.isUnrawSpace(line, next)) next += 1;
+        return next;
+      }
       if (cell.directive.kind !== "text" || !state.hidden) {
         this.playDirective(state, cell.directive);
       }
@@ -492,6 +514,25 @@ export class StoryLineParser {
   protected isUnrawSpace(line: ScannedLine, index: number): boolean {
     const cell = line.cells[index];
     return cell?.kind === "char" && !cell.raw && isSpace(line.chars[index]);
+  }
+
+  protected playInlineTextDirective(state: LineScanState, directive: CompiledDirective): void {
+    const inherited = { looks: state.looks, effects: state.effects };
+    const phrases = buildInlineTextDirectivePhrases(
+      directive,
+      state.textTarget,
+      (body, target, options) => this.parse(body, target, options, inherited),
+      (target) => this._contextView.typewriterFor(target),
+    );
+    if (phrases.length > 0) {
+      state.linePhrases.push(...phrases);
+      state.allPhrases.push(...phrases);
+      if (phrases.some((p) => Boolean(p.text?.trim()))) {
+        state.hadWord = true;
+        state.wordPaused = false;
+      }
+    }
+    startNewPhrase(state);
   }
 
   protected playDirective(state: LineScanState, directive: CompiledDirective): void {
@@ -870,6 +911,15 @@ export class StoryLineParser {
         continue;
       }
       if (!hidden && cell.kind === "char" && !isWhitespace(cell.char)) {
+        return true;
+      }
+      if (
+        !hidden &&
+        cell.kind === "directive" &&
+        cell.directive.kind === "text" &&
+        cell.directive.inline &&
+        (cell.directive.text?.length ?? 0) > 0
+      ) {
         return true;
       }
     }

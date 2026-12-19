@@ -9,6 +9,7 @@ export interface InterpreterConfig {
   fallbacks: {
     layer?: string;
     channel?: string;
+    text?: string;
   };
 }
 

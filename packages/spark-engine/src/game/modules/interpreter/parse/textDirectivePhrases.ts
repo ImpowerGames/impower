@@ -53,3 +53,39 @@ export function buildTextDirectivePhrases(
   }
   return parsed.phrases;
 }
+
+export function buildInlineTextDirectivePhrases(
+  directive: CompiledDirective,
+  outerTarget: string,
+  parse: (
+    parts: readonly StoryPart[],
+    target: string,
+    options?: InstructionOptions,
+  ) => { phrases: Phrase[] },
+  typewriterFor: (target: string) => Typewriter | undefined,
+): Phrase[] {
+  const body = directive.text;
+  if (!body?.length) return [];
+  const typewriterTarget = directive.target || "parenthetical";
+  const base = parse(body, typewriterTarget, { playsDirectives: false });
+  if (!base.phrases.some((p) => (p.chunks ?? []).some((c) => c.text != null))) {
+    return [];
+  }
+  const tw = typewriterFor(typewriterTarget);
+  const prefix = tw?.prefix ?? "";
+  const suffix = tw?.suffix ?? "";
+  const parsed =
+    prefix || suffix
+      ? parse(body, typewriterTarget, {
+          playsDirectives: false,
+          ...(prefix ? { prefix } : {}),
+          ...(suffix ? { suffix } : {}),
+        })
+      : base;
+  for (const phrase of parsed.phrases) {
+    phrase.target = outerTarget;
+    phrase.typewriterTarget = typewriterTarget;
+    phrase.unvoiced = true;
+  }
+  return parsed.phrases;
+}

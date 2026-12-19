@@ -1,8 +1,6 @@
 import {
-  isTextPart,
   plainText as partsText,
   sameParts,
-  splitPartLines,
   trimParts,
   valuePart,
   withoutDirectives,
@@ -20,7 +18,6 @@ import type { StoryLineParser } from "../parse/StoryLineParser";
 import {
   WHITESPACE_REGEX,
   hasVisiblePairText,
-  parentheticalText,
   parsePairParts,
   wrapInnerPair,
   type BoxPair,
@@ -67,11 +64,6 @@ export interface BeatQueueStoreOptions {
     options?: InstructionOptions,
   ) => Instructions;
   resolveCue?: (written: StoryCue) => Cue;
-}
-
-interface LiftedParenthetical {
-  parenthetical: StoryPart[];
-  rest: StoryPart[];
 }
 
 interface ResolvedBoxBeat {
@@ -125,7 +117,11 @@ const withoutDirectiveLineBreaks = (runs: readonly StoryPart[]): StoryPart[] => 
       continue;
     }
     if (run.kind === "directive") {
-      directive = true;
+      if (run.directive.inline) {
+        scanning = false;
+      } else {
+        directive = true;
+      }
       out.push(run);
       continue;
     }
@@ -330,33 +326,6 @@ export class BeatQueueStore {
     return joined;
   }
 
-  liftParenthetical(content: readonly StoryPart[]): LiftedParenthetical | null {
-    const lines = splitPartLines(content);
-    for (let i = 0; i < lines.length; i += 1) {
-      const line = lines[i]!;
-      const blank = !partsText(line).trim();
-      const assetsOnly = line.every(
-        (run) => run.kind === "directive" || (isTextPart(run) && !run.text.trim()),
-      );
-      if (
-        (blank && !line.some((run) => run.kind === "directive")) ||
-        (assetsOnly && line.length > 0)
-      ) {
-        continue;
-      }
-      const parenthetical = parentheticalText(line);
-      if (parenthetical === undefined) return null;
-      lines.splice(i, 1);
-      return {
-        parenthetical: parenthetical ? trimParts(line) : [],
-        rest: lines.flatMap((rest, index) =>
-          index === 0 ? rest : [{ kind: "text" as const, text: "\n" }, ...rest],
-        ),
-      };
-    }
-    return null;
-  }
-
   describeBeat(
     beat: Instructions,
     kind: BeatKind | undefined,
@@ -482,7 +451,7 @@ export class BeatQueueStore {
           .text,
     );
     const carries = Boolean(
-      box && (continues || pause || extend || carried.lifted || (box.cue && speaks)),
+      box && (continues || pause || extend || (box.cue && speaks)),
     );
     const textTarget = carries ? boxTarget : target || this._contextView.defaultTarget;
     const cue = carries ? carried.boxCue : ownCue;
@@ -505,18 +474,13 @@ export class BeatQueueStore {
   ): {
     boxContent: StoryPart[];
     boxCue: Cue | undefined;
-    lifted: LiftedParenthetical | null;
   } {
     if (!box?.cue) {
-      return { boxContent: content, boxCue: box?.cue, lifted: null };
+      return { boxContent: content, boxCue: box?.cue };
     }
-    const lifted = this.liftParenthetical(content);
-    const boxContent = lifted ? lifted.rest : content;
     const parenthetical = ownCue?.parenthetical.length
       ? ownCue.parenthetical
-      : lifted?.parenthetical.length
-        ? lifted.parenthetical
-        : box.cue.parenthetical;
+      : box.cue.parenthetical;
     const boxCue: Cue = speaks
       ? {
           name: ownCue!.name,
@@ -533,7 +497,7 @@ export class BeatQueueStore {
           character: box.cue.character,
           parenthetical,
         };
-    return { boxContent, boxCue, lifted };
+    return { boxContent: content, boxCue };
   }
 
   protected pairFor(target: string, options?: InstructionOptions): BoxPair {

@@ -1,4 +1,5 @@
 import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
+import { isControlledTextDirective } from "../../../sparkdown/src/compiler/syntax/directives";
 
 const LINE_PIECE = "LuauInterpolatedStringExpression";
 
@@ -9,7 +10,22 @@ const LINE_BODIES = new Set([
   "LineEnd_content",
 ]);
 
-const LINE_COMMENTS =new Set(["SparkdownBlockComment", "SparkdownBlockCommentOnLine"]);
+const LINE_COMMENTS = new Set(["SparkdownBlockComment", "SparkdownBlockCommentOnLine"]);
+
+const IGNORED_STANDALONE_NODES = new Set([
+  "Whitespace",
+  "Space",
+  "OptionalWhitespace",
+  "ExtraWhitespace",
+  "RequiredWhitespace",
+  "TextCommand",
+  "ImageCommand",
+  "AudioCommand",
+  "Annotation",
+  "SparkdownInlineComment",
+  "SparkdownBlockComment",
+  "SparkdownBlockCommentOnLine",
+]);
 
 const opensLine = (node: SyntaxNode) => node.name.endsWith("_begin") || LINE_COMMENTS.has(node.name);
 
@@ -42,4 +58,40 @@ export const printedLineStart = (node: SyntaxNode): number => {
     if (before.name === LINE_PIECE) start = before.from;
   }
   return start;
+};
+
+const isStandaloneWrapper = (name: string): boolean =>
+  name === "TextChunk" ||
+  name === "TextChunk_begin" ||
+  name === "TextChunk_content" ||
+  name === "TextChunk_end";
+
+export const isStandaloneBareParenthetical = (node: SyntaxNode): boolean => {
+  if (node.name !== "TextChunk") return false;
+  if (LINE_BODIES.has(node.parent?.name ?? "")) {
+    for (let before = node.prevSibling; before; before = before.prevSibling) {
+      if (!opensLine(before)) return false;
+    }
+    if (!endsLine(node)) return false;
+  }
+  let bareCount = 0;
+  const walk = (parent: SyntaxNode): boolean => {
+    for (let child = parent.firstChild; child; child = child.nextSibling) {
+      if (child.from === child.to) continue;
+      if (IGNORED_STANDALONE_NODES.has(child.name)) continue;
+      if (child.name === "TextDirective") {
+        if (isControlledTextDirective(child)) continue;
+        bareCount += 1;
+        if (bareCount > 1) return false;
+        continue;
+      }
+      if (isStandaloneWrapper(child.name)) {
+        if (!walk(child)) return false;
+        continue;
+      }
+      return false;
+    }
+    return true;
+  };
+  return walk(node) && bareCount === 1;
 };

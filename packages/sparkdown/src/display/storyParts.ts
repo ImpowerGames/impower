@@ -441,6 +441,8 @@ export function canonicalDirective(value: unknown): CompiledDirective | undefine
     text = canonicalParts(value["text"]);
     if (!text) return undefined;
   }
+  const inline = value["inline"];
+  if (inline !== undefined && inline !== true) return undefined;
   return {
     kind: value["kind"] as CompiledDirective["kind"],
     ...(control !== undefined ? { control } : {}),
@@ -449,6 +451,7 @@ export function canonicalDirective(value: unknown): CompiledDirective | undefine
     clauses,
     ...(withs ? { with: withs } : {}),
     ...(text !== undefined ? { text } : {}),
+    ...(inline ? { inline: true as const } : {}),
   };
 }
 

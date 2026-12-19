@@ -592,7 +592,33 @@ function appendTextDirectiveSegment(
     out.push(new Text(applyDisplayEscapes(ctx.read(node.from, node.to))));
     return;
   }
-  if (classified.kind === "undeclared" || classified.kind === "erase-with-body") {
+  if (classified.kind === "bare" || classified.kind === "undeclared") {
+    const target = ctx.textFallback ? ctx.textFallback() : "parenthetical";
+    const declared = Boolean(target && ctx.layoutElementNames?.has(target));
+    const range =
+      classified.kind === "bare" && classified.body ? classified.body : classified.inner;
+    const bodyObjects = processDisplayBody(node, range.from, range.to, ctx, "inline", {
+      divertTail: { objects: [], bodyIndex: -1 },
+    });
+    if (bodyObjects.length === 0) return;
+    out.push(
+      new PartObject({
+        kind: "directiveOpen",
+        directive: {
+          kind: "text",
+          control: "write",
+          target,
+          ...(declared ? {} : { inline: true as const }),
+          assets: [],
+          clauses: {},
+        },
+      }),
+      ...bodyObjects,
+      new PartObject("directiveClose"),
+    );
+    return;
+  }
+  if (classified.kind === "erase-with-body") {
     if (!classified.body) {
       out.push(new Text(applyDisplayEscapes(ctx.read(node.from, node.to))));
       return;
@@ -615,7 +641,7 @@ function appendTextDirectiveSegment(
         directive: {
           kind: "text",
           control: "erase",
-          target: classified.target.text,
+          target: classified.target!.text,
           assets: [],
           clauses: {},
         },
@@ -635,7 +661,7 @@ function appendTextDirectiveSegment(
       directive: {
         kind: "text",
         control: "write",
-        target: classified.target.text,
+        target: classified.target!.text,
         assets: [],
         clauses: {},
       },

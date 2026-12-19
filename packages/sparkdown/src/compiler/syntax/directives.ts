@@ -301,12 +301,14 @@ export const DIRECTIVE_NODE_BRACKETS: Readonly<Record<string, DirectiveBracket>>
 };
 
 export interface TextDirectiveNodeParts {
-  readonly control: DirectiveWord;
-  readonly target: DirectiveWord;
+  readonly control?: DirectiveWord;
+  readonly target?: DirectiveWord;
   readonly body?: { readonly from: number; readonly to: number };
+  readonly inner: { readonly from: number; readonly to: number };
 }
 
 export type TextDirectiveClassification =
+  | "bare"
   | "undeclared"
   | "write"
   | "empty-write"
@@ -319,6 +321,25 @@ export interface ClassifiedTextDirective extends TextDirectiveNodeParts {
   readonly kind: TextDirectiveClassification;
 }
 
+export function isControlledTextDirective(node: DirectiveNode): boolean {
+  if (node.name !== "TextDirective") return false;
+  const visit = (parent: DirectiveNode): boolean => {
+    for (let child = parent.firstChild; child; child = child.nextSibling) {
+      if (child.name === "AssetCommandControl") return true;
+      if (
+        child.name !== "TextDirectiveBody" &&
+        child.name !== "TextDirectiveBeginMark" &&
+        child.name !== "TextDirectiveEndMark" &&
+        visit(child)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
+  return visit(node);
+}
+
 export function readTextDirectiveNode(
   node: DirectiveNode,
   read: (from: number, to: number) => string,
@@ -327,9 +348,15 @@ export function readTextDirectiveNode(
   let control: DirectiveWord | undefined;
   let target: DirectiveWord | undefined;
   let body: { from: number; to: number } | undefined;
+  let innerFrom = Math.min(node.from + 1, node.to);
+  let innerTo = Math.max(innerFrom, node.to - 1);
   const visit = (parent: DirectiveNode) => {
     for (let child = parent.firstChild; child; child = child.nextSibling) {
-      if (child.name === "AssetCommandControl" && !control) {
+      if (child.name === "TextDirectiveBeginMark") {
+        innerFrom = child.to;
+      } else if (child.name === "TextDirectiveEndMark") {
+        innerTo = child.from;
+      } else if (child.name === "AssetCommandControl" && !control) {
         const text = read(child.from, child.to).trim();
         control = { text, from: child.from, to: child.from + text.length };
       } else if (child.name === "AssetCommandTarget" && !target) {
@@ -337,18 +364,19 @@ export function readTextDirectiveNode(
         target = { text, from: child.from, to: child.from + text.length };
       } else if (child.name === "TextDirectiveBody" && !body) {
         body = { from: child.from, to: child.to };
-      } else if (
-        child.name !== "TextDirectiveBody" &&
-        child.name !== "TextDirectiveBeginMark" &&
-        child.name !== "TextDirectiveEndMark"
-      ) {
+      } else if (child.name !== "TextDirectiveBody") {
         visit(child);
       }
     }
   };
   visit(node);
-  if (!control || !target) return undefined;
-  return body ? { control, target, body } : { control, target };
+  const inner = { from: innerFrom, to: Math.max(innerFrom, innerTo) };
+  return {
+    ...(control ? { control } : {}),
+    ...(target ? { target } : {}),
+    ...(body ? { body } : {}),
+    inner,
+  };
 }
 
 export function classifyTextDirective(
@@ -358,6 +386,15 @@ export function classifyTextDirective(
 ): ClassifiedTextDirective | undefined {
   const parts = readTextDirectiveNode(node, read);
   if (!parts) return undefined;
+  if (!parts.control || !parts.target) {
+    const range = parts.body ?? parts.inner;
+    return {
+      ...parts,
+      baseTarget: "",
+      bodyText: read(range.from, range.to),
+      kind: "bare",
+    };
+  }
   const baseTarget = parts.target.text.split("#")[0] ?? "";
   const bodyText = parts.body ? read(parts.body.from, parts.body.to) : "";
   const hasBody = bodyText.trim().length > 0;

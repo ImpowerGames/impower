@@ -75,7 +75,9 @@ export class CompilerWorkspace {
   };
   protected _compilationConfig: CompilationConfig;
   protected _layoutElementNamesByUri = new Map<string, ReadonlySet<string>>();
+  protected _textFallbackByUri = new Map<string, string>();
   protected _preludeLayoutElementNames?: ReadonlySet<string>;
+  protected _preludeTextFallback?: string;
   protected _declarations = new ScriptDeclarationIndex();
   protected _synthHost: SynthHost;
 
@@ -93,6 +95,7 @@ export class CompilerWorkspace {
           this._prelude.typeNames().has(name),
       },
       layoutElementNamesFor: (uri) => this._layoutElementNamesByUri.get(uri),
+      textFallbackFor: (uri) => this._textFallbackByUri.get(uri),
       builtinDefault: (type) =>
         this._config.useBuiltinsPrelude === true
           ? getContextEntry(this._prelude.compiled().context, type, "$default")
@@ -360,21 +363,50 @@ export class CompilerWorkspace {
     }
   }
 
+  protected preludeTextFallback(): string {
+    if (this._preludeTextFallback === undefined) {
+      const configured =
+        this._prelude.compiled().context?.["config"]?.["interpreter"]?.["fallbacks"]?.["text"];
+      this._preludeTextFallback = typeof configured === "string" ? configured : "parenthetical";
+    }
+    return this._preludeTextFallback;
+  }
+
+  protected blockTextFallback(block: CompiledBlock): string | undefined {
+    const fallbacks = block.context?.["config"]?.["interpreter"]?.["fallbacks"];
+    if (fallbacks && typeof fallbacks === "object" && Object.hasOwn(fallbacks, "text")) {
+      return typeof fallbacks["text"] === "string" ? fallbacks["text"] : "";
+    }
+    return undefined;
+  }
+
   protected staleLayoutElementRanges(
     scriptUri: string,
     next: ReadonlySet<string>,
+    nextFallback: string,
   ): { from: number; to: number }[] {
     const stale: { from: number; to: number }[] = [];
     const iter = this._documents!.annotations(scriptUri).compilations.iter();
     while (iter.value) {
       const reads = iter.value.type.layoutElementReads;
+      let changed = false;
       if (reads) {
         for (const [name, found] of reads) {
           if (next.has(name) !== found) {
-            stale.push({ from: iter.from, to: iter.to });
+            changed = true;
             break;
           }
         }
+      }
+      if (
+        !changed &&
+        iter.value.type.textFallbackRead !== undefined &&
+        iter.value.type.textFallbackRead !== nextFallback
+      ) {
+        changed = true;
+      }
+      if (changed) {
+        stale.push({ from: iter.from, to: iter.to });
       }
       iter.next();
     }
@@ -384,17 +416,26 @@ export class CompilerWorkspace {
   syncLayoutElementNames(scripts: readonly string[]): void {
     if (!this._documents) return;
     const next = new Set<string>();
+    let nextFallback =
+      this._config.useBuiltinsPrelude === true
+        ? this.preludeTextFallback()
+        : typeof this._builtinStructs["config"]?.["interpreter"]?.["fallbacks"]?.["text"] === "string"
+          ? this._builtinStructs["config"]["interpreter"]["fallbacks"]["text"]
+          : "parenthetical";
     if (this._config.useBuiltinsPrelude === true) {
       for (const name of this.preludeLayoutElementNames()) next.add(name);
     }
     for (const entry of Object.values(this._builtinStructs["layout"] ?? {})) {
       for (const name of structElementNames(entry).named) next.add(name);
     }
-    for (const scriptUri of scripts) {
+    const orderedScripts = scripts.length > 1 ? [...scripts.slice(1), scripts[0]!] : scripts;
+    for (const scriptUri of orderedScripts) {
       if (!this._documents.has(scriptUri)) continue;
       const iter = this._documents.annotations(scriptUri).compilations.iter();
       while (iter.value) {
         this.collectBlockLayoutElementNames(iter.value.type, next);
+        const fallback = this.blockTextFallback(iter.value.type);
+        if (fallback !== undefined) nextFallback = fallback;
         iter.next();
       }
     }
@@ -403,12 +444,18 @@ export class CompilerWorkspace {
         this._layoutElementNamesByUri.delete(uri);
       }
     }
+    for (const uri of this._textFallbackByUri.keys()) {
+      if (!this._documents.has(uri)) {
+        this._textFallbackByUri.delete(uri);
+      }
+    }
     for (const scriptUri of scripts) {
       this._layoutElementNamesByUri.set(scriptUri, next);
+      this._textFallbackByUri.set(scriptUri, nextFallback);
     }
     for (const scriptUri of scripts) {
       if (!this._documents.has(scriptUri)) continue;
-      const stale = this.staleLayoutElementRanges(scriptUri, next);
+      const stale = this.staleLayoutElementRanges(scriptUri, next, nextFallback);
       if (stale.length > 0) {
         this._documents.relowerCompilations(scriptUri, stale);
       }
@@ -514,6 +561,7 @@ export class CompilerWorkspace {
     this._filesEpoch++;
     this._files.remove(params);
     this._layoutElementNamesByUri.delete(params.file.uri);
+    this._textFallbackByUri.delete(params.file.uri);
     return this.documents.remove({ textDocument: { uri: params.file.uri } });
   }
 

@@ -260,9 +260,21 @@ sparkdown [0..197]
  │   │   │       │       └─ DialogueCharacterName_c1 [103..120]
  │   │   │       │           ├─ Word [103..107]: "HERO"
  │   │   │       │           ├─ Space [107..108]: " "
- │   │   │       │           ├─ Punctuation [108..109]: "("
- │   │   │       │           ├─ Word [109..117]: "cheerful"
- │   │   │       │           ├─ Punctuation [117..118]: ")"
+ │   │   │       │           ├─ TextDirective [108..118]
+ │   │   │       │           │   ├─ TextDirective_c1 [108..109]
+ │   │   │       │           │   │   └─ TextDirectiveBeginMark [108..109]: "("
+ │   │   │       │           │   ├─ TextDirective_c2 109
+ │   │   │       │           │   ├─ TextDirective_c3 109
+ │   │   │       │           │   ├─ TextDirective_c4 109
+ │   │   │       │           │   ├─ TextDirective_c5 109
+ │   │   │       │           │   ├─ TextDirective_c6 109
+ │   │   │       │           │   ├─ TextDirective_c7 109
+ │   │   │       │           │   ├─ TextDirective_c8 [109..117]
+ │   │   │       │           │   │   └─ TextDirectiveBody [109..117]
+ │   │   │       │           │   │       └─ TextDirectiveBody_c1 [109..117]
+ │   │   │       │           │   │           └─ Word [109..117]: "cheerful"
+ │   │   │       │           │   └─ TextDirective_c9 [117..118]
+ │   │   │       │           │       └─ TextDirectiveEndMark [117..118]: ")"
  │   │   │       │           ├─ Space [118..119]: " "
  │   │   │       │           └─ Punctuation [119..120]: ">"
  │   │   │       ├─ DialogueCharacter_c5 120
