@@ -11853,7 +11853,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (instant) {
           $.dropExits((el) => targetEls.includes(el));
         }
-        if (sequence?.length) {
+        const animateOnly = Boolean(
+          sequence &&
+            sequence.length > 0 &&
+            sequence.every((e) => e.control === "animate" && !e.assets?.length),
+        );
+        if (sequence?.length && !animateOnly) {
           for (const el of targetEls) {
             $._overwritten.image.add(el);
           }
@@ -11891,7 +11896,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 contents.size === 0 ? $.settleMark(targetEl) : {},
               ),
             });
-          } else if (sequence) {
+          } else if (sequence && !animateOnly) {
             $.noteHidden(targetEl, false);
             const arrives = $.arrives(targetEl, "image", moving);
             if (arrives) {
@@ -11901,7 +11906,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               style: { display: null },
               ...presenceAttributes($.presenceMark(targetEl, arrives)),
             });
-          } else if ($.contentsOf(targetEl).size === 0 && !$._heldRoom.has(targetEl)) {
+          } else if (!sequence && $.contentsOf(targetEl).size === 0 && !$._heldRoom.has(targetEl)) {
             $.noteHidden(targetEl, true);
             $.updateElementUncounted(targetEl, {
               style: { display: "none" },
@@ -11909,7 +11914,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             });
           }
         }
-        if (!departing) {
+        if (!departing && !animateOnly) {
           $.noteContent("image", writing, !sequence);
         }
         if (writing.length === 0) {
