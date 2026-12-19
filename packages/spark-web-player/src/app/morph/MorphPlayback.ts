@@ -331,6 +331,11 @@ const sameWant = (
 ): boolean =>
   !!a && !!b && a.width === b.width && a.height === b.height && (a.sliceKey ?? "") === (b.sliceKey ?? "");
 
+const sameSliceSpec = (
+  a: ImageSliceSpec | undefined,
+  b: ImageSliceSpec | undefined,
+): boolean => !!a && !!b && formatImageSlice(a) === formatImageSlice(b);
+
 const sliceKeyOf = (spec: ImageSliceSpec, targetWidth: number, targetHeight: number): string =>
   `${formatImageSlice(spec)}@${Math.round(targetWidth * 100)}x${Math.round(targetHeight * 100)}`;
 
@@ -388,6 +393,9 @@ interface FileRaster {
   width: number;
   height: number;
   sliceKey?: string;
+  slice?: ImageSliceSpec;
+  targetWidth?: number;
+  targetHeight?: number;
   want?: RasterWant;
   busy?: boolean;
   refused?: string;
@@ -421,6 +429,9 @@ interface DepartureSource {
   width: number;
   height: number;
   sliceKey?: string;
+  slice?: ImageSliceSpec;
+  targetWidth?: number;
+  targetHeight?: number;
 }
 
 interface Departure {
@@ -431,6 +442,9 @@ interface Departure {
   width: number;
   height: number;
   sliceKey?: string;
+  slice?: ImageSliceSpec;
+  targetWidth?: number;
+  targetHeight?: number;
   generation: number;
   busy?: boolean;
   refused?: string;
@@ -442,6 +456,9 @@ interface StillRaster {
   width: number;
   height: number;
   sliceKey?: string;
+  slice?: ImageSliceSpec;
+  targetWidth?: number;
+  targetHeight?: number;
   slicedSource?: SvgLayerSource;
   want?: RasterWant;
   busy?: boolean;
@@ -465,6 +482,8 @@ const UNDRAWN_LINES: Record<UndrawnReason, string> = {
 };
 
 const SETTLE_MS = 250;
+
+const SLICE_POSE_SETTLE_MS = 120;
 
 interface StillPaint {
   plans: LayerPaint[];
@@ -541,7 +560,16 @@ interface PaintedLayer {
   matrix?: Affine;
   wrappers: number[];
   fades: number[];
-  pose?: { id: string; image: CanvasImageSource; width: number; height: number };
+  pose?: {
+    id: string;
+    image: CanvasImageSource;
+    width: number;
+    height: number;
+    sliceKey?: string;
+    slice?: ImageSliceSpec;
+    targetWidth?: number;
+    targetHeight?: number;
+  };
 }
 
 interface StandIn {
@@ -2275,6 +2303,9 @@ export class MorphLayer {
         entry.width = source.width;
         entry.height = source.height;
         entry.sliceKey = source.sliceKey;
+        entry.slice = source.slice;
+        entry.targetWidth = source.targetWidth;
+        entry.targetHeight = source.targetHeight;
         entry.generation = ++this.departures;
         this.repaintStill(still, index);
       });
@@ -2305,6 +2336,9 @@ export class MorphLayer {
         width: want.width,
         height: want.height,
         sliceKey: want.sliceKey,
+        slice: want.slice,
+        targetWidth: want.targetWidth,
+        targetHeight: want.targetHeight,
       });
     }
     return entry;
@@ -2448,6 +2482,8 @@ export class MorphLayer {
 
   protected settleTimer?: number;
 
+  protected slicePoseTimer?: number;
+
   protected settling = false;
 
   widen(reach: { zoom?: number; scale?: number }): boolean {
@@ -2548,6 +2584,22 @@ export class MorphLayer {
       this.measureStyle();
       this.relayout();
     }, SETTLE_MS);
+  }
+
+  protected settleSlicePosesSoon() {
+    const view = this.span.ownerDocument.defaultView;
+    if (!view || this.disposed) return;
+    if (this.slicePoseTimer !== undefined) view.clearTimeout(this.slicePoseTimer);
+    this.slicePoseTimer = view.setTimeout(() => {
+      this.slicePoseTimer = undefined;
+      if (!this.active || !this.span.isConnected) return;
+      for (const still of this.stills) {
+        for (const image of still.unders) if (image.poses?.still === still) this.wantPoses(image, true);
+      }
+      for (const image of this.images) {
+        for (const inner of image.inner) if (inner.poses) this.wantPoses(inner, true);
+      }
+    }, SLICE_POSE_SETTLE_MS);
   }
 
   protected drawnWaiters: (() => void)[] = [];
@@ -2826,7 +2878,10 @@ export class MorphLayer {
     if (this.arealess) return false;
     const poses = image.poses;
     if (poses) {
-      const set = poses.showing ?? (poses.shown === REST_POSE ? this.readyPoseSet(poses, this.poseShown(poses).want) : undefined);
+      const want = this.poseShown(poses).want;
+      const set =
+        poses.showing ??
+        (poses.shown === REST_POSE ? (this.readyPoseSet(poses, want) ?? this.compatiblePoseSet(poses, want, true)) : undefined);
       const painted = poses.still
         ? !!poses.still.canvases?.some((view) => view.segment.layers.includes(poses.index) && view.painted !== undefined)
         : image.canvas?.painted !== undefined;
@@ -3444,13 +3499,16 @@ export class MorphLayer {
     raster.width = want.width;
     raster.height = want.height;
     raster.sliceKey = want.sliceKey;
+    raster.slice = want.slice;
+    raster.targetWidth = want.targetWidth;
+    raster.targetHeight = want.targetHeight;
     raster.slicedSource = slicedSource;
+    for (const view of still.canvases ?? []) {
+      if (view.still && view.segment.layers.includes(index)) this.paintStill(view, view.still, still);
+    }
     if (raster.want && !sameWant(raster.want, want)) {
       this.rasterizeStill(still, index, raster);
       return;
-    }
-    for (const view of still.canvases ?? []) {
-      if (view.still && view.segment.layers.includes(index)) this.paintStill(view, view.still, still);
     }
     this.wantStillPoses(still);
     for (const under of still.unders) this.flushMorphReports(under);
@@ -3464,26 +3522,71 @@ export class MorphLayer {
     const sliceSig = sliceSpec ? formatImageSlice(sliceSpec) : "";
     const sources = new Map<number, PictureBitmap>();
     const sizes = new Map<number, { width: number; height: number }>();
+    const reslices = new Map<
+      number,
+      {
+        image: CanvasImageSource;
+        width: number;
+        height: number;
+        slice?: ImageSliceSpec;
+        targetWidth?: number;
+        targetHeight?: number;
+        bitmap: PictureBitmap;
+        want: RasterWant;
+      }
+    >();
     const drawn: string[] = [];
     for (const index of still.layers) {
       const bitmap = view.files.bitmaps.get(index);
       if (!bitmap?.vector) continue;
       const raster = picture.rasters.get(index);
       const want = raster?.want;
-      if (!raster?.image || !want || !sameWant(raster, want)) return;
+      if (!raster?.image || !want) return;
       const pose = this.poseRaster(picture, index);
       const departing = pose ? undefined : this.departureAt(picture, index, want);
       if (departing && !departing.image) return;
-      const away = departing ? { image: departing.image!, width: departing.width, height: departing.height } : undefined;
-      const shown = pose ?? away ?? { image: raster.image, width: raster.width, height: raster.height };
+      const away = departing
+        ? {
+            image: departing.image!,
+            width: departing.width,
+            height: departing.height,
+            sliceKey: departing.sliceKey,
+            slice: departing.slice,
+            targetWidth: departing.targetWidth,
+            targetHeight: departing.targetHeight,
+          }
+        : undefined;
+      const shown = pose ?? away ?? {
+        image: raster.image,
+        width: raster.width,
+        height: raster.height,
+        sliceKey: raster.sliceKey,
+        slice: raster.slice,
+        targetWidth: raster.targetWidth,
+        targetHeight: raster.targetHeight,
+      };
       sources.set(index, {
         ...bitmap,
         image: shown.image,
         box: undefined,
-        ...(raster.sliceKey ? { vector: undefined } : {}),
+        ...(shown.sliceKey ? { vector: undefined } : {}),
       });
       sizes.set(index, shown);
-      drawn.push(`${index}:${raster.width}x${raster.height}:${raster.sliceKey ?? ""}${pose ? `:${pose.id}@${pose.width}x${pose.height}` : away ? `:departing${departing!.generation}@${away.width}x${away.height}` : ""}`);
+      if (want.slice && (shown.sliceKey ?? "") !== (want.sliceKey ?? "")) {
+        reslices.set(index, {
+          image: shown.image,
+          width: shown.width,
+          height: shown.height,
+          slice: shown.slice,
+          targetWidth: shown.targetWidth,
+          targetHeight: shown.targetHeight,
+          bitmap,
+          want,
+        });
+      }
+      drawn.push(
+        `${index}:${raster.width}x${raster.height}:${raster.sliceKey ?? ""}>${want.sliceKey ?? ""}${pose ? `:${pose.id}@${pose.width}x${pose.height}` : away ? `:departing${departing!.generation}@${away.width}x${away.height}` : ""}`,
+      );
     }
     if (canvas.width !== still.backing.w || canvas.height !== still.backing.h) {
       canvas.width = still.backing.w;
@@ -3555,6 +3658,7 @@ export class MorphLayer {
       const drawn = sizes.get(layer) ?? bitmap;
       if ("imageSmoothingQuality" in context) context.imageSmoothingQuality = sample && (sample.width < drawn.width || sample.height < drawn.height) ? "high" : "low";
       let filled = false;
+      const reslice = reslices.get(layer);
       if (pattern && context.createPattern && context.fillRect && Matrix) {
         const periodX = pattern.repeatX ? pattern.stepX : pattern.tile.width;
         const periodY = pattern.repeatY ? pattern.stepY : pattern.tile.height;
@@ -3564,7 +3668,7 @@ export class MorphLayer {
         let sourceWidth = raster?.width ?? bitmap.width;
         let sourceHeight = raster?.height ?? bitmap.height;
         const rasterSlice = sliceSpec && !bitmap.vector && !sources.has(layer);
-        if (gapped || bitmap.box || rasterSlice || fittedDraw(bitmap.vector?.fit, { width: sourceWidth, height: sourceHeight }, 0, 0, pattern.tile.width, pattern.tile.height)) {
+        if (gapped || bitmap.box || rasterSlice || reslice || fittedDraw(bitmap.vector?.fit, { width: sourceWidth, height: sourceHeight }, 0, 0, pattern.tile.width, pattern.tile.height)) {
           const cell = doc.createElement("canvas");
           cell.width = Math.max(1, Math.round(periodX));
           cell.height = Math.max(1, Math.round(periodY));
@@ -3573,21 +3677,38 @@ export class MorphLayer {
             cellContext.imageSmoothingEnabled = smooth;
             const tileW = (pattern.tile.width * cell.width) / periodX;
             const tileH = (pattern.tile.height * cell.height) / periodY;
-            drawPicture(
-              cellContext,
-              bitmap,
-              0,
-              0,
-              tileW,
-              tileH,
-              rasterSlice
-                ? {
-                    spec: sliceSpec,
-                    cssWidth: still.unitX > 0 ? pattern.tile.width / still.unitX : pattern.tile.width,
-                    cssHeight: still.unitY > 0 ? pattern.tile.height / still.unitY : pattern.tile.height,
-                  }
-                : undefined,
-            );
+            const cssW = still.unitX > 0 ? pattern.tile.width / still.unitX : pattern.tile.width;
+            const cssH = still.unitY > 0 ? pattern.tile.height / still.unitY : pattern.tile.height;
+            if (
+              !reslice ||
+              !drawReslicedRaster(
+                cellContext,
+                reslice.image,
+                reslice.width,
+                reslice.height,
+                reslice.slice,
+                reslice.targetWidth,
+                reslice.targetHeight,
+                reslice.bitmap,
+                0,
+                0,
+                tileW,
+                tileH,
+                reslice.want.slice!,
+                cssW,
+                cssH,
+              )
+            ) {
+              drawPicture(
+                cellContext,
+                bitmap,
+                0,
+                0,
+                tileW,
+                tileH,
+                rasterSlice ? { spec: sliceSpec, cssWidth: cssW, cssHeight: cssH } : undefined,
+              );
+            }
             source = cell;
             sourceWidth = cell.width;
             sourceHeight = cell.height;
@@ -3615,6 +3736,30 @@ export class MorphLayer {
         const rasterSlice = sliceSpec && !bitmap.vector && !sources.has(layer);
         for (const tile of plan.tiles) {
           if (tile.width > 0 && tile.height > 0) {
+            const cssW = still.unitX > 0 ? tile.width / still.unitX : tile.width;
+            const cssH = still.unitY > 0 ? tile.height / still.unitY : tile.height;
+            if (
+              reslice &&
+              drawReslicedRaster(
+                context,
+                reslice.image,
+                reslice.width,
+                reslice.height,
+                reslice.slice,
+                reslice.targetWidth,
+                reslice.targetHeight,
+                reslice.bitmap,
+                tile.x,
+                tile.y,
+                tile.width,
+                tile.height,
+                reslice.want.slice!,
+                cssW,
+                cssH,
+              )
+            ) {
+              continue;
+            }
             drawPicture(
               context,
               bitmap,
@@ -3622,13 +3767,7 @@ export class MorphLayer {
               tile.y,
               tile.width,
               tile.height,
-              rasterSlice
-                ? {
-                    spec: sliceSpec,
-                    cssWidth: still.unitX > 0 ? tile.width / still.unitX : tile.width,
-                    cssHeight: still.unitY > 0 ? tile.height / still.unitY : tile.height,
-                  }
-                : undefined,
+              rasterSlice ? { spec: sliceSpec, cssWidth: cssW, cssHeight: cssH } : undefined,
             );
           }
         }
@@ -3775,19 +3914,34 @@ export class MorphLayer {
     if (poses.image.canvas) this.paint(poses.image.canvas);
   }
 
-  protected wantPoses(owner: PoseOwner) {
+  protected wantPoses(owner: PoseOwner, settled = false) {
     const poses = owner.poses;
     if (!poses || !this.active) return;
     const { drawn, want } = this.poseShown(poses);
     const sizes = this.poseSizes(poses);
     const sized = (set: PoseSet, size: RasterWant | undefined) => sameWant(set, size);
     const replaced = !!this.readyPoseSet(poses, want);
+    const compatible = (set: PoseSet, size: RasterWant | undefined) =>
+      !set.released && !!size?.slice && sameSliceSpec(set.slice, size.slice);
+    const fallback = !replaced
+      ? (poses.sets.find((set) => !set.released && poseSetFinished(set) && sizes.some((size) => compatible(set, size))) ??
+          [...poses.sets].reverse().find((set) => !set.released && sizes.some((size) => compatible(set, size))))
+      : undefined;
     const kept = (set: PoseSet) =>
-      sizes.length === 0 || sizes.some((size) => sized(set, size)) || sized(set, drawn) || (set === poses.source && !replaced);
+      sizes.length === 0 ||
+      sizes.some((size) => sized(set, size)) ||
+      sized(set, drawn) ||
+      (set === poses.source && !replaced) ||
+      set === fallback;
     for (const set of poses.sets) if (!kept(set)) this.releasePoseSet(set);
     poses.sets = poses.sets.filter((set) => !set.released);
+    let deferSliceSettle = false;
     for (const size of sizes) {
       if (poses.sets.some((set) => sized(set, size))) continue;
+      if (!settled && size.slice && poses.sets.some((set) => compatible(set, size))) {
+        deferSliceSettle = true;
+        continue;
+      }
       const set = this.planPoses(owner, poses.artifact, size);
       poses.sets.push(set);
       set.running = true;
@@ -3796,6 +3950,7 @@ export class MorphLayer {
         this.drawPoses(owner, set);
       });
     }
+    if (deferSliceSettle) this.settleSlicePosesSoon();
     poses.last = undefined;
     this.renderPoses(owner);
   }
@@ -4069,13 +4224,30 @@ export class MorphLayer {
     return poses.sets.find((set) => !set.released && sameWant(set, size) && poseSetFinished(set));
   }
 
+  protected compatiblePoseSet(poses: PoseFrames, size: RasterWant | undefined, finishedOnly: boolean): PoseSet | undefined {
+    if (!size?.slice) return undefined;
+    for (let i = poses.sets.length - 1; i >= 0; i--) {
+      const set = poses.sets[i]!;
+      if (set.released || !sameSliceSpec(set.slice, size.slice)) continue;
+      if (finishedOnly && !poseSetFinished(set)) continue;
+      return set;
+    }
+    return undefined;
+  }
+
   protected renderPoses(owner: PoseOwner) {
     const poses = owner.poses;
     if (!poses || this.frozen || this.disposed) return;
-    const ready = this.readyPoseSet(poses, this.poseShown(poses).want);
+    const { want } = this.poseShown(poses);
+    const ready = this.readyPoseSet(poses, want);
     if (ready) poses.source = ready;
+    else if (!poses.source || poses.source.released) {
+      const fallbackReady = this.compatiblePoseSet(poses, want, true);
+      if (fallbackReady) poses.source = fallbackReady;
+    }
     const source = poses.source && !poses.source.released ? poses.source : undefined;
-    const sets = [ready, source, this.shownPoseSet(poses)];
+    const fallback = this.compatiblePoseSet(poses, want, false);
+    const sets = [ready, source, this.shownPoseSet(poses), fallback];
     const candidates = sets.filter((set, i): set is PoseSet => !!set && sets.indexOf(set) === i);
     const heads = this.poseHeads(owner.plays, owner.turned);
     const signature = `${candidates.map((set) => `${set.width}x${set.height}:${set.sliceKey ?? ""}`).join(";")}|${heads.join(",")}`;
@@ -4098,7 +4270,18 @@ export class MorphLayer {
     this.paintPoses(poses);
   }
 
-  protected shownPose(poses: PoseFrames | undefined): { id: string; image: CanvasImageSource; width: number; height: number } | undefined {
+  protected shownPose(poses: PoseFrames | undefined):
+    | {
+        id: string;
+        image: CanvasImageSource;
+        width: number;
+        height: number;
+        sliceKey?: string;
+        slice?: ImageSliceSpec;
+        targetWidth?: number;
+        targetHeight?: number;
+      }
+    | undefined {
     const set = poses?.showing;
     if (!poses || !set || set.released) return undefined;
     const raster = set.frames.get(poses.shown)?.raster;
@@ -4108,11 +4291,30 @@ export class MorphLayer {
           image: raster.image,
           width: set.width,
           height: set.height,
+          ...(set.sliceKey
+            ? {
+                sliceKey: set.sliceKey,
+                slice: set.slice,
+                targetWidth: set.targetWidth,
+                targetHeight: set.targetHeight,
+              }
+            : {}),
         }
       : undefined;
   }
 
-  protected poseRaster(picture: StillPicture, index: number): { id: string; image: CanvasImageSource; width: number; height: number } | undefined {
+  protected poseRaster(picture: StillPicture, index: number):
+    | {
+        id: string;
+        image: CanvasImageSource;
+        width: number;
+        height: number;
+        sliceKey?: string;
+        slice?: ImageSliceSpec;
+        targetWidth?: number;
+        targetHeight?: number;
+      }
+    | undefined {
     const image = picture.unders.find((entry) => entry.poses?.still === picture && entry.poses.index === index);
     return this.shownPose(image?.poses);
   }
@@ -4297,6 +4499,9 @@ export class MorphLayer {
           raster.width = want.width;
           raster.height = want.height;
           raster.sliceKey = want.sliceKey;
+          raster.slice = want.slice;
+          raster.targetWidth = want.targetWidth;
+          raster.targetHeight = want.targetHeight;
           const view = this.images.find((image) => image.files === files)?.canvas;
           if (view) {
             view.painted = undefined;
@@ -4336,7 +4541,24 @@ export class MorphLayer {
         ...(matrix ? { matrix } : {}),
         wrappers: motions.map(({ wrapper }) => wrapper),
         fades: motions.map(({ label }) => view.standIns.get(label)?.pose?.opacity ?? 1),
-        ...(pose ? { pose: { id: `${pose.id}@${pose.width}x${pose.height}`, image: pose.image, width: pose.width, height: pose.height } } : {}),
+        ...(pose
+          ? {
+              pose: {
+                id: `${pose.id}@${pose.width}x${pose.height}`,
+                image: pose.image,
+                width: pose.width,
+                height: pose.height,
+                ...(pose.sliceKey
+                  ? {
+                      sliceKey: pose.sliceKey,
+                      slice: pose.slice,
+                      targetWidth: pose.targetWidth,
+                      targetHeight: pose.targetHeight,
+                    }
+                  : {}),
+              },
+            }
+          : {}),
       };
     });
     const { canvas, context } = view;
@@ -4391,8 +4613,32 @@ export class MorphLayer {
     const sliceSpec = this.imageSlice();
     if ("imageSmoothingQuality" in context) context.imageSmoothingQuality = raster && (raster.width > canvas.width || raster.height > canvas.height) ? "high" : "low";
     if (raster) {
-      const slicedVector = sliceSpec ? undefined : bitmap.vector;
-      drawFitted(context, raster.image, slicedVector, bitmap, 0, 0, canvas.width, canvas.height);
+      const want = bitmap.vector ? this.canvasVectorWant(bitmap, view) : undefined;
+      if (
+        want?.slice &&
+        (raster.sliceKey ?? "") !== (want.sliceKey ?? "") &&
+        drawReslicedRaster(
+          context,
+          raster.image,
+          raster.width,
+          raster.height,
+          raster.slice,
+          raster.targetWidth,
+          raster.targetHeight,
+          bitmap,
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+          want.slice,
+          view.snap?.width ?? canvas.width,
+          view.snap?.height ?? canvas.height,
+        )
+      ) {
+      } else {
+        const slicedVector = sliceSpec ? undefined : bitmap.vector;
+        drawFitted(context, raster.image, slicedVector, bitmap, 0, 0, canvas.width, canvas.height);
+      }
     } else {
       drawPicture(
         context,
@@ -4589,6 +4835,8 @@ export class MorphLayer {
   freeze() {
     if (this.frozen || this.disposed) return;
     this.frozen = true;
+    if (this.slicePoseTimer !== undefined) this.span.ownerDocument.defaultView?.clearTimeout(this.slicePoseTimer);
+    this.slicePoseTimer = undefined;
     for (const image of this.images) {
       for (const entry of this.occurrencesOf(image)) {
         if (entry.occurrence) this.playback.letGo(entry.occurrence);
@@ -4622,6 +4870,8 @@ export class MorphLayer {
     for (const entry of this.outlines) this.dropOutline(entry);
     if (this.settleTimer !== undefined) this.span.ownerDocument.defaultView?.clearTimeout(this.settleTimer);
     this.settleTimer = undefined;
+    if (this.slicePoseTimer !== undefined) this.span.ownerDocument.defaultView?.clearTimeout(this.slicePoseTimer);
+    this.slicePoseTimer = undefined;
     this.playback.forget(this);
     delete (this.span as HTMLElement & { __sdMorph?: MorphLayer }).__sdMorph;
   }
@@ -4925,6 +5175,90 @@ function drawFitted(context: Pick<PictureCanvasContext, "drawImage">, image: Can
   }
   const { source, target } = fitted;
   if (source.width > 0 && source.height > 0) context.drawImage(image, source.x, source.y, source.width, source.height, target.x, target.y, target.width, target.height);
+}
+
+function vectorSliceSourceBox(bitmap: PictureBitmap): { width: number; height: number } {
+  const match = bitmap.vector?.text ? /\bviewBox\s*=\s*["']([^"']+)["']/i.exec(bitmap.vector.text) : null;
+  if (match) {
+    const parts = match[1]!.trim().split(/[\s,]+/).map(Number);
+    if (parts.length === 4 && parts.every(Number.isFinite) && parts[2]! > 0 && parts[3]! > 0) {
+      return { width: parts[2]!, height: parts[3]! };
+    }
+  }
+  return { width: bitmap.width, height: bitmap.height };
+}
+
+function drawReslicedRaster(
+  context: Pick<PictureCanvasContext, "drawImage">,
+  image: CanvasImageSource,
+  imgW: number,
+  imgH: number,
+  srcSlice: ImageSliceSpec | undefined,
+  srcTargetW: number | undefined,
+  srcTargetH: number | undefined,
+  bitmap: PictureBitmap,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  dstSlice: ImageSliceSpec,
+  dstCssW: number,
+  dstCssH: number,
+): boolean {
+  if (!(imgW > 0 && imgH > 0 && width > 0 && height > 0 && dstCssW > 0 && dstCssH > 0)) return false;
+  if ((image as { width?: unknown }).width === 0) return true;
+  if (srcSlice && !sameSliceSpec(srcSlice, dstSlice)) return false;
+  const srcBox = vectorSliceSourceBox(bitmap);
+  const intrinsicCss = bitmap.vector?.intrinsic;
+  const dstBands = resolveImageSliceBands(dstSlice, srcBox.width, srcBox.height, dstCssW, dstCssH, intrinsicCss);
+  if (!dstBands) return false;
+  let srcL: number;
+  let srcR: number;
+  let srcT: number;
+  let srcB: number;
+  if (srcSlice && srcTargetW && srcTargetH && srcTargetW > 0 && srcTargetH > 0) {
+    const srcBands = resolveImageSliceBands(srcSlice, srcBox.width, srcBox.height, srcTargetW, srcTargetH, intrinsicCss);
+    if (!srcBands) return false;
+    srcL = (srcBands.dst.left / srcTargetW) * imgW;
+    srcR = (srcBands.dst.right / srcTargetW) * imgW;
+    srcT = (srcBands.dst.top / srcTargetH) * imgH;
+    srcB = (srcBands.dst.bottom / srcTargetH) * imgH;
+  } else {
+    srcL = (dstBands.src.left / dstBands.srcW) * imgW;
+    srcR = (dstBands.src.right / dstBands.srcW) * imgW;
+    srcT = (dstBands.src.top / dstBands.srcH) * imgH;
+    srcB = (dstBands.src.bottom / dstBands.srcH) * imgH;
+  }
+  const dstUnitX = width / dstCssW;
+  const dstUnitY = height / dstCssH;
+  const dstL = dstBands.dst.left * dstUnitX;
+  const dstR = dstBands.dst.right * dstUnitX;
+  const dstT = dstBands.dst.top * dstUnitY;
+  const dstB = dstBands.dst.bottom * dstUnitY;
+  const sx = [0, srcL, imgW - srcR, imgW] as const;
+  const sy = [0, srcT, imgH - srcB, imgH] as const;
+  const dx = [x, x + dstL, x + width - dstR, x + width] as const;
+  const dy = [y, y + dstT, y + height - dstB, y + height] as const;
+  for (let row = 0; row < 3; row++) {
+    const sy0 = sy[row]!;
+    const sy1 = sy[row + 1]!;
+    const sh = sy1 - sy0;
+    const dy0 = dy[row]!;
+    const dy1 = dy[row + 1]!;
+    const dh = dy1 - dy0;
+    if (!(sh > 0 && dh > 0)) continue;
+    for (let col = 0; col < 3; col++) {
+      const sx0 = sx[col]!;
+      const sx1 = sx[col + 1]!;
+      const sw = sx1 - sx0;
+      const dx0 = dx[col]!;
+      const dx1 = dx[col + 1]!;
+      const dw = dx1 - dx0;
+      if (!(sw > 0 && dw > 0)) continue;
+      context.drawImage(image, sx0, sy0, sw, sh, dx0, dy0, dw, dh);
+    }
+  }
+  return true;
 }
 
 function drawSlicedRaster(

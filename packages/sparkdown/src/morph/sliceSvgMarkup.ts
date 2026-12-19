@@ -489,6 +489,40 @@ export function sliceSvgMarkup(
 
   const refSpace = new Map<string, Affine | null>();
   const visited = new WeakSet<Element>();
+  const matchedNestedSvgs: Element[] = [];
+
+  const isSameSpaceNestedSvg = (element: Element): boolean => {
+    if (hasCssTransform(element)) return false;
+    const own = parseTransform(element.attributes["transform"]);
+    if (!own || !isIdentity(own)) return false;
+    const w = element.attributes["width"]?.trim();
+    const h = element.attributes["height"]?.trim();
+    if ((w !== undefined && w !== "100%") || (h !== undefined && h !== "100%")) return false;
+    const xRaw = element.attributes["x"]?.trim();
+    const yRaw = element.attributes["y"]?.trim();
+    if (xRaw !== undefined) {
+      const x = Number(xRaw);
+      if (!Number.isFinite(x) || Math.abs(x - srcBox.minX) > 1e-4) return false;
+    }
+    if (yRaw !== undefined) {
+      const y = Number(yRaw);
+      if (!Number.isFinite(y) || Math.abs(y - srcBox.minY) > 1e-4) return false;
+    }
+    const vbAttr = element.attributes["viewBox"];
+    if (vbAttr !== undefined) {
+      const childVb = parseViewBox(vbAttr);
+      if (
+        !childVb ||
+        Math.abs(childVb.minX - srcBox.minX) > 1e-4 ||
+        Math.abs(childVb.minY - srcBox.minY) > 1e-4 ||
+        Math.abs(childVb.width - srcBox.width) > 1e-4 ||
+        Math.abs(childVb.height - srcBox.height) > 1e-4
+      ) {
+        return false;
+      }
+    }
+    return true;
+  };
 
   const recordRefs = (element: Element, matrix: Affine | null) => {
     for (const id of referencedIds(element)) {
@@ -503,7 +537,14 @@ export function sliceSvgMarkup(
   const walkDrawn = (element: Element, parentTransform: Affine | null) => {
     const tag = element.tagName.toLowerCase();
     if (element !== root && SVG_RESOURCE_TAGS.has(tag)) return;
-    if (element !== root && tag === "svg") return;
+    if (element !== root && tag === "svg") {
+      if (!isSameSpaceNestedSvg(element)) return;
+      matchedNestedSvgs.push(element);
+      for (const child of elementsOf(element.children)) {
+        walkDrawn(child, parentTransform);
+      }
+      return;
+    }
     const own =
       element === root
         ? IDENTITY
@@ -622,8 +663,15 @@ export function sliceSvgMarkup(
   };
   walkResources(root);
 
-  root.attributes["viewBox"] = `${fmt(srcBox.minX)} ${fmt(srcBox.minY)} ${fmt(bands.targetVbW)} ${fmt(bands.targetVbH)}`;
+  const targetViewBox = `${fmt(srcBox.minX)} ${fmt(srcBox.minY)} ${fmt(bands.targetVbW)} ${fmt(bands.targetVbH)}`;
+  root.attributes["viewBox"] = targetViewBox;
   root.attributes["preserveAspectRatio"] = "none";
+  for (const nested of matchedNestedSvgs) {
+    if (nested.attributes["viewBox"] !== undefined) {
+      nested.attributes["viewBox"] = targetViewBox;
+      nested.attributes["preserveAspectRatio"] = "none";
+    }
+  }
   if (rawWidth && rawHeight) {
     root.attributes["width"] = fmt(targetWidth);
     root.attributes["height"] = fmt(targetHeight);
