@@ -175,71 +175,101 @@ const readProp = (obj: Record<string, unknown>, ...keys: string[]): string | und
   return undefined;
 };
 
-const transitionState = (obj: Record<string, unknown>): "active" | "none" | "unset" => {
+const hasNonZeroTime = (part: string): boolean => {
+  const times = part.match(/\b\d+(?:\.\d+)?m?s\b/gi);
+  return Boolean(times && times.some((t) => !ZERO_TIME.test(t)));
+};
+
+interface TransitionSpec {
+  propNone: boolean;
+  durationNonZero: boolean;
+}
+
+const mergeTransitionSpec = (
+  obj: Record<string, unknown>,
+  inherited: TransitionSpec,
+): TransitionSpec => {
+  let { propNone, durationNonZero } = inherited;
+  const shorthand = readProp(obj, "transition");
+  if (shorthand !== undefined) {
+    if (!shorthand || shorthand.toLowerCase() === "none" || ZERO_TIME.test(shorthand)) {
+      propNone = true;
+      durationNonZero = false;
+    } else {
+      const parts = splitTopLevelCommas(shorthand);
+      propNone = parts.length === 0 || parts.every((p) => p.toLowerCase() === "none");
+      durationNonZero = parts.some(
+        (part) => part.toLowerCase() !== "none" && hasNonZeroTime(part),
+      );
+    }
+  }
   const property = readProp(obj, "transition_property", "transition-property");
   if (property !== undefined) {
     const props = splitTopLevelCommas(property).map((p) => p.toLowerCase());
-    if (props.length === 0 || props.every((p) => p === "none")) {
-      return "none";
-    }
+    propNone = props.length === 0 || props.every((p) => p === "none");
   }
   const duration = readProp(obj, "transition_duration", "transition-duration");
   if (duration !== undefined) {
     const parts = splitTopLevelCommas(duration);
-    return parts.some((p) => !ZERO_TIME.test(p)) ? "active" : "none";
+    durationNonZero = parts.some((p) => !ZERO_TIME.test(p));
   }
-  const shorthand = readProp(obj, "transition");
-  if (shorthand !== undefined) {
-    if (!shorthand || shorthand.toLowerCase() === "none" || ZERO_TIME.test(shorthand)) {
-      return "none";
-    }
-    const parts = splitTopLevelCommas(shorthand);
-    const hasNonZero = parts.some((part) => {
-      if (part.toLowerCase() === "none") return false;
-      const times = part.match(/\b\d+(?:\.\d+)?m?s\b/gi);
-      return Boolean(times && times.some((t) => !ZERO_TIME.test(t)));
-    });
-    return hasNonZero ? "active" : "none";
-  }
-  return "unset";
+  return { propNone, durationNonZero };
 };
 
 const hasFiniteAnimation = (obj: Record<string, unknown>): boolean => {
+  interface AnimItem {
+    active: boolean;
+    durationNonZero: boolean;
+    finite: boolean;
+  }
+  let items: AnimItem[] = [];
   const shorthand = readProp(obj, "animation");
-  if (shorthand && shorthand.toLowerCase() !== "none") {
-    const parts = splitTopLevelCommas(shorthand);
-    const hasFinite = parts.some((part) => {
-      if (part.toLowerCase() === "none" || INFINITE_WORD.test(part)) {
-        return false;
-      }
-      const times = part.match(/\b\d+(?:\.\d+)?m?s\b/gi);
-      return Boolean(times && times.some((t) => !ZERO_TIME.test(t)));
-    });
-    if (hasFinite) {
-      return true;
+  if (shorthand !== undefined) {
+    if (shorthand && shorthand.toLowerCase() !== "none") {
+      items = splitTopLevelCommas(shorthand).map((part) => {
+        if (part.toLowerCase() === "none") {
+          return { active: false, durationNonZero: false, finite: false };
+        }
+        return {
+          active: true,
+          durationNonZero: hasNonZeroTime(part),
+          finite: !INFINITE_WORD.test(part),
+        };
+      });
     }
   }
   const name = readProp(obj, "animation_name", "animation-name");
-  if (name && name.toLowerCase() !== "none") {
-    const count = readProp(obj, "animation_iteration_count", "animation-iteration-count");
-    const duration = readProp(obj, "animation_duration", "animation-duration");
-    const durParts = duration ? splitTopLevelCommas(duration) : [];
-    const hasNonZeroDur = durParts.some((p) => !ZERO_TIME.test(p));
-    const countParts = count ? splitTopLevelCommas(count) : [];
-    const hasFiniteCount = countParts.length === 0 || countParts.some((c) => !INFINITE_WORD.test(c));
-    if (hasFiniteCount && hasNonZeroDur) {
-      return true;
+  if (name !== undefined) {
+    const names = splitTopLevelCommas(name).map((n) => n.toLowerCase());
+    const prev = items;
+    items = names.map((n, i) => ({
+      active: n !== "none",
+      durationNonZero: prev.length > 0 ? prev[i % prev.length]!.durationNonZero : false,
+      finite: prev.length > 0 ? prev[i % prev.length]!.finite : true,
+    }));
+  }
+  const duration = readProp(obj, "animation_duration", "animation-duration");
+  if (duration !== undefined) {
+    const durs = splitTopLevelCommas(duration).map((p) => !ZERO_TIME.test(p));
+    for (let i = 0; i < items.length; i += 1) {
+      items[i]!.durationNonZero = durs.length > 0 ? durs[i % durs.length]! : false;
     }
   }
-  return false;
+  const count = readProp(obj, "animation_iteration_count", "animation-iteration-count");
+  if (count !== undefined) {
+    const counts = splitTopLevelCommas(count).map((c) => !INFINITE_WORD.test(c));
+    for (let i = 0; i < items.length; i += 1) {
+      items[i]!.finite = counts.length > 0 ? counts[i % counts.length]! : true;
+    }
+  }
+  return items.some((item) => item.active && item.durationNonZero && item.finite);
 };
 
 const styleHasFiniteHideMotion = (style: Record<string, unknown>): boolean => {
   let foundHide = false;
   let hideMotion = false;
-  const visit = (value: Record<string, unknown>, inherited: "active" | "none" | "unset") => {
-    const own = transitionState(value);
-    const effective = own === "unset" ? inherited : own;
+  const visit = (value: Record<string, unknown>, inherited: TransitionSpec) => {
+    const effective = mergeTransitionSpec(value, inherited);
     for (const [key, inner] of Object.entries(value)) {
       if (!inner || typeof inner !== "object") {
         continue;
@@ -247,15 +277,15 @@ const styleHasFiniteHideMotion = (style: Record<string, unknown>): boolean => {
       const block = inner as Record<string, unknown>;
       if (PRESENCE_BLOCKS.hide.test(key)) {
         foundHide = true;
-        const t = transitionState(block);
-        if (t === "active" || hasFiniteAnimation(block) || (t === "unset" && effective === "active")) {
+        const hideTrans = mergeTransitionSpec(block, effective);
+        if ((!hideTrans.propNone && hideTrans.durationNonZero) || hasFiniteAnimation(block)) {
           hideMotion = true;
         }
       }
       visit(block, effective);
     }
   };
-  visit(style, "unset");
+  visit(style, { propNone: false, durationNonZero: false });
   return foundHide && hideMotion;
 };
 

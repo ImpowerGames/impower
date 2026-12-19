@@ -4555,6 +4555,8 @@ export default class UIManager extends Manager {
           !deferred &&
           params.attributes[PRESENCE_ATTRIBUTE] == null
         ) {
+          this._presenceTurn.delete(element);
+          this._hiding.delete(element);
           this._hidden.delete(element);
         }
         const settled =

@@ -4,6 +4,7 @@ import type { MorphArtifact, MorphRef, MorphTiming } from "@impower/sparkdown/sr
 import { MorphPlayback, type MorphImageContent } from "../../src/app/morph/MorphPlayback";
 import { EventMessage } from "../../../spark-engine/src/game/core/classes/messages/EventMessage";
 import { PresenceElementsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/PresenceElementsMessage";
+import { UpdateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { createDOMHarness, flushMicrotasks, installJSDOM } from "./domTestHarness";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -309,6 +310,37 @@ describe("continuemark default styles and idle morph restart on presence show (#
       );
 
       expect(spy).toHaveBeenCalledWith(indicator);
+
+      let finishHide!: () => void;
+      const finished = new Promise<void>((resolve) => {
+        finishHide = resolve;
+      });
+      (indicator as any).getAnimations = () => [
+        {
+          playState: "running",
+          finished,
+          finish: () => finishHide(),
+          cancel: () => finishHide(),
+          effect: { getComputedTiming: () => ({ iterations: 1 }) },
+        },
+      ];
+      const hidePromise = h.ui.onReceiveRequest(
+        PresenceElementsMessage.type.request({
+          effects: [{ element: id, presence: "hide" }],
+        }),
+      );
+      await flushMicrotasks(5);
+      await h.ui.onReceiveRequest(
+        UpdateElementMessage.type.request({
+          element: id,
+          attributes: { "data-presence": null },
+          breakpoints: {},
+        }),
+      );
+      await hidePromise;
+      await flushMicrotasks(10);
+      expect((h.ui as any)._hidden.has(indicator)).toBe(false);
+      expect((h.ui as any)._hiding.has(indicator)).toBe(false);
     } finally {
       h.dispose();
     }

@@ -434,6 +434,57 @@ ${styleDecl}
   }
 }`),
     ).toEqual(["hide"]);
+
+    expect(
+      await runHideCheck(`define style.continuemark {
+  (@hide) {
+    opacity = 0
+    animation = "0.5s bounce"
+    animation_iteration_count = "infinite"
+  }
+}`),
+    ).toEqual([]);
+
+    expect(
+      await runHideCheck(`define style.continuemark {
+  (@hide) {
+    opacity = 0
+    animation = "0.5s bounce"
+    animation_duration = "0s"
+  }
+}`),
+    ).toEqual([]);
+
+    expect(
+      await runHideCheck(`define style.continuemark {
+  (@hide) {
+    opacity = 0
+    animation_name = "bounce, glow"
+    animation_duration = "0.5s, 0s"
+    animation_iteration_count = "infinite, 1"
+  }
+}`),
+    ).toEqual([]);
+
+    expect(
+      await runHideCheck(`define style.continuemark {
+  (@hide) {
+    opacity = 0
+    animation_name = "bounce"
+    animation_duration = "0s, 0.5s"
+  }
+}`),
+    ).toEqual([]);
+
+    expect(
+      await runHideCheck(`define style.continuemark {
+  transition_property = "none"
+  (@hide) {
+    opacity = 0
+    transition_duration = "0.2s"
+  }
+}`),
+    ).toEqual([]);
   });
 
   test("layout swap mid-typing keeps continuemark in data-presence=initial until finish()", async () => {
