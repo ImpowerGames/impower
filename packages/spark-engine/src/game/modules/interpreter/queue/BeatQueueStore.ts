@@ -571,7 +571,7 @@ export class BeatQueueStore {
   protected closeUntakenBox(source: ScriptLocation | undefined): void {
     const box = this.state.box;
     if (!box?.pair?.suffix) return;
-    if (!hasVisiblePairText(parsePairParts(box.pair.suffix))) return;
+    if (!hasVisiblePairText(parsePairParts(box.pair.suffix, this._contextView.effectNames))) return;
     const closingVariant =
       box.pair.typewriter !== box.target ? box.pair.typewriter : undefined;
     const closing = this.parseInstructions([], box.target, {
@@ -647,7 +647,7 @@ export class BeatQueueStore {
         !sameTypewriter &&
         (partPair.prefix || partPair.suffix) &&
         this.hasVisibleText(resolved.boxContent, box.target, resolved.boxOptions)
-          ? wrapInnerPair(resolved.boxContent, partPair)
+          ? wrapInnerPair(resolved.boxContent, partPair, this._contextView.effectNames)
           : resolved.boxContent;
       const contentInstructions = this.parseInstructions(savedPartContent, box.target, {
         ...resolved.boxOptions,

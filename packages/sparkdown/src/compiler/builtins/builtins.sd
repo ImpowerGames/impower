@@ -3800,6 +3800,41 @@ define texteffect.shaky {
   }
 }
 
+define texteffect.rainbow {
+  keyframes {
+    {
+      color = "#ff0000"
+    }
+    {
+      color = "#ffff00"
+    }
+    {
+      color = "#00ff00"
+    }
+    {
+      color = "#00ffff"
+    }
+    {
+      color = "#0000ff"
+    }
+    {
+      color = "#ff00ff"
+    }
+    {
+      color = "#ff0000"
+    }
+  }
+  timing {
+    delay = 0
+    duration = 2
+    easing = "linear"
+    iterations = "infinite"
+    fill = "none"
+    direction = "normal"
+    stagger_delay = 0.06
+  }
+}
+
 define animation {
   target = layer.self
   keyframes = {}

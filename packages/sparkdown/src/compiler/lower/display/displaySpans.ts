@@ -1,6 +1,6 @@
 import { type SyntaxNode } from "@lezer/common";
 import { markTags } from "../../../display/shorthandTags";
-import { compileDirective, compileTag, type StoryPart } from "../../../display/storyParts";
+import { compileCandidateTag, compileDirective, compileTag, type StoryPart } from "../../../display/storyParts";
 import { readDirectiveNode } from "../../syntax/directives";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { SparkdownNodeName } from "../../types/documentTypes";
@@ -171,7 +171,7 @@ export function collectStoryParts(
     if (node.name === "TextCommand" && node.from >= from && node.to <= to) {
       hide(node.from, node.to);
       const content = ctx.read(node.from + 1, node.to - 1);
-      const tag = compileTag(content) ?? { name: content };
+      const tag = compileTag(content) ?? compileCandidateTag(content) ?? { name: content };
       codes.push({ at: node.from, part: { kind: "tag", tag }, closes: false, depth });
       return;
     }

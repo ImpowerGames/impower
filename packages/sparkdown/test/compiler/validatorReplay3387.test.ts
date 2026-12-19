@@ -90,7 +90,7 @@ const SURFACE = [
   "  STRANGER:",
   "    Hello.",
   "  RAFFLES:",
-  "    Hi.",
+  "    <rainbow>Hi.</rainbow>",
   "end",
   "",
 ].join("\n");
