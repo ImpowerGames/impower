@@ -1,7 +1,11 @@
 import { type SyntaxNode } from "@lezer/common";
 import { markTags } from "../../../display/shorthandTags";
 import { compileCandidateTag, compileDirective, compileTag, trimParts, type StoryPart } from "../../../display/storyParts";
-import { classifyTextDirective, readDirectiveNode } from "../../syntax/directives";
+import {
+  classifyTextDirective,
+  readDirectiveNode,
+  resolveBareTextDirective,
+} from "../../syntax/directives";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
@@ -106,13 +110,14 @@ function textDirectivePart(
   if (!classified || classified.kind === "erase-with-body") {
     return { hide: false };
   }
-  if (classified.kind === "bare" || classified.kind === "undeclared") {
-    const target = ctx.textFallback ? ctx.textFallback() : "parenthetical";
-    const declared = Boolean(target && ctx.layoutElementNames?.has(target));
-    const range =
-      classified.kind === "bare" && classified.body ? classified.body : classified.inner;
+  const bare = resolveBareTextDirective(
+    classified,
+    ctx.textFallback,
+    (name) => ctx.layoutElementNames?.has(name) ?? false,
+  );
+  if (bare) {
     const rawParts: StoryPart[] = [];
-    for (const piece of readStoryParts(node, range.from, range.to, ctx)) {
+    for (const piece of readStoryParts(node, bare.range.from, bare.range.to, ctx)) {
       rawParts.push(
         typeof piece === "string" ? { kind: "text", text: applyDisplayEscapes(piece) } : piece,
       );
@@ -126,11 +131,11 @@ function textDirectivePart(
         directive: {
           kind: "text",
           control: "write",
-          target,
-          ...(declared ? {} : { inline: true as const }),
+          target: bare.target,
           assets: [],
           clauses: {},
           text: innerParts,
+          ...(bare.declared ? {} : { inline: true as const }),
         },
       },
     };

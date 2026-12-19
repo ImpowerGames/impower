@@ -147,16 +147,20 @@ variables:
   DIALOGUE_CHARACTER_TEXT_PAREN: (?:[(][^()\r\n]*[)])
   DIALOGUE_CHARACTER_TEXT_BODY: (?:[^()\r\n]|{{DIALOGUE_CHARACTER_TEXT_PAREN}})*
   DIALOGUE_CHARACTER_TEXT_COLON_TAIL: (?:{{DIRECTIVE_SEPARATOR}}{{DIALOGUE_CHARACTER_TEXT_BODY}}[:]|[:])
+  # lookaround: TextDirective owns bare `(...)` directives while AudioCommand
+  # owns `((...))`. BlockDialogue and InlineDialogue match the whole cue up to
+  # a colon in one begin regex where neither pattern order, Switch splitting,
+  # nor a parent `end:` can yield; guarding `(` against `((` keeps audio openers
+  # and unclosed `NOVA ((:` cues intact while refusing a closed bare `(a: b)`.
+  DIALOGUE_CHARACTER_BARE_COLON_TAIL: (?:(?<![(][(])(?![(]){{DIALOGUE_CHARACTER_TEXT_BODY}}{{DIALOGUE_CHARACTER_SEPARATOR}}{{DIALOGUE_CHARACTER_TEXT_BODY}}[)])
   # lookaround: TextDirective owns `(write TARGET ...)`, `(erase TARGET)`,
   # colon typos `(write: ...)` / `(erase: ...)`, and bare `(...)` directives.
   # BlockDialogue and InlineDialogue match the whole cue up to a colon in one
   # begin regex where neither pattern order, Switch splitting, nor a parent
   # `end:` can yield; tightening `(` here refuses a text-directive opener when
-  # a colon separator or control-keyword colon occurs inside it before `)`, so
-  # `Alice (write banner Score: 42)`, `(Score: 42)` and `Alice (Score: 42)`
-  # stay ActionLineEnd while `Alice (write a note): Hello!` and
-  # `Alice (at 3:00): Hello!` still parse as dialogue with a parenthetical.
-  DIALOGUE_CHARACTER_TEXT_OPEN: (?:[(](?!{{DIRECTIVE_SPACE}}*{{TEXT_DIRECTIVE_CONTROL_KEYWORDS}}{{DIALOGUE_CHARACTER_TEXT_COLON_TAIL}}|{{DIALOGUE_CHARACTER_TEXT_BODY}}{{DIALOGUE_CHARACTER_SEPARATOR}}))
+  # a colon separator occurs inside a closed bare `(...)` or a control-keyword
+  # colon occurs inside it before `)`.
+  DIALOGUE_CHARACTER_TEXT_OPEN: (?:[(](?!{{DIRECTIVE_SPACE}}*{{TEXT_DIRECTIVE_CONTROL_KEYWORDS}}{{DIALOGUE_CHARACTER_TEXT_COLON_TAIL}}|{{DIALOGUE_CHARACTER_BARE_COLON_TAIL}}))
   # lookaround: SparkdownInlineComment owns a `//` followed by whitespace or
   # the line end, and SparkdownBlockComment a `/*`. BlockDialogue and
   # InlineDialogue begin at the line's first character, or right after an
@@ -4053,7 +4057,7 @@ repository:
     captures:
       1:
         patterns:
-          - { include: "#DisplayText" }
+          - { include: "#ChoiceLabelDisplayText" }
 
   DialogueCharacterParenthetical:
     tag: escape
@@ -4672,6 +4676,7 @@ repository:
     captures:
       1:
         patterns:
+          - { include: "#SparkdownBlockComment" }
           - { include: "#Escape" }
           - { include: "#LuauFunctionCallShorthand" }
           - { include: "#LuauInterpolatedStringExpression" }

@@ -21,7 +21,6 @@ const LINE_TARGET_OF_NODE: Readonly<Record<string, string>> = {
 };
 
 const LINE_SCOPES: ReadonlySet<string> = new Set([
-  "TextChunk",
   "LineEnd",
   "ActionLineEnd",
   "BlockLineContinue",

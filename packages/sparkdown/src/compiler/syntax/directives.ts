@@ -409,6 +409,25 @@ export function classifyTextDirective(
   return { ...parts, baseTarget, bodyText, kind };
 }
 
+export interface BareTextDirectiveResolution {
+  readonly target: string;
+  readonly declared: boolean;
+  readonly range: { readonly from: number; readonly to: number };
+}
+
+export function resolveBareTextDirective(
+  classified: ClassifiedTextDirective,
+  textFallback: (() => string) | undefined,
+  hasLayoutElement: (name: string) => boolean,
+): BareTextDirectiveResolution | undefined {
+  if (classified.kind !== "bare" && classified.kind !== "undeclared") return undefined;
+  const target = textFallback ? textFallback() : "parenthetical";
+  const declared = Boolean(target && hasLayoutElement(target));
+  const range =
+    classified.kind === "bare" && classified.body ? classified.body : classified.inner;
+  return { target, declared, range };
+}
+
 export function readSourceDirective(
   node: { name: string; from: number; to: number },
   read: (from: number, to: number) => string,

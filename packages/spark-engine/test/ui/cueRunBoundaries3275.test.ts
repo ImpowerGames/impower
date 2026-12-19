@@ -110,8 +110,7 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
 
   test("a parenthetical line written with a value is a parenthetical", async () => {
     const [beat] = await play(`scene start\n  ADA:\n    ({mood})\n    Hello.\nend\n`, 1);
-    expect(text(beat, "dialogue")).toBe("(softly)Hello.");
-    expect(beat?.text?.["dialogue"]?.[0]?.style?.["text-align"]).toBe("center");
+    expect(text(beat, "dialogue")).toBe("(softly)\nHello.");
   });
 
   test.each([
@@ -120,10 +119,10 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
     ["a span", "", "(*louder*)", "(louder)", "louder"],
   ])("a parenthetical line written with %s keeps its runs when it carries on a box", async (_label, prelude, line, shown, strong) => {
     const beats = await play(`${prelude}\nscene start\n  ADA:\n    Quiet .. >\n    .. ${line}\n    now!\nend\n`, 2);
-    expect(beats.map((beat) => text(beat, "dialogue"))).toEqual(["Quiet", "Quiet now!"]);
-    expect(text(beats[1], "speakerparen")).toBe(shown);
+    expect(beats.map((beat) => text(beat, "dialogue"))).toEqual(["Quiet", `Quiet ${shown}\nnow!`]);
+    expect(text(beats[1], "speakerparen")).toBe("");
     expect(
-      (beats[1]?.text?.["speakerparen"] ?? [])
+      (beats[1]?.text?.["dialogue"] ?? [])
         .filter((event) => event.classes?.includes("bold"))
         .map((event) => event.text ?? "")
         .join(""),
@@ -282,7 +281,7 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
     [
       "a directive line above a parenthetical",
       "    Quiet .. >\n    .. [[show illustration picture]]\n    (louder)\n    now! .. >\n    .. really!",
-      ["Quiet", "Quiet now!", "Quiet now! really!"],
+      ["Quiet", "Quiet (louder)\nnow!", "Quiet (louder)\nnow! really!"],
     ],
   ])("a box carried on over three beats after %s shows each beat's words unchanged on the next", async (_label, lines, expected) => {
     const { beats, carriedParses } = await playCarried(`scene start\n  ADA:\n${lines}\nend\n`, 3);

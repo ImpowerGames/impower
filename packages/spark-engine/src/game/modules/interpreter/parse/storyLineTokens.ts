@@ -191,6 +191,71 @@ const splitTrailingSpace = (
   return { body, trail };
 };
 
+export const SHOWN_END: CompiledTag = { name: "" };
+export const PREFIX_START: CompiledTag = { name: "$prefix_start" };
+export const PREFIX_END: CompiledTag = { name: "$prefix_end" };
+export const SUFFIX_START: CompiledTag = { name: "$suffix_start" };
+export const SUFFIX_END: CompiledTag = { name: "$suffix_end" };
+
+export function wrapPairRuns(
+  trimmed: StoryPart[],
+  prefixParts: StoryPart[],
+  suffixParts: StoryPart[],
+  options?: { shown?: readonly StoryPart[]; prefixShown?: boolean },
+): StoryPart[] {
+  if (prefixParts.length === 0 && suffixParts.length === 0) return trimmed;
+  const out = [...trimmed];
+  if (prefixParts.length > 0) {
+    const wrapped: StoryPart[] = [
+      { kind: "tag", tag: PREFIX_START },
+      ...prefixParts,
+      { kind: "tag", tag: PREFIX_END },
+    ];
+    let insertAt = 0;
+    if (options?.shown && !options.prefixShown) {
+      const shownEndIndex = out.findIndex(
+        (part) => part.kind === "tag" && part.tag === SHOWN_END,
+      );
+      if (shownEndIndex >= 0) insertAt = shownEndIndex + 1;
+    }
+    let sawNonInlineDirective = false;
+    while (insertAt < out.length) {
+      const part = out[insertAt]!;
+      if (part.kind === "directive" && !part.directive.inline) {
+        sawNonInlineDirective = true;
+        insertAt += 1;
+        continue;
+      }
+      if (sawNonInlineDirective && part.kind === "text") {
+        const match = /^[ \t\r\n]+/.exec(part.text);
+        if (match) {
+          if (match[0].length === part.text.length) {
+            insertAt += 1;
+            continue;
+          }
+          out.splice(
+            insertAt,
+            1,
+            { kind: "text", text: match[0] },
+            { kind: "text", text: part.text.slice(match[0].length) },
+          );
+          insertAt += 1;
+        }
+      }
+      break;
+    }
+    out.splice(insertAt, 0, ...wrapped);
+  }
+  if (suffixParts.length > 0) {
+    out.push(
+      { kind: "tag", tag: SUFFIX_START },
+      ...suffixParts,
+      { kind: "tag", tag: SUFFIX_END },
+    );
+  }
+  return out;
+}
+
 export const wrapInnerPair = (
   content: readonly StoryPart[],
   pair: BoxPair,

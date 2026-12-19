@@ -29,7 +29,11 @@ const IGNORED_STANDALONE_NODES = new Set([
 
 const opensLine = (node: SyntaxNode) => node.name.endsWith("_begin") || LINE_COMMENTS.has(node.name);
 
-const closesLine = (node: SyntaxNode) => node.name.endsWith("_end") || LINE_COMMENTS.has(node.name);
+const closesLine = (node: SyntaxNode) =>
+  node.name.endsWith("_end") || LINE_COMMENTS.has(node.name);
+
+const closesStandaloneParenthetical = (node: SyntaxNode) =>
+  closesLine(node) || node.name === "Break" || node.name === "Carry";
 
 const startsWithPiecesOnly = (node: SyntaxNode): boolean => {
   for (let before = node.prevSibling; before; before = before.prevSibling) {
@@ -72,7 +76,9 @@ export const isStandaloneBareParenthetical = (node: SyntaxNode): boolean => {
     for (let before = node.prevSibling; before; before = before.prevSibling) {
       if (!opensLine(before)) return false;
     }
-    if (!endsLine(node)) return false;
+    for (let after = node.nextSibling; after; after = after.nextSibling) {
+      if (!closesStandaloneParenthetical(after)) return false;
+    }
   }
   let bareCount = 0;
   const walk = (parent: SyntaxNode): boolean => {

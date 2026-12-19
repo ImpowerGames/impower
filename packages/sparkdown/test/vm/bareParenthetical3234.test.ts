@@ -92,5 +92,8 @@ describe("bare (text) directive VM transport & incremental fallback re-lowering 
       },
     ]);
     expect((redirectedDirectives[0] as any)?.directive?.inline).toBeUndefined();
+
+    const whitespaceOnly = session.edit("  (sighs)", "  (   )\n  Done.");
+    expect(readDirectives(whitespaceOnly)).toEqual([]);
   });
 });

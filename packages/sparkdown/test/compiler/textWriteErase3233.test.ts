@@ -207,7 +207,7 @@ end
       ),
     );
     expect(parenColonTree.match(/\bAssetCommandControl\b/g)).toHaveLength(2);
-    expect(parenColonTree.match(/\bTextDirective\b/g)).toHaveLength(3);
+    expect(parenColonTree.match(/\bTextDirective\b/g)).toHaveLength(2);
     expect(parenColonTree.match(/\bInlineDialogue\b/g)).toHaveLength(2);
   });
 

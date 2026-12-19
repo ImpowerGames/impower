@@ -460,6 +460,7 @@ scene Hallway
   $: - (MINIGAME 1A)
   MC:
     (sighs)
+    (softly) >
     <!>(beat)
     I mean I could just tell her. (Not that she would care.)
 end
@@ -468,7 +469,7 @@ end
     const parentheticals = tokens
       .filter((t) => t.tag === "dialogue_parenthetical")
       .map((t) => (t.styled ?? []).map((p) => ("text" in p ? p.text : "")).join(""));
-    expect(parentheticals).toEqual(["(sighs)", "(beat)"]);
+    expect(parentheticals).toEqual(["(sighs)", "(softly)", "(beat)"]);
 
     const lines = new ScreenplayTypesetter()
       .compose(tokens)

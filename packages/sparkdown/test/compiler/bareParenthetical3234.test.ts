@@ -95,6 +95,14 @@ describe("bare (text) directive grammar, warnings & guide (#3234)", () => {
     expect(midWrite.match(/\bTextDirective \[/g)).toHaveLength(2);
     expect(midWrite).not.toContain("AssetCommandControl");
     expect(diagnosticsOf(compile("scene start\n  (she said write banner Hello)\n  (please erase banner)\nend\n"))).toEqual([]);
+
+    const emptyParens = stripAnsi(dumpTree("scene start\n  ()\nend\n"));
+    expect(emptyParens).not.toContain("TextDirective");
+    expect(diagnosticsOf(compile("scene start\n  ()\nend\n"))).toEqual([]);
+
+    const cueParen = stripAnsi(dumpTree("scene start\n  (whispering):\n    Hi.\nend\n"));
+    expect(cueParen).toContain("DialogueCharacterName");
+    expect(cueParen).not.toContain("TextDirective");
   });
 
   test("warns off-screen on a bare form in an action line when only dialogue declares the fallback element, and never on dialogue or hidden <!>", () => {
@@ -114,6 +122,7 @@ layout dialogue in textbox {
 scene start
   A young man (age 18) looks up.
   <!>(beat)
+  <!> \ (chained)
   MC:
     (sighs)
     Fine.

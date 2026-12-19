@@ -20,8 +20,14 @@ import {
   isSpace,
   isWhitespace,
   parsePairParts,
+  PREFIX_END,
+  PREFIX_START,
   sameLook,
+  SHOWN_END,
   stressPauseScale,
+  SUFFIX_END,
+  SUFFIX_START,
+  wrapPairRuns,
   type Cell,
   type StressPauseMark,
 } from "./storyLineTokens";
@@ -29,12 +35,6 @@ import {
   buildInlineTextDirectivePhrases,
   buildTextDirectivePhrases,
 } from "./textDirectivePhrases";
-
-const SHOWN_END: CompiledTag = { name: "" };
-const PREFIX_START: CompiledTag = { name: "$prefix_start" };
-const PREFIX_END: CompiledTag = { name: "$prefix_end" };
-const SUFFIX_START: CompiledTag = { name: "$suffix_start" };
-const SUFFIX_END: CompiledTag = { name: "$suffix_end" };
 
 interface ScannedLine {
   readonly cells: readonly Cell[];
@@ -185,7 +185,7 @@ export class StoryLineParser {
     const effectNames = this._contextView.effectNames;
     const prefixParts = options?.prefix ? parsePairParts(options.prefix, effectNames) : [];
     const suffixParts = options?.suffix ? parsePairParts(options.suffix, effectNames) : [];
-    const runs = this.wrapPairRuns(trimmed, prefixParts, suffixParts, options);
+    const runs = wrapPairRuns(trimmed, prefixParts, suffixParts, options);
     const lines = splitPartLines(runs);
     for (let l = 0; l < lines.length; l += 1) {
       const firstPart = lines[l]![0];
@@ -210,65 +210,6 @@ export class StoryLineParser {
       noticedAudio: state.noticedAudio,
       ...(options?.shown ? { shownEvents: state.shownEvents } : {}),
     };
-  }
-
-  protected wrapPairRuns(
-    trimmed: StoryPart[],
-    prefixParts: StoryPart[],
-    suffixParts: StoryPart[],
-    options?: InstructionOptions,
-  ): StoryPart[] {
-    if (prefixParts.length === 0 && suffixParts.length === 0) return trimmed;
-    const out = [...trimmed];
-    if (prefixParts.length > 0) {
-      const wrapped: StoryPart[] = [
-        { kind: "tag", tag: PREFIX_START },
-        ...prefixParts,
-        { kind: "tag", tag: PREFIX_END },
-      ];
-      let insertAt = 0;
-      if (options?.shown && !options.prefixShown) {
-        const shownEndIndex = out.findIndex(
-          (part) => part.kind === "tag" && part.tag === SHOWN_END,
-        );
-        if (shownEndIndex >= 0) insertAt = shownEndIndex + 1;
-      }
-      let sawNonInlineDirective = false;
-      while (insertAt < out.length) {
-        const part = out[insertAt]!;
-        if (part.kind === "directive" && !part.directive.inline) {
-          sawNonInlineDirective = true;
-          insertAt += 1;
-          continue;
-        }
-        if (sawNonInlineDirective && part.kind === "text") {
-          const match = /^[ \t\r\n]+/.exec(part.text);
-          if (match) {
-            if (match[0].length === part.text.length) {
-              insertAt += 1;
-              continue;
-            }
-            out.splice(
-              insertAt,
-              1,
-              { kind: "text", text: match[0] },
-              { kind: "text", text: part.text.slice(match[0].length) },
-            );
-            insertAt += 1;
-          }
-        }
-        break;
-      }
-      out.splice(insertAt, 0, ...wrapped);
-    }
-    if (suffixParts.length > 0) {
-      out.push(
-        { kind: "tag", tag: SUFFIX_START },
-        ...suffixParts,
-        { kind: "tag", tag: SUFFIX_END },
-      );
-    }
-    return out;
   }
 
   createImageChunk(directive: CompiledDirective): Chunk {

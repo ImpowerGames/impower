@@ -91,14 +91,16 @@ describe("a known look tag styles the text it encloses (#2145, #1491)", () => {
 });
 
 describe("a tag before a continuation's parenthetical (#2145)", () => {
-  test("the parenthetical still moves into the cue", async () => {
+  test("the parenthetical keeps its tag and routes to speakerparen when configured", async () => {
+    const fallback = `define config.interpreter {\n  fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }\n}\ndefine typewriter.speakerparen {\n  prefix = "("\n  suffix = ")"\n}\n`;
     const [, second] = await renderedBeats(
-      script("HERO:\n    Quiet .. >\n    .. <p=2>(louder)\n    now!"),
+      script("HERO:\n    Quiet .. >\n    .. <p=2>(louder)\n    now!", fallback),
       2,
     );
+    const written = (second!.beat.writes?.["speakerparen"] ?? []).map((e) => e.text ?? "").join("");
     const text = (target: string) => second!(target).map((cell) => cell.char).join("");
-    expect(text("speakerparen")).toBe("(louder)");
-    expect(text("dialogue")).toBe("Quiet now!");
+    expect(written).toBe("(louder)");
+    expect(text("dialogue")).toBe("Quiet \nnow!");
   });
 });
 
