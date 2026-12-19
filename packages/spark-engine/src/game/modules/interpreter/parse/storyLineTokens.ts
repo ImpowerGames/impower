@@ -166,3 +166,48 @@ export const hasVisiblePairText = (parts: readonly StoryPart[]): boolean =>
         : part.kind === "tag" &&
           (part.tag.name === "br" || part.tag.name === "wait" || part.tag.name === "w"),
   );
+
+export interface BoxPair {
+  typewriter: string;
+  prefix: string;
+  suffix: string;
+}
+
+const splitTrailingSpace = (
+  parts: readonly StoryPart[],
+): { body: StoryPart[]; trail: StoryPart[] } => {
+  const body = [...parts];
+  const trail: StoryPart[] = [];
+  for (let i = body.length - 1; i >= 0; i -= 1) {
+    const part = body[i]!;
+    if (part.kind === "tag") continue;
+    if (part.kind !== "text") break;
+    const match = /\s+$/.exec(part.text);
+    if (!match) break;
+    const keep = part.text.slice(0, match.index);
+    trail.unshift({ kind: "text", text: match[0] });
+    if (keep) {
+      body[i] = { kind: "text", text: keep };
+      break;
+    }
+    body.splice(i, 1);
+  }
+  return { body, trail };
+};
+
+export const wrapInnerPair = (
+  content: readonly StoryPart[],
+  pair: BoxPair,
+): StoryPart[] => {
+  const prefixParts = parsePairParts(pair.prefix);
+  const suffixParts = parsePairParts(pair.suffix);
+  if (prefixParts.length === 0 && suffixParts.length === 0) return [...content];
+  const { body, trail } = splitTrailingSpace(content);
+  return [
+    ...prefixParts,
+    ...body,
+    ...suffixParts,
+    ...unclosedLookTags(prefixParts, suffixParts),
+    ...trail,
+  ];
+};

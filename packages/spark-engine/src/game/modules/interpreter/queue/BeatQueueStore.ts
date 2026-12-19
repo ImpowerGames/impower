@@ -22,16 +22,13 @@ import {
   hasVisiblePairText,
   parentheticalText,
   parsePairParts,
-  unclosedLookTags,
+  wrapInnerPair,
+  type BoxPair,
 } from "../parse/storyLineTokens";
 import type { BeatTimelineCompiler } from "../timeline/BeatTimelineCompiler";
 import type { InstructionOptions } from "../types/InstructionOptions";
 
-export interface BoxPair {
-  typewriter: string;
-  prefix: string;
-  suffix: string;
-}
+export type { BoxPair };
 
 export interface ShownBox {
   target: string;
@@ -116,42 +113,6 @@ const withoutLineEnd = (runs: readonly StoryPart[]): StoryPart[] => {
   if (last?.kind !== "text" || !last.text.endsWith("\n")) return [...runs];
   const text = last.text.replace(/\r?\n$/, "");
   return text ? [...runs.slice(0, -1), { kind: "text", text }] : runs.slice(0, -1);
-};
-
-const splitTrailingSpace = (
-  parts: readonly StoryPart[],
-): { body: StoryPart[]; trail: StoryPart[] } => {
-  const body = [...parts];
-  const trail: StoryPart[] = [];
-  for (let i = body.length - 1; i >= 0; i -= 1) {
-    const part = body[i]!;
-    if (part.kind === "tag") continue;
-    if (part.kind !== "text") break;
-    const match = /\s+$/.exec(part.text);
-    if (!match) break;
-    const keep = part.text.slice(0, match.index);
-    trail.unshift({ kind: "text", text: match[0] });
-    if (keep) {
-      body[i] = { kind: "text", text: keep };
-      break;
-    }
-    body.splice(i, 1);
-  }
-  return { body, trail };
-};
-
-const wrapInnerPair = (content: readonly StoryPart[], pair: BoxPair): StoryPart[] => {
-  const prefixParts = parsePairParts(pair.prefix);
-  const suffixParts = parsePairParts(pair.suffix);
-  if (prefixParts.length === 0 && suffixParts.length === 0) return [...content];
-  const { body, trail } = splitTrailingSpace(content);
-  return [
-    ...prefixParts,
-    ...body,
-    ...suffixParts,
-    ...unclosedLookTags(prefixParts, suffixParts),
-    ...trail,
-  ];
 };
 
 const withoutDirectiveLineBreaks = (runs: readonly StoryPart[]): StoryPart[] => {
@@ -670,59 +631,84 @@ export class BeatQueueStore {
     return { cueOptions, characterNameInstructions, characterParentheticalInstructions };
   }
 
+  protected parseCarriedContentBeat(
+    box: ShownBox,
+    resolved: ResolvedBoxBeat,
+    extend: boolean,
+  ): {
+    contentInstructions: Instructions;
+    savedPartContent: StoryPart[];
+    nextPair: BoxPair | undefined;
+  } {
+    const partPair = this.pairFor(box.target, resolved.boxOptions);
+    const partVisible = this.hasVisibleText(resolved.boxContent, box.target, resolved.boxOptions);
+    if (box.pair) {
+      const sameTypewriter = partPair.typewriter === box.pair.typewriter;
+      const savedPartContent =
+        !sameTypewriter && partVisible && (partPair.prefix || partPair.suffix)
+          ? wrapInnerPair(resolved.boxContent, partPair)
+          : resolved.boxContent;
+      const contentInstructions = this.parseInstructions(savedPartContent, box.target, {
+        ...resolved.boxOptions,
+        shown: box.parts,
+        prefix: box.pair.prefix || undefined,
+        prefixShown: true,
+        suffix: !extend && box.pair.suffix ? box.pair.suffix : undefined,
+      });
+      return { contentInstructions, savedPartContent, nextPair: box.pair };
+    }
+    if (partVisible) {
+      const contentInstructions = this.parseInstructions(resolved.boxContent, box.target, {
+        ...resolved.boxOptions,
+        shown: box.parts,
+        prefix: partPair.prefix || undefined,
+        prefixShown: false,
+        suffix: !extend && partPair.suffix ? partPair.suffix : undefined,
+      });
+      return { contentInstructions, savedPartContent: resolved.boxContent, nextPair: partPair };
+    }
+    const contentInstructions = this.parseInstructions(resolved.boxContent, box.target, {
+      ...resolved.boxOptions,
+      shown: box.parts,
+    });
+    return { contentInstructions, savedPartContent: resolved.boxContent, nextPair: undefined };
+  }
+
+  protected parseFreshContentBeat(
+    content: readonly StoryPart[],
+    resolved: ResolvedBoxBeat,
+    extend: boolean,
+  ): {
+    contentInstructions: Instructions;
+    nextPair: BoxPair | undefined;
+  } {
+    const spokenOptions: InstructionOptions = { ...resolved.cueOptions, spoken: true };
+    const pair = this.pairFor(resolved.textTarget, spokenOptions);
+    if (this.hasVisibleText(content, resolved.textTarget, spokenOptions)) {
+      const contentInstructions = this.parseInstructions(content, resolved.textTarget, {
+        ...spokenOptions,
+        prefix: pair.prefix || undefined,
+        suffix: !extend && pair.suffix ? pair.suffix : undefined,
+      });
+      return { contentInstructions, nextPair: pair };
+    }
+    return {
+      contentInstructions: this.parseInstructions(content, resolved.textTarget, spokenOptions),
+      nextPair: undefined,
+    };
+  }
+
   protected appendContentBeat(resolved: ResolvedBoxBeat, options: AppendBeatOptions): void {
     const { content, pause = false, extend = false, onward = false, source } = options;
     const { box } = resolved;
-    let contentInstructions: Instructions;
-    let nextPair: BoxPair | undefined;
-    let savedPartContent: StoryPart[] = resolved.boxContent;
-    if (resolved.carries && box) {
-      const partPair = this.pairFor(box.target, resolved.boxOptions);
-      const partVisible = this.hasVisibleText(resolved.boxContent, box.target, resolved.boxOptions);
-      if (box.pair) {
-        nextPair = box.pair;
-        const sameTypewriter = partPair.typewriter === box.pair.typewriter;
-        savedPartContent =
-          !sameTypewriter && partVisible && (partPair.prefix || partPair.suffix)
-            ? wrapInnerPair(resolved.boxContent, partPair)
-            : resolved.boxContent;
-        contentInstructions = this.parseInstructions(savedPartContent, box.target, {
-          ...resolved.boxOptions,
-          shown: box.parts,
-          prefix: box.pair.prefix || undefined,
-          prefixShown: true,
-          suffix: !extend && box.pair.suffix ? box.pair.suffix : undefined,
-        });
-      } else if (partVisible) {
-        nextPair = partPair;
-        contentInstructions = this.parseInstructions(resolved.boxContent, box.target, {
-          ...resolved.boxOptions,
-          shown: box.parts,
-          prefix: partPair.prefix || undefined,
-          prefixShown: false,
-          suffix: !extend && partPair.suffix ? partPair.suffix : undefined,
-        });
-      } else {
-        contentInstructions = this.parseInstructions(resolved.boxContent, box.target, {
-          ...resolved.boxOptions,
-          shown: box.parts,
-        });
-      }
-    } else {
-      const spokenOptions: InstructionOptions = { ...resolved.cueOptions, spoken: true };
-      const pair = this.pairFor(resolved.textTarget, spokenOptions);
-      const visible = this.hasVisibleText(content, resolved.textTarget, spokenOptions);
-      if (visible) {
-        nextPair = pair;
-        contentInstructions = this.parseInstructions(content, resolved.textTarget, {
-          ...spokenOptions,
-          prefix: pair.prefix || undefined,
-          suffix: !extend && pair.suffix ? pair.suffix : undefined,
-        });
-      } else {
-        contentInstructions = this.parseInstructions(content, resolved.textTarget, spokenOptions);
-      }
-    }
+    const parsed =
+      resolved.carries && box
+        ? this.parseCarriedContentBeat(box, resolved, extend)
+        : {
+            ...this.parseFreshContentBeat(content, resolved, extend),
+            savedPartContent: resolved.boxContent,
+          };
+    const { contentInstructions, savedPartContent, nextPair } = parsed;
     if (pause && !contentInstructions.text) {
       contentInstructions.text = { [resolved.textTarget]: [] };
     }
