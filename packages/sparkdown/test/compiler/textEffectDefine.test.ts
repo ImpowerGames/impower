@@ -218,6 +218,7 @@ var t_block = {}
 define texteffect.dyn {
   keyframes {
     { translate = offset, opacity = 0.8, easing = "ease; color: red" }
+    { opacity = 1, easing = "ease\\ncolor" }
   }
   timing {
     duration = dur
@@ -232,19 +233,20 @@ define texteffect.dyn_top {
     expect(errors.some((e) => e.text === "offset" && e.message.includes("literal value"))).toBe(true);
     expect(errors.some((e) => e.text === "dur" && e.message.includes("literal value"))).toBe(true);
     expect(errors.some((e) => e.text.includes("ease; color: red") && e.message.includes("easing"))).toBe(true);
+    expect(errors.some((e) => e.text.includes("ease\\ncolor") && e.message.includes("easing"))).toBe(true);
     expect(errors.some((e) => e.text.includes("ease } .other") && e.message.includes("easing"))).toBe(true);
     expect(errors.some((e) => e.text === "kf_list")).toBe(true);
     expect(errors.some((e) => e.text === "t_block")).toBe(true);
 
     const dyn = (program.context as any)?.texteffect?.dyn;
-    expect(dyn?.keyframes).toEqual([{ opacity: 0.8 }]);
+    expect(dyn?.keyframes).toEqual([{ opacity: 0.8 }, { opacity: 1 }]);
     expect(dyn?.timing?.duration).toBe(0);
     expect(dyn?.timing?.easing).toBe("ease");
 
     const runtime = buildDefinesContext(
       new ChunkStore().runtimeDefines(program.chunks!),
     ) as Record<string, any>;
-    expect(runtime["texteffect"]?.dyn?.keyframes).toEqual([{ opacity: 0.8 }]);
+    expect(runtime["texteffect"]?.dyn?.keyframes).toEqual([{ opacity: 0.8 }, { opacity: 1 }]);
     expect(runtime["texteffect"]?.dyn?.timing).toEqual({});
     expect(runtime["texteffect"]?.dyn_top?.keyframes).toEqual([]);
     expect(runtime["texteffect"]?.dyn_top?.timing).toBeUndefined();

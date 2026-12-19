@@ -319,7 +319,7 @@ export function normalizeKeyframes(value: unknown, emptyAsArray = false): unknow
   return [value];
 }
 
-const SAFE_CSS_EASING = /^[a-zA-Z0-9_().,%\s+-]+$/;
+const SAFE_CSS_EASING = /^[a-zA-Z0-9_().,% \t+-]+$/;
 
 export function isSafeCssEasing(value: string): boolean {
   const trimmed = value.trim();
