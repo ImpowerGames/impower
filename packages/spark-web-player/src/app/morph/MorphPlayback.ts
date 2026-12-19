@@ -2229,13 +2229,51 @@ export class MorphLayer {
     if (departing?.image && this.awaitingAt(still, index)) {
       if (departing.source) return departing.source;
       const bitmap = departing.file?.bitmap;
-      if (bitmap?.vector) return { source: bitmap.vector, byText: false, natural: { width: bitmap.width, height: bitmap.height }, width: departing.width, height: departing.height };
+      if (bitmap?.vector) {
+        if (departing.sliceKey && departing.slice && departing.targetWidth && departing.targetHeight) {
+          const want: RasterWant = {
+            width: departing.width,
+            height: departing.height,
+            sliceKey: departing.sliceKey,
+            slice: departing.slice,
+            targetWidth: departing.targetWidth,
+            targetHeight: departing.targetHeight,
+          };
+          const { source, byText } = this.slicedVectorRequest(bitmap.vector, want);
+          return {
+            source,
+            byText,
+            natural: { width: bitmap.width, height: bitmap.height },
+            width: departing.width,
+            height: departing.height,
+            sliceKey: departing.sliceKey,
+            slice: departing.slice,
+            targetWidth: departing.targetWidth,
+            targetHeight: departing.targetHeight,
+          };
+        }
+        return { source: bitmap.vector, byText: false, natural: { width: bitmap.width, height: bitmap.height }, width: departing.width, height: departing.height };
+      }
     }
     const bitmap = still.files?.bitmaps.get(index);
     const raster = still.rasters.get(index);
     if (!bitmap?.vector || !raster?.image) return undefined;
     if (raster.slicedSource) {
-      return { source: raster.slicedSource, byText: true, natural: { width: bitmap.width, height: bitmap.height }, width: raster.width, height: raster.height };
+      return {
+        source: raster.slicedSource,
+        byText: true,
+        natural: { width: bitmap.width, height: bitmap.height },
+        width: raster.width,
+        height: raster.height,
+        ...(raster.sliceKey
+          ? {
+              sliceKey: raster.sliceKey,
+              slice: raster.slice,
+              targetWidth: raster.targetWidth,
+              targetHeight: raster.targetHeight,
+            }
+          : {}),
+      };
     }
     return { source: bitmap.vector, byText: false, natural: { width: bitmap.width, height: bitmap.height }, width: raster.width, height: raster.height };
   }
@@ -4176,7 +4214,21 @@ export class MorphLayer {
       : undefined;
     if (ahead && text !== undefined) this.keepText(owner, poses, id, text, set.sliceKey);
     return text && files
-      ? { source: { text, viewBox: !!poses.artifact.viewBox || Boolean(set.slice) }, byText: true, natural: { width: files.width, height: files.height }, width: set.width, height: set.height }
+      ? {
+          source: { text, viewBox: !!poses.artifact.viewBox || Boolean(set.slice) },
+          byText: true,
+          natural: { width: files.width, height: files.height },
+          width: set.width,
+          height: set.height,
+          ...(set.sliceKey
+            ? {
+                sliceKey: set.sliceKey,
+                slice: set.slice,
+                targetWidth: set.targetWidth,
+                targetHeight: set.targetHeight,
+              }
+            : {}),
+        }
       : undefined;
   }
 

@@ -397,14 +397,10 @@ export interface SvgSliceGeometry {
   intrinsicCss?: { width: number; height: number };
 }
 
-export function readSvgSliceGeometry(
-  svgText: string,
+const readSvgRootGeometry = (
+  root: Element,
   intrinsicCss?: { width: number; height: number },
-): SvgSliceGeometry | undefined {
-  const parsed = parse(svgText);
-  const roots = Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
-  const root = elementsOf(roots).find((e) => e.tagName.toLowerCase() === "svg");
-  if (!root) return undefined;
+): (SvgSliceGeometry & { rawWidth?: number; rawHeight?: number }) | undefined => {
   const rawWidth = parseAbsoluteLength(root.attributes["width"]);
   const rawHeight = parseAbsoluteLength(root.attributes["height"]);
   const viewBox = parseViewBox(root.attributes["viewBox"]);
@@ -422,7 +418,25 @@ export function readSvgSliceGeometry(
       : rawWidth && rawHeight
         ? { width: rawWidth, height: rawHeight }
         : undefined;
-  return { srcBox, ...(resolvedIntrinsic ? { intrinsicCss: resolvedIntrinsic } : {}) };
+  return {
+    srcBox,
+    ...(resolvedIntrinsic ? { intrinsicCss: resolvedIntrinsic } : {}),
+    ...(rawWidth !== undefined ? { rawWidth } : {}),
+    ...(rawHeight !== undefined ? { rawHeight } : {}),
+  };
+};
+
+export function readSvgSliceGeometry(
+  svgText: string,
+  intrinsicCss?: { width: number; height: number },
+): SvgSliceGeometry | undefined {
+  const parsed = parse(svgText);
+  const roots = Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
+  const root = elementsOf(roots).find((e) => e.tagName.toLowerCase() === "svg");
+  if (!root) return undefined;
+  const geom = readSvgRootGeometry(root, intrinsicCss);
+  if (!geom) return undefined;
+  return { srcBox: geom.srcBox, ...(geom.intrinsicCss ? { intrinsicCss: geom.intrinsicCss } : {}) };
 }
 
 export function sliceSvgMarkup(
@@ -449,26 +463,11 @@ export function sliceSvgMarkup(
     return svgText;
   }
 
-  const rawWidth = parseAbsoluteLength(root.attributes["width"]);
-  const rawHeight = parseAbsoluteLength(root.attributes["height"]);
-  const viewBox = parseViewBox(root.attributes["viewBox"]);
-  const srcBox =
-    viewBox ??
-    (rawWidth && rawHeight
-      ? { minX: 0, minY: 0, width: rawWidth, height: rawHeight }
-      : intrinsicCss && intrinsicCss.width > 0 && intrinsicCss.height > 0
-        ? { minX: 0, minY: 0, width: intrinsicCss.width, height: intrinsicCss.height }
-        : undefined);
-  if (!srcBox) {
+  const geom = readSvgRootGeometry(root, intrinsicCss);
+  if (!geom) {
     return svgText;
   }
-
-  const resolvedIntrinsic =
-    intrinsicCss && intrinsicCss.width > 0 && intrinsicCss.height > 0
-      ? intrinsicCss
-      : rawWidth && rawHeight
-        ? { width: rawWidth, height: rawHeight }
-        : undefined;
+  const { srcBox, intrinsicCss: resolvedIntrinsic, rawWidth, rawHeight } = geom;
 
   const bands = resolveImageSliceBands(
     spec,

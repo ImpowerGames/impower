@@ -197,6 +197,10 @@ describe("image_slice vector resize and active morph playback (#3743)", () => {
     const midDraw = canvas.frames.at(-1)!;
     expect(midDraw).toHaveLength(3);
     const [topBand, midBand, botBand] = midDraw as [DrawCall, DrawCall, DrawCall];
+    expect(topBand.sy).toBeCloseTo(0, 2);
+    expect(topBand.sh).toBeCloseTo((14 / 163.016) * 880, 1);
+    expect(botBand.sh).toBeCloseTo((6.5 / 163.016) * 880, 1);
+    expect(midBand.sh).toBeCloseTo(246 - topBand.sh! - botBand.sh!, 1);
     expect(topBand.dy).toBeCloseTo(0, 2);
     expect(topBand.dh).toBeCloseTo((14 / 163.016) * 900, 1);
     expect(botBand.dh).toBeCloseTo((6.5 / 163.016) * 900, 1);
@@ -335,6 +339,8 @@ end
       expect(canvas.frames.length).toBeGreaterThan(beforeCount);
       const last = canvas.frames.at(-1)!;
       expect(last).toHaveLength(3);
+      expect(last[0]!.sh).toBeCloseTo((14 / 163.016) * 880, 1);
+      expect(last[2]!.sh).toBeCloseTo((6.5 / 163.016) * 880, 1);
       expect(last[0]!.dh).toBeCloseTo((14 / 163.016) * step.w, 1);
       expect(last[2]!.dh).toBeCloseTo((6.5 / 163.016) * step.w, 1);
       drawnPoseImages.add(last[0]!.image);
@@ -578,5 +584,100 @@ end
     layer.wantPoses(layer.images[0]);
     expect(set0.released).not.toBe(true);
     expect(poses.showing).toBe(set0);
+  });
+
+  test("shownSource and poseRequest preserve slice metadata on DepartureSource for sliced stills and morph poses", async () => {
+    const source = `screen textbox {
+  frame {
+    box { image }
+    slot
+  }
+}
+
+layout dialogue in textbox {
+  dialogue #clear { text }
+}
+
+define style.box {
+  width = "880px"
+  height = "440px"
+  image_slice = "14 0 6.5 0"
+}
+
+define morph.rim_pulse {
+  method = "match"
+  timing {
+    duration = 0.5
+    easing = "linear"
+    iterations = "infinite"
+  }
+  keyframes {
+    (0%) { rim { state = "dialogue" } }
+    (100%) { rim { state = "action" } }
+  }
+}
+
+scene start
+  [[show box ui_box morph rim_pulse]]
+  Hello.
+end
+`;
+    const h = createDOMHarness(source, 0, {
+      files: [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX_SVG }],
+    });
+    unlayOut = layOutPictures(h.overlay.ownerDocument);
+    const win = h.overlay.ownerDocument.defaultView as Window & typeof globalThis;
+    Object.defineProperty(win, "devicePixelRatio", { configurable: true, value: 1 });
+    Object.defineProperty(win, "screen", { configurable: true, value: { width: 1920, height: 1080 } });
+
+    const canvas = recordingCanvas();
+    let seq = 0;
+    const playback = MorphPlayback.for(h.overlay);
+    playback.configure({
+      host: inProcessHost(() => h.game.program),
+      seed: "test",
+      requestFrame: () => 0,
+      cancelFrame: () => {},
+      pictureCanvas: canvas.factory,
+      loadPicture: async (src): Promise<PictureBitmap | undefined> => {
+        const verdict = readSvgLayer(BOX_SVG, new DOMParser(), { natural: { width: 163.016, height: 44.52 } });
+        if ("reason" in verdict) return undefined;
+        return { image: { src } as never, width: 163.016, height: 44.52, vector: verdict.source };
+      },
+      rasterizeSvgLayer: async (_src, _natural, width, height) => ({
+        image: { id: ++seq, width, height } as never,
+        release: vi.fn(),
+      }),
+    });
+
+    await h.ready;
+    h.jumpTo("start");
+    await h.display(h.nextBeat()!, false);
+    await flushMicrotasks(10);
+
+    const boxEl = h.overlay.querySelector(".box") as HTMLElement;
+    const spanEl = h.overlay.querySelector(".box .image > .instance") as HTMLElement;
+    boxEl.style.setProperty("--image-slice", "14 0 6.5 0");
+    spanEl.style.setProperty("width", "880px");
+    spanEl.style.setProperty("height", "440px");
+    spanEl.style.setProperty("background-size", "100% 100%");
+    const layer = (spanEl as HTMLElement & { __sdMorph?: any }).__sdMorph;
+    layer.layout();
+
+    await until(() => Boolean(layer?.drawn), "sliced morphed SVG to prepare poses at 880x440");
+
+    const still = layer.stills[0];
+    const stillSource = layer.shownSource(still, 0);
+    expect(stillSource.sliceKey).toContain("14 0 6.5 0");
+    expect(stillSource.slice).toBeTruthy();
+    expect(stillSource.targetWidth).toBe(880);
+    expect(stillSource.targetHeight).toBe(440);
+
+    playback.advance(0.1);
+    const poseSource = layer.shownSource(still, 0);
+    expect(poseSource.sliceKey).toContain("14 0 6.5 0");
+    expect(poseSource.slice).toBeTruthy();
+    expect(poseSource.targetWidth).toBe(880);
+    expect(poseSource.targetHeight).toBe(440);
   });
 });
