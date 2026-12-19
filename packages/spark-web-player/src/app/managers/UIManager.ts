@@ -20,7 +20,13 @@ import {
   splitBeatWritePhases,
   type BeatWritePhase,
 } from "../../../../spark-engine/src/game/core/classes/presenters/beatWrites";
-import { getTextEffectStylesheet } from "../../../../spark-dom/src/utils/textEffectStylesheet";
+import {
+  getTextEffectKeyframes,
+  getTextEffectStylesheet,
+  getTextEffectTiming,
+  isFiniteTextEffect,
+} from "../../../../spark-dom/src/utils/textEffectStylesheet";
+import type { AnimationTiming } from "../../../../spark-engine/src/game/modules/ui/types/AnimationTiming";
 import type { TextEffect } from "@impower/sparkdown/src/compiler/types";
 import { whenUnseen } from "../../../../spark-dom/src/utils/whenUnseen";
 import { BatchMarks } from "../utils/BatchMarks";
@@ -1009,12 +1015,22 @@ export default class UIManager extends Manager {
     this.morphs?.endPass();
   }
 
+  protected cancelTextEffectsWithin(root: Element) {
+    for (const letter of Array.from(root.querySelectorAll(".textletter"))) {
+      for (const anim of ((letter as any).__sdTextEffects as globalThis.Animation[] | undefined) ?? []) {
+        anim.cancel();
+      }
+      delete (letter as any).__sdTextEffects;
+    }
+  }
+
   protected clearWrittenText(el: HTMLElement, all = false) {
     for (const leaf of [
       ...this.getContentElements(el, "text"),
       ...this.getContentElements(el, "stroke"),
     ]) {
       if (all) {
+        this.cancelTextEffectsWithin(leaf);
         leaf.replaceChildren();
       } else {
         this.removeWritten(leaf);
@@ -1032,6 +1048,7 @@ export default class UIManager extends Manager {
   protected removeWritten(leaf: HTMLElement) {
     for (const child of Array.from(leaf.children)) {
       if (!(child as any).__sdId) {
+        this.cancelTextEffectsWithin(child);
         child.remove();
       }
     }
@@ -5079,6 +5096,14 @@ export default class UIManager extends Manager {
     }
   }
 
+  protected hasFiniteTextEffect(instruction: TextInstruction): boolean {
+    return Boolean(
+      instruction.effects?.some((entry) =>
+        isFiniteTextEffect(this._textEffects.get(entry.name)),
+      ),
+    );
+  }
+
   protected processText(
     contentEl: HTMLElement,
     sequence: TextInstruction[],
@@ -5086,6 +5111,18 @@ export default class UIManager extends Manager {
     enter: { element: HTMLElement; animation: ReturnType<typeof getRevealAnimation> }[],
     shown: number,
     enterNow: { element: HTMLElement; animation: ReturnType<typeof getRevealAnimation> }[],
+    enterFx: {
+      letterEl: HTMLElement;
+      element: HTMLElement;
+      keyframes: Keyframe[];
+      timing: AnimationTiming;
+    }[],
+    instantFx: {
+      letterEl: HTMLElement;
+      element: HTMLElement;
+      keyframes: Keyframe[];
+      timing: AnimationTiming;
+    }[],
   ) {
     let lineWrapperEl: HTMLElement | undefined = undefined;
     let wordWrapperEl: HTMLElement | undefined = undefined;
@@ -5184,6 +5221,8 @@ export default class UIManager extends Manager {
         style,
         text === "\n" ? "" : hasEffects ? undefined : text,
       );
+      const atOnce = index < shown;
+      index += 1;
       if (hasEffects && e.effects) {
         const primaryIndex = e.effects[0]!.index;
         newSpanEl.style.setProperty("--letter-index", String(primaryIndex));
@@ -5198,11 +5237,20 @@ export default class UIManager extends Manager {
           }
           host.appendChild(fxSpan);
           host = fxSpan;
+          const effect = this._textEffects.get(entry.name);
+          if (isFiniteTextEffect(effect) && effect!.keyframes.length > 0) {
+            const keyframes = getTextEffectKeyframes(effect!);
+            const timing = getTextEffectTiming(effect!, e.after ?? 0, entry.index);
+            (instant || atOnce ? instantFx : enterFx).push({
+              letterEl: newSpanEl,
+              element: fxSpan,
+              keyframes,
+              timing,
+            });
+          }
         }
         host.textContent = text;
       }
-      const atOnce = index < shown;
-      index += 1;
       (atOnce ? enterNow : enter).push({
         element: newSpanEl,
         animation: getRevealAnimation(
@@ -5364,7 +5412,9 @@ export default class UIManager extends Manager {
       holding &&
       !instant &&
       this.app.previewing === true &&
-      instructions.slice(shown).some((e) => (e.after ?? 0) > 0) &&
+      instructions.slice(shown).some(
+        (e) => (e.after ?? 0) > 0 || this.hasFiniteTextEffect(e),
+      ) &&
       targetEls.every((el) => (el as any).__sdTxtAtOnce === true);
     if (holding && !replays) {
       if (instant) {
@@ -5437,6 +5487,13 @@ export default class UIManager extends Manager {
       animation: ReturnType<typeof getRevealAnimation>;
     }[] = [];
     const enterNow: typeof enter = [];
+    const enterFx: {
+      letterEl: HTMLElement;
+      element: HTMLElement;
+      keyframes: Keyframe[];
+      timing: AnimationTiming;
+    }[] = [];
+    const instantFx: typeof enterFx = [];
     const atOnce = !instant && shown > 0;
     const wait = instructions.reduce(
       (min, e) => Math.min(min, e.after ?? 0),
@@ -5464,7 +5521,14 @@ export default class UIManager extends Manager {
       }
       if (timedPhased) {
         for (const contentEl of contentEls) {
-          this.processPhasedText(contentEl, phases!, enter, enterNow);
+          this.processPhasedText(
+            contentEl,
+            phases!,
+            enter,
+            enterNow,
+            enterFx,
+            instantFx,
+          );
         }
         const lastPhase = phases!.at(-1);
         if (
@@ -5495,10 +5559,28 @@ export default class UIManager extends Manager {
         (targetEl as any).__sdAllRev = (targetEl as any).__sdLeafRev ?? 0;
       } else if (instructions.length > 0) {
         for (const textEl of textEls) {
-          this.processText(textEl, instructions, instant, enter, shown, enterNow);
+          this.processText(
+            textEl,
+            instructions,
+            instant,
+            enter,
+            shown,
+            enterNow,
+            enterFx,
+            instantFx,
+          );
         }
         for (const strokeEl of strokeEls) {
-          this.processText(strokeEl, instructions, instant, enter, shown, enterNow);
+          this.processText(
+            strokeEl,
+            instructions,
+            instant,
+            enter,
+            shown,
+            enterNow,
+            enterFx,
+            instantFx,
+          );
         }
         const held: unknown[] | undefined = (targetEl as any).__sdAll;
         if (empty) {
@@ -5517,6 +5599,13 @@ export default class UIManager extends Manager {
         (targetEl as any).__sdAllRev = (targetEl as any).__sdLeafRev ?? 0;
       }
     }
+    for (const { letterEl, element, keyframes, timing } of instantFx) {
+      const anim = new Animation(
+        new KeyframeEffect(element, keyframes, getEffectTiming(timing)),
+      );
+      anim.finish();
+      ((letterEl as any).__sdTextEffects ??= []).push(anim);
+    }
     const settle = (reveal: ReturnType<AnimationPlayer["add"]>[number]) =>
       this.settleReveal(reveal);
     const shownNow = new AnimationPlayer(this._theme, this._hold);
@@ -5527,13 +5616,17 @@ export default class UIManager extends Manager {
       })[0];
     }
     const showing = enterNow.length > 0 ? shownNow.play(undefined, settle) : undefined;
-    if (enter.length > 0 || waiting.length > 0) {
+    if (enter.length > 0 || waiting.length > 0 || enterFx.length > 0) {
       const player = new AnimationPlayer(this._theme, this._hold);
       for (const { element, animation } of enter) {
         (element as any).__sdReveal = player.add({
           element,
           animations: [animation],
         })[0];
+      }
+      for (const { letterEl, element, keyframes, timing } of enterFx) {
+        const anim = player.addKeyframes(element, keyframes, timing);
+        ((letterEl as any).__sdTextEffects ??= []).push(anim);
       }
       for (const element of waiting) {
         (element as any).__sdWait = player.add({
@@ -5609,6 +5702,7 @@ export default class UIManager extends Manager {
       element.dataset["superseded"] === "1" &&
       element.style.display === "none"
     ) {
+      this.cancelTextEffectsWithin(element);
       element.remove();
     }
   }
@@ -5618,6 +5712,18 @@ export default class UIManager extends Manager {
     phases: readonly BeatWritePhase[],
     enter: { element: HTMLElement; animation: ReturnType<typeof getRevealAnimation> }[],
     enterNow: { element: HTMLElement; animation: ReturnType<typeof getRevealAnimation> }[],
+    enterFx: {
+      letterEl: HTMLElement;
+      element: HTMLElement;
+      keyframes: Keyframe[];
+      timing: AnimationTiming;
+    }[],
+    instantFx: {
+      letterEl: HTMLElement;
+      element: HTMLElement;
+      keyframes: Keyframe[];
+      timing: AnimationTiming;
+    }[],
   ) {
     const phaseAnim = (
       showAt: number,
@@ -5707,7 +5813,16 @@ export default class UIManager extends Manager {
         }
       }
       contentEl.appendChild(wrapper);
-      this.processText(wrapper, phase.events, false, enter, 0, enterNow);
+      this.processText(
+        wrapper,
+        phase.events,
+        false,
+        enter,
+        0,
+        enterNow,
+        enterFx,
+        instantFx,
+      );
     }
   }
 
@@ -5761,6 +5876,7 @@ export default class UIManager extends Manager {
         (el as any).__sdReveal?.cancel();
         delete (el as any).__sdReveal;
         if (el.dataset["superseded"] === "1") {
+          this.cancelTextEffectsWithin(el);
           el.remove();
         } else {
           el.style.display = "contents";
@@ -5770,6 +5886,9 @@ export default class UIManager extends Manager {
         contentEl.querySelectorAll(".textletter"),
       )) {
         (letter as any).__sdReveal?.finish();
+        for (const anim of ((letter as any).__sdTextEffects as globalThis.Animation[] | undefined) ?? []) {
+          anim.finish();
+        }
       }
     }
   }
