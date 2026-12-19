@@ -1,4 +1,4 @@
-import { readTextDirectiveNode } from "../../syntax/directives";
+import { classifyTextDirective } from "../../syntax/directives";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { NodeView, ProjectReadView, StatementValidator } from "../contracts";
 import { ELEMENT_CLOSE_MATCH, ELEMENT_NAMED, ELEMENT_OF_CLASS } from "../tables/layoutElements";
@@ -24,66 +24,60 @@ const checkTextDirective = (
   emit: (key: string, fact: true) => void,
 ) => {
   const full = node.text();
-  const parts = readTextDirectiveNode(node, (from, to) =>
-    full.slice(from - node.from, to - node.from),
+  const classified = classifyTextDirective(
+    node,
+    (from, to) => full.slice(from - node.from, to - node.from),
+    (name) => Boolean(read.get(ELEMENT_NAMED, name)),
   );
-  if (!parts) return [];
-  const written = parts.target.text;
-  const target = written.split("#")[0] ?? "";
-  if (target) emit(target, true);
-  if (!target || !read.get(ELEMENT_NAMED, target)) {
+  if (!classified) return [];
+  const written = classified.target.text;
+  if (classified.baseTarget) emit(classified.baseTarget, true);
+  if (classified.kind === "undeclared") {
     return [
       {
         kind: "diagnostic" as const,
-        from: parts.target.from,
-        to: parts.target.to,
+        from: classified.target.from,
+        to: classified.target.to,
         code: WRITE_TARGET_CODE,
         severity: DiagnosticSeverity.Warning,
         message: {
           kind: "markdown" as const,
-          value: `No layout element is named \`${target}\`, so this stays text.${hintFor(target, read)}`,
+          value: `No layout element is named \`${classified.baseTarget}\`, so this stays text.${hintFor(classified.baseTarget, read)}`,
         },
       },
     ];
   }
-  if (parts.control.text === "write") {
-    const bodyText = parts.body
-      ? full.slice(parts.body.from - node.from, parts.body.to - node.from)
-      : "";
-    if (!bodyText.trim()) {
-      return [
-        {
-          kind: "diagnostic" as const,
-          from: node.from,
-          to: node.to,
-          code: WRITE_TARGET_CODE,
-          severity: DiagnosticSeverity.Warning,
-          message: {
-            kind: "markdown" as const,
-            value: `\`(write ${written})\` has no text to write. Use \`(erase ${written})\` to empty \`${written}\`, or add text after \`${written}\`.`,
-          },
+  if (classified.kind === "empty-write") {
+    return [
+      {
+        kind: "diagnostic" as const,
+        from: node.from,
+        to: node.to,
+        code: WRITE_TARGET_CODE,
+        severity: DiagnosticSeverity.Warning,
+        message: {
+          kind: "markdown" as const,
+          value: `\`(write ${written})\` has no text to write. Use \`(erase ${written})\` to empty \`${written}\`, or add text after \`${written}\`.`,
         },
-      ];
-    }
-  } else if (parts.control.text === "erase" && parts.body) {
-    const bodyText = full.slice(parts.body.from - node.from, parts.body.to - node.from);
-    if (bodyText.trim()) {
-      const lead = bodyText.length - bodyText.trimStart().length;
-      const trail = bodyText.length - bodyText.trimEnd().length;
-      return [
-        {
-          kind: "diagnostic" as const,
-          from: parts.body.from + lead,
-          to: parts.body.to - trail,
-          code: WRITE_TARGET_CODE,
-          severity: DiagnosticSeverity.Warning,
-          message: {
-            kind: "markdown" as const,
-            value: `\`(erase ${written})\` takes no text after \`${written}\`, so this stays text. Remove the extra text to erase \`${written}\`, or use \`(write ${written} ...)\` to write to it.`,
-          },
+      },
+    ];
+  }
+  if (classified.kind === "erase-with-body" && classified.body) {
+    const lead = classified.bodyText.length - classified.bodyText.trimStart().length;
+    const trail = classified.bodyText.length - classified.bodyText.trimEnd().length;
+    return [
+      {
+        kind: "diagnostic" as const,
+        from: classified.body.from + lead,
+        to: classified.body.to - trail,
+        code: WRITE_TARGET_CODE,
+        severity: DiagnosticSeverity.Warning,
+        message: {
+          kind: "markdown" as const,
+          value: `\`(erase ${written})\` takes no text after \`${written}\`, so this stays text. Remove the extra text to erase \`${written}\`, or use \`(write ${written} ...)\` to write to it.`,
         },
-      ];
-    }
+      },
+    ];
   }
   return [];
 };

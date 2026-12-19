@@ -1,7 +1,7 @@
 import { type SyntaxNode } from "@lezer/common";
 import { markTags } from "../../../display/shorthandTags";
 import { compileDirective, compileTag, type StoryPart } from "../../../display/storyParts";
-import { readDirectiveNode, readTextDirectiveNode } from "../../syntax/directives";
+import { classifyTextDirective, readDirectiveNode } from "../../syntax/directives";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
@@ -95,16 +95,15 @@ function textDirectivePart(
   node: SyntaxNode,
   ctx: SourceReader,
 ): { hide: boolean; part?: StoryPart } {
-  const parts = readTextDirectiveNode(node, ctx.read);
-  if (!parts) return { hide: false };
-  // value-level: instance suffix in a grammar-isolated AssetCommandTarget
-  const targetName = parts.target.text.split("#")[0] ?? "";
-  const declared = targetName ? (ctx.layoutElementNames?.has(targetName) ?? false) : false;
-  const bodyText = parts.body ? ctx.read(parts.body.from, parts.body.to) : "";
-  if (!declared || (parts.control.text === "erase" && bodyText.trim())) {
+  const classified = classifyTextDirective(
+    node,
+    ctx.read,
+    (name) => ctx.layoutElementNames?.has(name) ?? false,
+  );
+  if (!classified || classified.kind === "undeclared" || classified.kind === "erase-with-body") {
     return { hide: false };
   }
-  if (parts.control.text === "erase") {
+  if (classified.kind === "erase") {
     return {
       hide: true,
       part: {
@@ -112,18 +111,18 @@ function textDirectivePart(
         directive: {
           kind: "text",
           control: "erase",
-          target: parts.target.text,
+          target: classified.target.text,
           assets: [],
           clauses: {},
         },
       },
     };
   }
-  if (!parts.body || !bodyText.trim()) {
+  if (classified.kind === "empty-write" || !classified.body) {
     return { hide: true };
   }
   const innerParts: StoryPart[] = [];
-  for (const piece of readStoryParts(node, parts.body.from, parts.body.to, ctx)) {
+  for (const piece of readStoryParts(node, classified.body.from, classified.body.to, ctx)) {
     innerParts.push(
       typeof piece === "string" ? { kind: "text", text: applyDisplayEscapes(piece) } : piece,
     );
@@ -135,7 +134,7 @@ function textDirectivePart(
       directive: {
         kind: "text",
         control: "write",
-        target: parts.target.text,
+        target: classified.target.text,
         assets: [],
         clauses: {},
         text: innerParts,

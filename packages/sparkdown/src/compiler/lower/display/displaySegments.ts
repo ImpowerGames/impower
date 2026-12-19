@@ -8,7 +8,7 @@ import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Obj
 import { Tag } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { opensAlternator } from "../../syntax/alternators";
-import { readTextDirectiveNode } from "../../syntax/directives";
+import { classifyTextDirective } from "../../syntax/directives";
 import { findExplicitChild, isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
@@ -583,41 +583,39 @@ function appendTextDirectiveSegment(
   ctx: LowerContext,
   out: ParsedObject[],
 ): void {
-  const parts = readTextDirectiveNode(node, ctx.read);
-  if (!parts) {
+  const classified = classifyTextDirective(
+    node,
+    ctx.read,
+    (name) => ctx.layoutElementNames?.has(name) ?? false,
+  );
+  if (!classified) {
     out.push(new Text(applyDisplayEscapes(ctx.read(node.from, node.to))));
     return;
   }
-  // value-level: instance suffix in a grammar-isolated AssetCommandTarget
-  const targetName = parts.target.text.split("#")[0] ?? "";
-  const declared = targetName ? (ctx.layoutElementNames?.has(targetName) ?? false) : false;
-  const eraseHasExtra =
-    parts.control.text === "erase" &&
-    Boolean(parts.body && ctx.read(parts.body.from, parts.body.to).trim());
-  if (!declared || eraseHasExtra) {
-    if (!parts.body) {
+  if (classified.kind === "undeclared" || classified.kind === "erase-with-body") {
+    if (!classified.body) {
       out.push(new Text(applyDisplayEscapes(ctx.read(node.from, node.to))));
       return;
     }
-    const prefix = ctx.read(node.from, parts.body.from);
+    const prefix = ctx.read(node.from, classified.body.from);
     if (prefix) out.push(new Text(applyDisplayEscapes(prefix)));
     out.push(
-      ...processDisplayBody(node, parts.body.from, parts.body.to, ctx, "inline", {
+      ...processDisplayBody(node, classified.body.from, classified.body.to, ctx, "inline", {
         divertTail: { objects: [], bodyIndex: -1 },
       }),
     );
-    const suffix = ctx.read(parts.body.to, node.to);
+    const suffix = ctx.read(classified.body.to, node.to);
     if (suffix) out.push(new Text(applyDisplayEscapes(suffix)));
     return;
   }
-  if (parts.control.text === "erase") {
+  if (classified.kind === "erase") {
     out.push(
       new PartObject({
         kind: "directive",
         directive: {
           kind: "text",
           control: "erase",
-          target: parts.target.text,
+          target: classified.target.text,
           assets: [],
           clauses: {},
         },
@@ -625,10 +623,10 @@ function appendTextDirectiveSegment(
     );
     return;
   }
-  if (!parts.body || !ctx.read(parts.body.from, parts.body.to).trim()) {
+  if (classified.kind === "empty-write" || !classified.body) {
     return;
   }
-  const bodyObjects = processDisplayBody(node, parts.body.from, parts.body.to, ctx, "inline", {
+  const bodyObjects = processDisplayBody(node, classified.body.from, classified.body.to, ctx, "inline", {
     divertTail: { objects: [], bodyIndex: -1 },
   });
   out.push(
@@ -637,7 +635,7 @@ function appendTextDirectiveSegment(
       directive: {
         kind: "text",
         control: "write",
-        target: parts.target.text,
+        target: classified.target.text,
         assets: [],
         clauses: {},
       },

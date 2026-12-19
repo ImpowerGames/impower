@@ -73,7 +73,9 @@ describe("text directives (write TARGET text) and (erase TARGET) compiler & guid
     expect(bareParen).not.toContain("TextDirective");
 
     const choiceLabel = stripAnsi(
-      dumpTree("scene s\n  choose\n    + [(write location Beach)]\n      Hi.\n  end\nend\n"),
+      dumpTree(
+        "scene s\n  choose\n    + [(write location Beach)]\n      Hi.\n    + (write location Start) [(write location Inner)] (write location Tail)\n      Hi.\n  end\nend\n",
+      ),
     );
     expect(choiceLabel).not.toContain("TextDirective");
 
@@ -82,21 +84,56 @@ describe("text directives (write TARGET text) and (erase TARGET) compiler & guid
     expect(colonInBody).not.toContain("InlineDialogue");
     expect(colonInBody).not.toContain("BlockDialogue");
 
+    const midLineColon = stripAnsi(
+      dumpTree(
+        "scene s\n  Alice (write location Score: 42)\n  [[show a]] (write location Score: 42)\n  ((play music)) (write location Score: 42)\nend\n",
+      ),
+    );
+    expect(midLineColon).not.toContain("InlineDialogue");
+    expect(midLineColon).not.toContain("BlockDialogue");
+    expect(midLineColon.match(/TextDirective \[/g)).toHaveLength(3);
+
     const beforeInlineSpeaker = stripAnsi(dumpTree("scene s\n  (write location Beach) MC: Hi!\nend\n"));
     expect(beforeInlineSpeaker).toContain("TextDirective");
     expect(beforeInlineSpeaker).toContain("InlineDialogue");
-    expect(beforeInlineSpeaker).toContain('DialogueCharacterName');
+    expect(beforeInlineSpeaker).toContain("DialogueCharacterName");
 
     const beforeBlockSpeaker = stripAnsi(dumpTree("scene s\n  (write location Beach) MC:\n    Hi!\nend\n"));
     expect(beforeBlockSpeaker).toContain("TextDirective");
     expect(beforeBlockSpeaker).toContain("BlockDialogue");
-    expect(beforeBlockSpeaker).toContain('DialogueCharacterName');
+    expect(beforeBlockSpeaker).toContain("DialogueCharacterName");
 
     const colonMistakes = stripAnsi(
       dumpTree("scene s\n  (write location: Beach)\n  (write: location Beach)\n  (erase: location)\nend\n"),
     );
     expect(colonMistakes).not.toContain("InlineDialogue");
     expect(colonMistakes).not.toContain("BlockDialogue");
+
+    const spanStaysConsistent = stripAnsi(dumpTree("scene s\n  *a (write location b*) c\nend\n"));
+    expect(spanStaysConsistent).toContain("Bold [10..31]");
+    expect(spanStaysConsistent).not.toContain("TextDirective");
+
+    const eraseAssetCommands = stripAnsi(dumpTree("scene s\n  [[erase foo]]\n  ((erase foo))\nend\n"));
+    expect(eraseAssetCommands).not.toContain("AssetCommandControl");
+    expect(eraseAssetCommands).not.toContain("TextDirective");
+    const eraseAssetDiags = diagnosticsOf(compile("scene start\n  [[erase foo]]\n  ((erase foo))\nend\n"));
+    expect(eraseAssetDiags.some((d) => d.message.includes("Unrecognized"))).toBe(false);
+
+    const doubleBacktickRaw = stripAnsi(dumpTree("scene s\n  (write location ``a)b``)\nend\n"));
+    expect(doubleBacktickRaw).toContain("TextDirective [10..34]");
+    expect(doubleBacktickRaw).toContain('TextDirectiveEndMark [33..34]: ")"');
+
+    const quotedParenInInterp = stripAnsi(
+      dumpTree('scene s\n  (write location {greet("a)")})\n  (write location {x == ")" and "y" or "z"})\nend\n'),
+    );
+    expect(quotedParenInInterp).toContain("TextDirective [10..40]");
+    expect(quotedParenInInterp).toContain('TextDirectiveEndMark [39..40]: ")"');
+    expect(quotedParenInInterp).toContain("TextDirective [43..85]");
+    expect(quotedParenInInterp).toContain('TextDirectiveEndMark [84..85]: ")"');
+
+    const doubleParenWrite = stripAnsi(dumpTree("scene s\n  ((write location hi))\n  ((write location hi)\nend\n"));
+    expect(doubleParenWrite).toContain("AudioCommand");
+    expect(doubleParenWrite).not.toContain("TextDirective");
   });
 
   test("warns on unknown targets with write-target hints, accepts multi-file layouts, and warns on empty write naming erase", () => {

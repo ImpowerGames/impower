@@ -14,7 +14,6 @@ export const DIRECTIVE_CONTROL_WORDS: readonly string[] = [
   "queue",
   "await",
   "write",
-  "erase",
   "load",
 ];
 
@@ -28,7 +27,7 @@ export const DIRECTIVE_FLAG_WORDS: readonly string[] = ["wait", "loop", "once", 
 
 export const DIRECTIVE_CLAUSE_WORDS: readonly string[] = [...DIRECTIVE_VALUE_WORDS, ...DIRECTIVE_FLAG_WORDS];
 
-export type DirectiveBracket = "image" | "audio" | "text";
+export type DirectiveBracket = "image" | "audio";
 
 export type DirectiveKind = "image" | "layout" | "load" | "cutscene" | "audio" | "text";
 
@@ -58,7 +57,7 @@ export interface DirectiveReading {
   values: DirectiveClauseValues;
 }
 
-export const DIRECTIVE_CLOSERS: Readonly<Record<DirectiveBracket, string>> = { image: "]]", audio: "))", text: ")" };
+export const DIRECTIVE_CLOSERS: Readonly<Record<DirectiveBracket, string>> = { image: "]]", audio: "))" };
 
 export function directiveWords(content: string): DirectiveWord[] {
   const words: DirectiveWord[] = [];
@@ -144,7 +143,6 @@ export function directiveOwners<W extends { text: string }>(
 
 export function directiveKind(bracket: DirectiveBracket, content: string): DirectiveKind {
   if (bracket === "audio") return "audio";
-  if (bracket === "text") return "text";
   const verb = content.replaceAll("\t", " ").trimStart().split(" ")[0];
   if (!verb) return "image";
   if (DIRECTIVE_LOAD_WORDS.includes(verb)) return "load";
@@ -154,6 +152,7 @@ export function directiveKind(bracket: DirectiveBracket, content: string): Direc
 }
 
 export function isDirectiveControl(kind: DirectiveKind, word: string): boolean {
+  if (kind === "text") return word === "write" || word === "erase";
   return kind === "layout" ? isLayoutVerb(word) : DIRECTIVE_CONTROL_WORDS.includes(word);
 }
 
@@ -174,13 +173,6 @@ export function readDirective(
 ): DirectiveReading {
   const words = directiveWords(content);
   const reading: DirectiveReading = { bracket, kind, words, names: [], clauses: [], values: {} };
-  if (kind === "text") {
-    if (words[0]?.text === "write" || words[0]?.text === "erase") {
-      reading.control = words[0];
-      if (words[1]) reading.target = words[1];
-    }
-    return reading;
-  }
   if (kind === "layout" && words[0]?.text === LayoutVerb.navigate) {
     reading.control = words[0];
     let i = 1;
@@ -256,22 +248,19 @@ export function readDirectiveNode(
   const kind: DirectiveKind =
     bracket === "audio"
       ? "audio"
-      : bracket === "text"
-        ? "text"
-        : !control
-          ? "image"
-          : DIRECTIVE_LOAD_WORDS.includes(control.text)
-            ? "load"
-            : isLayoutVerb(control.text)
-              ? "layout"
-              : DIRECTIVE_MOVIE_WORDS.includes(control.text)
-                ? "cutscene"
-                : "image";
+      : !control
+        ? "image"
+        : DIRECTIVE_LOAD_WORDS.includes(control.text)
+          ? "load"
+          : isLayoutVerb(control.text)
+            ? "layout"
+            : DIRECTIVE_MOVIE_WORDS.includes(control.text)
+              ? "cutscene"
+              : "image";
   const reading: DirectiveReading = { bracket, kind, words, names: [], clauses: [], values: {} };
   if (control) reading.control = control;
   const target = found.find((entry) => entry.kind === "AssetCommandTarget")?.word;
   if (target) reading.target = target;
-  if (kind === "text") return reading;
   reading.names = found
     .filter((entry) => entry.kind === "AssetCommandName" || entry.kind === "AssetCommandNoneName")
     .map((entry) => entry.word);
@@ -309,13 +298,25 @@ export interface SourceDirective extends DirectiveReading {
 export const DIRECTIVE_NODE_BRACKETS: Readonly<Record<string, DirectiveBracket>> = {
   ImageCommand: "image",
   AudioCommand: "audio",
-  TextDirective: "text",
 };
 
 export interface TextDirectiveNodeParts {
   readonly control: DirectiveWord;
   readonly target: DirectiveWord;
   readonly body?: { readonly from: number; readonly to: number };
+}
+
+export type TextDirectiveClassification =
+  | "undeclared"
+  | "write"
+  | "empty-write"
+  | "erase"
+  | "erase-with-body";
+
+export interface ClassifiedTextDirective extends TextDirectiveNodeParts {
+  readonly baseTarget: string;
+  readonly bodyText: string;
+  readonly kind: TextDirectiveClassification;
 }
 
 export function readTextDirectiveNode(
@@ -350,6 +351,27 @@ export function readTextDirectiveNode(
   return body ? { control, target, body } : { control, target };
 }
 
+export function classifyTextDirective(
+  node: DirectiveNode,
+  read: (from: number, to: number) => string,
+  hasTarget: (name: string) => boolean,
+): ClassifiedTextDirective | undefined {
+  const parts = readTextDirectiveNode(node, read);
+  if (!parts) return undefined;
+  const baseTarget = parts.target.text.split("#")[0] ?? "";
+  const bodyText = parts.body ? read(parts.body.from, parts.body.to) : "";
+  const hasBody = bodyText.trim().length > 0;
+  let kind: TextDirectiveClassification;
+  if (!baseTarget || !hasTarget(baseTarget)) {
+    kind = "undeclared";
+  } else if (parts.control.text === "erase") {
+    kind = hasBody ? "erase-with-body" : "erase";
+  } else {
+    kind = hasBody ? "write" : "empty-write";
+  }
+  return { ...parts, baseTarget, bodyText, kind };
+}
+
 export function readSourceDirective(
   node: { name: string; from: number; to: number },
   read: (from: number, to: number) => string,
@@ -357,16 +379,10 @@ export function readSourceDirective(
   const bracket = Object.hasOwn(DIRECTIVE_NODE_BRACKETS, node.name) ? DIRECTIVE_NODE_BRACKETS[node.name] : undefined;
   if (!bracket) return undefined;
   const text = read(node.from, node.to);
-  const openLen = bracket === "text" ? 1 : 2;
-  const closeAt =
-    bracket === "text"
-      ? text.endsWith(")")
-        ? text.length - 1
-        : -1
-      : text.indexOf(DIRECTIVE_CLOSERS[bracket], openLen);
+  const closeAt = text.indexOf(DIRECTIVE_CLOSERS[bracket], 2);
   if (closeAt < 0) return undefined;
-  const contentFrom = node.from + openLen;
-  const reading = readDirective(bracket, text.slice(openLen, closeAt));
+  const contentFrom = node.from + 2;
+  const reading = readDirective(bracket, text.slice(2, closeAt));
   const shift = (word: DirectiveWord): DirectiveWord => ({ text: word.text, from: word.from + contentFrom, to: word.to + contentFrom });
   return {
     bracket,
