@@ -1275,7 +1275,9 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
           "kind": "request",
           "method": "ui/update",
           "params": {
-            "attributes": undefined,
+            "attributes": {
+              "data-presence": null,
+            },
             "breakpoints": {
               "lg": 1536,
               "md": 1152,
@@ -1286,10 +1288,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
             "content": undefined,
             "element": "e-9",
             "style": {
-              "animation-play-state": "running",
               "display": null,
-              "opacity": "1",
-              "transition": "none",
             },
           },
         },
@@ -1363,7 +1362,9 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
           "kind": "request",
           "method": "ui/update",
           "params": {
-            "attributes": undefined,
+            "attributes": {
+              "data-presence": null,
+            },
             "breakpoints": {
               "lg": 1536,
               "md": 1152,
@@ -1374,9 +1375,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
             "content": undefined,
             "element": "e-9",
             "style": {
-              "animation-play-state": "running",
-              "opacity": "1",
-              "transition": null,
+              "display": null,
             },
           },
         },

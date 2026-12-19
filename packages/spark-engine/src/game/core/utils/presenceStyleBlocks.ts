@@ -151,11 +151,19 @@ const readProp = (obj: Record<string, unknown>, ...keys: string[]): string | und
 };
 
 const transitionState = (obj: Record<string, unknown>): "active" | "none" | "unset" => {
-  const shorthand = readProp(obj, "transition");
+  const property = readProp(obj, "transition_property", "transition-property");
+  if (property !== undefined) {
+    const props = property.split(",").map((p) => p.trim().toLowerCase()).filter(Boolean);
+    if (props.length === 0 || props.every((p) => p === "none")) {
+      return "none";
+    }
+  }
   const duration = readProp(obj, "transition_duration", "transition-duration");
   if (duration !== undefined) {
-    return ZERO_TIME.test(duration) ? "none" : "active";
+    const parts = duration.split(",").map((p) => p.trim()).filter(Boolean);
+    return parts.some((p) => !ZERO_TIME.test(p)) ? "active" : "none";
   }
+  const shorthand = readProp(obj, "transition");
   if (shorthand !== undefined) {
     if (!shorthand || shorthand.toLowerCase() === "none" || ZERO_TIME.test(shorthand)) {
       return "none";
@@ -183,29 +191,21 @@ const hasFiniteAnimation = (obj: Record<string, unknown>): boolean => {
   if (name && name.toLowerCase() !== "none") {
     const count = readProp(obj, "animation_iteration_count", "animation-iteration-count");
     const duration = readProp(obj, "animation_duration", "animation-duration");
-    if ((!count || !INFINITE_WORD.test(count)) && (!duration || !ZERO_TIME.test(duration))) {
+    const durParts = duration ? duration.split(",").map((p) => p.trim()).filter(Boolean) : [];
+    const hasNonZeroDur = !duration || durParts.some((p) => !ZERO_TIME.test(p));
+    if ((!count || !INFINITE_WORD.test(count)) && hasNonZeroDur) {
       return true;
     }
   }
   return false;
 };
 
-export const hasFiniteHideMotion = (
-  styles: Record<string, unknown> | undefined,
-  name: string,
-): boolean => {
-  if (!styles || !Object.hasOwn(styles, name)) {
-    return false;
-  }
-  const style = styles[name];
-  if (!style || typeof style !== "object") {
-    return false;
-  }
-  const root = style as Record<string, unknown>;
-  const baseTransition = transitionState(root);
+const styleHasFiniteHideMotion = (style: Record<string, unknown>): boolean => {
   let foundHide = false;
   let hideMotion = false;
-  const visit = (value: Record<string, unknown>) => {
+  const visit = (value: Record<string, unknown>, inherited: "active" | "none" | "unset") => {
+    const own = transitionState(value);
+    const effective = own === "unset" ? inherited : own;
     for (const [key, inner] of Object.entries(value)) {
       if (!inner || typeof inner !== "object") {
         continue;
@@ -214,13 +214,33 @@ export const hasFiniteHideMotion = (
       if (PRESENCE_BLOCKS.hide.test(key)) {
         foundHide = true;
         const t = transitionState(block);
-        if (t === "active" || hasFiniteAnimation(block) || (t === "unset" && baseTransition === "active")) {
+        if (t === "active" || hasFiniteAnimation(block) || (t === "unset" && effective === "active")) {
           hideMotion = true;
         }
       }
-      visit(block);
+      visit(block, effective);
     }
   };
-  visit(root);
+  visit(style, "unset");
   return foundHide && hideMotion;
+};
+
+export const hasFiniteHideMotion = (
+  styles: Record<string, unknown> | undefined,
+  names: string | readonly string[],
+): boolean => {
+  if (!styles) {
+    return false;
+  }
+  const list = typeof names === "string" ? [names] : names;
+  for (const name of list) {
+    if (!name || name.startsWith("$") || !Object.hasOwn(styles, name)) {
+      continue;
+    }
+    const style = styles[name];
+    if (style && typeof style === "object" && styleHasFiniteHideMotion(style as Record<string, unknown>)) {
+      return true;
+    }
+  }
+  return false;
 };

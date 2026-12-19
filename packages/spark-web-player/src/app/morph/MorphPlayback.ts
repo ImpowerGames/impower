@@ -1846,24 +1846,13 @@ export class MorphLayer {
   collectIdleOccurrences(out: Set<Occurrence>) {
     if (this.disposed) return;
     for (const image of this.images) {
-      for (const play of image.plays) {
+      for (const play of this.occurrencesOf(image)) {
         if (
           play.occurrence &&
           play.occurrence.timing.trigger !== "speech" &&
           play.occurrence.timing.trigger !== "change"
         ) {
           out.add(play.occurrence);
-        }
-      }
-      for (const inner of image.inner) {
-        for (const play of inner.plays) {
-          if (
-            play.occurrence &&
-            play.occurrence.timing.trigger !== "speech" &&
-            play.occurrence.timing.trigger !== "change"
-          ) {
-            out.add(play.occurrence);
-          }
         }
       }
     }

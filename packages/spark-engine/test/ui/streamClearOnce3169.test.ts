@@ -503,12 +503,20 @@ end
       const [kept] = ui.collectNodes(mountOf(h).entries.at(-1).group);
       const [element] = ui.searchForAll(kept, "continuemark");
       indicator = element.id;
-      expect(lastSent(h, indicator, "style", "opacity")).toBe("1");
+      expect(
+        wire(h.messages).some(
+          (m: any) =>
+            m?.method === "ui/presence" &&
+            m.params?.effects?.some(
+              (e: any) => e.element === indicator && e.presence === "show",
+            ),
+        ),
+      ).toBe(true);
     });
     h.releasePresence();
     h.releaseLayout();
     await flushMicrotasks(40);
-    expect(lastSent(h, indicator, "style", "opacity")).toBe("0");
+    expect(lastSent(h, indicator, "attributes", "data-presence")).toBe("initial");
   });
 
   test("an entry carried through two clears keeps its carried mark on its template when the element inside it is replaced during the second leave", async () => {

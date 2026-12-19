@@ -22,7 +22,7 @@ const PRESENCE_SUMMARIES: Record<Presence, string> = {
 };
 
 const PRESENCE_RULES = [
-  "An element appears when it gains its content, when its layout opens with no `using` clause, or when its `if`, `for` or `match` branch is added, and leaves on the reverse. A `using` clause on `open`, `close` or `navigate` plays its transition in place of the blocks for that change, and a `with` clause plays its animation beside them.",
+  "An element appears when it gains its content, when its layout opens with no `using` clause, or when its `if`, `for` or `match` branch is added, and leaves on the reverse. The continue indicator (`continuemark`) also uses `@initial`, `@show`, and `@hide` when a line starts typing, finishes, and advances. Whenever an element appears via `@show`, any idle morph (`trigger = \"appear\"`, the default) inside it restarts its timing, including any `delay`. A `using` clause on `open`, `close` or `navigate` plays its transition in place of the blocks for that change, and a `with` clause plays its animation beside them.",
   "An `animation` may be set inside the block, and so may an `image`, so a layered picture bends in as the element arrives and bends out as it leaves. The editor preview on a line, a step back and a loaded save show the settled look with no motion.",
 ];
 

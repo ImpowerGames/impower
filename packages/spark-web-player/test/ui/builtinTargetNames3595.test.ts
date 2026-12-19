@@ -64,13 +64,13 @@ describe("builtin display target, typewriter, cutscene and layout sub-style name
       presenter.writeIndicator(false);
     }
     await flushMicrotasks(30);
-    expect(continueMark?.style.opacity).toBe("0");
+    expect(continueMark?.getAttribute("data-presence")).toBe("initial");
 
     for (const presenter of presenters) {
       presenter.finish();
     }
     await flushMicrotasks(30);
-    expect(continueMark?.style.opacity).toBe("1");
+    expect(continueMark?.getAttribute("data-presence")).toBeNull();
 
     const typewriters = (h.game.program?.context as Record<string, any>)?.["typewriter"];
     expect(typewriters?.speakername).toBeDefined();

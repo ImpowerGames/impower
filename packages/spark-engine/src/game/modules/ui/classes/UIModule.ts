@@ -5414,13 +5414,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         !this._game.replaying &&
         !this.context?.system?.simulating &&
         this.context?.system?.transitions !== false);
-    const canHide =
-      mode === "initial" &&
-      moving &&
-      hasFiniteHideMotion(
-        this.context?.style as Record<string, unknown> | undefined,
-        target,
-      );
+    const styles = this.context?.style as Record<string, unknown> | undefined;
     for (const el of targets) {
       const turn = ++this._waitingIndicatorSeq;
       this._waitingIndicatorTurn.set(el, turn);
@@ -5438,6 +5432,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         });
       } else if (mode === "initial") {
         const prev = this._waitingIndicatorState.get(el);
+        const elNames = [...new Set([target, ...el.name.split(/\s+/).filter(Boolean)])];
+        const canHide = moving && hasFiniteHideMotion(styles, elNames);
         if (prev === "shown" && canHide) {
           this._waitingIndicatorState.set(el, "hiding");
           this.updateElementUncounted(el, { style: { display: null } });
@@ -13165,9 +13161,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return mount.entries[stream.current];
       }
 
-      saveEntryStyle(
+      protected saveEntryMap(
+        field: "styles" | "attributes",
         target: string,
-        style: Record<string, string | null> | null,
+        values: Record<string, string | null> | null,
         waiting: boolean,
       ): void {
         for (const stream of Object.values($._state.streams ?? {})) {
@@ -13177,22 +13174,30 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               waitingId !== undefined
               ? [waitingId]
               : []
-            : Object.keys(stream.styles ?? {})
+            : Object.keys(stream[field] ?? {})
                 .map(Number)
-                .filter((id) => stream.styles?.[id]?.[target]);
+                .filter((id) => stream[field]?.[id]?.[target]);
           for (const id of ids) {
-            stream.styles ??= {};
-            const styles = (stream.styles[id] ??= {});
-            if (!style) {
-              delete styles[target];
+            const map = (stream[field] ??= {});
+            const entries = (map[id] ??= {});
+            if (!values) {
+              delete entries[target];
               continue;
             }
-            const state = (styles[target] ??= {});
-            for (const [k, v] of Object.entries(style)) {
+            const state = (entries[target] ??= {});
+            for (const [k, v] of Object.entries(values)) {
               state[k] = v ?? "";
             }
           }
         }
+      }
+
+      saveEntryStyle(
+        target: string,
+        style: Record<string, string | null> | null,
+        waiting: boolean,
+      ): void {
+        this.saveEntryMap("styles", target, style, waiting);
       }
 
       saveEntryAttributes(
@@ -13200,26 +13205,35 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         attributes: Record<string, string | null> | null,
         waiting: boolean,
       ): void {
-        for (const stream of Object.values($._state.streams ?? {})) {
-          const waitingId = stream.entries[stream.current]?.id;
-          const ids = waiting
-            ? stream.entries.length - (stream.reserved ?? 0) > stream.current &&
-              waitingId !== undefined
-              ? [waitingId]
-              : []
-            : Object.keys(stream.attributes ?? {})
-                .map(Number)
-                .filter((id) => stream.attributes?.[id]?.[target]);
-          for (const id of ids) {
-            stream.attributes ??= {};
-            const attrs = (stream.attributes[id] ??= {});
-            if (!attributes) {
-              delete attrs[target];
-              continue;
-            }
-            const state = (attrs[target] ??= {});
-            for (const [k, v] of Object.entries(attributes)) {
-              state[k] = v ?? "";
+        this.saveEntryMap("attributes", target, attributes, waiting);
+      }
+
+      protected applyEntryMap(
+        field: "styles" | "attributes",
+        mount: MountedStream,
+        view: StreamEntryView,
+        index: number,
+      ): void {
+        const stream = $._state.streams?.[mount.key];
+        const id = stream?.entries[index]?.id;
+        const savedMap = id === undefined ? undefined : stream?.[field]?.[id];
+        if (!savedMap) {
+          return;
+        }
+        const roots = $.collectNodes(view.group);
+        for (const [target, saved] of Object.entries(savedMap)) {
+          const patch = Object.fromEntries(
+            Object.entries(saved).map(([k, v]) => [k, v || null]),
+          );
+          for (const root of roots) {
+            for (const el of root.isMatch(target)
+              ? [root, ...$.searchForAll(root, target)]
+              : $.searchForAll(root, target)) {
+              if (field === "styles") {
+                $.updateElement(el, { style: patch });
+              } else {
+                $.updateElementUncounted(el, { attributes: patch });
+              }
             }
           }
         }
@@ -13230,25 +13244,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         view: StreamEntryView,
         index: number,
       ): void {
-        const stream = $._state.streams?.[mount.key];
-        const id = stream?.entries[index]?.id;
-        const attrs = id === undefined ? undefined : stream?.attributes?.[id];
-        if (!attrs) {
-          return;
-        }
-        const roots = $.collectNodes(view.group);
-        for (const [target, saved] of Object.entries(attrs)) {
-          const attributes = Object.fromEntries(
-            Object.entries(saved).map(([k, v]) => [k, v || null]),
-          );
-          for (const root of roots) {
-            for (const el of root.isMatch(target)
-              ? [root, ...$.searchForAll(root, target)]
-              : $.searchForAll(root, target)) {
-              $.updateElementUncounted(el, { attributes });
-            }
-          }
-        }
+        this.applyEntryMap("attributes", mount, view, index);
       }
 
       protected applyStyles(
@@ -13256,25 +13252,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         view: StreamEntryView,
         index: number,
       ): void {
-        const stream = $._state.streams?.[mount.key];
-        const id = stream?.entries[index]?.id;
-        const styles = id === undefined ? undefined : stream?.styles?.[id];
-        if (!styles) {
-          return;
-        }
-        const roots = $.collectNodes(view.group);
-        for (const [target, saved] of Object.entries(styles)) {
-          const style = Object.fromEntries(
-            Object.entries(saved).map(([k, v]) => [k, v || null]),
-          );
-          for (const root of roots) {
-            for (const el of root.isMatch(target)
-              ? [root, ...$.searchForAll(root, target)]
-              : $.searchForAll(root, target)) {
-              $.updateElement(el, { style });
-            }
-          }
-        }
+        this.applyEntryMap("styles", mount, view, index);
       }
 
       show(instant: boolean, time?: number): void {

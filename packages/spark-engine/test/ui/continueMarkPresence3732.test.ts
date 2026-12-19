@@ -229,10 +229,21 @@ describe("continuemark presence lifecycle (#3732)", () => {
   });
 
   test("finite @hide plays asynchronously on next beat typing and resets to initial, or cancels to initial on finish", async () => {
-    const h = await createPlayingHarness(HIDE_MOTION_SOURCE);
+    const h1 = createHarness(HIDE_MOTION_SOURCE, 0, {
+      reactive: true,
+      autoOpenAll: false,
+      holdPresence: true,
+      beforeConnect: (game: any) => {
+        game.context.system.previewing = undefined;
+        game.context.system.composeBeats = true;
+      },
+    });
+    await h1.ready;
+    expect(h1.errors).toEqual([]);
+    h1.game.module.ui.setMotion(true);
 
     const first = new VisualNovelPresenter(
-      h.game,
+      h1.game,
       {
         end: 0,
         text: { dialogue: [{ text: "First line." }] },
@@ -244,10 +255,12 @@ describe("continuemark presence lifecycle (#3732)", () => {
     await flushMicrotasks(20);
     first.finish();
     await flushMicrotasks(20);
+    h1.releasePresence();
+    await flushMicrotasks(20);
 
-    h.reset();
+    h1.reset();
     const second = new VisualNovelPresenter(
-      h.game,
+      h1.game,
       {
         end: 1,
         text: { dialogue: [{ text: "Second line." }] },
@@ -257,8 +270,143 @@ describe("continuemark presence lifecycle (#3732)", () => {
     second.present(0);
     await flushMicrotasks(30);
 
-    expect(continuemarkPresenceMessages(h).map((e) => e.presence)).toEqual(["hide"]);
-    expect(lastAttribute(continuemarkUpdates(h), "data-presence")).toBe("initial");
+    expect(continuemarkPresenceMessages(h1).map((e) => e.presence)).toEqual(["hide"]);
+    expect(lastAttribute(continuemarkUpdates(h1), "data-presence")).toBeUndefined();
+
+    h1.releasePresence();
+    await flushMicrotasks(30);
+    expect(lastAttribute(continuemarkUpdates(h1), "data-presence")).toBe("initial");
+
+    const h2 = createHarness(HIDE_MOTION_SOURCE, 0, {
+      reactive: true,
+      autoOpenAll: false,
+      holdPresence: true,
+      beforeConnect: (game: any) => {
+        game.context.system.previewing = undefined;
+        game.context.system.composeBeats = true;
+      },
+    });
+    await h2.ready;
+    h2.game.module.ui.setMotion(true);
+
+    const b1 = new VisualNovelPresenter(
+      h2.game,
+      {
+        end: 0,
+        text: { dialogue: [{ text: "First line." }] },
+        layout: { dialogue: [{ control: "open", name: "dialogue" }] },
+      } as any,
+      { beat: 1, instant: false, stage: true, choose: () => {} },
+    );
+    b1.present(0);
+    await flushMicrotasks(20);
+    b1.finish();
+    await flushMicrotasks(20);
+    h2.releasePresence();
+    await flushMicrotasks(20);
+
+    h2.reset();
+    const b2 = new VisualNovelPresenter(
+      h2.game,
+      {
+        end: 1,
+        text: { dialogue: [{ text: "Second line." }] },
+      } as any,
+      { beat: 2, instant: false, stage: true, choose: () => {} },
+    );
+    b2.present(0);
+    await flushMicrotasks(30);
+    expect(continuemarkPresenceMessages(h2).map((e) => e.presence)).toEqual(["hide"]);
+
+    const updatesBeforeCancel = continuemarkUpdates(h2).length;
+    b2.finish();
+    await flushMicrotasks(30);
+    expect(continuemarkPresenceMessages(h2).map((e) => e.presence)).toEqual(["hide", "show"]);
+    expect(lastAttribute(continuemarkUpdates(h2).slice(updatesBeforeCancel), "data-presence")).toBe("initial");
+
+    const updatesAfterFinish = continuemarkUpdates(h2).length;
+    h2.releasePresence();
+    await flushMicrotasks(30);
+    expect(lastAttribute(continuemarkUpdates(h2).slice(updatesAfterFinish), "data-presence")).toBeUndefined();
+  });
+
+  test("hide motion detection handles multi-value zero durations, transition_property none, scoped transitions, and class styles", async () => {
+    const runHideCheck = async (styleDecl: string, screenMark = 'continuemark { text "▼" }') => {
+      const source = `${BASE_SOURCE.replace('continuemark { text "▼" }', screenMark)}
+
+${styleDecl}
+`;
+      const h = await createPlayingHarness(source);
+      const first = new VisualNovelPresenter(
+        h.game,
+        {
+          end: 0,
+          text: { dialogue: [{ text: "First." }] },
+          layout: { dialogue: [{ control: "open", name: "dialogue" }] },
+        } as any,
+        { beat: 1, instant: false, stage: true, choose: () => {} },
+      );
+      first.present(0);
+      await flushMicrotasks(20);
+      first.finish();
+      await flushMicrotasks(20);
+
+      h.reset();
+      const second = new VisualNovelPresenter(
+        h.game,
+        {
+          end: 1,
+          text: { dialogue: [{ text: "Second." }] },
+          layout: { dialogue: [{ control: "open", name: "dialogue" }] },
+        } as any,
+        { beat: 2, instant: false, stage: true, choose: () => {} },
+      );
+      second.present(0);
+      await flushMicrotasks(20);
+      return continuemarkPresenceMessages(h).map((e) => e.presence);
+    };
+
+    expect(
+      await runHideCheck(`define style.continuemark {
+  (@hide) {
+    opacity = 0
+    transition_duration = "0s, 0s"
+  }
+}`),
+    ).toEqual([]);
+
+    expect(
+      await runHideCheck(`define style.continuemark {
+  transition = "opacity 0.2s"
+  (@hide) {
+    opacity = 0
+    transition_property = "none"
+  }
+}`),
+    ).toEqual([]);
+
+    expect(
+      await runHideCheck(`define style.continuemark {
+  (@showing(dialogue)) {
+    transition = "opacity 0.2s"
+    (@hide) {
+      opacity = 0
+    }
+  }
+}`),
+    ).toEqual(["hide"]);
+
+    expect(
+      await runHideCheck(
+        `define style.dog_ear {
+  (@hide) {
+    scale = "0"
+    transition = "scale 0.2s"
+  }
+}`,
+        'continuemark.dog_ear { text "▼" }',
+      ),
+    ).toEqual(["hide"]);
   });
 
   test("layout swap mid-typing keeps continuemark in data-presence=initial until finish()", async () => {
