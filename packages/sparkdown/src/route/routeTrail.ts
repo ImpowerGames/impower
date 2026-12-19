@@ -93,7 +93,7 @@ export const routeChargeAt = (
   };
 };
 
-export const firstPinMet = (
+const firstPinMet = (
   route: RoutePlan,
   pinned: PinnedOptions,
 ): number => {

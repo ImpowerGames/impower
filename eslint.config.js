@@ -33,7 +33,7 @@ const IMPOWER_UI_SRC_SYNTAX = importFormSyntax(
   "Import impower-ui through its package entries (@impower/impower-ui/components, /layout and the rest of packages/impower-ui/package.json exports), never by relative path into packages/impower-ui/src.",
 );
 
-const ROUTE_FILES = ["packages/sparkdown/src/route/**/*.ts"];
+const ROUTE_FILES = ["packages/sparkdown/src/route/**"];
 
 const ROUTE_SIZE_RULES = {
   "max-lines": ["error", { max: 900, skipBlankLines: true, skipComments: true }],
@@ -53,7 +53,7 @@ const SCRIPT_STRUCTURE_SOURCE =
 
 const ROUTE_ISOLATION_SYNTAX = [
   ...importFormSyntax(
-    "/^(?:@impower\\/sparkdown\\/src\\/|(?:\\.\\.[\\\\/])+)compiler(?:[\\\\/](?!types[\\\\/](?:ProgramAddress|ScriptStructure)(?:\\.[cm]?[jt]s)?$).*|$)/",
+    "/(^|[\\\\/])compiler(?:[\\\\/](?!types[\\\\/](?:ProgramAddress|ScriptStructure)(?:\\.[cm]?[jt]s)?$).*|$)/",
     ROUTE_ISOLATION_MESSAGE,
   ),
   ...[
@@ -80,7 +80,7 @@ const COMPILER_NO_ROUTE_MESSAGE =
   "packages/sparkdown/src/compiler must not import from packages/sparkdown/src/route (aside from type-only SimulationError/SimulationFailure in compiler message definitions).";
 
 const COMPILER_NO_ROUTE_SYNTAX = importFormSyntax(
-  "/^@impower\\/sparkdown\\/src\\/route([\\\\/]|$)|^(?:\\.\\.[\\\\/])+route([\\\\/]|$)/",
+  "/(^|[\\\\/])route([\\\\/]|$)/",
   COMPILER_NO_ROUTE_MESSAGE,
 );
 
@@ -89,7 +89,7 @@ const COMPILER_ROUTE_BARREL_SOURCE =
 
 const COMPILER_MESSAGES_ROUTE_SYNTAX = [
   ...importFormSyntax(
-    "/^(?:@impower\\/sparkdown\\/src\\/|(?:\\.\\.[\\\\/])+)route[\\\\/].+/",
+    "/^(?!(?:@impower\\/sparkdown\\/src\\/|(?:\\.\\.[\\\\/])+)route$).*?(?:^|[\\\\/])route(?:[\\\\/]|$)/",
     COMPILER_NO_ROUTE_MESSAGE,
   ),
   ...[
@@ -109,7 +109,7 @@ const COMPILER_MESSAGES_ROUTE_SYNTAX = [
 ];
 
 const ROUTE_BARREL_SYNTAX = importFormSyntax(
-  "/^@impower\\/sparkdown\\/src\\/route[\\\\/].+|^(?!@impower\\/sparkdown\\/src\\/route$).*([\\\\/]|^)sparkdown[\\\\/]src[\\\\/]route([\\\\/]|$)/",
+  "/^(?!@impower\\/sparkdown\\/src\\/route$).*?(?:^|[\\\\/])sparkdown[\\\\/]src[\\\\/](?:.+[\\\\/])?route(?:[\\\\/]|$)/",
   "Import Sparkdown route planning through its public barrel (@impower/sparkdown/src/route), never by relative path or deep internal subpath.",
 );
 

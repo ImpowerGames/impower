@@ -28,7 +28,7 @@ const VM_MODULES: readonly string[] = [
 ];
 
 const STORY_MAKERS: ReadonlyMap<string, readonly string[]> = new Map([
-  ["src/route", ["planRoute", "planRouteFallback", "runAhead", "showsBeatAhead", "enterStart", "runSearch", "SearchStates"]],
+  ["src/route", ["planRoute", "planRouteFallback", "runAhead", "showsBeatAhead", "enterStart"]],
   ["test/engineUnderTest", ["testStory", "testVm", "TestProgramStory"]],
   ["test/runtime/runtimeTestHarness", ["makeRuntimeStoryFromFile", "makeRuntimeStoryFromDirectory", "makeRuntimeStoryFromSource"]],
   ["test/program/programScopes", ["programStory", "play", "run"]],

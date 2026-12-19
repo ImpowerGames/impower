@@ -193,7 +193,7 @@ const firstDifference = (
   return 0;
 };
 
-export const compareRoutes = (a: RoutePlan, b: RoutePlan): number =>
+const compareRoutes = (a: RoutePlan, b: RoutePlan): number =>
   a.choices.length - b.choices.length ||
   firstDifference(a.decisions, a.choices, b.decisions, b.choices) ||
   a.decisions.length - b.decisions.length;
