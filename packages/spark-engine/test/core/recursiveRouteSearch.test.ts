@@ -5,8 +5,8 @@ import {
   faithfulBudget,
   lastSearchStats,
   planRoute,
-} from "@impower/sparkdown/src/compiler/utils/planRoute";
-import { planRouteFallback } from "@impower/sparkdown/src/compiler/utils/planRouteFallback";
+  planRouteFallback,
+} from "@impower/sparkdown/src/route";
 import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";
 

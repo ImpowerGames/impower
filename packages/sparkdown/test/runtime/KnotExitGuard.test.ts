@@ -3,7 +3,7 @@ import { testCompiler, testVm } from "../engineUnderTest";
 import {
   planRoute,
   lastSearchStats,
-} from "../../src/compiler/utils/planRoute";
+} from "../../src/route";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import type { Vm } from "../../src/vm";
 

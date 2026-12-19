@@ -3,7 +3,7 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/Spark
 import {
   lastSearchStats,
   planRoute,
-} from "@impower/sparkdown/src/compiler/utils/planRoute";
+} from "@impower/sparkdown/src/route";
 import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
 import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";

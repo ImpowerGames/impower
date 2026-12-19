@@ -53,7 +53,7 @@ import { GameClickedToContinueMessage } from "@impower/spark-engine/src/game/cor
 import { GameEncounteredRuntimeErrorMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameEncounteredRuntimeError";
 import { GameToggledConsoleMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameToggledConsoleMessage";
 import { RuntimeDiagnosticsMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/RuntimeDiagnosticsMessage";
-import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
+import type { SimulationError } from "@impower/sparkdown/src/route";
 import { HeldReports } from "./utils/HeldReports";
 import { RuntimeDiagnosticsRun } from "./utils/RuntimeDiagnosticsRun";
 import {

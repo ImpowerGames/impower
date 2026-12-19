@@ -42,27 +42,30 @@ import {
   CALL_DEPTH_LIMIT,
   callDepthExceededMessage,
   lastSearchStats,
+  pinnedNotOffered,
+  pinnedOptionsOf,
   planRoute,
+  routeChargeAt,
+  routeDecisions,
   routeVerdicts,
   runAhead,
   showsBeatAhead,
-  type RunAhead,
-  type RunAheadOptions,
-  routeChargeAt,
   stepsBeforeDeparture,
   stepsBeforePinMet,
   stepsBeforeTargetDecision,
   type LevelZeroStore,
   type LevelZeroWork,
-  type SearchOptions,
+  type PinnedOptions,
+  type RoutePin,
   type RoutePlan,
   type RouteResumePoint,
   type RouteStart,
-} from "@impower/sparkdown/src/compiler/utils/planRoute";
-import {
-  routeDecisions,
+  type RunAhead,
+  type RunAheadOptions,
   type ScriptStructure,
-} from "@impower/sparkdown/src/compiler/utils/routeDecisions";
+  type SearchOptions,
+  type SimulationError,
+} from "@impower/sparkdown/src/route";
 import {
   globalsDeclaredBy,
   parametersOf,
@@ -91,13 +94,6 @@ import {
   withSavedValue,
   type SaveValues,
 } from "@impower/sparkdown/src/program/saveValueSet";
-import {
-  pinnedNotOffered,
-  pinnedOptionsOf,
-  type PinnedOptions,
-  type RoutePin,
-} from "@impower/sparkdown/src/compiler/utils/routePins";
-import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
 import { uuid } from "@impower/sparkdown/src/compiler/utils/uuid";
 import { rootLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
 import { ErrorType as InkErrorType } from "@impower/sparkdown/src/runtime/Error";

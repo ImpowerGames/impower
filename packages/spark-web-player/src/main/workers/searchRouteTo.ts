@@ -4,7 +4,7 @@ import type { ScriptSource } from "@impower/spark-engine/src/game/core/types/Pre
 import type {
   RoutePlan,
   RouteResumePoint,
-} from "@impower/sparkdown/src/compiler/utils/planRoute";
+} from "@impower/sparkdown/src/route";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
 import { profile } from "../../utils/profile";
 import { programIdentity } from "../../utils/programIdentity";

@@ -2,8 +2,7 @@ import type { ProgramAddress } from "../../types/ProgramAddress";
 import { MessageProtocolNotificationType } from "@impower/jsonrpc/src/common/classes/MessageProtocolNotificationType";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import { type SparkProgram } from "../../types/SparkProgram";
-import type { SimulationError } from "../../types/SimulationError";
-import type { SimulationFailure } from "../../types/SimulationFailure";
+import type { SimulationError, SimulationFailure } from "../../../route";
 import type { VersionedTextDocumentIdentifier } from "../../types/VersionedTextDocumentIdentifier";
 
 export type CompiledProgramMethod = typeof CompiledProgramMessage.method;

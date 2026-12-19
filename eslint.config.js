@@ -33,6 +33,86 @@ const IMPOWER_UI_SRC_SYNTAX = importFormSyntax(
   "Import impower-ui through its package entries (@impower/impower-ui/components, /layout and the rest of packages/impower-ui/package.json exports), never by relative path into packages/impower-ui/src.",
 );
 
+const ROUTE_FILES = ["packages/sparkdown/src/route/**"];
+
+const ROUTE_SIZE_RULES = {
+  "max-lines": ["error", { max: 900, skipBlankLines: true, skipComments: true }],
+  "max-lines-per-function": [
+    "error",
+    { max: 100, skipBlankLines: true, skipComments: true },
+  ],
+  complexity: ["error", 25],
+  "max-params": ["error", 7],
+};
+
+const ROUTE_ISOLATION_MESSAGE =
+  "packages/sparkdown/src/route stays independent of the compiler: import no compiler stages, classes or utilities there (only data-only ProgramAddress or type-only ScriptStructure).";
+
+const SCRIPT_STRUCTURE_SOURCE =
+  "/(^|[\\\\/])compiler[\\\\/]types[\\\\/]ScriptStructure(\\.[cm]?[jt]s)?$/";
+
+const ROUTE_ISOLATION_SYNTAX = [
+  ...importFormSyntax(
+    "/(^|[\\\\/])compiler(?:[\\\\/](?!types[\\\\/](?:ProgramAddress|ScriptStructure)(?:\\.[cm]?[jt]s)?$).*|$)/",
+    ROUTE_ISOLATION_MESSAGE,
+  ),
+  ...[
+    `ImportDeclaration[source.value=${SCRIPT_STRUCTURE_SOURCE}][specifiers.length=0]`,
+    `ImportDeclaration[source.value=${SCRIPT_STRUCTURE_SOURCE}]:has(ImportDefaultSpecifier, ImportNamespaceSpecifier)`,
+    `ImportDeclaration[source.value=${SCRIPT_STRUCTURE_SOURCE}][importKind!="type"]:has(ImportSpecifier[importKind!="type"])`,
+    `ExportNamedDeclaration[source.value=${SCRIPT_STRUCTURE_SOURCE}][exportKind!="type"]:has(ExportSpecifier[exportKind!="type"])`,
+    `ExportAllDeclaration[source.value=${SCRIPT_STRUCTURE_SOURCE}]`,
+    `TSImportEqualsDeclaration[moduleReference.expression.value=${SCRIPT_STRUCTURE_SOURCE}]`,
+    `ImportExpression[source.value=${SCRIPT_STRUCTURE_SOURCE}]`,
+    `ImportExpression[source.quasis.0.value.raw=${SCRIPT_STRUCTURE_SOURCE}]`,
+    `CallExpression[callee.name="require"][arguments.0.value=${SCRIPT_STRUCTURE_SOURCE}]`,
+    `CallExpression[callee.name="require"][arguments.0.quasis.0.value.raw=${SCRIPT_STRUCTURE_SOURCE}]`,
+  ].map((selector) => ({ selector, message: ROUTE_ISOLATION_MESSAGE })),
+];
+
+const COMPILER_ALL_FILES = ["packages/sparkdown/src/compiler/**"];
+
+const COMPILER_MESSAGE_FILES = [
+  "packages/sparkdown/src/compiler/classes/messages/**",
+];
+
+const COMPILER_NO_ROUTE_MESSAGE =
+  "packages/sparkdown/src/compiler must not import from packages/sparkdown/src/route (aside from type-only SimulationError/SimulationFailure in compiler message definitions).";
+
+const COMPILER_NO_ROUTE_SYNTAX = importFormSyntax(
+  "/(^|[\\\\/])route([\\\\/]|$)/",
+  COMPILER_NO_ROUTE_MESSAGE,
+);
+
+const COMPILER_ROUTE_BARREL_SOURCE =
+  "/^(?:@impower\\/sparkdown\\/src\\/|(?:\\.\\.[\\\\/])+)route$/";
+
+const COMPILER_MESSAGES_ROUTE_SYNTAX = [
+  ...importFormSyntax(
+    "/^(?!(?:@impower\\/sparkdown\\/src\\/|(?:\\.\\.[\\\\/])+)route$).*?(?:^|[\\\\/])route(?:[\\\\/]|$)/",
+    COMPILER_NO_ROUTE_MESSAGE,
+  ),
+  ...[
+    `ImportDeclaration[source.value=${COMPILER_ROUTE_BARREL_SOURCE}][specifiers.length=0]`,
+    `ImportDeclaration[source.value=${COMPILER_ROUTE_BARREL_SOURCE}]:has(ImportDefaultSpecifier, ImportNamespaceSpecifier)`,
+    `ImportDeclaration[source.value=${COMPILER_ROUTE_BARREL_SOURCE}]:has(ImportSpecifier:not([imported.name=/^(SimulationError|SimulationFailure)$/]))`,
+    `ImportDeclaration[source.value=${COMPILER_ROUTE_BARREL_SOURCE}][importKind!="type"]:has(ImportSpecifier[importKind!="type"])`,
+    `ExportNamedDeclaration[source.value=${COMPILER_ROUTE_BARREL_SOURCE}]`,
+    `ExportAllDeclaration[source.value=${COMPILER_ROUTE_BARREL_SOURCE}]`,
+    `TSImportEqualsDeclaration[moduleReference.expression.value=${COMPILER_ROUTE_BARREL_SOURCE}]`,
+    `ImportExpression[source.value=${COMPILER_ROUTE_BARREL_SOURCE}]`,
+    `ImportExpression[source.quasis.0.value.raw=${COMPILER_ROUTE_BARREL_SOURCE}]`,
+    `CallExpression[callee.name="require"][arguments.0.value=${COMPILER_ROUTE_BARREL_SOURCE}]`,
+    `CallExpression[callee.name="require"][arguments.0.quasis.0.value.raw=${COMPILER_ROUTE_BARREL_SOURCE}]`,
+    `TSImportType[argument.literal.value=${COMPILER_ROUTE_BARREL_SOURCE}]:not([qualifier.name=/^(SimulationError|SimulationFailure)$/])`,
+  ].map((selector) => ({ selector, message: COMPILER_NO_ROUTE_MESSAGE })),
+];
+
+const ROUTE_BARREL_SYNTAX = importFormSyntax(
+  "/^(?!@impower\\/sparkdown\\/src\\/route$).*?(?:^|[\\\\/])sparkdown[\\\\/]src[\\\\/](?:.+[\\\\/])?route(?:[\\\\/]|$)/",
+  "Import Sparkdown route planning through its public barrel (@impower/sparkdown/src/route), never by relative path or deep internal subpath.",
+);
+
 const VALIDATOR_FILES = ["packages/sparkdown/src/compiler/validators/**"];
 
 const VALIDATOR_BOUNDARY_EXCEPTIONS = [
@@ -264,52 +344,135 @@ export default [
   },
   {
     files: SCRIPT_FILES,
-    ignores: ["packages/impower-ui/**"],
+    ignores: ["packages/impower-ui/**", "packages/sparkdown/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: ["packages/impower-ui/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+    rules: {
+      "no-restricted-syntax": ["error", ...ROUTE_BARREL_SYNTAX],
+    },
+  },
+  {
+    files: ["packages/sparkdown/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
     rules: {
       "no-restricted-syntax": ["error", ...RADIX_SYNTAX],
     },
   },
   {
+    files: ROUTE_FILES,
+    rules: {
+      ...ROUTE_SIZE_RULES,
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_ISOLATION_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: COMPILER_ALL_FILES,
+    ignores: COMPILER_MESSAGE_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...COMPILER_NO_ROUTE_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: COMPILER_MESSAGE_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...COMPILER_MESSAGES_ROUTE_SYNTAX,
+      ],
+    },
+  },
+  {
     files: HOST_FREE_FILES,
     rules: {
-      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...HOST_FREE_SYNTAX],
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...HOST_FREE_SYNTAX,
+      ],
     },
   },
   {
     files: WORKSPACE_FILES,
     rules: {
-      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...WORKSPACE_SYNTAX],
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...COMPILER_NO_ROUTE_SYNTAX,
+        ...WORKSPACE_SYNTAX,
+      ],
     },
   },
   {
     files: STORY_FILES,
     rules: {
-      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...STORY_SYNTAX],
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...COMPILER_NO_ROUTE_SYNTAX,
+        ...STORY_SYNTAX,
+      ],
     },
   },
   {
     files: VALIDATOR_FILES,
     ignores: VALIDATOR_BOUNDARY_EXCEPTIONS,
     rules: {
-      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...VALIDATOR_SYNTAX],
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...COMPILER_NO_ROUTE_SYNTAX,
+        ...VALIDATOR_SYNTAX,
+      ],
     },
   },
   {
     files: VALIDATOR_BOUNDARY_EXCEPTIONS,
     rules: {
-      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...VALIDATOR_OPAQUE_SYNTAX],
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...COMPILER_NO_ROUTE_SYNTAX,
+        ...VALIDATOR_OPAQUE_SYNTAX,
+      ],
     },
   },
   {
     files: CONTEXT_BUILDER_FILES,
     rules: {
-      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...CONTEXT_BUILDER_SYNTAX],
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...COMPILER_NO_ROUTE_SYNTAX,
+        ...CONTEXT_BUILDER_SYNTAX,
+      ],
     },
   },
   {
     files: INSPECTOR_FILES,
     rules: {
-      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...INSPECTOR_SYNTAX],
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...COMPILER_NO_ROUTE_SYNTAX,
+        ...INSPECTOR_SYNTAX,
+      ],
     },
   },
   {
@@ -318,6 +481,7 @@ export default [
       "no-restricted-syntax": [
         "error",
         ...RADIX_SYNTAX,
+        ...COMPILER_NO_ROUTE_SYNTAX,
         ...COMPILER_SYNTAX,
         ...COMPILER_REVERSE_SYNTAX,
       ],
@@ -336,6 +500,7 @@ export default [
       "no-restricted-syntax": [
         "error",
         ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
         ...INTERPRETER_COLLABORATOR_SYNTAX,
       ],
     },
@@ -346,6 +511,7 @@ export default [
       "no-restricted-syntax": [
         "error",
         ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
         ...INTERPRETER_FACADE_SYNTAX,
       ],
     },
@@ -353,13 +519,24 @@ export default [
   {
     files: ["impower-dev/**/*.{tsx,jsx}"],
     rules: {
-      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...FORM_CONTROL_SYNTAX, ...BUTTON_DIALOG_SYNTAX],
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...FORM_CONTROL_SYNTAX,
+        ...BUTTON_DIALOG_SYNTAX,
+      ],
     },
   },
   {
     files: ["impower-dev/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
     rules: {
-      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...IMPOWER_UI_SRC_SYNTAX],
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...IMPOWER_UI_SRC_SYNTAX,
+      ],
     },
   },
   {
@@ -368,6 +545,7 @@ export default [
       "no-restricted-syntax": [
         "error",
         ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
         ...IMPOWER_UI_SRC_SYNTAX,
         ...FORM_CONTROL_SYNTAX,
         ...BUTTON_DIALOG_SYNTAX,
@@ -381,7 +559,12 @@ export default [
   {
     files: ["packages/spark-engine/src/game/modules/assets/pins/**"],
     rules: {
-      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...ASSETS_COLLABORATOR_SYNTAX],
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...ASSETS_COLLABORATOR_SYNTAX,
+      ],
     },
   },
   {
@@ -390,6 +573,7 @@ export default [
       "no-restricted-syntax": [
         "error",
         ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
         ...ASSETS_COLLABORATOR_SYNTAX,
         ...ASSETS_PURE_SYNTAX,
       ],
@@ -398,7 +582,12 @@ export default [
   {
     files: ["packages/spark-engine/src/game/modules/assets/classes/AssetModule.ts"],
     rules: {
-      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...ASSET_MODULE_REVERSE_SYNTAX],
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...ASSET_MODULE_REVERSE_SYNTAX,
+      ],
     },
   },
   {
@@ -413,7 +602,12 @@ export default [
   {
     files: AUDIO_COLLABORATOR_FILES,
     rules: {
-      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...AUDIO_UPWARD_SYNTAX],
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...AUDIO_UPWARD_SYNTAX,
+      ],
     },
   },
   {
@@ -422,6 +616,7 @@ export default [
       "no-restricted-syntax": [
         "error",
         ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
         ...AUDIO_UPWARD_SYNTAX,
         ...AUDIO_PURE_SYNTAX,
       ],
@@ -433,6 +628,7 @@ export default [
       "no-restricted-syntax": [
         "error",
         ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
         ...AUDIO_UPWARD_SYNTAX,
         ...AUDIO_PURE_SYNTAX,
         ...AUDIO_CATALOG_SYNTAX,
@@ -442,7 +638,12 @@ export default [
   {
     files: AUDIO_MODULE_FILES,
     rules: {
-      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...AUDIO_REVERSE_SYNTAX],
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...AUDIO_REVERSE_SYNTAX,
+      ],
     },
   },
 ];

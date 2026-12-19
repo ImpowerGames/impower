@@ -1,6 +1,6 @@
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
-import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
+import type { SimulationError } from "@impower/sparkdown/src/route";
 
 export type PlayMethod = typeof PlayMessage.method;
 

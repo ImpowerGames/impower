@@ -51,7 +51,7 @@ import type {
   ScriptBody,
   ScriptLoop,
   ScriptStructure,
-} from "../utils/routeDecisions";
+} from "../types/ScriptStructure";
 import { builtinTypeNames, NO_NAMES, type NameSet } from "../utils/scriptFacts";
 import { SYNTH_TYPE } from "../utils/synthDeclarationAt";
 import type { SynthHost } from "../utils/synthInspection";

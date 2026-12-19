@@ -1,5 +1,5 @@
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import type { SimulationFailure } from "@impower/sparkdown/src/compiler/types/SimulationFailure";
+import type { SimulationFailure } from "@impower/sparkdown/src/route";
 import { describe, expect, test } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
 

@@ -1,7 +1,7 @@
 import type { RuntimeDiagnosticsParams, RuntimeMorphBake } from "@impower/spark-editor-protocol/src/protocols/workspace/RuntimeDiagnosticsMessage";
 import type { Diagnostic } from "@impower/spark-editor-protocol/src/types";
 import { ErrorType } from "@impower/spark-engine/src/game/core/enums/ErrorType";
-import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
+import type { SimulationError } from "@impower/sparkdown/src/route";
 import { changeLookName } from "@impower/sparkdown/src/morph/diagnostics";
 import type { MorphArtifact, MorphRef } from "@impower/sparkdown/src/morph/types";
 import type { IdentifiableProgram } from "./programIdentity";

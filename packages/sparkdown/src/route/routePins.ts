@@ -1,4 +1,7 @@
-import { chunkOfAddress, type ProgramAddress } from "../types/ProgramAddress";
+import {
+  chunkOfAddress,
+  type ProgramAddress,
+} from "../compiler/types/ProgramAddress";
 
 export interface RoutePin {
   uri: string;
@@ -117,11 +120,14 @@ export const pinnedNotOffered = (
   if (pinned.offers.size === 0 || sources.length === 0) {
     return missing;
   }
-  const chunks = new Set(sources.map((source) => chunkOfAddress(Number(source))));
+  const chunks = new Set(
+    sources.map((source) => chunkOfAddress(Number(source))),
+  );
   for (const [source, offers] of pinned.offers) {
     if (
       sources.includes(source) ||
-      (!chunks.has(chunkOfAddress(Number(source))) && !offeredBefore.has(source))
+      (!chunks.has(chunkOfAddress(Number(source))) &&
+        !offeredBefore.has(source))
     ) {
       continue;
     }

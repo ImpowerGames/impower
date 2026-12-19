@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
-import type { RoutePlan } from "../../src/compiler/utils/planRoute";
-import { routeDecisions } from "../../src/compiler/utils/routeDecisions";
-import { pinnedOptionsOf } from "../../src/compiler/utils/routePins";
+import {
+  pinnedOptionsOf,
+  routeDecisions,
+  type RoutePlan,
+} from "../../src/route";
 
 const KEY = 4 * 2 ** 21 + 6;
 const LEAVE = 8 * 2 ** 21 + 6;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lastSearchStats } from "@impower/sparkdown/src/compiler/utils/planRoute";
+import { lastSearchStats } from "@impower/sparkdown/src/route";
 import { createPlayerHarness, MAIN_URI, settle, writtenText } from "./playerHarness";
 
 const script = (depth: number) => `scene start

@@ -1,5 +1,5 @@
 import type { GameExecutedParams } from "@impower/spark-engine/src/game/core/classes/messages/GameExecutedMessage";
-import type { SimulationFailure } from "@impower/sparkdown/src/compiler/types/SimulationFailure";
+import type { SimulationFailure } from "@impower/sparkdown/src/route";
 
 export const SIMULATION_FAILURE_MESSAGES: Record<SimulationFailure, string> = {
   timeout:

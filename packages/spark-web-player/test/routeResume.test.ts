@@ -7,7 +7,7 @@ import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkPr
 import {
   lastSearchStats,
   type RoutePlan,
-} from "@impower/sparkdown/src/compiler/utils/planRoute";
+} from "@impower/sparkdown/src/route";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
 import { searchRouteTo } from "../src/main/workers/searchRouteTo";

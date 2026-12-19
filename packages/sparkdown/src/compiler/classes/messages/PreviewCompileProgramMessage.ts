@@ -2,7 +2,7 @@ import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { ResponseMessage } from "@impower/jsonrpc/src/common/types/ResponseMessage";
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
-import type { SimulationFailure } from "../../types/SimulationFailure";
+import type { SimulationFailure } from "../../../route";
 import type { SparkProgram } from "../../types/SparkProgram";
 
 export type PreviewCompileProgramMethod =

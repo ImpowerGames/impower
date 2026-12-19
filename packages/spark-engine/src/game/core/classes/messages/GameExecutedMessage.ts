@@ -1,7 +1,7 @@
 import { MessageProtocolNotificationType } from "@impower/jsonrpc/src/common/classes/MessageProtocolNotificationType";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import type { SimulationFailure } from "@impower/sparkdown/src/compiler/types/SimulationFailure";
+import type { SimulationFailure } from "@impower/sparkdown/src/route";
 import type { DocumentLocation } from "../../types/DocumentLocation";
 import type { ExecutedLines } from "../../types/ExecutedLines";
 import type { PreviewRoute } from "../../types/PreviewRoute";

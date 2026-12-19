@@ -2,7 +2,7 @@ import type { ProgramChangeSummary } from "@impower/sparkdown/src/compiler/types
 import type {
   LevelZeroWork,
   RouteStep,
-} from "@impower/sparkdown/src/compiler/utils/planRoute";
+} from "@impower/sparkdown/src/route";
 import type {
   ChunkPosition,
   ProgramRoot,

@@ -1,6 +1,6 @@
 import type { ChunkChanges } from "@impower/sparkdown/src/compiler/types/ProgramChangeSummary";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import type { RoutePlan } from "@impower/sparkdown/src/compiler/utils/planRoute";
+import type { RoutePlan } from "@impower/sparkdown/src/route";
 import {
   chunkOfAddress,
   offsetOfAddress,

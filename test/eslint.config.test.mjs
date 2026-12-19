@@ -1101,3 +1101,159 @@ test("audio classes, catalog, plan and transport enforce max-lines, max-lines-pe
     [],
   );
 });
+
+test("packages/sparkdown/src/route enforces compiler isolation while permitting ProgramAddress and type-only ScriptStructure", async () => {
+  for (const probeFile of [
+    "packages/sparkdown/src/route/probe.ts",
+    "packages/sparkdown/src/route/probe.mts",
+    "packages/sparkdown/src/route/probe.mjs",
+  ]) {
+    for (const spec of [
+      "../compiler/classes/SparkdownCompiler",
+      "./../compiler/classes/SparkdownCompiler",
+      "../../src/compiler/classes/SparkdownCompiler",
+      "../inkjs/compiler/Compiler",
+      "../compiler/workspace/CompilerWorkspace",
+      "../compiler/utils/uuid",
+      "../compiler/types/SparkProgram",
+      "../compiler",
+      "../compiler/",
+      "@impower/sparkdown/src/compiler/classes/SparkdownCompiler",
+    ]) {
+      for (const code of IMPORT_FORMS(spec)) {
+        const messages = await lint(probeFile, code);
+        assert.equal(messages.length, 1, `${probeFile} ${spec}: ${messages.join("; ")}`);
+        assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+        assert.match(messages[0], /packages\/sparkdown\/src\/route stays independent of the compiler/);
+      }
+    }
+  }
+  const probeFile = "packages/sparkdown/src/route/probe.ts";
+  for (const code of [
+    'import { ScriptStructure } from "../compiler/types/ScriptStructure";\nexport const s = ScriptStructure;\n',
+    'export * from "../compiler/types/ScriptStructure";\n',
+    'export const load = () => import("../compiler/types/ScriptStructure");\n',
+  ]) {
+    const messages = await lint(probeFile, code);
+    assert.equal(messages.length, 1, `${code}: ${messages.join("; ")}`);
+    assert.match(messages[0], /packages\/sparkdown\/src\/route stays independent of the compiler/);
+  }
+  for (const code of [
+    'import { chunkOfAddress, type ProgramAddress } from "../compiler/types/ProgramAddress";\nexport const p = chunkOfAddress;\nexport type A = ProgramAddress;\n',
+    'import type { ScriptStructure } from "../compiler/types/ScriptStructure";\nexport type S = ScriptStructure;\n',
+    'export type { ScriptStructure } from "../compiler/types/ScriptStructure";\n',
+  ]) {
+    assert.deepEqual(await lint(probeFile, code), [], code);
+  }
+});
+
+test("packages/sparkdown/src/compiler refuses runtime imports from src/route while permitting type-only SimulationError and SimulationFailure in compiler messages", async () => {
+  for (const [file, rel] of [
+    ["packages/sparkdown/src/compiler/probe.ts", "../route"],
+    ["packages/sparkdown/src/compiler/workspace/probe.ts", "../../route"],
+    ["packages/sparkdown/src/compiler/story/probe.ts", "../../route"],
+    ["packages/sparkdown/src/compiler/utils/probe.ts", "../../route"],
+    ["packages/sparkdown/src/compiler/classes/SparkdownCompiler.ts", "../../route"],
+  ]) {
+    for (const spec of [
+      rel,
+      `${rel}/`,
+      `./${rel}`,
+      `../${rel}/../src/route`,
+      `${rel}/planRoute`,
+      "@impower/sparkdown/src/route",
+      "@impower/sparkdown/src/route/",
+    ]) {
+      for (const code of IMPORT_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file} ${spec}: ${messages.join("; ")}`);
+        assert.match(messages[0], /packages\/sparkdown\/src\/compiler must not import from packages\/sparkdown\/src\/route/);
+      }
+    }
+  }
+
+  const msgFile = "packages/sparkdown/src/compiler/classes/messages/probe.ts";
+  assert.deepEqual(
+    await lint(msgFile, 'import type { SimulationError, SimulationFailure } from "../../../route";\nexport type E = SimulationError | SimulationFailure;\n'),
+    [],
+  );
+  for (const code of [
+    'import { planRoute } from "../../../route";\nexport const p = planRoute;\n',
+    'import { planRoute } from "../../../route/";\nexport const p = planRoute;\n',
+    'import { planRoute } from "@impower/sparkdown/src/route/";\nexport const p = planRoute;\n',
+    'import { planRoute } from "../../../../src/route";\nexport const p = planRoute;\n',
+    'import { planRoute } from "./../../../route";\nexport const p = planRoute;\n',
+    'import type { RoutePlan } from "../../../route";\nexport type R = RoutePlan;\n',
+    'import type { SimulationError } from "../../../route/routeTypes";\nexport type E = SimulationError;\n',
+    'export const load = () => import("../../../route");\n',
+  ]) {
+    const messages = await lint(msgFile, code);
+    assert.ok(messages.length >= 1, `${code}: ${messages.join("; ")}`);
+    for (const message of messages) {
+      assert.match(message, /packages\/sparkdown\/src\/compiler must not import from packages\/sparkdown\/src\/route/);
+    }
+  }
+});
+
+test("sibling packages cannot relative-import or deep-import past @impower/sparkdown/src/route", async () => {
+  for (const file of [
+    "packages/spark-engine/src/game/core/classes/probe.ts",
+    "packages/spark-web-player/src/probe.ts",
+    "packages/impower-ui/src/probe.ts",
+    "impower-dev/src/probe.ts",
+    "scripts/bench/probe.ts",
+  ]) {
+    assert.deepEqual(
+      await lint(file, 'import { planRoute } from "@impower/sparkdown/src/route";\nexport const p = planRoute;\n'),
+      [],
+      file,
+    );
+    for (const spec of [
+      "@impower/sparkdown/src/route/",
+      "@impower/sparkdown/src/route/planRoute",
+      "@impower/sparkdown/src/route/index",
+      "@impower/sparkdown/src/compiler/../route/planRoute",
+      "../sparkdown/src/route",
+      "../../packages/sparkdown/src/route",
+      "../../packages/sparkdown/src/route/routePins",
+    ]) {
+      for (const code of IMPORT_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file} ${spec}: ${messages.join("; ")}`);
+        assert.match(messages[0], /Import Sparkdown route planning through its public barrel/);
+      }
+    }
+  }
+});
+
+test("packages/sparkdown/src/route enforces max-lines, max-lines-per-function, complexity and max-params across all files", async () => {
+  for (const probeFile of [
+    "packages/sparkdown/src/route/probe.ts",
+    "packages/sparkdown/src/route/probe.mts",
+  ]) {
+    const tooManyLines = Array.from({ length: 905 }, (_, i) => `export const v${i} = ${i};`).join("\n") + "\n";
+    assert.ok((await lint(probeFile, tooManyLines)).some((m) => m.startsWith("max-lines:")));
+
+    const tooLongFn =
+      "export function big() {\n" +
+      Array.from({ length: 102 }, (_, i) => `  const s${i} = ${i};`).join("\n") +
+      "\n  return s0;\n}\n";
+    assert.ok((await lint(probeFile, tooLongFn)).some((m) => m.startsWith("max-lines-per-function:")));
+
+    const tooComplex =
+      "export function branchy(x: number) {\n" +
+      Array.from({ length: 26 }, (_, i) => `  if (x === ${i}) return ${i};`).join("\n") +
+      "\n  return -1;\n}\n";
+    assert.ok((await lint(probeFile, tooComplex)).some((m) => m.startsWith("complexity:")));
+
+    const tooManyParams = "export function wide(a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) {\n  return a + b + c + d + e + f + g + h;\n}\n";
+    assert.ok((await lint(probeFile, tooManyParams)).some((m) => m.startsWith("max-params:")));
+  }
+
+  const routeResults = await eslint().lintFiles(["packages/sparkdown/src/route/**/*.{ts,mts,cts,js,mjs,cjs}"]);
+  assert.ok(routeResults.length >= 10, `expected decomposed route files, got ${routeResults.length}`);
+  assert.deepEqual(
+    routeResults.flatMap((r) => r.messages.map((m) => `${path.relative(ROOT, r.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`)),
+    [],
+  );
+});
