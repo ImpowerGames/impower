@@ -159,7 +159,7 @@ class Probe extends SparkdownCompiler {
         functionNames.map((name) => [name, [0, 0, 0, 0, 0] as const]),
       ),
     } as SparkProgram;
-    this._validation.populateSceneAssets(program, true, new Map(Object.entries(captures)));
+    this._materializer.populateSceneAssets(program, true, new Map(Object.entries(captures)));
     return program.sceneAssets!;
   }
 }

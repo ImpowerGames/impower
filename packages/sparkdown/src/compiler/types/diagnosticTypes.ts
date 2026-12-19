@@ -258,3 +258,13 @@ export type PassWorkReading = Readonly<Record<string, Readonly<PassWork>>>;
 export interface PassWorkRecorder {
   pass(name: string, unit: PassWorkUnit): PassWork;
 }
+
+export interface DeferredStoryDiagnostic {
+  readonly uri: string;
+  readonly diagnostic: SparkDiagnostic;
+  readonly suppressIfErrorInLines?: {
+    readonly startLine: number;
+    readonly endLine: number;
+    readonly matchMessage?: string;
+  };
+}

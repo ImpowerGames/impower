@@ -1,27 +1,24 @@
-import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
-import { ProjectValidationRunner } from "./validators/ProjectValidationRunner";
-import { CompilerWorkspace } from "./workspace/CompilerWorkspace";
-import { ChunkStore } from "../program/ChunkStore";
-import type { ProgramRoot } from "../program/ProgramRoot";
-import { rootChanges } from "../program/rootChanges";
-import { IncrementalContextBuilder } from "./context/IncrementalContextBuilder";
-import { buildDefinesContext, readProgramDefine } from "./context/buildContextFromStory";
-import { inheritDefaults } from "./context/inheritDefaults";
 import { inheritDefaults as inheritBuiltinDefaults } from "./builtins/builtinStructs";
-import { DefinitionInspectorService, type DefinitionInspection } from "./inspector/DefinitionInspectorService";
-import { StoryAssembler } from "./story/StoryAssembler";
-import { SYNTH_TYPE, type DefinitionEditResult, type InspectSynthParams, type InspectSynthResponse, type TypedDefinitionResolver } from "./types/inspectionTypes";
-import type { ProgramChangeSummary, SparkProgram } from "./types/programTypes";
-import type { SparkdownCompilerConfig } from "./types/configTypes";
-import { getContextEntry } from "./syntax/contextEntries";
-import { invertContentChanges } from "./workspace/invertContentChanges";
-import { profile } from "./diagnostics/profile";
-import { ProgramValidationStage } from "./validators/opaque/ProgramValidationStage";
 import { declaredGlobalNames, lintBuiltinNames, PRELUDE_PROVIDER } from "./compiledPrelude";
-import { type AddCompilerFileParams, type RemoveCompilerFileParams, RemovedCompilerFileMessage, type RemovedCompilerFileParams, type SelectCompilerDocumentParams, SelectedCompilerDocumentMessage, type SelectedCompilerDocumentParams, type UpdateCompilerDocumentParams, type UpdateCompilerFileParams } from "./messages/lifecycleMessages";
+import { CompileSessionTracker } from "./CompileSessionTracker";
+import { buildDefinesContext, readProgramDefine } from "./context/buildContextFromStory";
+import { IncrementalContextBuilder } from "./context/IncrementalContextBuilder";
+import { inheritDefaults } from "./context/inheritDefaults";
+import { profile } from "./diagnostics/profile";
+import { DefinitionInspectorService, type DefinitionInspection } from "./inspector/DefinitionInspectorService";
+import { ProgramMaterializer } from "./materialize/ProgramMaterializer";
 import { CompiledProgramMessage, type CompiledProgramParams, type CompileProgramParams, type PreviewCompileProgramParams, type PreviewCompileProgramResult } from "./messages/compilationMessages";
 import type { EditDefinitionParams, InspectDefinitionParams } from "./messages/inspectionMessages";
-import type { InspectDefinitionResponse } from "./types/inspectionTypes";
+import { RemovedCompilerFileMessage, SelectedCompilerDocumentMessage, type AddCompilerFileParams, type RemoveCompilerFileParams, type RemovedCompilerFileParams, type SelectCompilerDocumentParams, type SelectedCompilerDocumentParams, type UpdateCompilerDocumentParams, type UpdateCompilerFileParams } from "./messages/lifecycleMessages";
+import { StoryAssembler } from "./story/StoryAssembler";
+import { getContextEntry } from "./syntax/contextEntries";
+import type { SparkdownCompilerConfig } from "./types/configTypes";
+import { SYNTH_TYPE, type DefinitionEditResult, type InspectDefinitionResponse, type InspectSynthParams, type InspectSynthResponse, type TypedDefinitionResolver } from "./types/inspectionTypes";
+import type { SparkProgram } from "./types/programTypes";
+import { ProgramValidationStage } from "./validators/ProgramValidationStage";
+import { ProjectValidationRunner, type ValidationSession } from "./validators/ProjectValidationRunner";
+import { CompilerWorkspace } from "./workspace/CompilerWorkspace";
+import { invertContentChanges } from "./workspace/invertContentChanges";
 
 export { declaredGlobalNames, lintBuiltinNames };
 
@@ -38,26 +35,10 @@ export class SparkdownCompiler {
   protected _workspace = new CompilerWorkspace(PRELUDE_PROVIDER, this._runner.work);
   protected _context = new IncrementalContextBuilder();
   protected _story = new StoryAssembler(this._workspace.createStoryHost(), PRELUDE_PROVIDER);
+  protected _materializer = new ProgramMaterializer<ValidationSession>(this._workspace.createMaterializeHost(), () => this._context, this._runner);
   protected _validation = new ProgramValidationStage(this.createValidationHost(), this._runner);
   protected _inspector = new DefinitionInspectorService(this._workspace.createInspectorHost());
-
-  protected _changeSequence = 0;
-  protected _lastChangeId?: number;
-  protected _lastChangeRoot?: ProgramRoot;
-  protected _changeHazard = false;
-  protected _editedFrom = new Map<string, number>();
-  protected _changeFilesEpoch = -1;
-  protected _lastCompileResult?: {
-    uri: string;
-    scripts: Record<string, number>;
-    filesEpoch: number;
-    program: SparkProgram;
-    produced: boolean;
-  };
-  protected _canonical?: { uri: string; scripts: Record<string, number> };
-  protected _previewedSinceCanonical = false;
-  protected _lastPreviewVersion = 0;
-
+  protected _session = new CompileSessionTracker();
   protected _events: { [K in keyof SparkdownCompilerEvents]: Set<SparkdownCompilerEvents[K]> } = {
     "compiler/didCompile": new Set(),
     "compiler/didSelect": new Set(),
@@ -65,18 +46,21 @@ export class SparkdownCompiler {
     "compiler/didPreviewCompile": new Set(),
   };
 
+  protected get _lastCompileResult() { return this._session.lastCompileResult; }
+  protected get _editedFrom() { return this._session.editedFrom; }
   get profilerId() { return this._profilerId; }
   set profilerId(value: string | undefined) {
     this._profilerId = value;
     this._workspace.profilerId = value;
     this._story.profilerId = value;
+    this._materializer.profilerId = value;
     this._validation.profilerId = value;
   }
   get config() { return this._workspace.config; }
   get documents() { return this._workspace.documents; }
   get files() { return this._workspace.files; }
   get contextBaseBuilds() { return this._context.baseBuilds; }
-  get morphWorkStats() { return this._validation.morphWorkStats; }
+  get morphWorkStats() { return this._materializer.morphWorkStats; }
   get validationWorkStats() { return this._runner.work.reading(); }
   get validationRunner() { return this._runner; }
   get defineScopeStats() { return this._story.defineScopeStats; }
@@ -85,12 +69,8 @@ export class SparkdownCompiler {
   get programResolver() { return this._story.programResolver; }
   get typecheckStats() { return this._validation.typecheckStats; }
 
-  addEventListener<K extends keyof SparkdownCompilerEvents>(event: K, listener: SparkdownCompilerEvents[K]) {
-    this._events[event].add(listener);
-  }
-  removeEventListener<K extends keyof SparkdownCompilerEvents>(event: K, listener: SparkdownCompilerEvents[K]) {
-    this._events[event].delete(listener);
-  }
+  addEventListener<K extends keyof SparkdownCompilerEvents>(event: K, listener: SparkdownCompilerEvents[K]) { this._events[event].add(listener); }
+  removeEventListener<K extends keyof SparkdownCompilerEvents>(event: K, listener: SparkdownCompilerEvents[K]) { this._events[event].delete(listener); }
 
   configure(config: SparkdownCompilerConfig) {
     return this._workspace.configure(config, {
@@ -122,7 +102,7 @@ export class SparkdownCompiler {
   updateDocument(params: UpdateCompilerDocumentParams) {
     const { applied, unchanged } = this._workspace.updateDocument(params);
     if (applied && !unchanged) {
-      this.noteDocumentEdits(params.textDocument.uri, params.contentChanges);
+      this._session.noteDocumentEdits(params.textDocument.uri, params.contentChanges);
       this._inspector.mapDocumentChanges(params.textDocument.uri, params.contentChanges);
     }
     return applied;
@@ -134,72 +114,44 @@ export class SparkdownCompiler {
     return removed;
   }
 
-  isProgramOutdated(): boolean {
-    const canonical = this._canonical;
-    if (!canonical) return false;
-    return !Object.entries(canonical.scripts).every(
-      ([scriptUri, version]) => this.documents.get(scriptUri)?.version === version,
-    );
-  }
-
-  registerDefinitionInspection(type: string, inspection: DefinitionInspection): () => void {
-    return this._inspector.registerInspection(type, inspection);
-  }
-  inspectDefinition(params: InspectDefinitionParams, programs: Iterable<SparkProgram>, resolve: TypedDefinitionResolver): InspectDefinitionResponse {
-    return this._inspector.inspectDefinition(params, programs, resolve);
-  }
-  inspectSynth(params: InspectSynthParams, programs: Iterable<SparkProgram>, resolve: (program: SparkProgram, binding: string) => Record<string, unknown> | undefined): InspectSynthResponse {
-    return this._inspector.inspectSynth(params, programs, resolve);
-  }
-  editDefinition(params: EditDefinitionParams): DefinitionEditResult {
-    return this._inspector.editDefinition(params);
-  }
+  isProgramOutdated(): boolean { return this._session.isProgramOutdated(this.documents); }
+  registerDefinitionInspection(type: string, inspection: DefinitionInspection): () => void { return this._inspector.registerInspection(type, inspection); }
+  inspectDefinition(params: InspectDefinitionParams, programs: Iterable<SparkProgram>, resolve: TypedDefinitionResolver): InspectDefinitionResponse { return this._inspector.inspectDefinition(params, programs, resolve); }
+  inspectSynth(params: InspectSynthParams, programs: Iterable<SparkProgram>, resolve: (program: SparkProgram, binding: string) => Record<string, unknown> | undefined): InspectSynthResponse { return this._inspector.inspectSynth(params, programs, resolve); }
+  editDefinition(params: EditDefinitionParams): DefinitionEditResult { return this._inspector.editDefinition(params); }
 
   selectDocument(params: SelectCompilerDocumentParams) {
-    if (this._previewedSinceCanonical && this._canonical && !this.isProgramOutdated()) {
-      this.compile({ textDocument: { uri: this._canonical.uri } });
-    }
+    const refreshUri = this._session.needsCanonicalRefresh(this.documents);
+    if (refreshUri) this.compile({ textDocument: { uri: refreshUri } });
     params.programOutdated = this.isProgramOutdated();
     this._events[SelectedCompilerDocumentMessage.method].forEach((l) => l?.(params));
     return params;
   }
 
-  compile(params: CompileProgramParams) {
-    const result: { textDocument: { uri: string; version: number }; program: SparkProgram; produced?: boolean } =
-      this.compilePipeline(params, true);
-    result.produced = !!result.produced;
-    const event = result as typeof result & { produced: boolean };
-    this._canonical = this._lastCompileResult
-      ? { uri: this._lastCompileResult.uri, scripts: this._lastCompileResult.scripts }
-      : undefined;
-    this._previewedSinceCanonical = false;
+  compile(params: CompileProgramParams): CompiledProgramParams {
+    const { textDocument, program, produced } = this.compilePipeline(params, true);
+    this._session.commitCanonical();
+    const event: CompiledProgramParams & { produced: boolean } = { textDocument, program, produced };
     this._events[CompiledProgramMessage.method].forEach((l) => l?.(event));
-    delete result.produced;
+    const { produced: _produced, ...result } = event;
     return result;
   }
 
   previewCompile(params: PreviewCompileProgramParams): PreviewCompileProgramResult {
     const { textDocument, contentChanges, root, startFrom } = params;
     const document = this.documents.get(textDocument.uri);
-    if (!document || document.version !== textDocument.version) {
-      return { textDocument, outdated: true };
-    }
+    if (!document || document.version !== textDocument.version) return { textDocument, outdated: true };
     const snapshot = this._workspace.snapshotForPreview(textDocument.uri, contentChanges);
-    const previewVersion = --this._lastPreviewVersion;
+    const previewVersion = this._session.nextPreviewVersion();
     let applied = false;
     let compiled: ReturnType<SparkdownCompiler["compilePipeline"]>;
     const passWork = this._runner.work.swap(new Map());
     try {
       compiled = this._story.withProvisionalMemos(() => {
-        applied = this.documents.update({
-          textDocument: { uri: textDocument.uri, version: previewVersion },
-          contentChanges,
-        });
-        if (applied) this.noteDocumentEdits(textDocument.uri, contentChanges);
+        applied = this.documents.update({ textDocument: { uri: textDocument.uri, version: previewVersion }, contentChanges });
+        if (applied) this._session.noteDocumentEdits(textDocument.uri, contentChanges);
         let next = this.compilePipeline({ textDocument: root, startFrom }, false);
-        if (next.program.scripts[textDocument.uri] == null) {
-          next = this.compilePipeline({ textDocument, startFrom }, false);
-        }
+        if (next.program.scripts[textDocument.uri] == null) next = this.compilePipeline({ textDocument, startFrom }, false);
         return next;
       });
     } finally {
@@ -208,8 +160,8 @@ export class SparkdownCompiler {
       if (snapshot) this._workspace.restorePreviewSnapshot(snapshot);
       profile("end", this._profilerId, "previewRollback", textDocument.uri);
       if (applied) {
-        this.noteDocumentEdits(textDocument.uri, invertContentChanges(document.getText(), contentChanges));
-        this._previewedSinceCanonical = true;
+        this._session.noteDocumentEdits(textDocument.uri, invertContentChanges(document.getText(), contentChanges));
+        this._session.markPreviewed();
       }
     }
     const event = { ...params, program: compiled.program, produced: compiled.produced };
@@ -218,20 +170,13 @@ export class SparkdownCompiler {
   }
 
   protected compilePipeline(params: CompileProgramParams, commit: boolean) {
-    const uri = params.textDocument.uri;
-    const startFrom = params.startFrom;
-    const cached = commit ? this._lastCompileResult : undefined;
-    if (
-      cached &&
-      cached.uri === uri &&
-      cached.filesEpoch === this._workspace.filesEpoch &&
-      Object.entries(cached.scripts).every(([scriptUri, version]) => this.documents.get(scriptUri)?.version === version)
-    ) {
+    const { textDocument: { uri }, startFrom } = params;
+    const cached = commit ? this._session.cachedCompile(uri, this._workspace.filesEpoch, this.documents) : undefined;
+    if (cached) {
       cached.program.startFrom = startFrom ?? this.config.startFrom;
-      cached.program.changes = this.stampChangeSummary(!this._changeHazard, cached.program.chunks);
+      cached.program.changes = this.stampChanges(!this._session.changeHazard, cached.program.chunks);
       return { textDocument: { uri, version: this.documents.get(uri)?.version ?? -1 }, program: cached.program, produced: cached.produced };
     }
-
     this._runner.work.begin();
     const program: SparkProgram = {
       uri,
@@ -241,103 +186,46 @@ export class SparkdownCompiler {
     };
     const frontMatter = this._workspace.frontMatterOf(uri);
     if (frontMatter) program.frontMatter = frontMatter;
-
     const assembly = this._story.assemble(uri, program, {
       commit,
-      lastCanonicalUri: this._lastCompileResult?.uri,
-      lastCanonicalFilesEpoch: this._lastCompileResult?.filesEpoch,
+      lastCanonicalUri: this._session.lastCanonicalUri,
+      lastCanonicalFilesEpoch: this._session.lastCanonicalFilesEpoch,
       passWork: this._runner.work,
-      onContextReset: () => this._context.begin(),
-      onContextContribution: (contribution) => this._context.contribute(contribution),
     });
-    if (commit) this._changeHazard = assembly.changeHazard;
-
-    this._validation.run({
+    if (commit) this._session.noteChangeHazard(assembly.changeHazard);
+    const materialized = this._materializer.materialize({
       program,
       commit,
       story: assembly.story,
       compileThrew: assembly.compileThrew,
-      projectScripts: assembly.state.projectScripts ?? [],
+      contextContributions: assembly.contextContributions,
+      structDefinitions: assembly.state.structDefinitions,
       flowAssetAccum: assembly.flowAssetAccum,
       capturedFlowUris: assembly.capturedSceneAssets?.flows,
       variableLiterals: assembly.variableLiterals,
       styleVariables: assembly.styleVariables,
-      censusEntries: assembly.censusEntries,
-      populateFiles: () => this._workspace.populateFiles(program, commit),
-      warnSharedLuauNames: () => this._workspace.warnSharedLuauNames(program, commit),
-      populateDeclarationLocations: () => this._workspace.populateDeclarationLocations(program),
-      buildContext: () => this.buildProgramContext(assembly.state.structDefinitions, program, commit),
     });
-
-    this._story.finalizeDiagnostics(assembly);
+    this._validation.run({
+      program,
+      commit,
+      story: assembly.story,
+      projectScripts: assembly.state.projectScripts ?? [],
+      variableLiterals: assembly.variableLiterals,
+      censusEntries: assembly.censusEntries,
+      morphSources: materialized.morphSources,
+      deferredDiagnostics: assembly.deferredDiagnostics,
+      passSummaries: materialized.passSummaries,
+      session: materialized.session,
+    });
     if (this.config.workspace !== undefined) program.workspace = this.config.workspace;
     program.startFrom = startFrom ?? this.config.startFrom;
-    program.changes = this.stampChangeSummary(false, program.chunks);
-    if (commit) {
-      this._lastCompileResult = assembly.compileThrew
-        ? undefined
-        : { uri, scripts: { ...program.scripts }, filesEpoch: this._workspace.filesEpoch, program, produced: assembly.produced };
-    }
+    program.changes = this.stampChanges(false, program.chunks);
+    if (commit) this._session.recordCompileResult(uri, this._workspace.filesEpoch, program, assembly.produced, assembly.compileThrew);
     return { textDocument: { uri, version: this.documents.get(uri)!.version }, program, produced: assembly.produced };
   }
 
-  protected buildProgramContext(definitions: Record<string, any> | undefined, program: SparkProgram, commit: boolean) {
-    const built = this._context.build(this._workspace.contextSources(definitions, program), {
-      commit,
-      work: this._runner.work.pass("buildContext", "keys"),
-      implicitWork: this._runner.work.pass("populateImplicitDefs", "marks"),
-      implicitTableWork: this._runner.work.pass("implicitTables", "keys"),
-      profilerId: this._profilerId,
-    });
-    program.context = built.context;
-    program.contextRevision = built.revision;
-    profile("start", this._profilerId, "contextDiagnosticsReplay", program.uri);
-    for (const [diagnosticUri, diagnostics] of Object.entries(built.diagnostics)) {
-      if (diagnostics.length > 0) ((program.diagnostics ??= {})[diagnosticUri] ??= []).push(...diagnostics);
-    }
-    profile("end", this._profilerId, "contextDiagnosticsReplay", program.uri);
-  }
-
-  protected noteDocumentEdits(uri: string, contentChanges: readonly TextDocumentContentChangeEvent[]) {
-    for (const change of contentChanges) {
-      const line = Math.max(0, "range" in change ? change.range.start.line : 0);
-      const previous = this._editedFrom.get(uri);
-      if (previous == null || line < previous) this._editedFrom.set(uri, line);
-    }
-  }
-
-  protected stampChangeSummary(confined: boolean, root?: ProgramRoot): ProgramChangeSummary {
-    const changedFrom: { [uri: string]: number } = {};
-    for (const [uri, line] of this._editedFrom) {
-      const at = Math.max(0, line);
-      const previous = changedFrom[uri];
-      if (previous == null || at < previous) changedFrom[uri] = at;
-    }
-    const summary: ProgramChangeSummary = {
-      id: ++this._changeSequence,
-      since: this._lastChangeId,
-      changedFrom,
-      confined: confined && this._workspace.filesEpoch === this._changeFilesEpoch,
-    };
-    if (root) {
-      const before = this._lastChangeId !== undefined ? this._lastChangeRoot : undefined;
-      const build = this._story.chunkStore?.lastBuild;
-      profile("start", this._profilerId, "program/changes");
-      summary.chunks = rootChanges(before, root, build);
-      profile("end", this._profilerId, "program/changes");
-      if (ChunkStore.verifyBuilds && build?.root === root) {
-        const whole = JSON.stringify(rootChanges(before, root));
-        if (JSON.stringify(summary.chunks) !== whole) {
-          throw new Error(`ChunkStore.verifyBuilds: the change summary ${JSON.stringify(summary.chunks)} is not the whole-root comparison's ${whole}`);
-        }
-      }
-    }
-    this._lastChangeRoot = root;
-    this._lastChangeId = summary.id;
-    this._changeFilesEpoch = this._workspace.filesEpoch;
-    this._editedFrom.clear();
-    this._changeHazard = false;
-    return summary;
+  protected stampChanges(confined: boolean, root: SparkProgram["chunks"]) {
+    return this._session.stampChangeSummary({ confined, filesEpoch: this._workspace.filesEpoch, root, lastBuild: this._story.chunkStore?.lastBuild, profilerId: this._profilerId });
   }
 
   protected createValidationHost() {
@@ -353,9 +241,7 @@ export class SparkdownCompiler {
       scriptFacts: (uri: string) => workspace.scriptFacts(uri),
       loweredStatements: (uri: string) => workspace.loweredStatements(uri),
       projectPlace: (scripts: readonly string[]) => workspace.projectPlace(scripts),
-      declaredParentTypes: (program: SparkProgram) => workspace.declaredParentTypes(program),
-      authoredContext: (program: SparkProgram) => compiler._context.authored(program.context) ?? program.context,
-      implicitAdded: (program: SparkProgram) => compiler._context.implicitAdded(program.context),
+      onMorphIssueCollected: () => compiler._materializer.noteMorphIssueCollection(),
       validateSynthFields: (program: SparkProgram) => {
         compiler._inspector.collectSynthFieldDiagnostics(program, workspace.preludeUri, () => {
           const defines = program.chunks ? compiler._story.chunkStore?.runtimeDefines(program.chunks) : undefined;
@@ -364,8 +250,7 @@ export class SparkdownCompiler {
             getContextEntry(buildDefinesContext(defines, SYNTH_TYPE), SYNTH_TYPE, "$default"),
             workspace.synthHost.defaults(),
           );
-          return (binding) =>
-            binding === "$default" ? defaults : readProgramDefine(defines, program, binding, defaults);
+          return (binding) => (binding === "$default" ? defaults : readProgramDefine(defines, program, binding, defaults));
         });
       },
     };
