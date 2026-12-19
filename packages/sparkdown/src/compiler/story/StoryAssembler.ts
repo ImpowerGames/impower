@@ -595,36 +595,40 @@ export class StoryAssembler {
     enter: (next: DiagnosticOrigin) => void,
   ) {
     enter("chunks");
-    const outcome = this._chunks.buildProgramChunks({
-      parsedStory,
-      tables,
-      program,
-      uri,
-      preludeUri: this._prelude.uri,
-      uriPathsAsWritten: this._workspace.config.uriPathsAsWritten,
-      commit: ctx.commit,
-      profilerId: this._profilerId,
-      documents: this._workspace.documents,
-      flowEndsOf: (scriptUri) => this._workspace.flowEndsOf(scriptUri),
-      blockOf: (obj) => this._placedBy.get(obj),
-      record: (block) =>
-        ctx.statementRecords.get(block) ??
-        this._memos.preludeStatementRecords.get(block),
-      compilationIds: ctx.compilationIds,
-      chunkStoreChanges: ctx.chunkStoreChanges,
-      runFiles: state.fileResolutionState?.runFiles ?? new Map(),
-      onCommitted: () => {
-        this._memos.completeMemos(
-          this._programResolver,
-          this._chunks.chunkStore,
-          ctx.memoCandidates,
-        );
-        this._programResolver?.committed();
-      },
-      onMaybeReseed: () => this.maybeReseedBinaryTable(),
-    });
+    let outcome: ReturnType<StoryChunkBuilder["buildProgramChunks"]>;
+    try {
+      outcome = this._chunks.buildProgramChunks({
+        parsedStory,
+        tables,
+        program,
+        uri,
+        preludeUri: this._prelude.uri,
+        uriPathsAsWritten: this._workspace.config.uriPathsAsWritten,
+        commit: ctx.commit,
+        profilerId: this._profilerId,
+        documents: this._workspace.documents,
+        flowEndsOf: (scriptUri) => this._workspace.flowEndsOf(scriptUri),
+        blockOf: (obj) => this._placedBy.get(obj),
+        record: (block) =>
+          ctx.statementRecords.get(block) ??
+          this._memos.preludeStatementRecords.get(block),
+        compilationIds: ctx.compilationIds,
+        chunkStoreChanges: ctx.chunkStoreChanges,
+        runFiles: state.fileResolutionState?.runFiles ?? new Map(),
+        onCommitted: () => {
+          this._memos.completeMemos(
+            this._programResolver,
+            this._chunks.chunkStore,
+            ctx.memoCandidates,
+          );
+          this._programResolver?.committed();
+        },
+        onMaybeReseed: () => this.maybeReseedBinaryTable(),
+      });
+    } finally {
+      ctx.declarationWarnings = this._chunks.lastDeclarationWarnings;
+    }
     ctx.unsupported = outcome.unsupported;
-    ctx.declarationWarnings = outcome.declarationWarnings;
     ctx.variableLiterals = outcome.variableLiterals;
     ctx.styleVariables = outcome.styleVariables;
     if (!outcome.produced) {

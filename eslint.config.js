@@ -180,6 +180,14 @@ const VALIDATOR_BOUNDARY_EXCEPTIONS = [
 ];
 
 const COMPILER_FILES = ["packages/sparkdown/src/compiler/SparkdownCompiler.ts"];
+const COMPILER_SESSION_TRACKER_FILES = [
+  "packages/sparkdown/src/compiler/CompileSessionTracker.ts",
+];
+
+const COMPILER_SESSION_TRACKER_SYNTAX = importFormSyntax(
+  "/^@lezer\\/common([\\\\/].*)?$|^@impower\\/textmate-grammar-tree([\\\\/].*)?$|(^|[\\\\/])(SparkdownCompiler|compiledPrelude|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|ProgramMaterializer|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|context|materialize|validators|inspector|inkjs|lower|morph|lint|typecheck)([\\\\/]|$)|^(?:\\.|\\.[\\\\/]index(?:\\.[cm]?[jt]s)?|(?:\\.\\.[\\\\/])*compiler(?:[\\\\/]index(?:\\.[cm]?[jt]s)?)?|@impower[\\\\/]sparkdown[\\\\/]src[\\\\/]compiler(?:[\\\\/]index(?:\\.[cm]?[jt]s)?)?)$/",
+  "CompileSessionTracker.ts tracks compile session caching and change summaries only: import neither SparkdownCompiler, compiler stage modules, @lezer/common, @impower/textmate-grammar-tree, inkjs, compiler/lower, morph, compiler/lint, compiler/typecheck nor the compiler root barrel there.",
+);
 
 const COMPILER_SYNTAX = [
   `ClassDeclaration[id.name="SparkdownCompiler"] > ClassBody > :matches(MethodDefinition, PropertyDefinition, TSAbstractMethodDefinition)[key.name=/^validate/]`,
@@ -225,8 +233,8 @@ const STORY_SYNTAX = (rootBarrelPattern) =>
 
 const MATERIALIZE_SYNTAX = (rootBarrelPattern) =>
   importFormSyntax(
-    `/(^|[\\\\/])(SparkdownCompiler|CompileSessionTracker|compiledPrelude|StoryAssembler|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(story|inspector|inkjs|lower|lint|typecheck)([\\\\/]|$)|${rootBarrelPattern}/`,
-    "A file under packages/sparkdown/src/compiler/materialize populates SparkProgram channels through its host and table ports: import neither SparkdownCompiler, compiler/story, compiler/inspector, inkjs, compiler/lower, compiler/lint, compiler/typecheck, ProgramResolver nor ChunkStore there.",
+    `/(^|[\\\\/])(SparkdownCompiler|CompileSessionTracker|compiledPrelude|CompilerWorkspace|StoryAssembler|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|inspector|inkjs|lower|lint|typecheck)([\\\\/]|$)|(^|[\\\\/])validators(?![\\\\/](?:contracts|tables[\\\\/]morphs|statement[\\\\/]startScene)(?:\\.[cm]?[jt]s)?$)([\\\\/]|$)|${rootBarrelPattern}/`,
+    "A file under packages/sparkdown/src/compiler/materialize populates SparkProgram channels through its host and narrow validator contract/table ports (validators/contracts, validators/tables/morphs, validators/statement/startScene): import neither SparkdownCompiler, compiler/workspace, compiler/story, compiler/inspector, other compiler/validators modules, inkjs, compiler/lower, compiler/lint, compiler/typecheck, ProgramResolver nor ChunkStore there.",
   );
 
 const VALIDATOR_MESSAGE =
@@ -615,6 +623,17 @@ export default [
         ...COMPILER_REVERSE_SYNTAX,
       ],
       "max-lines": ["error", { max: 250, skipBlankLines: true, skipComments: true }],
+    },
+  },
+  {
+    files: COMPILER_SESSION_TRACKER_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...COMPILER_NO_ROUTE_SYNTAX,
+        ...COMPILER_SESSION_TRACKER_SYNTAX,
+      ],
     },
   },
   {

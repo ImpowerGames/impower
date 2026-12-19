@@ -623,7 +623,7 @@ test("compiler/story refuses SparkdownCompiler, sibling stages, morph, lint and 
   );
 });
 
-test("compiler/materialize refuses SparkdownCompiler, story, inspector, inkjs, lower, lint, typecheck, ProgramResolver and ChunkStore while permitting context and narrow validator table ports", async () => {
+test("compiler/materialize refuses SparkdownCompiler, workspace, story, inspector, non-port validators, inkjs, lower, lint, typecheck, ProgramResolver and ChunkStore while permitting context and narrow validator ports", async () => {
   for (const spec of [
     "../SparkdownCompiler",
     "../SparkdownCompiler.ts",
@@ -634,10 +634,18 @@ test("compiler/materialize refuses SparkdownCompiler, story, inspector, inkjs, l
     "../index",
     "../../compiler",
     "@impower/sparkdown/src/compiler",
+    "../workspace/CompilerWorkspace",
+    "../workspace/ScriptDeclarationIndex",
     "../story/StoryAssembler",
     "../inspector/DefinitionInspectorService",
+    "../validators",
+    "../validators/index",
     "../validators/ProjectValidationRunner",
     "../validators/ProgramValidationStage",
+    "../validators/registry",
+    "../validators/referenceValidator",
+    "../validators/validationSession",
+    "../validators/opaque/typeCheck",
     "../../program/ProgramResolver",
     "../../program/ChunkStore",
     "../../inkjs/compiler/Parser/ParsedHierarchy/Story",
@@ -661,7 +669,47 @@ test("compiler/materialize refuses SparkdownCompiler, story, inspector, inkjs, l
   assert.deepEqual(
     await lint(
       MATERIALIZE_PROBE,
-      'import type { IncrementalContextBuilder } from "../context/IncrementalContextBuilder";\nimport type { ProjectReadView } from "../validators/contracts";\nimport { morphTables } from "../validators/tables/morphs";\nexport type T = [IncrementalContextBuilder, ProjectReadView];\nexport const m = morphTables;\n',
+      'import type { IncrementalContextBuilder } from "../context/IncrementalContextBuilder";\nimport type { ProjectReadView } from "../validators/contracts";\nimport { morphTables } from "../validators/tables/morphs";\nimport { playRefusalIn } from "../validators/statement/startScene";\nexport type T = [IncrementalContextBuilder, ProjectReadView];\nexport const m = [morphTables, playRefusalIn];\n',
+    ),
+    [],
+  );
+});
+
+test("CompileSessionTracker refuses SparkdownCompiler, compiler stages, @lezer/common, inkjs, lower, morph, lint, typecheck and root barrel", async () => {
+  const SESSION_TRACKER_FILE = "packages/sparkdown/src/compiler/CompileSessionTracker.ts";
+  for (const spec of [
+    "./SparkdownCompiler",
+    "./SparkdownCompiler.ts",
+    "./compiledPrelude",
+    ".",
+    "./index",
+    "../compiler",
+    "@impower/sparkdown/src/compiler",
+    "./workspace/CompilerWorkspace",
+    "./story/StoryAssembler",
+    "./context/IncrementalContextBuilder",
+    "./materialize/ProgramMaterializer",
+    "./validators/ProjectValidationRunner",
+    "./inspector/DefinitionInspectorService",
+    "@lezer/common",
+    "@impower/textmate-grammar-tree/src/tree/utils/getNodeText",
+    "../inkjs/compiler/Parser/ParsedHierarchy/Story",
+    "./lower/statementMemo",
+    "./morph/collectMorphDiagnostics",
+    "./lint/collectLuauLints",
+    "./typecheck/SparkdownTypechecker",
+  ]) {
+    for (const code of IMPORT_FORMS(spec)) {
+      const messages = await lint(SESSION_TRACKER_FILE, code);
+      assert.equal(messages.length, 1, `${spec} (${code}): ${messages.join("; ")}`);
+      assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      assert.match(messages[0], /CompileSessionTracker\.ts/);
+    }
+  }
+  assert.deepEqual(
+    await lint(
+      SESSION_TRACKER_FILE,
+      'import { ChunkStore } from "../program/ChunkStore";\nimport { profile } from "./diagnostics/profile";\nimport type { SparkProgram } from "./types/programTypes";\nexport type P = SparkProgram;\nexport const probe = [ChunkStore, profile];\n',
     ),
     [],
   );

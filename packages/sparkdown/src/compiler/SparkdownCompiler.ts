@@ -35,7 +35,7 @@ export class SparkdownCompiler {
   protected _workspace = new CompilerWorkspace(PRELUDE_PROVIDER, this._runner.work);
   protected _context = new IncrementalContextBuilder();
   protected _story = new StoryAssembler(this._workspace.createStoryHost(), PRELUDE_PROVIDER);
-  protected _materializer = new ProgramMaterializer<ValidationSession>(this._workspace.createMaterializeHost(), this._context, this._runner);
+  protected _materializer = new ProgramMaterializer<ValidationSession>(this._workspace.createMaterializeHost(), () => this._context, this._runner);
   protected _validation = new ProgramValidationStage(this.createValidationHost(), this._runner);
   protected _inspector = new DefinitionInspectorService(this._workspace.createInspectorHost());
   protected _session = new CompileSessionTracker();
@@ -46,6 +46,8 @@ export class SparkdownCompiler {
     "compiler/didPreviewCompile": new Set(),
   };
 
+  protected get _lastCompileResult() { return this._session.lastCompileResult; }
+  protected get _editedFrom() { return this._session.editedFrom; }
   get profilerId() { return this._profilerId; }
   set profilerId(value: string | undefined) {
     this._profilerId = value;
@@ -126,11 +128,13 @@ export class SparkdownCompiler {
     return params;
   }
 
-  compile(params: CompileProgramParams) {
+  compile(params: CompileProgramParams): CompiledProgramParams {
     const { textDocument, program, produced } = this.compilePipeline(params, true);
     this._session.commitCanonical();
-    this._events[CompiledProgramMessage.method].forEach((l) => l?.({ textDocument, program, produced }));
-    return { textDocument, program };
+    const event: CompiledProgramParams & { produced: boolean } = { textDocument, program, produced };
+    this._events[CompiledProgramMessage.method].forEach((l) => l?.(event));
+    const { produced: _produced, ...result } = event;
+    return result;
   }
 
   previewCompile(params: PreviewCompileProgramParams): PreviewCompileProgramResult {
@@ -170,13 +174,7 @@ export class SparkdownCompiler {
     const cached = commit ? this._session.cachedCompile(uri, this._workspace.filesEpoch, this.documents) : undefined;
     if (cached) {
       cached.program.startFrom = startFrom ?? this.config.startFrom;
-      cached.program.changes = this._session.stampChangeSummary({
-        confined: !this._session.changeHazard,
-        filesEpoch: this._workspace.filesEpoch,
-        root: cached.program.chunks,
-        lastBuild: this._story.chunkStore?.lastBuild,
-        profilerId: this._profilerId,
-      });
+      cached.program.changes = this.stampChanges(!this._session.changeHazard, cached.program.chunks);
       return { textDocument: { uri, version: this.documents.get(uri)?.version ?? -1 }, program: cached.program, produced: cached.produced };
     }
     this._runner.work.begin();
@@ -221,15 +219,13 @@ export class SparkdownCompiler {
     });
     if (this.config.workspace !== undefined) program.workspace = this.config.workspace;
     program.startFrom = startFrom ?? this.config.startFrom;
-    program.changes = this._session.stampChangeSummary({
-      confined: false,
-      filesEpoch: this._workspace.filesEpoch,
-      root: program.chunks,
-      lastBuild: this._story.chunkStore?.lastBuild,
-      profilerId: this._profilerId,
-    });
+    program.changes = this.stampChanges(false, program.chunks);
     if (commit) this._session.recordCompileResult(uri, this._workspace.filesEpoch, program, assembly.produced, assembly.compileThrew);
     return { textDocument: { uri, version: this.documents.get(uri)!.version }, program, produced: assembly.produced };
+  }
+
+  protected stampChanges(confined: boolean, root: SparkProgram["chunks"]) {
+    return this._session.stampChangeSummary({ confined, filesEpoch: this._workspace.filesEpoch, root, lastBuild: this._story.chunkStore?.lastBuild, profilerId: this._profilerId });
   }
 
   protected createValidationHost() {

@@ -13,6 +13,7 @@ import type {
   VariableLiterals,
 } from "../syntax/contextEntries";
 import type { SparkdownCompilerConfig } from "../types/configTypes";
+import type { ScriptDeclarations } from "../types/declarationTypes";
 import type { DiagnosticOrigin } from "../types/diagnosticTypes";
 import type {
   File,
@@ -22,7 +23,6 @@ import type {
 import type {
   ProjectInputs,
   ProjectReadView,
-  WrittenMorphInput,
 } from "../validators/contracts";
 import { playRefusalIn } from "../validators/statement/startScene";
 import { ContextChannelCache } from "./contextChannels";
@@ -35,7 +35,6 @@ import { SceneAssetsChannel } from "./sceneAssetsChannel";
 import {
   populateDeclarationLocations,
   WorkspaceChannelCache,
-  type ScriptDeclarations,
 } from "./workspaceChannels";
 
 const now = () =>
@@ -107,9 +106,6 @@ export interface MaterializeResult<
   Session extends MaterializeTableSession = MaterializeTableSession,
 > {
   readonly morphSources: MorphSourcesSnapshot;
-  readonly writtenMorphs: ReadonlyMap<string, WrittenMorphInput>;
-  readonly authoredContext: SparkProgram["context"];
-  readonly implicitAdded: readonly string[];
   readonly passSummaries: readonly MaterializePassSummary[];
   readonly session: Session;
 }
@@ -138,7 +134,7 @@ export class ProgramMaterializer<
   Session extends MaterializeTableSession = MaterializeTableSession,
 > {
   protected readonly _host: MaterializeWorkspaceHost;
-  protected readonly _context: IncrementalContextBuilder;
+  protected readonly _getContext: () => IncrementalContextBuilder;
   protected readonly _tables: MaterializeTablePort<Session>;
   protected _profilerId?: string;
   protected _workspaceChannels = new WorkspaceChannelCache();
@@ -148,11 +144,12 @@ export class ProgramMaterializer<
 
   constructor(
     host: MaterializeWorkspaceHost,
-    context: IncrementalContextBuilder,
+    context: IncrementalContextBuilder | (() => IncrementalContextBuilder),
     tables: MaterializeTablePort<Session>,
   ) {
     this._host = host;
-    this._context = context;
+    this._getContext =
+      typeof context === "function" ? context : () => context;
     this._tables = tables;
   }
 
@@ -339,9 +336,10 @@ export class ProgramMaterializer<
       commit,
       plan.variableLiterals,
     );
+    const context = this._getContext();
     const authoredContext =
-      this._context.authored(program.context) ?? program.context;
-    const implicitAdded = this._context.implicitAdded(program.context);
+      context.authored(program.context) ?? program.context;
+    const implicitAdded = context.implicitAdded(program.context);
     const session = this._tables.openSession({
       commit,
       context: program.context && { ...program.context },
@@ -386,9 +384,6 @@ export class ProgramMaterializer<
     }
     return {
       morphSources,
-      writtenMorphs,
-      authoredContext,
-      implicitAdded,
       passSummaries,
       session,
     };
@@ -400,11 +395,12 @@ export class ProgramMaterializer<
     program: SparkProgram,
     commit: boolean,
   ): void {
-    this._context.begin();
+    const context = this._getContext();
+    context.begin();
     for (const contribution of contributions) {
-      this._context.contribute(contribution);
+      context.contribute(contribution);
     }
-    const built = this._context.build(
+    const built = context.build(
       this._host.contextSources(definitions, program),
       {
         commit,

@@ -26,6 +26,7 @@ import {
 } from "../syntax/parser";
 import { builtinTypeNames, NO_NAMES, type NameSet } from "../syntax/ruleNames";
 import type { SparkdownCompilerConfig } from "../types/configTypes";
+import type { ScriptDeclarations } from "../types/declarationTypes";
 import { LANGUAGE_NAME } from "../types/documentTypes";
 import { SYNTH_TYPE, type SynthHost } from "../types/inspectionTypes";
 import type { ScriptStructure } from "../types/programAddress";
@@ -37,10 +38,7 @@ import {
   projectScripts,
 } from "./projectMembership";
 import { resolveFileUsingImpliedExtension } from "./resolveFileUsingImpliedExtension";
-import {
-  ScriptDeclarationIndex,
-  type ScriptDeclarations,
-} from "./ScriptDeclarationIndex";
+import { ScriptDeclarationIndex } from "./ScriptDeclarationIndex";
 
 const FILE_TYPES = GRAMMAR_DEFINITION.fileTypes;
 const VALIDATION_ANNOTATORS = ["references", "validations"] as const;

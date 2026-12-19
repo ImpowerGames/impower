@@ -220,21 +220,38 @@ describe("ProgramMaterializer and unidirectional SparkdownCompiler pipeline (#37
     ]);
   });
 
-  it("emits produced on compiler/didCompile without mutating the returned compile result", () => {
+  it("emits one shared compiler/didCompile event with produced, preserves listener-populated fields on the returned result, and never mutates event.produced", () => {
     const compiler = new SparkdownCompiler();
     compiler.configure({
       files: [
         { uri: MAIN, type: "script", name: "main", ext: "sd", text: MAIN_TEXT, version: 1, languageId: "sparkdown" },
       ],
     } as never);
-    let emittedEvent: { produced?: boolean; program?: SparkProgram } | undefined;
+    let firstEvent: Record<string, unknown> | undefined;
+    let secondEvent: Record<string, unknown> | undefined;
+    let observedCheckpointInSecond: unknown;
     compiler.addEventListener("compiler/didCompile", (event) => {
-      emittedEvent = event;
+      firstEvent = event as unknown as Record<string, unknown>;
+      event.checkpoint = "cp-1";
+      event.simulatedAddress = 42;
+      event.simulatedProgramId = "prog-1";
+      event.simulationErrors = [];
+    });
+    compiler.addEventListener("compiler/didCompile", (event) => {
+      secondEvent = event as unknown as Record<string, unknown>;
+      observedCheckpointInSecond = event.checkpoint;
     });
     const returned = compiler.compile({ textDocument: { uri: MAIN } });
-    expect(emittedEvent?.produced).toBe(true);
-    expect(emittedEvent?.program).toBe(returned.program);
+    expect(firstEvent).toBeDefined();
+    expect(secondEvent).toBe(firstEvent);
+    expect(observedCheckpointInSecond).toBe("cp-1");
+    expect(firstEvent?.["produced"]).toBe(true);
+    expect(firstEvent?.["program"]).toBe(returned.program);
     expect(Object.prototype.hasOwnProperty.call(returned, "produced")).toBe(false);
-    expect(emittedEvent).not.toBe(returned);
+    expect(returned).not.toBe(firstEvent);
+    expect(returned.checkpoint).toBe("cp-1");
+    expect(returned.simulatedAddress).toBe(42);
+    expect(returned.simulatedProgramId).toBe("prog-1");
+    expect(returned.simulationErrors).toEqual([]);
   });
 });

@@ -123,7 +123,6 @@ export interface BuildChunksParams {
 export interface BuildChunksOutcome {
   readonly produced: boolean;
   readonly unsupported?: UnsupportedConstructSite;
-  readonly declarationWarnings: readonly DeclarationWarning[];
   readonly variableLiterals: VariableLiterals;
   readonly styleVariables: ReadonlyMap<string, VariableFields>;
 }
@@ -136,8 +135,13 @@ export class StoryChunkBuilder {
   protected _capturedSceneAssets?: CapturedProgramAssets;
   protected _lastCapturedSceneAssets?: CapturedProgramAssets;
   protected _scannedTexts: ScannedTexts = new Map();
+  protected _lastDeclarationWarnings: readonly DeclarationWarning[] = [];
 
   lastProgramBuild?: ProgramBuild & { declarations: number; functions: number };
+
+  get lastDeclarationWarnings(): readonly DeclarationWarning[] {
+    return this._lastDeclarationWarnings;
+  }
 
   get chunkStore(): ChunkStore | undefined {
     return this._chunkStore;
@@ -230,6 +234,7 @@ export class StoryChunkBuilder {
       onMaybeReseed,
     } = params;
     profile("start", profilerId, "program/chunks", uri);
+    this._lastDeclarationWarnings = [];
     const lineCount = (scriptUri: string) => {
       const doc = documents.get(scriptUri);
       return doc ? doc.lineAt(doc.getText().length) + 1 : 0;
@@ -249,7 +254,6 @@ export class StoryChunkBuilder {
         ? chunkStoreChanges
         : undefined;
     let build: ProgramBuild;
-    let declarationWarnings: readonly DeclarationWarning[] = [];
     try {
       build = this._chunkStore.build(
         {
@@ -263,7 +267,7 @@ export class StoryChunkBuilder {
         { ...tables, luauEntry: hasLuauExtension(uri) },
       );
     } finally {
-      declarationWarnings = this._chunkStore.declarationWarningsLastBuild;
+      this._lastDeclarationWarnings = this._chunkStore.declarationWarningsLastBuild;
     }
     if (commit && build.root && this._chunkStore.current === build.root) {
       this._chunkStoreBlocks = compilationIds;
@@ -292,7 +296,6 @@ export class StoryChunkBuilder {
     return {
       produced: !unsupported,
       unsupported,
-      declarationWarnings,
       variableLiterals,
       styleVariables,
     };

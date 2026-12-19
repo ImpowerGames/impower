@@ -2,30 +2,11 @@ import { assetCollisionDiagnostic } from "../diagnostics/compilerDiagnostics";
 import { evaluatedIn, type PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
 import { luauFileName } from "../syntax/parser";
+import {
+  DECLARATION_LOCATION_KEYS,
+  type ScriptDeclarations,
+} from "../types/declarationTypes";
 import type { File, SparkProgram } from "../types/programTypes";
-
-export type DeclarationRange = [
-  startLine: number,
-  startColumn: number,
-  endLine: number,
-  endColumn: number,
-];
-
-export const DECLARATION_LOCATION_KEYS = [
-  "functionLocations",
-  "sceneLocations",
-  "branchLocations",
-  "labelLocations",
-] as const;
-
-export type ScriptDeclarations = Record<
-  (typeof DECLARATION_LOCATION_KEYS)[number],
-  [name: string, range: DeclarationRange][]
-> & {
-  flowEnds: [headerLine: number, endLine: number][];
-  sceneSpans: [headerLine: number, lastLine: number][];
-  storeTypes: [name: string, annotation: string][];
-};
 
 export interface WorkspaceChannelsHost {
   readonly uriPathsAsWritten: boolean | undefined;

@@ -24,6 +24,7 @@ import type {
   ScriptLoop,
   ScriptStructure,
 } from "../types/programAddress";
+import type { DeclarationRange, ScriptDeclarations } from "../types/declarationTypes";
 import type { SparkProgram } from "../types/programTypes";
 
 const REPEAT_LOOP_NODES = nodeNameSet([
@@ -53,29 +54,6 @@ const UI_SPAN_KEYWORDS = [
   "define",
 ];
 const UI_DEFINE_TYPES = new Set(["config", "color"]);
-
-export type DeclarationRange = [
-  startLine: number,
-  startColumn: number,
-  endLine: number,
-  endColumn: number,
-];
-
-export const DECLARATION_LOCATION_KEYS = [
-  "functionLocations",
-  "sceneLocations",
-  "branchLocations",
-  "labelLocations",
-] as const;
-
-export type ScriptDeclarations = Record<
-  (typeof DECLARATION_LOCATION_KEYS)[number],
-  [name: string, range: DeclarationRange][]
-> & {
-  flowEnds: [headerLine: number, endLine: number][];
-  sceneSpans: [headerLine: number, lastLine: number][];
-  storeTypes: [name: string, annotation: string][];
-};
 
 function scanAnnotationLine(
   text: string,

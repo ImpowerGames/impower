@@ -26,16 +26,20 @@ export class CompileSessionTracker {
   protected _previewedSinceCanonical = false;
   protected _lastPreviewVersion = 0;
 
+  get lastCompileResult(): CachedCompileResult | undefined {
+    return this._lastCompileResult;
+  }
+
+  get editedFrom(): Map<string, number> {
+    return this._editedFrom;
+  }
+
   get lastCanonicalUri(): string | undefined {
     return this._lastCompileResult?.uri;
   }
 
   get lastCanonicalFilesEpoch(): number | undefined {
     return this._lastCompileResult?.filesEpoch;
-  }
-
-  get canonicalUri(): string | undefined {
-    return this._canonical?.uri;
   }
 
   get changeHazard(): boolean {
