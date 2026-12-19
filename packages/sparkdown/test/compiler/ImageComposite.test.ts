@@ -559,4 +559,15 @@ describe("the composite's size", () => {
     expect(canvases[0]).toBe("1500x2000");
     expect(canvases.length).toBeGreaterThan(1);
   });
+
+  it("refreshes LRU recency when overwriting an existing ImageCompositeCache key", () => {
+    const cache = new ImageCompositeCache(2);
+    cache.set("a", "v1");
+    cache.set("b", "v2");
+    cache.set("a", "v1-updated");
+    cache.set("c", "v3");
+    expect(cache.get("a")).toBe("v1-updated");
+    expect(cache.get("b")).toBeUndefined();
+    expect(cache.get("c")).toBe("v3");
+  });
 });

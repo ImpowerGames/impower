@@ -1,4 +1,3 @@
-export * from "./CompilerWorkspace";
 export * from "./invertContentChanges";
 export * from "./programLocator";
 export * from "./programSummary";

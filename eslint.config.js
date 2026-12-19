@@ -81,28 +81,43 @@ const COMPILER_DIAGNOSTICS_FILES = [
   "packages/sparkdown/src/compiler/diagnostics/**",
 ];
 
-const COMPILER_TYPES_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(SparkdownCompiler|compiledPrelude|ProgramResolver|ChunkStore|collectMorphDiagnostics|morphSchema|bindMorph|validateMorph|readMorphBody|normalizeMorphKeyframes)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(messages|builtins|syntax|diagnostics|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs)([\\\\/]|$)|(^|[\\\\/])compiler[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.(?:[\\\\/]\\.\\.)*(?:[\\\\/]index(\\.[cm]?[jt]s)?)?$|^@impower\\/sparkdown\\/src\\/compiler(\\/index(\\.[cm]?[jt]s)?)?$/",
+const COMPILER_ROOT_BARREL_PATTERN =
+  "(?:^|[\\\\/])compiler(?:[\\\\/]index(?:\\.[cm]?[jt]s)?|[\\\\/]?)?$|(?:^|[\\\\/])\\.\\.(?:[\\\\/]index(?:\\.[cm]?[jt]s)?)?$";
+
+const COMPILER_LEAF_MORPH_PATTERN =
+  "(^|[\\\\/])compiler[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?(?:\\.\\.[\\\\/]){2,}morph(?:[\\\\/](?!types(?:\\.[cm]?[jt]s)?$|hash(?:\\.[cm]?[jt]s)?$|look(?:\\.[cm]?[jt]s)?$).*)?$";
+
+const COMPILER_LEAF_SHARED_PATTERN =
+  "(^|[\\\\/])(SparkdownCompiler|compiledPrelude|ProgramResolver|ChunkStore|collectMorphDiagnostics|morphSchema|bindMorph|validateMorph|readMorphBody|normalizeMorphKeyframes)(\\.[cm]?[jt]s)?$";
+
+const compilerLeafSyntax = (forbiddenDomains, message) =>
+  importFormSyntax(
+    `/${COMPILER_LEAF_SHARED_PATTERN}|(^|[\\\\/])(${forbiddenDomains})([\\\\/]|$)|${COMPILER_LEAF_MORPH_PATTERN}|${COMPILER_ROOT_BARREL_PATTERN}/`,
+    message,
+  );
+
+const COMPILER_TYPES_SYNTAX = compilerLeafSyntax(
+  "messages|builtins|syntax|diagnostics|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs",
   "packages/sparkdown/src/compiler/types is the compiler leaf type layer: import no other compiler domain, compiler root barrel, SparkdownCompiler, ProgramResolver, ChunkStore or inkjs there.",
 );
 
-const COMPILER_MESSAGES_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(SparkdownCompiler|compiledPrelude|ProgramResolver|ChunkStore|collectMorphDiagnostics|morphSchema|bindMorph|validateMorph|readMorphBody|normalizeMorphKeyframes)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(builtins|syntax|diagnostics|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs)([\\\\/]|$)|(^|[\\\\/])compiler[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.(?:[\\\\/]\\.\\.)*(?:[\\\\/]index(\\.[cm]?[jt]s)?)?$|^@impower\\/sparkdown\\/src\\/compiler(\\/index(\\.[cm]?[jt]s)?)?$/",
+const COMPILER_MESSAGES_SYNTAX = compilerLeafSyntax(
+  "builtins|syntax|diagnostics|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs",
   "packages/sparkdown/src/compiler/messages defines compiler protocol contracts: import only compiler/types (and type-only SimulationError/SimulationFailure from src/route), never other compiler domains, SparkdownCompiler, ProgramResolver, ChunkStore or inkjs.",
 );
 
-const COMPILER_BUILTINS_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(SparkdownCompiler|compiledPrelude|ProgramResolver|ChunkStore|collectMorphDiagnostics|morphSchema|bindMorph|validateMorph|readMorphBody|normalizeMorphKeyframes)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(messages|syntax|diagnostics|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs)([\\\\/]|$)|(^|[\\\\/])compiler[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.(?:[\\\\/]\\.\\.)*(?:[\\\\/]index(\\.[cm]?[jt]s)?)?$|^@impower\\/sparkdown\\/src\\/compiler(\\/index(\\.[cm]?[jt]s)?)?$/",
+const COMPILER_BUILTINS_SYNTAX = compilerLeafSyntax(
+  "messages|syntax|diagnostics|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs",
   "packages/sparkdown/src/compiler/builtins is a compiler leaf layer: import only compiler/types and program bytecode data, never other compiler domains, SparkdownCompiler, ProgramResolver, ChunkStore or inkjs.",
 );
 
-const COMPILER_SYNTAX_LAYER_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(SparkdownCompiler|compiledPrelude|ProgramResolver|ChunkStore|collectMorphDiagnostics|morphSchema|bindMorph|validateMorph|readMorphBody|normalizeMorphKeyframes)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(messages|builtins|diagnostics|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs)([\\\\/]|$)|(^|[\\\\/])compiler[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.(?:[\\\\/]\\.\\.)*(?:[\\\\/]index(\\.[cm]?[jt]s)?)?$|^@impower\\/sparkdown\\/src\\/compiler(\\/index(\\.[cm]?[jt]s)?)?$/",
+const COMPILER_SYNTAX_LAYER_SYNTAX = compilerLeafSyntax(
+  "messages|builtins|diagnostics|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs",
   "packages/sparkdown/src/compiler/syntax is a pure syntax and parser layer: import only compiler/types and non-compiler helpers, never higher compiler domains, SparkdownCompiler, ProgramResolver, ChunkStore or inkjs.",
 );
 
-const COMPILER_DIAGNOSTICS_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(SparkdownCompiler|compiledPrelude|ProgramResolver|ChunkStore|collectMorphDiagnostics|morphSchema|bindMorph|validateMorph|readMorphBody|normalizeMorphKeyframes)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(messages|builtins|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs)([\\\\/]|$)|(^|[\\\\/])compiler[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.[\\\\/]morph([\\\\/]|$)|^(?:\\.[\\\\/])?\\.\\.(?:[\\\\/]\\.\\.)*(?:[\\\\/]index(\\.[cm]?[jt]s)?)?$|^@impower\\/sparkdown\\/src\\/compiler(\\/index(\\.[cm]?[jt]s)?)?$/",
+const COMPILER_DIAGNOSTICS_SYNTAX = compilerLeafSyntax(
+  "messages|builtins|documents|lower|lint|typecheck|workspace|story|context|validators|inspector|inkjs",
   "packages/sparkdown/src/compiler/diagnostics sits directly above compiler/types and compiler/syntax: import neither higher compiler domains, messages, builtins, SparkdownCompiler, ProgramResolver, ChunkStore nor inkjs there.",
 );
 
@@ -173,41 +188,78 @@ const COMPILER_REVERSE_SYNTAX = importFormSyntax(
   "SparkdownCompiler.ts is a thin coordinator facade: delegate syntax-tree, Ink-AST, lowering, morph, lint and typechecker work to its stage classes instead of importing @lezer/common, @impower/textmate-grammar-tree, inkjs, compiler/lower, morph, compiler/lint or compiler/typecheck directly.",
 );
 
+const forbiddenBarrelExportSyntax = (source, symbolPattern, message) =>
+  [
+    `ImportDeclaration[source.value=${source}][specifiers.length=0]`,
+    `ImportDeclaration[source.value=${source}]:has(ImportDefaultSpecifier, ImportNamespaceSpecifier)`,
+    `ImportDeclaration[source.value=${source}]:has(ImportSpecifier[imported.name=${symbolPattern}], ImportSpecifier[imported.value=${symbolPattern}])`,
+    `ExportNamedDeclaration[source.value=${source}]:has(ExportSpecifier[local.name=${symbolPattern}], ExportSpecifier[local.value=${symbolPattern}])`,
+    `ExportAllDeclaration[source.value=${source}]`,
+    `TSImportEqualsDeclaration[moduleReference.expression.value=${source}]`,
+    `ImportExpression[source.value=${source}]`,
+    `ImportExpression[source.quasis.0.value.raw=${source}]`,
+    `CallExpression[callee.name="require"][arguments.0.value=${source}]`,
+    `CallExpression[callee.name="require"][arguments.0.quasis.0.value.raw=${source}]`,
+    `TSImportType[argument.literal.value=${source}]:not([qualifier])`,
+    `TSImportType[argument.literal.value=${source}][qualifier.name=${symbolPattern}]`,
+  ].map((selector) => ({ selector, message }));
+
 const WORKSPACE_FILES = ["packages/sparkdown/src/compiler/workspace/**"];
 
 const WORKSPACE_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(SparkdownCompiler|StoryAssembler|IncrementalContextBuilder|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(story|context|validators|inspector|inkjs|lower|morph|lint|typecheck)([\\\\/]|$)/",
+  `/(^|[\\\\/])(SparkdownCompiler|compiledPrelude|StoryAssembler|IncrementalContextBuilder|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(story|context|validators|inspector|inkjs|lower|morph|lint|typecheck)([\\\\/]|$)|${COMPILER_ROOT_BARREL_PATTERN}/`,
   "A file under packages/sparkdown/src/compiler/workspace owns workspace files, documents and structure queries: import neither SparkdownCompiler, sibling compiler stages, inkjs, compiler/lower, morph, compiler/lint, compiler/typecheck, ProgramResolver nor ChunkStore there.",
 );
 
 const STORY_FILES = ["packages/sparkdown/src/compiler/story/**"];
 
 const STORY_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(SparkdownCompiler|CompilerWorkspace|IncrementalContextBuilder|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|context|validators|inspector|morph|lint|typecheck)([\\\\/]|$)/",
+  `/(^|[\\\\/])(SparkdownCompiler|compiledPrelude|CompilerWorkspace|IncrementalContextBuilder|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|context|validators|inspector|morph|lint|typecheck)([\\\\/]|$)|${COMPILER_ROOT_BARREL_PATTERN}/`,
   "A file under packages/sparkdown/src/compiler/story assembles stories and chunks through its host contract: import neither SparkdownCompiler, sibling compiler stages, morph, compiler/lint nor compiler/typecheck there.",
 );
 
-const VALIDATOR_SYNTAX = importFormSyntax(
-  "/^@lezer\\/common([\\\\/].*)?$|(^|[\\\\/])(SparkProgram|SparkdownCompiler|SparkdownDocumentRegistry|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|context|inspector|inkjs)([\\\\/]|$)/",
-  "A file under packages/sparkdown/src/compiler/validators reaches the project only through the ProjectReadView it is handed: import neither SparkProgram, SparkdownCompiler, sibling compiler stages, the document registry, inkjs, ProgramResolver, ChunkStore nor @lezer/common there. An OpaquePass file is the listed exception.",
-);
+const VALIDATOR_MESSAGE =
+  "A file under packages/sparkdown/src/compiler/validators reaches the project only through the ProjectReadView it is handed: import neither SparkProgram, SparkdownCompiler, sibling compiler stages, the document registry, inkjs, ProgramResolver, ChunkStore nor @lezer/common there. An OpaquePass file is the listed exception.";
+
+const VALIDATOR_TYPES_SOURCE =
+  "/(?:^|[\\\\/])types(?:[\\\\/](?:programTypes|index)(?:\\.[cm]?[jt]s)?|[\\\\/]?)?$/";
+
+const VALIDATOR_DOCUMENTS_BARREL_SOURCE =
+  "/(?:^|[\\\\/])documents(?:[\\\\/]index(?:\\.[cm]?[jt]s)?|[\\\\/]?)?$/";
+
+const VALIDATOR_SYNTAX = [
+  ...importFormSyntax(
+    `/^@lezer\\/common([\\\\/].*)?$|(^|[\\\\/])(SparkProgram|SparkdownCompiler|compiledPrelude|SparkdownDocumentRegistry|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|context|inspector|inkjs)([\\\\/]|$)|${COMPILER_ROOT_BARREL_PATTERN}/`,
+    VALIDATOR_MESSAGE,
+  ),
+  ...forbiddenBarrelExportSyntax(
+    VALIDATOR_TYPES_SOURCE,
+    "/^SparkProgram$/",
+    VALIDATOR_MESSAGE,
+  ),
+  ...forbiddenBarrelExportSyntax(
+    VALIDATOR_DOCUMENTS_BARREL_SOURCE,
+    "/^SparkdownDocumentRegistry$/",
+    VALIDATOR_MESSAGE,
+  ),
+];
 
 const VALIDATOR_OPAQUE_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(SparkdownCompiler|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|context|inspector|inkjs)([\\\\/]|$)/",
+  `/(^|[\\\\/])(SparkdownCompiler|compiledPrelude|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|DefinitionInspectorService|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|context|inspector|inkjs)([\\\\/]|$)|${COMPILER_ROOT_BARREL_PATTERN}/`,
   "An OpaquePass file under packages/sparkdown/src/compiler/validators reaches other stages only through its host contract: import neither SparkdownCompiler, sibling compiler stages, inkjs, ProgramResolver nor ChunkStore there.",
 );
 
 const CONTEXT_BUILDER_FILES = ["packages/sparkdown/src/compiler/context/**"];
 
 const CONTEXT_BUILDER_SYNTAX = importFormSyntax(
-  "/^@lezer\\/common([\\\\/].*)?$|(^|[\\\\/])(SparkdownCompiler|SparkdownDocumentRegistry|CompilerWorkspace|StoryAssembler|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|ProgramResolver|ChunkStore|Story)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(documents|workspace|story|validators|inspector|inkjs)([\\\\/]|$)/",
+  `/^@lezer\\/common([\\\\/].*)?$|(^|[\\\\/])(SparkdownCompiler|compiledPrelude|SparkdownDocumentRegistry|CompilerWorkspace|StoryAssembler|ProjectValidationRunner|ProgramValidationStage|DefinitionInspectorService|ProgramResolver|ChunkStore|Story)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(messages|documents|lower|lint|typecheck|workspace|story|validators|inspector|inkjs)([\\\\/]|$)|${COMPILER_ROOT_BARREL_PATTERN}/`,
   "A file under packages/sparkdown/src/compiler/context builds the context from the sources it is handed: import neither SparkdownCompiler, sibling compiler stages, the document registry, @lezer/common nor Ink's Story there.",
 );
 
 const INSPECTOR_FILES = ["packages/sparkdown/src/compiler/inspector/**"];
 
 const INSPECTOR_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(SparkdownCompiler|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|ProjectValidationRunner|ProgramValidationStage|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|context|validators|inkjs)([\\\\/]|$)/",
+  `/(^|[\\\\/])(SparkdownCompiler|compiledPrelude|CompilerWorkspace|StoryAssembler|IncrementalContextBuilder|ProjectValidationRunner|ProgramValidationStage|ProgramResolver|ChunkStore)(\\.[cm]?[jt]s)?$|(^|[\\\\/])(workspace|story|context|validators|inkjs)([\\\\/]|$)|${COMPILER_ROOT_BARREL_PATTERN}/`,
   "A file under packages/sparkdown/src/compiler/inspector inspects definitions from the host and programs it is handed: import neither SparkdownCompiler, sibling compiler stages, ProgramResolver, ChunkStore, inkjs nor compiler/validators there.",
 );
 

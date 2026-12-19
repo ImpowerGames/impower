@@ -360,9 +360,33 @@ const assertValidatorRefused = async (code, file = VALIDATOR_PROBE) => {
 
 test("a file under the validators directory that imports SparkProgram, SparkdownCompiler, the document registry or @lezer/common fails", async () => {
   for (const code of [
-    'import type { SparkProgram } from "../types/SparkProgram";\nexport type P = SparkProgram;\n',
-    'import { SparkdownCompiler } from "../SparkdownCompiler";\nexport const probe = SparkdownCompiler;\n',
+    'import type { SparkProgram } from "../types/programTypes";\nexport type P = SparkProgram;\n',
+    'import type { SparkProgram as Program } from "../types/programTypes";\nexport type P = Program;\n',
+    'import type { SparkProgram } from "../types";\nexport type P = SparkProgram;\n',
+    'import type { SparkProgram } from "../types/index";\nexport type P = SparkProgram;\n',
+    'import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";\nexport type P = SparkProgram;\n',
+    'import * as types from "../types/programTypes";\nexport type P = typeof types;\n',
+    'import * as types from "../types";\nexport type P = typeof types;\n',
+    'export type { SparkProgram } from "../types/programTypes";\n',
+    'export * from "../types/programTypes";\n',
+    'export * from "../types";\n',
+    'export type P = import("../types/programTypes").SparkProgram;\n',
+    'export type P = import("../types").SparkProgram;\n',
+    'export type P = typeof import("../types/programTypes");\n',
+    'export const load = () => import("../types/programTypes");\n',
     'import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";\nexport type R = SparkdownDocumentRegistry;\n',
+    'import type { SparkdownDocumentRegistry } from "../documents";\nexport type R = SparkdownDocumentRegistry;\n',
+    'import type { SparkdownDocumentRegistry } from "../documents/index";\nexport type R = SparkdownDocumentRegistry;\n',
+    'import type { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";\nexport type R = SparkdownDocumentRegistry;\n',
+    'import * as docs from "../documents";\nexport type D = typeof docs;\n',
+    'export * from "../documents";\n',
+    'export type R = import("../documents").SparkdownDocumentRegistry;\n',
+    'import { SparkdownCompiler } from "../SparkdownCompiler";\nexport const probe = SparkdownCompiler;\n',
+    'import { SparkdownCompiler } from "..";\nexport const probe = SparkdownCompiler;\n',
+    'import { SparkdownCompiler } from "../index";\nexport const probe = SparkdownCompiler;\n',
+    'import { SparkdownCompiler } from "../../compiler";\nexport const probe = SparkdownCompiler;\n',
+    'import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";\nexport const probe = SparkdownCompiler;\n',
+    'import { getCompiledPrelude } from "../compiledPrelude";\nexport const p = getCompiledPrelude;\n',
     'import type { SyntaxNode } from "@lezer/common";\nexport type N = SyntaxNode;\n',
     'export type Tree = import("@lezer/common").Tree;\n',
     'export const load = () => import("../SparkdownCompiler");\n',
@@ -370,11 +394,13 @@ test("a file under the validators directory that imports SparkProgram, Sparkdown
   ]) {
     await assertValidatorRefused(code);
   }
-  await assertValidatorRefused('import type { SparkProgram } from "../../types/SparkProgram";\nexport type P = SparkProgram;\n', "packages/sparkdown/src/compiler/validators/tables/probe.ts");
+  await assertValidatorRefused('import type { SparkProgram } from "../../types/programTypes";\nexport type P = SparkProgram;\n', "packages/sparkdown/src/compiler/validators/tables/probe.ts");
+  await assertValidatorRefused('import type { SparkProgram } from "../../types";\nexport type P = SparkProgram;\n', "packages/sparkdown/src/compiler/validators/tables/probe.ts");
+  await assertValidatorRefused('import type { SparkdownDocumentRegistry } from "../../documents";\nexport type R = SparkdownDocumentRegistry;\n', "packages/sparkdown/src/compiler/validators/tables/probe.ts");
 });
 
 test("an inline disable comment cannot lift the validators boundary", async () => {
-  await assertValidatorRefused('// eslint-disable-next-line no-restricted-syntax\nimport type { SparkProgram } from "../types/SparkProgram";\nexport type P = SparkProgram;\n');
+  await assertValidatorRefused('// eslint-disable-next-line no-restricted-syntax\nimport type { SparkProgram } from "../types/programTypes";\nexport type P = SparkProgram;\n');
 });
 
 test("the OpaquePass file, the view's own contracts and the same imports outside the validators directory pass", async () => {
@@ -382,7 +408,9 @@ test("the OpaquePass file, the view's own contracts and the same imports outside
   assert.deepEqual(await lint("packages/sparkdown/src/compiler/validators/OpaquePass.ts", program), []);
   assert.deepEqual(await lint("packages/sparkdown/src/compiler/validators/ProjectValidationRunner.ts", program), []);
   assert.deepEqual(await lint(VALIDATOR_PROBE, 'import type { ProjectReadView } from "./contracts";\nexport type V = ProjectReadView;\n'), []);
-  assert.deepEqual(await lint(VALIDATOR_PROBE, 'import type { SparkProgramLike } from "../types/programTypes";\nexport type P = SparkProgramLike;\n'), []);
+  assert.deepEqual(await lint(VALIDATOR_PROBE, 'import type { SparkProgramLike, SparkDeclaration } from "../types/programTypes";\nexport type P = [SparkProgramLike, SparkDeclaration];\n'), []);
+  assert.deepEqual(await lint(VALIDATOR_PROBE, 'import type { SparkSelector } from "../types";\nexport type S = SparkSelector;\n'), []);
+  assert.deepEqual(await lint(VALIDATOR_PROBE, 'import type { Reference } from "../documents/annotators/ReferenceAnnotator";\nexport type R = Reference;\n'), []);
   assert.deepEqual(await lint("packages/sparkdown/src/compiler/documents/probe.ts", program), []);
 });
 
@@ -423,12 +451,21 @@ const assertContextBuilderRefused = async (code) => {
   assert.match(messages[0], /builds the context from the sources it is handed/);
 };
 
-test("a file under the context builder directory that imports SparkdownCompiler, the document registry, documents, @lezer/common or Ink's Story fails in every import form", async () => {
+test("a file under the context builder directory that imports SparkdownCompiler, the document registry, documents, lower, lint, typecheck, messages, @lezer/common or Ink's Story fails in every import form", async () => {
   for (const spec of [
     "../SparkdownCompiler",
     "../SparkdownCompiler.ts",
+    "../compiledPrelude",
+    "..",
+    "../index",
+    "../../compiler",
+    "@impower/sparkdown/src/compiler",
     "../documents/SparkdownDocumentRegistry",
     "../documents/SparkdownDocument",
+    "../messages/compilationMessages",
+    "../lower/statementMemo",
+    "../lint/collectLuauLints",
+    "../typecheck/SparkdownTypechecker",
     "@lezer/common",
     "../../inkjs/engine/Story",
     "../../inkjs/compiler/Parser/ParsedHierarchy/Story",
@@ -572,6 +609,28 @@ test("compiler/story refuses SparkdownCompiler, sibling stages, morph, lint and 
 test("cross-stage imports across workspace, story, context, validators (including opaque) and inspector are refused", async () => {
   for (const [file, specs] of [
     [
+      WORKSPACE_PROBE,
+      [
+        "..",
+        "./..",
+        "../index",
+        "../../compiler",
+        "@impower/sparkdown/src/compiler",
+        "../compiledPrelude",
+      ],
+    ],
+    [
+      STORY_PROBE,
+      [
+        "..",
+        "./..",
+        "../index",
+        "../../compiler",
+        "@impower/sparkdown/src/compiler",
+        "../compiledPrelude",
+      ],
+    ],
+    [
       CONTEXT_BUILDER_PROBE,
       [
         "../workspace/CompilerWorkspace",
@@ -593,12 +652,22 @@ test("cross-stage imports across workspace, story, context, validators (includin
         "../../program/ProgramResolver",
         "../../program/ChunkStore",
         "../../inkjs/compiler/Parser/ParsedHierarchy/Story",
+        "..",
+        "../index",
+        "../../compiler",
+        "@impower/sparkdown/src/compiler",
+        "../compiledPrelude",
       ],
     ],
     [
       VALIDATOR_OPAQUE_PROBE,
       [
         "../../SparkdownCompiler",
+        "../../compiledPrelude",
+        "../..",
+        "../../index",
+        "../../../compiler",
+        "@impower/sparkdown/src/compiler",
         "../../workspace/CompilerWorkspace",
         "../../story/StoryAssembler",
         "../../context/IncrementalContextBuilder",
@@ -611,6 +680,12 @@ test("cross-stage imports across workspace, story, context, validators (includin
     [
       INSPECTOR_PROBE,
       [
+        "..",
+        "./..",
+        "../index",
+        "../../compiler",
+        "@impower/sparkdown/src/compiler",
+        "../compiledPrelude",
         "../workspace/CompilerWorkspace",
         "../story/StoryAssembler",
         "../context/IncrementalContextBuilder",
@@ -1359,6 +1434,9 @@ test("compiler leaf domains types, messages, builtins, syntax and diagnostics re
         "../documents/SparkdownDocument",
         "../lower/LoweredScript",
         "../morph/collectMorphDiagnostics",
+        "../morph",
+        "../../morph",
+        "../../morph/validateMorph",
         "../lint/scriptLints",
         "../typecheck/SparkdownTypechecker",
         "../workspace/CompilerWorkspace",
@@ -1367,11 +1445,30 @@ test("compiler leaf domains types, messages, builtins, syntax and diagnostics re
         "../validators/registry",
         "../inspector/DefinitionInspectorService",
         "../SparkdownCompiler",
+        "../compiledPrelude",
         "..",
+        "../../compiler",
+        "../../compiler/index",
+        "@impower/sparkdown/src/compiler",
         "../../inkjs/engine/Story",
       ],
       allowed: [
-        'import type { SparkProgram } from "../types/programTypes";\nimport { hashText } from "../../morph/hash";\nexport const h = hashText;\nexport type P = SparkProgram;\n',
+        'import type { SparkProgram } from "../types/programTypes";\nimport { hashText } from "../../morph/hash";\nimport type { PictureLook } from "../../morph/look";\nexport const h = hashText;\nexport type P = [SparkProgram, PictureLook];\n',
+      ],
+    },
+    {
+      file: "packages/sparkdown/src/compiler/syntax/sub/probe.ts",
+      pattern: /compiler\/syntax is a pure syntax and parser layer/,
+      forbidden: [
+        "../../morph",
+        "../../morph/validateMorph",
+        "../../compiler",
+        "../../compiler/index",
+        "../..",
+        "../../compiledPrelude",
+      ],
+      allowed: [
+        'import { hashText } from "../../../morph/hash";\nexport const h = hashText;\n',
       ],
     },
     {

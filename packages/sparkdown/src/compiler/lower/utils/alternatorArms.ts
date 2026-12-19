@@ -33,7 +33,7 @@ import type { ValuedArms } from "./alternatorValue";
 import { ErrorType } from "../../../runtime/Error";
 import { makeSource } from "./validateDefineStructure";
 import { findChildByName } from "../../syntax/cstTraversal";
-import { isTrivia } from "../../lint/luauTree";
+import { isTrivia } from "../../syntax/luauTreeHelpers";
 import { reportReadingErrors, reportSyntaxErrors } from "../expression/lowerFunction";
 import { documentText, offsetAt, readBlockAst, readExpressionAst } from "./luauAst";
 import { enclosingUnclosedIslandEnd } from "../../syntax/storyBlocks";

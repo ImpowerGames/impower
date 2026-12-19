@@ -34,7 +34,7 @@ import {
   type AstNode,
 } from "../../typecheck/Ast";
 import type { LuauAstUnit, LuauSyntaxError } from "../../typecheck/readLuauAst";
-import { withMessageLines } from "../../typecheck/messageLines";
+import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   functionBindings,

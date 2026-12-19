@@ -20,12 +20,12 @@ import { readStoryTag, storyTagLevel } from "../../../display/storyTags";
 import { authoredIslandEnd, nextSignificantToken, typeCheckerReportsMissingValue } from "../../lower/utils/validateAssignmentValue";
 import { luauPositionOffset, readLuauBlock, readLuauExpressionAfter, readLuauMethod, readLuauStatements } from "../../typecheck/readLuauAst";
 import { closureReadingErrors } from "../../typecheck/closureReading";
-import { isTrivia, soleVariableName } from "../../lint/luauTree";
+import { isTrivia, soleVariableName } from "../../syntax/luauTreeHelpers";
 import { checkerReadsOnTo, isLuauDocument, isLuauFile, isReadLuau, loweredExpressionOf, loweredLuauBodyOf, luauReadingReportsAllAt, RESERVED, SPARKDOWN_ONLY } from "../../typecheck/LuauUnitNodes";
 import { ownAssignmentOperation, VARIABLE_DEFINITION_CONTENT_NAMES } from "../../syntax/declarations";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import { TreeNodeView } from "../TreeNodeView";
-import { withMessageLines } from "../../typecheck/messageLines";
+import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { DiagnosticSeverity, type RuleDiagnostic } from "../../types/diagnosticTypes";
 
 export type { RuleDiagnostic };

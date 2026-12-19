@@ -4,7 +4,7 @@ import { cutIslands } from "../syntax/storyBlocks";
 import { isExplicitRuleName } from "../syntax/ruleNames";
 import { documentLine, documentPosition, isLuauFile, luauFileUnit, runFileUnit, sparkdownUnits, type LuauUnit } from "./LuauDocumentChecker";
 import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "./LuauUnitNodes";
-import { withMessageLines } from "./messageLines";
+import { withMessageLines } from "../diagnostics/compilerDiagnostics";
 import { syntaxErrorEnd } from "./syntaxErrorRange";
 
 export type { LuauSyntaxDiagnostic };

@@ -98,12 +98,6 @@ export const PASS_SUPPRESSES: Readonly<Record<string, readonly string[]>> = {
   validateMorphs: [KEYFRAMES_MIXED_CODE],
 };
 
-export const PROJECT_DECIDED_CODES: ReadonlySet<string> = new Set([
-  ...STATEMENT_VALIDATORS.flatMap((validator) => validator.suppresses ?? []),
-  ...GROUP_VALIDATORS.flatMap((group) => group.suppresses ?? []),
-  ...Object.values(PASS_SUPPRESSES).flat(),
-]);
-
 export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   ASSIGNED_VALUE_TYPE,
   BREAKPOINTS,

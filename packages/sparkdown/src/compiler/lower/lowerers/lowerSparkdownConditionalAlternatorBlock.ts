@@ -21,7 +21,7 @@ import { containerValueNodes, lowerExpressionFromNodes } from "../expression/low
 import { findChildByName, lowerArms, reportAlternatorHead, tokenAfter, valuedConditionNodes } from "../utils/alternatorArms";
 import { alternatorHeadNodes, isOneLineStorySet, STORY_CONDITIONAL_HEAD, STORY_SETS, storyArmsContent } from "../../syntax/alternators";
 import { oneLineValueNeedsBrackets } from "../utils/oneLineBareValue";
-import { isTrivia } from "../../lint/luauTree";
+import { isTrivia } from "../../syntax/luauTreeHelpers";
 import { statementSource } from "../utils/statementSource";
 import { wrapInWeave } from "../utils/wrapInWeave";
 

@@ -10,8 +10,7 @@ import {
 } from "../../syntax/declarations";
 import { REASSIGNMENT_NAMES } from "../../syntax/ruleNames";
 import { TRAILING_STATEMENT_NAMES } from "../../syntax/declarations";
-import { findOwnDeclarationName } from "./findOwnDeclarationName";
-import { CONTINUATION_BRIDGE, LINE_CONTINUATION, SKIPPABLE, isLineContinuation, lastSignificantLeaf } from "./significantLeaf";
+import { CONTINUATION_BRIDGE, findOwnDeclarationName, isLineContinuation, lastSignificantLeaf, LINE_CONTINUATION, SKIPPABLE } from "../../syntax/luauTreeHelpers";
 import {
   AstExpr,
   AstExprBinary,

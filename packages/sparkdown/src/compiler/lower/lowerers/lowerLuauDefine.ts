@@ -84,11 +84,11 @@ import {
   reportReadingErrors,
 } from "../expression/lowerFunction";
 import { methodSyntaxErrors, positionAt, rangeOf, readBlockAst, readExpressionAst, readPlainValueAst, type LuauSource } from "../utils/luauAst";
-import { withMessageLines } from "../../typecheck/messageLines";
+import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { lowerStatements } from "../lower";
 import { findChildByName } from "../utils/alternatorArms";
 import { identifierAt, stampDebugMetadata } from "../utils/debugMetadata";
-import { findOwnDeclarationName } from "../utils/findOwnDeclarationName";
+import { findOwnDeclarationName } from "../../syntax/luauTreeHelpers";
 import { isDefineMethodCall } from "../../syntax/defineSyntax";
 import { getFunctionBodyContent } from "../utils/getFunctionBodyContent";
 import { lowerArguments } from "../utils/lowerArguments";

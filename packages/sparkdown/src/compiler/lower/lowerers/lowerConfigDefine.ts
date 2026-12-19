@@ -40,10 +40,10 @@ import {
 } from "../../syntax/defineSyntax";
 import { processLuauEscapes, stringLiteralValue, stripQuotes } from "../../syntax/literals";
 import { findChildByName } from "../utils/alternatorArms";
-import { findOwnDeclarationName } from "../utils/findOwnDeclarationName";
+import { findOwnDeclarationName } from "../../syntax/luauTreeHelpers";
 import { offsetAt, rangeOf, readExpressionAst, readPlainValueAst } from "../utils/luauAst";
 import { Position } from "../../typecheck/Location";
-import { withMessageLines } from "../../typecheck/messageLines";
+import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { capitalizedArticle, isTrivia, lineTextSpan, makeSource, validateDefineStructure } from "../utils/validateDefineStructure";
 import { reportReadingErrors } from "../expression/lowerFunction";
 import { UNREAD_TOKENS } from "../../syntax/ruleNames";

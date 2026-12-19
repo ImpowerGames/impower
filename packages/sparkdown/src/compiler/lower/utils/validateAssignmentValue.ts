@@ -1,4 +1,4 @@
-import { lineBreakValues } from "./assignmentLineBreak";
+import { lineBreakValues } from "../../syntax/luauTreeHelpers";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { type SyntaxNode } from "@lezer/common";

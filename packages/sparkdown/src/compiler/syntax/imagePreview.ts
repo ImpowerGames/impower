@@ -120,6 +120,7 @@ export class ImageCompositeCache {
   }
 
   set(key: string, value: string): void {
+    this._entries.delete(key);
     this._entries.set(key, value);
     while (this._entries.size > this._maxEntries) {
       const oldest = this._entries.keys().next();

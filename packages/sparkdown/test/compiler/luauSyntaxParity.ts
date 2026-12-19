@@ -8,7 +8,7 @@ import { FastTier } from "../../src/compiler/documents/FastTier";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { documentLine, documentPosition, type LuauUnit, type LuauUnitCheck } from "../../src/compiler/typecheck/LuauDocumentChecker";
 import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "../../src/compiler/typecheck/LuauUnitNodes";
-import { withMessageLines } from "../../src/compiler/typecheck/messageLines";
+import { withMessageLines } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { syntaxErrorEnd } from "../../src/compiler/typecheck/syntaxErrorRange";
 import { DIAGNOSTIC_ORIGINS, FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
 import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";

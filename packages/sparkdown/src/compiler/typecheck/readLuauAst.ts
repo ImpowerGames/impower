@@ -5,7 +5,7 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { findChildByName } from "../syntax/cstTraversal";
 import { isTopLevelNode } from "../syntax/cstTraversal";
-import { VALUE_EXPECTED_TOKENS } from "../lower/utils/statementBefore";
+import { VALUE_EXPECTED_TOKENS } from "../syntax/luauTreeHelpers";
 import {
   AstAttr,
   AstAttrType,

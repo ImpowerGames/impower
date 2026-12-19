@@ -1,5 +1,5 @@
 import type { NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { lineBreakValues } from "../utils/assignmentLineBreak";
+import { lineBreakValues } from "../../syntax/luauTreeHelpers";
 import { type SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { isExplicitRuleName } from "../../syntax/ruleNames";

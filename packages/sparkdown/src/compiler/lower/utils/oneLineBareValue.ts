@@ -1,5 +1,5 @@
 import type { SyntaxNode } from "@lezer/common";
-import { isTrivia } from "../../lint/luauTree";
+import { isTrivia } from "../../syntax/luauTreeHelpers";
 import { nodeNameSet } from "../../syntax/ruleNames";
 
 const NUMBERS = nodeNameSet(["LuauNumericDecimal", "LuauNumericHex", "LuauNumericBinary"]);
