@@ -485,6 +485,86 @@ ${styleDecl}
   }
 }`),
     ).toEqual([]);
+
+    expect(
+      await runHideCheck(`define style.continuemark {
+  (@hide) {
+    opacity = 0
+    animation = "0.5s bounce"
+    animation_iterations = "infinite"
+  }
+}`),
+    ).toEqual([]);
+
+    expect(
+      await runHideCheck(`define style.continuemark {
+  (@hide) {
+    opacity = 0
+    animation = "0.5s bounce"
+    iterations = "infinite"
+  }
+}`),
+    ).toEqual([]);
+
+    expect(
+      await runHideCheck(`define style.continuemark {
+  transition = "0s"
+  (@hide) {
+    opacity = 0
+    transition_duration = "0.2s"
+  }
+}`),
+    ).toEqual(["hide"]);
+
+    expect(
+      await runHideCheck(`define style.continuemark {
+  (@hide) {
+    opacity = 0
+    animation_iteration_count = "infinite"
+    animation = "0.5s bounce"
+  }
+}`),
+    ).toEqual(["hide"]);
+
+    expect(
+      await runHideCheck(`define style.continuemark {
+  (@hide) {
+    opacity = 0
+    transition_property = "none"
+    transition = "opacity 0.2s"
+  }
+}`),
+    ).toEqual(["hide"]);
+
+    expect(
+      await runHideCheck(`define style.continuemark {
+  (@hide) {
+    opacity = 0
+    transition_property = "none, opacity"
+    transition_duration = "0.5s, 0s"
+  }
+}`),
+    ).toEqual([]);
+
+    expect(
+      await runHideCheck(`define style.continuemark {
+  (@hide) {
+    opacity = 0
+    transition_property = "opacity"
+    transition_duration = "0s, 0.5s"
+  }
+}`),
+    ).toEqual([]);
+
+    expect(
+      await runHideCheck(`define style.continuemark {
+  (@hide) {
+    opacity = 0
+    animation = "0.5s bounce"
+    animation_iteration_count = "0"
+  }
+}`),
+    ).toEqual([]);
   });
 
   test("layout swap mid-typing keeps continuemark in data-presence=initial until finish()", async () => {

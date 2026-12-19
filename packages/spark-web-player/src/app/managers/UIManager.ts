@@ -4552,8 +4552,7 @@ export default class UIManager extends Manager {
         if (
           params.attributes &&
           PRESENCE_ATTRIBUTE in params.attributes &&
-          !deferred &&
-          params.attributes[PRESENCE_ATTRIBUTE] == null
+          !deferred
         ) {
           this._presenceTurn.delete(element);
           this._hiding.delete(element);

@@ -311,36 +311,49 @@ describe("continuemark default styles and idle morph restart on presence show (#
 
       expect(spy).toHaveBeenCalledWith(indicator);
 
-      let finishHide!: () => void;
-      const finished = new Promise<void>((resolve) => {
-        finishHide = resolve;
-      });
-      (indicator as any).getAnimations = () => [
-        {
-          playState: "running",
-          finished,
-          finish: () => finishHide(),
-          cancel: () => finishHide(),
-          effect: { getComputedTiming: () => ({ iterations: 1 }) },
-        },
-      ];
-      const hidePromise = h.ui.onReceiveRequest(
-        PresenceElementsMessage.type.request({
-          effects: [{ element: id, presence: "hide" }],
-        }),
-      );
-      await flushMicrotasks(5);
-      await h.ui.onReceiveRequest(
-        UpdateElementMessage.type.request({
-          element: id,
-          attributes: { "data-presence": null },
-          breakpoints: {},
-        }),
-      );
-      await hidePromise;
-      await flushMicrotasks(10);
-      expect((h.ui as any)._hidden.has(indicator)).toBe(false);
-      expect((h.ui as any)._hiding.has(indicator)).toBe(false);
+      const runInterruptedHide = async (nextPresence: string | null) => {
+        let finishHide!: () => void;
+        const finished = new Promise<void>((resolve) => {
+          finishHide = resolve;
+        });
+        let anim: Record<string, unknown> | undefined;
+        (indicator as any).getAnimations = () => {
+          if (indicator!.getAttribute("data-presence") !== "hide") {
+            return [];
+          }
+          anim ??= {
+            transitionProperty: "opacity",
+            playState: "running",
+            finished,
+            finish: () => finishHide(),
+            cancel: () => finishHide(),
+            effect: { getComputedTiming: () => ({ iterations: 1, endTime: 1000 }) },
+          };
+          return [anim];
+        };
+        const hidePromise = h.ui.onReceiveRequest(
+          PresenceElementsMessage.type.request({
+            effects: [{ element: id, presence: "hide" }],
+          }),
+        );
+        await flushMicrotasks(5);
+        expect((h.ui as any)._hiding.has(indicator)).toBe(true);
+        expect((h.ui as any)._hidden.has(indicator)).toBe(false);
+        await h.ui.onReceiveRequest(
+          UpdateElementMessage.type.request({
+            element: id,
+            attributes: { "data-presence": nextPresence },
+            breakpoints: {},
+          }),
+        );
+        await hidePromise;
+        await flushMicrotasks(10);
+        expect((h.ui as any)._hidden.has(indicator)).toBe(false);
+        expect((h.ui as any)._hiding.has(indicator)).toBe(false);
+      };
+
+      await runInterruptedHide(null);
+      await runInterruptedHide("initial");
     } finally {
       h.dispose();
     }

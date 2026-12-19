@@ -135,7 +135,9 @@ export const presenceLooks = (
 };
 
 const ZERO_TIME = /^\s*0+(?:\.0+)?\s*(?:m?s)?\s*$/i;
+const ZERO_NUMBER = /^\s*0+(?:\.0+)?\s*$/;
 const INFINITE_WORD = /(?:^|[\s,])infinite(?:[\s,]|$)/i;
+const ZERO_ITERATION_TOKEN = /(?:^|\s)0+(?:\.0+)?(?:\s|$)/;
 
 const splitTopLevelCommas = (value: string): string[] => {
   const parts: string[] = [];
@@ -162,15 +164,12 @@ const splitTopLevelCommas = (value: string): string[] => {
   return parts;
 };
 
-const readProp = (obj: Record<string, unknown>, ...keys: string[]): string | undefined => {
-  for (const key of keys) {
-    const val = obj[key];
-    if (typeof val === "string") {
-      return val.trim();
-    }
-    if (typeof val === "number") {
-      return String(val);
-    }
+const toPropText = (val: unknown): string | undefined => {
+  if (typeof val === "string") {
+    return val.trim();
+  }
+  if (typeof val === "number") {
+    return String(val);
   }
   return undefined;
 };
@@ -180,41 +179,66 @@ const hasNonZeroTime = (part: string): boolean => {
   return Boolean(times && times.some((t) => !ZERO_TIME.test(t)));
 };
 
-interface TransitionSpec {
-  propNone: boolean;
+interface TransitionItem {
+  active: boolean;
   durationNonZero: boolean;
 }
 
+const DEFAULT_TRANSITION_SPEC: readonly TransitionItem[] = [
+  { active: true, durationNonZero: false },
+];
+
 const mergeTransitionSpec = (
   obj: Record<string, unknown>,
-  inherited: TransitionSpec,
-): TransitionSpec => {
-  let { propNone, durationNonZero } = inherited;
-  const shorthand = readProp(obj, "transition");
-  if (shorthand !== undefined) {
-    if (!shorthand || shorthand.toLowerCase() === "none" || ZERO_TIME.test(shorthand)) {
-      propNone = true;
-      durationNonZero = false;
-    } else {
-      const parts = splitTopLevelCommas(shorthand);
-      propNone = parts.length === 0 || parts.every((p) => p.toLowerCase() === "none");
-      durationNonZero = parts.some(
-        (part) => part.toLowerCase() !== "none" && hasNonZeroTime(part),
-      );
+  inherited: readonly TransitionItem[],
+): TransitionItem[] => {
+  let items: TransitionItem[] = inherited.map((item) => ({ ...item }));
+  for (const [key, raw] of Object.entries(obj)) {
+    const val = toPropText(raw);
+    if (val === undefined) {
+      continue;
+    }
+    if (key === "transition") {
+      if (!val || val.toLowerCase() === "none") {
+        items = [{ active: false, durationNonZero: false }];
+      } else {
+        const parts = splitTopLevelCommas(val);
+        items =
+          parts.length === 0
+            ? [{ active: false, durationNonZero: false }]
+            : parts.map((part) => {
+                if (part.toLowerCase() === "none") {
+                  return { active: false, durationNonZero: false };
+                }
+                return {
+                  active: true,
+                  durationNonZero: hasNonZeroTime(part),
+                };
+              });
+      }
+    } else if (key === "transition_property" || key === "transition-property") {
+      const props = splitTopLevelCommas(val).map((p) => p.toLowerCase());
+      if (props.length === 0) {
+        items = [{ active: false, durationNonZero: false }];
+      } else {
+        const prev = items;
+        items = props.map((p, i) => ({
+          active: p !== "none",
+          durationNonZero: prev.length > 0 ? prev[i % prev.length]!.durationNonZero : false,
+        }));
+      }
+    } else if (key === "transition_duration" || key === "transition-duration") {
+      const durs = splitTopLevelCommas(val).map((p) => !ZERO_TIME.test(p));
+      for (let i = 0; i < items.length; i += 1) {
+        items[i]!.durationNonZero = durs.length > 0 ? durs[i % durs.length]! : false;
+      }
     }
   }
-  const property = readProp(obj, "transition_property", "transition-property");
-  if (property !== undefined) {
-    const props = splitTopLevelCommas(property).map((p) => p.toLowerCase());
-    propNone = props.length === 0 || props.every((p) => p === "none");
-  }
-  const duration = readProp(obj, "transition_duration", "transition-duration");
-  if (duration !== undefined) {
-    const parts = splitTopLevelCommas(duration);
-    durationNonZero = parts.some((p) => !ZERO_TIME.test(p));
-  }
-  return { propNone, durationNonZero };
+  return items;
 };
+
+const isFinitePositiveCount = (token: string): boolean =>
+  !INFINITE_WORD.test(token) && !ZERO_NUMBER.test(token);
 
 const hasFiniteAnimation = (obj: Record<string, unknown>): boolean => {
   interface AnimItem {
@@ -223,43 +247,50 @@ const hasFiniteAnimation = (obj: Record<string, unknown>): boolean => {
     finite: boolean;
   }
   let items: AnimItem[] = [];
-  const shorthand = readProp(obj, "animation");
-  if (shorthand !== undefined) {
-    if (shorthand && shorthand.toLowerCase() !== "none") {
-      items = splitTopLevelCommas(shorthand).map((part) => {
-        if (part.toLowerCase() === "none") {
-          return { active: false, durationNonZero: false, finite: false };
-        }
-        return {
-          active: true,
-          durationNonZero: hasNonZeroTime(part),
-          finite: !INFINITE_WORD.test(part),
-        };
-      });
+  for (const [key, raw] of Object.entries(obj)) {
+    const val = toPropText(raw);
+    if (val === undefined) {
+      continue;
     }
-  }
-  const name = readProp(obj, "animation_name", "animation-name");
-  if (name !== undefined) {
-    const names = splitTopLevelCommas(name).map((n) => n.toLowerCase());
-    const prev = items;
-    items = names.map((n, i) => ({
-      active: n !== "none",
-      durationNonZero: prev.length > 0 ? prev[i % prev.length]!.durationNonZero : false,
-      finite: prev.length > 0 ? prev[i % prev.length]!.finite : true,
-    }));
-  }
-  const duration = readProp(obj, "animation_duration", "animation-duration");
-  if (duration !== undefined) {
-    const durs = splitTopLevelCommas(duration).map((p) => !ZERO_TIME.test(p));
-    for (let i = 0; i < items.length; i += 1) {
-      items[i]!.durationNonZero = durs.length > 0 ? durs[i % durs.length]! : false;
-    }
-  }
-  const count = readProp(obj, "animation_iteration_count", "animation-iteration-count");
-  if (count !== undefined) {
-    const counts = splitTopLevelCommas(count).map((c) => !INFINITE_WORD.test(c));
-    for (let i = 0; i < items.length; i += 1) {
-      items[i]!.finite = counts.length > 0 ? counts[i % counts.length]! : true;
+    if (key === "animation") {
+      if (!val || val.toLowerCase() === "none") {
+        items = [];
+      } else {
+        items = splitTopLevelCommas(val).map((part) => {
+          if (part.toLowerCase() === "none") {
+            return { active: false, durationNonZero: false, finite: false };
+          }
+          return {
+            active: true,
+            durationNonZero: hasNonZeroTime(part),
+            finite: !INFINITE_WORD.test(part) && !ZERO_ITERATION_TOKEN.test(part),
+          };
+        });
+      }
+    } else if (key === "animation_name" || key === "animation-name") {
+      const names = splitTopLevelCommas(val).map((n) => n.toLowerCase());
+      const prev = items;
+      items = names.map((n, i) => ({
+        active: n !== "none",
+        durationNonZero: prev.length > 0 ? prev[i % prev.length]!.durationNonZero : false,
+        finite: prev.length > 0 ? prev[i % prev.length]!.finite : true,
+      }));
+    } else if (key === "animation_duration" || key === "animation-duration") {
+      const durs = splitTopLevelCommas(val).map((p) => !ZERO_TIME.test(p));
+      for (let i = 0; i < items.length; i += 1) {
+        items[i]!.durationNonZero = durs.length > 0 ? durs[i % durs.length]! : false;
+      }
+    } else if (
+      key === "animation_iteration_count" ||
+      key === "animation-iteration-count" ||
+      key === "animation_iterations" ||
+      key === "animation-iterations" ||
+      key === "iterations"
+    ) {
+      const counts = splitTopLevelCommas(val).map(isFinitePositiveCount);
+      for (let i = 0; i < items.length; i += 1) {
+        items[i]!.finite = counts.length > 0 ? counts[i % counts.length]! : true;
+      }
     }
   }
   return items.some((item) => item.active && item.durationNonZero && item.finite);
@@ -268,7 +299,7 @@ const hasFiniteAnimation = (obj: Record<string, unknown>): boolean => {
 const styleHasFiniteHideMotion = (style: Record<string, unknown>): boolean => {
   let foundHide = false;
   let hideMotion = false;
-  const visit = (value: Record<string, unknown>, inherited: TransitionSpec) => {
+  const visit = (value: Record<string, unknown>, inherited: readonly TransitionItem[]) => {
     const effective = mergeTransitionSpec(value, inherited);
     for (const [key, inner] of Object.entries(value)) {
       if (!inner || typeof inner !== "object") {
@@ -278,14 +309,17 @@ const styleHasFiniteHideMotion = (style: Record<string, unknown>): boolean => {
       if (PRESENCE_BLOCKS.hide.test(key)) {
         foundHide = true;
         const hideTrans = mergeTransitionSpec(block, effective);
-        if ((!hideTrans.propNone && hideTrans.durationNonZero) || hasFiniteAnimation(block)) {
+        if (
+          hideTrans.some((item) => item.active && item.durationNonZero) ||
+          hasFiniteAnimation(block)
+        ) {
           hideMotion = true;
         }
       }
       visit(block, effective);
     }
   };
-  visit(style, { propNone: false, durationNonZero: false });
+  visit(style, DEFAULT_TRANSITION_SPEC);
   return foundHide && hideMotion;
 };
 
