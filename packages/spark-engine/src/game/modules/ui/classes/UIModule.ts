@@ -192,6 +192,7 @@ import { getVarName } from "../utils/getVarName";
 import {
   isPlainRichText,
   richTextWriter,
+  sameClasses,
   storyTextSegments,
   type RichTextSegment,
 } from "../utils/parseRichText";
@@ -11094,11 +11095,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const prev = state.at(-1);
           if (
             prev &&
+            sameClasses(prev.classes, e.classes) &&
             JSON.stringify(prev.style || {}) === JSON.stringify(e.style || {})
           ) {
             prev.text = (prev.text ?? "") + e.text;
           } else {
             const s: TextState = { text: e.text };
+            if (e.classes?.length) {
+              s.classes = [...e.classes];
+            }
             if (e.style) {
               s.style = e.style;
             }

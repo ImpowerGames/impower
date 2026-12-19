@@ -157,4 +157,19 @@ describe("inline text formatting tags apply via CSS classes (#3736)", () => {
 
     expect(byText["red"]?.style.getPropertyValue("color")).toBe("var(--theme-color-red)");
   });
+
+  test("saved text in UIModule._state preserves formatting classes across runs and restore", async () => {
+    const { h } = await renderStoryLine("A <b>word</b> and <u><s>both</s></u> here.");
+    const ui: any = (h.game as any).module.ui;
+    const saved = ui._state?.text?.["dialogue"] as
+      | { text?: string; classes?: string[]; style?: Record<string, unknown> }[]
+      | undefined;
+    expect(saved).toEqual([
+      { text: "A " },
+      { text: "word", classes: ["bold"] },
+      { text: " and " },
+      { text: "both", classes: ["underline", "strikethrough"] },
+      { text: " here." },
+    ]);
+  });
 });
