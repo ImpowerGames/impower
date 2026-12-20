@@ -77,6 +77,7 @@ describe("text directive completion (I-3236)", { timeout: 60_000 }, () => {
     expect(at.labels.filter((label) => label === "location")).toHaveLength(1);
     expect(at.labels).not.toContain("only_class");
     expect(at.labels.some((label) => label.startsWith("$"))).toBe(false);
+    expect(at.labels.indexOf("location")).toBeLessThan(at.labels.indexOf("loadingbackdrop"));
     expect(at.detail("day")).toContain("hud");
     expect(at.detail("status")).toContain("sidebar");
     expect(at.detail("location")).toContain("hud");
@@ -169,6 +170,23 @@ end
     expect(hover?.value).toContain("parenthetical");
     expect(hover?.value).toContain("written to");
     expect(hover?.value).toContain("hud");
+  });
+
+  it("falls back to bare (text) hover when a write or erase target is undeclared", async () => {
+    const text = `scene start
+  (write nope Hi)
+  (erase nope)
+end
+`;
+    const writeHover = await hoverAt(text, "write nope", 0, 2);
+    expect(writeHover?.marked).toBe("(write nope Hi)");
+    expect(writeHover?.value).toContain("parenthetical");
+    expect(writeHover?.value).toContain("typed where written");
+
+    const eraseHover = await hoverAt(text, "erase nope", 0, 2);
+    expect(eraseHover?.marked).toBe("(erase nope)");
+    expect(eraseHover?.value).toContain("parenthetical");
+    expect(eraseHover?.value).toContain("typed where written");
   });
 
   it("explains a cue parenthetical when its text_cue element is declared and when it is not", async () => {

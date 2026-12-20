@@ -99,10 +99,29 @@ const FALLBACK_FIELD_DOCS: Readonly<Record<"text" | "text_cue", string>> = {
   ].join("\n\n"),
 };
 
+const BUILTIN_OWNER_KEYS: ReadonlySet<string> = new Set([
+  "layout:loading",
+  "layout:ending",
+  "layout:main",
+  "layout:dialogue",
+  "layout:action",
+  "layout:title",
+  "layout:heading",
+  "layout:transitional",
+  "layout:exchange",
+  "layout:chat",
+  "layout:choices",
+  "layout:textstream",
+  "screen:textbox",
+]);
+
 interface ElementOwner {
   kind: "layout" | "screen" | "component";
   name: string;
 }
+
+const isBuiltinOwner = (owner: ElementOwner): boolean =>
+  BUILTIN_OWNER_KEYS.has(`${owner.kind}:${owner.name}`);
 
 const addOwner = (
   map: Map<string, ElementOwner[]>,
@@ -119,7 +138,7 @@ const addOwner = (
   }
 };
 
-export const declaredElementLayouts = (
+const declaredElementLayouts = (
   program: SparkProgram | undefined,
 ): Map<string, ElementOwner[]> => {
   const map = new Map<string, ElementOwner[]>();
@@ -157,20 +176,24 @@ const formatOwnersMarkdown = (owners: readonly ElementOwner[]): string =>
   owners.map((owner) => `\`${owner.kind} ${owner.name}\``).join(", ");
 
 const buildElementCompletions = (program: SparkProgram | undefined): CompletionItem[] => {
-  const items: CompletionItem[] = [];
+  const authorItems: CompletionItem[] = [];
+  const builtinItems: CompletionItem[] = [];
   for (const [name, owners] of declaredElementLayouts(program)) {
+    const isAuthor = owners.some((owner) => !isBuiltinOwner(owner));
     const description = formatOwnersPlain(owners);
-    items.push({
+    const item: CompletionItem = {
       label: name,
       kind: CompletionItemKind.Field,
+      sortText: `${isAuthor ? "0" : "1"}_${name}`,
       labelDetails: { description },
       documentation: {
         kind: MarkupKind.Markdown,
         value: `Layout element \`${name}\`, declared in ${formatOwnersMarkdown(owners)}.`,
       },
-    });
+    };
+    (isAuthor ? authorItems : builtinItems).push(item);
   }
-  return items;
+  return [...authorItems, ...builtinItems];
 };
 
 const isBeforeNodeExcluded = (
@@ -345,7 +368,7 @@ const enclosingDefineHeader = (
   node: SyntaxNode | null,
   read: (from: number, to: number) => string,
   program: SparkProgram | undefined,
-): { kind: string | undefined; name: string; resolvedKind: string | undefined } | null => {
+): { kind: string | undefined; defineName: string; resolvedKind: string | undefined } | null => {
   for (let cursor = node; cursor; cursor = cursor.parent) {
     if (cursor.name === "LuauDefine") {
       const kindNode = defineKindNode(cursor);
@@ -353,13 +376,13 @@ const enclosingDefineHeader = (
       const nameNode = getDescendent("LuauDefineName", cursor);
       const kind = kindNode ? read(kindNode.from, kindNode.to).trim() : undefined;
       const parent = parentNode ? read(parentNode.from, parentNode.to).trim() : undefined;
-      const name = nameNode ? read(nameNode.from, nameNode.to).trim() : "";
+      const defineName = nameNode ? read(nameNode.from, nameNode.to).trim() : "";
       const declaration = {
-        name,
+        name: defineName,
         ...(kind ? { kind } : {}),
         ...(parent ? { parent } : {}),
       } as DefinitionDeclaration;
-      return { kind, name, resolvedKind: declarationKind(declaration, program) };
+      return { kind, defineName, resolvedKind: declarationKind(declaration, program) };
     }
   }
   return null;
@@ -399,7 +422,7 @@ const getDefineFieldHover = (
   const isTypewriter =
     header.resolvedKind === "typewriter" ||
     header.kind === "typewriter" ||
-    (!header.kind && header.name === "typewriter");
+    (!header.kind && header.defineName === "typewriter");
   if (isTypewriter && path.length === 1 && (word === "prefix" || word === "suffix")) {
     return {
       contents: { kind: MarkupKind.Markdown, value: TYPEWRITER_PAIR_DOCS[word] },
@@ -407,7 +430,7 @@ const getDefineFieldHover = (
     };
   }
   const isInterpreterConfig =
-    (header.resolvedKind === "config" || header.kind === "config") && header.name === "interpreter";
+    (header.resolvedKind === "config" || header.kind === "config") && header.defineName === "interpreter";
   if (
     isInterpreterConfig &&
     path.length === 2 &&
@@ -486,7 +509,7 @@ const resolveHoverAtSide = (
       }
       return null;
     }
-    if (classified.kind === "bare") {
+    if (classified.kind === "bare" || classified.kind === "undeclared") {
       const target = fallbackNameOf(program, "text", "parenthetical");
       const owners = elements.get(target);
       return {
