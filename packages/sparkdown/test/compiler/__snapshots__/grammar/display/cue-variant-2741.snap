@@ -208,10 +208,12 @@ sparkdown [0..185]
  │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [116..117]: "("
  │   │   │       │       ├─ DialogueCharacterParenthetical_c3 117
  │   │   │       │       ├─ DialogueCharacterParenthetical_c4 [117..121]
- │   │   │       │       │   ├─ Word [117..118]: "V"
- │   │   │       │       │   ├─ Punctuation [118..119]: "."
- │   │   │       │       │   ├─ Word [119..120]: "O"
- │   │   │       │       │   └─ Punctuation [120..121]: "."
+ │   │   │       │       │   └─ DialogueCharacterParentheticalContent [117..121]
+ │   │   │       │       │       └─ DialogueCharacterParentheticalContent_c1 [117..121]
+ │   │   │       │       │           ├─ Word [117..118]: "V"
+ │   │   │       │       │           ├─ Punctuation [118..119]: "."
+ │   │   │       │       │           ├─ Word [119..120]: "O"
+ │   │   │       │       │           └─ Punctuation [120..121]: "."
  │   │   │       │       ├─ DialogueCharacterParenthetical_c5 121
  │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [121..122]: ")"
  │   │   │       │       └─ DialogueCharacterParenthetical_c7 122
