@@ -19,7 +19,7 @@ end
     const expected = [
       {
         text: "Welcome back.\nIt has been a while.\n",
-        routing: "dialogue:GUIDE (softly)",
+        routing: "dialogue:GUIDE softly",
       },
     ];
     expect(continueBeats(branch.story)).toEqual(expected);

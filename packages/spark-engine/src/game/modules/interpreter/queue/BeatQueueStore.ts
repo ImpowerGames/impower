@@ -431,7 +431,7 @@ export class BeatQueueStore {
   }
 
   protected resolveBeatBoxAndCue(options: AppendBeatOptions): ResolvedBoxBeat {
-    const { target, cue: written, content, pause = false, extend = false } = options;
+    const { target, cue: written, content, pause, extend } = options;
     const box = this.state.box;
     const resolved = written ? this.resolveCueFor(written) : undefined;
     const ownCue =
@@ -446,37 +446,18 @@ export class BeatQueueStore {
       variant: typedBy?.variant,
       spoken: true,
     };
-    const continues = Boolean(
-      box &&
-        this.parseInstructions(boxContent, boxTarget, { ...boxOptions, playsDirectives: false })
-          .text,
-    );
-    const carries = Boolean(
-      box && (continues || pause || extend || (box.cue && speaks)),
-    );
+    const continues = Boolean(box && this.hasVisibleText(boxContent, boxTarget, boxOptions));
+    const carries = Boolean(box && (continues || pause || extend || (box.cue && speaks)));
     const textTarget = carries ? boxTarget : target || this._contextView.defaultTarget;
     const cue = carries ? carried.boxCue : ownCue;
-    const cueParenTarget = this.cueParentheticalTarget();
-    const inlineCueParen = !this.isDeclaredCueParentheticalTarget(cueParenTarget);
-    const carriedBoxContent =
-      inlineCueParen &&
-      carries &&
-      ownCue?.parenthetical.length &&
-      (!box?.cue || !sameParts(withoutDirectives(ownCue.parenthetical), box.cue.parenthetical))
-        ? this.prependInlineCueParenthetical(boxContent, ownCue.parenthetical, cueParenTarget)
-        : boxContent;
-    const freshContent =
-      inlineCueParen && !carries && ownCue?.parenthetical.length
-        ? this.prependInlineCueParenthetical(content, ownCue.parenthetical, cueParenTarget)
-        : [...content];
     return {
       ...this.buildCueInstructions(cue),
       box,
       carries,
       textTarget,
       cue,
-      boxContent: carriedBoxContent,
-      freshContent,
+      boxContent: this.withInlineCueParenthetical(boxContent, ownCue, box, carries, true),
+      freshContent: this.withInlineCueParenthetical(content, ownCue, box, carries, false),
       boxOptions,
     };
   }
@@ -558,11 +539,18 @@ export class BeatQueueStore {
     return Boolean(target && this._contextView.hasLayoutElement(target));
   }
 
-  protected prependInlineCueParenthetical(
-    content: readonly StoryPart[],
-    parenthetical: readonly StoryPart[],
-    target: string | undefined,
-  ): StoryPart[] {
+  protected withInlineCueParenthetical(content: readonly StoryPart[], ownCue: Cue | undefined, box: ShownBox | undefined, carries: boolean, forCarried: boolean): StoryPart[] {
+    const cueParenTarget = this.cueParentheticalTarget();
+    if (carries !== forCarried || !ownCue?.parenthetical.length || this.isDeclaredCueParentheticalTarget(cueParenTarget)) {
+      return [...content];
+    }
+    if (forCarried && box?.cue && sameParts(withoutDirectives(ownCue.parenthetical), box.cue.parenthetical)) {
+      return [...content];
+    }
+    return this.prependInlineCueParenthetical(content, ownCue.parenthetical, cueParenTarget);
+  }
+
+  protected prependInlineCueParenthetical(content: readonly StoryPart[], parenthetical: readonly StoryPart[], target: string | undefined): StoryPart[] {
     const part: StoryPart = {
       kind: "directive",
       directive: { kind: "text", control: "write", ...(target ? { target } : {}), assets: [], clauses: {}, text: [...parenthetical], inline: true },
