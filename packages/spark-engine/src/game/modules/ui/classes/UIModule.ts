@@ -11154,7 +11154,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const savedSequence =
             finalPhase?.kind === "write" ? finalPhase.events : sequence!;
           const presentedShown =
-            reason === "text write" && finalPhase?.kind === "write" ? 0 : shown;
+            reason === "text write" && clearsPrior ? 0 : shown;
           this.#present(targets, savedSequence, instant, time, presentedShown);
           this.#save(targets, savedSequence);
           if (reason === "text write") {

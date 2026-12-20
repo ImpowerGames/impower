@@ -235,7 +235,7 @@ end
     expect(elementText(h, "dialogue")).toBe("“(whispering) Hold on tight (shouting) now!”");
   });
 
-  test("carried box with text = speakerparen and mid-line body parenthetical keeps replacement presented with shown = 0", async () => {
+  test("carried box with text = speakerparen and mid-line body parenthetical replays replacement with shown = 0", async () => {
     const source = `define character.bunny {
   name = "BUNNY"
 }
@@ -254,19 +254,21 @@ end
 
     await advance(h);
     expect(elementText(h, "speakerparen")).toBe("(beat)");
-    const writeCalls = h.messages
+
+    const ui = h.game.module.ui;
+    const before = h.messages.length;
+    await ui.text.restoreOnto("speakerparen", ui.textElements("speakerparen"));
+    const replayed = h.messages
+      .slice(before)
       .flatMap((m: any) => (m.method === "ui/batch" ? m.params?.messages ?? [] : [m]))
-      .filter(
-        (m: any) =>
-          m.method === "ui/write-text" &&
-          Array.isArray(m.params?.instructions) &&
-          m.params.instructions.some((ev: any) => ev.text === "(beat)"),
-      );
-    expect(writeCalls.length).toBeGreaterThan(0);
-    const lastSeq = writeCalls.at(-1).params.instructions as { text?: string; replace?: boolean; after?: number }[];
-    const beatEv = lastSeq.find((e) => e.text === "(beat)");
-    expect(beatEv?.replace).toBe(true);
-    expect(beatEv?.after ?? 0).toBeGreaterThan(0);
+      .filter((m: any) => m.method === "ui/write-text");
+    expect(replayed.length).toBeGreaterThan(0);
+    const replay = replayed.at(-1).params as {
+      instructions: { text?: string; replace?: boolean; after?: number }[];
+      shown?: number;
+    };
+    expect(replay.instructions.map((e) => e.text).join("")).toBe("(beat)");
+    expect(replay.shown ?? 0).toBe(0);
   });
 
   test("screenplay prints cue parenthetical as before with no pair from typewriter", () => {
