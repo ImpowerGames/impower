@@ -168,7 +168,7 @@ describe("a save made now", () => {
         directive: { kind: "image", control: "show", target: "portrait", assets: ["ada"], clauses: {} },
       },
     ]);
-    expect(plainText(cue.parenthetical as StoryPart[])).toBe("(very softly)");
+    expect(plainText(cue.parenthetical as StoryPart[])).toBe("very softly");
     const loaded = testStory(compiled);
     loaded.loadSave(story.toSave());
     expect(cueOf(loaded.currentDisplayInstructions)).toEqual(cue);

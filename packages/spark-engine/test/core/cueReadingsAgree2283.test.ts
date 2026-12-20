@@ -131,9 +131,10 @@ const expectedCue = (row: readonly string[]): ShownCue => {
   };
   const variant = part("variant") !== undefined ? cueVariant(part("variant")!) : undefined;
   const speaker = part("speaker");
+  const rawParen = shownText(part("parenthetical") ?? "");
   return {
     name: shownText(part("name") ?? ""),
-    parenthetical: shownText(part("parenthetical") ?? ""),
+    parenthetical: rawParen.startsWith("(") && rawParen.endsWith(")") ? rawParen.slice(1, -1).trim() : rawParen,
     ...(variant ? { variant } : {}),
     ...(speaker && CHARACTERS.includes(speaker) ? { character: speaker } : {}),
   };

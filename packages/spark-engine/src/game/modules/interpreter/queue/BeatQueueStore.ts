@@ -73,6 +73,7 @@ interface ResolvedBoxBeat {
   cue: Cue | undefined;
   cueOptions: InstructionOptions;
   boxContent: StoryPart[];
+  freshContent: StoryPart[];
   boxOptions: InstructionOptions;
   characterNameInstructions: Instructions | undefined;
   characterParentheticalInstructions: Instructions | undefined;
@@ -455,13 +456,27 @@ export class BeatQueueStore {
     );
     const textTarget = carries ? boxTarget : target || this._contextView.defaultTarget;
     const cue = carries ? carried.boxCue : ownCue;
+    const cueParenTarget = this.cueParentheticalTarget();
+    const inlineCueParen = !this.isDeclaredCueParentheticalTarget(cueParenTarget);
+    const carriedBoxContent =
+      inlineCueParen &&
+      carries &&
+      ownCue?.parenthetical.length &&
+      (!box?.cue || !sameParts(withoutDirectives(ownCue.parenthetical), box.cue.parenthetical))
+        ? this.prependInlineCueParenthetical(boxContent, ownCue.parenthetical, cueParenTarget)
+        : boxContent;
+    const freshContent =
+      inlineCueParen && !carries && ownCue?.parenthetical.length
+        ? this.prependInlineCueParenthetical(content, ownCue.parenthetical, cueParenTarget)
+        : [...content];
     return {
       ...this.buildCueInstructions(cue),
       box,
       carries,
       textTarget,
       cue,
-      boxContent,
+      boxContent: carriedBoxContent,
+      freshContent,
       boxOptions,
     };
   }
@@ -535,6 +550,31 @@ export class BeatQueueStore {
     return this.parseInstructions(parts, target, cueOptions);
   }
 
+  protected cueParentheticalTarget(): string | undefined {
+    return this._contextView.defaultCueTextTarget;
+  }
+
+  protected isDeclaredCueParentheticalTarget(target: string | undefined): target is string {
+    return Boolean(target && this._contextView.hasLayoutElement(target));
+  }
+
+  protected prependInlineCueParenthetical(
+    content: readonly StoryPart[],
+    parenthetical: readonly StoryPart[],
+    target: string | undefined,
+  ): StoryPart[] {
+    const part: StoryPart = {
+      kind: "directive",
+      directive: { kind: "text", control: "write", ...(target ? { target } : {}), assets: [], clauses: {}, text: [...parenthetical], inline: true },
+    };
+    const first = content[0];
+    const needsSpace =
+      content.length > 0 &&
+      !(first?.kind === "text" && /^\s/.test(first.text)) &&
+      this.hasVisibleText(content, this._contextView.defaultTarget || "dialogue");
+    return needsSpace ? [part, { kind: "text", text: " " }, ...content] : [part, ...content];
+  }
+
   protected closeUntakenBox(source: ScriptLocation | undefined): void {
     const box = this.state.box;
     if (!box?.pair?.suffix) return;
@@ -556,9 +596,10 @@ export class BeatQueueStore {
     };
     if (box.cue) {
       const cueBuilt = this.buildCueInstructions(box.cue);
-      if (cueBuilt.characterParentheticalInstructions) {
-        extended["speakerparen"] =
-          cueBuilt.characterParentheticalInstructions.text?.["speakerparen"]?.length ?? 0;
+      const cueParenTarget = this.cueParentheticalTarget();
+      if (cueBuilt.characterParentheticalInstructions && cueParenTarget) {
+        extended[cueParenTarget] =
+          cueBuilt.characterParentheticalInstructions.text?.[cueParenTarget]?.length ?? 0;
         this.merge(closing, cueBuilt.characterParentheticalInstructions, true);
       }
       if (cueBuilt.characterNameInstructions) {
@@ -587,10 +628,11 @@ export class BeatQueueStore {
       if (cue.name.length > 0) {
         characterNameInstructions = this.parseBoxedCue(cue.name, "speakername", cueOptions);
       }
-      if (cue.parenthetical.length > 0) {
+      const cueParenTarget = this.cueParentheticalTarget();
+      if (cue.parenthetical.length > 0 && this.isDeclaredCueParentheticalTarget(cueParenTarget)) {
         characterParentheticalInstructions = this.parseBoxedCue(
           cue.parenthetical,
-          "speakerparen",
+          cueParenTarget,
           cueOptions,
         );
       }
@@ -682,14 +724,14 @@ export class BeatQueueStore {
   }
 
   protected appendContentBeat(resolved: ResolvedBoxBeat, options: AppendBeatOptions): void {
-    const { content, pause = false, extend = false, onward = false, source } = options;
+    const { pause = false, extend = false, onward = false, source } = options;
     const { box } = resolved;
     const parsed =
       resolved.carries && box
         ? this.parseCarriedContentBeat(box, resolved, extend)
         : {
-            ...this.parseFreshContentBeat(content, resolved, extend),
-            savedPartContent: resolved.boxContent,
+            ...this.parseFreshContentBeat(resolved.freshContent, resolved, extend),
+            savedPartContent: resolved.freshContent,
           };
     const { contentInstructions, savedPartContent, nextPair } = parsed;
     if (pause && !contentInstructions.text) {
@@ -720,13 +762,16 @@ export class BeatQueueStore {
         extended["speakername"] =
           resolved.characterNameInstructions?.text?.["speakername"]?.length ?? 0;
       }
+      const cueParenTarget = this.cueParentheticalTarget();
       if (
+        cueParenTarget &&
+        this.isDeclaredCueParentheticalTarget(cueParenTarget) &&
         cue?.parenthetical.length &&
         box.cue &&
         sameParts(withoutDirectives(cue.parenthetical), box.cue.parenthetical)
       ) {
-        extended["speakerparen"] =
-          resolved.characterParentheticalInstructions?.text?.["speakerparen"]?.length ??
+        extended[cueParenTarget] =
+          resolved.characterParentheticalInstructions?.text?.[cueParenTarget]?.length ??
           0;
       }
       contentInstructions.extended = extended;
@@ -792,7 +837,7 @@ export class BeatQueueStore {
         parts:
           carries && box
             ? [...box.parts, ...withoutLineEnd(savedPartContent)]
-            : withoutLineEnd(options.content),
+            : withoutLineEnd(savedPartContent),
       };
       if (cue) this.state.box.cue = withoutCueDirectives(cue);
       if (nextPair) this.state.box.pair = nextPair;

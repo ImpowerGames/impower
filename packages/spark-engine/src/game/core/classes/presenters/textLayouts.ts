@@ -203,9 +203,12 @@ interface TextKind {
 const MENU_KIND: TextKind = { element: MENU_ELEMENT, layout: MENU_LAYOUT };
 
 function lineKind(game: Game, instructions: Instructions): TextKind | undefined {
+  const cueParenTarget = game.context?.config?.["interpreter"]?.fallbacks?.text_cue;
   const line = Object.keys(instructions.text ?? {}).find(
     (target) =>
-      !SPEAKER_TARGETS.includes(target) && !target.startsWith("choice "),
+      !SPEAKER_TARGETS.includes(target) &&
+      target !== cueParenTarget &&
+      !target.startsWith("choice "),
   );
   if (!line) {
     return undefined;

@@ -133,7 +133,7 @@ describe("the beat as data (#1988)", () => {
   it("describes a dialogue line with a parenthetical, naming its speaker", () => {
     expect(describedBy(beatWith("dialogue"))).toEqual({
       kind: "dialogue",
-      speaker: { name: "Hero", parenthetical: "(softly)", character: "HERO" },
+      speaker: { name: "Hero", parenthetical: "softly", character: "HERO" },
       options: undefined,
       line: lineOf("Who goes there?"),
     });

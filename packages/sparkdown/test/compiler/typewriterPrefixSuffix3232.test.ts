@@ -63,12 +63,13 @@ describe("typewriter prefix and suffix compiler & guide (#3232)", () => {
       "transitional",
       "action",
       "speakername",
-      "speakerparen",
       "portrait",
     ]) {
       expect(typewriters?.[name]?.["prefix"], name).toBe("");
       expect(typewriters?.[name]?.["suffix"], name).toBe("");
     }
+    expect(typewriters?.["speakerparen"]?.["prefix"]).toBe("(");
+    expect(typewriters?.["speakerparen"]?.["suffix"]).toBe(")");
   });
 
   test("guide sections describe prefix and suffix with the table and compiling examples", () => {

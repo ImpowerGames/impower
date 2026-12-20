@@ -6,6 +6,8 @@ import {
   cueCharacter,
   cueNameSpellings,
   nameText,
+  sparkleElementNames,
+  structElementNames,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import type { EffectNameLookup } from "@impower/sparkdown/src/display/storyTags";
@@ -56,6 +58,8 @@ export class InterpreterContextView {
 
   protected _matcherCache = new Map<string, Matcher>();
 
+  protected _layoutElementNames: Set<string> | undefined;
+
   constructor(source: InterpreterContextSource = {}) {
     this._source = source;
   }
@@ -84,6 +88,16 @@ export class InterpreterContextView {
     return this.context?.config?.interpreter?.fallbacks?.channel;
   }
 
+  get defaultCueTextTarget(): string | undefined {
+    return this.context?.config?.interpreter?.fallbacks?.text_cue;
+  }
+
+  hasLayoutElement(name: string): boolean {
+    if (!name) return false;
+    if (!this._layoutElementNames) return name === "speakerparen";
+    return this._layoutElementNames.has(name);
+  }
+
   get isDebugging(): boolean {
     return Boolean(this.context?.system?.debugging);
   }
@@ -104,6 +118,28 @@ export class InterpreterContextView {
       this.context?.config?.interpreter?.directives || {},
     )) {
       this._targetPrefixMap[value] = key;
+    }
+    const hasSparkle = Boolean(
+      this.sparkle?.layouts || this.sparkle?.screens || this.sparkle?.components,
+    );
+    const layoutContext = (this.context as Record<string, unknown> | undefined)?.["layout"] as
+      | Record<string, unknown>
+      | undefined;
+    if (hasSparkle || layoutContext) {
+      const names = new Set<string>();
+      if (this.sparkle) {
+        for (const kind of ["layouts", "screens", "components"] as const) {
+          for (const tree of Object.values(this.sparkle[kind] ?? {})) {
+            for (const name of sparkleElementNames(tree).named) names.add(name);
+          }
+        }
+      }
+      for (const entry of Object.values(layoutContext ?? {})) {
+        for (const name of structElementNames(entry).named) names.add(name);
+      }
+      this._layoutElementNames = names;
+    } else {
+      this._layoutElementNames = undefined;
     }
   }
 

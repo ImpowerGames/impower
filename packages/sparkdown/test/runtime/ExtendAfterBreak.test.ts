@@ -163,9 +163,9 @@ describe("a `..` on each side of a break carries on in the box after the click",
 
   test("a cue's parenthetical rides the table's cue", (context) => {
     const { steps } = run(context, `HERO: A .. >\nHERO (loudly): .. B\n`);
-    expect(steps[1]![0]).toMatchObject({ character: "HERO (loudly)" });
+    expect(steps[1]![0]).toMatchObject({ character: "HERO loudly" });
     const block = run(context, `HERO (softly):\n  A\n`);
-    expect(block.steps[0]![0]).toMatchObject({ character: "HERO (softly)" });
+    expect(block.steps[0]![0]).toMatchObject({ character: "HERO softly" });
   });
 
   test("logic, blank lines and comments between the two parts run at the click", (context) => {
