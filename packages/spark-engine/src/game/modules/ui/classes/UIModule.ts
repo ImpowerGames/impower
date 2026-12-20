@@ -11201,6 +11201,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const prev = state.at(-1);
           if (
             prev &&
+            !prev.effects?.length &&
+            !e.effects?.length &&
             sameClasses(prev.classes, e.classes) &&
             JSON.stringify(prev.style || {}) === JSON.stringify(e.style || {})
           ) {
@@ -11212,6 +11214,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             }
             if (e.style) {
               s.style = e.style;
+            }
+            if (e.effects?.length) {
+              s.effects = e.effects.map((entry) => ({ ...entry }));
             }
             state.push(s);
           }
@@ -11551,7 +11556,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             }),
             !instant &&
               Boolean(
-                emittedSequence.slice(shown).some((e) => (e.after ?? 0) > 0) ||
+                emittedSequence.slice(shown).some(
+                  (e) =>
+                    (e.after ?? 0) > 0 ||
+                    e.effects?.some((entry) => {
+                      const fx = textEffects?.[entry.name];
+                      return (
+                        fx != null &&
+                        fx.timing?.iterations !== "infinite" &&
+                        (fx.timing?.iterations == null ||
+                          Number.isFinite(fx.timing.iterations))
+                      );
+                    }),
+                ) ||
                   (writing.some((el) => !arriving.includes(el)) &&
                     emittedSequence.slice(shown).some((e) => Boolean(e.text))),
               ),

@@ -129,6 +129,27 @@ const anyInChoiceCue = (
     return false;
   });
 
+const hasWorkspaceDeclaration = (
+  workspace: SparkdownLanguageServerWorkspace,
+  references: readonly Location[] | undefined,
+): boolean =>
+  (references ?? []).some(({ uri, range }) => {
+    const document = workspace.document(uri);
+    if (!document) {
+      return false;
+    }
+    const from = document.offsetAt(range.start);
+    const to = document.offsetAt(range.end);
+    const r = workspace.annotations(uri)?.references.iter(from);
+    while (r?.value && r.from <= from) {
+      if (r.from === from && r.to === to && r.value.type.declaration) {
+        return true;
+      }
+      r.next();
+    }
+    return false;
+  });
+
 export const getRenameEdits = (
   settings: SparkdownConfiguration | undefined,
   document: SparkdownDocument | undefined,
@@ -187,6 +208,7 @@ export const getRenameEdits = (
       anyInChoiceCue(workspace, references),
       characterNameStoryTexts(workspace, references),
       anyInDefine(workspace, references),
+      hasWorkspaceDeclaration(workspace, references),
     );
     if (refusal) {
       throw new ResponseError(ErrorCodes.InvalidRequest, refusal);

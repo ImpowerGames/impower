@@ -15,7 +15,7 @@ Story text takes its look from marks written around words and from tags written 
 | `::word::` | shaky | `<shaky=1>word</shaky>` |
 | `` `word` `` | exactly as written, with no marks, tags or `{ }` read inside | |
 
-Write more marks for more strength: `**word**` is `<b=2>`, `///word///` is `<i=3>`, `--word--` is `<s=2>` and `~~~word~~~` is `<wavy=2>`. A speaking character stresses bold, italic, underlined and struck-through words, and each extra mark stresses the word more. Wavy and shaky words type more slowly as their strength grows: `<wavy=2>` types at half the speed of `<wavy=1>`. Strikethrough takes one or two dashes.
+Write more marks for more strength: `**word**` is `<b=2>`, `///word///` is `<i=3>`, `--word--` is `<s=2>` and `~~~word~~~` is `<wavy=2>`. A speaking character stresses bold, italic, underlined and struck-through words, and each extra mark stresses the word more. Wavy and shaky words type more slowly as their strength grows: `<wavy=2>` types at half the speed of `<wavy=1>`. Strikethrough takes one or two dashes. For custom letter-by-letter effects, `<name>text</name>` tags, and changing what `~~` and `::` play on a typewriter, see [Text Effects](./TextEffects.md).
 
 Marks of different kinds nest two deep: `*/word/*` is bold and italic (23.2 says what happens with a third). Write the star outside, since `/*` starts a comment.
 

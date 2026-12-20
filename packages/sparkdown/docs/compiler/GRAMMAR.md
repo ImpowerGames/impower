@@ -1147,8 +1147,10 @@ Story text's styling marks are shorthands for tags, and the grammar is their sin
 | `_`, `__`, `___`, … | `Underline` | `<u=1>`, `<u=2>`, `<u=3>`, … |
 | `-`, `--` | `Strikethrough` | `<s>`, `<s=2>` |
 | `^`, `^^`, … | `Centered` | `<align=center>` |
-| `~~`, `~~~`, … | `EmphasisTilde` | `<wavy=1>`, `<wavy=2>`, … |
-| `::`, `:::`, … | `EmphasisColon` | `<shaky=1>`, `<shaky=2>`, … |
+| `~~`, `~~~`, … | `EmphasisTilde` | `<wavy=1>`, `<wavy=2>`, … (resolved via the typewriter's `tilde_effect` `texteffect`) |
+| `::`, `:::`, … | `EmphasisColon` | `<shaky=1>`, `<shaky=2>`, … (resolved via the typewriter's `colon_effect` `texteffect`) |
+
+Inline `<name>text</name>` tags parsed as `TextCommand` also play any defined `texteffect` (`define texteffect.NAME [as PARENT] { … }`, lowered as a config define in §11.9).
 
 The rules:
 

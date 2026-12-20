@@ -1,6 +1,9 @@
 import type { Range } from "@codemirror/state";
+import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { isBuiltInTagName, parseStoryTag } from "../../../display/storyTags";
 import { DIRECTIVE_NODE_BRACKETS, readSourceDirective, type UsingRefusal } from "../../syntax/directives";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
+import { inPlainDefineKey } from "../../syntax/styleSyntax";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { SparkDeclaration, SparkSelector } from "../../types/programTypes";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
@@ -114,6 +117,29 @@ export class ReferenceAnnotator extends SparkdownAnnotator<SparkdownAnnotation<R
     if (Object.hasOwn(DIRECTIVE_NODE_BRACKETS, nodeRef.name)) {
       const directive = readSourceDirective(nodeRef, read);
       if (directive) annotations.push(...collectDirectiveReferences(directive));
+      return annotations;
+    }
+    if (nodeRef.name === "TextCommand") {
+      if (!inPlainDefineKey(nodeRef.node, read)) {
+        const content = read(nodeRef.from + 1, nodeRef.to - 1);
+        const tag = parseStoryTag(content);
+        if (tag && !isBuiltInTagName(tag.name)) {
+          const control = getDescendent("TextCommandControl", nodeRef.node);
+          if (control) {
+            const from = tag.closes ? control.from + 1 : control.from;
+            const to = control.to;
+            if (from < to && read(from, to) === tag.name) {
+              annotations.push(
+                SparkdownAnnotation.mark<Reference>({
+                  symbolIds: [`texteffect.${tag.name}`],
+                  kind: "read",
+                  linkable: true,
+                }).range(from, to),
+              );
+            }
+          }
+        }
+      }
       return annotations;
     }
     const cueRef = collectCueReference(nodeRef, read);
