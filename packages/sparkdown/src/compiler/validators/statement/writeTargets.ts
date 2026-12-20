@@ -67,7 +67,10 @@ const isHiddenBySuppressTag = (node: NodeView): boolean => {
     if (cur.name === "TextDirective") return false;
     if (cur.name === "TextCommand" && cur.to <= node.from) {
       const tag = readStoryTag(cur.text().slice(1, -1));
-      if (tag.known && tag.name === "!") hidden = !tag.closes;
+      if (tag.known) {
+        if (tag.name === "!") hidden = !tag.closes;
+        else if (tag.name === "/!") hidden = false;
+      }
       return false;
     }
     if (

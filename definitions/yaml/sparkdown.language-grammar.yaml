@@ -147,15 +147,16 @@ variables:
   DIALOGUE_CHARACTER_TEXT_PAREN: (?:[(][^()\r\n]*[)])
   DIALOGUE_CHARACTER_TEXT_BODY: (?:[^()\r\n]|{{DIALOGUE_CHARACTER_TEXT_PAREN}})*
   DIALOGUE_CHARACTER_TEXT_COLON_TAIL: (?:{{DIRECTIVE_SEPARATOR}}{{DIALOGUE_CHARACTER_TEXT_BODY}}[:]|[:])
-  DIALOGUE_CHARACTER_BARE_COLON_BODY: (?:{{TEXT_DIRECTIVE_NO_COLON_UNIT}}*{{DIALOGUE_CHARACTER_SEPARATOR}}{{TEXT_DIRECTIVE_BODY}}[)])
+  DIALOGUE_CHARACTER_BARE_COLON_BODY: (?:{{TEXT_DIRECTIVE_NO_COLON_UNIT}}*(?:{{DIALOGUE_CHARACTER_SEPARATOR}}|{{TEXT_DIRECTIVE_RAW_WITH_COLON}}){{TEXT_DIRECTIVE_BODY}}[)])
   # lookaround: TextDirective owns bare `(...)` directives while AudioCommand
   # owns `((...))`. BlockDialogue and InlineDialogue match the whole cue up to
   # a colon in one begin regex where neither pattern order, Switch splitting,
   # nor a parent `end:` can yield; refusing a closed bare `(...)` containing a
-  # colon separator (except when `((...))` closes as an AudioCommand) keeps
-  # `NOVA ((:` and `((stop music # note: later)) ADA` as cues while yielding
+  # colon separator (including inside raw backtick spans, except when `((...))`
+  # closes as an AudioCommand) keeps `NOVA ((:` and
+  # `((stop music # note: later)) ADA` as cues while yielding
   # `((sighs) note: leave)`, `((Score: 42) total)`, ``Alice (`a)` b: c)``,
-  # `(a (b (c)): d)`, and `(a\) b: c)` to TextDirective.
+  # ``Alice (`a: b`)``, `(a (b (c)): d)`, and `(a\) b: c)` to TextDirective.
   DIALOGUE_CHARACTER_BARE_COLON_TAIL: (?:(?<![(][(]){{DIALOGUE_CHARACTER_BARE_COLON_BODY}}|(?<=[(][(]){{DIALOGUE_CHARACTER_BARE_COLON_BODY}}(?![)]))
   # lookaround: TextDirective owns `(write TARGET ...)`, `(erase TARGET)`,
   # colon typos `(write: ...)` / `(erase: ...)`, and bare `(...)` directives.
@@ -833,11 +834,28 @@ variables:
   TEXT_DIRECTIVE_BODY: (?:{{TEXT_DIRECTIVE_UNIT}}*)
   TEXT_DIRECTIVE_CONTENT: (?:{{TEXT_DIRECTIVE_UNIT}}+)
   # lookaround: DIALOGUE_CHARACTER_SEPARATOR owns a colon followed by whitespace
+  # or end-of-line inside a bare TextDirective, including inside raw backtick
+  # spans; BlockDialogue and InlineDialogue match the whole cue in one begin
+  # regex where pattern order, Switch splitting, and parent `end:` cannot yield,
+  # so tightening `:` here stops raw spans before a cue separator.
+  TEXT_DIRECTIVE_RAW_1_NO_COLON: (?:[^`:\r\n]|[:](?!{{WS}}|$)|[`]{2,})
+  # lookaround: body unit of a 2-backtick Raw span without a cue separator
+  # inside DIALOGUE_CHARACTER_BARE_COLON_BODY; preserves single backticks and
+  # non-separator colons without splitting a closing 2-backtick run.
+  TEXT_DIRECTIVE_RAW_2_NO_COLON: (?:[^`:\r\n]|[:](?!{{WS}}|$)|[`](?![`])|[`]{3,})
+  # lookaround: body unit of a 3-backtick Raw span without a cue separator
+  # inside DIALOGUE_CHARACTER_BARE_COLON_BODY; preserves 1- or 2-backtick runs
+  # and non-separator colons without splitting a closing 3-backtick run.
+  TEXT_DIRECTIVE_RAW_3_NO_COLON: (?:[^`:\r\n]|[:](?!{{WS}}|$)|[`]{1,2}(?![`])|[`]{4,})
+  TEXT_DIRECTIVE_RAW_NO_COLON: (?:{{TEXT_DIRECTIVE_RAW_1_MARK}}{{TEXT_DIRECTIVE_RAW_1_NO_COLON}}*{{TEXT_DIRECTIVE_RAW_1_MARK}}|{{TEXT_DIRECTIVE_RAW_2_MARK}}{{TEXT_DIRECTIVE_RAW_2_NO_COLON}}*{{TEXT_DIRECTIVE_RAW_2_MARK}}|{{TEXT_DIRECTIVE_RAW_3_MARK}}{{TEXT_DIRECTIVE_RAW_3_NO_COLON}}*{{TEXT_DIRECTIVE_RAW_3_MARK}})
+  TEXT_DIRECTIVE_RAW_WITH_COLON: (?:{{TEXT_DIRECTIVE_RAW_1_MARK}}{{TEXT_DIRECTIVE_RAW_1_NO_COLON}}*{{DIALOGUE_CHARACTER_SEPARATOR}}{{TEXT_DIRECTIVE_RAW_1_CHAR}}*{{TEXT_DIRECTIVE_RAW_1_MARK}}|{{TEXT_DIRECTIVE_RAW_2_MARK}}{{TEXT_DIRECTIVE_RAW_2_NO_COLON}}*{{DIALOGUE_CHARACTER_SEPARATOR}}{{TEXT_DIRECTIVE_RAW_2_CHAR}}*{{TEXT_DIRECTIVE_RAW_2_MARK}}|{{TEXT_DIRECTIVE_RAW_3_MARK}}{{TEXT_DIRECTIVE_RAW_3_NO_COLON}}*{{DIALOGUE_CHARACTER_SEPARATOR}}{{TEXT_DIRECTIVE_RAW_3_CHAR}}*{{TEXT_DIRECTIVE_RAW_3_MARK}})
+  TEXT_DIRECTIVE_NO_COLON_SPECIAL: (?:[\\][^\r\n]|{{BLOCK_COMMENT_CLOSED}}|{{TEXT_DIRECTIVE_RAW_NO_COLON}}|{{TEXT_DIRECTIVE_UNCLOSED_RAW}}|{{TEXT_DIRECTIVE_INTERP}}|{{TEXT_DIRECTIVE_UNCLOSED_BRACE}})
+  # lookaround: DIALOGUE_CHARACTER_SEPARATOR owns a colon followed by whitespace
   # or end-of-line inside a bare TextDirective; BlockDialogue and InlineDialogue
   # match the whole cue in one begin regex where pattern order, Switch splitting,
   # and parent `end:` cannot yield, so tightening `:` here keeps `at 3:00` inside
   # the body while stopping before a cue separator.
-  TEXT_DIRECTIVE_NO_COLON_UNIT: (?:{{TEXT_DIRECTIVE_SPECIAL}}|[^()\\`{:\r\n]|[:](?!{{WS}}|$)|{{TEXT_DIRECTIVE_PARENS_4}})
+  TEXT_DIRECTIVE_NO_COLON_UNIT: (?:{{TEXT_DIRECTIVE_NO_COLON_SPECIAL}}|[^()\\`{:\r\n]|[:](?!{{WS}}|$)|{{TEXT_DIRECTIVE_PARENS_4}})
   # lookaround: LuauInterpolatedStringExpression reads a `{` as a unit
   # (ChoiceTextUnit) only where CHOICE_PLAIN_INTERPOLATION cannot keep it in the
   # text segment.

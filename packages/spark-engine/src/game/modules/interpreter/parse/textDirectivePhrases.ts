@@ -6,6 +6,32 @@ import type { InstructionOptions } from "../types/InstructionOptions";
 import type { Phrase } from "../types/Phrase";
 import type { Typewriter } from "../types/Typewriter";
 
+function parseTextDirectiveBody(
+  body: readonly StoryPart[] | undefined,
+  typewriterTarget: string,
+  parse: (
+    parts: readonly StoryPart[],
+    target: string,
+    options?: InstructionOptions,
+  ) => { phrases: Phrase[] },
+  typewriterFor: (target: string) => Typewriter | undefined,
+): Phrase[] {
+  if (!body?.length) return [];
+  const base = parse(body, typewriterTarget, { playsDirectives: false });
+  if (!base.phrases.some((p) => (p.chunks ?? []).some((c) => c.text != null))) {
+    return [];
+  }
+  const tw = typewriterFor(typewriterTarget);
+  const prefix = tw?.prefix ?? "";
+  const suffix = tw?.suffix ?? "";
+  if (!prefix && !suffix) return base.phrases;
+  return parse(body, typewriterTarget, {
+    playsDirectives: false,
+    ...(prefix ? { prefix } : {}),
+    ...(suffix ? { suffix } : {}),
+  }).phrases;
+}
+
 export function buildTextDirectivePhrases(
   directive: CompiledDirective,
   parse: (
@@ -26,32 +52,21 @@ export function buildTextDirectivePhrases(
       },
     ];
   }
-  const body = directive.text;
-  if (!body?.length) return [];
-  const base = parse(body, target, { playsDirectives: false });
-  if (!base.phrases.some((p) => (p.chunks ?? []).some((c) => c.text != null))) {
-    return [];
-  }
-  const tw = typewriterFor(target);
-  const prefix = tw?.prefix ?? "";
-  const suffix = tw?.suffix ?? "";
-  const parsed =
-    prefix || suffix
-      ? parse(body, target, {
-          playsDirectives: false,
-          ...(prefix ? { prefix } : {}),
-          ...(suffix ? { suffix } : {}),
-        })
-      : base;
+  const phrases = parseTextDirectiveBody(
+    directive.text,
+    target,
+    parse,
+    typewriterFor,
+  );
   let markedStart = false;
-  for (const phrase of parsed.phrases) {
+  for (const phrase of phrases) {
     phrase.writeDirective = true;
     if (!markedStart && (phrase.chunks ?? []).some((c) => c.text != null)) {
       phrase.writeStart = true;
       markedStart = true;
     }
   }
-  return parsed.phrases;
+  return phrases;
 }
 
 export function buildInlineTextDirectivePhrases(
@@ -64,28 +79,17 @@ export function buildInlineTextDirectivePhrases(
   ) => { phrases: Phrase[] },
   typewriterFor: (target: string) => Typewriter | undefined,
 ): Phrase[] {
-  const body = directive.text;
-  if (!body?.length) return [];
   const typewriterTarget = directive.target || "parenthetical";
-  const base = parse(body, typewriterTarget, { playsDirectives: false });
-  if (!base.phrases.some((p) => (p.chunks ?? []).some((c) => c.text != null))) {
-    return [];
-  }
-  const tw = typewriterFor(typewriterTarget);
-  const prefix = tw?.prefix ?? "";
-  const suffix = tw?.suffix ?? "";
-  const parsed =
-    prefix || suffix
-      ? parse(body, typewriterTarget, {
-          playsDirectives: false,
-          ...(prefix ? { prefix } : {}),
-          ...(suffix ? { suffix } : {}),
-        })
-      : base;
-  for (const phrase of parsed.phrases) {
+  const phrases = parseTextDirectiveBody(
+    directive.text,
+    typewriterTarget,
+    parse,
+    typewriterFor,
+  );
+  for (const phrase of phrases) {
     phrase.target = outerTarget;
     phrase.typewriterTarget = typewriterTarget;
     phrase.unvoiced = true;
   }
-  return parsed.phrases;
+  return phrases;
 }

@@ -88,12 +88,12 @@ describe("bare (text) directive grammar, warnings & guide (#3234)", () => {
 
     const bareColon = stripAnsi(
       dumpTree(
-        "scene s\n  (Score: 42)\n  Alice (Score: 42)\n  ((sighs) note: leave)\n  ((Score: 42) total)\n  Alice (`a)` b: c)\n  (a (b (c)): d)\n  (a\\) b: c)\nend\n",
+        "scene s\n  (Score: 42)\n  Alice (Score: 42)\n  ((sighs) note: leave)\n  ((Score: 42) total)\n  Alice (`a)` b: c)\n  (a (b (c)): d)\n  (a\\) b: c)\n  (`a: b`)\n  Alice (`a: b`)\n  She says (`a: b`).\n  Alice (`foo: bar` baz)\n  Alice (foo `a: b` bar)\nend\n",
       ),
     );
     expect(bareColon).not.toContain("InlineDialogue");
     expect(bareColon).not.toContain("BlockDialogue");
-    expect(bareColon.match(/\bTextDirective \[/g)).toHaveLength(7);
+    expect(bareColon.match(/\bTextDirective \[/g)).toHaveLength(12);
 
     const blockCommentInParen = stripAnsi(dumpTree("scene s\n  (hello /* ) */ world)\nend\n"));
     expect(blockCommentInParen).toContain("TextDirective [10..31]");
@@ -130,15 +130,16 @@ layout dialogue in textbox {
 scene start
   A young man (age 18) looks up.
   <!>(beat)
-  <!> \ (chained)
+  <!> \\ (chained)
   (write speakername <!> Secret) (sighs)
+  <!>hidden</!> (sighs)
   MC:
     (sighs)
     Fine.
 end
 `;
     const diags = diagnosticsOf(compile(source));
-    expect(diags).toHaveLength(2);
+    expect(diags).toHaveLength(3);
     expect(diags[0]?.code).toBe("write-target");
     expect(diags[0]?.line).toBe(14);
     expect(diags[0]?.message).toContain("off screen");
@@ -147,6 +148,9 @@ end
     expect(diags[1]?.code).toBe("write-target");
     expect(diags[1]?.line).toBe(17);
     expect(diags[1]?.message).toContain("off screen");
+    expect(diags[2]?.code).toBe("write-target");
+    expect(diags[2]?.line).toBe(18);
+    expect(diags[2]?.message).toContain("off screen");
 
     const speakerparenFallback = `define character.MC {
   name = "MC"

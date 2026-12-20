@@ -34,8 +34,11 @@ const closesLine = (node: SyntaxNode) =>
 
 const LINE_BOUNDARY_NODES = new Set(["Break", "BreakLeadingGlue", "Carry", "Chain"]);
 
+const opensStandaloneParenthetical = (node: SyntaxNode) =>
+  opensLine(node) || IGNORED_STANDALONE_NODES.has(node.name);
+
 const closesStandaloneParenthetical = (node: SyntaxNode) =>
-  closesLine(node) || node.name === "SparkdownInlineComment";
+  closesLine(node) || IGNORED_STANDALONE_NODES.has(node.name) || node.name === "EndOfLine";
 
 const startsWithPiecesOnly = (node: SyntaxNode): boolean => {
   for (let before = node.prevSibling; before; before = before.prevSibling) {
@@ -77,7 +80,7 @@ export const isStandaloneBareParenthetical = (node: SyntaxNode): boolean => {
   if (LINE_BODIES.has(node.parent?.name ?? "")) {
     for (let before = node.prevSibling; before; before = before.prevSibling) {
       if (LINE_BOUNDARY_NODES.has(before.name)) break;
-      if (!opensLine(before)) return false;
+      if (!opensStandaloneParenthetical(before)) return false;
     }
     for (let after = node.nextSibling; after; after = after.nextSibling) {
       if (LINE_BOUNDARY_NODES.has(after.name)) break;

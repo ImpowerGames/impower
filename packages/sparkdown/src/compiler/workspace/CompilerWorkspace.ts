@@ -428,8 +428,7 @@ export class CompilerWorkspace {
     for (const entry of Object.values(this._builtinStructs["layout"] ?? {})) {
       for (const name of structElementNames(entry).named) next.add(name);
     }
-    const orderedScripts = scripts.length > 1 ? [...scripts.slice(1), scripts[0]!] : scripts;
-    for (const scriptUri of orderedScripts) {
+    for (const scriptUri of new Set(scripts)) {
       if (!this._documents.has(scriptUri)) continue;
       const iter = this._documents.annotations(scriptUri).compilations.iter();
       while (iter.value) {

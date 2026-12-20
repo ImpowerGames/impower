@@ -462,6 +462,7 @@ scene Hallway
     (sighs)
     (softly) >
     (quietly) // beat
+    (tagged) # note
     <!>(beat)
     I mean I could just tell her. (Not that she would care.)
   MC: (aside) \\ Hello.
@@ -476,6 +477,7 @@ end
       "(sighs)",
       "(softly)",
       "(quietly)",
+      "(tagged)",
       "(beat)",
       "(aside)",
       "(whisper)",
