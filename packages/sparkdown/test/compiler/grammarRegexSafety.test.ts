@@ -95,6 +95,49 @@ describe("grammar regex safety (#280)", () => {
     }
   });
 
+  test("TextDirective, InlineDialogue, and BlockDialogue stay linear on repeated block comments and 4+/5+-backtick runs", () => {
+    const inlineRe = new RegExp(grammar.repository.InlineDialogue.begin, "muy");
+    const blockRe = new RegExp(grammar.repository.BlockDialogue.begin, "muy");
+    const textDirRe = new RegExp(grammar.repository.TextDirective.match, "muy");
+
+    const commentRep = "/*a*/".repeat(250);
+    const emptyCommentRep = "/**/".repeat(250);
+    const raw4 = "a````".repeat(250);
+    const raw5 = "a`````".repeat(250);
+    const adj2 = "``a``".repeat(250);
+    const adj3 = "```a```".repeat(250);
+
+    const cases: readonly (readonly [string, string, boolean, boolean, boolean])[] = [
+      ["unclosed block comments", `Alice (a: ${commentRep}`, true, false, false],
+      ["closed outer unclosed inner comments", `Alice (a: (${commentRep})`, true, false, false],
+      ["empty block comments", `Alice (a: ${emptyCommentRep}`, true, false, false],
+      ["closed block comments bare directive", `Alice (a: ${commentRep}): hi`, false, false, true],
+      ["1-bt + 4-bt unclosed", `Alice (\`${raw4}`, false, false, false],
+      ["2-bt + 4-bt unclosed", `Alice (\`\`${raw4}`, false, false, false],
+      ["3-bt + 5-bt unclosed", `Alice (\`\`\`${raw5}`, false, false, false],
+      ["1-bt + 4-bt after colon closed", `Alice (a: \`${raw4}\`)`, false, false, true],
+      ["adjacent 2-bt before colon", `Alice (${adj2}: hi)`, false, false, true],
+      ["adjacent 3-bt before colon", `Alice (${adj3}: hi)`, false, false, true],
+      ["adjacent 2-bt after colon", `Alice (a: ${adj2}`, true, false, false],
+      ["adjacent 3-bt after colon", `Alice (a: ${adj3}`, true, false, false],
+    ];
+
+    for (const [label, line, expectInline, expectBlock, expectTextDir] of cases) {
+      for (const [name, re, startIdx, expected] of [
+        ["InlineDialogue.begin", inlineRe, 0, expectInline],
+        ["BlockDialogue.begin", blockRe, 0, expectBlock],
+        ["TextDirective.match", textDirRe, line.indexOf("("), expectTextDir],
+      ] as const) {
+        re.lastIndex = startIdx;
+        const t0 = performance.now();
+        const match = re.exec(line);
+        const ms = performance.now() - t0;
+        expect(Boolean(match), `${name} match outcome on ${label}`).toBe(expected);
+        expect(ms, `${name} took ${ms.toFixed(1)}ms on ${label}`).toBeLessThan(250);
+      }
+    }
+  });
+
   test("every grammar pattern completes quickly on whitespace-heavy adversarial lines", () => {
     const adversarials = [
       " ".repeat(28) + "[Seen 7:21 PM]",

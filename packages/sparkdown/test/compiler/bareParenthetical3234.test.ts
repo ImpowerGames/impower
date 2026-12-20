@@ -199,33 +199,33 @@ end
     const blockRe = new RegExp(grammar.repository.BlockDialogue.begin, "muy");
     const textDirRe = new RegExp(grammar.repository.TextDirective.match, "muy");
 
-    const bareDirectiveInputs = [
-      "(outer (`)`): hi)",
-      "Alice (outer (`)`): hi)",
-      "(outer (``)``): hi)",
-      "(outer (```)```): hi)",
-      "(a (`(`) b: c)",
-      "Alice (a: (`(`)): hi",
-      "(a: (`(`)): hi",
-      "(outer (`)`): hi):",
-      "Alice (a: /* ( */ b): hi",
-      "(a: /* ( */ b): hi",
-      "Alice (a: (/* ( */)): hi",
-      "Alice (a: /* ( */ b):",
-      'Alice (a: {x="("}): hi',
-      'Alice (a: {{x="("}}): hi',
-      'Alice (a: {x="("}):',
-      "(a (b (c (d (e)))) : hi)",
-      "(a: b (c (d (e (f))))): hi",
-      "(a: b (c (d (e (f))))):",
+    const bareDirectiveInputs: readonly (readonly [string, string])[] = [
+      ["(outer (`)`): hi)", "(outer (`)`): hi)"],
+      ["Alice (outer (`)`): hi)", "(outer (`)`): hi)"],
+      ["(outer (``)``): hi)", "(outer (``)``): hi)"],
+      ["(outer (```)```): hi)", "(outer (```)```): hi)"],
+      ["(a (`(`) b: c)", "(a (`(`) b: c)"],
+      ["Alice (a: (`(`)): hi", "(a: (`(`))"],
+      ["(a: (`(`)): hi", "(a: (`(`))"],
+      ["(outer (`)`): hi):", "(outer (`)`): hi)"],
+      ["Alice (a: /* ( */ b): hi", "(a: /* ( */ b)"],
+      ["(a: /* ( */ b): hi", "(a: /* ( */ b)"],
+      ["Alice (a: (/* ( */)): hi", "(a: (/* ( */))"],
+      ["Alice (a: /* ( */ b):", "(a: /* ( */ b)"],
+      ['Alice (a: {x="("}): hi', '(a: {x="("})'],
+      ['Alice (a: {{x="("}}): hi', '(a: {{x="("}})'],
+      ['Alice (a: {x="("}):', '(a: {x="("})'],
+      ["(a (b (c (d (e)))) : hi)", "(a (b (c (d (e)))) : hi)"],
+      ["(a: b (c (d (e (f))))): hi", "(a: b (c (d (e (f)))))"],
+      ["(a: b (c (d (e (f))))):", "(a: b (c (d (e (f)))))"],
     ];
-    for (const input of bareDirectiveInputs) {
+    for (const [input, expectedDirective] of bareDirectiveInputs) {
       inlineRe.lastIndex = 0;
       blockRe.lastIndex = 0;
       expect(inlineRe.exec(input), `InlineDialogue.begin on ${input}`).toBeNull();
       expect(blockRe.exec(input), `BlockDialogue.begin on ${input}`).toBeNull();
       textDirRe.lastIndex = input.indexOf("(");
-      expect(textDirRe.exec(input), `TextDirective.match on ${input}`).not.toBeNull();
+      expect(textDirRe.exec(input)?.[0], `TextDirective.match on ${input}`).toBe(expectedDirective);
     }
 
     inlineRe.lastIndex = 0;
