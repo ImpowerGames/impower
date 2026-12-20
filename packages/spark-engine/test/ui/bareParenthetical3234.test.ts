@@ -385,8 +385,12 @@ end
     const trailingBeat = hHiddenTrailing.nextBeat();
     const trailingEvents = trailingBeat?.text?.["dialogue"] ?? [];
     expect(trailingEvents.map((e) => e.text ?? "").join("")).not.toContain("beat");
-    const newlineEvent = trailingEvents.find((e) => e.text === "\n");
-    expect(newlineEvent?.duration ?? 0).toBe(0);
+    const newlineIdx = trailingEvents.findIndex((e) => e.text === "\n");
+    expect(newlineIdx).toBeGreaterThan(0);
+    const newlineDelta =
+      (trailingEvents[newlineIdx]!.after ?? 0) -
+      (trailingEvents[newlineIdx - 1]!.after ?? 0);
+    expect(newlineDelta).toBeCloseTo(0.02, 5);
 
     const speechSource = `define character.MC {
   name = "MC"

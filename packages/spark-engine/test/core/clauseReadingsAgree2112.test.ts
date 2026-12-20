@@ -848,9 +848,17 @@ function gameColouring(directive: SourceDirective): string[] {
 }
 
 const parser = createSparkdownParser();
+let cachedColouringParse:
+  | { text: string; tree: ReturnType<typeof parser.parse>; directives: SourceDirective[] }
+  | undefined;
 
 function colouringOf(text: string, from: number, to: number) {
-  const tree = parser.parse(text);
+  if (!cachedColouringParse || cachedColouringParse.text !== text) {
+    const tree = parser.parse(text);
+    const directives = readSourceDirectives(tree, (a, b) => text.slice(a, b));
+    cachedColouringParse = { text, tree, directives };
+  }
+  const { tree, directives } = cachedColouringParse;
   const words: Coloured[] = [];
   tree.iterate({
     from,
@@ -864,7 +872,7 @@ function colouringOf(text: string, from: number, to: number) {
       return false;
     },
   });
-  const games = readSourceDirectives(tree, (a, b) => text.slice(a, b))
+  const games = directives
     .filter((directive) => directive.from >= from && directive.from < to)
     .map(gameColouring);
   const strings: string[] = [];

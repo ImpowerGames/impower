@@ -71,21 +71,25 @@ describe("grammar regex safety (#280)", () => {
 
   test("InlineDialogue and BlockDialogue stay linear on escaped colons inside 1-, 2-, and 3-backtick raw spans", () => {
     const rep = "a\\:".repeat(200);
-    const lines = [
-      `Alice (\`${rep}\`): hi`,
-      `Alice (\`\`${rep}\`\`)`,
-      `Alice (\`\`\`${rep}\`\`\`): hi`,
-      `Alice (\`\`\`${rep}\`\`\` `,
+    const cases: readonly (readonly [string, boolean, boolean])[] = [
+      [`Alice (\`${rep}\`): hi`, true, false],
+      [`Alice (\`\`${rep}\`\`)`, false, false],
+      [`Alice (\`\`\`${rep}\`\`\`): hi`, true, false],
+      [`Alice (\`\`\`${rep}\`\`\` `, false, false],
+      [`Alice (\`${rep}\`):`, true, true],
+      [`Alice (\`${rep}\` b: c)`, false, false],
     ];
     for (const key of ["InlineDialogue", "BlockDialogue"] as const) {
       const source = grammar.repository?.[key]?.begin;
       expect(source, `${key}.begin exists`).toBeTruthy();
       const re = new RegExp(source, "muy");
-      for (const line of lines) {
+      for (const [line, expectInline, expectBlock] of cases) {
         re.lastIndex = 0;
         const t0 = performance.now();
-        re.exec(line);
+        const match = re.exec(line);
         const ms = performance.now() - t0;
+        const shouldMatch = key === "InlineDialogue" ? expectInline : expectBlock;
+        expect(Boolean(match), `${key}.begin match outcome on ${line.slice(0, 30)}`).toBe(shouldMatch);
         expect(ms, `${key}.begin took ${ms.toFixed(1)}ms on ${line.slice(0, 30)}`).toBeLessThan(250);
       }
     }

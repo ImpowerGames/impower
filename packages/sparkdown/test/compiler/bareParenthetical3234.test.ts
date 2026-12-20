@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
+import grammar from "../../language/sparkdown.language-grammar.json";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { dumpTree, stripAnsi } from "./grammarSnapshot";
 
@@ -191,6 +192,63 @@ end
     expect(diags).toHaveLength(1);
     expect(diags[0]?.code).toBe("write-target");
     expect(diags[0]?.message).toContain("`this`");
+  });
+
+  test("preserves TextDirective and double-paren parity in dialogue cue lookahead across raw spans in nested parens, block comments, interpolations, and depth-4 parens", () => {
+    const inlineRe = new RegExp(grammar.repository.InlineDialogue.begin, "muy");
+    const blockRe = new RegExp(grammar.repository.BlockDialogue.begin, "muy");
+    const textDirRe = new RegExp(grammar.repository.TextDirective.match, "muy");
+
+    const bareDirectiveInputs = [
+      "(outer (`)`): hi)",
+      "Alice (outer (`)`): hi)",
+      "(outer (``)``): hi)",
+      "(outer (```)```): hi)",
+      "(a (`(`) b: c)",
+      "Alice (a: (`(`)): hi",
+      "(a: (`(`)): hi",
+      "(outer (`)`): hi):",
+      "Alice (a: /* ( */ b): hi",
+      "(a: /* ( */ b): hi",
+      "Alice (a: (/* ( */)): hi",
+      "Alice (a: /* ( */ b):",
+      'Alice (a: {x="("}): hi',
+      'Alice (a: {{x="("}}): hi',
+      'Alice (a: {x="("}):',
+      "(a (b (c (d (e)))) : hi)",
+      "(a: b (c (d (e (f))))): hi",
+      "(a: b (c (d (e (f))))):",
+    ];
+    for (const input of bareDirectiveInputs) {
+      inlineRe.lastIndex = 0;
+      blockRe.lastIndex = 0;
+      expect(inlineRe.exec(input), `InlineDialogue.begin on ${input}`).toBeNull();
+      expect(blockRe.exec(input), `BlockDialogue.begin on ${input}`).toBeNull();
+      textDirRe.lastIndex = input.indexOf("(");
+      expect(textDirRe.exec(input), `TextDirective.match on ${input}`).not.toBeNull();
+    }
+
+    inlineRe.lastIndex = 0;
+    expect(inlineRe.exec("((outer (`)`): hi))")?.[0]).toBe("((outer (`)`): ");
+    inlineRe.lastIndex = 0;
+    expect(inlineRe.exec('((a: {x="("})): hi')?.[0]).toBe("((a: ");
+
+    const tree = stripAnsi(
+      dumpTree(
+        [
+          "scene s",
+          "  (outer (`)`): hi)",
+          "  Alice (a: /* ( */ b): hi",
+          '  Alice (a: {x="("}): hi',
+          "  (a (b (c (d (e)))) : hi)",
+          "end",
+          "",
+        ].join("\n"),
+      ),
+    );
+    expect(tree).toContain("TextDirective");
+    expect(tree).not.toContain("InlineDialogue");
+    expect(tree).not.toContain("BlockDialogue");
   });
 
   test("guide sections under Scope are updated and all WritingText.md examples compile cleanly", () => {
