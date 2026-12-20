@@ -11153,7 +11153,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
           const savedSequence =
             finalPhase?.kind === "write" ? finalPhase.events : sequence!;
-          this.#present(targets, savedSequence, instant, time, shown);
+          const presentedShown =
+            reason === "text write" && finalPhase?.kind === "write" ? 0 : shown;
+          this.#present(targets, savedSequence, instant, time, presentedShown);
           this.#save(targets, savedSequence);
           if (reason === "text write") {
             $._state.writtenTexts ??= {};
@@ -13138,10 +13140,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         let env: ReactiveEnv | undefined;
         const envOf = () => (env ??= this.scopeEnv(at));
         const caller = scope?.slots ? $.slotCaller(scope.slots) : layoutStreamCallers(sparkle, at.layout)[at.index];
+        const cueParenTarget = $.context?.config?.["interpreter"]?.fallbacks?.text_cue;
         return streamTemplate(node, instructions, {
           labelOf: (child, key) => $.templateLabel(child, key, envOf),
           ...(sparkle?.components ? { components: sparkle.components } : {}),
           ...(caller ? { caller } : {}),
+          ...(cueParenTarget ? { cueParenTarget } : {}),
         });
       }
 
@@ -13155,7 +13159,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             ([target]) => !target.startsWith("choice "),
           ),
         );
-        if (!writesWords(text)) {
+        const cueParenTarget = $.context?.config?.["interpreter"]?.fallbacks?.text_cue;
+        if (!writesWords(text, cueParenTarget)) {
           return undefined;
         }
         const template = this.templateFor(node, instructions, at);

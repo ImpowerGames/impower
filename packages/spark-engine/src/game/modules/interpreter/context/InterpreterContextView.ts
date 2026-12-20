@@ -3,11 +3,10 @@ import type { SparkProgram, TextEffect } from "@impower/sparkdown/src/compiler/t
 import {
   type CharacterNames,
   characterNames,
+  collectLayoutElementNames,
   cueCharacter,
   cueNameSpellings,
   nameText,
-  sparkleElementNames,
-  structElementNames,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import type { EffectNameLookup } from "@impower/sparkdown/src/display/storyTags";
@@ -94,7 +93,7 @@ export class InterpreterContextView {
 
   hasLayoutElement(name: string): boolean {
     if (!name) return false;
-    if (!this._layoutElementNames) return name === "speakerparen";
+    if (!this._layoutElementNames) return name === this.defaultCueTextTarget;
     return this._layoutElementNames.has(name);
   }
 
@@ -127,16 +126,7 @@ export class InterpreterContextView {
       | undefined;
     if (hasSparkle || layoutContext) {
       const names = new Set<string>();
-      if (this.sparkle) {
-        for (const kind of ["layouts", "screens", "components"] as const) {
-          for (const tree of Object.values(this.sparkle[kind] ?? {})) {
-            for (const name of sparkleElementNames(tree).named) names.add(name);
-          }
-        }
-      }
-      for (const entry of Object.values(layoutContext ?? {})) {
-        for (const name of structElementNames(entry).named) names.add(name);
-      }
+      collectLayoutElementNames(this.sparkle, layoutContext, names);
       this._layoutElementNames = names;
     } else {
       this._layoutElementNames = undefined;

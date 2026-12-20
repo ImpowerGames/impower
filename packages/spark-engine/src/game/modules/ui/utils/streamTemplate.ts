@@ -1,7 +1,7 @@
 import type { ElementNode, StreamNode } from "@impower/sparkdown/src/compiler/types";
 import { chooseTemplate, type ChooseTemplateOptions } from "@impower/sparkdown/src/compiler/syntax";
 import type { Instructions } from "../../../core/types/Instructions";
-import { SPEAKER_TARGETS } from "../../../core/classes/presenters/InteractiveFictionPresenter";
+import { isSpeakerTarget } from "../../../core/classes/presenters/InteractiveFictionPresenter";
 
 export const streamKey = (layout: string, index: number) => `${layout}/${index}`;
 
@@ -13,10 +13,15 @@ export const streamAt = (key: string): { layout: string; index: number } => {
 export const holdsWords = (events: readonly { text?: string }[] | undefined): boolean =>
   (events ?? []).some((event) => Boolean(event.text?.trim()));
 
-export const writesWords = (text: Instructions["text"]): boolean =>
+export const writesWords = (
+  text: Instructions["text"],
+  cueParenTarget?: string,
+): boolean =>
   Object.entries(text ?? {}).some(
     ([target, events]) =>
-      !target.startsWith("choice ") && !SPEAKER_TARGETS.includes(target) && holdsWords(events),
+      !target.startsWith("choice ") &&
+      !isSpeakerTarget(target, cueParenTarget) &&
+      holdsWords(events),
   );
 
 export function lineLabelled(
@@ -36,10 +41,11 @@ export function lineLabelled(
 export function streamTemplate(
   node: StreamNode,
   instructions: Instructions,
-  options: Omit<ChooseTemplateOptions, "anySpeaker"> = {},
+  options: Omit<ChooseTemplateOptions, "anySpeaker"> & { cueParenTarget?: string } = {},
 ): number {
+  const { cueParenTarget, ...chooseOptions } = options;
   const lines = Object.keys(instructions.text ?? {}).filter(
-    (target) => !target.startsWith("choice ") && !SPEAKER_TARGETS.includes(target),
+    (target) => !target.startsWith("choice ") && !isSpeakerTarget(target, cueParenTarget),
   );
   const speaker = instructions.speaker?.character || undefined;
   return chooseTemplate(
@@ -49,6 +55,6 @@ export function streamTemplate(
       ...(instructions.variant ? { variant: instructions.variant } : {}),
       ...(speaker ? { speaker } : {}),
     },
-    options,
+    chooseOptions,
   );
 }

@@ -5,7 +5,7 @@ import { variantLayouts } from "@impower/sparkdown/src/compiler/syntax";
 import { ownEntry } from "../../utils/ownEntry";
 import type { Game } from "../Game";
 import type { StartingDisplayMode } from "../messages/SetStartingDisplayModeMessage";
-import { SPEAKER_TARGETS, TEXTSTREAM_LAYOUT } from "./InteractiveFictionPresenter";
+import { isSpeakerTarget, TEXTSTREAM_LAYOUT } from "./InteractiveFictionPresenter";
 
 export const PRESENTED_TEXT_ELEMENTS: readonly string[] = [
   "textbox",
@@ -206,8 +206,7 @@ function lineKind(game: Game, instructions: Instructions): TextKind | undefined 
   const cueParenTarget = game.context?.config?.["interpreter"]?.fallbacks?.text_cue;
   const line = Object.keys(instructions.text ?? {}).find(
     (target) =>
-      !SPEAKER_TARGETS.includes(target) &&
-      target !== cueParenTarget &&
+      !isSpeakerTarget(target, cueParenTarget) &&
       !target.startsWith("choice "),
   );
   if (!line) {

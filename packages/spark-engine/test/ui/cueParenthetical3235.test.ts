@@ -200,7 +200,7 @@ end
     expect(beat3?.extended?.["speakerparen"]).toBeUndefined();
   });
 
-  test("carried box with undeclared text_cue does not retype parenthetical under same cue", async () => {
+  test("carried box with undeclared text_cue does not retype parenthetical under same cue and prepends a different one", async () => {
     const source = `define character.bunny {
   name = "BUNNY"
 }
@@ -221,14 +221,52 @@ define typewriter.unlisted {
 
 scene start
   BUNNY (whispering): Hold on .. >
-  BUNNY (whispering): .. tight.
+  BUNNY (whispering): .. tight .. >
+  BUNNY (shouting): .. now!
 end
 `;
     const h = await play(source);
     expect(elementText(h, "dialogue")).toBe("“(whispering) Hold on");
 
     await advance(h);
-    expect(elementText(h, "dialogue")).toBe("“(whispering) Hold on tight.”");
+    expect(elementText(h, "dialogue")).toBe("“(whispering) Hold on tight");
+
+    await advance(h);
+    expect(elementText(h, "dialogue")).toBe("“(whispering) Hold on tight (shouting) now!”");
+  });
+
+  test("carried box with text = speakerparen and mid-line body parenthetical keeps replacement presented with shown = 0", async () => {
+    const source = `define character.bunny {
+  name = "BUNNY"
+}
+
+define config.interpreter {
+  fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen", text_cue = "speakerparen" }
+}
+
+scene start
+  BUNNY (whispering): Hold on .. >
+  BUNNY (whispering): .. and (beat) now!
+end
+`;
+    const h = await play(source);
+    expect(elementText(h, "speakerparen")).toBe("(whispering)");
+
+    await advance(h);
+    expect(elementText(h, "speakerparen")).toBe("(beat)");
+    const writeCalls = h.messages
+      .flatMap((m: any) => (m.method === "ui/batch" ? m.params?.messages ?? [] : [m]))
+      .filter(
+        (m: any) =>
+          m.method === "ui/write-text" &&
+          Array.isArray(m.params?.instructions) &&
+          m.params.instructions.some((ev: any) => ev.text === "(beat)"),
+      );
+    expect(writeCalls.length).toBeGreaterThan(0);
+    const lastSeq = writeCalls.at(-1).params.instructions as { text?: string; replace?: boolean; after?: number }[];
+    const beatEv = lastSeq.find((e) => e.text === "(beat)");
+    expect(beatEv?.replace).toBe(true);
+    expect(beatEv?.after ?? 0).toBeGreaterThan(0);
   });
 
   test("screenplay prints cue parenthetical as before with no pair from typewriter", () => {

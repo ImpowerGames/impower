@@ -14,6 +14,16 @@ import { planBeatWrites, prepareBeatWrites, writeBeatWrites } from "./beatWrites
 
 export const SPEAKER_TARGETS = ["speakername", "speakerparen"];
 
+export function isSpeakerTarget(
+  target: string,
+  cueParenTarget?: string,
+): boolean {
+  return (
+    SPEAKER_TARGETS.includes(target) ||
+    (Boolean(cueParenTarget) && target === cueParenTarget)
+  );
+}
+
 const LINE_KINDS: Record<string, PageEntry["kind"]> = {
   action: "action",
   dialogue: "dialogue",
@@ -116,9 +126,10 @@ export class InteractiveFictionPresenter implements Presenter {
   protected entries(before: readonly PageEntry[]): PageRecord {
     const instructions = this._instructions;
     const text = instructions.text ?? {};
+    const cueParenTarget = this._game.context?.config?.["interpreter"]?.fallbacks?.text_cue;
     const lineTarget = Object.keys(text).find(
       (target) =>
-        !SPEAKER_TARGETS.includes(target) && !target.startsWith("choice "),
+        !isSpeakerTarget(target, cueParenTarget) && !target.startsWith("choice "),
     );
     const continued = lineTarget
       ? (instructions.extended?.[lineTarget] ?? 0)

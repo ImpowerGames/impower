@@ -78,9 +78,10 @@ function gatheringsOf(
   const ui = game.module.ui;
   const sparkle = game.program?.sparkle;
   const opened = ui.autoLayoutsAfter(events);
+  const cueParenTarget = game.context?.config?.["interpreter"]?.fallbacks?.text_cue;
   return ui.openedLayoutsAfter(events).flatMap((layout) => {
     if (
-      !writesWords(routed.text) ||
+      !writesWords(routed.text, cueParenTarget) ||
       !layoutStreams(sparkle, layout).some((node, index) => ui.streams.templateFor(node, routed, { layout, index }) >= 0)
     ) {
       return [];
