@@ -47,7 +47,7 @@ describe("the compiled prelude is the only source of the builtin values the modu
     const game = gameWithPrelude((prelude) =>
       replaceOnce(
         prelude,
-        'fallbacks = { layer = "portrait", channel = "sound", text = "parenthetical" }',
+        'fallbacks = { layer = "portrait", channel = "sound", text = "parenthetical", text_cue = "speakerparen" }',
         'fallbacks = { layer = "backdrop" }',
       ),
     );

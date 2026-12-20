@@ -19,7 +19,7 @@ import type {
   UpdateCompilerFileParams,
 } from "../messages/lifecycleMessages";
 import { getContextEntry } from "../syntax/contextEntries";
-import { sparkleElementNames, structElementNames } from "../syntax/layoutElementNames";
+import { collectLayoutElementNames, structElementNames } from "../syntax/layoutElementNames";
 import {
   displayScriptPath,
   hasLuauExtension,
@@ -334,14 +334,11 @@ export class CompilerWorkspace {
     if (!this._preludeLayoutElementNames) {
       const names = new Set<string>();
       const compiled = this._prelude.compiled();
-      for (const kind of ["layouts", "screens", "components"] as const) {
-        for (const tree of Object.values(compiled.sparkle?.[kind] ?? {})) {
-          for (const name of sparkleElementNames(tree).named) names.add(name);
-        }
-      }
-      for (const entry of Object.values(compiled.context?.["layout"] ?? {})) {
-        for (const name of structElementNames(entry).named) names.add(name);
-      }
+      collectLayoutElementNames(
+        compiled.sparkle,
+        compiled.context?.["layout"] as Record<string, unknown> | undefined,
+        names,
+      );
       this._preludeLayoutElementNames = names;
     }
     return this._preludeLayoutElementNames;
@@ -351,16 +348,11 @@ export class CompilerWorkspace {
     block: CompiledBlock,
     target: Set<string>,
   ): void {
-    if (block.sparkle) {
-      for (const kind of ["layouts", "screens", "components"] as const) {
-        for (const tree of Object.values(block.sparkle[kind] ?? {})) {
-          for (const name of sparkleElementNames(tree).named) target.add(name);
-        }
-      }
-    }
-    for (const entry of Object.values(block.context?.["layout"] ?? {})) {
-      for (const name of structElementNames(entry).named) target.add(name);
-    }
+    collectLayoutElementNames(
+      block.sparkle,
+      block.context?.["layout"] as Record<string, unknown> | undefined,
+      target,
+    );
   }
 
   protected preludeTextFallback(): string {

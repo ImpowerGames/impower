@@ -4121,7 +4121,7 @@ repository:
           - { include: "#ExtraWhitespace" }
       4:
         patterns:
-          - { include: "#DisplayText" }
+          - { include: "#DialogueCharacterParentheticalContent" }
       5:
         patterns:
           - { include: "#ExtraWhitespace" }
@@ -4131,6 +4131,13 @@ repository:
       7:
         patterns:
           - { include: "#ExtraWhitespace" }
+
+  DialogueCharacterParentheticalContent:
+    match: ([^\r\n]+)
+    captures:
+      1:
+        patterns:
+          - { include: "#DisplayText" }
 
   DialogueCharacterPosition:
     tag: meta

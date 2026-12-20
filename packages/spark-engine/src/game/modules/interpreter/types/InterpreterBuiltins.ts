@@ -10,6 +10,7 @@ export interface InterpreterConfig {
     layer?: string;
     channel?: string;
     text?: string;
+    text_cue?: string;
   };
 }
 

@@ -990,7 +990,7 @@ When the line's block plays a clip on the `voice` channel, as the third line pla
 Otherwise the mouth flaps while the line's voiced characters type: the characters the typewriter's `voiced` pattern matches, letters, digits and the apostrophe unless the typewriter sets another, the same characters that make the character's voice beep. Each counts for its own letter pause, the typewriter's `letter_pause` divided by the text speed in force.
 
 - Other punctuation, spaces and the extra time a typewriter pause adds, such as a run of spaces, a dash or a spaced ellipsis, are not speech, so a pause in the typing is a pause in the flap.
-- The character name, the cue parenthetical at the top of a line, and any text directive — `(write ...)` or a bare `(text)` whether written to an element or typed where written — are not speech, so they do not sound the speaker's voice or move a portrait's mouth.
+- The character name and any text directive — `(write ...)`, a bare `(text)`, or a cue parenthetical (`NAME (text):`), whether written to an element or typed inside the line's box — are not speech, so they do not sound the speaker's voice or move a portrait's mouth.
 - A line with no voiced character, such as `. . .`, does not move the mouth. In `...AND THEN YOU DIE!` the mouth starts at the `A`.
 - Skipping the typing, so that the whole line shows at once, ends the speech.
 

@@ -68,7 +68,7 @@ describe("a cue that is one of a character's aliases (#2282)", () => {
 
   test("a parenthetical and a position on the cue do not change the match", async () => {
     const [beat] = await beatsOf(`  STRANGER? (O.S.) [<]:\n    Bunny--?\n`);
-    expect(beat!.speaker).toEqual({ name: "STRANGER?", parenthetical: "(O.S.)", character: "raffles" });
+    expect(beat!.speaker).toEqual({ name: "STRANGER?", parenthetical: "O.S.", character: "raffles" });
     expect(beat!.speech?.character).toBe("raffles");
   });
 

@@ -3,6 +3,7 @@ import type { SparkProgram, TextEffect } from "@impower/sparkdown/src/compiler/t
 import {
   type CharacterNames,
   characterNames,
+  collectLayoutElementNames,
   cueCharacter,
   cueNameSpellings,
   nameText,
@@ -56,6 +57,8 @@ export class InterpreterContextView {
 
   protected _matcherCache = new Map<string, Matcher>();
 
+  protected _layoutElementNames: Set<string> | undefined;
+
   constructor(source: InterpreterContextSource = {}) {
     this._source = source;
   }
@@ -84,6 +87,16 @@ export class InterpreterContextView {
     return this.context?.config?.interpreter?.fallbacks?.channel;
   }
 
+  get defaultCueTextTarget(): string | undefined {
+    return this.context?.config?.interpreter?.fallbacks?.text_cue;
+  }
+
+  hasLayoutElement(name: string): boolean {
+    if (!name) return false;
+    if (!this._layoutElementNames) return name === this.defaultCueTextTarget;
+    return this._layoutElementNames.has(name);
+  }
+
   get isDebugging(): boolean {
     return Boolean(this.context?.system?.debugging);
   }
@@ -104,6 +117,19 @@ export class InterpreterContextView {
       this.context?.config?.interpreter?.directives || {},
     )) {
       this._targetPrefixMap[value] = key;
+    }
+    const hasSparkle = Boolean(
+      this.sparkle?.layouts || this.sparkle?.screens || this.sparkle?.components,
+    );
+    const layoutContext = (this.context as Record<string, unknown> | undefined)?.["layout"] as
+      | Record<string, unknown>
+      | undefined;
+    if (hasSparkle || layoutContext) {
+      const names = new Set<string>();
+      collectLayoutElementNames(this.sparkle, layoutContext, names);
+      this._layoutElementNames = names;
+    } else {
+      this._layoutElementNames = undefined;
     }
   }
 

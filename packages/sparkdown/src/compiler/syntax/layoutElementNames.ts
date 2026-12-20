@@ -71,6 +71,23 @@ export const structElementNames = (struct: unknown): StructElementNames => {
   return { named: [...named], content: [...content] };
 };
 
+export const collectLayoutElementNames = (
+  sparkle: SparkProgram["sparkle"] | undefined,
+  layoutContext: Readonly<Record<string, unknown>> | undefined,
+  target: Set<string>,
+): void => {
+  if (sparkle) {
+    for (const kind of ["layouts", "screens", "components"] as const) {
+      for (const tree of Object.values(sparkle[kind] ?? {})) {
+        for (const name of sparkleElementNames(tree).named) target.add(name);
+      }
+    }
+  }
+  for (const entry of Object.values(layoutContext ?? {})) {
+    for (const name of structElementNames(entry).named) target.add(name);
+  }
+};
+
 const elementWords = (node: Record<string, unknown>): string[] =>
   [node["tag"], node["name"], ...(Array.isArray(node["classes"]) ? node["classes"] : [])].filter(
     (word): word is string => typeof word === "string" && word.length > 0,

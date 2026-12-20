@@ -46,7 +46,7 @@ describe("leading directives before a speaker with a cue (#3144)", () => {
   test.for([
     ["ADA [receive]", "2 directives ADA [receive]"],
     ["ADA [angry]", "2 directives ADA [angry]"],
-    ["ADA (V.O.) [receive]", "2 directives ADA (V.O.) [receive]"],
+    ["ADA (V.O.) [receive]", "2 directives ADA V.O. [receive]"],
     ["??? as ada [receive]", "2 directives ??? as ada [receive]"],
     ["ADA", "2 directives ADA"],
   ])("the played line's character keeps every directive, the speaker and the cue of `%s`", ([cue, expected], context) => {

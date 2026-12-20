@@ -42,7 +42,7 @@ define config.ui {
 
 define config.interpreter {
   directives = { title = "^", heading = "$", transitional = "%", action = "" }
-  fallbacks = { layer = "portrait", channel = "sound", text = "parenthetical" }
+  fallbacks = { layer = "portrait", channel = "sound", text = "parenthetical", text_cue = "speakerparen" }
 }
 
 define config.typecheck {
@@ -5139,8 +5139,8 @@ define typewriter.speakerparen {
   voiced = @/([\p{L}\p{N}']+)/u
   yelled = @/^([\p{Lu}]{2,}[^\p{Ll}\r\n]*)$/u
   punctuated = @/(?:^|\s)(?:[.]\s*?)+(?:$|\s)/u
-  prefix = ""
-  suffix = ""
+  prefix = "("
+  suffix = ")"
 }
 
 define typewriter.parenthetical {

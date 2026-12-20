@@ -193,9 +193,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
     const cue = field(instruction!, "cue") as { name: StoryPart[]; parenthetical: StoryPart[] };
     expect(styleSegments(cue.name)).toEqual([{ text: "NOVA", marks: ["*"] }]);
     expect(styleSegments(cue.parenthetical)).toEqual([
-      { text: "(" },
       { text: "sad", marks: ["_"] },
-      { text: ")" },
     ]);
   });
 

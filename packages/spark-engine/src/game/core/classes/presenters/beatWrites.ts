@@ -120,9 +120,24 @@ export function writeBeatWrites(
   time?: number,
 ): Promise<void>[] {
   const plan = planBeatWrites(instructions.writes, instant);
-  const tasks = plan.dispatches.map(([target, events]) =>
-    ui.text.change("text write", target, events, instant, time, 0),
-  );
+  const tasks = plan.dispatches.map(([target, events]) => {
+    const initial =
+      !instant &&
+      !plan.immediateReplaceTargets.includes(target) &&
+      instructions.text?.[target];
+    const shown =
+      initial && (instructions.extended?.[target] ?? 0) > 0
+        ? instructions.extended![target]!
+        : 0;
+    return ui.text.change(
+      "text write",
+      target,
+      initial ? [...initial, ...events] : events,
+      instant,
+      time,
+      shown,
+    );
+  });
   if (instant) {
     for (const target of plan.immediateEraseTargets) {
       const events = instructions.writes?.[target];

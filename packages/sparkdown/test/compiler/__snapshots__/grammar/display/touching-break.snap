@@ -984,7 +984,9 @@ sparkdown [0..1131]
  │   │   │       │       ├─ DialogueCharacterParenthetical_c2 [381..382]: "("
  │   │   │       │       ├─ DialogueCharacterParenthetical_c3 382
  │   │   │       │       ├─ DialogueCharacterParenthetical_c4 [382..390]
- │   │   │       │       │   └─ Word [382..390]: "cheerful"
+ │   │   │       │       │   └─ DialogueCharacterParentheticalContent [382..390]
+ │   │   │       │       │       └─ DialogueCharacterParentheticalContent_c1 [382..390]
+ │   │   │       │       │           └─ Word [382..390]: "cheerful"
  │   │   │       │       ├─ DialogueCharacterParenthetical_c5 390
  │   │   │       │       ├─ DialogueCharacterParenthetical_c6 [390..391]: ")"
  │   │   │       │       └─ DialogueCharacterParenthetical_c7 391

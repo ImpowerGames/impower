@@ -82,15 +82,15 @@ describe("display runs at the edges of arms, tags, raw spans and cues (I-3275)",
   });
 
   test.each([
-    ["ADA (very [[show illustration picture]] softly)", { name: "ADA", parenthetical: "(very softly)" }],
-    ["ADA ([[show illustration picture]] softly)", { name: "ADA", parenthetical: "(softly)" }],
-    ["ADA *[[show illustration picture]] SMITH*", { name: "ADA SMITH", parenthetical: "" }],
-  ])("a directive in `%s` leaves the speaker and the shown cue the same on every beat", async (cue, speaker) => {
+    ["ADA (very [[show illustration picture]] softly)", { name: "ADA", parenthetical: "very softly" }, "(very softly)"],
+    ["ADA ([[show illustration picture]] softly)", { name: "ADA", parenthetical: "softly" }, "(softly)"],
+    ["ADA *[[show illustration picture]] SMITH*", { name: "ADA SMITH", parenthetical: "" }, ""],
+  ])("a directive in `%s` leaves the speaker and the shown cue the same on every beat", async (cue, speaker, shownParen) => {
     const beats = await play(`scene start\n  ${cue}: First. > Second. >\nend\n`, 2);
     expect(beats.map((beat) => beat?.speaker)).toEqual([speaker, speaker]);
     expect(beats.map((beat) => [text(beat, "speakername"), text(beat, "speakerparen")])).toEqual([
-      [speaker.name, speaker.parenthetical],
-      [speaker.name, speaker.parenthetical],
+      [speaker.name, shownParen],
+      [speaker.name, shownParen],
     ]);
   });
 });
