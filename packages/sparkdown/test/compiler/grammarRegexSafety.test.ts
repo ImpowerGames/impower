@@ -69,6 +69,28 @@ describe("grammar regex safety (#280)", () => {
     }
   });
 
+  test("InlineDialogue and BlockDialogue stay linear on escaped colons inside 1-, 2-, and 3-backtick raw spans", () => {
+    const rep = "a\\:".repeat(200);
+    const lines = [
+      `Alice (\`${rep}\`): hi`,
+      `Alice (\`\`${rep}\`\`)`,
+      `Alice (\`\`\`${rep}\`\`\`): hi`,
+      `Alice (\`\`\`${rep}\`\`\` `,
+    ];
+    for (const key of ["InlineDialogue", "BlockDialogue"] as const) {
+      const source = grammar.repository?.[key]?.begin;
+      expect(source, `${key}.begin exists`).toBeTruthy();
+      const re = new RegExp(source, "muy");
+      for (const line of lines) {
+        re.lastIndex = 0;
+        const t0 = performance.now();
+        re.exec(line);
+        const ms = performance.now() - t0;
+        expect(ms, `${key}.begin took ${ms.toFixed(1)}ms on ${line.slice(0, 30)}`).toBeLessThan(250);
+      }
+    }
+  });
+
   test("every grammar pattern completes quickly on whitespace-heavy adversarial lines", () => {
     const adversarials = [
       " ".repeat(28) + "[Seen 7:21 PM]",

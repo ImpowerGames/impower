@@ -363,6 +363,31 @@ end
     expect(elementText(hHiddenEl, "dialogue")).toBe("Fine.");
     expect(elementText(hHiddenEl, "parenthetical")).toBe("");
 
+    const hiddenTrailingInlineSource = `define character.MC {
+  name = "MC"
+}
+
+define typewriter.dialogue {
+  letter_pause = 0.02
+  word_pause = 0.25
+}
+
+scene start
+  MC:
+    Hello.
+    (<!>beat)
+end
+`;
+    const hHiddenTrailing = createHarness(hiddenTrailingInlineSource, 0, { autoOpenAll: false });
+    await hHiddenTrailing.ready;
+    expect(hHiddenTrailing.errors).toEqual([]);
+    hHiddenTrailing.jumpToFlow("start");
+    const trailingBeat = hHiddenTrailing.nextBeat();
+    const trailingEvents = trailingBeat?.text?.["dialogue"] ?? [];
+    expect(trailingEvents.map((e) => e.text ?? "").join("")).not.toContain("beat");
+    const newlineEvent = trailingEvents.find((e) => e.text === "\n");
+    expect(newlineEvent?.duration ?? 0).toBe(0);
+
     const speechSource = `define character.MC {
   name = "MC"
   voice = "default"

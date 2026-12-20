@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { StoryPart } from "../../src/display/storyParts";
+import { plainText, shownText, type StoryPart } from "../../src/display/storyParts";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import { programSession } from "../program/programHarness";
 import { script, vmOf } from "./storyVmHarness";
@@ -95,5 +95,59 @@ describe("bare (text) directive VM transport & incremental fallback re-lowering 
 
     const whitespaceOnly = session.edit("  (sighs)", "  (   )\n  Done.");
     expect(readDirectives(whitespaceOnly)).toEqual([]);
+  });
+
+  test("plainText and shownText include inline bare directives and omit element write/erase and whitespace-only directives", () => {
+    const parts: StoryPart[] = [
+      { kind: "text", text: "Hello " },
+      {
+        kind: "directive",
+        directive: {
+          kind: "text",
+          control: "write",
+          target: "parenthetical",
+          assets: [],
+          clauses: {},
+          inline: true,
+          text: [{ kind: "text", text: "softly" }],
+        },
+      },
+      {
+        kind: "directive",
+        directive: {
+          kind: "text",
+          control: "write",
+          target: "parenthetical",
+          assets: [],
+          clauses: {},
+          inline: true,
+          text: [{ kind: "text", text: "   " }],
+        },
+      },
+      {
+        kind: "directive",
+        directive: {
+          kind: "text",
+          control: "write",
+          target: "banner",
+          assets: [],
+          clauses: {},
+          text: [{ kind: "text", text: "CHAPTER 1" }],
+        },
+      },
+      {
+        kind: "directive",
+        directive: {
+          kind: "text",
+          control: "erase",
+          target: "banner",
+          assets: [],
+          clauses: {},
+        },
+      },
+      { kind: "text", text: "\\!" },
+    ];
+    expect(plainText(parts)).toBe("Hello (softly)\\!");
+    expect(shownText(parts)).toBe("Hello (softly)!");
   });
 });

@@ -859,7 +859,10 @@ export class StoryLineParser {
         cell.kind === "directive" &&
         cell.directive.kind === "text" &&
         cell.directive.inline &&
-        (cell.directive.text?.length ?? 0) > 0
+        cell.directive.text?.length &&
+        this.parse(cell.directive.text, cell.directive.target || "parenthetical", {
+          playsDirectives: false,
+        }).phrases.some((p) => (p.chunks ?? []).some((c) => c.text != null))
       ) {
         return true;
       }

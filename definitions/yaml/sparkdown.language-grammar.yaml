@@ -147,7 +147,7 @@ variables:
   DIALOGUE_CHARACTER_TEXT_PAREN: (?:[(][^()\r\n]*[)])
   DIALOGUE_CHARACTER_TEXT_BODY: (?:[^()\r\n]|{{DIALOGUE_CHARACTER_TEXT_PAREN}})*
   DIALOGUE_CHARACTER_TEXT_COLON_TAIL: (?:{{DIRECTIVE_SEPARATOR}}{{DIALOGUE_CHARACTER_TEXT_BODY}}[:]|[:])
-  DIALOGUE_CHARACTER_BARE_COLON_BODY: (?:{{TEXT_DIRECTIVE_NO_COLON_UNIT}}*(?:{{DIALOGUE_CHARACTER_SEPARATOR}}|{{TEXT_DIRECTIVE_RAW_WITH_COLON}}){{TEXT_DIRECTIVE_BODY}}[)])
+  DIALOGUE_CHARACTER_BARE_COLON_BODY: (?:{{BARE_COLON_BEFORE}}(?:{{DIALOGUE_CHARACTER_SEPARATOR}}|{{TEXT_DIRECTIVE_RAW_WITH_COLON}}){{BARE_COLON_TAIL}})
   # lookaround: TextDirective owns bare `(...)` directives while AudioCommand
   # owns `((...))`. BlockDialogue and InlineDialogue match the whole cue up to
   # a colon in one begin regex where neither pattern order, Switch splitting,
@@ -837,10 +837,9 @@ variables:
   # BlockDialogue and InlineDialogue match the whole cue in one begin regex
   # where pattern order, Switch splitting, and parent `end:` cannot yield, so
   # tightening `:` inside DIALOGUE_CHARACTER_BARE_COLON_BODY keeps escaped `\:`
-  # and non-separator colons (such as `3:00`) in the body while stopping before
-  # every DIALOGUE_CHARACTER_SEPARATOR (`:` not preceded by `\` before
-  # whitespace, a tag, or end-of-line).
-  TEXT_DIRECTIVE_NON_SEPARATOR_COLON: (?:(?<=\\)[:]|[:](?!{{WS}}|$|{{TAG_START}}))
+  # (`(?<=\\):`) and non-separator colons (`(?<!\\):(?!WS|$|TAG_START)`) in two
+  # mutually disjoint branches while stopping before every cue separator.
+  TEXT_DIRECTIVE_NON_SEPARATOR_COLON: (?:(?<=\\)[:]|(?<!\\)[:](?!{{WS}}|$|{{TAG_START}}))
   TEXT_DIRECTIVE_RAW_1_NO_COLON: (?:[^`:\r\n]|{{TEXT_DIRECTIVE_NON_SEPARATOR_COLON}}|[`]{2,})
   # lookaround: TEXT_DIRECTIVE_RAW_2_MARK owns the closing 2-backtick run and
   # DIALOGUE_CHARACTER_SEPARATOR owns cue colons; BlockDialogue and
@@ -858,8 +857,12 @@ variables:
   TEXT_DIRECTIVE_RAW_3_NO_COLON: (?:[^`:\r\n]|{{TEXT_DIRECTIVE_NON_SEPARATOR_COLON}}|[`]{1,2}(?![`])|[`]{4,})
   TEXT_DIRECTIVE_RAW_NO_COLON: (?:{{TEXT_DIRECTIVE_RAW_1_MARK}}{{TEXT_DIRECTIVE_RAW_1_NO_COLON}}*{{TEXT_DIRECTIVE_RAW_1_MARK}}|{{TEXT_DIRECTIVE_RAW_2_MARK}}{{TEXT_DIRECTIVE_RAW_2_NO_COLON}}*{{TEXT_DIRECTIVE_RAW_2_MARK}}|{{TEXT_DIRECTIVE_RAW_3_MARK}}{{TEXT_DIRECTIVE_RAW_3_NO_COLON}}*{{TEXT_DIRECTIVE_RAW_3_MARK}})
   TEXT_DIRECTIVE_RAW_WITH_COLON: (?:{{TEXT_DIRECTIVE_RAW_1_MARK}}{{TEXT_DIRECTIVE_RAW_1_NO_COLON}}*{{DIALOGUE_CHARACTER_SEPARATOR}}{{TEXT_DIRECTIVE_RAW_1_CHAR}}*{{TEXT_DIRECTIVE_RAW_1_MARK}}|{{TEXT_DIRECTIVE_RAW_2_MARK}}{{TEXT_DIRECTIVE_RAW_2_NO_COLON}}*{{DIALOGUE_CHARACTER_SEPARATOR}}{{TEXT_DIRECTIVE_RAW_2_CHAR}}*{{TEXT_DIRECTIVE_RAW_2_MARK}}|{{TEXT_DIRECTIVE_RAW_3_MARK}}{{TEXT_DIRECTIVE_RAW_3_NO_COLON}}*{{DIALOGUE_CHARACTER_SEPARATOR}}{{TEXT_DIRECTIVE_RAW_3_CHAR}}*{{TEXT_DIRECTIVE_RAW_3_MARK}})
-  TEXT_DIRECTIVE_NO_COLON_SPECIAL: (?:[\\][^\r\n]|{{BLOCK_COMMENT_CLOSED}}|{{TEXT_DIRECTIVE_RAW_NO_COLON}}|{{TEXT_DIRECTIVE_UNCLOSED_RAW}}|{{TEXT_DIRECTIVE_INTERP}}|{{TEXT_DIRECTIVE_UNCLOSED_BRACE}})
-  TEXT_DIRECTIVE_NO_COLON_UNIT: (?:{{TEXT_DIRECTIVE_NO_COLON_SPECIAL}}|[^()\\`{:\r\n]|{{TEXT_DIRECTIVE_NON_SEPARATOR_COLON}}|{{TEXT_DIRECTIVE_PARENS_4}})
+  BARE_COLON_SIMPLE_ATOM: (?:[\\][^\r\n]|[^()\\\r\n])
+  BARE_COLON_PAREN_1: (?:[(]{{BARE_COLON_SIMPLE_ATOM}}*[)])
+  BARE_COLON_PAREN_2: (?:[(](?:{{BARE_COLON_SIMPLE_ATOM}}|{{BARE_COLON_PAREN_1}})*[)])
+  BARE_COLON_PAREN_3: (?:[(](?:{{BARE_COLON_SIMPLE_ATOM}}|{{BARE_COLON_PAREN_2}})*[)])
+  BARE_COLON_BEFORE: (?:[\\][^\r\n]|{{TEXT_DIRECTIVE_RAW_NO_COLON}}|{{TEXT_DIRECTIVE_UNCLOSED_RAW}}|[^()\\`{:\r\n]|{{TEXT_DIRECTIVE_NON_SEPARATOR_COLON}}|{{BARE_COLON_PAREN_3}})*
+  BARE_COLON_TAIL: (?:[\\][^\r\n]|{{TEXT_DIRECTIVE_RAW}}|{{TEXT_DIRECTIVE_UNCLOSED_RAW}}|[^()\\`\r\n]|{{BARE_COLON_PAREN_3}})*[)]
   # lookaround: LuauInterpolatedStringExpression reads a `{` as a unit
   # (ChoiceTextUnit) only where CHOICE_PLAIN_INTERPOLATION cannot keep it in the
   # text segment.
