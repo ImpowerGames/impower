@@ -419,6 +419,11 @@ export class CompilationAnnotator extends SparkdownAnnotator<
       (this.uri ? this.config?.layoutElementNamesFor?.(this.uri) : undefined) ??
       this.config?.layoutElementNames;
     const layoutElementReads = new Map<string, boolean>();
+    const configuredTextFallback =
+      (this.uri ? this.config?.textFallbackFor?.(this.uri) : undefined) ??
+      this.config?.textFallback ??
+      "parenthetical";
+    const textFallbackState: { read?: string } = {};
     const reads: RecordedRead[] = [];
     const recording = !!this.config?.recordLoweringReads;
     const statement = recording ? topLevelShape(nodeRef.name, nodeRef.from, nodeRef.to) : undefined;
@@ -470,12 +475,17 @@ export class CompilationAnnotator extends SparkdownAnnotator<
           return found;
         },
       },
+      textFallback: () => {
+        textFallbackState.read = configuredTextFallback;
+        innermost()?.reads.other.push(`textFallback=${configuredTextFallback}`);
+        return configuredTextFallback;
+      },
       declaredLocalsStack: [],
       functionBindingsStack: [],
       siblingSubFlowNamesStack: [],
       scopeDepth: 0,
     };
-    return { ctx, statement, hoistedKnots, chunkDiagnostics, globalCallableReads, defineTypeReads, layoutElementReads, reads };
+    return { ctx, statement, hoistedKnots, chunkDiagnostics, globalCallableReads, defineTypeReads, layoutElementReads, textFallbackState, reads };
   }
 
   protected finalizeCompiledBlock(
@@ -491,6 +501,7 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     if (state.globalCallableReads.size > 0) lowered.globalCallableReads = state.globalCallableReads;
     if (state.defineTypeReads.size > 0) lowered.defineTypeReads = state.defineTypeReads;
     if (state.layoutElementReads.size > 0) lowered.layoutElementReads = state.layoutElementReads;
+    if (state.textFallbackState.read !== undefined) lowered.textFallbackRead = state.textFallbackState.read;
     if (state.reads.length > 0) {
       lowered.reads = state.reads;
       this._hasReads = true;

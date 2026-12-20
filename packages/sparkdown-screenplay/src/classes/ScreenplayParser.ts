@@ -1,8 +1,7 @@
 import { type SyntaxNode, Tree } from "@lezer/common";
 import GRAMMAR_DEFINITION from "../../../sparkdown/language/sparkdown.language-grammar.json";
 import type { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
-import { readSkipping } from "@impower/sparkdown/src/compiler/syntax";
-import { cueVariant } from "@impower/sparkdown/src/compiler/syntax";
+import { cueVariant, isControlledTextDirective, readSkipping } from "@impower/sparkdown/src/compiler/syntax";
 import {
   isTextPart,
   joinParts,
@@ -24,7 +23,7 @@ import {
   markAlternatives,
   separatorBlock,
 } from "../utils/alternativeMarks";
-import { isLineWords, printedLineStart } from "../utils/leadingLinePieces";
+import { isLineWords, isStandaloneBareParenthetical, printedLineStart } from "../utils/leadingLinePieces";
 import { insertedAt, UNPLACED } from "../utils/printedPosition";
 import { blankLineTest } from "../utils/printsAsBlankLine";
 import { type OpenTag, openTagsBefore, readStyled, withTagsRestored } from "../utils/readStyled";
@@ -154,7 +153,8 @@ const withoutLastNewline = (runs: readonly PrintedPart[]): PrintedPart[] => {
   return out;
 };
 
-const isTextUnprinted = (child: SyntaxNode) => TEXT_UNPRINTED.has(child.name);
+const isTextUnprinted = (child: SyntaxNode) =>
+  TEXT_UNPRINTED.has(child.name) || isControlledTextDirective(child);
 
 const isArmUnprinted = (child: SyntaxNode) => ARM_UNPRINTED.has(child.name);
 
@@ -530,17 +530,11 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
           if (isLineWords(nodeRef)) {
             title = appendLine(title, nodeRef.node, readWords(nodeRef.node, textSource));
           }
-          if (name === "ParentheticalLineContent") {
-            title = join(title, readLine(nodeRef.node, textSource), NEWLINE);
-          }
         }
 
         if (stack.includes("BlockHeading") || stack.includes("InlineHeading")) {
           if (isLineWords(nodeRef)) {
             heading = appendLine(heading, nodeRef.node, readWords(nodeRef.node, textSource));
-          }
-          if (name === "ParentheticalLineContent") {
-            heading = join(heading, readLine(nodeRef.node, textSource), NEWLINE);
           }
         }
 
@@ -555,9 +549,6 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
               readWords(nodeRef.node, textSource),
             );
           }
-          if (name === "ParentheticalLineContent") {
-            transitional = join(transitional, readLine(nodeRef.node, textSource), NEWLINE);
-          }
         }
 
         if (
@@ -567,9 +558,6 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
         ) {
           if (isLineWords(nodeRef)) {
             action = appendLine(action, nodeRef.node, readWords(nodeRef.node, textSource));
-          }
-          if (name === "ParentheticalLineContent") {
-            action = join(action, readLine(nodeRef.node, textSource), NEWLINE);
           }
         }
 
@@ -598,6 +586,14 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
             const last = tokens.at(-1);
             if (continues && last?.tag === "dialogue_content") {
               appendReading(last, readWords(nodeRef.node, (last.source ??= [])));
+            } else if (!continues && isStandaloneBareParenthetical(nodeRef.node)) {
+              const source: number[] = [];
+              tokens.push({
+                tag: "dialogue_parenthetical",
+                ...flatReading(readWords(nodeRef.node, source)),
+                position,
+                source,
+              });
             } else {
               const source: number[] = [];
               tokens.push({
@@ -607,15 +603,6 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
                 source,
               });
             }
-          }
-          if (name === "ParentheticalLineContent") {
-            const source: number[] = [];
-            tokens.push({
-              tag: "dialogue_parenthetical",
-              ...flatReading(readLine(nodeRef.node, source)),
-              position,
-              source,
-            });
           }
         }
 

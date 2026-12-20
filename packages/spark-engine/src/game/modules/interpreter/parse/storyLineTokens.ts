@@ -1,6 +1,5 @@
 import {
   compileTag,
-  plainText,
   type CompiledDirective,
   type CompiledTag,
   type StoryPart,
@@ -15,9 +14,6 @@ export type Cell =
 
 export const CHAR_REGEX =
   /\p{RI}\p{RI}|\p{Emoji}(\p{EMod}+|\u{FE0F}\u{20E3}?|[\u{E0020}-\u{E007E}]+\u{E007F})?(\u{200D}\p{Emoji}(\p{EMod}+|\u{FE0F}\u{20E3}?|[\u{E0020}-\u{E007E}]+\u{E007F})?)+|\p{EPres}(\p{EMod}+|\u{FE0F}\u{20E3}?|[\u{E0020}-\u{E007E}]+\u{E007F})?|\p{Emoji}(\p{EMod}+|\u{FE0F}\u{20E3}?|[\u{E0020}-\u{E007E}]+\u{E007F})|./gsu;
-
-export const PARENTHETICAL_REGEX =
-  /^([ \t]*)((?:[=].*?[=]|[<].*?[>]|[ \t]*)*)([ \t]*)([(][^()]*?[)])([ \t]*)((?:[=].*?[=]|[<].*?[>]|[ \t]*)*)$/;
 
 export const WHITESPACE_REGEX = /[ \t\r\n]+/;
 
@@ -53,11 +49,6 @@ export const isDash = (part: string | undefined): boolean => {
     if (part[i] !== "-") return false;
   }
   return true;
-};
-
-export const parentheticalText = (line: readonly StoryPart[]): string | undefined => {
-  if (line.some((run) => run.kind === "directive")) return undefined;
-  return PARENTHETICAL_REGEX.exec(plainText(line))?.[4];
 };
 
 export const cellsOf = (line: readonly StoryPart[]): Cell[] => {
@@ -199,6 +190,71 @@ const splitTrailingSpace = (
   }
   return { body, trail };
 };
+
+export const SHOWN_END: CompiledTag = { name: "" };
+export const PREFIX_START: CompiledTag = { name: "$prefix_start" };
+export const PREFIX_END: CompiledTag = { name: "$prefix_end" };
+export const SUFFIX_START: CompiledTag = { name: "$suffix_start" };
+export const SUFFIX_END: CompiledTag = { name: "$suffix_end" };
+
+export function wrapPairRuns(
+  trimmed: StoryPart[],
+  prefixParts: StoryPart[],
+  suffixParts: StoryPart[],
+  options?: { shown?: readonly StoryPart[]; prefixShown?: boolean },
+): StoryPart[] {
+  if (prefixParts.length === 0 && suffixParts.length === 0) return trimmed;
+  const out = [...trimmed];
+  if (prefixParts.length > 0) {
+    const wrapped: StoryPart[] = [
+      { kind: "tag", tag: PREFIX_START },
+      ...prefixParts,
+      { kind: "tag", tag: PREFIX_END },
+    ];
+    let insertAt = 0;
+    if (options?.shown && !options.prefixShown) {
+      const shownEndIndex = out.findIndex(
+        (part) => part.kind === "tag" && part.tag === SHOWN_END,
+      );
+      if (shownEndIndex >= 0) insertAt = shownEndIndex + 1;
+    }
+    let sawNonInlineDirective = false;
+    while (insertAt < out.length) {
+      const part = out[insertAt]!;
+      if (part.kind === "directive" && !part.directive.inline) {
+        sawNonInlineDirective = true;
+        insertAt += 1;
+        continue;
+      }
+      if (sawNonInlineDirective && part.kind === "text") {
+        const match = /^[ \t\r\n]+/.exec(part.text);
+        if (match) {
+          if (match[0].length === part.text.length) {
+            insertAt += 1;
+            continue;
+          }
+          out.splice(
+            insertAt,
+            1,
+            { kind: "text", text: match[0] },
+            { kind: "text", text: part.text.slice(match[0].length) },
+          );
+          insertAt += 1;
+        }
+      }
+      break;
+    }
+    out.splice(insertAt, 0, ...wrapped);
+  }
+  if (suffixParts.length > 0) {
+    out.push(
+      { kind: "tag", tag: SUFFIX_START },
+      ...suffixParts,
+      { kind: "tag", tag: SUFFIX_END },
+    );
+  }
+  return out;
+}
 
 export const wrapInnerPair = (
   content: readonly StoryPart[],

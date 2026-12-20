@@ -42,7 +42,7 @@ define config.ui {
 
 define config.interpreter {
   directives = { title = "^", heading = "$", transitional = "%", action = "" }
-  fallbacks = { layer = "portrait", channel = "sound" }
+  fallbacks = { layer = "portrait", channel = "sound", text = "parenthetical" }
 }
 
 define config.typecheck {
@@ -5141,6 +5141,22 @@ define typewriter.speakerparen {
   punctuated = @/(?:^|\s)(?:[.]\s*?)+(?:$|\s)/u
   prefix = ""
   suffix = ""
+}
+
+define typewriter.parenthetical {
+  ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
+  fade_duration = 0
+  letter_pause = 0.025
+  word_pause = 0
+  phrase_pause_scale = 5
+  em_dash_pause_scale = 16
+  punctuated_pause_scale = 15
+  min_syllable_length = 3
+  voiced = @/([\p{L}\p{N}']+)/u
+  yelled = @/^([\p{Lu}]{2,}[^\p{Ll}\r\n]*)$/u
+  punctuated = @/(?:^|\s)(?:[.]\s*?)+(?:$|\s)/u
+  prefix = "("
+  suffix = ")"
 }
 
 define typewriter.portrait {

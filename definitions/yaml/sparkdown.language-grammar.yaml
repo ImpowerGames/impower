@@ -147,15 +147,25 @@ variables:
   DIALOGUE_CHARACTER_TEXT_PAREN: (?:[(][^()\r\n]*[)])
   DIALOGUE_CHARACTER_TEXT_BODY: (?:[^()\r\n]|{{DIALOGUE_CHARACTER_TEXT_PAREN}})*
   DIALOGUE_CHARACTER_TEXT_COLON_TAIL: (?:{{DIRECTIVE_SEPARATOR}}{{DIALOGUE_CHARACTER_TEXT_BODY}}[:]|[:])
-  # lookaround: TextDirective owns `(write TARGET ...)` and `(erase TARGET)`
-  # (and colon typos `(write: ...)` / `(erase: ...)`). BlockDialogue and
-  # InlineDialogue match the whole cue up to a colon in one begin regex where
-  # neither pattern order, Switch splitting, nor a parent `end:` can yield;
-  # tightening `(` here refuses a text-directive opener only when a colon
-  # occurs inside it before `)`, so `Alice (write banner Score: 42)` and
-  # `[[show a]] (write banner Score: 42)` stay ActionLineEnd while
-  # `Alice (write a note): Hello!` still parses as dialogue with a parenthetical.
-  DIALOGUE_CHARACTER_TEXT_OPEN: (?:[(](?!{{DIRECTIVE_SPACE}}*{{TEXT_DIRECTIVE_CONTROL_KEYWORDS}}{{DIALOGUE_CHARACTER_TEXT_COLON_TAIL}}))
+  DIALOGUE_CHARACTER_BARE_COLON_BODY: (?:{{BARE_COLON_BEFORE}}(?:{{DIALOGUE_CHARACTER_SEPARATOR}}|{{TEXT_DIRECTIVE_RAW_WITH_COLON}}){{TEXT_DIRECTIVE_BODY}}[)])
+  # lookaround: TextDirective owns bare `(...)` directives while AudioCommand
+  # owns `((...))`. BlockDialogue and InlineDialogue match the whole cue up to
+  # a colon in one begin regex where neither pattern order, Switch splitting,
+  # nor a parent `end:` can yield; refusing a closed bare `(...)` containing a
+  # colon separator (including inside raw backtick spans, except when `((...))`
+  # closes as an AudioCommand) keeps `NOVA ((:` and
+  # `((stop music # note: later)) ADA` as cues while yielding
+  # `((sighs) note: leave)`, `((Score: 42) total)`, ``Alice (`a)` b: c)``,
+  # ``Alice (`a: b`)``, `(a (b (c)): d)`, and `(a\) b: c)` to TextDirective.
+  DIALOGUE_CHARACTER_BARE_COLON_TAIL: (?:(?<![(][(]){{DIALOGUE_CHARACTER_BARE_COLON_BODY}}|(?<=[(][(]){{DIALOGUE_CHARACTER_BARE_COLON_BODY}}(?![)]))
+  # lookaround: TextDirective owns `(write TARGET ...)`, `(erase TARGET)`,
+  # colon typos `(write: ...)` / `(erase: ...)`, and bare `(...)` directives.
+  # BlockDialogue and InlineDialogue match the whole cue up to a colon in one
+  # begin regex where neither pattern order, Switch splitting, nor a parent
+  # `end:` can yield; tightening `(` here refuses a text-directive opener when
+  # a colon separator occurs inside a closed bare `(...)` or a control-keyword
+  # colon occurs inside it before `)`.
+  DIALOGUE_CHARACTER_TEXT_OPEN: (?:[(](?!{{DIRECTIVE_SPACE}}*{{TEXT_DIRECTIVE_CONTROL_KEYWORDS}}{{DIALOGUE_CHARACTER_TEXT_COLON_TAIL}}|{{DIALOGUE_CHARACTER_BARE_COLON_TAIL}}))
   # lookaround: SparkdownInlineComment owns a `//` followed by whitespace or
   # the line end, and SparkdownBlockComment a `/*`. BlockDialogue and
   # InlineDialogue begin at the line's first character, or right after an
@@ -790,11 +800,12 @@ variables:
   TEXT_DIRECTIVE_RAW_2_MARK: (?:(?<![`])[`]{2}(?![`]))
   # lookaround: matches an isolated 3-backtick run opening or closing a Raw span inside TextDirective.
   TEXT_DIRECTIVE_RAW_3_MARK: (?:(?<![`])[`]{3}(?![`]))
-  TEXT_DIRECTIVE_RAW_1_CHAR: (?:[^`\r\n]|[`]{2,})
-  # lookaround: body unit of a 2-backtick Raw span inside TextDirective; consumes single backticks without splitting a closing 2-backtick run.
-  TEXT_DIRECTIVE_RAW_2_CHAR: (?:[^`\r\n]|[`](?![`])|[`]{3,})
-  # lookaround: body unit of a 3-backtick Raw span inside TextDirective; consumes 1- or 2-backtick runs without splitting a closing 3-backtick run.
-  TEXT_DIRECTIVE_RAW_3_CHAR: (?:[^`\r\n]|[`]{1,2}(?![`])|[`]{4,})
+  # lookaround: body unit of a 1-backtick Raw span inside TextDirective; anchors 2+-backtick runs at both ends so a run is consumed atomically without splitting or exponential backtracking.
+  TEXT_DIRECTIVE_RAW_1_CHAR: (?:[^`\r\n]|(?<![`])[`]{2,}(?![`]))
+  # lookaround: body unit of a 2-backtick Raw span inside TextDirective; anchors single-backtick and 3+-backtick runs at both ends so inner runs are consumed atomically without splitting a closing 2-backtick run.
+  TEXT_DIRECTIVE_RAW_2_CHAR: (?:[^`\r\n]|(?<![`])[`](?![`])|(?<![`])[`]{3,}(?![`]))
+  # lookaround: body unit of a 3-backtick Raw span inside TextDirective; anchors 1-2 and 4+-backtick runs at both ends so inner runs are consumed atomically without splitting a closing 3-backtick run.
+  TEXT_DIRECTIVE_RAW_3_CHAR: (?:[^`\r\n]|(?<![`])[`]{1,2}(?![`])|(?<![`])[`]{4,}(?![`]))
   TEXT_DIRECTIVE_RAW_1: (?:{{TEXT_DIRECTIVE_RAW_1_MARK}}{{TEXT_DIRECTIVE_RAW_1_CHAR}}*{{TEXT_DIRECTIVE_RAW_1_MARK}})
   TEXT_DIRECTIVE_RAW_2: (?:{{TEXT_DIRECTIVE_RAW_2_MARK}}{{TEXT_DIRECTIVE_RAW_2_CHAR}}*{{TEXT_DIRECTIVE_RAW_2_MARK}})
   TEXT_DIRECTIVE_RAW_3: (?:{{TEXT_DIRECTIVE_RAW_3_MARK}}{{TEXT_DIRECTIVE_RAW_3_CHAR}}*{{TEXT_DIRECTIVE_RAW_3_MARK}})
@@ -804,22 +815,64 @@ variables:
   TEXT_DIRECTIVE_UNCLOSED_RAW_2: (?:{{TEXT_DIRECTIVE_RAW_2_MARK}}(?!{{TEXT_DIRECTIVE_RAW_2_CHAR}}*{{TEXT_DIRECTIVE_RAW_2_MARK}}))
   # lookaround: inside TextDirective, an unclosed 3-backtick run is literal only when no closing 3-backtick Raw mark follows on the line.
   TEXT_DIRECTIVE_UNCLOSED_RAW_3: (?:{{TEXT_DIRECTIVE_RAW_3_MARK}}(?!{{TEXT_DIRECTIVE_RAW_3_CHAR}}*{{TEXT_DIRECTIVE_RAW_3_MARK}}))
-  # lookaround: inside TextDirective, a 4+-backtick run is kept whole at its run start rather than split into shorter Raw spans.
-  TEXT_DIRECTIVE_UNCLOSED_RAW_4: (?:(?<![`])[`]{4,})
+  # lookaround: inside TextDirective, a 4+-backtick run is kept whole at both ends rather than split into shorter Raw spans.
+  TEXT_DIRECTIVE_UNCLOSED_RAW_4: (?:(?<![`])[`]{4,}(?![`]))
   TEXT_DIRECTIVE_RAW: (?:{{TEXT_DIRECTIVE_RAW_1}}|{{TEXT_DIRECTIVE_RAW_2}}|{{TEXT_DIRECTIVE_RAW_3}})
   TEXT_DIRECTIVE_UNCLOSED_RAW: (?:{{TEXT_DIRECTIVE_UNCLOSED_RAW_1}}|{{TEXT_DIRECTIVE_UNCLOSED_RAW_2}}|{{TEXT_DIRECTIVE_UNCLOSED_RAW_3}}|{{TEXT_DIRECTIVE_UNCLOSED_RAW_4}})
   TEXT_DIRECTIVE_INTERP_BACKTICK: (?:[`](?:[^`\\\r\n]|[\\][^\r\n])*[`])
   TEXT_DIRECTIVE_INTERP_UNIT: (?:{{CHOICE_PLAIN_STRING}}|{{TEXT_DIRECTIVE_INTERP_BACKTICK}}|[^{}"'`\r\n])
   TEXT_DIRECTIVE_INTERP_INNER: (?:{{TEXT_DIRECTIVE_INTERP_UNIT}}|[{]{{TEXT_DIRECTIVE_INTERP_UNIT}}*[}])
-  TEXT_DIRECTIVE_INTERP: (?:[{][{]{{TEXT_DIRECTIVE_INTERP_UNIT}}*[}][}]|[{]{{TEXT_DIRECTIVE_INTERP_INNER}}*[}])
+  TEXT_DIRECTIVE_INTERP: (?:[{]{{TEXT_DIRECTIVE_INTERP_INNER}}*[}])
   # lookaround: inside TextDirective, a lone `{` is taken as literal text only when no closed LuauInterpolatedStringExpression or LuauFunctionCallShorthand starts there, so a `)` inside a quoted string never closes TextDirective early.
   TEXT_DIRECTIVE_UNCLOSED_BRACE: (?:(?!{{TEXT_DIRECTIVE_INTERP}})[{])
-  TEXT_DIRECTIVE_ATOM: (?:[\\][^\r\n]|{{TEXT_DIRECTIVE_RAW}}|{{TEXT_DIRECTIVE_UNCLOSED_RAW}}|{{TEXT_DIRECTIVE_INTERP}}|{{TEXT_DIRECTIVE_UNCLOSED_BRACE}}|[^()\\`{\r\n])
+  # lookaround: inside TextDirective, `/*` is taken as literal text only when no closing `*/` follows on the line, keeping `BLOCK_COMMENT_CLOSED` disjoint from plain text so repeated `/*...*/` comments cannot backtrack.
+  TEXT_DIRECTIVE_UNCLOSED_BLOCK_COMMENT: (?:[/][*](?!{{BLOCK_COMMENT_CHARACTER}}*[*][/]))
+  # lookaround: inside TextDirective, `/` is plain text only when not followed by `*`, keeping `/` disjoint from `BLOCK_COMMENT_CLOSED` and `TEXT_DIRECTIVE_UNCLOSED_BLOCK_COMMENT`.
+  TEXT_DIRECTIVE_SLASH: (?:[/](?![*]))
+  TEXT_DIRECTIVE_SPECIAL: (?:[\\][^\r\n]|{{BLOCK_COMMENT_CLOSED}}|{{TEXT_DIRECTIVE_UNCLOSED_BLOCK_COMMENT}}|{{TEXT_DIRECTIVE_RAW}}|{{TEXT_DIRECTIVE_UNCLOSED_RAW}}|{{TEXT_DIRECTIVE_INTERP}}|{{TEXT_DIRECTIVE_UNCLOSED_BRACE}})
+  TEXT_DIRECTIVE_ATOM: (?:{{TEXT_DIRECTIVE_SPECIAL}}|{{TEXT_DIRECTIVE_SLASH}}|[^()\\`{/\r\n])
   TEXT_DIRECTIVE_PARENS_1: (?:[(]{{TEXT_DIRECTIVE_ATOM}}*[)])
   TEXT_DIRECTIVE_PARENS_2: (?:[(](?:{{TEXT_DIRECTIVE_ATOM}}|{{TEXT_DIRECTIVE_PARENS_1}})*[)])
   TEXT_DIRECTIVE_PARENS_3: (?:[(](?:{{TEXT_DIRECTIVE_ATOM}}|{{TEXT_DIRECTIVE_PARENS_2}})*[)])
   TEXT_DIRECTIVE_PARENS_4: (?:[(](?:{{TEXT_DIRECTIVE_ATOM}}|{{TEXT_DIRECTIVE_PARENS_3}})*[)])
-  TEXT_DIRECTIVE_BODY: (?:(?:{{TEXT_DIRECTIVE_ATOM}}|{{TEXT_DIRECTIVE_PARENS_4}})*)
+  TEXT_DIRECTIVE_UNIT: (?:{{TEXT_DIRECTIVE_ATOM}}|{{TEXT_DIRECTIVE_PARENS_4}})
+  TEXT_DIRECTIVE_BODY: (?:{{TEXT_DIRECTIVE_UNIT}}*)
+  TEXT_DIRECTIVE_CONTENT: (?:{{TEXT_DIRECTIVE_UNIT}}+)
+  # lookaround: exact complement of DIALOGUE_CHARACTER_SEPARATOR on `:`:
+  # BlockDialogue and InlineDialogue match the whole cue in one begin regex
+  # where pattern order, Switch splitting, and parent `end:` cannot yield, so
+  # tightening `:` inside DIALOGUE_CHARACTER_BARE_COLON_BODY keeps escaped `\:`
+  # (`(?<=\\):`) and non-separator colons (`(?<!\\):(?!WS|$|TAG_START)`) in two
+  # mutually disjoint branches while stopping before every cue separator.
+  TEXT_DIRECTIVE_NON_SEPARATOR_COLON: (?:(?<=\\)[:]|(?<!\\)[:](?!{{WS}}|$|{{TAG_START}}))
+  # lookaround: TEXT_DIRECTIVE_RAW_1_MARK owns the closing 1-backtick run and
+  # DIALOGUE_CHARACTER_SEPARATOR owns cue colons; BlockDialogue and
+  # InlineDialogue match the whole cue in one begin regex where pattern order,
+  # Switch splitting, and parent `end:` cannot yield, so anchoring 2+-backtick
+  # runs at both ends keeps longer backtick runs atomic without backtracking.
+  TEXT_DIRECTIVE_RAW_1_NO_COLON: (?:[^`:\r\n]|{{TEXT_DIRECTIVE_NON_SEPARATOR_COLON}}|(?<![`])[`]{2,}(?![`]))
+  # lookaround: TEXT_DIRECTIVE_RAW_2_MARK owns the closing 2-backtick run and
+  # DIALOGUE_CHARACTER_SEPARATOR owns cue colons; BlockDialogue and
+  # InlineDialogue match the whole cue in one begin regex where pattern order,
+  # Switch splitting, and parent `end:` cannot yield, so anchoring 1-backtick
+  # and 3+-backtick runs at both ends keeps inner backtick runs atomic without
+  # consuming the closing `` mark or backtracking.
+  TEXT_DIRECTIVE_RAW_2_NO_COLON: (?:[^`:\r\n]|{{TEXT_DIRECTIVE_NON_SEPARATOR_COLON}}|(?<![`])[`](?![`])|(?<![`])[`]{3,}(?![`]))
+  # lookaround: TEXT_DIRECTIVE_RAW_3_MARK owns the closing 3-backtick run and
+  # DIALOGUE_CHARACTER_SEPARATOR owns cue colons; BlockDialogue and
+  # InlineDialogue match the whole cue in one begin regex where pattern order,
+  # Switch splitting, and parent `end:` cannot yield, so anchoring 1-2 and
+  # 4+-backtick runs at both ends keeps inner backtick runs atomic without
+  # consuming the closing ``` mark or backtracking.
+  TEXT_DIRECTIVE_RAW_3_NO_COLON: (?:[^`:\r\n]|{{TEXT_DIRECTIVE_NON_SEPARATOR_COLON}}|(?<![`])[`]{1,2}(?![`])|(?<![`])[`]{4,}(?![`]))
+  TEXT_DIRECTIVE_RAW_NO_COLON: (?:{{TEXT_DIRECTIVE_RAW_1_MARK}}{{TEXT_DIRECTIVE_RAW_1_NO_COLON}}*{{TEXT_DIRECTIVE_RAW_1_MARK}}|{{TEXT_DIRECTIVE_RAW_2_MARK}}{{TEXT_DIRECTIVE_RAW_2_NO_COLON}}*{{TEXT_DIRECTIVE_RAW_2_MARK}}|{{TEXT_DIRECTIVE_RAW_3_MARK}}{{TEXT_DIRECTIVE_RAW_3_NO_COLON}}*{{TEXT_DIRECTIVE_RAW_3_MARK}})
+  TEXT_DIRECTIVE_RAW_WITH_COLON: (?:{{TEXT_DIRECTIVE_RAW_1_MARK}}{{TEXT_DIRECTIVE_RAW_1_NO_COLON}}*{{DIALOGUE_CHARACTER_SEPARATOR}}{{TEXT_DIRECTIVE_RAW_1_CHAR}}*{{TEXT_DIRECTIVE_RAW_1_MARK}}|{{TEXT_DIRECTIVE_RAW_2_MARK}}{{TEXT_DIRECTIVE_RAW_2_NO_COLON}}*{{DIALOGUE_CHARACTER_SEPARATOR}}{{TEXT_DIRECTIVE_RAW_2_CHAR}}*{{TEXT_DIRECTIVE_RAW_2_MARK}}|{{TEXT_DIRECTIVE_RAW_3_MARK}}{{TEXT_DIRECTIVE_RAW_3_NO_COLON}}*{{DIALOGUE_CHARACTER_SEPARATOR}}{{TEXT_DIRECTIVE_RAW_3_CHAR}}*{{TEXT_DIRECTIVE_RAW_3_MARK}})
+  BARE_COLON_BEFORE_ATOM: (?:[\\][^\r\n]|{{TEXT_DIRECTIVE_RAW}}|{{TEXT_DIRECTIVE_UNCLOSED_RAW}}|[^()\\`\r\n])
+  BARE_COLON_BEFORE_PAREN_1: (?:[(]{{BARE_COLON_BEFORE_ATOM}}*[)])
+  BARE_COLON_BEFORE_PAREN_2: (?:[(](?:{{BARE_COLON_BEFORE_ATOM}}|{{BARE_COLON_BEFORE_PAREN_1}})*[)])
+  BARE_COLON_BEFORE_PAREN_3: (?:[(](?:{{BARE_COLON_BEFORE_ATOM}}|{{BARE_COLON_BEFORE_PAREN_2}})*[)])
+  BARE_COLON_BEFORE_PAREN_4: (?:[(](?:{{BARE_COLON_BEFORE_ATOM}}|{{BARE_COLON_BEFORE_PAREN_3}})*[)])
+  BARE_COLON_BEFORE: (?:[\\][^\r\n]|{{TEXT_DIRECTIVE_RAW_NO_COLON}}|{{TEXT_DIRECTIVE_UNCLOSED_RAW}}|[^()\\`:\r\n]|{{TEXT_DIRECTIVE_NON_SEPARATOR_COLON}}|{{BARE_COLON_BEFORE_PAREN_4}})*
   # lookaround: LuauInterpolatedStringExpression reads a `{` as a unit
   # (ChoiceTextUnit) only where CHOICE_PLAIN_INTERPOLATION cannot keep it in the
   # text segment.
@@ -1856,7 +1909,7 @@ repository:
       1:
         patterns:
           - { include: "#Annotation" }
-          - { include: "#ChoiceLabelDisplayText" }
+          - { include: "#NonDirectiveDisplayText" }
 
   ChoiceOnlyTextContent:
     match: ({{CHOICE_ONLY_TEXT_CHARACTER}}+)
@@ -1864,14 +1917,14 @@ repository:
       1:
         patterns:
           - { include: "#Annotation" }
-          - { include: "#ChoiceLabelDisplayText" }
+          - { include: "#NonDirectiveDisplayText" }
 
   ChoiceInnerTextContent:
     match: ({{CHOICE_INNER_TEXT_CHARACTER}}+)
     captures:
       1:
         patterns:
-          - { include: "#ChoiceLabelDisplayText" }
+          - { include: "#NonDirectiveDisplayText" }
 
   ChoiceTextDots:
     match: ({{CHOICE_TEXT_DOTS}})
@@ -1911,7 +1964,7 @@ repository:
     captures:
       1:
         patterns:
-          - { include: "#ChoiceLabelDisplayText" }
+          - { include: "#NonDirectiveDisplayText" }
 
   ChoiceStartRawContent:
     patterns:
@@ -2281,7 +2334,7 @@ repository:
     captures:
       1:
         patterns:
-          - { include: "#ChoiceLabelDisplayText" }
+          - { include: "#NonDirectiveDisplayText" }
 
   ChoiceOnlyRawContent:
     patterns:
@@ -2651,7 +2704,7 @@ repository:
     captures:
       1:
         patterns:
-          - { include: "#ChoiceLabelDisplayText" }
+          - { include: "#NonDirectiveDisplayText" }
 
   ChoiceInnerRawContent:
     patterns:
@@ -3710,7 +3763,6 @@ repository:
       - { include: "#Newline" }
       - { include: "#LineChain" }
       - { include: "#AssetLine" }
-      - { include: "#ParentheticalLine" }
       - { include: "#LineEnd" }
       - { include: "#ExtraWhitespace" }
     end: (?=^{{WS}}*$)|(?=\r\n|\r|\n)|{{NOT_TAG_HASH_AFTER_TEXT}}
@@ -3774,7 +3826,6 @@ repository:
       - { include: "#Newline" }
       - { include: "#LineChain" }
       - { include: "#AssetLine" }
-      - { include: "#ParentheticalLine" }
       - { include: "#LineEnd" }
       - { include: "#ExtraWhitespace" }
     end: (?=^{{WS}}*$)|(?=\r\n|\r|\n)|{{NOT_TAG_HASH_AFTER_TEXT}}
@@ -3838,7 +3889,6 @@ repository:
       - { include: "#Newline" }
       - { include: "#LineChain" }
       - { include: "#AssetLine" }
-      - { include: "#ParentheticalLine" }
       - { include: "#LineEnd" }
       - { include: "#ExtraWhitespace" }
     end: (?=^{{WS}}*$)|(?=\r\n|\r|\n)|{{NOT_TAG_HASH_AFTER_TEXT}}
@@ -3916,7 +3966,6 @@ repository:
       - { include: "#Newline" }
       - { include: "#LineChain" }
       - { include: "#AssetLine" }
-      - { include: "#ParentheticalLine" }
       - { include: "#LineEnd" }
     end: (?=^{{WS}}*$)|(?=\r\n|\r|\n)
   WriteMark:
@@ -3985,7 +4034,6 @@ repository:
       - { include: "#Newline" }
       - { include: "#LineChain" }
       - { include: "#AssetLine" }
-      - { include: "#ParentheticalLine" }
       - { include: "#LineEnd" }
     end: (?=^{{WS}}*$)|(?=\r\n|\r|\n)
   DialogueCharacter:
@@ -4055,7 +4103,7 @@ repository:
     captures:
       1:
         patterns:
-          - { include: "#DisplayText" }
+          - { include: "#NonDirectiveDisplayText" }
 
   DialogueCharacterParenthetical:
     tag: escape
@@ -4160,7 +4208,6 @@ repository:
       - { include: "#Newline" }
       - { include: "#ActionLineChain" }
       - { include: "#AssetLine" }
-      - { include: "#ParentheticalLine" }
       - { include: "#ActionLineEnd" }
       - { include: "#ExtraWhitespace" }
     end: (?=^{{WS}}*$)|(?=\r\n|\r|\n)|{{NOT_TAG_HASH_AFTER_TEXT}}
@@ -4175,7 +4222,6 @@ repository:
       - { include: "#Newline" }
       - { include: "#ActionLineChain" }
       - { include: "#AssetLine" }
-      - { include: "#ParentheticalLine" }
       - { include: "#ActionLineEnd" }
       - { include: "#ExtraWhitespace" }
     end: (?=^{{WS}}*$)|(?=\r\n|\r|\n)|{{NOT_TAG_HASH_AFTER_TEXT}}
@@ -4193,7 +4239,6 @@ repository:
         patterns:
           - { include: "#LeadingGlue" }
     patterns:
-      - { include: "#ParentheticalLine" }
       - { include: "#ActionDisplayLine" }
     end: ({{WS}}*)(?={{EOL}})
     endCaptures:
@@ -4275,62 +4320,6 @@ repository:
         patterns:
           - { include: "#DisplayLoadKeyword" }
 
-  # lookaround: TextDirective owns `(write TARGET ...)` and `(erase TARGET)` inside ActionLineEnd/LineEnd, while ParentheticalLine sits earlier in InlineDialogue/BlockLineContinue/ImplicitAction to claim standalone `(note)` lines as one match before falling through to LineEnd/ActionLineEnd. Moving LineEnd/ActionLineEnd before ParentheticalLine would swallow every bare `(note)` as plain text, splitting the Switch cannot tell `(write` from `(whisper` on `(` alone, and tightening the parenthetical character class cannot exclude a keyword; so ParentheticalLine's `(` steps aside when followed by TEXT_DIRECTIVE_CONTROL_KEYWORDS + separator + target.
-  ParentheticalLine:
-    match: ({{WS}}*)((?:[=].*?[=]|[<].*?[>]|{{WS}}+(?!{{WS}}))*)({{WS}}*)([(](?!{{DIRECTIVE_SPACE}}*{{TEXT_DIRECTIVE_CONTROL_KEYWORDS}}{{DIRECTIVE_SEPARATOR}}[^()\s])[^()\r\n]*?[)])({{WS}}*)((?:[=].*?[=]|[<].*?[>]|{{WS}}+(?!{{WS}}))*)($|{{EOL}}|(?={{BREAK}})|{{CHAIN}}(?:{{WS}}))
-    captures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#TextCommand" }
-          - { include: "#ExtraWhitespace" }
-      3:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      4:
-        patterns:
-          - { include: "#ParentheticalLineContent" }
-      5:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      6:
-        patterns:
-          - { include: "#TextCommand" }
-          - { include: "#ExtraWhitespace" }
-      7:
-        patterns:
-          - { include: "#EndOfLine" }
-          - { include: "#Chain" }
-
-  ParentheticalLineContent:
-    tag: escape
-    name: constant.character.escape.sd
-    match: ({{WS}}*)([(])({{WS}}*)([^()\r\n]*?)({{WS}}*)([)])({{WS}}*)
-    captures:
-      1:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      2:
-        tag: paren
-        name: meta.brace.round.open.sd
-      3:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      4:
-        patterns:
-          - { include: "#DisplayText" }
-      5:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-      6:
-        tag: paren
-        name: meta.brace.round.close.sd
-      7:
-        patterns:
-          - { include: "#ExtraWhitespace" }
-
   BlockLineContinue:
     begin: ({{WS}}*)(?=\S)({{LEADING_GLUE}})?
     beginCaptures:
@@ -4341,7 +4330,6 @@ repository:
         patterns:
           - { include: "#LeadingGlue" }
     patterns:
-      - { include: "#ParentheticalLine" }
       - { include: "#DisplayLine" }
     end: ({{WS}}*)(?={{EOL}})
     endCaptures:
@@ -4421,7 +4409,6 @@ repository:
       - { include: "#Escape" }
       - { include: "#LuauFunctionCallShorthand" }
       - { include: "#LuauInterpolatedStringExpression" }
-      - { include: "#ParentheticalLine" }
       - { include: "#Chain" }
       - { include: "#LuauSparkdownInlineGluedSequentialAlternatorBlock" }
       - { include: "#LuauSparkdownInlineGluedConditionalAlternatorBlock" }
@@ -4462,7 +4449,7 @@ repository:
       - { include: "#TextDirective" }
       - { include: "#InlineTextAndLogic" }
 
-  ChoiceLabelDisplayText:
+  NonDirectiveDisplayText:
     patterns:
       - { include: "#Annotation" }
       - { include: "#Escape" }
@@ -4700,7 +4687,7 @@ repository:
     tag: macroName
     name: meta.text-directive.sd
     brackets: true
-    match: ([(])({{DIRECTIVE_SPACE}}*)({{TEXT_DIRECTIVE_CONTROL_KEYWORDS}})({{DIRECTIVE_SEPARATOR}})({{TEXT_DIRECTIVE_TARGET}})(?:({{DIRECTIVE_SEPARATOR}})({{TEXT_DIRECTIVE_BODY}}))?([)])
+    match: ([(])(?:({{DIRECTIVE_SPACE}}*)({{TEXT_DIRECTIVE_CONTROL_KEYWORDS}})({{DIRECTIVE_SEPARATOR}})({{TEXT_DIRECTIVE_TARGET}})(?:({{DIRECTIVE_SEPARATOR}})({{TEXT_DIRECTIVE_BODY}}))?|({{TEXT_DIRECTIVE_CONTENT}}))([)])
     captures:
       1:
         patterns:
@@ -4725,6 +4712,9 @@ repository:
           - { include: "#TextDirectiveBody" }
       8:
         patterns:
+          - { include: "#TextDirectiveBody" }
+      9:
+        patterns:
           - { include: "#TextDirectiveEndMark" }
 
   TextDirectiveBody:
@@ -4732,6 +4722,7 @@ repository:
     captures:
       1:
         patterns:
+          - { include: "#SparkdownBlockComment" }
           - { include: "#Escape" }
           - { include: "#LuauFunctionCallShorthand" }
           - { include: "#LuauInterpolatedStringExpression" }

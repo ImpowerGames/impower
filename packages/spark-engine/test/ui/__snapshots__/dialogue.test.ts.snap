@@ -233,9 +233,6 @@ exports[`dialogue > character name + parenthetical routing > messages 1`] = `
       "instructions": [
         {
           "control": "show",
-          "style": {
-            "text-align": "center",
-          },
           "text": "(cheerfully)",
         },
       ],

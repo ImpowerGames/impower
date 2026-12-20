@@ -97,7 +97,10 @@ function textAfter(keyword: NodeView): NodeView[] {
 }
 
 const isValuePart = (node: NodeView): boolean =>
-  node.name === "Word" || VALUE_MARKS.has(node.name) || (node.name === "Punctuation" && !isSpace(node) && !isMark(node, "|"));
+  node.name === "Word" ||
+  node.name === "TextDirective" ||
+  VALUE_MARKS.has(node.name) ||
+  (node.name === "Punctuation" && !isSpace(node) && !isMark(node, "|"));
 
 function bareGluedValue(keyword: NodeView): { from: number; to: number; text: string } | null {
   if (!isSpace(keyword.prevSibling) || !glueEndingAt(skipSpaces(keyword.prevSibling))) return null;

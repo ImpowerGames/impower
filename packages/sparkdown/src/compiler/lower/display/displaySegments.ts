@@ -8,7 +8,10 @@ import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Obj
 import { Tag } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { opensAlternator } from "../../syntax/alternators";
-import { classifyTextDirective } from "../../syntax/directives";
+import {
+  classifyTextDirective,
+  resolveBareTextDirective,
+} from "../../syntax/directives";
 import { findExplicitChild, isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
@@ -592,7 +595,28 @@ function appendTextDirectiveSegment(
     out.push(new Text(applyDisplayEscapes(ctx.read(node.from, node.to))));
     return;
   }
-  if (classified.kind === "undeclared" || classified.kind === "erase-with-body") {
+  const bare = resolveBareTextDirective(
+    classified,
+    ctx.textFallback,
+    (name) => ctx.layoutElementNames?.has(name) ?? false,
+  );
+  if (bare) {
+    const bodyObjects = processDisplayBody(node, bare.range.from, bare.range.to, ctx, "inline", {
+      divertTail: { objects: [], bodyIndex: -1 },
+    });
+    if (!bodyObjects.some((obj) => !(obj instanceof Text) || obj.text.trim().length > 0)) return;
+    const directive = {
+      kind: "text" as const,
+      control: "write",
+      target: bare.target,
+      assets: [],
+      clauses: {},
+      ...(bare.declared ? {} : { inline: true as const }),
+    };
+    out.push(new PartObject({ kind: "directiveOpen", directive }), ...bodyObjects, new PartObject("directiveClose"));
+    return;
+  }
+  if (classified.kind === "erase-with-body") {
     if (!classified.body) {
       out.push(new Text(applyDisplayEscapes(ctx.read(node.from, node.to))));
       return;
@@ -615,7 +639,7 @@ function appendTextDirectiveSegment(
         directive: {
           kind: "text",
           control: "erase",
-          target: classified.target.text,
+          target: classified.target!.text,
           assets: [],
           clauses: {},
         },
@@ -635,7 +659,7 @@ function appendTextDirectiveSegment(
       directive: {
         kind: "text",
         control: "write",
-        target: classified.target.text,
+        target: classified.target!.text,
         assets: [],
         clauses: {},
       },

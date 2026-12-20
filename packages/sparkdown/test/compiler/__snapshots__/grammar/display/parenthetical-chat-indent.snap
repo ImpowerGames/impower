@@ -57,24 +57,25 @@ sparkdown [0..169]
  │   │   │   │   │   └─ OptionalWhitespace [29..33]: "    "
  │   │   │   │   └─ BlockLineContinue_begin_c2 33
  │   │   │   ├─ BlockLineContinue_content [33..45]
- │   │   │   │   └─ ParentheticalLine [33..45]
- │   │   │   │       ├─ ParentheticalLine_c1 33
- │   │   │   │       │   └─ OptionalWhitespace 33
- │   │   │   │       ├─ ParentheticalLine_c2 33
- │   │   │   │       ├─ ParentheticalLine_c3 33
- │   │   │   │       ├─ ParentheticalLine_c4 [33..45]
- │   │   │   │       │   └─ ParentheticalLineContent [33..45]
- │   │   │   │       │       ├─ ParentheticalLineContent_c1 33
- │   │   │   │       │       ├─ ParentheticalLineContent_c2 [33..34]: "("
- │   │   │   │       │       ├─ ParentheticalLineContent_c3 34
- │   │   │   │       │       ├─ ParentheticalLineContent_c4 [34..44]
- │   │   │   │       │       │   └─ Word [34..44]: "whispering"
- │   │   │   │       │       ├─ ParentheticalLineContent_c5 44
- │   │   │   │       │       ├─ ParentheticalLineContent_c6 [44..45]: ")"
- │   │   │   │       │       └─ ParentheticalLineContent_c7 45
- │   │   │   │       ├─ ParentheticalLine_c5 45
- │   │   │   │       ├─ ParentheticalLine_c6 45
- │   │   │   │       └─ ParentheticalLine_c7 45
+ │   │   │   │   └─ TextChunk [33..45]
+ │   │   │   │       ├─ TextChunk_begin 33
+ │   │   │   │       ├─ TextChunk_content [33..45]
+ │   │   │   │       │   └─ TextDirective [33..45]
+ │   │   │   │       │       ├─ TextDirective_c1 [33..34]
+ │   │   │   │       │       │   └─ TextDirectiveBeginMark [33..34]: "("
+ │   │   │   │       │       ├─ TextDirective_c2 34
+ │   │   │   │       │       ├─ TextDirective_c3 34
+ │   │   │   │       │       ├─ TextDirective_c4 34
+ │   │   │   │       │       ├─ TextDirective_c5 34
+ │   │   │   │       │       ├─ TextDirective_c6 34
+ │   │   │   │       │       ├─ TextDirective_c7 34
+ │   │   │   │       │       ├─ TextDirective_c8 [34..44]
+ │   │   │   │       │       │   └─ TextDirectiveBody [34..44]
+ │   │   │   │       │       │       └─ TextDirectiveBody_c1 [34..44]
+ │   │   │   │       │       │           └─ Word [34..44]: "whispering"
+ │   │   │   │       │       └─ TextDirective_c9 [44..45]
+ │   │   │   │       │           └─ TextDirectiveEndMark [44..45]: ")"
+ │   │   │   │       └─ TextChunk_end 45
  │   │   │   └─ BlockLineContinue_end 45
  │   │   │       └─ BlockLineContinue_end_c1 45
  │   │   ├─ Newline [45..46]: "\n"

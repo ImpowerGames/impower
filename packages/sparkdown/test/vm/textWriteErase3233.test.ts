@@ -109,7 +109,7 @@ describe("text directive parts transport through the binary program and VM (#323
     expect(line[2]).toEqual({ kind: "text", text: " after." });
   });
 
-  test("keeps undeclared write targets as literal text and drops empty declared write", () => {
+  test("compiles undeclared write targets as bare text directives and drops empty declared write", () => {
     const source = script(
       "layout hud {",
       "  location { text }",
@@ -121,18 +121,31 @@ describe("text directive parts transport through the binary program and VM (#323
       "end",
     );
     const rows = allDisplayParts(source);
-    const texts = rows.map((parts) =>
-      parts
-        .filter((part): part is { kind: "text"; text: string } => part.kind === "text")
-        .map((part) => part.text)
-        .join(""),
-    );
-    expect(texts).toContain("(write locaton Beach)");
-    expect(texts).toContain("(write this down.)");
     const directives = rows
       .flat()
       .filter((part) => part.kind === "directive" && part.directive.kind === "text");
-    expect(directives).toEqual([]);
+    expect(directives).toMatchObject([
+      {
+        kind: "directive",
+        directive: {
+          kind: "text",
+          control: "write",
+          target: "parenthetical",
+          inline: true,
+          text: [{ kind: "text", text: "write locaton Beach" }],
+        },
+      },
+      {
+        kind: "directive",
+        directive: {
+          kind: "text",
+          control: "write",
+          target: "parenthetical",
+          inline: true,
+          text: [{ kind: "text", text: "write this down." }],
+        },
+      },
+    ]);
   });
 
   test("keeps a {value} holding (write ...) as plain text part, never a directive", () => {
@@ -165,7 +178,18 @@ describe("text directive parts transport through the binary program and VM (#323
     const session = programSession(
       script("layout hud {", "  day { text }", "}", "scene start", "  (write location Beach)", "end"),
     );
-    expect(readDirectives(session.root)).toEqual([]);
+    expect(readDirectives(session.root)).toMatchObject([
+      {
+        kind: "directive",
+        directive: {
+          kind: "text",
+          control: "write",
+          target: "parenthetical",
+          inline: true,
+          text: [{ kind: "text", text: "write location Beach" }],
+        },
+      },
+    ]);
 
     const added = session.edit("day { text }", "location { text }");
     expect(readDirectives(added)).toMatchObject([
@@ -181,7 +205,18 @@ describe("text directive parts transport through the binary program and VM (#323
     ]);
 
     const removed = session.edit("location { text }", "day { text }");
-    expect(readDirectives(removed)).toEqual([]);
+    expect(readDirectives(removed)).toMatchObject([
+      {
+        kind: "directive",
+        directive: {
+          kind: "text",
+          control: "write",
+          target: "parenthetical",
+          inline: true,
+          text: [{ kind: "text", text: "write location Beach" }],
+        },
+      },
+    ]);
   });
 
   test("preserves inner formatting on undeclared cue directives and evaluates interpolations in cue-position writes", () => {
@@ -213,11 +248,6 @@ describe("text directive parts transport through the binary program and VM (#323
         break;
       }
     }
-    const textOf = (parts: readonly StoryPart[] | undefined) =>
-      (parts ?? [])
-        .filter((p): p is { kind: "text"; text: string } => p.kind === "text")
-        .map((p) => p.text)
-        .join("");
     expect(cues[0]).toMatchObject([
       {
         kind: "directive",
@@ -236,9 +266,46 @@ describe("text directive parts transport through the binary program and VM (#323
       },
       { kind: "text", text: "MC" },
     ]);
-    expect(cues[1]?.some((p) => p.kind === "tag" && p.tag.name === "b")).toBe(true);
-    expect(textOf(cues[1])).toBe("(write locaton Beach 42) MC");
-    expect(cues[2]?.filter((p) => p.kind === "tag" && p.tag.name === "b")).toHaveLength(4);
-    expect(textOf(cues[2])).toBe("(write locaton Beach Sand) MC");
+    expect(cues[1]).toMatchObject([
+      {
+        kind: "directive",
+        directive: {
+          kind: "text",
+          control: "write",
+          target: "parenthetical",
+          inline: true,
+          text: [
+            { kind: "text", text: "write locaton " },
+            { kind: "tag", tag: { name: "b" } },
+            { kind: "text", text: "Beach" },
+            { kind: "tag", tag: { name: "b", closes: true } },
+            { kind: "text", text: " 42" },
+          ],
+        },
+      },
+      { kind: "text", text: " MC" },
+    ]);
+    expect(cues[2]).toMatchObject([
+      {
+        kind: "directive",
+        directive: {
+          kind: "text",
+          control: "write",
+          target: "parenthetical",
+          inline: true,
+          text: [
+            { kind: "text", text: "write locaton " },
+            { kind: "tag", tag: { name: "b" } },
+            { kind: "text", text: "Beach" },
+            { kind: "tag", tag: { name: "b", closes: true } },
+            { kind: "text", text: " " },
+            { kind: "tag", tag: { name: "b" } },
+            { kind: "text", text: "Sand" },
+            { kind: "tag", tag: { name: "b", closes: true } },
+          ],
+        },
+      },
+      { kind: "text", text: " MC" },
+    ]);
   });
 });

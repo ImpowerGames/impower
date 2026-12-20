@@ -280,7 +280,7 @@ layout main {
 - An element with no content is not on screen.
 - `#clear` belongs to the element it is written on: another element with the same name and no `#clear` keeps its content, while a line that writes to the name still writes to both. An element inside a component takes `#clear` the same way, and each place the component is used has its own copy.
 
-A text part that a line can leave out, such as the speaker's name or a parenthetical, needs `#clear`, or it keeps showing the last one. The built-in text box marks each of its parts `#clear`. Leaving it off gives a heading or a caption that stays until the next one.
+A text part that a line can leave out, such as the speaker's name, a cue parenthetical (`speakerparen`) or a layout's own `parenthetical` element ([Writing Text to the Screen](./WritingText.md#bare-parentheses-text-and-the-text-fallback)), needs `#clear`, or it keeps showing the last one. The built-in text box marks each of its parts `#clear`. Leaving it off gives a heading or a caption that stays until the next one.
 
 In the editor, typing `#` after an element in a layout offers `clear`, and hovering over `#clear` describes it.
 

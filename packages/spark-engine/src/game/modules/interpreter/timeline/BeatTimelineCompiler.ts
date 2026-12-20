@@ -57,9 +57,11 @@ export class BeatTimelineCompiler {
     for (const phrase of allPhrases) {
       const phraseTarget = phrase.target || "";
       const isWrite = Boolean(phrase.writeDirective);
+      const isUnvoiced = Boolean(phrase.unvoiced);
+      const typewriterTarget = phrase.typewriterTarget ?? phraseTarget;
       const typewriter = this._contextView.typewriterFor(
-        phraseTarget,
-        isWrite ? undefined : options,
+        typewriterTarget,
+        isWrite || isUnvoiced ? undefined : options,
       );
       const fadeDuration = typewriter?.fade_duration ?? 0;
       let startsWrite = Boolean(phrase.writeStart);
@@ -70,7 +72,7 @@ export class BeatTimelineCompiler {
             this.emitWriteText(state, phraseTarget, chunk, typewriter, startsWrite);
             startsWrite = false;
           } else {
-            this.emitTextAndSpeech(state, phraseTarget, chunk, typewriter);
+            this.emitTextAndSpeech(state, phraseTarget, chunk, typewriter, isUnvoiced);
           }
         }
         if (chunk.tag) {
@@ -79,7 +81,7 @@ export class BeatTimelineCompiler {
         if (chunk.duration) {
           if (!isWrite) {
             if (chunk.text == null) state.result.timed = true;
-            this.recordSyllableTone(state, phraseTarget, chunk);
+            if (!isUnvoiced) this.recordSyllableTone(state, phraseTarget, chunk);
           }
         }
         state.time += chunk.duration;
@@ -93,12 +95,15 @@ export class BeatTimelineCompiler {
   applyPunctuationAndProsody(allPhrases: Phrase[], options?: InstructionOptions): void {
     for (const phrase of allPhrases) {
       if (phrase.chunks) {
-        this.applyPhrasePunctuation(phrase, phrase.writeDirective ? undefined : options);
+        this.applyPhrasePunctuation(
+          phrase,
+          phrase.writeDirective || phrase.unvoiced ? undefined : options,
+        );
       }
     }
     const character = options?.character;
     if (character && this._contextView.shouldApplyProsody) {
-      const spoken = allPhrases.filter((phrase) => !phrase.writeDirective);
+      const spoken = allPhrases.filter((phrase) => !phrase.writeDirective && !phrase.unvoiced);
       const prosody = this._contextView.lookupContextValue("prosody", character);
       const inflection = this._contextView.lookupContextValue("inflection", character);
       stressPhrases(spoken, prosody, inflection, (phraseTarget) =>
@@ -155,6 +160,7 @@ export class BeatTimelineCompiler {
     target: string,
     chunk: Chunk,
     typewriter: Typewriter | undefined,
+    unvoiced = false,
   ): void {
     if (chunk.text == null) return;
     const letterPause = typewriter?.letter_pause ?? 0;
@@ -163,7 +169,7 @@ export class BeatTimelineCompiler {
     ownList(state.result.text, target);
     state.result.text[target]!.push(event);
 
-    const spoken = chunk.voiced && chunk.speed > 0 ? letterPause / chunk.speed : 0;
+    const spoken = !unvoiced && chunk.voiced && chunk.speed > 0 ? letterPause / chunk.speed : 0;
     if (state.speaker && spoken > 0) {
       const last = state.spans.at(-1);
       if (last && Math.abs(last[1] - state.time) < 1e-9) {
@@ -262,7 +268,7 @@ export class BeatTimelineCompiler {
 
   protected applyPhrasePunctuation(phrase: Phrase, options?: InstructionOptions): void {
     const chunks = phrase.chunks!;
-    const target = phrase.target || "";
+    const target = phrase.typewriterTarget ?? (phrase.target || "");
     const typewriter = this._contextView.typewriterFor(target, options);
     const letterPause = typewriter?.letter_pause ?? 0;
     const interjectionPause = typewriter?.punctuated_pause_scale ?? 1;

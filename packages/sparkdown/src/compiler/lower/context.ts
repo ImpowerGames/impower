@@ -48,6 +48,7 @@ export interface LowerContext {
   defineTypeNames?: Pick<ReadonlySet<string>, "has">;
   builtinTypeNames?: Pick<ReadonlySet<string>, "has">;
   layoutElementNames?: Pick<ReadonlySet<string>, "has">;
+  textFallback?: () => string;
   declaredLocalsStack?: Set<string>[];
   siblingSubFlowNamesStack?: Map<string, SiblingSubFlowInfo>[];
   statementStack?: StatementShape[];

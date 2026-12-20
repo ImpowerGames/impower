@@ -409,9 +409,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     [
       {
         "control": "show",
-        "style": {
-          "text-align": "center",
-        },
         "text": "(softly)",
       },
     ],
@@ -581,9 +578,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     [
       {
         "control": "show",
-        "style": {
-          "text-align": "center",
-        },
         "text": "(softly)",
       },
     ],
@@ -1266,9 +1260,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     [
       {
         "control": "show",
-        "style": {
-          "text-align": "center",
-        },
         "text": "(softly)",
       },
     ],
@@ -1432,9 +1423,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     [
       {
         "control": "show",
-        "style": {
-          "text-align": "center",
-        },
         "text": "(softly)",
       },
     ],
@@ -2103,9 +2091,6 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a previewed st
     [
       {
         "control": "show",
-        "style": {
-          "text-align": "center",
-        },
         "text": "(softly)",
       },
     ],

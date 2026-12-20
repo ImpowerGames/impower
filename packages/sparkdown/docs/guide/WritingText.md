@@ -115,3 +115,96 @@ end
 ```
 
 Use a variable binding for live HUD counters such as health, gold or the current location. Use `(write TARGET text)` for narrative stamps, timed mid-line updates, styled text or labels driven directly by the story beat.
+
+## Bare parentheses `(text)` and the `text` fallback
+
+A bare `(text)` anywhere in story text — alone on a line or inside a sentence, in dialogue, action, headings, titles, transitionals or `@name:` lines — is shorthand for `(write T text)`, where `T` is the `text` entry of `config.interpreter.fallbacks`. The built-in entry is `"parenthetical"`:
+
+```sparkdown
+define config.interpreter {
+  fallbacks = { layer = "portrait", channel = "sound", text = "parenthetical" }
+}
+
+scene start
+  (sighs)
+end
+```
+
+Where a bare `(text)` goes depends on whether any layout in your project declares an element named `T`:
+
+1. **Typed where written (default):** No built-in layout declares a `parenthetical` element, so by default a bare `(text)` is typed right inside its line's box, under the line's click, by the `parenthetical` typewriter (which has the `dialogue` pace and `prefix = "("`, `suffix = ")"`). It sits inside the line's own typewriter pair wherever it sits in the box, and it does not sound the speaker's voice or move a portrait's mouth.
+2. **Written to an element:** When any layout declares an element named `T` (for example `parenthetical #clear { text }` in `layout dialogue`, or setting `text = "speakerparen"`), a bare `(text)` writes to that element instead of adding text to the line's box, with `T`'s typewriter pair typed round it. A dialogue box whose only line is `(sighs)` then writes to `parenthetical` and types no dialogue pair. If a bare `(text)` sits on a line whose layout does not hold `T` while another layout declares it, the editor warns that it is written off screen.
+
+A longhand `(write X ...)` or `(erase X)` whose target `X` no layout declares also falls back to a bare `(text)` and warns (`write-target`), so a thought such as `(write this down.)` still shows as typed. A bare `(text)` after `<!>` shows and writes nothing in the game, while screenplay export prints it as a parenthetical when alone on a dialogue line.
+
+### Literal parentheses
+
+Parentheses stay plain text — never a text directive — in six places:
+
+- Escaped parentheses: `\(` and `\)`, such as `A young man \(age 18\) looks up.`
+- Inside a backtick span: `` `(not a directive)` ``
+- An unmatched `(` with no closing `)` on its line (a directive ends at its matching `)`, so `(she said (quietly))` is one directive)
+- Inside an inserted `{value}`'s text
+- Inside a choice label (`+ [Go (quietly) upstairs.]`)
+- In a speaker cue's parenthetical (`MC (O.S.):`)
+
+### Recipe: thoughts in blue italics
+
+Restyle the built-in `parenthetical` typewriter so every mid-line thought shows in blue italics while the speech round it keeps its own look and pace:
+
+```sparkdown
+define character.MC {
+  name = "MC"
+}
+
+define typewriter.parenthetical {
+  prefix = "<color=blue><i>("
+  suffix = ")</i></color>"
+}
+
+scene start
+  MC: I mean I could just tell her. (Not that she would care.) Anyway, let's go.
+end
+```
+
+### Recipe: centred, instant parenthetical
+
+To show body parentheticals centred and all at once (the screenplay look), set `prefix`, `suffix` and `letter_pause = 0` on the `parenthetical` typewriter:
+
+```sparkdown
+define character.MC {
+  name = "MC"
+}
+
+define typewriter.parenthetical {
+  letter_pause = 0
+  prefix = "<align=center>("
+  suffix = ")</align>"
+}
+
+scene start
+  MC:
+    (sighs)
+    Fine.
+end
+```
+
+### Sending body parentheticals to their own element
+
+Point `fallbacks.text` at an element your layout declares, such as `speakerparen` or a dedicated `parenthetical #clear { text }` element:
+
+```sparkdown
+define character.MC {
+  name = "MC"
+}
+
+define config.interpreter {
+  fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }
+}
+
+scene start
+  MC:
+    (sighs)
+    Fine.
+end
+```

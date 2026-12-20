@@ -140,7 +140,7 @@ describe("InterpreterContextView, StoryLineParser, BeatTimelineCompiler and Beat
     );
   });
 
-  it("reduces cue/box continuation, lifted parentheticals, routing inheritance and typed appendBeat options in BeatQueueStore", () => {
+  it("reduces cue/box continuation, plain parenthetical preservation, routing inheritance and typed appendBeat options in BeatQueueStore", () => {
     const { queueStore, state } = createPurePipeline();
 
     queueStore.queueBeat(
@@ -187,14 +187,12 @@ describe("InterpreterContextView, StoryLineParser, BeatTimelineCompiler and Beat
     );
     const continued = queueStore.flush()!;
     expect(textOf(continued.text?.["dialogue"])).toBe(
-      "First part.. second part.",
+      "First part.. (quietly)\nsecond part.",
     );
-    expect(textOf(continued.text?.["speakerparen"])).toBe(
-      "(quietly)",
-    );
+    expect(textOf(continued.text?.["speakerparen"])).toBe("");
     expect(continued.speaker).toEqual({
       name: "HERO",
-      parenthetical: "(quietly)",
+      parenthetical: "",
       character: "hero",
     });
     expect(continued.extended?.["dialogue"]).toBeGreaterThan(0);

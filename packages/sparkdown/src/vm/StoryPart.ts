@@ -25,6 +25,7 @@ export interface CompiledDirective {
   readonly clauses: Readonly<Record<string, ClauseValue>>;
   readonly with?: readonly CompiledWith[];
   readonly text?: StoryText;
+  readonly inline?: true;
 }
 
 export type StoryPart =

@@ -2847,7 +2847,8 @@ spark-web-player #game .textstreamend {
                             {
                               "attrs": {
                                 "data-display-target": "dialogue",
-                                "text": "(quietly)The line being previewed.",
+                                "text": "(quietly)
+The line being previewed.",
                               },
                               "children": [
                                 {
@@ -2858,18 +2859,81 @@ spark-web-player #game .textstreamend {
                                           "children": [
                                             {
                                               "class": "textletter",
-                                              "style": "opacity: 0; text-align: center;",
+                                              "style": "opacity: 0;",
                                               "tag": "span",
-                                              "text": "(quietly)",
+                                              "text": "(",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "q",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "u",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "i",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "e",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "t",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "l",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "y",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": ")",
                                             },
                                           ],
                                           "class": "textword",
-                                          "style": "text-align: center;",
                                           "tag": "span",
                                         },
                                       ],
                                       "class": "textline",
-                                      "style": "text-align: center;",
+                                      "tag": "div",
+                                    },
+                                    {
+                                      "children": [
+                                        {
+                                          "children": [
+                                            {
+                                              "class": "textletter",
+                                              "style": "display: inline; opacity: 0;",
+                                              "tag": "span",
+                                            },
+                                          ],
+                                          "class": "textspace",
+                                          "tag": "span",
+                                        },
+                                      ],
+                                      "class": "textline",
                                       "tag": "div",
                                     },
                                     {
@@ -3082,18 +3146,81 @@ spark-web-player #game .textstreamend {
                                           "children": [
                                             {
                                               "class": "textletter",
-                                              "style": "opacity: 0; text-align: center;",
+                                              "style": "opacity: 0;",
                                               "tag": "span",
-                                              "text": "(quietly)",
+                                              "text": "(",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "q",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "u",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "i",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "e",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "t",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "l",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "y",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": ")",
                                             },
                                           ],
                                           "class": "textword",
-                                          "style": "text-align: center;",
                                           "tag": "span",
                                         },
                                       ],
                                       "class": "textline",
-                                      "style": "text-align: center;",
+                                      "tag": "div",
+                                    },
+                                    {
+                                      "children": [
+                                        {
+                                          "children": [
+                                            {
+                                              "class": "textletter",
+                                              "style": "display: inline; opacity: 0;",
+                                              "tag": "span",
+                                            },
+                                          ],
+                                          "class": "textspace",
+                                          "tag": "span",
+                                        },
+                                      ],
+                                      "class": "textline",
                                       "tag": "div",
                                     },
                                     {
