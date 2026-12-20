@@ -461,15 +461,25 @@ scene Hallway
   MC:
     (sighs)
     (softly) >
+    (quietly) // beat
     <!>(beat)
     I mean I could just tell her. (Not that she would care.)
+  MC: (aside) \\ Hello.
+  MC: (whisper) > ..Hello.
 end
 `;
     const tokens = new ScreenplayParser().parse(source);
     const parentheticals = tokens
       .filter((t) => t.tag === "dialogue_parenthetical")
       .map((t) => (t.styled ?? []).map((p) => ("text" in p ? p.text : "")).join(""));
-    expect(parentheticals).toEqual(["(sighs)", "(softly)", "(beat)"]);
+    expect(parentheticals).toEqual([
+      "(sighs)",
+      "(softly)",
+      "(quietly)",
+      "(beat)",
+      "(aside)",
+      "(whisper)",
+    ]);
 
     const lines = new ScreenplayTypesetter()
       .compose(tokens)

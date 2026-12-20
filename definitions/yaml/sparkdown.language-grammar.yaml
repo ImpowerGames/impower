@@ -147,12 +147,16 @@ variables:
   DIALOGUE_CHARACTER_TEXT_PAREN: (?:[(][^()\r\n]*[)])
   DIALOGUE_CHARACTER_TEXT_BODY: (?:[^()\r\n]|{{DIALOGUE_CHARACTER_TEXT_PAREN}})*
   DIALOGUE_CHARACTER_TEXT_COLON_TAIL: (?:{{DIRECTIVE_SEPARATOR}}{{DIALOGUE_CHARACTER_TEXT_BODY}}[:]|[:])
+  DIALOGUE_CHARACTER_BARE_COLON_BODY: (?:{{TEXT_DIRECTIVE_NO_COLON_UNIT}}*{{DIALOGUE_CHARACTER_SEPARATOR}}{{TEXT_DIRECTIVE_BODY}}[)])
   # lookaround: TextDirective owns bare `(...)` directives while AudioCommand
   # owns `((...))`. BlockDialogue and InlineDialogue match the whole cue up to
   # a colon in one begin regex where neither pattern order, Switch splitting,
-  # nor a parent `end:` can yield; guarding `(` against `((` keeps audio openers
-  # and unclosed `NOVA ((:` cues intact while refusing a closed bare `(a: b)`.
-  DIALOGUE_CHARACTER_BARE_COLON_TAIL: (?:(?<![(][(])(?![(]){{DIALOGUE_CHARACTER_TEXT_BODY}}{{DIALOGUE_CHARACTER_SEPARATOR}}{{DIALOGUE_CHARACTER_TEXT_BODY}}[)])
+  # nor a parent `end:` can yield; refusing a closed bare `(...)` containing a
+  # colon separator (except when `((...))` closes as an AudioCommand) keeps
+  # `NOVA ((:` and `((stop music # note: later)) ADA` as cues while yielding
+  # `((sighs) note: leave)`, `((Score: 42) total)`, ``Alice (`a)` b: c)``,
+  # `(a (b (c)): d)`, and `(a\) b: c)` to TextDirective.
+  DIALOGUE_CHARACTER_BARE_COLON_TAIL: (?:(?<![(][(]){{DIALOGUE_CHARACTER_BARE_COLON_BODY}}|(?<=[(][(]){{DIALOGUE_CHARACTER_BARE_COLON_BODY}}(?![)]))
   # lookaround: TextDirective owns `(write TARGET ...)`, `(erase TARGET)`,
   # colon typos `(write: ...)` / `(erase: ...)`, and bare `(...)` directives.
   # BlockDialogue and InlineDialogue match the whole cue up to a colon in one
@@ -180,7 +184,7 @@ variables:
   DIALOGUE_CHARACTER_IMAGE_CHAR: (?:(?!{{DIALOGUE_CHARACTER_SEPARATOR}})[^\]\r\n])
   # lookaround: as DIALOGUE_CHARACTER_IMAGE_CHAR, for an audio directive.
   DIALOGUE_CHARACTER_AUDIO_CHAR: (?:(?!{{DIALOGUE_CHARACTER_SEPARATOR}})[^)\r\n])
-  DIALOGUE_CHARACTER_TEXT_DIRECTIVE: (?:[(]{{DIRECTIVE_SPACE}}*{{TEXT_DIRECTIVE_CONTROL_KEYWORDS}}{{DIRECTIVE_SEPARATOR}}{{TEXT_DIRECTIVE_TARGET}}(?:{{DIRECTIVE_SEPARATOR}}{{TEXT_DIRECTIVE_CONTENT}})?[)])
+  DIALOGUE_CHARACTER_TEXT_DIRECTIVE: (?:[(]{{DIRECTIVE_SPACE}}*{{TEXT_DIRECTIVE_CONTROL_KEYWORDS}}{{DIRECTIVE_SEPARATOR}}{{TEXT_DIRECTIVE_TARGET}}(?:{{DIRECTIVE_SEPARATOR}}{{TEXT_DIRECTIVE_BODY}})?[)])
   DIALOGUE_CHARACTER_DIRECTIVE: (?:\[\[{{DIALOGUE_CHARACTER_IMAGE_CHAR}}*?\]\]|[(][(]{{DIALOGUE_CHARACTER_AUDIO_CHAR}}*?[)][)]|{{DIALOGUE_CHARACTER_TEXT_DIRECTIVE}})
   DIALOGUE_CHARACTER_DIRECTIVES: (?:{{DIALOGUE_CHARACTER_DIRECTIVE}}(?:{{WS}}*{{DIALOGUE_CHARACTER_DIRECTIVE}})*)
   DIALOGUE_CHARACTER_NAME_TEXT: (?:(?:\S.*?)?)
@@ -819,7 +823,8 @@ variables:
   TEXT_DIRECTIVE_INTERP: (?:[{][{]{{TEXT_DIRECTIVE_INTERP_UNIT}}*[}][}]|[{]{{TEXT_DIRECTIVE_INTERP_INNER}}*[}])
   # lookaround: inside TextDirective, a lone `{` is taken as literal text only when no closed LuauInterpolatedStringExpression or LuauFunctionCallShorthand starts there, so a `)` inside a quoted string never closes TextDirective early.
   TEXT_DIRECTIVE_UNCLOSED_BRACE: (?:(?!{{TEXT_DIRECTIVE_INTERP}})[{])
-  TEXT_DIRECTIVE_ATOM: (?:[\\][^\r\n]|{{TEXT_DIRECTIVE_RAW}}|{{TEXT_DIRECTIVE_UNCLOSED_RAW}}|{{TEXT_DIRECTIVE_INTERP}}|{{TEXT_DIRECTIVE_UNCLOSED_BRACE}}|[^()\\`{\r\n])
+  TEXT_DIRECTIVE_SPECIAL: (?:[\\][^\r\n]|{{BLOCK_COMMENT_CLOSED}}|{{TEXT_DIRECTIVE_RAW}}|{{TEXT_DIRECTIVE_UNCLOSED_RAW}}|{{TEXT_DIRECTIVE_INTERP}}|{{TEXT_DIRECTIVE_UNCLOSED_BRACE}})
+  TEXT_DIRECTIVE_ATOM: (?:{{TEXT_DIRECTIVE_SPECIAL}}|[^()\\`{\r\n])
   TEXT_DIRECTIVE_PARENS_1: (?:[(]{{TEXT_DIRECTIVE_ATOM}}*[)])
   TEXT_DIRECTIVE_PARENS_2: (?:[(](?:{{TEXT_DIRECTIVE_ATOM}}|{{TEXT_DIRECTIVE_PARENS_1}})*[)])
   TEXT_DIRECTIVE_PARENS_3: (?:[(](?:{{TEXT_DIRECTIVE_ATOM}}|{{TEXT_DIRECTIVE_PARENS_2}})*[)])
@@ -827,6 +832,12 @@ variables:
   TEXT_DIRECTIVE_UNIT: (?:{{TEXT_DIRECTIVE_ATOM}}|{{TEXT_DIRECTIVE_PARENS_4}})
   TEXT_DIRECTIVE_BODY: (?:{{TEXT_DIRECTIVE_UNIT}}*)
   TEXT_DIRECTIVE_CONTENT: (?:{{TEXT_DIRECTIVE_UNIT}}+)
+  # lookaround: DIALOGUE_CHARACTER_SEPARATOR owns a colon followed by whitespace
+  # or end-of-line inside a bare TextDirective; BlockDialogue and InlineDialogue
+  # match the whole cue in one begin regex where pattern order, Switch splitting,
+  # and parent `end:` cannot yield, so tightening `:` here keeps `at 3:00` inside
+  # the body while stopping before a cue separator.
+  TEXT_DIRECTIVE_NO_COLON_UNIT: (?:{{TEXT_DIRECTIVE_SPECIAL}}|[^()\\`{:\r\n]|[:](?!{{WS}}|$)|{{TEXT_DIRECTIVE_PARENS_4}})
   # lookaround: LuauInterpolatedStringExpression reads a `{` as a unit
   # (ChoiceTextUnit) only where CHOICE_PLAIN_INTERPOLATION cannot keep it in the
   # text segment.
@@ -1863,7 +1874,7 @@ repository:
       1:
         patterns:
           - { include: "#Annotation" }
-          - { include: "#ChoiceLabelDisplayText" }
+          - { include: "#NonDirectiveDisplayText" }
 
   ChoiceOnlyTextContent:
     match: ({{CHOICE_ONLY_TEXT_CHARACTER}}+)
@@ -1871,14 +1882,14 @@ repository:
       1:
         patterns:
           - { include: "#Annotation" }
-          - { include: "#ChoiceLabelDisplayText" }
+          - { include: "#NonDirectiveDisplayText" }
 
   ChoiceInnerTextContent:
     match: ({{CHOICE_INNER_TEXT_CHARACTER}}+)
     captures:
       1:
         patterns:
-          - { include: "#ChoiceLabelDisplayText" }
+          - { include: "#NonDirectiveDisplayText" }
 
   ChoiceTextDots:
     match: ({{CHOICE_TEXT_DOTS}})
@@ -1918,7 +1929,7 @@ repository:
     captures:
       1:
         patterns:
-          - { include: "#ChoiceLabelDisplayText" }
+          - { include: "#NonDirectiveDisplayText" }
 
   ChoiceStartRawContent:
     patterns:
@@ -2288,7 +2299,7 @@ repository:
     captures:
       1:
         patterns:
-          - { include: "#ChoiceLabelDisplayText" }
+          - { include: "#NonDirectiveDisplayText" }
 
   ChoiceOnlyRawContent:
     patterns:
@@ -2658,7 +2669,7 @@ repository:
     captures:
       1:
         patterns:
-          - { include: "#ChoiceLabelDisplayText" }
+          - { include: "#NonDirectiveDisplayText" }
 
   ChoiceInnerRawContent:
     patterns:
@@ -4057,7 +4068,7 @@ repository:
     captures:
       1:
         patterns:
-          - { include: "#ChoiceLabelDisplayText" }
+          - { include: "#NonDirectiveDisplayText" }
 
   DialogueCharacterParenthetical:
     tag: escape
@@ -4403,7 +4414,7 @@ repository:
       - { include: "#TextDirective" }
       - { include: "#InlineTextAndLogic" }
 
-  ChoiceLabelDisplayText:
+  NonDirectiveDisplayText:
     patterns:
       - { include: "#Annotation" }
       - { include: "#Escape" }

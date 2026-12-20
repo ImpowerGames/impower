@@ -1,8 +1,7 @@
 import { type SyntaxNode, Tree } from "@lezer/common";
 import GRAMMAR_DEFINITION from "../../../sparkdown/language/sparkdown.language-grammar.json";
 import type { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
-import { readSkipping } from "@impower/sparkdown/src/compiler/syntax";
-import { cueVariant } from "@impower/sparkdown/src/compiler/syntax";
+import { cueVariant, isControlledTextDirective, readSkipping } from "@impower/sparkdown/src/compiler/syntax";
 import {
   isTextPart,
   joinParts,
@@ -24,7 +23,6 @@ import {
   markAlternatives,
   separatorBlock,
 } from "../utils/alternativeMarks";
-import { isControlledTextDirective } from "../../../sparkdown/src/compiler/syntax/directives";
 import { isLineWords, isStandaloneBareParenthetical, printedLineStart } from "../utils/leadingLinePieces";
 import { insertedAt, UNPLACED } from "../utils/printedPosition";
 import { blankLineTest } from "../utils/printsAsBlankLine";

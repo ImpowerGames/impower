@@ -5,7 +5,7 @@ import {
   spanTags,
   writePartRange,
 } from "@impower/sparkdown/src/compiler/lower";
-import { isControlledTextDirective } from "../../../sparkdown/src/compiler/syntax/directives";
+import { isControlledTextDirective } from "@impower/sparkdown/src/compiler/syntax";
 import { appendPart, compileTag, type CompiledTag, type PrintedPart, type StoryPart } from "../../../sparkdown/src/display/storyParts";
 import { readStoryTag } from "../../../sparkdown/src/display/storyTags";
 import { isPrintedTag } from "./styleText";

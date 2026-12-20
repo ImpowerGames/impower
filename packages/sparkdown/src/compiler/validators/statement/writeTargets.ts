@@ -1,3 +1,4 @@
+import { readStoryTag } from "../../../display/storyTags";
 import { classifyTextDirective } from "../../syntax/directives";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { NodeView, ProjectReadView, StatementValidator } from "../contracts";
@@ -63,10 +64,10 @@ const isHiddenBySuppressTag = (node: NodeView): boolean => {
   let hidden = false;
   const walk = (cur: NodeView): boolean => {
     if (cur.from >= node.from) return true;
+    if (cur.name === "TextDirective") return false;
     if (cur.name === "TextCommand" && cur.to <= node.from) {
-      const tag = cur.text().slice(1, -1).trim();
-      if (tag === "!") hidden = true;
-      else if (tag === "/!") hidden = false;
+      const tag = readStoryTag(cur.text().slice(1, -1));
+      if (tag.known && tag.name === "!") hidden = !tag.closes;
       return false;
     }
     if (
@@ -145,7 +146,7 @@ const checkTextDirective = (
         severity: DiagnosticSeverity.Warning,
         message: {
           kind: "markdown" as const,
-          value: `No layout element is named \`${classified.baseTarget}\`, so this stays text.${hintFor(classified.baseTarget, read)}`,
+          value: `No layout element is named \`${classified.baseTarget}\`, so this is read as a bare parenthetical.${hintFor(classified.baseTarget, read)}`,
         },
       },
     ];
