@@ -126,6 +126,29 @@ function lowerCueNameObjects(
   return out;
 }
 
+function readCueParentheticalParts(
+  parenthetical: SyntaxNode,
+  ctx: SourceReader,
+): StoryPart[] {
+  let openEnd: number | undefined;
+  let closeStart: number | undefined;
+  for (let child = parenthetical.firstChild; child; child = child.nextSibling) {
+    const text = ctx.read(child.from, child.to);
+    if (openEnd === undefined && text === "(") {
+      openEnd = child.to;
+    } else if (text === ")") {
+      closeStart = child.from;
+    }
+  }
+  if (openEnd === undefined || closeStart === undefined || closeStart <= openEnd) {
+    return [];
+  }
+  return trimParts(
+    piecesToParts(readStoryParts(parenthetical, openEnd, closeStart, ctx)),
+    { throughDirectives: true },
+  );
+}
+
 export function readCueNode(
   node: SyntaxNode,
   ctx: SourceReader | LowerContext,
@@ -136,14 +159,9 @@ export function readCueNode(
   const directives = getDescendents("DialogueCharacterDirectives", cue).filter((found) => found.to <= cue.to);
   const speaker = getDescendent("DialogueCharacterSpeaker", cue);
   const parenthetical = getDescendent("DialogueCharacterParenthetical", cue);
-  const parentheticalContent = parenthetical
-    ? getDescendent("DialogueCharacterParenthetical_c4", parenthetical)
-    : null;
   const position = getDescendent("DialogueCharacterPositionContent", cue);
   const variant = position ? cueVariant(ctx.read(position.from, position.to)) : undefined;
-  const parentheticalRuns = parentheticalContent
-    ? trimParts(nodeParts(parentheticalContent, ctx), { throughDirectives: true })
-    : [];
+  const parentheticalRuns = parenthetical ? readCueParentheticalParts(parenthetical, ctx) : [];
   const speakerName = speaker ? ctx.read(speaker.from, speaker.to).trim() : "";
   const hasTextDirective =
     directives.some((found) => Boolean(getDescendent("TextDirective", found))) &&

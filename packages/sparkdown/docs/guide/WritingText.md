@@ -243,7 +243,7 @@ scene start
 end
 ```
 
-- **Routing to another element:** Point `fallbacks.text_cue` at any declared element (such as `aside`) to write the cue's parenthetical there instead and leave `speakerparen` empty:
+- **Routing to another element:** Point `fallbacks.text_cue` at any declared element (such as `aside`) to write the cue's parenthetical there instead and leave `speakerparen` empty. The target element uses its own typewriter (`typewriter.aside`), whose `prefix` and `suffix` are empty by default, so define `prefix` and `suffix` on that typewriter if you want brackets around the text:
 
 ```sparkdown
 define character.bunny {
@@ -252,6 +252,11 @@ define character.bunny {
 
 define config.interpreter {
   fallbacks = { layer = "portrait", channel = "sound", text = "parenthetical", text_cue = "aside" }
+}
+
+define typewriter.aside {
+  prefix = "("
+  suffix = ")"
 }
 
 layout hud {

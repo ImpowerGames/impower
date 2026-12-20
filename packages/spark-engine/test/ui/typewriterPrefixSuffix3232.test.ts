@@ -277,7 +277,7 @@ define typewriter.speakerparen {
 }
 `;
     const { beats } = await beatsOf(`  MC (softly): Hello.`, 1, extra);
-    expect(on(beats[0], "speakerparen")).toBe("«(softly)»");
+    expect(on(beats[0], "speakerparen")).toBe("«softly»");
     expect(on(beats[0], "dialogue")).toBe("“Hello.”");
   });
 

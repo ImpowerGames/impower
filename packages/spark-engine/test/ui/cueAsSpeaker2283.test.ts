@@ -79,7 +79,7 @@ describe("a cue that names its speaker with `as` (#2283)", () => {
 
   test("a parenthetical and a position after the speaker are read as on any cue", async () => {
     const [beat] = await beatsOf(`  ??? as bunny (O.S.) [<]:\n    It can't be.\n`);
-    expect(beat!.speaker).toEqual({ name: "???", parenthetical: "(O.S.)", character: "bunny" });
+    expect(beat!.speaker).toEqual({ name: "???", parenthetical: "O.S.", character: "bunny" });
     expect(beatText(beat!, "speakername")).toBe("???");
     expect(beatText(beat!, "speakerparen")).toBe("(O.S.)");
   });
@@ -177,7 +177,7 @@ describe("a cue's runs survive a save and load (I-3275)", () => {
       variant: "left",
       images: ["a"],
     });
-    expect(first.speaker).toEqual({ name: "RAFFLES the", parenthetical: "(very softly)" });
+    expect(first.speaker).toEqual({ name: "RAFFLES the", parenthetical: "very softly" });
     expect(first.styled).toEqual([
       ["RAFFLES", ""],
       [" ", ""],
