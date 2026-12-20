@@ -1,19 +1,11 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { declarationKind } from "@impower/sparkdown/src/compiler/inspector";
 import {
   classifyTextDirective,
-  defineKindNode,
-  defineParentNode,
   readTextDirectiveNode,
   sparkleElementNames,
   structElementNames,
 } from "@impower/sparkdown/src/compiler/syntax";
-import {
-  type DefinitionDeclaration,
-  type SparkdownNodeName,
-  type SparkProgram,
-} from "@impower/sparkdown/src/compiler/types";
-import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { type SparkdownNodeName, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import {
@@ -23,6 +15,7 @@ import {
   type Hover,
   type Position,
 } from "vscode-languageserver";
+import { enclosingDefineHeader, hoveredDefineFieldPath } from "./defineFieldPath";
 
 const WRITING_TEXT_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/WritingText.md";
@@ -49,13 +42,6 @@ const EXCLUDED_CHUNK_CHILDREN: ReadonlySet<string> = new Set([
   "ImageCommand",
   "AudioCommand",
   "DialogueCharacterParenthetical",
-]);
-
-const ENTRY_BOUNDARIES: ReadonlySet<string> = new Set([
-  "LuauTable_content",
-  "LuauAssignmentOperation",
-  "LuauPropertyDefinition",
-  "LuauDefine",
 ]);
 
 const UNCLOSED_TEXT_DIRECTIVE = /(^|[^(])\(([ \t]*(?:write|erase)[ \t]+)([^() \t\r\n]*)$/;
@@ -291,101 +277,7 @@ const fallbackNameOf = (
     | { fallbacks?: Record<string, unknown> }
     | undefined;
   const configured = interpreter?.fallbacks?.[field];
-  return typeof configured === "string" && configured.length > 0 ? configured : defaultValue;
-};
-
-const isTrivia = (node: SyntaxNode): boolean =>
-  node.name === "ExtraWhitespace" || node.name === "Newline" || node.name.endsWith("Comment");
-
-const previousSibling = (node: SyntaxNode): SyntaxNode | null => {
-  let sibling = node.prevSibling;
-  while (sibling && isTrivia(sibling)) sibling = sibling.prevSibling;
-  return sibling;
-};
-
-const nextSibling = (node: SyntaxNode): SyntaxNode | null => {
-  let sibling = node.nextSibling;
-  while (sibling && isTrivia(sibling)) sibling = sibling.nextSibling;
-  return sibling;
-};
-
-const ancestorNamed = (node: SyntaxNode, name: string): SyntaxNode | null => {
-  for (let cursor = node.parent; cursor; cursor = cursor.parent) {
-    if (cursor.name === name) return cursor;
-    if (ENTRY_BOUNDARIES.has(cursor.name) || cursor.name === "LuauTable") return null;
-  }
-  return null;
-};
-
-const tableEntryKey = (key: SyntaxNode, read: (from: number, to: number) => string): string | null => {
-  const name = key.name === "LuauAccessPath" ? read(key.from, key.to).trim() : "";
-  return /^[A-Za-z_]\w*$/.test(name) ? name : null;
-};
-
-const tableKey = (table: SyntaxNode, read: (from: number, to: number) => string): string | null => {
-  const parent = table.parent;
-  if (parent?.name !== "LuauAssignmentOperation_content") return null;
-  const operation = parent.parent;
-  const holder = operation?.parent;
-  if (!operation || !holder) return null;
-  if (holder.name === "LuauTable_content") {
-    const key = previousSibling(operation);
-    return key ? tableEntryKey(key, read) : null;
-  }
-  if (holder.name === "LuauVariableAssignment_content") {
-    const assignment = holder.parent;
-    const property = assignment?.parent?.parent;
-    if (assignment?.name !== "LuauVariableAssignment" || property?.name !== "LuauPropertyDefinition") return null;
-    const name = getDescendent("LuauVariableName", assignment);
-    return name && name.from < operation.from ? read(name.from, name.to).trim() : null;
-  }
-  return null;
-};
-
-const blockKey = (block: SyntaxNode, read: (from: number, to: number) => string): string | null => {
-  const assignment = block.parent?.parent;
-  if (assignment?.name !== "LuauDefineBlockAssignment") return null;
-  const begin = assignment.getChild("LuauDefineBlockAssignment_begin");
-  const name = begin ? getDescendent("LuauVariableName", begin) : null;
-  return name ? read(name.from, name.to).trim() : null;
-};
-
-const defineFieldPath = (node: SyntaxNode, read: (from: number, to: number) => string): string[] | null => {
-  const path: string[] = [];
-  for (let cursor: SyntaxNode | null = node; cursor; cursor = cursor.parent) {
-    if (cursor.name === "LuauTable" || cursor.name === "LuauDefineBlock") {
-      const key = cursor.name === "LuauTable" ? tableKey(cursor, read) : blockKey(cursor, read);
-      if (key == null) return null;
-      path.unshift(key);
-    } else if (cursor.name === "LuauDefine") {
-      return path;
-    }
-  }
-  return null;
-};
-
-const enclosingDefineHeader = (
-  node: SyntaxNode | null,
-  read: (from: number, to: number) => string,
-  program: SparkProgram | undefined,
-): { kind: string | undefined; defineName: string; resolvedKind: string | undefined } | null => {
-  for (let cursor = node; cursor; cursor = cursor.parent) {
-    if (cursor.name === "LuauDefine") {
-      const kindNode = defineKindNode(cursor);
-      const parentNode = defineParentNode(cursor);
-      const nameNode = getDescendent("LuauDefineName", cursor);
-      const kind = kindNode ? read(kindNode.from, kindNode.to).trim() : undefined;
-      const parent = parentNode ? read(parentNode.from, parentNode.to).trim() : undefined;
-      const defineName = nameNode ? read(nameNode.from, nameNode.to).trim() : "";
-      const declaration = {
-        name: defineName,
-        ...(kind ? { kind } : {}),
-        ...(parent ? { parent } : {}),
-      } as DefinitionDeclaration;
-      return { kind, defineName, resolvedKind: declarationKind(declaration, program) };
-    }
-  }
-  return null;
+  return typeof configured === "string" ? configured : defaultValue;
 };
 
 const getDefineFieldHover = (
@@ -400,25 +292,9 @@ const getDefineFieldHover = (
   if (nameNode.name !== "LuauVariableName") return null;
   const header = enclosingDefineHeader(nameNode, read, program);
   if (!header) return null;
-  const word = read(nameNode.from, nameNode.to).trim();
-  let path: string[] | null = null;
-  const assignment =
-    ancestorNamed(nameNode, "LuauVariableAssignment_begin") ??
-    ancestorNamed(nameNode, "LuauDefineBlockAssignment_begin");
-  const accessPath = ancestorNamed(nameNode, "LuauAccessPath");
-  if (assignment && ancestorNamed(assignment, "LuauPropertyDefinition")) {
-    const parentPath = defineFieldPath(assignment.parent!, read);
-    path = parentPath ? [...parentPath, word] : null;
-  } else if (
-    accessPath?.name === "LuauAccessPath" &&
-    accessPath.parent?.name === "LuauTable_content" &&
-    nextSibling(accessPath)?.name === "LuauAssignmentOperation" &&
-    tableEntryKey(accessPath, read) === word
-  ) {
-    const parentPath = defineFieldPath(accessPath.parent.parent!, read);
-    path = parentPath ? [...parentPath, word] : null;
-  }
-  if (!path) return null;
+  const hovered = hoveredDefineFieldPath(nameNode, read);
+  if (!hovered) return null;
+  const { word, path } = hovered;
   const isTypewriter =
     header.resolvedKind === "typewriter" ||
     header.kind === "typewriter" ||
@@ -451,6 +327,15 @@ const bareDirectiveHoverMarkdown = (
   owners: readonly ElementOwner[] | undefined,
 ): string => {
   const isCue = fallbackField === "text_cue";
+  if (!target) {
+    const intro = isCue
+      ? "Speaker cue parenthetical (`fallbacks.text_cue` is empty)."
+      : "Bare text directive (`fallbacks.text` is empty).";
+    const placement = isCue
+      ? "No fallback element is set, so this is typed where written at the start of its box's text."
+      : "No fallback element is set, so this is typed where written as part of its line.";
+    return [intro, placement, `[Writing text to the screen](${WRITING_TEXT_GUIDE})`].join("\n\n");
+  }
   const intro = isCue
     ? `Speaker cue parenthetical using the \`text_cue\` fallback (\`${target}\`).`
     : `Bare text directive using the \`text\` fallback (\`${target}\`).`;

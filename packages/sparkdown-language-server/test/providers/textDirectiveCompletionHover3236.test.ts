@@ -94,6 +94,8 @@ describe("text directive completion (I-3236)", { timeout: 60_000 }, () => {
     ["inside a backtick span `(erase `", "`(erase @1`"],
     ["inside a directive's text", "(write location @1)"],
     ["inside an unclosed directive's text", "(write location @1"],
+    ["inside an audio directive ((write ", "((write @1"],
+    ["inside an inline comment", "Hello // (write @1"],
   ])("offers no element list for %s", (_label, line) => {
     const at = completeLine(line);
     expect(at.labels).not.toContain("location");
@@ -221,6 +223,52 @@ end
     expect(undeclaredHover?.value).toContain("text_cue");
     expect(undeclaredHover?.value).toContain("aside");
     expect(undeclaredHover?.value).toContain("typed where written");
+  });
+
+  it("treats explicit empty fallbacks.text and fallbacks.text_cue as typed where written", async () => {
+    const text = `define character.bunny {
+  name = "BUNNY"
+}
+
+define config.interpreter {
+  fallbacks = { text = "", text_cue = "" }
+}
+
+layout hud {
+  parenthetical { text }
+}
+
+scene start
+  BUNNY (whispering): (sighs)
+end
+`;
+    const cueHover = await hoverAt(text, "whispering", 0, 2);
+    expect(cueHover?.marked).toBe("(whispering)");
+    expect(cueHover?.value).toContain("fallbacks.text_cue` is empty");
+    expect(cueHover?.value).toContain("typed where written");
+    expect(cueHover?.value).not.toContain("speakerparen");
+
+    const bareHover = await hoverAt(text, "sighs", 0, 2);
+    expect(bareHover?.marked).toBe("(sighs)");
+    expect(bareHover?.value).toContain("fallbacks.text` is empty");
+    expect(bareHover?.value).toContain("typed where written");
+    expect(bareHover?.value).not.toContain("parenthetical");
+  });
+
+  it("follows a customized fallbacks.text to its declaring layout", async () => {
+    const text = `define config.interpreter {
+  fallbacks = { text = "speakerparen" }
+}
+
+scene start
+  (sighs)
+end
+`;
+    const hover = await hoverAt(text, "sighs", 0, 2);
+    expect(hover?.marked).toBe("(sighs)");
+    expect(hover?.value).toContain("speakerparen");
+    expect(hover?.value).toContain("written to");
+    expect(hover?.value).toContain("dialogue");
   });
 
   it("explains text and text_cue in a fallbacks table", async () => {
