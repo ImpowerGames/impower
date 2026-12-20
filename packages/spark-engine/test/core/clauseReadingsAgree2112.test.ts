@@ -657,16 +657,27 @@ const choiceInterpreterReadings = new Map<string, Reading>();
 
 beforeAll(async () => {
   for (const [line, found] of compilerReadingsOf(source, (line) => line % 2 === 1)) compilerReadings.set(line, found);
-  const harness = createHarness(source);
-  await harness.ready;
-  sparkle = harness.game.program?.sparkle;
-  context = harness.game.context as typeof context;
-  const seen = spyOnChunks(harness);
-  for (let i = 0; i < ROWS.length; i += 1) {
-    const before = seen.length;
-    await harness.preview(lineOf(i));
-    const found = seen[before];
-    if (found) interpreterReadings.set(lineOf(i), readingOf(writtenOn(source, lineOf(i), [found])[0]!));
+  for (let start = 0; start < ROWS.length; start += 100) {
+    const harness = createHarness(source);
+    await harness.ready;
+    if (start === 0) {
+      sparkle = harness.game.program?.sparkle;
+      context = {
+        animation: harness.game.context?.["animation"] as Record<string, unknown> | undefined,
+        transition: harness.game.context?.["transition"] as Record<string, unknown> | undefined,
+      };
+    }
+    const seen = spyOnChunks(harness);
+    const end = Math.min(start + 100, ROWS.length);
+    for (let i = start; i < end; i += 1) {
+      seen.length = 0;
+      harness.reset();
+      await harness.preview(lineOf(i));
+      const found = seen[0];
+      if (found) interpreterReadings.set(lineOf(i), readingOf(writtenOn(source, lineOf(i), [found])[0]!));
+    }
+    harness.reset();
+    seen.length = 0;
   }
 
   for (const [label, text] of CHOICE_ROWS) {
@@ -682,6 +693,7 @@ beforeAll(async () => {
     rowHarness.game.story.ChooseChoiceIndex(0);
     rowHarness.nextBeat();
     if (rowSeen.length > 0) choiceInterpreterReadings.set(label, merged(writtenOn(rowSource, CHOICE_LINE, rowSeen).map(readingOf)));
+    rowHarness.reset();
   }
 });
 
