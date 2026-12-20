@@ -135,6 +135,7 @@ import {
   selectorPropDocumentation,
 } from "./selectorAttributeHelp";
 import { DATA_ATTRIBUTE_PROPS, toDataAttributeName } from "@impower/sparkdown/src/compiler/syntax";
+import { getTextDirectiveCompletions } from "./textDirectiveHelp";
 
 const IMAGE_CONTROL_KEYWORDS =
   GRAMMAR_DEFINITION.variables.IMAGE_CONTROL_KEYWORDS || [];
@@ -2636,6 +2637,16 @@ const completionsAt = (
     addKeywordCompletions(completions, "control", AUDIO_CONTROL_KEYWORDS);
     addStructReferenceCompletions(completions, program, AUDIO_TYPES);
     return buildCompletions();
+  }
+
+  const textDirectiveCompletions = getTextDirectiveCompletions(
+    document,
+    tree,
+    position,
+    program,
+  );
+  if (textDirectiveCompletions) {
+    return textDirectiveCompletions;
   }
 
   if (leftStack.some((n) => n.type.name === "ImageCommand")) {
