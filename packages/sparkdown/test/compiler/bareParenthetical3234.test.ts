@@ -88,12 +88,18 @@ describe("bare (text) directive grammar, warnings & guide (#3234)", () => {
 
     const bareColon = stripAnsi(
       dumpTree(
-        "scene s\n  (Score: 42)\n  Alice (Score: 42)\n  ((sighs) note: leave)\n  ((Score: 42) total)\n  Alice (`a)` b: c)\n  (a (b (c)): d)\n  (a\\) b: c)\n  (`a: b`)\n  Alice (`a: b`)\n  She says (`a: b`).\n  Alice (`foo: bar` baz)\n  Alice (foo `a: b` bar)\nend\n",
+        "scene s\n  (Score: 42)\n  Alice (Score: 42)\n  ((sighs) note: leave)\n  ((Score: 42) total)\n  Alice (`a)` b: c)\n  (a (b (c)): d)\n  (a\\) b: c)\n  (`a: b`)\n  Alice (`a: b`)\n  She says (`a: b`).\n  Alice (`foo: bar` baz)\n  Alice (foo `a: b` bar)\n  Alice (``a: b``)\n  Alice (```a: b```)\n  Alice (`a\\: b c: d`)\n  Alice (`a\\: b` c: d)\n  Alice (``a\\: b`` c: d)\n  Alice (```a\\: b``` c: d)\n  Alice (`a\\: ` b: c)\nend\n",
       ),
     );
     expect(bareColon).not.toContain("InlineDialogue");
     expect(bareColon).not.toContain("BlockDialogue");
-    expect(bareColon.match(/\bTextDirective \[/g)).toHaveLength(12);
+    expect(bareColon.match(/\bTextDirective \[/g)).toHaveLength(19);
+
+    const escapedColonInBacktickCue = stripAnsi(
+      dumpTree("scene s\n  Alice (`a\\: b`): hi\nend\n"),
+    );
+    expect(escapedColonInBacktickCue).toContain("InlineDialogue");
+    expect(escapedColonInBacktickCue).not.toContain("TextDirective");
 
     const blockCommentInParen = stripAnsi(dumpTree("scene s\n  (hello /* ) */ world)\nend\n"));
     expect(blockCommentInParen).toContain("TextDirective [10..31]");

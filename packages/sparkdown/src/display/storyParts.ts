@@ -49,6 +49,15 @@ export function plainText(parts: readonly PrintedPart[]): string {
   let text = "";
   for (const part of parts) {
     if (isTextPart(part)) text += part.text;
+    else if (
+      part.kind === "directive" &&
+      part.directive.kind === "text" &&
+      part.directive.inline &&
+      part.directive.text
+    ) {
+      const inner = plainText(part.directive.text);
+      if (inner.trim()) text += `(${inner})`;
+    }
   }
   return text;
 }
@@ -106,6 +115,15 @@ export function shownText(parts: StoryText): string {
   for (const part of parts) {
     if (part.kind === "raw") text += part.text;
     else if (part.kind === "text") text += withoutEscapes(part.text);
+    else if (
+      part.kind === "directive" &&
+      part.directive.kind === "text" &&
+      part.directive.inline &&
+      part.directive.text
+    ) {
+      const inner = shownText(part.directive.text);
+      if (inner.trim()) text += `(${inner})`;
+    }
   }
   return text;
 }
