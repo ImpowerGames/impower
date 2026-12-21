@@ -2249,7 +2249,7 @@ export class Game<T extends M = {}> {
         (step) => step.checkpoint != null,
       );
       if (
-        deepest < 0 ||
+        deepest >= 0 &&
         !followsKeptRoute(
           kept.route,
           planned,

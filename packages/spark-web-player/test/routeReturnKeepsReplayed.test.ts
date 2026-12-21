@@ -319,6 +319,8 @@ describe("returning to a line after a click on an earlier line of the scene", ()
     ["Between the visits.", "Tail 10 {total}."],
     ["Between the visits.", "Tail 10 {total}.", "Between the visits."],
     ["Between the visits.", "Tail 10 {total}.", "Tail 5 {total}."],
+    ["Opening beat.", "Opening beat."],
+    ["Opening beat.", "Opening beat.", "Between the visits."],
   ]) {
     test(`replays only the target's last steps when the lines clicked since the target were ${between.join(", ")}`, () => {
       const preview = new Preview(TEXT);
@@ -452,6 +454,43 @@ describe("a look-back on the other option's branch", () => {
     expect(replays[0]!.fromStep).toBeGreaterThan(backStep);
     expect(replays[0]!.fromStep).toBeGreaterThanOrEqual(deepStep - 2);
   }, 120_000);
+});
+
+describe("a look-back to a line with no beat before it, or none after it", () => {
+  const SETUP = [
+    "store side = 0",
+    "",
+    "scene start",
+    "  side = 1",
+    "  Opening beat.",
+    "  choose",
+    "    + [Dead]",
+    "      side = 99",
+    "      -> END",
+    "    + [Long]",
+    "      side = 2",
+    ...Array.from({ length: 15 }, (_, i) => `      Long ${i} {side}.`),
+    "      Target beat {side}.",
+    "  end",
+    "end",
+    "",
+  ].join("\n");
+
+  for (const between of [["Opening beat.", "side = 1"], ["side = 99"]]) {
+    test(`leaves what was kept for the return after clicks on ${between.join(", ")}`, () => {
+      const preview = new Preview(SETUP);
+      const first = preview.click("Target beat");
+      const targetStep = preview.game!.plannedRoute!.steps.length - 1;
+      for (const label of between) {
+        expect(preview.click(label)).toEqual(fromTheTop(preview, label));
+      }
+      const replays = watchReplays();
+      const returned = preview.click("Target beat");
+      expect(returned).toEqual(first);
+      expect(returned).toEqual(fromTheTop(preview, "Target beat"));
+      expect(replays[0]!.fromStep).toBeGreaterThanOrEqual(targetStep - 2);
+    }, 120_000);
+  }
 });
 
 describe("the route errors after a return", () => {
