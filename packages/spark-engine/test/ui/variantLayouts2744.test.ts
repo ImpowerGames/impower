@@ -224,7 +224,7 @@ end
     const h = await play(`${DEFS}
 layout exchange {
   panel {
-    stream.duo_lines {
+    stream.duo_lines #advance=auto {
       template.dialogue.duo_line #variant=left { text }
       template.dialogue.duo_line #variant=right { text }
     }

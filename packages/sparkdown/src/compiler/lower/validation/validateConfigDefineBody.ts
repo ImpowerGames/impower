@@ -1,5 +1,5 @@
 import { ErrorType } from "../../../runtime/Error";
-import { directiveValueKind } from "../../syntax/directives";
+import { readStreamProp, STREAM_PROPS } from "../../syntax/streamProps";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
 import { ConfigVariable } from "../define/defineScalars";
@@ -63,20 +63,8 @@ const STREAM_FIELDS: ReadonlySet<string> = new Set([
   "stack",
 ]);
 
-const STREAM_ADVANCES: ReadonlySet<string> = new Set(["click", "auto"]);
 const STREAM_CLEARS: ReadonlySet<string> = new Set(["never", "run"]);
-export const STREAM_STACKS: ReadonlySet<string> = new Set(["top", "bottom"]);
-
-const isSeconds = (value: number): boolean => Number.isFinite(value) && value >= 0;
-
-const isTime = (value: unknown): boolean =>
-  (typeof value === "number" && isSeconds(value)) ||
-  (typeof value === "string" &&
-    ((value.trim() !== "" && isSeconds(Number(value))) ||
-      (directiveValueKind(value) === "time" && Number.parseFloat(value) >= 0)));
-
-const isCount = (value: unknown): boolean =>
-  typeof value === "number" && Number.isInteger(value) && value >= 0;
+export const STREAM_STACKS: ReadonlySet<string> = new Set(STREAM_PROPS.stack.values);
 
 export function validateStreamBody(
   body: Record<string, unknown>,
@@ -99,7 +87,7 @@ export function validateStreamBody(
     } else if (value instanceof ConfigVariable) {
       continue;
     } else if (key === "advance") {
-      if (typeof value !== "string" || !STREAM_ADVANCES.has(value)) {
+      if (!readStreamProp(key, value).valid) {
         report(
           "`advance` should be `click`, where each line waits for a click, or `auto`, where each line follows the one before it\n> e.g. `advance = \"auto\"`",
           valueSpan(key),
@@ -113,7 +101,7 @@ export function validateStreamBody(
         );
       }
     } else if (key === "stack") {
-      if (typeof value !== "string" || !STREAM_STACKS.has(value)) {
+      if (!readStreamProp(key, value).valid) {
         report(
           "`stack` should be `top`, where lines fill the stream from its top, or `bottom`, where each line arrives at the bottom and the entries before it move up\n> e.g. `stack = \"bottom\"`",
           valueSpan(key),
@@ -121,13 +109,13 @@ export function validateStreamBody(
         );
       }
     } else if (key === "carry") {
-      if (!isCount(value)) {
+      if (!readStreamProp(key, value).valid) {
         report(
           "`carry` should be a count, how many of the newest entries stay through a clear\n> e.g. `carry = 1`",
           valueSpan(key),
         );
       }
-    } else if (!isTime(value)) {
+    } else if (!readStreamProp("pause", value).valid) {
       report(
         "`pause` should be a time, how long after a line finishes typing the next one starts\n> e.g. `pause = \"0.6s\"`, `pause = \"600ms\"`",
         valueSpan(key),

@@ -38,7 +38,7 @@ import {
   splitBeatWritePhases,
 } from "../../../core/classes/presenters/beatWrites";
 import { isLayeredImage, isPictureFile, isVectorFile } from "../utils/imageFiles";
-import { holdsWords, lineLabelled, streamAt, streamKey, streamTemplate, writesWords } from "../utils/streamTemplate";
+import { holdsWords, lineLabelled, streamAt, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 import {
   BOOLEAN_ATTRIBUTES,
@@ -1004,11 +1004,6 @@ interface CastEntryView {
   scope: ReactiveScope;
   written: Map<string, string>;
   marks: string;
-}
-
-interface StreamAt {
-  layout: string;
-  index: number;
 }
 
 interface MountedCast {
@@ -7080,13 +7075,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const templated = this.templatedKeyOf(parent, node, layoutStreams);
     if (templated) {
       const { key, layout, index } = templated;
-      const bottom = streamSettings(this._game, layout).stack === "bottom";
+      const at = { layout, index };
+      const bottom = streamSettings(this._game, node, at).stack === "bottom";
       if (bottom) {
         this.updateElement(el, { attributes: { [STREAM_STACK_ATTRIBUTE]: "bottom" } });
       }
       const mounted: MountedStream = {
         key,
-        at: { layout, index },
+        at,
         element: el,
         node,
         scope,
@@ -12814,14 +12810,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return $._state.streams?.[streamKey(layout, index)]?.entries ?? [];
       }
 
-      runLines(layout: string): number {
-        const run = this.runOf(layout);
+      runLines(layout: string, index = 0): number {
+        const run = this.runOf(streamKey(layout, index));
         return !run || run.ends ? 0 : run.lines;
       }
 
-      protected runOf(layout: string): StreamRunState | undefined {
-        const runs = $._state.streamRuns;
-        return runs && Object.hasOwn(runs, layout) ? runs[layout] : undefined;
+      protected runOf(key: string): StreamRunState | undefined {
+        return ownEntry($._state.streamRuns, key);
       }
 
       loaded(): void {
@@ -12886,56 +12881,40 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const closed = own.some((event) => event.control === LayoutVerb.close);
           const restarted =
             closed || own.some((event) => event.control === LayoutVerb.clear);
-          const nodes = layoutStreams(sparkle, layout);
-          const lane = run?.lanes.get(layout);
-          const gathered = lane !== undefined;
-          const taken = nodes.map((node, index) => {
-            const at = { layout, index };
-            const entry = this.entryFor(node, instructions, at);
-            const pending = ending.get(streamKey(layout, index));
-            return {
-              entry,
-              adds: entry !== undefined && !addsAfter(this.resolvedTemplate(node, entry, at)),
-              joins: pending !== undefined && !this.continuesEntry(node, entry, pending, at),
-            };
-          });
-          const adds = taken.some((line) => line.adds || line.joins);
-          const entered = taken.some((line) => line.entry !== undefined);
-          const member = adds || entered;
-          const previous = this.runOf(layout);
-          const repeated = nodes.some(
-            (_, index) => states[streamKey(layout, index)]?.beat === beat,
-          );
-          const settings = streamSettings($._game, layout);
-          const turns =
-            settings.clear === "run" &&
-            (!previous || Boolean(previous.ends) || Boolean(previous.unturned) || !entered);
-          const clears = restarted || (turns && adds);
-          const carry = clears ? settings.carry : undefined;
-          const kept =
-            repeated || instructions.hold
-              ? ownEntry($._state.streamAhead, layout)
-              : lane?.ahead.map(aheadLine);
-          if (kept && kept.length > 0) {
-            aheads.set(layout, kept);
-          }
-          if (repeated || instructions.hold) {
-            if (previous) {
-              runs.set(layout, previous);
-            }
-          } else if (member) {
-            runs.set(layout, {
-              lines: (restarted || !previous || previous.ends ? 0 : previous.lines) + 1,
-              ...(!gathered || lane.ends ? { ends: true as const } : {}),
-              ...(turns && !clears ? { unturned: true as const } : {}),
-            });
-          }
-          const reserves = lane !== undefined && !(turns && !clears);
-          nodes.forEach((node, index) => {
+          layoutStreams(sparkle, layout).forEach((node, index) => {
             const id = streamKey(layout, index);
             const at = { layout, index };
+            const lane = run?.lanes.get(id);
             const stream = states[id] ?? { entries: [], current: 0 };
             const repeat = stream.beat === beat || Boolean(instructions.hold);
+            const line = this.entryFor(node, instructions, at);
+            const pending = ending.get(id);
+            const joins = pending !== undefined && !this.continuesEntry(node, line, pending, at);
+            const adds =
+              joins || (line !== undefined && !addsAfter(this.resolvedTemplate(node, line, at)));
+            const previous = this.runOf(id);
+            const settings = streamSettings($._game, node, at);
+            const turns =
+              settings.replace === "run" &&
+              (!previous || Boolean(previous.ends) || Boolean(previous.unturned) || !line);
+            const clears = restarted || (turns && adds);
+            const carry = clears ? settings.carry : undefined;
+            const kept = repeat ? ownEntry($._state.streamAhead, id) : lane?.ahead.map(aheadLine);
+            if (kept && kept.length > 0) {
+              aheads.set(id, kept);
+            }
+            if (repeat) {
+              if (previous) {
+                runs.set(id, previous);
+              }
+            } else if (adds || line) {
+              runs.set(id, {
+                lines: (restarted || !previous || previous.ends ? 0 : previous.lines) + 1,
+                ...(!lane || lane.ends ? { ends: true as const } : {}),
+                ...(turns && !clears ? { unturned: true as const } : {}),
+              });
+            }
+            const reserves = lane !== undefined && !(turns && !clears);
             const endsAfter = (position: number, from: StreamEntry | undefined) => {
               let last = position;
               let entry = from;
@@ -12969,7 +12948,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 repeat,
                 carry,
                 closed,
-                holdsOwn: reserves && !endsAfter(-1, this.entryFor(node, instructions, at)),
+                holdsOwn: reserves && !endsAfter(-1, line),
               },
               ahead,
               at,
@@ -13250,7 +13229,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return;
         }
         const plan = new Map<Element, { target: string; events: TextInstruction[] }>();
-        for (const [layout, ahead] of Object.entries($._state.streamAhead ?? {})) {
+        const aheads = new Map<string, StreamAheadLine[]>();
+        for (const [key, ahead] of Object.entries($._state.streamAhead ?? {})) {
+          const { layout } = streamAt(key);
+          if (ahead.length > (aheads.get(layout)?.length ?? 0)) {
+            aheads.set(layout, ahead);
+          }
+        }
+        for (const [layout, ahead] of aheads) {
           const mounted = $._mountedLayouts.get(layout);
           const root = mounted?.element;
           if (!root || !$.partTargetLive(root)) {

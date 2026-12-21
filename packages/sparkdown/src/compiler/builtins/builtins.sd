@@ -3556,7 +3556,7 @@ layout exchange in textbox {
       text
     }
   }
-  stream.exchangelines {
+  stream.exchangelines #advance=auto {
     template.dialogue.exchangeline #variant=left {
       stroke
       text
@@ -3568,13 +3568,9 @@ layout exchange in textbox {
   }
 }
 
-define stream.exchange {
-  advance = "auto"
-}
-
 layout chat {
   chatwindow {
-    stream.chatthread {
+    stream.chatthread #advance=auto #stack=bottom {
       template.dialogue.chatmessage {
         chatrow {
           avatar.chatavatar {
@@ -3626,11 +3622,6 @@ layout chat {
       }
     }
   }
-}
-
-define stream.chat {
-  advance = "auto"
-  stack = "bottom"
 }
 
 layout choices {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { compileScript } from "../program/programHarness";
 import { guideExamples } from "./guideExamples";
+import { streamPropsOf } from "./streamPropsOf";
 
 const NO_END = "Scene is missing its closing";
 
@@ -56,7 +57,6 @@ describe("the `stack` stream setting (I-3167)", () => {
     expect(found).toEqual([]);
     expect(program.context?.["stream"]?.["phone"]).toMatchObject({ stack: "top" });
     expect(program.context?.["stream"]?.["$default"]).toMatchObject({ stack: "top" });
-    expect(program.context?.["stream"]?.["exchange"]).toMatchObject({ stack: "top" });
   });
 
   test("any other value gets a warning at the value with the setting's message", () => {
@@ -97,7 +97,7 @@ describe("the `stack` stream setting (I-3167)", () => {
   test("the guide's stacking example compiles, with only its undeclared speaker reported", () => {
     const examples = guideExamples("Streams.md")
       .map((example) => example.code)
-      .filter((code) => code.includes('stack = "bottom"') && !code.includes("#add=after"));
+      .filter((code) => code.includes("#stack=bottom") && !code.includes("#add=after"));
     expect(examples).toHaveLength(1);
     const { program, found } = compiled(examples[0]!);
     expect(found.map(({ word, message }) => [word, message.split("\n")[0]!.startsWith("Cannot find character named")])).toEqual([
@@ -105,8 +105,9 @@ describe("the `stack` stream setting (I-3167)", () => {
       ["RAFFLES", true],
       ["RAFFLES", true],
     ]);
-    expect(program.context?.["stream"]?.["phone"]).toMatchObject({
+    expect(streamPropsOf(program, "phone")).toEqual({
       advance: "auto",
+      pause: "0.6s",
       stack: "bottom",
     });
   });

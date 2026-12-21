@@ -1,0 +1,431 @@
+import { describe, expect, test } from "vitest";
+import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
+import { SPEAKER_TARGETS } from "../../src/game/core/classes/presenters/InteractiveFictionPresenter";
+import { streamSettings } from "../../src/game/core/classes/presenters/streamRuns";
+import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
+import { coordinator, finishThenPress, press, tick, typed } from "./harness/reactiveDrivers";
+import { createHarness, flattenMessages, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+
+type Harness = ReturnType<typeof createHarness>;
+
+const ACTOR = `define character.RAFFLES {
+  name = "RAFFLES"
+}
+`;
+
+const phone = (...streams: string[]) => `layout phone {
+  thread {
+${streams.map((props) => `    stream ${props} {\n      template.dialogue.bubble { text }\n    }\n`).join("")}  }
+}
+`;
+
+const NOTE = `layout note {
+  note { text }
+}
+`;
+
+const scene = (lines: string) => `scene start
+  [[open phone]]
+${lines
+  .trim()
+  .split("\n")
+  .map((line) => `  ${line.trim()}`)
+  .join("\n")}
+end
+`;
+
+const story = (layouts: string, lines: string) => `${ACTOR}\n${layouts}\n${scene(lines)}`;
+
+const wordsOf = (text: Record<string, { text?: string }[]> | undefined): string =>
+  Object.entries(text ?? {})
+    .filter(([target]) => !target.startsWith("choice ") && !SPEAKER_TARGETS.includes(target))
+    .flatMap(([, events]) => events.map((event) => event.text))
+    .join("");
+
+const shown = (h: Harness): string => wordsOf(coordinator(h)?._instructions?.text);
+
+const entries = (h: Harness, index = 0): string[] =>
+  (h.game.module.ui.streams.entries("phone", index) as StreamEntry[]).map((entry) =>
+    entry.carried ? `${wordsOf(entry.text)} (carried)` : wordsOf(entry.text),
+  );
+
+const pacing = (h: Harness): { auto: boolean; pause?: number } => {
+  const { auto, pause } = coordinator(h)._instructions;
+  return { auto: Boolean(auto), ...(pause === undefined ? {} : { pause }) };
+};
+
+const settingsOf = (h: Harness, layout = "phone") =>
+  layoutStreams(h.game.program?.sparkle, layout).map((node, index) =>
+    streamSettings(h.game, node, { layout, index }),
+  );
+
+async function load(source: string) {
+  const h = createHarness(source, 0, { autoOpenAll: false });
+  await h.ready;
+  expect(h.errors).toEqual([]);
+  h.game.context.system.previewing = undefined;
+  return h;
+}
+
+async function begin(h: Harness) {
+  h.game.start();
+  await flushMicrotasks(10);
+  for (let i = 0; i < 10 && !shown(h); i += 1) {
+    await tick(h, 0);
+  }
+  for (let i = 0; i < 5; i += 1) {
+    await tick(h, 0);
+  }
+  return h;
+}
+
+const play = async (source: string) => begin(await load(source));
+
+async function followsTo(h: Harness, line: string) {
+  for (let elapsed = 0; elapsed < 20000 && shown(h) !== line; elapsed += 50) {
+    await tick(h, 50);
+  }
+  expect(shown(h)).toBe(line);
+}
+
+async function clickTo(h: Harness, line: string) {
+  await finishThenPress(h);
+  await followsTo(h, line);
+}
+
+async function waits(h: Harness) {
+  const line = shown(h);
+  for (let elapsed = 0; elapsed < 5000; elapsed += 100) {
+    await tick(h, 100);
+  }
+  expect(shown(h)).toBe(line);
+}
+
+describe("a stream takes its settings from its own props (I-3753)", () => {
+  test("all five are read from the element, with the built-in value for one it does not write", async () => {
+    const h = await load(
+      story(
+        phone("#advance=auto #pause=600ms #replace=run #carry=2 #stack=bottom", ""),
+        "RAFFLES: one",
+      ),
+    );
+    expect(settingsOf(h)).toEqual([
+      { advance: "auto", pause: 0.6, replace: "run", carry: 2, stack: "bottom" },
+      { advance: "click", pause: 0.4, replace: undefined, carry: 0, stack: "top" },
+    ]);
+  });
+
+  test("a setting with no prop comes from the layout's block, and a prop wins over the block", async () => {
+    const h = await load(
+      `define stream.phone {
+  advance = "auto"
+  pause = "2s"
+  clear = "run"
+  carry = 3
+  stack = "bottom"
+}
+
+${story(phone("", "#advance=click #pause=0.6s #carry=1 #stack=top"), "RAFFLES: one")}`,
+    );
+    expect(settingsOf(h)).toEqual([
+      { advance: "auto", pause: 2, replace: "run", carry: 3, stack: "bottom" },
+      { advance: "click", pause: 0.6, replace: "run", carry: 1, stack: "top" },
+    ]);
+  });
+
+  test("a value a prop does not take reads as the built-in value, and a live value as the prop not written", async () => {
+    const block = 'define stream.phone {\n  advance = "auto"\n  pause = "2s"\n  carry = 3\n}\n\n';
+    const layouts = phone("#advance=fast #pause=soon #carry=1.5 #replace=never", "#advance={mode} #pause={gap}");
+    const h = await load(`store mode = "click"\nstore gap = "1s"\n\n${block}${story(layouts, "RAFFLES: one")}`);
+    expect(settingsOf(h)).toEqual([
+      { advance: "click", pause: 0.4, replace: undefined, carry: 0, stack: "top" },
+      { advance: "auto", pause: 2, replace: undefined, carry: 3, stack: "top" },
+    ]);
+  });
+
+  test("the props reach the player as no attribute", async () => {
+    const h = await play(
+      story(phone("#advance=auto #pause=0.6s #replace=run #carry=1 #stack=bottom"), "RAFFLES: one"),
+    );
+    const names = new Set(
+      (flattenMessages(h.messages) as any[]).flatMap((m) => Object.keys(m?.params?.attributes ?? {})),
+    );
+    expect(["advance", "pause", "replace", "carry", "stack"].filter((name) => names.has(name))).toEqual([]);
+  });
+
+  test("with `#advance=auto` each line follows the one before it after `#pause`, up to the wait", async () => {
+    const h = await play(
+      story(phone("#advance=auto #pause=0.6s"), "RAFFLES: one\nRAFFLES: two\nRAFFLES: three >\nRAFFLES: four"),
+    );
+    expect(shown(h)).toBe("one");
+    expect(entries(h)).toEqual(["one", "two", "three"]);
+    expect(pacing(h)).toEqual({ auto: true, pause: 0.6 });
+    await typed(h);
+    await tick(h, 550);
+    expect(shown(h)).toBe("one");
+    await tick(h, 100);
+    expect(shown(h)).toBe("two");
+    await followsTo(h, "three");
+    expect(pacing(h)).toEqual({ auto: false });
+    await waits(h);
+  });
+
+  test("with no `#advance` each line waits for a click", async () => {
+    const h = await play(story(phone("#pause=0.6s"), "RAFFLES: one\nRAFFLES: two"));
+    expect(pacing(h)).toEqual({ auto: false });
+    expect(entries(h)).toEqual(["one"]);
+    await waits(h);
+  });
+
+  test("with `#replace=run` a new run's first line replaces the runs before it, and `#carry` keeps the newest", async () => {
+    const lines = "RAFFLES: one\nRAFFLES: two\nRAFFLES: three >\nRAFFLES: four\nRAFFLES: five >";
+    const paged = await play(story(phone("#advance=auto #replace=run"), lines));
+    await followsTo(paged, "three");
+    expect(entries(paged)).toEqual(["one", "two", "three"]);
+    await finishThenPress(paged);
+    expect(entries(paged)).toEqual(["four", "five"]);
+
+    const carried = await play(story(phone("#advance=auto #replace=run #carry=2"), lines));
+    await followsTo(carried, "three");
+    await finishThenPress(carried);
+    expect(entries(carried)).toEqual(["two (carried)", "three (carried)", "four", "five"]);
+  });
+
+  test("with `#stack=bottom` the room for the lines to come sits above the lines shown", async () => {
+    const lines = "RAFFLES: one\nRAFFLES: two\nRAFFLES: three >";
+    const placed = async (props: string) => {
+      const h = await play(story(phone(props), lines));
+      const ui = h.game.module.ui as any;
+      const mount = ui.streams._mounted.get("phone/0")[0];
+      const attribute = (id: string, name: string) =>
+        (flattenMessages(h.messages) as any[])
+          .filter((m) => m?.params?.element === id && name in (m.params.attributes ?? {}))
+          .at(-1)?.params.attributes[name];
+      return {
+        stack: attribute(mount.element.id, "data-stream-stack"),
+        above: mount.entries.map((view: any) =>
+          ui.collectNodes(view.group).some((root: any) => attribute(root.id, "data-stream-reserved") != null),
+        ),
+      };
+    };
+    expect(await placed("#advance=auto #stack=bottom")).toEqual({ stack: "bottom", above: [false, true, true] });
+    expect(await placed("#advance=auto #stack=top")).toEqual({ stack: undefined, above: [false, false, false] });
+  });
+});
+
+describe("two streams in one layout that differ (I-3753)", () => {
+  const RUNS = "RAFFLES: one\nRAFFLES: two >\nRAFFLES: three\nRAFFLES: four >";
+
+  test("one turns its page at a new run while the other keeps its entries", async () => {
+    const h = await play(story(phone("#advance=auto #replace=run", "#advance=auto"), RUNS));
+    await followsTo(h, "two");
+    expect([entries(h, 0), entries(h, 1)]).toEqual([
+      ["one", "two"],
+      ["one", "two"],
+    ]);
+    await clickTo(h, "three");
+    expect([entries(h, 0), entries(h, 1)]).toEqual([
+      ["three", "four"],
+      ["one", "two", "three", "four"],
+    ]);
+  });
+
+  test("`[[clear NAME]]` leaves each with its own carry, and `[[close NAME]]` empties both", async () => {
+    const h = await play(
+      story(
+        `${phone("#carry=1", "#carry=2", "")}\n${NOTE}`,
+        "RAFFLES: one\nRAFFLES: two\nRAFFLES: three\n[[clear phone]]\nRAFFLES: four\n[[close phone]]\n[[open note]]\n@note: five",
+      ),
+    );
+    await finishThenPress(h);
+    await clickTo(h, "three");
+    await clickTo(h, "four");
+    expect([entries(h, 0), entries(h, 1), entries(h, 2)]).toEqual([
+      ["three (carried)", "four"],
+      ["two (carried)", "three (carried)", "four"],
+      ["four"],
+    ]);
+    await clickTo(h, "five");
+    expect([entries(h, 0), entries(h, 1), entries(h, 2)]).toEqual([[], [], []]);
+  });
+
+  test("a line both take waits for a click when one of them does", async () => {
+    const h = await play(story(phone("#advance=auto #pause=0.6s", "#advance=click"), RUNS));
+    expect(pacing(h)).toEqual({ auto: false });
+    expect([entries(h, 0), entries(h, 1)]).toEqual([["one", "two"], ["one"]]);
+    await waits(h);
+  });
+
+  test.each([
+    ["#advance=auto #pause=0.2s", "#advance=auto #pause=1.2s"],
+    ["#advance=auto #pause=1.2s", "#advance=auto #pause=0.2s"],
+  ])("a line both take follows on after the longer pause when both advance: %s, %s", async (first, second) => {
+    const h = await play(story(phone(first, second), RUNS));
+    expect(pacing(h)).toEqual({ auto: true, pause: 1.2 });
+    await typed(h);
+    await tick(h, 1100);
+    expect(shown(h)).toBe("one");
+    await tick(h, 200);
+    expect(shown(h)).toBe("two");
+  });
+
+  test("a line one of them has no template for goes elsewhere for that one: it ends its run", async () => {
+    const layouts = `layout phone {
+  stream #advance=auto #replace=run {
+    template.dialogue { text }
+  }
+  stream #advance=auto {
+    template.action { text }
+    template.dialogue { text }
+  }
+}
+`;
+    const h = await play(story(layouts, "RAFFLES: one\nRain.\nRAFFLES: two >"));
+    expect(shown(h)).toBe("one");
+    expect(pacing(h)).toEqual({ auto: false });
+    expect([entries(h, 0), entries(h, 1)]).toEqual([["one"], ["one", "Rain.", "two"]]);
+    await clickTo(h, "Rain.");
+    expect(pacing(h)).toEqual({ auto: true, pause: 0.4 });
+    expect(entries(h, 0)).toEqual(["one"]);
+    await followsTo(h, "two");
+    expect([entries(h, 0), entries(h, 1)]).toEqual([["two"], ["one", "Rain.", "two"]]);
+  });
+
+  test("an element beside them holds room for the lines the furthest-gathered one read", async () => {
+    const h = await play(
+      story(
+        `layout phone {
+  handset {
+    stream #advance=click {
+      template.dialogue { text }
+    }
+    stream #advance=auto {
+      template.dialogue { text }
+    }
+    compose {
+      dialogue.draft #variant=send { text }
+    }
+  }
+}
+`,
+        "RAFFLES [receive]: one\nRAFFLES [receive]: two\nRAFFLES [send]: three >",
+      ),
+    );
+    expect(shown(h)).toBe("one");
+    const held = [...(h.game.module.ui as any)._heldRoom.values()] as { signature: string }[];
+    expect(held.map(({ signature }) => JSON.parse(signature).events.map((event: any) => event.text).join(""))).toEqual([
+      "three",
+    ]);
+  });
+});
+
+const PACES = story(
+  phone("#advance=auto #replace=run", "#advance=click #carry=1"),
+  "RAFFLES: one\nRAFFLES: two\nRAFFLES: three >\nRAFFLES: four\nRAFFLES: five >",
+);
+
+const positions = (h: Harness): number[] =>
+  [0, 1].map((index) => h.game.module.ui.streams.runLines("phone", index));
+
+describe("each stream's run is its own through save, step back and preview (I-3753)", () => {
+  async function toSecondLine() {
+    const h = await play(PACES);
+    await clickTo(h, "two");
+    return h;
+  }
+
+  test("the saved state holds a run for each stream", async () => {
+    const h = await toSecondLine();
+    expect((h.game.module.ui as any)._state.streamRuns).toEqual({
+      "phone/0": { lines: 2 },
+      "phone/1": { lines: 1, ends: true },
+    });
+    expect(positions(h)).toEqual([2, 0]);
+  });
+
+  test("a save loads with each stream at its place in its run", async () => {
+    const h = await toSecondLine();
+    await typed(h);
+    const saved = h.game.saveHere();
+    expect(saved).not.toBeNull();
+    const loaded = await load(PACES);
+    expect(loaded.game.loadToResume(saved!.data)).toBe(true);
+    await begin(loaded);
+    expect(shown(loaded)).toBe("two");
+    expect(positions(loaded)).toEqual([2, 0]);
+    expect([entries(loaded, 0), entries(loaded, 1)]).toEqual([
+      ["one", "two", "three"],
+      ["one", "two"],
+    ]);
+    await finishThenPress(loaded);
+    await clickTo(loaded, "four");
+    expect([entries(loaded, 0), entries(loaded, 1)]).toEqual([
+      ["four", "five"],
+      ["one", "two", "three", "four"],
+    ]);
+  });
+
+  test("a step back returns each stream to the page it was on", async () => {
+    const h = await toSecondLine();
+    await clickTo(h, "three");
+    await clickTo(h, "four");
+    expect((await h.game.rollBack("beat")).moved).toBe(true);
+    await flushMicrotasks(10);
+    expect(shown(h)).toBe("three");
+    expect([entries(h, 0), entries(h, 1)]).toEqual([
+      ["one", "two", "three"],
+      ["one", "two", "three"],
+    ]);
+  });
+
+  test("the preview on a line of the second run shows each stream as play does", async () => {
+    const at = PACES.split("\n").findIndex((line) => line.includes("RAFFLES: four"));
+    const h = createHarness(PACES, at, { autoOpenAll: false, connect: false });
+    h.game.setStartFrom({ file: MAIN_URI, line: at });
+    h.game.simulate();
+    expect(h.game.simulation).toBe("success");
+    await h.reconnect();
+    await flushMicrotasks(10);
+    await h.preview(at);
+    await flushMicrotasks(30);
+    expect([entries(h, 0), entries(h, 1)]).toEqual([
+      ["four", "five"],
+      ["one", "two", "three", "four"],
+    ]);
+    expect(positions(h)).toEqual([1, 0]);
+  });
+});
+
+describe("where a run ends (I-3753)", () => {
+  test("a stream line that ends with `>>` before a line that goes to another layout ends the run there", async () => {
+    const h = await play(
+      story(
+        `${phone("#advance=auto #replace=run")}\n${NOTE}`,
+        "RAFFLES: one\nRAFFLES: two >>\n@note: elsewhere\nRAFFLES: three\nRAFFLES: four >",
+      ),
+    );
+    expect(entries(h)).toEqual(["one", "two"]);
+    await followsTo(h, "elsewhere");
+    expect(entries(h)).toEqual(["one", "two"]);
+    expect(pacing(h)).toEqual({ auto: false });
+    await clickTo(h, "three");
+    expect(entries(h)).toEqual(["three", "four"]);
+  });
+
+  test("a click that shows a run at once leaves each stream on its own page", async () => {
+    const h = await play(
+      story(phone("#advance=auto #replace=run", "#advance=auto"), "RAFFLES: one\nRAFFLES: two >\nRAFFLES: three\nRAFFLES: four >"),
+    );
+    await tick(h, 10);
+    await press(h);
+    expect(shown(h)).toBe("two");
+    await clickTo(h, "three");
+    await tick(h, 10);
+    await press(h);
+    expect(shown(h)).toBe("four");
+    expect([entries(h, 0), entries(h, 1)]).toEqual([
+      ["three", "four"],
+      ["one", "two", "three", "four"],
+    ]);
+  });
+});

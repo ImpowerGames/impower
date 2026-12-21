@@ -265,7 +265,7 @@ scene start
 end
 `);
     expect(positions(h, [name])).toEqual([1]);
-    expect(Object.keys((h.game.module.ui as any)._state.streamRuns)).toEqual([name]);
+    expect(Object.keys((h.game.module.ui as any)._state.streamRuns)).toEqual([`${name}/0`]);
     expect(await walk(h, [name], "two")).toEqual([
       { line: "one", waits: false, pause: 0.6, layouts: { [name]: [2, 1] } },
       { line: "two", waits: true, layouts: { [name]: [2, 0] } },

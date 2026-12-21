@@ -1,8 +1,9 @@
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ElementNode } from "../types/sparkleTypes";
 import { addsAfter, droppedEntries, fromWord, templateKinds, templateKindsOf } from "./layoutStreams";
-import { isTemplated, type TemplateCaller } from "./layoutTree";
+import { isStream, isTemplated, type TemplateCaller } from "./layoutTree";
 import { controlFlowBodies, walkLayoutTree } from "./layoutTree";
+import { readStreamProp, STREAM_PROP_NAMES, writtenStreamProp, type StreamPropName } from "./streamProps";
 
 type Sparkle = SparkProgram["sparkle"];
 
@@ -45,6 +46,21 @@ export const ADD_VALUE =
 
 export const FROM_VALUE =
   "`#from` names the element the entry starts level with, by its name or one of its classes\n> e.g. `#from=draft`";
+
+export const STREAM_PROP_VALUES: Readonly<Record<StreamPropName, string>> = {
+  advance:
+    "`#advance` should be `click`, where each line waits for a click, or `auto`, where each line follows the one before it\n> e.g. `#advance=auto`",
+  pause:
+    "`#pause` should be a time, how long after a line finishes typing the next one starts\n> e.g. `#pause=0.6s`, `#pause=600ms`",
+  replace:
+    "`#replace` should be `run`, where each new run replaces the entries of the runs before it; without `#replace` the stream adds to what it holds\n> e.g. `#replace=run`",
+  carry:
+    "`#carry` should be a count, how many of the newest entries stay through a replace and through `[[clear NAME]]`\n> e.g. `#carry=1`",
+  stack:
+    "`#stack` should be `top`, where lines fill the stream from its top, or `bottom`, where each line arrives at the bottom and the entries before it move up\n> e.g. `#stack=bottom`",
+};
+
+export const onlyOnStream = (key: string) => `\`#${key}\` only applies to a \`stream\`.`;
 
 export const fromNamesNothing = (layout: string, word: string) =>
   `No element in \`${layout}\` has the name or class \`${word}\`.`;
@@ -123,8 +139,24 @@ export function entryTemplateWarnings(root: TemplateRoot, project?: TemplateProj
       warnings.push({ at: prop, code: "template-prop", message });
     }
   };
+  const streamProps = (node: ElementNode) => {
+    for (const name of STREAM_PROP_NAMES) {
+      const written = writtenStreamProp(node, name);
+      if (written === undefined) {
+        continue;
+      }
+      if (!isStream(node)) {
+        propWarning(node, name, onlyOnStream(name));
+      } else if (!readStreamProp(name, written).valid) {
+        propWarning(node, name, STREAM_PROP_VALUES[name]);
+      }
+    }
+  };
   const takesLine = (taken: ReadonlySet<string>) => [...taken].some((name) => project!.takesKind(name));
   const template = (node: ElementNode, owner: string) => {
+    if (!project) {
+      streamProps(node);
+    }
     if (owner === "stream" && project) {
       const taken = templateKindsOf(node, components);
       const takesThroughCallers = () => {
@@ -156,6 +188,7 @@ export function entryTemplateWarnings(root: TemplateRoot, project?: TemplateProj
   };
   const element = (node: ElementNode, inside: boolean) => {
     if (!project) {
+      streamProps(node);
       for (const key of STREAM_TEMPLATE_PROPS) {
         propWarning(node, key, onlyOnStreamTemplate(key));
       }

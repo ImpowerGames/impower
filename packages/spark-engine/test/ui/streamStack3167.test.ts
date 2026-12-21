@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import { streamSettings } from "../../src/game/core/classes/presenters/streamRuns";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flattenMessages, flushMicrotasks } from "./harness/uiTestHarness";
@@ -43,6 +44,9 @@ end
 const AUTO = '  advance = "auto"\n  pause = "0.2s"';
 
 type Harness = ReturnType<typeof createHarness>;
+
+const settingsOf = (h: Harness, layout: string) =>
+  streamSettings(h.game, layoutStreams(h.game.program?.sparkle, layout)[0]!, { layout, index: 0 });
 
 const lineText = (beat: Instructions | undefined): string =>
   (beat?.text?.["dialogue"] ?? []).map((event) => event.text).join("");
@@ -136,11 +140,11 @@ describe("a gathered run in a stream with `stack = bottom` (I-3167)", () => {
   test("the game reads `stack`, with `top` where it is left out", async () => {
     const h = createHarness(RUN(`${AUTO}\n  stack = "bottom"`), 0, { autoOpenAll: false });
     await h.ready;
-    expect(streamSettings(h.game, "phone").stack).toBe("bottom");
-    expect(streamSettings(h.game, "exchange").stack).toBe("top");
+    expect(settingsOf(h, "phone").stack).toBe("bottom");
+    expect(settingsOf(h, "exchange").stack).toBe("top");
     const plain = createHarness(RUN(AUTO), 0, { autoOpenAll: false });
     await plain.ready;
-    expect(streamSettings(plain.game, "phone").stack).toBe("top");
+    expect(settingsOf(plain, "phone").stack).toBe("top");
   });
 
   test("at each line's start the unstarted entries are placed before the shown ones, in line order in the document", async () => {

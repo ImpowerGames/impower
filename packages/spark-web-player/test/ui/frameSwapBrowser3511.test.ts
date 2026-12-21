@@ -95,7 +95,7 @@ layout exchange in textbox {
     speakername #variant=left { text }
     speakername #variant=right { text }
   }
-  stream.lines {
+  stream.lines #advance=auto {
     template.dialogue.line #variant=left { text }
     template.dialogue.line #variant=right { text }
   }
