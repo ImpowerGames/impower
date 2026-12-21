@@ -10,7 +10,7 @@ import {
 } from "@codemirror/view";
 import { getDocumentVersion, LSPPlugin } from "@impower/codemirror-vscode-lsp-client/src";
 import type { SynthField, SynthFieldsResult } from "@impower/spark-editor-protocol/src/protocols/textDocument/SynthFieldsMessage";
-import { formatFieldNumber } from "@impower/sparkdown/src/compiler/utils/formatFieldNumber";
+import { formatFieldNumber } from "@impower/sparkdown/src/compiler/diagnostics";
 
 export interface ScrubField {
   from: number;

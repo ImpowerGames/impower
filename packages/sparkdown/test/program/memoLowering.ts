@@ -1,4 +1,4 @@
-import type { MemoStats } from "../../src/compiler/lower/statementMemo";
+import type { MemoStats } from "../../src/compiler/lower/memo";
 
 export const statementEnd = (text: string, at: number): number => {
   const lineStart = text.lastIndexOf("\n", at - 1) + 1;

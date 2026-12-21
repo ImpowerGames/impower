@@ -1,4 +1,4 @@
-import type { RouteResumePoint } from "@impower/sparkdown/src/compiler/utils/planRoute";
+import type { RouteResumePoint } from "@impower/sparkdown/src/route";
 
 /**
  * What a route planned in an earlier program still offers the one now loaded.

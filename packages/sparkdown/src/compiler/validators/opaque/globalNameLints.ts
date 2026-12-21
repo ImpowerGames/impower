@@ -1,4 +1,4 @@
-import type { SparkdownDocumentRegistry } from "../../classes/SparkdownDocumentRegistry";
+import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
 import {
   duplicateGlobalMemberMessage,
   lintBuiltinGlobalWrites,
@@ -11,12 +11,12 @@ import {
 } from "../../lint/collectLuauLints";
 import { indexProgramNames, type LuauProgramNames } from "../../lint/luauNames";
 import { lintDiagnostics, scriptLints } from "../../lint/scriptLints";
-import type { SparkProgram } from "../../types/SparkProgram";
-import type { PassWorkCounter } from "../../utils/passWork";
-import { profile } from "../../utils/profile";
+import type { SparkProgram } from "../../types/programTypes";
+import type { PassWorkCounter } from "../../diagnostics/passWork";
+import { profile } from "../../diagnostics/profile";
 
 export interface GlobalNameLintsHost {
-  documents: Pick<SparkdownDocumentRegistry, "get" | "tree">;
+  documents: Pick<SparkdownDocumentRegistry, "get" | "tree" | "luauCacheFor">;
   passWork: PassWorkCounter;
   preludeUri: string;
   builtinNames(): ReadonlySet<string>;
@@ -44,7 +44,7 @@ export function lintGlobalNames(host: GlobalNameLintsHost, program: SparkProgram
     const doc = host.documents.get(scriptUri);
     const tree = host.documents.tree(scriptUri);
     if (!doc || !tree) continue;
-    const script = scriptLints(scriptUri, doc, tree, host.passWork);
+    const script = scriptLints(scriptUri, doc, tree, host.passWork, host.documents.luauCacheFor(scriptUri));
     scripts.push({
       uri: scriptUri,
       names: script.names,

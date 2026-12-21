@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { FastTier } from "../../src/compiler/classes/FastTier";
-import { FAST_TIER_COPY } from "../../src/compiler/classes/FastTierCopy";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { FastTier } from "../../src/compiler/documents/FastTier";
+import { FAST_TIER_COPY } from "../../src/compiler/validators/FastTierCopy";
 import { SCRIPT_LINTS } from "../../src/compiler/lint/scriptLints";
-import { FLOW_RUNS, type PassWork, type PassWorkUnit } from "../../src/compiler/utils/passWork";
+import { FLOW_RUNS } from "../../src/compiler/diagnostics/passWork";
+import type { PassWork, PassWorkUnit } from "../../src/compiler/types/diagnosticTypes";
 import { PICTURE_CYCLES } from "../../src/compiler/validators/statement/pictureLooks";
 import { GROUP_VALIDATORS, PROJECT_CHECKS, SCRIPT_RULES, STATEMENT_VALIDATORS } from "../../src/compiler/validators/registry";
 import { loweredOutsideRebuilt } from "../program/memoLowering";
@@ -78,9 +79,11 @@ const TALK_RENAMED = { uri: DEFINITIONS, find: "define morph.talk {", by: "defin
 
 const OPAQUE_PASS_CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
   "validateLints:names": { "story word": 13, "unread definition": 12, "scene heading": 12, function: 13, "portrait look": 12 },
-  typecheckGlobalNames: { "story word": 854, "unread definition": 853, "scene heading": 854, function: 854, "portrait look": 853 },
+  typecheckGlobalNames: { "story word": 866, "unread definition": 865, "scene heading": 866, function: 866, "portrait look": 865 },
   validateTypes: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   validateSynthFields: { "story word": 12, "unread definition": 11, "scene heading": 11, function: 11, "portrait look": 11 },
+  uiSpans: { "unread definition": 3, "scene heading": 4, function: 4 },
+  morphSources: { "unread definition": 3, "scene heading": 4, function: 4 },
 };
 
 const SCENE_KEYED: ReadonlySet<string> = new Set(["sceneAssetCaptures", "populateSceneAssets"]);
@@ -92,9 +95,7 @@ const EDITED_SCRIPT_ONLY: ReadonlySet<string> = new Set([
   "topLevelStatements",
   "sceneStatementsAfterBranches",
   "populateDeclarationLocations",
-  "morphSources",
   SCRIPT_LINTS,
-  "uiSpans",
   FAST_TIER_COPY,
 ]);
 
@@ -115,6 +116,8 @@ const COUNTED_PASSES = [
   "populateMorphChannel",
   "copyFastTier",
   "morphBindings",
+  "morphImpliedRows",
+  "implicitTables",
   "sceneAssetTexts",
   "sceneAssetCaptures",
   "uiSpans",

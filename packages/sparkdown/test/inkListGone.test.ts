@@ -52,7 +52,7 @@ describe("the scan the check is held to", () => {
   test("passes over names that only contain one, and files outside src", () => {
     expect(
       withRepo({
-        "packages/sparkdown/src/A.ts": `const n = "LuauStructListValue";\nconst listDefinitions = 1;\n`,
+        "packages/sparkdown/src/A.ts": `const n = "ParsedListValues";\nconst listDefinitions = 1;\n`,
         "packages/sparkdown/docs/B.ts": `InkList\n`,
       }),
     ).toEqual([]);

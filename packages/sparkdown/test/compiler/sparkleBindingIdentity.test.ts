@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 const mk = (name: string, text: string) => ({
   uri: `inmemory:///${name}.sd`,

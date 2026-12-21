@@ -1,8 +1,7 @@
 import type { Game } from "@impower/spark-engine/src/game/core/classes/Game";
-import { buildDefinesContext, readProgramDefine } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import type { TypedDefinitionResolver } from "@impower/sparkdown/src/compiler/types/DefinitionInspection";
-import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
+import { buildDefinesContext, readProgramDefine } from "@impower/sparkdown/src/compiler/context";
+import type { SparkProgram, TypedDefinitionResolver } from "@impower/sparkdown/src/compiler/types";
+import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { createStoryVm } from "@impower/sparkdown/src/program/storyVm/StoryVm";
 import type { Define, Host } from "@impower/sparkdown/src/vm";
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { inheritDefaults } from "../../src/compiler/context/inheritDefaults";
-import { overlayStructs } from "../../src/compiler/utils/buildContextFromStory";
+import { overlayStructs } from "../../src/compiler/context/buildContextFromStory";
 
 const compileContext = (text: string): Record<string, any> => {
   const uri = "file://proj/main.sd";
@@ -38,7 +38,7 @@ describe("restyling a builtin style keeps the author's rule order", () => {
     expect(keys.indexOf("@screen_size(sm)")).toBeGreaterThan(keys.indexOf("top"));
     expect(keys.indexOf("@screen_size(sm)")).toBeGreaterThan(keys.indexOf("margin_left"));
     expect(style["@screen_size(sm)"]).toMatchObject({
-      font_size: "1.5rem",
+      font_size: "36px",
       top: "19%",
       margin_left: "5%",
     });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { resolveSelector } from "../../src/compiler/utils/resolveSelector";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { resolveSelector } from "../../src/compiler/validators/resolveSelector";
 import { finishedProgramView } from "../../src/compiler/validators/programView";
 
 const URI = "file:///main.sd";

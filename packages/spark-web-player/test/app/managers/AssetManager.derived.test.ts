@@ -1,3 +1,4 @@
+import { assetItemKey } from "@impower/spark-engine/src/game/modules/assets/types/AssetItem";
 import { WriteImageMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AssetCache } from "../../../src/app/assets/AssetCache";
@@ -170,5 +171,70 @@ describe("AssetManager derived pins", () => {
     manager.onDispose();
     expect((cache as any)._derivedPins).not.toBeUndefined();
     expect([...(cache as any)._derivedPins()]).toEqual(["audio.theme"]);
+  });
+
+  it("pins resident fonts actively rendered in the overlay so eviction keeps them loaded (#3714)", async () => {
+    const overlay = document.createElement("div");
+    document.body.appendChild(overlay);
+    const loadedFaces = new Set<any>();
+    const cache = new AssetCache({
+      createImage: () => new FakeImage(),
+      fetchBytes: async () => ({ bytes: new ArrayBuffer(100), type: "font/ttf" }),
+      createFontFace: (family) => ({ family, load: async () => undefined }),
+      fonts: loadedFaces,
+    });
+    cache.configure({ predictBytes: 150, loadBytes: 0 });
+    const app: any = {
+      overlay,
+      audio: { playingKeys: () => [], decodeAudioBuffer: async () => null },
+      assetCache: cache,
+      emit: () => {},
+    };
+    const manager = new AssetManager(app);
+    await manager.onInit();
+    try {
+      const usedFont = {
+        kind: "font" as const,
+        src: "/file:/chelsea.ttf?v=1",
+        family: "chelsea_market",
+      };
+      const unusedFont = {
+        kind: "font" as const,
+        src: "/file:/unused.ttf?v=1",
+        family: "unused_display",
+      };
+      await cache.request([usedFont], 1, "layout:dialogue");
+      await cache.request([unusedFont], 1, "layout:other");
+      cache.release(["layout:dialogue", "layout:other"], false);
+
+      const speaker = document.createElement("div");
+      speaker.className = "speakername";
+      speaker.style.fontFamily = '"chelsea_market", sans-serif';
+      speaker.textContent = "RAFFLES";
+      overlay.appendChild(speaker);
+
+      const usedKey = assetItemKey(usedFont);
+      const unusedKey = assetItemKey(unusedFont);
+      expect([...manager.derivedPins()]).toContain(usedKey);
+      expect([...manager.derivedPins()]).not.toContain(unusedKey);
+
+      cache.prefetch(
+        [{ kind: "font", src: "/file:/extra1.ttf?v=1", family: "extra_one" }],
+        2,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      cache.prefetch(
+        [{ kind: "font", src: "/file:/extra2.ttf?v=1", family: "extra_two" }],
+        2,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(cache.isResident(usedKey)).toBe(true);
+      expect([...loadedFaces].some((f) => f.family === "chelsea_market")).toBe(true);
+      expect(cache.isResident(unusedKey)).toBe(false);
+    } finally {
+      manager.onDispose();
+      overlay.remove();
+    }
   });
 });

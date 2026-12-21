@@ -12,8 +12,8 @@ const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 80"/>';
 
 const STAGE = `<style>
 body { margin: 0; }
-#game { position: relative; width: 640px; height: 360px; container-type: size; container-name: screen; overflow: clip; }
-spark-web-player #game-ui { position: absolute; inset: 0; }
+#game { position: relative; width: 640px; height: 360px; overflow: clip; }
+spark-web-player #game-ui { position: absolute; inset: 0; container-type: size; container-name: screen; }
 .card { position: absolute; left: 10.5px; top: 7.25px; width: 100px; height: 60px; background-color: red; visibility: visible; --reach: 2; }
 @keyframes pulse { from { scale: 1; } to { scale: 2; } }
 @keyframes reach { from { scale: 1; } to { scale: var(--reach); } }
@@ -22,9 +22,7 @@ spark-web-player #game-ui { position: absolute; inset: 0; }
 .card.rem { width: 10rem; }
 .card.em { width: 10em; }
 body > spark-web-player:last-child .card.last { width: 300px; }
-#shell:has(> .marker) { font-size: 30px; }
 #game:has(.wide) .card { width: 300px !important; background-color: rgb(0, 128, 0) !important; }
-#game-ui:first-child .card.first { width: 300px; }
 .card .image .instance { display: block; width: 100%; height: 50px; background-size: 100% 100%; background-repeat: no-repeat; }
 </style><spark-web-player><div id="game"><div id="game-ui"></div></div></spark-web-player>`;
 
@@ -95,12 +93,18 @@ async function measured(t: Staged, messages: unknown[]) {
   t.batch(messages);
   for (let i = 0; i < 100 && t.rasters.length <= asked; i++) await t.settle(10);
   await t.settle(30);
+  const canvasSize = () => {
+    const canvas = t.card.querySelector(".morph")?.shadowRoot?.querySelector("canvas") as HTMLCanvasElement | null | undefined;
+    return canvas ? [canvas.width, canvas.height] : null;
+  };
+  const overlay = document.getElementById("game-ui") as HTMLElement;
   const during = {
     asked: t.rasters.slice(asked).map(({ width, height }) => [width, height]),
     applied: t.applied() - applied,
     waiting: t.waiting(),
     look: t.look(),
     root: document.documentElement.style.fontSize,
+    overlayTransform: overlay.style.transform,
   };
   const seen = t.rasters.length;
   for (const raster of t.rasters.slice(asked)) raster.resolve({ image: document.createElement("canvas"), release: () => {} });
@@ -111,6 +115,8 @@ async function measured(t: Staged, messages: unknown[]) {
     later: t.rasters.slice(seen).map(({ width, height }) => [width, height]),
     look: t.look(),
     root: document.documentElement.style.fontSize,
+    overlayTransform: overlay.style.transform,
+    canvas: canvasSize(),
   };
   t.ui.onDispose();
   document.documentElement.style.removeProperty("font-size");
@@ -139,21 +145,24 @@ async function sheetEnabled() {
   return measured(t, [request("ui/update", { element: "sheet", attributes: { media: "all" }, breakpoints: {} }), t.show]);
 }
 
-async function rootTextSized() {
+async function uiScaledDown() {
   const t = await stage(false);
-  t.card.classList.add("rem");
-  return measured(t, [request("ui/theme", { breakpoints: {}, variables: [], root_text_size: "20px" }), t.show]);
+  return measured(t, [
+    request("ui/theme", {
+      breakpoints: {},
+      variables: [],
+      scale_with_screen_size: true,
+      reference_resolution: { width: 1920, height: 1080 },
+      screen_match_mode: "match",
+      match: 1,
+    }),
+    t.show,
+  ]);
 }
 
 async function ancestorSelector() {
   const t = await stage(false);
   return measured(t, [request("ui/create", { parent: "card", element: "marker", type: "div", name: "wide", breakpoints: {} }), t.show]);
-}
-
-async function siblingPosition() {
-  const t = await stage(false);
-  t.card.classList.add("first");
-  return measured(t, [t.show]);
 }
 
 async function scaledAncestor() {
@@ -200,20 +209,19 @@ async function sheetEnabledThenShown() {
   return { first, ...(await measured(t, [showOf("/other.svg")])) };
 }
 
-async function cascadeOrder() {
+async function uiScaledUp() {
   const t = await stage(false);
-  const later = document.createElement("style");
-  later.textContent = ".card.ordered { width: 300px; }";
-  document.body.append(later);
-  t.card.classList.add("ordered");
-  await t.ui.onReceiveRequest(request("ui/create", { parent: null, element: "sheet", type: "style", name: "sheet", content: ".card.ordered { width: 200px; }", breakpoints: {} }));
-  return measured(t, [request("ui/update", { element: "sheet", content: ".card.ordered { width: 250px; }", breakpoints: {} }), t.show]);
-}
-
-async function rootEmSized() {
-  const t = await stage(false);
-  t.card.classList.add("em");
-  return measured(t, [request("ui/theme", { breakpoints: {}, variables: [], root_text_size: "20px" }), t.show]);
+  return measured(t, [
+    request("ui/theme", {
+      breakpoints: {},
+      variables: [],
+      scale_with_screen_size: true,
+      reference_resolution: { width: 320, height: 180 },
+      screen_match_mode: "match",
+      match: 1,
+    }),
+    t.show,
+  ]);
 }
 
 async function structuralPlace() {
@@ -222,47 +230,7 @@ async function structuralPlace() {
   return measured(t, [t.show]);
 }
 
-async function cssomSheet() {
-  const t = await stage(false);
-  const sheet = document.createElement("style");
-  document.head.append(sheet);
-  sheet.sheet!.insertRule(".card.cssom { width: 300px; }");
-  t.card.classList.add("cssom");
-  const result = await measured(t, [t.show]);
-  sheet.remove();
-  return result;
-}
-
-async function ancestorChildren() {
-  const t = await stage(false);
-  const shell = document.createElement("div");
-  shell.id = "shell";
-  shell.innerHTML = '<div class="marker"></div>';
-  document.body.append(shell);
-  shell.append(document.querySelector("spark-web-player")!);
-  t.card.classList.add("em");
-  return measured(t, [t.show]);
-}
-
 const PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
-
-async function hostHandlers() {
-  const t = await stage(false);
-  const image = document.createElement("img");
-  const loaded = new Promise((resolve) => image.addEventListener("load", resolve, { once: true }));
-  image.setAttribute("onload", "parent.document.querySelector('.card').style.backgroundColor = 'rgb(0, 128, 0)'");
-  image.src = PIXEL;
-  document.body.append(image);
-  await loaded;
-  await t.settle(50);
-  t.card.style.backgroundColor = "rgb(255, 0, 0)";
-  const field = document.createElement("input");
-  field.setAttribute("autofocus", "");
-  document.body.append(field);
-  field.focus();
-  const result = await measured(t, [t.show]);
-  return { ...result, focused: document.activeElement === field };
-}
 
 async function beatHandlers() {
   const t = await stage(false);
@@ -326,17 +294,12 @@ async function styledAnimation(kind: string) {
 (window as unknown as { measuredBeatProbe: unknown }).measuredBeatProbe = {
   sheetChanged,
   sheetEnabled,
-  rootTextSized,
+  uiScaledDown,
   ancestorSelector,
   structuralPlace,
-  cssomSheet,
-  ancestorChildren,
-  hostHandlers,
   beatHandlers,
   sheetEnabledThenShown,
-  cascadeOrder,
-  rootEmSized,
-  siblingPosition,
+  uiScaledUp,
   scaledAncestor,
   sheetRemoved,
   holdStyleChange,

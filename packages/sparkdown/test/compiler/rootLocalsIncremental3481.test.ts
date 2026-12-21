@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import { readParts } from "../../src/compiler/utils/rootLocalParts";
-import { RootLocals, rootLocalsOf } from "../../src/compiler/utils/rootLocals";
-import { topLevelNodes } from "../../src/compiler/utils/topLevelNodes";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { readParts } from "../../src/compiler/syntax/rootLocalParts";
+import { RootLocals, rootLocalsOf } from "../../src/compiler/syntax/rootLocals";
+import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 
 const URI = "inmemory:///main.sd";
 

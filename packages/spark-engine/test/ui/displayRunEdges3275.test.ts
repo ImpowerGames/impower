@@ -23,12 +23,14 @@ const text = (beat: Instructions | undefined, target: string) =>
 
 const bold = (beat: Instructions | undefined, target: string) =>
   (beat?.text?.[target] ?? [])
-    .filter((event) => event.style?.["text-weight"] === "700")
+    .filter((event) => event.classes?.includes("bold"))
     .map((event) => event.text ?? "")
     .join("");
 
 const styled = (beat: Instructions | undefined, target: string) =>
-  (beat?.text?.[target] ?? []).filter((event) => Object.keys(event.style ?? {}).length > 0).map((event) => event.text ?? "");
+  (beat?.text?.[target] ?? [])
+    .filter((event) => (event.classes?.length ?? 0) > 0 || Object.keys(event.style ?? {}).length > 0)
+    .map((event) => event.text ?? "");
 
 async function play(body: string, count = 1) {
   const harness = createHarness(`${DEFINITIONS}\n\n${body}`);
@@ -80,15 +82,15 @@ describe("display runs at the edges of arms, tags, raw spans and cues (I-3275)",
   });
 
   test.each([
-    ["ADA (very [[show illustration picture]] softly)", { name: "ADA", parenthetical: "(very softly)" }],
-    ["ADA ([[show illustration picture]] softly)", { name: "ADA", parenthetical: "(softly)" }],
-    ["ADA *[[show illustration picture]] SMITH*", { name: "ADA SMITH", parenthetical: "" }],
-  ])("a directive in `%s` leaves the speaker and the shown cue the same on every beat", async (cue, speaker) => {
+    ["ADA (very [[show illustration picture]] softly)", { name: "ADA", parenthetical: "very softly" }, "(very softly)"],
+    ["ADA ([[show illustration picture]] softly)", { name: "ADA", parenthetical: "softly" }, "(softly)"],
+    ["ADA *[[show illustration picture]] SMITH*", { name: "ADA SMITH", parenthetical: "" }, ""],
+  ])("a directive in `%s` leaves the speaker and the shown cue the same on every beat", async (cue, speaker, shownParen) => {
     const beats = await play(`scene start\n  ${cue}: First. > Second. >\nend\n`, 2);
     expect(beats.map((beat) => beat?.speaker)).toEqual([speaker, speaker]);
     expect(beats.map((beat) => [text(beat, "speakername"), text(beat, "speakerparen")])).toEqual([
-      [speaker.name, speaker.parenthetical],
-      [speaker.name, speaker.parenthetical],
+      [speaker.name, shownParen],
+      [speaker.name, shownParen],
     ]);
   });
 });

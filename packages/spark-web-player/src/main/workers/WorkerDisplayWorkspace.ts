@@ -1,7 +1,7 @@
 import type { DocumentLocation } from "@impower/spark-engine/src/game/core/types/DocumentLocation";
-import type { DefinitionLookupResult, DefinitionPoint, DefinitionTarget } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
-import type { DefinitionEdit } from "@impower/sparkdown/src/compiler/classes/messages/EditDefinitionMessage";
-import type { DefinitionEditResult } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
+import type { DefinitionLookupResult, DefinitionPoint, DefinitionTarget } from "@impower/sparkdown/src/compiler/types";
+import type { DefinitionEdit } from "@impower/sparkdown/src/compiler/messages";
+import type { DefinitionEditResult } from "@impower/sparkdown/src/compiler/types";
 import type { DefinitionPreparation, DefinitionSettleEdit, DefinitionSettlement } from "../../inspector/resolveDefinitionAt";
 import type { WorkerGameLink } from "./WorkerGameLink";
 

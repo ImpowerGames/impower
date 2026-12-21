@@ -359,11 +359,11 @@ exports[`a checkpoint saved during a simulated route > displays the layout, port
   to { transform: rotate(360deg); }
 }
 @keyframes tooltipin {
-  0% { transform: translate(-50%, 0.75rem); opacity: 0; }
-  100% { transform: translate(-50%, -0.25rem); opacity: 1; }
+  0% { transform: translate(-50%, 18px); opacity: 0; }
+  100% { transform: translate(-50%, -6px); opacity: 1; }
 }
 @keyframes caretin {
-  0% { transform: translate(-50%, -0.25rem); opacity: 0; }
+  0% { transform: translate(-50%, -6px); opacity: 0; }
   100% { transform: translate(-50%, 0); opacity: 1; }
 }
 @keyframes progresssweep {
@@ -381,7 +381,7 @@ exports[`a checkpoint saved during a simulated route > displays the layout, port
 }
 @keyframes dotpulse {
   0% { opacity: 0.4; transform: none; }
-  50% { opacity: 1; transform: translateY(-3px); }
+  50% { opacity: 1; transform: translateY(-4.5px); }
   100% { opacity: 0.4; transform: none; }
 }
 @keyframes wave {
@@ -511,13 +511,14 @@ exports[`a checkpoint saved during a simulated route > displays the layout, port
               "tag": "style",
               "text": "spark-web-player #game .main {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
-  font-size: 1rem;
+  font-size: 24px;
   line-height: 1.5;
   font-weight: 400;
   color: var(--theme-color-slate80);
 }
 spark-web-player #game .layouts {
   isolation: isolate;
+  font-size: 24px;
   & :where([data-ui-handler]) {
     &:where(:not([data-widget-control])) {
       pointer-events: auto;
@@ -535,12 +536,12 @@ spark-web-player #game .layouts {
       z-index: 99;
       bottom: 100%;
       left: 50%;
-      transform: translate(-50%, -0.25rem);
-      padding: 0.25rem 0.5rem;
-      border-radius: 0.25rem;
+      transform: translate(-50%, -6px);
+      padding: 6px 12px;
+      border-radius: 6px;
       background-color: var(--theme-color-slate95);
       color: var(--theme-color-black);
-      font-size: 0.875rem;
+      font-size: 21px;
       font-weight: 400;
       font-style: normal;
       text-decoration: none;
@@ -562,13 +563,13 @@ spark-web-player #game .layouts {
       padding: 0px;
       border-radius: 0px;
       background-color: transparent;
-      border-top-width: 0.3rem;
+      border-top-width: 7.2px;
       border-top-style: solid;
       border-top-color: var(--theme-color-slate95);
-      border-right-width: 0.3rem;
+      border-right-width: 7.2px;
       border-right-style: solid;
       border-right-color: transparent;
-      border-left-width: 0.3rem;
+      border-left-width: 7.2px;
       border-left-style: solid;
       border-left-color: transparent;
       opacity: 0;
@@ -683,15 +684,27 @@ spark-web-player #game .image {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    background-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
     min-width: 0px;
+    background-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -728,14 +741,26 @@ spark-web-player #game .mask {
       transform: translateX(-50%);
     }
   }
+  :where([data-style-image])>&>* {
+    mask-size: 100% 100%;
+    >.object {
+      width: 100%;
+      left: 0px;
+      transform: none;
+      object-fit: fill;
+    }
+  }
   >.framed {
     right: auto;
     width: fit-content;
+    mask-size: auto 100%;
     >.object {
       position: relative;
       display: block;
+      width: auto;
       left: 0px;
       transform: none;
+      object-fit: cover;
     }
   }
   >.framed:empty {
@@ -759,14 +784,14 @@ spark-web-player #game .loadingcontent {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1rem;
-  width: min(60%, 320px);
+  gap: 24px;
+  width: min(60%, 480px);
   color: var(--theme-color-white);
 }
 spark-web-player #game .loadingbar {
   position: relative;
   width: 100%;
-  height: 4px;
+  height: 6px;
   overflow: hidden;
   background-color: rgb(255 255 255 / 20%);
 }
@@ -874,10 +899,10 @@ spark-web-player #game .choices {
   align-items: center;
   justify-content: center;
   width: 100%;
-  gap: 8px;
-  margin-bottom: 100px;
-  @container screen (max-width:640px) {
-    margin-bottom: 120px;
+  gap: 12px;
+  margin-bottom: 150px;
+  @container screen (max-width:960px) {
+    margin-bottom: 180px;
   }
 }
 spark-web-player #game .choice {
@@ -885,12 +910,12 @@ spark-web-player #game .choice {
     display: flex;
     flex-direction: row;
     width: 90%;
-    max-width: 800px;
+    max-width: 1200px;
     background-color: rgb(0 0 0 / 65%);
     color: var(--theme-color-white);
-    padding: 8px;
-    border-radius: 8px;
-    border: 1px solid;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1.5px solid;
     text-align: center;
     align-items: center;
     justify-content: center;
@@ -900,8 +925,8 @@ spark-web-player #game .choice {
       transition: all 0.15s linear;
     }
     &:where([data-focused]) {
-      outline: 2px solid;
-      outline-offset: 2px;
+      outline: 3px solid;
+      outline-offset: 3px;
     }
   }
 }
@@ -913,13 +938,13 @@ spark-web-player #game .button {
   justify-content: center;
   text-align: center;
   line-height: 1.5;
-  padding: 0.75rem 1rem;
+  padding: 18px 24px;
   &[type="submit"], &[type="reset"], &[type="button"] {
     margin-top: 0px;
-    margin-bottom: 1rem;
+    margin-bottom: 24px;
   }
-  border-radius: 0.25rem;
-  border-width: 0.0625rem;
+  border-radius: 6px;
+  border-width: 1.5px;
   border-style: solid;
   border-color: var(--theme-color-sky40);
   background-color: var(--theme-color-sky40);
@@ -935,7 +960,7 @@ spark-web-player #game .button {
     background-color: var(--theme-color-slate50);
     border-color: var(--theme-color-slate50);
     &:focus {
-      box-shadow: 0 0 0 0.125rem rgb(148 163 184 / 25%);
+      box-shadow: 0 0 0 3px rgb(148 163 184 / 25%);
     }
     &:hover, &:active, &:focus {
       background-color: var(--theme-color-slate60);
@@ -946,7 +971,7 @@ spark-web-player #game .button {
     background-color: var(--theme-color-slate95);
     border-color: var(--theme-color-slate95);
     &:focus {
-      box-shadow: 0 0 0 0.125rem rgb(226 232 240 / 25%);
+      box-shadow: 0 0 0 3px rgb(226 232 240 / 25%);
     }
     color: var(--theme-color-black);
     &:hover, &:active, &:focus {
@@ -981,7 +1006,7 @@ spark-web-player #game .button {
     }
   }
   &:focus {
-    box-shadow: 0 0 0 0.125rem rgb(14 165 233 / 37.5%);
+    box-shadow: 0 0 0 3px rgb(14 165 233 / 37.5%);
   }
   &:disabled {
     opacity: 0.5;
@@ -992,7 +1017,7 @@ spark-web-player #game .button {
   &[aria-busy="true"] {
     &::before {
       --spinner-color: var(--theme-color-white);
-      margin-right: 0.5rem;
+      margin-right: 12px;
     }
   }
 }
@@ -1000,20 +1025,20 @@ spark-web-player #game .checkbox {
   pointer-events: auto;
   &:where(label) {
     font-weight: 400;
-    margin-bottom: 0.375rem;
+    margin-bottom: 9px;
     display: flex;
     flex-direction: row;
     align-items: center;
     align-self: flex-start;
-    gap: 0.5rem;
+    gap: 12px;
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
     appearance: none;
-    width: 1.25rem;
-    height: 1.25rem;
-    border-radius: 0.25rem;
-    border-width: 0.125rem;
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    border-width: 3px;
     border-style: solid;
     border-color: var(--theme-color-slate40);
     background-color: var(--theme-color-slate30);
@@ -1024,12 +1049,12 @@ spark-web-player #game .checkbox {
       border-color: var(--theme-color-sky40);
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
       background-position: center;
-      background-size: 0.75rem auto;
+      background-size: 18px auto;
       background-repeat: no-repeat;
     }
     &:focus {
       border-color: var(--theme-color-sky40);
-      box-shadow: 0 0 0 0.125rem rgb(14 165 233 / 37.5%);
+      box-shadow: 0 0 0 3px rgb(14 165 233 / 37.5%);
     }
     &:disabled {
       opacity: 0.5;
@@ -1043,10 +1068,10 @@ spark-web-player #game .input {
   pointer-events: auto;
   &:where(label) {
     font-weight: 400;
-    margin-bottom: 0.375rem;
+    margin-bottom: 9px;
     width: 100%;
     >.control {
-      margin-top: 0.25rem;
+      margin-top: 6px;
     }
   }
   &:where(:not(label)), >:where(.control) {
@@ -1054,25 +1079,25 @@ spark-web-player #game .input {
     line-height: 1.5;
     width: 100%;
     +.small {
-      margin-top: 0.25rem;
-      margin-bottom: 1rem;
+      margin-top: 6px;
+      margin-bottom: 24px;
     }
-    height: 3.125rem;
+    height: 75px;
     &[type="color"] {
       &::-webkit-color-swatch-wrapper {
         padding: 0px;
       }
       &::-webkit-color-swatch {
         border-width: 0px;
-        border-radius: 0.125rem;
+        border-radius: 3px;
       }
     }
     &[type="date"] {
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E");
-      background-position: right 0.75rem center;
-      background-size: 1rem auto;
+      background-position: right 18px center;
+      background-size: 24px auto;
       background-repeat: no-repeat;
-      padding-right: 1.75rem;
+      padding-right: 42px;
       &::-webkit-calendar-picker-indicator {
         opacity: 0;
         cursor: pointer;
@@ -1080,18 +1105,18 @@ spark-web-player #game .input {
     }
     &[type="time"] {
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpolyline points='12 6 12 12 16 14'/%3E%3C/svg%3E");
-      background-position: right 0.75rem center;
-      background-size: 1rem auto;
+      background-position: right 18px center;
+      background-size: 24px auto;
       background-repeat: no-repeat;
-      padding-right: 1.75rem;
+      padding-right: 42px;
       &::-webkit-calendar-picker-indicator {
         opacity: 0;
         cursor: pointer;
       }
     }
-    padding: 0.75rem 1rem;
-    border-radius: 0.25rem;
-    border-width: 0.0625rem;
+    padding: 18px 24px;
+    border-radius: 6px;
+    border-width: 1.5px;
     border-style: solid;
     border-color: var(--theme-color-slate40);
     background-color: var(--theme-color-slate30);
@@ -1103,7 +1128,7 @@ spark-web-player #game .input {
     }
     &:focus {
       border-color: var(--theme-color-sky40);
-      box-shadow: 0 0 0 0.0625rem var(--theme-color-sky40);
+      box-shadow: 0 0 0 1.5px var(--theme-color-sky40);
     }
     &:disabled {
       opacity: 0.5;
@@ -1121,33 +1146,33 @@ spark-web-player #game .radio {
   pointer-events: auto;
   &:where(label) {
     font-weight: 400;
-    margin-bottom: 0.375rem;
+    margin-bottom: 9px;
     display: flex;
     flex-direction: row;
     align-items: center;
     align-self: flex-start;
-    gap: 0.5rem;
+    gap: 12px;
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
     appearance: none;
-    width: 1.25rem;
-    height: 1.25rem;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
-    border-width: 0.125rem;
+    border-width: 3px;
     border-style: solid;
     border-color: var(--theme-color-slate40);
     background-color: var(--theme-color-slate30);
     cursor: pointer;
     transition: all 0.2s ease-in-out;
     &:checked {
-      border-width: 0.35rem;
+      border-width: 8.4px;
       border-color: var(--theme-color-sky40);
       background-color: var(--theme-color-white);
     }
     &:focus {
       border-color: var(--theme-color-sky40);
-      box-shadow: 0 0 0 0.125rem rgb(14 165 233 / 37.5%);
+      box-shadow: 0 0 0 3px rgb(14 165 233 / 37.5%);
     }
     &:disabled {
       opacity: 0.5;
@@ -1161,21 +1186,21 @@ spark-web-player #game .switch {
   pointer-events: auto;
   &:where(label) {
     font-weight: 400;
-    margin-bottom: 0.375rem;
+    margin-bottom: 9px;
     display: flex;
     flex-direction: row;
     align-items: center;
     align-self: flex-start;
-    gap: 0.5rem;
+    gap: 12px;
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
     appearance: none;
-    width: 2.25rem;
-    height: 1.25rem;
-    border-radius: 1.25rem;
+    width: 54px;
+    height: 30px;
+    border-radius: 30px;
     background-color: var(--theme-color-slate45);
-    border-width: 0.1875rem;
+    border-width: 4.5px;
     border-style: solid;
     border-color: var(--theme-color-slate45);
     cursor: pointer;
@@ -1186,8 +1211,8 @@ spark-web-player #game .switch {
       position: absolute;
       top: 0px;
       left: 0px;
-      width: 0.875rem;
-      height: 0.875rem;
+      width: 21px;
+      height: 21px;
       border-radius: 50%;
       background-color: var(--theme-color-white);
       transition: transform 0.1s ease-in-out;
@@ -1196,11 +1221,11 @@ spark-web-player #game .switch {
       background-color: var(--theme-color-sky40);
       border-color: var(--theme-color-sky40);
       &::before {
-        transform: translateX(1rem);
+        transform: translateX(24px);
       }
     }
     &:focus {
-      box-shadow: 0 0 0 0.125rem rgb(14 165 233 / 37.5%);
+      box-shadow: 0 0 0 3px rgb(14 165 233 / 37.5%);
     }
     &:disabled {
       opacity: 0.5;
@@ -1213,13 +1238,13 @@ spark-web-player #game .switch {
 spark-web-player #game .textarea {
   width: 100%;
   pointer-events: auto;
-  padding: 0.75rem 1rem;
+  padding: 18px 24px;
   +.small {
-    margin-top: 0.25rem;
-    margin-bottom: 1rem;
+    margin-top: 6px;
+    margin-bottom: 24px;
   }
-  border-radius: 0.25rem;
-  border-width: 0.0625rem;
+  border-radius: 6px;
+  border-width: 1.5px;
   border-style: solid;
   border-color: var(--theme-color-slate40);
   background-color: var(--theme-color-slate30);
@@ -1231,7 +1256,7 @@ spark-web-player #game .textarea {
   }
   &:focus {
     border-color: var(--theme-color-sky40);
-    box-shadow: 0 0 0 0.0625rem var(--theme-color-sky40);
+    box-shadow: 0 0 0 1.5px var(--theme-color-sky40);
   }
   &:disabled {
     opacity: 0.5;
@@ -1248,38 +1273,38 @@ spark-web-player #game .slider {
   pointer-events: auto;
   &:where(label) {
     font-weight: 400;
-    margin-bottom: 0.375rem;
+    margin-bottom: 9px;
     width: 100%;
     >.control {
-      margin-top: 0.25rem;
+      margin-top: 6px;
     }
   }
   &:where(:not(label)), >:where(.control) {
     width: 100%;
-    height: 1.25rem;
-    border-radius: 0.25rem;
+    height: 30px;
+    border-radius: 6px;
     background-color: transparent;
     cursor: pointer;
     appearance: none;
     &::-webkit-slider-runnable-track {
       width: 100%;
-      height: 0.375rem;
-      border-radius: 0.25rem;
+      height: 9px;
+      border-radius: 6px;
       background-color: var(--theme-color-slate30);
       transition: background-color 0.2s ease-in-out;
       background-image: linear-gradient(to right, var(--theme-color-sky40) var(--_fill-percentage, 0%), transparent var(--_fill-percentage, 0%));
     }
     &::-webkit-slider-thumb {
       appearance: none;
-      width: 1.25rem;
-      height: 1.25rem;
+      width: 30px;
+      height: 30px;
       border-radius: 50%;
       background-color: var(--theme-color-slate50);
-      border-width: 2px;
+      border-width: 3px;
       border-style: solid;
       border-color: var(--theme-color-slate20);
       cursor: pointer;
-      margin-top: -0.4375rem;
+      margin-top: -10.5px;
       transition: background-color 0.2s ease-in-out, transform 0.2s ease-in-out;
     }
     &:active, &:focus {
@@ -1305,7 +1330,7 @@ spark-web-player #game .slider {
 }
 spark-web-player #game .link {
   text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
-  text-underline-offset: 0.125rem;
+  text-underline-offset: 3px;
   pointer-events: auto;
   align-self: flex-start;
   display: inline-block;
@@ -1338,21 +1363,21 @@ spark-web-player #game .dropdown {
   appearance: none;
   color-scheme: dark;
   line-height: 1.5;
-  padding: 0.75rem 1rem;
-  padding-right: 2.5rem;
+  padding: 18px 24px;
+  padding-right: 60px;
   +.small {
-    margin-top: 0.25rem;
-    margin-bottom: 1rem;
+    margin-top: 6px;
+    margin-bottom: 24px;
   }
-  border-radius: 0.25rem;
-  border-width: 0.0625rem;
+  border-radius: 6px;
+  border-width: 1.5px;
   border-style: solid;
   border-color: var(--theme-color-slate40);
   background-color: var(--theme-color-slate30);
   color: var(--theme-color-slate90);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-position: center right 0.75rem;
-  background-size: 1rem auto;
+  background-position: center right 18px;
+  background-size: 24px auto;
   background-repeat: no-repeat;
   cursor: default;
   transition: all 0.2s ease-in-out;
@@ -1361,7 +1386,7 @@ spark-web-player #game .dropdown {
   }
   &:focus {
     border-color: var(--theme-color-sky40);
-    box-shadow: 0 0 0 0.0625rem var(--theme-color-sky40);
+    box-shadow: 0 0 0 1.5px var(--theme-color-sky40);
   }
   &:disabled {
     opacity: 0.5;
@@ -1377,7 +1402,7 @@ spark-web-player #game .dropdown {
   }
 }
 spark-web-player #game .h1 {
-  font-size: 2rem;
+  font-size: 48px;
   font-weight: 700;
   line-height: 1.125;
   color: var(--theme-color-slate95);
@@ -1385,10 +1410,10 @@ spark-web-player #game .h1 {
   &:first-child {
     margin-top: 0px;
   }
-  margin-bottom: 1rem;
+  margin-bottom: 24px;
 }
 spark-web-player #game .h2 {
-  font-size: 1.75rem;
+  font-size: 42px;
   font-weight: 700;
   line-height: 1.15;
   color: var(--theme-color-slate90);
@@ -1396,20 +1421,20 @@ spark-web-player #game .h2 {
   &:first-child {
     margin-top: 0px;
   }
-  margin-bottom: 1rem;
+  margin-bottom: 24px;
 }
 spark-web-player #game .h3 {
-  font-size: 1.5rem;
+  font-size: 36px;
   font-weight: 700;
   line-height: 1.175;
   margin-top: 1.5em;
   &:first-child {
     margin-top: 0px;
   }
-  margin-bottom: 1rem;
+  margin-bottom: 24px;
 }
 spark-web-player #game .h4 {
-  font-size: 1.25rem;
+  font-size: 30px;
   font-weight: 700;
   line-height: 1.2;
   margin-top: 1.5em;
@@ -1417,10 +1442,10 @@ spark-web-player #game .h4 {
     margin-top: 0px;
   }
   color: var(--theme-color-slate75);
-  margin-bottom: 1rem;
+  margin-bottom: 24px;
 }
 spark-web-player #game .h5 {
-  font-size: 1.125rem;
+  font-size: 27px;
   font-weight: 700;
   line-height: 1.225;
   color: var(--theme-color-slate70);
@@ -1428,10 +1453,10 @@ spark-web-player #game .h5 {
   &:first-child {
     margin-top: 0px;
   }
-  margin-bottom: 1rem;
+  margin-bottom: 24px;
 }
 spark-web-player #game .h6 {
-  font-size: 1rem;
+  font-size: 24px;
   font-weight: 700;
   line-height: 1.25;
   color: var(--theme-color-slate65);
@@ -1439,7 +1464,7 @@ spark-web-player #game .h6 {
   &:first-child {
     margin-top: 0px;
   }
-  margin-bottom: 1rem;
+  margin-bottom: 24px;
 }
 spark-web-player #game .muted {
   color: var(--theme-color-slate60);
@@ -1477,16 +1502,16 @@ spark-web-player #game .alert {
 }
 spark-web-player #game .paragraph {
   display: block;
-  margin-bottom: 1rem;
+  margin-bottom: 24px;
 }
 spark-web-player #game .small {
   font-size: 0.875em;
 }
 spark-web-player #game .container {
   width: 100%;
-  max-width: 700px;
+  max-width: 1050px;
   margin: 0px auto;
-  padding: 1rem 0px;
+  padding: 24px 0px;
 }
 spark-web-player #game .prose {
   display: block;
@@ -1508,29 +1533,50 @@ spark-web-player #game .italic {
 }
 spark-web-player #game .underline {
   text-decoration-line: underline;
+  &.strikethrough {
+    text-decoration-line: underline line-through;
+  }
 }
 spark-web-player #game .strikethrough {
   text-decoration-line: line-through;
 }
+spark-web-player #game .uppercase {
+  text-transform: uppercase;
+}
+spark-web-player #game .lowercase {
+  text-transform: lowercase;
+}
+spark-web-player #game .smallcaps {
+  font-variant: small-caps;
+}
+spark-web-player #game .nobr {
+  white-space: nowrap;
+}
+spark-web-player #game .sub {
+  vertical-align: sub;
+}
+spark-web-player #game .sup {
+  vertical-align: super;
+}
 spark-web-player #game .code {
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
-  font-size: 0.875rem;
+  font-size: 21px;
   background-color: var(--theme-color-slate30);
   color: var(--theme-color-slate80);
-  border-radius: 0.25rem;
-  padding: 0.125rem 0.375rem;
+  border-radius: 6px;
+  padding: 3px 9px;
 }
 spark-web-player #game .kbd {
   display: inline-block;
   justify-self: start;
   align-self: flex-start;
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
-  font-size: 0.875rem;
+  font-size: 21px;
   font-weight: 700;
   background-color: var(--theme-color-slate80);
   color: var(--theme-color-slate20);
-  border-radius: 0.25rem;
-  padding: 0.375rem;
+  border-radius: 6px;
+  padding: 9px;
   line-height: normal;
 }
 spark-web-player #game .highlight {
@@ -1539,7 +1585,7 @@ spark-web-player #game .highlight {
   align-self: flex-start;
   background-color: var(--theme-color-sky20);
   color: var(--theme-color-white);
-  padding: 0.125rem 0.25rem;
+  padding: 3px 6px;
   line-height: normal;
 }
 spark-web-player #game .deleted {
@@ -1553,7 +1599,7 @@ spark-web-player #game .abbreviation {
   display: inline-block;
   justify-self: start;
   align-self: flex-start;
-  border-bottom-width: 0.0625rem;
+  border-bottom-width: 1.5px;
   border-bottom-style: dotted;
   cursor: help;
   line-height: normal;
@@ -1562,23 +1608,23 @@ spark-web-player #game .divider {
   display: block;
   width: 100%;
   height: 0px;
-  margin: 1rem 0px;
+  margin: 24px 0px;
   border-width: 0px;
-  border-top-width: 0.0625rem;
+  border-top-width: 1.5px;
   border-top-style: solid;
   border-top-color: var(--theme-color-slate40);
 }
 spark-web-player #game .citation {
-  margin-top: 0.5rem;
+  margin-top: 12px;
   font-style: italic;
   color: var(--theme-color-slate60);
 }
 spark-web-player #game .quote {
   display: block;
-  margin-top: 1rem;
-  margin-bottom: 1rem;
-  padding: 1rem;
-  border-left-width: 0.25rem;
+  margin-top: 24px;
+  margin-bottom: 24px;
+  padding: 24px;
+  border-left-width: 6px;
   border-left-style: solid;
   border-left-color: var(--theme-color-slate30);
   >:last-child {
@@ -1589,21 +1635,21 @@ spark-web-player #game .list {
   display: block;
   list-style: none;
   padding-left: 0px;
-  margin-bottom: 1rem;
+  margin-bottom: 24px;
 }
 spark-web-player #game .bulleted {
   list-style-type: disc;
-  padding-left: 40px;
+  padding-left: 60px;
 }
 spark-web-player #game .orderedlist {
   display: block;
   list-style: decimal;
-  padding-left: 40px;
-  margin-bottom: 1rem;
+  padding-left: 60px;
+  margin-bottom: 24px;
 }
 spark-web-player #game .item {
   display: list-item;
-  margin-bottom: 0.25rem;
+  margin-bottom: 6px;
   &:last-child {
     margin-bottom: 0px;
   }
@@ -1612,11 +1658,11 @@ spark-web-player #game .tablehead {
   display: table-header-group;
   & .head {
     font-weight: 600;
-    border-bottom-width: 0.1875rem;
+    border-bottom-width: 4.5px;
   }
   & .cell {
     font-weight: 600;
-    border-bottom-width: 0.1875rem;
+    border-bottom-width: 4.5px;
   }
 }
 spark-web-player #game .tablebody {
@@ -1633,20 +1679,20 @@ spark-web-player #game .table {
   width: 100%;
   border-collapse: collapse;
   text-align: left;
-  margin-bottom: 1rem;
+  margin-bottom: 24px;
 }
 spark-web-player #game .head {
   display: table-cell;
   font-weight: 400;
-  padding: 0.5rem 1rem;
-  border-bottom-width: 0.0625rem;
+  padding: 12px 24px;
+  border-bottom-width: 1.5px;
   border-bottom-style: solid;
   border-bottom-color: var(--theme-color-slate30);
 }
 spark-web-player #game .cell {
   display: table-cell;
-  padding: 0.5rem 1rem;
-  border-bottom-width: 0.0625rem;
+  padding: 12px 24px;
+  border-bottom-width: 1.5px;
   border-bottom-style: solid;
   border-bottom-color: var(--theme-color-slate30);
 }
@@ -1668,7 +1714,7 @@ spark-web-player #game .picture {
   border-style: none;
 }
 spark-web-player #game .caption {
-  padding: 0.5rem 0px;
+  padding: 12px 0px;
   color: var(--theme-color-slate60);
   width: 100%;
   display: block;
@@ -1686,21 +1732,21 @@ spark-web-player #game .foldoutlabel {
   &::after {
     content: "";
     display: block;
-    width: 1rem;
-    height: 1rem;
+    width: 24px;
+    height: 24px;
     float: right;
-    margin-left: 0.5rem;
+    margin-left: 12px;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-position: right center;
-    background-size: 1rem auto;
+    background-size: 24px auto;
     background-repeat: no-repeat;
     transform: rotate(-90deg);
     transition: transform 0.2s ease-in-out;
   }
   &.secondary {
-    padding: 0.75rem 1rem;
-    border-radius: 0.25rem;
-    border-width: 0.0625rem;
+    padding: 18px 24px;
+    border-radius: 6px;
+    border-width: 1.5px;
     border-style: solid;
     background-color: var(--theme-color-slate50);
     border-color: var(--theme-color-slate50);
@@ -1708,7 +1754,7 @@ spark-web-player #game .foldoutlabel {
     font-weight: 400;
     transition: all 0.2s ease-in-out;
     &::after {
-      margin-left: 0.5rem;
+      margin-left: 12px;
       transform: rotate(0);
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     }
@@ -1723,7 +1769,7 @@ spark-web-player #game .foldout {
   &[open] {
     >.foldoutlabel {
       color: var(--theme-color-slate60);
-      margin-bottom: 1rem;
+      margin-bottom: 24px;
       &::after {
         transform: rotate(0);
       }
@@ -1744,10 +1790,10 @@ spark-web-player #game .menu {
     z-index: 10;
     flex-direction: column;
     min-width: 100%;
-    box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 30%);
-    padding: 0.25rem;
-    border-radius: 0.25rem;
-    border-width: 0.0625rem;
+    box-shadow: 0 12px 24px rgb(0 0 0 / 30%);
+    padding: 6px;
+    border-radius: 6px;
+    border-width: 1.5px;
     border-style: solid;
     border-color: var(--theme-color-slate40);
     background-color: var(--theme-color-slate30);
@@ -1770,9 +1816,9 @@ spark-web-player #game .menu {
     flex-direction: row;
     align-items: center;
     line-height: 1.5;
-    padding: 0.375rem 0.5rem;
-    border-radius: 0.25rem;
-    border-width: 0.0625rem;
+    padding: 9px 12px;
+    border-radius: 6px;
+    border-width: 1.5px;
     border-style: solid;
     background-color: var(--theme-color-slate50);
     border-color: var(--theme-color-slate50);
@@ -1780,7 +1826,7 @@ spark-web-player #game .menu {
     font-weight: 400;
     transition: all 0.2s ease-in-out;
     &::after {
-      margin-left: 0.25rem;
+      margin-left: 6px;
       transform: rotate(0);
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     }
@@ -1797,7 +1843,7 @@ spark-web-player #game .menu {
     display: block;
     flex: 1 1 auto;
     align-self: stretch;
-    padding: 0.375rem 1rem;
+    padding: 9px 24px;
     margin: 0px;
     border-radius: 0px;
     color: var(--theme-color-slate80);
@@ -1810,12 +1856,12 @@ spark-web-player #game .menu {
 }
 spark-web-player #game .search {
   &:where(:not(label)), >:where(.control) {
-    border-radius: 5rem;
+    border-radius: 120px;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
-    background-position: left 1.125rem center;
-    background-size: 1rem auto;
-    padding-left: 2.75rem;
+    background-position: left 27px center;
+    background-size: 24px auto;
+    padding-left: 66px;
   }
 }
 spark-web-player #game .fileinput {
@@ -1824,20 +1870,20 @@ spark-web-player #game .fileinput {
     border-style: none;
     border-width: 0px;
     border-radius: 0px;
-    padding: 0.375rem 0px 0.375rem 0.125rem;
+    padding: 9px 0px 9px 3px;
     color: var(--theme-color-slate60);
     &::file-selector-button {
       line-height: 1.5;
       background-color: var(--theme-color-slate50);
-      border-width: 0.0625rem;
+      border-width: 1.5px;
       border-style: solid;
       border-color: var(--theme-color-slate50);
-      border-radius: 0.25rem;
-      padding: 0.375rem 1rem;
-      margin-right: 0.5rem;
+      border-radius: 6px;
+      padding: 9px 24px;
+      margin-right: 12px;
       margin-left: 0px;
       color: var(--theme-color-white);
-      font-size: 1rem;
+      font-size: 24px;
       font-weight: 400;
       cursor: pointer;
       transition: background-color 0.2s ease-in-out, border-color 0.2s ease-in-out;
@@ -1859,39 +1905,39 @@ spark-web-player #game .overflowauto {
 }
 spark-web-player #game .article {
   display: block;
-  margin-bottom: 1rem;
+  margin-bottom: 24px;
   background-color: var(--theme-color-slate30);
   color: var(--theme-color-slate80);
-  border-radius: 0.25rem;
-  padding: 1rem;
+  border-radius: 6px;
+  padding: 24px;
   >:last-child {
     margin-bottom: 0px;
   }
   >.header {
-    margin: -1rem -1rem 0px;
-    padding: 0.66rem 1rem;
+    margin: -24px -24px 0px;
+    padding: 15.84px 24px;
     background-color: rgb(255 255 255 / 1.5%);
-    border-bottom-width: 0.0625rem;
+    border-bottom-width: 1.5px;
     border-bottom-style: solid;
     border-bottom-color: var(--theme-color-slate30);
-    border-top-left-radius: 0.25rem;
-    border-top-right-radius: 0.25rem;
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
   }
   >.footer {
-    margin: 0px -1rem -1rem;
-    padding: 0.66rem 1rem;
+    margin: 0px -24px -24px;
+    padding: 15.84px 24px;
     background-color: rgb(255 255 255 / 1.5%);
-    border-top-width: 0.0625rem;
+    border-top-width: 1.5px;
     border-top-style: solid;
     border-top-color: var(--theme-color-slate30);
-    border-bottom-left-radius: 0.25rem;
-    border-bottom-right-radius: 0.25rem;
+    border-bottom-left-radius: 6px;
+    border-bottom-right-radius: 6px;
   }
   &[aria-busy="true"] {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 3.5rem;
+    min-height: 84px;
   }
 }
 spark-web-player #game .header {
@@ -1902,7 +1948,7 @@ spark-web-player #game .footer {
 }
 spark-web-player #game .section {
   display: block;
-  margin-bottom: 1rem;
+  margin-bottom: 24px;
 }
 spark-web-player #game .form {
   display: block;
@@ -1915,12 +1961,12 @@ spark-web-player #game .fieldset {
   border-width: 0px;
   padding: 0px;
   margin: 0px;
-  margin-bottom: 1rem;
+  margin-bottom: 24px;
 }
 spark-web-player #game .legend {
   font-weight: 600;
   padding: 0px;
-  margin-bottom: 0.5rem;
+  margin-bottom: 12px;
 }
 spark-web-player #game .modal {
   display: none;
@@ -1929,7 +1975,7 @@ spark-web-player #game .modal {
   z-index: 999;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: 24px;
   border-width: 0px;
   width: 100%;
   height: 100%;
@@ -1937,14 +1983,14 @@ spark-web-player #game .modal {
   max-height: 100%;
   margin: 0px;
   background-color: rgb(8 9 10 / 75%);
-  backdrop-filter: blur(0.375rem);
+  backdrop-filter: blur(9px);
   color: var(--theme-color-slate90);
   &[open] {
     display: flex;
   }
   >.article {
     width: 100%;
-    max-width: 700px;
+    max-width: 1050px;
     margin: 0px;
     >.footer {
       text-align: right;
@@ -1954,12 +2000,12 @@ spark-web-player #game .modal {
 spark-web-player #game .card {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 24px;
   background-color: var(--theme-color-slate30);
   color: var(--theme-color-slate80);
-  border-radius: 0.5rem;
-  padding: 1.5rem;
-  border-width: 0.0625rem;
+  border-radius: 12px;
+  padding: 36px;
+  border-width: 1.5px;
   border-style: solid;
   border-color: var(--theme-color-slate40);
 }
@@ -1967,15 +2013,15 @@ spark-web-player #game .nav {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 1rem;
+  gap: 24px;
   >.list {
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 1rem;
+    gap: 24px;
   }
   >.list>.item {
-    padding: 1rem 0.5rem;
+    padding: 24px 12px;
   }
   >.list>.item>.link {
     text-decoration: none;
@@ -1989,11 +2035,11 @@ spark-web-player #game .badge {
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  padding: 0.125rem 0.5rem;
-  border-radius: 1rem;
+  padding: 3px 12px;
+  border-radius: 24px;
   background-color: var(--theme-color-sky40);
   color: var(--theme-color-white);
-  font-size: 0.75rem;
+  font-size: 18px;
   font-weight: 600;
 }
 spark-web-player #game .group {
@@ -2004,14 +2050,14 @@ spark-web-player #game .group {
   >.input, >.dropdown, >.textarea, >.button {
     margin-bottom: 0px;
   }
-  margin-bottom: 1rem;
+  margin-bottom: 24px;
   >* {
     width: auto;
     margin-bottom: 0px;
   }
   >.button {
-    padding-left: 2rem;
-    padding-right: 2rem;
+    padding-left: 48px;
+    padding-right: 48px;
   }
   >:first-child {
     flex: 1 1 auto;
@@ -2028,7 +2074,7 @@ spark-web-player #game .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   display: grid;
-  gap: 1rem;
+  gap: 24px;
 }
 spark-web-player #game .progress {
   display: inline-block;
@@ -2040,7 +2086,7 @@ spark-web-player #game .progress {
   }
   &::-webkit-progress-value {
     background-color: var(--theme-color-sky40);
-    border-radius: 0.25rem;
+    border-radius: 6px;
   }
   &:indeterminate {
     background-image: linear-gradient(to right, var(--theme-color-sky40) 30%, var(--theme-color-slate30) 30%);
@@ -2054,8 +2100,8 @@ spark-web-player #game .progress {
     }
   }
   width: 100%;
-  height: 0.5rem;
-  border-radius: 0.25rem;
+  height: 12px;
+  border-radius: 6px;
   background-color: var(--theme-color-slate30);
   accent-color: var(--theme-color-sky40);
   color: var(--theme-color-sky40);
@@ -2063,46 +2109,46 @@ spark-web-player #game .progress {
 }
 spark-web-player #game .progressfill {
   height: 100%;
-  border-radius: 0.25rem;
+  border-radius: 6px;
   background-color: var(--theme-color-sky60);
 }
 spark-web-player #game .label {
   pointer-events: auto;
   font-weight: 400;
-  margin-bottom: 0.375rem;
+  margin-bottom: 9px;
   >.input, >.slider, >.dropdown, >.textarea {
-    margin-top: 0.25rem;
+    margin-top: 6px;
   }
 }
 spark-web-player #game .hint {
   color: var(--theme-color-slate60);
-  font-size: 0.875rem;
+  font-size: 21px;
 }
 spark-web-player #game .invalid {
   &:where(:not(label)), >:where(.control) {
     border-color: #964a50;
-    padding-right: 2.5rem;
+    padding-right: 60px;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ce7e7b' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E");
-    background-position: center right 0.75rem;
-    background-size: 1rem auto;
+    background-position: center right 18px;
+    background-size: 24px auto;
     background-repeat: no-repeat;
     &:focus {
       border-color: #964a50;
-      box-shadow: 0 0 0 0.0625rem #ce7e7b;
+      box-shadow: 0 0 0 1.5px #ce7e7b;
     }
   }
 }
 spark-web-player #game .valid {
   &:where(:not(label)), >:where(.control) {
     border-color: #2a7b6f;
-    padding-right: 2.5rem;
+    padding-right: 60px;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2362af9a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
-    background-position: center right 0.75rem;
-    background-size: 1rem auto;
+    background-position: center right 18px;
+    background-size: 24px auto;
     background-repeat: no-repeat;
     &:focus {
       border-color: #2a7b6f;
-      box-shadow: 0 0 0 0.0625rem #62af9a;
+      box-shadow: 0 0 0 1.5px #62af9a;
     }
   }
 }
@@ -2127,14 +2173,14 @@ spark-web-player #game .textboxcontent {
   flex: 1;
   display: flex;
   flex-direction: column;
-  max-width: 800px;
+  max-width: 1200px;
   width: 100%;
   margin: 0px auto;
-  min-height: 200px;
-  padding: 16px 32px;
-  @container screen (max-width:640px) {
-    min-height: 240px;
-    padding: 16px;
+  min-height: 300px;
+  padding: 24px 48px;
+  @container screen (max-width:960px) {
+    min-height: 360px;
+    padding: 24px;
   }
 }
 spark-web-player #game .speakerinfo {
@@ -2142,26 +2188,26 @@ spark-web-player #game .speakerinfo {
   flex-direction: row;
   justify-content: center;
   align-items: flex-end;
-  gap: 8px;
+  gap: 12px;
   line-height: 1;
-  font-size: 1.875rem;
-  @container screen (max-width:640px) {
-    font-size: 1.5rem;
+  font-size: 45px;
+  @container screen (max-width:960px) {
+    font-size: 36px;
   }
 }
 spark-web-player #game .speakername {
   &:where([data-display-target~=speakername]) {
-    padding-bottom: 8px;
+    padding-bottom: 12px;
     font-weight: 600;
   }
 }
 spark-web-player #game .speakerparen {
   &:where([data-display-target~=speakerparen]) {
-    padding-bottom: 8px;
+    padding-bottom: 12px;
     font-weight: 400;
-    font-size: 1rem;
-    @container screen (max-width:640px) {
-      font-size: 0.875rem;
+    font-size: 24px;
+    @container screen (max-width:960px) {
+      font-size: 21px;
     }
   }
 }
@@ -2169,8 +2215,8 @@ spark-web-player #game .title {
   &:where([data-display-target~=title]) {
     position: absolute;
     inset: 0px;
-    padding-left: 40px;
-    padding-right: 40px;
+    padding-left: 60px;
+    padding-right: 60px;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -2183,8 +2229,8 @@ spark-web-player #game .heading {
   &:where([data-display-target~=heading]) {
     position: absolute;
     inset: 0px;
-    padding-left: 40px;
-    padding-right: 40px;
+    padding-left: 60px;
+    padding-right: 60px;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -2197,9 +2243,9 @@ spark-web-player #game .transitional {
   &:where([data-display-target~=transitional]) {
     position: absolute;
     inset: 0px;
-    padding-left: 40px;
-    padding-right: 40px;
-    padding-bottom: 24px;
+    padding-left: 60px;
+    padding-right: 60px;
+    padding-bottom: 36px;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -2212,7 +2258,7 @@ spark-web-player #game .dialogue {
   &:where([data-display-target~=dialogue]) {
     margin: 0px auto;
     width: 68%;
-    @container screen (max-width:640px) {
+    @container screen (max-width:960px) {
       width: 80%;
     }
   }
@@ -2221,8 +2267,8 @@ spark-web-player #game .action {
   &:where([data-display-target~=action]) {
     position: absolute;
     inset: 0px;
-    padding-left: 40px;
-    padding-right: 40px;
+    padding-left: 60px;
+    padding-right: 60px;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -2234,7 +2280,7 @@ spark-web-player #game .exchangenames {
   display: flex;
   flex-direction: row;
   width: 100%;
-  max-width: 640px;
+  max-width: 960px;
   margin: 0px auto;
 }
 spark-web-player #game .exchangename {
@@ -2245,11 +2291,11 @@ spark-web-player #game .exchangename {
 spark-web-player #game .exchangelines {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   width: 100%;
-  max-width: 640px;
+  max-width: 960px;
   margin: 0px auto;
-  padding-bottom: 24px;
+  padding-bottom: 36px;
 }
 spark-web-player #game .exchangeline {
   max-width: 60%;
@@ -2276,11 +2322,11 @@ spark-web-player #game .chatwindow {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 480px;
+  max-width: 720px;
   margin: 0px auto;
   background-color: var(--theme-color-slate10);
   color: var(--theme-color-slate95);
-  font-size: 1rem;
+  font-size: 24px;
   line-height: 1.4;
 }
 spark-web-player #game .chatthread {
@@ -2288,8 +2334,8 @@ spark-web-player #game .chatthread {
   min-height: 0px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 16px;
+  gap: 12px;
+  padding: 24px;
   overflow-y: auto;
   pointer-events: auto;
 }
@@ -2304,7 +2350,7 @@ spark-web-player #game .chatmessage {
   transition-duration: 0.38s;
   &:is([data-presence="initial"],[data-presence="initial"] *) {
     opacity: 0;
-    translate: 0px 12px;
+    translate: 0px 18px;
   }
   &:is([data-presence="hide"],[data-presence="hide"] *) {
     opacity: 0;
@@ -2348,8 +2394,8 @@ spark-web-player #game .chatbody {
   min-width: 0px;
 }
 spark-web-player #game .chatname {
-  margin-bottom: 2px;
-  font-size: 0.75rem;
+  margin-bottom: 3px;
+  font-size: 18px;
   font-weight: 600;
   opacity: 0.7;
 }
@@ -2357,13 +2403,13 @@ spark-web-player #game .chatrow {
   display: flex;
   flex-direction: row;
   align-items: flex-end;
-  gap: 8px;
+  gap: 12px;
 }
 spark-web-player #game .chatavatar {
   position: relative;
   flex-shrink: 0;
-  width: 36px;
-  height: 36px;
+  width: 54px;
+  height: 54px;
   border-radius: 50%;
   overflow: hidden;
   >.image * {
@@ -2372,8 +2418,8 @@ spark-web-player #game .chatavatar {
 }
 spark-web-player #game .chatbubble {
   position: relative;
-  padding: 8px 12px;
-  border-radius: 16px;
+  padding: 12px 18px;
+  border-radius: 24px;
   background-color: var(--theme-color-slate30);
   color: var(--theme-color-slate95);
   overflow-wrap: anywhere;
@@ -2384,13 +2430,13 @@ spark-web-player #game .chattyping {
   inset: 0px;
   flex-direction: row;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   padding: inherit;
 }
 spark-web-player #game .chatdot {
   width: 0px;
   height: 0px;
-  border: 3px solid;
+  border: 4.5px solid;
   border-radius: 50%;
   opacity: 0.4;
   animation: 1s infinite dotpulse;
@@ -2404,9 +2450,9 @@ spark-web-player #game .chatdot {
 spark-web-player #game .chatnote {
   align-self: center;
   max-width: 80%;
-  padding: 4px 0px;
+  padding: 6px 0px;
   text-align: center;
-  font-size: 0.8rem;
+  font-size: 19.2px;
   font-style: italic;
   opacity: 0.7;
   transition-property: opacity, layout;
@@ -2425,18 +2471,18 @@ spark-web-player #game .chatreplies {
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: flex-end;
-  gap: 8px;
-  min-height: 56px;
-  padding: 8px 16px 12px;
-  border-top: 1px solid slate30;
+  gap: 12px;
+  min-height: 84px;
+  padding: 12px 24px 18px;
+  border-top: 1.5px solid slate30;
   pointer-events: auto;
 }
 spark-web-player #game .chatreply {
   width: auto;
   max-width: 100%;
-  padding: 8px 14px;
-  border-radius: 16px;
-  border: 1px solid sky70;
+  padding: 12px 21px;
+  border-radius: 24px;
+  border: 1.5px solid sky70;
   background-color: transparent;
   color: var(--theme-color-sky80);
   text-align: left;
@@ -2447,29 +2493,37 @@ spark-web-player #game .chatreply {
   }
 }
 spark-web-player #game .continuemark {
-  opacity: 0;
   line-height: 1;
-  width: 16px;
-  height: 16px;
+  width: 24px;
+  height: 24px;
   position: absolute;
-  right: 16px;
-  bottom: 16px;
-  font-size: 16px;
-  transition: opacity 0.25s linear;
+  right: 24px;
+  bottom: 24px;
+  font-size: 24px;
   animation: 0.5s infinite bounce;
-  animation-play-state: paused;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+    animation-play-state: paused;
+  }
+  &:is([data-presence="show"],[data-presence="show"] *) {
+    transition: opacity 0.25s linear;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    animation-play-state: paused;
+  }
 }
 spark-web-player #game .ending {
   z-index: 900;
 }
 spark-web-player #game .endmark {
   line-height: 1;
-  width: 16px;
-  height: 16px;
+  width: 24px;
+  height: 24px;
   position: absolute;
-  right: 16px;
-  bottom: 16px;
-  font-size: 16px;
+  right: 24px;
+  bottom: 24px;
+  font-size: 24px;
   text-align: center;
   color: var(--theme-color-white);
 }
@@ -2483,9 +2537,9 @@ spark-web-player #game .textstream {
 spark-web-player #game .textstreamcolumn {
   max-width: 36em;
   margin: 0px auto;
-  padding: clamp(20px, 6cqi, 40px) clamp(16px, 6cqi, 40px) 56px;
+  padding: clamp(30px, 6cqi, 60px) clamp(24px, 6cqi, 60px) 84px;
   font-family: Georgia, serif;
-  font-size: clamp(14px, 3.2cqi, 17px);
+  font-size: clamp(21px, 3.2cqi, 25.5px);
   line-height: 1.65;
   font-weight: 400;
   cursor: default;
@@ -2513,31 +2567,31 @@ spark-web-player #game .textstreamheading {
 spark-web-player #game .textstreamrule {
   margin: 1.5em 0px;
   border: 0;
-  border-top: 1px solid;
+  border-top: 1.5px solid;
   opacity: 0.3;
 }
 spark-web-player #game .textstreamoptions {
   display: grid;
-  gap: 6px;
+  gap: 9px;
   margin: 1em 0px 1.2em;
 }
 spark-web-player #game .textstreamoption {
-  min-height: 44px;
-  padding: 8px 14px;
+  min-height: 66px;
+  padding: 12px 21px;
   text-align: left;
   font: inherit;
   line-height: 1.4;
   color: inherit;
   background: none;
-  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
-  border-radius: 9px;
+  border: 1.5px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 13.5px;
   cursor: pointer;
   &:hover {
     background-color: color-mix(in srgb, currentColor 6%, transparent);
   }
   &:where([data-focused]) {
-    outline: 2px solid;
-    outline-offset: 2px;
+    outline: 3px solid;
+    outline-offset: 3px;
   }
 }
 spark-web-player #game .textstreamchosen {
@@ -2793,7 +2847,8 @@ spark-web-player #game .textstreamend {
                             {
                               "attrs": {
                                 "data-display-target": "dialogue",
-                                "text": "(quietly)The line being previewed.",
+                                "text": "(quietly)
+The line being previewed.",
                               },
                               "children": [
                                 {
@@ -2804,18 +2859,81 @@ spark-web-player #game .textstreamend {
                                           "children": [
                                             {
                                               "class": "textletter",
-                                              "style": "opacity: 0; text-align: center;",
+                                              "style": "opacity: 0;",
                                               "tag": "span",
-                                              "text": "(quietly)",
+                                              "text": "(",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "q",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "u",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "i",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "e",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "t",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "l",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "y",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": ")",
                                             },
                                           ],
                                           "class": "textword",
-                                          "style": "text-align: center;",
                                           "tag": "span",
                                         },
                                       ],
                                       "class": "textline",
-                                      "style": "text-align: center;",
+                                      "tag": "div",
+                                    },
+                                    {
+                                      "children": [
+                                        {
+                                          "children": [
+                                            {
+                                              "class": "textletter",
+                                              "style": "display: inline; opacity: 0;",
+                                              "tag": "span",
+                                            },
+                                          ],
+                                          "class": "textspace",
+                                          "tag": "span",
+                                        },
+                                      ],
+                                      "class": "textline",
                                       "tag": "div",
                                     },
                                     {
@@ -3028,18 +3146,81 @@ spark-web-player #game .textstreamend {
                                           "children": [
                                             {
                                               "class": "textletter",
-                                              "style": "opacity: 0; text-align: center;",
+                                              "style": "opacity: 0;",
                                               "tag": "span",
-                                              "text": "(quietly)",
+                                              "text": "(",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "q",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "u",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "i",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "e",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "t",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "l",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": "y",
+                                            },
+                                            {
+                                              "class": "textletter",
+                                              "style": "opacity: 0;",
+                                              "tag": "span",
+                                              "text": ")",
                                             },
                                           ],
                                           "class": "textword",
-                                          "style": "text-align: center;",
                                           "tag": "span",
                                         },
                                       ],
                                       "class": "textline",
-                                      "style": "text-align: center;",
+                                      "tag": "div",
+                                    },
+                                    {
+                                      "children": [
+                                        {
+                                          "children": [
+                                            {
+                                              "class": "textletter",
+                                              "style": "display: inline; opacity: 0;",
+                                              "tag": "span",
+                                            },
+                                          ],
+                                          "class": "textspace",
+                                          "tag": "span",
+                                        },
+                                      ],
+                                      "class": "textline",
                                       "tag": "div",
                                     },
                                     {
@@ -3431,7 +3612,6 @@ spark-web-player #game .textstreamend {
                         },
                       ],
                       "class": "continuemark",
-                      "style": "opacity: 1; animation-play-state: running;",
                       "tag": "div",
                     },
                   ],
@@ -3562,7 +3742,7 @@ spark-web-player #game .textstreamend {
             },
           ],
           "class": "layouts",
-          "style": "position: absolute; inset: 0px; font-size: 1em; opacity: 1;",
+          "style": "position: absolute; inset: 0px; opacity: 1;",
           "tag": "div",
         },
       ],

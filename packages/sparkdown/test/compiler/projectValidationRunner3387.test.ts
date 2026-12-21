@@ -13,10 +13,10 @@ import {
   type FieldPass,
   type PlacedOutcome,
   type ValidationScripts,
-} from "../../src/compiler/classes/ProjectValidationRunner";
-import { SparkdownAnnotation } from "../../src/compiler/classes/SparkdownAnnotation";
-import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+} from "../../src/compiler/validators/ProjectValidationRunner";
+import { SparkdownAnnotation } from "../../src/compiler/documents/SparkdownAnnotation";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type {
   AnnotationItem,
   DerivedTable,

@@ -68,7 +68,7 @@ const SAVES_MENU_ROW_CLASS =
   "box-border flex w-full cursor-pointer flex-row items-center gap-1.5 border-none bg-transparent px-2 py-[5px] text-left text-inherit pointer-fine:hover:not-disabled:bg-control-hover";
 
 const SAVES_GROUP_HEAD_CLASS =
-  "saves-group-head mx-0 mt-1 mb-0 px-2 py-0.5 [font-size:inherit] font-semibold tracking-[0.04em] text-muted uppercase";
+  "saves-group-head mx-0 mt-1 mb-0 px-2 py-0.5 [font-size:inherit] font-semibold tracking-[0.04em] text-muted [text-transform:uppercase]";
 
 export function SaveIcon({ icon }: { icon: "saves" | "back" | "more" }) {
   return (

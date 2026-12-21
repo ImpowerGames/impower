@@ -14,7 +14,11 @@ import {
 import { EditorView, ViewPlugin, ViewUpdate } from "@codemirror/view";
 import { highlightCode } from "@lezer/highlight";
 import type * as lsp from "vscode-languageserver-protocol";
-import { pullInBackground } from "./backgroundPull";
+import {
+  cancelBackgroundPull,
+  pullInBackground,
+  scheduleBackgroundPull,
+} from "./backgroundPull";
 import { LSPClient, LSPClientExtension } from "./client";
 import { LSPPlugin } from "./plugin";
 import { escHTML } from "./text";
@@ -360,6 +364,7 @@ export function serverDocumentSymbols(): LSPClientExtension {
         client,
         params: lsp.DidOpenTextDocumentParams,
       ) => {
+        cancelBackgroundPull(client, params.textDocument.uri, "documentSymbol");
         pullInBackground(client, params.textDocument.uri, () =>
           updateDocumentSymbols(client, params.textDocument.uri),
         );
@@ -368,15 +373,18 @@ export function serverDocumentSymbols(): LSPClientExtension {
         client,
         params: lsp.DidChangeTextDocumentParams,
       ) => {
-        pullInBackground(client, params.textDocument.uri, () =>
-          updateDocumentSymbols(client, params.textDocument.uri),
+        scheduleBackgroundPull(
+          client,
+          params.textDocument.uri,
+          "documentSymbol",
+          () => updateDocumentSymbols(client, params.textDocument.uri),
         );
       },
       "textDocument/publishDiagnostics": (
         client,
         params: lsp.PublishDiagnosticsParams,
       ) => {
-        pullInBackground(client, params.uri, () =>
+        scheduleBackgroundPull(client, params.uri, "documentSymbol", () =>
           updateDocumentSymbols(client, params.uri),
         );
       },

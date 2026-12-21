@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { posAt } from "./incrementalOracleHarness";
 import { programCompiler } from "./programHarness";
 

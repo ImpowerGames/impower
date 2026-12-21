@@ -6,6 +6,7 @@ export interface CompiledTag {
   readonly argument?: string;
   readonly level?: number;
   readonly value?: number;
+  readonly className?: string;
   readonly look?: Readonly<Record<string, string>>;
 }
 
@@ -14,7 +15,7 @@ export interface CompiledWith {
   readonly clauses: Readonly<Record<string, ClauseValue>>;
 }
 
-export type DirectiveKind = "image" | "layout" | "load" | "cutscene" | "audio";
+export type DirectiveKind = "image" | "layout" | "load" | "cutscene" | "audio" | "text";
 
 export interface CompiledDirective {
   readonly kind: DirectiveKind;
@@ -23,12 +24,13 @@ export interface CompiledDirective {
   readonly assets: readonly string[];
   readonly clauses: Readonly<Record<string, ClauseValue>>;
   readonly with?: readonly CompiledWith[];
+  readonly text?: StoryText;
+  readonly inline?: true;
 }
 
 export type StoryPart =
   | { readonly kind: "text"; readonly text: string }
   | { readonly kind: "raw"; readonly text: string }
-  | { readonly kind: "value"; readonly text: string }
   | { readonly kind: "tag"; readonly tag: CompiledTag }
   | { readonly kind: "directive"; readonly directive: CompiledDirective };
 

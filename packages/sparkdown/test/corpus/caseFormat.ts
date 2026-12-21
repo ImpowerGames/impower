@@ -102,6 +102,7 @@ export type VerdictStep =
 
 export type ArgumentStep =
   | { readonly kind: "value"; readonly value: Plain }
+  | { readonly kind: "text"; readonly text: readonly Plain[] }
   | { readonly kind: "table"; readonly table: string }
   | { readonly kind: "function"; readonly function: string };
 
@@ -217,6 +218,7 @@ export interface RunReportFields {
 
 export type ValueRefRecord =
   | { readonly kind: "value"; readonly value: Plain }
+  | { readonly kind: "text"; readonly text: readonly Plain[] }
   | { readonly kind: "table"; readonly table: string }
   | { readonly kind: "function"; readonly function: string };
 

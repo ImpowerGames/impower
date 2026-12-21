@@ -32,7 +32,7 @@ const { extensionDefaults, projectSettingsJson } = await import(
   "../../src/modules/spark-editor/workspace/settings/settingsJson"
 );
 const { default: extensionManifest } = await import("../../../vscode-sparkdown/package.json");
-const { SparkdownCompiler } = await import("@impower/sparkdown/src/compiler/classes/SparkdownCompiler");
+const { SparkdownCompiler } = await import("@impower/sparkdown/src/compiler");
 const { assetEndings, assetTypeOf } = await import("../../src/modules/spark-editor/utils/assetTypes");
 const assetType = (path: string) => assetTypeOf(path, assetEndings.value);
 const { isScriptPath } = await import("../../src/modules/spark-editor/utils/scriptFiles");

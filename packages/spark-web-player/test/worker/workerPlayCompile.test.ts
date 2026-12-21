@@ -1,5 +1,5 @@
 import { EventMessage } from "@impower/spark-engine/src/game/core/classes/messages/EventMessage";
-import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
 import { describe, expect, it } from "vitest";
 import { createPlayerHarness, MAIN_URI, settle, writtenText } from "./playerHarness";
 

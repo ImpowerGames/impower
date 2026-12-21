@@ -1,4 +1,4 @@
-import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, it } from "vitest";
 import { DisplayPreviewMessage } from "../../src/main/workers/messages/DisplayPreviewMessage";
 import { programIdentity } from "../../src/utils/programIdentity";

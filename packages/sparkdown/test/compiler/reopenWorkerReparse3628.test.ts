@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 
 const URI = "file:///project/main.sd";
 

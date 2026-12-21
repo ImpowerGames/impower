@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { getImagePreviewComposited, type ImageCompositeOptions } from "@impower/sparkdown/src/compiler/utils/getImageComposite";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { getImagePreviewComposited, type ImageCompositeOptions } from "@impower/sparkdown/src/compiler/syntax";
 import { shownImageLayers } from "@impower/sparkdown/src/morph/look";
 import { describe, expect, it } from "vitest";
 import { getVariantPicture } from "../../src/utils/providers/getVariantPicture";

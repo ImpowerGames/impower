@@ -1,8 +1,8 @@
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import {
   getImagePreviewMarkupComposited,
   type ImageCompositeOptions,
-} from "@impower/sparkdown/src/compiler/utils/getImageComposite";
+} from "@impower/sparkdown/src/compiler/syntax";
 import { MarkupKind, type CompletionItem } from "vscode-languageserver";
 
 export interface CompletionItemResolveData {

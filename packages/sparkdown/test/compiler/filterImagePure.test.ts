@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildSVGAttributeVocabulary } from "../../src/attributes";
-import { filterImage } from "../../src/compiler/utils/filterImage";
-import { getImagePreviewSrc } from "../../src/compiler/utils/getImagePreviewSrc";
-import { resolveImageLayers } from "../../src/compiler/utils/resolveImageLayers";
+import { filterImage } from "../../src/compiler/syntax/imageResolution";
+import { getImagePreviewSrc } from "../../src/compiler/syntax/imagePreview";
+import { resolveImageLayers } from "../../src/compiler/syntax/imageResolution";
 
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg"><g id='hat' data-name='hat.on'><path/></g><g id='body'><path/></g></svg>`;
 

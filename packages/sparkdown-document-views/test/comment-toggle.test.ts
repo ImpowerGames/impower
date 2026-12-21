@@ -10,12 +10,12 @@ import { vscodeLanguage } from "@impower/codemirror-vscode-language/src";
 import { vscodeCommentTokens } from "@impower/codemirror-vscode-language/src/extensions/vscodeCommentTokens";
 import { type TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import { createLanguageReader } from "@impower/textmate-grammar-tree/src/tree/utils/createLanguageReader";
-import { sparkdownGrammarFor } from "@impower/sparkdown/src/compiler/utils/sparkdownGrammarFor";
+import { sparkdownGrammarFor } from "@impower/sparkdown/src/compiler/syntax";
 import {
   SPARKDOWN_EMBEDDED_LANGUAGES,
   SPARKDOWN_LANGUAGE_CONFIGS,
   sparkdownLanguageFor,
-} from "@impower/sparkdown/src/compiler/utils/sparkdownLanguageFor";
+} from "@impower/sparkdown/src/compiler/syntax";
 import { loadGrammarCorpus } from "@impower/sparkdown/test/compiler/languageEquality";
 import {
   LINE_COMMENT_MARKERS,

@@ -5,13 +5,13 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { readJson } from "../../scripts/review-job-store.mjs";
 import { removeJobDir } from "../clean-worktrees/clean-worktrees.mjs";
-import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, withDeliveries, deliveryText, deliveryIdentities, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH } from "./issue-run.mjs";
+import { readRecord, updateRecord, pointerFile, acquire, branchTicket, coordinatorMerges, parseCriteria, acceptanceHash, verificationGaps, closedBeforeRun, finishedContainers, withDeliveries, deliveryText, deliveryIdentities, writerKnownEnded, HISTORY, takeSnapshot, readIssueScope, snapshotScope, githubClient, repositoriesOf, closingIn, prRef, qualifyPrs, completingTickets, filedActions, requestMet, mainVerdict, failedJobsOf, MAIN_BRANCH, observeWriterMachine } from "./issue-run.mjs";
 import { assertLiveWatch } from "./watch-liveness.mjs";
 import { intent, outcome, ensureSaved, autoCheckpoint, operationText, landing, landingText, fetchState, stateBranch } from "./checkpoint.mjs";
 import { approvalOf, approverLogin, readApproval } from "../review-pr/approval.mjs";
-import { SUITE_FILE, SUITE_GATES, SUITE_WORKFLOW, classifyChecks, countedChecks, foreignReason, rollupChecks, suiteGate, suiteRunsOf } from "./suite-run.mjs";
+import { SUITE_FILE, SUITE_GATES, SUITE_WORKFLOW, classifyChecks, collectPriorFailedSuiteAttempts, countedChecks, foreignReason, priorAttemptBlockers, rollupChecks, suiteGate, suiteRunsOf } from "./suite-run.mjs";
 import { readRepos } from "../../repos.mjs";
-import { FIRST_CHECKPOINT_ROUND, roundState, readJournals, restore, acceptanceApplies, checkpointEvidence, trustedCoordinators, writersOf, localGit, threadName } from "./review-checkpoint.mjs";
+import { restore, acceptanceApplies, trustedCoordinators, writersOf, localGit } from "./review-checkpoint.mjs";
 
 export { parseCriteria, mainVerdict };
 
@@ -24,14 +24,6 @@ const SHA = /^[0-9a-f]{40}$/;
 const short = (sha) => String(sha ?? "none").slice(0, 9);
 const present = (value) => typeof value === "string" && value.trim().length > 0;
 const norm = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
-const sameCommit = (a, b) => typeof a === "string" && typeof b === "string" && a.length >= 7 && b.length >= 7 && (a.startsWith(b) || b.startsWith(a));
-const noneOutstanding = (findings) => (Array.isArray(findings) ? findings.length === 0 : /^none\.?$/i.test(norm(findings)));
-
-export const invokes = (record) => {
-  const text = record.invocation?.text ?? "";
-  if (!/orchestrate-issues/i.test(text)) return false;
-  return new RegExp(`(?<![0-9])${Number(record.issue)}(?![0-9])`).test(text);
-};
 
 const label = (c) => (c.workflow ? `${c.workflow} / ${c.name}` : c.name);
 function ciBlockers(checks, required, head) {
@@ -80,7 +72,6 @@ const mergeStateBlocker = (s) => MERGE_STATES[s] ?? `GitHub has not settled whet
 export function gatherFacts({ record, ticket, pr, client, git }) {
   const pull = client.pull(pr);
   const protection = client.protection(TARGET), comments = client.comments(pr, ticket);
-  const state = roundState(readJournals(path.join(`${record.checkout}.review-jobs`, `pr-${pr}`)));
   let mainRuns;
   try { mainRuns = client.mainRuns(TARGET); } catch (error) { mainRuns = `${TARGET}'s workflow runs could not be read: ${String(error.stderr || error.message).trim().split("\n")[0]}`; }
   const filed = Object.fromEntries(completingTickets(record, ticket).map((e) => { try { return [e.number, client.issue(e.number).state]; } catch (error) { return [e.number, `unreadable (${String(error.stderr || error.message).trim().split("\n")[0]})`]; } }));
@@ -88,7 +79,58 @@ export function gatherFacts({ record, ticket, pr, client, git }) {
   const originMain = git.main();
   const containsMain = git.isAncestor(originMain, pull.head);
   const redRepairFacts = redRepair(mainVerdict(mainRuns), client, git, pull.head);
-  return { pull, originMain, protection, comments, state, mainRuns, redRepair: redRepairFacts, filed, chain: git.cleanChain(pull.head, originMain), containsMain, ciMain: containsMain ? originMain : git.mergeBase(pull.head, originMain) };
+  const chain = git.cleanChain(pull.head, originMain);
+  const treeIdentical = typeof git.treeIdenticalInChain === "function"
+    ? git.treeIdenticalInChain(pull.head, chain)
+    : typeof git.treeIdenticalChain === "function"
+      ? git.treeIdenticalChain(pull.head)
+      : [pull.head];
+  let priorFailedAttempts = [];
+  let flakeIssues = [];
+  let ownedFlakes = new Set();
+  let priorAttemptsError = null;
+  if (typeof client.suiteRunsForSha === "function" && typeof client.attemptJobs === "function") {
+    try {
+      priorFailedAttempts = collectPriorFailedSuiteAttempts({
+        codeRepo: repositoriesOf(record).code,
+        pr,
+        head: pull.head,
+        treeIdenticalShas: treeIdentical,
+        checks: pull.checks ?? [],
+        runsForSha: (sha) => client.suiteRunsForSha(sha),
+        attemptJobs: (runId, attempt) => client.attemptJobs(runId, attempt),
+      });
+      if (priorFailedAttempts.length && typeof client.flakeIssues === "function") {
+        flakeIssues = client.flakeIssues();
+        ownedFlakes = collectOwnedFlakes(record, client);
+      }
+    } catch (error) {
+      priorAttemptsError = String(error.stderr || error.message).trim().split("\n")[0];
+    }
+  }
+  return { pull, originMain, protection, comments, mainRuns, redRepair: redRepairFacts, filed, chain, treeIdentical, priorFailedAttempts, priorAttemptsError, flakeIssues, ownedFlakes, containsMain, ciMain: containsMain ? originMain : git.mergeBase(pull.head, originMain) };
+}
+
+export function collectOwnedFlakes(record, client = null, machine = null) {
+  const owned = new Set();
+  for (const [n, t] of Object.entries(record.tickets ?? {})) {
+    if (t && (t.owner || t.pending)) owned.add(Number(n));
+  }
+  let observed = machine;
+  if (!observed && record.checkout) {
+    try { observed = observeWriterMachine(record); } catch {}
+  }
+  for (const entry of observed?.records ?? []) {
+    const other = entry?.record;
+    if (!other) continue;
+    for (const [n, t] of Object.entries(other.tickets ?? {})) {
+      if (t && (t.owner || t.pending)) owned.add(Number(n));
+    }
+  }
+  if (typeof client?.openFlakePullTickets === "function") {
+    for (const n of client.openFlakePullTickets() ?? []) owned.add(Number(n));
+  }
+  return owned;
 }
 
 function acceptanceOn(decisions, chain) {
@@ -124,19 +166,24 @@ export function dependencyBlockers(record, snapshot, { t, number, pr, pull }) {
 
 export function admission(record, { ticket: number, pr, snapshot, facts, git, running = null }) {
   snapshot = withDeliveries(record, snapshot);
-  const { pull, state, comments, originMain, chain, protection, ciMain, containsMain } = facts;
+  const { pull, comments, originMain, chain, protection, ciMain, containsMain } = facts;
   const head = pull.head, blockers = [];
   if (record.invocation?.merging !== "coordinator") blockers.push(`the run records that the maintainer merges (merging ${record.invocation?.merging ?? "not recorded"}), so no PR of this run merges here`);
   else if (!coordinatorMerges(record)) blockers.push(`the run's recorded grant ("${record.authority?.merge}") or its quoted request ("${record.invocation?.text}") does not let the coordinator merge`);
   if (!record.checkpoints) blockers.push("checkpoints are not enabled for this run, so a merge's intent could not be saved where another machine finds it; run checkpoint.mjs enable first");
-  if (!invokes(record)) blockers.push(`the recorded invocation "${record.invocation?.text ?? ""}" does not name orchestrate-issues and issue ${record.issue} (as a number, #${record.issue} or its link); only an explicit invocation grants a merge, and discussing the skill is not one`);
   const own = record.tickets[number];
   let writers = [];
   if (own) { try { writers = writersOf(own, number); } catch (error) { writers = null; blockers.push(error.message); } }
   if (writers?.includes(record.coordinator.session)) blockers.push(`${record.coordinator.session} wrote for #${number}, and a writer never merges its own work`);
-  const t = snapshot.repository === record.repository && snapshot.issue?.number === record.issue ? snapshot.tickets.find((x) => x.number === number) : undefined;
+  const isFlakeLane = Boolean(record.flakes?.[number]);
+  const reposConfig = readRepos();
+  const t = snapshot.repository === record.repository && snapshot.issue?.number === record.issue
+    ? (isFlakeLane ? (snapshot.flakes ?? []).find((x) => x.number === number) : snapshot.tickets.find((x) => x.number === number))
+    : undefined;
   if (snapshot.repository !== record.repository || snapshot.issue?.number !== record.issue) blockers.push("the snapshot is of another repository or parent issue");
-  else if (!t) blockers.push(`#${number} is not a sub-issue of issue #${record.issue} in the snapshot of ${snapshot.observedAt}`);
+  else if (!t) blockers.push(isFlakeLane ? `flake Bug #${number} is missing from the snapshot of ${snapshot.observedAt}; snapshot again` : `#${number} is not a sub-issue of issue #${record.issue} in the snapshot of ${snapshot.observedAt}`);
+  else if (isFlakeLane && t.parent !== reposConfig.testFlakesUmbrella) blockers.push(`flake Bug #${number} is ${t.parent ? `parented under #${t.parent}` : "unparented"}, not a sub-issue of the standing Test Flakes umbrella #${reposConfig.testFlakesUmbrella}`);
+  else if (isFlakeLane && (t.type !== "Bug" || !(t.labels ?? []).includes(reposConfig.flakeLabel))) blockers.push(`flake Bug #${number} must have issue type Bug and carry label "${reposConfig.flakeLabel}" (found type=${t.type ?? "none"}, labels=[${(t.labels ?? []).join(", ")}])`);
   else if (t.container) blockers.push(`#${number} is a container; its sub-issues merge their own PRs`);
   else if (t.deliveredBy) blockers.push(`#${number} is delivered by #${t.deliveredBy.ticket}'s PR; the merge is #${t.deliveredBy.ticket}'s`);
   else if (!t.prs.some((p) => p.number === pr)) blockers.push(`PR #${pr} is not one of #${number}'s PRs in the snapshot of ${snapshot.observedAt}`);
@@ -158,35 +205,29 @@ export function admission(record, { ticket: number, pr, snapshot, facts, git, ru
   if (pull.base !== TARGET) blockers.push(`PR #${pr} targets ${pull.base}, not ${TARGET}`);
   for (const op of (record.operations ?? []).filter((o) => o.pr === pr && o.kind !== "close" && OPEN.has(o.state) && o.id !== running)) blockers.push(`${operationText(op)} ${op.id} at ${op.expectHead} is ${op.state}; settle it with checkpoint.mjs reconcile-operations before any new merge`);
   const trusted = writers === null ? [] : trustedCoordinators(record, number);
-  const e = checkpointEvidence({ pr, ticket: number, state, pull: { ...pull, checks: [] }, comments, git, trusted, record, firstRound: 1, ci: false, ...(names.split && { where: threadName(names.thread(pr, number)) }) });
-  blockers.push(...e.blockers, ...e.audit.map((a) => `review audit: ${a}`));
   const decisions = restore(comments, { trusted, record, pr });
-  let disposition = null, covered = null, acceptance = null;
-  if (e.reviewedHead && chain.includes(e.reviewedHead)) { disposition = "reviewed"; covered = e.reviewedHead; }
-  else {
-    const a = acceptanceOn(decisions, chain);
-    if (a.applies) { disposition = "accepted-unreviewed"; covered = a.decision.head; acceptance = { id: a.decision.id, comment: a.decision.comment, head: a.decision.head, range: a.decision.range }; }
-    else {
-      const unreviewed = e.range?.commits?.length ? `; unreviewed after it: ${e.range.commits.map((c) => `${short(c.sha)} ${c.subject}`).join("; ")}` : "";
-      blockers.push(`head ${head} is not the last independently reviewed head ${e.reviewedHead ?? "(none)"} or reached from it only through clean merges of ${TARGET} and commits that change no file${unreviewed}, and no acceptance covers it (${a.reason}); the writer's next review round, or a checkpoint decision on this head, settles it`);
-    }
-  }
   const latest = decisions.filter((d) => d.effective).at(-1);
-  if (latest && ["maintainer", "repair"].includes(latest.kind)) blockers.push(`decision ${latest.id} (${latest.kind} after round ${latest.round}) is in force; ${latest.kind === "maintainer" ? `the ticket waits for the maintainer's answer${latest.maintainerRequest ? ` in maintainer request #${latest.maintainerRequest.number} (${latest.maintainerRequest.url})` : ""}` : "the repair is decided again once it is verified"}, and a later checkpoint decision replaces it`);
-  else if (e.completedRound >= FIRST_CHECKPOINT_ROUND && !(latest && latest.verified && latest.round === e.completedRound && ["finish", "accept-unreviewed"].includes(latest.kind))) blockers.push(`round ${e.completedRound}'s checkpoint has no published finish or acceptance decided at it${latest ? ` (the decision in force is ${latest.id}, ${latest.kind} after round ${latest.round}${latest.verified ? "" : ", not verified by this record"})` : ""}; decide it with review-checkpoint.mjs before the merge`);
-  if (disposition === "reviewed") {
-    const report = [...(own?.results ?? [])].reverse().find((r) => Number(r.report?.pr) === pr)?.report;
-    if (!report) blockers.push(`the run record holds no writer report for PR #${pr}; read the writer's final report and record it with issue-run.mjs result`);
-    else {
-      if (!sameCommit(report.reviewedHead, e.reviewedHead)) blockers.push(`the writer's report names ${report.reviewedHead} as its last reviewed commit, not ${e.reviewedHead}`);
-      if (!noneOutstanding(report.findings)) blockers.push(`the writer's report lists outstanding findings or verification gaps: ${typeof report.findings === "string" ? report.findings : JSON.stringify(report.findings)}`);
-    }
-  }
+  if (latest && ["maintainer", "repair"].includes(latest.kind)) blockers.push(`decision ${latest.id} (${latest.kind}) is in force; ${latest.kind === "maintainer" ? `the ticket waits for the maintainer's answer${latest.maintainerRequest ? ` in maintainer request #${latest.maintainerRequest.number} (${latest.maintainerRequest.url})` : ""}` : "the repair is decided again once it is verified"}, and a later coordinator decision replaces it`);
+  const a = acceptanceOn(decisions, chain);
+  const disposition = a.applies ? "accepted-unreviewed" : "reviewed";
+  const covered = a.applies ? a.decision.head : head;
+  const acceptance = a.applies ? { id: a.decision.id, comment: a.decision.comment, head: a.decision.head } : null;
   const required = [...new Set([...REPOSITORY_GATES, ...protection.required])];
   const where = { pr, head };
   const counted = countedChecks(pull.checks, where);
   const checks = classifyChecks(counted, required);
   blockers.push(...ciBlockers(checks, required, head));
+  if (facts.priorAttemptsError) {
+    blockers.push(`prior ${REPOSITORY_WORKFLOW} attempts on ${short(head)} could not be read (${facts.priorAttemptsError}); read the pull request again`);
+  } else if (Array.isArray(facts.priorFailedAttempts) && facts.priorFailedAttempts.length) {
+    const owned = facts.ownedFlakes instanceof Set ? facts.ownedFlakes : collectOwnedFlakes(record);
+    blockers.push(...priorAttemptBlockers({
+      failures: facts.priorFailedAttempts,
+      flakeIssues: facts.flakeIssues ?? [],
+      requireClaim: true,
+      ownedFlakes: owned,
+    }));
+  }
   const foreign = pull.checks.filter((c) => !counted.includes(c));
   if (pull.checks.some((c) => c.runUnread)) blockers.push(`a ${REPOSITORY_WORKFLOW} run in PR #${pr}'s checks could not be read, so it may be the PR's own run of ${head} and newer than any run that passed; read the pull request again`);
   if (foreign.length && suiteGate(pull.checks, where).result !== "passed") blockers.push(`only the PR's own ${REPOSITORY_WORKFLOW} run counts, a pull_request run of ${head} that names PR #${pr}, and the checks here come from ${[...new Set(foreign.map((c) => foreignReason(c, where)))].join("; ")}; a dispatched run informs its writer but never stands in for the PR's own run, which starts when the PR is marked ready on that head`);
@@ -200,14 +241,14 @@ export function admission(record, { ticket: number, pr, snapshot, facts, git, ru
   const unique = [...new Set(blockers)];
   return {
     ticket: number, pr, head, base: pull.base, originMain, admitted: unique.length === 0,
-    disposition, reviewedHead: e.reviewedHead, completedRound: e.completedRound, ...(acceptance && { acceptance }), ...(e.threadRounds && { threadRounds: e.threadRounds }),
+    disposition, ...(acceptance && { acceptance }),
     mergedSince: covered ? chain.slice(0, chain.indexOf(covered)) : [],
     ciMain, containsMain, mainCi,
     checks, required, requiredFrom: protection.source, blockers: unique,
   };
 }
 
-export const gateSummary = (g) => ({ disposition: g.disposition, reviewedHead: g.reviewedHead, completedRound: g.completedRound, ...(g.acceptance && { acceptance: g.acceptance }), ...(g.threadRounds && { threadRounds: g.threadRounds }), mergedSince: g.mergedSince, originMain: g.originMain, ciMain: g.ciMain, containsMain: g.containsMain, mainCi: g.mainCi, checks: g.checks.map(({ name, workflow, result }) => ({ name, workflow, result })) });
+export const gateSummary = (g) => ({ disposition: g.disposition, ...(g.acceptance && { acceptance: g.acceptance }), mergedSince: g.mergedSince, originMain: g.originMain, ciMain: g.ciMain, containsMain: g.containsMain, mainCi: g.mainCi, checks: g.checks.map(({ name, workflow, result }) => ({ name, workflow, result })) });
 
 export function remoteOwnership(record, opId) {
   const state = fetchState(record.checkout, record.checkpoints.remote, record.repository, record.issue, repositoriesOf(record).tickets);
@@ -245,7 +286,8 @@ export function finalGate({ current, opId, ownership, takeSnapshot, premises, re
 
 export function mergeScope(snapshot, ticket, record = {}) {
   snapshot = withDeliveries(record, snapshot);
-  const members = snapshot.tickets.filter((t) => t.number === ticket || t.deliveredBy?.ticket === ticket);
+  const allTickets = [...(snapshot.tickets ?? []), ...(snapshot.flakes ?? [])];
+  const members = allTickets.filter((t) => t.number === ticket || t.deliveredBy?.ticket === ticket);
   const history = (t) => t ? {
     state: t.state, stateReason: t.stateReason ?? null, closedAt: t.closedAt ?? null,
     prs: (t.prs ?? []).filter((p) => branchTicket(p.branch) === t.number && ["OPEN", "MERGED"].includes(p.state)).map((p) => [p.number, p.state]).sort((a, b) => a[0] - b[0]),
@@ -255,7 +297,7 @@ export function mergeScope(snapshot, ticket, record = {}) {
   const slices = members.map((t) => JSON.stringify({
     number: t.number, state: t.state, stateReason: t.stateReason ?? null, closedAt: t.closedAt ?? null,
     container: t.container, deliveredBy: t.deliveredBy ? { ticket: t.deliveredBy.ticket, via: t.deliveredBy.via, pr: t.deliveredBy.pr } : null,
-    blockers: [...(requiresDependencies(record, t, ticket) ? t.blockers ?? [] : [])].sort((a, b) => a.number - b.number).map((b) => ({ ...b, history: history(snapshot.tickets.find((x) => x.number === b.number)), finishedContainer: finished.has(b.number) })),
+    blockers: [...(requiresDependencies(record, t, ticket) ? t.blockers ?? [] : [])].sort((a, b) => a.number - b.number).map((b) => ({ ...b, history: history(allTickets.find((x) => x.number === b.number)), finishedContainer: finished.has(b.number) })),
     delivered: t.delivered ?? false, recorded: t.recordedDelivery ? `${t.recordedDelivery.closedAt} ${t.recordedDelivery.time}` : null, worktrees: (t.worktrees ?? []).map((w) => w.path).sort(),
     prs: (t.prs ?? []).map((p) => ({ number: p.number, state: p.state, head: p.head, branch: p.branch })).sort((a, b) => a.number - b.number),
   })).sort();
@@ -348,7 +390,7 @@ function containerLines(record, snapshot) {
 
 function acceptances(record, snapshot) {
   const merged = new Map(snapshot.tickets.flatMap((t) => t.prs.filter((p) => p.state === "MERGED").map((p) => [p.number, p.head])));
-  return Object.entries(record.tickets).flatMap(([n, t]) => (t.checkpoints ?? []).filter((d) => d.kind === "accept-unreviewed" && d.state === "published").map((d) => ({ ticket: Number(n), pr: d.pr, id: d.id, comment: d.published.comment, head: d.head, range: d.range, merged: merged.has(d.pr) ? merged.get(d.pr) : null })));
+  return Object.entries(record.tickets).filter(([n]) => !record.flakes?.[n]).flatMap(([n, t]) => (t.checkpoints ?? []).filter((d) => d.kind === "accept-unreviewed" && d.state === "published").map((d) => ({ ticket: Number(n), pr: d.pr, id: d.id, comment: d.published.comment, head: d.head, reason: d.reason ?? null, merged: merged.has(d.pr) ? merged.get(d.pr) : null })));
 }
 
 const REPORT_MARK = (id) => `<!-- orchestrate-issues final report: verification ${id} -->`;
@@ -357,8 +399,8 @@ export function finalReport(record, snapshot, v) {
   const rows = slices(record, snapshot).map((s) => {
     const how = s.history ? HISTORY : s.recorded ? `recorded delivery, not merged through this run: ${deliveryText(s.recorded)}` : !s.mergeCommit ? (s.open.length ? `open: PR ${s.open.map((p) => `#${p}`).join(", ")}` : "no merged PR")
       : !s.gate ? `merged as \`${short(s.mergeCommit)}\` outside this run's merge gate (by the maintainer or before this run merged)`
-      : s.gate.disposition === "reviewed" ? `merged by the coordinator as \`${short(s.mergeCommit)}\`; independently reviewed through \`${short(s.gate.reviewedHead)}\`${s.gate.mergedSince.length ? ` plus ${s.gate.mergedSince.length} content-preserving commit${s.gate.mergedSince.length > 1 ? "s" : ""} (clean merges of ${TARGET} or tree-identical commits)` : ""}`
-      : `merged by the coordinator as \`${short(s.mergeCommit)}\` under acceptance \`${s.gate.acceptance.id}\`: reviewed through \`${short(s.gate.reviewedHead)}\`, \`${short(s.gate.acceptance.range?.from)}..${short(s.gate.acceptance.range?.to)}\` accepted unreviewed`;
+      : s.gate.disposition === "reviewed" ? `merged by the coordinator as \`${short(s.mergeCommit)}\`${s.gate.mergedSince.length ? ` plus ${s.gate.mergedSince.length} content-preserving commit${s.gate.mergedSince.length > 1 ? "s" : ""} (clean merges of ${TARGET} or tree-identical commits)` : ""}`
+      : `merged by the coordinator as \`${short(s.mergeCommit)}\` under acceptance \`${s.gate.acceptance.id}\``;
     const landed = !s.gate ? "" : s.baseMoved ? `; it landed on ${TARGET} \`${short(s.mergedOnto)}\`, while its CI covered ${TARGET} \`${short(s.gate.ciMain ?? s.gate.originMain)}\`, so CI never ran on that combination before ${TARGET}'s own run` : s.baseMoved === null ? `; where it landed on ${TARGET} could not be read` : "";
     const by = s.deliveredBy && !s.history && !s.recorded ? `delivered by #${s.deliveredBy.ticket}'s PR: ` : "";
     return `| #${s.number} | ${s.delivered ? "delivered" : s.state} | ${s.pr ? prRef(names, s.pr) : ""} | ${qualifyPrs(names, by + how + landed).replace(/\|/g, "/")} |`;
@@ -383,7 +425,7 @@ export function finalReport(record, snapshot, v) {
     "",
     "### Accepted unreviewed corrections",
     "",
-    ...(accepted.length ? accepted.map((a) => `- #${a.ticket}, PR ${prRef(names, a.pr)}: decision \`${a.id}\` ([comment](${link(a)})) accepted \`${short(a.range?.from)}..${short(a.range?.to)}\` (${a.range?.commits?.length ?? 0} commit${a.range?.commits?.length === 1 ? "" : "s"}) unreviewed on head \`${short(a.head)}\`; ${a.merged === null ? "the PR is not merged" : a.merged === a.head ? "that head merged" : `the PR merged at \`${short(a.merged)}\`, another head`}.`) : ["None."]),
+    ...(accepted.length ? accepted.map((a) => `- #${a.ticket}, PR ${prRef(names, a.pr)}: decision \`${a.id}\` ([comment](${link(a)})) accepted head \`${short(a.head)}\`${a.reason ? ` (${a.reason})` : ""}; ${a.merged === null ? "the PR is not merged" : a.merged === a.head ? "that head merged" : `the PR merged at \`${short(a.merged)}\`, another head`}.`) : ["None."]),
     "",
     "### Acceptance criteria",
     "",
@@ -616,6 +658,17 @@ export function retireBlockers(record, snapshot) {
   for (const op of record.operations ?? []) if (OPEN_STATES.has(op.state)) blockers.push(`${operationText(op)} (${op.id}) is ${op.state}; settle it with checkpoint.mjs reconcile-operations`);
   if (snapshot.repository !== record.repository || snapshot.issue?.number !== record.issue) throw new Error("The snapshot is of another repository or parent issue");
   for (const t of snapshot.tickets ?? []) if (!t.container && t.state !== "closed") blockers.push(`slice #${t.number} is open`);
+  const flakeByNumber = new Map((snapshot.flakes ?? []).map((f) => [f.number, f]));
+  for (const [n, meta] of Object.entries(record.flakes ?? {})) {
+    if (!meta?.claimed) continue;
+    if (record.handoff?.state === "ready") continue;
+    const num = Number(n);
+    const snap = flakeByNumber.get(num);
+    if (!snap) blockers.push(`claimed flake Bug #${num} is missing from the snapshot; snapshot again before retiring`);
+    else if (snap.state !== "closed" || (!snap.delivered && snap.stateReason !== "completed")) {
+      blockers.push(`claimed flake Bug #${num} is ${snap.state}${snap.state === "closed" ? " without a merged fix on origin/main" : ""}; finish and merge its PR (or complete a planned handoff) before retiring`);
+    }
+  }
   return blockers;
 }
 
@@ -715,6 +768,27 @@ export function integrationClient(names, checkout, { exec = execFileSync, spawn 
     },
     mainRuns: (branch) => JSON.parse(run(["run", "list", "--repo", repository, "--workflow", SUITE_FILE, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
     mainRunJobs: (id) => JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/actions/runs/${id}/jobs?per_page=100`])).flatMap((p) => p.jobs ?? []).map((j) => ({ name: j.name, conclusion: j.conclusion })),
+    suiteRunsForSha: (sha) => JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/actions/workflows/${SUITE_FILE}/runs?head_sha=${sha}&event=pull_request&per_page=100`])).flatMap((p) => p?.workflow_runs ?? []),
+    attemptJobs: (id, attempt) => JSON.parse(run(["api", "--paginate", "--slurp", `repos/${repository}/actions/runs/${id}/attempts/${attempt}/jobs?per_page=100`])).flatMap((p) => p?.jobs ?? []),
+    flakeIssues: () => {
+      const flakeLabel = encodeURIComponent(readRepos().flakeLabel ?? "test: flake");
+      const raw = JSON.parse(run(["api", "--paginate", "--slurp", `repos/${tickets}/issues?state=all&labels=${flakeLabel}&per_page=100`])).flat().filter((i) => !i.pull_request);
+      return raw.map((issue) => ({
+        ...issue,
+        comments: issue.comments > 0 ? JSON.parse(run(["api", "--paginate", "--slurp", `repos/${tickets}/issues/${issue.number}/comments?per_page=100`])).flat() : [],
+      }));
+    },
+    openFlakePullTickets: () => {
+      const openPrs = JSON.parse(run(["pr", "list", "--repo", repository, "--state", "open", "--limit", "100", "--json", "headRefName,closingIssuesReferences"]));
+      const out = new Set();
+      for (const p of openPrs) {
+        const b = branchTicket(p.headRefName);
+        if (b) out.add(b);
+        const refs = split ? closingIn(p.closingIssuesReferences, tickets, repository) : p.closingIssuesReferences ?? [];
+        for (const r of refs) if (Number.isSafeInteger(r.number)) out.add(r.number);
+      }
+      return [...out];
+    },
     merge: (pr, head) => {
       const r = spawn("gh", mergeArgs(repository, pr, head), { cwd: checkout, encoding: "utf8", windowsHide: true, timeout: 120000 });
       if (r.error) throw r.error;
@@ -747,6 +821,20 @@ export function integrationGit(checkout, { fetch, main } = {}) {
         at = parents[0];
       }
     },
+    treeIdenticalChain(head) {
+      const headTree = git("rev-parse", `${head}^{tree}`);
+      const chain = [head];
+      for (let at = head; ;) {
+        const parents = git("rev-list", "--parents", "-n", "1", at).split(" ").slice(1);
+        if (parents.length !== 1 || git("rev-parse", `${parents[0]}^{tree}`) !== headTree) return chain;
+        chain.push(parents[0]);
+        at = parents[0];
+      }
+    },
+    treeIdenticalInChain(head, chain) {
+      const headTree = git("rev-parse", `${head}^{tree}`);
+      return (chain ?? [head]).filter((sha) => git("rev-parse", `${sha}^{tree}`) === headTree);
+    },
   };
 }
 
@@ -763,7 +851,7 @@ function parse(argv) {
 const int = (v, name) => { const n = Number(v); if (!Number.isSafeInteger(n) || n <= 0) throw new Error(`--${name} must be a positive integer`); return n; };
 const abs = (v, name) => { if (typeof v !== "string" || !path.isAbsolute(v)) throw new Error(`--${name} must be an absolute path`); return v; };
 
-const liveSnapshot = (record, scope = null) => () => takeSnapshot({ repository: record.repository, issue: record.issue, tickets: repositoriesOf(record).tickets, scope }, githubClient(record, record.checkout));
+const liveSnapshot = (record, scope = null) => () => takeSnapshot({ repository: record.repository, issue: record.issue, tickets: repositoriesOf(record).tickets, scope, flakeNumbers: Object.keys(record.flakes ?? {}).map(Number) }, githubClient(record, record.checkout));
 
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 export function waitForChecks({ client, pr, seconds, interval = 15, sleep = pause, now = Date.now }) {

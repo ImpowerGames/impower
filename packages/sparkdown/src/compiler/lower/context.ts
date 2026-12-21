@@ -1,7 +1,12 @@
 import { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import type { CompilationConfig } from "../classes/annotators/CompilationAnnotator";
-import type { RootLocals } from "../utils/rootLocals";
-import type { SparkleJoins } from "./utils/sparkleContinuations";
+import type { RootLocals } from "../syntax/rootLocals";
+import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
+import type { InkDiagnostic } from "../types/diagnosticTypes";
+import type { FunctionBinding } from "./luau/functionBindings";
+import type { StatementMemoSession } from "./memo/StatementMemoSession";
+import type { StatementShape } from "./memo/statementShape";
+import type { SparkleJoins } from "./sparkle/sparkleContinuations";
+import type { CompilationConfig } from "./types";
 
 export interface LoweringRead {
   kind: "routing" | "unreachable" | "rootLocal" | "rootDeclaration" | "rootLocalIgnoringBlocks";
@@ -14,6 +19,7 @@ export interface LowerContext {
   recordRead?: (read: LoweringRead) => void;
   read: (from: number, to: number) => string;
   documentText?: () => string;
+  luauCache?: LuauDocumentCache;
   lineNumber: (pos: number) => number;
   characterNumber: (pos: number) => number;
   filePath?: string;
@@ -25,11 +31,11 @@ export interface LowerContext {
   hoistedKnots?: ParsedObject[];
   sparkleLoopVars?: string[];
   localConsts?: boolean;
-  functionBindingsStack?: import("./utils/functionBindings").FunctionBinding[][];
+  functionBindingsStack?: FunctionBinding[][];
   sparkleJoins?: SparkleJoins;
   stampExpressionSpans?: boolean;
   functionScopeStack?: ParsedObject[][];
-  diagnostics?: import("../classes/annotators/CompilationAnnotator").InkDiagnostic[];
+  diagnostics?: InkDiagnostic[];
   loopStack?: {
     continueLabel: string;
     breakLabel: string;
@@ -41,10 +47,12 @@ export interface LowerContext {
   rootLocals?: Pick<RootLocals, "answer" | "answerIgnoringBlocks" | "blockLocal" | "declared">;
   defineTypeNames?: Pick<ReadonlySet<string>, "has">;
   builtinTypeNames?: Pick<ReadonlySet<string>, "has">;
+  layoutElementNames?: Pick<ReadonlySet<string>, "has">;
+  textFallback?: () => string;
   declaredLocalsStack?: Set<string>[];
   siblingSubFlowNamesStack?: Map<string, SiblingSubFlowInfo>[];
-  statementStack?: import("./utils/statementShape").StatementShape[];
-  statementMemo?: import("./statementMemo").StatementMemoSession;
+  statementStack?: StatementShape[];
+  statementMemo?: StatementMemoSession;
 }
 
 export interface SiblingSubFlowInfo {
@@ -55,18 +63,25 @@ export function createLowerContextFromSource(
   source: string,
   config?: CompilationConfig,
 ): LowerContext {
-  const lineStarts: number[] = [0];
-  for (let i = 0; i < source.length; i++) {
-    if (source.charCodeAt(i) === 10) {
-      lineStarts.push(i + 1);
+  let starts: number[] | undefined;
+  const lineStarts = (): number[] => {
+    if (!starts) {
+      starts = [0];
+      for (let i = 0; i < source.length; i++) {
+        if (source.charCodeAt(i) === 10) {
+          starts.push(i + 1);
+        }
+      }
     }
-  }
+    return starts;
+  };
   const lineFor = (pos: number): number => {
+    const lines = lineStarts();
     let lo = 0;
-    let hi = lineStarts.length - 1;
+    let hi = lines.length - 1;
     while (lo < hi) {
       const mid = (lo + hi + 1) >>> 1;
-      if (lineStarts[mid]! <= pos) lo = mid;
+      if (lines[mid]! <= pos) lo = mid;
       else hi = mid - 1;
     }
     return lo;
@@ -74,8 +89,9 @@ export function createLowerContextFromSource(
   return {
     read: (from, to) => source.slice(from, to),
     documentText: () => source,
+    luauCache: new LuauDocumentCache(),
     lineNumber: (pos) => lineFor(pos),
-    characterNumber: (pos) => pos - lineStarts[lineFor(pos)]!,
+    characterNumber: (pos) => pos - lineStarts()[lineFor(pos)]!,
     config,
   };
 }

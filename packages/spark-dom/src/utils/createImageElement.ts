@@ -16,12 +16,16 @@ export const createImageElement = (
   el.className = "instance";
   el.setAttribute("image", imageNames);
   applyStyle(el, { [property]: pictureStyleValue(property, background) });
+  appendImageObjects(el, srcs);
+  parent.appendChild(el);
+  return el;
+};
+
+export const appendImageObjects = (el: HTMLElement, srcs: readonly string[]): void => {
   for (const src of srcs) {
-    const img = doc.createElement("img");
+    const img = el.ownerDocument.createElement("img");
     img.className = "object";
     img.setAttribute("src", src);
     el.appendChild(img);
   }
-  parent.appendChild(el);
-  return el;
 };

@@ -302,7 +302,7 @@ describe("a composed beat's dedupe against the live DOM (#1820)", () => {
     );
     observer.observe(leaf, { childList: true, subtree: true, characterData: true });
 
-    await h.rerender(LAYOUT("dialogue #background-color=red", "text"), LAYOUT_LINE);
+    await h.rerender(LAYOUT("dialogue #background_color=red", "text"), LAYOUT_LINE);
     rebuilt.push(...observer.takeRecords());
     observer.disconnect();
 

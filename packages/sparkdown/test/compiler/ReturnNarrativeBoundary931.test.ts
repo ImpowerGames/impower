@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { AstStatReturn, AstStatSparkdownExplicit } from "../../src/compiler/typecheck/Ast";
-import { readLuauUnits } from "../../src/compiler/typecheck/readLuauAst";
+import { AstStatReturn, AstStatSparkdownExplicit } from "../../src/compiler/typecheck/luau/Ast";
+import { readLuauUnits } from "../../src/compiler/typecheck/bridge/readLuauAst";
 import { parseSource } from "./grammarSnapshot";
 
 const read = (text: string) => readLuauUnits(parseSource(text), text);

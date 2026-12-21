@@ -1,6 +1,6 @@
 import { SparkProgram } from "@impower/sparkdown/src/compiler";
-import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/classes/SparkdownCombinedAnnotator";
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
+import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { colord } from "colord";
 import { Color, type ColorInformation } from "vscode-languageserver";
 

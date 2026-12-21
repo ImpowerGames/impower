@@ -1,5 +1,5 @@
 import { ExtensionContext, Position, TextDocument } from "vscode";
-import { type SparkdownNodeName } from "../../../packages/sparkdown/src/compiler/types/SparkdownNodeName";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { getSymbol } from "../../../packages/sparkdown-language-server/src/utils/providers/getSymbol";
 import { SparkdownDocumentManager } from "../managers/SparkdownDocumentManager";
 import { AbsContextService } from "./IContextService";

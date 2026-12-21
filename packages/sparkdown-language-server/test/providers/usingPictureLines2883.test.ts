@@ -1,8 +1,8 @@
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, it } from "vitest";
 import { TextDocument } from "vscode-languageserver-textdocument";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { getCodeActions } from "../../src/utils/providers/getCodeActions";
 import { getHover } from "../../src/utils/providers/getHover";
 import { complete } from "./completionHarness";

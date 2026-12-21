@@ -1,4 +1,4 @@
-import type { FieldSources, FieldValue, FieldOperation, FieldSetValue } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
+import type { FieldSources, FieldValue, FieldOperation, FieldSetValue } from "@impower/sparkdown/src/compiler/types";
 
 export type DraftValues = Record<string, FieldSetValue | readonly Readonly<Record<string, unknown>>[] | undefined>;
 

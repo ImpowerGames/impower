@@ -1,8 +1,8 @@
 import { nextBeat } from "../../harness/nextBeat";
 import type { SystemConfiguration } from "../../../src/game/core/types/SystemConfiguration";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { type File } from "@impower/sparkdown/src/compiler/types/File";
-import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { type File } from "@impower/sparkdown/src/compiler/types";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import { writeBeatText } from "../../../src/game/core/classes/presenters/VisualNovelPresenter";
 import { Game } from "../../../src/game/core/classes/Game";
 import type { Instructions } from "../../../src/game/core/types/Instructions";

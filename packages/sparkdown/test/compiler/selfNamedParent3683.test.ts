@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 const URI = "file:///main.sd";
 
@@ -30,7 +30,7 @@ const undeclared = (kind: string, parent: string) =>
 const ownParent = (kind: string, name: string) =>
   `\`${kind}.${name}\` is never its own parent. Remove \`as ${name}\`: \`define ${kind}.${name} { … }\` already extends an earlier \`${kind}.${name}\`.`;
 
-const KINDS = ["style", "animation", "theme", "framing", "stream"];
+const KINDS = ["style", "animation", "theme", "framing", "stream", "texteffect"];
 
 describe("a define whose `as` parent is its own name", () => {
   test.each(KINDS)("a %s refuses an undeclared parent", (kind) => {

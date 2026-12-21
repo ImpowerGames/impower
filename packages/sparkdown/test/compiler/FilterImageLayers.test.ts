@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { File } from "../../src/compiler/types/File";
-import { filterImage } from "../../src/compiler/utils/filterImage";
-import { getImagePreviewSrc } from "../../src/compiler/utils/getImagePreviewSrc";
-import { resolveImageLayers } from "../../src/compiler/utils/resolveImageLayers";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { File } from "../../src/compiler/types/programTypes";
+import { filterImage } from "../../src/compiler/syntax/imageResolution";
+import { getImagePreviewSrc } from "../../src/compiler/syntax/imagePreview";
+import { resolveImageLayers } from "../../src/compiler/syntax/imageResolution";
 
 const MAIN_URI = "file://proj/main.sd";
 

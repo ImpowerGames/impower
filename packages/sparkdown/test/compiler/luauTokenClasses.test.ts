@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { beforeAll, describe, expect, test, vi } from "vitest";
 import onig from "vscode-oniguruma";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
@@ -370,8 +370,7 @@ describe("a structural word is a name outside its shape (#984)", () => {
 
   test("each construct still opens in its shape", () => {
     const tree = (source: string) => stripAnsi(dumpTree(source));
-    expect(tree("style button {\n  color = red\n}\n")).toMatch(/─ LuauStyle \[/);
-    expect(tree("theme dusk {\n  g = 1\n}\n")).toMatch(/─ LuauTheme \[/);
+    expect(tree('define style.button {\n  color = "red"\n}\n')).toMatch(/─ LuauDefine \[/);
     expect(tree("Hi {match(x) | 1 = \"a\" | 2 = \"b\"}.\n")).toMatch(/─ LuauConditionalAlternatorBlock \[/);
     expect(tree("Hi {match x|1 = \"a\"|2 = \"b\"}.\n")).toMatch(/─ LuauConditionalAlternatorBlock \[/);
     expect(tree("Hi {cycle \"a\" | \"b\" end}.\n")).toMatch(/─ LuauSequentialAlternatorBlock \[/);

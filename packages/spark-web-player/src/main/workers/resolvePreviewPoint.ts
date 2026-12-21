@@ -1,6 +1,6 @@
-import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
 
 export interface PreviewingGame {
   state: string;

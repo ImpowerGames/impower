@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { TOP_LEVEL_START } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { TOP_LEVEL_START } from "@impower/sparkdown/src/compiler/types";
+import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
 import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";

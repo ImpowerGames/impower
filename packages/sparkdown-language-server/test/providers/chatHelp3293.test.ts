@@ -1,4 +1,4 @@
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { describe, expect, it } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
 import { AVATAR_ELEMENT_DESCRIPTION, STREAM_ENTRY_STATE_DOCS } from "../../src/utils/providers/streamElementHelp";

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { officialSyntaxErrors } from "./officialSyntax";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
@@ -121,12 +121,6 @@ describe("a level-nine comment holding another level-nine close", () => {
     ["& if true then local x = 1 end", "LuauSparkdownExplicitIfBlock"],
     ["& do local x = 1 end", "LuauSparkdownExplicitDoBlock"],
     ["define D {\n}", "LuauDefine"],
-    ["style S {\n}", "LuauStyle"],
-    ["animation A {\n}", "LuauAnimation"],
-    ["theme T {\n}", "LuauTheme"],
-    ["framing F {\n}", "LuauFraming"],
-    ["morph M {\n}", "LuauMorph"],
-    ["stream S {\n}", "LuauStream"],
     ["layout L {\n}", "LuauLayout"],
     ["screen C {\n}", "LuauScreen"],
     ["component P {\n}", "LuauComponent"],

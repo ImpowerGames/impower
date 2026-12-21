@@ -5,11 +5,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type {
   ProgramAddress,
   ProgramLocator,
-} from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+} from "@impower/sparkdown/src/compiler/types";
 import type {
   SceneAssets,
   SceneBeat,
-} from "@impower/sparkdown/src/compiler/types/SceneAssets";
+} from "@impower/sparkdown/src/compiler/types";
 import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
 import {

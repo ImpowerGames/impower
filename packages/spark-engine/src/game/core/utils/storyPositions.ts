@@ -1,7 +1,7 @@
 import {
   TOP_LEVEL_START,
   type ProgramAddress,
-} from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+} from "@impower/sparkdown/src/compiler/types";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
 import type {

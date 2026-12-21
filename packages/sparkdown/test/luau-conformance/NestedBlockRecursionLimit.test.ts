@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 const SNIPPET_URI = "inmemory:///snip.luau";
 const source = "do ".repeat(595) + "local a = 1" + " end".repeat(595);

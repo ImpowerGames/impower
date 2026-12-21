@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import {
   IntValue,

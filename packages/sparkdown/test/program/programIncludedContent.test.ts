@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import type { CorpusStory } from "../corpus/CorpusStory";

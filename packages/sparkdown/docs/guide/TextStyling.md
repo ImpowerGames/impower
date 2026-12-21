@@ -15,7 +15,7 @@ Story text takes its look from marks written around words and from tags written 
 | `::word::` | shaky | `<shaky=1>word</shaky>` |
 | `` `word` `` | exactly as written, with no marks, tags or `{ }` read inside | |
 
-Write more marks for more strength: `**word**` is `<b=2>`, `///word///` is `<i=3>`, `--word--` is `<s=2>` and `~~~word~~~` is `<wavy=2>`. A speaking character stresses bold, italic, underlined and struck-through words, and each extra mark stresses the word more. Wavy and shaky words type more slowly as their strength grows: `<wavy=2>` types at half the speed of `<wavy=1>`. Strikethrough takes one or two dashes.
+Write more marks for more strength: `**word**` is `<b=2>`, `///word///` is `<i=3>`, `--word--` is `<s=2>` and `~~~word~~~` is `<wavy=2>`. A speaking character stresses bold, italic, underlined and struck-through words, and each extra mark stresses the word more. Wavy and shaky words type more slowly as their strength grows: `<wavy=2>` types at half the speed of `<wavy=1>`. Strikethrough takes one or two dashes. For custom letter-by-letter effects, `<name>text</name>` tags, and changing what `~~` and `::` play on a typewriter, see [Text Effects](./TextEffects.md).
 
 Marks of different kinds nest two deep: `*/word/*` is bold and italic (23.2 says what happens with a third). Write the star outside, since `/*` starts a comment.
 
@@ -111,3 +111,33 @@ A typewriter named after a variant can set its own scales for that variant's lin
 ## 23.5 In the screenplay
 
 The screenplay prints bold, italic, underlined, struck-through and centred text from both marks and tags. Wavy and shaky text, and the pacing tags, print as plain text.
+
+## 23.6 Story text in code
+
+A value a script computes shows as it is written. When a line shows `{name}`, a `*`, a `<b>` or a `[[show portrait hero]]` inside `name` is text: it neither styles the line nor shows a picture. The same holds for what `print` writes and for every quoted string.
+
+To build text with marks, tags and directives in code, write a story-text literal: `@` and a pair of backticks around the text, written as a line is.
+
+```sparkdown
+store badge = @`<color=amber_60>*WANTED*</color>`
+store reveal = @`[[show portrait bunny]]`
+
+scene start
+  The poster reads {badge}.
+  The room {reveal}spins.
+end
+```
+
+The editor colours and checks a literal's text as it does a line's: an unknown tag or a missing picture in it is reported, and the pictures and sounds it names load with the scene that shows it. A `{ }` inside it shows a value, written as it is. A literal is one line's text, so `>`, `>>` and `->` inside it are text, and a backtick ends it; write `` \` `` for a backtick.
+
+A literal joins with `..`, `table.concat` and `:concat`, with strings and numbers too, into another literal's text. Two literals are equal when they show the same text with the same marks and tags, and a literal is never equal to a string or a table. `#` counts the characters it shows, and `tostring`, `string.format("%s", …)` and a quoted string's `{ }` give the text it shows. Functions that work on a string's characters, such as `string.upper`, take a string: pass `tostring(x)`.
+
+A character's `name` can be a literal, and a cue that spells the name it shows finds that character. A literal in a `define` holds text, marks and tags but no directive, since a define's values show wherever they are used; write the directive on the line:
+
+```sparkdown
+define character.mia {
+  name = @`<color=red>MIA</color>`
+}
+```
+
+A literal also styles a layout's `text {x}`, and a stored literal is kept in a save.

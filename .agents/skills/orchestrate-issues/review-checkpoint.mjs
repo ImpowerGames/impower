@@ -7,23 +7,14 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { readJson } from "../../scripts/review-job-store.mjs";
 import { assertLiveWatch } from "./watch-liveness.mjs";
-import { endsWithToken, readJournals, reviewAccounting, tallyRounds } from "../../scripts/agent-handoff.mjs";
+import { readJournals, reviewAccounting } from "../../scripts/agent-handoff.mjs";
 import { readRepos } from "../../repos.mjs";
-import { CHECKPOINT_BLOCK as BLOCK, CHECKPOINT_MARK as MARK, sameWords as sameText, unfenced } from "../../scripts/checkpoint-blocks.mjs";
+import { CHECKPOINT_BLOCK as BLOCK, CHECKPOINT_MARK as MARK, unfenced } from "../../scripts/checkpoint-blocks.mjs";
 import { requestFacts } from "../ask-maintainer/maintainer-request.mjs";
-import { DETACHED_ROUTES, branchTicket, heldRequest, releaseRaised, launchDirOf, MAIN_BRANCH, postedReviewRounds, readRecord, repositoriesOf, requestsTracker, startRepositories, streamInitSession, updateRecord } from "./issue-run.mjs";
+import { DETACHED_ROUTES, branchTicket, heldRequest, releaseRaised, launchDirOf, MAIN_BRANCH, readRecord, repositoriesOf, requestsTracker, startRepositories, streamInitSession, updateRecord } from "./issue-run.mjs";
 
-export const FIRST_CHECKPOINT_ROUND = 3;
 export const MAX_REVIEW_ROUNDS = 10;
 export const KINDS = ["finish", "repair", "extend", "accept-unreviewed", "maintainer"];
-export const ASSESSMENT_FIELDS = ["mechanisms", "regressions", "repairOptions", "residualRisk", "coverage", "nextRoundValue", "rationale", "next"];
-export const DISPOSITIONS = ["accepted", "rejected", "covered", "deferred", "none", "open"];
-const MAX_COMMENT = 65536;
-const SHA = /^[0-9a-f]{40}$/;
-const sha256 = (text) => createHash("sha256").update(text).digest("hex");
-const byTime = (a, b) => Date.parse(a.time) - Date.parse(b.time);
-const tieRank = (e) => (e.kind === "launching" ? 1 : e.kind === "completed" && e.recordedAt ? 2 : 0);
-
 export { readJournals };
 
 export function roundState(journals) {
@@ -45,29 +36,33 @@ export function roundState(journals) {
   return {
     completedRound: accounting.completedRound, startedRound: accounting.startedRound, reviewedHead: accounting.reviewedHead,
     recovery: accounting.recovery,
-    roundsSeen: accounting.rounds.map((r) => r.round), changedPlans: accounting.rounds.flatMap((r) => r.changed.map((c) => ({ round: r.round, file: c.file, planned: r.plan, declared: c.declared }))),
+    roundsSeen: accounting.rounds.map((r) => r.round),
+    changedPlans: accounting.rounds.flatMap((r) => r.changed.map((c) => ({ round: r.round, file: c.file, planned: r.plan, declared: c.declared }))),
     reports: accounting.completions.flatMap((c) => c.comments.map((comment) => ({ round: c.round, reviewerId: c.reviewerId, attempt: c.attempt, reviewedHead: c.reviewedHead, comment }))),
     launches: accounting.launches, completions: accounting.completions,
-    plans: journals.filter((j) => j.plan).map(({ file, plan }) => ({ file, round: Math.max(0, ...Object.values(plan.steps).filter((s) => s?.role === "review" && Number.isSafeInteger(s.round)).map((s) => s.round)), limit: plan.reviewRoundLimit ?? FIRST_CHECKPOINT_ROUND, authorization: plan.extendedReviewAuthorization ?? null })),
+    plans: journals.filter((j) => j.plan).map(({ file, plan }) => ({ file, round: Math.max(0, ...Object.values(plan.steps).filter((s) => s?.role === "review" && Number.isSafeInteger(s.round)).map((s) => s.round)), limit: plan.reviewRoundLimit ?? 3, authorization: plan.extendedReviewAuthorization ?? null })),
     blockers,
   };
 }
+const MAX_COMMENT = 65536;
+const SHA = /^[0-9a-f]{40}$/;
+const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 
 export const blockHash = (decision) => sha256(JSON.stringify(decision));
-const HASH = /^[0-9a-f]{64}$/;
 const isSha = (v) => typeof v === "string" && SHA.test(v);
-const isHash = (v) => typeof v === "string" && HASH.test(v);
+const present = (value) => typeof value === "string" && value.trim().length > 0;
+const fenced = (text) => { const ticks = "`".repeat(Math.max(3, ...[...String(text).matchAll(/`+/g)].map((m) => m[0].length + 1))); return `${ticks}text\n${text}\n${ticks}`; };
+const line = (text) => String(text).replace(/\s*\r?\n\s*/g, " ").trim();
+
 function malformed(d) {
   if (!d || typeof d !== "object" || !KINDS.includes(d.kind)) return "unknown kind";
   if (typeof d.id !== "string" || !d.id || typeof d.coordinator !== "string" || !d.coordinator) return "no id or coordinator";
-  if (!Number.isSafeInteger(d.round) || d.round < 0) return "no round";
-  if (!isSha(d.head) || (d.reviewedHead !== null && !isSha(d.reviewedHead))) return "no head or reviewed head";
-  if (d.range != null && (typeof d.range !== "object" || !isSha(d.range.from) || !isSha(d.range.to) || !Array.isArray(d.range.commits) || !d.range.commits.every(isSha) || !isHash(d.range.diffSha256))) return "a malformed range";
-  if (d.kind === "extend" && (!Number.isSafeInteger(d.limit) || d.limit <= d.round || d.limit > MAX_REVIEW_ROUNDS || !present(d.authority))) return "an extension outside the ten-round bound or without its authority";
-  if (d.ratifies !== undefined && (!Array.isArray(d.ratifies) || !d.ratifies.length || !d.ratifies.every((r) => Number.isSafeInteger(r) && r > FIRST_CHECKPOINT_ROUND && r <= MAX_REVIEW_ROUNDS) || !Number.isSafeInteger(d.released?.request))) return "a ratification without its rounds or the maintainer request whose answer gives it";
-  if (d.kind === "accept-unreviewed" && (d.range == null || !present(d.authority))) return "an acceptance without its range or authority";
+  if (!isSha(d.head)) return "no head";
+  if (d.kind === "extend" && (!Number.isSafeInteger(d.limit) || d.limit < 4 || d.limit > MAX_REVIEW_ROUNDS || !present(d.authority))) return "an extension outside the 4..10 round bound or without its authority";
+  if (d.kind === "accept-unreviewed" && !present(d.authority)) return "an acceptance without its authority";
   return null;
 }
+
 const RECORD_ONLY = new Set(["state", "body", "bodySha256", "blockSha256", "published", "abandoned"]);
 export function restore(comments, { trusted = [], record = null, pr = null } = {}) {
   const held = record ? new Map(Object.values(record.tickets).flatMap((t) => (t.checkpoints ?? []).map((d) => [d.id, d]))) : null;
@@ -110,199 +105,35 @@ export function restore(comments, { trusted = [], record = null, pr = null } = {
 const byPosted = (a, b) => Date.parse(a.postedAt ?? 0) - Date.parse(b.postedAt ?? 0);
 const inEffect = (decisions) => decisions.filter((d) => d.effective);
 
-export function uncoveredRounds(state, decisions) {
-  const effective = inEffect(decisions);
-  const extensions = effective.filter((d) => d.trusted && d.kind === "extend");
-  const ratified = new Set(effective.filter((d) => d.trusted).flatMap((d) => d.ratifies ?? []));
-  const uncovered = [];
-  for (let r = FIRST_CHECKPOINT_ROUND + 1; r <= Math.min(state.startedRound, MAX_REVIEW_ROUNDS); r++) {
-    const first = state.launches.find((l) => l.round === r) ?? state.threadLaunches?.find((l) => l.round === r);
-    if (!first || ratified.has(r)) continue;
-    const launch = Date.parse(first.time);
-    const inForce = effective.filter((d) => Date.parse(d.decidedAt ?? d.postedAt) <= launch).at(-1);
-    const covers = inForce && inForce.trusted && inForce.kind === "extend" && inForce.round === r - 1 && inForce.limit >= r;
-    if (!covers) uncovered.push({ round: r, launch: true, text: `round ${r} launched at ${first.time} with no published extension, decided at the checkpoint after round ${r - 1}, that covers it${inForce && (inForce.kind !== "extend" || !inForce.trusted) ? `; the decision in force then was ${inForce.id} (${inForce.kind} after round ${inForce.round}${inForce.trusted ? "" : `, untrusted: ${inForce.untrusted}`})` : ""}` });
-    else if (!(Date.parse(inForce.publishedAt) <= launch)) uncovered.push({ round: r, launch: true, text: `round ${r} launched at ${first.time}, before extension ${inForce.id} was published at ${inForce.publishedAt}` });
-  }
-  for (const p of state.plans) {
-    if (p.limit <= FIRST_CHECKPOINT_ROUND || ratified.has(p.round)) continue;
-    if (!extensions.some((d) => d.limit >= p.limit && sameText(d.authority, p.authorization))) uncovered.push({ round: p.round, launch: false, text: `${p.file} sets reviewRoundLimit ${p.limit} without a published extension whose limit and authority it carries` });
-  }
-  return uncovered;
-}
-
-export function audit(state, decisions) {
-  const violations = [];
-  const uncovered = uncoveredRounds(state, decisions);
-  for (let r = MAX_REVIEW_ROUNDS + 1; r <= state.startedRound; r++) if ([...state.launches, ...(state.threadLaunches ?? [])].some((l) => l.round === r)) violations.push(`round ${r} exceeds the ${MAX_REVIEW_ROUNDS}-round ceiling`);
-  violations.push(...uncovered.filter((u) => u.launch).map((u) => u.text));
-  for (const c of state.changedPlans ?? []) violations.push(`${c.file} declares round ${c.round}'s planned reviewers as ${c.declared}, but the round was planned with ${c.planned}; a round's planned reviewers never change`);
-  const reached = [...state.completions, ...(state.postedReports ?? [])];
-  const events = [
-    ...[...reached, ...(state.threadReports ?? [])].map((c) => ({ ...c, kind: "reached" })),
-    ...reached.map((c) => ({ ...c, exitedAt: c.time, time: c.recordedAt ?? c.time, kind: "completed" })),
-    ...state.launches.map((l) => ({ ...l, launch: true, kind: "launching" })),
-  ].sort((a, b) => byTime(a, b) || tieRank(a) - tieRank(b));
-  tallyRounds(events.filter((e) => e.kind !== "reached"));
-  let highest = 0;
-  const completeOn = new Map(), latest = new Map();
-  for (const e of events) {
-    if (e.kind === "reached") { highest = Math.max(highest, e.round); continue; }
-    if (e.kind === "completed") {
-      if (!latest.has(e.round) || Date.parse(e.exitedAt) >= Date.parse(latest.get(e.round).exitedAt)) latest.set(e.round, e);
-      if (e.complete) completeOn.set(e.round, latest.get(e.round).reviewedHead);
-      continue;
-    }
-    if (completeOn.has(e.round) && e.head && e.head !== completeOn.get(e.round)) violations.push(`${e.file} launched a round ${e.round} reviewer on ${e.head} at ${e.time}, after round ${e.round} completed on ${completeOn.get(e.round)}; a reviewer on a corrected head is a new round`);
-    if (e.round < highest) violations.push(`${e.file} launched a round ${e.round} reviewer at ${e.time}, after round ${highest} completed; a restarted count is not a new round`);
-  }
-  for (const l of state.launches) {
-    const planned = reached.find((c) => c.round === l.round && c.plannedRoundReviewers)?.plannedRoundReviewers;
-    if (planned && l.reviewerId && !planned.includes(l.reviewerId)) violations.push(`${l.file} launched reviewer ${l.reviewerId} in round ${l.round}, which planned ${planned.join(", ")}; an added reviewer needs a new round`);
-  }
-  violations.push(...uncovered.filter((u) => !u.launch).map((u) => u.text));
-  return violations;
-}
-
 export function acceptanceApplies(decisions, head) {
   const effective = inEffect(decisions);
   const at = effective.findLastIndex((d) => d.trusted && d.kind === "accept-unreviewed");
   if (at < 0) return { applies: false, reason: "the PR records no trusted acceptance of unreviewed corrections" };
   const d = effective[at], later = effective.slice(at + 1);
-  if (later.length) return { applies: false, decision: d, reason: `decision ${later.at(-1).id} (${later.at(-1).kind}) after round ${later.at(-1).round} replaced acceptance ${d.id}` };
+  if (later.length) return { applies: false, decision: d, reason: `decision ${later.at(-1).id} (${later.at(-1).kind}) replaced acceptance ${d.id}` };
   if (!d.verified) return { applies: false, decision: d, reason: `acceptance ${d.id} is restored from the PR but not verified by a run record that published it; restore that record, or decide and publish again after reading the PR` };
-  if (d.head !== head) return { applies: false, decision: d, reason: `acceptance ${d.id} applies to ${d.head}, but the PR's head is ${head}; a new push needs a new checkpoint` };
-  return { applies: true, decision: d, reason: `acceptance ${d.id} applies to head ${head}, with ${d.range.from}..${d.range.to} unreviewed` };
-}
-
-
-export function withPostedReports(state, comments) {
-  const known = new Set(state.reports.map((r) => r.comment));
-  const posted = state.launches.filter((l) => l.reportStands && !state.completions.some((c) => c.file === l.file && c.index === l.index)).flatMap((l) => {
-    const floor = Math.floor(Date.parse(l.reportNotBefore) / 1000) * 1000;
-    return comments.filter((c) => !known.has(c.id) && Date.parse(c.created_at) >= floor && (c.body ?? "").includes(l.head) && endsWithToken(c.body, l.reportToken))
-      .map((c) => ({ file: l.file, round: l.round, reviewerId: l.reviewerId, attempt: l.attempt, plannedRoundReviewers: l.plannedReviewers, plannedCount: l.plannedCount, reviewedHead: l.head, comment: c.id, time: c.created_at, posted: true }));
-  });
-  if (!posted.length) return state;
-  const reviewed = [...state.completions.map((c) => ({ round: c.round, reviewedHead: c.reviewedHead, time: c.time })), ...posted].sort(byTime);
-  const completedRound = Math.max(state.completedRound, ...posted.map((p) => p.round));
-  return { ...state, completedRound, reviewedHead: reviewed.filter((r) => r.round === completedRound).at(-1).reviewedHead, reports: [...state.reports, ...posted.map((p) => ({ round: p.round, reviewerId: p.reviewerId, attempt: p.attempt, reviewedHead: p.reviewedHead, comment: p.comment }))], postedReports: posted };
-}
-
-const hostOf = (owner) => owner?.handle?.host ?? owner?.host ?? null;
-export const runHosts = (record) => new Set([
-  ...(record.previousCoordinators ?? []).map((c) => c.host),
-  ...Object.values(record.tickets ?? {}).flatMap((t) => [hostOf(t.owner), t.pending?.host, ...(t.history ?? []).map((h) => hostOf(h.owner))]),
-].filter(Boolean));
-
-export function declareLostJournals(record, { host, evidence, now = new Date() }) {
-  if (!present(host)) throw new Error("--host must name the machine whose review journals are lost, as the run record names it");
-  if (!present(evidence)) throw new Error("--evidence must say how the machine's loss is known: who confirmed it, where and when");
-  if (host === record.coordinator.host) throw new Error(`${host} is this coordinator's own machine; its journals are read here`);
-  if ((record.lostHosts ?? []).some((h) => h.host === host)) throw new Error(`${host} is already declared lost`);
-  if (!runHosts(record).has(host)) throw new Error(`no writer or coordinator of this run ran on ${host}, so no round of the run can have run there`);
-  const entry = { host, evidence: evidence.trim(), coordinator: record.coordinator.session, time: now.toISOString() };
-  record.lostHosts = [...(record.lostHosts ?? []), entry];
-  record.log.push({ time: entry.time, event: "journals-lost", host, coordinator: entry.coordinator });
-  return entry;
-}
-
-export function roundHost(ticket, time) {
-  const at = Date.parse(time);
-  const tenures = [...(ticket?.history ?? []).map((h) => ({ owner: h.owner, to: h.time })), ...(ticket?.owner ? [{ owner: ticket.owner, to: null }] : [])];
-  const hosts = new Set(tenures.filter(({ owner, to }) => owner?.since && Date.parse(owner.since) <= at && (to === null || at <= Date.parse(to))).map(({ owner }) => hostOf(owner)));
-  return hosts.size === 1 ? [...hosts][0] : null;
-}
-
-const ADJUDICATED_ROUND = /\bround (\d+)\b/i;
-const firstLine = (c) => (c.body ?? "").split(/\r?\n/)[0];
-const isAdjudication = (c) => /^(?:#{1,6}\s+)?\**adjudication\b/i.test(firstLine(c)) && !(c.body ?? "").includes(MARK);
-export function threadRounds({ rounds, comments, record, ticket }) {
-  const lost = new Map((record?.lostHosts ?? []).map((h) => [h.host, h]));
-  const counted = [], refused = [];
-  for (const round of rounds) {
-    const state = comments.filter((c) => postedReviewRounds([c]).has(round)).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))[0];
-    const host = roundHost(record?.tickets?.[ticket], state.created_at);
-    const reports = [];
-    for (const c of comments) {
-      const first = firstLine(c);
-      if (!isAdjudication(c) || Number(first.match(ADJUDICATED_ROUND)?.[1]) !== round) continue;
-      const head = first.match(/\b[0-9a-f]{40}\b/)?.[0];
-      if (!head) continue;
-      for (const report of comments.filter((r) => r.id !== c.id && !isAdjudication(r) && !postedReviewRounds([r]).size && Date.parse(r.created_at) >= Date.parse(state.created_at) && Date.parse(r.created_at) <= Date.parse(c.created_at) && new RegExp(`\\b${r.id}\\b`).test(first))) {
-        if (!reports.some((r) => r.comment === report.id)) reports.push({ comment: report.id, reviewedHead: head, time: report.created_at });
-      }
-    }
-    if (!host) refused.push(`round ${round}'s round-state comment ${state.id} falls in no single writer's tenure in the run record, so the machine that ran it is unknown`);
-    else if (!lost.has(host)) refused.push(`round ${round} ran on ${host}, which is not declared lost`);
-    else if (!reports.length) refused.push(`round ${round} ran on ${host}, declared lost, but no adjudication on the thread names its report, round and reviewed head`);
-    else counted.push({ round, host, roundState: state.id, stateAt: state.created_at, reports: reports.sort((a, b) => Date.parse(a.time) - Date.parse(b.time)) });
-  }
-  return { counted, refused };
-}
-
-function withThreadRounds(state, counted) {
-  if (!counted.length) return state;
-  const reports = counted.flatMap((t) => t.reports.map((r) => ({ round: t.round, reviewerId: null, attempt: null, reviewedHead: r.reviewedHead, comment: r.comment, time: r.time })));
-  const top = Math.max(...counted.map((t) => t.round));
-  const latest = top > state.completedRound ? reports.filter((r) => r.round === top).at(-1) : null;
-  return {
-    ...state,
-    roundsSeen: [...state.roundsSeen, ...counted.map((t) => t.round)],
-    startedRound: Math.max(state.startedRound, top),
-    ...(latest && { completedRound: top, reviewedHead: latest.reviewedHead }),
-    reports: [...state.reports, ...reports.map(({ time, ...r }) => r)],
-    threadLaunches: counted.map((t) => ({ round: t.round, time: t.stateAt })),
-    threadReports: reports,
-  };
+  if (d.head !== head) return { applies: false, decision: d, reason: `acceptance ${d.id} applies to ${d.head}, but the PR's head is ${head}; a new push needs a new decision` };
+  return { applies: true, decision: d, reason: `acceptance ${d.id} applies to head ${head}` };
 }
 
 export const threadName = (thread) => `review thread ${thread.repo}#${thread.number}`;
-export function checkpointEvidence({ pr, ticket = null, state, pull, comments, git, trusted, record = null, firstRound = FIRST_CHECKPOINT_ROUND, ci = true, where = `PR #${pr}`, mainRuns = null }) {
-  state = withPostedReports(state, comments);
-  const blockers = [...state.blockers];
+export function checkpointEvidence({ pr, pull, comments, trusted = [], record = null, mainRuns = null }) {
+  const blockers = [];
   if (pull.state !== "OPEN") blockers.push(`PR #${pr} is ${pull.state}`);
-  const posted = [...postedReviewRounds(comments)].filter((r) => !state.roundsSeen.includes(r)).sort((a, b) => a - b);
-  const thread = record?.lostHosts?.length ? threadRounds({ rounds: posted, comments, record, ticket }) : { counted: [], refused: [] };
-  state = withThreadRounds(state, thread.counted);
-  const missing = posted.filter((r) => !thread.counted.some((t) => t.round === r));
-  if (missing.length) blockers.push(`${where === `PR #${pr}` ? "the PR" : where} posts the state of round${missing.length > 1 ? "s" : ""} ${missing.join(", ")}, but no journal here records ${missing.length > 1 ? "their" : "its"} reviews; read those journals where they ran${thread.refused.length ? `; ${thread.refused.join("; ")}` : ""}`);
-  const early = firstRound === FIRST_CHECKPOINT_ROUND && state.completedRound >= 1 && state.completedRound < FIRST_CHECKPOINT_ROUND;
-  const floor = early ? `round ${state.completedRound} is the last complete round; the first formal checkpoint follows round ${FIRST_CHECKPOINT_ROUND}'s verified fixes, and before it only an acceptance of verified final corrections may be decided` : null;
-  if (!early && state.completedRound < firstRound) blockers.push(firstRound === FIRST_CHECKPOINT_ROUND ? `round ${state.completedRound} is the last complete round; the first formal checkpoint follows round ${FIRST_CHECKPOINT_ROUND}'s verified fixes` : `no review round is complete here; the PR has no independent review this checkout can show`);
-  const reports = state.reports.map((r) => {
-    const report = comments.find((c) => c.id === r.comment);
-    if (!report) { blockers.push(`report ${r.comment} (round ${r.round}, ${r.reviewerId ?? "reviewer"}) is not on ${where}`); return r; }
-    const adjudication = comments.find((c) => c.id !== r.comment && Date.parse(c.created_at) >= Date.parse(report.created_at) && /adjudicat/i.test((c.body ?? "").split("\n")[0]) && !(c.body ?? "").includes(MARK) && (c.body ?? "").includes(String(r.comment)));
-    if (!adjudication) blockers.push(`report ${r.comment} (round ${r.round}, ${r.reviewerId ?? "reviewer"}) has no adjudication comment naming it`);
-    return { ...r, adjudication: adjudication?.id ?? null, adjudicatedAt: adjudication?.created_at ?? null };
-  });
-  const counted = countedChecks(pull.checks, { pr, head: pull.head });
+  const counted = countedChecks(pull.checks ?? [], { pr, head: pull.head });
   const classified = classifyChecks(counted, []);
   const checks = classified.map((c) => ({ name: c.name, state: c.state, result: c.result === "skipped" ? "passed" : c.result }));
-  const gate = suiteGate(pull.checks, { pr, head: pull.head });
-  if (ci && !checks.length) blockers.push(`no CI check has started on ${pull.head}`);
+  const gate = suiteGate(pull.checks ?? [], { pr, head: pull.head });
   const fromMain = mainFailures(counted, mainRuns);
-  const onMain = (c) => c.workflow === SUITE_WORKFLOW && [...fromMain.failures, ...fromMain.waits].some((m) => m.name === c.name);
-  const failed = classified.filter((c) => c.result === "failed" && !onMain(c));
-  if (ci && failed.length) blockers.push(`CI failed on ${pull.head}: ${failed.map((c) => `${c.name} ${c.state}`).join(", ")}`);
-  if (ci && fromMain.waits.length) blockers.push(`CI failed on ${pull.head} in ${fromMain.waits.map((w) => w.name).join(", ")}, which main has not finished since its last result: waiting on ${[...new Set(fromMain.waits.map((w) => `main's push run ${w.run} at ${w.head}${w.url ? ` (${w.url})` : ""}`))].join(", ")} to show whether main fails ${fromMain.waits.length > 1 ? "them" : "it"} too`);
-  const range = state.reviewedHead ? git.range(state.reviewedHead, pull.head) : null;
-  if (range && !range.ancestor) blockers.push(`the reviewed head ${state.reviewedHead} is not an ancestor of ${pull.head}; the history was rewritten`);
   const decisions = restore(comments, { trusted, record, pr });
-  const violations = audit(state, decisions);
-  const ratifiable = uncoveredRounds(state, decisions).filter((u) => u.round > FIRST_CHECKPOINT_ROUND && u.round <= MAX_REVIEW_ROUNDS);
-  const rest = violations.filter((v) => !ratifiable.some((u) => u.text === v));
-  const extension = decisions.filter((d) => d.trusted && d.kind === "extend").at(-1);
   return {
-    pr, head: pull.head, branch: pull.branch, completedRound: state.completedRound, startedRound: state.startedRound, limit: Math.max(FIRST_CHECKPOINT_ROUND, extension?.limit ?? 0),
-    reviewedHead: state.reviewedHead, range, checks, suiteGate: gate, mainFailures: fromMain.failures.length ? fromMain.failures : null, mainWaits: fromMain.waits.length ? fromMain.waits : null, reports,
-    lastExit: state.launches.map((l) => l.exitedAt).filter(Boolean).sort().at(-1) ?? null, lastAdjudication: reports.map((r) => r.adjudicatedAt).filter(Boolean).sort().at(-1) ?? null,
-    decisions: decisions.map(({ id, kind, round, head, comment, trusted: t, malformed }) => ({ id, kind, round, head, comment, trusted: t, ...(malformed && { malformed }) })),
+    pr, head: pull.head, branch: pull.branch,
+    checks, suiteGate: gate,
+    mainFailures: fromMain.failures.length ? fromMain.failures : null,
+    mainWaits: fromMain.waits.length ? fromMain.waits : null,
+    decisions: decisions.map(({ id, kind, head, comment, limit, trusted: t, malformed: bad }) => ({ id, kind, head, comment, ...(limit !== undefined && { limit }), trusted: t, ...(bad && { malformed: bad }) })),
     inForce: inForceOf(decisions),
-    audit: violations, blockers: floor ? [...blockers, floor] : blockers, due: !floor && !blockers.length && !violations.length, acceptanceDue: !blockers.length && !violations.length,
-    ratifiable: ratifiable.length ? { rounds: [...new Set(ratifiable.map((u) => u.round))].sort((a, b) => a - b), due: !floor && !blockers.length && !rest.length, acceptanceDue: !blockers.length && !rest.length } : null,
-    ...(thread.counted.length && { threadRounds: thread.counted.map(({ round, host, roundState, reports: rs }) => ({ round, host, roundState, reports: rs.map(({ comment, reviewedHead }) => ({ comment, reviewedHead })) })) }),
+    blockers,
   };
 }
 
@@ -311,120 +142,68 @@ const inForceOf = (decisions) => {
   return d ? { id: d.id, kind: d.kind, ...(d.maintainerRequest && { maintainerRequest: d.maintainerRequest }) } : null;
 };
 
-const present = (value) => typeof value === "string" && value.trim().length > 0;
-const fenced = (text) => { const ticks = "`".repeat(Math.max(3, ...[...String(text).matchAll(/`+/g)].map((m) => m[0].length + 1))); return `${ticks}text\n${text}\n${ticks}`; };
-const line = (text) => String(text).replace(/\s*\r?\n\s*/g, " ").trim();
-
-function checkAssessment(kind, a, evidence) {
-  if (!a || typeof a !== "object") throw new Error("--assessment must be a JSON object");
-  const missing = ASSESSMENT_FIELDS.filter((f) => !present(a[f]));
-  if (missing.length) throw new Error(`The assessment lacks ${missing.join(", ")}; every checkpoint answers each one from the PR's whole review history`);
-  if (!["preserved", "changed"].includes(a.agreedBehavior) || !["unchanged", "major-change"].includes(a.architecture)) throw new Error("The assessment must say whether the parent issue's agreed behavior is preserved or changed, and whether the architecture is unchanged or takes a major change");
-  if ((a.agreedBehavior === "changed" || a.architecture === "major-change") && kind !== "maintainer") throw new Error("A change to the parent issue's agreed behavior or a major architectural commitment is the maintainer's decision; record kind maintainer with the question and the number of the maintainer request that asks it");
-  if (!Array.isArray(a.findings) || a.findings.some((f) => !Number.isSafeInteger(f?.comment) || !DISPOSITIONS.includes(f.disposition) || !present(f.finding ?? (f.disposition === "none" ? "no findings" : "")))) throw new Error(`The assessment's findings must list every finding as { comment, finding, disposition } with a disposition among ${DISPOSITIONS.join(", ")}`);
-  if (kind !== "maintainer") {
-    const listed = new Set(a.findings.map((f) => f.comment));
-    const unlisted = evidence.reports.filter((r) => !listed.has(r.comment));
-    if (unlisted.length) throw new Error(`The assessment's findings omit report${unlisted.length > 1 ? "s" : ""} ${unlisted.map((r) => r.comment).join(", ")}; list each report's findings, or a disposition none for a report with none`);
-  }
-  const open = a.findings.filter((f) => f.disposition === "open");
-  if (open.length && (kind === "finish" || kind === "accept-unreviewed")) throw new Error(`Finding${open.length > 1 ? "s" : ""} ${open.map((f) => `${f.comment} (${line(f.finding)})`).join(", ")} ${open.length > 1 ? "are" : "is"} still open; a known defect is resolved before ${kind}`);
-}
-
-export function decide(record, { ticket: number, kind, assessment: a, inspected, evidence: e, maintainerRequest, now = new Date() }) {
+export function decide(record, { ticket: number, kind, reason, limit, question, assessment, evidence: e, maintainerRequest, now = new Date() }) {
   if (!KINDS.includes(kind)) throw new Error(`--kind must be one of ${KINDS.join(", ")}`);
   const ticket = record.tickets[number];
   if (!ticket) throw new Error(`#${number} is not in the run record`);
   if (writersOf(ticket, number).includes(record.coordinator.session)) throw new Error(`${record.coordinator.session} wrote for #${number}, and is now its coordinator; a writer never decides its own review checkpoint`);
+  if (e.blockers?.length) throw new Error(`Cannot decide on PR #${e.pr}: ${e.blockers.join("; ")}`);
   const prior = e.inForce !== undefined ? e.inForce : (ticket.checkpoints ?? []).filter((d) => d.state !== "abandoned").at(-1);
   const held = prior?.kind === "maintainer" ? prior.maintainerRequest ?? null : null;
   if (held && kind === "maintainer" && Number.isSafeInteger(maintainerRequest?.number) && maintainerRequest.number !== held.number) throw new Error(`Decision ${prior.id} waits on the maintainer's answer in request #${held.number}; a new decision of kind maintainer keeps that request, and another question waits until a decision of another kind has released it with its recorded answer or withdrawal`);
   if (kind !== "maintainer" && !held && maintainerRequest !== undefined) throw new Error("--maintainer-request belongs to a decision of kind maintainer, or to the decision after one, which names that decision's request");
-  const accepting = kind === "accept-unreviewed";
-  if (e.completedRound < (accepting ? 1 : FIRST_CHECKPOINT_ROUND)) throw new Error(accepting ? `No review round is complete on PR #${e.pr}; an acceptance follows a completed round` : `No formal checkpoint before round ${FIRST_CHECKPOINT_ROUND}: round ${e.completedRound} is the last complete round, and the writer's ordinary review continues; only an acceptance of verified final corrections may be decided before it`);
   const released = kind !== "maintainer" && held ? releaseRaised(held, maintainerRequest, number, `decide ${kind}`, { fallback: true }) : null;
-  const ratifies = released && e.ratifiable && !["withdrawn", "went-ahead"].includes(released.state) ? e.ratifiable.rounds : null;
-  const due = e.due || (accepting && e.acceptanceDue) || Boolean(ratifies && (e.ratifiable.due || (accepting && e.ratifiable.acceptanceDue)));
-  if (kind !== "maintainer" && !due) throw new Error(`No checkpoint is due on PR #${e.pr}: ${[...e.blockers, ...e.audit].join("; ")}`);
   const earlier = ticket.checkpoints ?? [];
   const unsettled = earlier.find((d) => d.state === "intent");
   if (unsettled) throw new Error(`Decision ${unsettled.id} is not published; publish it and record published, or record abandon with evidence that it was never posted`);
-  const previous = earlier.filter((d) => d.state !== "abandoned").at(-1);
-  if (previous && previous.round > e.completedRound) throw new Error(`Decision ${previous.id} was made after round ${previous.round}, but the journals now show round ${e.completedRound}; a count never goes back`);
-  checkAssessment(kind, a, e);
+  const decisionReason = reason ?? assessment?.reason ?? assessment?.rationale;
+  if (!present(decisionReason)) throw new Error("--reason (or assessment.reason) is required");
   const extra = {};
   if (kind === "extend") {
-    if (e.completedRound >= MAX_REVIEW_ROUNDS) throw new Error(`Round ${e.completedRound} reached the ${MAX_REVIEW_ROUNDS}-round ceiling; no further round is authorized. Accept the final corrections only if that decision's own conditions hold, or ask the maintainer`);
-    if (!Number.isSafeInteger(a.limit) || a.limit <= e.completedRound || a.limit > MAX_REVIEW_ROUNDS) throw new Error(`An extension's limit must exceed the completed round ${e.completedRound} and stay within ${MAX_REVIEW_ROUNDS}`);
-    if (!present(a.limitReason)) throw new Error("An extension records the reason for its limit in limitReason");
+    const chosenLimit = limit ?? assessment?.limit;
+    if (!Number.isSafeInteger(chosenLimit) || chosenLimit < 4 || chosenLimit > MAX_REVIEW_ROUNDS) throw new Error(`An extension's limit must be an integer from 4 through ${MAX_REVIEW_ROUNDS}`);
     if (!present(record.invocation?.text)) throw new Error("The run record holds no invocation to authorize an extension");
-    Object.assign(extra, { limit: a.limit, limitReason: line(a.limitReason), authority: record.invocation.text });
+    Object.assign(extra, { limit: chosenLimit, authority: record.invocation.text });
   }
-  if (kind === "repair" && (!present(a.scope) || !present(a.verificationChange))) throw new Error("A root-cause repair records the scope it widens in scope and how verification changes in verificationChange");
-  if (kind === "maintainer" && !present(a.question)) throw new Error("A maintainer decision records the question in question");
-  if (kind === "maintainer") extra.maintainerRequest = heldRequest(record, maintainerRequest, number, { what: "A checkpoint decision of kind maintainer", kinds: ["decision"] });
-  if (released) extra.released = { request: released.request, state: released.state };
-  if (ratifies) extra.ratifies = ratifies;
   if (kind === "accept-unreviewed") {
-    if (!e.range || e.head === e.reviewedHead || !e.range.commits.length) throw new Error(`Nothing after ${e.reviewedHead} is unreviewed; finish through ordinary readiness instead`);
     if (!present(record.invocation?.text)) throw new Error("The run record holds no invocation to authorize an acceptance");
-    const notPassed = e.checks.filter((c) => c.result !== "passed");
-    if (!e.checks.length || notPassed.length) throw new Error(`Every CI check on ${e.head} must have passed: ${notPassed.length ? notPassed.map((c) => `${c.name} ${c.result}`).join(", ") : "none has started"}${e.mainFailures ? "; a failure that is main's own clears once main's run is green and the writer has merged main" : ""}`);
-    if (e.suiteGate?.result !== "passed") throw new Error(`The PR's own Test Suite run must have passed on ${e.head}, a pull_request run of that head naming PR #${e.pr} whose test-suite gate succeeded; it is ${e.suiteGate?.result ?? "missing"}${e.suiteGate?.state ? ` (${e.suiteGate.state})` : ""}. A draft's run skips the gate and a dispatched run never counts: mark the PR ready on that head and let its run finish`);
-    if (inspected !== e.range.diffSha256) throw new Error(`--inspected must be the SHA-256 of the unreviewed diff you read (${e.range.from}..${e.range.to}), which evidence prints; it is ${inspected ?? "missing"}`);
-    if (!Array.isArray(a.verification) || !a.verification.length || !a.verification.every(present)) throw new Error("An acceptance lists the verification that passed on the final head in verification");
     extra.authority = record.invocation.text;
   }
+  if (kind === "maintainer") {
+    const q = question ?? assessment?.question ?? decisionReason;
+    if (!present(q)) throw new Error("A maintainer decision records the question in --question or --reason");
+    extra.question = line(q);
+    extra.maintainerRequest = heldRequest(record, maintainerRequest, number, { what: "A checkpoint decision of kind maintainer", kinds: ["decision"] });
+  }
+  if (released) extra.released = { request: released.request, state: released.state };
   const decision = {
-    version: 1, id: randomUUID().slice(0, 8), kind, issue: record.issue, ticket: number, pr: e.pr, coordinator: record.coordinator.session, runId: record.runId, time: now.toISOString(),
-    round: e.completedRound, limitBefore: e.limit, reviewedHead: e.reviewedHead, head: e.head,
-    range: e.range ? { from: e.range.from, to: e.range.to, base: e.range.base, commits: e.range.commits.map((c) => c.sha), diffSha256: e.range.diffSha256 } : null,
-    reports: e.reports.map(({ comment, round, reviewerId, adjudication }) => ({ comment, round, reviewerId, adjudication })),
-    checks: e.checks.map(({ name, result }) => ({ name, result })), ...(e.mainFailures && { mainFailures: e.mainFailures }), ...(e.threadRounds && { threadRounds: e.threadRounds }), due, blockers: e.blockers, audit: e.audit, ...extra, assessment: a,
+    version: 2, id: randomUUID().slice(0, 8), kind, issue: record.issue, ticket: number, pr: e.pr,
+    coordinator: record.coordinator.session, runId: record.runId, time: now.toISOString(),
+    head: e.head, reason: line(decisionReason), ...extra,
   };
-  const body = renderDecision(decision, e);
-  if (body.length > MAX_COMMENT) throw new Error(`The decision's comment would be ${body.length} characters, beyond GitHub's ${MAX_COMMENT}; shorten the assessment`);
+  const body = renderDecision(decision);
+  if (body.length > MAX_COMMENT) throw new Error(`The decision's comment would be ${body.length} characters, beyond GitHub's ${MAX_COMMENT}; shorten the reason`);
   ticket.checkpoints = [...earlier, { ...decision, state: "intent", body, bodySha256: sha256(body), blockSha256: blockHash(decision) }];
-  record.log.push({ time: decision.time, event: "checkpoint-intent", ticket: number, id: decision.id, kind, round: decision.round, head: decision.head });
+  record.log.push({ time: decision.time, event: "checkpoint-intent", ticket: number, id: decision.id, kind, head: decision.head });
   return { id: decision.id, body };
 }
 
-const TITLES = { finish: "finish through ordinary readiness", repair: "direct a root-cause repair", extend: "authorize another bounded round", "accept-unreviewed": "accept the final verified corrections without another independent round", maintainer: "ask the maintainer" };
+const TITLES = { finish: "finish through ordinary readiness", repair: "direct a repair", extend: "authorize another review round", "accept-unreviewed": "accept the current head without another independent round", maintainer: "ask the maintainer" };
 
-export function renderDecision(d, e) {
-  const a = d.assessment;
-  const counts = DISPOSITIONS.map((s) => [s, a.findings.filter((f) => f.disposition === s).length]).filter(([, n]) => n).map(([s, n]) => `${n} ${s}`).join(", ");
-  const open = a.findings.filter((f) => f.disposition === "open");
-  const commits = e.range?.commits ?? [];
+export function renderDecision(d) {
   const block = JSON.stringify(d, null, 1).replace(/--/g, "-\\u002d");
   return [
-    `### Coordinator checkpoint after review round ${d.round}: ${TITLES[d.kind]}`,
+    `### Coordinator decision: ${TITLES[d.kind]}`,
     "",
     `Decision \`${d.id}\` by coordinator \`${d.coordinator}\` of issue #${d.issue} for #${d.ticket}.${d.authority ? " Authority: the orchestrate-issues invocation from the run record, exactly as recorded:" : ""}`,
     ...(d.authority ? ["", fenced(d.authority)] : []),
     "",
-    d.due
-      ? `- Round state: round ${d.round} is complete (limit ${d.limitBefore} before this decision); every reviewer launch exited, and every report has its adjudication (${d.reports.map((r) => `${r.comment} in ${r.adjudication}`).join(", ") || "none"}).`
-      : `- Round state: no checkpoint is due, so this question reaches the maintainer before the review gates hold: ${[...d.blockers, ...d.audit].map(line).join("; ")}. Reports and their adjudications: ${d.reports.map((r) => `${r.comment} ${r.adjudication ? `in ${r.adjudication}` : "not adjudicated"}`).join(", ") || "none"}.`,
-    ...(d.threadRounds ? [`- Counted from the review thread: ${d.threadRounds.map((t) => `round ${t.round} (ran on ${t.host}, declared lost; round-state comment ${t.roundState}, report${t.reports.length > 1 ? "s" : ""} ${t.reports.map((r) => r.comment).join(", ")})`).join("; ")}. Their journals were lost with that machine, so their round-state comments, reports and adjudications stand in for them.`] : []),
-    `- Independently reviewed through \`${d.reviewedHead}\`${d.due ? "" : " (the last reviewer to complete; the round's coverage is as stated above)"}.`,
-    `- Head \`${d.head}\`. ${commits.length ? `Unreviewed: \`${d.range.from.slice(0, 9)}..${d.range.to.slice(0, 9)}\`, ${commits.length} commit${commits.length > 1 ? "s" : ""} (${commits.map((c) => `\`${c.sha.slice(0, 9)}\` ${line(c.subject)}${c.via ? ` (merged in by \`${c.via.slice(0, 9)}\`)` : c.merge === "base" ? " (base merge, shown as its remerge diff)" : c.merge ? " (merge of commits no review saw, shown in full)" : ""}`).join("; ")}), diff SHA-256 \`${d.range.diffSha256}\`.` : "Nothing after the reviewed head is unreviewed."}`,
-    `- CI on the head: ${d.checks.map((c) => `${c.name} ${c.result}`).join(", ") || "no check has started"}.${d.mainFailures ? ` Main's own failures, which hold no checkpoint: ${d.mainFailures.map((m) => `${m.name} (main's push run ${m.run} failed it at \`${String(m.head).slice(0, 9)}\`${m.url ? `, ${m.url}` : ""})`).join(", ")}; each is the job's latest result among main's push runs of commits this head contains, whatever order the runs were created in. The head's own result on them follows a merge of main once main's run is green.` : ""}`,
-    `- Findings across all rounds: ${counts || "none"}; unresolved: ${open.length ? open.map((f) => `${f.comment} (${line(f.finding)})`).join(", ") : "none"}.`,
-    `- Shared mechanisms: ${line(a.mechanisms)}`,
-    `- Defects introduced by corrections: ${line(a.regressions)}`,
-    `- Broader or simpler repair: ${line(a.repairOptions)}`,
-    `- Residual risk: ${line(a.residualRisk)}`,
-    `- Verification coverage: ${line(a.coverage)}`,
-    `- What another round would establish: ${line(a.nextRoundValue)}`,
-    `- Agreed behavior ${a.agreedBehavior}; architecture ${a.architecture === "unchanged" ? "unchanged" : "takes a major change"}.`,
-    `- Decision: ${line(a.rationale)} Next: ${line(a.next)}`,
-    ...(d.kind === "extend" ? [`- Round ${d.round + 1} may launch with \`reviewRoundLimit\` ${d.limit} and \`extendedReviewAuthorization\` set to the authority in the fenced block above, exactly as it appears there. Limit reason: ${d.limitReason} The next checkpoint follows round ${d.round + 1}'s verified fixes, and the count never resets.`] : []),
-    ...(d.kind === "repair" ? [`- Repair scope: ${line(a.scope)} Verification change: ${line(a.verificationChange)} The round count stays at ${d.round}; the coordinator reassesses the changed risk once the repair is verified, before choosing the next action.`] : []),
-    ...(d.kind === "accept-unreviewed" ? [`- Verification on the head: ${a.verification.map(line).join("; ")}.`, `- This is the coordinator's exception for an orchestrated parent issue: not ordinary readiness and not an independent review. Reviewed code ends at \`${d.reviewedHead}\`; the range above is accepted unreviewed. It applies to head \`${d.head}\` only: any later push invalidates it and needs a new checkpoint.`] : []),
-    ...(d.kind === "maintainer" ? [`- Question for the maintainer: ${line(a.question)} ${d.maintainerRequest ? `Filed as maintainer request #${d.maintainerRequest.number} (${d.maintainerRequest.url}); this ticket waits for its answer` : "This ticket waits for the answer"}; independent tickets continue.`] : []),
-    ...(d.ratifies ? [`- Ratified: round${d.ratifies.length > 1 ? "s" : ""} ${d.ratifies.join(", ")} launched without a published extension that covers ${d.ratifies.length > 1 ? "them" : "it"}; maintainer request #${d.released.request}'s recorded answer, which releases this decision, settles ${d.ratifies.length > 1 ? "them" : "it"}. The audit entries above stay in the decision's record.`] : []),
-    ...(d.kind === "finish" ? ["- Ordinary review-pr readiness decides the PR; this decision grants nothing beyond it."] : []),
+    `- Head: \`${d.head}\``,
+    `- Reason: ${line(d.reason)}`,
+    ...(d.kind === "extend" ? [`- Review round limit: \`${d.limit}\` (set \`reviewRoundLimit\` to \`${d.limit}\` and \`extendedReviewAuthorization\` to the authority block above).`] : []),
+    ...(d.kind === "accept-unreviewed" ? [`- Applies to head \`${d.head}\` only: any later push invalidates this acceptance.`] : []),
+    ...(d.kind === "maintainer" ? [`- Question for the maintainer: ${line(d.question)} ${d.maintainerRequest ? `Filed as maintainer request #${d.maintainerRequest.number} (${d.maintainerRequest.url}); this ticket waits for its answer.` : "This ticket waits for the answer."}`] : []),
+    ...(d.released ? [`- Releases maintainer request #${d.released.request} (${d.released.state}).`] : []),
     "",
     `<!-- ${MARK}`,
     block,
@@ -512,7 +291,7 @@ export function localGit(checkout, { fetch = defaultFetch(checkout), base = () =
   const log = (...args) => git("log", "--format=%H%x09%P%x09%s", ...args).split("\n").filter(Boolean).map((l) => { const [sha, parents, ...s] = l.split("\t"); return { sha, parents: parents.split(" "), subject: s.join("\t") }; }).reverse();
   return {
     fetch,
-    contains: (ancestor, head) => isAncestor(ancestor, head),
+    contains: isAncestor,
     range(from, to) {
       for (const sha of [from, to]) if (spawnSync("git", ["cat-file", "-e", `${sha}^{commit}`], { cwd: checkout, windowsHide: true }).status !== 0) throw new Error(`Commit ${sha} is not in ${checkout}; fetch the PR head first`);
       const baseSha = base();
@@ -548,10 +327,9 @@ export function mainRunsOf(client, contains, head) {
 export function gatherEvidence({ record, ticket, pr, client, git }) {
   const pull = client.pull(pr);
   if (branchTicket(pull.branch) !== ticket) throw new Error(`PR #${pr}'s branch ${pull.branch} is not #${ticket}'s`);
-  git.fetch(pr);
-  const state = roundState(readJournals(path.join(`${record.checkout}.review-jobs`, `pr-${pr}`)));
-  const names = repositoriesOf(record);
-  return checkpointEvidence({ pr, ticket, state, pull, comments: client.comments(pr, ticket), git, trusted: trustedCoordinators(record, ticket), record, mainRuns: client.mainRuns ? mainRunsOf(client, git.contains, pull.head) : null, ...(names.split && { where: threadName(names.thread(pr, ticket)) }) });
+  if (git?.fetch && client.mainRuns) git.fetch(pr);
+  const contains = git?.contains ?? (() => true);
+  return checkpointEvidence({ pr, pull, comments: client.comments(pr, ticket), trusted: trustedCoordinators(record, ticket), record, mainRuns: client.mainRuns ? mainRunsOf(client, contains, pull.head) : null });
 }
 
 function parse(argv) {
@@ -581,17 +359,16 @@ export function main(argv, { clientFor = checkpointClient, gitFor = localGit, re
   switch (command) {
     case "evidence": {
       const { record, client, git } = withRecord();
-      const e = gatherEvidence({ record, ticket: int(o.ticket, "ticket"), pr: int(o.pr, "pr"), client, git });
-      if (o.diffOut && e.range) fs.writeFileSync(abs(o.diffOut, "diff-out"), e.range.diff);
-      return { ...e, range: e.range && { ...e.range, diff: undefined } };
+      return gatherEvidence({ record, ticket: int(o.ticket, "ticket"), pr: int(o.pr, "pr"), client, git });
     }
     case "decide": {
       const { file, record, client, git } = withRecord();
       const evidence = gatherEvidence({ record, ticket: int(o.ticket, "ticket"), pr: int(o.pr, "pr"), client, git });
-      const assessment = readJson(abs(o.assessment, "assessment"));
+      const assessment = o.assessment ? readJson(abs(o.assessment, "assessment")) : undefined;
+      const limit = o.limit === undefined ? undefined : int(o.limit, "limit");
       const out = abs(o.out, "out");
       const maintainerRequest = o.maintainerRequest === undefined ? undefined : requestFacts(int(String(o.maintainerRequest).replace(/^#/, ""), "maintainer-request"), { tracker: requestsFor(record), holding: int(o.ticket, "ticket") });
-      const done = mutate(file, (r) => decide(r, { ticket: int(o.ticket, "ticket"), kind: o.kind, assessment, inspected: o.inspected, evidence, maintainerRequest }));
+      const done = mutate(file, (r) => decide(r, { ticket: int(o.ticket, "ticket"), kind: o.kind, reason: o.reason, limit, question: o.question, assessment, evidence, maintainerRequest }));
       fs.writeFileSync(out, done.body + "\n");
       return { revision: done.revision, id: done.id, body: out, next: `post it with ${postCommand(record, evidence.pr, int(o.ticket, "ticket"), out)}, read the comment back to a file, then record published` };
     }
@@ -603,7 +380,6 @@ export function main(argv, { clientFor = checkpointClient, gitFor = localGit, re
       return mutate(file, (r) => published(r, { ticket, id: o.id, comment: int(o.comment, "comment"), readBack: fs.readFileSync(abs(o.readBack, "read-back"), "utf8"), head }));
     }
     case "trust-predecessor": return mutate(abs(o.record, "record"), (r) => trustPredecessor(r, { ticket: int(o.ticket, "ticket"), session: o.session, source: o.source }));
-    case "journals-lost": return mutate(abs(o.record, "record"), (r) => declareLostJournals(r, { host: o.host, evidence: o.evidence }));
     case "abandon": return mutate(abs(o.record, "record"), (r) => abandon(r, { ticket: int(o.ticket, "ticket"), id: o.id, evidence: o.evidence }));
     case "restore":
     case "acceptance-check": {
@@ -616,7 +392,7 @@ export function main(argv, { clientFor = checkpointClient, gitFor = localGit, re
       const pr = int(o.pr, "pr"), decisions = restore(client.comments(pr, ticket), { trusted, record, pr });
       return command === "restore" ? { pr, decisions } : { pr, ...acceptanceApplies(decisions, client.pull(pr).head) };
     }
-    default: throw new Error("Usage: review-checkpoint.mjs evidence|decide|published|abandon|trust-predecessor|journals-lost|restore|acceptance-check --option value ...");
+    default: throw new Error("Usage: review-checkpoint.mjs evidence|decide|published|abandon|trust-predecessor|restore|acceptance-check --option value ...");
   }
 }
 

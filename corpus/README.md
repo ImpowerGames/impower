@@ -143,7 +143,7 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `trackWrites` | `tracking`, `"on"` or `"off"` | `trackWrites(tracking)` |
 | `takeWriteSummary` | none | `takeWriteSummary()` |
 | `trackChanges` | `tracking` | `trackChanges(tracking)` |
-| `callTracked` | `name`; `args`, a list of `{ "kind": "value", "value": ... }` with a [value](#values), or a table or function by its name; and `as`, as `variables` | `callTracked(name, args)` |
+| `callTracked` | `name`; `args`, a list of `{ "kind": "value", "value": ... }` with a [value](#values), `{ "kind": "text", "text": [...] }` with a story-text value's parts, or a table or function by its name; and `as`, as `variables` | `callTracked(name, args)` |
 | `takeChanges` | `as`, the name the set takes | `takeChanges()` |
 | `restoreChanges` | `changes`, the name of a set an earlier `takeChanges` step took | `restoreChanges(changes)` with that set |
 
@@ -227,7 +227,7 @@ A save is compared by what it loads and never by its text: a case writes a save,
 | break | `{ "kind": "address", "address": <position> }` for a breakpoint, or `{ "kind": "write", "watch": <place in the watch list> }` |
 | frame | `kind` (`"tunnel"`, `"function"` or `"call"`), `name`, `scope` and `address` (a position or `null`) |
 | variable | `name` and `value`, a value reference |
-| value reference | `{ "kind": "value", "value": <value> }`, or a table or function by its [name](#running-a-case) |
+| value reference | `{ "kind": "value", "value": <value> }`, `{ "kind": "text", "text": [<part>, ...] }` for a story-text value, its parts as [values](#values), or a table or function by its [name](#running-a-case) |
 | site cursor | `site` (a position) and `taken` |
 | set of reads | `globals` (names, sorted in UTF-16 code units), `tables` (names, sorted) and `otherTables` |
 
@@ -319,7 +319,7 @@ The covered folders are of two kinds. In `packages/sparkdown/test/runtime/` and 
 - a test file of a story-test folder plays stories outside the recording harness and `unrecorded.jsonl` lists neither the whole file nor any of its tests;
 - a line lists the whole of a file beside lines for its tests, or a file whose tests record stories, or a file that plays nothing outside the recording harness, or a file in `runtime/` or `inkjs-utils/`.
 
-A test file of a story-test folder plays stories outside the recording harness when it imports, as a value and not only as a type, a module of the VM (`src/vm/`, `src/runtime/`, `src/program/storyVm/`, the story, save, snapshot and state modules of `src/program/`, and the route planner of `src/compiler/utils/`) or a test harness that makes stories of its own, such as `testStory` from `packages/sparkdown/test/engineUnderTest.ts`. An import counts whether it is a static import, a dynamic `import()` or a re-export. `packages/sparkdown/test/corpus/outsidePlays.ts` lists the modules and harnesses, and reads a file's imports with the TypeScript parser.
+A test file of a story-test folder plays stories outside the recording harness when it imports, as a value and not only as a type, a module of the VM (`src/vm/`, `src/runtime/`, `src/program/storyVm/`, the story, save, snapshot and state modules of `src/program/`, and the route planner of `src/route/`) or a test harness that makes stories of its own, such as `testStory` from `packages/sparkdown/test/engineUnderTest.ts`. An import counts whether it is a static import, a dynamic `import()` or a re-export. `packages/sparkdown/test/corpus/outsidePlays.ts` lists the modules and harnesses, and reads a file's imports with the TypeScript parser.
 
 A test that failed is left to its own failure. A test expected to fail (`test.fails`) records no case: when it passes, each story it played is unrecordable and the test needs a line. In the story-test folders, such a test that plays no story needs none. `packages/sparkdown/test/corpus/corpusCoverageFiles.test.ts` checks the whole corpus at once: every line of `unrecorded.jsonl` names an existing test file of a covered folder, and every case's `recordedFrom` names an existing test file whose area is the case's. Through its shared recording the harness records every story made in a covered folder, of either layer, and loads the official Luau VM for its check of Luau-layer stories in every run that records one. Outside the covered folders, the shared recording records every story made in a recording run, as `packages/sparkdown/test/memory/memoryRecordingHarness.ts`'s stories are. The runtime tests' own harness records in every covered folder except in the packed-program runs of `packages/sparkdown/test/program/packedRuntimeFixtures.*.test.ts`, which play the runtime tests again and record nothing. When a test of a covered folder finishes, each story it made lets go of its VM and program and keeps only its steps and records, so a file holds one test's VMs at a time; a step asked of such a story afterwards fails.
 

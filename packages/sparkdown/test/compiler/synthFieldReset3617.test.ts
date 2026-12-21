@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import { defineNodeAt, planDefinitionEdits, type FieldOperation } from "../../src/compiler/utils/definitionFieldSources";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { defineNodeAt, planDefinitionEdits } from "../../src/compiler/inspector/definitionFieldSources";
+import type { FieldOperation } from "../../src/compiler/types/inspectionTypes";
 
 const uri = "file:///synth.sd";
 

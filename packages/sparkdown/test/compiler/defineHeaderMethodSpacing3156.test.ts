@@ -5,15 +5,12 @@ import { dumpTree, stripAnsi } from "./grammarSnapshot";
 
 const STORY = "scene start\n  Hello.\nend\n";
 
-const MISSING_AS = "0:7-0:19 This define header is missing `as` between `X` and `typewriter`: `define X as typewriter with`.";
-
 const SPACINGS: [text: string, readings: string[], errors?: string[]][] = [
   ["define X { f()\n  return 1\n  end\n}\n", ["f:method"]],
   ["define X {  f()\n  return 1\n  end\n}\n", ["f:method"]],
   ["define X {   f()\n return 1\n  end\n}\n", ["f:method"]],
   ["define X { --[[c]] f()\nreturn 1\n  end\n}\n", ["f:method"]],
   ["define X {\tf()\n  return 1\n  end\n}\n", ["f:method"]],
-  ["define X typewriter with --[[c]]   f()\n return 1\n  end\nend\n", ["f:method"], [MISSING_AS]],
   ["define X {  f()\n  return 1\n  end\n  g()\n    return 2\n  end\n}\n", ["f:method", "g:method"]],
   ["function outer()\n  define X {   f()\n   return 1\n    end\n  }\nend\n", ["f:method"]],
   ["function outer()\n\tdefine X { f()\n      return 1\n      end\n\t}\nend\n", ["f:method"]],

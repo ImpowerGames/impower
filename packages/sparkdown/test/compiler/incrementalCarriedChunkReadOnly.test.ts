@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { programListing, pushesString } from "../programListing";
 import { Choice } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Choice";
 import { ParsedObject } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Object";

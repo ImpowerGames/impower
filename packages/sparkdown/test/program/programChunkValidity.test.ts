@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { pairCells, pairInOrder } from "../../src/program/ChunkStore";
 import {
   describeRoot,

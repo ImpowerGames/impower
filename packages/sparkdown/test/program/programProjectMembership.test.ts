@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ProgramStory } from "../../src/program/ProgramStory";
-import type { SparkdownCompilerConfig } from "../../src/compiler/types/SparkdownCompilerConfig";
+import type { SparkdownCompilerConfig } from "../../src/compiler/types/configTypes";
 import { errorsOf, programCompiler, storyRun } from "./programHarness";
 
 const ROOT = "file://proj/";

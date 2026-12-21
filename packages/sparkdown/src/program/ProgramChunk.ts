@@ -37,7 +37,7 @@ export {
   addressOf,
   chunkOfAddress,
   offsetOfAddress,
-} from "../compiler/types/ProgramAddress";
+} from "../compiler/types/programAddress";
 
 export const codeWords = (chunk: ProgramChunk): number =>
   chunk[H_CODE_WORDS]!;

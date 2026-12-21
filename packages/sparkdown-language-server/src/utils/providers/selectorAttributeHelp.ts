@@ -1,14 +1,14 @@
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
-import { configKindAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
+import { configKindAt } from "@impower/sparkdown/src/compiler/syntax";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import {
   ARIA_ATTRIBUTE_ALIASES,
   ATTRIBUTE_PROPS,
   BOOLEAN_ATTRIBUTES,
   DATA_ATTRIBUTE_PROPS,
   toDataAttributeName,
-} from "@impower/sparkdown/src/compiler/constants/dataAttributeProps";
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
+} from "@impower/sparkdown/src/compiler/syntax";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { type Tree } from "@lezer/common";
 import { MarkupKind, type Hover, type Position } from "vscode-languageserver";
 
@@ -147,7 +147,7 @@ export const getSelectorAttributeHover = (
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
   if (
     configKindAt(stack, (from, to) => document.read(from, to)) !== "style" ||
-    !stack.some((node) => node.name === "LuauStructBlockKey" || node.name === "LuauDefineParenKeyText")
+    !stack.some((node) => node.name === "LuauDefineParenKeyText")
   ) {
     return null;
   }

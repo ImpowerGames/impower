@@ -29,7 +29,7 @@ import { StorePropertyAssignment } from "./Variable/StorePropertyAssignment";
 import { VariableAssignment } from "./Variable/VariableAssignment";
 import { DebugMetadata } from "../../../../runtime/DebugMetadata";
 import { Stitch } from "./Stitch";
-import { RESERVED } from "../../../../compiler/typecheck/LuauUnitNodes";
+import { RESERVED } from "../../../../compiler/typecheck/bridge/LuauUnitNodes";
 import { ClosureExpression } from "./Expression/ClosureExpression";
 import { ObjectExpression } from "./Expression/ObjectExpression";
 import { VariableReference } from "./Variable/VariableReference";

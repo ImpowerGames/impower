@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
-import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
+import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 import {
   TEXT_COMMAND,
   TEXT_COMMAND_CONTENT,

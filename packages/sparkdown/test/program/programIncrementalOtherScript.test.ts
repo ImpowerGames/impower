@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLOW_RUNS } from "../../src/compiler/utils/passWork";
+import { FLOW_RUNS } from "../../src/compiler/diagnostics/passWork";
 import { MAIN_URI } from "./programHarness";
 import { coldProjectSurface, type ProjectStep, projectSession, quiet } from "./incrementalOracleHarness";
 

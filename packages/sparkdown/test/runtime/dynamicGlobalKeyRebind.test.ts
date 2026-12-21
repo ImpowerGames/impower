@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { Op } from "../../src/program/ProgramInstructions";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";

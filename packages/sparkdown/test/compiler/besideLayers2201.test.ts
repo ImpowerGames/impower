@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { byLayerStacking, imageFileNameOf, imageThingsOf } from "../../src/attributes/imageFileName";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
-import { resolveImageLayers } from "../../src/compiler/utils/resolveImageLayers";
-import { resolveImageReference } from "../../src/compiler/utils/resolveImageReference";
-import { sortFilteredName } from "../../src/compiler/utils/sortFilteredName";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { resolveImageLayers } from "../../src/compiler/syntax/imageResolution";
+import { resolveImageReference } from "../../src/compiler/syntax/imageResolution";
+import { sortFilteredName } from "../../src/compiler/syntax/imageResolution";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
 
 const workspace = Object.create(SparkdownWorkspace.prototype) as SparkdownWorkspace;

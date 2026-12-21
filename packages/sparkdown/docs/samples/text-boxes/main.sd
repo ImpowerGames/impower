@@ -87,16 +87,16 @@ define style.actor {
   top = "auto"
   bottom = "30%"
   left = "50%"
-  width = "240px"
-  height = "336px"
-  margin_left = "-120px"
+  width = "360px"
+  height = "504px"
+  margin_left = "-180px"
   transition_property = "left, translate"
   transition_duration = "0.18s"
-  (@initial) { translate = "64px 0" }
+  (@initial) { translate = "96px 0" }
   (#variant=left) {
     left = "26%"
     scale = "-1 1"
-    (@initial) { translate = "-64px 0" }
+    (@initial) { translate = "-96px 0" }
   }
   (#variant=right) { left = "74%" }
   (@latest) { (> portrait) { filter = "none" } }
@@ -124,11 +124,11 @@ define style.textbox {
 define style.frame {
   position = "relative"
   width = "70%"
-  max_width = "720px"
-  min_height = "120px"
-  margin = "0 auto 24px"
-  padding = "24px 48px 32px"
-  border_radius = "16px"
+  max_width = "1080px"
+  min_height = "180px"
+  margin = "0 auto 36px"
+  padding = "36px 72px 48px"
+  border_radius = "24px"
   background_color = "#f8f4ea"
   color = "#111111"
   opacity = 1
@@ -143,14 +143,14 @@ define style.frame {
     color = "#f8f4ea"
   }
   (@showing(exchange)) { width = "92%" }
-  (@variant(left)) { translate = "-6px 0" }
-  (@variant(right)) { translate = "6px 0" }
+  (@variant(left)) { translate = "-9px 0" }
+  (@variant(right)) { translate = "9px 0" }
 }
 
 define style.speakername {
   color = "#b8860b"
   font_weight = 700
-  margin_bottom = "8px"
+  margin_bottom = "12px"
   opacity = 0.5
   transition = "opacity 0.2s"
   (@initial) { opacity = 0 }
@@ -178,7 +178,7 @@ define style.action {
 define style.heading {
   text_align = "center"
   color = "#f8f4ea"
-  font_size = "28px"
+  font_size = "42px"
   letter_spacing = "0.2em"
   opacity = 1
   transition = "opacity 0.6s"
@@ -189,7 +189,7 @@ define style.heading {
 define style.lines {
   display = "flex"
   flex_direction = "column"
-  gap = "6px"
+  gap = "9px"
 }
 
 define style.line {
@@ -203,13 +203,13 @@ define style.line {
   (#variant=left) {
     align_self = "flex-start"
     transform_origin = "left"
-    (@initial) { translate = "-150px 0" }
+    (@initial) { translate = "-225px 0" }
   }
   (#variant=right) {
     align_self = "flex-end"
     text_align = "right"
     transform_origin = "right"
-    (@initial) { translate = "150px 0" }
+    (@initial) { translate = "225px 0" }
   }
   (@show) {
     transition_duration = "0.26s"
@@ -226,10 +226,10 @@ define style.phone {
 }
 
 define style.handset {
-  width = "320px"
+  width = "480px"
   height = "70%"
-  padding = "24px 16px"
-  border_radius = "28px"
+  padding = "36px 24px"
+  border_radius = "42px"
   background_color = "#111111"
   translate = "0 0"
   transition = "translate 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)"
@@ -241,18 +241,18 @@ define style.thread {
   height = "100%"
   display = "flex"
   flex_direction = "column"
-  gap = "8px"
+  gap = "12px"
   overflow_y = "auto"
 }
 
 define style.bubble {
   max_width = "75%"
-  padding = "6px 12px"
-  border_radius = "14px"
+  padding = "9px 18px"
+  border_radius = "21px"
   opacity = 1
   transition_property = "opacity, translate, layout"
   transition_duration = "0.38s"
-  (@initial) { opacity = 0, translate = "0 12px" }
+  (@initial) { opacity = 0, translate = "0 18px" }
   (@hide) { opacity = 0, transition_duration = "0.22s" }
   (#variant=earlier) {
     (@initial) { opacity = 1, translate = "0 0" }

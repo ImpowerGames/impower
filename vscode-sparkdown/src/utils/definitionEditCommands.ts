@@ -1,4 +1,4 @@
-import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
+import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/types";
 
 export interface DefinitionEditCommand {
   command: string;

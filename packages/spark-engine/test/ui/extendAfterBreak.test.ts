@@ -134,14 +134,24 @@ describe("a `..` on each side of a break carries on in the box", () => {
     });
   });
 
-  test("a parenthetical on a line of its own replaces the one shown", async () => {
+  test("a parenthetical on a line of its own writes inline by default and routes to speakerparen when configured", async () => {
     const { beats } = await beatsOf(
       `  HERO:\n    Quiet .. >\n    .. (louder)\n    now!`,
       2,
     );
     expect(on(beats[0], "speakerparen")).toBe("");
-    expect(on(beats[1], "speakerparen")).toBe("(louder)");
-    expect(on(beats[1], "dialogue")).toBe("Quiet now!");
+    expect(on(beats[1], "speakerparen")).toBe("");
+    expect(on(beats[1], "dialogue")).toBe("Quiet (louder)\nnow!");
+
+    const fallback = `${DEFS}\ndefine config.interpreter {\n  fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }\n}\ndefine typewriter.speakerparen {\n  prefix = "("\n  suffix = ")"\n}\n-> start\n\nscene start\n  HERO:\n    Quiet .. >\n    .. (louder)\n    now!\nend\n`;
+    const h = createHarness(fallback);
+    await h.ready;
+    h.jumpToFlow("start");
+    const b0 = h.nextBeat();
+    const b1 = h.nextBeat();
+    expect(b0?.writes?.["speakerparen"]).toBeUndefined();
+    expect((b1?.writes?.["speakerparen"] ?? []).map((e) => e.text ?? "").join("")).toBe("(louder)");
+    expect(on(b1, "dialogue")).toBe("Quiet now!");
   });
 
   test("an action box extended by a cue gets the text and no name, typed as the speaker", async () => {

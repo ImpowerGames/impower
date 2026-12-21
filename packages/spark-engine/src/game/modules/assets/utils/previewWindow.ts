@@ -1,11 +1,11 @@
 import {
   type SceneAssets,
   type SceneBeat,
-} from "@impower/sparkdown/src/compiler/types/SceneAssets";
+} from "@impower/sparkdown/src/compiler/types";
 import type {
   ProgramAddress,
   ProgramLocator,
-} from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+} from "@impower/sparkdown/src/compiler/types";
 import { shownIndex } from "./loadingBeats";
 
 export function beatIndexIn(

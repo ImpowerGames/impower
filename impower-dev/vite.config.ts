@@ -14,7 +14,7 @@ import {
   Plugin,
   type ViteDevServer,
 } from "vite";
-import { filterSVG } from "../packages/sparkdown/src/compiler/utils/filterSVG";
+import { filterSVG } from "@impower/sparkdown/src/compiler/syntax";
 import {
   parseImageFilterParam,
   serializeImageFilterParam,

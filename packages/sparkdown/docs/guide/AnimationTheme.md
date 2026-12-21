@@ -24,7 +24,8 @@ end
 Built-in animations, which follow `with`:
 
 - Movement: `shake`, `shaking`, `shaky`, `shiver`, `shivering`, `spin`,
-  `bounce`, `wave`, `wavy` and `ping`.
+  `bounce`, `wave`, `wavy` and `ping` (for letter-by-letter `wavy`, `shaky` and
+  custom effects on story text, see [Text Effects](./TextEffects.md)).
 - Fades and flashes: `fadein`, `fadeout`, `pulse`, `blackin`, `blackout`,
   `blackpulse`, `whitein`, `whiteout`, `whitepulse`, `waitin` and `waitout`.
 - The structural `show` and `hide`: a `show` or `hide` line plays them as its

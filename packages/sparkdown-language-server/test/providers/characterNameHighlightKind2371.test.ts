@@ -1,4 +1,4 @@
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { DocumentHighlightKind } from "vscode-languageserver";
 import { describe, expect, test } from "vitest";
 import { getReferences } from "../../src/utils/providers/getReferences";

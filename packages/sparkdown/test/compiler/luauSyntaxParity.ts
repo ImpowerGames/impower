@@ -4,25 +4,25 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { FastTier } from "../../src/compiler/classes/FastTier";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { documentLine, documentPosition, type LuauUnit, type LuauUnitCheck } from "../../src/compiler/typecheck/LuauDocumentChecker";
-import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "../../src/compiler/typecheck/LuauUnitNodes";
-import { withMessageLines } from "../../src/compiler/typecheck/messageLines";
-import { syntaxErrorEnd } from "../../src/compiler/typecheck/syntaxErrorRange";
-import { DIAGNOSTIC_ORIGINS, FAST_TIER_ORIGIN } from "../../src/compiler/types/DiagnosticOrigin";
-import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../../src/compiler/types/SparkDiagnostic";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
-import { isPlacementMessage } from "../../src/compiler/utils/declarationPlacement";
-import { isExplicitRuleName } from "../../src/compiler/utils/explicitRuleNames";
-import { relateFastTier, validationDiagnostics, type FastTierDiagnostics, type FastTierRelation } from "../../src/compiler/utils/fastTierDiagnostics";
-import { isLuauFile } from "../../src/compiler/typecheck/LuauUnitNodes";
+import { FastTier } from "../../src/compiler/documents/FastTier";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { documentLine, documentPosition, type LuauUnit, type LuauUnitCheck } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
+import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "../../src/compiler/typecheck/bridge/LuauUnitNodes";
+import { withMessageLines } from "../../src/compiler/diagnostics/compilerDiagnostics";
+import { syntaxErrorEnd } from "../../src/compiler/typecheck/bridge/syntaxErrorRange";
+import { DIAGNOSTIC_ORIGINS, FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
+import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { isPlacementMessage } from "../../src/compiler/syntax/declarationPlacement";
+import { isExplicitRuleName } from "../../src/compiler/syntax/ruleNames";
+import { relateFastTier, validationDiagnostics, type FastTierDiagnostics, type FastTierRelation } from "../../src/compiler/diagnostics/fastTierDiagnostics";
+import { isLuauFile } from "../../src/compiler/syntax/parser";
 import { scriptLintDiagnostics } from "../../src/compiler/lint/scriptLints";
-import { loweringDiagnostics } from "../../src/compiler/utils/loweringDiagnostics";
-import { LANGUAGE_NAME } from "../../src/compiler/utils/languageName";
-import { rangeContains } from "../../src/compiler/utils/rangeContains";
-import { isStartSceneMessage } from "../../src/compiler/utils/startScene";
-import { cutIslands } from "../../src/compiler/utils/storyIslands";
+import { loweringDiagnostics } from "../../src/compiler/diagnostics/loweringDiagnostics";
+import { LANGUAGE_NAME } from "../../src/compiler/types/documentTypes";
+import { rangeContains } from "../../src/compiler/diagnostics/compilerDiagnostics";
+import { isStartSceneMessage } from "../../src/compiler/diagnostics/compilerDiagnostics";
+import { cutIslands } from "../../src/compiler/syntax/storyBlocks";
 import { STORE_SYNTAX } from "../../src/compiler/validators/syntax/storeSyntax";
 import { listAreas, readArea } from "../corpus/caseFiles";
 import { MAIN_FILE } from "../corpus/caseFormat";
@@ -187,10 +187,13 @@ function preSliceSyntax(text: string, tree: Tree, checks: readonly LuauUnitCheck
 export class FastTierCompiler extends SparkdownCompiler {
   fastTierOf = new Map<string, readonly SparkDiagnostic[]>();
 
-  protected override copyFastTier(program: SparkProgram): Map<string, FastTierDiagnostics> {
-    const found = super.copyFastTier(program);
-    this.fastTierOf = new Map([...found].map(([uri, fast]) => [uri, [...fast.diagnostics]]));
-    return found;
+  constructor() {
+    super();
+    this._validation.copyFastTierOverride = (_program, base) => {
+      const found = base();
+      this.fastTierOf = new Map([...found].map(([uri, fast]) => [uri, [...fast.diagnostics]]));
+      return found;
+    };
   }
 
   fastTierFor(uri: string): string[] {
@@ -199,7 +202,7 @@ export class FastTierCompiler extends SparkdownCompiler {
 
   languageServerTier(): FastTier {
     const tier = new FastTier();
-    const { builtinTypes, builtinNames } = this._validationConfig;
+    const { builtinTypes, builtinNames } = this._workspace.validationConfig;
     if (builtinTypes) tier.useBuiltinTypes(builtinTypes);
     if (builtinNames) tier.useBuiltinNames(builtinNames);
     tier.useLoweringTypeNames(new Set(this.builtinTypeNames()));
@@ -252,17 +255,17 @@ class PreSliceCompiler extends SparkdownCompiler {
     return { ...program, diagnostics };
   }
 
-  protected override copyFastTier(program: SparkProgram): Map<string, FastTierDiagnostics> {
+  protected collectFastTier(program: SparkProgram): Map<string, FastTierDiagnostics> {
     const related = new Map<string, FastTierDiagnostics>();
     this.ofOneScript = [];
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       if (!doc) continue;
       const relations = new Map<SparkDiagnostic, FastTierRelation>();
-      const rules = this.scriptRuleDiagnostics(scriptUri);
+      const rules = this._validation.scriptRuleDiagnostics(scriptUri);
       const marks = [...validationDiagnostics(scriptUri, doc, this.documents.annotations(scriptUri).validations, relations), ...rules.diagnostics];
       for (const [diagnostic, relation] of rules.relations) relations.set(diagnostic, relation);
-      const lowered = this.loweredStatements(scriptUri);
+      const lowered = this._workspace.loweredStatements(scriptUri);
       const lowering = lowered ? loweringDiagnostics(scriptUri, doc, lowered).map((d): SparkDiagnostic => ({ ...d, origin: "parse" })) : [];
       const tree = this.documents.tree(scriptUri);
       const lints = tree ? scriptLintDiagnostics(scriptUri, doc, tree).map((d): SparkDiagnostic => ({ ...d, origin: "lints" })) : [];
@@ -278,8 +281,8 @@ class PreSliceCompiler extends SparkdownCompiler {
 
   constructor() {
     super();
-    const checkTypes = this._typeCheck;
-    this._typeCheck = (program) => this.checkTypesWithSlices(program, checkTypes);
+    this._validation.copyFastTierOverride = (program) => this.collectFastTier(program);
+    this._validation.typeCheckOverride = (program, base) => this.checkTypesWithSlices(program, base);
   }
 
   protected checkTypesWithSlices(program: SparkProgram, checkTypes: (program: SparkProgram) => void) {
@@ -293,7 +296,7 @@ class PreSliceCompiler extends SparkdownCompiler {
       );
     }
     checkTypes(program);
-    const typechecker = (this as unknown as { _typechecker: { checksOf(uri: string): readonly LuauUnitCheck[] } })._typechecker;
+    const typechecker = this._validation.typechecker;
     this.typesSyntax = [];
     for (const scriptUri of Object.keys(program.scripts)) {
       if (scriptUri === BUILTINS_PRELUDE_URI) continue;

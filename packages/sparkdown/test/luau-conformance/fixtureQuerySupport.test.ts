@@ -1,14 +1,14 @@
 import { describe, expect, test } from "vitest";
-import type { TypeId } from "../../src/compiler/typecheck/Type";
-import { Frontend } from "../../src/compiler/typecheck/Frontend";
+import type { TypeId } from "../../src/compiler/typecheck/luau/Type";
+import { Frontend } from "../../src/compiler/typecheck/luau/Frontend";
 import { checkLuau, type LuauCheckSession } from "./typecheckTestHarness";
 import { createHash } from "node:crypto";
 import { loadOfficialLuau } from "../compiler/officialLuau";
-import { loadDefinitionAst } from "../../src/compiler/typecheck/DefinitionFile";
-import { Mode, type SourceModule } from "../../src/compiler/typecheck/Module";
+import { loadDefinitionAst } from "../../src/compiler/typecheck/luau/DefinitionFile";
+import { Mode, type SourceModule } from "../../src/compiler/typecheck/luau/Module";
 import { pinnedModuleDependencyOrder } from "./typecheckModuleOrder";
 import { traceFixtureRequires } from "./typecheckRequireTrace";
-import * as Ast from "../../src/compiler/typecheck/Ast";
+import * as Ast from "../../src/compiler/typecheck/luau/Ast";
 import {
   runAssertions,
   runPortedCase,

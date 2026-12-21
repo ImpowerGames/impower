@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { bindMorph, morphImages, morphLooks } from "../../src/compiler/morph/bindMorph";
 import { parseMorphRecipe } from "../../src/morph/recipe";
 
@@ -196,12 +196,6 @@ ${talkSmile('  when {\n    "mouth.teeth"\n    "eyes.open"\n  }\n')}`;
     const found = diagnosticsOf(text).filter((d) => d.severity === 1);
     expect(found.find((d) => d.text === "mouth = mouth.closed")?.message).toContain("`mouth = …` is not a pose");
     expect(found.filter((d) => d.message.includes("$type") || d.message.includes("$name"))).toEqual([]);
-  });
-
-  test("a malformed condition inherited from a parent the scripts do not write is reported like a written one, on the `as`", () => {
-    const text = `define base as morph with\n  unless = "closed"\nend\n\n${talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as base {")}`;
-    const found = diagnosticsOf(text).find((d) => d.message === "`unless` names a state with its group. Write `unless = \"mouth.closed\"`.");
-    expect(found).toMatchObject({ line: 4, text: "base", severity: 1 });
   });
 
   test("a condition that is not a state with its group is an error", () => {

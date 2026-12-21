@@ -15,7 +15,7 @@ async function letterStyles(line: string): Promise<[string, CSSStyleDeclaration]
 }
 
 async function letters(line: string) {
-  const src = `store nickname = "<b>Ace"\n\nscene start\n  HERO: ${line}\nend\n`;
+  const src = `store nickname = @\`<b>Ace\`\n\nscene start\n  HERO: ${line}\nend\n`;
   const at = src.split("\n").findIndex((l) => l.includes(line));
   const h = createDOMHarness(src, at, { compose: true });
   await h.ready;
@@ -26,7 +26,7 @@ async function letters(line: string) {
   return {
     text: text?.textContent ?? "",
     bold: shown
-      .filter((el) => el.style.getPropertyValue("font-weight") === "700")
+      .filter((el) => el.classList.contains("bold"))
       .map((el) => el.textContent)
       .join(""),
   };
@@ -42,8 +42,22 @@ describe("a look tag in a story line styles the letters the player shows (#2145,
   });
 
   test.each([
-    ["<i>", "</i>", "font-style", /^italic$/],
-    ["<u>", "</u>", "text-decoration-line", /^underline$/],
+    ["<i>", "</i>", "italic"],
+    ["<u>", "</u>", "underline"],
+  ])("%s applies class .%s to the letters it encloses", async (open, close, className) => {
+    const src = `scene start\n  HERO: A ${open}word${close} here.\nend\n`;
+    const at = src.split("\n").findIndex((l) => l.includes("HERO:"));
+    const h = createDOMHarness(src, at, { compose: true });
+    await h.ready;
+    await h.rerender(src, at);
+    await flushMicrotasks(10);
+    const text = h.overlay.querySelector(".dialogue > .text") as HTMLElement | null;
+    const shown = [...(text?.querySelectorAll(".textletter") ?? [])] as HTMLElement[];
+    const styled = shown.filter((el) => el.classList.contains(className));
+    expect(styled.map((el) => el.textContent).join("")).toBe("word");
+  });
+
+  test.each([
     ["<color=red>", "</color>", "color", /red/],
     ["<color=#ff0000>", "</color>", "color", /^(#ff0000|rgb\(255, 0, 0\))$/],
     ["<size=2rem>", "</size>", "font-size", /^2rem$/],

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { collectStylePictures } from "../../src/compiler/utils/styleImageConditions";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { collectStylePictures } from "../../src/compiler/syntax/styleSyntax";
 
 const URI = "file:///main.sd";
 

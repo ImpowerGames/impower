@@ -27,7 +27,7 @@ The built-in `main` layout holds the stage. The text boxes are built from a scre
 
 Three rules decide where a line shows:
 
-1. A line goes to every open layout that holds its kind, which means an element named after it: `dialogue`, `action`, `title`, `heading`, `transitional`, or a name of your own written to with `@name:`.
+1. A line goes to every open layout that holds its kind, which means an element named after it: `dialogue`, `action`, `title`, `heading`, `transitional`, or a name of your own written to with `@name:`. To write to a named element without spending a click or changing layouts — or to route bare `(text)` parentheticals into an element of their own — see [Writing Text to the Screen](./WritingText.md).
 2. If no open layout holds it, the layout named after the kind opens by itself. It closes when the next line belongs in a different layout. A line labelled with a variant, such as `BUNNY [left]:`, opens the layout that holds an element of its kind limited to that variant instead, unless a layout you opened holds its kind ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)).
 3. A beat with no text (only a picture, a sound or a pause) closes a layout that opened by itself, because it has nothing to show. It opens again with the next line.
 
@@ -222,11 +222,11 @@ define stream.phone {
 define style.frame {
   position = "relative"
   width = "70%"
-  min_height = "160px"
+  min_height = "240px"
   transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
   (@showing(exchange)) { width = "92%" }
   (@showing(phone)) {
-    min_height = "min(340px, 62%)"
+    min_height = "min(510px, 62%)"
     transition = "layout 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)"
   }
 }
@@ -242,7 +242,7 @@ define style.box {
 }
 ```
 
-`box` fills the frame, and `slot` places the open layout's text over it. A dialogue line shows `ui_box` with its defaults. An action line, a line written with `@display:`, an exchange of `[left]` and `[right]` lines in the built-in `exchange` layout ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)) and a `[receive]` or `[send]` line in `phone` each make one `@showing` block hold, and that block names the whole picture to show. Only one of these layouts is open at a time, so only one block holds. The frame widens for the exchange and grows taller for the phone, to 340 pixels or 62% of the screen's height, whichever is smaller, through its `layout` transition ([Animating place and size](./StyleProps.md#animating-place-and-size-with-layout)), and the picture stretches with it. The sample also gives `dialogue` and `action` layouts of their own, so that their text sits on the paper.
+`box` fills the frame, and `slot` places the open layout's text over it. A dialogue line shows `ui_box` with its defaults. An action line, a line written with `@display:`, an exchange of `[left]` and `[right]` lines in the built-in `exchange` layout ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)) and a `[receive]` or `[send]` line in `phone` each make one `@showing` block hold, and that block names the whole picture to show. Only one of these layouts is open at a time, so only one block holds. The frame widens for the exchange and grows taller for the phone, to 510 pixels or 62% of the screen's height, whichever is smaller, through its `layout` transition ([Animating place and size](./StyleProps.md#animating-place-and-size-with-layout)), and the picture stretches with it. The sample also gives `dialogue` and `action` layouts of their own, so that their text sits on the paper.
 
 #### The bends
 
@@ -335,11 +335,14 @@ Each line waits for the bend it causes, and its letters start once the box has s
 
 #### Around the box
 
-The continue indicator and a menu button are drawn as layered pictures too. The indicator's `ui_arrow` bobs with a looping morph while it is on screen, and the button's `ui_button` bends to a raised shape while the pointer is over it and to a pressed shape while it is held:
+The continue indicator and a menu button are drawn as layered pictures too. The continue indicator is driven by `@initial`, `@show`, and `@hide` presence states rather than inline opacity: while a line is typing it rests in `@initial`, when the line finishes it plays `@show` and settles into its normal style, and on the next line it plays `@hide` (if it declares finite hide motion) before returning to `@initial`. Any idle morph (`trigger = "appear"`, the default) inside an element restarts its timing—including any `delay`—whenever that element appears via presence `show`, so `ui_arrow` can hold its rest pose during a reveal transition and begin bobbing right as it settles. The button's `ui_button` bends to a raised shape while the pointer is over it and to a pressed shape while it is held:
 
 ```sparkdown
 define style.continuemark {
   image = "ui_arrow"
+  (@initial) { opacity = 0 }
+  (@show) { transition = "opacity 0.25s linear" }
+  (@hide) { opacity = 0 }
 }
 
 define morph.arrow_bob {
@@ -350,6 +353,7 @@ define morph.arrow_bob {
     (to) { bob { state = "up" } }
   }
   timing {
+    delay = 0.25
     duration = 0.65
     iterations = "infinite"
     easing = "linear"
@@ -407,7 +411,7 @@ Each beat becomes an entry below the last:
 - A menu is a list of option buttons. Pick one by clicking it, by pressing its number (1 to 9), or by moving to it with the arrow keys and pressing Enter. The picked option stays on the page as a muted line marked ▸, and the others are removed. The number and arrow keys work in the `choices` layout's menus too.
 - When the story ends, a centred line in small capitals at the foot of the page says how: "End of story" after `fin`, "Story ran out" when nothing is left to run, or "Stopped by an error" in the alert colour. Stepping back past the end or playing again removes it, and a save taken at the end loads with it.
 
-Text is typed out with the same timing as the dialogue box, so pauses read as pauses, a click finishes the line, and bold, italic, underline, centring and the wavy and shaky effects all show. Set the typing speed to 0 to show each entry at once.
+Text is typed out with the same timing as the dialogue box, so pauses read as pauses, a click finishes the line, and bold, italic, underline, centring and the wavy, shaky and custom [text effects](./TextEffects.md) all show. Set the typing speed to 0 to show each entry at once.
 
 Pictures and sounds still play on the stage and through the audio channels, and leave nothing on the page. The page is opaque, so the stage only shows through if a game restyles the page's ground to be see-through.
 
@@ -730,5 +734,38 @@ define config.ui {
   ending_transition = "fade"
 }
 ```
+
+---
+
+## 6.6 Scaling with screen size
+
+By default, Sparkdown scales your game UI uniformly from a `1920×1080` logical reference resolution so styles authored in `px` and `%` keep the same proportions across small editor preview panes, desktop windows, high-resolution monitors and mobile screens. Four fields in `define config.ui` control this scaling:
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `scale_with_screen_size` | `true` | Scales `#game-ui` uniformly against `reference_resolution`. Set to `false` to keep `1px = 1` CSS pixel (scale factor `1`). |
+| `reference_resolution` | `{ width = 1920, height = 1080 }` | The logical pixel canvas (`width` and `height`, both positive numbers) your `px` sizes are authored against. |
+| `screen_match_mode` | `"match"` | How the scale factor is chosen from the viewport's width and height ratios: `"match"` blends them by `match`, `"expand"` uses the smaller ratio so the reference canvas fits inside the viewport, and `"shrink"` uses the larger ratio so the reference canvas covers the viewport. |
+| `match` | `1` | A number in `[0, 1]` used when `screen_match_mode` is `"match"`. `1` scales purely with height, `0` scales purely with width, and `0.5` uses the geometric mean of both. |
+
+```sparkdown
+define config.ui {
+  scale_with_screen_size = true
+  reference_resolution = { width = 1920, height = 1080 }
+  screen_match_mode = "match"
+  match = 1
+}
+```
+
+Invalid values fall back safely and log a warning once per run:
+
+- A non-boolean `scale_with_screen_size` logs `"ui.scale_with_screen_size must be true or false. Using true."`
+- Non-positive, non-numeric, or non-object `reference_resolution` values log `"ui.reference_resolution width and height must be positive numbers. Using 1920x1080 fallback."` (each invalid or omitted `width` / `height` axis independently falls back to `1920` / `1080`; omitted axes do not log a warning).
+- Any other `screen_match_mode` logs `"ui.screen_match_mode must be match, expand or shrink. Using match."`
+- Finite `match` numbers outside `[0, 1]` log `"ui.match must be a number between 0 and 1. Clamping to [0, 1]."` and clamp to `[0, 1]`; non-numeric or non-finite values log the same warning and fall back to `1`.
+
+The older `config.ui.root_text_size` property has been removed; use `reference_resolution`, `scale_with_screen_size`, `screen_match_mode`, and `match` instead.
+
+Scaling settings are not part of a save or a checkpoint. Loading a save always scales the UI to the reader's current viewport using the game's `config.ui` settings.
 
 Next up: [Styling](./StyleProps.md) — making it all look the way you want.

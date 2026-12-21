@@ -541,11 +541,7 @@ describe("recording a test's externals and what reaches the machine", () => {
       stop: {
         kind: "beat",
         beat: {
-          parts: [
-            { kind: "text", text: "It costs " },
-            { kind: "value", text: "15" },
-            { kind: "text", text: ".\n" },
-          ],
+          parts: [{ kind: "text", text: "It costs 15.\n" }],
         },
       },
     });

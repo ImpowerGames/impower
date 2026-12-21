@@ -1,4 +1,4 @@
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { expect, test } from "vitest";
 import { resolveFormattingConflicts } from "../../src/utils/providers/getDocumentFormattingEdits";
 

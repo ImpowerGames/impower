@@ -11,14 +11,14 @@ import {
   AstExprTable,
   QuoteStyle,
   TableItemKind,
-} from "../../typecheck/Ast";
+} from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
-import { nodeNameSet } from "../../utils/nodeNameSet";
-import { stringLiteralBytes } from "../../utils/stringLiteralValue";
+import { nodeNameSet } from "../../syntax/ruleNames";
+import { stringLiteralBytes } from "../../syntax/literals";
 import { luauStringText } from "../../../program/luauBytes";
-import { nodeWithin, offsetAt, rangeOf, type LuauSource } from "../utils/luauAst";
-import { reportValueInVain } from "../utils/lineContinuation";
-import { validateAssignmentValue } from "../utils/validateAssignmentValue";
+import { nodeWithin, offsetAt, rangeOf, type LuauSource } from "../luau/luauAst";
+import { reportValueInVain } from "../luau/lineContinuation";
+import { validateAssignmentValue } from "../validation/validateAssignmentValue";
 import { asOneValue, lowerExpression } from "./lowerExpression";
 
 export function lowerTable(

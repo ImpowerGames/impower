@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createHarness } from "../ui/harness/uiTestHarness";
-import { buildDefinesContext } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
+import { buildDefinesContext } from "@impower/sparkdown/src/compiler/context";
 
 function defines(source: string) {
   const harness = createHarness(source);

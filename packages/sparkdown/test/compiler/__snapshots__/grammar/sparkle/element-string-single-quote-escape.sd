@@ -1,4 +1,4 @@
-layout main with
+layout main {
   text 'it\'s here'
   text "it\"s here"
-end
+}

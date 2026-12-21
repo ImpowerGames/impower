@@ -1,11 +1,11 @@
-import { RESERVED } from "../compiler/utils/luauReservedWords";
-import { isLuauName, LUAU_NAME_SOURCE } from "../compiler/utils/luauName";
-import { numberLiteralValue } from "../compiler/utils/numberLiteralValue";
-import { luauNumberText, quoteLuauString } from "../compiler/utils/luauLiteralText";
+import { RESERVED } from "../compiler/syntax/ruleNames";
+import { isLuauName, LUAU_NAME_SOURCE } from "../compiler/syntax/ruleNames";
+import { numberLiteralValue } from "../compiler/syntax/literals";
+import { luauNumberText, quoteLuauString } from "../compiler/syntax/ruleNames";
 import {
   processLuauEscapes,
   stringLiteralValue,
-} from "../compiler/utils/stringLiteralValue";
+} from "../compiler/syntax/literals";
 
 export type StartingValueSet = Record<string, string>;
 

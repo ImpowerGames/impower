@@ -1,4 +1,4 @@
-import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
+import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { ownEntry } from "../../../core/utils/ownEntry";
 import type { AudioBuiltins } from "../types/AudioBuiltins";
 import type { LoadAudioPlayerParams } from "../types/LoadAudioPlayerParams";

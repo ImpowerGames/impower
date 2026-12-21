@@ -1,10 +1,10 @@
 import { PerformanceObserver } from "node:perf_hooks";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import {
   profile,
   setRetainProfilerEntries,
-} from "../../src/compiler/utils/profile";
+} from "../../src/compiler/diagnostics/profile";
 import { generatePerfScreenplay } from "./perfFixture";
 
 const perf = globalThis.performance;
@@ -114,7 +114,7 @@ describe("profiler user-timing entries", () => {
 
   it("clears by default — a freshly loaded module retains nothing", async () => {
     vi.resetModules();
-    const fresh = await import("../../src/compiler/utils/profile");
+    const fresh = await import("../../src/compiler/diagnostics/profile");
     fresh.profile("start", "test", "default", "inmemory:///main.sd");
     fresh.profile("end", "test", "default", "inmemory:///main.sd");
     expect(countEntries()).toBe(0);

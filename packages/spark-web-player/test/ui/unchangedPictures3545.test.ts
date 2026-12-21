@@ -8,7 +8,6 @@ import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 interface Result {
-  copies: number;
   writes: number;
   animations: number;
   kept: boolean;
@@ -48,9 +47,9 @@ const run = <T = Result>(name: string, arg: unknown) =>
   page.evaluate(([name, arg]) => (window as unknown as { unchangedPictures: Record<string, (arg: unknown) => Promise<unknown>> }).unchangedPictures[name as string]!(arg), [name, arg] as const) as Promise<T>;
 
 describe("a text edit under a standing picture does no work for the picture (#3545)", () => {
-  test.each(["portrait", "backdrop"])("text edits under a standing %s copy no overlay, write no picture and read none of its animations", async (placed) => {
+  test.each(["portrait", "backdrop"])("text edits under a standing %s write no picture and read none of its animations", async (placed) => {
     const result = await run("textEdits", { placed });
-    expect(result).toMatchObject({ copies: 0, writes: 0, animations: 0, kept: true, asked: [], late: 0 });
+    expect(result).toMatchObject({ writes: 0, animations: 0, kept: true, asked: [], late: 0 });
     expect(result.shown.map(({ text }) => text.replace(/\s/g, ""))).toEqual(["one", "onetwo", "onetwo", "one"]);
     expect(result.shown.every(({ drawn }) => drawn)).toBe(true);
   }, 60_000);
@@ -58,13 +57,12 @@ describe("a text edit under a standing picture does no work for the picture (#35
   test.each([
     ["behind", "bubble"],
     ["below", "after"],
-  ])("a picture laid out %s the text is measured on the copy and shown drawn at the box each text gives it", async (_, placed) => {
+  ])("a picture laid out %s the text is shown drawn at the box each text gives it without being drawn again (I-3670)", async (_, placed) => {
     const result = await run("textEdits", { placed });
-    expect(result).toMatchObject({ copies: 4, late: 0, kept: true });
+    expect(result).toMatchObject({ late: 0, kept: true, asked: [] });
     expect(result.shown.every(({ drawn }) => drawn)).toBe(true);
     if (placed === "bubble") {
       expect(result.shown.map(({ box }) => box[1])).toEqual([24, 24, 48, 24]);
-      expect(result.asked).toContainEqual([38, 48]);
     }
   }, 60_000);
 
@@ -76,26 +74,26 @@ describe("a text edit under a standing picture does no work for the picture (#35
     ["anchors to the text box", ".box { anchor-name: --box; }"],
     ["anchors to an element inside the text box", ".words { anchor-name: --words; }"],
     ["lets a holder of the picture scroll", ".rig { overflow: auto; }"],
-  ])("a stylesheet that %s keeps the copy", async (_, css) => {
-    expect(await run("textEdits", { placed: "portrait", css })).toMatchObject({ copies: 4, kept: true, late: 0 });
+  ])("a stylesheet that %s still draws the picture only once", async (_, css) => {
+    expect(await run("textEdits", { placed: "portrait", css })).toMatchObject({ kept: true, late: 0, asked: [] });
   }, 60_000);
 
   test.each([
-    ["a style that widens the picture", "style", [320, 400]],
-    ["a style on the box that holds the picture", "holder", [320, 400]],
-    ["another picture", "picture", [160, 200]],
-    ["an entrance that plays", "animation", undefined],
-    ["an animation that scales the picture", "scale", [320, 400]],
-    ["an animation that widens the picture", "width", undefined],
-    ["an anchor put on the text", "anchor", undefined],
-    ["text the sweep clears beside the picture", "sweep", undefined],
-  ])("%s beside a text edit is measured on the copy and drawn before it shows", async (_, kind, size) => {
+    ["a style that widens the picture", "style", false],
+    ["a style on the box that holds the picture", "holder", false],
+    ["another picture", "picture", true],
+    ["an entrance that plays", "animation", false],
+    ["an animation that scales the picture", "scale", false],
+    ["an animation that widens the picture", "width", false],
+    ["an anchor put on the text", "anchor", false],
+    ["text the sweep clears beside the picture", "sweep", false],
+  ])("%s beside a text edit shows drawn, drawing only a new picture (I-3670)", async (_, kind, draws) => {
     const result = await run("changes", kind);
-    expect(result.copies).toBe(1);
     expect(result.late).toBe(0);
     expect(result.shown).toHaveLength(1);
     expect(result.shown[0]!.drawn).toBe(true);
-    if (size) expect(result.asked).toContainEqual(size);
+    if (draws) expect(result.asked.length).toBeGreaterThan(0);
+    else expect(result.asked).toEqual([]);
   }, 60_000);
 
   test.each([

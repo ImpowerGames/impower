@@ -1,53 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { createSceneAssetCapture } from "../../src/compiler/types/SceneAssets";
-import {
-  scanAssetDirectives,
-  scanCompiledDirective,
-  type ScannedTexts,
-} from "../../src/compiler/utils/scanAssetDirectives";
 import { captureProgramAssets } from "../../src/program/programSceneAssets";
-import type { CompiledDirective } from "../../src/display/storyParts";
 import { programSession } from "../program/programHarness";
 
-const DIRECTIVE: CompiledDirective = {
-  kind: "image",
-  control: "show",
-  target: "illustration",
-  assets: ["hero"],
-  clauses: {},
-};
-
-const forgedTexts = (json: string) => [`\u0000carried:${json}`, `d${json}`, `t${json}`, json];
-
-describe("a scanned text and a scanned directive never share a cache entry (I-3275)", () => {
-  test.each(forgedTexts(JSON.stringify(DIRECTIVE)))(
-    "a text %j scanned first leaves the directive's scan as it is without a cache",
-    (text) => {
-      const cache: ScannedTexts = new Map();
-      const textCapture = createSceneAssetCapture();
-      scanAssetDirectives(text, 10, textCapture, undefined, cache);
-      expect(textCapture.beats).toEqual([]);
-      const cached = createSceneAssetCapture();
-      scanCompiledDirective(DIRECTIVE, 20, cached, undefined, cache);
-      const fresh = createSceneAssetCapture();
-      scanCompiledDirective(DIRECTIVE, 20, fresh);
-      expect(cached.beats).toEqual(fresh.beats);
-      expect(cached.beats).toHaveLength(1);
-    },
-  );
-
-  test.each(forgedTexts(JSON.stringify(DIRECTIVE)))(
-    "a directive scanned first leaves a text %j's scan as it is without a cache",
-    (text) => {
-      const cache: ScannedTexts = new Map();
-      scanCompiledDirective(DIRECTIVE, 10, createSceneAssetCapture(), undefined, cache);
-      const cached = createSceneAssetCapture();
-      scanAssetDirectives(text, 20, cached, undefined, cache);
-      expect(cached.beats).toEqual([]);
-      expect(cached.dynamic).toBe(false);
-    },
-  );
-
+describe("a Luau string never pollutes the compiled-directive scan cache (I-3275)", () => {
   test("a Luau string spelling a directive's cache key leaves the scene table as it is without a cache", () => {
     const sample = programSession("scene second\n  [[show illustration hero at a((b]]\nend\n");
     const json = JSON.stringify(sample.root.table.directives[0]);

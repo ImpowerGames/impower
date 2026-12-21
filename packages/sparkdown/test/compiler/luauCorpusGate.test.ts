@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test, vi } from "vitest";
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { PortedCase } from "../luau-conformance/typecheck/portedCases";
 import { expectWithinPin } from "./knownDifferences";
 import { officialSyntaxErrors } from "./officialSyntax";

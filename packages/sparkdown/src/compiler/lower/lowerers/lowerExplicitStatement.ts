@@ -3,12 +3,12 @@ import {
   AstStatLocal,
   AstStatSparkdownExplicit,
   AstStatSparkdownStore,
-} from "../../typecheck/Ast";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
+} from "../../typecheck/luau/Ast";
+import type { CompiledBlock } from "../types";
 import type { LowerContext } from "../context";
-import { stampDebugMetadata } from "../utils/debugMetadata";
-import { rangeOf } from "../utils/luauAst";
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { stampDebugMetadata } from "../weave/debugMetadata";
+import { rangeOf } from "../luau/luauAst";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   lowerLuauStatement,
   statementNodeAt,

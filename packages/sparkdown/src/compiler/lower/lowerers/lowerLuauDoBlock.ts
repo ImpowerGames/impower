@@ -1,12 +1,11 @@
-import { nodeNameSet } from "../../utils/nodeNameSet";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
-import { AstStatBlock } from "../../typecheck/Ast";
+import { findChildByName } from "../../syntax/cstTraversal";
+import { nodeNameSet } from "../../syntax/ruleNames";
+import type { CompiledBlock } from "../types";
+import { AstStatBlock } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
 import { lowerStatements } from "../lower";
-import { findChildByName } from "../utils/alternatorArms";
-import { wrapInScope } from "../utils/wrapInScope";
-import { wrapInWeave } from "../utils/wrapInWeave";
-import { bodyOfBlock, openBody } from "../utils/statementShape";
+import { wrapInScope, wrapInWeave } from "../weave/blockWrappers";
+import { bodyOfBlock, openBody } from "../memo/statementShape";
 import { statementNodeAt, unreadStatement, type StatementSite } from "./lowerLuauStatement";
 
 const DO_BLOCK_SKIP: ReadonlySet<string> = nodeNameSet([

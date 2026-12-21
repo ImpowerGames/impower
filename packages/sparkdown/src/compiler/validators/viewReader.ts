@@ -1,12 +1,20 @@
-import type { NodeView } from "./contracts";
+import type { NodeView, ScriptPlace } from "./contracts";
 
 export function viewReader(node: NodeView): (from: number, to: number) => string {
-  const text = node.text();
-  return (from, to) => text.slice(from - node.from, to - node.from);
+  let text: string | undefined;
+  return (from, to) => (text ??= node.text()).slice(from - node.from, to - node.from);
 }
 
 export function statementReader(node: NodeView): (from: number, to: number) => string {
   let root = node;
   while (root.parent) root = root.parent;
   return viewReader(root);
+}
+
+export function documentOrStatementReader(node: NodeView, place: ScriptPlace): (from: number, to: number) => string {
+  let root = node;
+  while (root.parent) root = root.parent;
+  if (root.from === 0) return viewReader(root);
+  let text: string | undefined;
+  return (from, to) => (text ??= place.documentText()).slice(from, to);
 }

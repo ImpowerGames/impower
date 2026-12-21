@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 function compile(source: string): any {
   const compiler = new SparkdownCompiler();
@@ -82,10 +82,10 @@ describe("Sparkle struct/style value trailing comments", () => {
     const layouts = (
       compile(
         `layout main {\n` +
-          `  column #child-gap=8 { // spaced comment\n` +
+          `  column #child_gap=8 { // spaced comment\n` +
           `    text "a"\n` +
           `  }\n` +
-          `  row #child-gap=4 { -- dash comment\n` +
+          `  row #child_gap=4 { -- dash comment\n` +
           `    text "b"\n` +
           `  }\n` +
           `}\n`,

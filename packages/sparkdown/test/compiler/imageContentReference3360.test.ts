@@ -1,12 +1,12 @@
 import { TreeCursor } from "@lezer/common";
 import { describe, expect, test, vi } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import { joinSparkleContinuations } from "../../src/compiler/lower/utils/sparkleContinuations";
-import type { File } from "../../src/compiler/types/File";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { joinSparkleContinuations } from "../../src/compiler/lower/sparkle/sparkleContinuations";
+import type { File } from "../../src/compiler/types/programTypes";
 
-vi.mock("../../src/compiler/lower/utils/sparkleContinuations", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../src/compiler/lower/utils/sparkleContinuations")>();
+vi.mock("../../src/compiler/lower/sparkle/sparkleContinuations", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/compiler/lower/sparkle/sparkleContinuations")>();
   return { ...actual, joinSparkleContinuations: vi.fn(actual.joinSparkleContinuations) };
 });
 
@@ -132,11 +132,6 @@ describe("an image element's content names a picture (#3360)", () => {
     expect(missing(source)).toEqual([{ message: "Cannot find image named `ui_box`", line: 2, text: "ui_box" }]);
   });
 
-  test("content on a continuation line in an indented body records the reference of the image element it continues", () => {
-    const source = lines("component card", "  image #width=100", '    "ui_box"', "end", "scene start", "end");
-    expect(reads(source, '"ui_box"')).toEqual([picture("ui_box")]);
-  });
-
   test("content after several continuation lines records the reference of the image element they continue", () => {
     const source = lines("component card {", "  image #width=100", "    #height=50", '    "ui_box"', "}", "scene start", "end");
     expect(reads(source, '"ui_box"')).toEqual([picture("ui_box")]);
@@ -223,11 +218,6 @@ describe("a head prop's asset path names a picture (#3360)", () => {
 
   test("declares no filtered picture implicitly", () => {
     expect(implicits(source)).toEqual([]);
-  });
-
-  test("the hyphenated prop name records the same reference", () => {
-    const hyphen = lines("component card {", "  panel #background-image=image.ui_box {", "    slot", "  }", "}", "scene start", "end");
-    expect(reads(hyphen, "image.ui_box")).toEqual(reads(source, "image.ui_box"));
   });
 
   test.each([

@@ -2,10 +2,10 @@ import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import { type AssetItem } from "@impower/spark-engine/src/game/modules/assets/types/AssetItem";
 import { beatIndexIn } from "@impower/spark-engine/src/game/modules/assets/utils/previewWindow";
 import { buildAttributeVocabulary } from "@impower/sparkdown/src/attributes";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { type File } from "@impower/sparkdown/src/compiler/types/File";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { type File } from "@impower/sparkdown/src/compiler/types";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { describe, expect, it } from "vitest";
 import { resolveImageItems } from "../../../src/main/utils/resolveImageItems";
 import {
@@ -136,7 +136,7 @@ describe("planPreviewCompileHint (#3499)", () => {
   const planned = (before: string, after: string, files: File[]) => {
     const canonical = compile(scene(before), 1, files);
     const context = JSON.stringify(canonical.context!["filteredimage"]);
-    const hint = planPreviewCompileHint(canonical, [`  ${after}`]);
+    const hint = planPreviewCompileHint(canonical, URI, [`  ${after}`]);
     expect(JSON.stringify(canonical.context!["filteredimage"])).toBe(context);
     const edited = compile(scene(after), 2, files);
     const names = edited.sceneAssets!["A"]!.beats.flatMap((b) => b.image ?? []);
@@ -176,10 +176,25 @@ describe("planPreviewCompileHint (#3499)", () => {
     expect(hint.some((item) => "layer" in item && item.layer)).toBe(false);
   });
 
+  it("reads an edited line's pictures as the grammar does (#3658)", () => {
+    for (const line of [
+      "[[show portrait ava:sad]]",
+      "ADA [[show portrait ava:sad]]:",
+      "Say `hi [[show portrait ava:sad]]",
+      "A `raw` span, then [[show portrait ava:sad]]",
+      "Line one. // [[show portrait ava:sad]]",
+      "A `[[show portrait ava:sad]]` raw span",
+      "An \\[[show portrait ava:sad]] escape",
+    ]) {
+      const { hint, engine } = planned("[[show portrait ava]]", line, [ava]);
+      expect({ line, hint }).toEqual({ line, hint: engine });
+    }
+  });
+
   it("asks for nothing for a line without a picture, a name with no file, or a hidden picture", () => {
     const canonical = compile(scene("[[show portrait ava]]"), 1, [ava]);
     for (const line of ["  Line one.", "  [[show portrait nobody:sad]]", "  [[hide portrait ava]]", "  ((play music ava))"]) {
-      expect({ line, hint: planPreviewCompileHint(canonical, [line]) }).toEqual({ line, hint: [] });
+      expect({ line, hint: planPreviewCompileHint(canonical, URI, [line]) }).toEqual({ line, hint: [] });
     }
   });
 });

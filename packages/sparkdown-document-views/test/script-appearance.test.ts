@@ -24,7 +24,7 @@ import {
   serverFolding,
 } from "@impower/codemirror-vscode-lsp-client/src";
 import CONFIG_DEFINITION from "@impower/sparkdown/language/sparkdown.language-config.json";
-import { sparkdownGrammarFor } from "@impower/sparkdown/src/compiler/utils/sparkdownGrammarFor";
+import { sparkdownGrammarFor } from "@impower/sparkdown/src/compiler/syntax";
 import { getStyleTags, tags, type Tag } from "@lezer/highlight";
 import { afterEach, describe, expect, it } from "vitest";
 import {

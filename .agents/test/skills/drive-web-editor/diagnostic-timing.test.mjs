@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import * as timing from "../../../skills/drive-web-editor/diagnostic-timing.mjs";
 
-const { attributeDiagnosticsSample, clockCheck, installServerHook, parseDiagnosticsArgs, projectCompiledInServer, projectFile, replacementCycle, runDiagnosticSamples, sameFile, summarizeDiagnostics, tokenAt, verdict } = timing;
+const { attributeDiagnosticsSample, clockCheck, diagnosticsOnLine, finishReport, installServerHook, parseDiagnosticsArgs, projectCompiledInServer, projectFile, replacementCycle, runDiagnosticSamples, sameFile, splitAutoPairSegments, summarizeDiagnostics, summarizeLineDiagnostics, tokenAt, typeOption, verdict } = timing;
 
 let failures = 0;
 const check = async (name, fn) => {
@@ -43,6 +43,8 @@ await check("arguments: a project run needs a line and a word, the file is a pro
   assert.throws(() => parseDiagnosticsArgs(["--line", "3", "--word", "x"], "web"), /--project <dir-or-zip> or --fixture/);
   assert.throws(() => parseDiagnosticsArgs(["--fixture"], "vscode"), /--fixture belongs to the web editor/);
   assert.equal(parseDiagnosticsArgs(["--line", "3", "--word", "x"], "vscode").file, "main.sd");
+  assert.equal(parseDiagnosticsArgs(["--line", "3", "--word", "x", "--shot", "out.png"], "vscode").shot, "out.png");
+  assert.throws(() => parseDiagnosticsArgs(["--fixture", "--shot"], "web"), /--shot needs a value/);
   assert.throws(() => parseDiagnosticsArgs(["--project", "a", "--fixture"], "web"), /exclusive/);
   assert.throws(() => parseDiagnosticsArgs(["--fixture", "--samples", "0"], "web"), /--samples must be an integer of at least 1/);
   for (const bad of ["../main.sd", "/main.sd", "C:/x/main.sd", "Scripts//ui.sd", "Scripts/./ui.sd", "."]) assert.throws(() => projectFile(bad), /a path inside the project/, bad);
@@ -133,14 +135,27 @@ await check("the server hook records what the language server sends and receives
   listeners.find(([type]) => type === "message")[1]({ timeStamp: 5, data: { jsonrpc: "2.0", method: "textDocument/didChange", params: { textDocument: { uri: URI, version: 7 } } } });
   now = 40;
   vm.runInContext(`postMessage({ jsonrpc: "2.0", method: "compiler/didCompile", params: { program: { scripts: { "${URI}": 7 } } } })`, context);
-  vm.runInContext(`postMessage({ jsonrpc: "2.0", method: "textDocument/publishDiagnostics", params: { uri: "${URI}", version: 7, diagnostics: [{}, {}] } })`, context);
+  vm.runInContext(
+    `postMessage({ jsonrpc: "2.0", method: "textDocument/publishDiagnostics", params: { uri: "${URI}", version: 7, diagnostics: [{ severity: 2, range: { start: { line: 325, character: 27 }, end: { line: 325, character: 41 } }, code: "missing-image", message: "Cannot find image named \`ui_dialogue_bx\`" }, { severity: 1, range: { start: { line: 10, character: 0 }, end: { line: 10, character: 2 } }, code: "validation", message: { kind: "markdown", value: "Unclosed bracket" } }] } })`,
+    context,
+  );
   vm.runInContext(`postMessage(new ArrayBuffer(4))`, context);
   assert.equal(posted.length, 3);
   const log = vm.runInContext("__diagnosticTiming", context);
   assert.deepEqual(JSON.parse(JSON.stringify(log)), [
     { t: 1005, method: "textDocument/didChange", uri: URI, version: 7 },
     { t: 1040, method: "compiler/didCompile", scripts: { [URI]: 7 } },
-    { t: 1040, method: "textDocument/publishDiagnostics", uri: URI, version: 7, count: 2 },
+    {
+      t: 1040,
+      method: "textDocument/publishDiagnostics",
+      uri: URI,
+      version: 7,
+      count: 2,
+      diagnostics: [
+        { severity: 2, range: { start: { line: 325, character: 27 }, end: { line: 325, character: 41 } }, code: "missing-image", message: "Cannot find image named `ui_dialogue_bx`" },
+        { severity: 1, range: { start: { line: 10, character: 0 }, end: { line: 10, character: 2 } }, code: "validation", message: "Unclosed bracket" },
+      ],
+    },
   ]);
   assert.equal(vm.runInContext(`(${projectCompiledInServer})()`, context), true);
   assert.equal(vm.runInContext("__diagnosticTimingLast", context), 1040);
@@ -236,6 +251,145 @@ await check("a line the editor does not have stops the run with the file and lin
   const adapter = { readLine: async () => null, evaluatePage: async () => null, evaluateServer: async () => null };
   await assert.rejects(runDiagnosticSamples({ file: "main.sd", line: 9999, word: "x", options: ["y"], warmup: 0, samples: 1, settle: 0, timeout: 10 }, adapter, { samples: [] }), /main\.sd has no line 9999 in the editor/);
   assert.equal(tokenAt(null, "x"), null);
+});
+
+await check("typeOption deletes auto-closed brackets and avoids auto-surround while preserving real keystrokes", async () => {
+  assert.deepEqual(splitAutoPairSegments("[[bunny"), ["[", "[", "bunny"]);
+  assert.deepEqual(splitAutoPairSegments("{1 + }"), ["{", "1 + }"]);
+  assert.deepEqual(splitAutoPairSegments("urgent"), ["urgent"]);
+
+  const line = "      _Do you understand_?";
+  let text = line;
+  let caret = 0;
+  let selEnd = 0;
+  const pressed = [];
+  const typed = [];
+  const adapter = {
+    peekLine: async () => text,
+    press: async (k) => {
+      pressed.push(k);
+      if (k === "Backspace") {
+        if (selEnd > caret) {
+          text = text.slice(0, caret) + text.slice(selEnd);
+          selEnd = caret;
+        }
+      } else if (k === "Delete") {
+        text = text.slice(0, caret) + text.slice(caret + 1);
+        selEnd = caret;
+      }
+    },
+    type: async (s) => {
+      typed.push(s);
+      if (selEnd > caret) {
+        if (s === "[" || s === "{") {
+          const close = s === "[" ? "]" : "}";
+          text = text.slice(0, caret) + s + text.slice(caret, selEnd) + close + text.slice(selEnd);
+          caret += 1;
+          selEnd = caret;
+          return;
+        }
+        text = text.slice(0, caret) + text.slice(selEnd);
+        selEnd = caret;
+      }
+      if (s === "[") {
+        const close = text.slice(caret - 1, caret) === "[" ? "]]" : "]";
+        text = text.slice(0, caret) + "[" + close + text.slice(caret);
+        caret += 1;
+      } else if (s === "{") {
+        text = text.slice(0, caret) + "{}" + text.slice(caret);
+        caret += 1;
+      } else {
+        text = text.slice(0, caret) + s + text.slice(caret);
+        caret += s.length;
+      }
+      selEnd = caret;
+    },
+  };
+
+  caret = 10;
+  selEnd = 13;
+  await typeOption(adapter, "[[bunny", { prefix: "      _Do ", suffix: " understand_?", hasSelection: true });
+  assert.equal(text, "      _Do [[bunny understand_?");
+  assert.deepEqual(typed, ["[", "[", "bunny"]);
+  assert.deepEqual(pressed, ["Backspace", "Delete", "Delete", "Delete"]);
+
+  text = line;
+  caret = 10;
+  selEnd = 13;
+  pressed.length = 0;
+  typed.length = 0;
+  await typeOption(adapter, "{1 + }", { prefix: "      _Do ", suffix: " understand_?", hasSelection: true });
+  assert.equal(text, "      _Do {1 + } understand_?");
+  assert.deepEqual(typed, ["{", "1 + }"]);
+  assert.deepEqual(pressed, ["Backspace", "Delete"]);
+});
+
+await check("published diagnostics and --shot are recorded in samples and summarized by option for the edited line", async () => {
+  const missingImage = {
+    severity: 2,
+    range: { start: { line: 325, character: 27 }, end: { line: 325, character: 41 } },
+    code: null,
+    message: "Cannot find image named `ui_dialogue_bx`",
+  };
+  const otherLine = {
+    severity: 2,
+    range: { start: { line: 10, character: 0 }, end: { line: 10, character: 5 } },
+    code: null,
+    message: "Unrelated warning",
+  };
+  assert.deepEqual(diagnosticsOnLine([missingImage, otherLine], 326), [missingImage]);
+
+  const line = "  background_image = image.ui_dialogue_box";
+  let text = line;
+  let selection = null;
+  let version = 1;
+  let clock = 0;
+  const server = [];
+  const keys = [];
+  const shots = [];
+  globalThis.__diagnosticTiming = server;
+  globalThis.window = { __diagnosticKeys: keys };
+  const adapter = {
+    readLine: async () => text,
+    peekLine: async () => text,
+    selectToken: async (start, length) => {
+      selection = { start, length };
+    },
+    dismiss: async () => {},
+    press: async () => {},
+    type: async (s) => {
+      text = text.slice(0, selection.start) + s + text.slice(selection.start + selection.length);
+      clock += 1000;
+      keys.push(key(clock));
+      version++;
+      const diags = s === "ui_dialogue_bx" ? [missingImage, otherLine] : [otherLine];
+      server.push(change(clock + 5, version), { t: clock + 20, method: "textDocument/publishDiagnostics", uri: URI, version, count: 1, diagnostics: [otherLine] }, compile(clock + 180, version), { t: clock + 181, method: "textDocument/publishDiagnostics", uri: URI, version, count: diags.length, diagnostics: diags });
+    },
+    screenshot: async (outPath) => {
+      shots.push({ outPath, text });
+    },
+    evaluatePage: async (fn) => fn(),
+    evaluateServer: async (fn) => fn(),
+  };
+  const report = { file: "Scripts/ui.sd", line: 326, samples: [] };
+  try {
+    await runDiagnosticSamples({ file: "Scripts/ui.sd", line: 326, word: "ui_dialogue_box", options: ["ui_dialogue_bx"], warmup: 1, samples: 2, settle: 0, timeout: 1000, shot: "squiggle.png" }, adapter, report);
+  } finally {
+    delete globalThis.__diagnosticTiming;
+    delete globalThis.window;
+  }
+  const printed = finishReport(report);
+  assert.equal(shots.length, 1);
+  assert.equal(shots[0].text, "  background_image = image.ui_dialogue_bx");
+  assert.equal(report.screenshotSample, 3);
+  assert.equal(report.screenshotOption, "ui_dialogue_bx");
+  assert.deepEqual(printed.summary.lineDiagnostics, {
+    ui_dialogue_box: { first: [], project: [] },
+    ui_dialogue_bx: { first: [], project: [missingImage] },
+  });
+  assert.equal(report.samples[2].projectDiagnostics.length, 2, "full report keeps all file diagnostics for --json");
+  assert.deepEqual(printed.samples[2].projectDiagnostics, [missingImage], "printed stdout filters diagnostics to the edited line");
+  assert.deepEqual(summarizeLineDiagnostics(report.samples, 326), printed.summary.lineDiagnostics);
 });
 
 if (failures) {

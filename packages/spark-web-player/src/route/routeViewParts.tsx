@@ -52,7 +52,7 @@ export const VALUE_ROW_SET_CLASS =
   "before:absolute before:top-1 before:bottom-1 before:left-0 before:w-[3px] before:rounded-[2px] before:bg-accent";
 
 export const VALUE_GROUP_HEAD_CLASS =
-  "sv-group-head mx-0 mt-1 mb-0 flex flex-row gap-1.5 [font-size:inherit] font-semibold tracking-[0.04em] uppercase";
+  "sv-group-head mx-0 mt-1 mb-0 flex flex-row gap-1.5 [font-size:inherit] font-semibold tracking-[0.04em] [text-transform:uppercase]";
 
 export const VALUES_STATUS_CLASS =
   "sv-status flex h-5 flex-row items-center gap-1.5 overflow-hidden text-ellipsis whitespace-nowrap leading-5 text-muted";

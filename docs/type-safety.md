@@ -4,7 +4,7 @@ A value with an exact, machine-derivable set of legal values should be typed wit
 
 ## Grammar node names
 
-`SparkdownNodeName` (`packages/sparkdown/src/compiler/types/SparkdownNodeName.ts`) is derived from the generated grammar `packages/sparkdown/language/sparkdown.language-grammar.json`: the root rule and every repository rule, each with its `_begin`, `_content` and `_end` variants, the `NodeID` keys, and the two synthetic error nodes. The grammar JSON is regenerated from `definitions/yaml/sparkdown.language-grammar.yaml` and `definitions/yaml/sparkdown-luau.language-grammar.yaml` into that file and into `vscode-sparkdown/language/`, so a rule rename propagates into the type automatically. Capture-index names such as `Foo_c2` are deliberately not part of the union; see `packages/textmate-grammar-tree/src/grammar/types/NodeName.ts`.
+`SparkdownNodeName` (`packages/sparkdown/src/compiler/types/documentTypes.ts`) is derived from the generated grammar `packages/sparkdown/language/sparkdown.language-grammar.json`: the root rule and every repository rule, each with its `_begin`, `_content` and `_end` variants, the `NodeID` keys, and the two synthetic error nodes. The grammar JSON is regenerated from `definitions/yaml/sparkdown.language-grammar.yaml` and `definitions/yaml/sparkdown-luau.language-grammar.yaml` into that file and into `vscode-sparkdown/language/`, so a rule rename propagates into the type automatically. Capture-index names such as `Foo_c2` are deliberately not part of the union; see `packages/textmate-grammar-tree/src/grammar/types/NodeName.ts`.
 
 ### What `tsc` checks
 
@@ -13,7 +13,7 @@ The check applies wherever the value being compared carries the union:
 - A comparison or `switch` on a node typed `GrammarSyntaxNode<SparkdownNodeName>` or `SparkdownSyntaxNodeRef`, including `.name` and `.type.name`. The lowerers under `packages/sparkdown/src/compiler/lower/` receive a `SparkdownSyntaxNodeRef`, whose `node` is typed, so a lookup from `nodeRef.node` through one of the tree helpers is checked; a lookup through the compiler's local child finders, or a walk through lezer's own `firstChild`, `nextSibling` and `parent`, is not.
 - A dispatch table keyed by node name declared as `Partial<Record<SparkdownNodeName, …>>`, which the formatter's clause tables and the structural-define tables in the reference annotator and the completion provider are.
 - A lookup through the tree helpers in `packages/textmate-grammar-tree/src/tree/utils/` (`getDescendent`, `getDescendents`, `getDescendentInsideParent`, `getDescendentsInsideParent`, `getNodesInsideParent`, `getOtherNodesInsideParent`, `getOtherMatchesInsideParent`) whose parent node or stack is typed with the union.
-- A constant set or array of names declared with the union: `nodeNameSet([...])` from `packages/sparkdown/src/compiler/utils/nodeNameSet.ts`, or `const NAMES: SparkdownNodeName[] = [...]`. The helper checks its argument against the union and returns a `Set<string>`, so `has` still accepts the `string`-typed name of a bare lezer node. Every constant set of node names in the compiler, the language server and the VS Code extension goes through it; a new one should too.
+- A constant set or array of names declared with the union: `nodeNameSet([...])` from `packages/sparkdown/src/compiler/syntax/ruleNames.ts`, or `const NAMES: SparkdownNodeName[] = [...]`. The helper checks its argument against the union and returns a `Set<string>`, so `has` still accepts the `string`-typed name of a bare lezer node. Every constant set of node names in the compiler, the language server and the VS Code extension goes through it; a new one should too.
 
 The helpers are generic over two parameters: `N`, the grammar's name set, inferred from the parent node or the stack, and `T extends N`, the name or names being looked up. Keeping them separate is what makes the check work. A helper written as `<T extends string>(name: T, stack: GrammarSyntaxNode<T>[])` infers `T` from every argument at once, and because both the literal and the union are string-literal types TypeScript unions them instead of comparing them, so `getDescendentInsideParent("NotARule", "Divert", stack)` compiles. Do not write a new helper or wrapper in that shape.
 
@@ -60,7 +60,7 @@ The sets below have an exact legal set but travel at least partly as bare string
 
 ### Declaration kinds
 
-`DeclarationType` in `packages/sparkdown/src/compiler/classes/annotators/DeclarationAnnotator.ts` is the union, and it is carried end to end: the annotator marks with it, `getDeclarationScopes` returns `DeclarationScopes`, whose per-scope records are keyed by it, and the completion provider's kind lists are typed `DeclarationType[]`. Nothing further to do; a kind removed from the annotator is a compile error in the completion provider.
+`DeclarationType` in `packages/sparkdown/src/compiler/documents/annotators/DeclarationAnnotator.ts` is the union, and it is carried end to end: the annotator marks with it, `getDeclarationScopes` returns `DeclarationScopes`, whose per-scope records are keyed by it, and the completion provider's kind lists are typed `DeclarationType[]`. Nothing further to do; a kind removed from the annotator is a compile error in the completion provider.
 
 ### Editor pane and panel names
 

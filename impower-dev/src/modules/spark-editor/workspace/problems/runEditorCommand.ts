@@ -2,7 +2,7 @@ import type { EditorFixCommand } from "@impower/spark-editor-protocol/src/protoc
 import {
   ADD_ASSET_COMMAND,
   missingAssetArgument,
-} from "@impower/sparkdown/src/compiler/utils/missingAsset";
+} from "@impower/sparkdown/src/compiler/diagnostics";
 import workspace from "../WorkspaceStore";
 
 export async function runEditorCommand(command: EditorFixCommand): Promise<boolean> {

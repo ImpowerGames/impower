@@ -1,4 +1,4 @@
-import type { SparkProgram } from "../types/SparkProgram";
+import type { SparkProgram } from "../types/programTypes";
 
 export interface OpaquePass {
   name: string;

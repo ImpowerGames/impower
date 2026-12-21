@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { InitializeMessage } from "@impower/spark-editor-protocol/src/protocols/InitializeMessage";
 import { DidSelectTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidSelectTextDocumentMessage";
-import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompiledProgramMessage";
-import { SelectedCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/SelectedCompilerDocumentMessage";
+import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import { SelectedCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/messages";
 
 vi.mock("../src/main/workers/workspace.worker", () => ({ default: "" }));
 

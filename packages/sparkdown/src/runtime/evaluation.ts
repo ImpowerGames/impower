@@ -1475,6 +1475,7 @@ export function captureString(state: any): StringValue {
   let contentToRetain: InkObject[] = [];
 
   let outputCountConsumed = 0;
+  let directiveDepth = 0;
   for (let i = state.outputStream.length - 1; i >= 0; --i) {
     let obj = state.outputStream[i];
 
@@ -1487,11 +1488,24 @@ export function captureString(state: any): StringValue {
     ) {
       break;
     }
+    if (obj instanceof PartMark && obj.mark.kind === "directiveClose") {
+      directiveDepth += 1;
+      continue;
+    }
+    if (obj instanceof PartMark && obj.mark.kind === "directiveOpen") {
+      if (directiveDepth > 0) directiveDepth -= 1;
+      continue;
+    }
+    if (directiveDepth > 0) {
+      continue;
+    }
     if (obj instanceof Tag) {
       contentToRetain.push(obj);
     }
     if (obj instanceof StringValue) {
       contentStackForString.push(obj);
+    } else if (obj instanceof PartsValue) {
+      contentStackForString.push(new StringValue(obj.toString()));
     } else if (obj instanceof PartMark && obj.mark.kind === "raw") {
       contentStackForString.push(new StringValue(obj.mark.text));
     }

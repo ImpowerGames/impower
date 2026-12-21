@@ -853,36 +853,37 @@ sparkdown [0..540]
  │   │   │   └─ RequiredWhitespace [411..412]: " "
  │   │   └─ InlineDialogue_begin_c5 412
  │   ├─ InlineDialogue_content [412..437]
- │   │   ├─ ParentheticalLine [412..422]
- │   │   │   ├─ ParentheticalLine_c1 412
- │   │   │   │   └─ OptionalWhitespace 412
- │   │   │   ├─ ParentheticalLine_c2 412
- │   │   │   ├─ ParentheticalLine_c3 412
- │   │   │   ├─ ParentheticalLine_c4 [412..419]
- │   │   │   │   └─ ParentheticalLineContent [412..419]
- │   │   │   │       ├─ ParentheticalLineContent_c1 412
- │   │   │   │       ├─ ParentheticalLineContent_c2 [412..413]: "("
- │   │   │   │       ├─ ParentheticalLineContent_c3 413
- │   │   │   │       ├─ ParentheticalLineContent_c4 [413..418]
- │   │   │   │       │   └─ Word [413..418]: "aside"
- │   │   │   │       ├─ ParentheticalLineContent_c5 418
- │   │   │   │       ├─ ParentheticalLineContent_c6 [418..419]: ")"
- │   │   │   │       └─ ParentheticalLineContent_c7 419
- │   │   │   ├─ ParentheticalLine_c5 [419..420]
- │   │   │   │   └─ ExtraWhitespace [419..420]: " "
- │   │   │   ├─ ParentheticalLine_c6 420
- │   │   │   └─ ParentheticalLine_c7 [420..422]
- │   │   │       └─ Chain [420..422]
- │   │   │           ├─ Chain_c1 420
- │   │   │           ├─ Chain_c2 [420..421]: "\\"
- │   │   │           ├─ Chain_c3 [421..422]
- │   │   │           │   └─ ExtraWhitespace [421..422]: " "
- │   │   │           └─ Chain_c4 422
- │   │   └─ LineEnd [422..437]
- │   │       ├─ LineEnd_begin 422
- │   │       │   └─ LineEnd_begin_c1 422
- │   │       │       └─ OptionalWhitespace 422
- │   │       ├─ LineEnd_content [422..437]
+ │   │   └─ LineEnd [412..437]
+ │   │       ├─ LineEnd_begin 412
+ │   │       │   └─ LineEnd_begin_c1 412
+ │   │       │       └─ OptionalWhitespace 412
+ │   │       ├─ LineEnd_content [412..437]
+ │   │       │   ├─ TextChunk [412..419]
+ │   │       │   │   ├─ TextChunk_begin 412
+ │   │       │   │   ├─ TextChunk_content [412..419]
+ │   │       │   │   │   └─ TextDirective [412..419]
+ │   │       │   │   │       ├─ TextDirective_c1 [412..413]
+ │   │       │   │   │       │   └─ TextDirectiveBeginMark [412..413]: "("
+ │   │       │   │   │       ├─ TextDirective_c2 413
+ │   │       │   │   │       ├─ TextDirective_c3 413
+ │   │       │   │   │       ├─ TextDirective_c4 413
+ │   │       │   │   │       ├─ TextDirective_c5 413
+ │   │       │   │   │       ├─ TextDirective_c6 413
+ │   │       │   │   │       ├─ TextDirective_c7 413
+ │   │       │   │   │       ├─ TextDirective_c8 [413..418]
+ │   │       │   │   │       │   └─ TextDirectiveBody [413..418]
+ │   │       │   │   │       │       └─ TextDirectiveBody_c1 [413..418]
+ │   │       │   │   │       │           └─ Word [413..418]: "aside"
+ │   │       │   │   │       └─ TextDirective_c9 [418..419]
+ │   │       │   │   │           └─ TextDirectiveEndMark [418..419]: ")"
+ │   │       │   │   └─ TextChunk_end 419
+ │   │       │   ├─ Chain [419..422]
+ │   │       │   │   ├─ Chain_c1 [419..420]
+ │   │       │   │   │   └─ Whitespace [419..420]: " "
+ │   │       │   │   ├─ Chain_c2 [420..421]: "\\"
+ │   │       │   │   ├─ Chain_c3 421
+ │   │       │   │   └─ Chain_c4 [421..422]
+ │   │       │   │       └─ RequiredWhitespace [421..422]: " "
  │   │       │   └─ TextChunk [422..437]
  │   │       │       ├─ TextChunk_begin 422
  │   │       │       ├─ TextChunk_content [422..437]
@@ -925,36 +926,37 @@ sparkdown [0..540]
  │   │   │   └─ RequiredWhitespace [446..447]: " "
  │   │   └─ InlineDialogue_begin_c5 447
  │   ├─ InlineDialogue_content [447..459]
- │   │   ├─ ParentheticalLine [447..457]
- │   │   │   ├─ ParentheticalLine_c1 447
- │   │   │   │   └─ OptionalWhitespace 447
- │   │   │   ├─ ParentheticalLine_c2 447
- │   │   │   ├─ ParentheticalLine_c3 447
- │   │   │   ├─ ParentheticalLine_c4 [447..454]
- │   │   │   │   └─ ParentheticalLineContent [447..454]
- │   │   │   │       ├─ ParentheticalLineContent_c1 447
- │   │   │   │       ├─ ParentheticalLineContent_c2 [447..448]: "("
- │   │   │   │       ├─ ParentheticalLineContent_c3 448
- │   │   │   │       ├─ ParentheticalLineContent_c4 [448..453]
- │   │   │   │       │   └─ Word [448..453]: "aside"
- │   │   │   │       ├─ ParentheticalLineContent_c5 453
- │   │   │   │       ├─ ParentheticalLineContent_c6 [453..454]: ")"
- │   │   │   │       └─ ParentheticalLineContent_c7 454
- │   │   │   ├─ ParentheticalLine_c5 [454..455]
- │   │   │   │   └─ ExtraWhitespace [454..455]: " "
- │   │   │   ├─ ParentheticalLine_c6 455
- │   │   │   └─ ParentheticalLine_c7 [455..457]
- │   │   │       └─ Chain [455..457]
- │   │   │           ├─ Chain_c1 455
- │   │   │           ├─ Chain_c2 [455..456]: "\\"
- │   │   │           ├─ Chain_c3 [456..457]
- │   │   │           │   └─ ExtraWhitespace [456..457]: " "
- │   │   │           └─ Chain_c4 457
- │   │   └─ LineEnd [457..459]
- │   │       ├─ LineEnd_begin 457
- │   │       │   └─ LineEnd_begin_c1 457
- │   │       │       └─ OptionalWhitespace 457
- │   │       ├─ LineEnd_content [457..459]
+ │   │   └─ LineEnd [447..459]
+ │   │       ├─ LineEnd_begin 447
+ │   │       │   └─ LineEnd_begin_c1 447
+ │   │       │       └─ OptionalWhitespace 447
+ │   │       ├─ LineEnd_content [447..459]
+ │   │       │   ├─ TextChunk [447..454]
+ │   │       │   │   ├─ TextChunk_begin 447
+ │   │       │   │   ├─ TextChunk_content [447..454]
+ │   │       │   │   │   └─ TextDirective [447..454]
+ │   │       │   │   │       ├─ TextDirective_c1 [447..448]
+ │   │       │   │   │       │   └─ TextDirectiveBeginMark [447..448]: "("
+ │   │       │   │   │       ├─ TextDirective_c2 448
+ │   │       │   │   │       ├─ TextDirective_c3 448
+ │   │       │   │   │       ├─ TextDirective_c4 448
+ │   │       │   │   │       ├─ TextDirective_c5 448
+ │   │       │   │   │       ├─ TextDirective_c6 448
+ │   │       │   │   │       ├─ TextDirective_c7 448
+ │   │       │   │   │       ├─ TextDirective_c8 [448..453]
+ │   │       │   │   │       │   └─ TextDirectiveBody [448..453]
+ │   │       │   │   │       │       └─ TextDirectiveBody_c1 [448..453]
+ │   │       │   │   │       │           └─ Word [448..453]: "aside"
+ │   │       │   │   │       └─ TextDirective_c9 [453..454]
+ │   │       │   │   │           └─ TextDirectiveEndMark [453..454]: ")"
+ │   │       │   │   └─ TextChunk_end 454
+ │   │       │   ├─ Chain [454..457]
+ │   │       │   │   ├─ Chain_c1 [454..455]
+ │   │       │   │   │   └─ Whitespace [454..455]: " "
+ │   │       │   │   ├─ Chain_c2 [455..456]: "\\"
+ │   │       │   │   ├─ Chain_c3 456
+ │   │       │   │   └─ Chain_c4 [456..457]
+ │   │       │   │       └─ RequiredWhitespace [456..457]: " "
  │   │       │   └─ Glue [457..459]
  │   │       │       ├─ Glue_c1 457
  │   │       │       └─ Glue_c2 [457..459]: ".."

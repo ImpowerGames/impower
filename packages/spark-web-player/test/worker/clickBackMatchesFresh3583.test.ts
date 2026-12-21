@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { atRest, createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
-const HEAD = `define BG as image with
+const HEAD = `define image.BG {
   src = "https://example.com/bg.png"
-end
+}
 
-define DUSK as image with
+define image.DUSK {
   src = "https://example.com/dusk.png"
-end
+}
 
 layout main {
   backdrop { image "BG" }
@@ -74,15 +74,15 @@ const CASES: Record<string, string> = {
 
 const GENERATED = `${["BG", "DUSK", "HAPPY", "SAD", "BOX", "MAP"]
   .map(
-    (name) => `define ${name} as image with
+    (name) => `define image.${name} {
   src = "https://example.com/${name.toLowerCase()}.png"
-end
+}
 `,
   )
   .join("\n")}
-define theme as audio with
+define audio.theme {
   src = "https://example.com/theme.wav"
-end
+}
 
 store gold = 5
 store mode = false

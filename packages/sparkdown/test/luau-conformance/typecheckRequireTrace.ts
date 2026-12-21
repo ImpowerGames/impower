@@ -16,7 +16,7 @@ import {
   type AstLocal,
   type AstNode,
   type AstStatBlock,
-} from "../../src/compiler/typecheck/Ast";
+} from "../../src/compiler/typecheck/luau/Ast";
 
 export function traceFixtureRequires(root: AstStatBlock, current: string) {
   const calls: AstExprCall[] = [];

@@ -1,4 +1,4 @@
-import { unsupportedConstructMessage } from "../../src/compiler/utils/unsupportedConstructMessage";
+import { unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { afterEach, describe, expect, it } from "vitest";
 import { shuffleDraws } from "../../src/runtime/evaluation";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";

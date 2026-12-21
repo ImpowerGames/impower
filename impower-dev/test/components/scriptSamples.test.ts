@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { createSparkdownParser } from "@impower/sparkdown/src/compiler/utils/createSparkdownParser";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { createSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
 
 const { SCRIPT_SAMPLES } =
   await import("../../src/modules/spark-editor/components/settings/scriptSamples");

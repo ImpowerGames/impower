@@ -5,7 +5,7 @@ import { Manager } from "../../../src/app/Manager";
 import { MessageRouter } from "../../../src/app/MessageRouter";
 import AssetManager from "../../../src/app/managers/AssetManager";
 import UIManager from "../../../src/app/managers/UIManager";
-import { SparkdownCompiler } from "../../../../sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 
 const MAIN_URI = "inmemory:///main.sd";
 
@@ -46,6 +46,20 @@ function compile(source: string) {
 export interface BootedPlayer {
   game: any;
   ui: any;
+}
+
+export function uiScale(): number {
+  const overlay = document.getElementById("game-ui");
+  const host = document.getElementById("game");
+  if (!overlay || overlay.offsetHeight <= 0) {
+    return 1;
+  }
+  const overlayScale = overlay.getBoundingClientRect().height / overlay.offsetHeight;
+  const hostScale =
+    host && host.offsetHeight > 0
+      ? host.getBoundingClientRect().height / host.offsetHeight
+      : 1;
+  return hostScale > 0 && overlayScale > 0 ? overlayScale / hostScale : 1;
 }
 
 export async function bootPlayer(

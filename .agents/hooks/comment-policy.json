@@ -19,7 +19,8 @@
     { "form": "^Sparkdown-specific$", "extensions": [".ts"] },
     { "comment": "^// agent-tooling-timeout-ms: \\d+$", "extensions": [".js", ".mjs", ".cjs"], "firstLines": 10, "startOfLine": true },
     { "comment": "^// agent-tooling-serial: .+$", "extensions": [".js", ".mjs", ".cjs"], "firstLines": 10, "startOfLine": true },
-    { "comment": "^/\\* windows-hide: caller \\*/$", "extensions": [".js", ".mjs", ".cjs"] }
+    { "comment": "^/\\* windows-hide: caller \\*/$", "extensions": [".js", ".mjs", ".cjs"] },
+    { "comment": "^--!(?:strict|nonstrict|nocheck|native|optimize(?:\\s+[0-2])?|nolint(?:\\s+\\S.*)?)[ \\t]*$", "extensions": [".sd"] }
   ],
   "licences": [
     { "form": "\\bSPDX-(?:License-Identifier|FileCopyrightText):\\s*\\S" },
@@ -43,5 +44,8 @@
     "impower-dev/src/modules/spark-editor/workspace/types/RemoteStorageTypes.ts",
     "impower-app/",
     "admin/"
-  ]
+  ],
+  "exemptSegments": {
+    ".sd": ["corpus", "docs", "test", "tests", "fixtures"]
+  }
 }

@@ -1,6 +1,6 @@
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
-import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { channelRefs, morphRefsForStruct } from "@impower/sparkdown/src/morph/channel";
 import { changeLookName } from "@impower/sparkdown/src/morph/diagnostics";
 import { createMorphHost, inlineMorphSource } from "@impower/sparkdown/src/morph/hosts";

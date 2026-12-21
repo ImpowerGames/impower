@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { File } from "../../src/compiler/types/File";
+import { File } from "../../src/compiler/types/programTypes";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { programContent } from "../programListing";
 

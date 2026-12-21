@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import { endsDialogueBlock } from "../../src/compiler/utils/endsDialogueBlock";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { endsDialogueBlock } from "../../src/compiler/syntax/storyBlocks";
 
 const URI = "file:///cue.sd";
 

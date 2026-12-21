@@ -1,4 +1,4 @@
-import { readDirective } from "@impower/sparkdown/src/compiler/utils/readDirective";
+import { readDirective } from "@impower/sparkdown/src/compiler/syntax";
 import { compileDirective } from "@impower/sparkdown/src/display/storyParts";
 import { describe, expect, test, vi } from "vitest";
 import { newGame } from "../harness/startingValuesGame";
@@ -47,7 +47,7 @@ describe("the compiled prelude is the only source of the builtin values the modu
     const game = gameWithPrelude((prelude) =>
       replaceOnce(
         prelude,
-        'fallbacks = { layer = "portrait", channel = "sound" }',
+        'fallbacks = { layer = "portrait", channel = "sound", text = "parenthetical", text_cue = "speakerparen" }',
         'fallbacks = { layer = "backdrop" }',
       ),
     );

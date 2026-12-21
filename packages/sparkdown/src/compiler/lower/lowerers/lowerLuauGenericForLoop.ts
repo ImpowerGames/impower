@@ -1,4 +1,4 @@
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import { BinaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/BinaryExpression";
 import { CallValueExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/CallValueExpression";
 import { Conditional } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
@@ -13,17 +13,15 @@ import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/E
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
-import { AstStatForIn } from "../../typecheck/Ast";
+import type { CompiledBlock } from "../types";
+import { findChildByName } from "../../syntax/cstTraversal";
+import { AstStatForIn } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
 import { astIdentifier, lowerExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";
-import { findChildByName } from "../utils/alternatorArms";
-import { wrapInScope } from "../utils/wrapInScope";
-import { wrapInWeave } from "../utils/wrapInWeave";
-import { syntheticId } from "../utils/documentTag";
-import { findLoopDoBlock } from "../utils/loopDoBlock";
-import { openBody, recordLoop } from "../utils/statementShape";
+import { findLoopDoBlock, wrapInScope, wrapInWeave } from "../weave/blockWrappers";
+import { syntheticId } from "../luau/functionBindings";
+import { openBody, recordLoop } from "../memo/statementShape";
 import { statementNodeAt, unreadStatement, type StatementSite } from "./lowerLuauStatement";
 
 const FOR_IN_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
@@ -35,45 +33,34 @@ const FOR_IN_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
 
 const FOR_NODES = nodeNameSet(["LuauForLoop", "LuauSparkdownForLoop", "LuauSparkdownExplicitLoop"]);
 
-export function lowerLuauGenericForLoop(
+function lowerIterExpressions(
   stat: AstStatForIn,
   site: StatementSite,
   ctx: LowerContext,
-): CompiledBlock {
-  const node = statementNodeAt(stat, site, FOR_NODES, ctx);
-  if (!node) return unreadStatement(stat, site, "for", ctx);
-  const doBlock = findLoopDoBlock(node, ctx);
-  const bodyContent = doBlock
-    ? findChildByName(doBlock, `${doBlock.name}_content`)
-    : null;
-  if (!doBlock) return {};
-
-  const loopVarNames = stat.vars.map((v) => v.name);
-  if (loopVarNames.length === 0) return {};
-
+): Expression[] | null {
   const iterExprs: Expression[] = [];
   for (const value of stat.values) {
-    const e = lowerExpression(value, site.source, ctx);
-    if (!e) return {};
-    iterExprs.push(e);
+    const expr = lowerExpression(value, site.source, ctx);
+    if (!expr) return null;
+    iterExprs.push(expr);
   }
-  if (iterExprs.length === 0) return {};
+  return iterExprs.length > 0 ? iterExprs : null;
+}
 
-  const id = syntheticId(node.from, ctx);
-  const iterName = `__forIn_${id}_iter`;
-  const stateName = `__forIn_${id}_state`;
-  const ctrlName = `__forIn_${id}_ctrl`;
-  const loopLabel = `__forIn_${id}_loop`;
-  const breakLabel = `__forIn_${id}_break`;
-
-  const initTuple = new MultiVariableAssignment(
-    [new Identifier(iterName), new Identifier(stateName), new Identifier(ctrlName)],
-    iterExprs,
-    true,
-  );
-
+function buildGenericForInit(
+  iterName: string,
+  stateName: string,
+  ctrlName: string,
+  iterExprs: Expression[],
+): [MultiVariableAssignment, MultiVariableAssignment] {
+  const names = () => [
+    new Identifier(iterName),
+    new Identifier(stateName),
+    new Identifier(ctrlName),
+  ];
+  const initTuple = new MultiVariableAssignment(names(), iterExprs, true);
   const adjustTuple = new MultiVariableAssignment(
-    [new Identifier(iterName), new Identifier(stateName), new Identifier(ctrlName)],
+    names(),
     [
       new FunctionCall(new Identifier("__adjust_iter"), [
         new VariableReference([new Identifier(iterName)]),
@@ -82,6 +69,36 @@ export function lowerLuauGenericForLoop(
       ]),
     ],
     false,
+  );
+  return [initTuple, adjustTuple];
+}
+
+export function lowerLuauGenericForLoop(
+  stat: AstStatForIn,
+  site: StatementSite,
+  ctx: LowerContext,
+): CompiledBlock {
+  const node = statementNodeAt(stat, site, FOR_NODES, ctx);
+  if (!node) return unreadStatement(stat, site, "for", ctx);
+  const doBlock = findLoopDoBlock(node, ctx);
+  if (!doBlock || stat.vars.length === 0) return {};
+  const bodyContent = findChildByName(doBlock, `${doBlock.name}_content`);
+  const iterExprs = lowerIterExpressions(stat, site, ctx);
+  if (!iterExprs) return {};
+
+  const id = syntheticId(node.from, ctx);
+  const iterName = `__forIn_${id}_iter`;
+  const stateName = `__forIn_${id}_state`;
+  const ctrlName = `__forIn_${id}_ctrl`;
+  const loopLabel = `__forIn_${id}_loop`;
+  const breakLabel = `__forIn_${id}_break`;
+  const firstVarName = stat.vars[0]!.name;
+
+  const [initTuple, adjustTuple] = buildGenericForInit(
+    iterName,
+    stateName,
+    ctrlName,
+    iterExprs,
   );
 
   ctx.scopeDepth = (ctx.scopeDepth ?? 0) + 1;
@@ -96,12 +113,7 @@ export function lowerLuauGenericForLoop(
     bodyContent?.from ?? doBlock.from,
     bodyContent?.to ?? doBlock.to,
   );
-  const bodyStatements = lowerStatements(
-    bodyContent,
-    ctx,
-    FOR_IN_BODY_SKIP,
-    body,
-  );
+  const bodyStatements = lowerStatements(bodyContent, ctx, FOR_IN_BODY_SKIP, body);
   ctx.loopStack?.pop();
   ctx.scopeDepth--;
 
@@ -118,50 +130,47 @@ export function lowerLuauGenericForLoop(
     true,
   );
 
-  const firstVarRef = new VariableReference([new Identifier(loopVarNames[0]!)]);
-  const isNilCheck = new BinaryExpression(
-    firstVarRef,
+  const toBreak = new Divert([new Identifier(breakLabel)]);
+  const breakBranch = new ConditionalSingleBranch([toBreak]);
+  breakBranch.ownExpression = new BinaryExpression(
+    new VariableReference([new Identifier(firstVarName)]),
     new NullExpression(),
     "==",
   );
-  const toBreak = new Divert([new Identifier(breakLabel)]);
-  const breakBranch = new ConditionalSingleBranch([toBreak]);
-  breakBranch.ownExpression = isNilCheck;
   breakBranch.isElse = false;
-  const nilCheckConditional = new Conditional(null as never, [breakBranch]);
 
   const ctrlUpdate = new VariableAssignment({
     variableIdentifier: new Identifier(ctrlName),
-    assignedExpression: new VariableReference([
-      new Identifier(loopVarNames[0]!),
-    ]),
+    assignedExpression: new VariableReference([new Identifier(firstVarName)]),
   });
-
   const tailDivert = new Divert([new Identifier(loopLabel)]);
 
+  const loopGather = new Gather(new Identifier(loopLabel), 1);
   const loopGatherContents: ParsedObject[] = [
     callAndUnpack,
-    nilCheckConditional,
+    new Conditional(null as never, [breakBranch]),
     ctrlUpdate,
     ...bodyStatements,
     tailDivert,
   ];
-  const loopGather = new Gather(new Identifier(loopLabel), 1);
   for (const c of loopGatherContents) loopGather.AddContent(c);
-
   const breakGather = new Gather(new Identifier(breakLabel), 1);
 
   const scoped = wrapInScope([initTuple, adjustTuple, loopGather, breakGather]);
   if (body) {
-    recordLoop(scoped[0]!, {
-      kind: "forIn",
-      body,
-      objects: scoped,
-      test: breakBranch,
-      init: [initTuple, adjustTuple],
-      call: callAndUnpack,
-      update: ctrlUpdate,
-    }, [loopGather, breakGather, toBreak, tailDivert]);
+    recordLoop(
+      scoped[0]!,
+      {
+        kind: "forIn",
+        body,
+        objects: scoped,
+        test: breakBranch,
+        init: [initTuple, adjustTuple],
+        call: callAndUnpack,
+        update: ctrlUpdate,
+      },
+      [loopGather, breakGather, toBreak, tailDivert],
+    );
   }
   return wrapInWeave(scoped);
 }

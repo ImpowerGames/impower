@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { cumulativeScreenplay } from "../compiler/fixtures/coupledScreenplay";
 import { CHOOSE_INSERTS, chooseScreenplay } from "./chooseScreenplay";
 import { cumulativeEdits } from "./cumulativeEdits";

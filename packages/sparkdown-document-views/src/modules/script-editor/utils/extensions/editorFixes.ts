@@ -11,7 +11,7 @@ import {
   convertFromPosition,
   LSPPlugin,
 } from "@impower/codemirror-vscode-lsp-client/src";
-import { stillExpected } from "@impower/sparkdown/src/compiler/utils/closeMatch";
+import { stillExpected } from "@impower/sparkdown/src/compiler/diagnostics";
 import type {
   EditorFix,
   EditorFixRevert,

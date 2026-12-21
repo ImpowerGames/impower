@@ -2,12 +2,12 @@ import { indentUnit, syntaxHighlighting } from "@codemirror/language";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView, lineNumbers } from "@codemirror/view";
 import { vscodeLanguage } from "@impower/codemirror-vscode-language/src";
-import { sparkdownGrammarFor } from "@impower/sparkdown/src/compiler/utils/sparkdownGrammarFor";
+import { sparkdownGrammarFor } from "@impower/sparkdown/src/compiler/syntax";
 import {
   SPARKDOWN_EMBEDDED_LANGUAGES,
   SPARKDOWN_LANGUAGE_CONFIGS,
   sparkdownLanguageFor,
-} from "@impower/sparkdown/src/compiler/utils/sparkdownLanguageFor";
+} from "@impower/sparkdown/src/compiler/syntax";
 import { useEffect, useRef } from "preact/hooks";
 import { indentedLineWrapping } from "../../cm-indented-line-wrapping/indentedLineWrapping";
 import {

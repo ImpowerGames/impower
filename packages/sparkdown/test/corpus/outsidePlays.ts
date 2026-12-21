@@ -18,11 +18,17 @@ const VM_MODULES: readonly string[] = [
   "src/program/saveValues",
   "src/program/startingValues",
   "src/program/storyVm/",
-  "src/compiler/utils/planRoute",
-  "src/compiler/utils/planRouteFallback",
+  "src/route/planRoute",
+  "src/route/planRouteFaithful",
+  "src/route/planRouteFallback",
+  "src/route/faithfulStep",
+  "src/route/runAhead",
+  "src/route/searchStates",
+  "src/route/searchRunner",
 ];
 
 const STORY_MAKERS: ReadonlyMap<string, readonly string[]> = new Map([
+  ["src/route", ["planRoute", "planRouteFallback", "runAhead", "showsBeatAhead", "enterStart"]],
   ["test/engineUnderTest", ["testStory", "testVm", "TestProgramStory"]],
   ["test/runtime/runtimeTestHarness", ["makeRuntimeStoryFromFile", "makeRuntimeStoryFromDirectory", "makeRuntimeStoryFromSource"]],
   ["test/program/programScopes", ["programStory", "play", "run"]],

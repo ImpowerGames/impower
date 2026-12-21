@@ -1,8 +1,8 @@
 import type { RangeSet, RangeValue } from "@codemirror/state";
 import { printTree } from "@impower/textmate-grammar-tree/src/tree/utils/printTree";
 import { describe, expect, it, vi } from "vitest";
-import "../../src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import "../../src/compiler/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { stripAnsi } from "./grammarSnapshot";
 
 const URI = "inmemory:///main.sd";

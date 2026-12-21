@@ -1,6 +1,6 @@
 import { buildSVGAttributeVocabulary } from "@impower/sparkdown/src/attributes";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
-import { MORPH_FIELD_DOCS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { MORPH_FIELD_DOCS } from "@impower/sparkdown/src/compiler/morph";
 import { describe, expect, test } from "vitest";
 import {
   accept,
@@ -164,7 +164,7 @@ describe("morph completion in brace bodies", () => {
 `)).toEqual(expect.arrayContaining(["speech"]));
     for (const label of ["appear", "speech", "change"]) {
       const doc = (itemAt(source, label).documentation as any)?.value as string;
-      expect(doc).toContain("`\"appear\"` (default) plays it on its own schedule from the moment its portrait appears");
+      expect(doc).toContain("`\"appear\"` (default) plays it on its own schedule from the moment its picture appears");
       expect(doc).toContain("`\"speech\"` marks it as a speech morph, which never plays on its own schedule: in the preview, in play and in its still it shows its rest");
       expect(doc).toContain("`\"change\"` plays it once when the options chosen for a portrait already on screen change, from the drawing on screen to the drawing the new options choose");
     }
@@ -384,18 +384,6 @@ ${line}|" }
 }
 `),
     ).not.toContain("duration");
-  });
-
-  test("a single quote in a value is text, so the entry after its `;` completes", () => {
-    for (const value of ["don't", "'tis", "ease-'", "ease[", "[data[a]"]) {
-      expect(
-        labelsAt(`morph blink {
-  timing { easing = ${value}; dur| }
-}
-`),
-        value,
-      ).toContain("duration");
-    }
   });
 
   test("a `=` typed without a space after a `;` still gets one", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterSVG } from "../../src/compiler/utils/filterSVG";
+import { filterSVG } from "../../src/compiler/syntax/imageResolution";
 
 const svg = `<svg><g id="body"/><g id="left" data-name="pupils eyes.open look.left"/><g id="camera" data-name="pupils eyes.open look.camera default"/><g id="whites" data-name="whites eyes.open default"/></svg>`;
 

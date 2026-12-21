@@ -1,11 +1,12 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildBeatsFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import type { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
-import { unsupportedConstructMessage } from "../../src/compiler/utils/unsupportedConstructMessage";
+import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { ParsedObject } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Story } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Story";
-import { parsedChildren, ProgramResolver } from "../../src/program/ProgramResolver";
+import { parsedChildren } from "../../src/compiler/lower/weave/parsedChildren";
+import { ProgramResolver } from "../../src/program/ProgramResolver";
 import { describeRoot, errorsOf, MAIN_URI, programCompiler } from "./programHarness";
 
 const CHARACTERS = "inmemory:///scripts/characters.sd";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { File } from "../../src/compiler/types/File";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { File } from "../../src/compiler/types/programTypes";
 
 const URI = "file://proj/main.sd";
 
@@ -32,10 +32,10 @@ const SOURCE = [
   "define color.accent { value = \"#13171f\" }",
   "define --[[palette]] color.muted { value = \"#333c4e\" }",
   "define config.ui {",
-  '  root_text_size = "112.5%"',
+  '  screen_match_mode = "expand"',
   "}",
   "define --[[ sizes ]] --[[ more ]] config.ui_too {",
-  '  root_text_size = "100%"',
+  '  screen_match_mode = "shrink"',
   "}",
   "define style.card {",
   "  background_color = \"black\"",

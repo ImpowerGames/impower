@@ -166,7 +166,48 @@ define typewriter.receive {
 }
 ```
 
-The name and the parenthetical above the line keep their own typewriters (`typewriter.speakername` and `typewriter.speakerparen`).
+Set `word_pause` (a unitless number in seconds, default `0`; do not add a unit suffix like `s`) to pause between words. With `letter_pause = 0` and `word_pause > 0`, a line reveals one whole word at a time — for example, an act title card:
+
+```sparkdown
+define typewriter.title {
+  letter_pause = 0
+  word_pause = 0.26
+}
+```
+
+When both `letter_pause` and `word_pause` are positive, `word_pause` adds an extra pause at each word boundary on top of letter-by-letter typing. Built-in typewriter targets are `typewriter` (base defaults), `typewriter.title`, `typewriter.heading`, `typewriter.transitional`, `typewriter.dialogue`, `typewriter.action`, `typewriter.speakername`, `typewriter.speakerparen`, `typewriter.parenthetical`, and `typewriter.portrait`; any other name (such as `typewriter.receive`) targets lines with that variant.
+
+The name above the line keeps its own typewriter (`typewriter.speakername`), and the cue's parenthetical uses the typewriter named after `config.interpreter.fallbacks.text_cue` (`typewriter.speakerparen` by default; see [Writing Text to the Screen](./WritingText.md#speaker-cue-parentheticals-and-the-text_cue-fallback)).
+
+### Prefix and suffix
+
+Every typewriter takes two string properties, `prefix` and `suffix`, both empty by default except `parenthetical` and `speakerparen`, which ship with `(` and `)`. A typewriter types its `prefix` before the first text of a box and its `suffix` after the last, at the typewriter's own pace. A cue's name (`speakername`) and parenthetical (`text_cue`, `speakerparen` by default) are each their own box, and each entry in a stream is its own box. A box that types no text, such as hidden text after `<!>` or a line that holds only directives, gets no pair.
+
+```sparkdown
+define typewriter.dialogue {
+  prefix = "“"
+  suffix = "”"
+}
+```
+
+With `prefix = "“"` and `suffix = "”"` on `typewriter.dialogue`:
+
+| Script | The box shows |
+| --- | --- |
+| `MC: Hello.` | “Hello.” |
+| `MC: One. > Two.` | “One.” then, after the click, “Two.” |
+| `MC: Hold on .. > .. tight.` | “Hold on, then after the click “Hold on tight.” |
+
+A `prefix` and `suffix` may hold plain text and `<tags>`. A look opened in the `prefix` lasts to the end of the `suffix`, whether closed or not, and covers every part of a carried box:
+
+```sparkdown
+define typewriter.whisper {
+  prefix = "<color=blue><i>("
+  suffix = ")</i></color>"
+}
+```
+
+Setting only `prefix` or `suffix` on a built-in typewriter keeps all of its other built-in settings. The screenplay export never prints a typewriter's `prefix` or `suffix`.
 
 ## In the screenplay
 

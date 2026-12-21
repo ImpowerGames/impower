@@ -32,12 +32,12 @@ describe("formatting the spacing of a brace body", () => {
     );
   });
 
-  test("a class is glued to any name the grammar takes, a letter outside ASCII or a final `-` included", () => {
+  test("a class is glued to any name the grammar takes, a letter outside ASCII or a final `_` included", () => {
     expectFormat(
       `layout a {
   column {
     café   .title
-    custom- .title .big
+    custom_ .title .big
     ñandú_2 .x
     card() .c
   }
@@ -46,7 +46,7 @@ describe("formatting the spacing of a brace body", () => {
       `layout a {
   column {
     café.title
-    custom-.title.big
+    custom_.title.big
     ñandú_2.x
     card() .c
   }

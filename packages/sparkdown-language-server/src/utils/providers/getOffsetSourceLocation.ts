@@ -1,9 +1,9 @@
 import type {
   AddressQuery,
   LineBeat,
-} from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { beatAt } from "@impower/sparkdown/src/compiler/utils/programLocator";
+} from "@impower/sparkdown/src/compiler/types";
+import { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { beatAt } from "@impower/sparkdown/src/compiler/workspace";
 
 export interface BeatLocator {
   beatAt(

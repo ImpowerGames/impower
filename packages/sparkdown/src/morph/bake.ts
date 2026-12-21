@@ -2014,6 +2014,7 @@ export function* bakeSteps(
     ...(input.variant === undefined ? {} : { variant: input.variant }),
     status: "live",
     ...(root["viewBox"] === undefined ? {} : { viewBox: root["viewBox"] }),
+    ...(root["preserveAspectRatio"] === undefined ? {} : { preserveAspectRatio: root["preserveAspectRatio"] }),
     ...(root["width"] === undefined ? {} : { width: root["width"] }),
     ...(root["height"] === undefined ? {} : { height: root["height"] }),
     rest,

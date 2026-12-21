@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
-import { lintBuiltinNames, SparkdownCompiler } from "../src/compiler/classes/SparkdownCompiler";
+import { lintBuiltinNames, SparkdownCompiler } from "../src/compiler/SparkdownCompiler";
 import { collectLuauLints, indexProgramNames, lintGlobalsUsedAsLocals, LUAU_LINT_CODES } from "../src/compiler/lint/collectLuauLints";
-import { isLuauFile } from "../src/compiler/typecheck/LuauUnitNodes";
-import type { SparkDiagnostic } from "../src/compiler/types/SparkDiagnostic";
+import { isLuauFile } from "../src/compiler/syntax/parser";
+import type { SparkDiagnostic } from "../src/compiler/types/diagnosticTypes";
 import { corpusScripts } from "../test/corpus/caseFiles";
 
 export interface Script {

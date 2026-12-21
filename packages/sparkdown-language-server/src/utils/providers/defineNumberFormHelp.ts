@@ -1,11 +1,11 @@
-import { type SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types/SparkdownCompilerConfig";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { type ConfigDefineValueAt, readConfigDefine } from "@impower/sparkdown/src/compiler/lower/lowerers/configDefineReading";
-import { constantNumber, GLOBAL_NUMBERS } from "@impower/sparkdown/src/compiler/lower/lowerers/lowerConfigDefine";
-import { MORPH_LITERAL_KEYS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
-import { AstExprConstantNumber, AstExprUnary, type AstExpr } from "@impower/sparkdown/src/compiler/typecheck/Ast";
+import { type SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { type ConfigDefineValueAt, readConfigDefine } from "@impower/sparkdown/src/compiler/lower";
+import { constantNumber, GLOBAL_NUMBERS } from "@impower/sparkdown/src/compiler/lower";
+import { MORPH_LITERAL_KEYS } from "@impower/sparkdown/src/compiler/morph";
+import { AstExprConstantNumber, AstExprUnary, type AstExpr } from "@impower/sparkdown/src/compiler/typecheck";
 import { STDLIB_CONSTANTS } from "@impower/sparkdown/src/runtime/StdLib";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
@@ -90,6 +90,7 @@ export const addDefineNumberCompletions = (
   const to = offset + NAME_AFTER.exec(line.slice(position.character))![0].length;
   const range = document.range(from, to);
   const prefix = before.slice(0, before.length - typed.length);
+  if (prefix.endsWith(":")) return;
   if (prefix.endsWith(".")) {
     if (!/(?:^|[^\p{L}\p{N}_.])math\.$/u.test(prefix)) return;
     for (const [constant, number] of NUMBER_NAMES) {

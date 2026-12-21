@@ -4,7 +4,7 @@ import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modul
 import {
   CompiledProgramMessage,
   CompiledProgramParams,
-} from "@impower/sparkdown/src/compiler/classes/messages/CompiledProgramMessage";
+} from "@impower/sparkdown/src/compiler/messages";
 import * as vscode from "vscode";
 import {
   ExecuteCommandParams,

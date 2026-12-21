@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 const calls = vi.hoisted(() => ({ editDistance: 0 }));
 
-vi.mock("../../src/compiler/typecheck/StringUtils", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../../src/compiler/typecheck/StringUtils")>();
+vi.mock("../../src/compiler/diagnostics/stringDistance", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../src/compiler/diagnostics/stringDistance")>();
   return {
     ...original,
     editDistance: (a: string, b: string) => {
@@ -13,8 +13,8 @@ vi.mock("../../src/compiler/typecheck/StringUtils", async (importOriginal) => {
   };
 });
 
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { closeMatch } from "../../src/compiler/utils/closeMatch";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { closeMatch } from "../../src/compiler/diagnostics/messageFormatting";
 
 const MAIN = "file:///proj/main.sd";
 
@@ -41,6 +41,7 @@ describe("the close-match search measures only candidates near the name's length
       (d) => (d.data as { closeMatch?: { match?: string } } | undefined)?.closeMatch?.match === "backdrop",
     );
     expect(suggestions).toHaveLength(40);
+    expect(calls.editDistance).toBeGreaterThan(0);
     expect(calls.editDistance).toBeLessThan(40);
   });
 });

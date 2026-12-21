@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isWritableImageName } from "../../src/attributes/imageFileName";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
 
 const workspace = Object.create(SparkdownWorkspace.prototype) as SparkdownWorkspace;

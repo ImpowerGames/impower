@@ -1,5 +1,5 @@
-import { isExplicitRuleName } from "../../utils/explicitRuleNames";
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { isExplicitRuleName } from "../../syntax/ruleNames";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import { type SyntaxNode } from "@lezer/common";
 import { Conditional } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
 import { ConditionalSingleBranch } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/ConditionalSingleBranch";
@@ -8,21 +8,20 @@ import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expre
 import { Gather } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/UnaryExpression";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
-import { AstStatRepeat } from "../../typecheck/Ast";
+import type { CompiledBlock } from "../types";
+import { findChildByName } from "../../syntax/cstTraversal";
+import { AstStatRepeat } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
 import { lowerExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";
-import { findChildByName } from "../utils/alternatorArms";
-import { wrapInScope } from "../utils/wrapInScope";
-import { wrapInWeave } from "../utils/wrapInWeave";
-import { untilKeywordOf } from "../../utils/openBlocks";
-import { syntheticId } from "../utils/documentTag";
+import { wrapInScope, wrapInWeave } from "../weave/blockWrappers";
+import { untilKeywordOf } from "../../syntax/storyBlocks";
+import { syntheticId } from "../luau/functionBindings";
 import {
   extendStatement,
   recordLoop,
   openBody,
-} from "../utils/statementShape";
+} from "../memo/statementShape";
 import { statementNodeAt, unreadStatement, type StatementSite } from "./lowerLuauStatement";
 
 const REPEAT_BODY_SKIP: ReadonlySet<string> = nodeNameSet([

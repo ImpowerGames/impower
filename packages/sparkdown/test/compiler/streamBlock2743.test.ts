@@ -63,20 +63,6 @@ describe("the stream block (I-2743)", () => {
     expect(found).toEqual([]);
   });
 
-  test("`define NAME as stream` is refused with the form a stream is declared with", () => {
-    const source = `${PHONE}\ndefine phone as stream with\n  advance = "auto"\nend\n${SCENE}`;
-    const line = source.split("\n").findIndex((text) => text.startsWith("define phone"));
-    expect(compiled(source).found).toEqual([
-      {
-        severity: 1,
-        line,
-        word: "stream",
-        message:
-          "A stream is declared as `define stream.NAME { … }`.",
-      },
-    ]);
-  });
-
   test("a stream block that names no layout is warned at its name", () => {
     const source = `${PHONE}\ndefine stream.phnoe {\n  advance = "auto"\n}\n${SCENE}`;
     const line = source.split("\n").findIndex((text) => text.startsWith("define stream.phnoe"));

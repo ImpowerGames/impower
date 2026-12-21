@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { VARARGS_LOCAL_NAME } from "../../src/compiler/lower/utils/lowerArguments";
+import { VARARGS_LOCAL_NAME } from "../../src/compiler/lower/luau/functionBindings";
 import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 
 function run(context: RecordingContext, body: string, callArgs: string): { errors: string[]; recorded: unknown[] } {

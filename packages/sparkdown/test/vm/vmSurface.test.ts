@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, test } from "vitest";
-import type { ProgramAddress } from "../../src/compiler/types/ProgramAddress";
+import type { ProgramAddress } from "../../src/compiler/types/programAddress";
 import {
   formatLiteral,
   parseLiteral,
@@ -1087,7 +1087,7 @@ describe("the story VM's surface", () => {
         .filter(
           (specifier) =>
             !/^\.\/[A-Za-z]+$/.test(specifier) &&
-            specifier !== "../compiler/types/ProgramAddress",
+            specifier !== "../compiler/types/programAddress",
         )
         .map((specifier) => `${file} -> ${specifier}`),
     );

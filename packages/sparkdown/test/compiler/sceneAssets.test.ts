@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { File } from "../../src/compiler/types/File";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { File } from "../../src/compiler/types/programTypes";
 import {
   createSceneAssetCapture,
   type SceneAssetCapture,
-} from "../../src/compiler/types/SceneAssets";
-import { type SparkProgram } from "../../src/compiler/types/SparkProgram";
-import { programLocator } from "../../src/compiler/utils/programLocator";
+} from "../../src/compiler/types/programTypes";
+import { type SparkProgram } from "../../src/compiler/types/programTypes";
+import { programLocator } from "../../src/compiler/workspace/programLocator";
 import { generatePerfScreenplay } from "./perfFixture";
 
 const URI = "file://proj/main.sd";
@@ -151,7 +151,6 @@ describe("program.sceneAssets", () => {
 
 class Probe extends SparkdownCompiler {
   build(captures: Record<string, SceneAssetCapture>, functionNames: string[]) {
-    this._flowAssetAccum = new Map(Object.entries(captures));
     const program: SparkProgram = {
       uri: URI,
       scripts: {},
@@ -160,7 +159,7 @@ class Probe extends SparkdownCompiler {
         functionNames.map((name) => [name, [0, 0, 0, 0, 0] as const]),
       ),
     } as SparkProgram;
-    this.populateSceneAssets(program);
+    this._materializer.populateSceneAssets(program, true, new Map(Object.entries(captures)));
     return program.sceneAssets!;
   }
 }

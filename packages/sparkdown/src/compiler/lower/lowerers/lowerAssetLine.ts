@@ -1,13 +1,13 @@
 import { type SyntaxNode } from "@lezer/common";
 import { getDescendents } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendents";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import type { CompiledBlock } from "../types";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
-import { buildDisplayCall } from "../utils/displayCall";
-import { directivePart } from "../utils/displaySpans";
-import { PartObject } from "../utils/partObjects";
-import { wrapInWeave } from "../utils/wrapInWeave";
+import { buildDisplayCall } from "../display/displayCall";
+import { directivePart } from "../display/displaySpans";
+import { PartObject } from "../display/partObjects";
+import { wrapInWeave } from "../weave/blockWrappers";
 
 export function lowerImageLine(
   nodeRef: SparkdownSyntaxNodeRef,

@@ -23,3 +23,19 @@ While all three hold:
 - Hold the approval alone. Readiness requires no failed check on the final head, so once every other gate holds, leave the PR ready and unapproved, name main's red run as the prerequisite outside review, and hand off or report to the coordinator with that as the one thing left.
 
 Once main's push run is green, the failed checks on the head are stale: return the PR to draft, merge main, push, mark it ready and approve the new head under the usual readiness gate. A clean merge of main keeps the review's coverage. Any failure on that head is yours.
+
+## A flaky CI failure and guarded reruns
+
+Direct workflow reruns (`gh run rerun` and `POST .../actions/{runs,jobs}/.../rerun*`) are refused by a PreToolUse hook so intermittent test failures are never erased without a filed Bug. Never toggle draft/ready or push an empty commit (`git commit --allow-empty`) to discard a failed `Test Suite` run: both `review-pr`'s approval tool and `orchestrate-issues`'s merge gate inspect earlier `run_attempt`s and completed `pull_request` runs on `head` and tree-identical commits, refusing approval or merge unless every failed test job is cited on an open or closed-as-completed `test: flake` Bug.
+
+When a CI job fails on an intermittent test in code your PR did not touch, run the non-blocking guarded helper:
+
+```sh
+node .agents/scripts/rerun-ci.mjs --run <run-id-or-url> --pr <P>
+```
+
+- It fetches the failed job's log via `actions/jobs/<id>/logs` (even while other shards in the run are still `in_progress`, stripping ANSI escape sequences), extracts the failing test file(s), test name(s), commit SHA, job name and attempt URL, and compares them against the PR's changed files and package scopes.
+- If your PR touched the failing test file or its package, `rerun-ci.mjs` refuses the flake rerun: diagnose and fix the failure in your PR. Only when you have verified that the exact same job and test already failed on `origin/main` may you pass `--preexisting-main-run <main-run-id-or-url>` to prove pre-existence.
+- Otherwise, it searches the tickets repository for an existing `test: flake` Bug matching the test: appending a recurrence comment with the run/attempt URL and log excerpt to an open match, or creating one typed `Bug` with `test: flake` under the standing Test Flakes umbrella (`node .agents/repos.mjs flakes`) carrying its milestone (linking any closed prior flake Bug as a recurrence, never reopening a closed umbrella)—and immediately triggers `gh run rerun <id> --failed` without pausing your current work. Under `orchestrate-issues`, include the filed or updated flake Bug number in your report (or message the coordinator) so the coordinator registers and claims it in its `flakes` lane (`issue-run.mjs flake --ticket <B>`).
+- For a verified pre-Vitest runner or network outage (checkout, setup, or `npm ci` failed and Vitest never ran), pass `--infra --reason "<outage>"`; `rerun-ci.mjs` verifies the step conclusions before rerunning without filing a flake Bug, and refuses `--infra` whenever a test execution step ran and failed.
+- On a red `main` push run caused by an unrelated flake (not touched by the merge commit), `rerun-ci.mjs` files or updates the flake Bug first and permits rerunning `main` only after a coordinator claims that flake Bug in its run record; failures in code touched by the merge commit remain refused and stay under `repair-main`.

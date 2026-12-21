@@ -1,10 +1,10 @@
 import { TreeCursor } from "@lezer/common";
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import { eachNodeTouching } from "../../src/compiler/utils/eachNodeTouching";
-import { cutIslands } from "../../src/compiler/utils/storyIslands";
-import { containsUnreadToken } from "../../src/compiler/utils/unreadTokens";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { eachNodeTouching } from "../../src/compiler/syntax/cstTraversal";
+import { cutIslands } from "../../src/compiler/syntax/storyBlocks";
+import { containsUnreadToken } from "../../src/compiler/syntax/ruleNames";
 
 const URI = "inmemory:///main.sd";
 

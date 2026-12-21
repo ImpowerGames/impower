@@ -5,8 +5,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
-import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
-import { sparkdownGrammarFor } from "../../src/compiler/utils/sparkdownGrammarFor";
+import { createSparkdownParser } from "../../src/compiler/syntax/parser";
+import { sparkdownGrammarFor } from "../../src/compiler/syntax/parser";
 
 const TESTS_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
 

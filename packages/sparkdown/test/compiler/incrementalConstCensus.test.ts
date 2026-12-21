@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { FLOW_RUNS } from "../../src/compiler/utils/passWork";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { FLOW_RUNS } from "../../src/compiler/diagnostics/passWork";
 import { programContent } from "../programListing";
 const URI = "inmemory:///main.sd";
 const pick = (p: any) => ({ chunks: programContent(p.chunks), diagnostics: p.diagnostics });

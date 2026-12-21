@@ -2,7 +2,7 @@ import { history } from "@codemirror/commands";
 import { ensureSyntaxTree, indentUnit, syntaxTree } from "@codemirror/language";
 import { EditorState, Line } from "@codemirror/state";
 import { vscodeWordSelection } from "@impower/codemirror-vscode-lsp-client/src";
-import { isExecutionGapLine } from "@impower/sparkdown/src/compiler/utils/isExecutionGapLine";
+import { isExecutionGapLine } from "@impower/sparkdown/src/compiler/syntax";
 import {
   EditorView,
   crosshairCursor,

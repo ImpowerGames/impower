@@ -1,13 +1,21 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import type { SparkProgram, TextEffect } from "@impower/sparkdown/src/compiler/types";
 import {
   type CharacterNames,
   characterNames,
+  collectLayoutElementNames,
   cueCharacter,
   cueNameSpellings,
-} from "@impower/sparkdown/src/compiler/utils/cueCharacter";
-import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
-import type { StoryCue, StoryPart } from "@impower/sparkdown/src/display/storyParts";
+  nameText,
+} from "@impower/sparkdown/src/compiler/syntax";
+import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
+import type { EffectNameLookup } from "@impower/sparkdown/src/display/storyTags";
+import {
+  storyTextValueOf,
+  valuePart,
+  type StoryCue,
+  type StoryPart,
+} from "@impower/sparkdown/src/display/storyParts";
 import type { GameContext } from "../../../core/types/GameContext";
 import type { ImageInstruction } from "../../../core/types/Instruction";
 import {
@@ -49,6 +57,8 @@ export class InterpreterContextView {
 
   protected _matcherCache = new Map<string, Matcher>();
 
+  protected _layoutElementNames: Set<string> | undefined;
+
   constructor(source: InterpreterContextSource = {}) {
     this._source = source;
   }
@@ -77,6 +87,16 @@ export class InterpreterContextView {
     return this.context?.config?.interpreter?.fallbacks?.channel;
   }
 
+  get defaultCueTextTarget(): string | undefined {
+    return this.context?.config?.interpreter?.fallbacks?.text_cue;
+  }
+
+  hasLayoutElement(name: string): boolean {
+    if (!name) return false;
+    if (!this._layoutElementNames) return name === this.defaultCueTextTarget;
+    return this._layoutElementNames.has(name);
+  }
+
   get isDebugging(): boolean {
     return Boolean(this.context?.system?.debugging);
   }
@@ -98,6 +118,19 @@ export class InterpreterContextView {
     )) {
       this._targetPrefixMap[value] = key;
     }
+    const hasSparkle = Boolean(
+      this.sparkle?.layouts || this.sparkle?.screens || this.sparkle?.components,
+    );
+    const layoutContext = (this.context as Record<string, unknown> | undefined)?.["layout"] as
+      | Record<string, unknown>
+      | undefined;
+    if (hasSparkle || layoutContext) {
+      const names = new Set<string>();
+      collectLayoutElementNames(this.sparkle, layoutContext, names);
+      this._layoutElementNames = names;
+    } else {
+      this._layoutElementNames = undefined;
+    }
   }
 
   getMatcher(pattern: string | undefined): Matcher | undefined {
@@ -114,7 +147,7 @@ export class InterpreterContextView {
 
   resolveCue(written: StoryCue): Cue {
     const characterMap = this.context?.["character"] as
-      | Record<string, { $name?: string; name?: string }>
+      | Record<string, { $name?: string; name?: unknown }>
       | undefined;
     const ownCharacter = (key: string) =>
       characterMap && Object.hasOwn(characterMap, key)
@@ -123,21 +156,21 @@ export class InterpreterContextView {
     const spellings = cueNameSpellings(written.name);
     const character = cueCharacter(this.context, this._characterNames, written);
     const characterObj = character ? ownCharacter(character) : undefined;
+    const shownName = nameText(characterObj?.name);
     const namedByAlias =
       characterObj &&
       !spellings.some(
-        (spelling) =>
-          spelling === characterObj.$name || spelling === characterObj.name,
+        (spelling) => spelling === characterObj.$name || spelling === shownName,
       );
+    const nameParts = storyTextValueOf(characterObj?.name);
     const name: StoryPart[] =
       !written.speaker &&
       !namedByAlias &&
-      typeof characterObj?.name === "string" &&
-      characterObj.name &&
-      !spellings.includes(characterObj.name)
+      shownName &&
+      (nameParts !== undefined || !spellings.includes(shownName))
         ? [
             ...written.name.filter((run) => run.kind === "directive"),
-            { kind: "value", text: characterObj.name },
+            ...(nameParts ?? [valuePart(shownName)]),
           ]
         : [...written.name];
     return {
@@ -169,6 +202,17 @@ export class InterpreterContextView {
     return "$default";
   }
 
+  typewriterNameFor(
+    target: string,
+    options?: InstructionOptions,
+  ): string {
+    const variant = options?.spoken ? options.variant : undefined;
+    if (variant && getContextEntry(this.context as any, "typewriter", variant)) {
+      return variant;
+    }
+    return this.lookupContextValueName("typewriter", target);
+  }
+
   typewriterFor(
     target: string,
     options?: InstructionOptions,
@@ -185,10 +229,14 @@ export class InterpreterContextView {
     );
   }
 
-  animationFor(name: string): any {
-    return (this.context as Record<string, any> | undefined)?.["animation"]?.[
-      name
-    ];
+  textEffectFor(name: string): TextEffect | undefined {
+    return getContextEntry(this.context as any, "texteffect", name) as
+      | TextEffect
+      | undefined;
+  }
+
+  get effectNames(): EffectNameLookup {
+    return { has: (name: string) => Boolean(this.textEffectFor(name)) };
   }
 
   hasCharacter(name: string): boolean {
