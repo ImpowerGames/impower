@@ -31,6 +31,5 @@ export interface GameConfiguration {
   savesSceneEntries?: boolean;
   /** Beats between the checkpoints' keyframe snapshots. Default 50. */
   checkpointBaseInterval?: number;
-  checkpointKeptLimit?: number;
   checkpointByteBudget?: number;
 }

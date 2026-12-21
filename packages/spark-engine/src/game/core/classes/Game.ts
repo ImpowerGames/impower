@@ -914,10 +914,7 @@ export class Game<T extends M = {}> {
         snapshotRuntime: () => this._runtimeState.snapshotFull(),
         drainRuntime: () => this._runtimeState.drainDeltas(),
       },
-      {
-        baseInterval: options?.checkpointBaseInterval ?? 50,
-        keptLimit: options?.checkpointKeptLimit,
-      },
+      { baseInterval: options?.checkpointBaseInterval ?? 50 },
     );
     this._checkpointByteBudget =
       options?.checkpointByteBudget ?? CHECKPOINT_BYTE_BUDGET;
@@ -2258,7 +2255,11 @@ export class Game<T extends M = {}> {
           kept.route,
           planned,
           deepest,
-          planned.steps[deepest]!.decision + 1,
+          Math.max(
+            planned.steps[deepest]!.decision + 1,
+            this._checkpointDecisionsTaken[planned.steps[deepest]!.checkpoint!] ??
+              0,
+          ),
         )
       ) {
         this._checkpoints.dropKept();

@@ -410,6 +410,49 @@ describe("a look-back on the other option's branch", () => {
   }, 120_000);
 });
 
+describe("the route errors after a return", () => {
+  const WARNINGS = [
+    "store x = 0",
+    "",
+    "scene start",
+    "  A",
+    "  & x = 1",
+    "  .. B",
+    ...Array.from({ length: 12 }, (_, i) => `  Early ${i}.`),
+    "  C",
+    "  & x = 2",
+    "  .. D",
+    ...Array.from({ length: 12 }, (_, i) => `  Late ${i}.`),
+    "end",
+    "",
+  ].join("\n");
+
+  const errorsOf = (game: Game) =>
+    game.routeErrors.map((e) => ({
+      message: e.message,
+      line: e.location?.range.start.line,
+    }));
+
+  test("are those of the first visit, raised before and after the line looked back to", () => {
+    const preview = new Preview(WARNINGS);
+    preview.click("Late 10.");
+    const first = errorsOf(preview.game!);
+    expect(first.map((e) => e.line)).toEqual([
+      lineOf(WARNINGS, ".. B"),
+      lineOf(WARNINGS, ".. D"),
+    ]);
+    preview.click("Early 4.");
+    expect(errorsOf(preview.game!).map((e) => e.line)).toEqual([
+      lineOf(WARNINGS, ".. B"),
+    ]);
+    const backStep = stepOfLine(preview.game!, lineOf(WARNINGS, "Early 4."));
+    const replays = watchReplays();
+    preview.click("Late 10.");
+    expect(replays[0]!.fromStep).toBeGreaterThan(backStep);
+    expect(errorsOf(preview.game!)).toEqual(first);
+  }, 120_000);
+});
+
 describe("starting PLAY", () => {
   test("drops the checkpoints a look-back kept", () => {
     const preview = new Preview(TEXT);
