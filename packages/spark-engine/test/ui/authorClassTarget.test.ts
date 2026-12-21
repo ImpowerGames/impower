@@ -67,8 +67,8 @@ describe("an author's element whose class names a builtin target", () => {
     "transitional",
     "dialogue",
     "action",
-    "character_name",
-    "character_parenthetical",
+    "speakername",
+    "speakerparen",
     "portrait",
   ]) {
     test(`\`text.${target}\` is not hidden by the \`${target}\` target`, async () => {
@@ -136,8 +136,8 @@ describe("a layout named after a builtin target", () => {
     "transitional",
     "dialogue",
     "action",
-    "character_name",
-    "character_parenthetical",
+    "speakername",
+    "speakerparen",
     "portrait",
   ]) {
     test(`\`layout ${target}\` is not hidden when it opens`, async () => {
@@ -257,12 +257,12 @@ end
     ).toContain("Chapter One");
   });
 
-  test("still reveals an author's `text.continue_indicator` in a layout that replaces `main`", async () => {
+  test("still reveals an author's `text.continuemark` in a layout that replaces `main`", async () => {
     const { hidden, idsNamed, created, h } = await run(
       `layout main {
   column.panel {
     text "Rope"
-    text.continue_indicator "Next"
+    text.continuemark "Next"
   }
 }
 
@@ -271,13 +271,13 @@ scene start
 end
 `,
     );
-    const [indicator] = idsNamed("text continue_indicator");
+    const [indicator] = idsNamed("text continuemark");
     expect(indicator, created).toBeTruthy();
-    expect(hidden).not.toContain("text continue_indicator");
+    expect(hidden).not.toContain("text continuemark");
     const updates = flattenMessages(h.messages).filter(
       (m) => m.method === "ui/update" && m.params.element === indicator,
     );
-    await h.game.module.ui.style.update("continue_indicator", {
+    await h.game.module.ui.style.update("continuemark", {
       opacity: "1",
     });
     (h.game.module.ui as any).flushUIBatch();

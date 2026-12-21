@@ -1,4 +1,4 @@
-import { imageOwnerThrough } from "../../utils/getImageOwner";
+import { imageOwnerThrough } from "../../syntax/imageResolution";
 import type { DerivedTable } from "../contracts";
 import { sameStrings } from "../inputTables";
 

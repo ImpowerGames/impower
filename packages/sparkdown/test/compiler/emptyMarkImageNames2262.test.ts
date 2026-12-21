@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { assetNameOf, imageFileNameOf, imageThingsOf, thingNameOf } from "../../src/attributes/imageFileName";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
 
 const workspace = Object.create(SparkdownWorkspace.prototype) as SparkdownWorkspace;

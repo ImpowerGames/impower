@@ -1,9 +1,9 @@
 define style.button {
     cursor = "pointer"
-    (&.secondary){background_color = "slate_50"}
+    (&.secondary){background_color = "slate50"}
     (> text.label)={text_weight = 600 ,color = "white"}
     (@hovered, @pressed)   {
-background_color = "sky_50"
+background_color = "sky50"
           }
     (@screen_size(sm)){
         width = "100%"

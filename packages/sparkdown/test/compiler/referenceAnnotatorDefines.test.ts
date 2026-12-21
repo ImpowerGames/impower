@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 
 interface Ref {
   declaration?: string;
@@ -63,7 +63,7 @@ describe("ReferenceAnnotator · defines (D2)", () => {
     const colorProp = find(refs, "color", "property");
     expect(colorProp?.symbolIds).toContain("character.raffles.color");
 
-    const charName = find(refs, "RAFFLES", "character_name");
+    const charName = find(refs, "RAFFLES", "speakername");
     expect(charName?.symbolIds).toContain("character.?.name=RAFFLES");
   });
 

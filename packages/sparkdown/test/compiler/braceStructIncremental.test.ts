@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { programContent } from "../programListing";
 
 const URI = "inmemory:///main.sd";
@@ -22,9 +22,9 @@ define animation.fade {
 
 define style.button {
   cursor = "pointer"
-  (&.secondary) { background_color = "slate_50" }
+  (&.secondary) { background_color = "slate50" }
   (@hovered, @pressed) {
-    background_color = "sky_50"
+    background_color = "sky50"
   }
 }
 
@@ -87,7 +87,7 @@ function posAt(text: string, offset: number) {
 
 const EDITS = [
   { name: "after a keyframe position", after: "(from) { opacity = 0 }" },
-  { name: "after a style selector block", after: '(&.secondary) { background_color = "slate_50" }' },
+  { name: "after a style selector block", after: '(&.secondary) { background_color = "slate50" }' },
   { name: "after a morph container", after: '(from) { eyes { state = "open" } }' },
   { name: "inside a multi-line block", after: "    duration = 0.4" },
 ];

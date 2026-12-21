@@ -1,13 +1,13 @@
 import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import { SymbolKind } from "@impower/sparkdown/src/program/ProgramSymbols";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import {
   lastSearchStats,
   type RoutePlan,
-} from "@impower/sparkdown/src/compiler/utils/planRoute";
+} from "@impower/sparkdown/src/route";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
 import { searchRouteTo } from "../src/main/workers/searchRouteTo";

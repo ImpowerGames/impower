@@ -1,8 +1,8 @@
-import { imageHoldersIn, subjectHolds, type ImageHolderEntry } from "../../utils/layoutElementNames";
-import { layoutStreams } from "../../utils/layoutStreams";
+import { imageHoldersIn, subjectHolds, type ImageHolderEntry } from "../../syntax/layoutElementNames";
+import { layoutStreams } from "../../syntax/layoutStreams";
 import type { DerivedTable, ProjectReadView } from "../contracts";
 import { sameStrings, SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_TREE, type SparkleKind } from "../inputTables";
-import { SPARKLE_ELEMENTS } from "./layoutElements";
+import { SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./layoutElements";
 
 type Sparkle = NonNullable<Parameters<typeof layoutStreams>[0]>;
 type Components = NonNullable<Sparkle["components"]>;
@@ -63,5 +63,92 @@ export const CLEARS_NO_STREAM: DerivedTable<string, boolean> = {
     if (!read.get(SPARKLE_NAMES, "layouts").includes(name)) return read.get(SPARKLE_NAMES, "screens").includes(name);
     const layouts = { [name]: read.get(SPARKLE_TREE, ["layouts", name]) } as Sparkle["layouts"];
     return layoutStreams({ layouts, components: componentsOf("layouts", name, read) } as Sparkle, name).length === 0;
+  },
+};
+
+export const TEXT_FALLBACK: DerivedTable<string, string> = {
+  name: "textFallback",
+  compute: (_key, read) => {
+    const interpreter = read.entry("config", "interpreter");
+    const text = interpreter?.fallbacks?.text;
+    return typeof text === "string" ? text : "";
+  },
+};
+
+const treeHoldsElement = (
+  kind: SparkleKind,
+  name: string,
+  element: string,
+  read: ProjectReadView,
+): boolean =>
+  read.get(SPARKLE_ELEMENTS, [kind, name]).named.includes(element) ||
+  read
+    .get(REACHED_COMPONENTS, [kind, name])
+    .some((component) => read.get(SPARKLE_ELEMENTS, ["components", component]).named.includes(element));
+
+const layoutTreeHoldsElement = (
+  layoutName: string,
+  element: string,
+  read: ProjectReadView,
+  includeScreen: boolean,
+): boolean => {
+  if (read.get(SPARKLE_NAMES, "layouts").includes(layoutName)) {
+    if (treeHoldsElement("layouts", layoutName, element, read)) return true;
+    if (includeScreen) {
+      const tree = read.get(SPARKLE_TREE, ["layouts", layoutName]) as { screen?: string } | undefined;
+      if (
+        tree?.screen &&
+        read.get(SPARKLE_NAMES, "screens").includes(tree.screen) &&
+        treeHoldsElement("screens", tree.screen, element, read)
+      ) {
+        return true;
+      }
+    }
+  }
+  return (
+    read.has("layout", layoutName) &&
+    read.get(STRUCT_ELEMENTS, layoutName).named.includes(element)
+  );
+};
+
+export const LINE_LAYOUT_HOLDS_ELEMENT: DerivedTable<readonly [lineTarget: string, element: string], boolean> = {
+  name: "lineLayoutHoldsElement",
+  compute: ([lineTarget, element], read) => {
+    if (layoutTreeHoldsElement("main", element, read, true)) return true;
+    const configuredInitial = read.entry("config", "ui")?.layouts_initial;
+    const initialList: unknown[] = Array.isArray(configuredInitial)
+      ? configuredInitial
+      : configuredInitial && typeof configuredInitial === "object"
+        ? Object.values(configuredInitial)
+        : [];
+    const screens = read.get(SPARKLE_NAMES, "screens");
+    for (const initial of initialList) {
+      if (
+        typeof initial === "string" &&
+        initial &&
+        !screens.includes(initial) &&
+        layoutTreeHoldsElement(initial, element, read, true)
+      ) {
+        return true;
+      }
+    }
+    if (layoutTreeHoldsElement(lineTarget, element, read, true)) return true;
+    for (const layoutName of read.get(SPARKLE_NAMES, "layouts")) {
+      if (
+        layoutTreeHoldsElement(layoutName, lineTarget, read, false) &&
+        layoutTreeHoldsElement(layoutName, element, read, true)
+      ) {
+        return true;
+      }
+    }
+    for (const layoutName of read.names("layout")) {
+      if (
+        read.get(STRUCT_ELEMENTS, layoutName).named.includes(lineTarget) &&
+        read.get(STRUCT_ELEMENTS, layoutName).named.includes(element)
+      ) {
+        return true;
+      }
+    }
+    return false;
   },
 };

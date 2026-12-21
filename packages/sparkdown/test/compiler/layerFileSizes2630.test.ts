@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { layeredMorphArtwork } from "../../src/morph/layered";
 import { imageSizeOf } from "../../src/workspace/utils/imageSize";
 

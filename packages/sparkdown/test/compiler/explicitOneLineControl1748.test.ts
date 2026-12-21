@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { testCompiler } from "../engineUnderTest";
 import { recordedScript, type RecordingContext } from "../program/programHarness";
 

@@ -1,5 +1,5 @@
-import type { SparkProgram } from "../../../sparkdown/src/compiler";
-import type { SparkdownCompilerConfig } from "../../../sparkdown/src/compiler/types/SparkdownCompilerConfig";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler";
+import type { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types";
 import type * as LSP from "../types";
 import { MessageProtocolRequestType } from "./MessageProtocolRequestType";
 

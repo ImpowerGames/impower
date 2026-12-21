@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type File } from "@impower/sparkdown/src/compiler/types/File";
+import { type File } from "@impower/sparkdown/src/compiler/types";
 import { createHarness, flattenMessages, flushMicrotasks } from "./harness/uiTestHarness";
 import { partsOf } from "../harness/markedParts";
 

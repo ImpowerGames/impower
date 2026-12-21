@@ -1,4 +1,4 @@
-import { getContextEntry } from "../compiler/utils/getContextEntry";
+import { getContextEntry } from "../compiler/syntax/contextEntries";
 import { layeredMorphArtwork } from "./layered";
 import type { MorphBakeDiagnostic, MorphRef } from "./types";
 

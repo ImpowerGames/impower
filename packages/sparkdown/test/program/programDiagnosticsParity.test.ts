@@ -2,8 +2,8 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
-import { FUNCTION_DIVERT, unsupportedConstructMessage } from "../../src/compiler/utils/unsupportedConstructMessage";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { FUNCTION_DIVERT, unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { fixtures } from "./differentialFixtures";
 import { MAIN_URI, programCompiler } from "./programHarness";
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
+import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { createHarness, MAIN_URI } from "../ui/harness/uiTestHarness";
 
 const SOURCE = `define image.BG {
@@ -35,7 +35,7 @@ const writtenText = (harness: any): string =>
 
 const body = (beat: any): string =>
   Object.entries(beat?.text ?? {})
-    .filter(([target]) => !target.startsWith("character_"))
+    .filter(([target]) => !["speakername", "speakerparen"].includes(target))
     .flatMap(([, events]) => events as any[])
     .map((e: any) => e.text ?? "")
     .join("");

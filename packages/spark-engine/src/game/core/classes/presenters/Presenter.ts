@@ -1,5 +1,5 @@
 export interface PresentOptions {
-  line: number;
+  beat: number;
   instant?: boolean;
   preview?: boolean;
   textOnly?: boolean;

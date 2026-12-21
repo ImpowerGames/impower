@@ -1,5 +1,5 @@
 
-define settings with
+define settings {
   t = { x = 1 }
 scene start
 :

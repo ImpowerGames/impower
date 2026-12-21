@@ -24,7 +24,7 @@ Before launch, read [serve options](references/serve.md), especially when using 
 
 Before verification, read [verification options and reports](references/reports.md). Run `verify --hover <word> --shot after.png --hover-shot hover.png`; use `--line` to disambiguate a repeated reference and `--hover-image` when the image is the behavior under test. To inspect completion, run `verify --complete '<line>:<col>=<text>' --shot completion.png`. To time an edit to its diagnostics, run `diagnostics --file <path> --line <n> --word <text>`.
 
-Require the correct file to open, the extension and server to answer, diagnostics to settle, and no failed steps. Check image load and rendered size when relevant. Open the screenshots and inspect pixels; JSON is not the visual gate.
+Require the correct file to open, the extension and server to answer, diagnostics to settle, and no failed steps. Check image load and rendered size when relevant. Open the screenshots and inspect pixels; JSON is not the visual gate. For animations, layout transitions, or morphs in Game Preview, capture and visually inspect a multi-frame transition strip (first rendered frame after the trigger, one or more mid-transition frames, and settled end frame) across both Preview mode scrubbing/clicking and Play mode entry/advance when presentation or morph playback is touched; settled-only screenshots, `nonZeroAlpha > 0`, and canvas hash counts alone do not prove motion or morphs played cleanly.
 
 After a change, rebuild and verify again. The page reload fetches the built extension; the server normally needs no restart. Stop your server with `down` when done. Preserve state and follow a refusal when process ownership is uncertain.
 

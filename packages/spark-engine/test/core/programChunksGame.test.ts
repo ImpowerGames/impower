@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildBeatsFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { unsupportedConstructMessage } from "@impower/sparkdown/src/compiler/utils/unsupportedConstructMessage";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { unsupportedConstructMessage } from "@impower/sparkdown/src/compiler/story";
 import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import { storyBeats } from "@impower/sparkdown/test/program/programHarness";
 import { Game } from "../../src/game/core/classes/Game";
@@ -148,8 +148,8 @@ describe("a game that runs statement chunks", () => {
     expect(chunks.flushed.length).toBeGreaterThan(3);
     expect(shown(chunks.flushed)).toEqual([
       { action: "You see a red door." },
-      { character_name: "HERO", dialogue: "Wait right there." },
-      { character_name: "HERO", dialogue: "And more." },
+      { speakername: "HERO", dialogue: "Wait right there." },
+      { speakername: "HERO", dialogue: "And more." },
       { action: "First" },
       { action: "First second." },
       { action: "The end." },
@@ -306,7 +306,7 @@ describe("a game started at a line", () => {
       {
         flushed: [
           { action: "door" },
-          { character_name: "HERO", dialogue: "Wait" },
+          { speakername: "HERO", dialogue: "Wait" },
           { action: "After." },
         ],
         errors: [UNJOINED],

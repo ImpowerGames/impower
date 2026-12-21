@@ -277,7 +277,7 @@ const holderRecords = (h: Harness) =>
 const visiblePicture = (h: Harness) => {
   let visible: unknown;
   const sent = h.messages
-    .flatMap((m: any) => (m.method === "ui/beat" ? m.params.messages : [m]))
+    .flatMap((m: any) => ((m.method === "ui/batch" && m.params?.beat !== undefined) ? m.params.messages : [m]))
     .filter((m: any) => m.method === "ui/write-image" && m.params.target === "picture");
   for (const m of sent) {
     if (m.params.instructions.length === 0) {
@@ -306,7 +306,7 @@ const holderShows = (h: Harness) => (h.game.module.ui as any).state.styleImage?.
 const imageWrites = (h: Harness, target: string, from = 0) =>
   h.messages
     .slice(from)
-    .flatMap((m: any) => (m.method === "ui/beat" ? m.params.messages : [m]))
+    .flatMap((m: any) => ((m.method === "ui/batch" && m.params?.beat !== undefined) ? m.params.messages : [m]))
     .filter((m: any) => m.method === "ui/write-image" && m.params.target === target)
     .map((m: any) => m.params.instructions);
 
@@ -321,7 +321,7 @@ const framingByHolder = (h: Harness, from = 0, previous = new Map<string, unknow
   const framing = new Map(previous);
   const writes = h.messages
     .slice(from)
-    .flatMap((m: any) => (m.method === "ui/beat" ? m.params.messages : [m]))
+    .flatMap((m: any) => ((m.method === "ui/batch" && m.params?.beat !== undefined) ? m.params.messages : [m]))
     .filter((m: any) => m.method === "ui/write-image" && m.params.target === "picture")
     .map((m: any) => m.params);
   for (const write of writes) {

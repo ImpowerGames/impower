@@ -46,10 +46,10 @@ import {
   openFind,
   renameSymbol,
 } from "@impower/codemirror-vscode-lsp-client/src";
-import { endsDialogueBlock } from "@impower/sparkdown/src/compiler/utils/endsDialogueBlock";
+import { endsDialogueBlock } from "@impower/sparkdown/src/compiler/syntax";
 import { AuditionDefinition, DraftDefinitionField } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import type { SynthScrubEvent } from "../../cm-synth-scrub/synthScrub";
-import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
+import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/types";
 import { showLineProblems } from "../../cm-problem-marks/problemMarks";
 import { TextDocumentSaveReason } from "@impower/spark-editor-protocol/src/enums/TextDocumentSaveReason";
 import { ApplyEditorEditMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ApplyEditorEditMessage";

@@ -78,10 +78,10 @@ const OWN_LAYOUT = `layout main {
     title #clear {
       text
     }
-    character_name #clear {
+    speakername #clear {
       text
     }
-    character_parenthetical #clear {
+    speakerparen #clear {
       text
     }
     dialogue #clear {
@@ -90,7 +90,7 @@ const OWN_LAYOUT = `layout main {
     action #clear {
       text
     }
-    continue_indicator {
+    continuemark {
       text "v"
     }
   }
@@ -119,7 +119,7 @@ const STORY_BEATS = [
 
 const LIMITED = `layout main {
   textbox {
-    character_name #clear {
+    speakername #clear {
       text
     }
     dialogue.hero #speaker=HERO {
@@ -310,7 +310,7 @@ layout main {
   textbox {
     dialogue #clear {
       dialogue_box {
-        character_name #clear {
+        speakername #clear {
           stroke
           text
         }
@@ -429,14 +429,14 @@ end
 `;
 
 const TEXTBOX = `  textbox {
-    character_name #clear { text }
+    speakername #clear { text }
     dialogue #clear { text }
     action #clear { text }
   }`;
 
 const ANIMATED_DIALOGUE = `layout main {
   textbox {
-    character_name #clear { text }
+    speakername #clear { text }
     dialogue {
       image
       text
@@ -476,7 +476,7 @@ end
     text: `${IMAGES}
 layout main {
   textbox {
-    character_name #clear { text }
+    speakername #clear { text }
     dialogue {
       image
       text
@@ -598,7 +598,7 @@ end
     name: "an animated element with words only whose name the player's own layouts clear",
     text: `layout main {
   textbox {
-    character_name #clear { text }
+    speakername #clear { text }
     dialogue { text }
     action #clear { text }
   }
@@ -653,7 +653,7 @@ end
   dialogue #clear { slot.body }
 }
 layout main {
-  character_name #clear { text }
+  speakername #clear { text }
   frame {
     fill.header { text "Default Title" }
     fill.body { text }

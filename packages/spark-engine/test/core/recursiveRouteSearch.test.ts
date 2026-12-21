@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import {
   extendSeq,
   faithfulBudget,
   lastSearchStats,
   planRoute,
-} from "@impower/sparkdown/src/compiler/utils/planRoute";
-import { planRouteFallback } from "@impower/sparkdown/src/compiler/utils/planRouteFallback";
+  planRouteFallback,
+} from "@impower/sparkdown/src/route";
 import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";
 

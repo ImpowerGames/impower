@@ -1,4 +1,4 @@
-import type { File } from "../compiler/types/File";
+import type { File } from "../compiler/types/programTypes";
 import { imageThingsOf, type ImagePicture } from "./imageFileName";
 import type { AttributeDiagnostic } from "./types";
 import { ATTRIBUTE_ROOT, buildAttributeVocabulary } from "./vocabulary";

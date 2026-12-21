@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { layoutCasts, layoutStreams } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
-import { variantLayouts } from "@impower/sparkdown/src/compiler/utils/variantLayouts";
+import { layoutCasts, layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
+import { variantLayouts } from "@impower/sparkdown/src/compiler/syntax";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { streamTemplate } from "../../src/game/modules/ui/utils/streamTemplate";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
@@ -212,7 +212,7 @@ const mounted = (h: Harness): string[] =>
 
 function wire(messages: any[]): any[] {
   return messages.flatMap((m: any) =>
-    (m?.method === "ui/batch" || m?.method === "ui/beat") && Array.isArray(m.params?.messages)
+    m?.method === "ui/batch" && Array.isArray(m.params?.messages)
       ? wire(m.params.messages)
       : [m],
   );

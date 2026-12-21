@@ -1,13 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import {
-  defineNodeAt,
-  planDefinitionEdits,
-  definitionFieldSources,
-  type FieldOperation,
-} from "../../src/compiler/utils/definitionFieldSources";
-import { synthNumberFields } from "../../src/compiler/utils/synthFieldSources";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { defineNodeAt, planDefinitionEdits, definitionFieldSources } from "../../src/compiler/inspector/definitionFieldSources";
+import type { FieldOperation } from "../../src/compiler/types/inspectionTypes";
+import { synthNumberFields } from "../../src/compiler/inspector/synthInspection";
 
 const uri = "file:///synth.sd";
 

@@ -1,25 +1,54 @@
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { runOperandNameSpan } from "@impower/sparkdown/src/compiler/utils/runOperand";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { storyTextRun } from "@impower/sparkdown/src/compiler/lower";
+import { runOperandNameSpan } from "@impower/sparkdown/src/compiler/story";
+import { isBuiltInTagName, parseStoryTag } from "@impower/sparkdown/src/display/storyTags";
 import { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { defineKindNode, isDefineMemberContent, propertyKeyNode } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import {
+  defineHeader,
+  defineKindNode,
+  inPlainDefineKey,
+  isDefineMemberContent,
+  propertyKeyNode,
+} from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
-import { Tree } from "@lezer/common";
+import { SyntaxNode, Tree } from "@lezer/common";
 import { Position } from "vscode-languageserver";
 import { type Range } from "vscode-languageserver-textdocument";
+
+export interface SymbolSpan {
+  name: SparkdownNodeName;
+  from: number;
+  to: number;
+}
+
+const storyTextNameSpan = (
+  document: SparkdownDocument,
+  stack: GrammarSyntaxNode<SparkdownNodeName>[],
+  offset: number,
+): SymbolSpan | undefined => {
+  const literal = stack.find((n) => n.name === "LuauStoryTextLiteral");
+  const run = literal ? storyTextRun(literal.node as SyntaxNode, { read: (from, to) => document.read(from, to) }) : undefined;
+  if (!literal || !run || offset < run.from || offset > run.to) {
+    return undefined;
+  }
+  return { name: literal.name, from: run.from, to: run.to };
+};
 
 const findCharacterNameValue = (
   document: SparkdownDocument,
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
+  offset: number,
 ):
-  | { symbol: GrammarSyntaxNode<SparkdownNodeName>; nameRange: Range; canRename: true }
+  | { symbol: SymbolSpan; nameRange: Range; canRename: true }
   | undefined => {
-  const contentNode = stack.find(
-    (n) =>
-      n.name === "LuauDoubleQuotedString_content" ||
-      n.name === "LuauSingleQuotedString_content",
-  );
+  const contentNode =
+    stack.find(
+      (n) =>
+        n.name === "LuauDoubleQuotedString_content" ||
+        n.name === "LuauSingleQuotedString_content",
+    ) ?? storyTextNameSpan(document, stack, offset);
   if (!contentNode) {
     return undefined;
   }
@@ -43,11 +72,9 @@ const findCharacterNameValue = (
   if (keyNode && propertyName !== "aliases") {
     return undefined;
   }
-  if (
-    propertyName !== "aliases" &&
-    (propertyName !== "name" ||
-      contentNode.name !== "LuauDoubleQuotedString_content")
-  ) {
+  const named = propertyName === "name" && contentNode.name !== "LuauSingleQuotedString_content";
+  const aliased = propertyName === "aliases" && contentNode.name !== "LuauStoryTextLiteral";
+  if (!named && !aliased) {
     return undefined;
   }
   const defineNode = stack.find((n) => n.name === "LuauDefine");
@@ -68,26 +95,125 @@ const findCharacterNameValue = (
   };
 };
 
+const findEffectTagName = (
+  document: SparkdownDocument,
+  stack: GrammarSyntaxNode<SparkdownNodeName>[],
+  offset: number,
+):
+  | { symbol: SymbolSpan; nameRange: Range; canRename: true }
+  | undefined => {
+  const textCommand = stack.find((n) => n.name === "TextCommand");
+  const control = stack.find((n) => n.name === "TextCommandControl");
+  if (
+    !textCommand ||
+    !control ||
+    inPlainDefineKey(textCommand.node, (from, to) => document.read(from, to))
+  ) {
+    return undefined;
+  }
+  const tag = parseStoryTag(document.read(textCommand.from + 1, textCommand.to - 1));
+  if (!tag || isBuiltInTagName(tag.name)) {
+    return undefined;
+  }
+  const from = tag.closes ? control.from + 1 : control.from;
+  const to = control.to;
+  if (from >= to || offset < from || offset > to || document.read(from, to) !== tag.name) {
+    return undefined;
+  }
+  return {
+    symbol: { name: control.name, from, to },
+    nameRange: document.range(from, to),
+    canRename: true,
+  };
+};
+
+const findTypewriterEffectValue = (
+  document: SparkdownDocument,
+  stack: GrammarSyntaxNode<SparkdownNodeName>[],
+):
+  | { symbol: SymbolSpan; nameRange: Range; canRename: true }
+  | undefined => {
+  const contentNode = stack.find(
+    (n) =>
+      n.name === "LuauDoubleQuotedString_content" ||
+      n.name === "LuauSingleQuotedString_content",
+  );
+  if (!contentNode || contentNode.from >= contentNode.to) {
+    return undefined;
+  }
+  const propertyDefinition = stack.find(
+    (n) => n.name === "LuauPropertyDefinition",
+  );
+  if (!propertyDefinition || !isDefineMemberContent(propertyDefinition.node.parent)) {
+    return undefined;
+  }
+  if (propertyKeyNode(propertyDefinition.node)) {
+    return undefined;
+  }
+  const assignmentBegin = getDescendent(
+    ["LuauVariableAssignment_begin", "LuauSparkdownExplicitVariableAssignment_begin"],
+    propertyDefinition.node,
+  );
+  const propertyNameNode = assignmentBegin
+    ? getDescendent("LuauVariableName", assignmentBegin)
+    : null;
+  const propertyName = propertyNameNode
+    ? document.read(propertyNameNode.from, propertyNameNode.to).trim()
+    : "";
+  if (propertyName !== "tilde_effect" && propertyName !== "colon_effect") {
+    return undefined;
+  }
+  const defineNode = stack.find((n) => n.name === "LuauDefine");
+  if (!defineNode) {
+    return undefined;
+  }
+  const kindNode = defineKindNode(defineNode.node);
+  const header = defineHeader(defineNode.node);
+  const nameNode = header ? getDescendent("LuauDefineName", header) : null;
+  const defineType = kindNode
+    ? document.read(kindNode.from, kindNode.to).trim()
+    : nameNode
+      ? document.read(nameNode.from, nameNode.to).trim()
+      : "";
+  if (defineType !== "typewriter") {
+    return undefined;
+  }
+  return {
+    symbol: contentNode,
+    nameRange: document.range(contentNode.from, contentNode.to),
+    canRename: true,
+  };
+};
+
 export const getSymbol = (
   document: SparkdownDocument | undefined,
   tree: Tree | undefined,
   position: Position,
 ): {
-  symbol?: GrammarSyntaxNode<SparkdownNodeName>;
+  symbol?: SymbolSpan;
   nameRange?: Range;
   canRename?: boolean;
 } => {
   if (!document || !tree) {
     return {};
   }
+  const offset = document.offsetAt(position);
   const stacks = [
-    getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1),
-    getStack<SparkdownNodeName>(tree, document.offsetAt(position), -1),
+    getStack<SparkdownNodeName>(tree, offset, 1),
+    getStack<SparkdownNodeName>(tree, offset, -1),
   ];
   for (const stack of stacks) {
-    const characterNameValue = findCharacterNameValue(document, stack);
+    const characterNameValue = findCharacterNameValue(document, stack, offset);
     if (characterNameValue) {
       return characterNameValue;
+    }
+    const effectTagName = findEffectTagName(document, stack, offset);
+    if (effectTagName) {
+      return effectTagName;
+    }
+    const typewriterEffectValue = findTypewriterEffectValue(document, stack);
+    if (typewriterEffectValue) {
+      return typewriterEffectValue;
     }
     const symbol = stack.find(
       (n) =>
@@ -101,8 +227,6 @@ export const getSymbol = (
         n.name === "LuauDefineKindName" ||
         n.name === "LuauNewKindName" ||
         n.name === "LuauNewClassName" ||
-        n.name === "StylingDeclarationScalarPropertyName" ||
-        n.name === "DeclarationScalarPropertyKey" ||
         n.name === "BuiltinComponentName" ||
         n.name === "CustomComponentName" ||
         n.name === "LuauSparkleElementName" ||
@@ -114,7 +238,6 @@ export const getSymbol = (
         n.name === "LuauKeyframeSelector" ||
         n.name === "SelectorStateName" ||
         n.name === "LuauVariableName" ||
-        n.name === "TypeName" ||
         n.name === "DialogueCharacterName" ||
         n.name === "DialogueCharacterSpeaker" ||
         n.name === "AssetCommandFileName" ||

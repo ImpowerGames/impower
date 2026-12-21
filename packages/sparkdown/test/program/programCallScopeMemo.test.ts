@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { CompiledBlock } from "../../src/compiler/classes/annotators/CompilationAnnotator";
+import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { CompiledBlock } from "../../src/compiler/documents/annotators/CompilationAnnotator";
 import { resolveCallableBinding, scopeDeclaredLocals } from "../../src/compiler/lower/expression/bindings";
-import { readsHold, recordLowering } from "../../src/compiler/lower/recordingContext";
-import type { StatementShape } from "../../src/compiler/lower/utils/statementShape";
+import { readsHold, recordLowering } from "../../src/compiler/lower/memo/recordingContext";
+import type { StatementShape } from "../../src/compiler/lower/memo/statementShape";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import { describeRoot, MAIN_URI, programCompiler, programSession, storyBeats } from "./programHarness";
 

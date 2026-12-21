@@ -220,7 +220,7 @@ describe("a cutscene on the page, in play", () => {
     expect(h.overlay.lastElementChild).toBe(cutscene);
     const video = videoOf(h.overlay)!;
     expect(video.classList.contains("object")).toBe(true);
-    expect(video.classList.contains("cutscene_video")).toBe(true);
+    expect(video.classList.contains("cutscenevideo")).toBe(true);
     expect(video.getAttribute("src")).toMatch(/^blob:page\//);
     expect(video.getAttribute("data-src")).toBe(INTRO);
     expect(video.hasAttribute("playsinline")).toBe(true);

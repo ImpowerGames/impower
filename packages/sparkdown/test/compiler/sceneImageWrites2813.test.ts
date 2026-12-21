@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { File } from "../../src/compiler/types/File";
-import { type SceneBeat } from "../../src/compiler/types/SceneAssets";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { File } from "../../src/compiler/types/programTypes";
+import { type SceneBeat } from "../../src/compiler/types/programTypes";
 
 const URI = "file://proj/main.sd";
 

@@ -1,15 +1,14 @@
 import { type SyntaxNode, Tree } from "@lezer/common";
 import GRAMMAR_DEFINITION from "../../../sparkdown/language/sparkdown.language-grammar.json";
-import type { SparkdownNodeName } from "../../../sparkdown/src/compiler/types/SparkdownNodeName";
-import { readSkipping } from "../../../sparkdown/src/compiler/utils/readSkipping";
-import { cueVariant } from "../../../sparkdown/src/compiler/utils/readCue";
+import type { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { cueVariant, isControlledTextDirective, readSkipping } from "@impower/sparkdown/src/compiler/syntax";
 import {
   isTextPart,
   joinParts,
   plainText,
   splitPartLines,
   trimParts,
-  type StoryPart,
+  type PrintedPart,
 } from "../../../sparkdown/src/display/storyParts";
 import { TextmateGrammarParser } from "../../../textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import { ScreenplayToken } from "../types/ScreenplayToken";
@@ -24,7 +23,7 @@ import {
   markAlternatives,
   separatorBlock,
 } from "../utils/alternativeMarks";
-import { isLineWords, printedLineStart } from "../utils/leadingLinePieces";
+import { isLineWords, isStandaloneBareParenthetical, printedLineStart } from "../utils/leadingLinePieces";
 import { insertedAt, UNPLACED } from "../utils/printedPosition";
 import { blankLineTest } from "../utils/printsAsBlankLine";
 import { type OpenTag, openTagsBefore, readStyled, withTagsRestored } from "../utils/readStyled";
@@ -57,7 +56,7 @@ type Positions = readonly number[] | JoinedPositions;
 
 interface Reading {
   text: string;
-  styled: StoryPart[];
+  styled: PrintedPart[];
   at?: Positions;
 }
 
@@ -89,7 +88,7 @@ const withoutLast = (positions: Positions): Positions => {
   return { parts: [...parts, withoutLast(last)], length: positions.length - 1 };
 };
 
-const placedOf = (reading: { styled: readonly StoryPart[]; at?: Positions }): Positions =>
+const placedOf = (reading: { styled: readonly PrintedPart[]; at?: Positions }): Positions =>
   reading.at ?? new Array<number>(styledLength(reading.styled)).fill(UNPLACED);
 
 const join = (...parts: Reading[]): Reading => {
@@ -103,13 +102,13 @@ const join = (...parts: Reading[]): Reading => {
     : { text, styled };
 };
 
-const printsNothing = (line: readonly StoryPart[]) =>
-  !line.some((run) => run.kind === "value") && plainText(line).trim() === "";
+const printsNothing = (line: readonly PrintedPart[]) =>
+  !line.some((run) => run.kind === "source") && plainText(line).trim() === "";
 
 const withoutUnprintedCodes = (
-  styled: StoryPart[],
+  styled: PrintedPart[],
   at: number[] | undefined,
-): { styled: StoryPart[]; at?: number[] } => {
+): { styled: PrintedPart[]; at?: number[] } => {
   const lines = splitPartLines(styled);
   if (!lines.some((line) => line.some((run) => !isTextPart(run)) && printsNothing(line))) {
     return at ? { styled, at } : { styled };
@@ -129,9 +128,9 @@ const flatReading = <T extends { at?: Positions }>(reading: T): Omit<T, "at"> & 
 const plain = (text: string): Reading => ({ text, styled: textParts(text) });
 
 const trimReading = (
-  reading: { styled: StoryPart[]; at?: Positions },
+  reading: { styled: PrintedPart[]; at?: Positions },
   options: { start?: boolean; end?: boolean } = {},
-): { styled: StoryPart[]; at?: number[] } => {
+): { styled: PrintedPart[]; at?: number[] } => {
   const styled = trimParts(reading.styled, options);
   if (!reading.at) return { styled };
   const placed = flatten(reading.at);
@@ -139,10 +138,10 @@ const trimReading = (
   return { styled, at: placed.slice(lead, placed.length - trail) };
 };
 
-const trimAcrossCodes = (reading: { styled: StoryPart[]; at?: number[] }): { styled: StoryPart[]; at?: number[] } =>
+const trimAcrossCodes = (reading: { styled: PrintedPart[]; at?: number[] }): { styled: PrintedPart[]; at?: number[] } =>
   trimReading(reading);
 
-const withoutLastNewline = (runs: readonly StoryPart[]): StoryPart[] => {
+const withoutLastNewline = (runs: readonly PrintedPart[]): PrintedPart[] => {
   const out = [...runs];
   const last = out.findLastIndex(isTextPart);
   const run = out[last];
@@ -154,7 +153,8 @@ const withoutLastNewline = (runs: readonly StoryPart[]): StoryPart[] => {
   return out;
 };
 
-const isTextUnprinted = (child: SyntaxNode) => TEXT_UNPRINTED.has(child.name);
+const isTextUnprinted = (child: SyntaxNode) =>
+  TEXT_UNPRINTED.has(child.name) || isControlledTextDirective(child);
 
 const isArmUnprinted = (child: SyntaxNode) => ARM_UNPRINTED.has(child.name);
 
@@ -530,17 +530,11 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
           if (isLineWords(nodeRef)) {
             title = appendLine(title, nodeRef.node, readWords(nodeRef.node, textSource));
           }
-          if (name === "ParentheticalLineContent") {
-            title = join(title, readLine(nodeRef.node, textSource), NEWLINE);
-          }
         }
 
         if (stack.includes("BlockHeading") || stack.includes("InlineHeading")) {
           if (isLineWords(nodeRef)) {
             heading = appendLine(heading, nodeRef.node, readWords(nodeRef.node, textSource));
-          }
-          if (name === "ParentheticalLineContent") {
-            heading = join(heading, readLine(nodeRef.node, textSource), NEWLINE);
           }
         }
 
@@ -555,9 +549,6 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
               readWords(nodeRef.node, textSource),
             );
           }
-          if (name === "ParentheticalLineContent") {
-            transitional = join(transitional, readLine(nodeRef.node, textSource), NEWLINE);
-          }
         }
 
         if (
@@ -567,9 +558,6 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
         ) {
           if (isLineWords(nodeRef)) {
             action = appendLine(action, nodeRef.node, readWords(nodeRef.node, textSource));
-          }
-          if (name === "ParentheticalLineContent") {
-            action = join(action, readLine(nodeRef.node, textSource), NEWLINE);
           }
         }
 
@@ -598,6 +586,14 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
             const last = tokens.at(-1);
             if (continues && last?.tag === "dialogue_content") {
               appendReading(last, readWords(nodeRef.node, (last.source ??= [])));
+            } else if (!continues && isStandaloneBareParenthetical(nodeRef.node)) {
+              const source: number[] = [];
+              tokens.push({
+                tag: "dialogue_parenthetical",
+                ...flatReading(readWords(nodeRef.node, source)),
+                position,
+                source,
+              });
             } else {
               const source: number[] = [];
               tokens.push({
@@ -607,15 +603,6 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
                 source,
               });
             }
-          }
-          if (name === "ParentheticalLineContent") {
-            const source: number[] = [];
-            tokens.push({
-              tag: "dialogue_parenthetical",
-              ...flatReading(readLine(nodeRef.node, source)),
-              position,
-              source,
-            });
           }
         }
 

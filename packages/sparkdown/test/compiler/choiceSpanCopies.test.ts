@@ -223,3 +223,35 @@ describe("an alternator arm's span rules are the display span rules that also en
     },
   );
 });
+
+const STORY_TEXT_SPANS = [...SPANS.filter((span) => span !== "Raw"), ...NESTED_SPANS];
+
+const asStoryTextDisplay = (value: unknown): unknown => {
+  if (typeof value === "string") {
+    if (value === "#StoryTextSpanContent") return "#SpanContent";
+    if (value.startsWith("#StoryText") && STORY_TEXT_SPANS.includes(value.slice("#StoryText".length))) {
+      return `#${value.slice("#StoryText".length)}`;
+    }
+    return value.split("{{STORY_TEXT_SPAN_END}}").join("{{SPAN_END}}").split("{{_STORY_TEXT_").join("{{_");
+  }
+  if (Array.isArray(value)) return value.map(asStoryTextDisplay);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, asStoryTextDisplay(item)]));
+  }
+  return value;
+};
+
+const withoutRawSpan = (rule: { patterns?: { include?: string }[] }) => ({
+  ...rule,
+  patterns: rule.patterns?.filter((pattern) => pattern.include !== "#Raw"),
+});
+
+describe("a story-text literal's span rules are the display span rules that also end at the literal's backtick", () => {
+  test.each(STORY_TEXT_SPANS.map((span) => [`StoryText${span}`, span] as const))(
+    "%s is %s ending at the literal's span end, holding no raw span",
+    (copy, span) => {
+      expect(repository[copy]).toBeDefined();
+      expect(asStoryTextDisplay(repository[copy])).toEqual(withoutRawSpan(repository[span]));
+    },
+  );
+});

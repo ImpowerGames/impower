@@ -1,8 +1,8 @@
 import type {
   RouteDecisionKind,
+  RoutePin,
   ScriptStructure,
-} from "@impower/sparkdown/src/compiler/utils/routeDecisions";
-import type { RoutePin } from "@impower/sparkdown/src/compiler/utils/routePins";
+} from "@impower/sparkdown/src/route";
 import type { DocumentLocation } from "./DocumentLocation";
 
 export type { RouteDecisionKind, RoutePin, ScriptStructure };

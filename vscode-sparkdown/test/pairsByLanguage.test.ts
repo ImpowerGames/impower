@@ -1,4 +1,4 @@
-import { SPARKDOWN_LANGUAGE_CONFIGS } from "@impower/sparkdown/src/compiler/utils/sparkdownLanguageFor";
+import { SPARKDOWN_LANGUAGE_CONFIGS } from "@impower/sparkdown/src/compiler/syntax";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 

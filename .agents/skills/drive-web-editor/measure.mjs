@@ -449,7 +449,7 @@ export function attributeStructuralSample(events, versionBefore, target, directi
 
 const pressedAt = (click) => click.ts ?? click.t;
 const reachedLine = (events, from, target) => events.find((e) => e.kind === "state" && e.t >= from && e.position?.uri === target.uri && e.position?.line === target.line);
-const paintPhase = (name) => phaseName(name).replace(/^beat wait .*/, "beat wait");
+const paintPhase = (name) => phaseName(name).replace(/^batch wait .*/, "batch wait");
 const beatLine = (label) => Number(/:(\d+) #\d+$/.exec(label)?.[1]);
 
 function timePaint(events, from, received, shown) {
@@ -653,8 +653,10 @@ async function instrument(page) {
     return observed;
   });
 }
+export const BATCH_MARK = /^batch (received|fired) (.+)$/;
+
 async function watchBeats(page) {
-  await page.evaluate(() => {
+  await page.evaluate((pattern) => {
     const log = window.__measureLog;
     const w = document.querySelector("#iframe").contentWindow;
     const mark = w.performance.mark.bind(w.performance);
@@ -674,7 +676,7 @@ async function watchBeats(page) {
     };
     w.performance.mark = (name, options) => {
       const entry = mark(name, options);
-      const [, kind, beat] = /^beat (received|fired) (.+)$/.exec(name) ?? [];
+      const [, kind, beat] = new RegExp(pattern).exec(name) ?? [];
       if (!kind) return entry;
       log.push({ t: performance.now(), kind, beat });
       if (kind === "fired") {
@@ -689,7 +691,7 @@ async function watchBeats(page) {
     window.__editorProtocol.subscribe((m) => {
       if (m.method === "textDocument/didSelect") log.push({ t: performance.now(), kind: "caret", line: m.params.selectedRange.start.line });
     });
-  });
+  }, BATCH_MARK.source);
 }
 const takeLog = (page) => page.evaluate(() => window.__measureLog.splice(0));
 

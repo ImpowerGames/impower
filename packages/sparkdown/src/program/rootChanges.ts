@@ -1,7 +1,7 @@
 import type {
   ChunkChanges,
   RewrittenChunk,
-} from "../compiler/types/ProgramChangeSummary";
+} from "../compiler/types/programTypes";
 import { functionChunksOf, type BuildRecord } from "./ChunkStore";
 import { CHOICE_ONCE, Op, flagsOf, opOf } from "./ProgramInstructions";
 import type { ChunkPosition, ProgramRoot } from "./ProgramRoot";

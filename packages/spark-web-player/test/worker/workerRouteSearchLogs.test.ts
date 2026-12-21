@@ -1,4 +1,4 @@
-import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
 import { describe, expect, it } from "vitest";
 import { DisplayPreviewMessage } from "../../src/main/workers/messages/DisplayPreviewMessage";
 import { programIdentity } from "../../src/utils/programIdentity";
@@ -65,15 +65,15 @@ describe("route searches for a selection", () => {
           text: "angry",
         },
       ]);
-      const compiler: any = h.workerState.compilerState.compiler;
-      const parseIncrementally = compiler.parseIncrementally;
-      compiler.parseIncrementally = () => {
+      const story: any = (h.workerState.compilerState.compiler as any)._story;
+      const parseIncrementally = story.parseIncrementally;
+      story.parseIncrementally = () => {
         throw new Error("the compile threw");
       };
       try {
         await h.compile();
       } finally {
-        compiler.parseIncrementally = parseIncrementally;
+        story.parseIncrementally = parseIncrementally;
       }
       expect(h.workerState.compilerState.compiler.isProgramOutdated()).toBe(false);
 

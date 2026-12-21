@@ -2,13 +2,13 @@ import { MessageConnection } from "@impower/jsonrpc/src/browser/classes/MessageC
 import { DEFAULT_DESCRIPTION_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_DESCRIPTION_DEFINITIONS";
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
-import type { CompiledProgramParams } from "@impower/sparkdown/src/compiler/classes/messages/CompiledProgramMessage";
-import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
-import { CompilerInitializeMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompilerInitializeMessage";
-import { ConfigureCompilerMessage } from "@impower/sparkdown/src/compiler/classes/messages/ConfigureCompilerMessage";
-import { PreviewCompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/PreviewCompileProgramMessage";
-import { SelectCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/SelectCompilerDocumentMessage";
-import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerDocumentMessage";
+import type { CompiledProgramParams } from "@impower/sparkdown/src/compiler/messages";
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import { CompilerInitializeMessage } from "@impower/sparkdown/src/compiler/messages";
+import { ConfigureCompilerMessage } from "@impower/sparkdown/src/compiler/messages";
+import { PreviewCompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import { SelectCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/messages";
+import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/messages";
 import { Clock } from "@impower/spark-engine/src/game/core/classes/Clock";
 import { AudioClockMessage } from "@impower/spark-engine/src/game/modules/audio/classes/messages/AudioClockMessage";
 import type { GameEndpoint } from "../../src/app/Application";
@@ -176,7 +176,7 @@ export const writtenText = (sent: any[]): string => {
   };
   for (const m of sent) {
     if (m.method === "ui/write-text") collect(m.params);
-    if (m.method === "ui/beat") {
+    if ((m.method === "ui/batch" && m.params?.beat !== undefined)) {
       for (const op of m.params?.messages ?? []) {
         if (op.method === "ui/write-text") collect(op.params);
       }
@@ -192,7 +192,7 @@ export const lettersIn = (root: SnapshotNode, cls: string): string => {
   const walk = (n: SnapshotNode, inside: boolean) => {
     const classes = (n.class ?? "").split(/\s+/);
     const now = inside || classes.includes(cls);
-    if (now && classes.includes("text_letter")) {
+    if (now && classes.includes("textletter")) {
       out += n.text ?? "";
     }
     for (const c of n.children ?? []) {

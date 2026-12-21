@@ -4,8 +4,8 @@ import { expect, it, vi } from "vitest";
 
 const parsers = vi.hoisted(() => new Set<WeakRef<object>>());
 
-vi.mock("@impower/sparkdown/src/compiler/utils/createSparkdownParser", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@impower/sparkdown/src/compiler/utils/createSparkdownParser")>();
+vi.mock("@impower/sparkdown/src/compiler/syntax", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@impower/sparkdown/src/compiler/syntax")>();
   return {
     ...original,
     createSparkdownParser: (uri?: string) => {

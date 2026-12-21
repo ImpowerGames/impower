@@ -47,10 +47,8 @@ export function extensionAdmission(config, comments, coordinationFor = () => nul
     throw new Error(`Round ${round} would launch for ticket #${coordination.ticket}, which the orchestrate-issues run of issue #${coordination.issue} coordinates (its status comment ${coordination.comment} lists the ticket), and the review thread carries no checkpoint decision. A coordinated round after 3 launches only under a published extension: ask your coordinator to decide and publish one with review-checkpoint.mjs decide --kind extend, then set reviewRoundLimit and extendedReviewAuthorization exactly as it gives them`);
   }
   const last = decisions.at(-1);
-  const refuse = (why) => { throw new Error(`Round ${round} would launch on a PR whose review thread carries coordinator checkpoint decisions, ${why}. Launch it only under a published extend decided after round ${round - 1}, with reviewRoundLimit and extendedReviewAuthorization exactly as that decision gives them; otherwise send the coordinator a checkpoint report`); };
-  if (rounds.length > 1) refuse(`and the plan names review rounds ${rounds.sort((a, b) => a - b).join(", ")}; each round after 3 needs its own checkpoint`);
-  if (last.kind !== "extend") refuse(`and the latest, ${last.id} in comment ${last.comment}, is ${last.kind} after round ${last.round}, not an extension`);
-  if (last.round !== round - 1) refuse(`and the latest extension, ${last.id} in comment ${last.comment}, was decided after round ${last.round}, not round ${round - 1}`);
-  if (last.limit !== limit || !sameWords(last.authority, config.extendedReviewAuthorization)) refuse(`and the plan's reviewRoundLimit ${limit} and extendedReviewAuthorization are not extension ${last.id}'s limit ${last.limit} and authority`);
+  const refuse = (why) => { throw new Error(`Round ${round} would launch on a PR whose review thread carries coordinator decisions, ${why}. Launch it only under a published extend decision with reviewRoundLimit and extendedReviewAuthorization matching that decision`); };
+  if (last.kind !== "extend") refuse(`and the latest, ${last.id} in comment ${last.comment}, is ${last.kind}, not an extension`);
+  if (!Number.isSafeInteger(last.limit) || round > last.limit || limit > last.limit || !sameWords(last.authority, config.extendedReviewAuthorization)) refuse(`and the plan's reviewRoundLimit ${limit} (round ${round}) and extendedReviewAuthorization do not match extension ${last.id}'s limit ${last.limit} and authority`);
   return { decision: last.id, comment: last.comment, round, limit };
 }

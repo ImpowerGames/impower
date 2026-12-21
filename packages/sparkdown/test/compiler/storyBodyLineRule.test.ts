@@ -1,8 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
 import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { dumpTree, stripAnsi } from "./grammarSnapshot";
@@ -556,6 +556,7 @@ describe("the story statement rules", () => {
     "LuauTypeofFunctionParameters",
     "LuauAttributeList",
     "LuauString",
+    "LuauStoryTextLiteral",
     "LuauComment",
     "LuauValueTrailingBlockComment",
     "LuauTypeTrailingBlockComment",
@@ -563,15 +564,9 @@ describe("the story statement rules", () => {
     "LuauAttributedFunctionValue",
     "LuauFunctionTypeDeclaration",
     "LuauDefine",
-    "LuauStyle",
     "LuauLayout",
     "LuauScreen",
     "LuauComponent",
-    "LuauAnimation",
-    "LuauTheme",
-    "LuauFraming",
-    "LuauMorph",
-    "LuauStream",
   ]);
   const NEXT_LINE_RULES = [
     "Newline",

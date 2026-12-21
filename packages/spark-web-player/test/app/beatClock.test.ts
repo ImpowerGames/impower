@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Clock } from "../../../spark-engine/src/game/core/classes/Clock";
-import { UpdateAudioPlayersMessage } from "../../../spark-engine/src/game/modules/audio/classes/messages/UpdateAudioPlayersMessage";
+import { BatchAudioPlayersMessage } from "../../../spark-engine/src/game/modules/audio/classes/messages/BatchAudioPlayersMessage";
 import type { AudioPlayerUpdate } from "../../../spark-engine/src/game/modules/audio/types/AudioPlayerUpdate";
 import { WriteImageMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { WriteTextMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
@@ -72,7 +72,7 @@ const updateAudio = (
   time: number,
   update: Partial<AudioPlayerUpdate> = {},
 ) =>
-  UpdateAudioPlayersMessage.type.request({
+  BatchAudioPlayersMessage.type.request({
     channel: "voice",
     updates: [{ control: "start", key: "line", ...update }],
     time,

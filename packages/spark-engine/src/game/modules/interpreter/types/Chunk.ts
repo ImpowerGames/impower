@@ -1,3 +1,4 @@
+import type { TextEffectApplication } from "@impower/sparkdown/src/compiler/types";
 import type { WithInstruction } from "../../../core/types/Instruction";
 
 export interface Chunk {
@@ -45,8 +46,8 @@ export interface Chunk {
   italicized?: number;
   underlined?: number;
   struck?: number;
-  wavy?: number;
-  shaky?: number;
+  effects?: TextEffectApplication[];
 
+  classes?: string[];
   look?: Record<string, string>;
 }

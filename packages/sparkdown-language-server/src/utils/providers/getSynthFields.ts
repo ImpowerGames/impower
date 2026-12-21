@@ -1,5 +1,5 @@
 import type { SynthFieldsResult } from "@impower/spark-editor-protocol/src/protocols/textDocument/SynthFieldsMessage";
-import { synthNumberFields } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
+import { synthNumberFields } from "@impower/sparkdown/src/compiler/inspector";
 import type { SparkdownLanguageServerWorkspace } from "../../classes/SparkdownLanguageServerWorkspace";
 
 export const getSynthFields = async (

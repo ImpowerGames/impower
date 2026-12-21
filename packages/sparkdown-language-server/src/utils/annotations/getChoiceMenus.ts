@@ -1,11 +1,11 @@
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { displayCaptionText } from "@impower/sparkdown/src/compiler/lower/lowerers/lowerDisplay";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { displayCaptionText } from "@impower/sparkdown/src/compiler/lower";
 import {
   chooseOptions,
   holdsOption,
   optionBodyEnd,
-} from "@impower/sparkdown/src/compiler/utils/chooseOptions";
-import { readSkipping } from "@impower/sparkdown/src/compiler/utils/readSkipping";
+} from "@impower/sparkdown/src/compiler/syntax";
+import { readSkipping } from "@impower/sparkdown/src/compiler/syntax";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { Position, Range } from "vscode-languageserver-textdocument";
 

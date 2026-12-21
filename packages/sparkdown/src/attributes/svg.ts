@@ -31,6 +31,17 @@ export const decodeSVGSource = (source: string): string => {
 
 export { normalizeSVGAttributeNames } from "./normalizeSVGAttributeNames";
 
+export const SVG_PX_PER_UNIT: Readonly<Record<string, number>> = {
+  "": 1,
+  px: 1,
+  in: 96,
+  cm: 96 / 2.54,
+  mm: 96 / 25.4,
+  q: 96 / 101.6,
+  pt: 96 / 72,
+  pc: 16,
+};
+
 export const SVG_RESOURCE_TAGS: ReadonlySet<string> = new Set([
   "defs",
   "clippath",

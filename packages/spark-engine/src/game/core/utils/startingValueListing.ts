@@ -22,6 +22,7 @@ import {
   type StartingValueItem,
   type StartingValueListing,
 } from "@impower/sparkdown/src/program/startingValueLiterals";
+import { storyTextOfLiteral } from "@impower/sparkdown/src/program/storyTextLiterals";
 import type { Define, SaveValues, Value } from "@impower/sparkdown/src/vm";
 
 export interface StartingValueSource {
@@ -216,7 +217,7 @@ export const storeItemsOf = (
       ...(type ? { type } : {}),
       ...(typed ? { declared: true, ...(typed.nullable ? { nullable: true } : {}) } : {}),
     };
-    if (isLiteralTable(first) && literalTableFields(first).size > 0) {
+    if (isLiteralTable(first) && !storyTextOfLiteral(first) && literalTableFields(first).size > 0) {
       item.fields = [];
       for (const { key: field, value } of storeFieldsOf(first)) {
         item.fields.push({

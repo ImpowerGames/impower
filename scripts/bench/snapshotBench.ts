@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import { performance } from "node:perf_hooks";
-import { SparkdownCompiler } from "../../packages/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { extendSeq } from "../../packages/sparkdown/src/compiler/utils/planRoute";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { extendSeq } from "@impower/sparkdown/src/route";
 import { programSnapshotDigest, type ProgramSnapshot } from "../../packages/sparkdown/src/program/ProgramSnapshots";
 import { ProgramStory } from "../../packages/sparkdown/src/program/ProgramStory";
 import { MAIN_URI, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats } from "./benchProject";

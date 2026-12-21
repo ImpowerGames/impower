@@ -1,4 +1,4 @@
-import type { InputTable } from "./contracts";
+import type { InputTable, ProjectInputs } from "./contracts";
 
 export const sameJson = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
 
@@ -100,5 +100,25 @@ export const MORPH_CHANNEL_NAMES: InputTable<string, readonly string[]> = {
 export const MORPH_CHANNEL_ENTRY: InputTable<readonly [part: string, name: string], unknown> = {
   name: "morphChannelEntry",
   input: ([part, name], inputs) => own(own(inputs.morphs, part) as object | undefined, name),
+  equal: sameJson,
+};
+
+const picksOf = (inputs: ProjectInputs, picture: string): object | undefined =>
+  own(own(inputs.morphs, "picks") as object | undefined, picture) as object | undefined;
+
+export const MORPH_PICKS_PRESENT: InputTable<string, boolean> = {
+  name: "morphPicksPresent",
+  input: (picture, inputs) => picksOf(inputs, picture) !== undefined,
+};
+
+export const MORPH_PICKS_NAMES: InputTable<string, readonly string[]> = {
+  name: "morphPicksNames",
+  input: (picture, inputs) => Object.freeze(Object.keys(picksOf(inputs, picture) ?? {})),
+  equal: sameStrings,
+};
+
+export const MORPH_PICKS_ENTRY: InputTable<readonly [picture: string, pick: string], unknown> = {
+  name: "morphPicksEntry",
+  input: ([picture, pick], inputs) => own(picksOf(inputs, picture), pick),
   equal: sameJson,
 };

@@ -1,6 +1,6 @@
 {
 "source": "narration line 167 of the pacing fixture, played next in the same run: VS Code 1.147.0 Game Preview at 781x563, ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.16.2101), AMD Ryzen 7 9700X 8-Core Processor, commit 8cdaaa98f8. Recorded by pacing --keep-trace; kept: the page main thread's and graphics main thread's names, the page's PipelineReporter slices, GPUTask on CrGpuMain and RunTask of 0.1 ms or more on the page main thread from 120 ms before the click to 1100 ms after the fire, and the line's marks.",
-"record": {"line":167,"kind":"narration","clickAt":20490.80000001192,"receivedAt":20519.80000001192,"firedAt":20592.100000023842,"typingEnd":23128.600097656246,"mouthChanges":[20521.900000035763],"beatWaitMs":72.3},
+"record": {"line":167,"kind":"narration","clickAt":20490.80000001192,"receivedAt":20519.80000001192,"firedAt":20592.100000023842,"typingEnd":23128.600097656246,"mouthChanges":[20521.900000035763],"batchWaitMs":72.3},
 "traceEvents": [
 {"args":{"name":"CrRendererMain"},"cat":"__metadata","name":"thread_name","ph":"M","pid":38416,"tid":9676,"ts":0},
 {"args":{"name":"CrGpuMain"},"cat":"__metadata","name":"thread_name","ph":"M","pid":38596,"tid":23340,"ts":0},
@@ -63,8 +63,8 @@
 {"cat":"disabled-by-default-devtools.timeline","dur":140,"name":"RunTask","ph":"X","pid":38416,"tid":9676,"ts":308873511358},
 {"cat":"disabled-by-default-devtools.timeline","dur":786,"name":"GPUTask","ph":"X","pid":38596,"tid":23340,"ts":308873511361},
 {"cat":"disabled-by-default-devtools.timeline","dur":2283,"name":"RunTask","ph":"X","pid":38416,"tid":9676,"ts":308873511500},
-{"args":{"data":{"callTime":308873511626,"navigationId":"D48F3203097577E4CCF2B3BFB807FA38","sampleTraceId":806442075219559,"startTime":20519.80000001192}},"cat":"blink.user_timing","name":"beat received main.sd:167 #3","ph":"I","pid":38416,"s":"t","tid":9676,"ts":308873511626},
-{"args":{"data":{"callTime":308873511920,"navigationId":"D48F3203097577E4CCF2B3BFB807FA38","sampleTraceId":806442075219562,"startTime":20520}},"cat":"blink.user_timing","name":"beat ready main.sd:167 #3","ph":"I","pid":38416,"s":"t","tid":9676,"ts":308873511918},
+{"args":{"data":{"callTime":308873511626,"navigationId":"D48F3203097577E4CCF2B3BFB807FA38","sampleTraceId":806442075219559,"startTime":20519.80000001192}},"cat":"blink.user_timing","name":"batch received main.sd:167 #3","ph":"I","pid":38416,"s":"t","tid":9676,"ts":308873511626},
+{"args":{"data":{"callTime":308873511920,"navigationId":"D48F3203097577E4CCF2B3BFB807FA38","sampleTraceId":806442075219562,"startTime":20520}},"cat":"blink.user_timing","name":"batch ready main.sd:167 #3","ph":"I","pid":38416,"s":"t","tid":9676,"ts":308873511918},
 {"cat":"disabled-by-default-devtools.timeline","dur":145,"name":"RunTask","ph":"X","pid":38416,"tid":9676,"ts":308873513827},
 {"cat":"disabled-by-default-devtools.timeline","dur":107,"name":"RunTask","ph":"X","pid":38416,"tid":9676,"ts":308873514648},
 {"cat":"disabled-by-default-devtools.timeline","dur":102,"name":"RunTask","ph":"X","pid":38416,"tid":9676,"ts":308873515607},
@@ -104,7 +104,7 @@
 {"args":{"frame_reporter":{"state":"STATE_PRESENTED_PARTIAL"}},"cat":"cc,benchmark,disabled-by-default-devtools.timeline.frame","id2":{"local":"0x76"},"name":"PipelineReporter","ph":"b","pid":38416,"tid":42944,"ts":308873583615},
 {"args":{"frame_reporter":{"state":"STATE_PRESENTED_ALL"}},"cat":"cc,benchmark,disabled-by-default-devtools.timeline.frame","id2":{"local":"0x4"},"name":"PipelineReporter","ph":"b","pid":38416,"tid":42944,"ts":308873583615},
 {"cat":"disabled-by-default-devtools.timeline","dur":21322,"name":"RunTask","ph":"X","pid":38416,"tid":9676,"ts":308873583734},
-{"args":{"data":{"callTime":308873583994,"navigationId":"D48F3203097577E4CCF2B3BFB807FA38","sampleTraceId":806442075224563,"startTime":20592.10000002384}},"cat":"blink.user_timing","name":"beat fired main.sd:167 #3","ph":"I","pid":38416,"s":"t","tid":9676,"ts":308873583992},
+{"args":{"data":{"callTime":308873583994,"navigationId":"D48F3203097577E4CCF2B3BFB807FA38","sampleTraceId":806442075224563,"startTime":20592.10000002384}},"cat":"blink.user_timing","name":"batch fired main.sd:167 #3","ph":"I","pid":38416,"s":"t","tid":9676,"ts":308873583992},
 {"cat":"disabled-by-default-devtools.timeline","dur":13,"name":"GPUTask","ph":"X","pid":38596,"tid":23340,"ts":308873584806},
 {"args":{"frame_reporter":{"state":"STATE_PRESENTED_PARTIAL"}},"cat":"cc,benchmark,disabled-by-default-devtools.timeline.frame","id2":{"local":"0x14a"},"name":"PipelineReporter","ph":"b","pid":38416,"tid":42944,"ts":308873600247},
 {"args":{"frame_reporter":{"state":"STATE_PRESENTED_ALL"}},"cat":"cc,benchmark,disabled-by-default-devtools.timeline.frame","id2":{"local":"0x149"},"name":"PipelineReporter","ph":"b","pid":38416,"tid":42944,"ts":308873600247},

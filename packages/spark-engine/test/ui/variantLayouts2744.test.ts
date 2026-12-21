@@ -53,7 +53,7 @@ const ui = (h: Harness): any => h.game.module.ui;
 
 const lineText = (beat: Instructions | undefined): string =>
   Object.entries(beat?.text ?? {})
-    .filter(([target]) => !["character_name", "character_parenthetical"].includes(target))
+    .filter(([target]) => !["speakername", "speakerparen"].includes(target))
     .flatMap(([, events]) => events.map((event) => event.text))
     .join("");
 
@@ -66,7 +66,7 @@ const mounted = (h: Harness): string[] =>
 
 const said = (entry: StreamEntry): string =>
   Object.entries(entry.text)
-    .filter(([target]) => !["character_name", "character_parenthetical"].includes(target))
+    .filter(([target]) => !["speakername", "speakerparen"].includes(target))
     .flatMap(([, events]) => events)
     .map((event) => event.text)
     .join("");
@@ -76,7 +76,7 @@ const entries = (h: Harness, layout: string): string[] =>
 
 function wire(messages: any[]): any[] {
   return messages.flatMap((m: any) =>
-    (m?.method === "ui/batch" || m?.method === "ui/beat") && Array.isArray(m.params?.messages)
+    m?.method === "ui/batch" && Array.isArray(m.params?.messages)
       ? wire(m.params.messages)
       : [m],
   );
@@ -110,10 +110,10 @@ const heldMarkOf = (h: Harness, id: string): unknown =>
     .at(-1)?.params.attributes["data-held-room"];
 
 const nameElement = (h: Harness, variant: string): string => {
-  const element = created(h, "character_name exchange_name")
+  const element = created(h, "speakername exchangename")
     .filter((params) => params.attributes?.["data-variant"] === variant)
     .at(-1);
-  expect(element, `character_name #variant=${variant}`).toBeDefined();
+  expect(element, `speakername #variant=${variant}`).toBeDefined();
   return element.element;
 };
 
@@ -202,7 +202,7 @@ end
     const h = await play(`${DEFS}
 layout talk {
   panel {
-    character_name #clear { text }
+    speakername #clear { text }
     dialogue #clear { text }
   }
 }
@@ -240,8 +240,8 @@ end
     expect(mounted(h)).toEqual(["exchange"]);
     expect(entries(h, "exchange")).toEqual(["one", "two"]);
     expect(created(h, "template dialogue duo_line").length).toBeGreaterThan(0);
-    expect(created(h, "template dialogue exchange_line")).toEqual([]);
-    expect(created(h, "character_name exchange_name")).toEqual([]);
+    expect(created(h, "template dialogue exchangeline")).toEqual([]);
+    expect(created(h, "speakername exchangename")).toEqual([]);
   });
 
   test("the phone opens by itself at its first labelled line and closes at the action line", async () => {
@@ -478,7 +478,7 @@ describe("a limited element without #clear keeps its content through narration (
   test("an open layout's left name stays, with its saved text, through an action line", async () => {
     const h = await play(`${DEFS}
 layout talk {
-  character_name.kept #variant=left { text }
+  speakername.kept #variant=left { text }
   dialogue { text }
   action { text }
 }
@@ -490,12 +490,12 @@ scene start
 end
 `);
     expect(shown(h)).toBe("one");
-    const kept = created(h, "character_name kept").at(-1);
+    const kept = created(h, "speakername kept").at(-1);
     expect(kept).toBeDefined();
     await click(h);
     expect(shown(h)).toBe("A bell rings.");
-    expect(writtenTo(h, "character_name", kept.element)).toEqual(["RAFFLES"]);
-    expect(ui(h)._state.lineText?.character_name?.map((line: any) => line.variant)).toEqual(["left"]);
+    expect(writtenTo(h, "speakername", kept.element)).toEqual(["RAFFLES"]);
+    expect(ui(h)._state.lineText?.speakername?.map((line: any) => line.variant)).toEqual(["left"]);
   });
 });
 
@@ -628,19 +628,19 @@ end
     expect(shown(h)).toBe("a1");
     const left = nameElement(h, "left");
     const right = nameElement(h, "right");
-    expect(writtenTo(h, "character_name", left)).toEqual(["RAFFLES"]);
-    expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY"]);
+    expect(writtenTo(h, "speakername", left)).toEqual(["RAFFLES"]);
+    expect(writtenTo(h, "speakername", right)).toEqual(["BUNNY"]);
     expect(heldMarkOf(h, right)).toBe("");
     await tickUntil(h, "b1");
     await typed(h);
-    expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY", "BUNNY"]);
+    expect(writtenTo(h, "speakername", right)).toEqual(["BUNNY", "BUNNY"]);
     expect(heldMarkOf(h, right)).toBeNull();
-    expect(writtenTo(h, "character_name", left)).toEqual(["RAFFLES"]);
+    expect(writtenTo(h, "speakername", left)).toEqual(["RAFFLES"]);
     await tickUntil(h, "a2");
     await typed(h);
-    expect(writtenTo(h, "character_name", left)).toEqual(["RAFFLES", "", "RAFFLES"]);
-    expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY", "BUNNY"]);
-    expect(ui(h)._state.lineText?.character_name?.map((line: any) => line.variant)).toEqual([
+    expect(writtenTo(h, "speakername", left)).toEqual(["RAFFLES", "", "RAFFLES"]);
+    expect(writtenTo(h, "speakername", right)).toEqual(["BUNNY", "BUNNY"]);
+    expect(ui(h)._state.lineText?.speakername?.map((line: any) => line.variant)).toEqual([
       "right",
       "left",
     ]);
@@ -651,11 +651,11 @@ end
     expect(shown(h)).toBe("a3");
     const right3 = nameElement(h, "right");
     expect(right3).not.toBe(right);
-    expect(writtenTo(h, "character_name", right3)).toEqual(["BUNNY"]);
+    expect(writtenTo(h, "speakername", right3)).toEqual(["BUNNY"]);
     expect(heldMarkOf(h, right3)).toBe("");
     await tickUntil(h, "b3");
     await typed(h);
-    expect(writtenTo(h, "character_name", right3)).toEqual(["BUNNY", "BUNNY"]);
+    expect(writtenTo(h, "speakername", right3)).toEqual(["BUNNY", "BUNNY"]);
     expect(heldMarkOf(h, right3)).toBeNull();
   });
 });
@@ -788,10 +788,10 @@ end
     await h.preview(line);
     await flushMicrotasks(30);
     expect(mounted(h)).toEqual(["exchange"]);
-    expect(writtenTo(h, "character_name", nameElement(h, "left"))).toContain("RAFFLES");
-    expect(writtenTo(h, "character_name", nameElement(h, "right"))).toEqual(["BUNNY"]);
+    expect(writtenTo(h, "speakername", nameElement(h, "left"))).toContain("RAFFLES");
+    expect(writtenTo(h, "speakername", nameElement(h, "right"))).toEqual(["BUNNY"]);
     expect(heldMarkOf(h, nameElement(h, "right"))).toBe("");
-    expect(ui(h)._state.lineText?.character_name?.map((saved: any) => saved.variant)).toEqual([
+    expect(ui(h)._state.lineText?.speakername?.map((saved: any) => saved.variant)).toEqual([
       "left",
     ]);
   });

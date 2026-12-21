@@ -1,7 +1,8 @@
 import type { AudioPlayerUpdate } from "@impower/spark-engine/src/game/modules/audio/types/AudioPlayerUpdate";
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import { ConfigureDefinitionPreview, EditDefinitionInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
-import { InspectDefinitionMessage, definitionLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
+import { InspectDefinitionMessage } from "@impower/sparkdown/src/compiler/messages";
+import { definitionLookupResult } from "@impower/sparkdown/src/compiler/types";
 import { expect, it, vi } from "vitest";
 import { DisplayPreviewMessage } from "../../src/main/workers/messages/DisplayPreviewMessage";
 import { stubMedia } from "../ui/mediaStubs";
@@ -21,7 +22,7 @@ it.each([true, false])(
       await manager.loadAudioPlayer({ channel: "music", key, loop: true });
     }
     const update = (...updates: AudioPlayerUpdate[]) =>
-      manager.updateAudioPlayers({ channel: "music", updates });
+      manager.batchAudioPlayers({ channel: "music", updates });
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       manager.setOutputOpen(true);
@@ -63,7 +64,7 @@ it("retires a held source once when releasing stopped preview audio", async () =
   manager.setPlaysAudio(true);
   await manager.loadAudioPlayer({ channel: "music", key: outgoingKey, loop: true });
   const update = (...updates: AudioPlayerUpdate[]) =>
-    manager.updateAudioPlayers({ channel: "music", updates });
+    manager.batchAudioPlayers({ channel: "music", updates });
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     manager.setOutputOpen(true);

@@ -1,0 +1,186 @@
+import type { Tree } from "@lezer/common";
+import { registerBuiltinGlobals } from "../luau/BuiltinDefinitions";
+import { cloneTypeFun, TypeCloner } from "../luau/Clone";
+import { errorToString, UnknownSymbolContext } from "../luau/Error";
+import { equivalentExports } from "./EquivalentExports";
+import { Frontend } from "../luau/Frontend";
+import { lintComments } from "../luau/Linter";
+import { Location } from "../luau/Location";
+import {
+  checkLuauUnit,
+  documentLine,
+  documentPosition,
+  isLuauFile,
+  luauFileUnit,
+  runFileUnit,
+  sparkdownUnits,
+  type LuauUnit,
+  type LuauUnitCheck,
+} from "./LuauDocumentChecker";
+import type { LuauDocumentCache } from "./luauDocumentCache";
+import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
+import { Mode } from "../luau/Module";
+import { Scope } from "../luau/Scope";
+import { follow, persist, TypeArena, TypeFun } from "../luau/Type";
+
+export interface TypecheckDiagnostic {
+  start: { line: number; character: number };
+  end: { line: number; character: number };
+  code: string;
+  message: string;
+  unknownGlobal?: string;
+}
+
+function inDocumentLines(unit: LuauUnit, message: string): string {
+  return withMessageLines(message, (line) => documentLine(unit, line - 1) + 1);
+}
+
+interface CachedUnit {
+  check: LuauUnitCheck;
+  exports?: { scope: Scope; id: number };
+}
+
+export interface TypecheckStats {
+  checked: number;
+  reused: number;
+}
+
+export class SparkdownTypechecker {
+  private _frontend: Frontend | undefined;
+  private programScope: { key: string; scope: Scope } | undefined;
+  private cache = new Map<string, CachedUnit>();
+  private used = new Set<string>();
+  private documentChecks = new Map<string, LuauUnitCheck[]>();
+  private nextPreludeId = 0;
+  private previousPreludes = new Map<string, { environmentKey: string; mode: Mode; exports: { scope: Scope; id: number } }>();
+  stats: TypecheckStats = { checked: 0, reused: 0 };
+
+  get frontend(): Frontend {
+    if (!this._frontend) {
+      const frontend = new Frontend();
+      registerBuiltinGlobals(frontend, frontend.globals);
+      this._frontend = frontend;
+    }
+    return this._frontend;
+  }
+
+  beginCompile(programNames: Iterable<string>): void {
+    this.used = new Set();
+    this.documentChecks = new Map();
+    this.stats = { checked: 0, reused: 0 };
+    const globals = this.frontend.globals.globalScope;
+    const names = [...new Set(programNames)].sort();
+    const key = names.join("\n");
+    if (this.programScope?.key !== key) {
+      const any = this.frontend.builtinTypes.anyType;
+      const scope = Scope.child(globals);
+      for (const name of names) {
+        if (!globals.bindings.has(name)) scope.bindings.set(name, { typeId: any, location: new Location() });
+        if (!globals.lookupType(name)) scope.privateTypeBindings.set(name, new TypeFun(any));
+      }
+      this.programScope = { key, scope };
+    }
+  }
+
+  checksOf(uri: string): readonly LuauUnitCheck[] {
+    return this.documentChecks.get(uri) ?? [];
+  }
+
+  endCompile(): void {
+    for (const key of [...this.cache.keys()]) if (!this.used.has(key)) this.cache.delete(key);
+    for (const uri of [...this.previousPreludes.keys()]) if (!this.documentChecks.has(uri)) this.previousPreludes.delete(uri);
+  }
+
+  checkDocument(uri: string, text: string, tree: Tree, mode: Mode, cache?: LuauDocumentCache): TypecheckDiagnostic[] {
+    if (!this.programScope) this.beginCompile([]);
+    const program = this.programScope!;
+    const diagnostics: TypecheckDiagnostic[] = [];
+    const checks: LuauUnitCheck[] = [];
+    this.documentChecks.set(uri, checks);
+    const reported = new Set<string>();
+    const report = (entry: CachedUnit, unit: LuauUnit) => {
+      checks.push(entry.check);
+      const parseErrors = new Set(entry.check.sourceModule.parseErrors);
+      for (const error of entry.check.errors) {
+        if (parseErrors.has(error)) continue;
+        const diagnostic: TypecheckDiagnostic = {
+          start: documentPosition(unit, error.location.begin),
+          end: documentPosition(unit, error.location.end),
+          code: error.data.kind,
+          message: inDocumentLines(unit, errorToString(error)),
+        };
+        const key = `${diagnostic.start.line}:${diagnostic.start.character}-${diagnostic.end.line}:${diagnostic.end.character} ${diagnostic.message}`;
+        if (reported.has(key)) continue;
+        reported.add(key);
+        if (error.data.kind === "UnknownSymbol" && error.data.context === UnknownSymbolContext.Binding) {
+          diagnostic.unknownGlobal = error.data.name;
+        }
+        diagnostics.push(diagnostic);
+      }
+    };
+
+    const fileUnit = isLuauFile(uri) ? luauFileUnit(text, tree, cache) : runFileUnit(uri, text, tree, cache);
+    if (fileUnit) {
+      const entry = this.checkUnit(uri, fileUnit, mode, program.scope, program.key, false);
+      report(entry, fileUnit);
+      for (const warning of lintComments(entry.check.sourceModule.hotcomments)) {
+        diagnostics.push({
+          start: documentPosition(fileUnit, warning.location.begin),
+          end: documentPosition(fileUnit, warning.location.end),
+          code: "CommentDirective",
+          message: warning.text,
+        });
+      }
+      return diagnostics;
+    }
+
+    const units = sparkdownUnits(tree, text, cache);
+    const prelude = this.checkUnit(uri, units.prelude, mode, program.scope, program.key, true);
+    report(prelude, units.prelude);
+    const exports = prelude.exports!;
+    for (const flow of units.flows) {
+      report(this.checkUnit(uri, flow, mode, exports.scope, `prelude ${exports.id}`, false), flow);
+    }
+    return diagnostics;
+  }
+
+  private checkUnit(uri: string, unit: LuauUnit, mode: Mode, environment: Scope, environmentKey: string, isPrelude: boolean): CachedUnit {
+    const key = `${uri}\u0000${unit.kind}\u0000${mode}\u0000${environmentKey}\u0000${unit.key}`;
+    this.used.add(key);
+    const cached = this.cache.get(key);
+    if (cached) {
+      if (isPrelude) this.previousPreludes.set(uri, { environmentKey, mode, exports: cached.exports! });
+      this.stats.reused++;
+      return cached;
+    }
+    this.stats.checked++;
+    const check = checkLuauUnit(this.frontend, uri, unit, mode, environment);
+    const entry: CachedUnit = { check };
+    if (isPrelude) {
+      const scope = this.preludeScope(check, environment);
+      const previous = this.previousPreludes.get(uri);
+      const unchanged = previous?.environmentKey === environmentKey && previous.mode === mode && equivalentExports(previous.exports.scope, scope);
+      entry.exports = { scope, id: unchanged ? previous.exports.id : this.nextPreludeId++ };
+      this.previousPreludes.set(uri, { environmentKey, mode, exports: entry.exports });
+    }
+    this.cache.set(key, entry);
+    return entry;
+  }
+
+  private preludeScope(check: LuauUnitCheck, environment: Scope): Scope {
+    const cloner = new TypeCloner(new TypeArena(), this.frontend.builtinTypes);
+    const moduleScope = check.module.getModuleScope();
+    const scope = Scope.child(environment);
+    for (const [symbol, binding] of moduleScope.bindings) {
+      const ty = cloner.clone(follow(binding.typeId));
+      persist(ty);
+      scope.bindings.set(typeof symbol === "string" ? symbol : symbol.name, { typeId: ty, location: new Location() });
+    }
+    for (const [name, typeFun] of [...moduleScope.exportedTypeBindings, ...moduleScope.privateTypeBindings]) {
+      const copy = cloneTypeFun(typeFun, cloner);
+      persist(copy.type);
+      scope.privateTypeBindings.set(name, copy);
+    }
+    return scope;
+  }
+}

@@ -1,19 +1,3 @@
-// The implicitly-imported builtins prelude: a `define` for every builtin
-// type/instance. Compiled into every program so builtins populate both
-// program.context (LSP) and the runtime __def tables (engine).
-//
-// This is the hand-maintained source of truth for builtins. Edit it directly —
-// the compiler imports it as raw text via `builtins.sd?raw` (esbuild + Vite),
-// so there's no generated wrapper to regenerate. `prelude.test.ts` compile-
-// checks it.
-//
-// Prose between blocks is written with `//`, sparkdown's comment form outside
-// Luau. `--` opens a comment only inside a Luau scope — a struct body, a
-// function body, a code block — which is where the indented comments below use
-// it. At column 0 a `--` line is display text, which the top level of a
-// script cannot hold, and this file is seeded into every compiled program.
-// `preludeRootFlow.test.ts` fails on one.
-
 define metadata {
   title = ""
   credit = ""
@@ -47,86 +31,42 @@ define config.ui {
   styles_element_name = "styles"
   layouts_element_name = "layouts"
   layouts_initial = { "textbox" }
-  breakpoints = { xs = 400, sm = 640, md = 768, lg = 1024, xl = 1280 }
-  -- Base size that every `rem` in a style resolves against. Empty means "leave
-  -- the host document alone", which is what a game embedded in someone else's
-  -- page wants; the builtins are authored against the browser default of 16px.
-  -- Set it to rescale the WHOLE ui at once (`"112.5%"` = 18px), which is the
-  -- only way to move `rem` — engine styles are scoped inside the game element,
-  -- and `rem` always resolves against the document root, above that scope.
-  -- Prefer a percentage over px so a reader who has raised their browser's
-  -- default font size keeps that adjustment.
-  root_text_size = ""
+  breakpoints = { xs = 600, sm = 960, md = 1152, lg = 1536, xl = 1920 }
+  scale_with_screen_size = true
+  reference_resolution = { width = 1920, height = 1080 }
+  screen_match_mode = "match"
+  match = 1
   color_scheme = "system"
-  -- Transition the `ending` layout opens with when the story ends with `fin`.
   ending_transition = "fade"
 }
 
 define config.interpreter {
   directives = { title = "^", heading = "$", transitional = "%", action = "" }
-  fallbacks = { layer = "portrait", channel = "sound" }
+  fallbacks = { layer = "portrait", channel = "sound", text = "parenthetical", text_cue = "speakerparen" }
 }
 
 define config.typecheck {
-  -- How strictly Luau code is type checked: "nonstrict" reports what is
-  -- certainly wrong, "strict" also infers the types of unannotated code and
-  -- reports every mismatch, and "nocheck" checks nothing. A `.sd` file's
-  -- `typecheck:` front matter field, or a `.luau` file's `--!strict`,
-  -- `--!nonstrict` or `--!nocheck` first line, sets it for that file alone.
   mode = "nonstrict"
 }
 
 define config.movie {
-  -- Whether a `[[play NAME]]` cutscene stops the `music` channel as it starts.
-  -- The music stays stopped after the cutscene ends.
   stop_music = true
 }
 
 define config.assets {
-  -- Beats ahead of the current one whose assets keep loading in the
-  -- background, through every branch. 0 means the rest of the current scene.
   predict_distance = 32
-  -- Megabytes prediction may keep resident. What is displayed, playing,
-  -- mounted, or pinned by `load` does not count; beyond it the least
-  -- recently used prediction assets are evicted. 0 means never evict.
   predict_cache_size = 300
-  -- Megabytes `load` may pin, across every loaded scene still on the
-  -- callstack. A scene beyond it pins what fits in flow order and streams the
-  -- rest as it is reached. 0 means no cap: a `load` keeps the whole scene.
   load_cache_size = 0
-  -- Whether each layer file of a layered picture is cut to its painted box
-  -- when it loads, and counted at that size. Pictures look the same either way.
   trim_layers = true
-  -- Beats of a scene a `load` waits for before the loading screen closes.
-  -- 0 means the whole scene.
   load_distance = 0
-  -- Seconds a line, a checkpoint restore or a layout mount may wait for its
-  -- assets before displaying anyway. 0 means never time out.
   beat_timeout = 8
-  -- Seconds a `load` may wait before giving up and continuing. 0 means
-  -- never give up.
   load_timeout = 30
-  -- Seconds the `loading` layout stays up once a `load` opened it.
   loading_min = 0.5
-  -- Transition used to open and close `loading` when `load` has no `with`.
   loading_transition = "fade"
 }
 
 define game {
-  -- Engine state a layout can read through a binding. The engine writes
-  -- `game.loading` while a `load` runs, so a loading layout can show its own
-  -- progress:
-  --   layout loading {
-  --     text "Loading... {game.loading.percent}%"
-  --   }
-  -- Nothing here is saved into checkpoints.
-  -- `active`: whether a `load` is running right now. `name`: the scene (or
-  -- world) being loaded. `loaded` and `total`: assets settled so far and the
-  -- number the load waits for. `progress`: loaded / total from 0 to 1.
-  -- `percent`: the same as a whole number from 0 to 100.
   loading = { active = false, name = "", loaded = 0, total = 0, progress = 0, percent = 0 }
-  -- `game.ending.active`: whether the `ending` layout is open, which it is
-  -- once the story has ended with `fin`.
   ending = { active = false }
 }
 
@@ -156,47 +96,47 @@ define color.red {
   value = "rgb(220,38,38)"
 }
 
-define color.red_10 {
+define color.red10 {
   value = "rgb(76,5,5)"
 }
 
-define color.red_20 {
+define color.red20 {
   value = "rgb(127,29,29)"
 }
 
-define color.red_30 {
+define color.red30 {
   value = "rgb(153,27,27)"
 }
 
-define color.red_40 {
+define color.red40 {
   value = "rgb(185,28,28)"
 }
 
-define color.red_50 {
+define color.red50 {
   value = "rgb(220,38,38)"
 }
 
-define color.red_60 {
+define color.red60 {
   value = "rgb(239,68,68)"
 }
 
-define color.red_70 {
+define color.red70 {
   value = "rgb(248,113,113)"
 }
 
-define color.red_80 {
+define color.red80 {
   value = "rgb(252,165,165)"
 }
 
-define color.red_90 {
+define color.red90 {
   value = "rgb(254,205,205)"
 }
 
-define color.red_95 {
+define color.red95 {
   value = "rgb(254,226,226)"
 }
 
-define color.red_99 {
+define color.red99 {
   value = "rgb(254,242,242)"
 }
 
@@ -204,47 +144,47 @@ define color.orange {
   value = "rgb(234,88,12)"
 }
 
-define color.orange_10 {
+define color.orange10 {
   value = "rgb(77,24,6)"
 }
 
-define color.orange_20 {
+define color.orange20 {
   value = "rgb(124,45,18)"
 }
 
-define color.orange_30 {
+define color.orange30 {
   value = "rgb(154,52,18)"
 }
 
-define color.orange_40 {
+define color.orange40 {
   value = "rgb(194,65,12)"
 }
 
-define color.orange_50 {
+define color.orange50 {
   value = "rgb(234,88,12)"
 }
 
-define color.orange_60 {
+define color.orange60 {
   value = "rgb(249,115,22)"
 }
 
-define color.orange_70 {
+define color.orange70 {
   value = "rgb(251,146,60)"
 }
 
-define color.orange_80 {
+define color.orange80 {
   value = "rgb(253,186,116)"
 }
 
-define color.orange_90 {
+define color.orange90 {
   value = "rgb(254,215,170)"
 }
 
-define color.orange_95 {
+define color.orange95 {
   value = "rgb(255,237,213)"
 }
 
-define color.orange_99 {
+define color.orange99 {
   value = "rgb(255,247,237)"
 }
 
@@ -252,47 +192,47 @@ define color.amber {
   value = "rgb(217,119,6)"
 }
 
-define color.amber_10 {
+define color.amber10 {
   value = "rgb(77,29,4)"
 }
 
-define color.amber_20 {
+define color.amber20 {
   value = "rgb(120,53,15)"
 }
 
-define color.amber_30 {
+define color.amber30 {
   value = "rgb(146,64,14)"
 }
 
-define color.amber_40 {
+define color.amber40 {
   value = "rgb(180,83,9)"
 }
 
-define color.amber_50 {
+define color.amber50 {
   value = "rgb(217,119,6)"
 }
 
-define color.amber_60 {
+define color.amber60 {
   value = "rgb(245,158,11)"
 }
 
-define color.amber_70 {
+define color.amber70 {
   value = "rgb(251,191,36)"
 }
 
-define color.amber_80 {
+define color.amber80 {
   value = "rgb(252,211,77)"
 }
 
-define color.amber_90 {
+define color.amber90 {
   value = "rgb(253,230,138)"
 }
 
-define color.amber_95 {
+define color.amber95 {
   value = "rgb(254,243,199)"
 }
 
-define color.amber_99 {
+define color.amber99 {
   value = "rgb(255,251,235)"
 }
 
@@ -300,47 +240,47 @@ define color.yellow {
   value = "rgb(202,138,4)"
 }
 
-define color.yellow_10 {
+define color.yellow10 {
   value = "rgb(72,35,7)"
 }
 
-define color.yellow_20 {
+define color.yellow20 {
   value = "rgb(113,63,18)"
 }
 
-define color.yellow_30 {
+define color.yellow30 {
   value = "rgb(133,76,8)"
 }
 
-define color.yellow_40 {
+define color.yellow40 {
   value = "rgb(161,98,7)"
 }
 
-define color.yellow_50 {
+define color.yellow50 {
   value = "rgb(202,138,4)"
 }
 
-define color.yellow_60 {
+define color.yellow60 {
   value = "rgb(234,179,8)"
 }
 
-define color.yellow_70 {
+define color.yellow70 {
   value = "rgb(244,220,64)"
 }
 
-define color.yellow_80 {
+define color.yellow80 {
   value = "rgb(250,232,103)"
 }
 
-define color.yellow_90 {
+define color.yellow90 {
   value = "rgb(253,244,153)"
 }
 
-define color.yellow_95 {
+define color.yellow95 {
   value = "rgb(254,249,195)"
 }
 
-define color.yellow_99 {
+define color.yellow99 {
   value = "rgb(254,252,232)"
 }
 
@@ -348,47 +288,47 @@ define color.lime {
   value = "rgb(101,163,13)"
 }
 
-define color.lime_10 {
+define color.lime10 {
   value = "rgb(30,50,10)"
 }
 
-define color.lime_20 {
+define color.lime20 {
   value = "rgb(54,83,20)"
 }
 
-define color.lime_30 {
+define color.lime30 {
   value = "rgb(63,98,18)"
 }
 
-define color.lime_40 {
+define color.lime40 {
   value = "rgb(77,124,15)"
 }
 
-define color.lime_50 {
+define color.lime50 {
   value = "rgb(101,163,13)"
 }
 
-define color.lime_60 {
+define color.lime60 {
   value = "rgb(132,204,22)"
 }
 
-define color.lime_70 {
+define color.lime70 {
   value = "rgb(163,230,53)"
 }
 
-define color.lime_80 {
+define color.lime80 {
   value = "rgb(190,242,100)"
 }
 
-define color.lime_90 {
+define color.lime90 {
   value = "rgb(217,249,157)"
 }
 
-define color.lime_95 {
+define color.lime95 {
   value = "rgb(236,252,203)"
 }
 
-define color.lime_99 {
+define color.lime99 {
   value = "rgb(247,254,231)"
 }
 
@@ -396,47 +336,47 @@ define color.green {
   value = "rgb(22,163,74)"
 }
 
-define color.green_10 {
+define color.green10 {
   value = "rgb(5,46,22)"
 }
 
-define color.green_20 {
+define color.green20 {
   value = "rgb(20,83,45)"
 }
 
-define color.green_30 {
+define color.green30 {
   value = "rgb(22,101,52)"
 }
 
-define color.green_40 {
+define color.green40 {
   value = "rgb(21,128,61)"
 }
 
-define color.green_50 {
+define color.green50 {
   value = "rgb(22,163,74)"
 }
 
-define color.green_60 {
+define color.green60 {
   value = "rgb(34,197,94)"
 }
 
-define color.green_70 {
+define color.green70 {
   value = "rgb(74,222,128)"
 }
 
-define color.green_80 {
+define color.green80 {
   value = "rgb(134,239,172)"
 }
 
-define color.green_90 {
+define color.green90 {
   value = "rgb(187,247,208)"
 }
 
-define color.green_95 {
+define color.green95 {
   value = "rgb(220,252,231)"
 }
 
-define color.green_99 {
+define color.green99 {
   value = "rgb(240,253,244)"
 }
 
@@ -444,47 +384,47 @@ define color.emerald {
   value = "rgb(5,150,105)"
 }
 
-define color.emerald_10 {
+define color.emerald10 {
   value = "rgb(2,44,34)"
 }
 
-define color.emerald_20 {
+define color.emerald20 {
   value = "rgb(6,78,59)"
 }
 
-define color.emerald_30 {
+define color.emerald30 {
   value = "rgb(6,95,70)"
 }
 
-define color.emerald_40 {
+define color.emerald40 {
   value = "rgb(4,120,87)"
 }
 
-define color.emerald_50 {
+define color.emerald50 {
   value = "rgb(5,150,105)"
 }
 
-define color.emerald_60 {
+define color.emerald60 {
   value = "rgb(16,185,129)"
 }
 
-define color.emerald_70 {
+define color.emerald70 {
   value = "rgb(52,211,153)"
 }
 
-define color.emerald_80 {
+define color.emerald80 {
   value = "rgb(110,231,183)"
 }
 
-define color.emerald_90 {
+define color.emerald90 {
   value = "rgb(167,243,208)"
 }
 
-define color.emerald_95 {
+define color.emerald95 {
   value = "rgb(209,250,229)"
 }
 
-define color.emerald_99 {
+define color.emerald99 {
   value = "rgb(236,253,245)"
 }
 
@@ -492,47 +432,47 @@ define color.teal {
   value = "rgb(13,148,136)"
 }
 
-define color.teal_10 {
+define color.teal10 {
   value = "rgb(4,47,46)"
 }
 
-define color.teal_20 {
+define color.teal20 {
   value = "rgb(19,78,74)"
 }
 
-define color.teal_30 {
+define color.teal30 {
   value = "rgb(17,94,89)"
 }
 
-define color.teal_40 {
+define color.teal40 {
   value = "rgb(15,118,110)"
 }
 
-define color.teal_50 {
+define color.teal50 {
   value = "rgb(13,148,136)"
 }
 
-define color.teal_60 {
+define color.teal60 {
   value = "rgb(20,183,171)"
 }
 
-define color.teal_70 {
+define color.teal70 {
   value = "rgb(45,212,191)"
 }
 
-define color.teal_80 {
+define color.teal80 {
   value = "rgb(94,234,212)"
 }
 
-define color.teal_90 {
+define color.teal90 {
   value = "rgb(153,246,228)"
 }
 
-define color.teal_95 {
+define color.teal95 {
   value = "rgb(204,251,241)"
 }
 
-define color.teal_99 {
+define color.teal99 {
   value = "rgb(240,253,250)"
 }
 
@@ -540,47 +480,47 @@ define color.cyan {
   value = "rgb(8,145,178)"
 }
 
-define color.cyan_10 {
+define color.cyan10 {
   value = "rgb(8,51,68)"
 }
 
-define color.cyan_20 {
+define color.cyan20 {
   value = "rgb(22,78,99)"
 }
 
-define color.cyan_30 {
+define color.cyan30 {
   value = "rgb(21,94,117)"
 }
 
-define color.cyan_40 {
+define color.cyan40 {
   value = "rgb(14,116,144)"
 }
 
-define color.cyan_50 {
+define color.cyan50 {
   value = "rgb(8,145,178)"
 }
 
-define color.cyan_60 {
+define color.cyan60 {
   value = "rgb(6,182,212)"
 }
 
-define color.cyan_70 {
+define color.cyan70 {
   value = "rgb(34,211,238)"
 }
 
-define color.cyan_80 {
+define color.cyan80 {
   value = "rgb(103,232,249)"
 }
 
-define color.cyan_90 {
+define color.cyan90 {
   value = "rgb(165,243,252)"
 }
 
-define color.cyan_95 {
+define color.cyan95 {
   value = "rgb(207,250,254)"
 }
 
-define color.cyan_99 {
+define color.cyan99 {
   value = "rgb(236,254,255)"
 }
 
@@ -588,47 +528,47 @@ define color.sky {
   value = "rgb(2,132,199)"
 }
 
-define color.sky_10 {
+define color.sky10 {
   value = "rgb(8,47,73)"
 }
 
-define color.sky_20 {
+define color.sky20 {
   value = "rgb(12,74,110)"
 }
 
-define color.sky_30 {
+define color.sky30 {
   value = "rgb(7,89,133)"
 }
 
-define color.sky_40 {
+define color.sky40 {
   value = "rgb(3,105,161)"
 }
 
-define color.sky_50 {
+define color.sky50 {
   value = "rgb(2,132,199)"
 }
 
-define color.sky_60 {
+define color.sky60 {
   value = "rgb(14,165,233)"
 }
 
-define color.sky_70 {
+define color.sky70 {
   value = "rgb(56,189,248)"
 }
 
-define color.sky_80 {
+define color.sky80 {
   value = "rgb(125,211,252)"
 }
 
-define color.sky_90 {
+define color.sky90 {
   value = "rgb(186,230,253)"
 }
 
-define color.sky_95 {
+define color.sky95 {
   value = "rgb(224,242,254)"
 }
 
-define color.sky_99 {
+define color.sky99 {
   value = "rgb(240,249,255)"
 }
 
@@ -636,47 +576,47 @@ define color.blue {
   value = "rgb(37,99,235)"
 }
 
-define color.blue_10 {
+define color.blue10 {
   value = "rgb(23,37,84)"
 }
 
-define color.blue_20 {
+define color.blue20 {
   value = "rgb(30,58,138)"
 }
 
-define color.blue_30 {
+define color.blue30 {
   value = "rgb(30,64,175)"
 }
 
-define color.blue_40 {
+define color.blue40 {
   value = "rgb(29,78,216)"
 }
 
-define color.blue_50 {
+define color.blue50 {
   value = "rgb(37,99,235)"
 }
 
-define color.blue_60 {
+define color.blue60 {
   value = "rgb(59,130,246)"
 }
 
-define color.blue_70 {
+define color.blue70 {
   value = "rgb(96,165,250)"
 }
 
-define color.blue_80 {
+define color.blue80 {
   value = "rgb(147,197,253)"
 }
 
-define color.blue_90 {
+define color.blue90 {
   value = "rgb(191,219,253)"
 }
 
-define color.blue_95 {
+define color.blue95 {
   value = "rgb(219,234,254)"
 }
 
-define color.blue_99 {
+define color.blue99 {
   value = "rgb(239,246,255)"
 }
 
@@ -684,47 +624,47 @@ define color.indigo {
   value = "rgb(79,70,229)"
 }
 
-define color.indigo_10 {
+define color.indigo10 {
   value = "rgb(30,27,75)"
 }
 
-define color.indigo_20 {
+define color.indigo20 {
   value = "rgb(49,46,129)"
 }
 
-define color.indigo_30 {
+define color.indigo30 {
   value = "rgb(55,48,163)"
 }
 
-define color.indigo_40 {
+define color.indigo40 {
   value = "rgb(67,56,202)"
 }
 
-define color.indigo_50 {
+define color.indigo50 {
   value = "rgb(79,70,229)"
 }
 
-define color.indigo_60 {
+define color.indigo60 {
   value = "rgb(99,102,241)"
 }
 
-define color.indigo_70 {
+define color.indigo70 {
   value = "rgb(129,140,248)"
 }
 
-define color.indigo_80 {
+define color.indigo80 {
   value = "rgb(165,180,252)"
 }
 
-define color.indigo_90 {
+define color.indigo90 {
   value = "rgb(199,210,254)"
 }
 
-define color.indigo_95 {
+define color.indigo95 {
   value = "rgb(224,231,255)"
 }
 
-define color.indigo_99 {
+define color.indigo99 {
   value = "rgb(238,242,255)"
 }
 
@@ -732,47 +672,47 @@ define color.violet {
   value = "rgb(124,58,237)"
 }
 
-define color.violet_10 {
+define color.violet10 {
   value = "rgb(46,16,101)"
 }
 
-define color.violet_20 {
+define color.violet20 {
   value = "rgb(76,29,149)"
 }
 
-define color.violet_30 {
+define color.violet30 {
   value = "rgb(91,33,182)"
 }
 
-define color.violet_40 {
+define color.violet40 {
   value = "rgb(109,40,217)"
 }
 
-define color.violet_50 {
+define color.violet50 {
   value = "rgb(124,58,237)"
 }
 
-define color.violet_60 {
+define color.violet60 {
   value = "rgb(139,92,246)"
 }
 
-define color.violet_70 {
+define color.violet70 {
   value = "rgb(167,139,250)"
 }
 
-define color.violet_80 {
+define color.violet80 {
   value = "rgb(196,181,253)"
 }
 
-define color.violet_90 {
+define color.violet90 {
   value = "rgb(221,214,254)"
 }
 
-define color.violet_95 {
+define color.violet95 {
   value = "rgb(237,233,254)"
 }
 
-define color.violet_99 {
+define color.violet99 {
   value = "rgb(245,243,255)"
 }
 
@@ -780,47 +720,47 @@ define color.purple {
   value = "rgb(147,51,234)"
 }
 
-define color.purple_10 {
+define color.purple10 {
   value = "rgb(59,7,100)"
 }
 
-define color.purple_20 {
+define color.purple20 {
   value = "rgb(88,28,135)"
 }
 
-define color.purple_30 {
+define color.purple30 {
   value = "rgb(107,33,168)"
 }
 
-define color.purple_40 {
+define color.purple40 {
   value = "rgb(126,34,206)"
 }
 
-define color.purple_50 {
+define color.purple50 {
   value = "rgb(147,51,234)"
 }
 
-define color.purple_60 {
+define color.purple60 {
   value = "rgb(168,85,247)"
 }
 
-define color.purple_70 {
+define color.purple70 {
   value = "rgb(192,132,252)"
 }
 
-define color.purple_80 {
+define color.purple80 {
   value = "rgb(216,180,254)"
 }
 
-define color.purple_90 {
+define color.purple90 {
   value = "rgb(233,213,255)"
 }
 
-define color.purple_95 {
+define color.purple95 {
   value = "rgb(243,232,255)"
 }
 
-define color.purple_99 {
+define color.purple99 {
   value = "rgb(250,245,255)"
 }
 
@@ -828,47 +768,47 @@ define color.fuchsia {
   value = "rgb(192,38,211)"
 }
 
-define color.fuchsia_10 {
+define color.fuchsia10 {
   value = "rgb(74,4,76)"
 }
 
-define color.fuchsia_20 {
+define color.fuchsia20 {
   value = "rgb(112,26,117)"
 }
 
-define color.fuchsia_30 {
+define color.fuchsia30 {
   value = "rgb(134,25,143)"
 }
 
-define color.fuchsia_40 {
+define color.fuchsia40 {
   value = "rgb(162,28,175)"
 }
 
-define color.fuchsia_50 {
+define color.fuchsia50 {
   value = "rgb(192,38,211)"
 }
 
-define color.fuchsia_60 {
+define color.fuchsia60 {
   value = "rgb(217,70,239)"
 }
 
-define color.fuchsia_70 {
+define color.fuchsia70 {
   value = "rgb(232,121,249)"
 }
 
-define color.fuchsia_80 {
+define color.fuchsia80 {
   value = "rgb(240,171,252)"
 }
 
-define color.fuchsia_90 {
+define color.fuchsia90 {
   value = "rgb(245,208,255)"
 }
 
-define color.fuchsia_95 {
+define color.fuchsia95 {
   value = "rgb(250,232,255)"
 }
 
-define color.fuchsia_99 {
+define color.fuchsia99 {
   value = "rgb(253,244,255)"
 }
 
@@ -876,47 +816,47 @@ define color.pink {
   value = "rgb(219,39,119)"
 }
 
-define color.pink_10 {
+define color.pink10 {
   value = "rgb(80,7,36)"
 }
 
-define color.pink_20 {
+define color.pink20 {
   value = "rgb(131,24,67)"
 }
 
-define color.pink_30 {
+define color.pink30 {
   value = "rgb(157,23,77)"
 }
 
-define color.pink_40 {
+define color.pink40 {
   value = "rgb(190,24,93)"
 }
 
-define color.pink_50 {
+define color.pink50 {
   value = "rgb(219,39,119)"
 }
 
-define color.pink_60 {
+define color.pink60 {
   value = "rgb(236,72,153)"
 }
 
-define color.pink_70 {
+define color.pink70 {
   value = "rgb(244,114,182)"
 }
 
-define color.pink_80 {
+define color.pink80 {
   value = "rgb(249,168,212)"
 }
 
-define color.pink_90 {
+define color.pink90 {
   value = "rgb(251,207,232)"
 }
 
-define color.pink_95 {
+define color.pink95 {
   value = "rgb(252,231,243)"
 }
 
-define color.pink_99 {
+define color.pink99 {
   value = "rgb(253,242,248)"
 }
 
@@ -924,47 +864,47 @@ define color.rose {
   value = "rgb(225,29,72)"
 }
 
-define color.rose_10 {
+define color.rose10 {
   value = "rgb(76,5,25)"
 }
 
-define color.rose_20 {
+define color.rose20 {
   value = "rgb(136,19,55)"
 }
 
-define color.rose_30 {
+define color.rose30 {
   value = "rgb(159,18,57)"
 }
 
-define color.rose_40 {
+define color.rose40 {
   value = "rgb(190,18,60)"
 }
 
-define color.rose_50 {
+define color.rose50 {
   value = "rgb(225,29,72)"
 }
 
-define color.rose_60 {
+define color.rose60 {
   value = "rgb(244,63,94)"
 }
 
-define color.rose_70 {
+define color.rose70 {
   value = "rgb(251,113,133)"
 }
 
-define color.rose_80 {
+define color.rose80 {
   value = "rgb(253,164,175)"
 }
 
-define color.rose_90 {
+define color.rose90 {
   value = "rgb(254,205,211)"
 }
 
-define color.rose_95 {
+define color.rose95 {
   value = "rgb(255,228,230)"
 }
 
-define color.rose_99 {
+define color.rose99 {
   value = "rgb(255,241,242)"
 }
 
@@ -972,63 +912,59 @@ define color.slate {
   value = "rgb(71,85,105)"
 }
 
-define color.slate_10 {
+define color.slate10 {
   value = "rgb(2,6,23)"
 }
 
-define color.slate_20 {
+define color.slate20 {
   value = "rgb(15,23,42)"
 }
 
-define color.slate_30 {
+define color.slate30 {
   value = "rgb(30,41,59)"
 }
 
-define color.slate_40 {
+define color.slate40 {
   value = "rgb(51,65,85)"
 }
 
-define color.slate_50 {
+define color.slate50 {
   value = "rgb(71,85,105)"
 }
 
-// Halfway between slate_40 and slate_50, like slate_65 and slate_75 below.
-// Exists because the switch's OFF track wants its own step: it was borrowing
-// the form-element border colour, which meant a project retinting its inputs
-// silently moved the switch too, and the two have no reason to agree.
-define color.slate_45 {
+define color.slate45 {
   value = "rgb(61,75,95)"
 }
 
-define color.slate_60 {
+define color.slate60 {
   value = "rgb(100,116,139)"
 }
 
-define color.slate_70 {
+define color.slate70 {
   value = "rgb(148,163,184)"
 }
 
-define color.slate_75 {
+define color.slate75 {
   value = "rgb(176,188,206)"
 }
 
-define color.slate_65 {
+define color.slate65 {
   value = "rgb(124,140,163)"
 }
 
-define color.slate_80 {
+define color.slate80 {
   value = "rgb(203,213,225)"
 }
 
-define color.slate_90 {
+define color.slate90 {
   value = "rgb(226,232,240)"
 }
 
-define color.slate_95 {
+define color.slate95 {
   value = "rgb(241,245,249)"
 }
 
-define color.slate_99 {
+define color.slate99 {
   value = "rgb(248,250,252)"
 }
 
@@ -1036,47 +972,47 @@ define color.gray {
   value = "rgb(75,85,99)"
 }
 
-define color.gray_10 {
+define color.gray10 {
   value = "rgb(3,7,18)"
 }
 
-define color.gray_20 {
+define color.gray20 {
   value = "rgb(17,24,39)"
 }
 
-define color.gray_30 {
+define color.gray30 {
   value = "rgb(31,41,55)"
 }
 
-define color.gray_40 {
+define color.gray40 {
   value = "rgb(55,65,82)"
 }
 
-define color.gray_50 {
+define color.gray50 {
   value = "rgb(75,85,99)"
 }
 
-define color.gray_60 {
+define color.gray60 {
   value = "rgb(107,114,128)"
 }
 
-define color.gray_70 {
+define color.gray70 {
   value = "rgb(156,163,175)"
 }
 
-define color.gray_80 {
+define color.gray80 {
   value = "rgb(209,213,219)"
 }
 
-define color.gray_90 {
+define color.gray90 {
   value = "rgb(229,231,235)"
 }
 
-define color.gray_95 {
+define color.gray95 {
   value = "rgb(243,244,246)"
 }
 
-define color.gray_99 {
+define color.gray99 {
   value = "rgb(249,250,251)"
 }
 
@@ -1084,47 +1020,47 @@ define color.zinc {
   value = "rgb(82,82,91)"
 }
 
-define color.zinc_10 {
+define color.zinc10 {
   value = "rgb(9,9,11)"
 }
 
-define color.zinc_20 {
+define color.zinc20 {
   value = "rgb(24,24,27)"
 }
 
-define color.zinc_30 {
+define color.zinc30 {
   value = "rgb(39,39,42)"
 }
 
-define color.zinc_40 {
+define color.zinc40 {
   value = "rgb(63,63,70)"
 }
 
-define color.zinc_50 {
+define color.zinc50 {
   value = "rgb(82,82,91)"
 }
 
-define color.zinc_60 {
+define color.zinc60 {
   value = "rgb(113,113,122)"
 }
 
-define color.zinc_70 {
+define color.zinc70 {
   value = "rgb(161,161,170)"
 }
 
-define color.zinc_80 {
+define color.zinc80 {
   value = "rgb(212,212,216)"
 }
 
-define color.zinc_90 {
+define color.zinc90 {
   value = "rgb(228,228,231)"
 }
 
-define color.zinc_95 {
+define color.zinc95 {
   value = "rgb(244,244,245)"
 }
 
-define color.zinc_99 {
+define color.zinc99 {
   value = "rgb(250,250,250)"
 }
 
@@ -1132,47 +1068,47 @@ define color.stone {
   value = "rgb(87,83,78)"
 }
 
-define color.stone_10 {
+define color.stone10 {
   value = "rgb(12,10,9)"
 }
 
-define color.stone_20 {
+define color.stone20 {
   value = "rgb(28,25,23)"
 }
 
-define color.stone_30 {
+define color.stone30 {
   value = "rgb(41,37,36)"
 }
 
-define color.stone_40 {
+define color.stone40 {
   value = "rgb(68,64,60)"
 }
 
-define color.stone_50 {
+define color.stone50 {
   value = "rgb(87,83,78)"
 }
 
-define color.stone_60 {
+define color.stone60 {
   value = "rgb(120,113,108)"
 }
 
-define color.stone_70 {
+define color.stone70 {
   value = "rgb(168,162,158)"
 }
 
-define color.stone_80 {
+define color.stone80 {
   value = "rgb(214,211,209)"
 }
 
-define color.stone_90 {
+define color.stone90 {
   value = "rgb(231,229,228)"
 }
 
-define color.stone_95 {
+define color.stone95 {
   value = "rgb(245,245,244)"
 }
 
-define color.stone_99 {
+define color.stone99 {
   value = "rgb(250,250,249)"
 }
 
@@ -1180,55 +1116,55 @@ define color.neutral {
   value = "rgb(112,112,112)"
 }
 
-define color.neutral_0 {
+define color.neutral0 {
   value = "rgb(0,0,0)"
 }
 
-define color.neutral_10 {
+define color.neutral10 {
   value = "rgb(37,37,37)"
 }
 
-define color.neutral_20 {
+define color.neutral20 {
   value = "rgb(52,52,52)"
 }
 
-define color.neutral_30 {
+define color.neutral30 {
   value = "rgb(69,69,69)"
 }
 
-define color.neutral_40 {
+define color.neutral40 {
   value = "rgb(95,95,95)"
 }
 
-define color.neutral_50 {
+define color.neutral50 {
   value = "rgb(112,112,112)"
 }
 
-define color.neutral_60 {
+define color.neutral60 {
   value = "rgb(142,142,142)"
 }
 
-define color.neutral_70 {
+define color.neutral70 {
   value = "rgb(181,181,181)"
 }
 
-define color.neutral_80 {
+define color.neutral80 {
   value = "rgb(222,222,222)"
 }
 
-define color.neutral_90 {
+define color.neutral90 {
   value = "rgb(235,235,235)"
 }
 
-define color.neutral_95 {
+define color.neutral95 {
   value = "rgb(247,247,247)"
 }
 
-define color.neutral_99 {
+define color.neutral99 {
   value = "rgb(250,250,250)"
 }
 
-define color.neutral_100 {
+define color.neutral100 {
   value = "rgb(255,255,255)"
 }
 
@@ -1254,63 +1190,25 @@ define style {
 
 define style.main {
   text_font = "system-ui, -apple-system, \"Segoe UI\", Roboto, Oxygen, Ubuntu, Cantarell, Helvetica, Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\""
-  text_size = "1rem"
+  text_size = "24px"
   text_leading = 1.5
   text_weight = 400
-  text_color = "slate_80"
+  text_color = "slate80"
 }
 
-// `layouts` is the container the engine puts every layout inside, so it is the
-// one place a rule can reach the WHOLE ui. Reserved for behaviour that belongs
-// to any element regardless of what it is or which layout it sits in; keep it
-// to `& >> …` descendant rules, since the element itself is positioned by the
-// engine with inline styles.
 define style.layouts {
   isolation = "isolate"
-  -- HANDLERS. The ui marks every element it attaches an event handler to with
-  -- `data-ui-handler`, and this rule opts it into the pointer, which the
-  -- overlay leaves off by default (see spark-web-player.css). `:where()` keeps
-  -- the rule at the specificity of one class and it comes before every author
-  -- style, so `interactable = false` on the element, as a prop or from a class
-  -- (at any breakpoint or state), still wins. Display styles (`text`, `stroke`,
-  -- `image`, `mask`, `screen`) set no pointer of their own and inherit their
-  -- parent's, so marked elements keep this opt-in. The control inside a labelled
-  -- widget keeps taking its pointer from its label. Only the ui writes the
-  -- marker; an authored `#data_ui_handler` is reserved.
+  text_size = "24px"
   (& >> :where(#data_ui_handler)) {
     (&:where(:not(#data_widget_control))) {
       pointer_events = "auto"
     }
   }
-  -- TOOLTIPS. Any element carrying `#tooltip="…"` grows a bubble above it with
-  -- a caret beneath, on hover and on keyboard focus:
-  --
-  --   text abbreviation "Abbr." #tooltip="Abbreviation"
-  --   button "Save" #tooltip="Writes the file"
-  --
-  -- Attribute-driven rather than class-driven, like Pico: the text IS the
-  -- trigger, so there is nothing to keep in sync. `#tooltip` is one of the
-  -- named non-standard props (see `dataAttributeProps.ts`), so it is authored
-  -- bare here and in the selector while the DOM gets a conforming
-  -- `data-tooltip` — which is also what `attr()` below has to read.
   (& >> #tooltip) {
-    -- The bubble and caret are positioned against this.
     position = "relative"
-    -- A tooltip is revealed by `:hover`, and `:hover` does not fire on an
-    -- element the pointer cannot reach. The overlay is transparent to the
-    -- pointer by default (see spark-web-player.css), so carrying `#tooltip`
-    -- has to opt the element IN -- otherwise the bubble is styled perfectly
-    -- and simply never appears.
-    --
-    -- Except the control inside a labelled widget, which the ui marks with
-    -- `data-widget-control`: it takes the pointer from its label, so a widget
-    -- locked with `interactable = false` stays locked when its control
-    -- carries a tooltip. Only the ui writes that marker, so every element an
-    -- author builds still opts in, whatever its classes or parent.
     (&:where(:not(#data_widget_control))) {
       pointer_events = "auto"
     }
-    -- BUBBLE.
     (@before) {
       content = "attr(data-tooltip)"
       display = "block"
@@ -1318,25 +1216,19 @@ define style.layouts {
       z_index = 99
       bottom = "100%"
       left = "50%"
-      transform = "translate(-50%, -0.25rem)"
-      padding = "0.25rem 0.5rem"
-      corner = "0.25rem"
-      background_color = "slate_95"
+      transform = "translate(-50%, -6px)"
+      padding = "6px 12px"
+      corner = "6px"
+      background_color = "slate95"
       text_color = "black"
-      text_size = "0.875rem"
+      text_size = "21px"
       text_weight = 400
       text_style = "normal"
       text_decoration = "none"
-      -- One line, clipped rather than wrapped, as Pico does. `text-overflow`
-      -- carries `overflow: hidden` and `white-space: nowrap` with it, so
-      -- stating those too would only duplicate them in the sheet.
       text_overflow = "ellipsis"
       opacity = 0
-      -- Never let the bubble eat the hover that summoned it.
       pointer_events = "none"
     }
-    -- CARET. A triangle made of borders, coloured to match the bubble;
-    -- `content` is empty because the glyph IS the border.
     (@after) {
       content = ""
       display = "block"
@@ -1348,48 +1240,31 @@ define style.layouts {
       padding = 0
       corner = 0
       background_color = "transparent"
-      border_top_width = "0.3rem"
+      border_top_width = "7.2px"
       border_top_style = "solid"
-      border_top_color = "slate_95"
-      border_right_width = "0.3rem"
+      border_top_color = "slate95"
+      border_right_width = "7.2px"
       border_right_style = "solid"
       border_right_color = "transparent"
-      border_left_width = "0.3rem"
+      border_left_width = "7.2px"
       border_left_style = "solid"
       border_left_color = "transparent"
       opacity = 0
       pointer_events = "none"
     }
-    -- Shown on hover AND on keyboard focus, so it is reachable without a mouse.
     (@hovered @before, @focused @before) {
       opacity = 1
-      animation_name = "tooltip_slide"
+      animation_name = "tooltipin"
       animation_duration = "0.2s"
       animation_fill_mode = "forwards"
     }
     (@hovered @after, @focused @after) {
       opacity = 1
-      animation_name = "tooltip_caret_slide"
+      animation_name = "caretin"
       animation_duration = "0.2s"
       animation_fill_mode = "forwards"
     }
   }
-  -- BUSY. Any element carrying `#busy=true` grows a spinner:
-  --
-  --   button "Save" #busy={saving}
-  --   box #busy={loading}
-  --   article #busy=true
-  --
-  -- Declared HERE, once, rather than per-component. It used to live inside
-  -- `style.button` and `style.article` as two separate copies, which is why a
-  -- busy `box` or `row` showed nothing at all -- the state was authorable on
-  -- anything and only two elements had been taught to draw it. The copies had
-  -- also drifted to different sizes (0.75rem and 1.25rem) and different
-  -- colours, so the same state looked like two different components.
-  --
-  -- `1em`, so it scales with whatever text it sits beside, and `0.1667em` of
-  -- stroke -- the reference's 4/24 of its 24-unit viewBox, in the box's own
-  -- units so the ring keeps its weight at any size.
   (& >> @busy) {
     (@before) {
       content = ""
@@ -1400,19 +1275,8 @@ define style.layouts {
       corner = "50%"
       border_width = "0.1667em"
       border_style = "solid"
-      -- NO faint full ring behind the arc. The reference's circle is
-      -- `stroke-dasharray`'d, so only the arc is ever painted -- the trailing
-      -- ring is a different spinner idiom that reads as a progress track.
-      --
-      -- (A `color-mix()` here for a translucent track used to be silently
-      -- CORRUPTED into `var(--theme-color-color-mix(in srgb, ...))`, because
-      -- the colour transformer recognized CSS functions by a prefix whitelist
-      -- and mangled anything it had not been taught. It passes any value
-      -- containing `(` through now, so a colour function is fine here again.
-      -- The track stays absent regardless -- that is the reference's shape,
-      -- not a workaround.)
       border_color = "transparent"
-      border_top_color = "var(__spinner_color, var(__theme_color_slate_65))"
+      border_top_color = "var(__spinner_color, var(__theme_color_slate65))"
       animation_name = "spin"
       animation_duration = "0.75s"
       animation_timing_function = "linear"
@@ -1424,32 +1288,8 @@ define style.layouts {
 define style.row {
   display = "flex"
   flex_direction = "row"
-  -- A row is a BLOCK in the flow, so it takes the rhythm itself...
-  -- Named for the same reason as `text`: `> *` only TIES with `.button` on
-  -- specificity and `style.button` is declared later, so a bare `> *` would
-  -- lose and every button in a row would carry a rhythm step above it.
 }
 
-// The generic BLOCK wrapper: a plain container with no meaning attached.
-//
-// `box` had no style block at all before this, which made it an exact synonym
-// for `column` -- the universal reset already makes every element a flex
-// column, so `box` said nothing and `column` restated the default. Two names
-// for one behaviour is worse than one.
-//
-// It earns its keep as the other half of the pair. Grouping now splits by
-// RHYTHM MODEL, and the block side had no un-opinionated option: `section` and
-// `article` carry meaning a screen reader announces, and `text` implies
-// content. So:
-//
-//   box            block -- children space themselves with margins, and those
-//                           margins COLLAPSE with each other and through this
-//                           edge, exactly like a document
-//   column / row   flex  -- children are spaced BY the container, with
-//                           `child_gap`, and nothing collapses
-//
-// Reach for whichever matches the rhythm you want; mixing the two inside one
-// container is what double-spaces things.
 define style.block {
   display = "block"
 }
@@ -1495,20 +1335,20 @@ define style.stroke {
   }
 }
 
-define style.text_line {
+define style.textline {
   display = "block"
   text_wrap = "wrap"
 }
 
-define style.text_word {
+define style.textword {
   display = "inline-block"
 }
 
-define style.text_space {
+define style.textspace {
   display = "inline"
 }
 
-define style.text_letter {
+define style.textletter {
 }
 
 define style.image {
@@ -1534,15 +1374,27 @@ define style.image {
       transform = "translateX(-50%)"
     }
   }
+  (:where(#data_style_image) > & > *) {
+    background_size = "100% 100%"
+    (> object) {
+      width = "100%"
+      left = 0
+      transform = "none"
+      object_fit = "fill"
+    }
+  }
   (> framed) {
     right = "auto"
     width = "fit-content"
     min_width = 0
+    background_size = "auto 100%"
     (> object) {
       position = "relative"
       display = "block"
+      width = "auto"
       left = 0
       transform = "none"
+      object_fit = "cover"
     }
   }
   (> framed:empty) {
@@ -1581,14 +1433,26 @@ define style.mask {
       transform = "translateX(-50%)"
     }
   }
+  (:where(#data_style_image) > & > *) {
+    mask_size = "100% 100%"
+    (> object) {
+      width = "100%"
+      left = 0
+      transform = "none"
+      object_fit = "fill"
+    }
+  }
   (> framed) {
     right = "auto"
     width = "fit-content"
+    mask_size = "auto 100%"
     (> object) {
       position = "relative"
       display = "block"
+      width = "auto"
       left = 0
       transform = "none"
+      object_fit = "cover"
     }
   }
   (> framed:empty) {
@@ -1598,55 +1462,46 @@ define style.mask {
 }
 
 define style.loading {
-  -- The engine-managed loading screen, opened and closed by `load`. A normal
-  -- layout an author may replace (`layout loading { … }`) or restyle
-  -- (`define style.loading { … }`). Progress reaches it through the reactive
-  -- `game.loading` table (`{game.loading.percent}`, `{game.loading.progress}`),
-  -- which is how the built-in bar below scales itself. Its styles must not name
-  -- a project font.
   z_index = 1000
   pointer_events = "auto"
   align_items = "center"
   justify_content = "center"
 }
 
-define style.loading_backdrop {
+define style.loadingbackdrop {
   position = "absolute"
   inset = 0
   background_color = "black"
 }
 
-define style.loading_content {
+define style.loadingcontent {
   position = "relative"
   display = "flex"
   flex_direction = "column"
   align_items = "center"
-  gap = "1rem"
-  width = "min(60%, 320px)"
+  gap = "24px"
+  width = "min(60%, 480px)"
   color = "white"
 }
 
-define style.loading_bar {
+define style.loadingbar {
   position = "relative"
   width = "100%"
-  height = "4px"
+  height = "6px"
   overflow = "hidden"
   background_color = "rgb(255 255 255 / 20%)"
 }
 
-define style.loading_fill {
+define style.loadingfill {
   width = "100%"
   height = "100%"
-  background_color = "cyan_60"
+  background_color = "cyan60"
   transform = "scaleX(0)"
   transform_origin = "left"
   transition = "transform 0.15s linear"
 }
 
 define style.cutscene {
-  -- The full-screen backdrop a `[[play NAME]]` cutscene plays on, above every
-  -- layout and the loading screen. An author may restyle it (`define
-  -- style.cutscene { … }`).
   position = "absolute"
   inset = 0
   z_index = 2000
@@ -1654,7 +1509,7 @@ define style.cutscene {
   pointer_events = "auto"
 }
 
-define style.cutscene_video {
+define style.cutscenevideo {
   position = "absolute"
   inset = 0
   width = "100%"
@@ -1675,53 +1530,42 @@ define style.stage {
   flex_direction = "column"
 }
 
-define style.screen_textbox {
+define style.screentextbox {
   z_index = -1
 }
 
-define style.layout_dialogue {
+define style.layoutdialogue {
   position = "static"
 }
 
-define style.layout_action {
+define style.layoutaction {
   position = "static"
 }
 
-define style.layout_title {
+define style.layouttitle {
   position = "static"
 }
 
-define style.layout_heading {
+define style.layoutheading {
   position = "static"
 }
 
-define style.layout_transitional {
+define style.layouttransitional {
   position = "static"
 }
 
-define style.layout_choices {
+define style.layoutchoices {
   z_index = -1
 }
 
-define style.layout_textbox {
+define style.layouttextbox {
   z_index = -1
 }
 
-define style.layout_textstream {
+define style.layouttextstream {
   z_index = -1
 }
 
-// The style named after each of the story's display targets (`backdrop`,
-// `portrait`, and the textbox's `character_name` through `action` below)
-// applies through `(&:where(#data_display_target~=<target>))`. The ui gives
-// `data-display-target` to exactly the elements a write to such a target
-// reaches (the builtin element named after it, or the container that is its
-// slot in a layout that replaces `main`), holding the names of the targets
-// that reach each one. No author can write that attribute, so an author's
-// `text.title` inside a column keeps the column's flow instead of taking the
-// target's absolute, centered box, and a `row.dialogue.title` that is only
-// the dialogue slot takes the dialogue style alone. The `:where` adds no
-// specificity, so each style keeps the specificity of its class.
 define style.backdrop {
   (&:where(#data_display_target~=backdrop)) {
     position = "absolute"
@@ -1769,28 +1613,24 @@ define style.choices {
   align_items = "center"
   justify_content = "center"
   width = "100%"
-  gap = "8px"
-  margin_bottom = "100px"
+  gap = "12px"
+  margin_bottom = "150px"
   (@screen_size(sm)) {
-    margin_bottom = "120px"
+    margin_bottom = "180px"
   }
 }
 
-// The story writes each choice to `choice 0`, `choice 1` and so on, and the
-// ui marks every element those writes reach with `choice`, so this style
-// reaches the story's choices and not an author's `button.choice`, as
-// `style.backdrop` describes for the other display targets.
 define style.choice {
   (&:where(#data_display_target~=choice)) {
     display = "flex"
     flex_direction = "row"
     width = "90%"
-    max_width = "800px"
+    max_width = "1200px"
     background_color = "rgb(0 0 0 / 65%)"
     color = "white"
-    padding = "8px"
-    border_radius = "8px"
-    border = "1px solid"
+    padding = "12px"
+    border_radius = "12px"
+    border = "1.5px solid"
     text_align = "center"
     align_items = "center"
     justify_content = "center"
@@ -1800,80 +1640,54 @@ define style.choice {
       transition = "all 0.15s linear"
     }
     (&:where(#data_focused)) {
-      outline = "2px solid"
-      outline_offset = "2px"
+      outline = "3px solid"
+      outline_offset = "3px"
     }
   }
 }
 
 define style.button {
   pointer_events = "auto"
-  -- INLINE-flex. A button is an inline-level control -- the reference's own
-  -- submit is an `<input type=submit>`, which is inline-block -- and that
-  -- difference is load-bearing here: an inline-level box cannot
-  -- margin-collapse, so a button ending a form KEEPS its trailing step
-  -- instead of letting it escape through the form's bottom edge.
-  --
-  -- Costs nothing elsewhere: a flex or grid item is blockified, so inside a
-  -- `row`, a `grid` cell or a `group` this lays out exactly as `flex` did.
   display = "inline-flex"
   child_layout = "row"
   child_align = "center"
   child_justify = "center"
   text_align = "center"
-  -- Without this the label's line box is the font's `normal` leading, so a
-  -- button lands ~6px shorter than the inputs it sits beside.
   text_leading = 1.5
-  -- A button standing on its own IS a block in the flow, so it takes the
-  -- rhythm above it — otherwise one placed straight after a heading sits
-  -- flush against it. Rows, groups and grids zero this for their children,
-  -- since there the button is a cell rather than a block.
-  padding = "0.75rem 1rem"
-  -- Only the FORM buttons take the rhythm below them, matching Pico's
-  -- `[type=button],[type=reset],[type=submit]`. A plain `button` in a row must
-  -- not: it would add a step of space between every button in a toolbar. This
-  -- also stops a submit button STRETCHING to fill a grid row whose other cells
-  -- are inputs — grid items stretch by default, and the margin is what reserves
-  -- the input's own trailing space.
+  padding = "18px 24px"
   (@type_submit, @type_reset, @type_button) {
-    -- A FORM button takes its rhythm below, like the fields it follows, so it
-    -- must drop the block rhythm above or it carries both and double-spaces.
     margin_top = 0
-    margin_bottom = "1rem"
+    margin_bottom = "24px"
   }
-  corner = "0.25rem"
-  border_width = "0.0625rem"
+  corner = "6px"
+  border_width = "1.5px"
   border_style = "solid"
-  border_color = "sky_40"
-  background_color = "sky_40"
+  border_color = "sky40"
+  background_color = "sky40"
   text_color = "white"
   text_weight = 400
   cursor = "pointer"
   transition = "all 0.2s ease-in-out"
   (@hovered, @pressed, @focused) {
-    background_color = "sky_30"
-    border_color = "sky_30"
+    background_color = "sky30"
+    border_color = "sky30"
   }
-  -- Variants as COMPOUND selectors (`&.secondary`), so they compose: `outline`
-  -- combined with a colour variant takes that variant's colour. A CSS custom
-  -- property would be the other way to do this, but `--name = …` is not
-  -- authorable — `--` opens a comment in a struct body.
   (&.secondary) {
-    background_color = "slate_50"
-    border_color = "slate_50"
+    background_color = "slate50"
+    border_color = "slate50"
     (@focused) {
-      shadow = "0 0 0 0.125rem rgb(148 163 184 / 25%)"
+      shadow = "0 0 0 3px rgb(148 163 184 / 25%)"
     }
     (@hovered, @pressed, @focused) {
-      background_color = "slate_60"
-      border_color = "slate_60"
+      background_color = "slate60"
+      border_color = "slate60"
     }
   }
   (&.contrast) {
-    background_color = "slate_95"
-    border_color = "slate_95"
+    background_color = "slate95"
+    border_color = "slate95"
     (@focused) {
-      shadow = "0 0 0 0.125rem rgb(226 232 240 / 25%)"
+      shadow = "0 0 0 3px rgb(226 232 240 / 25%)"
     }
     text_color = "black"
     (@hovered, @pressed, @focused) {
@@ -1883,131 +1697,80 @@ define style.button {
   }
   (&.outline) {
     background_color = "transparent"
-    text_color = "sky_60"
-    border_color = "sky_60"
+    text_color = "sky60"
+    border_color = "sky60"
     (@hovered, @pressed, @focused) {
       background_color = "transparent"
-      text_color = "sky_70"
-      border_color = "sky_70"
+      text_color = "sky70"
+      border_color = "sky70"
     }
   }
   (&.outline.secondary) {
-    text_color = "slate_70"
-    border_color = "slate_70"
+    text_color = "slate70"
+    border_color = "slate70"
     (@hovered, @pressed, @focused) {
-      text_color = "slate_80"
-      border_color = "slate_80"
+      text_color = "slate80"
+      border_color = "slate80"
     }
   }
   (&.outline.contrast) {
-    text_color = "slate_90"
-    border_color = "slate_90"
+    text_color = "slate90"
+    border_color = "slate90"
     (@hovered, @pressed, @focused) {
       text_color = "white"
       border_color = "white"
     }
   }
   (@focused) {
-    shadow = "0 0 0 0.125rem rgb(14 165 233 / 37.5%)"
+    shadow = "0 0 0 3px rgb(14 165 233 / 37.5%)"
   }
   (@disabled) {
     opacity = 0.5
     cursor = "not-allowed"
     pointer_events = "none"
   }
-  -- Busy state: `button "Save" #busy={saving}` grows a spinner, matching
-  -- Pico. `@busy` is the alias for `[aria-busy="true"]` (a raw `#a=v` can't be
-  -- used as a selector — that's the inline prop syntax). `spin` is a builtin
-  -- @keyframes.
-  -- No `cursor` here on purpose: Pico leaves a busy button's cursor alone, and
-  -- swapping in the OS progress cursor reads as "the whole app is blocked"
-  -- rather than "this one button is working".
   (@busy) {
     (@before) {
-      -- The spinner ITSELF is global (see `style.layouts`). A button only says
-      -- what is different about wearing one: it sits against a filled primary
-      -- background, so it is white rather than the muted default, and it has a
-      -- caption beside it that needs a gap.
-      --
-      -- `spinner_color` is the authored spelling of `--spinner-color`; the
-      -- global rule reads it with `var()`. Setting it here is the same move an
-      -- author makes with `#spinner_color="…"` at a call site.
       spinner_color = "white"
-      margin_right = "0.5rem"
+      margin_right = "12px"
     }
   }
 }
 
-// A form control with quoted content (`slider "Master Volume"`) renders as a
-// `label` holding its wording and a `control`. The label carries the widget's
-// name and classes and nothing else, so a class or prop that hides, places or
-// fades the widget acts on all of it, and the widget's name finds it whether
-// or not it is labelled.
-//
-// Each control style (`checkbox`, `input`, `radio`, `switch`, `slider`) draws
-// both shapes:
-//
-// - `&:where(label)` is the label. A text field or slider takes its wording
-//   above the control and the full width the control would take on its own,
-//   since the control's `width = 100%` resolves against the label; in a `row`
-//   a label sized to its text would shrink the slider to the width of its
-//   wording. A checkbox, radio or switch is one row, the control first and its
-//   wording beside it, shrunk to its content so only the two are a hit target.
-// - `&:where(:not(label)), > :where(.control)` is the control itself, bare or
-//   inside the label. The variant classes (`search`, `file_input`, `invalid`,
-//   `valid`) use the same pair. Both selectors sit in `:where`, so the wrapper
-//   adds no specificity: each rule keeps the specificity it has written
-//   directly on the class. The control's own declarations stay at one class,
-//   where an author's later rule for the same name wins over them, and a
-//   state rule (`@checked`, `@focused`, `@disabled`) keeps its extra
-//   pseudo-class, as before.
-// - Top-level `pointer_events = "auto"` opts the outer widget element into the
-//   pointer (whether `<label class="checkbox">` or bare `<input class="checkbox">`).
-//   A labelled widget's inner `<input class="control" data-widget-control>` does
-//   not carry the widget class, so it inherits `pointer-events` directly from
-//   its `<label>`, letting `interactable = false` on the widget (as a prop or
-//   class) reach it while `@disabled` still turns the control off. The handler
-//   and tooltip rules in `style.layouts` exclude `#data_widget_control` so they
-//   leave a labelled control's pointer to its label.
 define style.checkbox {
   pointer_events = "auto"
   (&:where(label)) {
     text_weight = 400
-    margin_bottom = "0.375rem"
+    margin_bottom = "9px"
     display = "flex"
     flex_direction = "row"
     align_items = "center"
     align_self = "flex-start"
-    gap = "0.5rem"
+    gap = "12px"
     cursor = "pointer"
   }
   (&:where(:not(label)), > :where(.control)) {
     appearance = "none"
-    width = "1.25rem"
-    height = "1.25rem"
-    corner = "0.25rem"
-    border_width = "0.125rem"
+    width = "30px"
+    height = "30px"
+    corner = "6px"
+    border_width = "3px"
     border_style = "solid"
-    border_color = "slate_40"
-    background_color = "slate_30"
+    border_color = "slate40"
+    background_color = "slate30"
     cursor = "pointer"
-    -- Deliberately NOT `all`. `@checked` brings the tick in as a background-image
-    -- and sets its position and size; transitioning those animates the mark from
-    -- the box's top-left corner (the initial `0% 0%` / `auto`) rather than simply
-    -- appearing, which reads as the checkmark growing out of the corner. Only the
-    -- colours should move. `switch` narrows its transition for the same reason.
     transition = "background-color 0.2s ease-in-out, border-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out"
     (@checked) {
-      background_color = "sky_40"
-      border_color = "sky_40"
+      background_color = "sky40"
+      border_color = "sky40"
       background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E\")"
       background_position = "center"
-      background_size = "0.75rem auto"
+      background_size = "18px auto"
       background_repeat = "no-repeat"
     }
     (@focused) {
-      border_color = "sky_40"
-      shadow = "0 0 0 0.125rem rgb(14 165 233 / 37.5%)"
+      border_color = "sky40"
+      shadow = "0 0 0 3px rgb(14 165 233 / 37.5%)"
     }
     (@disabled) {
       opacity = 0.5
@@ -2017,29 +1780,14 @@ define style.checkbox {
   }
 }
 
-// `input` is the generic form control (`input #type="email|search|date|…"`).
-// It needs the same chrome as `field`, which is just `input #type="text"` under
-// a friendlier name — without this, every typed input fell back to the
-// browser's white default while `field` next to it was dark.
-// Form controls carry NO margin of their own.
-//
-// They are PRIMITIVES, like `row` and `column` and `text`: whatever lays a
-// control out decides its spacing. Only genuine document elements ship with
-// rhythm -- `paragraph`, `h1`-`h6`, `list`, `table`, `section`, `article`,
-// `quote`, `fieldset`.
-//
-// A baked-in `margin-bottom` reads as correct on a web form and as a bug in a
-// game menu, where a `row` of dropdowns and sliders would carry a rhythm step
-// under each one that nothing asked for and no gap accounts for. Spacing a
-// form is the FORM's business, and the showcase states it per control.
 define style.input {
   pointer_events = "auto"
   (&:where(label)) {
     text_weight = 400
-    margin_bottom = "0.375rem"
+    margin_bottom = "9px"
     width = "100%"
     (> control) {
-      margin_top = "0.25rem"
+      margin_top = "6px"
     }
   }
   (&:where(:not(label)), > :where(.control)) {
@@ -2047,36 +1795,25 @@ define style.input {
     text_leading = 1.5
     width = "100%"
     (+ small) {
-      margin_top = "0.25rem"
-      margin_bottom = "1rem"
+      margin_top = "6px"
+      margin_bottom = "24px"
     }
-    -- Every input gets the SAME explicit height, exactly as Pico does — content
-    -- height + vertical padding + borders. Deriving it from content instead only
-    -- works for inputs that HAVE text: a colour input's content is its swatch,
-    -- which has no intrinsic height, so it collapsed to 29px. Special-casing the
-    -- colour input's height/padding was the old workaround, and it left it 7px
-    -- TALLER than its neighbours; stating the shared height fixes both.
-    height = "3.125rem"
-    -- A colour input needs no special box beyond that. The swatch is made to fill
-    -- it by zeroing the wrapper's own padding, which is what would otherwise
-    -- squeeze it to a hairline.
+    height = "75px"
     (@type_color) {
       (@swatch_wrapper) {
         padding = 0
       }
       (@swatch) {
         border_width = 0
-        corner = "0.125rem"
+        corner = "3px"
       }
     }
-    -- Chrome's own picker glyph is white and cannot be recoloured; hide it and
-    -- paint the icon on the field, keeping the native click target.
     (@type_date) {
       background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E\")"
-      background_position = "right 0.75rem center"
-      background_size = "1rem auto"
+      background_position = "right 18px center"
+      background_size = "24px auto"
       background_repeat = "no-repeat"
-      padding_right = "1.75rem"
+      padding_right = "42px"
       (@picker) {
         opacity = 0
         cursor = "pointer"
@@ -2084,39 +1821,38 @@ define style.input {
     }
     (@type_time) {
       background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpolyline points='12 6 12 12 16 14'/%3E%3C/svg%3E\")"
-      background_position = "right 0.75rem center"
-      background_size = "1rem auto"
+      background_position = "right 18px center"
+      background_size = "24px auto"
       background_repeat = "no-repeat"
-      padding_right = "1.75rem"
+      padding_right = "42px"
       (@picker) {
         opacity = 0
         cursor = "pointer"
       }
     }
-    padding = "0.75rem 1rem"
-    corner = "0.25rem"
-    border_width = "0.0625rem"
+    padding = "18px 24px"
+    corner = "6px"
+    border_width = "1.5px"
     border_style = "solid"
-    border_color = "slate_40"
-    background_color = "slate_30"
-    text_color = "slate_90"
+    border_color = "slate40"
+    background_color = "slate30"
+    text_color = "slate90"
     transition = "all 0.2s ease-in-out"
-    accent_color = "sky_60"
+    accent_color = "sky60"
     (@placeholder) {
-      text_color = "slate_70"
+      text_color = "slate70"
     }
     (@focused) {
-      border_color = "sky_40"
-      shadow = "0 0 0 0.0625rem var(__theme_color_sky_40)"
+      border_color = "sky40"
+      shadow = "0 0 0 1.5px var(__theme_color_sky40)"
     }
     (@disabled) {
       opacity = 0.5
       cursor = "not-allowed"
       pointer_events = "none"
     }
-    -- A read-only field is not editable, so it must not light up like one.
     (@readonly @focused) {
-      border_color = "slate_40"
+      border_color = "slate40"
       shadow = "none"
     }
   }
@@ -2126,33 +1862,33 @@ define style.radio {
   pointer_events = "auto"
   (&:where(label)) {
     text_weight = 400
-    margin_bottom = "0.375rem"
+    margin_bottom = "9px"
     display = "flex"
     flex_direction = "row"
     align_items = "center"
     align_self = "flex-start"
-    gap = "0.5rem"
+    gap = "12px"
     cursor = "pointer"
   }
   (&:where(:not(label)), > :where(.control)) {
     appearance = "none"
-    width = "1.25rem"
-    height = "1.25rem"
+    width = "30px"
+    height = "30px"
     corner = "50%"
-    border_width = "0.125rem"
+    border_width = "3px"
     border_style = "solid"
-    border_color = "slate_40"
-    background_color = "slate_30"
+    border_color = "slate40"
+    background_color = "slate30"
     cursor = "pointer"
     transition = "all 0.2s ease-in-out"
     (@checked) {
-      border_width = "0.35rem"
-      border_color = "sky_40"
+      border_width = "8.4px"
+      border_color = "sky40"
       background_color = "white"
     }
     (@focused) {
-      border_color = "sky_40"
-      shadow = "0 0 0 0.125rem rgb(14 165 233 / 37.5%)"
+      border_color = "sky40"
+      shadow = "0 0 0 3px rgb(14 165 233 / 37.5%)"
     }
     (@disabled) {
       opacity = 0.5
@@ -2162,31 +1898,27 @@ define style.radio {
   }
 }
 
-// A `switch` is a checkbox carrying role="switch". Pico draws it as a pill
-// TRACK with a sliding THUMB rather than a box, so the native checkbox
-// appearance is dropped and the thumb is an `@before` pseudo-element that
-// translates across on `@checked`.
 define style.switch {
   pointer_events = "auto"
   (&:where(label)) {
     text_weight = 400
-    margin_bottom = "0.375rem"
+    margin_bottom = "9px"
     display = "flex"
     flex_direction = "row"
     align_items = "center"
     align_self = "flex-start"
-    gap = "0.5rem"
+    gap = "12px"
     cursor = "pointer"
   }
   (&:where(:not(label)), > :where(.control)) {
     appearance = "none"
-    width = "2.25rem"
-    height = "1.25rem"
-    corner = "1.25rem"
-    background_color = "slate_45"
-    border_width = "0.1875rem"
+    width = "54px"
+    height = "30px"
+    corner = "30px"
+    background_color = "slate45"
+    border_width = "4.5px"
     border_style = "solid"
-    border_color = "slate_45"
+    border_color = "slate45"
     cursor = "pointer"
     position = "relative"
     transition = "background-color 0.2s ease-in-out, border-color 0.2s ease-in-out"
@@ -2195,23 +1927,21 @@ define style.switch {
       position = "absolute"
       top = 0
       left = 0
-      width = "0.875rem"
-      height = "0.875rem"
+      width = "21px"
+      height = "21px"
       corner = "50%"
       background_color = "white"
       transition = "transform 0.1s ease-in-out"
     }
     (@checked) {
-      background_color = "sky_40"
-      border_color = "sky_40"
+      background_color = "sky40"
+      border_color = "sky40"
       (@before) {
-        transform = "translateX(1rem)"
+        transform = "translateX(24px)"
       }
     }
-    -- Translucent ring, and NO border tint: Pico deliberately exempts a switch
-    -- from the focus border colour that checkbox/radio get.
     (@focused) {
-      shadow = "0 0 0 0.125rem rgb(14 165 233 / 37.5%)"
+      shadow = "0 0 0 3px rgb(14 165 233 / 37.5%)"
     }
     (@disabled) {
       opacity = 0.5
@@ -2222,41 +1952,35 @@ define style.switch {
 }
 
 define style.textarea {
-  -- A form control fills its form. This was free while the form was a flex
-  -- column -- `align-items: stretch` sized every child -- and became invisible
-  -- the moment the form became a block: `width: auto` on a form control means
-  -- its INTRINSIC size, not its container's, so a select collapsed to the
-  -- width of its longest option and a button to the width of its label.
   width = "100%"
   pointer_events = "auto"
-  padding = "0.75rem 1rem"
+  padding = "18px 24px"
   (+ small) {
-    margin_top = "0.25rem"
-    margin_bottom = "1rem"
+    margin_top = "6px"
+    margin_bottom = "24px"
   }
-  corner = "0.25rem"
-  border_width = "0.0625rem"
+  corner = "6px"
+  border_width = "1.5px"
   border_style = "solid"
-  border_color = "slate_40"
-  background_color = "slate_30"
-  text_color = "slate_90"
+  border_color = "slate40"
+  background_color = "slate30"
+  text_color = "slate90"
   transition = "all 0.2s ease-in-out"
   resize = "vertical"
   (@placeholder) {
-    text_color = "slate_70"
+    text_color = "slate70"
   }
   (@focused) {
-    border_color = "sky_40"
-    shadow = "0 0 0 0.0625rem var(__theme_color_sky_40)"
+    border_color = "sky40"
+    shadow = "0 0 0 1.5px var(__theme_color_sky40)"
   }
   (@disabled) {
     opacity = 0.5
     cursor = "not-allowed"
     pointer_events = "none"
   }
-  -- A read-only field is not editable, so it must not light up like one.
   (@readonly @focused) {
-    border_color = "slate_40"
+    border_color = "slate40"
     shadow = "none"
   }
 }
@@ -2265,108 +1989,48 @@ define style.slider {
   pointer_events = "auto"
   (&:where(label)) {
     text_weight = 400
-    margin_bottom = "0.375rem"
+    margin_bottom = "9px"
     width = "100%"
     (> control) {
-      margin_top = "0.25rem"
+      margin_top = "6px"
     }
   }
   (&:where(:not(label)), > :where(.control)) {
-    -- Fills its field like every other form control; a fixed 200px made it the
-    -- one control that did not line up with the inputs above and below it.
     width = "100%"
-    height = "1.25rem"
-    corner = "0.25rem"
+    height = "30px"
+    corner = "6px"
     background_color = "transparent"
     cursor = "pointer"
     appearance = "none"
     (@track) {
       width = "100%"
-      height = "0.375rem"
-      corner = "0.25rem"
-      background_color = "slate_30"
-      -- The track lightens under the press, the same tell as the thumb growing.
+      height = "9px"
+      corner = "6px"
+      background_color = "slate30"
       transition = "background-color 0.2s ease-in-out"
-      -- The FILLED part of the track, left of the thumb.
-      --
-      -- `--_fill-percentage` is computed by the engine from value/min/max and
-      -- re-applied whenever any of them change, so the fill follows the value
-      -- with no `oninput` handler. It has existed and been kept live since the
-      -- slider was written; nothing consumed it, so the mechanism ran on every
-      -- drag and drew nothing.
-      --
-      -- A hard-stop gradient rather than `accent-color`: the reference tints the
-      -- NATIVE control, but `appearance: none` above opts out of native
-      -- rendering entirely, so `accent-color` has nothing left to colour. Once
-      -- the track is ours to draw, the fill has to be ours too.
-      --
-      -- `sky_40` is the progress bar's fill (`progress @fill`). A slider and a
-      -- progress bar are the same picture -- a filled proportion of a track --
-      -- so they should not be two different blues.
-      background_image = "linear-gradient(to right, var(__theme_color_sky_40) var(--_fill-percentage, 0%), transparent var(--_fill-percentage, 0%))"
+      background_image = "linear-gradient(to right, var(__theme_color_sky40) var(--_fill-percentage, 0%), transparent var(--_fill-percentage, 0%))"
     }
     (@thumb) {
       appearance = "none"
-      width = "1.25rem"
-      height = "1.25rem"
+      width = "30px"
+      height = "30px"
       corner = "50%"
-      background_color = "slate_50"
-      -- `px`, not `rem`, and deliberately -- the only fixed length on the
-      -- control. Every other size here is typographic and scales with the root
-      -- font size (which the reference steps up per breakpoint), but this ring
-      -- is a separator, not type. In `rem` it would be 2.25px at an 18px root
-      -- and 2.5px at 20px, thickening the ring and eating the thumb's fill as
-      -- the page got bigger. The reference hardcodes 2px for the same reason.
-      border_width = "2px"
+      background_color = "slate50"
+      border_width = "3px"
       border_style = "solid"
-      -- The ring that separates the thumb from the track, matching the reference
-      -- (`2px solid var(--pico-background-color)`) -- it is the BACKDROP colour,
-      -- not a border in the usual sense, which is why it reads as a gap rather
-      -- than an outline. `slate_20` is this theme's page background; a project on
-      -- a differently-coloured page has to restate it, exactly as Pico would.
-      border_color = "slate_20"
+      border_color = "slate20"
       cursor = "pointer"
-      -- `appearance: none` collapses the track to its own box, so the thumb has
-      -- to be lifted by half its overhang: -(thumb - track) / 2. At 1.25rem over
-      -- a 0.375rem track that is -0.4375rem, and it MOVES if either size changes
-      -- -- the three are one measurement, not three constants.
-      --
-      -- This value did NOT change when the thumb and track were sized up to the
-      -- reference, and that is the whole reason they were able to sit undersized
-      -- unnoticed. Both were an eighth of a rem short (1.125 over 0.25), which
-      -- leaves the DIFFERENCE at 0.875rem either way, so the derived offset was
-      -- correct for the wrong pair. A centred thumb proves nothing about scale.
-      margin_top = "-0.4375rem"
-      -- `transform` is in the transition because the PRESS animates it. Without
-      -- it the thumb still scales, it just snaps -- the state would be right and
-      -- the motion missing.
+      margin_top = "-10.5px"
       transition = "background-color 0.2s ease-in-out, transform 0.2s ease-in-out"
     }
-    -- The reference tints the thumb on PRESS AND FOCUS, and has no hover state
-    -- at all. We had one, and it was why the press read wrong: the pointer is
-    -- necessarily on top of the thumb at the moment of a press, so a thumb
-    -- already tinted by hover cannot also change colour on press -- the only
-    -- thing left to see was the scale. Dropping hover gives the colour back to
-    -- the press, which is the state that actually means something.
-    --
-    -- Focus is grouped with press because a keyboard user gets no press: arrow
-    -- keys move the value with the control focused and never active, so without
-    -- this the thumb would sit untinted through the whole interaction.
-    --
-    -- `:active`/`:focus` sit on the INPUT and the thumb is a pseudo-element OF
-    -- it, so `@thumb` nests INSIDE them and not the other way round -- a
-    -- pseudo-element cannot itself be active or focused.
     (@pressed, @focused) {
       (@track) {
-        background_color = "slate_40"
+        background_color = "slate40"
       }
       (@thumb) {
-        background_color = "sky_40"
+        background_color = "sky40"
       }
     }
-    -- The GROWTH is press-only, unlike the tint above -- it is the direct
-    -- feedback of a pointer holding the thumb, and the reference scopes it the
-    -- same way (`[type=range]:active::-webkit-slider-thumb`).
     (@pressed) {
       (@thumb) {
         transform = "scale(1.25)"
@@ -2381,36 +2045,28 @@ define style.slider {
 }
 
 define style.link {
-  -- Softer than the text it belongs to, and clear of the descenders.
   text_decoration_color = "color-mix(in srgb, currentColor 50%, transparent)"
-  text_underline_offset = "0.125rem"
+  text_underline_offset = "3px"
   pointer_events = "auto"
   align_self = "start"
   display = "inline-block"
-  text_color = "sky_60"
-  -- The LONGHAND, deliberately. `text-decoration` is a shorthand covering
-  -- line, colour, style and thickness, so `text-decoration: underline` resets
-  -- the colour to its initial `currentColor` -- and it is emitted AFTER the
-  -- `text-decoration-color` above, so it silently wiped it. The underline
-  -- rendered at full strength while the rule asking for half sat right there
-  -- in the block, looking applied.
+  text_color = "sky60"
   text_decoration_line = "underline"
   cursor = "pointer"
   transition = "all 0.2s ease-in-out"
-  -- Hover promotes the underline back to full strength, as Pico does.
   (@hovered, @pressed, @focused) {
-    text_color = "sky_70"
+    text_color = "sky70"
     text_decoration_color = "currentColor"
   }
   (&.secondary) {
-    text_color = "slate_70"
+    text_color = "slate70"
     (@hovered, @pressed, @focused) {
-      text_color = "slate_75"
+      text_color = "slate75"
       text_decoration_color = "currentColor"
     }
   }
   (&.contrast) {
-    text_color = "slate_90"
+    text_color = "slate90"
     (@hovered, @pressed, @focused) {
       text_color = "white"
       text_decoration_color = "currentColor"
@@ -2419,51 +2075,41 @@ define style.link {
 }
 
 define style.dropdown {
-  -- A form control fills its form. This was free while the form was a flex
-  -- column -- `align-items: stretch` sized every child -- and became invisible
-  -- the moment the form became a block: `width: auto` on a form control means
-  -- its INTRINSIC size, not its container's, so a select collapsed to the
-  -- width of its longest option and a button to the width of its label.
   width = "100%"
   pointer_events = "auto"
   appearance = "none"
   color_scheme = "dark"
-  -- Without this a <select> sizes its text box from the UA's own leading and
-  -- lands 3px shorter than every input beside it.
   text_leading = 1.5
-  padding = "0.75rem 1rem"
-  padding_right = "2.5rem"
+  padding = "18px 24px"
+  padding_right = "60px"
   (+ small) {
-    margin_top = "0.25rem"
-    margin_bottom = "1rem"
+    margin_top = "6px"
+    margin_bottom = "24px"
   }
-  corner = "0.25rem"
-  border_width = "0.0625rem"
+  corner = "6px"
+  border_width = "1.5px"
   border_style = "solid"
-  border_color = "slate_40"
-  background_color = "slate_30"
-  text_color = "slate_90"
+  border_color = "slate40"
+  background_color = "slate30"
+  text_color = "slate90"
   background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")"
-  background_position = "center right 0.75rem"
-  background_size = "1rem auto"
+  background_position = "center right 18px"
+  background_size = "24px auto"
   background_repeat = "no-repeat"
   cursor = "default"
   transition = "all 0.2s ease-in-out"
   (@invalid) {
-    text_color = "slate_70"
+    text_color = "slate70"
   }
   (@focused) {
-    border_color = "sky_40"
-    shadow = "0 0 0 0.0625rem var(__theme_color_sky_40)"
+    border_color = "sky40"
+    shadow = "0 0 0 1.5px var(__theme_color_sky40)"
   }
   (@disabled) {
     opacity = 0.5
     cursor = "not-allowed"
     pointer_events = "none"
   }
-  -- A validated select keeps its chevron: Pico's status-icon swap excludes
-  -- <select>, and `valid`/`invalid` sit later at EQUAL specificity, so the
-  -- chevron must be re-asserted or the status icon replaces it.
   (&.invalid) {
     background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")"
   }
@@ -2475,160 +2121,119 @@ define style.dropdown {
 define style.option {
 }
 
-// Pico UI component classes ------------------------------------------------
-
 define style.h1 {
-  text_size = "2rem"
+  text_size = "48px"
   text_weight = 700
   text_leading = 1.125
-  text_color = "slate_95"
-  -- Pico's per-level typography-spacing-top. Blocks carry their own
-  -- rhythm now, so this is the whole step rather than the remainder
-  -- left over after a container gap: 3rem on h1, 2.625rem on h2, ...
+  text_color = "slate95"
   margin_top = "1.5em"
-  -- Nothing to push away from when it opens the flow.
   (@first) {
     margin_top = 0
   }
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
 define style.h2 {
-  text_size = "1.75rem"
+  text_size = "42px"
   text_weight = 700
   text_leading = 1.15
-  text_color = "slate_90"
-  -- Pico's per-level typography-spacing-top. Blocks carry their own
-  -- rhythm now, so this is the whole step rather than the remainder
-  -- left over after a container gap: 3rem on h1, 2.625rem on h2, ...
+  text_color = "slate90"
   margin_top = "1.5em"
-  -- Nothing to push away from when it opens the flow.
   (@first) {
     margin_top = 0
   }
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
 define style.h3 {
-  text_size = "1.5rem"
+  text_size = "36px"
   text_weight = 700
   text_leading = 1.175
-  -- Pico's per-level typography-spacing-top. Blocks carry their own
-  -- rhythm now, so this is the whole step rather than the remainder
-  -- left over after a container gap: 3rem on h1, 2.625rem on h2, ...
   margin_top = "1.5em"
-  -- Nothing to push away from when it opens the flow.
   (@first) {
     margin_top = 0
   }
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
 define style.h4 {
-  text_size = "1.25rem"
+  text_size = "30px"
   text_weight = 700
   text_leading = 1.2
-  -- Pico's per-level typography-spacing-top. Blocks carry their own
-  -- rhythm now, so this is the whole step rather than the remainder
-  -- left over after a container gap: 3rem on h1, 2.625rem on h2, ...
   margin_top = "1.5em"
-  -- Nothing to push away from when it opens the flow.
   (@first) {
     margin_top = 0
   }
-  text_color = "slate_75"
-  margin_bottom = "1rem"
+  text_color = "slate75"
+  margin_bottom = "24px"
 }
 
 define style.h5 {
-  text_size = "1.125rem"
+  text_size = "27px"
   text_weight = 700
   text_leading = 1.225
-  text_color = "slate_70"
-  -- Pico's per-level typography-spacing-top. Blocks carry their own
-  -- rhythm now, so this is the whole step rather than the remainder
-  -- left over after a container gap: 3rem on h1, 2.625rem on h2, ...
+  text_color = "slate70"
   margin_top = "1.5em"
-  -- Nothing to push away from when it opens the flow.
   (@first) {
     margin_top = 0
   }
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
 define style.h6 {
-  text_size = "1rem"
+  text_size = "24px"
   text_weight = 700
   text_leading = 1.25
-  text_color = "slate_65"
-  -- Pico's per-level typography-spacing-top. Blocks carry their own
-  -- rhythm now, so this is the whole step rather than the remainder
-  -- left over after a container gap: 3rem on h1, 2.625rem on h2, ...
+  text_color = "slate65"
   margin_top = "1.5em"
-  -- Nothing to push away from when it opens the flow.
   (@first) {
     margin_top = 0
   }
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
 define style.muted {
-  text_color = "slate_60"
+  text_color = "slate60"
   (@theme(dark)) {
-    text_color = "slate_70"
+    text_color = "slate70"
   }
 }
 
-// The colour roles of the Interactive Fiction page (`layout textstream`): the
-// page's ground, its text, the accent of names and options, and the alert of a
-// story an error stopped, beside `muted` above. Every textstream element takes
-// its colour from one of these five, so a game re-themes the page by redefining
-// them.
 define style.paper {
-  background_color = "neutral_99"
-  text_color = "slate_20"
+  background_color = "neutral99"
+  text_color = "slate20"
   color_scheme = "light"
   (@theme(dark)) {
-    background_color = "neutral_10"
-    text_color = "slate_90"
+    background_color = "neutral10"
+    text_color = "slate90"
     color_scheme = "dark"
   }
 }
 
 define style.ink {
-  text_color = "slate_20"
+  text_color = "slate20"
   (@theme(dark)) {
-    text_color = "slate_90"
+    text_color = "slate90"
   }
 }
 
 define style.accent {
-  text_color = "orange_30"
+  text_color = "orange30"
   (@theme(dark)) {
-    text_color = "orange_80"
+    text_color = "orange80"
   }
 }
 
 define style.alert {
-  text_color = "red_40"
+  text_color = "red40"
   (@theme(dark)) {
-    text_color = "red_80"
+    text_color = "red80"
   }
 }
 
-// A document paragraph, and the one block builtin that keeps a MARGIN.
-//
-// Everything else moved to `child_gap`, because a container spacing its own
-// children is easier to reason about than each child pushing its neighbours
-// around. A paragraph is the exception on purpose: the space below it belongs
-// to the paragraph, not to whatever happens to contain it, so prose reads
-// correctly whether it sits in a gapped column, a grid cell, or on its own.
-//
-// That is also the difference a reader can see between `paragraph` and `text`:
-// `text` is a bare div that takes its rhythm from its parent's gap.
 define style.paragraph {
   display = "block"
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
 define style.small {
@@ -2637,31 +2242,16 @@ define style.small {
 
 define style.container {
   width = "100%"
-  -- Pico's container caps at a fixed 700px at this breakpoint and adds no
-  -- horizontal padding, so the text column is exactly 700px wide.
-  width_max = "700px"
+  width_max = "1050px"
   margin = "0 auto"
-  padding = "1rem 0"
+  padding = "24px 0"
 }
 
-// Inline text CLASSES -------------------------------------------------------
-//
-// Applied to a whole text element (`text.bold "Bold"`, like `text.h1`). For
-// styling WITHIN a line, use rich-text tags: `text "a <b>bold</b> word"`.
-
-// A block of flowing prose. The overlay lays everything out as FLEX, and CSS
-// BLOCKIFIES the children of a flex container — so `strong` / `em` / `sub` /
-// `sup` / `abbr` inside a `row` or `column` compute to `display: block` and
-// stack instead of flowing inline, no matter what their own rule says. Put them
-// in a `prose` box (the only non-flex text container) to get real inline flow.
 define style.prose {
   display = "block"
-  text_color = "slate_90"
+  text_color = "slate90"
 }
 
-// `strong` / `emphasis` are ELEMENTS (they mean importance / stress emphasis);
-// `bold` / `italic` are the purely visual CLASSES. Same rendering, different
-// meaning — mirroring HTML's own <strong>/<em> vs <b>/<i> split.
 define style.strong {
   display = "inline"
   text_weight = 700
@@ -2682,19 +2272,46 @@ define style.italic {
 
 define style.underline {
   text_decoration_line = "underline"
+  (&.strikethrough) {
+    text_decoration_line = "underline line-through"
+  }
 }
 
 define style.strikethrough {
   text_decoration_line = "line-through"
 }
 
+define style.uppercase {
+  text_case = "uppercase"
+}
+
+define style.lowercase {
+  text_case = "lowercase"
+}
+
+define style.smallcaps {
+  font_variant = "small-caps"
+}
+
+define style.nobr {
+  white_space = "nowrap"
+}
+
+define style.sub {
+  vertical_align = "sub"
+}
+
+define style.sup {
+  vertical_align = "super"
+}
+
 define style.code {
   font_family = "ui-monospace, SFMono-Regular, \"SF Mono\", Menlo, monospace"
-  text_size = "0.875rem"
-  background_color = "slate_30"
-  text_color = "slate_80"
-  corner = "0.25rem"
-  padding = "0.125rem 0.375rem"
+  text_size = "21px"
+  background_color = "slate30"
+  text_color = "slate80"
+  corner = "6px"
+  padding = "3px 9px"
 }
 
 define style.kbd {
@@ -2702,13 +2319,12 @@ define style.kbd {
   justify_self = "start"
   align_self = "start"
   font_family = "ui-monospace, SFMono-Regular, \"SF Mono\", Menlo, monospace"
-  text_size = "0.875rem"
+  text_size = "21px"
   text_weight = 700
-  background_color = "slate_80"
-  text_color = "slate_20"
-  corner = "0.25rem"
-  padding = "0.375rem"
-  -- Hugs its own font box the way an inline element does.
+  background_color = "slate80"
+  text_color = "slate20"
+  corner = "6px"
+  padding = "9px"
   text_leading = "normal"
 }
 
@@ -2716,10 +2332,9 @@ define style.highlight {
   display = "inline-block"
   justify_self = "start"
   align_self = "start"
-  background_color = "sky_20"
+  background_color = "sky20"
   text_color = "white"
-  padding = "0.125rem 0.25rem"
-  -- Hugs its own font box the way an inline element does.
+  padding = "3px 6px"
   text_leading = "normal"
 }
 
@@ -2733,143 +2348,93 @@ define style.inserted {
 }
 
 define style.abbreviation {
-  -- Hugs its text: `text` is a block, so a border-bottom would otherwise rule
-  -- the full column width instead of underlining just the word.
   display = "inline-block"
   justify_self = "start"
   align_self = "start"
-  border_bottom_width = "0.0625rem"
+  border_bottom_width = "1.5px"
   border_bottom_style = "dotted"
   cursor = "help"
-  -- Hugs its own font box the way an inline element does.
   text_leading = "normal"
 }
 
-// `divider` renders an <hr>. The overlay's flex default would collapse it, so
-// it is an explicit block rule.
 define style.divider {
   display = "block"
   width = "100%"
   height = 0
-  margin = "1rem 0"
+  margin = "24px 0"
   border_width = 0
-  border_top_width = "0.0625rem"
+  border_top_width = "1.5px"
   border_top_style = "solid"
-  border_top_color = "slate_40"
+  border_top_color = "slate40"
 }
 
 define style.citation {
-  -- An attribution sits slightly apart from the quotation it credits -- the
-  -- reference gets the same half-step by wrapping its <cite> in a <footer>.
-  -- Without it the citation reads as the quote's last line rather than as a
-  -- credit for it.
-  margin_top = "0.5rem"
+  margin_top = "12px"
   text_style = "italic"
-  text_color = "slate_60"
+  text_color = "slate60"
 }
 
 define style.quote {
   display = "block"
-  margin_top = "1rem"
-  margin_bottom = "1rem"
-  padding = "1rem"
-  border_left_width = "0.25rem"
+  margin_top = "24px"
+  margin_bottom = "24px"
+  padding = "24px"
+  border_left_width = "6px"
   border_left_style = "solid"
-  border_left_color = "slate_30"
-  -- The quote spaces its own children with `child_gap`; the flow rhythm must
-  -- not stack on top of that.
-  -- Padding BLOCKS margin collapse at this edge, so the last child's trailing
-  -- margin would become real inset here instead of passing through -- the box
-  -- reads exactly one rhythm step too tall. Only containers with padding need
-  -- this; `section` has none, so its last margin collapses out on its own.
+  border_left_color = "slate30"
   (> :last-child) {
     margin_bottom = 0
   }
 }
 
-// Lists ---------------------------------------------------------------------
-
-// `display` is stated explicitly rather than left to the browser default: the
-// overlay lays everything out as flex, and a flex `<li>` renders NO marker (a
-// marker needs `display: list-item`). `child_gap` likewise does nothing on a
-// non-flex parent, so list spacing is per-item margin.
 define style.list {
   display = "block"
-  -- No marker and no indent by DEFAULT. A game's lists are overwhelmingly
-  -- plain stacks -- menus, inventories, option rows -- and every one of those
-  -- had to switch the marker back off (`nav` and `menu` both did). A document
-  -- list asks for the whole look with `bulleted`.
   list_style = "none"
   padding_left = 0
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
-// The document look for a plain `list`, in one word -- marker AND the indent it
-// needs, since a marker with no padding renders outside the content box:
-//
-//   list.bulleted {
-//     item "..."
-//   }
-//
-// `#list_mark` still overrides the marker on top of it, so varying it does not
-// mean restating the indent:
-//
-//   list.bulleted #list_mark="circle" { … }
 define style.bulleted {
-  -- The LONGHAND, so `#list_mark` (an inline style setting the same longhand)
-  -- cleanly wins over it. The `list-style` shorthand would also reset
-  -- position/image, which is not this class's business.
   list_style_type = "disc"
-  padding_left = "40px"
+  padding_left = "60px"
 }
 
-// An ordered list arrives NUMBERED -- that is what it is for. `#list_mark`
-// changes or drops the numerals without giving up the ordering:
-//
-//   ordered_list #list_mark="lower-roman" { … }
-//   ordered_list #list_mark="none" { … }    -- still an <ol>, still announced ordered
-define style.ordered_list {
+define style.orderedlist {
   display = "block"
   list_style = "decimal"
-  padding_left = "40px"
-  margin_bottom = "1rem"
+  padding_left = "60px"
+  margin_bottom = "24px"
 }
 
 define style.item {
   display = "list-item"
-  margin_bottom = "0.25rem"
-  -- Trailing space belongs BETWEEN items, not after the last one.
+  margin_bottom = "6px"
   (@last) {
     margin_bottom = 0
   }
 }
 
-// Tables --------------------------------------------------------------------
-
-// The table family needs its native display values spelled out: the overlay
-// lays every element out as FLEX, and a flex table/row/cell does no table
-// layout at all (columns stop aligning across rows).
-define style.table_header {
+define style.tablehead {
   display = "table-header-group"
   (>> head) {
     text_weight = 600
-    border_bottom_width = "0.1875rem"
+    border_bottom_width = "4.5px"
   }
   (>> cell) {
     text_weight = 600
-    border_bottom_width = "0.1875rem"
+    border_bottom_width = "4.5px"
   }
 }
 
-define style.table_body {
+define style.tablebody {
   display = "table-row-group"
 }
 
-define style.table_footer {
+define style.tablefoot {
   display = "table-footer-group"
 }
 
-define style.table_row {
+define style.tablerow {
   display = "table-row"
 }
 
@@ -2878,38 +2443,34 @@ define style.table {
   width = "100%"
   border_collapse = "collapse"
   text_align = "left"
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
 define style.head {
   display = "table-cell"
   text_weight = 400
-  padding = "0.5rem 1rem"
-  border_bottom_width = "0.0625rem"
+  padding = "12px 24px"
+  border_bottom_width = "1.5px"
   border_bottom_style = "solid"
-  border_bottom_color = "slate_30"
+  border_bottom_color = "slate30"
 }
 
 define style.cell {
   display = "table-cell"
-  padding = "0.5rem 1rem"
-  border_bottom_width = "0.0625rem"
+  padding = "12px 24px"
+  border_bottom_width = "1.5px"
   border_bottom_style = "solid"
-  border_bottom_color = "slate_30"
+  border_bottom_color = "slate30"
 }
 
-// `table.striped` tints alternate BODY rows. `@odd` is the nth-child alias, so
-// this needs no per-row authoring.
 define style.striped {
-  (> table_body) {
+  (> tablebody) {
     (> @odd) {
       background_color = "rgb(111 120 135 / 3.75%)"
     }
   }
 }
 
-// A captioned figure. The overlay forces every element to flex, so the
-// column direction has to be stated rather than inherited from `display:block`.
 define style.figure {
   display = "block"
 }
@@ -2923,29 +2484,16 @@ define style.picture {
 }
 
 define style.caption {
-  padding = "0.5rem 0"
-  text_color = "slate_60"
-  -- Spans the figure rather than shrink-wrapping: the figure aligns its
-  -- children to the start, which would otherwise break the caption mid-phrase.
+  padding = "12px 0"
+  text_color = "slate60"
   width = "100%"
-  -- A caption reads as one SENTENCE: its parts flow along the line rather than
-  -- stacking. `child_layout` would not do it -- a figcaption lays out as a
-  -- block, so the parts have to be inline themselves.
-  --
-  -- `display: block` on the caption ITSELF is what makes that possible, and
-  -- leaving it out is why the parts stacked anyway: the player's stylesheet
-  -- defaults every element in the overlay to `display: flex; flex-direction:
-  -- column`, and a flex container BLOCKIFIES its children — turning the
-  -- `inline` below into `block` and putting each part on its own line.
   display = "block"
   (> *) {
     display = "inline"
   }
 }
 
-// Foldout: a native <details>/<summary> disclosure. One foldout; an
-// "accordion" is a GROUP of these, which is why the element is not named that.
-define style.foldout_label {
+define style.foldoutlabel {
   pointer_events = "auto"
   display = "list-item"
   text_leading = 1
@@ -2955,62 +2503,47 @@ define style.foldout_label {
   (@after) {
     content = ""
     display = "block"
-    width = "1rem"
-    height = "1rem"
+    width = "24px"
+    height = "24px"
     float = "right"
-    margin_left = "0.5rem"
+    margin_left = "12px"
     background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")"
     background_position = "right center"
-    background_size = "1rem auto"
+    background_size = "24px auto"
     background_repeat = "no-repeat"
     transform = "rotate(-90deg)"
     transition = "transform 0.2s ease-in-out"
   }
-  -- A summary marked up as a button (`#role="button"`) takes the button
-  -- variants, exactly as Pico styles `summary[role="button"]`. The variants are
-  -- compound selectors here for the same reason they are on `button`:
-  -- `secondary` carries no styling of its own, each element says what it means.
   (&.secondary) {
-    padding = "0.75rem 1rem"
-    corner = "0.25rem"
-    border_width = "0.0625rem"
+    padding = "18px 24px"
+    corner = "6px"
+    border_width = "1.5px"
     border_style = "solid"
-    background_color = "slate_50"
-    border_color = "slate_50"
+    background_color = "slate50"
+    border_color = "slate50"
     text_color = "white"
     text_weight = 400
     transition = "all 0.2s ease-in-out"
     (@after) {
-      margin_left = "0.5rem"
-      -- The base rule points the caret sideways for a foldout; a menu
-      -- button's caret points DOWN, so the rotation must be undone here.
+      margin_left = "12px"
       transform = "rotate(0)"
-      -- White chevron, to read against the filled button.
       background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")"
     }
     (@hovered, @pressed, @focused) {
-      background_color = "slate_60"
-      border_color = "slate_60"
+      background_color = "slate60"
+      border_color = "slate60"
     }
   }
 }
 define style.foldout {
-  -- No margin. A `foldout` is BOTH a document disclosure and a menu control --
-  -- the nav dropdown is one -- and no single default is right for both. It used
-  -- to carry `margin-bottom: 1rem` plus a `&.menu` rule undoing it, which is
-  -- the shape of a default that does not hold. Whatever lays a foldout out
-  -- decides its spacing, as with every other control.
   display = "block"
   (&@opened) {
-    (> foldout_label) {
-      text_color = "slate_60"
-      margin_bottom = "1rem"
+    (> foldoutlabel) {
+      text_color = "slate60"
+      margin_bottom = "24px"
       (@after) {
         transform = "rotate(0)"
       }
-      -- A summary styled as a BUTTON keeps its own colour and needs no gap to
-      -- the panel it opens; Pico likewise excludes `[role]` from its
-      -- open-summary rule.
       (&.secondary) {
         text_color = "white"
         margin_bottom = 0
@@ -3018,13 +2551,8 @@ define style.foldout {
     }
   }
 }
-// `menu` is a `foldout` styled as a nav dropdown — Pico names the class
-// `dropdown`, but here that word is already the <select> ELEMENT. The panel is
-// absolutely positioned so opening it does not reflow the nav.
 define style.menu {
   position = "relative"
-  -- `display = "none"` is stated because the overlay forces every element to
-  -- flex, which overrides the hiding <details> would otherwise do itself.
   (> list) {
     display = "none"
     position = "absolute"
@@ -3032,16 +2560,15 @@ define style.menu {
     left = 0
     z_index = 10
     child_layout = "column"
-        -- Hangs off the trigger and matches its width, rather than a fixed 10rem.
     min_width = "100%"
-    shadow = "0 0.5rem 1rem rgb(0 0 0 / 30%)"
-    padding = "0.25rem"
-    corner = "0.25rem"
-    border_width = "0.0625rem"
+    shadow = "0 12px 24px rgb(0 0 0 / 30%)"
+    padding = "6px"
+    corner = "6px"
+    border_width = "1.5px"
     border_style = "solid"
-    border_color = "slate_40"
-    background_color = "slate_30"
-    text_color = "slate_80"
+    border_color = "slate40"
+    background_color = "slate30"
+    text_color = "slate80"
   }
   (> list > item) {
     margin_top = 0
@@ -3050,48 +2577,35 @@ define style.menu {
     (> list) {
       display = "flex"
     }
-    -- A menu trigger is a BUTTON: it keeps its colour when open, and the panel
-    -- hangs directly off it rather than being pushed away by a gap.
-    (> foldout_label) {
+    (> foldoutlabel) {
       text_color = "white"
       margin_bottom = 0
     }
   }
-  -- A menu's trigger IS a button, and the label is synthesised from the
-  -- foldout's own content — so it carries only `foldout_label`, never a
-  -- variant class the author wrote on the foldout. Style it from here.
-  (> foldout_label) {
+  (> foldoutlabel) {
     display = "flex"
     child_layout = "row"
     child_align = "center"
-    -- Button leading, not the tight leading a bare accordion summary uses.
     text_leading = 1.5
-    padding = "0.375rem 0.5rem"
-    corner = "0.25rem"
-    border_width = "0.0625rem"
+    padding = "9px 12px"
+    corner = "6px"
+    border_width = "1.5px"
     border_style = "solid"
-    background_color = "slate_50"
-    border_color = "slate_50"
+    background_color = "slate50"
+    border_color = "slate50"
     text_color = "white"
     text_weight = 400
     transition = "all 0.2s ease-in-out"
     (@after) {
-      margin_left = "0.25rem"
+      margin_left = "6px"
       transform = "rotate(0)"
       background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")"
     }
     (@hovered, @pressed, @focused) {
-      background_color = "slate_60"
-      border_color = "slate_60"
+      background_color = "slate60"
+      border_color = "slate60"
     }
   }
-  -- Items in the panel are plain rows, not links: body colour, no underline,
-  -- and the whole row highlights on hover.
-  -- The ITEM is the hover target and the ITEM carries the padding, so the
-  -- highlight spans the whole row. Putting both on the link instead left the
-  -- link sized to its text inside a wider item -- it is a flex child, so
-  -- `width: 100%` resolves against the item's content box and stops there,
-  -- and the highlight covered the words rather than the row.
   (>> item) {
     padding = 0
     list_style = "none"
@@ -3100,157 +2614,106 @@ define style.menu {
     display = "block"
     flex = "1 1 auto"
     align_self = "stretch"
-    padding = "0.375rem 1rem"
+    padding = "9px 24px"
     margin = 0
     corner = 0
-    text_color = "slate_80"
+    text_color = "slate80"
     text_decoration = "none"
     (@hovered) {
-      background_color = "slate_40"
-      text_color = "slate_90"
+      background_color = "slate40"
+      text_color = "slate90"
     }
   }
 }
 
-// Pico marks a search field with an inline magnifier and indents the text
-// past it, so the field reads as a search box before it is focused.
 define style.search {
   (&:where(:not(label)), > :where(.control)) {
-    corner = "5rem"
+    corner = "120px"
     background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E\")"
     background_repeat = "no-repeat"
-    background_position = "left 1.125rem center"
-    background_size = "1rem auto"
-    padding_left = "2.75rem"
+    background_position = "left 27px center"
+    background_size = "24px auto"
+    padding_left = "66px"
   }
 }
 
-// A file input draws its own button, so the surrounding field chrome the
-// other `input` types get would be a box around a box. Pico leaves it bare.
-define style.file_input {
+define style.fileinput {
   (&:where(:not(label)), > :where(.control)) {
     background_color = "transparent"
     border_style = "none"
     border_width = 0
     corner = 0
-    padding = "0.375rem 0 0.375rem 0.125rem"
-    text_color = "slate_60"
-    -- Without this the browser paints its own grey 3D button.
+    padding = "9px 0 9px 3px"
+    text_color = "slate60"
     (@file_button) {
       text_leading = 1.5
-      background_color = "slate_50"
-      border_width = "0.0625rem"
+      background_color = "slate50"
+      border_width = "1.5px"
       border_style = "solid"
-      border_color = "slate_50"
-      corner = "0.25rem"
-      padding = "0.375rem 1rem"
-      margin_right = "0.5rem"
+      border_color = "slate50"
+      corner = "6px"
+      padding = "9px 24px"
+      margin_right = "12px"
       margin_left = 0
       text_color = "white"
-      text_size = "1rem"
+      text_size = "24px"
       text_weight = 400
       cursor = "pointer"
       transition = "background-color 0.2s ease-in-out, border-color 0.2s ease-in-out"
       (@hovered) {
-        background_color = "slate_60"
-        border_color = "slate_60"
+        background_color = "slate60"
+        border_color = "slate60"
       }
     }
   }
 }
 
-// SCROLLING IS AN INTERACTION, so a scroller has to be hit-testable.
-//
-// The ui overlay root (`#game-ui`) sets `pointer-events: none` so the game
-// canvas behind it stays clickable, and descendants inherit that unless an
-// interactive builtin opts back in with `pointer_events = "auto"` (button,
-// input, slider, …). A scroller was never given a style block, so it inherited
-// `none` — and a wheel gesture over one hit-tested straight THROUGH the ui to
-// the canvas, leaving the browser with no scroll container under the cursor
-// and nothing to scroll.
-//
-// The symptom was maddeningly intermittent rather than total, because the
-// gesture DOES land whenever the pointer happens to be over a control that had
-// opted in; it stuck over any stretch of plain content, and never scrolled at
-// all over a wide region with no controls in it, like a table.
 define style.scroller {
   pointer_events = "auto"
 }
 
-// A horizontal scroll box for a table too wide for its container. The overlay
-// makes everything flex, so `display` is stated explicitly.
-define style.overflow_auto {
+define style.overflowauto {
   display = "block"
   overflow_x = "auto"
   width = "100%"
-  -- `#game-ui` sets `pointer-events: none` and descendants inherit it, so a
-  -- scrollable box has to opt back IN. Without this the scrollbar renders and
-  -- the content genuinely overflows -- it simply cannot be grabbed or wheeled,
-  -- which reads as "overflow is broken" rather than as a pointer problem.
   pointer_events = "auto"
 }
 
-// Structure -----------------------------------------------------------------
-
-// Pico's article is a card whose own `header`/`footer` are tinted sectioning
-// bands separated by a rule, so they are targeted as direct children.
 define style.article {
   display = "block"
-  margin_bottom = "1rem"
-  background_color = "slate_30"
-  text_color = "slate_80"
-  corner = "0.25rem"
-  padding = "1rem"
-  -- A header/footer is a SECTIONING band, not a divided-off box. Pico gives it
-  -- a background a hair lighter than the card and colours the rule between them
-  -- the CARD's own colour, so the boundary reads as a change of shade rather
-  -- than as a line. A translucent lift is used instead of a palette step
-  -- because the difference is about 1% — finer than any two neighbouring slate
-  -- tokens — and this way it tracks whatever colour the card itself is.
-  -- Padding BLOCKS margin collapse at this edge, so the last child's trailing
-  -- margin becomes real inset instead of passing through, and the box reads a
-  -- rhythm step too tall. (`section` needs no such rule -- no padding, so the
-  -- margin collapses out on its own.)
-  --
-  -- FIRST, before the `> footer` rule below: that footer bleeds to the edges
-  -- with a NEGATIVE bottom margin, and a blanket last-child reset placed after
-  -- it silently cancels the bleed.
+  margin_bottom = "24px"
+  background_color = "slate30"
+  text_color = "slate80"
+  corner = "6px"
+  padding = "24px"
   (> :last-child) {
     margin_bottom = 0
   }
   (> header) {
-    margin = "-1rem -1rem 0"
-    padding = "0.66rem 1rem"
+    margin = "-24px -24px 0"
+    padding = "15.84px 24px"
     background_color = "rgb(255 255 255 / 1.5%)"
-    border_bottom_width = "0.0625rem"
+    border_bottom_width = "1.5px"
     border_bottom_style = "solid"
-    border_bottom_color = "slate_30"
-    corner_top_left = "0.25rem"
-    corner_top_right = "0.25rem"
+    border_bottom_color = "slate30"
+    corner_top_left = "6px"
+    corner_top_right = "6px"
   }
-  -- The article's own gap supplies the step above the band now, so the footer
-  -- only bleeds sideways and downwards to the card edge.
   (> footer) {
-    margin = "0 -1rem -1rem"
-    padding = "0.66rem 1rem"
+    margin = "0 -24px -24px"
+    padding = "15.84px 24px"
     background_color = "rgb(255 255 255 / 1.5%)"
-    border_top_width = "0.0625rem"
+    border_top_width = "1.5px"
     border_top_style = "solid"
-    border_top_color = "slate_30"
-    corner_bottom_left = "0.25rem"
-    corner_bottom_right = "0.25rem"
+    border_top_color = "slate30"
+    corner_bottom_left = "6px"
+    corner_bottom_right = "6px"
   }
-  -- An `article #busy=true` with no children is Pico's block-level
-  -- loading placeholder: just a centred spinner.
   (@busy) {
-    -- FLEX, explicitly. A busy article is not document flow -- it is a box
-    -- with a spinner centred in it -- and `child_align`/`child_justify` are
-    -- flex properties that silently do nothing on a block. The article became
-    -- a block for its rhythm, so this one state has to opt back out.
     display = "flex"
     child_align = "center"
     child_justify = "center"
-    min_height = "3.5rem"
+    min_height = "84px"
   }
 }
 
@@ -3263,70 +2726,32 @@ define style.footer {
 }
 
 define style.section {
-  -- BLOCK, not flex. A semantic grouping element is document flow, so its
-  -- children space themselves with margins that COLLAPSE: two blocks meeting
-  -- give one step rather than two, and a last child's trailing margin passes
-  -- out through this edge instead of padding the bottom.
-  --
-  -- `column` / `row` stay flex with `child_gap` -- that is the LAYOUT half of
-  -- the system, and which half you are in is visible from the element you
-  -- reached for. The two must not be mixed in one container: a gap does not
-  -- collapse with a margin, it adds to it.
   display = "block"
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
 define style.form {
   display = "block"
-  -- A button that the form itself lays out spans it, as the fields do. Not on
-  -- `button` generally: a button inside a `row` or a `group` is sized by that
-  -- layout, and forcing 100% there makes it swallow whatever sits beside it.
   (> button) {
     width = "100%"
   }
 }
 
-// Pico strips the default fieldset chrome and uses it purely as a grouping box.
 define style.fieldset {
   display = "block"
   border_width = 0
   padding = 0
-  -- A group of controls IS a control as far as the form is concerned, so it
-  -- carries the same trailing step they do (Pico puts `margin-bottom` on
-  -- `fieldset` for exactly this). A form spaces its parts by their own margins
-  -- rather than a gap, because the spacing is not uniform — a label hugs its
-  -- control at 0.375rem while controls stand a full step apart.
   margin = 0
-  margin_bottom = "1rem"
+  margin_bottom = "24px"
 }
 
 define style.legend {
   text_weight = 600
   padding = 0
-  -- A legend introduces the controls under it, so it owns the space between
-  -- itself and the first one. Half a step, not a full one: the pair reads as
-  -- one unit rather than two stacked blocks.
-  margin_bottom = "0.5rem"
+  margin_bottom = "12px"
 }
 
 
-// Modal: authored as `modal`, rendering a native <dialog>, opened
-// declaratively with `#open={flag}`. Deliberately NOT called `dialog` — the
-// screenplay `dialogue` style (character speech) is a different thing one
-// letter away.
-//
-// Follows Pico's shape — the DIALOG is the full-screen scrim and the `article`
-// inside it is the card — so a modal is authored as:
-//
-//   modal #open=<a bound boolean> {
-//     article {
-//       ...
-//     }
-//   }
-//
-// A `<dialog>` with no `open` attribute is `display: none` natively, but the
-// base rule here has to restate that: setting `display: flex` unconditionally
-// would make a CLOSED modal visible.
 define style.modal {
   display = "none"
   position = "fixed"
@@ -3334,24 +2759,22 @@ define style.modal {
   z = 999
   child_align = "center"
   child_justify = "center"
-  padding = "1rem"
+  padding = "24px"
   border_width = 0
-  -- The scrim must fill the viewport: a <dialog> defaults to fit-content in
-  -- both axes with `margin: auto`, so `anchor` alone only sizes it to the card.
   width = "100%"
   height = "100%"
   width_max = "100%"
   height_max = "100%"
   margin = 0
   background_color = "rgb(8 9 10 / 75%)"
-  backdrop_filter = "blur(0.375rem)"
-  text_color = "slate_90"
+  backdrop_filter = "blur(9px)"
+  text_color = "slate90"
   (@opened) {
     display = "flex"
   }
   (> article) {
     width = "100%"
-    width_max = "700px"
+    width_max = "1050px"
     margin = 0
     (> footer) {
       text_align = "right"
@@ -3362,33 +2785,29 @@ define style.modal {
 define style.card {
   display = "flex"
   child_layout = "column"
-  child_gap = "1rem"
-  background_color = "slate_30"
-  text_color = "slate_80"
-  corner = "0.5rem"
-  padding = "1.5rem"
-  border_width = "0.0625rem"
+  child_gap = "24px"
+  background_color = "slate30"
+  text_color = "slate80"
+  corner = "12px"
+  padding = "36px"
+  border_width = "1.5px"
   border_style = "solid"
-  border_color = "slate_40"
+  border_color = "slate40"
 }
 
 define style.nav {
   display = "flex"
   child_layout = "row"
   child_align = "center"
-  child_gap = "1rem"
-  -- A nav's list is a grouping for assistive tech, not a bulleted list, so it
-  -- drops the markers and indent `style.list` gives an ordinary one.
+  child_gap = "24px"
   (> list) {
     display = "flex"
     child_layout = "row"
     child_align = "center"
-    child_gap = "1rem"
-      -- Direct-child chain so it does not reach into a `menu` panel, whose rows are
+    child_gap = "24px"
   }
-  -- deliberately never underlined.
   (> list > item) {
-    padding = "1rem 0.5rem"
+    padding = "24px 12px"
   }
   (> list > item > link) {
     text_decoration = "none"
@@ -3398,75 +2817,35 @@ define style.nav {
   }
 }
 
-// `secondary` / `contrast` / `outline` carry no styling of their own — they are
-// MODIFIERS, and each element defines what they mean via compound selectors
-// (see `button` and `link`). Defining them standalone is what previously made
-// `link.secondary` render as a filled button.
-
 define style.badge {
   display = "flex"
   child_layout = "row"
   child_align = "center"
   child_justify = "center"
-  padding = "0.125rem 0.5rem"
-  corner = "1rem"
-  background_color = "sky_40"
+  padding = "3px 12px"
+  corner = "24px"
+  background_color = "sky40"
   text_color = "white"
-  text_size = "0.75rem"
+  text_size = "18px"
   text_weight = 600
 }
 
-// Pico's `group` JOINS its children into one control (a field welded to its
-// button): no gap, and the inner corners squared off so they read as a single
-// unit. Use a plain `row #child_gap=…` for merely spaced children.
 define style.group {
-  -- INLINE-flex, matching the reference's `<fieldset>`. Not cosmetic: an
-  -- inline-level box does not margin-collapse, so the group's own
-  -- `margin-bottom` below STAYS INSIDE its form. As a block-level flex it
-  -- collapsed straight out through the form's bottom edge and merged with the
-  -- section's margin, costing the section a full rhythm step -- and the group
-  -- itself measured correctly the whole time, so the loss showed up only as a
-  -- short section.
   width = "100%"
   display = "inline-flex"
   child_layout = "row"
   child_gap = 0
-  -- A group is one composite control, so its parts must not each carry the
-  -- block rhythm below them (see `field`) — Pico zeroes it on every child and
-  -- spends the step on the group instead. Without this the group is a step
-  -- TALLER than the controls in it, and the button, being a flex child,
-  -- stretches to fill that extra space and no longer matches the field beside
-  -- it. Named as well as `> *` because a bare `> *` ties with `.field` and
-  -- loses outright to `.button[type="submit"]`.
   (> input, > dropdown, > textarea, > button) {
     margin_bottom = 0
   }
-  -- The step the children gave up is spent here instead, on the group as a
-  -- whole — again matching Pico, which puts `margin-bottom` on `[role=group]`.
-  margin_bottom = "1rem"
-  -- `width: 1%` + grow is the flexbox idiom for "take whatever is left"; a bare
-  -- grow leaves the input at its intrinsic size. Merged into ONE block: a
-  -- style is keyed by selector, so a second `(> @first) { … }` would replace it.
-  -- A control in a group is sized BY the group, so it must give up the
-  -- `width: 100%` it carries in a form -- otherwise the button claims the full
-  -- row and the field collapses to its minimum.
+  margin_bottom = "24px"
   (> *) {
     width = "auto"
-    -- A style is keyed by its selector, so this is the one `(> *)` rule; a
-    -- second `(> *)` would replace it outright, the hazard the note above
-    -- warns about for `(> @first)`.
     margin_bottom = 0
   }
-  -- A button in a group is padded DOUBLE (the reference sets
-  -- `--pico-form-element-spacing-horizontal: 2rem` on exactly these), which is
-  -- why its Subscribe is 151px against our 115px for identical text. The group
-  -- is one composite control and the button is its terminal, so it wants
-  -- enough width to read as a target rather than as a label crammed against a
-  -- seam. Purely horizontal -- the vertical padding still has to match the
-  -- field beside it or the seam steps.
   (> button) {
-    padding_left = "2rem"
-    padding_right = "2rem"
+    padding_left = "48px"
+    padding_right = "48px"
   }
   (> @first) {
     flex = "1 1 auto"
@@ -3480,18 +2859,12 @@ define style.group {
   }
 }
 
-// Pico's `.grid` auto-fits however many children it has into ONE row of equal
-// columns (a fixed `1fr 1fr` wrapped a 3-up form onto two lines). `minmax(0,1fr)`
-// rather than plain `1fr` so a long child can shrink instead of overflowing.
 define style.grid {
   child_layout = "grid"
   child_columns = "repeat(auto-fit, minmax(0, 1fr))"
-  child_gap = "1rem"
+  child_gap = "24px"
 }
 
-// A native <progress value max>. `accent-color` is what tints the filled part
-// of the native control; `progress_fill` below stays available for the
-// div-track-plus-fill construction.
 define style.progress {
   display = "inline-block"
   appearance = "none"
@@ -3501,15 +2874,13 @@ define style.progress {
     background_color = "transparent"
   }
   (@fill) {
-    background_color = "sky_40"
-    corner = "0.25rem"
+    background_color = "sky40"
+    corner = "6px"
   }
-  -- No `value` at all means indeterminate: Pico sweeps a coloured segment
-  -- across the track instead of showing a fill.
   (@indeterminate) {
-    background_image = "linear-gradient(to right, var(__theme_color_sky_40) 30%, var(__theme_color_slate_30) 30%)"
+    background_image = "linear-gradient(to right, var(__theme_color_sky40) 30%, var(__theme_color_slate30) 30%)"
     background_size = "150% 150%"
-    animation_name = "progress_indeterminate"
+    animation_name = "progresssweep"
     animation_duration = "1s"
     animation_timing_function = "linear"
     animation_iteration_count = "infinite"
@@ -3518,59 +2889,46 @@ define style.progress {
     }
   }
   width = "100%"
-  height = "0.5rem"
-  corner = "0.25rem"
-  background_color = "slate_30"
-  accent_color = "sky_40"
-  text_color = "sky_40"
+  height = "12px"
+  corner = "6px"
+  background_color = "slate30"
+  accent_color = "sky40"
+  text_color = "sky40"
   border_style = "none"
   border_width = 0
 }
 
-define style.progress_fill {
+define style.progressfill {
   height = "100%"
-  corner = "0.25rem"
-  background_color = "sky_60"
+  corner = "6px"
+  background_color = "sky60"
 }
 
 define style.label {
   pointer_events = "auto"
   text_weight = 400
-  margin_bottom = "0.375rem"
-  -- A control NESTED inside its label sits slightly off the label text --
-  -- `label "X" { … }` with the control inside its block, which is the structure
-  -- the reference uses for the file, range, validation and date fields.
-  --
-  -- The CONTROLS are named explicitly rather than using `> :last-child`. A
-  -- label's own text content is mounted as a span, so it is always a child and
-  -- always the last one when there is no control -- a positional selector
-  -- silently pushes the label's own text down by this margin instead, which
-  -- looks like the label growing for no reason.
-  --
-  -- It also has to live on the label rather than as a margin-top on the
-  -- control: where the two are SIBLINGS those margins are adjacent and
-  -- collapse to the larger of the pair, not the sum, so it would vanish.
+  margin_bottom = "9px"
   (> input, > slider, > dropdown, > textarea) {
-    margin_top = "0.25rem"
+    margin_top = "6px"
   }
 }
 
 define style.hint {
-  text_color = "slate_60"
-  text_size = "0.875rem"
+  text_color = "slate60"
+  text_size = "21px"
 }
 
 define style.invalid {
   (&:where(:not(label)), > :where(.control)) {
     border_color = "#964a50"
-    padding_right = "2.5rem"
+    padding_right = "60px"
     background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ce7e7b' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E\")"
-    background_position = "center right 0.75rem"
-    background_size = "1rem auto"
+    background_position = "center right 18px"
+    background_size = "24px auto"
     background_repeat = "no-repeat"
     (@focused) {
       border_color = "#964a50"
-      shadow = "0 0 0 0.0625rem #ce7e7b"
+      shadow = "0 0 0 1.5px #ce7e7b"
     }
   }
 }
@@ -3578,14 +2936,14 @@ define style.invalid {
 define style.valid {
   (&:where(:not(label)), > :where(.control)) {
     border_color = "#2a7b6f"
-    padding_right = "2.5rem"
+    padding_right = "60px"
     background_image = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2362af9a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E\")"
-    background_position = "center right 0.75rem"
-    background_size = "1rem auto"
+    background_position = "center right 18px"
+    background_size = "24px auto"
     background_repeat = "no-repeat"
     (@focused) {
       border_color = "#2a7b6f"
-      shadow = "0 0 0 0.0625rem #62af9a"
+      shadow = "0 0 0 1.5px #62af9a"
     }
   }
 }
@@ -3602,57 +2960,55 @@ define style.textbox {
   flex = 1
 }
 
-define style.textbox_background {
+define style.textboxbackground {
   position = "absolute"
   inset = 0
   background_image = "linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.5) 25%, rgba(0, 0, 0, 1) 100%)"
 }
 
-define style.textbox_content {
+define style.textboxcontent {
   position = "relative"
   flex = 1
   display = "flex"
   flex_direction = "column"
-  max_width = "800px"
+  max_width = "1200px"
   width = "100%"
   margin = "0 auto"
-  min_height = "200px"
-  padding = "16px 32px"
+  min_height = "300px"
+  padding = "24px 48px"
   (@screen_size(sm)) {
-    min_height = "240px"
-    padding = "16px"
+    min_height = "360px"
+    padding = "24px"
   }
 }
 
-define style.character_info {
+define style.speakerinfo {
   display = "flex"
   flex_direction = "row"
   justify_content = "center"
   align_items = "flex-end"
-  gap = "8px"
+  gap = "12px"
   line_height = 1
-  font_size = "1.875rem"
+  font_size = "45px"
   (@screen_size(sm)) {
-    font_size = "1.5rem"
+    font_size = "36px"
   }
 }
 
-// The textbox's display targets, scoped to `data-display-target` as
-// `style.backdrop` describes.
-define style.character_name {
-  (&:where(#data_display_target~=character_name)) {
-    padding_bottom = "8px"
+define style.speakername {
+  (&:where(#data_display_target~=speakername)) {
+    padding_bottom = "12px"
     font_weight = 600
   }
 }
 
-define style.character_parenthetical {
-  (&:where(#data_display_target~=character_parenthetical)) {
-    padding_bottom = "8px"
+define style.speakerparen {
+  (&:where(#data_display_target~=speakerparen)) {
+    padding_bottom = "12px"
     font_weight = 400
-    font_size = "1rem"
+    font_size = "24px"
     (@screen_size(sm)) {
-      font_size = "0.875rem"
+      font_size = "21px"
     }
   }
 }
@@ -3661,8 +3017,8 @@ define style.title {
   (&:where(#data_display_target~=title)) {
     position = "absolute"
     inset = 0
-    padding_left = "40px"
-    padding_right = "40px"
+    padding_left = "60px"
+    padding_right = "60px"
     display = "flex"
     flex_direction = "column"
     justify_content = "center"
@@ -3676,8 +3032,8 @@ define style.heading {
   (&:where(#data_display_target~=heading)) {
     position = "absolute"
     inset = 0
-    padding_left = "40px"
-    padding_right = "40px"
+    padding_left = "60px"
+    padding_right = "60px"
     display = "flex"
     flex_direction = "column"
     justify_content = "center"
@@ -3691,9 +3047,9 @@ define style.transitional {
   (&:where(#data_display_target~=transitional)) {
     position = "absolute"
     inset = 0
-    padding_left = "40px"
-    padding_right = "40px"
-    padding_bottom = "24px"
+    padding_left = "60px"
+    padding_right = "60px"
+    padding_bottom = "36px"
     display = "flex"
     flex_direction = "column"
     justify_content = "center"
@@ -3717,8 +3073,8 @@ define style.action {
   (&:where(#data_display_target~=action)) {
     position = "absolute"
     inset = 0
-    padding_left = "40px"
-    padding_right = "40px"
+    padding_left = "60px"
+    padding_right = "60px"
     display = "flex"
     flex_direction = "column"
     justify_content = "center"
@@ -3727,31 +3083,31 @@ define style.action {
   }
 }
 
-define style.exchange_names {
+define style.exchangenames {
   display = "flex"
   flex_direction = "row"
   width = "100%"
-  max_width = "640px"
+  max_width = "960px"
   margin = "0 auto"
 }
 
-define style.exchange_name {
+define style.exchangename {
   (#variant=right) {
     margin_left = "auto"
   }
 }
 
-define style.exchange_lines {
+define style.exchangelines {
   display = "flex"
   flex_direction = "column"
-  gap = "8px"
+  gap = "12px"
   width = "100%"
-  max_width = "640px"
+  max_width = "960px"
   margin = "0 auto"
-  padding_bottom = "24px"
+  padding_bottom = "36px"
 }
 
-define style.exchange_line {
+define style.exchangeline {
   max_width = "60%"
   opacity = 0.5
   (> dialogue) {
@@ -3771,32 +3127,32 @@ define style.exchange_line {
   }
 }
 
-define style.chat_window {
+define style.chatwindow {
   position = "absolute"
   inset = 0
   display = "flex"
   flex_direction = "column"
   width = "100%"
-  max_width = "480px"
+  max_width = "720px"
   margin = "0 auto"
-  background_color = "slate_10"
-  color = "slate_95"
-  text_size = "1rem"
+  background_color = "slate10"
+  color = "slate95"
+  text_size = "24px"
   text_leading = 1.4
 }
 
-define style.chat_thread {
+define style.chatthread {
   flex = 1
   min_height = 0
   display = "flex"
   flex_direction = "column"
-  gap = "8px"
-  padding = "16px"
+  gap = "12px"
+  padding = "24px"
   overflow_y = "auto"
   pointer_events = "auto"
 }
 
-define style.chat_message {
+define style.chatmessage {
   display = "flex"
   flex_direction = "column"
   align_items = "flex-start"
@@ -3807,70 +3163,70 @@ define style.chat_message {
   transition_duration = "0.38s"
   (@initial) {
     opacity = 0
-    translate = "0 12px"
+    translate = "0 18px"
   }
   (@hide) {
     opacity = 0
     transition_duration = "0.22s"
   }
   (@typing) {
-    (> chat_row > chat_body > chat_bubble > chat_typing) {
+    (> chatrow > chatbody > chatbubble > chattyping) {
       display = "flex"
     }
-    (> chat_row > chat_body > chat_bubble > chat_text) {
+    (> chatrow > chatbody > chatbubble > chattext) {
       visibility = "hidden"
     }
   }
   (@speaker_repeated) {
-    (> chat_row > chat_body > chat_name) {
+    (> chatrow > chatbody > chatname) {
       display = "none"
     }
   }
   (#variant=send) {
     align_items = "flex-end"
     align_self = "flex-end"
-    (> chat_row > chat_avatar) {
+    (> chatrow > chatavatar) {
       display = "none"
     }
-    (> chat_row > chat_body) {
+    (> chatrow > chatbody) {
       align_items = "flex-end"
     }
-    (> chat_row > chat_body > chat_name) {
+    (> chatrow > chatbody > chatname) {
       display = "none"
     }
-    (> chat_row > chat_body > chat_bubble) {
-      background_color = "sky_40"
+    (> chatrow > chatbody > chatbubble) {
+      background_color = "sky40"
       color = "white"
     }
   }
 }
 
-define style.chat_body {
+define style.chatbody {
   display = "flex"
   flex_direction = "column"
   align_items = "flex-start"
   min_width = 0
 }
 
-define style.chat_name {
-  margin_bottom = "2px"
-  text_size = "0.75rem"
+define style.chatname {
+  margin_bottom = "3px"
+  text_size = "18px"
   text_weight = 600
   opacity = 0.7
 }
 
-define style.chat_row {
+define style.chatrow {
   display = "flex"
   flex_direction = "row"
   align_items = "flex-end"
-  gap = "8px"
+  gap = "12px"
 }
 
-define style.chat_avatar {
+define style.chatavatar {
   position = "relative"
   flex_shrink = 0
-  width = "36px"
-  height = "36px"
+  width = "54px"
+  height = "54px"
   border_radius = "50%"
   overflow = "hidden"
   (> image >> *) {
@@ -3878,32 +3234,32 @@ define style.chat_avatar {
   }
 }
 
-define style.chat_bubble {
+define style.chatbubble {
   position = "relative"
-  padding = "8px 12px"
-  border_radius = "16px"
-  background_color = "slate_30"
-  color = "slate_95"
+  padding = "12px 18px"
+  border_radius = "24px"
+  background_color = "slate30"
+  color = "slate95"
   overflow_wrap = "anywhere"
 }
 
-define style.chat_typing {
+define style.chattyping {
   display = "none"
   position = "absolute"
   inset = 0
   flex_direction = "row"
   align_items = "center"
-  gap = "4px"
+  gap = "6px"
   padding = "inherit"
 }
 
-define style.chat_dot {
+define style.chatdot {
   width = 0
   height = 0
-  border = "3px solid"
+  border = "4.5px solid"
   border_radius = "50%"
   opacity = 0.4
-  animation = "1s infinite chat_dot_pulse"
+  animation = "1s infinite dotpulse"
   (@nth_child(2)) {
     animation_delay = "0.15s"
   }
@@ -3912,12 +3268,15 @@ define style.chat_dot {
   }
 }
 
-define style.chat_note {
+define style.chattext {
+}
+
+define style.chatnote {
   align_self = "center"
   max_width = "80%"
-  padding = "4px 0"
+  padding = "6px 0"
   text_align = "center"
-  text_size = "0.8rem"
+  text_size = "19.2px"
   font_style = "italic"
   opacity = 0.7
   transition_property = "opacity, layout"
@@ -3931,65 +3290,69 @@ define style.chat_note {
   }
 }
 
-define style.chat_replies {
+define style.chatreplies {
   display = "flex"
   flex_direction = "row"
   flex_wrap = "wrap"
   justify_content = "flex-end"
   align_items = "flex-end"
-  gap = "8px"
-  min_height = "56px"
-  padding = "8px 16px 12px"
-  border_top = "1px solid slate_30"
+  gap = "12px"
+  min_height = "84px"
+  padding = "12px 24px 18px"
+  border_top = "1.5px solid slate30"
   pointer_events = "auto"
 }
 
-define style.chat_reply {
+define style.chatreply {
   width = "auto"
   max_width = "100%"
-  padding = "8px 14px"
-  border_radius = "16px"
-  border = "1px solid sky_70"
+  padding = "12px 21px"
+  border_radius = "24px"
+  border = "1.5px solid sky70"
   background_color = "transparent"
-  color = "sky_80"
+  color = "sky80"
   text_align = "left"
   cursor = "pointer"
   (@hovered) {
-    background_color = "sky_40"
+    background_color = "sky40"
     color = "white"
   }
 }
 
-define style.continue_indicator {
-  opacity = 0
+define style.continuemark {
   line_height = 1
-  width = "16px"
-  height = "16px"
+  width = "24px"
+  height = "24px"
   position = "absolute"
-  right = "16px"
-  bottom = "16px"
-  font_size = "16px"
-  transition = "opacity 0.25s linear"
+  right = "24px"
+  bottom = "24px"
+  font_size = "24px"
   animation = "0.5s infinite bounce"
-  animation_play_state = "paused"
+  (@initial) {
+    opacity = 0
+    animation_play_state = "paused"
+  }
+  (@show) {
+    transition = "opacity 0.25s linear"
+  }
+  (@hide) {
+    opacity = 0
+    animation_play_state = "paused"
+  }
 }
 
 define style.ending {
-  -- The engine-managed ending screen, which `fin` opens over the last frame.
-  -- An author may replace it (`layout ending { … }`) or restyle its mark
-  -- (`define style.end_mark { … }`). It lets clicks through to the game's own
-  -- layouts.
   z_index = 900
 }
 
-define style.end_mark {
+define style.endmark {
   line_height = 1
-  width = "16px"
-  height = "16px"
+  width = "24px"
+  height = "24px"
   position = "absolute"
-  right = "16px"
-  bottom = "16px"
-  font_size = "16px"
+  right = "24px"
+  bottom = "24px"
+  font_size = "24px"
   text_align = "center"
   color = "white"
 }
@@ -4002,27 +3365,27 @@ define style.textstream {
   container_type = "inline-size"
 }
 
-define style.textstream_column {
+define style.textstreamcolumn {
   max_width = "36em"
   margin = "0 auto"
-  padding = "clamp(20px, 6cqi, 40px) clamp(16px, 6cqi, 40px) 56px"
+  padding = "clamp(30px, 6cqi, 60px) clamp(24px, 6cqi, 60px) 84px"
   text_font = "Georgia, serif"
-  text_size = "clamp(14px, 3.2cqi, 17px)"
+  text_size = "clamp(21px, 3.2cqi, 25.5px)"
   text_leading = 1.65
   text_weight = 400
   cursor = "default"
 }
 
-define style.textstream_action {
+define style.textstreamaction {
   margin = "1.5em 0"
   font_style = "italic"
 }
 
-define style.textstream_dialogue {
+define style.textstreamdialogue {
   margin = "0 4em"
 }
 
-define style.textstream_name {
+define style.textstreamname {
   display = "block"
   margin_top = "1.5em"
   font_variant_caps = "all-small-caps"
@@ -4030,47 +3393,47 @@ define style.textstream_name {
   font_weight = 700
 }
 
-define style.textstream_heading {
+define style.textstreamheading {
   margin = 0
   text_align = "center"
   font_variant_caps = "all-small-caps"
   letter_spacing = "0.1em"
 }
 
-define style.textstream_rule {
+define style.textstreamrule {
   margin = "1.5em 0"
   border = 0
-  border_top = "1px solid"
+  border_top = "1.5px solid"
   opacity = 0.3
 }
 
-define style.textstream_options {
+define style.textstreamoptions {
   display = "grid"
-  gap = "6px"
+  gap = "9px"
   margin = "1em 0 1.2em"
 }
 
-define style.textstream_option {
-  min_height = "44px"
-  padding = "8px 14px"
+define style.textstreamoption {
+  min_height = "66px"
+  padding = "12px 21px"
   text_align = "left"
   font = "inherit"
   line_height = 1.4
   color = "inherit"
   background = "none"
-  border = "1px solid color-mix(in srgb, currentColor 20%, transparent)"
-  border_radius = "9px"
+  border = "1.5px solid color-mix(in srgb, currentColor 20%, transparent)"
+  border_radius = "13.5px"
   cursor = "pointer"
   (@hovered) {
     background_color = "color-mix(in srgb, currentColor 6%, transparent)"
   }
   (&:where(#data_focused)) {
-    outline = "2px solid"
-    outline_offset = "2px"
+    outline = "3px solid"
+    outline_offset = "3px"
   }
 }
 
-define style.textstream_chosen {
+define style.textstreamchosen {
   display = "flex"
   flex_direction = "row"
   align_items = "baseline"
@@ -4083,7 +3446,7 @@ define style.textstream_chosen {
   }
 }
 
-define style.textstream_end {
+define style.textstreamend {
   margin = "1em 0"
   text_align = "center"
   font_size = "0.8em"
@@ -4096,16 +3459,16 @@ define screen {
 }
 
 layout loading {
-  loading_backdrop
-  loading_content {
-    loading_bar {
-      loading_fill #transform="scaleX({game.loading.progress})"
+  loadingbackdrop
+  loadingcontent {
+    loadingbar {
+      loadingfill #transform="scaleX({game.loading.progress})"
     }
   }
 }
 
 layout ending {
-  end_mark {
+  endmark {
     text "■"
   }
 }
@@ -4127,23 +3490,23 @@ layout main {
 
 screen textbox {
   textbox {
-    textbox_background
-    textbox_content {
+    textboxbackground
+    textboxcontent {
       slot
     }
-    continue_indicator {
+    continuemark {
       text "▼"
     }
   }
 }
 
 layout dialogue in textbox {
-  character_info {
-    character_name #clear {
+  speakerinfo {
+    speakername #clear {
       stroke
       text
     }
-    character_parenthetical #clear {
+    speakerparen #clear {
       stroke
       text
     }
@@ -4183,22 +3546,22 @@ layout transitional in textbox {
 }
 
 layout exchange in textbox {
-  exchange_names {
-    character_name.exchange_name #variant=left {
+  exchangenames {
+    speakername.exchangename #variant=left {
       stroke
       text
     }
-    character_name.exchange_name #variant=right {
+    speakername.exchangename #variant=right {
       stroke
       text
     }
   }
-  stream.exchange_lines {
-    template.dialogue.exchange_line #variant=left {
+  stream.exchangelines {
+    template.dialogue.exchangeline #variant=left {
       stroke
       text
     }
-    template.dialogue.exchange_line #variant=right {
+    template.dialogue.exchangeline #variant=right {
       stroke
       text
     }
@@ -4210,26 +3573,26 @@ define stream.exchange {
 }
 
 layout chat {
-  chat_window {
-    stream.chat_thread {
-      template.dialogue.chat_message {
-        chat_row {
-          avatar.chat_avatar {
+  chatwindow {
+    stream.chatthread {
+      template.dialogue.chatmessage {
+        chatrow {
+          avatar.chatavatar {
             image
           }
-          chat_body {
-            chat_name {
-              character_name {
+          chatbody {
+            chatname {
+              speakername {
                 text
               }
             }
-            chat_bubble {
-              chat_typing {
-                chat_dot
-                chat_dot
-                chat_dot
+            chatbubble {
+              chattyping {
+                chatdot
+                chatdot
+                chatdot
               }
-              chat_text {
+              chattext {
                 dialogue {
                   text
                 }
@@ -4238,27 +3601,27 @@ layout chat {
           }
         }
       }
-      template.action.chat_note {
+      template.action.chatnote {
         text
       }
     }
-    chat_replies {
-      choice.0.chat_reply #clear {
+    chatreplies {
+      choice.0.chatreply #clear {
         text
       }
-      choice.1.chat_reply #clear {
+      choice.1.chatreply #clear {
         text
       }
-      choice.2.chat_reply #clear {
+      choice.2.chatreply #clear {
         text
       }
-      choice.3.chat_reply #clear {
+      choice.3.chatreply #clear {
         text
       }
-      choice.4.chat_reply #clear {
+      choice.4.chatreply #clear {
         text
       }
-      choice.5.chat_reply #clear {
+      choice.5.chatreply #clear {
         text
       }
     }
@@ -4295,7 +3658,7 @@ layout choices {
 
 layout textstream {
   textstream.paper.ink {
-    textstream_column
+    textstreamcolumn
   }
 }
 
@@ -4342,24 +3705,163 @@ define framing.bottom {
   y = "100%"
 }
 
-define framing.top_left {
+define framing.topleft {
   x = "0%"
   y = "0%"
 }
 
-define framing.top_right {
+define framing.topright {
   x = "100%"
   y = "0%"
 }
 
-define framing.bottom_left {
+define framing.bottomleft {
   x = "0%"
   y = "100%"
 }
 
-define framing.bottom_right {
+define framing.bottomright {
   x = "100%"
   y = "100%"
+}
+
+define texteffect {
+  keyframes = {}
+  timing = { delay = 0, duration = 0, easing = "ease", iterations = 1, fill = "both", direction = "normal", stagger_delay = 0 }
+}
+
+define texteffect.wavy {
+  keyframes {
+    {
+      translate = "0 0"
+    }
+    {
+      translate = "0 -15%"
+    }
+    {
+      translate = "0 0"
+    }
+  }
+  timing {
+    delay = 0
+    duration = 0.75
+    easing = "ease-in-out"
+    iterations = "infinite"
+    fill = "none"
+    direction = "normal"
+    stagger_delay = 0.06
+  }
+}
+
+define texteffect.shaky {
+  keyframes {
+    {
+      translate = "0.016667em 0.016667em"
+    }
+    {
+      translate = "-0.016667em -0.033333em"
+    }
+    {
+      translate = "-0.033333em 0em"
+    }
+    {
+      translate = "0.033333em 0.033333em"
+    }
+    {
+      translate = "0.016667em -0.016667em"
+    }
+    {
+      translate = "-0.016667em 0.033333em"
+    }
+    {
+      translate = "-0.033333em 0.016667em"
+    }
+    {
+      translate = "0.033333em 0.016667em"
+    }
+    {
+      translate = "-0.016667em -0.016667em"
+    }
+    {
+      translate = "0.016667em 0.033333em"
+    }
+    {
+      translate = "0.016667em -0.033333em"
+    }
+  }
+  timing {
+    delay = 0
+    duration = 0.3
+    easing = "ease-in-out"
+    iterations = "infinite"
+    fill = "none"
+    direction = "normal"
+    stagger_delay = 0.06
+  }
+}
+
+define texteffect.rainbow {
+  keyframes {
+    {
+      color = "#ff0000"
+    }
+    {
+      color = "#ffff00"
+    }
+    {
+      color = "#00ff00"
+    }
+    {
+      color = "#00ffff"
+    }
+    {
+      color = "#0000ff"
+    }
+    {
+      color = "#ff00ff"
+    }
+    {
+      color = "#ff0000"
+    }
+  }
+  timing {
+    delay = 0
+    duration = 2
+    easing = "linear"
+    iterations = "infinite"
+    fill = "none"
+    direction = "normal"
+    stagger_delay = 0.06
+  }
+}
+
+define texteffect.pop {
+  keyframes {
+    {
+      offset = 0
+      scale = "0"
+      opacity = 0
+    }
+    {
+      offset = 0.7
+      scale = "1.2"
+      opacity = 1
+    }
+    {
+      offset = 1
+      scale = "1"
+      opacity = 1
+    }
+  }
+  timing {
+    delay = 0
+    duration = 0.2
+    easing = "ease-out"
+    iterations = 1
+    fill = "both"
+    direction = "normal"
+    stagger_delay = 0
+  }
 }
 
 define animation {
@@ -4419,18 +3921,15 @@ define animation.spin {
   }
 }
 
-// A tooltip bubble rises the last quarter-rem into place as it fades in, and
-// its caret follows. Two animations rather than one because the bubble and the
-// caret rest at different offsets (the caret sits flush against the element).
-define animation.tooltip_slide {
+define animation.tooltipin {
   target = layer.self
   keyframes {
     {
-      transform = "translate(-50%, 0.75rem)"
+      transform = "translate(-50%, 18px)"
       opacity = "0"
     }
     {
-      transform = "translate(-50%, -0.25rem)"
+      transform = "translate(-50%, -6px)"
       opacity = "1"
     }
   }
@@ -4444,11 +3943,11 @@ define animation.tooltip_slide {
   }
 }
 
-define animation.tooltip_caret_slide {
+define animation.caretin {
   target = layer.self
   keyframes {
     {
-      transform = "translate(-50%, -0.25rem)"
+      transform = "translate(-50%, -6px)"
       opacity = "0"
     }
     {
@@ -4466,16 +3965,8 @@ define animation.tooltip_caret_slide {
   }
 }
 
-// Sweeps the coloured segment of an INDETERMINATE progress bar across its
-// track. `style.progress` referenced this animation by name before it existed,
-// so the bar declared an animation that resolved to nothing and simply sat
-// still — a dangling @keyframes name is silently ignored, with no warning.
-define animation.progress_indeterminate {
+define animation.progresssweep {
   target = layer.self
-  -- No `offset` on these frames: two frames distribute to 0%/100% on their own,
-  -- which is what's wanted, and `offset` currently does NOT drive the keyframe
-  -- selector — it leaks through as a literal `offset:` declaration (see the
-  -- builtin `ping`, whose 0.75 still emits a 0% frame).
   keyframes {
     {
       background_position = "200% 0"
@@ -4544,7 +4035,7 @@ define animation.bounce {
   }
 }
 
-define animation.chat_dot_pulse {
+define animation.dotpulse {
   target = layer.self
   keyframes {
     {
@@ -4553,7 +4044,7 @@ define animation.chat_dot_pulse {
     }
     {
       opacity = 1
-      transform = "translateY(-3px)"
+      transform = "translateY(-4.5px)"
     }
     {
       opacity = 0.4
@@ -5099,9 +4590,6 @@ define animation.whitepulse {
   }
 }
 
-// `method` has no default: every morph chooses one (match, bend or trace)
-// wherever `blend = "morph"` applies. `iteration_delay_min`/`_max` are absent,
-// so a morph with more than one iteration repeats with no gap.
 define morph {
   blend = "morph"
   fallback = "fade"
@@ -5207,122 +4695,122 @@ define ease.bounce {
   parameters = { "0", "0.004", "0.016", "0.035", "0.063", "0.098", "0.141 13.6%", "0.25", "0.391", "0.563", "0.765", "1", "0.891 40.9%", "0.848", "0.813", "0.785", "0.766", "0.754", "0.75", "0.754", "0.766", "0.785", "0.813", "0.848", "0.891 68.2%", "1 72.7%", "0.973", "0.953", "0.941", "0.938", "0.941", "0.953", "0.973", "1", "0.988", "0.984", "0.988", "1" }
 }
 
-define ease.in_sine {
+define ease.insine {
   method = "cubic-bezier"
   parameters = { 0.12, 0, 0.39, 0 }
 }
 
-define ease.out_sine {
+define ease.outsine {
   method = "cubic-bezier"
   parameters = { 0.61, 1, 0.88, 1 }
 }
 
-define ease.in_out_sine {
+define ease.inoutsine {
   method = "cubic-bezier"
   parameters = { 0.37, 0, 0.63, 1 }
 }
 
-define ease.in_quad {
+define ease.inquad {
   method = "cubic-bezier"
   parameters = { 0.11, 0, 0.5, 0 }
 }
 
-define ease.out_quad {
+define ease.outquad {
   method = "cubic-bezier"
   parameters = { 0.5, 1, 0.89, 1 }
 }
 
-define ease.in_out_quad {
+define ease.inoutquad {
   method = "cubic-bezier"
   parameters = { 0.45, 0, 0.55, 1 }
 }
 
-define ease.in_cubic {
+define ease.incubic {
   method = "cubic-bezier"
   parameters = { 0.32, 0, 0.67, 0 }
 }
 
-define ease.out_cubic {
+define ease.outcubic {
   method = "cubic-bezier"
   parameters = { 0.33, 1, 0.68, 1 }
 }
 
-define ease.in_out_cubic {
+define ease.inoutcubic {
   method = "cubic-bezier"
   parameters = { 0.65, 0, 0.35, 1 }
 }
 
-define ease.in_quart {
+define ease.inquart {
   method = "cubic-bezier"
   parameters = { 0.5, 0, 0.75, 0 }
 }
 
-define ease.out_quart {
+define ease.outquart {
   method = "cubic-bezier"
   parameters = { 0.25, 1, 0.5, 1 }
 }
 
-define ease.in_out_quart {
+define ease.inoutquart {
   method = "cubic-bezier"
   parameters = { 0.76, 0, 0.24, 1 }
 }
 
-define ease.in_quint {
+define ease.inquint {
   method = "cubic-bezier"
   parameters = { 0.64, 0, 0.78, 0 }
 }
 
-define ease.out_quint {
+define ease.outquint {
   method = "cubic-bezier"
   parameters = { 0.22, 1, 0.36, 1 }
 }
 
-define ease.in_out_quint {
+define ease.inoutquint {
   method = "cubic-bezier"
   parameters = { 0.83, 0, 0.17, 1 }
 }
 
-define ease.in_expo {
+define ease.inexpo {
   method = "cubic-bezier"
   parameters = { 0.7, 0, 0.84, 0 }
 }
 
-define ease.out_expo {
+define ease.outexpo {
   method = "cubic-bezier"
   parameters = { 0.16, 1, 0.3, 1 }
 }
 
-define ease.in_out_expo {
+define ease.inoutexpo {
   method = "cubic-bezier"
   parameters = { 0.87, 0, 0.13, 1 }
 }
 
-define ease.in_circ {
+define ease.incirc {
   method = "cubic-bezier"
   parameters = { 0.55, 0, 1, 0.45 }
 }
 
-define ease.out_circ {
+define ease.outcirc {
   method = "cubic-bezier"
   parameters = { 0, 0.55, 0.45, 1 }
 }
 
-define ease.in_out_circ {
+define ease.inoutcirc {
   method = "cubic-bezier"
   parameters = { 0.85, 0, 0.15, 1 }
 }
 
-define ease.in_back {
+define ease.inback {
   method = "cubic-bezier"
   parameters = { 0.36, 0, 0.66, -0.56 }
 }
 
-define ease.out_back {
+define ease.outback {
   method = "cubic-bezier"
   parameters = { 0.34, 1.56, 0.64, 1 }
 }
 
-define ease.in_out_back {
+define ease.inoutback {
   method = "cubic-bezier"
   parameters = { 0.68, -0.6, 0.32, 1.6 }
 }
@@ -5517,8 +5005,8 @@ define channel.movie {
 define typewriter {
   ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
   fade_duration = 0
-  animation_offset = 0.06
   letter_pause = 0
+  word_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
   bold_pitch_scale = 1
@@ -5537,13 +5025,17 @@ define typewriter {
   voiced = @/([\p{L}\p{N}']+)/u
   yelled = @/^([\p{Lu}]{2,}[^\p{Ll}\r\n]*)$/u
   punctuated = @/(?:^|\s)(?:[.]\s*?)+(?:$|\s)/u
+  prefix = ""
+  suffix = ""
+  tilde_effect = "wavy"
+  colon_effect = "shaky"
 }
 
 define typewriter.title {
   ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
   fade_duration = 0
-  animation_offset = 0.06
   letter_pause = 0
+  word_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
   punctuated_pause_scale = 15
@@ -5551,13 +5043,15 @@ define typewriter.title {
   voiced = @/([\p{L}\p{N}']+)/u
   yelled = @/^([\p{Lu}]{2,}[^\p{Ll}\r\n]*)$/u
   punctuated = @/(?:^|\s)(?:[.]\s*?)+(?:$|\s)/u
+  prefix = ""
+  suffix = ""
 }
 
 define typewriter.heading {
   ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
   fade_duration = 0
-  animation_offset = 0.06
   letter_pause = 0.025
+  word_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
   punctuated_pause_scale = 15
@@ -5565,13 +5059,15 @@ define typewriter.heading {
   voiced = @/([\p{L}\p{N}']+)/u
   yelled = @/^([\p{Lu}]{2,}[^\p{Ll}\r\n]*)$/u
   punctuated = @/(?:^|\s)(?:[.]\s*?)+(?:$|\s)/u
+  prefix = ""
+  suffix = ""
 }
 
 define typewriter.transitional {
   ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
   fade_duration = 0
-  animation_offset = 0.06
   letter_pause = 0.025
+  word_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
   punctuated_pause_scale = 15
@@ -5579,13 +5075,15 @@ define typewriter.transitional {
   voiced = @/([\p{L}\p{N}']+)/u
   yelled = @/^([\p{Lu}]{2,}[^\p{Ll}\r\n]*)$/u
   punctuated = @/(?:^|\s)(?:[.]\s*?)+(?:$|\s)/u
+  prefix = ""
+  suffix = ""
 }
 
 define typewriter.dialogue {
   ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
   fade_duration = 0
-  animation_offset = 0.06
   letter_pause = 0.025
+  word_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
   punctuated_pause_scale = 15
@@ -5593,13 +5091,15 @@ define typewriter.dialogue {
   voiced = @/([\p{L}\p{N}']+)/u
   yelled = @/^([\p{Lu}]{2,}[^\p{Ll}\r\n]*)$/u
   punctuated = @/(?:^|\s)(?:[.]\s*?)+(?:$|\s)/u
+  prefix = ""
+  suffix = ""
 }
 
 define typewriter.action {
   ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
   fade_duration = 0
-  animation_offset = 0.06
   letter_pause = 0.025
+  word_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
   punctuated_pause_scale = 15
@@ -5607,13 +5107,15 @@ define typewriter.action {
   voiced = @/([\p{L}\p{N}']+)/u
   yelled = @/^([\p{Lu}]{2,}[^\p{Ll}\r\n]*)$/u
   punctuated = @/(?:^|\s)(?:[.]\s*?)+(?:$|\s)/u
+  prefix = ""
+  suffix = ""
 }
 
-define typewriter.character_name {
+define typewriter.speakername {
   ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
   fade_duration = 0
-  animation_offset = 0.06
   letter_pause = 0
+  word_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
   punctuated_pause_scale = 15
@@ -5621,13 +5123,15 @@ define typewriter.character_name {
   voiced = @/([\p{L}\p{N}']+)/u
   yelled = @/^([\p{Lu}]{2,}[^\p{Ll}\r\n]*)$/u
   punctuated = @/(?:^|\s)(?:[.]\s*?)+(?:$|\s)/u
+  prefix = ""
+  suffix = ""
 }
 
-define typewriter.character_parenthetical {
+define typewriter.speakerparen {
   ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
   fade_duration = 0
-  animation_offset = 0.06
   letter_pause = 0
+  word_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
   punctuated_pause_scale = 15
@@ -5635,13 +5139,31 @@ define typewriter.character_parenthetical {
   voiced = @/([\p{L}\p{N}']+)/u
   yelled = @/^([\p{Lu}]{2,}[^\p{Ll}\r\n]*)$/u
   punctuated = @/(?:^|\s)(?:[.]\s*?)+(?:$|\s)/u
+  prefix = "("
+  suffix = ")"
+}
+
+define typewriter.parenthetical {
+  ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
+  fade_duration = 0
+  letter_pause = 0.025
+  word_pause = 0
+  phrase_pause_scale = 5
+  em_dash_pause_scale = 16
+  punctuated_pause_scale = 15
+  min_syllable_length = 3
+  voiced = @/([\p{L}\p{N}']+)/u
+  yelled = @/^([\p{Lu}]{2,}[^\p{Ll}\r\n]*)$/u
+  punctuated = @/(?:^|\s)(?:[.]\s*?)+(?:$|\s)/u
+  prefix = "("
+  suffix = ")"
 }
 
 define typewriter.portrait {
   ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
   fade_duration = 0
-  animation_offset = 0.06
   letter_pause = 0
+  word_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
   punctuated_pause_scale = 15
@@ -5649,6 +5171,8 @@ define typewriter.portrait {
   voiced = @/([\p{L}\p{N}']+)/u
   yelled = @/^([\p{Lu}]{2,}[^\p{Ll}\r\n]*)$/u
   punctuated = @/(?:^|\s)(?:[.]\s*?)+(?:$|\s)/u
+  prefix = ""
+  suffix = ""
 }
 
 define character {

@@ -1,4 +1,4 @@
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { describe, expect } from "vitest";
 import { CompletionItemKind } from "vscode-languageserver";
 import { getCompletions } from "../../src/utils/providers/getCompletions";

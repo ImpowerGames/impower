@@ -1,8 +1,8 @@
-animation still {
+define animation.still {
   duration = 1
 }
 function f()
-  animation wobble {
+  define animation.wobble {
     duration = 7
   }
   return 0

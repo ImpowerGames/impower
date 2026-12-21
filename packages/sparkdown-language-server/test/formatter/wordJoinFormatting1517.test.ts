@@ -163,21 +163,21 @@ end
   expectFormatsTo(source, source);
 });
 
-test("formatting glues a class to a hyphenated or long name ending in a digit", () => {
+test("formatting glues a class to an underscored or long name ending in a digit", () => {
   const long = "text" + "1".repeat(65);
   expectFormatsTo(
     `layout a {
   column {
-    text-2 .title
-    text.level-2 .title
+    text_2 .title
+    text.level_2 .title
     ${long} .title
   }
 }
 `,
     `layout a {
   column {
-    text-2.title
-    text.level-2.title
+    text_2.title
+    text.level_2.title
     ${long}.title
   }
 }

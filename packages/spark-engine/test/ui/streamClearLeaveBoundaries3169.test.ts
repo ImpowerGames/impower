@@ -51,7 +51,7 @@ const coordinator = (h: Harness) => (h.game as any)._coordinator;
 const shown = (h: Harness) =>
   (coordinator(h)?._instructions?.text?.dialogue ?? []).map((e: any) => e.text).join("");
 const wire = (messages: any[]): any[] => messages.flatMap((message) =>
-  ["ui/batch", "ui/beat"].includes(message?.method) ? wire(message.params.messages) : [message],
+  message?.method === "ui/batch" ? wire(message.params.messages) : [message],
 );
 
 const tick = async (h: Harness, ms: number) => {

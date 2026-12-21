@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { indexProgramNames, lintBuiltinGlobalWrites } from "../../src/compiler/lint/collectLuauLints";
-import { TOP_LEVEL_STATEMENT_MESSAGE } from "../../src/compiler/utils/declarationOnly";
+import { TOP_LEVEL_STATEMENT_MESSAGE } from "../../src/compiler/syntax/declarations";
 import { testCompiler } from "../engineUnderTest";
 import {
   diagnoseWithLints,

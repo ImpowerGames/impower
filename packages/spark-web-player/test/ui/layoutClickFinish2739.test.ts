@@ -58,7 +58,7 @@ async function pump(h: Awaited<ReturnType<typeof setup>>, c?: Coordinator<any>) 
   for (let i = 0; i < 20; i += 1) {
     await flushMicrotasks(10);
     (c as any)?._onTick?.(0);
-    (h.ui as any).flushPendingBeat();
+    (h.ui as any).flushPendingBatch();
   }
   await flushMicrotasks(30);
 }
@@ -81,7 +81,7 @@ describe("one click during a layout's with-clause motion on the line (#2739)", (
       layout: { menu: [{ control: "open", name: "menu", with: [{ name: "fadein", over: 5 }], over: 5 }] },
     } as any);
     await pump(h, c);
-    const menu = h.overlay.querySelector(".menu, .layout_menu");
+    const menu = h.overlay.querySelector(".menu, .layoutmenu");
     expect(menu).not.toBeNull();
     const motion = animations.find((a) => a.effect.target === menu)!;
     expect(motion).toBeDefined();
@@ -93,7 +93,7 @@ describe("one click during a layout's with-clause motion on the line (#2739)", (
     }
     click(c);
     await pump(h);
-    const letters = [...h.overlay.querySelectorAll(".action .text_letter")] as HTMLElement[];
+    const letters = [...h.overlay.querySelectorAll(".action .textletter")] as HTMLElement[];
     expect(letters.length).toBe(typed.length);
     expect(letters.every((letter) => letter.style.opacity === "1")).toBe(true);
     expect(motion.playState).not.toBe("running");
@@ -103,7 +103,7 @@ describe("one click during a layout's with-clause motion on the line (#2739)", (
     const h = await setup();
     await h.game.module.ui.openLayout("menu", undefined, true);
     await pump(h);
-    const menu = h.overlay.querySelector(".menu, .layout_menu")!;
+    const menu = h.overlay.querySelector(".menu, .layoutmenu")!;
     expect(menu).not.toBeNull();
     const c = new Coordinator(h.game, {
       end: 1,

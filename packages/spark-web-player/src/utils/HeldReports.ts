@@ -1,7 +1,7 @@
 export const REPORT_HOLD_LIMIT_MS = 250;
 
 export interface HeldReportsHost {
-  beatWaiting: () => boolean;
+  batchWaiting: () => boolean;
   nextFrame: (run: () => void) => void;
 }
 
@@ -37,7 +37,7 @@ export class HeldReports {
       if (display !== this._displays || !this._holding) {
         return;
       }
-      if (this._host.beatWaiting()) {
+      if (this._host.batchWaiting()) {
         this._host.nextFrame(check);
         return;
       }

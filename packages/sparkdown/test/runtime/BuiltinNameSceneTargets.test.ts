@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import {
   collectDiagnostics,
   makeRuntimeStoryFromSource,
@@ -113,7 +113,7 @@ store i = 0
 describe("the markers still make references to the builtins resolve", () => {
   test("`game.loading.percent` and `config.assets.predict_distance` compile clean", () => {
     const program = compileUnseeded(`layout loading {
-  loading_content {
+  loadingcontent {
     text "Loading {game.loading.percent}% ahead {config.assets.predict_distance}"
   }
 }
@@ -131,7 +131,7 @@ end
 
   test("a bare instance name is not a global: `assets.predict_distance` warns", () => {
     const program = compileUnseeded(`layout loading {
-  loading_content {
+  loadingcontent {
     text "Ahead {assets.predict_distance}"
   }
 }

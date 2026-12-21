@@ -34,7 +34,7 @@ The `template` elements written directly inside a `stream` are its templates. A 
 layout log {
   stream {
     template.said {
-      character_name { text }
+      speakername { text }
       dialogue { text }
     }
     template.action.narrated { text }
@@ -62,7 +62,7 @@ layout phone {
 
 Here `RAFFLES [receive]:` makes an incoming bubble, `BUNNY [send]:` an outgoing one, and a line with any other variant, or none, a plain bubble. Without the last template those lines would add nothing. Every entry carries `#variant` and `#speaker` for its own line, whichever template made it, so `(#variant=send) { … }` and `(#speaker=bunny) { … }` in a style select it.
 
-A line of a kind with no template adds nothing to the stream. Each line adds one entry after the last, and types into its entry as it would into a box: the speaker's name goes to a `character_name` inside the entry, the line to a `text` directly inside the element that takes it, and a click finishes the typing. A template built from a component names the kind once, on the element directly around the `text`, as in `template.bubble { framed { dialogue { text } } }`: the template takes dialogue lines because of the `dialogue` inside it, and each line shows in that `dialogue`, inside `framed` ([A layout for each kind of text](./Screens.md#a-layout-for-each-kind-of-text)). Each line waits for a click before the next one, as a line in a box does, unless the stream advances by itself (see [A stream that advances by itself](#a-stream-that-advances-by-itself)).
+A line of a kind with no template adds nothing to the stream. Each line adds one entry after the last, and types into its entry as it would into a box: the speaker's name goes to a `speakername` inside the entry, the line to a `text` directly inside the element that takes it, and a click finishes the typing. A template built from a component names the kind once, on the element directly around the `text`, as in `template.bubble { framed { dialogue { text } } }`: the template takes dialogue lines because of the `dialogue` inside it, and each line shows in that `dialogue`, inside `framed` ([A layout for each kind of text](./Screens.md#a-layout-for-each-kind-of-text)). Each line waits for a click before the next one, as a line in a box does, unless the stream advances by itself (see [A stream that advances by itself](#a-stream-that-advances-by-itself)).
 
 Whatever a line writes into its entry stays there as long as the entry does. Entries stay until `[[clear phone]]` or `[[close phone]]`. After a clear, the line the clear is on becomes the first entry, after any entries the stream's `carry` keeps (see [Clearing at each run](#clearing-at-each-run)); after a close, the layout opens empty the next time. `clear` works on any layout that holds a stream, and on `textstream` (see [Screens & Navigation](./Screens.md)). On a layout with no stream, the editor warns "`card` has no stream to clear." and the game ignores it.
 
@@ -187,7 +187,7 @@ define style.bubble {
   (@initial) { opacity = 0, translate = "0 12px" }
   (@show) { transition_duration = "0.2s" }
   (@hide) { opacity = 0, transition_duration = "0.22s" }
-  (@carried) { background_color = "neutral_95" }
+  (@carried) { background_color = "neutral95" }
 }
 
 scene start
@@ -275,7 +275,7 @@ layout phone {
         rule
         text
       }
-      continue_indicator "▶"
+      continuemark "▶"
     }
   }
 }
@@ -344,14 +344,14 @@ layout main {
   backlog {
     stream.history {
       template.dialogue.said #add=after {
-        character_name { text }
+        speakername { text }
         dialogue { text }
       }
       template.action.narrated #add=after { text }
     }
   }
   box {
-    character_name { text }
+    speakername { text }
     dialogue { text }
     action { text }
   }
@@ -381,7 +381,7 @@ layout phone {
         rule
         text
       }
-      continue_indicator "▶"
+      continuemark "▶"
     }
   }
 }
@@ -475,7 +475,7 @@ layout main {
 }
 ```
 
-Each entry is a copy of a `template` written directly inside the cast, so `cast { template.actor { portrait { image }; character_name { text } } }` gives each character a picture and a name. The template is chosen once, when the character's entry is made: a template with `#speaker=mia` makes Mia's entry, and the first template without `#speaker` makes every other character's. A character with no template of their own and no template without `#speaker` gets no entry. A cast does not choose its template by `#variant`, because a character's variant changes while the entry lasts, so `#variant`, `#add` and `#from` on a cast's template get a warning; `#variant=` in a style still selects an entry by its character's newest line. As in a stream, only a `template` makes entries, and the editor warns on any other element written directly inside a cast.
+Each entry is a copy of a `template` written directly inside the cast, so `cast { template.actor { portrait { image }; speakername { text } } }` gives each character a picture and a name. The template is chosen once, when the character's entry is made: a template with `#speaker=mia` makes Mia's entry, and the first template without `#speaker` makes every other character's. A character with no template of their own and no template without `#speaker` gets no entry. A cast does not choose its template by `#variant`, because a character's variant changes while the entry lasts, so `#variant`, `#add` and `#from` on a cast's template get a warning; `#variant=` in a style still selects an entry by its character's newest line. As in a stream, only a `template` makes entries, and the editor warns on any other element written directly inside a cast.
 
 ```sparkdown
 layout main {
@@ -488,7 +488,7 @@ layout main {
 }
 ```
 
-Here Mia's entry is a tall actor and every other character's is a plain one. A picture goes to the entry of the character it shows. The name before `@` already says whose picture it is, so `[[mia@happy]]` goes to Mia's entry, making one if she has none, and a later `[[mia@sad]]` changes her picture in place. A picture shown on a line nobody speaks makes an entry too. A name written to a text element inside the cast, such as a `character_name`, goes to the entry of the line's speaker. An element of the same name outside the cast shows the picture or the name as it would without one.
+Here Mia's entry is a tall actor and every other character's is a plain one. A picture goes to the entry of the character it shows. The name before `@` already says whose picture it is, so `[[mia@happy]]` goes to Mia's entry, making one if she has none, and a later `[[mia@sad]]` changes her picture in place. A picture shown on a line nobody speaks makes an entry too. A name written to a text element inside the cast, such as a `speakername`, goes to the entry of the line's speaker. An element of the same name outside the cast shows the picture or the name as it would without one.
 
 ### Hiding and animating one character
 
@@ -605,44 +605,44 @@ A character's `avatar` names a picture, as `[[show portrait raffles_face]]` woul
 Each part of the chat is an element with a style of its own, and a style with the same name changes it, as for any built-in layout:
 
 ```sparkdown
-define style.chat_bubble {
+define style.chatbubble {
   background_color = "#3a3a3c"
   padding = "10px 16px"
 }
 
-define style.chat_avatar {
+define style.chatavatar {
   width = "48px"
   height = "48px"
 }
 
-define style.chat_thread {
+define style.chatthread {
   gap = "12px"
 }
 ```
 
 | Style | What it is |
 | --- | --- |
-| `chat_window` | The whole chat: its width, background and text colour. |
-| `chat_thread` | The stream that holds the messages: its spacing and padding. |
-| `chat_message` | One message: its side, its arrival and its states. |
-| `chat_row` | The avatar and the message, side by side. |
-| `chat_body` | The speaker's name above the bubble, so the name lines up with the bubble whatever size the avatar is. |
-| `chat_name` | The speaker's name above an incoming message. |
-| `chat_avatar` | The speaker's picture. |
-| `chat_bubble` | The bubble around the message. |
-| `chat_typing` | The row of dots shown while a line types. |
-| `chat_dot` | One dot. Its motion is the `chat_dot_pulse` animation. |
-| `chat_text` | The message's words. |
-| `chat_note` | A line with no speaker. |
-| `chat_replies` | The strip of replies under the thread. |
-| `chat_reply` | One reply. |
+| `chatwindow` | The whole chat: its width, background and text colour. |
+| `chatthread` | The stream that holds the messages: its spacing and padding. |
+| `chatmessage` | One message: its side, its arrival and its states. |
+| `chatrow` | The avatar and the message, side by side. |
+| `chatbody` | The speaker's name above the bubble, so the name lines up with the bubble whatever size the avatar is. |
+| `chatname` | The speaker's name above an incoming message. |
+| `chatavatar` | The speaker's picture. |
+| `chatbubble` | The bubble around the message. |
+| `chattyping` | The row of dots shown while a line types. |
+| `chatdot` | One dot. Its motion is the `dotpulse` animation. |
+| `chattext` | The message's words. |
+| `chatnote` | A line with no speaker. |
+| `chatreplies` | The strip of replies under the thread. |
+| `chatreply` | One reply. |
 
 A `define stream.chat { … }` changes how the thread advances, such as a longer `pause` between messages (see [A stream that advances by itself](#a-stream-that-advances-by-itself)).
 
 The chat's look comes from three states of an entry, which any stream's entries have:
 
-- `@typing` holds on an entry while its line types, from the moment the line starts until its last letter is typed or a click shows the whole line. The chat shows `chat_typing` over the bubble and hides `chat_text` under it, keeping its room.
-- `@speaker_repeated` holds on an entry whose speaker is the speaker of the entry just before it. The chat hides `chat_name` under it. An entry after a line with no speaker is never `@speaker_repeated`.
+- `@typing` holds on an entry while its line types, from the moment the line starts until its last letter is typed or a click shows the whole line. The chat shows `chattyping` over the bubble and hides `chattext` under it, keeping its room.
+- `@speaker_repeated` holds on an entry whose speaker is the speaker of the entry just before it. The chat hides `chatname` under it. An entry after a line with no speaker is never `@speaker_repeated`.
 - `#variant=send` selects the player's own messages.
 
 An element named `avatar` in any stream's template shows the picture its entry's speaker names with `avatar`, so a thread of your own can show avatars too: `template.dialogue.bubble { avatar { image }; text }`.

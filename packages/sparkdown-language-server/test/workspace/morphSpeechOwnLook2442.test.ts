@@ -1,9 +1,9 @@
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { describe, expect, test, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
-import type { ImagePick } from "@impower/sparkdown/src/compiler/utils/getImageComposite";
+import type { ImagePick } from "@impower/sparkdown/src/compiler/syntax";
 import { getHover } from "../../src/utils/providers/getHover";
 import { createImageCompositeOptions } from "../../src/utils/providers/imagePreviewOptions";
 import { resolveCompletion } from "../../src/utils/providers/resolveCompletion";

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { Game } from "../../src/game/core/classes/Game";
 import { compileUI, MAIN_URI } from "../ui/harness/uiTestHarness";
 

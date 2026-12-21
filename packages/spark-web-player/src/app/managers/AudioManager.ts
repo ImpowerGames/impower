@@ -9,13 +9,13 @@ import { AudioReleasedMessage } from "../../../../spark-engine/src/game/modules/
 import { AudioSampleRateMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/AudioSampleRateMessage";
 import { ConfigureAudioMixerMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/ConfigureAudioMixerMessage";
 import { LoadAudioPlayerMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/LoadAudioPlayerMessage";
-import { UpdateAudioPlayersMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/UpdateAudioPlayersMessage";
+import { BatchAudioPlayersMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/BatchAudioPlayersMessage";
 import type { AudioPlayerUpdate } from "../../../../spark-engine/src/game/modules/audio/types/AudioPlayerUpdate";
 import type { ConfigureAudioMixerParams } from "../../../../spark-engine/src/game/modules/audio/types/ConfigureAudioMixerParams";
 import type { LoadAudioPlayerParams } from "../../../../spark-engine/src/game/modules/audio/types/LoadAudioPlayerParams";
 import type { Midi } from "../../../../spark-engine/src/game/modules/audio/types/Midi";
 import type { ToneSequence } from "../../../../spark-engine/src/game/modules/audio/types/ToneSequence";
-import type { UpdateAudioPlayersParams } from "../../../../spark-engine/src/game/modules/audio/types/UpdateAudioPlayersParams";
+import type { BatchAudioPlayersParams } from "../../../../spark-engine/src/game/modules/audio/types/BatchAudioPlayersParams";
 import { convertMidiToToneSequences } from "../../../../spark-engine/src/game/modules/audio/utils/convertMidiToToneSequences";
 import { parseMidi } from "../../../../spark-engine/src/game/modules/audio/utils/parseMidi";
 import { Manager } from "../Manager";
@@ -576,7 +576,7 @@ export default class AudioManager extends Manager {
     return this.getAudioPlayer(params);
   }
 
-  protected async onUpdateAudioPlayers(params: UpdateAudioPlayersParams) {
+  protected async onBatchAudioPlayers(params: BatchAudioPlayersParams) {
     if (this.app.audioContext) {
       let currentTime = this.app.audioContext.currentTime;
       let startTime =
@@ -679,8 +679,8 @@ export default class AudioManager extends Manager {
     return this.onLoadAudioPlayer(params);
   }
 
-  updateAudioPlayers(params: UpdateAudioPlayersParams): Promise<void> {
-    return this.onUpdateAudioPlayers(params);
+  batchAudioPlayers(params: BatchAudioPlayersParams): Promise<void> {
+    return this.onBatchAudioPlayers(params);
   }
 
   parseMidi(arrayBuffer: ArrayBuffer): Midi {
@@ -716,9 +716,9 @@ export default class AudioManager extends Manager {
       await this.onLoadAudioPlayer(msg.params);
       return LoadAudioPlayerMessage.type.result(loaded);
     }
-    if (UpdateAudioPlayersMessage.type.isRequest(msg)) {
-      await this.onUpdateAudioPlayers(msg.params);
-      return UpdateAudioPlayersMessage.type.result(msg.params);
+    if (BatchAudioPlayersMessage.type.isRequest(msg)) {
+      await this.onBatchAudioPlayers(msg.params);
+      return BatchAudioPlayersMessage.type.result(msg.params);
     }
     return undefined;
   }

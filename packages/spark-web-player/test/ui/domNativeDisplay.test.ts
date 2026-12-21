@@ -29,13 +29,13 @@ describe("native display", () => {
   test("the table family lays out as a real table", async () => {
     const h = await render(`layout main {
   table {
-    table_header {
-      table_row {
+    tablehead {
+      tablerow {
         head "A"
       }
     }
-    table_body {
-      table_row {
+    tablebody {
+      tablerow {
         cell "1"
       }
     }
@@ -63,7 +63,7 @@ describe("native display", () => {
     expect(ruleBlock(css, ".list")).toContain("display: block;");
     expect(ruleBlock(css, ".item")).toContain("display: list-item;");
     expect(ruleBlock(css, ".foldout")).toContain("display: block;");
-    expect(ruleBlock(css, ".foldout_label")).toContain(
+    expect(ruleBlock(css, ".foldoutlabel")).toContain(
       "display: list-item;",
     );
   });

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { programDefinesOf } from "../harness/compileProgram";
-import { convertDefine, readRuntimeDefine } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
+import { convertDefine, readRuntimeDefine } from "@impower/sparkdown/src/compiler/context";
 import type { Define } from "@impower/sparkdown/src/vm";
 
 const URI = "file:///main.sd";

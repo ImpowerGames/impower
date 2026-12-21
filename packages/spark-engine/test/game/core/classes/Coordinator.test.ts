@@ -75,10 +75,10 @@ const createGame = (
         textElements: () => [],
         whenLayoutsSettled: () => null,
         setMotion: () => {},
-        startLine: () => 1,
-        beginLine: () => undefined,
-        closeLine: () => {},
-        settleLinePictures: () => {},
+        startBeat: () => 1,
+        beginBeat: () => undefined,
+        closeBeat: () => {},
+        settleBeatPictures: () => {},
         line: () => {},
         noteImageRecordsBeforeWrite: () => {},
         takeImageRecordsBeforeWrite: () => undefined,
@@ -122,6 +122,7 @@ const createGame = (
         },
         redrawStylePictures: () => {},
         style: { update: () => {}, updateWaiting: () => {} },
+        setWaitingIndicator: () => {},
         cutsceneEnded: false,
         runCutscene(cutscene: { name: string }) {
           calls.cutscenes.push(cutscene.name);

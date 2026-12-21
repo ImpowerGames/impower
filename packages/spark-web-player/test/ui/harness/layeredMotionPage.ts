@@ -317,15 +317,16 @@ async function sparse(dot: number) {
 }
 
 const LAYER_SVG =
-  `<svg xmlns="${SVG_NS}" width="100" height="100" viewBox="0 0 100 100">` +
+  `<svg xmlns="${SVG_NS}" width="200" height="200" viewBox="0 0 100 100">` +
   '<g data-name="mouth.open default"><path d="M45 35H95V85H45Z" fill="#2040e0"/></g>' +
   '<g data-name="mouth.closed"><path d="M45 35H95V85H45Z" fill="#2040e0"/></g></svg>';
 
 const smallFile = (color: string, x: number, y: number, w: number, h: number) => {
   const canvas = document.createElement("canvas");
-  canvas.width = 100;
-  canvas.height = 100;
+  canvas.width = 200;
+  canvas.height = 200;
   const context = canvas.getContext("2d")!;
+  context.scale(2, 2);
   context.fillStyle = color;
   context.fillRect(x, y, w, h);
   return canvas.toDataURL("image/png");
@@ -434,14 +435,14 @@ async function svgLayer(outer: Record<string, string>, inner: Record<string, str
   reference.id = "reference";
   reference.setAttribute("width", String(width));
   reference.setAttribute("height", String(height));
-  reference.setAttribute("viewBox", "0 0 100 100");
+  reference.setAttribute("viewBox", "0 0 200 200");
   reference.setAttribute("preserveAspectRatio", "none");
   reference.setAttribute("style", "display:block;flex:none;overflow:hidden;margin-top:0");
   const image = (parent: Element, index: number) => {
     const element = parent.appendChild(document.createElementNS(SVG_NS, "image"));
     element.setAttribute("href", SVG_LAYER_FILES[index]!);
-    element.setAttribute("width", "100");
-    element.setAttribute("height", "100");
+    element.setAttribute("width", "200");
+    element.setAttribute("height", "200");
   };
   const group = (parent: Element, label: string) => {
     const element = parent.appendChild(document.createElementNS(SVG_NS, "g"));
@@ -461,17 +462,33 @@ async function svgLayer(outer: Record<string, string>, inner: Record<string, str
 }
 
 const FIT_SVGS: Record<string, string> = {
-  "a viewBox of another shape": `<svg xmlns="${SVG_NS}" width="100" height="100" viewBox="0 0 200 100"><rect x="10" y="20" width="70" height="50" fill="#2040e0"/></svg>`,
-  "no viewBox": `<svg xmlns="${SVG_NS}" width="100" height="100"><rect x="10" y="20" width="70" height="50" fill="#2040e0"/></svg>`,
-  "an alignment and slice": `<svg xmlns="${SVG_NS}" width="100" height="100" viewBox="0 0 100 50" preserveAspectRatio="xMaxYMin slice"><rect x="10" y="10" width="70" height="30" fill="#2040e0"/></svg>`,
-  "a size set by its own style": `<svg xmlns="${SVG_NS}" width="100" height="100" viewBox="0 0 100 100" style="width:100px;height:100px"><rect x="10" y="20" width="70" height="50" fill="#2040e0"/></svg>`,
-  "a size set by a stylesheet": `<svg xmlns="${SVG_NS}" width="100" height="100" viewBox="0 0 100 100"><style>svg { width: 100px; height: 100px }</style><rect x="10" y="20" width="70" height="50" fill="#2040e0"/></svg>`,
+  "a viewBox of another shape": `<svg xmlns="${SVG_NS}" width="200" height="200" viewBox="0 0 200 100"><rect x="10" y="20" width="70" height="50" fill="#2040e0"/></svg>`,
+  "no viewBox": `<svg xmlns="${SVG_NS}" width="200" height="200"><rect x="20" y="40" width="140" height="100" fill="#2040e0"/></svg>`,
+  "an alignment and slice": `<svg xmlns="${SVG_NS}" width="200" height="200" viewBox="0 0 100 50" preserveAspectRatio="xMaxYMin slice"><rect x="10" y="10" width="70" height="30" fill="#2040e0"/></svg>`,
+  "a size set by its own style": `<svg xmlns="${SVG_NS}" width="200" height="200" viewBox="0 0 100 100" style="width:200px;height:200px"><rect x="10" y="20" width="70" height="50" fill="#2040e0"/></svg>`,
+  "a size set by a stylesheet": `<svg xmlns="${SVG_NS}" width="200" height="200" viewBox="0 0 100 100"><style>svg { width: 200px; height: 200px }</style><rect x="10" y="20" width="70" height="50" fill="#2040e0"/></svg>`,
 };
 
 const styledFit = (style: string) =>
-  `<svg xmlns="${SVG_NS}" width="100" height="100" viewBox="0 0 100 100" style="${style}"><rect x="10" y="20" width="70" height="50"/><path d="M15 85 L85 85 L50 95 Z" stroke-width="3"/></svg>`;
+  `<svg xmlns="${SVG_NS}" width="200" height="200" viewBox="0 0 100 100" style="${style}"><rect x="10" y="20" width="70" height="50"/><path d="M15 85 L85 85 L50 95 Z" stroke-width="3"/></svg>`;
+
+const realScreen = Object.getOwnPropertyDescriptor(window, "screen");
+
+const pinScreen = (size?: { width: number; height: number }) => {
+  if (size) Object.defineProperty(window, "screen", { configurable: true, value: size });
+  else if (realScreen) Object.defineProperty(window, "screen", realScreen);
+  else delete (window as { screen?: unknown }).screen;
+};
+
+const unpinned =
+  <A extends unknown[], R>(probe: (...args: A) => R) =>
+  (...args: A) => {
+    pinScreen();
+    return probe(...args);
+  };
 
 async function cssFit(kind: string, width: number, height: number) {
+  pinScreen({ width, height });
   document.body.replaceChildren();
   const holder = document.body.appendChild(document.createElement("div"));
   holder.setAttribute("style", "display:flex;gap:20px;padding:10px;background:#fff");
@@ -539,4 +556,17 @@ const svgRaster = async (text: string, width: number, height: number) => {
   return raster ? "rasterized" : "refused";
 };
 
-(window as unknown as { layeredMotion: unknown }).layeredMotion = { show, showGroup, load, sparse, svgLayer, cssFit, svgVerdict, svgRaster, wholePng: WHOLE_PNG };
+(window as unknown as { layeredMotion: unknown }).layeredMotion = {
+  show: unpinned(show),
+  showGroup: unpinned(showGroup),
+  load: unpinned(load),
+  sparse: unpinned(sparse),
+  svgLayer: (outer: Record<string, string>, inner: Record<string, string>, width: number, height: number, sibling?: boolean) => {
+    pinScreen({ width, height });
+    return svgLayer(outer, inner, width, height, sibling);
+  },
+  cssFit,
+  svgVerdict,
+  svgRaster,
+  wholePng: WHOLE_PNG,
+};

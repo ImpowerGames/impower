@@ -39,7 +39,7 @@ screen textbox {
 }
 
 layout dialogue in textbox {
-  character_name #clear { text }
+  speakername #clear { text }
   dialogue #clear { text }
 }
 

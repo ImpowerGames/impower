@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { processLuauEscapes } from "../../src/compiler/utils/stringLiteralValue";
+import { processLuauEscapes } from "../../src/compiler/syntax/literals";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 

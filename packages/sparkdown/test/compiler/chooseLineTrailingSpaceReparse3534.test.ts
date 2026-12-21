@@ -5,7 +5,7 @@ import { cachedCompilerProp } from "@impower/textmate-grammar-tree/src/tree/prop
 import { printTree } from "@impower/textmate-grammar-tree/src/tree/utils/printTree";
 import { stripAnsi } from "./grammarSnapshot";
 import { scopesOf, vscodeScopes } from "../textmate-conformance/engineScopes";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 
 const CHOOSE_LINE = 2;
 

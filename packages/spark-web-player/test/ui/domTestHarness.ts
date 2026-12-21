@@ -1,11 +1,11 @@
 import { nextBeat } from "@impower/spark-engine/test/harness/nextBeat";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { onTestFinished } from "vitest";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { writeBeatText } from "@impower/spark-engine/src/game/core/classes/Coordinator";
 import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import type { Instructions } from "@impower/spark-engine/src/game/core/types/Instructions";
-import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import { cloneMessage } from "@impower/spark-engine/test/harness/cloneMessage";
 import { openEveryLayout } from "@impower/spark-engine/test/harness/openEveryLayout";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
@@ -392,7 +392,7 @@ export function createDOMHarness(
 
 export async function untilShown(overlay: HTMLElement): Promise<void> {
   await flushMicrotasks(10);
-  for (let i = 0; i < 200 && (overlay as any).__sdBeat != null; i++) {
+  for (let i = 0; i < 200 && (overlay as any).__sdBatch != null; i++) {
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
   await flushMicrotasks(10);

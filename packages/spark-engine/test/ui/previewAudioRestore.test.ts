@@ -24,7 +24,7 @@ end
 
 const playback = (h: { messages: any[] }) =>
   h.messages.filter(
-    (m) => m?.method === "audio/load" || m?.method === "audio/update",
+    (m) => m?.method === "audio/load" || m?.method === "audio/batch",
   );
 
 async function checkpointWithMusicPlaying() {
@@ -52,7 +52,7 @@ describe("previewing does not resume the scene's audio", () => {
     await h.ready;
     const methods = playback(h).map((m) => m.method);
     expect(methods).toContain("audio/load");
-    expect(methods).toContain("audio/update");
+    expect(methods).toContain("audio/batch");
   });
 
   test("a game told it is previewing stays silent through restore", async () => {

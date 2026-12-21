@@ -1009,7 +1009,7 @@ layout settings in menu {
     const [screen] = ui.findIds("screen");
     h.reset();
     let lineEnded = false;
-    void ui.beginLine(0)!.then(() => {
+    void ui.beginBeat(0)!.then(() => {
       lineEnded = true;
     });
     ui.beginCompose();
@@ -1018,7 +1018,7 @@ layout settings in menu {
       false,
     );
     await ui.endCompose();
-    ui.closeLine();
+    ui.closeBeat();
     await flushMicrotasks(40);
     const answer = (name: string) => {
       for (const id of new Set(effects(h).filter((a) => a.name === name).map((a) => a.id))) {

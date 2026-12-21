@@ -1,6 +1,6 @@
-define ui as config with
+define config.ui {
   breakpoints = { xs = 1 }
-end
+}
 
 scene start
   [{config.ui.breakpoints.xs}]

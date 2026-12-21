@@ -41,7 +41,7 @@ ${phone}
 
 layout notification {
   notification_slab {
-    character_name.sender_name #variant=notify #clear { text }
+    speakername.sender_name #variant=notify #clear { text }
     dialogue.message #variant=notify #clear { text }
   }
 }
@@ -125,7 +125,7 @@ async function play(script: string): Promise<UIHarness> {
 }
 
 const sent = (h: UIHarness): any[] =>
-  flattenMessages(h.messages.flatMap((m: any) => (m.method === "ui/beat" ? m.params.messages : [m])));
+  flattenMessages(h.messages.flatMap((m: any) => ((m.method === "ui/batch" && m.params?.beat !== undefined) ? m.params.messages : [m])));
 
 const idOf = (h: UIHarness, name: string): string => {
   const created = sent(h).find((m: any) => m.method === "ui/create" && m.params.name === name);
@@ -157,7 +157,7 @@ describe("a line whose layout mounts after its font loads", () => {
     ["only an element named after its kind, limited to another variant, is open", "      dialogue #variant=send #clear { text }"],
   ])("shows in that layout when %s", async (_, phone) => {
     const h = await play(source(phone, "MIA [receive]: one\nSAM [notify]: hello there"));
-    expect(shownIn(h, idOf(h, "character_name sender_name"))).toBe("SAM");
+    expect(shownIn(h, idOf(h, "speakername sender_name"))).toBe("SAM");
     expect(shownIn(h, idOf(h, "dialogue message"))).toBe("hello there");
   });
 

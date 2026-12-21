@@ -6,9 +6,9 @@ import {
   type CheckStep,
   type PlacedOutcome,
   type ValidationScripts,
-} from "../../src/compiler/classes/ProjectValidationRunner";
-import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+} from "../../src/compiler/validators/ProjectValidationRunner";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type { GroupValidator, NodeView, StatementValidator } from "../../src/compiler/validators/contracts";
 
 const [SCRIPT, STATEMENT] = ["Script", "Statement"].map((name, id) => NodeType.define({ id, name, top: id === 0 })) as [NodeType, NodeType];

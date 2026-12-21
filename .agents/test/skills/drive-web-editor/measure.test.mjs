@@ -110,11 +110,20 @@ await check("a late answer to an earlier request is never counted for this key",
   assert.equal(unanswered.ms, undefined);
 });
 
+await check("the page watcher reads the player's batch received and fired marks, and no other entry (I-3638)", () => {
+  const read = (name) => measureModule.BATCH_MARK.exec(name)?.slice(1) ?? null;
+  assert.deepEqual(read("batch received main.sd:14 #3"), ["received", "main.sd:14 #3"]);
+  assert.deepEqual(read("batch fired main.sd:14 #3"), ["fired", "main.sd:14 #3"]);
+  assert.equal(read("batch ready main.sd:14 #3"), null);
+  assert.equal(read("batch wait main.sd:14 #3"), null);
+  assert.equal(read("beat fired main.sd:14 #3"), null);
+});
+
 await check("a suggestion ends at the first frame that shows its beat, after the showing state or before it (I-3488)", () => {
-  const wait = measure(690, 58, "beat wait main.sd:3515 #1");
+  const wait = measure(690, 58, "batch wait main.sd:3515 #1");
   const after = preview([key(100), request(104, 42), ...beat(1, 690, 748, 755), wait, state(700, 42, "showing")]);
   assert.deepEqual([after.failure, after.ms, after.fired, after.showing, after.beatLine], [undefined, 655, 648, 600, 3515]);
-  assert.deepEqual(after.phases, { "beat wait": 58 });
+  assert.deepEqual(after.phases, { "batch wait": 58 });
   const before = preview([key(100), request(104, 42), ...beat(1, 620, 640, 655), state(700, 42, "showing")]);
   assert.deepEqual([before.ms, before.fired, before.showing], [555, 540, 600]);
   const late = preview([key(100), request(104, 42), state(700, 42, "showing"), ...beat(1, 715, 740, 755)]);
@@ -1014,7 +1023,7 @@ const beatAt = (line, n, { received, fired, painted, portraits = [] }) => {
   const beat = `main.sd:${line} #${n}`;
   return [
     ...(received != null ? [{ t: received, kind: "received", beat }] : []),
-    ...(fired != null ? [{ t: fired, kind: "fired", beat }, { ...measure(received, fired - received, `beat wait ${beat}`), t: fired }] : []),
+    ...(fired != null ? [{ t: fired, kind: "fired", beat }, { ...measure(received, fired - received, `batch wait ${beat}`), t: fired }] : []),
     ...(painted != null ? [{ t: painted, kind: "painted", beat, portraits }] : []),
   ];
 };
@@ -1026,7 +1035,7 @@ await check("a click ends at the first finished frame after its beat fires, whet
   assert.deepEqual([after.failure, after.reached, after.fired, after.ms, after.beatLine, after.clickToEvent], [undefined, 60, 100, 112, 3533, 2]);
   const before = clickOf(205, { received: 130, fired: 180, painted: 190 });
   assert.deepEqual([before.failure, before.reached, before.fired, before.ms], [undefined, 105, 80, 90]);
-  assert.deepEqual(after.phases, { "player workspace request compiler/select": 40, "beat wait": 70 });
+  assert.deepEqual(after.phases, { "player workspace request compiler/select": 40, "batch wait": 70 });
   assert.deepEqual(after.longtasks, [55]);
   assert.match(clickOf(160, { received: 130, fired: 200 }).failure, /no frame finished after the beat of line 3535 fired/);
   assert.match(clickOf(160, { received: 130 }).failure, /no frame finished after the beat of line 3535 was received, and it never fired/);

@@ -1,5 +1,5 @@
 import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
-import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
+import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 import { getParser, parseSource } from "./grammarSnapshot";
 import { LUAU_FILE_SCOPE_NAME, tokenize } from "./vscodeGrammarSnapshot";
 

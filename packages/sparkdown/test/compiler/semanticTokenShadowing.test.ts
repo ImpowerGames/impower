@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 
 type Token = { from: number; to: number; tokenType: string; modifiers: string[] };
 

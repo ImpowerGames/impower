@@ -1,5 +1,5 @@
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { type Tree } from "@lezer/common";
 import { DocumentHighlight, Location, type Position } from "vscode-languageserver";
 import { SparkdownLanguageServerWorkspace } from "../../classes/SparkdownLanguageServerWorkspace";

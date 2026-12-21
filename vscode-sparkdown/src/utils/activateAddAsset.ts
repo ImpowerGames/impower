@@ -3,7 +3,7 @@ import {
   missingAssetArgument,
   type FileAssetType,
   type MissingAsset,
-} from "@impower/sparkdown/src/compiler/utils/missingAsset";
+} from "@impower/sparkdown/src/compiler/diagnostics";
 import {
   ASSETS_HOME,
   FILE_TYPE_FOLDERS,

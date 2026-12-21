@@ -1,4 +1,4 @@
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import { Conditional } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
 import { ConditionalSingleBranch } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/ConditionalSingleBranch";
 import { Divert } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
@@ -6,17 +6,15 @@ import { Gather } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Gather/Ga
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/UnaryExpression";
 import { NativeFunctionCall } from "../../../runtime/NativeFunctionCall";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
-import { AstStatWhile } from "../../typecheck/Ast";
+import type { CompiledBlock } from "../types";
+import { findChildByName } from "../../syntax/cstTraversal";
+import { AstStatWhile } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
 import { lowerExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";
-import { findChildByName } from "../utils/alternatorArms";
-import { syntheticId } from "../utils/documentTag";
-import { findLoopDoBlock } from "../utils/loopDoBlock";
-import { openBody, recordLoop } from "../utils/statementShape";
-import { wrapInScope } from "../utils/wrapInScope";
-import { wrapInWeave } from "../utils/wrapInWeave";
+import { syntheticId } from "../luau/functionBindings";
+import { findLoopDoBlock, wrapInScope, wrapInWeave } from "../weave/blockWrappers";
+import { openBody, recordLoop } from "../memo/statementShape";
 import { statementNodeAt, unreadStatement, type StatementSite } from "./lowerLuauStatement";
 
 const WHILE_BODY_SKIP: ReadonlySet<string> = nodeNameSet([

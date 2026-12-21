@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -101,7 +101,7 @@ const builderMorphs = (compiler: SparkdownCompiler): Record<string, unknown> =>
   (compiler as unknown as { _context: { _memory: { base: Record<string, Record<string, unknown>> } } })._context._memory.base["morph"]!;
 
 const authoredMorph = (compiler: SparkdownCompiler, program: { context?: object }, name: string) =>
-  (compiler as unknown as { authoredContext(p: unknown): Record<string, Record<string, unknown>> }).authoredContext(program)["morph"]![name];
+  (compiler as unknown as { _context: { authored(c: object | undefined): Record<string, Record<string, unknown>> } })._context.authored(program.context)["morph"]![name];
 
 const diagnosticsOf = (program: { diagnostics?: Record<string, unknown[]> }) =>
   Object.fromEntries(

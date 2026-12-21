@@ -1,6 +1,6 @@
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { SparkdownCompilerConfig } from "../../src/compiler/types/SparkdownCompilerConfig";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { SparkdownCompilerConfig } from "../../src/compiler/types/configTypes";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
 import { ProgramResolver } from "../../src/program/ProgramResolver";
 import type { ProgramRoot, SequenceRow } from "../../src/program/ProgramRoot";
@@ -176,13 +176,13 @@ export function programSession(
 }
 
 export function reseedBinaryTable(compiler: SparkdownCompiler): void {
-  const internals = compiler as any;
-  const table = internals._binaryTable;
+  const story = (compiler as any)._story;
+  const table = story.binaryTable;
   const grown = table.strings.length * 2 + 600;
   for (let i = 0; i < grown; i += 1) {
     table.strings.push(`unused ${i}`);
   }
-  internals.maybeReseedBinaryTable();
+  story.maybeReseedBinaryTable();
 }
 
 export const rootChunks = (root: ProgramRoot): Int32Array[] => [

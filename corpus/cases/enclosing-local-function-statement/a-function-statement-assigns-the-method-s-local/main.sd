@@ -6,7 +6,7 @@ end
 
 function run()
 
-define thing with
+define thing {
   function change()
     local math = nil
     local function inner()
@@ -15,7 +15,7 @@ define thing with
     inner()
     return math()
   end
-end
+}
 assert(thing.change() == 3)
 
 end

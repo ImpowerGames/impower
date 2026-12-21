@@ -1,7 +1,7 @@
-import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/classes/SparkdownCombinedAnnotator";
-import { type DeclarationType } from "@impower/sparkdown/src/compiler/classes/annotators/DeclarationAnnotator";
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { getLocalScope, getParameterScope, localModifiers } from "@impower/sparkdown/src/compiler/utils/localScopes";
+import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
+import { type DeclarationType } from "@impower/sparkdown/src/compiler/documents";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { getLocalScope, getParameterScope, localModifiers } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
 import { getParentSectionPath } from "../syntax/getParentSectionPath";

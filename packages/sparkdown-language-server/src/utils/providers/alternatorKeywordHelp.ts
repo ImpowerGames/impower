@@ -1,6 +1,6 @@
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { MarkupKind, type Hover, type Position, type Range } from "vscode-languageserver";
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { Game } from "../../src/game/core/classes/Game";
 import { streamSettings } from "../../src/game/core/classes/presenters/streamRuns";
@@ -316,7 +316,7 @@ end
 
   const wire = (messages: any[]): any[] =>
     messages.flatMap((m: any) =>
-      (m?.method === "ui/batch" || m?.method === "ui/beat") && Array.isArray(m.params?.messages)
+      m?.method === "ui/batch" && Array.isArray(m.params?.messages)
         ? wire(m.params.messages)
         : [m],
     );
@@ -330,7 +330,7 @@ end
     wire(h.messages).filter((m: any) => m?.method === "ui/destroy" && m.params?.element === id);
 
   const swapOps = (h: Harness) =>
-    h.messages.filter((m: any) => m?.method === "ui/beat" && m.params?.swap === true).flatMap((m: any) => wire(m.params.messages));
+    h.messages.filter((m: any) => (m?.method === "ui/batch" && m?.params?.beat !== undefined) && m.params?.swap === true).flatMap((m: any) => wire(m.params.messages));
 
   const typedWrites = (h: Harness, text: string) =>
     wire(h.messages).filter(
@@ -342,7 +342,7 @@ end
 
   const line = (text: string, extra: Record<string, unknown> = {}) => ({
     text: {
-      character_name: [{ text: "RAFFLES" }],
+      speakername: [{ text: "RAFFLES" }],
       dialogue: [...text].map((letter, i) => ({ text: letter, after: i * 0.05 })),
     },
     ...extra,

@@ -11,14 +11,15 @@ import {
   AstExprSparkdownNew,
   AstExprSparkdownRegex,
   AstExprSparkdownSequentialAlternator,
+  AstExprSparkdownStoryText,
   AstStatAssign,
   AstStatSparkdownChoose,
   AstStatSparkdownExplicit,
   AstStatSparkdownStore,
   QuoteStyle,
   type AstExpr,
-} from "../../src/compiler/typecheck/Ast";
-import type { AstSubstitution } from "../../src/compiler/typecheck/printAst";
+} from "../../src/compiler/typecheck/luau/Ast";
+import type { AstSubstitution } from "../../src/compiler/typecheck/bridge/printAst";
 
 export class NoCheckerView extends Error {}
 
@@ -31,6 +32,7 @@ export function checkerView(documentText: string, anyName: string): AstSubstitut
     if (
       node instanceof AstExprSparkdownDivertTarget ||
       node instanceof AstExprSparkdownRegex ||
+      node instanceof AstExprSparkdownStoryText ||
       node instanceof AstExprSparkdownConditionalAlternator ||
       node instanceof AstExprSparkdownSequentialAlternator
     ) {

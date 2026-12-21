@@ -41,7 +41,7 @@ end
 
 const wire = (messages: any[]): any[] =>
   messages.flatMap((m: any) =>
-    (m?.method === "ui/batch" || m?.method === "ui/beat") && Array.isArray(m.params?.messages)
+    m?.method === "ui/batch" && Array.isArray(m.params?.messages)
       ? wire(m.params.messages)
       : [m],
   );
@@ -134,7 +134,7 @@ describe("a picture's exit claim ends however its exit ends (#2777)", () => {
   test("a settled line that held the exit's write gives it up and releases its claim", async () => {
     const { h, coordinator } = await exiting({ holdPresence: true });
     const ui = h.game.module.ui as any;
-    expect(ui._line?.held.some((m: any) => m.method === "ui/write-image" && m.params.reportsExit)).toBe(true);
+    expect(ui._beat?.held.some((m: any) => m.method === "ui/write-image" && m.params.reportsExit)).toBe(true);
     expect(reportedHides(h)).toEqual([]);
     expect(claims(h)).toBe(1);
     (coordinator as any).showWhole();

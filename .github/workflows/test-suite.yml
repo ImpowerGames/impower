@@ -45,7 +45,7 @@ jobs:
         include:
           - { package: impower-dev, shard: 1, shards: 2 }
           - { package: impower-dev, shard: 2, shards: 2 }
-          - { name: small packages, package: packages/codemirror-vscode-lsp-client packages/impower-ui packages/jsonrpc packages/opfs-workspace packages/spark-debug-adapter packages/spark-editor-protocol packages/spark-morph packages/sparkle-screen-renderer vscode-sparkdown, shard: 1, shards: 1 }
+          - { name: small packages, package: packages/codemirror-vscode-lsp-client packages/impower-ui packages/jsonrpc packages/opfs-workspace packages/spark-debug-adapter packages/spark-editor-protocol packages/spark-morph vscode-sparkdown, shard: 1, shards: 1 }
           - { package: packages/spark-engine, shard: 1, shards: 6 }
           - { package: packages/spark-engine, shard: 2, shards: 6 }
           - { package: packages/spark-engine, shard: 3, shards: 6 }

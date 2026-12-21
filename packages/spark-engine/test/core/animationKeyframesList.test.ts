@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { compileUI, createHarness } from "../ui/harness/uiTestHarness";
 import { programDefinesOf } from "../harness/compileProgram";
-import { buildDefinesContext } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
+import { buildDefinesContext } from "@impower/sparkdown/src/compiler/context";
 
 const SRC = `define animation.pan_left {
   keyframes = { background_position = "left" }

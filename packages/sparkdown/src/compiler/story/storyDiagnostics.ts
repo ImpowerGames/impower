@@ -1,0 +1,309 @@
+import { ErrorType } from "../../inkjs/compiler/Parser/ErrorType";
+import { Divert } from "../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
+import { FlowBase } from "../../inkjs/compiler/Parser/ParsedHierarchy/Flow/FlowBase";
+import { Knot } from "../../inkjs/compiler/Parser/ParsedHierarchy/Knot";
+import type { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";
+import type {
+  DeclarationWarning,
+  UnsupportedConstructSite,
+} from "../../program/ChunkStore";
+import { StatementFailure } from "../../program/ProgramEmitter";
+import type { DebugMetadata } from "../../runtime/DebugMetadata";
+import type { SourceMetadata } from "../../runtime/Error";
+import { buildDiagnostic } from "../diagnostics/compilerDiagnostics";
+import { severityOf } from "../diagnostics/loweringDiagnostics";
+import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";
+import type { SparkdownDocument } from "../documents/SparkdownDocument";
+import { UNREACHABLE_STATEMENT_MESSAGE } from "../lower/lowerers/lowerDoneOrFin";
+import { displayScriptPath, isLuauDocument } from "../syntax/parser";
+import type { SparkdownCompilerState } from "../types/configTypes";
+import {
+  DiagnosticSeverity,
+  DiagnosticTag,
+  type DeferredStoryDiagnostic,
+  type DiagnosticOrigin,
+} from "../types/diagnosticTypes";
+import type { SparkProgram } from "../types/programTypes";
+import { unsupportedConstructMessage } from "./unsupportedConstructMessage";
+
+export type StoryDiagnosticCallback = (
+  message: string,
+  type: ErrorType,
+  source: SourceMetadata | null,
+  tags?: number[],
+  data?: unknown,
+  code?: string,
+) => void;
+
+export function makeDiagnosticHandler(
+  uri: string,
+  program: SparkProgram,
+): StoryDiagnosticCallback {
+  return (message, type, source, tags, data, code) => {
+    const severity = severityOf(type);
+    const diagUri = source?.filePath || uri;
+    const startLine = source ? source.startLineNumber - 1 : 0;
+    const startCharacter = source ? source.startCharacterNumber - 1 : 0;
+    const endLine = source ? source.endLineNumber - 1 : 0;
+    const endCharacter = source ? source.endCharacterNumber - 1 : 0;
+    const docDiagnostic = buildDiagnostic(
+      message,
+      severity,
+      diagUri,
+      {
+        start: { line: startLine, character: startCharacter },
+        end: { line: endLine, character: endCharacter },
+      },
+      tags,
+    );
+    if (!docDiagnostic) {
+      return;
+    }
+    if (code !== undefined) {
+      docDiagnostic.code = code;
+    }
+    if (data !== undefined) {
+      docDiagnostic.data = data;
+    }
+    program.diagnostics ??= {};
+    program.diagnostics[diagUri] ??= [];
+    program.diagnostics[diagUri].push(docDiagnostic);
+    if (docDiagnostic.relatedInformation) {
+      for (const info of docDiagnostic.relatedInformation) {
+        const relatedUri = info.location.uri;
+        if (relatedUri && relatedUri !== diagUri) {
+          program.diagnostics[relatedUri] ??= [];
+          program.diagnostics[relatedUri].push(docDiagnostic);
+        }
+      }
+    }
+  };
+}
+
+export function recordSparkleDeclarations(params: {
+  sparkle: NonNullable<CompiledBlock["sparkle"]>;
+  uri: string;
+  rootUri: string;
+  uriPathsAsWritten: boolean | undefined;
+  state: SparkdownCompilerState;
+  source: SourceMetadata;
+  onDiagnostic: StoryDiagnosticCallback;
+}): boolean {
+  const { sparkle, uri, rootUri, uriPathsAsWritten, state, source, onDiagnostic } =
+    params;
+  const declared = (state.sparkleDeclaredAt ??= new Map());
+  let collides = false;
+  for (const [kind, label] of [
+    ["layouts", "Layout"],
+    ["components", "Component"],
+  ] as const) {
+    for (const name of Object.keys(sparkle[kind] ?? {})) {
+      const key = `${kind}:${name}`;
+      const first = declared.get(key);
+      if (!first || first.uri === uri) {
+        declared.set(key, { uri, source });
+        continue;
+      }
+      collides = true;
+      const message = `${label} \`${name}\` is declared in ${displayScriptPath(first.uri, rootUri, uriPathsAsWritten)} and in ${displayScriptPath(uri, rootUri, uriPathsAsWritten)}. Declare it in one script.`;
+      onDiagnostic(message, ErrorType.Error, first.source);
+      onDiagnostic(message, ErrorType.Error, source);
+    }
+  }
+  return collides;
+}
+
+export function reportUnreachableBranches(
+  unreached: readonly FlowBase[],
+  getDocument: (uri: string) => SparkdownDocument | undefined,
+  flowEndsOf: (uri: string) => [headerLine: number, endLine: number][],
+  onDiagnostic: StoryDiagnosticCallback,
+): void {
+  const endsByUri = new Map<string, Map<number, number>>();
+  for (const branch of unreached) {
+    const metadata = branch.identifier?.debugMetadata;
+    const uri = metadata?.filePath;
+    const doc = uri ? getDocument(uri) : undefined;
+    if (!metadata || !uri || !doc) {
+      continue;
+    }
+    const header = metadata.startLineNumber - 1;
+    if (!/^\s*branch\b/.test(doc.getLineText(header) ?? "")) {
+      continue;
+    }
+    let ends = endsByUri.get(uri);
+    if (!ends) {
+      ends = new Map(flowEndsOf(uri));
+      endsByUri.set(uri, ends);
+    }
+    const end = ends.get(header);
+    if (end === undefined) {
+      continue;
+    }
+    const endText = (doc.getLineText(end) ?? "").trimEnd();
+    onDiagnostic(
+      UNREACHABLE_STATEMENT_MESSAGE,
+      ErrorType.Hint,
+      {
+        fileName: null,
+        filePath: uri,
+        startLineNumber: header + 1,
+        endLineNumber: end + 1,
+        startCharacterNumber: 1,
+        endCharacterNumber: endText.length + 1,
+      },
+      [DiagnosticTag.Unnecessary],
+    );
+  }
+}
+
+export function reportBuiltinGlobalCollisions(
+  parsedStory: Story,
+  names: ReadonlySet<string>,
+  program: SparkProgram,
+  uri: string,
+): void {
+  const reported = new Set<string>();
+  const report = (
+    message: string,
+    dm: DebugMetadata | null | undefined,
+    severity: DiagnosticSeverity = DiagnosticSeverity.Error,
+  ): void => {
+    if (!dm) {
+      return;
+    }
+    const diagUri = dm.filePath || uri;
+    const line = dm.startLineNumber - 1;
+    const startCharacter = dm.startCharacterNumber - 1;
+    const key = `${diagUri}:${line}:${startCharacter}:${message}`;
+    if (reported.has(key)) {
+      return;
+    }
+    reported.add(key);
+    const diagnostic = buildDiagnostic(message, severity, diagUri, {
+      start: { line, character: startCharacter },
+      end: { line: dm.endLineNumber - 1, character: dm.endCharacterNumber - 1 },
+    });
+    if (diagnostic) {
+      program.diagnostics ??= {};
+      program.diagnostics[diagUri] ??= [];
+      program.diagnostics[diagUri].push(diagnostic);
+    }
+  };
+  for (const child of parsedStory.content ?? []) {
+    const script = child.debugMetadata?.filePath || uri;
+    if (
+      child instanceof FlowBase &&
+      (child.isFunction || !(child instanceof Knot)) &&
+      isLuauDocument(script)
+    ) {
+      const name = child.identifier?.name;
+      if (name && names.has(name)) {
+        report(
+          `\`${name}\` is a builtin global, so it cannot also be the name of a scene or function`,
+          child.identifier?.debugMetadata,
+        );
+      }
+    }
+  }
+  for (const { name, divert, warning } of parsedStory.builtinGlobalDiverts) {
+    const target = divert instanceof Divert ? divert.pathIdentifiers?.[0] : null;
+    report(
+      warning
+        ? `\`${name}\` is a builtin global; unless the \`${name}\` this divert reads holds a divert target when it runs, the divert binds to the builtin and cannot reach a scene, branch, or label named \`${name}\``
+        : `\`${name}\` is a builtin global, so this divert binds to it and cannot reach a scene, branch, or label named \`${name}\``,
+      target?.debugMetadata ?? divert.debugMetadata,
+      warning ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error,
+    );
+  }
+}
+
+function buildDeferredEntry(
+  message: string,
+  type: ErrorType,
+  source: SourceMetadata,
+  fallbackUri: string,
+  origin: DiagnosticOrigin,
+  suppressIfErrorInLines?: DeferredStoryDiagnostic["suppressIfErrorInLines"],
+): DeferredStoryDiagnostic | undefined {
+  const diagUri = source.filePath || fallbackUri;
+  const diagnostic = buildDiagnostic(message, severityOf(type), diagUri, {
+    start: {
+      line: source.startLineNumber - 1,
+      character: source.startCharacterNumber - 1,
+    },
+    end: {
+      line: source.endLineNumber - 1,
+      character: source.endCharacterNumber - 1,
+    },
+  });
+  if (!diagnostic) {
+    return undefined;
+  }
+  diagnostic.origin = origin;
+  return {
+    uri: diagUri,
+    diagnostic,
+    ...(suppressIfErrorInLines ? { suppressIfErrorInLines } : {}),
+  };
+}
+
+export function buildDeferredStoryDiagnostics(params: {
+  uri: string;
+  unsupported?: UnsupportedConstructSite;
+  declarationWarnings: readonly DeclarationWarning[];
+  compileThrew: boolean;
+  thrown: unknown;
+  lineSource: (uri: string, line: number) => SourceMetadata;
+}): DeferredStoryDiagnostic[] {
+  const { uri, unsupported, declarationWarnings, compileThrew, thrown, lineSource } =
+    params;
+  const deferred: DeferredStoryDiagnostic[] = [];
+  if (unsupported) {
+    const message = unsupportedConstructMessage(unsupported.construct);
+    const entry = buildDeferredEntry(
+      message,
+      ErrorType.Error,
+      lineSource(unsupported.uri, unsupported.line),
+      uri,
+      "unsupported-construct",
+      {
+        startLine: unsupported.line,
+        endLine: unsupported.line,
+        matchMessage: message,
+      },
+    );
+    if (entry) {
+      deferred.push(entry);
+    }
+  }
+  for (const { message, site } of declarationWarnings) {
+    const entry = buildDeferredEntry(
+      `This starting value raised a warning when it ran: ${message}`,
+      ErrorType.Warning,
+      lineSource(site?.uri ?? uri, site?.line ?? 0),
+      uri,
+      "declaration-warnings",
+    );
+    if (entry) {
+      deferred.push(entry);
+    }
+  }
+  if (compileThrew) {
+    const site = thrown instanceof StatementFailure ? thrown : undefined;
+    const cause = site ? site.error : thrown;
+    const detail = cause instanceof Error ? cause.message : String(cause);
+    const entry = buildDeferredEntry(
+      `The compile stopped ${site ? "at this statement" : "in this script"}, so no program was made: ${detail}`,
+      ErrorType.Error,
+      lineSource(site?.uri ?? uri, site?.line ?? 0),
+      uri,
+      "compile-throw",
+      site ? { startLine: site.line, endLine: site.endLine } : undefined,
+    );
+    if (entry) {
+      deferred.push(entry);
+    }
+  }
+  return deferred;
+}

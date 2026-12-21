@@ -80,6 +80,7 @@ export const properties_style = () => ({
   background_color: { $type: "color" },
   background_image: { $type: "image" },
   image: { $type: "image" },
+  image_slice: { $type: "[none | <number> | <percentage>]" },
   background_repeat: { $type: "[no-repeat | repeat]" },
   background_align: { $type: "[center | top | bottom | left | right]" },
   background_fit: {

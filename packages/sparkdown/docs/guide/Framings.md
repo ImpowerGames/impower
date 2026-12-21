@@ -64,15 +64,15 @@ Nine framings are built in, named the way CSS names positions. Each is at `zoom 
 | `right` | `100%` | `50%` |
 | `top` | `50%` | `0%` |
 | `bottom` | `50%` | `100%` |
-| `top_left` | `0%` | `0%` |
-| `top_right` | `100%` | `0%` |
-| `bottom_left` | `0%` | `100%` |
-| `bottom_right` | `100%` | `100%` |
+| `topleft` | `0%` | `0%` |
+| `topright` | `100%` | `0%` |
+| `bottomleft` | `0%` | `100%` |
+| `bottomright` | `100%` | `100%` |
 
-A framing of your own with a built-in's name changes that built-in, as an `animation` with a built-in's name does. The fields you write replace the built-in's, and the fields you leave out keep the built-in's values, not the defaults. This makes `top_left` sit 10% in from the left, still at the top:
+A framing of your own with a built-in's name changes that built-in, as an `animation` with a built-in's name does. The fields you write replace the built-in's, and the fields you leave out keep the built-in's values, not the defaults. This makes `topleft` sit 10% in from the left, still at the top:
 
 ```sparkdown
-define framing.top_left {
+define framing.topleft {
   x = "10%"
 }
 ```
@@ -148,7 +148,7 @@ end
 ```sparkdown
 scene start
   [[show backdrop bg_apartment at right]]
-  [[animate backdrop to bottom_right over 1s with shake]]
+  [[animate backdrop to bottomright over 1s with shake]]
   He dumps the supplies in front of the sofa.
 end
 ```

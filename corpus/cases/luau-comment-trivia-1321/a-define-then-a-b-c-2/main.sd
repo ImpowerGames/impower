@@ -1,6 +1,6 @@
-define O as companion with
+define character.O {
   name = "Orion"
-end --[[ a ]] --[=[ b ]=] -- c
+} --[[ a ]] --[=[ b ]=] -- c
 scene start
   Values 1.
 end

@@ -1,26 +1,26 @@
-import { readSourceDirective } from "@impower/sparkdown/src/compiler/utils/readDirective";
-import { directiveOwnLookPick } from "@impower/sparkdown/src/compiler/utils/directiveOwnLook";
-import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/classes/SparkdownCombinedAnnotator";
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types/SparkdownCompilerConfig";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { getExpectedSelectorTypes } from "@impower/sparkdown/src/compiler/utils/getExpectedSelectorTypes";
+import { readSourceDirective } from "@impower/sparkdown/src/compiler/syntax";
+import { directiveOwnLookPick } from "@impower/sparkdown/src/compiler/syntax";
+import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { getExpectedSelectorTypes } from "@impower/sparkdown/src/compiler/validators";
 import {
   getImagePreviewMarkupComposited,
   type ImageCompositeOptions,
-} from "@impower/sparkdown/src/compiler/utils/getImageComposite";
-import { resolveSelector } from "@impower/sparkdown/src/compiler/utils/resolveSelector";
-import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators/programView";
-import { resolveImageRoot } from "@impower/sparkdown/src/compiler/utils/filterImage";
-import { getTypedImageEntry } from "@impower/sparkdown/src/compiler/utils/resolveImageReference";
+} from "@impower/sparkdown/src/compiler/syntax";
+import { resolveSelector } from "@impower/sparkdown/src/compiler/validators";
+import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
+import { resolveImageRoot } from "@impower/sparkdown/src/compiler/syntax";
+import { getTypedImageEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { imageThingsOf } from "@impower/sparkdown/src/attributes/imageFileName";
 import { rasterLayerOfPath } from "@impower/sparkdown/src/attributes/rasterSource";
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { MORPH_CLAUSE_DOC, MORPH_FIELD_DOCS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
-import { braceBlockPathAt } from "@impower/sparkdown/src/compiler/utils/braceBlocks";
-import { configDeclarationAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { MORPH_CLAUSE_DOC, MORPH_FIELD_DOCS } from "@impower/sparkdown/src/compiler/morph";
+import { configDeclarationAt } from "@impower/sparkdown/src/compiler/syntax";
 import { configCursorAt, configDefineKeyAt } from "./configCursor";
-import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/utils/selectorRefusal";
+import { readDefineValue } from "./defineValueAt";
+import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
 import { own } from "@impower/sparkdown/src/morph/own";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
@@ -43,8 +43,10 @@ import { getPresenceBlockHover, SHOWING_DOCUMENTATION } from "./presenceBlockHel
 import { getSelectorAttributeHover } from "./selectorAttributeHelp";
 import { getVariantPropHover } from "./variantPropHelp";
 import { getSynthFieldHover } from "./synthFieldHelp";
+import { getTextDirectiveHover } from "./textDirectiveHelp";
 import { getDefineNumberHover } from "./defineNumberFormHelp";
 import { getDefineVariableHover } from "./defineVariableHelp";
+import { getAtLiteralHover } from "./atLiteralHelp";
 import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
 import {
   MarkupKind,
@@ -229,19 +231,16 @@ const getStyleValueHover = (
   if (!word) {
     return null;
   }
-  const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
-  const value = stack.find((node) => node.name === "StylingValue");
-  const property = stack.find((node) => node.name === "LuauStructBlockProperty");
-  const defineCursor =
-    !value && stack.some((node) => node.name === "LuauDefine")
-      ? configCursorAt(tree, document.offsetAt(position), (from, to) => document.read(from, to))
-      : null;
-  const defineKey = defineCursor?.reading.kind === "style" ? defineCursor.value?.key : undefined;
-  if ((!value || !property) && !defineKey) {
+  const offset = document.offsetAt(position);
+  const read = (from: number, to: number) => document.read(from, to);
+  const stack = getStack<SparkdownNodeName>(tree, offset, 1);
+  const defineCursor = stack.some((node) => node.name === "LuauDefine") ? configCursorAt(tree, offset, read) : null;
+  const defineReading = defineCursor?.value ? readDefineValue(tree, offset, defineCursor.value, read) : undefined;
+  const key = defineCursor?.reading.kind === "style" && !defineReading?.part ? defineReading?.value.key : undefined;
+  if (!key) {
     return null;
   }
-  const key = defineKey ?? /^\s*([\w-]+)\s*=\s*$/.exec(document.read(property!.from, value!.from))?.[1];
-  const description = key ? getStyleValueDescription(key, word) : undefined;
+  const description = getStyleValueDescription(key, word);
   if (!description) {
     return null;
   }
@@ -315,32 +314,14 @@ const getMorphFieldHover = (
   if (morph?.kind !== "morph") {
     return null;
   }
-  let name: string;
-  let path: string[];
-  let range: { start: Position; end: Position };
-  if (morph.node.name === "LuauDefine") {
-    const cursor = configCursorAt(tree, offset, read);
-    const key = cursor ? configDefineKeyAt(cursor, offset, read) : null;
-    if (!cursor || !key) {
-      return null;
-    }
-    name = key.field.key;
-    path = cursor.path;
-    range = document.range(key.from, key.to);
-  } else {
-    const line = document.getLineText(position.line);
-    const isNameChar = (ch: string | undefined) => !!ch && /[\w]/.test(ch);
-    let start = position.character;
-    let end = position.character;
-    while (isNameChar(line[start - 1])) start -= 1;
-    while (isNameChar(line[end])) end += 1;
-    name = line.slice(start, end);
-    if (!name || !/^[ \t]*(=|\{)/.test(line.slice(end))) {
-      return null;
-    }
-    path = braceBlockPathAt(tree, offset, read)?.path ?? [];
-    range = { start: { line: position.line, character: start }, end: { line: position.line, character: end } };
+  const cursor = configCursorAt(tree, offset, read);
+  const key = cursor ? configDefineKeyAt(cursor, offset, read) : null;
+  if (!cursor || !key) {
+    return null;
   }
+  const name = key.field.key;
+  const path = cursor.path;
+  const range = document.range(key.from, key.to);
   if (path[0] === "layers" && path.length === 1) {
     return null;
   }
@@ -444,6 +425,18 @@ const framingHover = (framing: Record<string, unknown>): string =>
     `\`x = ${String(framing["x"])}\` · \`y = ${String(framing["y"])}\` · \`zoom = ${String(framing["zoom"])}\``,
     "`x` and `y` put that point across and down the picture on the same point of its layer: `0%` sets the left or top edges flush, `100%` the right or bottom edges. `zoom` is how close the view is, where `1` is the picture's size on its layer.",
   ].join("\n\n");
+
+const textEffectHover = (effect: Record<string, unknown>): string => {
+  const name = String(effect["$name"] ?? "");
+  const timing = (effect["timing"] ?? {}) as Record<string, unknown>;
+  const kind = timing["iterations"] === "infinite" ? "looping" : "plays once";
+  const duration = timing["duration"] ?? 0;
+  const staggerDelay = timing["stagger_delay"] ?? 0;
+  return [
+    `**texteffect** \`${name}\` (${kind})`,
+    `\`duration = ${String(duration)}s\` · \`stagger_delay = ${String(staggerDelay)}s\``,
+  ].join("\n\n");
+};
 
 const transitionHover = (transition: Record<string, unknown>, context: SparkProgram["context"]): string => {
   const animationName = (value: unknown): string | undefined =>
@@ -586,9 +579,13 @@ export const getHover = async (
     if (synthFieldHover) {
       return synthFieldHover;
     }
+    const textDirectiveHover = getTextDirectiveHover(document, tree, position, program);
+    if (textDirectiveHover) {
+      return textDirectiveHover;
+    }
   }
   if (!document || !annotations || !program) {
-    return null;
+    return document && tree ? getAtLiteralHover(document, tree, position) : null;
   }
   let match: { struct: any; range: Range } | null = null;
   const searchFrom = document.offsetAt(position);
@@ -628,6 +625,18 @@ export const getHover = async (
           }
         }
       }
+      if (reference.symbolIds) {
+        for (const id of reference.symbolIds) {
+          if (id.startsWith("texteffect.")) {
+            const name = id.slice("texteffect.".length);
+            const effect = program.context?.["texteffect"]?.[name];
+            if (effect && typeof effect === "object" && effect.$type === "texteffect") {
+              match = { struct: effect, range };
+              return false;
+            }
+          }
+        }
+      }
       if (reference.asset) {
         const { types, name } = reference.asset;
         for (const type of types) {
@@ -642,12 +651,18 @@ export const getHover = async (
     return undefined;
   });
   if (!match) {
-    return null;
+    return tree ? getAtLiteralHover(document, tree, position) : null;
   }
   const { struct, range } = match as { struct: any; range: Range };
   if (struct.$type === "framing") {
     return {
       contents: { kind: MarkupKind.Markdown, value: framingHover(struct) },
+      range,
+    };
+  }
+  if (struct.$type === "texteffect") {
+    return {
+      contents: { kind: MarkupKind.Markdown, value: textEffectHover(struct) },
       range,
     };
   }
@@ -671,7 +686,7 @@ export const getHover = async (
     ...(files.length ? [`Made from, bottom to top:\n\n${files.map((file) => `- \`${file}\``).join("\n")}`] : []),
   ];
   if (!sections.length) {
-    return null;
+    return tree ? getAtLiteralHover(document, tree, position) : null;
   }
   return {
     contents: { kind: MarkupKind.Markdown, value: sections.join("\n\n") },

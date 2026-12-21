@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getVariantPicture, type ImageVariant } from "../../src/utils/providers/getVariantPicture";
 

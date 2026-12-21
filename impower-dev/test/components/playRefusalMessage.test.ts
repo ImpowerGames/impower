@@ -1,7 +1,7 @@
 import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { NO_START_SCENE_MESSAGE } from "@impower/sparkdown/src/compiler/utils/startScene";
+import { NO_START_SCENE_MESSAGE } from "@impower/sparkdown/src/compiler/diagnostics";
 
 const env = vi.hoisted(() => ({
   revealDocument: undefined as unknown as ReturnType<typeof import("vitest").vi.fn>,

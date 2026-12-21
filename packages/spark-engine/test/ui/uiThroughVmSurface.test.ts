@@ -89,7 +89,7 @@ describe("the UI module, the interpreter module and the defines context reach th
   test.each([
     "modules/ui/classes/UIModule.ts",
     "modules/interpreter/classes/InterpreterModule.ts",
-    "../../../sparkdown/src/compiler/utils/buildContextFromStory.ts",
+    "../../../sparkdown/src/compiler/context/buildContextFromStory.ts",
     "core/utils/describeShownBeat.ts",
   ])("%s imports nothing from the VM's program or runtime modules", (file) => {
     const path = join(GAME, file);
@@ -103,7 +103,7 @@ describe("the scan the check is held to", () => {
       'import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";',
       'import { stripStyleCodes } from "@impower/sparkdown/src/runtime/displayStyle";',
       'import type { Vm } from "@impower/sparkdown/src/vm";',
-      'import { linePick } from "@impower/sparkdown/src/compiler/utils/linePick";',
+      'import { linePick } from "@impower/sparkdown/src/compiler/syntax";',
     ].join("\n");
     expect(vmModulesImportedBy(text, join(GAME, "core/utils/example.ts"))).toEqual(["program/ProgramStory", "runtime/displayStyle"]);
   });
@@ -115,7 +115,7 @@ describe("the scan the check is held to", () => {
       'import type { Define } from "../../vm";',
       'import { MORPH_OWN_FIELDS } from "../morph/morphSchema";',
     ].join("\n");
-    expect(vmModulesImportedBy(text, join(SPARKDOWN_SRC, "compiler/utils/example.ts")))
+    expect(vmModulesImportedBy(text, join(SPARKDOWN_SRC, "compiler/context/example.ts")))
       .toEqual(["program/ProgramStory", "runtime/displayStyle"]);
     expect(vmModulesImportedBy('import { Game } from "../../program/Game";', join(GAME, "core/utils/example.ts")))
       .toEqual([]);

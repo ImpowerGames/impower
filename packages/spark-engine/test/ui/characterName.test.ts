@@ -7,8 +7,8 @@ import {
 
 const SCREEN = `layout main {
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -49,14 +49,14 @@ end
     harness.jumpToFlow("start");
     const beat = harness.nextBeat();
 
-    expect(beatText(beat, "character_name")).toBe("King Arthur");
-    expect(beatText(beat, "character_name")).not.toBe("KING");
+    expect(beatText(beat, "speakername")).toBe("King Arthur");
+    expect(beatText(beat, "speakername")).not.toBe("KING");
     expect(beatText(beat, "dialogue")).toBe("Hail!");
 
     harness.reset();
     await harness.display(beat!, true);
     await flushMicrotasks();
-    expect(writtenText(harness, "character_name")).toBe("King Arthur");
+    expect(writtenText(harness, "speakername")).toBe("King Arthur");
   });
 
   test("falls back to the cue text for an undefined character", async () => {
@@ -72,7 +72,7 @@ end
     harness.jumpToFlow("start");
     const beat = harness.nextBeat();
 
-    expect(beatText(beat, "character_name")).toBe("GUARD");
+    expect(beatText(beat, "speakername")).toBe("GUARD");
     expect(beatText(beat, "dialogue")).toBe("Halt!");
   });
 
@@ -93,7 +93,7 @@ end
     harness.jumpToFlow("start");
     const beat = harness.nextBeat();
 
-    expect(beatText(beat, "character_name")).toBe("GUARD");
+    expect(beatText(beat, "speakername")).toBe("GUARD");
     expect(beatText(beat, "dialogue")).toBe("Halt!");
   });
 
@@ -122,11 +122,11 @@ end
     const harness = createHarness(withName);
     await harness.ready;
     harness.jumpToFlow("start");
-    expect(beatText(harness.nextBeat(), "character_name")).toBe("King Arthur");
+    expect(beatText(harness.nextBeat(), "speakername")).toBe("King Arthur");
 
     const { program } = compileUI(withoutName);
     harness.game.updateProgram(program as any);
     harness.jumpToFlow("start");
-    expect(beatText(harness.nextBeat(), "character_name")).toBe("KING");
+    expect(beatText(harness.nextBeat(), "speakername")).toBe("KING");
   });
 });

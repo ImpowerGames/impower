@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { Game } from "../../src/game/core/classes/Game";
 
 const MAIN = "file:///local/main.sd";
 
 const FIXTURE = [
-  "store name = \"*Nova*\"",
+  "store name = @`*Nova*`",
   "",
   "scene start",
   "  The gate.",

@@ -12,11 +12,11 @@ const LAYOUT = `layout main {
     }
   }
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
-      character_parenthetical #clear {
+      speakerparen #clear {
         text
       }
     }
@@ -24,7 +24,7 @@ const LAYOUT = `layout main {
       stroke
       text
     }
-    continue_indicator
+    continuemark
   }
 }
 `;
@@ -37,7 +37,7 @@ describe.each(["system", "dark"])("reactive mount (Phase 3 I1), ui.color_scheme 
     await Promise.all([staticH.ready, reactiveH.ready]);
     const withoutFillStyle = (ops: any[]) =>
       ops.map((op) =>
-        op?.method === "ui/create" && op?.params?.name === "loading_fill"
+        op?.method === "ui/create" && op?.params?.name === "loadingfill"
           ? { ...op, params: { ...op.params, style: undefined } }
           : op,
       );
@@ -53,8 +53,8 @@ describe.each(["system", "dark"])("reactive mount (Phase 3 I1), ui.color_scheme 
       .snapshotFiltered("ui/create")
       .map((m: any) => m.params?.name);
     expect(created).toContain("loading");
-    expect(created).toContain("loading_bar");
-    expect(created).toContain("loading_fill");
+    expect(created).toContain("loadingbar");
+    expect(created).toContain("loadingfill");
     expect(created).toContain("main");
     expect(created).toContain("mask shadow_1");
   });

@@ -44,6 +44,6 @@ describe("a shown beat names what it writes into a layout", () => {
   });
 
   test("a speaker's name alone is not a write", () => {
-    expect(describeShownBeat(beat({ character_name: "ALICE" })).write).toBeUndefined();
+    expect(describeShownBeat(beat({ speakername: "ALICE" })).write).toBeUndefined();
   });
 });

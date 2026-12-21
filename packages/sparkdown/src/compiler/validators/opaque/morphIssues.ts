@@ -1,14 +1,21 @@
-import type { SparkdownDocumentRegistry } from "../../classes/SparkdownDocumentRegistry";
-import { collectMorphIssues, type LocatedMorphIssue, type MorphScript } from "../../morph/collectMorphDiagnostics";
+import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
+import { collectMorphIssues, type LocatedMorphIssue, type MorphCheckMemo, type MorphScript } from "../../morph/collectMorphDiagnostics";
 import type { MorphProgramChannel } from "../../../morph/types";
-import { KEYFRAMES_MIXED_CODE } from "../../types/DiagnosticCode";
-import { DiagnosticSeverity, type Range } from "../../types/SparkDiagnostic";
-import type { SparkProgram } from "../../types/SparkProgram";
-import { contextReadsFingerprint, recordContextReads, type ContextReads } from "../../utils/contextReads";
-import { LANGUAGE_NAME } from "../../utils/languageName";
-import { evaluatedIn, type PassWorkCounter } from "../../utils/passWork";
-import { profile } from "../../utils/profile";
-import { holdsVariableReads, recordVariableReads, type VariableLiteral, type VariableLiterals } from "../../utils/variableLiterals";
+import { KEYFRAMES_MIXED_CODE } from "../../types/diagnosticTypes";
+import { DiagnosticSeverity, type Range } from "../../types/diagnosticTypes";
+import type { SparkProgram } from "../../types/programTypes";
+import {
+  contextReadsFingerprint,
+  holdsVariableReads,
+  recordContextReads,
+  recordVariableReads,
+  type ContextReads,
+  type VariableLiteral,
+  type VariableLiterals,
+} from "../../syntax/contextEntries";
+import { LANGUAGE_NAME } from "../../types/documentTypes";
+import { evaluatedIn, type PassWorkCounter } from "../../diagnostics/passWork";
+import { profile } from "../../diagnostics/profile";
 
 export interface MorphSources {
   scripts: (MorphScript & { uri: string })[];
@@ -48,6 +55,7 @@ export const MORPH_ISSUES = "validateMorphs";
 
 export function morphIssuePass(host: MorphIssuesHost): (program: SparkProgram) => void {
   let checked: Checked | undefined;
+  let memo: MorphCheckMemo | undefined;
   const run = (program: SparkProgram) => {
     if (!program.context) return;
     const uri = program.uri;
@@ -74,14 +82,23 @@ export function morphIssuePass(host: MorphIssuesHost): (program: SparkProgram) =
       checkedStarts = checked.starts;
       for (const starts of sources.starts.values()) morphWork.reused += starts.length;
     } else {
-      for (const [scriptUri, starts] of sources.starts) evaluatedIn(morphWork, scriptUri, starts.length);
       const context = recordContextReads(program.context);
       const definitions = recordContextReads(declared);
       const variables = recordVariableReads(host.variableLiterals());
       withdrawn = [];
-      issuesByUri = collectMorphIssues(sources.scripts, context.view, host.inherit, definitions.view, program.morphs, withdrawn, variables.lookup);
+      const next: MorphCheckMemo = new Map();
+      issuesByUri = collectMorphIssues(sources.scripts, context.view, host.inherit, definitions.view, program.morphs, {
+        withdrawn,
+        lookup: variables.lookup,
+        memo: { previous: memo, next },
+        checked: (scriptUri, evaluated) => {
+          if (evaluated) evaluatedIn(morphWork, scriptUri, 1);
+          else morphWork.reused += 1;
+        },
+      });
       host.collected();
       if (!host.previewing()) {
+        memo = next;
         checked = {
           scripts: sources.signature,
           starts: sources.starts,

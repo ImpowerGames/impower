@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type File } from "@impower/sparkdown/src/compiler/types/File";
+import { type File } from "@impower/sparkdown/src/compiler/types";
 import { createHarness } from "./harness/uiTestHarness";
 
 const ASSETS: File[] = [

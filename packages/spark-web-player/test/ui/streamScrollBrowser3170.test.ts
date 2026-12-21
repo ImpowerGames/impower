@@ -647,7 +647,8 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
         }
       });
       const box = (await page.locator("#game-ui .thread").boundingBox())!;
-      const point = (y: number) => [{ x: box.x + 45, y: box.y + y, id: 1 }];
+      const scale = box.height / 240;
+      const point = (y: number) => [{ x: box.x + 45 * scale, y: box.y + y * scale, id: 1 }];
       const session = await page.context().newCDPSession(page);
       await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(20) });
       await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(58) });

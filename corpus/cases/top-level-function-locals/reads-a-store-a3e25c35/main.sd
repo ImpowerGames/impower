@@ -1,9 +1,9 @@
 store a = 1
-define thing with
+define thing {
   function get()
     return a
   end
-end
+}
 scene start
   Got {tostring(thing.get())}.
 end

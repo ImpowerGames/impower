@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "../../../../../src/game/core/classes/Game";
-import { applyBuiltinDefaults } from "@impower/sparkdown/src/compiler/utils/applyBuiltinDefaults";
+import { applyBuiltinDefaults } from "@impower/sparkdown/src/compiler/builtins";
 import { AudioModule } from "../../../../../src/game/modules/audio/classes/AudioModule";
 
 class ReadyProbeAudioModule extends AudioModule {
@@ -12,7 +12,7 @@ class ReadyProbeAudioModule extends AudioModule {
 
   protected override async loadAllAudio() {}
 
-  protected override update(channel: string) {
+  protected override batch(channel: string) {
     this.updates.push(channel);
   }
 }

@@ -1,5 +1,5 @@
-import { SparkdownCompiler } from "../src/compiler/classes/SparkdownCompiler";
-import type { SparkdownCompilerConfig } from "../src/compiler/types/SparkdownCompilerConfig";
+import { SparkdownCompiler } from "../src/compiler/SparkdownCompiler";
+import type { SparkdownCompilerConfig } from "../src/compiler/types/configTypes";
 import { STDLIB, type StdLibEntry } from "../src/runtime/StdLib";
 import {
   STDLIB_SIGNATURES,

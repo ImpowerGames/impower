@@ -10,9 +10,6 @@ import {
   writeSparkleSelectorChecked,
 } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { writeSparkleSelector as writeBaseSelector } from "./sparkleSelectorBase2734.fixture";
-import { getComponents, parseSparkle, renderCssVDOM } from "../../../sparkle-screen-renderer/src";
-import { sparkleSelectorToCssSelector } from "../../../sparkle-screen-renderer/src/runtime/css";
-import { createScreenRenderContext } from "../../../sparkle-screen-preview/src/utils/createScreenRenderContext";
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
 
 const ACTION = ':where([data-showing~="action"]) &';
@@ -94,7 +91,6 @@ describe("@showing(name) compiles to a mark on the game's root (#2734)", () => {
       const { refusals } = writeSparkleSelectorChecked(selector, { breakpoints: {}, colorScheme: "attribute" });
       expect(refusals).toHaveLength(1);
       expect(selector.slice(refusals[0]!.from, refusals[0]!.to)).toBe("@showing(action)");
-      expect(sparkleSelectorToCssSelector(selector, {})).toBeUndefined();
     });
   });
 
@@ -122,41 +118,31 @@ describe("@showing(name) compiles to a mark on the game's root (#2734)", () => {
     });
   });
 
-  describe("a block nested under other keys is judged by its joined key, in the game and in the screen preview", () => {
+  describe("a block nested under other keys is judged by its joined key", () => {
     const styled = (outer: string, inner: string) =>
       getStyleContent(
         { frame: { "icon > badge": { opacity: "0.5" }, [outer]: { [inner]: { opacity: "0.75" } } } },
         { breakpoints: { sm: 640 }, theme: {} as never },
       );
-    const previewed = (outer: string, inner: string) => {
-      const parsed = parseSparkle(
-        ["style frame", "  icon > badge", "    opacity = 0.5", `  ${outer}`, `    ${inner}`, "      opacity = 0.75"].join(
-          "\n",
-        ),
-      );
-      return JSON.stringify(renderCssVDOM(parsed, createScreenRenderContext(getComponents(parsed), {}, new Set())));
-    };
     test.each([
       ["> icon", "@showing(action)"],
       ["icon + badge", "@showing(action) @hovered"],
       [">> name", "@showing(action)"],
       ["icon, > badge", "@showing(action)"],
     ])("under %s, %s writes no rule", (outer, inner) => {
-      for (const css of [styled(outer, inner), previewed(outer, inner)]) {
-        expect(css).toContain("0.5");
-        expect(css).not.toContain("data-showing");
-        expect(css).not.toContain("0.75");
-      }
+      const css = styled(outer, inner);
+      expect(css).toContain("0.5");
+      expect(css).not.toContain("data-showing");
+      expect(css).not.toContain("0.75");
     });
     test.each([
       ["@hovered", "@showing(action)"],
       ["icon", "@showing(action)"],
-      ["@screen-size(sm)", "@showing(action)"],
+      ["@screen_size(sm)", "@showing(action)"],
     ])("under %s, %s writes its rule", (outer, inner) => {
-      for (const css of [styled(outer, inner), previewed(outer, inner)]) {
-        expect(css).toContain("data-showing~=");
-        expect(css).toContain("0.75");
-      }
+      const css = styled(outer, inner);
+      expect(css).toContain("data-showing~=");
+      expect(css).toContain("0.75");
     });
   });
 
@@ -203,7 +189,7 @@ layout hud {
 
 define style.frame {
   (@showing(action)) {
-    background_color = "neutral_95"
+    background_color = "neutral95"
   }
 }
 
@@ -344,7 +330,7 @@ define config.ui {
 }
 
 layout box {
-  character_name #clear {
+  speakername #clear {
     text
   }
   dialogue #clear {
@@ -404,7 +390,7 @@ async function commitHeldBeat(h: DOMHarness, timeline: Timeline) {
   timeline.currentTime = 1200;
   vi.advanceTimersByTime(200);
   await flushMicrotasks(30);
-  expect((h.overlay as any).__sdBeat).toBeUndefined();
+  expect((h.overlay as any).__sdBatch).toBeUndefined();
 }
 
 describe("a layout removed while a later beat waits to show (#2734)", () => {
@@ -423,11 +409,11 @@ describe("a layout removed while a later beat waits to show (#2734)", () => {
       await ui.text.change("line write", "action", [{ text: "New action.", after: 0.1 }], false, 1100);
       await ui.endCompose({ time: 1100 });
       await flushMicrotasks(30);
-      expect((h.overlay as any).__sdBeat).toBeDefined();
+      expect((h.overlay as any).__sdBatch).toBeDefined();
       expect(h.overlay.getAttribute("data-showing")).toBe("dialogue notice");
       ui.retire(retiring);
       await flushMicrotasks(30);
-      expect((h.overlay as any).__sdBeat).toBeDefined();
+      expect((h.overlay as any).__sdBatch).toBeDefined();
       expect(h.overlay.querySelector(".notice")).toBeNull();
       expect(h.overlay.querySelector(".dialogue")?.textContent).toContain("Old dialogue.");
       expect(h.overlay.getAttribute("data-showing")).toBe("dialogue");
@@ -451,10 +437,10 @@ describe("a layout removed while a later beat waits to show (#2734)", () => {
       await ui.text.change("line write", "action", [{ text: "New action.", after: 0.1 }], false, 1100);
       await ui.endCompose({ time: 1100 });
       await flushMicrotasks(30);
-      expect((h.overlay as any).__sdBeat).toBeDefined();
+      expect((h.overlay as any).__sdBatch).toBeDefined();
       ui.retire(retiring);
       await flushMicrotasks(30);
-      expect((h.overlay as any).__sdBeat).toBeDefined();
+      expect((h.overlay as any).__sdBatch).toBeDefined();
       expect(h.overlay.querySelector(".notice")).toBeNull();
       expect(h.overlay.getAttribute("data-showing")).toBe("dialogue");
       await commitHeldBeat(h, timeline);
@@ -472,7 +458,7 @@ describe("a layout removed while a later beat waits to show (#2734)", () => {
       await ui.text.change("line write", "action", [{ text: "New action.", after: 0.1 }], false, 1100);
       await ui.endCompose({ time: 1100 });
       await flushMicrotasks(30);
-      expect((h.overlay as any).__sdBeat).toBeDefined();
+      expect((h.overlay as any).__sdBatch).toBeDefined();
       const [retiring] = [...ui._retiring];
       expect(retiring?.name).toBe("banner");
       ui.retire(retiring);

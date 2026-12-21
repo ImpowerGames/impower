@@ -7,11 +7,11 @@ const SCREEN = `define character.HERO {
 
 layout main {
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
-      character_parenthetical #clear {
+      speakerparen #clear {
         text
       }
     }
@@ -97,7 +97,7 @@ describe("dialogue", () => {
       .map((e: any) => e.text ?? "")
       .join("");
     expect(dialogueText).toBe("Well: hello.");
-    const nameText = (beat?.text?.["character_name"] ?? [])
+    const nameText = (beat?.text?.["speakername"] ?? [])
       .map((e: any) => e.text ?? "")
       .join("");
     expect(nameText).toBe("HERO");

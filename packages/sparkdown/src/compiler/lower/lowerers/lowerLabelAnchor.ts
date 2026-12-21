@@ -1,10 +1,10 @@
-import { identifierAt } from "../utils/debugMetadata";
+import { identifierAt } from "../weave/debugMetadata";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { Gather } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import type { CompiledBlock } from "../types";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
-import { wrapInWeave } from "../utils/wrapInWeave";
+import { wrapInWeave } from "../weave/blockWrappers";
 
 export function lowerLabelAnchor(
   nodeRef: SparkdownSyntaxNodeRef,

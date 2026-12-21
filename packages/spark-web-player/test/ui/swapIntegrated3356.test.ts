@@ -56,7 +56,7 @@ const bubbles = (h: H): string[] =>
     .filter((el) => h.overlay.ownerDocument.defaultView!.getComputedStyle(el).visibility !== "hidden")
     .map((el) => el.textContent ?? "");
 
-const held = (h: H) => (h.overlay as any).__sdBeat as { params: { swap?: boolean; after?: string[] }; leaving?: boolean } | undefined;
+const held = (h: H) => (h.overlay as any).__sdBatch as { params: { swap?: boolean; after?: string[] }; leaving?: boolean } | undefined;
 
 async function atSend() {
   const h = createDOMHarness(SOURCE, 0, { compose: true, autoOpenAll: false });
@@ -123,7 +123,7 @@ test("a swap that names a hide which never starts lands once the beat draw timeo
   const receive = h.ui.onReceiveNotification.bind(h.ui);
   const thread = h.overlay.querySelector(".thread") as HTMLElement;
   h.ui.onReceiveNotification = (message: any) => {
-    if (message?.method === "ui/beat" && message.params?.swap) {
+    if ((message?.method === "ui/batch" && message?.params?.beat !== undefined) && message.params?.swap) {
       message.params.after = [...(message.params.after ?? []), (thread as any).__sdId ?? thread.id];
     }
     return receive(message);

@@ -1,9 +1,9 @@
-theme dawn {
+define theme.dawn {
   g = 1
 }
 function f()
   local h = function()
-    theme dusk {
+    define theme.dusk {
       g = 7
     }
     return 0

@@ -1,12 +1,12 @@
 import type {
   ProgramAddress,
   ProgramLocator,
-} from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+} from "@impower/sparkdown/src/compiler/types";
 import {
   type SceneAssets,
   type SceneBeat,
   type SceneImageWrite,
-} from "@impower/sparkdown/src/compiler/types/SceneAssets";
+} from "@impower/sparkdown/src/compiler/types";
 import { type ImageInstruction } from "../../../core/types/Instruction";
 import type { DrawAheadPicture } from "../classes/messages/DrawAheadMessage";
 import { type AssetItemResolver } from "../resolve/AssetItemResolver";

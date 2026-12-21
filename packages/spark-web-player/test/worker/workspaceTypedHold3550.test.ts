@@ -1,4 +1,4 @@
-import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
 import { SparkdownWorkspace } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

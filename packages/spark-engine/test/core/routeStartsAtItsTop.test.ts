@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { paramKey } from "@impower/sparkdown/src/program/startingValueLiterals";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
-import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
+import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { URI, routeTo, shown } from "../harness/startingValuesGame";
 
 const PARAMETER_SCENE = [

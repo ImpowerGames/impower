@@ -86,7 +86,7 @@ export class Coordinator<G extends Game> {
 
   protected _recheckReadiness?: () => void;
 
-  protected _startLine?: () => void;
+  protected _startBeat?: () => void;
 
   protected _still = false;
 
@@ -107,7 +107,7 @@ export class Coordinator<G extends Game> {
     return this._presented;
   }
 
-  protected _lineStartedMS: number | null = 0;
+  protected _beatStartedMS: number | null = 0;
 
   protected _presenters: Presenter[] = [];
 
@@ -141,7 +141,7 @@ export class Coordinator<G extends Game> {
 
   protected _audioTriggerIds: number[] = [];
 
-  protected _lineNumber: number;
+  protected _beatNumber: number;
 
   constructor(
     game: G,
@@ -159,7 +159,7 @@ export class Coordinator<G extends Game> {
     },
   ) {
     this._game = game;
-    this._lineNumber = game.module.ui.startLine();
+    this._beatNumber = game.module.ui.startBeat();
     this._still = Boolean(options?.still);
     this._imageRecordsBefore = options?.imageRecordsBefore;
     this._styleImageRecordsAfter = options?.styleImageRecordsAfter;
@@ -402,7 +402,7 @@ export class Coordinator<G extends Game> {
       this._whole = false;
       this.showWhole();
     }
-    if (this._interacted && this._lineStartedMS == null && game.module.ui.endLeave()) {
+    if (this._interacted && this._beatStartedMS == null && game.module.ui.endLeave()) {
       this._interacted = false;
       return 0;
     }
@@ -424,7 +424,7 @@ export class Coordinator<G extends Game> {
       }
       return 3;
     }
-    if (this._lineStartedMS == null) {
+    if (this._beatStartedMS == null) {
       if (!this._interacted || waitingForChoice) {
         return 0;
       }
@@ -442,7 +442,7 @@ export class Coordinator<G extends Game> {
     }
     if (!instructions.text && !waitingForChoice && !instructions.audio) {
       const totalDurationMS = (instructions.end ?? 0) * 1000;
-      if (this._elapsedMS - (this._lineStartedMS ?? 0) >= totalDurationMS) {
+      if (this._elapsedMS - (this._beatStartedMS ?? 0) >= totalDurationMS) {
         return 1;
       }
       return 0;
@@ -491,7 +491,7 @@ export class Coordinator<G extends Game> {
   }
 
   protected showWhole(): void {
-    this._startLine?.();
+    this._startBeat?.();
     this.display({ instant: true, textOnly: true });
     this.finishExecution();
   }
@@ -545,7 +545,7 @@ export class Coordinator<G extends Game> {
       game.module.ui.casts.shown(pageKey(instructions));
     }
     const presenters = this.presenters({
-      line: this._lineNumber,
+      beat: this._beatNumber,
       instant,
       preview: previewing,
       textOnly: options?.textOnly,
@@ -684,7 +684,7 @@ export class Coordinator<G extends Game> {
         return;
       }
       started = true;
-      this._lineStartedMS = time === beatTime ? 0 : this._elapsedMS;
+      this._beatStartedMS = time === beatTime ? 0 : this._elapsedMS;
       const now = game.context.system.now();
       const at = time ?? now + BEAT_LEAD_MS;
       if (sound) {
@@ -714,7 +714,7 @@ export class Coordinator<G extends Game> {
       this._startedExecution = true;
       const time = game.context.system.now() + BEAT_LEAD_MS;
       beatTime = time;
-      const line = game.module.ui.beginLine(time, this._lineNumber);
+      const beat = game.module.ui.beginBeat(time, this._beatNumber);
       if (assetTriggerId != null) {
         assets.trigger(assetTriggerId);
       }
@@ -726,11 +726,11 @@ export class Coordinator<G extends Game> {
         this._cutscenePlaying = true;
       }
       presenter.present(time);
-      game.module.ui.closeLine();
-      if (line) {
-        this._lineStartedMS = null;
-        this._startLine = () => start();
-        void line.then((at) =>
+      game.module.ui.closeBeat();
+      if (beat) {
+        this._beatStartedMS = null;
+        this._startBeat = () => start();
+        void beat.then((at) =>
           at === null ? start(undefined, false) : start(at),
         );
       } else {

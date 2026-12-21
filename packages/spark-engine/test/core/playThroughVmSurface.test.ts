@@ -4,9 +4,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, test, vi } from "vitest";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { TOP_LEVEL_START } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { TOP_LEVEL_START } from "@impower/sparkdown/src/compiler/types";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { paramKey } from "@impower/sparkdown/src/program/startingValueLiterals";
 import { Game } from "../../src/game/core/classes/Game";
 

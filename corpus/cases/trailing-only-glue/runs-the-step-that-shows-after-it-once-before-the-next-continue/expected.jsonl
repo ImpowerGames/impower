@@ -3,5 +3,5 @@
 {"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Pick.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Pick."}],"caption":true}]}},"standing":{"status":"ready","untouched":false,"at":null,"previous":"main.sd:11:3","restsAfter":"main.sd:11:3","callDepth":2},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
 {"op":"global","ok":true,"value":1}
 {"op":"toSave","ok":true}
-{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"value","text":"Aside."},{"kind":"text","text":"\n"}],"tags":[],"display":[{"text":[{"kind":"value","text":"Aside."}]}]}},"standing":{"status":"ready","untouched":false,"at":null,"previous":"main.sd:11:3","restsAfter":"main.sd:11:3","callDepth":2},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Aside.\n"}],"tags":[],"display":[{"text":[{"kind":"text","text":"Aside."}]}]}},"standing":{"status":"ready","untouched":false,"at":null,"previous":"main.sd:11:3","restsAfter":"main.sd:11:3","callDepth":2},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
 {"op":"global","ok":true,"value":1}

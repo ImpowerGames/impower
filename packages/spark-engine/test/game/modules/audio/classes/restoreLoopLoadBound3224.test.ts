@@ -25,8 +25,8 @@ class RestoreProbe extends AudioModule {
     return true;
   }
 
-  protected override update(channel: string, updates: AudioPlayerUpdate[]) {
-    super.update(channel, updates);
+  protected override batch(channel: string, updates: AudioPlayerUpdate[]) {
+    super.batch(channel, updates);
     for (const update of updates) {
       if (update.control === "start" && update.key) {
         this.started.push(update.key);

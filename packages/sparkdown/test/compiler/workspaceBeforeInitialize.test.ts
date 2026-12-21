@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { AddCompilerFileMessage } from "../../src/compiler/classes/messages/AddCompilerFileMessage";
-import { ConfigureCompilerMessage } from "../../src/compiler/classes/messages/ConfigureCompilerMessage";
-import { RemoveCompilerFileMessage } from "../../src/compiler/classes/messages/RemoveCompilerFileMessage";
-import { UpdateCompilerDocumentMessage } from "../../src/compiler/classes/messages/UpdateCompilerDocumentMessage";
-import { UpdateCompilerFileMessage } from "../../src/compiler/classes/messages/UpdateCompilerFileMessage";
-import type { File } from "../../src/compiler/types/File";
+import { AddCompilerFileMessage } from "../../src/compiler/messages/lifecycleMessages";
+import { ConfigureCompilerMessage } from "../../src/compiler/messages/lifecycleMessages";
+import { RemoveCompilerFileMessage } from "../../src/compiler/messages/lifecycleMessages";
+import { UpdateCompilerDocumentMessage } from "../../src/compiler/messages/lifecycleMessages";
+import { UpdateCompilerFileMessage } from "../../src/compiler/messages/lifecycleMessages";
+import type { File } from "../../src/compiler/types/programTypes";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
 
 const MAIN = "file://proj/main.sd";

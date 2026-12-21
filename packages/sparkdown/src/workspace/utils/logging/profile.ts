@@ -1,4 +1,4 @@
 export {
   profile,
   setRetainProfilerEntries,
-} from "../../../compiler/utils/profile";
+} from "../../../compiler/diagnostics/profile";

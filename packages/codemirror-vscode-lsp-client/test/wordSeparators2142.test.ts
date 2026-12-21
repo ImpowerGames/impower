@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { convertConfigToLanguageData } from "../../codemirror-vscode-language/src/utils/convertConfigToLanguageData";
 import { wordAt } from "../../codemirror-vscode-language/src/utils/wordAt";
-import { evaluatableExpressionRange } from "@impower/sparkdown/src/compiler/utils/evaluatableExpressionRange";
+import { evaluatableExpressionRange } from "@impower/sparkdown/src/compiler/syntax";
 import { cursorWordLeft, cursorWordRight, hoverExpressionAt, hoverExpressions, selectNextOccurrence, wordForDoubleClick } from "../src";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");

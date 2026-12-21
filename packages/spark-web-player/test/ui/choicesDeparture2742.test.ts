@@ -36,7 +36,7 @@ async function menu(source = SOURCE) {
   await tick(h);
   h.game.clickedToContinue();
   await tick(h);
-  expect(h.overlay.querySelectorAll(".layout_choices")).toHaveLength(1);
+  expect(h.overlay.querySelectorAll(".layoutchoices")).toHaveLength(1);
   expect((h.game as any)._coordinator._instructions.choices).toHaveLength(2);
   return h;
 }
@@ -74,7 +74,7 @@ function pick(h: H, index = 0) {
 }
 
 const menus = (h: H) =>
-  Array.from(h.overlay.querySelectorAll(".layout_choices")).map(
+  Array.from(h.overlay.querySelectorAll(".layoutchoices")).map(
     (el) => el.textContent,
   );
 
@@ -136,11 +136,11 @@ test("switching a live menu to the text page leaves only the page's options", as
   const h = await menu();
   expect(h.game.setStartingDisplayMode("textstream")).toBe(true);
   await tick(h);
-  expect(h.overlay.querySelectorAll(".textstream_option")).toHaveLength(2);
+  expect(h.overlay.querySelectorAll(".textstreamoption")).toHaveLength(2);
   expect(menus(h)).toEqual([]);
 
   expect(h.game.setStartingDisplayMode("textbox")).toBe(true);
   await tick(h);
-  expect(h.overlay.querySelectorAll(".textstream_option")).toHaveLength(0);
+  expect(h.overlay.querySelectorAll(".textstreamoption")).toHaveLength(0);
   expect(menus(h)).toEqual(["Stay.Go."]);
 });

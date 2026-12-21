@@ -10,12 +10,15 @@ import {
 import {
   createSceneAssetCapture,
   type SceneBeat,
-} from "@impower/sparkdown/src/compiler/types/SceneAssets";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
-import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
-import { scanAssetDirectives } from "@impower/sparkdown/src/compiler/utils/scanAssetDirectives";
-import { sortFilteredName } from "@impower/sparkdown/src/compiler/utils/sortFilteredName";
+} from "@impower/sparkdown/src/compiler/types";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
+import { sharedSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
+import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
+import { readDirectiveNode } from "@impower/sparkdown/src/compiler/syntax";
+import { scanCompiledDirective } from "@impower/sparkdown/src/compiler/syntax";
+import { sortFilteredName } from "@impower/sparkdown/src/compiler/syntax";
+import { compileDirective } from "@impower/sparkdown/src/display/storyParts";
 import { resolveImageItems } from "./resolveImageItems";
 
 export const HINT_BEATS = 2;
@@ -185,11 +188,19 @@ const withImplicitLooks = (
 
 export function planPreviewCompileHint(
   program: SparkProgram,
-  slices: readonly string[],
+  uri: string,
+  lines: readonly string[],
 ): AssetItem[] {
   const capture = createSceneAssetCapture();
-  for (const slice of slices) {
-    scanAssetDirectives(slice, 0, capture);
+  const parser = sharedSparkdownParser(uri);
+  for (const line of lines) {
+    const cursor = parser.parse(line).cursor();
+    do {
+      const reading = readDirectiveNode(cursor.node, (from, to) => line.slice(from, to));
+      if (reading) {
+        scanCompiledDirective(compileDirective(reading), 0, capture);
+      }
+    } while (cursor.next());
   }
   const names = new Set(
     capture.beats.flatMap((beat) => beat.image ?? []).map(sortFilteredName),

@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 
 const sets = ["declarations", "references", "semantics"] as const;
 

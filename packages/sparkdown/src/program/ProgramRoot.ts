@@ -2,7 +2,7 @@ import type { ProgramTableSnapshot } from "./ProgramTable";
 import type {
   AddressQuery,
   SourceLocation,
-} from "../compiler/types/ProgramAddress";
+} from "../compiler/types/programAddress";
 import type { StructDefinitionTable } from "../runtime/StructDefinition";
 import {
   START_FLOW_NAME,

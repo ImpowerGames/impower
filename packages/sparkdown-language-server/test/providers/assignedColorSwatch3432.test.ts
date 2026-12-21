@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { getDocumentColors } from "../../src/utils/providers/getDocumentColors";
 
 vi.setConfig({ testTimeout: 60_000 });

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { lexLuauDocumentForTesting } from "../../src/compiler/typecheck/readLuauAst";
+import { lexLuauDocumentForTesting } from "../../src/compiler/typecheck/bridge/readLuauAst";
 
 const lex = (text: string) => lexLuauDocumentForTesting(text).map(({ kind, text }) => [kind, text]);
 

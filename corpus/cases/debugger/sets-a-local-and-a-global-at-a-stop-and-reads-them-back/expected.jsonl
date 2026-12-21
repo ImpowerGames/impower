@@ -8,5 +8,5 @@
 {"op":"setVariable","ok":true}
 {"op":"setVariable","ok":true}
 {"op":"variables","variables":[{"name":"amount","value":{"kind":"value","value":25}},{"name":"left","value":{"kind":"value","value":10}}]}
-{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Hurt "},{"kind":"value","text":"10"},{"kind":"text","text":".\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Hurt "},{"kind":"value","text":"10"},{"kind":"text","text":"."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:23:1","previous":"main.sd:22:1","restsAfter":"main.sd:22:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Hurt 10.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Hurt 10."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:23:1","previous":"main.sd:22:1","restsAfter":"main.sd:22:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
 {"op":"global","ok":true,"value":7}

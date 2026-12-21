@@ -1,4 +1,4 @@
-import type { ProgramAddress } from "../compiler/types/ProgramAddress";
+import type { ProgramAddress } from "../compiler/types/programAddress";
 import type { StoryText } from "./StoryPart";
 import type { Declared, Diagnostic } from "./Diagnostic";
 import type { Done, Failed } from "./Failed";

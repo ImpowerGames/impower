@@ -7,7 +7,7 @@ import { BODY_CHILDREN, bodyChildLists } from "../../src/game/modules/ui/utils/b
 import { createHarness } from "./harness/uiTestHarness";
 
 const REPO = join(__dirname, "../../../..");
-const NODE_TYPES = join(REPO, "packages/sparkdown/src/compiler/types/SparkleNode.ts");
+const NODE_TYPES = join(REPO, "packages/sparkdown/src/compiler/types/sparkleTypes.ts");
 const UI_MODULE = join(REPO, "packages/spark-engine/src/game/modules/ui/classes/UIModule.ts");
 
 interface KindShape {

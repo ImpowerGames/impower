@@ -8,8 +8,8 @@ import {
   type ExecutedReport,
   type Story,
 } from "@impower/spark-engine/test/core/executedReportHarness";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
-import { isExecutionGapLine } from "@impower/sparkdown/src/compiler/utils/isExecutionGapLine";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { isExecutionGapLine } from "@impower/sparkdown/src/compiler/syntax";
 import { describe, expect, it } from "vitest";
 import { addExecutedHighlightLines } from "../src/utils/executedHighlightLines";
 

@@ -1,4 +1,4 @@
-import { debugFileName } from "../compiler/utils/debugFileName";
+import { debugFileName } from "../compiler/syntax/serialization";
 import { ControlCommand } from "../runtime/ControlCommand";
 import { DebugMetadata } from "../runtime/DebugMetadata";
 import { ErrorType, type RaisedError } from "../runtime/Error";
@@ -10,7 +10,7 @@ import { missingStdLibArgMessage } from "../runtime/StdLibSignatures";
 import { cleanOutputWhitespace } from "../runtime/outputWhitespace";
 import { PushPopType } from "../runtime/PushPop";
 import type { Simulator } from "../runtime/Simulator";
-import type { ProgramAddress } from "../compiler/types/ProgramAddress";
+import type { ProgramAddress } from "../compiler/types/programAddress";
 import {
   firstMissingStdLibArg,
   lookupStateAwareStdLib,
@@ -164,7 +164,7 @@ import {
   type CompiledTag,
   type StoryPart,
 } from "../display/storyParts";
-import { PartMark, PartsValue, VALUE_CLOSE, VALUE_OPEN } from "../runtime/PartsValue";
+import { DIRECTIVE_CLOSE, PartMark, PartsValue, VALUE_CLOSE, VALUE_OPEN } from "../runtime/PartsValue";
 
 const OPERATOR_NATIVES = new Set([
   NativeFunctionCall.Add,
@@ -413,6 +413,7 @@ export class ProgramStory implements StoryEngine {
   protected _reader: BinaryProgramReader;
   protected _strings: StringValue[] = [];
   protected _partMarks = new WeakMap<object, PartMark>();
+  protected _directiveOpenMarks = new WeakMap<object, PartMark>();
   protected _rawMarks = new Map<string, PartMark>();
   protected _textParts = new Map<string, PartsValue>();
   protected _symbols = new Map<number, SymbolValue>();
@@ -2236,6 +2237,7 @@ export class ProgramStory implements StoryEngine {
   protected runMark(kind: number, arg: number): PartMark {
     if (kind === RunKind.ValueOpen) return VALUE_OPEN;
     if (kind === RunKind.ValueClose) return VALUE_CLOSE;
+    if (kind === RunKind.DirectiveClose) return DIRECTIVE_CLOSE;
     const table = this.root.table;
     if (kind === RunKind.Raw) {
       const text = table.strings[arg]!;
@@ -2243,6 +2245,15 @@ export class ProgramStory implements StoryEngine {
       if (!mark) {
         mark = new PartMark(deepFreeze({ kind: "raw", text }));
         this._rawMarks.set(text, mark);
+      }
+      return mark;
+    }
+    if (kind === RunKind.DirectiveOpen) {
+      const pooled = table.directives[arg]!;
+      let mark = this._directiveOpenMarks.get(pooled);
+      if (!mark) {
+        mark = new PartMark(deepFreeze({ kind: "directiveOpen", directive: pooled }));
+        this._directiveOpenMarks.set(pooled, mark);
       }
       return mark;
     }
@@ -2299,18 +2310,15 @@ export class ProgramStory implements StoryEngine {
         if (state.evaluationStack.length > 0) {
           const output = state.PopEvaluationStack();
           if (!(output instanceof Void)) {
-            const text = luauToString(this, oneValue(output));
-            const core = text.trim();
-            if (state.inStringEvaluation || !core) {
-              state.PushToOutputStream(new StringValue(text));
+            const one = oneValue(output);
+            if (one instanceof PartsValue) {
+              state.PushToOutputStream(one);
+            } else if (state.inStringEvaluation) {
+              state.PushToOutputStream(new StringValue(luauToString(this, one)));
             } else {
-              const at = text.indexOf(core);
-              if (at > 0) state.PushToOutputStream(new StringValue(text.slice(0, at)));
               state.PushToOutputStream(VALUE_OPEN);
-              state.PushToOutputStream(new StringValue(core));
+              state.PushToOutputStream(new StringValue(luauToString(this, one)));
               state.PushToOutputStream(VALUE_CLOSE);
-              const after = text.slice(at + core.length);
-              if (after) state.PushToOutputStream(new StringValue(after));
             }
           }
         }

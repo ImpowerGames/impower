@@ -4,7 +4,7 @@ import {
   ObjectExpressionEntry,
 } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
 import { NumberExpression } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 const URI = "inmemory:///main.sd";
 

@@ -9,13 +9,19 @@ import {
   SUPERSEDED,
   type StreamMessage,
 } from "../../../spark-engine/src/game/core/classes/Connection";
-import { BatchElementsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
-import { BeatMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BeatMessage";
+import {
+  BatchElementsMessage,
+  type BatchElementsParams,
+  isPlainBatch,
+} from "../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import type { Manager } from "./Manager";
-import { answeredInBeat } from "./utils/answeredInBeat";
+import { answeredInBatch } from "./utils/answeredInBatch";
 
 function carriedRequests(message: Message): RequestMessage[] {
-  if (!BeatMessage.type.isNotification(message as NotificationMessage)) {
+  if (
+    !BatchElementsMessage.type.isNotification(message as NotificationMessage) ||
+    isPlainBatch((message as NotificationMessage).params as BatchElementsParams)
+  ) {
     return [];
   }
   const { messages } = (message as NotificationMessage).params as {
@@ -28,7 +34,7 @@ function carriedRequests(message: Message): RequestMessage[] {
             ?.messages ?? [])
         : [op],
     )
-    .filter((op): op is RequestMessage => answeredInBeat(op));
+    .filter((op): op is RequestMessage => answeredInBatch(op));
 }
 
 type Answer =

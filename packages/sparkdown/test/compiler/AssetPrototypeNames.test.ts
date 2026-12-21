@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 describe("asset names inherited from Object.prototype (#1762)", () => {
   it.each(["toString", "constructor", "hasOwnProperty", "__proto__", "ordinary"])("compiles a world file named %s without modifying native objects", (name) => {

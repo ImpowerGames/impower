@@ -1,14 +1,14 @@
 import {
   CompileProgramMessage,
   CompileProgramParams,
-} from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
+} from "@impower/sparkdown/src/compiler/messages";
 import type {
   AddressQuery,
   ProgramAddress,
   SourceLocation,
-} from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { playRefusalOf } from "@impower/sparkdown/src/compiler/utils/startScene";
+} from "@impower/sparkdown/src/compiler/types";
+import { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { playRefusalOf } from "@impower/sparkdown/src/compiler/workspace";
 import * as vscode from "vscode";
 import {
   CancellationToken,
@@ -173,18 +173,6 @@ export class SparkProgramManager {
       CancellationToken.None,
     );
     return location ?? undefined;
-  }
-
-  async uiBreakpoints(
-    uri: vscode.Uri,
-  ): Promise<Record<string, number> | undefined> {
-    const client = await this.languageClientReady;
-    const breakpoints = await client.sendRequest<Record<string, number> | null>(
-      "sparkdown/uiBreakpoints",
-      { uri: uri.toString() },
-      CancellationToken.None,
-    );
-    return breakpoints ?? undefined;
   }
 
   async compile(uri: vscode.Uri) {

@@ -1,8 +1,8 @@
 store a = nil
 store b = { n = 1 }
-define Holder with
+define Holder {
   alias = b
-end
+}
 scene start
   & a = b
   First.

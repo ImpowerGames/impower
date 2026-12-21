@@ -1,10 +1,10 @@
-define ada as character with
+define character.ada {
   name = "ADA"
-end
+}
 
-define a as image with
+define image.a {
   src = "https://example.com/a.png"
-end
+}
 
 scene start
   [[show illustration a]] [[animate backdrop with shake]] ADA [receive]: Hello there.

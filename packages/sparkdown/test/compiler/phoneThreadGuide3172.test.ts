@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GUIDE = resolve(HERE, "../../docs/guide");
@@ -123,7 +123,7 @@ describe("the phone thread sample and its guide section (#3172)", () => {
     const sample = compile(SAMPLE);
     const header = new Set(["contact", "contact_name", "spade", "header_rule"]);
     const sampleStyles = Object.keys(sample.context?.["style"] ?? {}).filter((name) => !header.has(name) && SAMPLE.includes(`define style.${name} {`));
-    expect(sampleStyles).toEqual(expect.arrayContaining(["phone", "handset", "thread", "bubble", "incoming", "dots", "outgoing", "compose", "draft", "rule", "continue_indicator"]));
+    expect(sampleStyles).toEqual(expect.arrayContaining(["phone", "handset", "thread", "bubble", "incoming", "dots", "outgoing", "compose", "draft", "rule", "continuemark"]));
     for (const name of sampleStyles) {
       expect(section.context?.["style"]?.[name], name).toEqual(sample.context?.["style"]?.[name]);
     }

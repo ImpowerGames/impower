@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 const THEME = "`@theme` takes `(light)` or `(dark)`";
 
@@ -35,7 +35,7 @@ function diagnose(source: string): string[] {
 }
 
 const style = (selector: string) =>
-  `define style.ink {\n  text_color = "slate_20"\n  (${selector}) {\n    text_color = "slate_90"\n  }\n}\n`;
+  `define style.ink {\n  text_color = "slate20"\n  (${selector}) {\n    text_color = "slate90"\n  }\n}\n`;
 
 const themeDiagnostics = (selector: string) =>
   diagnose(style(selector)).filter((d) => d.includes(THEME));
@@ -55,12 +55,6 @@ describe("a mistyped @theme selector is diagnosed (#2062)", () => {
     expect(found).toHaveLength(1);
     expect(found[0]).toMatch(new RegExp(`^${range.replace(/[-:]/g, "\\$&")} (2|warning) `));
     expect(found[0]).toContain("so this block never applies");
-  });
-
-  test("an unclosed @theme( gets only the missing-parenthesis error", () => {
-    const found = diagnose(`style ink {\n  text-color = slate_20\n  @theme(dark {\n    text-color = slate_90\n  }\n}\n`);
-    expect(found.filter((d) => d.includes(THEME))).toEqual([]);
-    expect(found.some((d) => d.includes("Missing ')' to close the selector's parameter list"))).toBe(true);
   });
 
   test("another state selector is left alone", () => {

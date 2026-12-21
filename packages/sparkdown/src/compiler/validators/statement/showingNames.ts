@@ -1,6 +1,6 @@
-import { SHOWING_STATE } from "../../constants/selectorStates";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { inPlainDefineKey, selectorRefusalAt } from "../../utils/selectorRefusal";
+import { SHOWING_STATE } from "../../syntax/styleConstants";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { inPlainDefineKey, selectorRefusalAt } from "../../syntax/styleSyntax";
 import type { NodeView, StatementValidator } from "../contracts";
 import { SHOWING_NAMED } from "../tables/layoutElements";
 import { statementReader } from "../viewReader";

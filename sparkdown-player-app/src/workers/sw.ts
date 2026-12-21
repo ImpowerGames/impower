@@ -1,7 +1,7 @@
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
 import { FetchGameAssetMessage } from "../../../packages/spark-engine/src/game/core/classes/messages/FetchGameAssetMessage";
 import { normalizeSVGAttributeNames } from "../../../packages/sparkdown/src/attributes/normalizeSVGAttributeNames";
-import { filterSVG } from "../../../packages/sparkdown/src/compiler/utils/filterSVG";
+import { filterSVG } from "@impower/sparkdown/src/compiler/syntax";
 import {
   filteredSvgResponse,
   parseImageFilterParam,

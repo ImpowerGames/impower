@@ -241,9 +241,5 @@ sparkdown [0..196]
  │   │           └─ LuauSparkleBraceBody_end_c1 [194..195]
  │   │               └─ LuauStructBlockClose [194..195]: "}"
  │   └─ LuauLayout_end 195
- │       ├─ LuauLayout_end_c1 195
- │       │   └─ LuauLayout_end_c1 195
- │       │       └─ OptionalWhitespace 195
- │       ├─ LuauLayout_end_c2 195
- │       └─ LuauLayout_end_c3 195
+ │       └─ LuauLayout_end_c1 195
  └─ Newline [195..196]: "\n"

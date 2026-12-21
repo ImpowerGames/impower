@@ -75,8 +75,8 @@ end
     expect(shownText(h, "dialogue")).toBe("Hello.");
     const frame = {
       textbox: ids(h, "textbox"),
-      background: ids(h, "textbox_background"),
-      indicator: ids(h, "continue_indicator"),
+      background: ids(h, "textboxbackground"),
+      indicator: ids(h, "continuemark"),
     };
     expect(frame.textbox).toHaveLength(1);
     expect(frame.background).toHaveLength(1);
@@ -87,18 +87,18 @@ end
     expect(beat(h).kind).toBe("action");
     expect(mounted(h)).toEqual(["action"]);
     expect(shownText(h, "action")).toBe("A plain action line.");
-    expect(findAll(h, "character_name")).toEqual([]);
+    expect(findAll(h, "speakername")).toEqual([]);
     expect({
       textbox: ids(h, "textbox"),
-      background: ids(h, "textbox_background"),
-      indicator: ids(h, "continue_indicator"),
+      background: ids(h, "textboxbackground"),
+      indicator: ids(h, "continuemark"),
     }).toEqual(frame);
   });
 
   test("a line goes to an open layout the author opened that holds its kind, and nothing opens beside it", async () => {
     const h = await play(`layout talk {
   panel {
-    character_name #clear { text }
+    speakername #clear { text }
     dialogue #clear { text }
   }
 }

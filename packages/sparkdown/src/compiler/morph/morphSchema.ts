@@ -1,4 +1,21 @@
 import { MORPH_DEFAULT_FRAME_RATE, type MorphReplay } from "../../morph/types";
+import {
+  MORPH_CLIP_LIST_FIELDS,
+  MORPH_CONDITION_FIELDS,
+  MORPH_LAYER_FIELDS,
+  MORPH_LITERAL_KEYS,
+  MORPH_LITERAL_LIST_KEYS,
+  morphKey,
+} from "../syntax/morphPoseStates";
+
+export {
+  MORPH_CLIP_LIST_FIELDS,
+  MORPH_CONDITION_FIELDS,
+  MORPH_LAYER_FIELDS,
+  MORPH_LITERAL_KEYS,
+  MORPH_LITERAL_LIST_KEYS,
+  morphKey,
+};
 
 export const MORPH_BLENDS =["morph", "fade", "cut", "scale"] as const;
 export const MORPH_FALLBACKS = ["fade", "cut", "scale"] as const;
@@ -60,11 +77,7 @@ export const MORPH_DEFAULT_VALUES = ["true", "false"] as const;
 export const MORPH_CLAUSE_DOC =
   "Picks the speech morph this directive plays, such as `morph talk_gritted`, among the speech morphs that play on its images and drive the same group; `morph none` plays no speech morph, so the directive's and the art's choices show in those groups. Without the clause, the one marked `default = true` plays, or the only one that plays there. The pick applies to every image in the directive the morph plays on, and lasts until the next directive shows an image on that layer.";
 
-export const MORPH_CONDITION_FIELDS = ["when", "unless"] as const;
-
 export const MORPH_POLICY_FIELDS = ["blend", "method", "fallback", "depth", "spread"] as const;
-
-export const MORPH_LAYER_FIELDS = ["partner"] as const;
 
 export const MORPH_DEPTH_REST = "rest";
 
@@ -108,13 +121,6 @@ export const MORPH_CHANGE_EXCLUDED_TIMING = {
   iteration_delay_min: "it plays once each time the options change",
   iteration_delay_max: "it plays once each time the options change",
 } as const;
-
-const LUAU_RESERVED = new Set([
-  "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "if", "in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while",
-]);
-
-export const morphKey = (name: string): string =>
-  /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !LUAU_RESERVED.has(name) ? name : `(${name})`;
 
 export const MORPH_CHANGE_KEYFRAME_POSITIONS = "A change morph's keyframes hold only `(from)` and `(to)`.";
 
@@ -242,8 +248,6 @@ export const MORPH_CONTAINER_FIELDS = [
   ...MORPH_LAYER_PROPERTIES,
 ] as const;
 
-export const MORPH_CLIP_LIST_FIELDS = ["between", "targets"] as const;
-
 export const MORPH_CLIP_FIELDS = [...MORPH_CLIP_LIST_FIELDS, "spread"] as const;
 
 export const MORPH_CLIP_SPREAD_DEFAULT = 1;
@@ -265,13 +269,6 @@ export function parseMorphSpread(value: unknown): number | undefined {
 export const MORPH_PAINT_FIELDS = ["targets", "state", "when", "fill", "stroke", "opacity", "span"] as const;
 
 export const MORPH_PAINT_SPAN_DEFAULT = 1;
-
-export const MORPH_LITERAL_KEYS: ReadonlySet<string> = new Set(["state", "depth", "when", "unless", "rest", "fill", "stroke", "partner"]);
-export const MORPH_LITERAL_LIST_KEYS: ReadonlySet<string> = new Set([
-  ...MORPH_CLIP_LIST_FIELDS,
-  ...MORPH_LAYER_FIELDS,
-  ...MORPH_CONDITION_FIELDS,
-]);
 
 export function parseMorphConditions(value: unknown): { group: string; state: string }[] | undefined {
   const list = typeof value === "string" ? [value] : Array.isArray(value) ? value : undefined;
@@ -319,7 +316,7 @@ export const MORPH_FIELD_DOCS: Record<string, string> = {
   clips:
     "Apertures cut from the facing edges of `between` layers and applied to the `targets` layers.",
   trigger:
-    "What starts the morph: `\"appear\"` (default) plays it on its own schedule from the moment its portrait appears; `\"speech\"` marks it as a speech morph, which never plays on its own schedule: in the preview, in play and in its still it shows its rest; `\"change\"` plays it once when the options chosen for a portrait already on screen change, from the drawing on screen to the drawing the new options choose. A speech morph takes no `delay` or `iterations`. A change morph's keyframes, when it has them, name the change it plays on with a `(from)` pose, a `(to)` pose or both, and for each changed group the most specific change morph plays. A change morph takes no `iterations`, `direction`, `iteration_delay_min`, `iteration_delay_max` or `replay`.",
+    "What starts the morph: `\"appear\"` (default) plays it on its own schedule from the moment its picture appears, and restarts its timing (including any `delay`) whenever an enclosing element appears via presence `@show`; `\"speech\"` marks it as a speech morph, which never plays on its own schedule: in the preview, in play and in its still it shows its rest; `\"change\"` plays it once when the options chosen for a portrait already on screen change, from the drawing on screen to the drawing the new options choose. A speech morph takes no `delay` or `iterations`. A change morph's keyframes, when it has them, name the change it plays on with a `(from)` pose, a `(to)` pose or both, and for each changed group the most specific change morph plays. A change morph takes no `iterations`, `direction`, `iteration_delay_min`, `iteration_delay_max` or `replay`.",
   sync:
     "When a speech morph's plays start: `\"none\"` (default) plays it again and again while its character speaks; `\"beep\"` starts a play on each of its character's voice beeps that finds no play in progress, so a beep that arrives during a play is skipped. A line spoken by a clip on the `voice` channel has no beeps, and its plays follow one another. Only a `trigger = \"speech\"` morph takes it. A morph with `sync = \"beep\"` takes no `iteration_delay_min` or `iteration_delay_max`.",
   duration: `Seconds one play lasts, at least ${MORPH_MIN_DURATION} (one millisecond). Default 0.25.`,

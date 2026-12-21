@@ -1,4 +1,4 @@
-import { plainText, type StoryPart } from "@impower/sparkdown/src/display/storyParts";
+import { plainText, shownText, type StoryPart } from "@impower/sparkdown/src/display/storyParts";
 import type { Message } from "@impower/jsonrpc/src/common/types/Message";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
@@ -7,8 +7,8 @@ import {
   TOP_LEVEL_START,
   type ProgramAddress,
   type ProgramLocator,
-} from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+} from "@impower/sparkdown/src/compiler/types";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { initializersKept } from "@impower/sparkdown/src/program/initializersKept";
 import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
@@ -42,27 +42,30 @@ import {
   CALL_DEPTH_LIMIT,
   callDepthExceededMessage,
   lastSearchStats,
+  pinnedNotOffered,
+  pinnedOptionsOf,
   planRoute,
+  routeChargeAt,
+  routeDecisions,
   routeVerdicts,
   runAhead,
   showsBeatAhead,
-  type RunAhead,
-  type RunAheadOptions,
-  routeChargeAt,
   stepsBeforeDeparture,
   stepsBeforePinMet,
   stepsBeforeTargetDecision,
   type LevelZeroStore,
   type LevelZeroWork,
-  type SearchOptions,
+  type PinnedOptions,
+  type RoutePin,
   type RoutePlan,
   type RouteResumePoint,
   type RouteStart,
-} from "@impower/sparkdown/src/compiler/utils/planRoute";
-import {
-  routeDecisions,
+  type RunAhead,
+  type RunAheadOptions,
   type ScriptStructure,
-} from "@impower/sparkdown/src/compiler/utils/routeDecisions";
+  type SearchOptions,
+  type SimulationError,
+} from "@impower/sparkdown/src/route";
 import {
   globalsDeclaredBy,
   parametersOf,
@@ -91,15 +94,8 @@ import {
   withSavedValue,
   type SaveValues,
 } from "@impower/sparkdown/src/program/saveValueSet";
-import {
-  pinnedNotOffered,
-  pinnedOptionsOf,
-  type PinnedOptions,
-  type RoutePin,
-} from "@impower/sparkdown/src/compiler/utils/routePins";
-import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
-import { uuid } from "@impower/sparkdown/src/compiler/utils/uuid";
-import { rootLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
+import { uuid } from "@impower/sparkdown/src/compiler/syntax";
+import { rootLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { ErrorType as InkErrorType } from "@impower/sparkdown/src/runtime/Error";
 import { DEFAULT_MODULES } from "../../modules/DEFAULT_MODULES";
 import { loadingBeats } from "../../modules/assets/utils/loadingBeats";
@@ -155,7 +151,7 @@ import type { StackFrame } from "../types/StackFrame";
 import type { SystemConfiguration } from "../types/SystemConfiguration";
 import type { Thread } from "../types/Thread";
 import type { Variable,VariablePresentationHint } from "../types/Variable";
-import { buildDefinesContext, overlayStructs } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
+import { buildDefinesContext, overlayStructs } from "@impower/sparkdown/src/compiler/context";
 import { lineRanges } from "../utils/executedLineRanges";
 import {
   programAssignmentAddresses,
@@ -1669,7 +1665,13 @@ export class Game<T extends M = {}> {
       return;
     }
     await this.restore();
+    if (this._connection.epoch !== epoch) {
+      return;
+    }
     this.module.ui.markRestored();
+    if (previewing == null || previewing === false) {
+      await this.module.ui.finishConnect(epoch);
+    }
   }
 
   async redisplay(
@@ -1701,6 +1703,9 @@ export class Game<T extends M = {}> {
       this.module.ui.onRestore(),
       this.module.assets.onRestore(),
     ]);
+    if (this._connection.epoch !== epoch) {
+      return;
+    }
     this.module.ui.markRestored();
   }
 
@@ -4550,7 +4555,7 @@ export class Game<T extends M = {}> {
       ...(error ? { error } : {}),
     };
     this._announcedStop = true;
-    this.module.ui.style.update("continue_indicator", { display: "none" });
+    this.module.ui.setWaitingIndicator("continuemark", "hidden", true);
     closeMenuAtEnd(this, this.module.ui.still);
     this.module.ui.streams.end();
     this.showEndingOnPage(kind);
@@ -4978,6 +4983,9 @@ export class Game<T extends M = {}> {
     if (ref.kind === "value") {
       return ref.value;
     }
+    if (ref.kind === "text") {
+      return shownText(ref.text);
+    }
     if (ref.kind === "function") {
       return this._vm.functionName(ref.function) ?? undefined;
     }
@@ -5325,6 +5333,9 @@ export class Game<T extends M = {}> {
     if (ref.kind === "value") {
       return this.getVariableInfo(name, ref.value, presentationHint, scopePath);
     }
+    if (ref.kind === "text") {
+      return this.getVariableInfo(name, shownText(ref.text), presentationHint, scopePath);
+    }
     if (ref.kind === "function") {
       return {
         scopePath,
@@ -5664,7 +5675,7 @@ export class Game<T extends M = {}> {
     if (superseded()) {
       return false;
     }
-    this.module.ui.style.update("continue_indicator", { display: "none" });
+    this.module.ui.setWaitingIndicator("continuemark", "hidden", true);
     this.module.ui.reveal();
     this.module.ui.sweepReconcile();
     this.notifyExecuted();
@@ -5703,7 +5714,7 @@ export class Game<T extends M = {}> {
     if (!ending) {
       return;
     }
-    this.module.ui.style.update("continue_indicator", { display: "none" });
+    this.module.ui.setWaitingIndicator("continuemark", "hidden", true);
     closeMenuAtEnd(this, true);
     this.module.ui.streams.end();
     if (ending.kind === "fin") {

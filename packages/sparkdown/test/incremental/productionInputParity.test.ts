@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
-import { SparkdownDocument } from "../../src/compiler/classes/SparkdownDocument";
+import { SparkdownDocument } from "../../src/compiler/documents/SparkdownDocument";
 import { getParser } from "../compiler/grammarSnapshot";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));

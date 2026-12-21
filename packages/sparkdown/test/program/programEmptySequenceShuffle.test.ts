@@ -12,7 +12,7 @@ vi.mock(
       "../../src/inkjs/compiler/Parser/ParsedHierarchy/Sequence/SequenceType"
     );
     const { wrapInWeave } = await import(
-      "../../src/compiler/lower/utils/wrapInWeave"
+      "../../src/compiler/lower/weave/blockWrappers"
     );
     return {
       lowerSparkdownSequentialAlternatorBlock: () =>

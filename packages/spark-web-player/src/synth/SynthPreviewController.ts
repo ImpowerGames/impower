@@ -3,7 +3,7 @@ import type {
   DefinitionAuditionOutcome,
 } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
-import type { SynthTarget } from "@impower/sparkdown/src/compiler/utils/synthInspection";
+import type { SynthTarget } from "@impower/sparkdown/src/compiler/types";
 import type { RenderSynthResult } from "../main/workers/messages/RenderSynthMessage";
 import {
   DefinitionPreviewController,

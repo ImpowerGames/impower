@@ -38,10 +38,7 @@ describe("run marks written after a glued line (I-3275)", () => {
       }),
     ).toEqual([
       [{ kind: "text", text: "First.\n" }],
-      [
-        { kind: "value", text: "*bold*" },
-        { kind: "text", text: "\n" },
-      ],
+      [{ kind: "text", text: "*bold*\n" }],
     ]);
   });
 

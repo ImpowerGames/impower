@@ -3,9 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { getAnimationContent } from "@impower/spark-dom/src/utils/getAnimationContent";
 import { getCSSSelector } from "@impower/spark-dom/src/utils/getStyleContent";
 import { getVarName } from "@impower/spark-engine/src/game/modules/ui/utils/getVarName";
-import { renderVNode } from "../../../sparkle-screen-renderer/src";
-import type { SparkleNode } from "../../../sparkle-screen-renderer/src/parser/parser";
-import { createScreenRenderContext } from "../../../sparkle-screen-preview/src/utils/createScreenRenderContext";
 import { getCssEquivalent } from "../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { escapeCssIdentifier } from "../../../sparkle-style-transformer/src/utils/themeVariableName";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
@@ -20,7 +17,6 @@ const identValues = (css: string) =>
     .map((token) => token[4].value);
 
 const theme = new Set<string>();
-const ctx = () => createScreenRenderContext({}, {}, theme);
 const valueOf = (property: string, value: string) => (getCssEquivalent(property, value, theme) as [[string, string]])[0][1];
 const preludeOf = (rule: string) => rule.slice(0, rule.indexOf("{"));
 const declarationOf = (css: string, property: string) => {
@@ -29,16 +25,6 @@ const declarationOf = (css: string, property: string) => {
 };
 
 const keyframes = (name: string) => getAnimationContent({ [name]: { keyframes: [{ opacity: 0 }, { opacity: 1 }] } as never }, theme);
-const screenKeyframes = (name: string) =>
-  String(
-    renderVNode(
-      { root: "animation", type: "keyframes", children: [{ root: "animation", type: "to", children: [{ root: "animation", type: "property", args: { key: "opacity", value: "1" } }] }] },
-      ctx(),
-      { root: "animation", type: "animation", args: { name } },
-    ),
-  );
-const screenTheme = (name: string) =>
-  (renderVNode({ root: "theme", type: "theme", args: { name }, children: [] } as SparkleNode, ctx()) as { children: string[] }).children[0]!;
 
 describe("every name writer uses the full CSS identifier escape (#2176)", () => {
   it.each(NAMES)("names the @keyframes rule %s as that one identifier", (name) => {
@@ -59,35 +45,6 @@ describe("every name writer uses the full CSS identifier escape (#2176)", () => 
   it.each(WORD_NAMES)("writes the text-font family %s as one identifier beside its fallback", (name) => {
     expect(identValues(valueOf("text-font", `${name}, serif`))).toEqual([name, "serif"]);
     expect(identValues(valueOf("text-font", `var(--font, ${name})`))).toEqual(["--font", name]);
-  });
-
-  it.each(NAMES)("names the screen @keyframes rule %s as that one identifier", (name) => {
-    expect(identValues(preludeOf(screenKeyframes(name)).replace("@keyframes", ""))).toEqual([name]);
-  });
-
-  it.each(WORD_NAMES)("selects the children of the screen theme %s by class and by attribute", (name) => {
-    const selector = preludeOf(screenTheme(name)).trim();
-    const byClass = document.createElement("div");
-    byClass.className = `theme-${name}`;
-    const byAttribute = document.createElement("div");
-    byAttribute.setAttribute("theme", name);
-    const other = document.createElement("div");
-    other.classList.add("theme-other");
-    for (const parent of [byClass, byAttribute, other]) {
-      parent.append(document.createElement("span"));
-      document.body.append(parent);
-    }
-    expect([byClass, byAttribute, other].map((parent) => parent.firstElementChild!.matches(selector))).toEqual([true, true, false]);
-    for (const parent of [byClass, byAttribute, other]) parent.remove();
-  });
-
-  it("selects the children of a screen theme whose name holds a space by attribute", () => {
-    const parent = document.createElement("div");
-    parent.setAttribute("theme", "Fira Code");
-    parent.append(document.createElement("span"));
-    document.body.append(parent);
-    expect(parent.firstElementChild!.matches(preludeOf(screenTheme("Fira Code")).trim())).toBe(true);
-    parent.remove();
   });
 });
 
@@ -120,19 +77,6 @@ describe("a name inside an authored value is read with the grammar of its proper
     const themed = new Set([getVarName("animation", "bounce")]);
     const [[, value]] = getCssEquivalent("animation", "var(--override, bounce 0.5s)", themed) as [[string, string]];
     expect(value).toBe("var(--override, bounce 0.5s)");
-  });
-
-  it.each(NAMES)("names the screen animation %s in its timing variable as its @keyframes rule does", (name) => {
-    const css = String(
-      renderVNode(
-        { root: "animation", type: "timing", children: [{ root: "animation", type: "property", args: { key: "duration", value: "1s" } }] },
-        ctx(),
-        { root: "animation", type: "animation", args: { name } },
-      ),
-    );
-    const value = css.slice(css.indexOf(":", css.indexOf("--theme-animation")) + 1, css.lastIndexOf(";"));
-    expect(identValues(value)).toEqual([name]);
-    expect(identValues(preludeOf(screenKeyframes(name)).replace("@keyframes", ""))).toEqual([name]);
   });
 });
 
@@ -190,8 +134,6 @@ layout main {
 describe("a name of only letters and hyphens and authored CSS are written as before (#2176)", () => {
   it.each([
     ["@keyframes", () => keyframes(PLAIN), `@keyframes ${PLAIN} {`],
-    ["screen @keyframes", () => screenKeyframes(PLAIN), `@keyframes ${PLAIN} {`],
-    ["screen theme", () => screenTheme(PLAIN), `:is([theme="${PLAIN}"],.theme-${PLAIN}) > * {`],
   ])("%s", (_, write, expected) => {
     expect(write()).toContain(expected);
   });

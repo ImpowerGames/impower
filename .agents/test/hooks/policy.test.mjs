@@ -390,6 +390,95 @@ const event = (tool_name, tool_input) => ({ session_id: "policy-test", tool_name
     assert.equal(kind("// prose", "packages/sparkdown/vendor/luau-analysis/backend.js"), "exempt");
     assert.equal(kind("// prose", "admin/scripts/restructure/doWipe.ts"), "exempt");
     assert.equal(kind("// prose", "README.md"), "exempt");
+
+    const sdSample = [
+      "--!strict",
+      "// top-level prose",
+      "/* block prose */",
+      "-- top-level dialogue line",
+      "Visit https://example.com today.",
+      "define config.ui {",
+      "  -- struct prose",
+      "  --[[ long prose ]]",
+      "  --[=[ nested ]] long prose ]=]",
+      "  -- workaround(chromium): layout bug in Chromium 131",
+      "  bg = \"url(\\\"data:image/svg+xml,http://www.w3.org/2000/svg\\\")\"",
+      "  grad = \"var(--_fill-percentage, 0%)\"",
+      "  raw = [[ -- not a comment ]]",
+      "  interp = `hello {a -- interp prose\n} -- not a comment`",
+      "  half = 10 // 2",
+      "}",
+      "~ local x = 1 -- explicit statement prose",
+      "function helper()",
+      "  -- function prose",
+      "  return 1",
+      "end",
+    ].join("\n") + "\n";
+    assert.deepEqual(
+      scanComments(sdSample, "src/a.sd").map((c) => c.text),
+      [
+        "--!strict",
+        "// top-level prose",
+        "/* block prose */",
+        "-- struct prose",
+        "--[[ long prose ]]",
+        "--[=[ nested ]] long prose ]=]",
+        "-- workaround(chromium): layout bug in Chromium 131",
+        "-- interp prose",
+        "-- explicit statement prose",
+        "-- function prose",
+      ],
+      "Sparkdown scanner reads //, /* */, --, and --[=[ ]=] in their respective scopes while ignoring strings, floor division, and top-level -- dialogue",
+    );
+    assert.equal(kind("// prose", "src/a.sd"), "refused");
+    assert.equal(kind("/* prose */", "src/a.sd"), "refused");
+    assert.equal(kind("-- prose", "src/a.sd"), "refused");
+    assert.equal(kind("--[[ prose ]]", "src/a.sd"), "refused");
+    assert.equal(kind("--[=[ prose ]=]", "src/a.sd"), "refused");
+    assert.equal(kind("-- workaround(chromium): layout quirk", "src/a.sd"), "workaround");
+    assert.equal(kind("--[[ workaround(chromium): layout quirk ]]", "src/a.sd"), "workaround");
+    assert.equal(kind("-- SPDX-License-Identifier: MPL-2.0", "src/a.sd"), "licence");
+    assert.equal(kind("--[[ Copyright (c) 2024 Example Holder ]]", "src/a.sd"), "licence");
+    for (const directive of ["--!strict", "--!strict   ", "--!nonstrict\t", "--!nocheck", "--!native", "--!optimize 2  ", "--!nolint  ", "--!nolint LocalUnused"]) {
+      assert.equal(kind(directive, "src/a.sd"), "directive", `${JSON.stringify(directive)} is a Luau hot-comment directive`);
+    }
+    assert.equal(kind("--!unknown", "src/a.sd"), "refused");
+    assert.deepEqual(
+      scanComments("function f(a, b, c)\n  local x = if a then 1 elseif b then 2 else if c then 3 else 4\n  local y = if a then if b then 1 else 2 else 3\n  a:end()\n  if if a then b else c then\n    return if b then 3 else 4\n  end\n  return x + y\nend\n-- top-level dialogue\n// top-level comment\n", "src/a.sd").map((c) => c.text),
+      ["// top-level comment"],
+      "Luau if-expressions (including nested then/else/condition forms) and :end() method calls inside function ... end do not prevent exiting back to story mode",
+    );
+    for (const exemptSd of [
+      "corpus/story.sd",
+      "docs/guide.sd",
+      "packages/sparkdown/docs/guide.sd",
+      "packages/sparkdown/test/sample.sd",
+      "packages/sparkdown/tests/sample.sd",
+      "packages/sparkdown/test/fixtures/sample.sd",
+      "packages/sparkdown/src/fixtures/sample.sd",
+    ]) {
+      assert.equal(kind("// prose", exemptSd), "exempt", `${exemptSd} is exempt`);
+      assert.equal(judge("Write", { file_path: at(exemptSd), content: "// prose\ndefine a {\n  -- prose\n}\n" }), null, `${exemptSd} is not judged on edit`);
+    }
+    assert.equal(kind("// prose", "packages/sparkdown/test/a.ts"), "refused", ".sd test-directory exemptions do not exempt TypeScript tests");
+    assert.match(
+      judge("Write", { file_path: at("packages/sparkdown/src/compiler/builtins/builtins.sd"), content: "define a {\n  -- prose\n  x = 1\n}\n" }) ?? "",
+      /builtins\.sd:2: `-- prose`/,
+      "non-exempt .sd source files are refused when rationale comments are introduced",
+    );
+    assert.equal(
+      stripComments("--!strict\n// drop\n-- dialogue\ndefine a {\n  -- drop\n  -- workaround(chromium): keep\n  -- continues workaround\n  x = --[[ drop ]] 1\n}\n", "src/a.sd", { root: checkout }),
+      "--!strict\n-- dialogue\ndefine a {\n  -- workaround(chromium): keep\n  -- continues workaround\n  x = 1\n}\n",
+      "stripComments removes refused .sd comments while preserving directives, workarounds, dialogue, and token spacing",
+    );
+    const builtinsPath = path.join(root, "packages/sparkdown/src/compiler/builtins/builtins.sd");
+    if (fs.existsSync(builtinsPath)) {
+      assert.deepEqual(
+        refusedComments(fs.readFileSync(builtinsPath, "utf8"), "packages/sparkdown/src/compiler/builtins/builtins.sd", { root }),
+        [],
+        "packages/sparkdown/src/compiler/builtins/builtins.sd contains no refused comments",
+      );
+    }
     assert.equal(kind("// SPDX-License-Identifier: MIT"), "licence");
     assert.equal(kind("# SPDX-License-Identifier: Apache-2.0", "scripts/a.sh"), "licence");
     assert.equal(kind("// SPDX-FileCopyrightText: 2024 Example Holder"), "licence");

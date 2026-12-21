@@ -1,10 +1,10 @@
-import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { sparkleElementParts } from "@impower/sparkdown/src/compiler/lower/utils/sparkleBlockEntries";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { notOnCastTemplate, onlyOnTemplateItself } from "@impower/sparkdown/src/compiler/utils/entryTemplates";
-import { TEMPLATE_TAG } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
-import { variantLayoutKinds } from "@impower/sparkdown/src/compiler/utils/variantLayouts";
+import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { sparkleElementParts } from "@impower/sparkdown/src/compiler/lower";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { notOnCastTemplate, onlyOnTemplateItself } from "@impower/sparkdown/src/compiler/syntax";
+import { TEMPLATE_TAG } from "@impower/sparkdown/src/compiler/syntax";
+import { variantLayoutKinds } from "@impower/sparkdown/src/compiler/syntax";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";

@@ -90,7 +90,7 @@ define style.button {
   descendant. Add a class to a selector with a dot: `> text.headline`.
 - `(+ selector) { … }` targets an element that comes straight after the styled element, in the same parent. See [Styling an element by the one before it](#styling-an-element-by-the-one-before-it).
 - `(&.class) { … }` targets the styled element itself when it also has that class.
-- `(@screen_size(xs|sm|md|lg|xl)) { … }` is a responsive breakpoint.
+- `(@screen_size(xs|sm|md|lg|xl)) { … }` is a responsive breakpoint. The default `config.ui.breakpoints` are `{ xs = 600, sm = 960, md = 1152, lg = 1536, xl = 1920 }`. When `config.ui.scale_with_screen_size = true` (the default), both `px` lengths and `@screen_size(...)` resolve in `#game-ui`'s logical scaled coordinate space rather than raw physical CSS pixels: at the default `1920×1080` reference resolution with `match = 1`, any `16:9` viewport has a logical width of `1920px` regardless of window size, while a narrow `9:16` portrait viewport has a logical width of `607.5px` (`<= 960px`, matching `sm`). See [Scaling with screen size](./Screens.md#66-scaling-with-screen-size).
 - `(@hovered) { … }` / `(@focused) { … }` / `(@pressed) { … }` / `(@checked) { … }` /
   `(@disabled) { … }` target interaction states.
 - `(@showing(name)) { … }` applies while a layout or an element named `name` is on screen (see [What is on screen](#what-is-on-screen)).
@@ -134,7 +134,7 @@ The condition holds across the whole game, so a style can react to what another 
 
 ```sparkdown
 define style.frame {
-  (@showing(action)) { background_color = "neutral_95" }
+  (@showing(action)) { background_color = "neutral95" }
 }
 ```
 
@@ -166,7 +166,7 @@ define style.frame {
 
 The frame fades in over 280ms, takes 80ms for any later change of look, and goes at once when it leaves.
 
-An element appears when it gains its content, when its layout opens with no `using` clause, and when the `if`, `for` or `match` branch that holds it is added. It leaves when it loses its content, when its layout closes with no `using` clause, and when its branch is removed. A `using` clause on `open`, `close` or `navigate` plays its transition in place of the blocks for that change, and a `with` clause plays its animation beside them. An element whose styles hold no `@hide` is removed at once.
+An element appears when it gains its content, when its layout opens with no `using` clause, and when the `if`, `for` or `match` branch that holds it is added. The continue indicator (`continuemark`) also uses `@initial`, `@show`, and `@hide` when a line starts typing, finishes, and advances (see [Around the box](./Screens.md#around-the-box)). Whenever an element appears via `@show`, any idle morph (`trigger = "appear"`, the default) inside it restarts its timing, including any `delay`, from that moment. It leaves when it loses its content, when its layout closes with no `using` clause, and when its branch is removed. A `using` clause on `open`, `close` or `navigate` plays its transition in place of the blocks for that change, and a `with` clause plays its animation beside them. An element whose styles hold no `@hide` is removed at once.
 
 The blocks apply to the element that appears or leaves and to everything inside it, so a child can change only while its parent arrives. An arrival lasts as long as the longest transition or finite animation it starts, on the element or inside it. Here the typing dots show while the bubble fades in, and are gone once it has arrived:
 
@@ -234,7 +234,7 @@ The box appears folded and unfolds as it arrives, and folds again before it is r
 
 A line waits for the motion it causes. The elements that leave because of the line play their `@hide` and are removed, then the elements whose place or size the line changes move there where their style names a `layout` transition, then the elements that arrive because of it play their arrival, and only then does the line's own timeline start: its typing, and the pictures, sounds and animations written on it. A line that makes nothing appear or leave and changes the shape of no box with a `layout` transition starts at once. A screen line's `wait` holds for exactly that motion and adds nothing after it, so `[[open inventory using fade over 2s wait]]` continues after 2 seconds, and a screen line with nothing to play continues at once. When the game plays no transitions, a line does not wait for its motion: its animations play all at once, and a screen line's `wait` holds for the longest animation the line names, as declared or as `over` stretches it, so a `navigate` with `using fade over 2s` waits 2 seconds there.
 
-Text that takes no time to type, such as a line at `<speed=0>` or under a typewriter with `letter_pause = 0`, is there from the moment its element appears; only typed text waits. One click during the wait or the typing finishes the motion and shows the whole line.
+Text that takes no time to type, such as a line at `<speed=0>` or under a typewriter with `letter_pause = 0` and `word_pause = 0`, is there from the moment its element appears; only typed text waits. One click during the wait or the typing finishes the motion and shows the whole line.
 
 Pausing the game holds a motion where it is. The editor preview on a line, a step back and a loaded save show the settled look with no motion, and so does a click that shows a whole line at once.
 
@@ -255,7 +255,7 @@ layout main {
 }
 ```
 
-Each theme entry is a custom property too, named `__theme_` followed by its kind and its name: the colour `sky_40` is `__theme_color_sky_40`. `var(__theme_color_sky_40)` reads it, and `#__theme_color_sky_40="#ff0000"` on an element replaces it for that element and the elements inside it.
+Each theme entry is a custom property too, named `__theme_` followed by its kind and its name: the colour `sky40` is `__theme_color_sky40`. `var(__theme_color_sky40)` reads it, and `#__theme_color_sky40="#ff0000"` on an element replaces it for that element and the elements inside it.
 
 ---
 
@@ -552,11 +552,42 @@ Each element keeps the script's picture on its own, and a script line holds only
 
 The editor's preview of a line replays the story without drawing any style, so it counts an element whose style sets a picture under no condition or state as showing while its layout is open. A `@showing` that holds only because a picture chosen under a condition or state is showing, such as one under `@hovered`, is not seen while the preview replays, and neither is an element inside an `if`, `match` or `for`, so the preview can then differ from play.
 
+### Slicing an image with `image_slice`
+
+When an element's box grows or shrinks to fit its content — for example, a dialogue box that expands from 2 lines to 6 lines — `image_slice` pins borders and corners so only the middle band stretches:
+
+```sparkdown
+define style.box {
+  image = "ui_box"
+  image_slice = "13.5 0 6.5 0"
+
+  (@showing(action)) {
+    image = "ui_box:rim.action"
+  }
+
+  (@showing(phone)) {
+    image = "ui_box:rim.phone"
+    image_slice = "none"
+  }
+}
+```
+
+| Prop Name     | What it does                                                                  | Supported Values                                                 |
+| ------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `image_slice` | 9-slices the picture drawn in this element's `image` slot without distorting borders, corners, or morphs. | `none`, 1 to 4 space-separated non-negative `<number>` or `<percentage>` values (`top [right [bottom [left]]]`) |
+
+- **Shorthand expansion**: 1 value sets all four edges (`"16"`), 2 values set `top/bottom` and `right/left` (`"12 16"`), 3 values set `top`, `right/left`, and `bottom` (`"13.5 0 6.5"`), and 4 values set `top`, `right`, `bottom`, and `left` (`"13.5 0 6.5 0"`). Write `none` to disable slicing in a state override; all-zero values (`"0"`, `"0%"`, `"0 0 0 0"`) behave identically to `none`.
+- **Units**: Unitless numbers are measured in the image's native coordinate space — SVG `viewBox` units (or natural dimensions if there is no `viewBox`) for vector images, and intrinsic pixels for raster images. Percentages (`%`) are measured against the image height (`top`, `bottom`) or width (`left`, `right`). Other units (such as `px` or `em`) and negative values produce a warning and fall back to unsliced rendering.
+- **Scale & underflow**: Vertical-only slicing (`top`/`bottom` > 0, `left` = `right` = 0) scales pinned bands proportionally with the drawn width so responsive boxes keep exact header/footer proportions; horizontal-only slicing scales pinned endcaps with the drawn height; slicing both axes pins corners at 1:1 intrinsic CSS size. If the box is smaller than `top + bottom` or `left + right`, the middle band collapses to `0` and the pinned bands shrink proportionally without inverting or overlapping. If opposite source insets sum to `100%` or more of the source image (`top + bottom >= height` or `left + right >= width`), the insets clamp proportionally and expand to fill the box continuously with no empty center gap.
+- **Vector & raster behavior**: Vector SVGs remap paths, basic shapes, `<clipPath>`/`<mask>` geometry, nested transforms, and `userSpaceOnUse` gradients in `viewBox` space — keeping diagonal edges straight with zero seam kink, preserving stroke proportions (uniform strokes on single-axis slicing and on 2-axis slicing when the SVG's natural and `viewBox` aspects match), and working seamlessly with both static SVGs and live morphs. Raster images (single-file and multi-layer PNG/WebP) draw up to 9 quads on canvas (3 for single-axis slicing).
+- **Scoping**: `image_slice` applies only to the element's `image` picture slot (not CSS `background_image`) and does not inherit into nested descendants. Set it alongside `image` on the holder (`define style.box`) or directly on the `image` child (`(> image) { image_slice = ... }` or inline `#image_slice=...`). Quote multi-value inline shorthands (e.g. `#image_slice="13.5 0 6.5 0"`); single inline values such as `#image_slice=24` or `#image_slice=none` need no quotes.
+
 ### Warnings
 
 - An option the picture does not draw, or a name that is no picture, gets the warning a script line gets.
 - `image` in a style whose elements hold no `image`: "`box` has no `image` to show a picture in."
 - `background_image` written with options: "A background image is drawn still and takes no options. Set `image` to choose a layered picture's options."
+- An invalid `image_slice` value (negative number, more than 4 values, unsupported unit such as `px` or `em`, or non-numeric token) gets a warning and falls back to unsliced rendering.
 
 ---
 

@@ -3,10 +3,10 @@ import {
   type InsertConstruct,
 } from "@impower/codemirror-vscode-lsp-client/src/insert";
 import { assetNameOf } from "@impower/sparkdown/src/attributes/imageFileName";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
-import { endsDialogueBlock } from "@impower/sparkdown/src/compiler/utils/endsDialogueBlock";
-import { resolveImageLayers } from "@impower/sparkdown/src/compiler/utils/resolveImageLayers";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { endsDialogueBlock } from "@impower/sparkdown/src/compiler/syntax";
+import { resolveImageLayers } from "@impower/sparkdown/src/compiler/syntax";
 import { describe, expect, it } from "vitest";
 import {
   lengthLabel,

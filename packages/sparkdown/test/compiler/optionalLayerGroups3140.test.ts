@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { buildAttributeVocabulary, evaluateAttributeVisibility } from "../../src/attributes";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
-import { filterImage } from "../../src/compiler/utils/filterImage";
-import { resolveImageLayers } from "../../src/compiler/utils/resolveImageLayers";
-import { resolveImageReference } from "../../src/compiler/utils/resolveImageReference";
-import { sortFilteredName } from "../../src/compiler/utils/sortFilteredName";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { filterImage } from "../../src/compiler/syntax/imageResolution";
+import { resolveImageLayers } from "../../src/compiler/syntax/imageResolution";
+import { resolveImageReference } from "../../src/compiler/syntax/imageResolution";
+import { sortFilteredName } from "../../src/compiler/syntax/imageResolution";
 
 const MAIN = "file:///proj/main.sd";
 const RAFFLES = "file:///proj/assets/raffles.svg";

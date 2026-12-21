@@ -1,4 +1,4 @@
-import type { SparkDiagnostic } from "@impower/sparkdown/src/compiler/types/SparkDiagnostic";
+import type { SparkDiagnostic } from "@impower/sparkdown/src/compiler/types";
 import type {
   DocumentDiagnosticReport,
   DocumentSymbol,
@@ -44,15 +44,15 @@ import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modul
 import {
   CompiledProgramMessage,
   CompiledProgramParams,
-} from "@impower/sparkdown/src/compiler/classes/messages/CompiledProgramMessage";
-import { profilePhase } from "@impower/sparkdown/src/compiler/utils/profile";
+} from "@impower/sparkdown/src/compiler/messages";
+import { profilePhase } from "@impower/sparkdown/src/compiler/diagnostics";
 import {
   BrowserMessageReader,
   BrowserMessageWriter,
   createMessageConnection,
   MessageConnection,
 } from "vscode-jsonrpc/browser";
-import type { SparkProgram } from "../../../../../packages/sparkdown/src/compiler/types/SparkProgram";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import ConsoleLogger from "./ConsoleLogger";
 import type { AssetUseRole } from "./assetUsage";
 import problems from "./problems/ProblemsStore";

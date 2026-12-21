@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import type { File } from "../../src/compiler/types/File";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import type { File } from "../../src/compiler/types/programTypes";
 
 const NEWLINE = String.fromCharCode(10);
 const lines = (...rows: string[]) => [...rows, ""].join(NEWLINE);
@@ -39,7 +39,7 @@ const missing = (source: string, files: File[] = []) =>
 const GRADIENT = "linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.5) 25%, rgba(0, 0, 0, 1) 100%)";
 
 const component = (value: string) => lines("component card {", `  image "${value}"`, "}", "scene start", "end");
-const style = (value: string) => lines(`style card { image = "${value}" }`, "scene start", "end");
+const style = (value: string) => lines(`define style.card { image = "${value}" }`, "scene start", "end");
 
 describe("image content the engine draws as CSS (#3631)", () => {
   test.each(["black", "Black", "transparent", "#000000", "#fff", GRADIENT, "rgba(0, 0, 0, 0.5)", "none"])(

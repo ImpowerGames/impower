@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { MORPH_OWN_FIELDS, MORPH_ROOT_FIELDS } from "../../src/compiler/morph/morphSchema";
 import { validateMorphDeclaration } from "../../src/compiler/morph/validateMorph";
 

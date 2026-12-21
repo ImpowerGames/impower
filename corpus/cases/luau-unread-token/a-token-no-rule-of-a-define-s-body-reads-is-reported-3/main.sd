@@ -1,7 +1,7 @@
-define X with
+define X {
   a = 1 !
   b = 2
-end
+}
 
 scene start
 end

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildBeatsFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import type { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
-import { unsupportedConstructMessage } from "../../src/compiler/utils/unsupportedConstructMessage";
+import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { Divert } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { ChunkStore, type FlowSource } from "../../src/program/ChunkStore";
 import type { ProgramEmitter } from "../../src/program/ProgramEmitter";
@@ -362,7 +362,7 @@ describe("the bookkeeping of a build over an edit", () => {
     const withChanges = session(texts);
     const without = session(texts);
     const forget = () => {
-      (without.compiler as unknown as { _chunkStoreBlocks?: Set<object> })._chunkStoreBlocks =
+      (without.compiler as unknown as { _story: { _chunkStoreBlocks?: Set<object> } })._story._chunkStoreBlocks =
         undefined;
     };
     for (const edit of [
@@ -901,8 +901,8 @@ describe("a fact a chunk read", () => {
         "",
       ].join("\n");
       const s = session({ [MAIN_URI]: text }, (compiler) => {
-        const table = (compiler as unknown as { _binaryTable: ChunkStore["table"] })._binaryTable;
-        (compiler as unknown as { _chunkStore: ChunkStore })._chunkStore = new MoodStore(table);
+        const story = (compiler as unknown as { _story: { binaryTable: ChunkStore["table"]; chunkStore: ChunkStore } })._story;
+        story.chunkStore = new MoodStore(story.binaryTable);
       });
       expect(s.store).toBeInstanceOf(MoodStore);
       const before = s.root;

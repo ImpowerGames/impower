@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from "vitest";
-import { printAst } from "../../src/compiler/typecheck/printAst";
-import { readLuauUnits } from "../../src/compiler/typecheck/readLuauAst";
+import { printAst } from "../../src/compiler/typecheck/bridge/printAst";
+import { readLuauUnits } from "../../src/compiler/typecheck/bridge/readLuauAst";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 import { compareEnginesFull, formatDivergences, treeScopeStackAt } from "./scopeEquality";
 import { tokenize } from "./vscodeGrammarSnapshot";
@@ -12,7 +12,7 @@ import { VSCodeLanguageSupport } from "../../../codemirror-vscode-language/src/c
 import grammar from "../../language/sparkdown.language-grammar.json";
 import { checkLuau } from "../luau-conformance/typecheckTestHarness";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 let official: Awaited<ReturnType<typeof loadOfficialLuau>>;
 beforeAll(async () => { official = await loadOfficialLuau(); });
 

@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { readJournals } from "../../../skills/orchestrate-issues/review-checkpoint.mjs";
-import { runHandoff } from "../../../scripts/agent-handoff.mjs";
+import { readJournals, runHandoff } from "../../../scripts/agent-handoff.mjs";
 import { readRepos } from "../../../repos.mjs";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "review-jobs-walk-"));

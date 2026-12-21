@@ -49,7 +49,7 @@ async function setup(shown = "P") {
 async function settle(h: Awaited<ReturnType<typeof setup>>) {
   for (let i = 0; i < 10; i += 1) {
     await flushMicrotasks(10);
-    (h.ui as any).flushPendingBeat();
+    (h.ui as any).flushPendingBatch();
   }
 }
 

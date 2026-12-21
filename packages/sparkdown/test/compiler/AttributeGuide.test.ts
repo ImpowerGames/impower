@@ -1,6 +1,6 @@
 import "./compileSnapshot";
 import { readFileSync } from "node:fs";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { describe, expect, it } from "vitest";
 import {
   buildAttributeVocabulary,

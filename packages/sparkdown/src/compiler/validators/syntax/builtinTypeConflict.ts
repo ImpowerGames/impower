@@ -1,6 +1,6 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { declaredVariableDefinition, parameterOwnerName } from "../../utils/declarationParts";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { declaredVariableDefinition, parameterOwnerName } from "../../syntax/declarations";
 import type { LocalSyntaxRule, NodeView, Outcome } from "../contracts";
 
 export const BUILTIN_CONFLICT_CODE = "builtin-conflict";

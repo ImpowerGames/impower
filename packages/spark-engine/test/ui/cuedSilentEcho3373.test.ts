@@ -20,8 +20,8 @@ define character.villain {
 
 layout main {
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -63,7 +63,7 @@ async function firstBeat(body: string[]): Promise<Instructions | undefined> {
 }
 
 const speaker = (beat: Instructions | undefined): string =>
-  (beat?.text?.["character_name"] ?? []).map((event) => event.text ?? "").join("");
+  (beat?.text?.["speakername"] ?? []).map((event) => event.text ?? "").join("");
 
 describe("a cued choice option whose echo shows nothing (I-3373)", () => {
   test("the line it diverts to keeps its own speaker, as the same option without a cue", async () => {

@@ -1,5 +1,5 @@
-import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
-import { SelectCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/SelectCompilerDocumentMessage";
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import { SelectCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/messages";
 import { describe, expect, it } from "vitest";
 import { DisplayPreviewMessage } from "../../src/main/workers/messages/DisplayPreviewMessage";
 import { programIdentity } from "../../src/utils/programIdentity";
@@ -462,7 +462,7 @@ describe("a preview the same point repeats while it waits for its picture (#1820
       await repeat.previewed;
       await settle(40);
 
-      expect((h.overlay as any).__sdBeat).toBeUndefined();
+      expect((h.overlay as any).__sdBatch).toBeUndefined();
       expect(h.overlay.textContent).toContain("The beat that waits for its picture.");
       expect(h.overlay.textContent).not.toContain("The beat that takes over.");
     } finally {

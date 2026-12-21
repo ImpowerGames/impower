@@ -84,13 +84,13 @@ const rootIdsOf = (h: Harness, text: string): string[] => {
 
 const wire = (messages: any[]): any[] =>
   messages.flatMap((message) =>
-    ["ui/beat", "ui/batch"].includes(message?.method) ? wire(message.params.messages) : [message],
+    message?.method === "ui/batch" ? wire(message.params.messages) : [message],
   );
 
 const sent = (h: Harness): any[] => wire(h.messages);
 
 const swaps = (h: Harness): any[][] =>
-  h.messages.filter((m) => m?.method === "ui/beat" && m.params?.swap === true).map((m) => wire(m.params.messages));
+  h.messages.filter((m) => (m?.method === "ui/batch" && m?.params?.beat !== undefined) && m.params?.swap === true).map((m) => wire(m.params.messages));
 
 const writesOf = (ops: any[], text: string) =>
   ops.filter(
@@ -160,7 +160,7 @@ describe("a send into a `clear = run` stream sends the next page to the player b
     const swap = swaps(h);
     expect(swap).toHaveLength(1);
     expect(destroyedIn(swap[0]!).sort()).toEqual([...leaving].sort());
-    const named = h.messages.find((m) => m?.method === "ui/beat" && m.params?.swap === true)!.params.after;
+    const named = h.messages.find((m) => (m?.method === "ui/batch" && m?.params?.beat !== undefined) && m.params?.swap === true)!.params.after;
     expect(named).toEqual(expect.arrayContaining(leaving));
     const reply = rootIdsOf(h, "reply");
     expect(reply).toHaveLength(1);
@@ -248,7 +248,7 @@ describe("a send into a `clear = run` stream sends the next page to the player b
       return endCompose(...args);
     };
     await pressHeld(h);
-    const swapAt = h.messages.findIndex((m) => m?.method === "ui/beat" && m.params?.swap === true);
+    const swapAt = h.messages.findIndex((m) => (m?.method === "ui/batch" && m?.params?.beat !== undefined) && m.params?.swap === true);
     const cutAt = h.messages.findIndex((m) => m?.method === "ui/end-leave");
     expect(swapAt).toBeGreaterThanOrEqual(0);
     expect(cutAt).toBeGreaterThan(swapAt);

@@ -1,6 +1,6 @@
 import { performance } from "node:perf_hooks";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { setRetainProfilerEntries } from "@impower/sparkdown/src/compiler/utils/profile";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { setRetainProfilerEntries } from "@impower/sparkdown/src/compiler/diagnostics";
 import { generatePerfScreenplay } from "../../packages/sparkdown/test/compiler/perfFixture";
 
 interface PhaseStat {

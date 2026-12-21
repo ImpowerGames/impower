@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AddCompilerFileMessage } from "../../src/compiler/classes/messages/AddCompilerFileMessage";
-import { CompileProgramMessage } from "../../src/compiler/classes/messages/CompileProgramMessage";
-import { RemoveCompilerFileMessage } from "../../src/compiler/classes/messages/RemoveCompilerFileMessage";
-import { UpdateCompilerDocumentMessage } from "../../src/compiler/classes/messages/UpdateCompilerDocumentMessage";
-import { UpdateCompilerFileMessage } from "../../src/compiler/classes/messages/UpdateCompilerFileMessage";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { File } from "../../src/compiler/types/File";
+import { AddCompilerFileMessage } from "../../src/compiler/messages/lifecycleMessages";
+import { CompileProgramMessage } from "../../src/compiler/messages/compilationMessages";
+import { RemoveCompilerFileMessage } from "../../src/compiler/messages/lifecycleMessages";
+import { UpdateCompilerDocumentMessage } from "../../src/compiler/messages/lifecycleMessages";
+import { UpdateCompilerFileMessage } from "../../src/compiler/messages/lifecycleMessages";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { File } from "../../src/compiler/types/programTypes";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
 
 const MAIN = "file://proj/main.sd";

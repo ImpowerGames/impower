@@ -112,7 +112,7 @@ class CheatsheetItem {
   }
 }
 
-const getCheatSheetAsHtml = () => {
+export const getCheatSheetAsHtml = () => {
   let result = "";
   Object.entries(getCheatSheet()).forEach(([categoryName, cheatsheetItems]) => {
     result += `<details class="category"><summary><span class="">${categoryName}</span></summary><div>`;
@@ -132,6 +132,14 @@ const getCheatSheetAsHtml = () => {
   });
   return result;
 };
+
+const renderEffectLetters = (className: string, text: string): string =>
+  Array.from(text)
+    .map(
+      (char, index) =>
+        `<span class='${className}' style='animation-delay:calc(-0.06s*${index})'>${char}</span>`,
+    )
+    .join("");
 
 const getCheatSheet = (): Record<string, CheatsheetItem[]> => {
   const cheatSheet: Record<string, CheatsheetItem[]> = {};
@@ -234,13 +242,18 @@ The men look at each other.`.trim(),
     ),
     new CheatsheetItem(
       "::Shaky::",
-      "",
-      "<span class='inline'>::<span class='shaky' style='animation-delay:calc(0.06s*1)'>s</span><span class='shaky' style='animation-delay:calc(0.06s*2)'>h</span><span class='shaky' style='animation-delay:calc(0.06s*3)'>a</span><span class='shaky' style='animation-delay:calc(0.06s*4)'>k</span><span class='shaky' style='animation-delay:calc(0.06s*5)'>y</span><span class='shaky' style='animation-delay:calc(0.06s*6)'> </span><span class='shaky' style='animation-delay:calc(0.06s*7)'>t</span><span class='shaky' style='animation-delay:calc(0.06s*8)'>e</span><span class='shaky' style='animation-delay:calc(0.06s*9)'>x</span><span class='shaky' style='animation-delay:calc(0.06s*10)'>t</span>::</span>",
+      "(plays the typewriter's colon_effect, default shaky)",
+      `<span class='inline'>::${renderEffectLetters("shaky", "shaky text")}::</span>`,
     ),
     new CheatsheetItem(
       "~~Wavy~~",
-      "",
-      "<span class='inline'>~~<span class='wavy' style='animation-delay:calc(0.06s*1)'>w</span><span class='wavy' style='animation-delay:calc(0.06s*2)'>a</span><span class='wavy' style='animation-delay:calc(0.06s*3)'>v</span><span class='wavy' style='animation-delay:calc(0.06s*4)'>y</span><span class='wavy' style='animation-delay:calc(0.06s*5)'> </span><span class='wavy' style='animation-delay:calc(0.06s*6)'>t</span><span class='wavy' style='animation-delay:calc(0.06s*7)'>e</span><span class='wavy' style='animation-delay:calc(0.06s*8)'>x</span><span class='wavy' style='animation-delay:calc(0.06s*9)'>t</span>~~</span>",
+      "(plays the typewriter's tilde_effect, default wavy)",
+      `<span class='inline'>~~${renderEffectLetters("wavy", "wavy text")}~~</span>`,
+    ),
+    new CheatsheetItem(
+      "&lt;effect&gt;Text&lt;/effect&gt;",
+      "(play a texteffect by name: wavy, shaky, rainbow, pop, or your own)",
+      `<span class='inline'>&lt;rainbow&gt;${renderEffectLetters("rainbow", "rainbow text")}&lt;/rainbow&gt;</span>`,
     ),
     new CheatsheetItem(
       "`Raw`",

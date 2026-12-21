@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { buildChunksFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import type { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { MemoStats, StatementMemoEntry } from "../../src/compiler/lower/statementMemo";
-import { memosOf } from "../../src/compiler/lower/statementMemo";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { MemoStats, StatementMemoEntry } from "../../src/compiler/lower/memo";
+import { memosOf } from "../../src/compiler/lower/memo";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { loweredOutsideRebuilt as loweredOutside } from "./memoLowering";
 import { describeRoot, MAIN_URI, programCompiler } from "./programHarness";
 
@@ -66,13 +66,13 @@ function session() {
   const compiler = c.compiler as SparkdownCompiler;
   let previewUpdate: MemoStats | undefined;
   let previewMemos: ReturnType<typeof memosHeld> | undefined;
-  const compileStory = (compiler as any).compileStory;
-  (compiler as any).compileStory = function (...args: unknown[]) {
-    if ((compiler as any)._previewing) {
+  const compilePipeline = (compiler as any).compilePipeline;
+  (compiler as any).compilePipeline = function (params: unknown, commit: boolean) {
+    if (!commit) {
       previewUpdate = { ...compiler.memoStats(MAIN_URI)! };
       previewMemos = memosHeld(compiler);
     }
-    return compileStory.apply(this, args);
+    return compilePipeline.call(this, params, commit);
   };
   return {
     compiler,

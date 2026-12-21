@@ -9,7 +9,7 @@ One coordinator owns the delivery of the named parent issue, a Feature, Task or 
 
 ## Authority
 
-An explicit request such as "Use orchestrate-issues for #692" grants the coordinator, for that parent: dispatching writers for its open sub-issues, setting missing Effort, organizing its loose Bugs into Task slices in step 2 (filing them, re-parenting the Bugs, setting Effort, Priority, milestone and blockers) with no maintainer approval, placing tickets filed during the run (attaching, milestone, blocker, a PR sent back for the proper fix), the review checkpoint decisions in [review checkpoints](references/review-checkpoints.md), merging its slices' PRs through the gate in [integration](references/integration.md), and the bounded disk recovery in step 6. That merge is the one exception to the repository's maintainer-only merge rule: writers and ordinary resolve-issue sessions never merge, and discussing, filing or reviewing this skill grants nothing.
+An explicit request such as "Use orchestrate-issues for #692" grants the coordinator, for that parent: dispatching writers for open sub-issues, setting missing Effort, grouping loose Bugs into Task slices in step 2 (filing, re-parenting, fields, milestone and blockers) without maintainer approval, placing filed tickets, claiming/dispatching/merging cross-tree `test: flake` Bugs in the bounded `flakes` lane (max 1 active flake writer per coordinator, kept under the standing Test Flakes umbrella), [review checkpoints](references/review-checkpoints.md) decisions, merging slice and claimed-flake PRs via [integration](references/integration.md), and step 6 disk recovery. Writers and resolve-issue sessions never merge; discussing, filing or reviewing this skill grants nothing.
 
 ## 0. Start
 
@@ -56,7 +56,7 @@ A writer is replaced only after it is observed to have ended; `release --observa
 
 For `adopt-pr` and `adopt-worktree`, record the existing writer with `adopt`, and continue its work only as plan actions describes.
 
-At every check-in, on the first wake after you restart, and before acting on any writer's report or request, run the wake routine in [writer reports](references/writer-reports.md). It triages each ticket filed during the run as you learn of it. A writer's checkpoint report is decided as [review checkpoints](references/review-checkpoints.md) describes; only an acceptance may precede round 3. Writers keep their review jobs, round counts, freezes and reviewer and test reservations.
+At every check-in, on the first wake after you restart, and before acting on any writer's report or request, run the wake routine in [writer reports](references/writer-reports.md). It triages each ticket filed during the run as you learn of it. Review rounds and acceptance are the coordinator's decision via [review checkpoints](references/review-checkpoints.md). Writers keep their review jobs, freezes and reservations.
 
 ## 6. Cleanup and disk recovery
 
@@ -64,7 +64,7 @@ Clean up after each merge and release per [cleanup](references/cleanup.md); it n
 
 ## 7. Integrate and finish
 
-Before any merge or verification, read [integration](references/integration.md). A `merge-gate` ticket merges only through `integration.mjs merge`. `main: repair-main` fixes [red main](references/integration.md#a-red-main) first; `hold-merges` holds merges only. Settle `close-container` through [integration](references/integration.md#close-a-finished-container). Once every slice is [delivered](references/integration.md#recorded-deliveries), `verify-issue` checks the parent's "Acceptance criteria" section; `close-issue` closes the parent only on a complete verdict, never on merged PRs alone.
+Before any merge or verification, read [integration](references/integration.md). `merge-gate` tickets merge only via `integration.mjs merge`. `main: repair-main` fixes [red main](references/integration.md#a-red-main) first; `hold-merges` holds merges only. Settle `close-container` via [integration](references/integration.md#close-a-finished-container). Once every slice is [delivered](references/integration.md#recorded-deliveries), `verify-issue` checks the parent's "Acceptance criteria" and `close-issue` closes it on a complete verdict (in-flight flake writers block `retire`, not parent closure).
 
 ## 8. Report
 

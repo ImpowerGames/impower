@@ -76,7 +76,7 @@ const mountOf = (h: Harness): any => ui(h).streams._mounted.get("phone/0")?.[0];
 
 const wire = (messages: any[]): any[] =>
   messages.flatMap((message) =>
-    ["ui/beat", "ui/batch"].includes(message?.method) ? wire(message.params.messages) : [message],
+    message?.method === "ui/batch" ? wire(message.params.messages) : [message],
   );
 
 const sent = (h: Harness): any[] => wire(h.messages);
@@ -90,7 +90,7 @@ const marks = (h: Harness, attribute: string) =>
 
 const swapped = (h: Harness, attribute: string): string[] =>
   h.messages
-    .filter((m) => m?.method === "ui/beat" && m.params?.swap === true)
+    .filter((m) => (m?.method === "ui/batch" && m?.params?.beat !== undefined) && m.params?.swap === true)
     .flatMap((m) => wire(m.params.messages))
     .flatMap((m) =>
       (m?.method === "ui/create" || m?.method === "ui/update") && m.params?.attributes?.[attribute] != null

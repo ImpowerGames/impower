@@ -1,6 +1,6 @@
-import * as A from "../../src/compiler/typecheck/Ast";
-import type { Module, SourceModule } from "../../src/compiler/typecheck/Module";
-import { generateName } from "../../src/compiler/typecheck/ToString";
+import * as A from "../../src/compiler/typecheck/luau/Ast";
+import type { Module, SourceModule } from "../../src/compiler/typecheck/luau/Module";
+import { generateName } from "../../src/compiler/typecheck/luau/ToString";
 import {
   flatten,
   follow,
@@ -9,7 +9,7 @@ import {
   PrimitiveKind,
   type TypeId,
   type TypePackId,
-} from "../../src/compiler/typecheck/Type";
+} from "../../src/compiler/typecheck/luau/Type";
 
 function inferredPrinter() {
   const cString = (value: string) => value.split("\0", 1)[0]!;

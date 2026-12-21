@@ -12,7 +12,7 @@ import { Text } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableReference } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { createLowerContextFromSource } from "../../src/compiler/lower/context";
 import { lowerExpressionFromContainer } from "../../src/compiler/lower/expression/lowerExpression";
-import { explicitRuleNames } from "../../src/compiler/utils/explicitRuleNames";
+import { explicitRuleNames } from "../../src/compiler/syntax/ruleNames";
 import { parseSource } from "./grammarSnapshot";
 
 export function lowerExpressionFromText(text: string): Expression | null {

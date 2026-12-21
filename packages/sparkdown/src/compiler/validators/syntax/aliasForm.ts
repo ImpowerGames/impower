@@ -1,10 +1,10 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { listValue, propertyNameNode } from "../../utils/declarationParts";
-import { defineHeader, defineKindNode, defineOfMemberContent, isDefineMemberContent } from "../../utils/defineParts";
-import { findChildByName } from "../../utils/findChildByName";
-import { processLuauEscapes } from "../../utils/stringLiteralValue";
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { listValue, propertyNameNode } from "../../syntax/declarations";
+import { defineHeader, defineKindNode, defineOfMemberContent, isDefineMemberContent } from "../../syntax/defineSyntax";
+import { findChildByName } from "../../syntax/cstTraversal";
+import { processLuauEscapes } from "../../syntax/literals";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LocalSyntaxRule, NodeView, Outcome } from "../contracts";
 
 export const ALIAS_FORM_CODE = "alias-form";

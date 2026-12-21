@@ -82,14 +82,14 @@ define config.movie {
 }
 ```
 
-The cutscene's backdrop and video are the builtin styles `cutscene` and `cutscene_video`. The backdrop is black and the video is scaled to fit inside the screen. Restyle them as you would any style:
+The cutscene's backdrop and video are the builtin styles `cutscene` and `cutscenevideo`. The backdrop is black and the video is scaled to fit inside the screen. Restyle them as you would any style:
 
 ```sparkdown
 define style.cutscene {
   background_color = "white"
 }
 
-define style.cutscene_video {
+define style.cutscenevideo {
   object_fit = "cover"
 }
 ```

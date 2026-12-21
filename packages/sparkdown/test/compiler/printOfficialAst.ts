@@ -19,9 +19,9 @@ import {
   AstStatDeclareExternType,
   AstStatDeclareGlobal,
   AstStatDeclareFunction,
-} from "../../src/compiler/typecheck/Ast";
-import { Location } from "../../src/compiler/typecheck/Location";
-import type { AstSubstitution } from "../../src/compiler/typecheck/printAst";
+} from "../../src/compiler/typecheck/luau/Ast";
+import { Location } from "../../src/compiler/typecheck/luau/Location";
+import type { AstSubstitution } from "../../src/compiler/typecheck/bridge/printAst";
 import type { Json } from "./officialLuau";
 
 const fields: Record<string, string[]> = Object.fromEntries(

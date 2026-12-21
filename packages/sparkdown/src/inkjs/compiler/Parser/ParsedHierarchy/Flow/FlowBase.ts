@@ -1,4 +1,4 @@
-import { DUPLICATE_NAME_CODE } from "../../../../../compiler/types/DiagnosticCode";
+import { DUPLICATE_NAME_CODE } from "../../../../../compiler/types/diagnosticTypes";
 import { Argument } from "../Argument";
 import { Choice } from "../Choice";
 import { Divert } from "../Divert/Divert";
@@ -23,7 +23,7 @@ import { Wrap } from "../Wrap";
 import { Conditional } from "../Conditional/Conditional";
 import { RecordingMap, recordRead, resolutionTap } from "../ResolutionTap";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
-import { isLuauFile } from "../../../../../compiler/typecheck/LuauUnitNodes";
+import { isLuauFile } from "../../../../../compiler/syntax/parser";
 
 // Where the enclosing code creates the value of `flow`, a function the
 // lowering names itself (an anonymous function, a `local function`, a
@@ -779,7 +779,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
       // source-injected builtins prelude, the newcomer from a user file. The
       // prelude is injected first purely so its declarations exist to be
       // overridden, so first-writer-wins is exactly backwards here — it made
-      // every `define slate_80 as color` / `define ui as config` a compile
+      // every `define slate80 as color` / `define ui as config` a compile
       // error instead of a re-theme. Hand the slot to the authored declaration.
       //
       // The incumbent must NOT be dropped from `variableDeclarations`: its
@@ -833,7 +833,14 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
       }
 
       if (!varDecl.isPropertyDeclaration) {
-        const shownName = varDecl.structDefinition?.key || varName;
+        let shownName = varDecl.structDefinition?.key;
+        if (!shownName && varDecl.isDefineDeclaration && varName.startsWith("$")) {
+          const sep = varName.indexOf("_", 1);
+          if (sep > 1 && sep < varName.length - 1) {
+            shownName = `${varName.slice(1, sep)}.${varName.slice(sep + 1)}`;
+          }
+        }
+        shownName = shownName || varName;
         this.Error(
           `Duplicate identifier \`${shownName}\`. A ${varab.typeName.toLowerCase()} named \`${shownName}\` already exists on ${
             varab.identifier?.debugMetadata ?? varab.debugMetadata
@@ -853,7 +860,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
   };
 
   /** Registers an authored ROOT define that overrides the prelude's root
-   *  define held under `key` (`define game with … end`, #454), and reports
+   *  define held under `key` (`define game { … }`, #454), and reports
    *  whether it did; a second authored override of the same root is reported
    *  as a duplicate. The prelude's root keeps its key and its place in the
    *  init order, so the prelude's members register into its table as they

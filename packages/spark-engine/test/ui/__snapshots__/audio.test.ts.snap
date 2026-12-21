@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] = `
+exports[`audio > explicit SFX directive schedules audio/load + audio/batch 1`] = `
 [
   {
     "id": "req-1",
@@ -190,7 +190,7 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
   {
     "id": "req-3",
     "kind": "request",
-    "method": "audio/update",
+    "method": "audio/batch",
     "params": {
       "channel": "sound",
       "time": 20,
@@ -210,7 +210,7 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
   {
     "id": "req-4",
     "kind": "request",
-    "method": "audio/update",
+    "method": "audio/batch",
     "params": {
       "channel": "typewriter",
       "time": 20,
@@ -391,7 +391,7 @@ exports[`audio > typewriter synth tones scheduled for voiced dialogue 1`] = `
   {
     "id": "req-2",
     "kind": "request",
-    "method": "audio/update",
+    "method": "audio/batch",
     "params": {
       "channel": "typewriter",
       "time": 20,

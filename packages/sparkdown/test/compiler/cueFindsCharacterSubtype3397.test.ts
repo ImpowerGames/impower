@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { characterNames, cueCharacter } from "../../src/compiler/utils/cueCharacter";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { characterNames, cueCharacter } from "../../src/compiler/syntax/dialogue";
 
 const URI = "file:///main.sd";
 

@@ -1,10 +1,10 @@
-import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { type ConfigDefineValueAt, readConfigDefine } from "@impower/sparkdown/src/compiler/lower/lowerers/configDefineReading";
-import { MORPH_LITERAL_KEYS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
-import { ancestorMatching } from "@impower/sparkdown/src/compiler/utils/ancestorMatching";
-import { getLocalScope, insideConstScope } from "@impower/sparkdown/src/compiler/utils/localScopes";
-import { VARIABLE_DEFINITION_NAMES } from "@impower/sparkdown/src/compiler/utils/variableDefinitionNames";
+import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { type ConfigDefineValueAt, readConfigDefine } from "@impower/sparkdown/src/compiler/lower";
+import { MORPH_LITERAL_KEYS } from "@impower/sparkdown/src/compiler/morph";
+import { ancestorMatching } from "@impower/sparkdown/src/compiler/syntax";
+import { getLocalScope, insideConstScope } from "@impower/sparkdown/src/compiler/syntax";
+import { VARIABLE_DEFINITION_NAMES } from "@impower/sparkdown/src/compiler/syntax";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
@@ -67,7 +67,8 @@ export const addDefineVariableCompletions = (
   const position = document.positionAt(offset);
   const line = document.getLineText(position.line);
   const from = offset - NAME_BEFORE.exec(line.slice(0, position.character))![0].length;
-  if (line[position.character - (offset - from) - 1] === ".") return;
+  const before = line[position.character - (offset - from) - 1];
+  if (before === "." || before === ":") return;
   const to = offset + NAME_AFTER.exec(line.slice(position.character))![0].length;
   const range = document.range(from, to);
   const spacing = valueSpacing(value, from, (start, end) => document.read(start, end));

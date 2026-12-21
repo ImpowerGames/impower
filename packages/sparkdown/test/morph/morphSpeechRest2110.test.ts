@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { bakeMorphArtifact } from "../../src/morph/bake";
 import { morphPoseAt, morphRestPose, parseMorphRecipe } from "../../src/morph/recipe";
 import { MorphTimeline } from "../../src/morph/timeline";

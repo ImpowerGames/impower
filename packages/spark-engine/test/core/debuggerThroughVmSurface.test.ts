@@ -3,8 +3,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { Game } from "../../src/game/core/classes/Game";
 import { storyReachesIn } from "../harness/storyReaches";
 
@@ -12,7 +12,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 
 const GAME = join(HERE, "../../src/game/core/classes/Game.ts");
 
-const COMPILER = join(HERE, "../../../sparkdown/src/compiler/classes/SparkdownCompiler.ts");
+const COMPILER = join(HERE, "../../../sparkdown/src/compiler/SparkdownCompiler.ts");
 
 const MAIN = "file:///local/main.sd";
 

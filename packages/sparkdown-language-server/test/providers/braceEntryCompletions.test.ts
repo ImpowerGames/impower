@@ -2,30 +2,6 @@ import { describe, expect, test } from "vitest";
 import { accept, completeAt } from "./braceCompletionHarness";
 import { compileProject } from "./completionHarness";
 
-const structProgram = {
-  context: {
-    animation: {
-      $default: {
-        $type: "animation",
-        $name: "$default",
-        target: { $type: "layer", $name: "self" },
-        keyframes: [],
-        timing: {
-          delay: 0,
-          duration: 0,
-          easing: "ease",
-          iterations: 1,
-          fill: "both",
-          direction: "normal",
-        },
-      },
-      $schema: { timing: { easing: ["ease", "linear"] } },
-    },
-  },
-} as any;
-
-const morphProgram = { context: { morph: { $default: {} } } } as any;
-
 const elementProgram = compileProject(
   `layout parts {\n  row { text "x" }\n}\n\nscene start\nend\n`,
 );
@@ -60,73 +36,6 @@ const run = (
     expect(accept(source, item!).text).toBe(wrap(row.edit.body.replace("|", "")));
   }
 };
-
-describe("struct property completion: where a brace entry starts", () => {
-  const brace = (body: string) => `animation fade {\n  ${body}\n}\n`;
-  const rows: Row[] = [
-    { name: "a `;` after a closed double-quoted value", body: `timing { easing = "ease"; dur| }`, offers: ["duration"] },
-    { name: "a closed double-quoted value, same entry", body: `timing { easing = "ease"| }`, omits: ["duration", "delay"] },
-    { name: "inside a closed double-quoted value", body: `timing { easing = "ea|" }`, omits: ["duration", "delay"] },
-    { name: "a `;` after a closed single-quoted value", body: `timing { easing = 'ease'; dur| }`, offers: ["duration"] },
-    { name: "an unclosed double quote", body: `timing { easing = "ease; dur| }`, omits: ["duration"] },
-    { name: "an unclosed single quote (text in a value)", body: `timing { easing = 'ease; dur| }`, offers: ["duration"] },
-    { name: "a value containing a quote", body: `timing { easing = a"b"c; dur| }`, offers: ["duration"] },
-    { name: "a value containing a bracket run", body: `timing { easing = a[b]c; dur| }`, offers: ["duration"] },
-    { name: "a lone `[`", body: `timing { easing = ease[; dur| }`, offers: ["duration"] },
-    { name: "an `=` with no quote", body: `timing { easing = | }`, offers: ['"ease"', '"linear"'], omits: ["duration"], edit: { label: '"linear"', body: `timing { easing = linear }` } },
-    { name: "`;`-separated entries", body: `timing { delay = 1; duration = 2; it| }`, offers: ["iterations"], edit: { label: "iterations", body: `timing { delay = 1; duration = 2; iterations =  }` } },
-    { name: "an apostrophe (`don't`)", body: `timing { easing = don't; dur| }`, offers: ["duration"] },
-  ];
-  test.each(rows.map((r) => [r.name, r] as const))("brace: %s", (_n, row) =>
-    run(brace, structProgram, row),
-  );
-
-  const root = (body: string) => `animation fade {\n${body}\n}\n`;
-  const rootRows: Row[] = [
-    { name: "a key at the root", body: `  tim|`, offers: ["timing"], edit: { label: "timing", body: `  timing {  }` } },
-    { name: "inside a closed double-quoted value", body: `  timing {\n    easing = "ea|"`, omits: ["duration", "timing"] },
-    { name: "an unclosed double quote", body: `  timing {\n    easing = "ea|`, omits: ["duration", "timing"] },
-  ];
-  test.each(rootRows.map((r) => [r.name, r] as const))("root: %s", (_n, row) =>
-    run(root, structProgram, row),
-  );
-});
-
-describe("morph completion: where a brace entry starts", () => {
-  const brace = (body: string) => `morph blink {\n  ${body}\n}\n`;
-  const rows: Row[] = [
-    { name: "a `;` after a closed double-quoted value", body: `timing { easing = "ease"; dur| }`, offers: ["duration"] },
-    { name: "a closed double-quoted value, same entry", body: `timing { easing = "ease"| }`, none: true },
-    { name: "inside a closed double-quoted value", body: `timing { easing = "ea|" }`, none: true },
-    { name: "a `;` after a closed single-quoted value", body: `timing { easing = 'ease'; dur| }`, offers: ["duration"] },
-    { name: "an unclosed double quote", body: `timing { easing = "ease; dur| }`, none: true },
-    { name: "an unclosed single quote (text in a value)", body: `timing { easing = 'tis; dur| }`, offers: ["duration"] },
-    { name: "a value containing a bracket run", body: `timing { easing = a[b]c; dur| }`, offers: ["duration"] },
-    { name: "a lone `[`", body: `timing { easing = ease[; dur| }`, offers: ["duration"] },
-    { name: "an `=` with no quote", body: `timing { easing = | }`, offers: ["linear", "steps()"], edit: { label: "linear", body: `timing { easing = linear }` } },
-    { name: "an `=` and part of a value", body: `timing { easing = li| }`, offers: ["linear"], edit: { label: "linear", body: `timing { easing = linear }` } },
-    { name: "`;`-separated entries", body: `timing { duration = 1; delay = 2; it| }`, offers: ["iterations"], edit: { label: "iterations", body: `timing { duration = 1; delay = 2; iterations =  }` } },
-    { name: "an apostrophe (`don't`)", body: `timing { easing = don't; dur| }`, offers: ["duration"] },
-    { name: "inside a call's arguments", body: `timing { easing = steps(1|) }`, none: true },
-    { name: "after a call's comma", body: `timing { easing = cubic-bezier(0.2, |) }`, none: true },
-    { name: "inside a call's decimal argument", body: `timing { easing = cubic-bezier(0.2|) }`, none: true },
-  ];
-  test.each(rows.map((r) => [r.name, r] as const))("brace: %s", (_n, row) =>
-    run(brace, morphProgram, row),
-  );
-
-  const root = (body: string) => `morph blink {\n${body}\n}\n`;
-  const rootRows: Row[] = [
-    { name: "inside a closed double-quoted value", body: `  timing {\n    easing = "ea|"`, none: true },
-    { name: "an unclosed double quote", body: `  timing {\n    easing = "ea|`, none: true },
-    { name: "an unclosed single quote", body: `  timing {\n    easing = 'ea|`, none: true },
-    { name: "an `=` and part of a value", body: `  timing {\n    easing = li|`, offers: ["linear"], edit: { label: "linear", body: `  timing {\n    easing = linear` } },
-    { name: "inside a call's arguments", body: `  timing {\n    easing = steps(1|)`, none: true },
-  ];
-  test.each(rootRows.map((r) => [r.name, r] as const))("root: %s", (_n, row) =>
-    run(root, morphProgram, row),
-  );
-});
 
 describe.each(["layout", "component"])("%s element completion: where a brace entry starts", (keyword) => {
   const brace = (body: string) => `${keyword} hud {\n  ${body}\n}\n`;

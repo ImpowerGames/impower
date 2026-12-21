@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { SparkdownDocument } from "../../src/compiler/classes/SparkdownDocument";
+import { SparkdownDocument } from "../../src/compiler/documents/SparkdownDocument";
 import { getParser } from "../compiler/grammarSnapshot";
 
 function lineChunkInput(text: string) {

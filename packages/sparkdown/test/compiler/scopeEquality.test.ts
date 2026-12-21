@@ -142,7 +142,7 @@ const TARGETED: Record<string, string> = {
   "struct-scalar-dash-value":
     "define style.panel {\n  margin = \"-3px\"\n  aspect_ratio = \"4/3\"\n}\n",
   "struct-object-headers":
-    "define style.dialogue {\n  @screen-size(sm):\n    width = \"100%\"\n  > text:\n    color = \"black\"\n}\n",
+    "define style.dialogue {\n  @screen_size(sm):\n    width = \"100%\"\n  > text:\n    color = \"black\"\n}\n",
   "struct-attr-selector-with-equals":
     "define style.shadow {\n  > #image^=raffles_:\n    background_color = \"#E5323E\"\n}\n",
   "struct-bare-markers":

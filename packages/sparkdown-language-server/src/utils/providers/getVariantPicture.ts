@@ -1,9 +1,9 @@
 import {
   getImagePreviewComposited,
   type ImageCompositeOptions,
-} from "@impower/sparkdown/src/compiler/utils/getImageComposite";
-import { resolveImageRoot } from "@impower/sparkdown/src/compiler/utils/filterImage";
-import { resolveImageLayers, type ImageLayer } from "@impower/sparkdown/src/compiler/utils/resolveImageLayers";
+} from "@impower/sparkdown/src/compiler/syntax";
+import { resolveImageRoot } from "@impower/sparkdown/src/compiler/syntax";
+import { resolveImageLayers, type ImageLayer } from "@impower/sparkdown/src/compiler/syntax";
 
 export type ImageContext = { [type: string]: { [name: string]: any } };
 

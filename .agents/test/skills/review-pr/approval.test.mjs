@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { readRepos } from "../../../repos.mjs";
 import { KEY_VARIABLE } from "../../../github-app.mjs";
-import { APPROVER_PERMISSIONS, ApprovalRefusal, DISMISS_MESSAGE, approvalOf, approve, approverIdentity, approverLogin, dismiss, main, readApproval } from "../../../skills/review-pr/approval.mjs";
+import { APPROVER_PERMISSIONS, ApprovalRefusal, DISMISS_MESSAGE, approvalOf, approve, approverIdentity, approverLogin, checkApprovalPriorAttempts, dismiss, main, readApproval } from "../../../skills/review-pr/approval.mjs";
 
 const real = readRepos();
 const app = { slug: "impower-agents", id: 5759320, installationId: 181939255 };
@@ -177,6 +177,88 @@ try {
       console.error = errors;
     }
     console.log("ok: the command line names the head it approves and exits 1 with the reason when it refuses");
+  }
+
+  {
+    const fakeRun = (flakeIssues) => (args) => {
+      const endpoint = args.at(-1) ?? "";
+      if (endpoint.includes(`actions/workflows/test-suite.yml/runs?head_sha=${head}`)) {
+        return JSON.stringify([{ workflow_runs: [{ id: 501, event: "pull_request", path: ".github/workflows/test-suite.yml", run_attempt: 2, status: "completed", conclusion: "success", pull_requests: [{ number: 7 }] }] }]);
+      }
+      if (endpoint.includes(`actions/workflows/test-suite.yml/runs?head_sha=${older}`)) {
+        return JSON.stringify([{ workflow_runs: [{ id: 500, event: "pull_request", path: ".github/workflows/test-suite.yml", run_attempt: 1, status: "completed", conclusion: "failure", pull_requests: [{ number: 7 }] }] }]);
+      }
+      if (endpoint.includes("actions/runs/501/attempts/1/jobs")) {
+        return JSON.stringify([{ jobs: [{ name: "packages/sparkdown (1/8)", conclusion: "failure", steps: [{ name: "Run vitest", conclusion: "failure" }] }] }]);
+      }
+      if (endpoint.includes("actions/runs/500/attempts/1/jobs")) {
+        return JSON.stringify([{ jobs: [{ name: "impower-dev (2/2)", conclusion: "failure", steps: [{ name: "Run vitest", conclusion: "failure" }] }] }]);
+      }
+      if (endpoint.includes("repos/acme/tickets/issues?state=all")) {
+        return JSON.stringify([flakeIssues]);
+      }
+      if (endpoint.includes("repos/acme/tickets/issues/91/comments")) {
+        return JSON.stringify([[{ body: "Recurrence in job impower-dev (2/2): https://github.com/acme/widgets/actions/runs/500/attempts/1" }]]);
+      }
+      return JSON.stringify([]);
+    };
+    const fakeGit = (args) => {
+      if (args[0] === "rev-parse") return "tree-same";
+      if (args[0] === "rev-list" && args.at(-1) === head) return `${head} ${older}`;
+      return older;
+    };
+
+    const unfiled = checkApprovalPriorAttempts({ pr: 7, head, repos, run: fakeRun([]), git: fakeGit });
+    assert.equal(unfiled.length, 2, "both the earlier run_attempt on head and the tree-identical empty-commit failure are caught");
+    await refuses(
+      approve({
+        pr: 7,
+        head,
+        repos,
+        identity,
+        fetch: github().fetch,
+        checkPriorAttempts: () => unfiled,
+      }),
+      /prior failed Test Suite attempt .*rerun-ci\.mjs/,
+      "readiness approval refuses when prior failed test attempts lack a linked flake Bug",
+    );
+
+    const filed = checkApprovalPriorAttempts({
+      pr: 7,
+      head,
+      repos,
+      run: fakeRun([
+        {
+          number: 91,
+          state: "open",
+          body: "Flake in packages/sparkdown (1/8) from https://github.com/acme/widgets/actions/runs/501/attempts/1",
+          comments: 1,
+        },
+      ]),
+      git: fakeGit,
+    });
+    assert.deepEqual(filed, [], "once every prior failed attempt is cited on an open or closed-as-completed flake Bug, approval proceeds");
+    const approved = await approve({
+      pr: 7,
+      head,
+      repos,
+      identity,
+      fetch: github().fetch,
+      checkPriorAttempts: () => filed,
+    });
+    assert.equal(approved.review, 900);
+    assert.throws(
+      () => checkApprovalPriorAttempts({
+        pr: 7,
+        head,
+        repos,
+        run: fakeRun([]),
+        git: () => { throw new Error("bad object"); },
+      }),
+      (error) => error instanceof ApprovalRefusal && /Cannot inspect commit lineage/.test(error.message),
+      "unfetched local commit fails closed rather than silently skipping tree-identical checks",
+    );
+    console.log("ok: readiness approval checks prior failed Test Suite attempts on head and tree-identical commits against filed flake Bugs");
   }
 } finally {
   rmSync(scratch, { recursive: true, force: true });

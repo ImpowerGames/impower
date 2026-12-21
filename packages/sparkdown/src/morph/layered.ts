@@ -1,6 +1,6 @@
 import { ATTRIBUTE_ROOT, type AttributeLayer } from "../attributes";
-import { resolveImageAttributes, resolveImageMember, resolveImageRoot } from "../compiler/utils/filterImage";
-import { resolveImageLayers } from "../compiler/utils/resolveImageLayers";
+import { resolveImageAttributes, resolveImageMember, resolveImageRoot } from "../compiler/syntax/imageResolution";
+import { resolveImageLayers } from "../compiler/syntax/imageResolution";
 import { parse, type Node } from "../txml/txml";
 import { readAlpha } from "./color";
 import { own } from "./own";

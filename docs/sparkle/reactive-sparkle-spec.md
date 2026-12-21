@@ -16,7 +16,7 @@
 > `[[navigate SCREEN to LAYOUT]]`. That navigation feature postdates this reactive spec and
 > is not covered here; this doc has been swept so every old "screen" that meant the
 > element-tree block now reads "layout". (Genuine non-keyword uses kept: the
-> `sparkle-screen-renderer` package, the `screen` structural-overlay builtin style, CSS
+> `sparkle-screen-renderer` package (archived at commit `b4a21638d9`), the `screen` structural-overlay builtin style, CSS
 > `@screen_size`/`@container`.)
 
 > **Brace bodies ([#1222](https://github.com/ImpowerGames/impower/issues/1222)).** Bodies
@@ -94,7 +94,7 @@ path and migrates to runtime Luau objects only after reactivity is verified.
 | L2 | `layout` / `screen` / `component` are top-level keywords. Written inside a function's body, at any depth (a nested function, a block, a define's method), one is a compile error on its keyword, `'layout' is a top-level declaration and cannot be written inside a function`, and registers nothing. | grammar; I-1405 |
 | L3 | Reactivity is **engine-side**, emitting the `ElementMessage` protocol. | this session |
 | L4 | Expressions evaluate through **Luau**, not JS. | this session |
-| L5 | Build grammar + lowerer **from scratch**; the `sparkle-screen-renderer` prototype is **reference only**. | user, this session |
+| L5 | Build grammar + lowerer **from scratch**; the `sparkle-screen-renderer` prototype (archived at commit `b4a21638d9`) is **reference only**. | user, this session |
 | L6 | **One-way** binding (`{expr}` → UI). Form controls write back only via explicit `@input` / `@change`. | user, this session |
 | L7 | `@event=` accepts a **named fn**, a **call with args**, **and an inline closure** `{ … }`. | user, this session |
 | L8 | Reactive runtime is a **full rewrite** of the prototype runtime (see audit). | review verdict, this session |
@@ -490,11 +490,11 @@ defines structural styles used by the running game; the **prototype** defined wi
 templates. v1 builtins = the union the reactive layouts need.
 
 **Structural / text (exist as engine styles today):** `screen`, `stage`, `backdrop`,
-`portrait`, `choices`, `choice`, `textbox` (+ `textbox_background`, `textbox_content`),
-`character_info`/`character_name`/`character_parenthetical`, `title`, `heading`,
-`transitional`, `dialogue`, `action`, `continue_indicator`, `row`, `column`, `stack`,
-`overlay`, `text`, `stroke`, `image`, `mask`, `object`, `loading`/`loading_backdrop`/`loading_content`/`loading_bar`/`loading_fill`,
-`cutscene`/`cutscene_video` (the full-screen `[[play NAME]]` overlay, `z_index` 2000 above `loading`, and the video inside it).
+`portrait`, `choices`, `choice`, `textbox` (+ `textboxbackground`, `textboxcontent`),
+`speakerinfo`/`speakername`/`speakerparen`, `title`, `heading`,
+`transitional`, `dialogue`, `action`, `continuemark`, `row`, `column`, `stack`,
+`overlay`, `text`, `stroke`, `image`, `mask`, `object`, `loading`/`loadingbackdrop`/`loadingcontent`/`loadingbar`/`loadingfill`,
+`cutscene`/`cutscenevideo` (the full-screen `[[play NAME]]` overlay, `z_index` 2000 above `loading`, and the video inside it).
 
 **Layout/text generic:** `box` (generic container), `span`, `scroller`, `label`, `divider`.
 
@@ -601,13 +601,13 @@ justified by today's code:
    microtask), **NOT** the per-beat flush: `text.write`/`image.write` straddle
    `await animateElements()` (`UIModule.ts:1099-1106`), so creates and post-animation destroys
    are different time slices. Precedent exists twice: `AnimateElementsMessage.effects[]` and
-   `audio/update` (`UpdateAudioPlayersMessage`).
+   `audio/batch` (`BatchAudioPlayersMessage`).
 2. **[D12] Notifications, not requests (+ fixes a real leak).** Create/Update/Destroy/Observe/
    Unobserve return nothing the engine uses (it mints ids itself). Make them notifications
    (folding into the batch does this automatically). This also fixes a **live bug**: `observe`/
    `unobserve` never send a response, so their resolve/reject callbacks in `Connection`
    (`Connection.ts:128-151`) **leak forever per observed element** — reactive observe churn
-   multiplies it. Keep `AnimateElements` (and `audio/update`) as real requests.
+   multiplies it. Keep `AnimateElements` (and `audio/batch`) as real requests.
 3. **[D13] Consumer id→element map.** `UIManager.getElement` does `querySelector('#'+id)`
    per op (`UIManager.ts:29-34`). Replace with a `Map<id, element>` populated on create,
    deleted on destroy. O(1), free correctness, and the only lookup primitive that ports to
@@ -630,8 +630,8 @@ tables — opportunistic cleanup, not a pre-reactive gate.
 #### 9.1.1 Text (and instructions) realized renderer-side — [D14]
 
 Today the engine (`UIModule.Text.process`, `UIModule.ts:941-1035`) turns a typewriter
-`TextInstruction[]` into hundreds of DOM spans (`text_line`/`text_word`/`text_space`/
-`text_letter`), emitting one `CreateElement` **per glyph** plus a per-glyph reveal animation —
+`TextInstruction[]` into hundreds of DOM spans (`textline`/`textword`/`textspace`/
+`textletter`), emitting one `CreateElement` **per glyph** plus a per-glyph reveal animation —
 the single highest-volume UI path and the source of the §9.2 inline-layout port risk.
 
 **Decision:** ship the `TextInstruction[]` over the wire and let each renderer realize it.
@@ -644,7 +644,7 @@ span/whitespace/text-align decomposition + the per-char reveal (move `process()`
 (rich-text tags cover bold/italic/color; the inline-span layout never crosses the wire).
 
 Why this is the right shape:
-- **Follows the existing audio precedent.** `audio/update` already ships an `AudioInstruction[]`
+- **Follows the existing audio precedent.** `audio/batch` already ships an `AudioInstruction[]`
   and lets the audio manager build players; text should mirror it. The interpreter's output is
   already `Instructions { text/image/audio: Record<target, Instruction[]> }` — we forward that
   semantic output instead of pre-building DOM.
@@ -669,7 +669,7 @@ create→reveal→swap lifecycle), so text rides its own message, not the §9.1 
 
 The D14 pattern generalizes to every *time-sequenced content stream* the interpreter emits per
 beat (`Instructions { text, image, audio, load }`):
-- **audio** already does this (`UpdateAudioPlayersMessage` ships `AudioInstruction[]`; the audio
+- **audio** already does this (`BatchAudioPlayersMessage` ships `AudioInstruction[]`; the audio
   manager builds players) — the precedent.
 - **text** = D14.
 - **image** = next: `image.write` (`UIModule.ts:1529`) currently builds web-only DOM in the
@@ -727,8 +727,8 @@ The lowerer (rewritten from scratch, L5) must:
    rules** (add `if/for/match/slot/fill`).
    Preserve `LuauStructBodyLine`'s leading-indent capture the formatter relies on. (Since
    [#1222](https://github.com/ImpowerGames/impower/issues/1222), brace bodies are read by
-   `LuauSparkleBlockLine` and `LuauStructBlockLine`, and the formatter indents them by
-   block depth.)
+   `LuauSparkleBraceBody` and its `LuauSparkleBlockEntries`, and the formatter indents them
+   by block depth.)
 2. Produce the typed AST (§6).
 3. Compile every `{expr}`, condition, iterable, `case` value, and `@event` handler into a
    Luau expression/closure (reuse the working display-text path

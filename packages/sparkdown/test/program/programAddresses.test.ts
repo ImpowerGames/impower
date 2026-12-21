@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { programLocator } from "../../src/compiler/utils/programLocator";
+import { programLocator } from "../../src/compiler/workspace/programLocator";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import type { ProgramRoot, SequenceRow } from "../../src/program/ProgramRoot";
 import { Op } from "../../src/program/ProgramInstructions";

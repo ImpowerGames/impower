@@ -1,11 +1,11 @@
 store count = 1
-define Box with
+define Box {
   size = 2
-end
+}
 function f()
-  define Inner with
+  define Inner {
     size = 3
-  end
+  }
   local b = new Box()
   local c = new Inner()
   return count + b.size + c.size

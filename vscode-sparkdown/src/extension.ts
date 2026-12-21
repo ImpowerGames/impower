@@ -22,7 +22,6 @@ import { activateOutlineView } from "./utils/activateOutlineView";
 import { activatePreviewGamePanel } from "./utils/activatePreviewGamePanel";
 import { activatePreviewScreenplayPanel } from "./utils/activatePreviewScreenplayPanel";
 import { activateRuntimeDiagnostics } from "./utils/activateRuntimeDiagnostics";
-import { activateScreenPreview } from "./utils/activateScreenPreview";
 import { activateVirtualDeclarations } from "./utils/activateVirtualDeclarations";
 import { activatePortraitNormalization } from "./utils/activatePortraitNormalization";
 import { activateSynthValueNudge } from "./utils/activateSynthValueNudge";
@@ -30,7 +29,6 @@ import { activateSynthValueNudge } from "./utils/activateSynthValueNudge";
 export function activate(context: vscode.ExtensionContext) {
   console.log("Sparkdown Activated");
   activateDocumentManager(context);
-  activateScreenPreview(context);
   activateAutoFormatting(context);
   activateContextService(context);
   activateFileDecorations(context);

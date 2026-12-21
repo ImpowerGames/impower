@@ -40,7 +40,7 @@ async function play(line: string) {
   void h.game.module.ui.image.write("portrait", beat.image!["portrait"]!, false);
   for (let i = 0; i < 10; i += 1) {
     await flushMicrotasks(10);
-    (h.ui as any).flushPendingBeat();
+    (h.ui as any).flushPendingBatch();
   }
   const moving = (selector: string) =>
     animations

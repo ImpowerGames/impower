@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import { FastTier } from "../../src/compiler/classes/FastTier";
-import { FAST_TIER_ORIGIN } from "../../src/compiler/types/DiagnosticOrigin";
-import type { SparkDiagnostic } from "../../src/compiler/types/SparkDiagnostic";
-import { TOP_LEVEL_STATEMENT_MESSAGE } from "../../src/compiler/utils/declarationOnly";
-import { LOCAL_OUTSIDE_FLOW_MESSAGE } from "../../src/compiler/utils/declarationPlacement";
+import { FastTier } from "../../src/compiler/documents/FastTier";
+import { FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
+import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
+import { TOP_LEVEL_STATEMENT_MESSAGE } from "../../src/compiler/syntax/declarations";
+import { LOCAL_OUTSIDE_FLOW_MESSAGE } from "../../src/compiler/syntax/declarationPlacement";
 import { describeDiagnostic, FastTierCompiler } from "./luauSyntaxParity";
 
 const ROOT = "file:///project/";

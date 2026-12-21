@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { File } from "../../src/compiler/types/File";
-import { resolveImageLayers } from "../../src/compiler/utils/resolveImageLayers";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { File } from "../../src/compiler/types/programTypes";
+import { resolveImageLayers } from "../../src/compiler/syntax/imageResolution";
 import { buildSVGAttributeVocabulary } from "../../src/attributes";
 import { resolveImageItems } from "../../../spark-web-player/src/main/utils/resolveImageItems";
 

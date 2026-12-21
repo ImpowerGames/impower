@@ -1,6 +1,6 @@
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { usingLineMessage } from "../../utils/clauseWordKind";
-import { readSourceDirective } from "../../utils/readDirective";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { usingLineMessage } from "../../syntax/directives";
+import { readSourceDirective } from "../../syntax/directives";
 import type { NodeView, Outcome, StatementValidator } from "../contracts";
 import { viewReader } from "../viewReader";
 

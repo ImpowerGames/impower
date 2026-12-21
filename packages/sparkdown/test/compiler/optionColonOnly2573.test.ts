@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { resolveImageLayers } from "../../src/compiler/utils/resolveImageLayers";
-import { resolveImageReference } from "../../src/compiler/utils/resolveImageReference";
-import { sortFilteredName } from "../../src/compiler/utils/sortFilteredName";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { resolveImageLayers } from "../../src/compiler/syntax/imageResolution";
+import { resolveImageReference } from "../../src/compiler/syntax/imageResolution";
+import { sortFilteredName } from "../../src/compiler/syntax/imageResolution";
 import { resolveImageItems } from "../../../spark-web-player/src/main/utils/resolveImageItems";
 
 const URI = "file:///main.sd";

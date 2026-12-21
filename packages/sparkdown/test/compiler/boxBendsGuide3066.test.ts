@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GUIDE = resolve(HERE, "../../docs/guide");
@@ -75,7 +75,7 @@ describe("the bending box sample and its worked example in Screens (#3066)", () 
     expect(program.styleImages?.["box"]).toEqual({ showing: ["action", "display", "exchange", "phone"], always: true });
     expect(pictures(program.context?.["style"]?.["box"])).toEqual(BOX_PICTURES);
     expect(pictures(program.context?.["style"]?.["menu_button"])).toEqual(BUTTON_PICTURES);
-    expect(pictures(program.context?.["style"]?.["continue_indicator"])).toEqual({ "": "ui_arrow" });
+    expect(pictures(program.context?.["style"]?.["continuemark"])).toEqual({ "": "ui_arrow" });
     expect(program.morphs?.change).toMatchObject(CHANGE_MORPHS);
   });
 
@@ -96,7 +96,7 @@ describe("the bending box sample and its worked example in Screens (#3066)", () 
     expect(pictures(compile(`${screen}\nscene start\n  Hello.\nend\n`).context?.["style"]?.["box"])).toEqual(BOX_PICTURES);
     const aroundStyles = compile(`${screen}\n${around}\nscene start\n  Hello.\nend\n`).context?.["style"];
     expect(pictures(aroundStyles?.["menu_button"])).toEqual(BUTTON_PICTURES);
-    expect(pictures(aroundStyles?.["continue_indicator"])).toEqual({ "": "ui_arrow" });
+    expect(pictures(aroundStyles?.["continuemark"])).toEqual({ "": "ui_arrow" });
     expect(compile(bends!).morphs?.change).toEqual(CHANGE_MORPHS);
   });
 

@@ -11,14 +11,15 @@ export function suiteRunsOf(rollup, readRun) {
   return new Map(ids.map((id) => {
     let r = null, unread = false;
     try { r = readRun(id); } catch { unread = true; }
-    return [id, { unread, event: r?.event ?? null, head: r?.head_sha ?? null, path: r?.path ?? null, createdAt: r?.created_at ?? null, prs: (r?.pull_requests ?? []).map((p) => p.number).filter(Number.isSafeInteger) }];
+    return [id, { unread, event: r?.event ?? null, head: r?.head_sha ?? null, path: r?.path ?? null, attempt: r?.run_attempt ?? 1, url: r?.html_url ?? null, createdAt: r?.created_at ?? null, prs: (r?.pull_requests ?? []).map((p) => p.number).filter(Number.isSafeInteger) }];
   }));
 }
 
 export function rollupChecks(rollup, runs = new Map()) {
   return (rollup ?? []).map((c) => {
-    const run = c.workflowName === SUITE_WORKFLOW ? runs.get(runOf(c.detailsUrl)) : undefined;
-    return { name: c.name ?? c.context, workflow: c.workflowName ?? null, state: c.conclusion || c.state || c.status, startedAt: c.startedAt ?? null, completedAt: c.completedAt ?? null, ...(c.workflowName === SUITE_WORKFLOW && { runUnread: run?.unread === true, event: run?.event ?? null, runHead: run?.head ?? null, runPath: run?.path ?? null, runCreatedAt: run?.createdAt ?? null, runPrs: run?.prs ?? [] }) };
+    const runId = c.workflowName === SUITE_WORKFLOW ? runOf(c.detailsUrl) : null;
+    const run = runId ? runs.get(runId) : undefined;
+    return { name: c.name ?? c.context, workflow: c.workflowName ?? null, state: c.conclusion || c.state || c.status, startedAt: c.startedAt ?? null, completedAt: c.completedAt ?? null, ...(c.workflowName === SUITE_WORKFLOW && { runId, runAttempt: run?.attempt ?? 1, runUrl: run?.url ?? null, runUnread: run?.unread === true, event: run?.event ?? null, runHead: run?.head ?? null, runPath: run?.path ?? null, runCreatedAt: run?.createdAt ?? null, runPrs: run?.prs ?? [] }) };
   });
 }
 
@@ -93,4 +94,145 @@ export function suiteGate(checks, where) {
   if (checks.some((c) => c.workflow === SUITE_WORKFLOW && c.runUnread)) return { result: "unread", state: null };
   const own = classifyChecks(checks.filter((c) => SUITE_GATES.includes(c.name) && ownSuiteRun(c, where)), SUITE_GATES);
   return own.length ? { result: own[0].result, state: own[0].state } : { result: "missing", state: null };
+}
+
+const FAILED_TEST_JOB = new Set(["failure", "timed_out", "startup_failure"]);
+
+export const suiteAttemptUrl = (codeRepo, runId, attempt) => `https://github.com/${codeRepo}/actions/runs/${runId}/attempts/${attempt}`;
+
+export function isInfraOnlyJob(job) {
+  if (!job || !FAILED_TEST_JOB.has(String(job.conclusion ?? "").toLowerCase())) return false;
+  if (String(job.conclusion ?? "").toLowerCase() === "startup_failure") return true;
+  const steps = Array.isArray(job.steps) ? job.steps : [];
+  if (!steps.length) return false;
+  let sawPreFailure = false;
+  for (const step of steps) {
+    const name = String(step?.name ?? "");
+    const conclusion = String(step?.conclusion ?? "").toLowerCase();
+    if (/\b(vitest|check-agent-tooling|test-suite|require summary lines)\b/i.test(name)) {
+      if (FAILED_TEST_JOB.has(conclusion)) return false;
+      return sawPreFailure && (conclusion === "skipped" || conclusion === "" || conclusion === "cancelled");
+    }
+    if (FAILED_TEST_JOB.has(conclusion) || conclusion === "cancelled") sawPreFailure = true;
+  }
+  return sawPreFailure;
+}
+
+export function collectPriorFailedSuiteAttempts({
+  codeRepo,
+  pr,
+  head,
+  treeIdenticalShas = [head],
+  checks = [],
+  runsForSha = () => [],
+  attemptJobs = () => [],
+}) {
+  const shas = [...new Set([head, ...(treeIdenticalShas ?? [])].filter(Boolean))];
+  const seenRuns = new Map();
+  for (const c of checks) {
+    if (c.workflow === SUITE_WORKFLOW && c.runId && c.event === PULL_REQUEST_EVENT && shas.includes(c.runHead) && (c.runPrs ?? []).includes(pr)) {
+      const prev = seenRuns.get(c.runId);
+      seenRuns.set(c.runId, {
+        id: c.runId,
+        head: c.runHead,
+        attempt: Math.max(c.runAttempt ?? 1, prev?.attempt ?? 1),
+        status: prev?.status ?? null,
+        conclusion: prev?.conclusion ?? null,
+      });
+    }
+  }
+  for (const sha of shas) {
+    const listed = runsForSha(sha) ?? [];
+    for (const r of listed) {
+      const id = r.id ?? r.databaseId;
+      if (!id) continue;
+      const event = r.event ?? PULL_REQUEST_EVENT;
+      const rPath = r.path ?? SUITE_PATH;
+      const prs = (r.pull_requests ?? r.prs ?? []).map((p) => (typeof p === "number" ? p : p?.number)).filter(Number.isSafeInteger);
+      if (event !== PULL_REQUEST_EVENT || rPath !== SUITE_PATH) continue;
+      if (prs.length && !prs.includes(pr)) continue;
+      const maxAttempt = r.run_attempt ?? r.attempt ?? 1;
+      const status = String(r.status ?? "completed").toLowerCase();
+      const conclusion = String(r.conclusion ?? "").toLowerCase();
+      const existing = seenRuns.get(id);
+      seenRuns.set(id, {
+        id,
+        head: sha,
+        attempt: Math.max(maxAttempt, existing?.attempt ?? 1),
+        status,
+        conclusion,
+      });
+    }
+  }
+
+  const headRunIds = [...seenRuns.values()].filter((r) => r.head === head).map((r) => r.id);
+  const latestRunIdOnHead = headRunIds.length ? Math.max(...headRunIds) : null;
+
+  const failures = [];
+  for (const run of seenRuns.values()) {
+    const isCurrentHeadRun = run.head === head && run.id === latestRunIdOnHead;
+    const maxCheckAttempt = isCurrentHeadRun ? run.attempt - 1 : run.attempt;
+    if (!isCurrentHeadRun && run.attempt === 1 && run.status === "completed" && run.conclusion === "success") continue;
+    for (let a = 1; a <= maxCheckAttempt; a++) {
+      const jobs = attemptJobs(run.id, a) ?? [];
+      for (const job of jobs) {
+        if (SUITE_GATES.includes(job.name) || job.name === "changes") continue;
+        const conc = String(job.conclusion ?? "").toLowerCase();
+        if (!FAILED_TEST_JOB.has(conc)) continue;
+        if (isInfraOnlyJob(job)) continue;
+        failures.push({
+          runId: run.id,
+          attempt: a,
+          head: run.head,
+          jobName: job.name,
+          attemptUrl: suiteAttemptUrl(codeRepo, run.id, a),
+          runUrl: `https://github.com/${codeRepo}/actions/runs/${run.id}`,
+        });
+      }
+    }
+  }
+  return failures;
+}
+
+const escapeRegExp = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function textCitesFailure(text, failure) {
+  const attemptPattern = new RegExp(`${escapeRegExp(failure.attemptUrl)}(?![0-9])`);
+  const runAttempt1Pattern = new RegExp(`${escapeRegExp(failure.runUrl)}(?:/attempts/1(?![0-9])|/job/[0-9]+|(?![0-9/]))`);
+  const hasUrl = attemptPattern.test(text) || (failure.attempt === 1 && runAttempt1Pattern.test(text));
+  if (!hasUrl) return false;
+  if (failure.jobName && !text.includes(failure.jobName)) return false;
+  return true;
+}
+
+export function matchFlakeBugForAttempt(failure, flakeIssues = []) {
+  for (const issue of flakeIssues) {
+    const state = String(issue.state ?? "").toLowerCase();
+    const reason = String(issue.state_reason ?? issue.stateReason ?? "").toLowerCase();
+    const validState = state === "open" || (state === "closed" && reason === "completed");
+    if (!validState) continue;
+    const entries = [issue.body ?? "", ...((issue.comments ?? []).map((c) => (typeof c === "string" ? c : c?.body ?? "")))];
+    if (entries.some((entry) => textCitesFailure(entry, failure))) return issue;
+  }
+  return null;
+}
+
+export function priorAttemptBlockers({
+  failures = [],
+  flakeIssues = [],
+  requireClaim = false,
+  ownedFlakes = new Set(),
+}) {
+  const blockers = [];
+  for (const f of failures) {
+    const bug = matchFlakeBugForAttempt(f, flakeIssues);
+    if (!bug) {
+      blockers.push(`prior failed ${SUITE_WORKFLOW} attempt ${f.attemptUrl} (job "${f.jobName}" at ${f.head.slice(0, 9)}) has no open or closed-as-completed flake Bug citing that failed run/attempt URL; file or append it with node .agents/scripts/rerun-ci.mjs`);
+      continue;
+    }
+    if (requireClaim && String(bug.state ?? "").toLowerCase() === "open" && !ownedFlakes.has(bug.number)) {
+      blockers.push(`prior failed ${SUITE_WORKFLOW} attempt ${f.attemptUrl} (job "${f.jobName}") cites open flake Bug #${bug.number}, which is not yet claimed by this run or owned by another active writer, PR, or coordinator`);
+    }
+  }
+  return blockers;
 }

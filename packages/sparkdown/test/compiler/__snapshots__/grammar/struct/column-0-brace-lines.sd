@@ -1,5 +1,5 @@
 define style.button {
-(&.secondary) { background_color = "slate_50" }
+(&.secondary) { background_color = "slate50" }
 (label) { color = "white" }
 }
 define animation.fade {

@@ -63,7 +63,7 @@ const hidden = (h: DOMHarness) =>
 async function tick(h: DOMHarness, ms: number) {
   coordinator(h)?.onUpdate({ deltaMS: ms });
   await flushMicrotasks(10);
-  (h.ui as any).flushPendingBeat();
+  (h.ui as any).flushPendingBatch();
 }
 
 async function play(compose = false, source = STORY) {

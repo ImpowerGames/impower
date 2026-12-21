@@ -1,12 +1,13 @@
 import { RangeSet } from "@codemirror/state";
 import { describe, expect, test } from "vitest";
-import { FastTier } from "../../src/compiler/classes/FastTier";
-import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../../src/compiler/types/SparkDiagnostic";
-import type { PlacedOutcome } from "../../src/compiler/classes/ProjectValidationRunner";
-import type { SparkdownDocument } from "../../src/compiler/classes/SparkdownDocument";
-import { FAST_TIER_ORIGIN } from "../../src/compiler/types/DiagnosticOrigin";
-import { fastTierDiagnostics, relateFastTier, type FastTierDiagnostics, type FastTierRelation } from "../../src/compiler/utils/fastTierDiagnostics";
-import { reconcileDiagnostics } from "../../src/compiler/utils/reconcileDiagnostics";
+import { FastTier } from "../../src/compiler/documents/FastTier";
+import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
+import type { PlacedOutcome } from "../../src/compiler/validators/ProjectValidationRunner";
+import type { SparkdownDocument } from "../../src/compiler/documents/SparkdownDocument";
+import { FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
+import { fastTierDiagnostics, relateFastTier, type FastTierDiagnostics, type FastTierRelation } from "../../src/compiler/diagnostics/fastTierDiagnostics";
+import { reconcileDiagnostics } from "../../src/compiler/diagnostics/reconcileDiagnostics";
+import { luauSyntaxDiagnostics } from "../../src/compiler/typecheck/bridge/luauSyntaxDiagnostics";
 
 const range = (from: number, to: number, line = 0): Range => ({ start: { line, character: from }, end: { line, character: to } });
 
@@ -64,7 +65,10 @@ describe("the relations among one script's fast-tier diagnostics are settled by 
   const settled = (text: string, rules: FastTierDiagnostics, lowering: SparkDiagnostic[] = [], lints: SparkDiagnostic[] = []) => {
     const { documents } = new FastTier();
     documents.add({ textDocument: { uri: URI, languageId: "sparkdown", version: 1, text } });
-    return fastTierDiagnostics(URI, documents.get(URI)!, documents.tree(URI), RangeSet.empty, { luau: true, rules, lowering, lints });
+    const doc = documents.get(URI)!;
+    const tree = documents.tree(URI);
+    const luauSyntax = tree ? luauSyntaxDiagnostics(URI, tree, doc.read(0, doc.length)) : undefined;
+    return fastTierDiagnostics(URI, doc, RangeSet.empty, { luauSyntax, rules, lowering, lints });
   };
   const PLAIN = "scene start\n  One line here.\n  Two lines here.\nend\n";
 

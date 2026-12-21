@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { officialErrorList } from "./officialSyntax";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
 import { parseSource } from "./grammarSnapshot";
-import { readLuauUnits } from "../../src/compiler/typecheck/readLuauAst";
+import { readLuauUnits } from "../../src/compiler/typecheck/bridge/readLuauAst";
 
 const URI = "inmemory:///main.sd";
 

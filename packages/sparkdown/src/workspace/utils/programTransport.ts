@@ -1,4 +1,4 @@
-import type { SparkProgram } from "../../compiler/types/SparkProgram";
+import type { SparkProgram } from "../../compiler/types/programTypes";
 
 const SHARED_PARTS = ["layers", "folders", "groups"] as const;
 

@@ -13,9 +13,10 @@ text.source.sparkdown [0..45]
  │   ├─ markup.raw.text.sd [19..25]: "plural"
  │   ├─ markup.raw.punctuation.sd [25..26]: "."
  │   ├─ markup.raw.text.sd [26..34]: "category"
- │   ├─ markup.raw.punctuation.sd [34..35]: "("
- │   ├─ markup.raw.text.sd [35..36]: "n"
- │   ├─ markup.raw.punctuation.sd [36..37]: ")"
+ │   ├─ meta.text-directive.sd [34..37]
+ │   │   ├─ keyword.operator.expression.begin.text.sd [34..35]: "("
+ │   │   ├─ markup.raw.text.sd [35..36]: "n"
+ │   │   └─ keyword.operator.expression.end.text.sd [36..37]: ")"
  │   └─ meta.glue.sd [37..40]
  │       ├─ punctuation.whitespace.sd [37..38]: " "
  │       └─ keyword.other.glue.sd [38..40]: ".."

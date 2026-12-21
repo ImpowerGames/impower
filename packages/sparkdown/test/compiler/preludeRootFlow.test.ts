@@ -2,7 +2,7 @@
 
 import { describe, expect, test } from "vitest";
 import BUILTINS_PRELUDE from "../../src/compiler/builtins/builtins.sd?raw";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { flowListings } from "../programListing";
 
 const PRELUDE_URI = "file:///__builtins__.sd";

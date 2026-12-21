@@ -77,7 +77,7 @@ describe("an audio load that finishes before the audio context is set (#2231)", 
 
     await page.audio.loadAudioPlayer(VOICE);
     page.setContext();
-    await page.audio.updateAudioPlayers({
+    await page.audio.batchAudioPlayers({
       channel: "voice",
       updates: [{ control: "start", key: "mia_hello" }],
     } as any);
@@ -105,7 +105,7 @@ describe("an audio load that finishes before the audio context is set (#2231)", 
     const page = makeAudio();
     page.setContext();
     await page.audio.loadAudioPlayer(VOICE);
-    await page.audio.updateAudioPlayers({
+    await page.audio.batchAudioPlayers({
       channel: "voice",
       updates: [{ control: "start", key: "mia_hello" }],
     } as any);

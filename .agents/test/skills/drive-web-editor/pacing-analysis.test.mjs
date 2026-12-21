@@ -50,7 +50,7 @@ await check("the page clock is joined to the trace through the line's marks", ()
   const { clock } = analyzed(TALK);
   assert.equal(clock.matched, 4);
   assert.ok(clock.spreadMs <= 0.2, `marks disagree by ${clock.spreadMs} ms`);
-  const fired = TALK.traceEvents.find((e) => e.name.startsWith("beat fired "));
+  const fired = TALK.traceEvents.find((e) => e.name.startsWith("batch fired "));
   assert.equal(clock.pid, fired.pid);
   assert.equal(clock.tid, fired.tid);
 });
@@ -172,10 +172,10 @@ await check("a run whose line could not be measured fails, so a broken capture n
     [pacingProbe, "installed"],
     [pacingEnvironment, { refreshHz: 60, devicePixelRatio: 1, gameView: "781x563" }],
     [pacingBeats, { fired: [], clicks: 0 }],
-    [pacingFired, "beat fired main.sd:163 #2"],
+    [pacingFired, "batch fired main.sd:163 #2"],
     [pacingTypingEnd, { end: 100, now: 100 }],
     [pacingMotion, null],
-    [pacingRead, { label: "main.sd:163 #2", line: 163, clickName: "pacing click 1", clickAt: 10, receivedAt: 20, firedAt: 30, beatWaitMs: 10, morph: [], text: "" }],
+    [pacingRead, { label: "main.sd:163 #2", line: 163, clickName: "pacing click 1", clickAt: 10, receivedAt: 20, firedAt: 30, batchWaitMs: 10, morph: [], text: "" }],
   ]);
   const surface = {
     inGame: async (fn) => (answers.has(fn) ? answers.get(fn) : 1e9),
@@ -303,9 +303,9 @@ await check("a picture layer that paints and then leaves the layer tree keeps it
 
 await check("a real project's line keeps tracing through its first second at no rest, and a pan it detects is measured", async () => {
   const marks = pageMarks(TALK);
-  const fired = marks.find((m) => m.name.startsWith("beat fired ")).name;
+  const fired = marks.find((m) => m.name.startsWith("batch fired ")).name;
   const click = marks.find((m) => m.name.startsWith("pacing click "));
-  const label = fired.slice("beat fired ".length);
+  const label = fired.slice("batch fired ".length);
   const firedAt = TALK.record.firedAt;
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "pacing-run-test-"));
   let now = firedAt;
@@ -318,7 +318,7 @@ await check("a real project's line keeps tracing through its first second at no 
     [pacingFired, fired],
     [pacingTypingEnd, { end: firedAt + 50, now: firedAt + 50, fired: firedAt }],
     [pacingMotion, { start: firedAt, end: firedAt + 600, target: "span.instance[image=hall]" }],
-    [pacingRead, { label, line: TALK.record.line, clickName: click.name, clickAt: click.startTime, receivedAt: TALK.record.receivedAt, firedAt, beatWaitMs: TALK.record.beatWaitMs, morph: [], text: "" }],
+    [pacingRead, { label, line: TALK.record.line, clickName: click.name, clickAt: click.startTime, receivedAt: TALK.record.receivedAt, firedAt, batchWaitMs: TALK.record.batchWaitMs, morph: [], text: "" }],
   ]);
   const surface = {
     inGame: async (fn) => {
@@ -392,15 +392,15 @@ await check("the probe counts each picture canvas's paints before and after its 
   const dusk = new Context(pictureCanvas("dusk"));
   const hall = new Context(pictureCanvas("hall"));
   now = 5;
-  w.performance.mark("beat received main.sd:185 #4");
+  w.performance.mark("batch received main.sd:185 #4");
   now = 10;
   dusk.clearRect(0, 0, 1, 1);
   new Context(detached).clearRect(0, 0, 1, 1);
   now = 20;
-  w.performance.mark("beat fired main.sd:185 #4");
+  w.performance.mark("batch fired main.sd:185 #4");
   now = 30;
   hall.clearRect(0, 0, 1, 1);
-  const read = pacingRead(w, { firedName: "beat fired main.sd:185 #4", sinceClicks: 0 });
+  const read = pacingRead(w, { firedName: "batch fired main.sd:185 #4", sinceClicks: 0 });
   assert.deepEqual(read.canvasPaints, { dusk: { beforeFire: 1, afterFire: 0 }, hall: { beforeFire: 0, afterFire: 1 } });
 });
 

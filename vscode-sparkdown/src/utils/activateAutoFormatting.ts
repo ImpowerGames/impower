@@ -5,8 +5,8 @@
  * Released under the MIT license.
  */
 
-import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { SPARKDOWN_LANGUAGE_CONFIGS } from "@impower/sparkdown/src/compiler/utils/sparkdownLanguageFor";
+import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { SPARKDOWN_LANGUAGE_CONFIGS } from "@impower/sparkdown/src/compiler/syntax";
 import {
   commands,
   ExtensionContext,

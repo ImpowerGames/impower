@@ -100,7 +100,7 @@ describe("a save taken at the ending (#2189)", () => {
           .filter((m: any) => m.method === "preview/didChangeGameState")
           .map((m: any) => m.params);
       const lines = () =>
-        [...h.overlay.querySelectorAll(".textstream_end")].map((el) => el.textContent);
+        [...h.overlay.querySelectorAll(".textstreamend")].map((el) => el.textContent);
       try {
         await h.compile();
         await h.select(first);

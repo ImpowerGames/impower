@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bodyOfBlock } from "../../src/compiler/lower/utils/statementShape";
-import { wrapInScope } from "../../src/compiler/lower/utils/wrapInScope";
+import { bodyOfBlock } from "../../src/compiler/lower/memo/statementShape";
+import { wrapInScope } from "../../src/compiler/lower/weave/blockWrappers";
 import { ParsedObject } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Text } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Text";
 import {

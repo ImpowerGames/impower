@@ -1,4 +1,4 @@
-import { type File } from "@impower/sparkdown/src/compiler/types/File";
+import { type File } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, it } from "vitest";
 import { type Game } from "../../src/game/core/classes/Game";
 import { createHarness, flushMicrotasks, MAIN_URI } from "../ui/harness/uiTestHarness";

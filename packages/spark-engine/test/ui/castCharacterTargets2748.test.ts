@@ -1,7 +1,7 @@
 import { partsOf } from "../harness/markedParts";
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { Game } from "../../src/game/core/classes/Game";
 import type { CastEntry } from "../../src/game/modules/ui/types/CastState";
@@ -310,7 +310,7 @@ end
 });
 
 describe("hiding removes entries that also hold a name (#2748)", () => {
-  const ACTOR = "        portrait { image }\n        character_name { text }";
+  const ACTOR = "        portrait { image }\n        speakername { text }";
 
   test("hiding the layer removes every entry, names and all", () => {
     const h = play(
@@ -327,7 +327,7 @@ end
     );
     h.tapTo("Two.");
     expect(speakers(h.entries())).toEqual(["mia", "sam"]);
-    expect(h.entries().every((e) => (e.text?.["character_name"]?.length ?? 0) > 0)).toBe(true);
+    expect(h.entries().every((e) => (e.text?.["speakername"]?.length ?? 0) > 0)).toBe(true);
     h.tapTo("Nobody.");
     expect(h.entries()).toEqual([]);
   });
@@ -365,7 +365,7 @@ end
     expect(rest).toEqual([]);
     expect(entry!.speaker).toBe("mia");
     expect(h.ui.pictureShown(entry!.image?.["portrait"])).toBe(false);
-    expect(entry!.text?.["character_name"]?.map((t) => t.text).join("")).toBe("MIA");
+    expect(entry!.text?.["speakername"]?.map((t) => t.text).join("")).toBe("MIA");
   });
 });
 

@@ -1,4 +1,4 @@
-import { type File } from "@impower/sparkdown/src/compiler/types/File";
+import { type File } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, test } from "vitest";
 import { cloneMessage } from "../harness/cloneMessage";
 import {
@@ -30,8 +30,8 @@ layout main {
     }
   }
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -196,7 +196,7 @@ describe("page messages", () => {
       await flushMicrotasks(20);
       return sent.slice(mark).map((m) => m.method);
     };
-    expect(await restoreLoop(false)).toContain("audio/update");
+    expect(await restoreLoop(false)).toContain("audio/batch");
     expect(await restoreLoop(true)).toEqual([]);
   });
 

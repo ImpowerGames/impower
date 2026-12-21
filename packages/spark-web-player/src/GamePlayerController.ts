@@ -1,5 +1,5 @@
-import { isRunnableProgram } from "@impower/sparkdown/src/compiler/utils/programSummary";
-import { playRefusalOf } from "@impower/sparkdown/src/compiler/utils/startScene";
+import { isRunnableProgram } from "@impower/sparkdown/src/compiler/workspace";
+import { playRefusalOf } from "@impower/sparkdown/src/compiler/workspace";
 import { getSharedAssetCache } from "./main/assets/sharedAssetCache";
 import { compiledElsewhere } from "./utils/compiledElsewhere";
 import { DisplayPreviewMessage } from "./main/workers/messages/DisplayPreviewMessage";
@@ -32,14 +32,14 @@ import { DefinitionInspectorSet } from "./inspector/DefinitionInspectorSet";
 import { definitionInspectorRegistrations, type AnyDefinitionInspectorRegistration } from "./inspector/inspectorRegistry";
 import { builtinInspectors } from "./builtinInspectors";
 import type { DefinitionPreparation, DefinitionSettleEdit, DefinitionSettlement } from "./inspector/resolveDefinitionAt";
-import type { DefinitionLookupResult, DefinitionTarget } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
+import type { DefinitionLookupResult, DefinitionTarget } from "@impower/sparkdown/src/compiler/types";
 import type { ComponentType } from "preact";
 import { GameStateMessage, DidChangeGameStateMessage, type CompletionPreviewStatus, type GameState } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
 import {
   PreviewCompletionMessage,
   type PreviewCompletionParams,
 } from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewCompletionMessage";
-import type { PreviewCompileProgramResult } from "@impower/sparkdown/src/compiler/classes/messages/PreviewCompileProgramMessage";
+import type { PreviewCompileProgramResult } from "@impower/sparkdown/src/compiler/messages";
 import { ContinueGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/ContinueGameMessage";
 import { DisableGameDebugMessage } from "@impower/spark-engine/src/game/core/classes/messages/DisableGameDebugMessage";
 import { EnableGameDebugMessage } from "@impower/spark-engine/src/game/core/classes/messages/EnableGameDebugMessage";
@@ -53,7 +53,7 @@ import { GameClickedToContinueMessage } from "@impower/spark-engine/src/game/cor
 import { GameEncounteredRuntimeErrorMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameEncounteredRuntimeError";
 import { GameToggledConsoleMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameToggledConsoleMessage";
 import { RuntimeDiagnosticsMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/RuntimeDiagnosticsMessage";
-import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
+import type { SimulationError } from "@impower/sparkdown/src/route";
 import { HeldReports } from "./utils/HeldReports";
 import { RuntimeDiagnosticsRun } from "./utils/RuntimeDiagnosticsRun";
 import {
@@ -125,10 +125,10 @@ import { UnpauseGameMessage } from "@impower/spark-engine/src/game/core/classes/
 import { ErrorType } from "@impower/spark-engine/src/game/core/enums/ErrorType";
 import type { DocumentLocation } from "@impower/spark-engine/src/game/core/types/DocumentLocation";
 import type { GameEnding } from "@impower/spark-engine/src/game/core/types/GameEnding";
-import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompiledProgramMessage";
-import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemovedCompilerFileMessage";
-import { SelectedCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/SelectedCompilerDocumentMessage";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/messages";
+import { SelectedCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/messages";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { MorphArtifact, MorphRef } from "@impower/sparkdown/src/morph/types";
 import {
   CompilerRestartedError,
@@ -216,8 +216,6 @@ import {
 } from "./saves/savesViewMessages";
 
 const MIN_HEIGHT = 100;
-
-const RATIO_REFERENCE_HEIGHT = 720;
 
 const profileMessageHandling =
   (handler: (message: any) => any) => async (message: { method: string }) => {
@@ -1484,7 +1482,7 @@ export class GamePlayerController {
 
   protected setGameSize(
     fit: GameFit,
-    size?: { width?: number; height: number; minHeight?: boolean; scale?: number },
+    size?: { width?: number; height: number; minHeight?: boolean },
   ) {
     this._fit = fit;
     if (fit !== "ratio") {
@@ -1495,12 +1493,6 @@ export class GamePlayerController {
     style.height = size ? `${size.height}px` : "";
     style.minHeight = size?.minHeight ? `${size.height}px` : "";
     style.alignSelf = size?.width != null ? "center" : "";
-    const scale = size?.scale ?? 1;
-    const scaled = scale < 1 && size?.width != null;
-    style.transform = scaled ? `scale(${scale})` : "";
-    style.transformOrigin = scaled ? "0 0" : "";
-    style.marginRight = scaled ? `${size!.width! * (scale - 1)}px` : "";
-    style.marginBottom = scaled ? `${size!.height * (scale - 1)}px` : "";
   }
 
   protected fitToRatio() {
@@ -1514,25 +1506,18 @@ export class GamePlayerController {
       this.refs.viewport.clientHeight - (this.refs.toolbar?.offsetHeight ?? 0);
     const width = Math.max(0, Math.min(availableWidth, (availableHeight * w) / h));
     const height = (width * h) / w;
-    const scale =
-      height > 0 ? Math.min(1, height / RATIO_REFERENCE_HEIGHT) : 1;
-    const layoutWidth = width / scale;
-    const layoutHeight = height / scale;
-    const transform = scale < 1 ? `scale(${scale})` : "";
     const style = this.refs.game.style;
     if (
-      style.width === `${layoutWidth}px` &&
-      style.height === `${layoutHeight}px` &&
-      style.transform === transform &&
+      style.width === `${width}px` &&
+      style.height === `${height}px` &&
       style.alignSelf === "center"
     ) {
       return;
     }
     this.setGameSize("ratio", {
-      width: layoutWidth,
-      height: layoutHeight,
+      width,
+      height,
       minHeight: true,
-      scale,
     });
   }
 
@@ -4244,7 +4229,7 @@ export class GamePlayerController {
   protected _displayWaiters = new Set<() => void>();
 
   protected _reports = new HeldReports({
-    beatWaiting: () => this._app?.ui?.beatWaiting === true,
+    batchWaiting: () => this._app?.ui?.batchWaiting === true,
     nextFrame: (run) => {
       if (window.requestAnimationFrame) {
         window.requestAnimationFrame(run);

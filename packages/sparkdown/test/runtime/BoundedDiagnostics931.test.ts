@@ -3,7 +3,7 @@ import { testCompiler } from "../engineUnderTest";
 import { parseOfficialTree } from "../compiler/officialAstTestUtils";
 import { parseSource } from "../compiler/grammarSnapshot";
 import { treeScopeStackAt } from "../compiler/scopeEquality";
-import { nextLuauToken, readLuauExpressionAfter } from "../../src/compiler/typecheck/readLuauAst";
+import { LuauDocumentCache, nextLuauToken, readLuauExpressionAfter } from "../../src/compiler/typecheck/bridge/readLuauAst";
 
 function errors(source: string) {
   const uri = "inmemory:///bounded-diagnostics.sd";
@@ -83,7 +83,7 @@ describe("bounded authored islands retain one syntax diagnostic owner", () => {
     const measure = (count: number) => {
       const lines = Array.from({ length: count }, (_, n) => `& local n${n} =`);
       const source = lines.join("\n") + "\nThe hero returns.\n";
-      nextLuauToken(0, "");
+      const cache = new LuauDocumentCache();
       const startsWith = String.prototype.startsWith;
       let scans = 0;
       const spy = vi.spyOn(String.prototype, "startsWith").mockImplementation(function (this: string, search: string, at?: number) {
@@ -94,10 +94,10 @@ describe("bounded authored islands retain one syntax diagnostic owner", () => {
         let end = 0;
         for (const line of lines) {
           end += line.length;
-          const parsed = readLuauExpressionAfter(end, source, end);
+          const parsed = readLuauExpressionAfter(end, source, end, cache);
           expect(parsed.errors.map(d => d.message)).toEqual(["Expected identifier when parsing expression, got <eof>"]);
           expect(parsed.errors[0]!.location.begin.column).toBe(line.length);
-          expect(nextLuauToken(end, source, end)).toBeNull();
+          expect(nextLuauToken(end, source, end, cache)).toBeNull();
           end++;
         }
       } finally { spy.mockRestore(); }

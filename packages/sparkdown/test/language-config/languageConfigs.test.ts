@@ -6,7 +6,7 @@ import {
   SPARKDOWN_EMBEDDED_LANGUAGES,
   SPARKDOWN_LANGUAGE_CONFIGS,
   sparkdownLanguageFor,
-} from "../../src/compiler/utils/sparkdownLanguageFor";
+} from "../../src/compiler/syntax/parser";
 
 const EXTENSION_DIR = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -170,8 +170,6 @@ describe("the story and Luau configs divide their entries by the syntax each ser
     ["chained divert", "  a -> b -> c", "", "story"],
     ["divert", "  -> next", "", "story"],
     ["label", "  RAFFLES:", "", "story"],
-    ["define header", "define Hero with", "end", "story"],
-    ["define header at its line's end", "define companion as character with", "", "story"],
     ["function header at its line's end", "local function f(a)", "", "story"],
     ["block comment before its close", "  --[[ note", "]]", "luau"],
     ["block comment", "  --[[ note", "", "luau"],

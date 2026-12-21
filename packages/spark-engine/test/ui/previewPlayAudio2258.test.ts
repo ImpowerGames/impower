@@ -49,7 +49,7 @@ type Update = { channel: string; control: string; key?: string };
 
 const updates = (h: UIHarness): Update[] =>
   flattenMessages(h.messages)
-    .filter((m) => m?.method === "audio/update")
+    .filter((m) => m?.method === "audio/batch")
     .flatMap((m) =>
       (m.params.updates as { control: string; key?: string }[]).map((u) => ({
         channel: m.params.channel,

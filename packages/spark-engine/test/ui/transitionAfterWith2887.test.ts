@@ -10,7 +10,7 @@ layout menu { text "Menu" }
 
 const flatten = (messages: any[]): any[] =>
   messages.flatMap((message) =>
-    (message.method === "ui/beat" || message.method === "ui/batch") && Array.isArray(message.params?.messages)
+    message.method === "ui/batch" && Array.isArray(message.params?.messages)
       ? flatten(message.params.messages)
       : [message],
   );

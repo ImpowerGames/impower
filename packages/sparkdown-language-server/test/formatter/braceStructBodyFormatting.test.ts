@@ -5,9 +5,9 @@ describe("formatting a body written with brace blocks", () => {
   test("well-formed source round-trips unchanged", () => {
     const source = `define style.button {
   cursor = "pointer"
-  (&.secondary) { background_color = "slate_50" }
+  (&.secondary) { background_color = "slate50" }
   (@hovered, @pressed) {
-    background_color = "sky_50"
+    background_color = "sky50"
   }
 }
 

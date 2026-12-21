@@ -1,10 +1,10 @@
-define counter with
+define counter {
   count = 0
   function bump(by)
     self.count = self.count + by
     return self.count
   end
-end
+}
 
 store r = 0
 scene start

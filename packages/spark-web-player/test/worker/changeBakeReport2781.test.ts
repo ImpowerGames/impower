@@ -1,5 +1,5 @@
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { morphRefsForStruct } from "@impower/sparkdown/src/morph/channel";
 import { createMorphHost, inlineMorphSource } from "@impower/sparkdown/src/morph/hosts";
 import { MorphBakeService } from "@impower/sparkdown/src/morph/service";

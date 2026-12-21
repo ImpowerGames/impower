@@ -32,10 +32,10 @@ async function setup(browserTimeline: boolean) {
     return 0 as unknown as ReturnType<typeof setTimeout>;
   }) as typeof setTimeout);
   const pending = { params: { messages: [] }, ops: [], plan: new Map(), at: frame + 62, lag: 0, owner: ui };
-  (overlay as HTMLElement & { __sdBeat?: unknown }).__sdBeat = pending;
+  (overlay as HTMLElement & { __sdBatch?: unknown }).__sdBatch = pending;
   cleanups.push(restore, () => {
     schedule.mockRestore();
-    delete (overlay as HTMLElement & { __sdBeat?: unknown }).__sdBeat;
+    delete (overlay as HTMLElement & { __sdBatch?: unknown }).__sdBatch;
     ui.onDispose();
     win.close();
   });

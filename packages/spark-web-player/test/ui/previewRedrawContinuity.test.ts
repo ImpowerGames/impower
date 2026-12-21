@@ -61,7 +61,7 @@ function frame(overlay: HTMLElement) {
   return {
     textbox: displayed(overlay.querySelector(".textbox"), overlay),
     dialogue: text(".dialogue"),
-    name: text(".character_name"),
+    name: text(".speakername"),
     action: text(".action"),
     portrait:
       portrait && displayed(portrait, overlay)
@@ -239,7 +239,7 @@ describe("redrawing the preview keeps the beat on screen (#1820)", () => {
   test("a first connect on an empty page hides the empty targets at once", async () => {
     const h = createDOMHarness(BEFORE, DIALOGUE_LINE);
     await h.ready;
-    for (const target of [".dialogue", ".character_name", ".portrait"]) {
+    for (const target of [".dialogue", ".speakername", ".portrait"]) {
       expect(displayed(h.overlay.querySelector(target), h.overlay)).toBe(false);
     }
   });
@@ -287,7 +287,7 @@ describe("playing the next beat keeps the screen whole (#1820)", () => {
     await play();
     const before = frame(h.overlay);
     expect(before).toMatchObject({ name: "HERO", dialogue: "Do you understand?" });
-    const name = h.overlay.querySelector(".character_name")!;
+    const name = h.overlay.querySelector(".speakername")!;
     const rebuilt: MutationRecord[] = [];
     const win = h.overlay.ownerDocument.defaultView as any;
     const observer = new win.MutationObserver((records: MutationRecord[]) =>

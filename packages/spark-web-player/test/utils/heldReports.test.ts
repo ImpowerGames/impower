@@ -14,7 +14,7 @@ describe("the reports held while a beat is shown (I-3554)", () => {
     waiting = false;
     sent = [];
     reports = new HeldReports({
-      beatWaiting: () => waiting,
+      batchWaiting: () => waiting,
       nextFrame: (run) => setTimeout(run, FRAME_MS),
     });
   });

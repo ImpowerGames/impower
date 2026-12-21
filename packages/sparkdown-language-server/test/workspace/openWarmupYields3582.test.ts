@@ -1,5 +1,5 @@
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { topLevelNodes } from "@impower/sparkdown/src/compiler/utils/topLevelNodes";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { topLevelNodes } from "@impower/sparkdown/src/compiler/syntax";
 import { afterAll, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
