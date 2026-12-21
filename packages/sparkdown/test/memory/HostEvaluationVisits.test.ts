@@ -1,268 +1,290 @@
 import { describe, expect, test } from "vitest";
+import type { ValueRefRecord } from "../corpus/caseFormat";
 import type { CorpusStory } from "../corpus/CorpusStory";
 import { lines, memoryStory, runText } from "./memoryRecordingHarness";
 
-const METAMETHODS = [
-  "function m_add(x, y)",
-  "  return 1",
-  "end",
-  "function m_concat(x, y)",
-  "  return 'joined'",
-  "end",
-  "function m_eq(x, y)",
-  "  return true",
-  "end",
-  "function m_lt(x, y)",
-  "  return true",
-  "end",
-  "function m_le(x, y)",
-  "  return true",
-  "end",
-  "function m_unm(x)",
-  "  return 2",
-  "end",
-  "function m_len(x)",
-  "  return 3",
-  "end",
-  "function m_index(t, k)",
-  "  return 4",
-  "end",
-  "function m_newindex(t, k, v)",
-  "end",
-  "function m_call(self, n)",
-  "  return n",
-  "end",
-  "function m_tostring(t)",
-  "  return 'named'",
-  "end",
-  "function m_less(x, y)",
-  "  return false",
-  "end",
-  "function m_iter(t)",
-  "  return next, { 5 }",
-  "end",
-  "function m_nested(x)",
-  "  return a + 1",
-  "end",
-  "function m_shown(x)",
-  "  return 'shown ' .. (a + 1)",
-  "end",
-  "function m_broken(x)",
-  "  error('no')",
-  "end",
-  "function by_less(x, y)",
-  "  return x < y",
-  "end",
-  "",
-  "store meta = {",
-  "  __add = m_add,",
-  "  __concat = m_concat,",
-  "  __eq = m_eq,",
-  "  __lt = m_lt,",
-  "  __le = m_le,",
-  "  __unm = m_unm,",
-  "  __len = m_len,",
-  "  __index = m_index,",
-  "  __newindex = m_newindex,",
-  "  __call = m_call,",
-  "  __tostring = m_tostring,",
-  "}",
-  "store a = setmetatable({}, meta)",
-  "store b = setmetatable({}, meta)",
-  "store low = setmetatable({}, { __lt = m_less })",
-  "store high = setmetatable({}, { __lt = m_less })",
-  "store walked = setmetatable({}, { __iter = m_iter })",
-  "store nested = setmetatable({}, { __unm = m_nested })",
-  "store shown = setmetatable({}, { __tostring = m_shown })",
-  "store broken = setmetatable({}, { __unm = m_broken })",
-  "store shout = setmetatable({}, { __call = m_call })",
-  "store called = setmetatable({}, { __tostring = shout })",
-  "store plain = { name = 'Ada' }",
+type Scalar = number | string | boolean;
+
+const functionOf = (header: string, ...body: readonly string[]): string[] => [`function ${header}`, ...body.map((line) => `  ${line}`), "end"];
+
+const ADD = functionOf("m_add(x, y)", "return 1");
+const LT = functionOf("m_lt(x, y)", "return true");
+const CALL = functionOf("m_call(self, n)", "return n");
+
+const twoWith = (metamethod: string, handler: string, names: readonly [string, string] = ["a", "b"]): string[] => [
+  `store meta = { ${metamethod} = ${handler} }`,
+  ...names.map((name) => `store ${name} = setmetatable({}, meta)`),
 ];
+
+const oneWith = (name: string, metamethod: string, handler: string): string => `store ${name} = setmetatable({}, { ${metamethod} = ${handler} })`;
+
+const countsOf = (names: readonly string[]): string[] => functionOf("counts()", `return ${names.map((name) => `count.visits(-> ${name})`).join(", ")}`);
+
+const countsRead = (story: CorpusStory): readonly unknown[] => {
+  const read = story.perform({ op: "call", name: "counts", args: [] });
+  if (!read.ok) {
+    throw new Error(`counts failed with ${read.failure.kind}`);
+  }
+  return read.values;
+};
 
 interface Evaluated {
   readonly title: string;
+  readonly declared: readonly string[];
   readonly body: readonly string[];
-  readonly expression?: string;
-  readonly value: number | string | boolean;
+  readonly expression: string | null;
+  readonly value: Scalar;
   readonly counted: readonly string[];
 }
 
-const expressed = (title: string, expression: string, value: number | string | boolean, counted: readonly string[]): Evaluated => ({
+const expression = (title: string, declared: readonly string[], text: string, value: Scalar, ...counted: readonly string[]): Evaluated => ({
   title,
-  body: [`  return ${expression}`],
-  expression,
+  declared,
+  body: [`return ${text}`],
+  expression: text,
+  value,
+  counted,
+});
+
+const statements = (title: string, declared: readonly string[], body: readonly string[], value: Scalar, ...counted: readonly string[]): Evaluated => ({
+  title,
+  declared,
+  body,
+  expression: null,
   value,
   counted,
 });
 
 const EVALUATED: readonly Evaluated[] = [
-  expressed("__add in a + 1", "a + 1", 1, ["m_add"]),
-  expressed("__concat in a .. 'x'", "a .. 'x'", "joined", ["m_concat"]),
-  expressed("__eq in a == b", "a == b", true, ["m_eq"]),
-  expressed("__eq in a ~= b", "a ~= b", false, ["m_eq"]),
-  expressed("__eq in table.find", "table.find({ b }, a)", 1, ["m_eq"]),
-  expressed("__lt in a < b", "a < b", true, ["m_lt"]),
-  expressed("__lt in a > b", "a > b", true, ["m_lt"]),
-  expressed("__lt standing in for __le", "low <= high", true, ["m_less"]),
-  expressed("__le in a <= b", "a <= b", true, ["m_le"]),
-  expressed("__unm in -a", "-a", 2, ["m_unm"]),
-  expressed("__len in #a", "#a", 3, ["m_len"]),
-  expressed("__index in a.missing", "a.missing", 4, ["m_index"]),
-  expressed("__call in a(6)", "a(6)", 6, ["m_call"]),
-  expressed("__call through pcall", "select(2, pcall(a, 8))", 8, ["m_call"]),
-  expressed("__tostring through tostring", "tostring(a)", "named", ["m_tostring"]),
-  expressed("a metamethod that triggers another", "-nested", 1, ["m_nested", "m_add"]),
-  { title: "__newindex in an assignment", body: ["  a.field = 1", "  return 7"], value: 7, counted: ["m_newindex"] },
-  {
-    title: "__iter in a for loop",
-    body: ["  local sum = 0", "  for _, v in walked do", "    sum += v", "  end", "  return sum"],
-    value: 5,
-    counted: ["m_iter"],
-  },
-  { title: "__lt in table.sort", body: ["  local list = { low, high }", "  table.sort(list)", "  return #list"], value: 2, counted: ["m_less"] },
-  {
-    title: "a comparator in table.sort",
-    body: ["  local list = { 2, 1 }", "  table.sort(list, by_less)", "  return list[1]"],
-    value: 1,
-    counted: ["by_less"],
-  },
+  expression("__add of a + 1", [...ADD, ...twoWith("__add", "m_add")], "a + 1", 1, "m_add"),
+  expression("__concat of a .. 'x'", [...functionOf("m_concat(x, y)", "return 'joined'"), ...twoWith("__concat", "m_concat")], "a .. 'x'", "joined", "m_concat"),
+  expression("__eq of a == b", [...functionOf("m_eq(x, y)", "return true"), ...twoWith("__eq", "m_eq")], "a == b", true, "m_eq"),
+  expression("__eq of a not equal to b", [...functionOf("m_eq(x, y)", "return true"), ...twoWith("__eq", "m_eq")], "a ~= b", false, "m_eq"),
+  expression("__eq that table.find triggers", [...functionOf("m_eq(x, y)", "return true"), ...twoWith("__eq", "m_eq")], "table.find({ b }, a)", 1, "m_eq"),
+  expression("__lt of a less than b", [...LT, ...twoWith("__lt", "m_lt")], "a < b", true, "m_lt"),
+  expression("__lt of a greater than b", [...LT, ...twoWith("__lt", "m_lt")], "a > b", true, "m_lt"),
+  expression("__lt standing in for __le", [...functionOf("m_less(x, y)", "return false"), ...twoWith("__lt", "m_less", ["low", "high"])], "low <= high", true, "m_less"),
+  expression("__le of a at most b", [...functionOf("m_le(x, y)", "return true"), ...twoWith("__le", "m_le")], "a <= b", true, "m_le"),
+  expression("__unm of -a", [...functionOf("m_unm(x)", "return 2"), oneWith("a", "__unm", "m_unm")], "-a", 2, "m_unm"),
+  expression("__len of #a", [...functionOf("m_len(x)", "return 3"), oneWith("a", "__len", "m_len")], "#a", 3, "m_len"),
+  expression("__index of a.missing", [...functionOf("m_index(t, k)", "return 4"), oneWith("a", "__index", "m_index")], "a.missing", 4, "m_index"),
+  expression("__call of a(6)", [...CALL, oneWith("a", "__call", "m_call")], "a(6)", 6, "m_call"),
+  expression("__call that pcall triggers", [...CALL, oneWith("a", "__call", "m_call")], "select(2, pcall(a, 8))", 8, "m_call"),
+  expression("__tostring that tostring triggers", [...functionOf("m_tostring(t)", "return 'named'"), oneWith("a", "__tostring", "m_tostring")], "tostring(a)", "named", "m_tostring"),
+  expression(
+    "a metamethod that triggers another",
+    [...ADD, ...functionOf("m_nested(x)", "return a + 1"), oneWith("a", "__add", "m_add"), oneWith("nested", "__unm", "m_nested")],
+    "-nested",
+    1,
+    "m_nested",
+    "m_add",
+  ),
+  statements(
+    "__newindex of an assignment",
+    [...functionOf("m_newindex(t, k, v)"), oneWith("a", "__newindex", "m_newindex")],
+    ["a.field = 1", "return 7"],
+    7,
+    "m_newindex",
+  ),
+  statements(
+    "__iter of a for loop",
+    [...functionOf("m_iter(t)", "return next, { 5 }"), oneWith("walked", "__iter", "m_iter")],
+    ["local sum = 0", "for _, v in walked do", "  sum += v", "end", "return sum"],
+    5,
+    "m_iter",
+  ),
+  statements(
+    "__lt that table.sort triggers",
+    [...LT, ...twoWith("__lt", "m_lt")],
+    ["local list = { a, b }", "table.sort(list)", "return #list"],
+    2,
+    "m_lt",
+  ),
 ];
 
-const storyOf = (scene: readonly string[], body: readonly string[]): string =>
-  lines(...METAMETHODS, "", "scene start", ...scene.map((line) => `  ${line}`), "  Done.", "end", "", "function f()", ...body, "end");
+const CALLED: readonly Evaluated[] = [
+  statements(
+    "a comparator that table.sort calls",
+    functionOf("by_less(x, y)", "return x < y"),
+    ["local list = { 2, 1 }", "table.sort(list, by_less)", "return list[1]"],
+    1,
+    "by_less",
+  ),
+  statements("a function that the function calls", functionOf("helper()", "return 5"), ["return helper()"], 5, "helper"),
+];
 
-const visitsTaken = (story: CorpusStory): readonly string[] => story.perform({ op: "takeWriteSummary" }).visits;
+const visitedStory = ({ declared, body, expression, counted }: Evaluated, context: Parameters<typeof memoryStory>[1]): CorpusStory =>
+  memoryStory(
+    lines(
+      ...declared,
+      "",
+      "scene start",
+      "  Got {f()}.",
+      ...(expression === null ? [] : [`  Saw {${expression}}.`]),
+      "  Done.",
+      "end",
+      "",
+      ...functionOf("f()", ...body),
+      "",
+      ...countsOf(["f", ...counted]),
+    ),
+    context,
+  );
 
-const countOf = (visits: readonly string[], name: string): number => visits.filter((key) => key === `visits:${name}`).length;
+describe("a host evaluation counts no visit, and story code counts one", () => {
+  test.for(EVALUATED)("$title", (evaluated, context) => {
+    const { expression, value, counted } = evaluated;
+    const story = visitedStory(evaluated, context);
+    const uncounted = [0, ...counted.map(() => 0)];
 
-const expectCounted = (visits: readonly string[], counted: readonly string[]): void => {
-  for (const name of new Set(counted)) {
-    expect(countOf(visits, name), name).toBe(counted.filter((other) => other === name).length);
-  }
-};
+    expect(story.perform({ op: "callTracked", name: "f", args: [], as: "tracked" })).toMatchObject({
+      ok: true,
+      values: [{ kind: "value", value }],
+    });
+    expect(countsRead(story)).toEqual(uncounted);
 
-describe("a host evaluation counts no visit, and story code counts the same metamethod's", () => {
-  test.for(EVALUATED)("$title", ({ body, expression, value, counted }, context) => {
-    const scene = expression === undefined ? ["Got {f()}."] : ["Got {f()}.", `Saw {${expression}}.`];
-    const story = memoryStory(storyOf(scene, body), context);
-    story.perform({ op: "trackWrites", tracking: "on" });
-    visitsTaken(story);
-
-    const tracked = story.perform({ op: "callTracked", name: "f", args: [], as: "tracked" });
-    expect(tracked).toMatchObject({ ok: true, values: [{ kind: "value", value }] });
-    expect(visitsTaken(story)).toEqual([]);
-
-    const called = story.perform({ op: "call", name: "f", args: [] });
-    expect(called).toMatchObject({ ok: true, values: [value] });
-    expect(visitsTaken(story)).toEqual([]);
+    expect(story.perform({ op: "call", name: "f", args: [] })).toMatchObject({ ok: true, values: [value] });
+    expect(countsRead(story)).toEqual(uncounted);
 
     expect(runText(story)).toBe(`Got ${String(value)}.`);
-    const ranF = visitsTaken(story);
-    expect(countOf(ranF, "f")).toBe(1);
-    expectCounted(ranF, counted);
+    expect(countsRead(story)).toEqual([1, ...counted.map(() => 1)]);
 
-    if (expression !== undefined) {
+    if (expression !== null) {
       expect(runText(story)).toBe(`Saw ${String(value)}.`);
-      const ranLine = visitsTaken(story);
-      expect(countOf(ranLine, "f")).toBe(0);
-      expectCounted(ranLine, counted);
+      expect(countsRead(story)).toEqual([1, ...counted.map(() => 2)]);
     }
   });
 });
 
-describe("textTracked runs __tostring uncounted, and story code counts it", () => {
-  const textStory = (context: Parameters<typeof memoryStory>[1]) =>
-    memoryStory(
-      lines(
-        ...METAMETHODS,
-        "",
-        "scene start",
-        "  Got {a}.",
-        "  Saw {shown}.",
-        "  Heard {called}.",
-        "  Done.",
-        "end",
-        "",
-        "function get(which)",
-        "  if which == 'named' then return a end",
-        "  if which == 'shown' then return shown end",
-        "  if which == 'called' then return called end",
-        "  if which == 'plain' then return plain end",
-        "  if which == 'broken' then return -broken end",
-        "  return get",
-        "end",
-      ),
-      context,
-    );
-  const refOf = (story: CorpusStory, which: string) => {
-    const got = story.perform({ op: "callTracked", name: "get", args: [{ kind: "value", value: which }], as: which });
-    if (got.op !== "callTracked" || !got.ok) throw new Error(`get ${which} failed`);
-    return got.values[0]!;
-  };
-  const textOf = (story: CorpusStory, value: ReturnType<typeof refOf>) => {
-    const written = story.perform({ op: "textTracked", value });
-    if (!written.ok) throw new Error(`textTracked failed with ${written.failure.kind}`);
-    return written;
-  };
+describe("a host evaluation counts the visit of a function its function calls", () => {
+  test.for(CALLED)("$title", (evaluated, context) => {
+    const { value } = evaluated;
+    const story = visitedStory(evaluated, context);
+    expect(story.perform({ op: "callTracked", name: "f", args: [], as: "tracked" })).toMatchObject({
+      ok: true,
+      values: [{ kind: "value", value }],
+    });
+    expect(countsRead(story)).toEqual([0, 1]);
+    expect(story.perform({ op: "call", name: "f", args: [] })).toMatchObject({ ok: true, values: [value] });
+    expect(countsRead(story)).toEqual([0, 2]);
+    expect(runText(story)).toBe(`Got ${String(value)}.`);
+    expect(countsRead(story)).toEqual([1, 3]);
+  });
+});
 
-  test("a __tostring that counts, one that triggers another and a callable one", (context) => {
-    const story = textStory(context);
-    const named = refOf(story, "named");
-    const shown = refOf(story, "shown");
-    const called = refOf(story, "called");
-    story.perform({ op: "trackWrites", tracking: "on" });
-    visitsTaken(story);
-    expect(textOf(story, named)).toMatchObject({ text: "named", ambientReads: 0 });
-    expect(visitsTaken(story)).toEqual([]);
-    expect(textOf(story, shown)).toMatchObject({ text: "shown 1", ambientReads: 0 });
-    expect(visitsTaken(story)).toEqual([]);
-    expect(textOf(story, called)).toMatchObject({ text: "named", ambientReads: 0 });
-    expect(visitsTaken(story)).toEqual([]);
+const TEXTS = lines(
+  ...ADD,
+  ...functionOf("m_tostring(t)", "return 'named'"),
+  ...functionOf("m_shown(x)", "return 'shown ' .. (a + 1)"),
+  ...functionOf("m_shout(self, t)", "return 'shouted'"),
+  ...functionOf("m_broken(x)", "error('no')"),
+  "",
+  oneWith("a", "__add", "m_add"),
+  oneWith("named", "__tostring", "m_tostring"),
+  oneWith("shown", "__tostring", "m_shown"),
+  oneWith("shout", "__call", "m_shout"),
+  oneWith("called", "__tostring", "shout"),
+  oneWith("broken", "__unm", "m_broken"),
+  "store plain = { name = 'Ada' }",
+  "",
+  "scene start",
+  "  Got {named}.",
+  "  Saw {shown}.",
+  "  Heard {called}.",
+  "  Done.",
+  "end",
+  "",
+  ...functionOf(
+    "get(which)",
+    "if which == 'named' then return named end",
+    "if which == 'shown' then return shown end",
+    "if which == 'called' then return called end",
+    "if which == 'plain' then return plain end",
+    "if which == 'sum' then return a + 1 end",
+    "if which == 'broken' then return -broken end",
+    "return get",
+  ),
+  "",
+  ...countsOf(["m_tostring", "m_shown", "m_add", "m_shout"]),
+);
 
-    expect(runText(story)).toBe("Got named.");
-    expectCounted(visitsTaken(story), ["m_tostring"]);
-    expect(runText(story)).toBe("Saw shown 1.");
-    expectCounted(visitsTaken(story), ["m_shown", "m_add"]);
-    expect(runText(story)).toBe("Heard named.");
-    expectCounted(visitsTaken(story), ["m_call"]);
+const got = (story: CorpusStory, which: string) =>
+  story.perform({ op: "callTracked", name: "get", args: [{ kind: "value", value: which }], as: which });
+
+const refOf = (story: CorpusStory, which: string): ValueRefRecord => {
+  const called = got(story, which);
+  if (!called.ok) {
+    throw new Error(`get ${which} failed with ${called.failure.kind}`);
+  }
+  return called.values[0]!;
+};
+
+describe("textTracked counts no visit, and story code counts one", () => {
+  test.for([
+    ["a __tostring", "named", "named", "Got named.", [1, 0, 0, 0]],
+    ["a __tostring that triggers another metamethod", "shown", "shown 1", "Saw shown 1.", [1, 1, 1, 0]],
+    ["a __tostring that is a table with __call", "called", "shouted", "Heard shouted.", [1, 1, 1, 1]],
+  ] as const)("%s", ([, which, text, line, counted], context) => {
+    const story = memoryStory(TEXTS, context);
+    const value = refOf(story, which);
+    expect(story.perform({ op: "textTracked", value })).toMatchObject({ ok: true, text, ambientReads: 0 });
+    expect(countsRead(story)).toEqual([0, 0, 0, 0]);
+    let shown = runText(story);
+    while (shown !== line && shown !== "Done.") {
+      shown = runText(story);
+    }
+    expect(shown).toBe(line);
+    expect(countsRead(story)).toEqual(counted);
   });
 
-  test("after a tracked call that returned", (context) => {
-    const story = textStory(context);
+  test("a __tostring after a tracked call that ran a metamethod and returned", (context) => {
+    const story = memoryStory(TEXTS, context);
     const named = refOf(story, "named");
-    story.perform({ op: "trackWrites", tracking: "on" });
-    visitsTaken(story);
-    expect(textOf(story, named)).toMatchObject({ text: "named" });
-    expect(visitsTaken(story)).toEqual([]);
+    expect(got(story, "sum")).toMatchObject({ ok: true, values: [{ kind: "value", value: 1 }] });
+    expect(story.perform({ op: "textTracked", value: named })).toMatchObject({ ok: true, text: "named" });
+    expect(countsRead(story)).toEqual([0, 0, 0, 0]);
     expect(runText(story)).toBe("Got named.");
-    expectCounted(visitsTaken(story), ["m_tostring"]);
+    expect(countsRead(story)).toEqual([1, 0, 0, 0]);
   });
 
-  test("after a tracked call that raised", (context) => {
-    const story = textStory(context);
+  test("a __tostring after a tracked call that raised in a metamethod", (context) => {
+    const story = memoryStory(TEXTS, context);
     const named = refOf(story, "named");
-    expect(story.perform({ op: "callTracked", name: "get", args: [{ kind: "value", value: "broken" }], as: "broken" })).toMatchObject({ ok: false, failure: { kind: "raised" } });
-    story.perform({ op: "trackWrites", tracking: "on" });
-    visitsTaken(story);
-    expect(textOf(story, named)).toMatchObject({ text: "named" });
-    expect(visitsTaken(story)).toEqual([]);
+    expect(got(story, "broken")).toMatchObject({ ok: false, failure: { kind: "raised" } });
+    expect(story.perform({ op: "textTracked", value: named })).toMatchObject({ ok: true, text: "named" });
+    expect(countsRead(story)).toEqual([0, 0, 0, 0]);
     expect(story.perform({ op: "start", target: { kind: "beginning" } })).toMatchObject({ ok: true });
-    visitsTaken(story);
     expect(runText(story)).toBe("Got named.");
-    expectCounted(visitsTaken(story), ["m_tostring"]);
+    expect(countsRead(story)).toEqual([1, 0, 0, 0]);
+  });
+});
+
+describe("textTracked writes what has no __tostring", () => {
+  test("a plain table as its identity, with no ambient read", (context) => {
+    const story = memoryStory(TEXTS, context);
+    const plain = refOf(story, "plain");
+    expect(plain.kind).toBe("table");
+    const written = { ok: true, text: "table: 0x00000001", ambientReads: 0 };
+    expect(story.perform({ op: "textTracked", value: plain })).toMatchObject(written);
+    expect(story.perform({ op: "textTracked", value: plain })).toMatchObject(written);
   });
 
-  test("a plain table writes its identity uncounted, and a function and a scalar write as tostring does", (context) => {
-    const story = textStory(context);
-    const plain = refOf(story, "plain");
+  test("a function by its name", (context) => {
+    const story = memoryStory(TEXTS, context);
     const get = refOf(story, "get");
-    story.perform({ op: "trackWrites", tracking: "on" });
-    visitsTaken(story);
-    expect(textOf(story, plain)).toMatchObject({ text: "table: 0x00000001", ambientReads: 0 });
-    expect(textOf(story, get)).toMatchObject({ text: "function: get", ambientReads: 0 });
-    expect(textOf(story, { kind: "value", value: 0.25 })).toMatchObject({ text: "0.25", ambientReads: 0 });
-    expect(textOf(story, { kind: "value", value: null })).toMatchObject({ text: "nil", ambientReads: 0 });
-    expect(visitsTaken(story)).toEqual([]);
+    expect(get.kind).toBe("function");
+    expect(story.perform({ op: "textTracked", value: get })).toMatchObject({ ok: true, text: "function: get" });
+  });
+
+  test("a scalar as tostring writes it", (context) => {
+    const story = memoryStory(TEXTS, context);
+    for (const [value, text] of [
+      [null, "nil"],
+      [true, "true"],
+      [0.25, "0.25"],
+      ["Ada", "Ada"],
+    ] as const) {
+      expect(story.perform({ op: "textTracked", value: { kind: "value", value } })).toMatchObject({ ok: true, text, ambientReads: 0 });
+    }
   });
 });
