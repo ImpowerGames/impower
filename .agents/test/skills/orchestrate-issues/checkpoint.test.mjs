@@ -439,6 +439,13 @@ try {
   assert.equal(git(src, "rev-list", "--parents", "-n", "1", state720.commit).split(" ").length, 2, "no snapshot commit was attached");
   assert.equal(state720.checkpoint.snapshots[721], undefined);
   assert.ok(cp.limitations(state720.checkpoint, { host: DST }).some((l) => l.ticket === 721 && l.kind === "unpublished"));
+  assert.deepEqual([handed720.released, state720.checkpoint.tickets[721].owner], [[721], null], "a refused snapshot does not keep an ended writer as owner");
+  const publish720 = () => cp.prepareHandoff(rec720, { coordinator: "local_src72", expectRevision: rev(rec720), step: "publish", github, host: SRC });
+  assert.deepEqual(publish720().uncertain.map((u) => [u.ticket, u.status]), [[721, "not snapshotted"]], "publishing again keeps reporting the released writer's refused snapshot");
+  fs.writeFileSync(path.join(wt721, "notes.txt"), "no secret\n");
+  const fixed720 = publish720();
+  assert.deepEqual([fixed720.checkpoint.saved, fixed720.snapshots[721]?.clean, fixed720.uncertain], [true, false, []], "and snapshots its work once the reason is fixed");
+  assert.equal(cp.fetchState(src, "origin", "acme/widgets", 720).checkpoint.snapshots[721].commit, fixed720.snapshots[721].commit);
 
   const elsewhere = path.join(tmp, "elsewhere.git");
   git(tmp, "init", "-q", "--bare", "-b", "main", elsewhere);
@@ -799,11 +806,12 @@ try {
   cp.enable(rec850, { coordinator: "local_src85", expectRevision: 1, github, host: SRC });
   const snap850 = { repository: "acme/widgets", issue: { number: 850, state: "open" }, originMain: "x", tickets: [851, 852, 853, 854].map((n) => ticket(n, { parent: 850 })) };
   for (const n of [851, 852, 853, 854]) startWriter(rec850, "local_src85", snap850, n, "ended");
-  mutate(rec850, "local_src85", (r) => { r.checkIn = { interval: 30, job: null, none: "watch", state: "none" }; r.tickets[852].owner.resuming = { id: "resume-852", time: new Date().toISOString() }; });
+  const ended851 = childProcess.spawnSync(process.execPath, ["-e", ""], { windowsHide: true }).pid;
+  mutate(rec850, "local_src85", (r) => { r.checkIn = { interval: 30, job: null, none: "watch", state: "none" }; r.tickets[852].owner.resuming = { id: "resume-852", time: new Date().toISOString() }; r.tickets[851].owner.handle = { kind: "process", pid: ended851, start: "an earlier start", host: SRC }; });
   const release850 = (n) => run.main(["release", "--record", rec850, "--coordinator", "local_src85", "--expect-revision", String(rev(rec850)), "--ticket", String(n)], { github });
   assert.throws(() => release850(851), /no live watch is observed/, "the run's own release needs the watch the handoff stopped");
   cp.prepareHandoff(rec850, { coordinator: "local_src85", expectRevision: rev(rec850), step: "stop", github, host: SRC });
-  const h850 = cp.prepareHandoff(rec850, { coordinator: "local_src85", expectRevision: rev(rec850), step: "publish", observations: { sessions: { local_w851: { state: "archived" }, local_w852: { state: "archived" }, local_w853: { state: "idle" } } }, github, host: SRC });
+  const h850 = cp.prepareHandoff(rec850, { coordinator: "local_src85", expectRevision: rev(rec850), step: "publish", observations: { sessions: { local_w852: { state: "archived" }, local_w853: { state: "idle" } } }, github, host: SRC });
   const owners850 = () => { const c = cp.fetchState(src, "origin", "acme/widgets", 850).checkpoint; return [851, 852, 853, 854].filter((n) => c.tickets[n].owner); };
   assert.deepEqual([h850.checkpoint.saved, h850.released, owners850()], [true, [851], [852, 853, 854]], "only a writer proven to have ended is released");
   assert.deepEqual(h850.uncertain.map((u) => [u.ticket, u.status]), [[852, "not released"], [853, "waiting"], [854, "unknown"]]);
@@ -828,6 +836,11 @@ try {
   const saved760 = cp.fetchState(src, "origin", "acme/widgets", 760).checkpoint;
   assert.equal(saved760.tickets[761].owner, null);
   assert.ok(cp.limitations(saved760, { host: DST }).some((l) => l.ticket === 761 && l.kind === "unpublished" && /src-host held unfinished files/.test(l.detail)), "work of a writer released before any checkpoint was saved is still reported");
+  const reused760 = structuredClone(run.readRecord(rec760));
+  const [last761] = reused760.tickets[761].history.slice(-1);
+  last761.owner.adopted = { pr: 102 };
+  reused760.tickets[761].history.unshift({ ...structuredClone(last761), owner: { ...structuredClone(last761.owner), branch: "feat/761-older", adopted: { pr: 101 } } });
+  assert.deepEqual(Object.values(cp.inventoryWork(reused760, { host: SRC, remote: "origin" })).map((w) => [w.ticket, w.branch, w.pr]), [[761, "feat/761-first", 102]], "a reused worktree is inventoried for its latest writer");
   const found760 = cp.discover({ repository: "acme/widgets", issue: 760, checkout: dst3, github });
   assert.deepEqual([found760.found, found760.checkpoint.previous, found760.checkpoint.snapshotParents.length], [true, null, 1], "the first checkpoint names its snapshot parent");
   assert.equal(fs.readFileSync(path.join(cp.retrieve({ repository: "acme/widgets", issue: 760, checkout: dst3, ticket: 761, worktree: path.join(tmp, "dst3-wt-761") }).worktree, "draft.txt"), "utf8"), "first draft\n");

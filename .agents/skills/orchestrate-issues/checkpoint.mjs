@@ -208,23 +208,22 @@ export function displayUrl(url) {
 
 export const redactCredentials = (text) => String(text).replace(/([a-z][a-z0-9+.-]*:\/\/)[^@\s/]*@/gi, "$1");
 
+function releasedAtHandoff(record, ticket, host) {
+  if (!record.handoff || ticket.owner || ticket.pending) return null;
+  const owner = ticket.history?.at(-1)?.owner;
+  return owner?.observedAtHandoff && (owner.handle?.host ?? host) === host ? owner : null;
+}
+
 export function inventoryWork(record, { host = os.hostname(), remote, snapshots = {}, prs = {}, previousWork = {} } = {}) {
   const locations = new Map();
   for (const [number, ticket] of Object.entries(record.tickets)) {
-    const held = ticket.owner ?? ticket.pending;
-    if (!held?.worktree || (ticket.owner?.handle?.host ?? ticket.pending?.host ?? host) !== host) continue;
-    locations.set(locationKey(host, held.worktree), { ticket: Number(number), worktree: held.worktree, branch: held.branch, held: true });
+    const held = ticket.owner ?? ticket.pending, holder = held ?? releasedAtHandoff(record, ticket, host);
+    if (!holder?.worktree || (ticket.owner?.handle?.host ?? ticket.pending?.host ?? host) !== host) continue;
+    locations.set(locationKey(host, holder.worktree), { ticket: Number(number), worktree: holder.worktree, branch: holder.branch, held: Boolean(held) });
   }
   for (const [key, before] of Object.entries(previousWork)) {
     if (before.host !== host) continue;
     locations.set(key, { ticket: before.ticket, worktree: before.worktree, branch: before.branch, held: false, ...locations.get(key), before });
-  }
-  for (const [number, ticket] of Object.entries(record.handoff ? record.tickets : {})) {
-    for (const { owner } of ticket.history ?? []) {
-      if (!owner?.observedAtHandoff || !owner.worktree || (owner.handle?.host ?? host) !== host) continue;
-      const key = locationKey(host, owner.worktree);
-      if (!locations.has(key)) locations.set(key, { ticket: Number(number), worktree: owner.worktree, branch: owner.branch, held: false, releasedPr: owner.adopted?.pr ?? owner.continues?.pr });
-    }
   }
   const work = {};
   const heads = new Map();
@@ -244,8 +243,8 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
     return { dir: worktree, remote: url, name: own, ref: tracked && upstream && merge.startsWith("refs/heads/") ? merge.slice("refs/heads/".length) : branch, key: `${repo}\0${url}`, url: displayUrl(url) };
   };
   const now = new Date().toISOString();
-  for (const [key, { ticket: number, worktree, branch, held, before, releasedPr }] of locations) {
-    const ticket = record.tickets[number] ?? {};
+  for (const [key, { ticket: number, worktree, branch, held, before }] of locations) {
+    const ticket = record.tickets[number] ?? {}, writer = ticket.owner ?? releasedAtHandoff(record, ticket, host);
     const snap = snapshots[number] && !snapshots[number].clean ? snapshots[number] : null;
     const entry = { ticket: number, host, worktree, branch: branch ?? before?.branch ?? snap?.branch ?? null, observedAt: now, held };
     if (worktree && fs.existsSync(worktree)) {
@@ -266,7 +265,7 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
       const last = before ? (before.lastObserved ?? { at: before.observedAt, head: before.head, dirty: before.dirty, unpushed: before.unpushed }) : null;
       if (last && [last.dirty, last.unpushed].some((v) => v !== undefined)) entry.lastObserved = last;
     }
-    const pr = prs[number] ?? ticket.owner?.adopted?.pr ?? ticket.owner?.continues?.pr ?? ticket.results?.at(-1)?.report?.pr ?? before?.pr ?? releasedPr ?? null;
+    const pr = prs[number] ?? writer?.adopted?.pr ?? writer?.continues?.pr ?? ticket.results?.at(-1)?.report?.pr ?? before?.pr ?? null;
     if (Number.isSafeInteger(pr)) { entry.pr = pr; entry.reviewJobs = reviewJobs(record.checkout, pr); }
     const s = workState(entry);
     if (!held && !s.dirty && !s.unpushed && !s.unknown && !entry.handoffLock && !entry.error) continue;
@@ -730,7 +729,7 @@ export function prepareHandoff(file, { coordinator, expectRevision, step, observ
   if (current.handoff?.state !== "preparing" && current.handoff?.state !== "ready") throw new Error("Run prepare-handoff --step stop first, then ask each writer to reach a safe boundary");
   const snapshots = {}, refused = [];
   for (const [n, t] of Object.entries(current.tickets)) {
-    const held = t.owner ?? t.pending;
+    const held = t.owner ?? t.pending ?? releasedAtHandoff(current, t, host);
     if (!held?.worktree || (t.owner?.handle?.host ?? t.pending?.host ?? host) !== host || !fs.existsSync(held.worktree)) continue;
     try { snapshots[n] = snapshotWorktree(held.worktree, { ticket: Number(n), branch: held.branch, ...(current.checkpoints ? remotesOf(current) : { remote: DEFAULT_REMOTE }), host }); }
     catch (error) { refused.push({ ticket: Number(n), reason: error.message }); }
