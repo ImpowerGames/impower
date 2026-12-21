@@ -6,9 +6,13 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { bundleBench } from "./bench/benchLauncher.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SKIP_DIRS = new Set(["node_modules", ".git"]);
-const SCRIPT_FILE = /\.(ts|tsx|mts|cts|js|mjs|cjs)$/;
+export const SKIP_DIRS = new Set(["node_modules", ".git"]);
+export const SCRIPT_FILE = /\.(ts|tsx|mts|cts|js|mjs|cjs)$/;
 const BUILTINS = path.join(HERE, "..", "packages", "sparkdown", "src", "compiler", "builtins", "builtins.sd");
+
+export function isSource(name) {
+  return /\.(sd|md)$/.test(name) || SCRIPT_FILE.test(name);
+}
 
 function isSparkdown(file) {
   return !file.endsWith(".md") && !SCRIPT_FILE.test(file);
@@ -18,7 +22,7 @@ function usage() {
   return "usage: node scripts/migrate-clear-prop.mjs <project directory or file> [...] [--check]";
 }
 
-function walk(target, files) {
+export function sourceFiles(target, files = [], { skip = SKIP_DIRS, accepts = isSource } = {}) {
   const stat = fs.statSync(target);
   if (stat.isFile()) {
     files.push(target);
@@ -27,8 +31,8 @@ function walk(target, files) {
   for (const entry of fs.readdirSync(target, { withFileTypes: true })) {
     const full = path.join(target, entry.name);
     if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name)) walk(full, files);
-    } else if (entry.isFile() && (/\.(sd|md)$/.test(entry.name) || SCRIPT_FILE.test(entry.name))) {
+      if (!skip.has(entry.name)) sourceFiles(full, files, { skip, accepts });
+    } else if (entry.isFile() && accepts(entry.name)) {
       files.push(full);
     }
   }
@@ -52,7 +56,7 @@ export async function migrateClearProps(targets, { check = false, log = console.
   const changed = [];
   const failed = [];
   const relativeOf = (file) => path.relative(process.cwd(), file).split(path.sep).join("/");
-  const projects = targets.map((target) => walk(path.resolve(target), []));
+  const projects = targets.map((target) => sourceFiles(path.resolve(target)));
   const files = [...new Set(projects.flat())].sort();
   const fileNames = new Map();
   for (const file of files.filter(isSparkdown)) {

@@ -1,0 +1,32 @@
+// layout notes {
+store layout_count = 1
+
+screen menu {
+  panel {
+    slot
+  }
+}
+
+view home in menu {
+  text "The layout main { is text."
+}
+
+view sheet as home { row { text "One line" } }
+
+view --[[ why ]] letter in menu as home
+{
+  text "A header with a comment, and its brace on the next line"
+}
+
+component card(title) {
+  text title
+}
+
+define style.sheet {
+  transition = "layout 0.3s"
+}
+
+scene start
+  The layout is calm.
+  [[open sheet]]
+end

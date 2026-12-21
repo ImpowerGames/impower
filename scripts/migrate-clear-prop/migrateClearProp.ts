@@ -38,7 +38,7 @@ const TRIVIA_PARTS = new Set([
 
 const parser = createSparkdownParser();
 
-function descendants(node: SyntaxNode, name: string): SyntaxNode[] {
+export function descendants(node: SyntaxNode, name: string): SyntaxNode[] {
   const found: SyntaxNode[] = [];
   const walk = (parent: SyntaxNode) => {
     for (let child = parent.firstChild; child; child = child.nextSibling) {
@@ -97,7 +97,7 @@ function hasClearProp(entry: StructEntry, text: string): boolean {
   });
 }
 
-interface Edit {
+export interface Edit {
   from: number;
   to: number;
   insert: string;
@@ -149,7 +149,7 @@ export function clearEdits(text: string, names: ReadonlySet<string> = emptiedNam
   return [...edits.values()].sort((a, b) => a.from - b.from);
 }
 
-function applyEdits(text: string, edits: Edit[]): string {
+export function applyEdits(text: string, edits: Edit[]): string {
   let result = "";
   let at = 0;
   for (const edit of edits) {
@@ -171,9 +171,11 @@ function withShared(text: string, shared: ReadonlySet<string>): Set<string> {
   return new Set([...shared, ...emptiedNames(text)]);
 }
 
-export function migrateMarkdownClearProp(source: string, shared: ReadonlySet<string> = new Set()): ClearPropResult {
+export function rewriteFences(
+  source: string,
+  rewrite: (block: string, language: string, line: number) => string,
+): string {
   const lines = source.split("\n");
-  let migrated = 0;
   for (let i = 0; i < lines.length; i += 1) {
     const open = FENCE.exec(lines[i]!);
     if (!open) continue;
@@ -187,20 +189,29 @@ export function migrateMarkdownClearProp(source: string, shared: ReadonlySet<str
         line.startsWith(indent!) ? indent! : /^[ \t]*/.exec(line)![0],
       );
       const block = body.map((line, k) => line.slice(prefixes[k]!.length)).join("\n");
-      const result = migrateClearProp(block, withShared(block, shared));
-      if (result.migrated > 0) {
-        migrated += result.migrated;
-        result.text.split("\n").forEach((line, k) => {
+      const rewritten = rewrite(block, language!.toLowerCase(), i + 1);
+      if (rewritten !== block) {
+        rewritten.split("\n").forEach((line, k) => {
           lines[i + 1 + k] = prefixes[k] + line;
         });
       }
     }
     i = close;
   }
-  return { text: lines.join("\n"), migrated };
+  return lines.join("\n");
 }
 
-const BODY_HEADER = /(^|\n)[ \t]*(?:layout|screen|component)[ \t]+[A-Za-z_]/;
+export function migrateMarkdownClearProp(source: string, shared: ReadonlySet<string> = new Set()): ClearPropResult {
+  let migrated = 0;
+  const text = rewriteFences(source, (block) => {
+    const result = migrateClearProp(block, withShared(block, shared));
+    migrated += result.migrated;
+    return result.text;
+  });
+  return { text, migrated };
+}
+
+const BODY_HEADER = /(^|\n)[ \t]*(?:view|layout|screen|component)[ \t]+[A-Za-z_]/;
 
 function maskedTemplate(
   typescript: typeof ts,

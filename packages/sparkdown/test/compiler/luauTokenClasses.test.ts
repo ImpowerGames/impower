@@ -276,14 +276,14 @@ describe("a reserved word is never a name", () => {
 });
 
 describe("a structural word is a name outside its shape (#984)", () => {
-  const WORDS = ["style", "layout", "screen", "component", "animation", "theme", "morph", "match", "plural", "queue", "cycle", "chain", "shuffle", "continue"];
+  const WORDS = ["style", "view", "layout", "screen", "component", "animation", "theme", "morph", "match", "plural", "queue", "cycle", "chain", "shuffle", "continue"];
 
   test.for(["hp", ...WORDS])("a local named %s is read inside a function", (word, context) => {
     const source = `scene start\n  Value {f()}.\nend\nfunction f()\n  local ${word} = 7\n  local y = ${word}\n  return y\nend\n`;
     expect(run(source, context)).toMatchObject({ errors: [], output: "Value 7.\n" });
   });
 
-  test.for(["hp", "match", "plural", "queue", "cycle", "chain", "shuffle", "continue", "layout"])("a store named %s is read in interpolation", (word, context) => {
+  test.for(["hp", "match", "plural", "queue", "cycle", "chain", "shuffle", "continue", "view", "layout"])("a store named %s is read in interpolation", (word, context) => {
     expect(run(`store ${word} = 1\n\nscene start\n  You have {${word}} left.\nend\n`, context)).toMatchObject({ errors: [], output: "You have 1 left.\n" });
   });
 
