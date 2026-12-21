@@ -1004,6 +1004,53 @@ describe("a capture after an edit", () => {
     expect(next(again, 10)).toEqual(["Four 2 1.", "Five, edited twice."]);
   });
 
+  it.each([
+    { generation: "the same generation", reseeds: false },
+    { generation: "a newer generation", reseeds: true },
+  ])(
+    "saves a history that spans an edit into $generation the same from chained captures as from whole ones, each beat loading back",
+    ({ reseeds }) => {
+      const s = programSession(TEXT);
+      const game = sharing(s.root);
+      game.keepBeatSnapshots = true;
+      expect(next(game, 2)).toEqual(["One.", "Two 1."]);
+      const checkpoint = game.captureBeat();
+      const before = s.root.generation;
+      if (reseeds) {
+        s.reseed();
+      }
+      const edited = s.edit("  Five.", "  Five, edited.");
+      expect(edited.generation > before).toBe(reseeds);
+      const resumed = new ProgramStory(edited, { snapshots: game.snapshots, history: game.history });
+      resumed.keepBeatSnapshots = true;
+      const saveAfter = (whole: boolean) => {
+        expect(resumed.restore(checkpoint)).toBe(true);
+        const captured = ["Three 2.", "Four 2 1."].map((text) => {
+          const snapshot = resumed.capture(whole);
+          expect(next(resumed, 1)).toEqual([text]);
+          return snapshot;
+        });
+        return { captured, save: resumed.toSave() };
+      };
+      const chained = saveAfter(false);
+      expect(chained.captured[0]!.parent?.id).toBe(checkpoint.id);
+      expect(chained.captured.every((snapshot) => snapshot.keyframe === checkpoint.keyframe)).toBe(true);
+      const whole = saveAfter(true);
+      expect(whole.captured.every((snapshot) => snapshot.keyframe === snapshot)).toBe(true);
+      expect(chained.save).toBe(whole.save);
+
+      const loaded = sharing(edited);
+      loaded.loadSave(chained.save);
+      const beats = loaded.history.records.map((record) => record.snapshot);
+      expect(beats.length).toBeGreaterThan(3);
+      const rest = ["Two 1.", "Three 2.", "Four 2 1.", "Five, edited."];
+      for (let back = 1; back <= rest.length; back += 1) {
+        expect(loaded.restore(beats[beats.length - back]!)).toBe(true);
+        expect(next(loaded, 10)).toEqual(rest.slice(-back));
+      }
+    },
+  );
+
   it("digests two arrivals from one chained capture alike, and apart when only a count differs", () => {
     const { resumed } = resumedAfterEdit();
     const start = resumed.capture();

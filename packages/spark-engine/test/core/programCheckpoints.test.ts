@@ -445,4 +445,80 @@ describe("the checkpoints of a game on the program engine", () => {
     expect(engine.asyncContinueComplete).toBe(false);
     expect(engine.state.toJson()).toBe(before);
   });
+
+  it("keep every checkpoint a chain across an edit needs while others fold, and load from that chain", () => {
+    const BEATS = 14;
+    const text = [
+      "store bag = { n = 0 }",
+      "",
+      "scene MAIN",
+      ...Array.from({ length: BEATS }, (_, i) => [
+        "  & bag.n = bag.n + 1",
+        `  Beat ${i + 1} holds {bag.n}.`,
+      ]).flat(),
+      "end",
+      "",
+    ].join("\n");
+    const lineOf = (beat: number) =>
+      text.split("\n").findIndex((line) => line.startsWith(`  Beat ${beat} `));
+    const c = compiler({ [MAIN]: text });
+    const first = c.compile().program;
+    const game = createGame(first, { checkpointBaseInterval: 5 });
+    const routeTo = (program: SparkProgram, beat: number) => {
+      game.setStartFrom({ file: MAIN, line: lineOf(beat) });
+      const to = game.startAddress!;
+      const route = Game.planRoute(game.vm, program.chunks!, game.routeStartOf(to), to)!;
+      expect(game.replayPatchedRoute(route)).not.toBeNull();
+      expect(game.simulation).toBe("success");
+    };
+    routeTo(first, 7);
+    const line = lineOf(8);
+    const character = "  Beat 8".length;
+    c.compiler.updateDocument({
+      textDocument: { uri: MAIN, version: 2 },
+      contentChanges: [
+        { range: { start: { line, character }, end: { line, character } }, text: " edited" },
+      ],
+    });
+    const edited = c.compile().program;
+    game.updateProgram(edited);
+    routeTo(edited, 13);
+
+    const store = game.checkpoints;
+    const vm = game.vm as StoryVm;
+    const indices = Array.from({ length: store.length }, (_, i) => i);
+    const ids = indices.map((i) => store.snapshotOf(i)!);
+    const snapshots = ids.map((id) => vm.programSnapshotOf(id)!);
+    const crossing = snapshots.findIndex(
+      (snapshot) => snapshot.parent !== null && snapshot.parent.engine !== snapshot.engine,
+    );
+    expect(crossing).toBeGreaterThan(0);
+    const ancestor = snapshots.indexOf(snapshots[crossing]!.parent!);
+    expect(ancestor).toBe(crossing - 1);
+    const saved = indices.map((i) => store.getJson(i));
+    expect(saved.every((json) => json !== null)).toBe(true);
+
+    const fresh = createGame(edited);
+    expect(fresh.load(saved[crossing]!)).toBe(true);
+    const bag = (of: Game) => JSON.parse(JSON.stringify((of.story.variablesState as any).$("bag")));
+    expect(game.loadCheckpoint(store.checkpointAt(crossing)!)).toBe(true);
+    expect(bag(game)).toEqual(bag(fresh));
+    expect(game.save()).toBe(fresh.save());
+
+    expect(vm.snapshotNeeds(ids[crossing]!)).toContain(ids[ancestor]);
+    let foldsBeforeCrossing = 0;
+    for (let budget = store.bytes - 1; budget > 0; budget = Math.min(budget, store.bytes) - 500) {
+      const folded = store.fold(budget, -1);
+      if (!store.isFolded(crossing)) {
+        expect(store.isFolded(ancestor)).toBe(false);
+        foldsBeforeCrossing += folded.length;
+      }
+      for (const i of indices.filter((at) => !store.isFolded(at))) {
+        const needs = vm.snapshotNeeds(ids[i]!)!.map((need) => ids.indexOf(need));
+        expect(needs.filter((at) => at >= 0 && store.isFolded(at))).toEqual([]);
+        expect(store.getJson(i)).toBe(saved[i]);
+      }
+    }
+    expect(foldsBeforeCrossing).toBeGreaterThan(0);
+  });
 });
