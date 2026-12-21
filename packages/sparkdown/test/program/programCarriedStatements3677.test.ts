@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { describeRoot, MAIN_URI, programCompiler, rootChunks } from "./programHarness";
+import {
+  describeRoot,
+  MAIN_URI,
+  programCompiler,
+  reseedBinaryTable,
+  rootChunks,
+} from "./programHarness";
 
 const SCENES = 6;
 const LINES = 40;
@@ -23,8 +29,8 @@ const posAt = (text: string, offset: number) => {
   return { line: before.length - 1, character: before.at(-1)!.length };
 };
 
-const story = (): string => {
-  const out: string[] = [];
+const story = (stores = 0): string => {
+  const out: string[] = Array.from({ length: stores }, (_, i) => `store v${i} = ${i}`);
   for (let s = 0; s < SCENES; s += 1) {
     out.push(`scene S${s}`);
     for (let i = 0; i < LINES; i += 1) {
@@ -55,9 +61,9 @@ const cold = (text: string): SparkProgram =>
     () => programCompiler({ [MAIN_URI]: text }, { seedBuiltinsIntoStory: true }).compile().program,
   );
 
-const session = () => {
-  const c = programCompiler({ [MAIN_URI]: story() }, { seedBuiltinsIntoStory: true });
-  let text = story();
+const session = (initial = story()) => {
+  const c = programCompiler({ [MAIN_URI]: initial }, { seedBuiltinsIntoStory: true });
+  let text = initial;
   let version = 1;
   let program = quietly(() => c.compile()).program;
   const changeAt = (find: string, replace: string) => {
@@ -84,6 +90,7 @@ const session = () => {
     get build() {
       return c.compiler.lastProgramBuild!;
     },
+    compiler: c.compiler,
     edit(find: string, replace: string): ProgramRoot {
       const { next, change } = changeAt(find, replace);
       version += 1;
@@ -167,6 +174,35 @@ describe("an incremental compile skips statements carried unchanged", () => {
     s.edit("  Scene 0 says line 1.\n", "  Scene 0 says line 1.\n  One more.\n  And another.\n");
     expect(describeRoot(s.root)).toEqual(describeRoot(cold(s.text).chunks!));
     s.edit("Scene 5 says line 2.", "Scene 5 tells line 2.");
+    expect(s.store.emittedLastBuild).toBe(1);
+    expect(s.store.passesLastBuild.carriedChecks).toBeLessThanOrEqual(CHECKED);
+    expect(describeRoot(s.root)).toEqual(describeRoot(cold(s.text).chunks!));
+  });
+
+  it("carries unchanged story declarations and builds the cold root when one changes", () => {
+    const s = session(story(6));
+    s.edit("Scene 3 says line 8.", "Scene 3 tells line 8.");
+    expect(s.store.emittedLastBuild).toBe(1);
+    expect(s.store.passesLastBuild.carriedChecks).toBeLessThanOrEqual(CHECKED);
+    expect(describeRoot(s.root)).toEqual(describeRoot(cold(s.text).chunks!));
+    s.edit("store v2 = 2", "store v2 = 20");
+    expect(describeRoot(s.root)).toEqual(describeRoot(cold(s.text).chunks!));
+    s.edit("Scene 4 says line 1.", "Scene 4 tells line 1.");
+    expect(s.store.emittedLastBuild).toBe(1);
+    expect(s.store.passesLastBuild.carriedChecks).toBeLessThanOrEqual(CHECKED);
+    expect(describeRoot(s.root)).toEqual(describeRoot(cold(s.text).chunks!));
+  });
+
+  it("checks carried statements again after the table is reseeded, then skips them", () => {
+    const s = session(story(3));
+    s.edit("Scene 1 says line 2.", "Scene 1 tells line 2.");
+    const generation = s.store.table.generation;
+    reseedBinaryTable(s.compiler);
+    expect(s.store.table.generation).toBe(generation + 1);
+    s.edit("Scene 2 says line 6.", "Scene 2 tells line 6.");
+    expect(s.store.passesLastBuild.carriedChecks).toBeGreaterThan(CHECKED);
+    expect(describeRoot(s.root)).toEqual(describeRoot(cold(s.text).chunks!));
+    s.edit("Scene 5 says line 9.", "Scene 5 tells line 9.");
     expect(s.store.emittedLastBuild).toBe(1);
     expect(s.store.passesLastBuild.carriedChecks).toBeLessThanOrEqual(CHECKED);
     expect(describeRoot(s.root)).toEqual(describeRoot(cold(s.text).chunks!));
