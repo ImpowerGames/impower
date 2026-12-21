@@ -9,7 +9,7 @@ import { jobRootOf } from "../../scripts/review-job-root.mjs";
 import { writerEfforts } from "../../scripts/reviewer-defaults.mjs";
 import { readRepos } from "../../repos.mjs";
 import { statusMarker } from "../../scripts/checkpoint-blocks.mjs";
-import { RECORD_VERSION, BEFORE_RENAME, PERMISSION_MODES, applyInvocation, applyCoordinatorMode, authorityFor, carriedRun, checkCoordinatorId, mergingFor, orchestrationTitle, readRecord, updateRecord, recoverLock, pointerFile, resolveWriterModel, readWriterDefaults, defaultConcurrency, ownerStatus, prRef, qualifyPrs, repositoriesOf, sameRepository, startRepositories } from "./issue-run.mjs";
+import { RECORD_VERSION, BEFORE_RENAME, PERMISSION_MODES, applyInvocation, applyCoordinatorMode, authorityFor, carriedRun, checkCoordinatorId, mergingFor, orchestrationTitle, readRecord, updateRecord, recoverLock, pointerFile, resolveWriterModel, readWriterDefaults, defaultConcurrency, ownerStatus, prRef, qualifyPrs, release, repositoriesOf, sameRepository, startRepositories } from "./issue-run.mjs";
 
 export const CHECKPOINT_VERSION = 2;
 export const stateBranch = (issue) => `orchestrate-state/issue-${issue}`;
@@ -219,6 +219,13 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
     if (before.host !== host) continue;
     locations.set(key, { ticket: before.ticket, worktree: before.worktree, branch: before.branch, held: false, ...locations.get(key), before });
   }
+  for (const [number, ticket] of Object.entries(record.handoff ? record.tickets : {})) {
+    for (const { owner } of ticket.history ?? []) {
+      if (!owner?.observedAtHandoff || !owner.worktree || (owner.handle?.host ?? host) !== host) continue;
+      const key = locationKey(host, owner.worktree);
+      if (!locations.has(key)) locations.set(key, { ticket: Number(number), worktree: owner.worktree, branch: owner.branch, held: false, releasedPr: owner.adopted?.pr ?? owner.continues?.pr });
+    }
+  }
   const work = {};
   const heads = new Map();
   const commonDir = (dir) => path.resolve(dir, git(dir, ["rev-parse", "--git-common-dir"]));
@@ -237,7 +244,7 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
     return { dir: worktree, remote: url, name: own, ref: tracked && upstream && merge.startsWith("refs/heads/") ? merge.slice("refs/heads/".length) : branch, key: `${repo}\0${url}`, url: displayUrl(url) };
   };
   const now = new Date().toISOString();
-  for (const [key, { ticket: number, worktree, branch, held, before }] of locations) {
+  for (const [key, { ticket: number, worktree, branch, held, before, releasedPr }] of locations) {
     const ticket = record.tickets[number] ?? {};
     const snap = snapshots[number] && !snapshots[number].clean ? snapshots[number] : null;
     const entry = { ticket: number, host, worktree, branch: branch ?? before?.branch ?? snap?.branch ?? null, observedAt: now, held };
@@ -259,7 +266,7 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
       const last = before ? (before.lastObserved ?? { at: before.observedAt, head: before.head, dirty: before.dirty, unpushed: before.unpushed }) : null;
       if (last && [last.dirty, last.unpushed].some((v) => v !== undefined)) entry.lastObserved = last;
     }
-    const pr = prs[number] ?? ticket.owner?.adopted?.pr ?? ticket.owner?.continues?.pr ?? ticket.results?.at(-1)?.report?.pr ?? before?.pr ?? null;
+    const pr = prs[number] ?? ticket.owner?.adopted?.pr ?? ticket.owner?.continues?.pr ?? ticket.results?.at(-1)?.report?.pr ?? before?.pr ?? releasedPr ?? null;
     if (Number.isSafeInteger(pr)) { entry.pr = pr; entry.reviewJobs = reviewJobs(record.checkout, pr); }
     const s = workState(entry);
     if (!held && !s.dirty && !s.unpushed && !s.unknown && !entry.handoffLock && !entry.error) continue;
@@ -728,19 +735,28 @@ export function prepareHandoff(file, { coordinator, expectRevision, step, observ
     try { snapshots[n] = snapshotWorktree(held.worktree, { ticket: Number(n), branch: held.branch, ...(current.checkpoints ? remotesOf(current) : { remote: DEFAULT_REMOTE }), host }); }
     catch (error) { refused.push({ ticket: Number(n), reason: error.message }); }
   }
+  const released = [];
   const { record } = updateRecord(file, { expectRevision, coordinator }, (r) => {
     const uncertain = [];
     for (const [n, t] of Object.entries(r.tickets)) {
-      if (t.owner) { const s = ownerStatus(t.owner, observations, { host }); t.owner.observedAtHandoff = { status: s.status, reason: s.reason, host, time: new Date().toISOString() }; if (s.status !== "exited") uncertain.push({ ticket: Number(n), status: s.status, reason: s.reason }); }
+      if (t.owner) {
+        const s = ownerStatus(t.owner, observations, { host });
+        t.owner.observedAtHandoff = { status: s.status, reason: s.reason, host, time: new Date().toISOString() };
+        if (s.status !== "exited") uncertain.push({ ticket: Number(n), status: s.status, reason: s.reason });
+        else {
+          try { release(r, { ticket: Number(n), observations, evidence: "observed at the planned handoff", host }); released.push(Number(n)); }
+          catch (error) { uncertain.push({ ticket: Number(n), status: "not released", reason: error.message }); }
+        }
+      }
       if (t.pending) uncertain.push({ ticket: Number(n), status: "pending", reason: `${t.pending.operation} ${t.pending.launchId} has no recorded outcome` });
     }
     for (const x of refused) uncertain.push({ ticket: x.ticket, status: "not snapshotted", reason: x.reason });
     for (const [n, s] of Object.entries(snapshots)) if (!s.clean) (r.snapshots ??= {})[n] = s;
     r.handoff = { ...r.handoff, state: "ready", published: new Date().toISOString(), uncertain };
-    r.log.push({ time: r.handoff.published, event: "handoff-publish", snapshots: Object.keys(snapshots).length, uncertain: uncertain.length });
+    r.log.push({ time: r.handoff.published, event: "handoff-publish", snapshots: Object.keys(snapshots).length, released, uncertain: uncertain.length });
   });
   const checkpoint = savedOrReported(() => publish(file, { coordinator, kind: "handoff", transition: "the planned handoff", snapshots, host, github }));
-  return { revision: record.revision, checkpoint, snapshots, uncertain: record.handoff.uncertain };
+  return { revision: record.revision, checkpoint, snapshots, released, uncertain: record.handoff.uncertain };
 }
 
 export function retrieve({ repository, tickets = repository, issue, checkout, remote = DEFAULT_REMOTE, ticket, worktree }) {
