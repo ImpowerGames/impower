@@ -1,0 +1,183 @@
+import { describe, expect, test } from "vitest";
+import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
+import { HEADER_WORDS, codeWords } from "../../src/program/ProgramChunk";
+import { Op, opOf } from "../../src/program/ProgramInstructions";
+import type { ProgramRoot } from "../../src/program/ProgramRoot";
+import { createPackedStoryVm } from "../../src/program/storyVm/StoryVm";
+import type { CreateVm, Vm } from "../../src/vm";
+import { fixedHost } from "../engineUnderTest";
+import { programSession, rootChunks } from "../program/programHarness";
+import { script } from "./storyVmHarness";
+
+const STORY = script(
+  "function boost()",
+  "  return 2",
+  "end",
+  "store boosted = boost()",
+  "store count = 1",
+  "scene start",
+  "  Count {count} at {boosted}.",
+  "  & count = count + 1",
+  "  Again {count}.",
+  "end",
+);
+
+const createVm: CreateVm = createPackedStoryVm;
+
+const created = (bytes: Uint8Array): Vm => {
+  const made = createVm(bytes, fixedHost());
+  if (!made.ok) {
+    throw new Error(made.failure.message);
+  }
+  return made.vm;
+};
+
+const texts = (vm: Vm): string[] => {
+  const shown: string[] = [];
+  for (;;) {
+    const { stop } = vm.run({ steps: 10_000 });
+    if (stop.kind === "beat") {
+      shown.push(stop.beat.parts.map((part) => ("text" in part ? part.text : "")).join(""));
+    } else if (stop.kind === "ended") {
+      if (stop.last) {
+        shown.push(stop.last.parts.map((part) => ("text" in part ? part.text : "")).join(""));
+      }
+      return shown;
+    } else {
+      throw new Error(`The story stopped at ${stop.kind}.`);
+    }
+  }
+};
+
+const withUnknownLibraryCall = (root: ProgramRoot): ProgramRoot => {
+  const name = root.table.strings.indexOf("Again ");
+  expect(name).toBeGreaterThanOrEqual(0);
+  for (const chunk of rootChunks(root)) {
+    for (let offset = 0; offset < codeWords(chunk); offset += 2) {
+      if (opOf(chunk[HEADER_WORDS + offset]!) === Op.CallStd) {
+        chunk[HEADER_WORDS + offset + 1] = name;
+        return root;
+      }
+    }
+  }
+  throw new Error("The program calls no library function.");
+};
+
+describe("the story VM's packed lifecycle", () => {
+  test("constructs a VM over a packed program that plays as the program it was packed from", () => {
+    const session = programSession(STORY);
+    const vm = created(packProgram(session.root));
+    expect(vm.global("boosted")).toEqual({ ok: true, value: 2 });
+    expect(texts(vm)).toEqual(["Count 1 at 2.", "Again 2."]);
+  });
+
+  test("refuses bytes that are no packed program as malformed, an update included", () => {
+    expect(createVm(new Uint8Array([1, 2, 3, 4]), fixedHost())).toMatchObject({
+      ok: false,
+      failure: { kind: "malformed" },
+    });
+    const session = programSession(STORY);
+    const before = session.root;
+    const update = packProgramUpdate(session.edit("Again {count}.", "Then {count}."), before);
+    expect(createVm(update, fixedHost())).toMatchObject({ ok: false, failure: { kind: "malformed" } });
+  });
+
+  test("refuses a program that names a library function the VM does not have", () => {
+    const root = withUnknownLibraryCall(programSession(script("scene start", "  {print(1)}", "  Again {1}.", "end")).root);
+    expect(createVm(packProgram(root), fixedHost())).toEqual({
+      ok: false,
+      failure: { kind: "unknownFunction", name: "Again ", message: expect.any(String) },
+    });
+  });
+
+  test("carries the declared globals across an update that changes no declaration and no function", () => {
+    const session = programSession(STORY);
+    const before = session.root;
+    const vm = created(packProgram(before));
+    vm.setGlobal("count", 9);
+    const after = session.edit("Again {count}.", "Then {count}.");
+    expect(vm.setProgram(packProgramUpdate(after, before))).toEqual({
+      ok: true,
+      declarations: "carried",
+      diagnostics: [],
+      conditions: [],
+    });
+    expect(vm.global("count")).toEqual({ ok: true, value: 9 });
+    expect(texts(vm)).toEqual(["Count 9 at 2.", "Then 10."]);
+  });
+
+  test("runs the declarations again after an update that edits an initializer", () => {
+    const session = programSession(STORY);
+    const before = session.root;
+    const vm = created(packProgram(before));
+    vm.setGlobal("count", 9);
+    const after = session.edit("store count = 1", "store count = 4");
+    expect(vm.setProgram(packProgramUpdate(after, before))).toMatchObject({ ok: true, declarations: "rerun" });
+    expect(vm.global("count")).toEqual({ ok: true, value: 4 });
+  });
+
+  test("runs the declarations again after an update that edits only a function they call", () => {
+    const session = programSession(STORY);
+    const before = session.root;
+    const vm = created(packProgram(before));
+    const after = session.edit("return 2", "return 7");
+    expect(vm.setProgram(packProgramUpdate(after, before))).toMatchObject({ ok: true, declarations: "rerun" });
+    expect(vm.global("boosted")).toEqual({ ok: true, value: 7 });
+  });
+
+  test("applies updates one after another, each to the program the last one left", () => {
+    const session = programSession(STORY);
+    let previous = session.root;
+    const vm = created(packProgram(previous));
+    const edits: [string, string, "carried" | "rerun"][] = [
+      ["Again {count}.", "Then {count}.", "carried"],
+      ["return 2", "return 3", "rerun"],
+      ["Then {count}.", "Last {count}.", "carried"],
+    ];
+    for (const [from, to, declarations] of edits) {
+      const next = session.edit(from, to);
+      expect(vm.setProgram(packProgramUpdate(next, previous))).toMatchObject({ ok: true, declarations });
+      previous = next;
+    }
+    expect(texts(vm)).toEqual(["Count 1 at 3.", "Last 2."]);
+  });
+
+  test("refuses an update made from another program as wrongBase, and keeps the program it holds", () => {
+    const session = programSession(STORY);
+    const before = session.root;
+    const vm = created(packProgram(before));
+    const first = session.edit("Again {count}.", "Then {count}.");
+    const second = session.edit("Then {count}.", "Last {count}.");
+    expect(vm.setProgram(packProgramUpdate(second, first))).toMatchObject({
+      ok: false,
+      failure: { kind: "wrongBase" },
+    });
+    expect(texts(vm)).toEqual(["Count 1 at 2.", "Again 2."]);
+  });
+
+  test("refuses update bytes it cannot read as malformed", () => {
+    const vm = created(packProgram(programSession(STORY).root));
+    expect(vm.setProgram(new Uint8Array([9, 9, 9]))).toMatchObject({ ok: false, failure: { kind: "malformed" } });
+    expect(vm.global("count")).toEqual({ ok: true, value: 1 });
+  });
+
+  test("refuses an update that names a library function the VM does not have", () => {
+    const session = programSession(script("scene start", "  Hi.", "  Again {1}.", "end"));
+    const before = session.root;
+    const vm = created(packProgram(before));
+    const after = withUnknownLibraryCall(session.edit("  Hi.", "  {print(1)}"));
+    expect(vm.setProgram(packProgramUpdate(after, before))).toMatchObject({
+      ok: false,
+      failure: { kind: "unknownFunction", name: "Again " },
+    });
+  });
+
+  test("counts the random draws and ambient reads its runs made", () => {
+    const vm = created(packProgram(programSession(script("scene start", "  {math.random(1, 6)} {os.time()}", "end")).root));
+    expect(vm.counts()).toEqual({ draws: 0, ambientReads: 0 });
+    vm.run();
+    const counted = vm.counts();
+    expect(counted.draws).toBeGreaterThan(0);
+    expect(counted.ambientReads).toBeGreaterThan(0);
+  });
+});
