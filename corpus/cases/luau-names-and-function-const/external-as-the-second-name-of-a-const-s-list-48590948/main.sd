@@ -1,7 +1,0 @@
-function f()
-  const a, EXTERNAL = 1, 2
-  return a + EXTERNAL
-end
-scene start
-  Go {f()}.
-end

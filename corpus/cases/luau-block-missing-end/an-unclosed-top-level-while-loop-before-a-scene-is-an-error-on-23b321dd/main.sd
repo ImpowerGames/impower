@@ -1,6 +1,0 @@
-while false do
-  Hello.
-
-scene main
-  Hi.
-end

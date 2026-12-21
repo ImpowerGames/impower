@@ -1,4 +1,0 @@
-scene start
-  local --[[c]] r, s = 1, 2
-  Value {r}{s}.
-end

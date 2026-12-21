@@ -1,8 +1,0 @@
-function f()
-  local x = 8
-  local a = x
-  return a
-end
-scene start
-  Value {f()}.
-end

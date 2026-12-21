@@ -1,6 +1,0 @@
-@native
----@param x number
-function f(x) return x end
-scene start
-  Value {f(3)}.
-end

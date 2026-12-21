@@ -1,3 +1,0 @@
-scene start
-  Value {match match("x") | x = "a" end |other= end}.
-end

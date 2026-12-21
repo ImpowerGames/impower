@@ -1,8 +1,0 @@
-{
-  "area": "mark-pairing",
-  "layer": "story",
-  "recordedFrom": {
-    "file": "packages/sparkdown/test/compiler/markPairing.test.ts",
-    "test": "a styling mark opens a span only where its closer follows on its line, in both grammar engines > a one-line alternator whose last arm holds an unclosed span still ends at its `end`"
-  }
-}

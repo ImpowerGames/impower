@@ -1,5 +1,0 @@
-scene start
-  local v: number?
-  | string
-  After.
-end

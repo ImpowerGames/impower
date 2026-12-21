@@ -1,8 +1,0 @@
-scene start
-  Hello {f()}.
-end
-function f()
-local _v: number
-print(1)
-return 5
-end

@@ -1,8 +1,0 @@
-function inspect()
-  local match = print
-  match(1)
-end
-
-scene start
-  After.
-end

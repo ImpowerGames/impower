@@ -1,7 +1,0 @@
-scene start
-  Value {f(4)}.
-end
-function f(x):
-  local y = x + 1
-  return y
-end

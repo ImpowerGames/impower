@@ -1,5 +1,0 @@
-scene start
-  BOB: One # tag /* c */ \
-  two
-  done
-end

@@ -1,7 +1,0 @@
-scene start
-  -> S(5)
-end
-scene S(x)
-  local f = function() return x end
-  Got {tostring(f())}.
-end

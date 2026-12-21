@@ -1,7 +1,0 @@
-scene start
-  choose
-    Pick.
-    & pcall(print, "Aside.")
-    * One
-  end
-end

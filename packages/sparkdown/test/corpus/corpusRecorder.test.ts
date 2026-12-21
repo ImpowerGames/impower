@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
-import { caseFilesOf, caseFolder, listCases, readCase, writeCase, writeCaseFiles, type CaseRef } from "./caseFiles";
+import { deleteCase, listCases, readCase, writeCase, type CaseRef } from "./caseFiles";
 import { MAIN_FILE, type CorpusCase, type Files, type Step } from "./caseFormat";
 import { caseNameOfTest } from "./caseNames";
 import { CasePlayer } from "./CasePlayer";
@@ -150,7 +150,7 @@ describe("recording a case from a test", () => {
     ]);
   });
 
-  test("refuses to write a case whose folder exists, whichever test recorded it", () => {
+  test("refuses to write a case its area already holds, whichever test recorded it", () => {
     const ref = caseNamed("a-test-that-plays-a-story-and-passes");
     const held = readCase(corpusRoot, ref);
     const test = held.marks.recordedFrom!.test;
@@ -158,16 +158,16 @@ describe("recording a case from a test", () => {
       ...held,
       marks: { ...held.marks, recordedFrom: { file: "elsewhere/corpusRecorder.test.ts", test } },
     };
-    const refusal = `${AREA}/${ref.name} already has ${caseFolder(corpusRoot, ref)}; delete that folder to write the case again.`;
+    const refusal = `${AREA}/${ref.name} is already in cases/${AREA}.jsonl; delete its lines to write the case again.`;
     expect(() => writeCase(corpusRoot, other)).toThrow(refusal);
     expect(() => writeCase(corpusRoot, held)).toThrow(refusal);
     expect(readCase(corpusRoot, ref)).toEqual(held);
   });
 
-  test("writes the case again once its folder is deleted", () => {
+  test("writes the case again once its lines are deleted", () => {
     const ref = caseNamed("a-test-that-plays-a-story-and-passes");
     const held = readCase(corpusRoot, ref);
-    rmSync(caseFolder(corpusRoot, ref), { recursive: true });
+    deleteCase(corpusRoot, ref);
     writeCase(corpusRoot, held);
     expect(readCase(corpusRoot, ref)).toEqual(held);
   });
@@ -175,13 +175,13 @@ describe("recording a case from a test", () => {
   test("refuses files with paths a case cannot hold before it writes anything", () => {
     const ref = caseNamed("a-test-that-plays-a-story-and-passes");
     const held = readCase(corpusRoot, ref);
-    const files = new Map([["wrong//path.sd", "x\n"], ...caseFilesOf(held)]);
-    expect(() => writeCaseFiles(corpusRoot, ref, files)).toThrow(/names a file wrong\/\/path\.sd/);
-    expect(readCase(corpusRoot, ref)).toEqual(held);
-    const inside = new Map([...caseFilesOf(held), ["case.json/note.txt", "x\n"]]);
-    expect(() => writeCaseFiles(corpusRoot, ref, inside)).toThrow(/names a file case\.json\/note\.txt inside case\.json, which is a file/);
-    const nested = new Map([...caseFilesOf(held), ["scenes.sd", "x\n"], ["scenes.sd/more.sd", "x\n"]]);
-    expect(() => writeCaseFiles(corpusRoot, ref, nested)).toThrow(/names a file scenes\.sd\/more\.sd inside scenes\.sd, which is a file/);
+    deleteCase(corpusRoot, ref);
+    const wrong = { ...held, project: new Map([["wrong//path.sd", "x\n"], ...held.project]) };
+    expect(() => writeCase(corpusRoot, wrong)).toThrow(/names a file wrong\/\/path\.sd/);
+    const nested = { ...held, project: new Map([...held.project, ["scenes.sd", "x\n"], ["scenes.sd/more.sd", "x\n"]]) };
+    expect(() => writeCase(corpusRoot, nested)).toThrow(/names a file scenes\.sd\/more\.sd inside scenes\.sd, which is a file/);
+    expect(listCases(corpusRoot).map((written) => written.name)).not.toContain(ref.name);
+    writeCase(corpusRoot, held);
     expect(readCase(corpusRoot, ref)).toEqual(held);
   });
 

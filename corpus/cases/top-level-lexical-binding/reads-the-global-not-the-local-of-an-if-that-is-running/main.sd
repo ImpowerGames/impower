@@ -1,9 +1,0 @@
-function g()
-  return a
-end
-scene start
-  if true then
-    local a = 5
-    Got {tostring(g())}.
-  end
-end

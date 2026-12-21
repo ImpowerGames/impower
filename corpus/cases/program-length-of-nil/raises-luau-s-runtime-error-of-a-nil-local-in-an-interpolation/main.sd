@@ -1,4 +1,0 @@
-scene start
-  & local t = nil
-  Sum {#t}.
-end

@@ -1,5 +1,0 @@
-scene start
-  while false do
-    x = 1
-  end of story.
-end

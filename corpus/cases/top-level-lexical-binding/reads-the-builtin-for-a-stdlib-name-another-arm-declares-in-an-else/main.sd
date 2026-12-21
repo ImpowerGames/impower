@@ -1,8 +1,0 @@
-scene start
-  if false then
-    local print = 2
-  else
-    local f = function() return type(print) end
-    Got {f()}.
-  end
-end

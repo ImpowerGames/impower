@@ -1,7 +1,0 @@
-scene start
-  -> main
-end
-scene main
-  {count.turns()}
-  done
-end

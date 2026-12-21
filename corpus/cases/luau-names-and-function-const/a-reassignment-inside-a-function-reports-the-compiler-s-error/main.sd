@@ -1,8 +1,0 @@
-const X = 5
-function run()
-  X = 6
-  return X
-end
-scene start
-  Go {run()}.
-end

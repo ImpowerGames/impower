@@ -1,8 +1,0 @@
-scene start
-  Value {f()}.
-end
-function f()
-  local cycle = 7
-  local y = cycle
-  return y
-end

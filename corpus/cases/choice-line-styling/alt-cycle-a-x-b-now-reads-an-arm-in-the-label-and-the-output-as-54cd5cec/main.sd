@@ -1,5 +1,0 @@
-store x = "plain"
-scene start
-  Alt .. cycle |a {x}|b .. now
-  done
-end

@@ -1,8 +1,0 @@
-scene start
-  The value is {if pick()}.
-  done
-end
-
-function pick()
-  return 7
-end

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "steps.schema.json",
-  "title": "The steps of a corpus case (steps.json)",
+  "title": "The steps of a corpus case, in the order of their lines in its area's file",
   "type": "array",
   "minItems": 1,
   "prefixItems": [{ "$ref": "#/$defs/createVm" }],

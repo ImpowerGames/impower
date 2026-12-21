@@ -1,3 +1,0 @@
-function aside()
-  print("Aside.")
-end

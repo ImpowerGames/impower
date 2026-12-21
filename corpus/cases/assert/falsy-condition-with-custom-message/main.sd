@@ -1,8 +1,0 @@
-scene start
-  & run()
-  done
-end
-
-function run()
-assert(false, "custom failure")
-end

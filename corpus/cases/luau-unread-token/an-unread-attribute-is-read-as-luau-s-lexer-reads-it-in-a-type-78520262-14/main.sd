@@ -1,6 +1,0 @@
-layout main {
-  button @click={ local x = @}
-}
-
-scene start
-end

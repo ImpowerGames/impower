@@ -1,7 +1,0 @@
-scene start
-  You see a ..
-  if true then
-    .. red door.
-  end
-  done
-end

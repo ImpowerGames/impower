@@ -1,8 +1,0 @@
-scene start
-  Value {f()}.
-end
-function f()
-  local x: types
-    .Button = 1
-  return x
-end

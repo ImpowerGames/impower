@@ -1,7 +1,0 @@
-function f()
-  local w = nil or 5 --[[c]] print(1)
-  return w
-end
-scene start
-  Value {f()}.
-end

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "record.schema.json",
-  "title": "One expected record of a corpus case (a line of expected.jsonl)",
+  "title": "One expected record of a corpus case (the expected of a step's line in its area's file)",
   "type": "object",
   "required": ["op"],
   "properties": {
