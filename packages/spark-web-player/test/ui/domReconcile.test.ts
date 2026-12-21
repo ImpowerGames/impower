@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { CreateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/CreateElementMessage";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
 const V1 = `layout main {
@@ -118,6 +119,70 @@ layout main {
 
     expect(span()).toBe(node);
     expect(node.textContent).toBe("false");
+  });
+
+  test("a resent create takes back the style a ui/update gave the reused node (I-3673)", async () => {
+    const h = createDOMHarness(V1, 0, { reactive: true });
+    await h.ready;
+    await flushMicrotasks();
+    const main = h.overlay.querySelector(".main") as HTMLElement;
+    const backdrop = h.overlay.querySelector(".main .backdrop") as HTMLElement;
+    const created = main.style.cssText;
+    expect(created).toContain("position: absolute");
+    const update = (el: HTMLElement, style: Record<string, string | null>) =>
+      h.ui.onReceiveRequest({
+        jsonrpc: "2.0",
+        id: "u1",
+        method: "ui/update",
+        params: { element: (el as any).__sdId, style },
+      } as any);
+    await update(main, { position: "relative", display: null, opacity: "0.5" });
+    await update(backdrop, { display: "none", background_color: "red" });
+    backdrop.style.setProperty("z-index", "3");
+    expect(main.style.position).toBe("relative");
+    expect(backdrop.style.display).toBe("none");
+
+    await h.rerender(V1);
+
+    expect(h.overlay.querySelector(".main")).toBe(main);
+    expect(h.overlay.querySelector(".main .backdrop")).toBe(backdrop);
+    expect(main.style.position).toBe("absolute");
+    expect(main.style.display).toBe("flex");
+    expect(main.style.opacity).toBe("");
+    expect(backdrop.style.backgroundColor).toBe("");
+    expect(backdrop.style.zIndex).toBe("3");
+  });
+
+  test("the page a batch is measured on takes back an updated style as the real page does (I-3673)", async () => {
+    const h = createDOMHarness(V1, 0, { reactive: true });
+    await h.ready;
+    await flushMicrotasks();
+    const main = h.overlay.querySelector(".main") as HTMLElement;
+    const element = (main as any).__sdId as string;
+    const [, type, name, , style] = JSON.parse((main as any).__sdCreate);
+    await h.ui.onReceiveRequest({
+      jsonrpc: "2.0",
+      id: "u1",
+      method: "ui/update",
+      params: { element, style: { display: "none", opacity: "0.5" } },
+    } as any);
+    const page = (h.ui as any).batchPage(true);
+    expect(page.cloneRoot().querySelector(".main").style.display).toBe("none");
+
+    page.apply(
+      CreateElementMessage.type.request({
+        parent: (main.parentElement as any).__sdId,
+        element,
+        type,
+        name,
+        style,
+        breakpoints: {},
+      }),
+    );
+
+    expect(page.byId(element).style.display).toBe("flex");
+    expect(page.byId(element).style.opacity).toBe("");
+    expect(main.style.display).toBe("none");
   });
 
   test("repeated re-renders don't leak DOM (element count stays stable)", async () => {
