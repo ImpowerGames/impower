@@ -13441,8 +13441,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         mount: MountedStream,
         view: StreamEntryView,
         index: number,
+        within?: (element: Element) => boolean,
       ): void {
-        this.applyEntryMap("attributes", mount, view, index);
+        this.applyEntryMap("attributes", mount, view, index, within);
       }
 
       protected applyStyles(
@@ -13823,6 +13824,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 return;
               }
               this.applyStyles(mount, view, index, rebuilt);
+              this.applyAttributes(mount, view, index, rebuilt);
               const reveal = (!shown && this._reveals.get(this.revealKey(mount, index))) || {
                 complete: true,
               };

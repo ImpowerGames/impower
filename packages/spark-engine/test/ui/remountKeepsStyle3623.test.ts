@@ -179,6 +179,8 @@ scene start
 end
 `;
 
+const CONTINUEMARK_IF_SOURCE = ENTRY_IF_SOURCE.replace("continue_indicator { text }", "continuemark { text }");
+
 async function playNextDialogue(h: UIHarness) {
   let beat = h.nextBeat();
   while (beat && !beat.text?.["dialogue"]) {
@@ -260,6 +262,26 @@ describe("an element rebuilt by an if change inside stream entries in Play (#362
     const badges = ui.findElements("badge");
     expect(badges).toHaveLength(2);
     expect(badges.map((el: any) => written(h, el.id).attributes["data-x"])).toEqual(["1", "1"]);
+  });
+
+  test("gets back each entry's own continuemark presence, as Play showed it", async () => {
+    const h = createHarness(CONTINUEMARK_IF_SOURCE, 0, { reactive: true, beforeConnect: playing });
+    await h.ready;
+    const ui: any = h.game.module.ui;
+    h.jumpToFlow("start");
+    await playNextDialogue(h);
+    ui.setWaitingIndicator("continuemark", "settled");
+    await playNextDialogue(h);
+    ui.setWaitingIndicator("continuemark", "hidden");
+    await flushMicrotasks(20);
+    const presence = (harness: UIHarness) =>
+      ui.findElements("continuemark").map((el: any) => written(harness, el.id).attributes["data-presence"] ?? null);
+    const played = presence(h);
+    expect(played).toEqual([null, "initial"]);
+    await setFlag(h, false);
+    h.reset();
+    await setFlag(h, true);
+    expect(presence(h)).toEqual(played);
   });
 
   test("keeps a style written to every entry where the entry already saved a style for that element", async () => {
