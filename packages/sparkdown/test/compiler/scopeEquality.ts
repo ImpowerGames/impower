@@ -1,6 +1,5 @@
 import type { NodeType } from "@lezer/common";
 import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
-import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 import { getParser, parseSource } from "./grammarSnapshot";
 import { LUAU_FILE_SCOPE_NAME, tokenize } from "./vscodeGrammarSnapshot";
 
@@ -11,24 +10,16 @@ export interface EngineOptions {
   luauFile?: boolean;
 }
 
-let luauFileParser: ReturnType<typeof createSparkdownParser> | undefined;
-
-function parseAs(source: string, { luauFile = false }: EngineOptions) {
-  if (!luauFile) return parseSource(source);
-  luauFileParser ??= createSparkdownParser("inmemory:///scope-equality.luau");
-  return luauFileParser.parse(source);
-}
-
 const rootScopeOf = ({ luauFile = false }: EngineOptions) => (luauFile ? LUAU_FILE_SCOPE_NAME : SCOPE_NAME);
 
 export function treeNodeScope(type: NodeType): string | undefined {
-  for (const parser of [getParser(), luauFileParser] as any[]) {
-    if (parser?.nodeSet.types[type.id] === type) {
+  for (const parser of [getParser(), getParser(true)] as any[]) {
+    if (parser.nodeSet.types[type.id] === type) {
       const scope = parser.grammar.nodes[type.id].props.name;
       return typeof scope === "string" ? scope : undefined;
     }
   }
-  return undefined;
+  throw new Error(`${type.name} belongs to no parser of getParser`);
 }
 
 export function treeScopeStackAt(tree: any, offset: number, options: EngineOptions = {}): string[] {
@@ -96,7 +87,7 @@ export async function compareEnginesFull(
   options: EngineOptions = {},
 ): Promise<EngineComparison> {
   const source = rawSource.replace(/\r\n?/g, "\n");
-  const tree = parseAs(source, options);
+  const tree = parseSource(source, options.luauFile);
   const vscodePerChar = await vscodeScopeStacksPerChar(source, options);
 
   const divergences: CharDivergence[] = [];
