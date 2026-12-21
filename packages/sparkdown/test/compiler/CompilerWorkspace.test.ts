@@ -5,6 +5,7 @@ import { PassWorkCounter } from "../../src/compiler/diagnostics/passWork";
 import { ProgramMaterializer } from "../../src/compiler/materialize/ProgramMaterializer";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { StoryAssembler } from "../../src/compiler/story/StoryAssembler";
+import { StoryChunkBuilder } from "../../src/compiler/story/StoryChunkBuilder";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import {
   ProjectValidationRunner,
@@ -84,7 +85,7 @@ describe("StoryAssembler", () => {
   it("runs transactional { commit: false } assembly without mutating canonical chunk store or flow runs", () => {
     const passWork = new PassWorkCounter();
     const workspace = new CompilerWorkspace(PRELUDE_PROVIDER, passWork);
-    const story = new StoryAssembler(workspace.createStoryHost(), PRELUDE_PROVIDER, STORY_VM_BACKEND);
+    const story = new StoryAssembler(workspace.createStoryHost(), PRELUDE_PROVIDER, new StoryChunkBuilder(STORY_VM_BACKEND));
     workspace.configure(
       {
         files: [
@@ -162,7 +163,7 @@ describe("ProgramMaterializer and unidirectional SparkdownCompiler pipeline (#37
     const runner = new ProjectValidationRunner();
     const workspace = new CompilerWorkspace(PRELUDE_PROVIDER, runner.work);
     const context = new IncrementalContextBuilder();
-    const story = new StoryAssembler(workspace.createStoryHost(), PRELUDE_PROVIDER, STORY_VM_BACKEND);
+    const story = new StoryAssembler(workspace.createStoryHost(), PRELUDE_PROVIDER, new StoryChunkBuilder(STORY_VM_BACKEND));
     const materializer = new ProgramMaterializer<ValidationSession>(
       workspace.createMaterializeHost(),
       context,

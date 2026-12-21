@@ -12,6 +12,7 @@ import { CompiledProgramMessage, type CompiledProgramParams, type CompileProgram
 import type { EditDefinitionParams, InspectDefinitionParams } from "./messages/inspectionMessages";
 import { RemovedCompilerFileMessage, SelectedCompilerDocumentMessage, type AddCompilerFileParams, type RemoveCompilerFileParams, type RemovedCompilerFileParams, type SelectCompilerDocumentParams, type SelectedCompilerDocumentParams, type UpdateCompilerDocumentParams, type UpdateCompilerFileParams } from "./messages/lifecycleMessages";
 import { StoryAssembler } from "./story/StoryAssembler";
+import { StoryChunkBuilder } from "./story/StoryChunkBuilder";
 import { getContextEntry } from "./syntax/contextEntries";
 import type { SparkdownCompilerConfig } from "./types/configTypes";
 import { SYNTH_TYPE, type DefinitionEditResult, type InspectDefinitionResponse, type InspectSynthParams, type InspectSynthResponse, type TypedDefinitionResolver } from "./types/inspectionTypes";
@@ -48,7 +49,7 @@ export class SparkdownCompiler {
   };
 
   constructor(vmBackend: ProgramVmBackend = STORY_VM_BACKEND) {
-    this._story = new StoryAssembler(this._workspace.createStoryHost(), PRELUDE_PROVIDER, vmBackend);
+    this._story = new StoryAssembler(this._workspace.createStoryHost(), PRELUDE_PROVIDER, new StoryChunkBuilder(vmBackend));
   }
 
   protected get _lastCompileResult() { return this._session.lastCompileResult; }
