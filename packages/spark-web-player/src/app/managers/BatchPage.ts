@@ -210,7 +210,7 @@ export class BatchPage {
         if (showing) {
           el.__sdShowing = new Map(showing);
         }
-        copyUpdatedStyle(from, el);
+        copyUpdatedStyle(from as HTMLElement, el);
       } else {
         const className = from.getAttribute("class");
         if (className != null) {

@@ -4492,7 +4492,10 @@ export default class UIManager extends Manager {
       }
     } else if ((existing as any).__sdUpdatedContent && params.content) {
       touched.push([existing, true]);
-    } else if (updatedOnly(existing, params.attributes).length > 0 || showsUpdatedStyle(existing, params.style)) {
+    } else if (
+      updatedOnly(existing, params.attributes).length > 0 ||
+      showsUpdatedStyle(existing, params.style, (el, style) => this.updateStyle(el, style))
+    ) {
       touched.push([existing.parentElement, false, existing]);
     }
     if (parent && existing.parentElement !== parent) {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { CreateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/CreateElementMessage";
+import { UpdateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
 const V1 = `layout main {
@@ -183,6 +184,38 @@ layout main {
     expect(page.byId(element).style.display).toBe("flex");
     expect(page.byId(element).style.opacity).toBe("");
     expect(main.style.display).toBe("none");
+  });
+
+  test.each([
+    { name: "an updated style shows", created: undefined, updated: { display: "none" }, touched: true },
+    { name: "an update took off a created style", created: { displayed: "flex" }, updated: { display: null }, touched: true },
+    { name: "an update wrote what the create wrote", created: { display: "flex" }, updated: { display: "flex" }, touched: false },
+    { name: "an update took off a style the create does not have", created: undefined, updated: { display: null }, touched: false },
+  ])("a resent create counts as a change to the page only where it changes the style: $name (I-3673)", async ({ created, updated, touched }) => {
+    const h = createDOMHarness(V1, 0, { reactive: true });
+    await h.ready;
+    await flushMicrotasks();
+    const ui = h.ui as any;
+    const parent = h.overlay.querySelector(".main") as any;
+    const create = CreateElementMessage.type.request({
+      parent: parent.__sdId,
+      element: "own",
+      type: "div",
+      name: "own",
+      ...(created ? { style: created } : {}),
+      breakpoints: {},
+    } as any);
+    await ui.onReceiveRequest(create);
+    await ui.onReceiveRequest(UpdateElementMessage.type.request({ element: "own", style: updated, breakpoints: {} } as any));
+    const node = ui.getElement("own") as HTMLElement;
+    const before = node.style.cssText;
+    ui._placeCursor.set(parent, node.previousElementSibling);
+
+    expect(ui.touchesOf(create)).toEqual(touched ? [[parent, false, node]] : []);
+    expect(node.style.cssText).toBe(before);
+
+    await ui.onReceiveRequest(create);
+    expect(node.style.cssText !== before).toBe(touched);
   });
 
   test("repeated re-renders don't leak DOM (element count stays stable)", async () => {
