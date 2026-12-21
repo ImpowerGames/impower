@@ -2,12 +2,16 @@ import { describe, expect, test } from "vitest";
 import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
 import { HEADER_WORDS, codeWords } from "../../src/program/ProgramChunk";
 import { Op, opOf } from "../../src/program/ProgramInstructions";
+import { rootChanges } from "../../src/program/rootChanges";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { createPackedStoryVm } from "../../src/program/storyVm/StoryVm";
 import type { CreateVm, Vm } from "../../src/vm";
 import { fixedHost } from "../engineUnderTest";
 import { programSession, rootChunks } from "../program/programHarness";
-import { script } from "./storyVmHarness";
+import { packedVmBackend } from "../packedVmBackend";
+import { positionAt } from "../textPositions";
+import { runToStop, script } from "./storyVmHarness";
 
 const STORY = script(
   "function boost()",
@@ -32,22 +36,7 @@ const created = (bytes: Uint8Array): Vm => {
   return made.vm;
 };
 
-const texts = (vm: Vm): string[] => {
-  const shown: string[] = [];
-  for (;;) {
-    const { stop } = vm.run({ steps: 10_000 });
-    if (stop.kind === "beat") {
-      shown.push(stop.beat.parts.map((part) => ("text" in part ? part.text : "")).join(""));
-    } else if (stop.kind === "ended") {
-      if (stop.last) {
-        shown.push(stop.last.parts.map((part) => ("text" in part ? part.text : "")).join(""));
-      }
-      return shown;
-    } else {
-      throw new Error(`The story stopped at ${stop.kind}.`);
-    }
-  }
-};
+const texts = (vm: Vm): string[] => runToStop(vm).texts;
 
 const withUnknownLibraryCall = (root: ProgramRoot): ProgramRoot => {
   const name = root.table.strings.indexOf("Again ");
@@ -140,6 +129,52 @@ describe("the story VM's packed lifecycle", () => {
       previous = next;
     }
     expect(texts(vm)).toEqual(["Count 1 at 3.", "Last 2."]);
+  });
+
+  test("runs the declarations again after an update that edits a function written inside a scene", () => {
+    const session = programSession(
+      script("store count = 1", "scene start", "  & pick = function() return 2 end", "  Hi.", "end", "store pick = nil"),
+    );
+    const before = session.root;
+    const vm = created(packProgram(before));
+    const after = session.edit("return 2", "return 3");
+    expect(rootChanges(before, after).initializers).toBe(true);
+    expect(vm.setProgram(packProgramUpdate(after, before))).toMatchObject({ ok: true, declarations: "rerun" });
+  });
+
+  test("takes a whole packed program as an update, and runs its declarations again", () => {
+    const vm = created(packProgram(programSession(STORY).root));
+    vm.setGlobal("count", 9);
+    const other = programSession(STORY.replace("Again", "Then")).root;
+    expect(vm.setProgram(packProgram(other))).toMatchObject({ ok: true, declarations: "rerun" });
+    expect(texts(vm)).toEqual(["Count 1 at 2.", "Then 2."]);
+  });
+
+  test("compiles over a backend that drives its declaration VM through packed bytes", () => {
+    const made: Vm[] = [];
+    const compiler = new SparkdownCompiler(
+      packedVmBackend((program, host, options) => {
+        const result = createVm(program, host, options);
+        if (result.ok) {
+          made.push(result.vm);
+        }
+        return result;
+      }),
+    );
+    const uri = "inmemory:///main.sd";
+    compiler.configure({
+      files: [{ uri, type: "script", name: "main", ext: "sd", text: STORY, version: 1, languageId: "sparkdown" }],
+    });
+    expect(compiler.compile({ textDocument: { uri } }).program.chunks).toBeDefined();
+    const vm = compiler.chunkStore!.declarationVm!;
+    expect(made).toContain(vm);
+    expect(vm.global("boosted")).toEqual({ ok: true, value: 2 });
+    const at = STORY.indexOf("return 2");
+    const range = { start: positionAt(STORY, at), end: positionAt(STORY, at + "return 2".length) };
+    compiler.updateDocument({ textDocument: { uri, version: 2 }, contentChanges: [{ range, text: "return 7" }] });
+    expect(compiler.compile({ textDocument: { uri } }).program.chunks).toBeDefined();
+    expect(compiler.chunkStore!.declarationVm).toBe(vm);
+    expect(vm.global("boosted")).toEqual({ ok: true, value: 7 });
   });
 
   test("refuses an update made from another program as wrongBase, and keeps the program it holds", () => {

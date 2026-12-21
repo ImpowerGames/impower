@@ -9,13 +9,13 @@ import {
   type ProgramLocator,
 } from "@impower/sparkdown/src/compiler/types";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { initializersKept } from "@impower/sparkdown/src/program/initializersKept";
 import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import {
-  createStoryVm,
-  type StoryVm,
-} from "@impower/sparkdown/src/program/storyVm/StoryVm";
+  STORY_VM_BACKEND,
+  type ProgramVmBackend,
+} from "@impower/sparkdown/src/program/ProgramVmBackend";
+import { StoryVm } from "@impower/sparkdown/src/program/storyVm/StoryVm";
 import type {
   CallRecord,
   Choice,
@@ -34,6 +34,7 @@ import type {
   ValueRef,
   VariableScope,
   Vm,
+  VmCounts,
   WatchedCapture,
 } from "@impower/sparkdown/src/vm";
 import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
@@ -346,7 +347,9 @@ export class Game<T extends M = {}> {
     return this._connection;
   }
 
-  protected _vm!: StoryVm;
+  protected _vm!: Vm;
+
+  protected readonly _vmBackend: ProgramVmBackend;
 
   protected _host!: Host;
 
@@ -355,7 +358,7 @@ export class Game<T extends M = {}> {
   }
 
   get story(): ProgramStory {
-    return this._vm.story;
+    return (this._vm as StoryVm).story;
   }
 
   protected _storyEnded: StoryEnding | null = null;
@@ -805,7 +808,7 @@ export class Game<T extends M = {}> {
   protected _rewindBeats = 128;
 
   get programStory(): ProgramStory {
-    return this._vm.story;
+    return this.story;
   }
 
   protected get root(): ProgramRoot {
@@ -818,8 +821,10 @@ export class Game<T extends M = {}> {
         modules?: {
           [name in keyof T]: abstract new (...args: any) => T[name];
         };
+        vmBackend?: ProgramVmBackend;
       },
   ) {
+    this._vmBackend = options.vmBackend ?? STORY_VM_BACKEND;
     this._version = options.version ?? "";
     this._saveHistory = options.saveHistory ?? 16;
     this._rewindBeats = options.rewindBeats ?? 128;
@@ -962,9 +967,7 @@ export class Game<T extends M = {}> {
     this._locator = rootLocator(chunks);
     let declared: readonly Diagnostic[] = [];
     if (this._vm) {
-      const set = this._vm.setProgramRoot(chunks, {
-        initializersChanged: !initializersKept(before, program),
-      });
+      const set = this._vmBackend.update(this._vm, chunks);
       declared = set.diagnostics;
       this._seed = undefined;
       this.loseTargetWatch();
@@ -979,7 +982,7 @@ export class Game<T extends M = {}> {
         this._listedStores = { ...this._listedStores!, root: chunks };
       }
     } else {
-      const created = createStoryVm(chunks, this._host, {
+      const created = this._vmBackend.create(chunks, this._host, {
         saveHistory: this._saveHistory,
         rewindBeats: this._rewindBeats,
         processEscapes: false,
@@ -994,7 +997,9 @@ export class Game<T extends M = {}> {
     this._storyEndedAt = null;
     this.noteChangedFlows(before, program);
     this._positions = storyPositions(this._vm, chunks);
-    this.hookDirectStoryRuns(this._vm.story);
+    if (this._vm instanceof StoryVm) {
+      this.hookDirectStoryRuns(this.story);
+    }
     this.reportDiagnostics(declared);
     this.resolveBreakpoints();
     if (this._moduleNames && this._moduleNames.length > 0) {
@@ -2036,8 +2041,8 @@ export class Game<T extends M = {}> {
     });
   }
 
-  protected countedSince(counted: StoryVm["counts"]): boolean {
-    const now = this._vm.counts;
+  protected countedSince(counted: VmCounts): boolean {
+    const now = this._vm.counts();
     return now.draws !== counted.draws || now.ambientReads !== counted.ambientReads;
   }
 
@@ -2135,7 +2140,7 @@ export class Game<T extends M = {}> {
     this._routeTargetWrote = undefined;
     this._routeTargetVisits = undefined;
     this._routeUnrepeatable = undefined;
-    const counted = this._vm.counts;
+    const counted = this._vm.counts();
 
     const previewing = this._context.system.previewing;
     this._context.system.previewing = undefined;

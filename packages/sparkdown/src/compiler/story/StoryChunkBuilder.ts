@@ -1,3 +1,4 @@
+import type { ProgramVmBackend } from "../../program/ProgramVmBackend";
 import type { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import type { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import {
@@ -139,6 +140,8 @@ export class StoryChunkBuilder {
 
   lastProgramBuild?: ProgramBuild & { declarations: number; functions: number };
 
+  constructor(protected readonly _vmBackend: ProgramVmBackend) {}
+
   get lastDeclarationWarnings(): readonly DeclarationWarning[] {
     return this._lastDeclarationWarnings;
   }
@@ -248,7 +251,7 @@ export class StoryChunkBuilder {
       lineCount,
       flowEndLine: this.createFlowEndLookup(flowEndsOf),
     });
-    this._chunkStore ??= new ChunkStore(this._binaryTable);
+    this._chunkStore ??= new ChunkStore(this._binaryTable, this._vmBackend);
     const changed =
       this._chunkStoreBlocks && this._chunkStore.current
         ? chunkStoreChanges

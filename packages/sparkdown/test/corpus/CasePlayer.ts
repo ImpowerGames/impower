@@ -1,17 +1,20 @@
 import type { ProgramAddress } from "../../src/compiler/types/programAddress";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { createStoryVm, type StoryVm } from "../../src/program/storyVm/StoryVm";
+import { createPackedStoryVm } from "../../src/program/storyVm/StoryVm";
 import type {
   Argument,
   Beat,
   Break,
   CallRecord,
   Choice,
+  CreateVm,
   DeclarationDiagnostic,
   Deps,
   Diagnostic,
   Host,
   Menu,
+  PackedProgram,
+  ProgramUpdate,
   RunOptions,
   SavedFrame,
   SaveValue,
@@ -25,6 +28,7 @@ import type {
   ValueRef,
   VariableScope,
   Verdict,
+  Vm,
 } from "../../src/vm";
 import type {
   ArgumentStep,
@@ -60,15 +64,12 @@ import { visitKeysOf } from "./programAddresses";
 
 const compareText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-export interface UpdateFacts {
-  readonly initializersChanged: boolean;
-}
-
 export interface CaseSource {
   readonly loaded: ProgramRoot;
+  readonly packed: PackedProgram;
   positionOf(address: ProgramAddress): Position;
   firstAddressAt(position: Position): ProgramAddress | undefined;
-  update(step: number, edit: string): UpdateFacts;
+  update(step: number, edit: string): ProgramUpdate;
 }
 
 export const CORPUS_HOST: Host = {
@@ -80,7 +81,7 @@ export const CORPUS_HOST: Host = {
 };
 
 export class CasePlayer {
-  protected _vm: StoryVm | null = null;
+  protected _vm: Vm | null = null;
   protected _played = 0;
   protected readonly _saveNames = new Set<string>();
   protected readonly _saves = new Map<string, string>();
@@ -101,6 +102,7 @@ export class CasePlayer {
   constructor(
     protected readonly _program: CaseSource,
     protected readonly _stored: Files = new Map(),
+    protected readonly _createVm: CreateVm = createPackedStoryVm,
   ) {}
 
   play(step: Step): StepRecord {
@@ -553,10 +555,10 @@ export class CasePlayer {
   });
 
   get ambientReads(): number {
-    return this._vm?.counts.ambientReads ?? 0;
+    return this._vm?.counts().ambientReads ?? 0;
   }
 
-  protected get vm(): StoryVm {
+  protected get vm(): Vm {
     if (!this._vm) {
       throw new Error("A case's first step is createVm, and this one plays another step first.");
     }
@@ -567,15 +569,20 @@ export class CasePlayer {
     if (this._vm) {
       throw new Error("A case creates its VM once, in its first step.");
     }
-    const created = createStoryVm(this._program.loaded, CORPUS_HOST, step.options ?? {});
+    const created = this._createVm(this._program.packed, CORPUS_HOST, step.options);
+    if (!created.ok) {
+      throw new Error(`The VM declined the case's packed program as ${created.failure.kind}: ${created.failure.message}`);
+    }
     this._vm = created.vm;
     return { op: "createVm", ok: true, diagnostics: this.declared(created.diagnostics) };
   }
 
   protected setProgram(step: StepOf<"setProgram">): RecordOf<"setProgram"> {
     const vm = this.vm;
-    const facts = this._program.update(this._played, step.edit);
-    const set = vm.setProgramRoot(this._program.loaded, facts);
+    const set = vm.setProgram(this._program.update(this._played, step.edit));
+    if (!set.ok) {
+      throw new Error(`The VM declined the packed update of step ${this._played} as ${set.failure.kind}: ${set.failure.message}`);
+    }
     this._decisions.clear();
     return {
       op: "setProgram",

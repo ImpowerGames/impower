@@ -67,9 +67,8 @@ The pack step is `node packages/sparkdown/scripts/packCorpus.mjs`, run from this
 | `program.positions.json` | the [position](#positions) of every address of that program |
 | `update-<n>.bin` | for step `<n>`, a `setProgram` step, the packed update that turns the program before the step into the program after it |
 | `update-<n>.positions.json` | the position of every address of the program after step `<n>` |
-| `update-<n>.json` | one object with the single member `initializersChanged`, a boolean, and no other key: the compiler's word on whether the edit of step `<n>` changed code the program's declarations run |
 
-An `update-<n>.json` is not part of the update. `setProgram(update)` takes the packed update alone, and a VM decides from it whether the declarations carry, as `docs/engine/vm-surface.md` describes; the step's record holds the answer it must give, so a case whose edit changes a function a declaration calls expects `"rerun"`. The TypeScript adapter compares compiled programs rather than reading the update, which cannot show such a change, so the TypeScript runners pass it the file's value: on `true` the declarations run again, and on `false` the adapter decides by comparing the two programs. A runner over the surface does not read the file.
+`setProgram(update)` takes the packed update alone, and the VM decides from it whether the declarations carry, as `docs/engine/vm-surface.md` describes. The step's record holds the answer it must give, so a case whose edit changes a function a declaration calls expects `"rerun"`.
 
 ## Running a case
 

@@ -1,3 +1,4 @@
+import { STORY_VM_BACKEND, type ProgramVmBackend } from "../program/ProgramVmBackend";
 import { inheritDefaults as inheritBuiltinDefaults } from "./builtins/builtinStructs";
 import { declaredGlobalNames, lintBuiltinNames, PRELUDE_PROVIDER } from "./compiledPrelude";
 import { CompileSessionTracker } from "./CompileSessionTracker";
@@ -34,7 +35,7 @@ export class SparkdownCompiler {
   protected _runner = new ProjectValidationRunner();
   protected _workspace = new CompilerWorkspace(PRELUDE_PROVIDER, this._runner.work);
   protected _context = new IncrementalContextBuilder();
-  protected _story = new StoryAssembler(this._workspace.createStoryHost(), PRELUDE_PROVIDER);
+  protected readonly _story: StoryAssembler;
   protected _materializer = new ProgramMaterializer<ValidationSession>(this._workspace.createMaterializeHost(), () => this._context, this._runner);
   protected _validation = new ProgramValidationStage(this.createValidationHost(), this._runner);
   protected _inspector = new DefinitionInspectorService(this._workspace.createInspectorHost());
@@ -45,6 +46,10 @@ export class SparkdownCompiler {
     "compiler/didRemove": new Set(),
     "compiler/didPreviewCompile": new Set(),
   };
+
+  constructor(vmBackend: ProgramVmBackend = STORY_VM_BACKEND) {
+    this._story = new StoryAssembler(this._workspace.createStoryHost(), PRELUDE_PROVIDER, vmBackend);
+  }
 
   protected get _lastCompileResult() { return this._session.lastCompileResult; }
   protected get _editedFrom() { return this._session.editedFrom; }
