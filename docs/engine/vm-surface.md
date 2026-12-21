@@ -718,7 +718,7 @@ for (;;) {
 
 ## The adapter over the current VM
 
-`packages/sparkdown/src/program/storyVm` implements `Vm` over `ProgramStory` until I-3032 replaces it. `createPackedStoryVm` is its `CreateVm`: it loads the packed program into a `ProgramRoot` and checks that every library function its instructions name exists, and `setProgram` does the same with an update. The corpus runner plays every case through these two (`corpus/README.md`). To decide whether the declarations carry, the adapter compares the two roots: their generations, their declarations, their constants' names and every chunk that holds a function's code.
+`packages/sparkdown/src/program/storyVm` implements `Vm` over `ProgramStory` until I-3032 replaces it. `createPackedStoryVm` is its `CreateVm`: it loads the packed program into a `ProgramRoot` and checks that every library function its instructions name exists, and `setProgram` does the same with an update. The corpus runner plays every case through these two (`corpus/README.md`). To decide whether the declarations carry, the adapter compares the two roots: their generations, their declarations, their constants' names and the code of every function, statement by statement in order.
 
 The adapter also takes its program by reference: `createStoryVm(root, host, options)` constructs a VM over a `ProgramRoot`, and `setProgramRoot(root)` replaces the program, decides and answers as `setProgram` does. The game, the compiler's declaration run and the definition resolver reach these two only through a `ProgramVmBackend` (`packages/sparkdown/src/program/ProgramVmBackend.ts`), which creates a `Vm` from a root and applies the next root to it. Each takes the backend as an optional argument, and the adapter's is the default.
 

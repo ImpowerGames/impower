@@ -1,8 +1,5 @@
 import {
-  BLOCK_FUNCTION,
   HEADER_WORDS,
-  blockCount,
-  blockFlags,
   codeWords,
   exportCount,
   exportOffset,
@@ -12,7 +9,6 @@ import {
 } from "./ProgramChunk";
 import { Op, opOf } from "./ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
-import { SymbolKind } from "./ProgramSymbols";
 
 export const exportsLabel = (chunk: ProgramChunk, r: number): boolean => {
   const offset = exportOffset(chunk, r);
@@ -23,7 +19,7 @@ export const exportsLabel = (chunk: ProgramChunk, r: number): boolean => {
   );
 };
 
-export const exportsFunction = (chunk: ProgramChunk): boolean => {
+const exportsFunction = (chunk: ProgramChunk): boolean => {
   for (let r = 0; r < exportCount(chunk); r += 1) {
     if (!exportsLabel(chunk, r)) {
       return true;
@@ -32,71 +28,60 @@ export const exportsFunction = (chunk: ProgramChunk): boolean => {
   return false;
 };
 
-export const functionChunksOf = (root: ProgramRoot): Set<ProgramChunk> => {
-  const holding = new Set<ProgramChunk>();
-  const inFunctions = (row: SequenceRow | undefined, inFunction: boolean) => {
-    for (const chunk of row?.arrays.chunks ?? []) {
-      if (inFunction || exportsFunction(chunk)) {
-        holding.add(chunk);
-      }
-      for (let k = 0; k < blockCount(chunk); k += 1) {
-        inFunctions(
-          root.body(chunk, k),
-          inFunction || !!(blockFlags(chunk, k) & BLOCK_FUNCTION),
-        );
-      }
-    }
-  };
-  for (const row of root.sequences()) {
-    if (row.owner < 0) {
-      inFunctions(row, row.flow >= 0 && row.kind === SymbolKind.Function);
-    }
-  }
-  return holding;
-};
-
 const NO_CHUNKS: readonly ProgramChunk[] = [];
 
-const sameFunctionChunks = (before: ProgramRoot, after: ProgramRoot): boolean => {
+const collectFunctionChanges = (
+  before: readonly ProgramChunk[],
+  after: readonly ProgramChunk[],
+  lost: Set<ProgramChunk>,
+  gained: Set<ProgramChunk>,
+): void => {
+  let start = 0;
+  let oldEnd = before.length;
+  let nextEnd = after.length;
+  while (start < oldEnd && start < nextEnd && before[start] === after[start]) {
+    start += 1;
+  }
+  while (oldEnd > start && nextEnd > start && before[oldEnd - 1] === after[nextEnd - 1]) {
+    oldEnd -= 1;
+    nextEnd -= 1;
+  }
+  for (let entry = start; entry < oldEnd; entry += 1) {
+    if (exportsFunction(before[entry]!)) {
+      lost.add(before[entry]!);
+    }
+  }
+  for (let entry = start; entry < nextEnd; entry += 1) {
+    if (exportsFunction(after[entry]!)) {
+      gained.add(after[entry]!);
+    }
+  }
+};
+
+const sameFunctionCode = (before: ProgramRoot, after: ProgramRoot): boolean => {
   const lost = new Set<ProgramChunk>();
   const gained = new Set<ProgramChunk>();
-  const compare = (was: SequenceRow | undefined, now: SequenceRow | undefined) => {
+  const same = (was: SequenceRow | undefined, now: SequenceRow | undefined): boolean => {
     const old = was?.arrays.chunks ?? NO_CHUNKS;
     const next = now?.arrays.chunks ?? NO_CHUNKS;
     const wasInside = was !== undefined && before.inFunction(was);
     const nowInside = now !== undefined && after.inFunction(now);
-    let start = 0;
-    let oldEnd = old.length;
-    let nextEnd = next.length;
-    if (wasInside === nowInside) {
-      if (old === next) {
-        return;
-      }
-      while (start < oldEnd && start < nextEnd && old[start] === next[start]) {
-        start += 1;
-      }
-      while (oldEnd > start && nextEnd > start && old[oldEnd - 1] === next[nextEnd - 1]) {
-        oldEnd -= 1;
-        nextEnd -= 1;
-      }
+    if (wasInside || nowInside) {
+      return wasInside && nowInside && was.flow === now.flow && (old === next || sameChunks(old, next));
     }
-    for (let entry = start; entry < oldEnd; entry += 1) {
-      if (wasInside || exportsFunction(old[entry]!)) {
-        lost.add(old[entry]!);
-      }
+    if (old !== next) {
+      collectFunctionChanges(old, next, lost, gained);
     }
-    for (let entry = start; entry < nextEnd; entry += 1) {
-      if (nowInside || exportsFunction(next[entry]!)) {
-        gained.add(next[entry]!);
-      }
-    }
+    return true;
   };
   for (const row of after.sequences()) {
-    compare(before.sequence(row.id), row);
+    if (!same(before.sequence(row.id), row)) {
+      return false;
+    }
   }
   for (const row of before.sequences()) {
-    if (!after.sequence(row.id)) {
-      compare(row, undefined);
+    if (!after.sequence(row.id) && !same(row, undefined)) {
+      return false;
     }
   }
   return lost.size === gained.size && [...gained].every((chunk) => lost.has(chunk));
@@ -107,4 +92,4 @@ export const sameDeclarationCode = (before: ProgramRoot, after: ProgramRoot): bo
   (before.generation === after.generation &&
     sameChunks(before.initialization, after.initialization) &&
     !before.tables?.luauEntry === !after.tables?.luauEntry &&
-    sameFunctionChunks(before, after));
+    sameFunctionCode(before, after));

@@ -43,7 +43,7 @@ import {
 import { MemoizedStatementNeeded } from "../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
 import { StatementFailure, UnsupportedConstruct } from "./ProgramEmitter";
 import { STORY_VM_BACKEND, type ProgramVmBackend } from "./ProgramVmBackend";
-import { exportsFunction, exportsLabel, functionChunksOf } from "./declarationCode";
+import { exportsLabel, sameDeclarationCode } from "./declarationCode";
 import type { DeclarationDiagnostic, Define, Diagnostic, Host, Vm } from "../vm";
 import { processHost } from "../runtime/processHost";
 import { StepLimitExceeded } from "../runtime/StoryException";
@@ -377,7 +377,6 @@ export class ChunkStore {
   protected _byBlock = new WeakMap<object, ProgramChunk>();
   protected _byDeclaration = new WeakMap<object, ProgramChunk>();
   protected _info = new WeakMap<ProgramChunk, ChunkInfo>();
-  protected _functionChunks: ReadonlySet<ProgramChunk> = new Set();
 
   readonly watch = new StatementWatch();
 
@@ -753,7 +752,6 @@ export class ChunkStore {
 
     const declarationChunks: ProgramChunk[] = [];
     const declarationIds = new Map<string, number>();
-    const emittedBeforeDeclarations = this._writer.emitted;
     const byScript = new Map<string, { source: DeclarationSource; chunk: ProgramChunk }[]>();
     const windowed = new Map<string, { source: DeclarationSource; chunk: ProgramChunk }[]>();
     const declarationLines = new Map<ProgramChunk, number>();
@@ -822,8 +820,6 @@ export class ChunkStore {
         );
       }
     });
-    const declarationsEmitted =
-      this._writer.emitted > emittedBeforeDeclarations;
     for (const [uri, list] of byScript) {
       const before = previous?.declarations(uri);
       const id = before?.id ?? this._nextSequenceId++;
@@ -872,28 +868,6 @@ export class ChunkStore {
     if (unsupported) {
       return { unsupported, coverage, declarationsChanged: true };
     }
-    const functionChunks = new Set(this._functionChunks);
-    let functionsChanged = false;
-    for (const chunk of dropped) {
-      functionsChanged = functionChunks.delete(chunk) || functionsChanged;
-    }
-    for (const [chunk, place] of build.placed) {
-      const holds = place.inFunction || exportsFunction(chunk);
-      if (holds !== functionChunks.has(chunk)) {
-        functionsChanged = true;
-        if (holds) {
-          functionChunks.add(chunk);
-        } else {
-          functionChunks.delete(chunk);
-        }
-      }
-    }
-    const declarationsChanged =
-      !previous ||
-      declarationsEmitted ||
-      !sameChunks(oldDeclarations, declarationChunks) ||
-      functionsChanged ||
-      !previous.tables?.luauEntry !== !tables?.luauEntry;
     const definitions = this.definitionArrays(
       flows,
       symbols,
@@ -906,7 +880,7 @@ export class ChunkStore {
       },
     );
     if (unsupported || !definitions) {
-      return { unsupported, coverage, declarationsChanged };
+      return { unsupported, coverage, declarationsChanged: true };
     }
     const root = new ProgramRoot({
       table: snapshotTable(this.table),
@@ -925,6 +899,7 @@ export class ChunkStore {
       symbolRemaps: this._symbolRemaps,
       tables,
     });
+    const declarationsChanged = !previous || !sameDeclarationCode(previous, root);
     this._statementCounts.set(root, build.statements);
     if (ChunkStore.verifyBuilds) {
       this.verifyRoot(
@@ -933,7 +908,6 @@ export class ChunkStore {
         flows,
         symbols,
         build.statements,
-        functionChunks,
         declarations,
         (statement) =>
           build.placedFor?.get(statement) ?? build.chunkOf.get(statement),
@@ -978,7 +952,7 @@ export class ChunkStore {
       }
     }
     if (commit) {
-      this.commit(root, build, dropped, facts, functionChunks, everyStatement);
+      this.commit(root, build, dropped, facts, everyStatement);
       this._declarationWarnings = warnings;
     }
     this.lastBuild = {
@@ -1094,11 +1068,9 @@ export class ChunkStore {
     build: SequenceBuild,
     dropped: ReadonlySet<ProgramChunk>,
     facts: ReadonlyMap<number, string>,
-    functionChunks: Set<ProgramChunk>,
     statements: readonly StatementSource[],
   ): void {
     this.current = root;
-    this._functionChunks = functionChunks;
     this._committedFacts = new Map(facts);
     this._committedLabels = this._labels;
     for (const [id, inFunction] of build.inFunction) {
@@ -2515,7 +2487,6 @@ export class ChunkStore {
     flows: readonly FlowSource[],
     symbols: readonly number[],
     statements: number,
-    functionChunks: ReadonlySet<ProgramChunk>,
     declarations: readonly DeclarationSource[],
     chunkOf: (statement: StatementSource) => ProgramChunk | undefined,
   ): void {
@@ -2601,13 +2572,6 @@ export class ChunkStore {
       if (!reached.has(row.id)) {
         fail(`row ${row.id} is reached from no flow`);
       }
-    }
-    const holdingFunctions = functionChunksOf(root);
-    if (
-      holdingFunctions.size !== functionChunks.size ||
-      [...holdingFunctions].some((chunk) => !functionChunks.has(chunk))
-    ) {
-      fail(`the build counts ${functionChunks.size} chunks holding a function's code, the root holds ${holdingFunctions.size}`);
     }
     if (count !== statements) {
       fail(`the root holds ${count} statements, the build counted ${statements}`);

@@ -38,9 +38,7 @@ const created = (bytes: Uint8Array): Vm => {
 
 const texts = (vm: Vm): string[] => runToStop(vm).texts;
 
-const withUnknownLibraryCall = (root: ProgramRoot): ProgramRoot => {
-  const name = root.table.strings.indexOf("Again ");
-  expect(name).toBeGreaterThanOrEqual(0);
+const withLibraryCall = (root: ProgramRoot, name: number): ProgramRoot => {
   for (const chunk of rootChunks(root)) {
     for (let offset = 0; offset < codeWords(chunk); offset += 2) {
       if (opOf(chunk[HEADER_WORDS + offset]!) === Op.CallStd) {
@@ -50,6 +48,12 @@ const withUnknownLibraryCall = (root: ProgramRoot): ProgramRoot => {
     }
   }
   throw new Error("The program calls no library function.");
+};
+
+const withUnknownLibraryCall = (root: ProgramRoot): ProgramRoot => {
+  const name = root.table.strings.indexOf("Again ");
+  expect(name).toBeGreaterThanOrEqual(0);
+  return withLibraryCall(root, name);
 };
 
 describe("the story VM's packed lifecycle", () => {
@@ -77,6 +81,17 @@ describe("the story VM's packed lifecycle", () => {
       ok: false,
       failure: { kind: "unknownFunction", name: "Again ", message: expect.any(String) },
     });
+  });
+
+  test("refuses a library call whose name lies outside the program's strings as malformed, an update included", () => {
+    const session = programSession(script("scene start", "  Hi.", "end"));
+    const before = session.root;
+    const vm = created(packProgram(before));
+    const after = withLibraryCall(session.edit("  Hi.", "  {print(1)}"), 999999);
+    const refused = { ok: false, failure: { kind: "malformed", message: expect.any(String) } };
+    expect(vm.setProgram(packProgramUpdate(after, before))).toEqual(refused);
+    expect(createVm(packProgram(after), fixedHost())).toEqual(refused);
+    expect(texts(vm)).toEqual(["Hi."]);
   });
 
   test("carries the declared globals across an update that changes no declaration and no function", () => {
@@ -112,6 +127,44 @@ describe("the story VM's packed lifecycle", () => {
     const after = session.edit("return 2", "return 7");
     expect(vm.setProgram(packProgramUpdate(after, before))).toMatchObject({ ok: true, declarations: "rerun" });
     expect(vm.global("boosted")).toEqual({ ok: true, value: 7 });
+  });
+
+  const TWO = script(
+    "function first()",
+    "  local x = 1",
+    "  x = x + 10",
+    "  x = x * 2",
+    "  return x",
+    "end",
+    "function second()",
+    "  local x = 1",
+    "  x = x + 100",
+    "  return x",
+    "end",
+    "store result = first()",
+    "scene start",
+    "  Result {result}.",
+    "end",
+  );
+
+  test.each([
+    { moved: "swapped inside a function", from: "  x = x + 10\n  x = x * 2\n", to: "  x = x * 2\n  x = x + 10\n", result: 12 },
+    {
+      moved: "moved from one function to another",
+      from: "  x = x * 2\n  return x\nend\nfunction second()\n  local x = 1\n",
+      to: "  return x\nend\nfunction second()\n  local x = 1\n  x = x * 2\n",
+      result: 11,
+    },
+  ])("runs the declarations again when statements are $moved", ({ from, to, result }) => {
+    const session = programSession(TWO);
+    const before = session.root;
+    const vm = created(packProgram(before));
+    expect(vm.global("result")).toEqual({ ok: true, value: 22 });
+    const after = session.edit(from, to);
+    expect(session.compiler.lastProgramBuild!.declarationsChanged).toBe(true);
+    expect(rootChanges(before, after).initializers).toBe(true);
+    expect(vm.setProgram(packProgramUpdate(after, before))).toMatchObject({ ok: true, declarations: "rerun" });
+    expect(vm.global("result")).toEqual({ ok: true, value: result });
   });
 
   test("applies updates one after another, each to the program the last one left", () => {
