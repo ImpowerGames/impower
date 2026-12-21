@@ -44,7 +44,6 @@ function context(
   address: ProgramAddress = 2,
   programId = programIdentity(PROGRAM),
 ) {
-  const remembered: { file: string; line: number }[] = [];
   const searched: ProgramAddress[] = [];
   const routeSearches = new RouteSearchLog();
   routeSearches.record({
@@ -54,13 +53,9 @@ function context(
     checkpoint: `the state at ${address}`,
   });
   return {
-    remembered,
     searched,
     ctx: {
       game,
-      rememberStartFrom: (startFrom: { file: string; line: number }) => {
-        remembered.push(startFrom);
-      },
       searchRouteTo: (g: RoutableGame, to: ProgramAddress) => {
         searched.push(to);
         routeSearches.record({
@@ -104,14 +99,6 @@ describe("planning a route for a selection (#489)", () => {
 
     expect(params.checkpoint).toBeUndefined();
     expect(params.simulatedAddress).toBeUndefined();
-  });
-
-  test("still records the selection as where the next compile starts", () => {
-    const { remembered, ctx } = context(recordingGame());
-
-    planRouteForSelection(selection(8, true), ctx);
-
-    expect(remembered).toEqual([{ file: URI, line: 8 }]);
   });
 
   test("plans one when the program still describes the document", () => {
@@ -178,11 +165,10 @@ describe("planning a route for a selection (#489)", () => {
   });
 
   test("does nothing at all before a game exists", () => {
-    const { remembered, searched, ctx } = context(undefined);
+    const { searched, ctx } = context(undefined);
 
     planRouteForSelection(selection(8, false), ctx);
 
-    expect(remembered).toEqual([]);
     expect(searched).toEqual([]);
   });
 });

@@ -24,7 +24,6 @@ export interface RoutableGame {
 export interface PlanRouteForSelectionContext<G extends RoutableGame> {
   game: G | undefined;
   running?: boolean;
-  rememberStartFrom(startFrom: { file: string; line: number }): void;
   searchRouteTo(game: G, to: ProgramAddress): void;
   routeSearches: RouteSearchLog;
   profilerId: string | undefined;
@@ -60,7 +59,6 @@ export function planRouteForSelection<G extends RoutableGame>(
     file: params.textDocument.uri,
     line: params.selectedRange.start.line,
   };
-  ctx.rememberStartFrom(newStartFrom);
   if (ctx.running) {
     return;
   }

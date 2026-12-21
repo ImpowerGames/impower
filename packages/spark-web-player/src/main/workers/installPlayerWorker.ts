@@ -209,11 +209,12 @@ export function installPlayerWorker(connection: MessageConnection) {
 
   let routePins: RoutePin[] = [];
 
-  const searchRealRouteTo = (game: Game, to: ProgramAddress) =>
-    searchRouteFor(game, to, routeSearches, {
-      profilerId: compiler.profilerId,
-      source,
-    });
+  const searchRealRouteIn =
+    (log: RouteSearchLog) => (game: Game, to: ProgramAddress) =>
+      searchRouteFor(game, to, log, {
+        profilerId: compiler.profilerId,
+        source,
+      });
 
   const displayable = new Map<string, DisplayableProgram>();
   let latestCompile: SparkProgram | undefined;
@@ -258,9 +259,44 @@ export function installPlayerWorker(connection: MessageConnection) {
     }
   };
 
-  let gameTouches = 0;
+  let takeovers = 0;
+  let holder: { beatOnly: boolean; settled: Promise<void> } | undefined;
+  const heldBack: (() => void)[] = [];
+  const whenGameFree = (work: () => void) => {
+    if (holder) {
+      heldBack.push(work);
+    } else {
+      work();
+    }
+  };
+  const freeGame = () => {
+    holder = undefined;
+    while (!holder && heldBack.length > 0) {
+      heldBack.shift()!();
+    }
+  };
+  const takeOverGame = () => {
+    takeovers += 1;
+    freeGame();
+    let settle!: () => void;
+    const held = {
+      beatOnly: false,
+      settled: new Promise<void>((resolve) => (settle = resolve)),
+    };
+    holder = held;
+    return {
+      held,
+      takeover: takeovers,
+      release: () => {
+        if (holder === held) {
+          freeGame();
+        }
+        settle();
+      },
+    };
+  };
+
   const updateGameProgram = (game: Game, program: SparkProgram) => {
-    gameTouches += 1;
     profile("start", compiler.profilerId + " " + "game/update");
     game.updateProgram(program);
     profile("end", compiler.profilerId + " " + "game/update");
@@ -317,13 +353,12 @@ export function installPlayerWorker(connection: MessageConnection) {
     if (!params.produced) {
       return;
     }
-    routeSearches = new RouteSearchLog();
-    gameTouches += 1;
-    const game = createOrUpdateGame(params.program);
+    const log = new RouteSearchLog();
+    routeSearches = log;
     const entry: DisplayableProgram = {
       id: programIdentity(params.program)!,
       program: params.program,
-      log: routeSearches,
+      log,
     };
     canonicalId = entry.id;
     if (nameableRealIds.at(-1) !== entry.id) {
@@ -332,16 +367,19 @@ export function installPlayerWorker(connection: MessageConnection) {
     retain(entry);
     releaseUnneeded();
 
-    if (params.program.startFrom) {
-      profile("start", compiler.profilerId + " " + "game/setStartFrom");
-      game.setStartFrom(params.program.startFrom, "last");
-      profile("end", compiler.profilerId + " " + "game/setStartFrom");
-      const to = game.startAddress;
-      if (to != null) {
-        searchRealRouteTo(game, to);
-        routeSearches.report(params, to);
+    whenGameFree(() => {
+      const game = createOrUpdateGame(params.program);
+      if (params.program.startFrom) {
+        profile("start", compiler.profilerId + " " + "game/setStartFrom");
+        game.setStartFrom(params.program.startFrom, "last");
+        profile("end", compiler.profilerId + " " + "game/setStartFrom");
+        const to = game.startAddress;
+        if (to != null) {
+          searchRealRouteIn(log)(game, to);
+          log.report(params, to);
+        }
       }
-    }
+    });
   });
 
   compiler.addEventListener("compiler/didPreviewCompile", (params) => {
@@ -350,17 +388,18 @@ export function installPlayerWorker(connection: MessageConnection) {
     if (!params.produced) {
       return;
     }
-    gameTouches += 1;
-    const game = createOrUpdateGame(params.program);
     const log = new RouteSearchLog();
-    profile("start", profilerId + " " + "game/setStartFrom");
-    game.setStartFrom(params.startFrom, "last");
-    profile("end", profilerId + " " + "game/setStartFrom");
-    const to = game.startAddress;
-    if (to != null) {
-      searchRouteFor(game, to, log, { profilerId, source });
-      log.report(params, to);
-    }
+    whenGameFree(() => {
+      const game = createOrUpdateGame(params.program);
+      profile("start", profilerId + " " + "game/setStartFrom");
+      game.setStartFrom(params.startFrom, "last");
+      profile("end", profilerId + " " + "game/setStartFrom");
+      const to = game.startAddress;
+      if (to != null) {
+        searchRouteFor(game, to, log, { profilerId, source });
+        log.report(params, to);
+      }
+    });
     const entry: DisplayableProgram = {
       id: programIdentity(params.program)!,
       program: params.program,
@@ -386,24 +425,29 @@ export function installPlayerWorker(connection: MessageConnection) {
       file: params.textDocument.uri,
       line: params.selectedRange.start.line,
     };
-    const running = gameState.running != null;
-    if (!running) {
-      gameTouches += 1;
-      const kept = canonicalId ? displayable.get(canonicalId) : undefined;
-      if (kept && gameState.game && gameState.game.program !== kept.program) {
-        createOrUpdateGame(kept.program);
-        releaseUnneeded();
-      }
+    if (gameState.game) {
+      compiler.config.startFrom = {
+        file: params.textDocument.uri,
+        line: params.selectedRange.start.line,
+      };
     }
-    planRouteForSelection(params, {
-      game: gameState.game,
-      running,
-      rememberStartFrom: (startFrom) => {
-        compiler.config.startFrom = startFrom;
-      },
-      searchRouteTo: searchRealRouteTo,
-      routeSearches,
-      profilerId: compiler.profilerId,
+    const log = routeSearches;
+    whenGameFree(() => {
+      const running = gameState.running != null;
+      if (!running) {
+        const kept = canonicalId ? displayable.get(canonicalId) : undefined;
+        if (kept && gameState.game && gameState.game.program !== kept.program) {
+          createOrUpdateGame(kept.program);
+          releaseUnneeded();
+        }
+      }
+      planRouteForSelection(params, {
+        game: gameState.game,
+        running,
+        searchRouteTo: searchRealRouteIn(log),
+        routeSearches: log,
+        profilerId: compiler.profilerId,
+      });
     });
   });
 
@@ -633,125 +677,128 @@ export function installPlayerWorker(connection: MessageConnection) {
     if (display !== displays) {
       return { displayed: false };
     }
-    routingTo = { file: params.file, line: params.line };
-    let fresh = params.fresh === true;
-    for (;;) {
-      const entry = displayable.get(params.program);
-      const game = entry
-        ? (gameState.game ?? createOrUpdateGame(entry.program))
-        : undefined;
-      if (!entry || !game) {
-        return { displayed: false, missing: true };
+    while (holder?.beatOnly) {
+      await holder.settled;
+      if (display !== displays) {
+        return { displayed: false };
       }
-      if (params.fresh) {
-        game.module.audio.forgetHeard();
-      }
-      const programChanged =
-        fresh || displayedId !== entry.id || game.program !== entry.program;
-      if (game.program !== entry.program) {
-        updateGameProgram(game, entry.program);
-      }
-      const touches = gameTouches;
-      const shown = previewPoint(entry.program, {
-        file: params.file,
-        line: params.line,
-      });
-      if (!shown) {
-        displayedId = entry.id;
-        standing = undefined;
-        lastPath = undefined;
-        releaseUnneeded();
-        const displayed = await game.previewNothing(
-          sendToPage,
-          () => display !== displays || gameState.game !== game,
-        );
-        return {
-          displayed,
-          beatRefusal: OUTSIDE_EVERY_SCENE_REFUSAL,
-          shownBeatDescription: null,
-        };
-      }
-      const route = routeTo(game, entry, shown.point, shown.beat);
-      displayedId = entry.id;
-      releaseUnneeded();
-      const stepErrors: SimulationError[] = [];
-      displayErrors = stepErrors;
-      const beatOnly = workerBeatOnly(standing, {
-        game,
-        fresh,
-        checkpoint: route.checkpoint,
-      });
-      standing = undefined;
-      let path: DisplayPath | undefined;
-      const displaying = displayPreviewFrom(game, {
-        program: entry.program,
-        programChanged,
-        file: shown.point.file,
-        line: shown.point.line,
-        address: shown.point.address,
-        relocate: (from) =>
-          startPoint(entry.program, { file: from.file, line: from.line }, "last")
-            ?.point ?? from,
-        speculative: params.speculative,
-        checkpoint: route.checkpoint,
-        simulationFailure: route.simulationFailure,
-        route: route.route,
-        ending: route.ending,
-        runFrom: route.shownAddress,
-        beatOnly,
-        playId: params.playId,
-        onPath: (taken) => {
-          path = taken;
-        },
-        send: sendToPage,
-        superseded: () =>
-          display !== displays ||
-          gameState.game !== game ||
-          gameTouches !== touches,
-      });
-      let displayed: boolean;
-      try {
-        displayed = await displaying;
-      } finally {
-        if (displayErrors === stepErrors) {
-          displayErrors = undefined;
-        }
-      }
-      if (
-        !displayed &&
-        display === displays &&
-        gameState.game === game &&
-        gameTouches !== touches &&
-        programIdentity(game.program) === params.program
-      ) {
-        fresh = true;
-        continue;
-      }
-      const taken: DisplayPath | undefined = path;
-      lastPath = taken;
-      if (displayed) {
-        standing = { game };
-      }
-      return displayed
-        ? {
-            displayed,
-            errors: [...(route.simulationErrors ?? []), ...stepErrors],
-            ...(game.previewEnding ? { ending: game.previewEnding } : {}),
-            ...(params.playId != null ? { playing: game.playingBeat } : {}),
-            ...(game.previewShowsBeat
-              ? game.previewedAddress != null
-                ? { shownAddress: game.previewedAddress }
-                : {}
-              : { beatRefusal: NO_BEAT_REFUSAL }),
-            shownBeatDescription: game.previewShownDescription,
-            ...(taken
-              ? taken.beatOnly
-                ? { path: "beat" as const }
-                : { path: "full" as const, refused: taken.refused }
-              : { path: "repeat" as const }),
-          }
-        : { displayed };
     }
+    const { held, takeover, release } = takeOverGame();
+    try {
+      return await displayHolding(params, held, takeover);
+    } finally {
+      release();
+    }
+  };
+
+  const displayHolding = async (
+    params: DisplayPreviewParams,
+    held: { beatOnly: boolean },
+    takeover: number,
+  ): Promise<DisplayPreviewResult> => {
+    routingTo = { file: params.file, line: params.line };
+    const fresh = params.fresh === true;
+    const entry = displayable.get(params.program);
+    const game = entry
+      ? (gameState.game ?? createOrUpdateGame(entry.program))
+      : undefined;
+    if (!entry || !game) {
+      return { displayed: false, missing: true };
+    }
+    if (params.fresh) {
+      game.module.audio.forgetHeard();
+    }
+    const programChanged =
+      fresh || displayedId !== entry.id || game.program !== entry.program;
+    if (game.program !== entry.program) {
+      updateGameProgram(game, entry.program);
+    }
+    const superseded = () =>
+      takeover !== takeovers || gameState.game !== game;
+    const shown = previewPoint(entry.program, {
+      file: params.file,
+      line: params.line,
+    });
+    if (!shown) {
+      displayedId = entry.id;
+      standing = undefined;
+      lastPath = undefined;
+      releaseUnneeded();
+      const displayed = await game.previewNothing(sendToPage, superseded);
+      return {
+        displayed,
+        beatRefusal: OUTSIDE_EVERY_SCENE_REFUSAL,
+        shownBeatDescription: null,
+      };
+    }
+    const route = routeTo(game, entry, shown.point, shown.beat);
+    displayedId = entry.id;
+    releaseUnneeded();
+    const stepErrors: SimulationError[] = [];
+    displayErrors = stepErrors;
+    const beatOnly = workerBeatOnly(standing, {
+      game,
+      fresh,
+      checkpoint: route.checkpoint,
+    });
+    standing = undefined;
+    let path: DisplayPath | undefined;
+    const displaying = displayPreviewFrom(game, {
+      program: entry.program,
+      programChanged,
+      file: shown.point.file,
+      line: shown.point.line,
+      address: shown.point.address,
+      relocate: (from) =>
+        startPoint(entry.program, { file: from.file, line: from.line }, "last")
+          ?.point ?? from,
+      speculative: params.speculative,
+      checkpoint: route.checkpoint,
+      simulationFailure: route.simulationFailure,
+      route: route.route,
+      ending: route.ending,
+      runFrom: route.shownAddress,
+      beatOnly,
+      playId: params.playId,
+      onPath: (taken) => {
+        path = taken;
+        held.beatOnly = taken.beatOnly;
+      },
+      send: sendToPage,
+      superseded,
+    });
+    let displayed: boolean;
+    try {
+      displayed = await displaying;
+    } finally {
+      if (displayErrors === stepErrors) {
+        displayErrors = undefined;
+      }
+    }
+    const taken: DisplayPath | undefined = path;
+    lastPath = taken;
+    if (displayed) {
+      standing = { game };
+    }
+    return displayed
+      ? {
+          displayed,
+          errors: [...(route.simulationErrors ?? []), ...stepErrors],
+          ...(game.previewEnding ? { ending: game.previewEnding } : {}),
+          ...(params.playId != null ? { playing: game.playingBeat } : {}),
+          ...(game.previewShowsBeat
+            ? game.previewedAddress != null
+              ? { shownAddress: game.previewedAddress }
+              : {}
+            : { beatRefusal: NO_BEAT_REFUSAL }),
+          shownBeatDescription: game.previewShownDescription,
+          ...(taken
+            ? taken.beatOnly
+              ? { path: "beat" as const }
+              : { path: "full" as const, refused: taken.refused }
+            : { path: "repeat" as const }),
+        }
+      : { displayed };
   };
 
   let current:
@@ -780,6 +827,8 @@ export function installPlayerWorker(connection: MessageConnection) {
 
   const play = (params: PlayParams): PlayResult => {
     displays += 1;
+    takeovers += 1;
+    freeGame();
     standing = undefined;
     routingTo = params.startFrom ?? null;
     pageHolds(params.program);

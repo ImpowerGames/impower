@@ -874,6 +874,22 @@ async function player(text: string, line: number, refuse = false) {
 
 type Player = Awaited<ReturnType<typeof player>>;
 
+function holdFirstPreview(p: Player) {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const game = p.game as any;
+  const preview = game.preview.bind(game);
+  let previews = 0;
+  game.preview = async (...args: unknown[]) => {
+    previews += 1;
+    if (previews === 1) {
+      await held;
+    }
+    return preview(...args);
+  };
+  return { release, previews: () => previews };
+}
+
 async function twins<T>(
   text: string,
   line: number,
@@ -1309,41 +1325,76 @@ describe("a beat-only display", () => {
     expect(a.next.frame).toEqual(full.next.frame);
   }, 120_000);
 
-  it("neither previews nor sweeps a beat-only display taken over by a newer one, and connects the next in full", async () => {
-    const p = await player(SOURCE, SECOND);
-    await p.suggest("The second line.", "The line zero.");
-    expect(after(p).answers).toEqual([
+  it("finishes a beat-only display a newer one arrives during, and shows the newer one beat-only as a full display shows it", async () => {
+    const { a, full } = await twins(SOURCE, SECOND, async (p) => {
+      await p.suggest("The second line.", "The line zero.");
+      const start = after(p);
+      const hold = holdFirstPreview(p);
+      const first = p.suggest("The second line.", "The line one.");
+      await settle(200);
+      const during = { ...p.watched.seen };
+      const second = p.suggest("The second line.", "The line two.");
+      await settle(200);
+      const waiting = { ...p.watched.seen };
+      hold.release();
+      await Promise.all([first, second]);
+      await settle(80);
+      return { start, during, waiting, previews: hold.previews(), shown: after(p) };
+    });
+    expect(a.start.answers).toEqual([expect.objectContaining({ displayed: true, path: "beat" })]);
+    expect(a.during).toMatchObject({ redisplays: 1, connects: 0 });
+    expect(a.waiting).toMatchObject({ redisplays: 1, connects: 0 });
+    expect(a.previews).toBe(2);
+    expect(a.shown.answers).toEqual([
+      expect.objectContaining({ displayed: true, path: "beat" }),
       expect.objectContaining({ displayed: true, path: "beat" }),
     ]);
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    const game = p.game as any;
-    const preview = game.preview.bind(game);
-    let previews = 0;
-    game.preview = async (...args: unknown[]) => {
-      previews += 1;
-      if (previews === 1) {
-        await held;
-      }
-      return preview(...args);
-    };
-    const first = p.suggest("The second line.", "The line one.");
+    expectBeatOnly(a.shown, 2);
+    expect(letters(a.shown.frame)).toContain("The line two.");
+    expect(letters(a.shown.frame)).not.toContain("The line one.");
+    expect(a.shown.frame).toEqual(full.shown.frame);
+  }, 120_000);
+
+  it("shows a typed edit beat-only after a display the edit arrived during, as a full display shows it", async () => {
+    const { a, full } = await twins(SOURCE, SECOND, async (p) => {
+      const hold = holdFirstPreview(p);
+      const first = p.edit("The second line.", "The second line, one.");
+      await settle(200);
+      const second = p.edit("The second line, one.", "The second line, two.");
+      await settle(200);
+      hold.release();
+      await Promise.all([first, second]);
+      await settle(80);
+      return after(p);
+    });
+    expect(a.answers).toEqual([
+      expect.objectContaining({ displayed: true, path: "beat" }),
+      expect.objectContaining({ displayed: true, path: "beat" }),
+    ]);
+    expectBeatOnly(a, 2);
+    expect(letters(a.frame)).toContain("The second line, two.");
+    expect(a.frame).toEqual(full.frame);
+  }, 120_000);
+
+  it("connects the display after a full display taken over by a newer one in full, and the one after that beat-only", async () => {
+    const p = await player(SOURCE, SECOND);
+    const hold = holdFirstPreview(p);
+    const first = p.edit("Another scene's line.", "Another scene's line, edited.");
     await settle(200);
-    expect(p.watched.seen).toMatchObject({ redisplays: 1, connects: 0 });
-    expect(previews).toBe(1);
-    const second = p.suggest("The second line.", "The line two.");
+    expect(p.watched.seen.connects).toBe(1);
+    const second = p.edit("The second line.", "The second line, edited.");
     await settle(200);
-    release();
+    hold.release();
     await Promise.all([first, second]);
     await settle(80);
     const overtaken = after(p);
+    expect(overtaken.answers).toHaveLength(2);
     expect(overtaken.answers).toContainEqual({ displayed: false });
     expect(overtaken.answers).toContainEqual(
       expect.objectContaining({ displayed: true, path: "full", refused: "unshown" }),
     );
-    expect(letters(overtaken.frame)).toContain("The line two.");
-    expect(letters(overtaken.frame)).not.toContain("The line one.");
-    await p.suggest("The second line.", "The line three.");
+    expect(letters(overtaken.frame)).toContain("The second line, edited.");
+    await p.edit("The second line, edited.", "The second line, again.");
     expectBeatOnly(after(p));
   }, 120_000);
 });
