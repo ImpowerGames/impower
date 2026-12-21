@@ -51,21 +51,21 @@ describe("the built-in chat layout (I-3293)", () => {
     const names = childNames(program.sparkle?.layouts?.chat);
     expect(names).toEqual(
       expect.arrayContaining([
-        "chat_window",
-        "stream.chat_thread",
-        "template.dialogue.chat_message",
-        "chat_body",
-        "chat_name",
-        "character_name",
-        "avatar.chat_avatar",
-        "chat_bubble",
-        "chat_typing",
-        "chat_text",
+        "chatwindow",
+        "stream.chatthread",
+        "template.dialogue.chatmessage",
+        "chatbody",
+        "chatname",
+        "speakername",
+        "avatar.chatavatar",
+        "chatbubble",
+        "chattyping",
+        "chattext",
         "dialogue",
-        "template.action.chat_note",
-        "chat_replies",
-        "choice.0.chat_reply",
-        "choice.5.chat_reply",
+        "template.action.chatnote",
+        "chatreplies",
+        "choice.0.chatreply",
+        "choice.5.chatreply",
       ]),
     );
   });
@@ -78,19 +78,20 @@ describe("the built-in chat layout (I-3293)", () => {
   test("the chat's styles and the typing dots' animation are built in", () => {
     const { program } = compiled(STORY);
     for (const name of [
-      "chat_window",
-      "chat_thread",
-      "chat_message",
-      "chat_body",
-      "chat_name",
-      "chat_row",
-      "chat_avatar",
-      "chat_bubble",
-      "chat_typing",
-      "chat_dot",
-      "chat_note",
-      "chat_replies",
-      "chat_reply",
+      "chatwindow",
+      "chatthread",
+      "chatmessage",
+      "chatbody",
+      "chatname",
+      "chatrow",
+      "chatavatar",
+      "chatbubble",
+      "chattyping",
+      "chatdot",
+      "chattext",
+      "chatnote",
+      "chatreplies",
+      "chatreply",
     ]) {
       expect(program.styles?.[name], name).toBeDefined();
     }
@@ -98,20 +99,20 @@ describe("the built-in chat layout (I-3293)", () => {
   });
 
   test("an author's style named for a chat class changes its look", () => {
-    const { program, found } = compiled(`define style.chat_bubble {
+    const { program, found } = compiled(`define style.chatbubble {
   background_color = "#3a3a3c"
   padding = "12px 16px"
 }
 
-define style.chat_avatar {
+define style.chatavatar {
   width = "48px"
   height = "48px"
 }
 
 ${STORY}`);
     expect(found).toEqual([]);
-    expect(program.styles?.chat_bubble).toMatchObject({ background_color: "#3a3a3c", padding: "12px 16px" });
-    expect(program.styles?.chat_avatar).toMatchObject({ width: "48px", height: "48px" });
+    expect(program.styles?.chatbubble).toMatchObject({ background_color: "#3a3a3c", padding: "12px 16px" });
+    expect(program.styles?.chatavatar).toMatchObject({ width: "48px", height: "48px" });
   });
 
   test.each([false, true])(

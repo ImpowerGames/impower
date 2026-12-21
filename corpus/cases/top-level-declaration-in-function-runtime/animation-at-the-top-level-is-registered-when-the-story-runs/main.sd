@@ -1,4 +1,4 @@
-animation wobble {
+define animation.wobble {
   duration = 7
 }
 function f()

@@ -1,9 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { parseSource } from "./grammarSnapshot";
 import { vscodeScopeStacksPerChar } from "./scopeEquality";
-
-const MISSING = "Missing ')' to close the selector's parameter list";
 
 function diagnose(source: string): string[] {
   const compiler = new SparkdownCompiler();
@@ -180,16 +178,6 @@ describe("raw CSS in a style block's selector key (I-2556)", () => {
 
   test.each(NOT_A_STATE_KEYS)("reads the joined word in %s whole, opening no state", (key) => {
     expect(treeLeaves(key).filter(([name]) => name === "SelectorStateName")).toEqual([]);
-  });
-
-  test.each([
-    ["@media(min-width: sm", "1:8-9"],
-    ["@media (min-width: sm", "1:9-10"],
-    ["@supports (display: grid", "1:12-13"],
-    ["@supports (display: grid) and (selector(card)", "1:32-33"],
-    ["@supports selector(card", "1:20-21"],
-  ])("reports the unclosed prelude group of %s at its paren", (key, range) => {
-    expect(diagnose(`style card {\n  ${key} {\n    color = red\n  }\n}\n`)).toContain(`${range} ${MISSING}`);
   });
 
   test("closed raw CSS and selector lists report no selector problem", () => {

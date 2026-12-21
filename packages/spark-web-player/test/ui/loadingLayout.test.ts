@@ -24,9 +24,9 @@ describe("the loading layout", () => {
     const h = await render(STORY);
     const root = h.overlay.querySelector(".loading");
     expect(root).not.toBeNull();
-    expect(root!.querySelector(".loading_backdrop")).not.toBeNull();
+    expect(root!.querySelector(".loadingbackdrop")).not.toBeNull();
     expect(
-      root!.querySelector(".loading_content > .loading_bar > .loading_fill"),
+      root!.querySelector(".loadingcontent > .loadingbar > .loadingfill"),
     ).not.toBeNull();
   });
 
@@ -39,7 +39,7 @@ describe("the loading layout", () => {
 
   test("scales the built-in bar from game.loading", async () => {
     const h = await render(STORY);
-    const fill = h.overlay.querySelector(".loading_fill") as HTMLElement | null;
+    const fill = h.overlay.querySelector(".loadingfill") as HTMLElement | null;
     expect(fill).not.toBeNull();
     expect(fill!.style.transform).toBe("scaleX(0)");
     (h.game.module.ui as any).updateLoading({ loaded: 1, total: 4 });
@@ -56,7 +56,7 @@ describe("the loading layout", () => {
     );
     const root = h.overlay.querySelector(".loading") as HTMLElement | null;
     expect(root).not.toBeNull();
-    expect(root!.querySelector(".loading_fill")).toBeNull();
+    expect(root!.querySelector(".loadingfill")).toBeNull();
     expect(root!.textContent).toContain("Loading 0%");
     (h.game.module.ui as any).updateLoading({ loaded: 1, total: 4 });
     await flushMicrotasks(20);

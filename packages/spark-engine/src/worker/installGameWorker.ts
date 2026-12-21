@@ -1,5 +1,5 @@
-import { isRunnableProgram } from "@impower/sparkdown/src/compiler/utils/programSummary";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { isRunnableProgram } from "@impower/sparkdown/src/compiler/workspace";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { MessageConnection } from "@impower/jsonrpc/src/browser/classes/MessageConnection";
 import type { Message } from "@impower/jsonrpc/src/common/types/Message";
 import type { ResponseError } from "@impower/jsonrpc/src/common/types/ResponseError";

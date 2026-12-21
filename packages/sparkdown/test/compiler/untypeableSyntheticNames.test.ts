@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { File } from "../../src/compiler/types/File";
+import { File } from "../../src/compiler/types/programTypes";
 import { NUMBERED_SYNTHETIC_NAME } from "../../src/program/ProgramSymbols";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { programListing, rootOf } from "../programListing";
@@ -121,9 +121,9 @@ describe("names the compiler generates", () => {
     const { program, compiler } = compileWith(EVERY_FAMILY);
     expect(errors(program)).toEqual([]);
     const numbered = [
-      ...(compiler._syntheticNamesLastRun as Map<string, string>).values(),
+      ...(compiler._story.syntheticNamesLastRun as Map<string, string>).values(),
     ];
-    const lowered = [...(compiler._syntheticNamesLastRun as Map<string, string>).keys()];
+    const lowered = [...(compiler._story.syntheticNamesLastRun as Map<string, string>).keys()];
     for (const family of [
       "__anon_fn_",
       "__define_fn_",

@@ -17,24 +17,24 @@ import {
   AstStatCompoundAssign,
   AstStatExpr,
   binaryOpToString,
-} from "../../typecheck/Ast";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
+} from "../../typecheck/luau/Ast";
+import type { CompiledBlock } from "../types";
 import type { LowerContext } from "../context";
 import { recordRebind } from "../expression/bindings";
 import {
   lowerCallArguments,
   lowerExpression,
 } from "../expression/lowerExpression";
-import { syntheticId } from "../utils/documentTag";
+import { syntheticId } from "../luau/functionBindings";
 import {
   propertyStore,
   storeTarget,
   targetIdentifier,
-} from "../utils/lowerPropertyTargetAssignment";
-import { lowerAlternatorValue } from "../utils/alternatorValue";
-import { offsetAt } from "../utils/luauAst";
-import { publishesConst, reassignedConstName, reportReassignedConst } from "../utils/publishesConst";
-import { wrapInWeave } from "../utils/wrapInWeave";
+} from "../luau/propertyTargetAssignment";
+import { lowerAlternatorValue } from "../display/alternators";
+import { offsetAt } from "../luau/luauAst";
+import { publishesConst, reassignedConstName, reportReassignedConst } from "../luau/publishesConst";
+import { wrapInWeave } from "../weave/blockWrappers";
 import type { StatementSite } from "./lowerLuauStatement";
 
 export function lowerAssignment(

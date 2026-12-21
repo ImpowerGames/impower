@@ -1,4 +1,4 @@
-import { getCharacterIdentifier } from "@impower/sparkdown/src/compiler/utils/getCharacterIdentifier";
+import { getCharacterIdentifier } from "@impower/sparkdown/src/compiler/syntax";
 import type {
   CompiledDirective,
   StoryCue,

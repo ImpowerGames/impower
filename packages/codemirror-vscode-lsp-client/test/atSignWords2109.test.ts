@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { convertConfigToLanguageData } from "../../codemirror-vscode-language/src/utils/convertConfigToLanguageData";
 import { wordAt } from "../../codemirror-vscode-language/src/utils/wordAt";
-import { evaluatableExpressionRange } from "@impower/sparkdown/src/compiler/utils/evaluatableExpressionRange";
+import { evaluatableExpressionRange } from "@impower/sparkdown/src/compiler/syntax";
 import { cursorWordRight, hoverExpressionAt, hoverExpressions, lspContextMenuItems, renameSymbol, selectNextOccurrence, wordForDoubleClick } from "../src";
 import { LSPClient } from "../src/client";
 

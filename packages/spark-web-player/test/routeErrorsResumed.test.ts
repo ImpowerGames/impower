@@ -1,5 +1,5 @@
 import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { describe, expect, test } from "vitest";
 import { RouteSearchLog, type RouteSearchReportTarget } from "../src/main/workers/RouteSearchLog";
 import { searchRouteTo } from "../src/main/workers/searchRouteTo";

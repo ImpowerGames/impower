@@ -1,4 +1,4 @@
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { describe, expect, test } from "vitest";
 import { completeAt } from "./braceCompletionHarness";
 

@@ -1,5 +1,5 @@
-import { Reference } from "@impower/sparkdown/src/compiler/classes/annotators/ReferenceAnnotator";
-import { LocalBindings } from "@impower/sparkdown/src/compiler/utils/localBinding";
+import { Reference } from "@impower/sparkdown/src/compiler/documents";
+import { LocalBindings } from "@impower/sparkdown/src/compiler/syntax";
 import { SparkdownLanguageServerWorkspace } from "../../classes/SparkdownLanguageServerWorkspace";
 
 export const referenceBindings = (

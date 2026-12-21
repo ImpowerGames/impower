@@ -1,8 +1,7 @@
 import { START_FLOW_NAME } from "../../../program/ProgramSymbols";
-import { NO_START_SCENE_CODE } from "../../types/DiagnosticCode";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { diagnosticMarkup } from "../../utils/diagnosticMarkup";
-import { NO_START_SCENE_MESSAGE } from "../../utils/startScene";
+import { NO_START_SCENE_CODE } from "../../types/diagnosticTypes";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { diagnosticMarkup, NO_START_SCENE_MESSAGE } from "../../diagnostics/compilerDiagnostics";
 import type { DerivedTable, ProjectItem, ProjectReadView, StatementValidator } from "../contracts";
 import { SCENE_LOCATIONS } from "../inputTables";
 

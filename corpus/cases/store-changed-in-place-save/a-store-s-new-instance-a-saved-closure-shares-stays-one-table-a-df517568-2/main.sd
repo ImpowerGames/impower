@@ -1,6 +1,6 @@
-define Box with
+define Box {
   n = 1
-end
+}
 store box = new Box()
 scene start
   & local alias = box

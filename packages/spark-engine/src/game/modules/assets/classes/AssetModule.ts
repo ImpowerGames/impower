@@ -1,5 +1,5 @@
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
-import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import { Module } from "../../../core/classes/Module";
 import { type LoadInstruction } from "../../../core/types/Instruction";
 import { type Instructions } from "../../../core/types/Instructions";

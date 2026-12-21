@@ -1,5 +1,5 @@
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
-import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompiledProgramMessage";
+import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/messages";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("vscode-jsonrpc/browser", () => ({

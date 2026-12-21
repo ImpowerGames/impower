@@ -1,3 +1,4 @@
+import { getCssImageSlice } from "../utils/imageSlice.js";
 import {
   getCssAnchorVisibility,
   getCssAnimation,
@@ -256,4 +257,5 @@ export const STYLE_TRANSFORMERS = keepCssWideKeywords({
   "spinner-color": getCssColor,
 
   image: getCssPictureName,
+  "image-slice": getCssImageSlice,
 } as const);

@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
-import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
+import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 import { type EngineOptions } from "./scopeEquality";
 import { createRegistry, LUAU_FILE_SCOPE_NAME } from "./vscodeGrammarSnapshot";
 

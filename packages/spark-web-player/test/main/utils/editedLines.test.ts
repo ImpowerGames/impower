@@ -1,4 +1,4 @@
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { describe, expect, it } from "vitest";
 import { editedLines } from "../../../src/main/utils/editedLines";
 

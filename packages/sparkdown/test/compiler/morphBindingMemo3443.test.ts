@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { bindLook, morphImages, morphRequirements, requirementsKey, selectionKey } from "../../src/compiler/morph/bindMorph";
 
 const URI = "file:///main.sd";

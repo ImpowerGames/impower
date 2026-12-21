@@ -1,17 +1,13 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
-import { readDirective } from "@impower/sparkdown/src/compiler/utils/readDirective";
 import {
-  compileDirective,
-  compileTag,
   splitPartLines,
   trimParts,
   type CompiledDirective,
   type CompiledTag,
   type StoryPart,
 } from "@impower/sparkdown/src/display/storyParts";
-import { markTags } from "@impower/sparkdown/src/display/shorthandTags";
-import { EFFECT_TAGS, LOOK_TAGS, readTextCommandAt } from "@impower/sparkdown/src/display/storyTags";
-import { mergeStyles } from "../../ui/utils/parseRichText";
+import { EFFECT_TAGS, LOOK_TAGS } from "@impower/sparkdown/src/display/storyTags";
+import { mergeClasses, mergeStyles, sameClasses } from "../../ui/utils/parseRichText";
 import type { Matcher } from "../classes/helpers/Matcher";
 import type { InterpreterContextView } from "../context/InterpreterContextView";
 import type { Chunk } from "../types/Chunk";
@@ -19,20 +15,26 @@ import type { InstructionOptions } from "../types/InstructionOptions";
 import type { Phrase } from "../types/Phrase";
 import { getSyllableLength } from "../utils/getSyllableLength";
 import {
-  SCANNED_MARKS,
   cellsOf,
   isDash,
   isSpace,
   isWhitespace,
-  parentheticalText,
+  parsePairParts,
+  PREFIX_END,
+  PREFIX_START,
   sameLook,
+  SHOWN_END,
   stressPauseScale,
-  valueText,
+  SUFFIX_END,
+  SUFFIX_START,
+  wrapPairRuns,
   type Cell,
   type StressPauseMark,
 } from "./storyLineTokens";
-
-const SHOWN_END: CompiledTag = { name: "" };
+import {
+  buildInlineTextDirectivePhrases,
+  buildTextDirectivePhrases,
+} from "./textDirectivePhrases";
 
 interface ScannedLine {
   readonly cells: readonly Cell[];
@@ -41,24 +43,31 @@ interface ScannedLine {
 
 interface ActiveLook {
   name: string;
-  style: Record<string, string>;
+  className?: string;
+  style?: Record<string, string>;
   level?: number;
+  persistsAcrossLines?: boolean;
 }
 
 interface ActiveEffect {
+  tag: string;
   name: string;
   level: number;
   letters: number;
+  persistsAcrossLines?: boolean;
 }
 
 interface LineTimingConfig {
   letterPause: number;
+  wordPause: number;
   phrasePause: number;
   emDashPause: number;
   pauseScales: [StressPauseMark, number][];
   syllableLength: number;
   voicedMatcher: Matcher | undefined;
   yelledMatcher: Matcher | undefined;
+  tildeEffect: string;
+  colonEffect: string;
 }
 
 interface LineScanState {
@@ -72,23 +81,25 @@ interface LineScanState {
   timing: LineTimingConfig;
   consecutiveLettersLength: number;
   word: string;
+  hadWord: boolean;
+  wordPaused: boolean;
   dashLength: number;
   spaceLength: number;
   phrasePauseLength: number;
   phraseUnpauseLength: number;
   escaped: boolean;
   hidden: boolean;
-  raw: boolean;
   currChunk: Chunk | undefined;
   showing: boolean;
   shownEvents: number;
-  readonly activeMarks: string[];
+  inPrefix: boolean;
   spanRaw: boolean;
   alignModifier: string;
   speedModifier: number;
   pitchModifier: number | undefined;
   readonly looks: ActiveLook[];
   readonly effects: ActiveEffect[];
+  classes: string[] | undefined;
   look: Record<string, string> | undefined;
 }
 
@@ -117,12 +128,33 @@ const startNewPhrase = (state: LineScanState): void => {
   state.escaped = false;
 };
 
+const computeLook = (looks: readonly ActiveLook[]): {
+  classes: string[] | undefined;
+  look: Record<string, string> | undefined;
+} => {
+  const classes = mergeClasses(
+    looks.map((entry) => (entry.className ? [entry.className] : undefined)),
+  );
+  const styles = looks
+    .map((entry) => entry.style)
+    .filter((s): s is Record<string, string> => Boolean(s && Object.keys(s).length > 0));
+  const merged = styles.length > 0 ? mergeStyles(styles) : undefined;
+  return {
+    classes,
+    look: merged && Object.keys(merged).length > 0 ? merged : undefined,
+  };
+};
+
 const resetLineTags = (state: LineScanState): void => {
+  const keptLooks = state.looks.filter((entry) => entry.persistsAcrossLines);
   state.looks.length = 0;
+  state.looks.push(...keptLooks);
+  const keptEffects = state.effects.filter((entry) => entry.persistsAcrossLines);
   state.effects.length = 0;
-  state.activeMarks.length = 0;
-  state.raw = false;
-  state.look = undefined;
+  state.effects.push(...keptEffects);
+  const computed = computeLook(state.looks);
+  state.classes = computed.classes;
+  state.look = computed.look;
   state.alignModifier = "";
   state.speedModifier = 1;
   state.pitchModifier = undefined;
@@ -143,24 +175,32 @@ export class StoryLineParser {
     content: readonly StoryPart[],
     target: string,
     options?: InstructionOptions,
+    inherited?: { looks: readonly ActiveLook[]; effects: readonly ActiveEffect[] },
   ): StoryLineParseResult {
-    const state = this.createScanState(target, options);
-    const runs: readonly StoryPart[] = options?.shown
+    const state = this.createScanState(target, options, inherited);
+    const baseRuns: readonly StoryPart[] = options?.shown
       ? [...options.shown, { kind: "tag", tag: SHOWN_END }, ...(content ?? [])]
       : (content ?? []);
-    const lines = splitPartLines(trimParts(runs));
+    const trimmed = trimParts(baseRuns);
+    const effectNames = this._contextView.effectNames;
+    const prefixParts = options?.prefix ? parsePairParts(options.prefix, effectNames) : [];
+    const suffixParts = options?.suffix ? parsePairParts(options.suffix, effectNames) : [];
+    const runs = wrapPairRuns(trimmed, prefixParts, suffixParts, options);
+    const lines = splitPartLines(runs);
     for (let l = 0; l < lines.length; l += 1) {
-      const line = trimParts(lines[l]!, { end: false });
+      const firstPart = lines[l]![0];
+      const startsWithPrefix =
+        firstPart?.kind === "tag" && firstPart.tag === PREFIX_START;
+      const line = startsWithPrefix
+        ? lines[l]!
+        : trimParts(lines[l]!, { end: false });
       resetLineTags(state);
-      if (parentheticalText(line) !== undefined) {
-        state.alignModifier = "center";
-        state.speedModifier = 0;
-        this.processLine(state, line);
-        continue;
-      }
       const linePhrases = this.processLine(state, line);
       if (l < lines.length - 1) {
-        this.appendLineBreak(state, line, linePhrases);
+        const hasFollowingLineWord = lines
+          .slice(l + 1)
+          .some((nextLine) => this.hasFollowingVisibleWord(cellsOf(nextLine), -1, false));
+        this.appendLineBreak(state, line, linePhrases, hasFollowingLineWord);
       }
     }
     if (state.showing) this.closeShown(state);
@@ -226,7 +266,21 @@ export class StoryLineParser {
     }
   }
 
-  protected createScanState(textTarget: string, options?: InstructionOptions): LineScanState {
+  protected createScanState(
+    textTarget: string,
+    options?: InstructionOptions,
+    inherited?: { looks: readonly ActiveLook[]; effects: readonly ActiveEffect[] },
+  ): LineScanState {
+    const looks: ActiveLook[] = (inherited?.looks ?? []).map((entry) => ({
+      ...entry,
+      ...(entry.style ? { style: { ...entry.style } } : {}),
+      persistsAcrossLines: true,
+    }));
+    const effects: ActiveEffect[] = (inherited?.effects ?? []).map((entry) => ({
+      ...entry,
+      persistsAcrossLines: true,
+    }));
+    const computed = computeLook(looks);
     return {
       textTarget,
       character: options?.character,
@@ -238,25 +292,40 @@ export class StoryLineParser {
       timing: this.resolveLineTiming(textTarget, options),
       consecutiveLettersLength: 0,
       word: "",
+      hadWord: false,
+      wordPaused: false,
       dashLength: 0,
       spaceLength: 0,
       phrasePauseLength: 0,
       phraseUnpauseLength: 0,
       escaped: false,
       hidden: false,
-      raw: false,
       currChunk: undefined,
       showing: options?.shown !== undefined,
       shownEvents: 0,
-      activeMarks: [],
+      inPrefix: false,
       spanRaw: false,
       alignModifier: "",
       speedModifier: 1,
       pitchModifier: undefined,
-      looks: [],
-      effects: [],
-      look: undefined,
+      looks,
+      effects,
+      classes: computed.classes,
+      look: computed.look,
     };
+  }
+
+  protected resolvePauseScales(
+    typewriter: ReturnType<InterpreterContextView["typewriterFor"]>,
+  ): [StressPauseMark, number][] {
+    return [
+      ["bolded", Number(typewriter?.bold_pause_scale) || 0],
+      ["italicized", Number(typewriter?.italic_pause_scale) || 0],
+      ["underlined", Number(typewriter?.underline_pause_scale) || 0],
+      ["struck", Number(typewriter?.strikethrough_pause_scale) || 0],
+      ["yelled", Number(typewriter?.yelled_pause_scale) || 0],
+      ["tilde", Number(typewriter?.lilt_pause_scale) || 0],
+    ];
   }
 
   protected resolveLineTiming(textTarget: string, options?: InstructionOptions): LineTimingConfig {
@@ -271,45 +340,59 @@ export class StoryLineParser {
     );
     return {
       letterPause: typewriter?.letter_pause ?? 0,
+      wordPause: typewriter?.word_pause ?? 0,
       phrasePause: typewriter?.phrase_pause_scale ?? 1,
       emDashPause: typewriter?.em_dash_pause_scale ?? 1,
-      pauseScales: [
-        ["bolded", Number(typewriter?.bold_pause_scale) || 0],
-        ["italicized", Number(typewriter?.italic_pause_scale) || 0],
-        ["underlined", Number(typewriter?.underline_pause_scale) || 0],
-        ["struck", Number(typewriter?.strikethrough_pause_scale) || 0],
-        ["yelled", Number(typewriter?.yelled_pause_scale) || 0],
-        ["tilde", Number(typewriter?.lilt_pause_scale) || 0],
-      ],
+      pauseScales: this.resolvePauseScales(typewriter),
       syllableLength: getSyllableLength(minSynthDuration, typewriter),
       voicedMatcher: this._contextView.getMatcher(typewriter?.voiced),
       yelledMatcher: this._contextView.getMatcher(typewriter?.yelled),
+      tildeEffect: typeof typewriter?.tilde_effect === "string" ? typewriter.tilde_effect : "wavy",
+      colonEffect: typeof typewriter?.colon_effect === "string" ? typewriter.colon_effect : "shaky",
     };
+  }
+
+  protected currentSpeed(state: LineScanState): number {
+    const activeWavy = state.effects.findLast((entry) => entry.tag === "wavy");
+    const activeShaky = state.effects.findLast((entry) => entry.tag === "shaky");
+    return state.speedModifier / (activeWavy?.level ?? 1) / (activeShaky?.level ?? 1);
   }
 
   protected appendLineBreak(
     state: LineScanState,
     line: readonly StoryPart[],
     linePhrases: Phrase[],
+    hasFollowingLineWord = false,
   ): void {
+    const speed = this.currentSpeed(state);
+    const shouldPause =
+      state.hadWord &&
+      !state.wordPaused &&
+      hasFollowingLineWord &&
+      state.timing.wordPause > 0 &&
+      speed > 0;
+    const duration = shouldPause ? state.timing.wordPause / speed : 0;
+    if (shouldPause) state.wordPaused = true;
     if (line.length > 0) {
-      const lastTextPhrase = linePhrases.findLast((phrase) => phrase.text);
+      const lastTextPhrase = linePhrases.findLast((phrase) => phrase.text && !phrase.writeDirective);
       if (lastTextPhrase) {
         lastTextPhrase.text += "\n";
         lastTextPhrase.chunks ??= [];
-        lastTextPhrase.chunks.push({ text: "\n", duration: 0, speed: 1 });
+        lastTextPhrase.chunks.push({ text: "\n", duration, speed: speed || 1 });
       }
     } else {
       state.allPhrases.push({
         target: state.textTarget,
         text: "\n",
-        chunks: [{ text: "\n", duration: 0, speed: 1 }],
+        chunks: [{ text: "\n", duration, speed: speed || 1 }],
       });
     }
   }
 
   protected processLine(state: LineScanState, textLine: readonly StoryPart[]): Phrase[] {
     state.linePhrases = [];
+    state.hadWord = false;
+    state.wordPaused = false;
     state.timing = this.resolveLineTiming(state.textTarget, state.options);
     startNewPhrase(state);
     const cells = cellsOf(textLine);
@@ -332,7 +415,7 @@ export class StoryLineParser {
         i += 1;
         continue;
       }
-      this.appendVisibleChar(state, line.chars, i);
+      this.appendVisibleChar(state, line, i);
       i += 1;
     }
     return state.linePhrases;
@@ -341,27 +424,32 @@ export class StoryLineParser {
   protected consumeCell(state: LineScanState, line: ScannedLine, index: number): number | null {
     const cell = line.cells[index]!;
     if (cell.kind === "tag") {
-      this.actOnTag(state, cell.tag);
+      this.actOnTag(state, cell.tag, line.cells, index);
       return index + 1;
     }
     if (cell.kind === "directive") {
-      this.playDirective(state, cell.directive);
+      if (cell.directive.kind === "text" && cell.directive.inline) {
+        if (!state.hidden) {
+          this.playInlineTextDirective(state, cell.directive);
+          return index + 1;
+        }
+        let next = index + 1;
+        while (next < line.cells.length && this.isUnrawSpace(line, next)) next += 1;
+        return next;
+      }
+      if (cell.directive.kind !== "text" || !state.hidden) {
+        this.playDirective(state, cell.directive);
+      }
       let next = index + 1;
       while (next < line.cells.length && this.isUnrawSpace(line, next)) next += 1;
       return next;
     }
-    if (cell.kind === "valueOpen" || cell.kind === "valueClose") {
-      this.closeMarks(state, state.activeMarks.length);
-      state.raw = false;
-      state.escaped = false;
-      return index + 1;
-    }
     if (state.escaped) return null;
-    if (!cell.value && !cell.raw && cell.char === "\\") {
+    if (!cell.raw && cell.char === "\\") {
       state.escaped = true;
       return index + 1;
     }
-    return cell.value ? this.consumeValueSyntax(state, line, index) : null;
+    return null;
   }
 
   protected isUnrawSpace(line: ScannedLine, index: number): boolean {
@@ -369,61 +457,35 @@ export class StoryLineParser {
     return cell?.kind === "char" && !cell.raw && isSpace(line.chars[index]);
   }
 
-  protected consumeValueSyntax(
-    state: LineScanState,
-    line: ScannedLine,
-    index: number,
-  ): number | null {
-    const { chars } = line;
-    const char = chars[index] ?? "";
-    const nextChar = chars[index + 1] ?? "";
-    if (char === "`") {
-      state.raw = !state.raw;
-      return index + 1;
-    }
-    if (state.raw) return null;
-    if (char === "\\") {
-      state.escaped = true;
-      return index + 1;
-    }
-    if (char === "[" && nextChar === "[") return this.scanBracketDirective(state, line, index, "image");
-    if (char === "(" && nextChar === "(") return this.scanBracketDirective(state, line, index, "audio");
-    if (char === "<") {
-      const afterCommand = this.consumeScannedTextCommand(state, line, index);
-      if (afterCommand !== null) return afterCommand;
-    }
-    const styleMarker = SCANNED_MARKS.find(
-      (m) => m === chars.slice(index, index + m.length).join(""),
+  protected playInlineTextDirective(state: LineScanState, directive: CompiledDirective): void {
+    const inherited = { looks: state.looks, effects: state.effects };
+    const phrases = buildInlineTextDirectivePhrases(
+      directive,
+      state.textTarget,
+      (body, target, options) => this.parse(body, target, options, inherited),
+      (target) => this._contextView.typewriterFor(target),
     );
-    return styleMarker ? this.consumeScannedStyleMarker(state, chars, index, styleMarker) : null;
-  }
-
-  protected scanBracketDirective(
-    state: LineScanState,
-    line: ScannedLine,
-    startIndex: number,
-    bracket: "image" | "audio",
-  ): number {
-    const { chars } = line;
-    const body = valueText(line.cells, startIndex + 2);
-    const close = body.indexOf(bracket === "image" ? "]]" : "))");
-    if (close < 0) {
-      state.escaped = true;
-      return startIndex;
+    if (phrases.length > 0) {
+      state.linePhrases.push(...phrases);
+      state.allPhrases.push(...phrases);
+      if (phrases.some((p) => Boolean(p.text?.trim()))) {
+        state.hadWord = true;
+        state.wordPaused = false;
+      }
     }
-    this.playDirective(state, compileDirective(readDirective(bracket, body.slice(0, close))));
-    let i = startIndex;
-    for (let read = 0; read < close + 4; i += 1) {
-      read += chars[i]!.length;
-    }
-    while (i < chars.length && isSpace(chars[i])) i += 1;
-    return i;
+    startNewPhrase(state);
   }
 
   protected playDirective(state: LineScanState, directive: CompiledDirective): void {
     if (state.showing || state.options?.playsDirectives === false) {
       startNewPhrase(state);
       return;
+    }
+    if (directive.kind === "text") {
+      const phrases = buildTextDirectivePhrases(directive, (b, t, o) => this.parse(b, t, o), (t) => this._contextView.typewriterFor(t));
+      state.linePhrases.push(...phrases);
+      state.allPhrases.push(...phrases);
+      return startNewPhrase(state);
     }
     const chunk = this.directiveChunk(state, directive);
     const phrase: Phrase = { target: chunk.target, chunks: [chunk] };
@@ -484,93 +546,74 @@ export class StoryLineParser {
     }
   }
 
-  protected consumeScannedTextCommand(
-    state: LineScanState,
-    line: ScannedLine,
-    startIndex: number,
-  ): number | null {
-    const tag = readTextCommandAt(valueText(line.cells, startIndex), 0);
-    if (!tag) return null;
-    let next = startIndex;
-    for (let read = 0; read < tag.next; next += 1) {
-      read += line.chars[next]!.length;
-    }
-    this.actOnTag(state, compileTag(tag.content));
-    return next;
-  }
-
-  protected consumeScannedStyleMarker(
-    state: LineScanState,
-    chars: readonly string[],
-    startIndex: number,
-    styleMarker: string,
-  ): number {
-    const char = chars[startIndex] ?? "";
-    let currentMarker = "";
-    let i = startIndex;
-    while (chars[i] && chars[i] === char) {
-      currentMarker += chars[i];
-      i += 1;
-    }
-    const exact = state.activeMarks.findLastIndex((m) => m === currentMarker);
-    const matching =
-      exact >= 0
-        ? exact
-        : state.activeMarks.findLastIndex(
-            (m) => m.slice(0, styleMarker.length) === currentMarker.slice(0, styleMarker.length),
-          );
-    if (matching >= 0) {
-      const matchingMarker = state.activeMarks[matching]!;
-      this.closeMarks(state, state.activeMarks.length - matching);
-      return startIndex + matchingMarker.length;
-    }
-    this.openMark(state, currentMarker);
-    return i;
-  }
-
-  protected openMark(state: LineScanState, mark: string): void {
-    const tags = markTags(mark);
-    if (!tags) return;
-    state.activeMarks.push(mark);
-    this.actOnTag(state, compileTag(tags.open));
-  }
-
-  protected closeMarks(state: LineScanState, count: number): void {
-    for (let n = 0; n < count; n += 1) {
-      const mark = state.activeMarks.pop();
-      const tags = mark ? markTags(mark) : undefined;
-      if (tags) this.actOnTag(state, compileTag(tags.close));
-    }
-  }
-
   protected refreshLook(state: LineScanState): void {
-    state.look = state.looks.length
-      ? mergeStyles(state.looks.map((entry) => entry.style))
-      : undefined;
+    const computed = computeLook(state.looks);
+    state.classes = computed.classes;
+    state.look = computed.look;
   }
 
-  protected actOnTag(state: LineScanState, tag: CompiledTag | undefined): void {
+  protected actOnTag(
+    state: LineScanState,
+    tag: CompiledTag | undefined,
+    cells: readonly Cell[] = [],
+    index = -1,
+  ): void {
     if (!tag) return;
     if (tag === SHOWN_END) {
       this.closeShown(state);
+      return;
+    }
+    if (tag === PREFIX_START) {
+      state.inPrefix = true;
+      return;
+    }
+    if (tag === PREFIX_END) {
+      state.inPrefix = false;
+      return;
+    }
+    if (tag === SUFFIX_START || tag === SUFFIX_END) {
       return;
     }
     if (tag.closes) {
       this.closeTag(state, tag.name);
       return;
     }
-    if (EFFECT_TAGS.includes(tag.name)) {
-      state.effects.push({ name: tag.name, level: tag.level ?? 1, letters: 0 });
-      return;
-    }
-    if (this.applyControlTag(state, tag)) return;
+    if (this.applyControlTag(state, tag, cells, index)) return;
     if (LOOK_TAGS.includes(tag.name)) {
       state.looks.push({
         name: tag.name,
-        style: { ...tag.look },
+        ...(tag.className ? { className: tag.className } : {}),
+        ...(tag.look && Object.keys(tag.look).length > 0 ? { style: { ...tag.look } } : {}),
         ...(tag.level !== undefined ? { level: tag.level } : {}),
+        ...(state.inPrefix ? { persistsAcrossLines: true } : {}),
       });
       this.refreshLook(state);
+      return;
+    }
+    if (EFFECT_TAGS.includes(tag.name)) {
+      const effectName =
+        tag.name === "wavy"
+          ? state.timing.tildeEffect
+          : tag.name === "shaky"
+            ? state.timing.colonEffect
+            : tag.name;
+      state.effects.push({
+        tag: tag.name,
+        name: effectName,
+        level: tag.level ?? 1,
+        letters: 0,
+        ...(state.inPrefix ? { persistsAcrossLines: true } : {}),
+      });
+      return;
+    }
+    if (this._contextView.textEffectFor(tag.name)) {
+      state.effects.push({
+        tag: tag.name,
+        name: tag.name,
+        level: 1,
+        letters: 0,
+        ...(state.inPrefix ? { persistsAcrossLines: true } : {}),
+      });
     }
   }
 
@@ -580,11 +623,16 @@ export class StoryLineParser {
       state.looks.splice(lookIndex, 1);
       this.refreshLook(state);
     }
-    const effectIndex = state.effects.findLastIndex((entry) => entry.name === name);
+    const effectIndex = state.effects.findLastIndex((entry) => entry.tag === name);
     if (effectIndex >= 0) state.effects.splice(effectIndex, 1);
   }
 
-  protected applyControlTag(state: LineScanState, tag: CompiledTag): boolean {
+  protected applyControlTag(
+    state: LineScanState,
+    tag: CompiledTag,
+    cells: readonly Cell[],
+    index: number,
+  ): boolean {
     const { name } = tag;
     if (name === "speed") {
       state.speedModifier = tag.value ?? 1;
@@ -615,24 +663,33 @@ export class StoryLineParser {
       return true;
     }
     if (name === "br") {
-      this.appendBrTag(state);
+      this.appendBrTag(state, cells, index);
       return true;
     }
     return false;
   }
 
-  protected appendBrTag(state: LineScanState): void {
+  protected appendBrTag(state: LineScanState, cells: readonly Cell[], index: number): void {
     if (state.hidden) return;
+    const speed = this.currentSpeed(state);
+    const shouldPause =
+      state.hadWord &&
+      !state.wordPaused &&
+      this.hasFollowingVisibleWord(cells, index, false) &&
+      state.timing.wordPause > 0 &&
+      speed > 0;
+    const duration = shouldPause ? state.timing.wordPause / speed : 0;
+    if (shouldPause) state.wordPaused = true;
     const currentPhrase = state.linePhrases.at(-1);
     if (currentPhrase?.text) {
       currentPhrase.text += "\n";
       currentPhrase.chunks ??= [];
-      currentPhrase.chunks.push({ text: "\n", duration: 0, speed: 1 });
+      currentPhrase.chunks.push({ text: "\n", duration, speed: speed || 1 });
     } else {
       const phrase: Phrase = {
         target: state.textTarget,
         text: "\n",
-        chunks: [{ text: "\n", duration: 0, speed: 1 }],
+        chunks: [{ text: "\n", duration, speed: speed || 1 }],
       };
       state.linePhrases.push(phrase);
       state.allPhrases.push(phrase);
@@ -642,23 +699,34 @@ export class StoryLineParser {
 
   protected appendVisibleChar(
     state: LineScanState,
-    chars: readonly string[],
+    line: ScannedLine,
     index: number,
   ): void {
+    const chars = line.chars;
     const char = chars[index] ?? "";
     const nextChar = chars[index + 1] ?? "";
     const voiced = Boolean(state.timing.voicedMatcher?.test(char));
-    const activeWavy = state.effects.findLast((entry) => entry.name === "wavy");
-    const activeShaky = state.effects.findLast((entry) => entry.name === "shaky");
-    if (activeWavy) activeWavy.letters += 1;
-    if (activeShaky) activeShaky.letters += 1;
+    const effects =
+      state.effects.length > 0
+        ? state.effects.map((entry) => ({ name: entry.name, index: entry.letters }))
+        : undefined;
+    for (const entry of state.effects) {
+      entry.letters += 1;
+    }
 
     this.advanceWordAndBoundary(state, chars, index, char, voiced);
 
     const isYelled =
       Boolean(state.timing.yelledMatcher?.test(state.word)) &&
       (Boolean(state.timing.yelledMatcher?.test(nextChar)) || state.word.length > 1);
-    const chunk = this.buildCharacterChunk(state, chars, index, voiced, isYelled ? 1 : 0);
+    const chunk = this.buildCharacterChunk(
+      state,
+      line,
+      index,
+      voiced,
+      isYelled ? 1 : 0,
+      effects,
+    );
     this.placeCharacterChunk(state, char, chunk);
   }
 
@@ -675,6 +743,8 @@ export class StoryLineParser {
       state.consecutiveLettersLength = 0;
     } else {
       state.word += char;
+      state.hadWord = true;
+      state.wordPaused = false;
       state.spaceLength = 0;
       state.consecutiveLettersLength = voiced ? state.consecutiveLettersLength + 1 : 0;
     }
@@ -701,14 +771,14 @@ export class StoryLineParser {
 
   protected buildCharacterChunk(
     state: LineScanState,
-    chars: readonly string[],
+    line: ScannedLine,
     index: number,
     voiced: boolean,
     yelled: number,
+    effects?: Chunk["effects"],
   ): Chunk {
+    const chars = line.chars;
     const char = chars[index] ?? "";
-    const activeWavy = state.effects.findLast((entry) => entry.name === "wavy");
-    const activeShaky = state.effects.findLast((entry) => entry.name === "shaky");
     const tilde = char === "~";
     const centered = state.alignModifier === "center" ? 1 : 0;
     const levelOf = (name: string): number =>
@@ -717,7 +787,7 @@ export class StoryLineParser {
     const bolded = levelOf("b");
     const underlined = levelOf("u");
     const struck = levelOf("s");
-    const speed = state.speedModifier / (activeWavy?.level ?? 1) / (activeShaky?.level ?? 1);
+    const speed = this.currentSpeed(state);
     const emDashBoundary = this.isEmDashBoundary(chars, index);
     const phraseBoundary = state.spaceLength > 1 || emDashBoundary;
     const stressPause =
@@ -731,12 +801,21 @@ export class StoryLineParser {
             tilde,
           })
         : 0;
+    const wordBoundary =
+      state.timing.wordPause > 0 &&
+      isWhitespace(char) &&
+      state.hadWord &&
+      !state.wordPaused &&
+      speed > 0 &&
+      this.hasFollowingVisibleWord(line.cells, index, false);
+    if (wordBoundary) state.wordPaused = true;
     const duration = this.computeLetterDuration(
       state.timing,
       speed,
       emDashBoundary,
       phraseBoundary,
       stressPause,
+      wordBoundary,
     );
     return {
       text: char,
@@ -745,18 +824,50 @@ export class StoryLineParser {
       voicedSyllable: (state.phraseUnpauseLength - 1) % state.timing.syllableLength === 0,
       voiced,
       yelled,
-      raw: state.raw || state.spanRaw,
+      raw: state.spanRaw,
       centered,
       bolded,
       italicized,
       underlined,
       struck,
-      wavy: activeWavy?.letters ?? 0,
-      shaky: activeShaky?.letters ?? 0,
+      ...(effects ? { effects } : {}),
       tilde,
       pitch: state.pitchModifier,
+      ...(state.classes?.length ? { classes: state.classes } : {}),
       ...(state.look ? { look: state.look } : {}),
     };
+  }
+
+  protected hasFollowingVisibleWord(
+    cells: readonly Cell[],
+    index: number,
+    initialHidden: boolean,
+  ): boolean {
+    let hidden = initialHidden;
+    for (let i = index + 1; i < cells.length; i += 1) {
+      const cell = cells[i]!;
+      if (cell.kind === "tag") {
+        if (cell.tag?.name === "!") hidden = true;
+        else if (cell.tag?.name === "/!") hidden = false;
+        continue;
+      }
+      if (!hidden && cell.kind === "char" && !isWhitespace(cell.char)) {
+        return true;
+      }
+      if (
+        !hidden &&
+        cell.kind === "directive" &&
+        cell.directive.kind === "text" &&
+        cell.directive.inline &&
+        cell.directive.text?.length &&
+        this.parse(cell.directive.text, cell.directive.target || "parenthetical", {
+          playsDirectives: false,
+        }).phrases.some((p) => (p.chunks ?? []).some((c) => c.text != null))
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   protected computeLetterDuration(
@@ -765,6 +876,7 @@ export class StoryLineParser {
     emDashPause: boolean,
     phrasePause: boolean,
     stressPause: number,
+    wordBoundary: boolean,
   ): number {
     if (speed === 0) return 0;
     const base = emDashPause
@@ -774,7 +886,8 @@ export class StoryLineParser {
         : stressPause
           ? timing.letterPause * stressPause
           : timing.letterPause;
-    return base / speed;
+    const extra = wordBoundary && speed > 0 ? timing.wordPause : 0;
+    return (base + extra) / speed;
   }
 
   protected placeCharacterChunk(state: LineScanState, char: string, nextChunk: Chunk): void {
@@ -813,8 +926,8 @@ export class StoryLineParser {
         next.bolded === prev.bolded &&
         next.italicized === prev.italicized &&
         next.underlined === prev.underlined &&
-        next.wavy === prev.wavy &&
-        next.shaky === prev.shaky &&
+        !next.effects?.length &&
+        !prev.effects?.length &&
         next.speed === prev.speed,
     );
   }
@@ -824,6 +937,7 @@ export class StoryLineParser {
       next.raw === prev.raw &&
       next.centered === prev.centered &&
       next.tilde === prev.tilde &&
+      sameClasses(next.classes, prev.classes) &&
       sameLook(next.look, prev.look)
     );
   }

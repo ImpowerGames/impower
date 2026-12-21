@@ -4,7 +4,7 @@ import {
   callDepthExceededMessage,
   runAhead,
   showsBeatAhead,
-} from "../../src/compiler/utils/planRoute";
+} from "../../src/route";
 import type { RunOptions, Vm } from "../../src/vm";
 
 const URI = "inmemory:///main.sd";

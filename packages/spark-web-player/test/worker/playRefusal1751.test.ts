@@ -1,5 +1,5 @@
 import { GameExitedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameExitedMessage";
-import { NO_START_SCENE_MESSAGE } from "@impower/sparkdown/src/compiler/utils/startScene";
+import { NO_START_SCENE_MESSAGE } from "@impower/sparkdown/src/compiler/diagnostics";
 import { describe, expect, it, vi } from "vitest";
 import { createPlayerHarness, holdFirstInit, MAIN_URI, runButton, settle } from "./playerHarness";
 

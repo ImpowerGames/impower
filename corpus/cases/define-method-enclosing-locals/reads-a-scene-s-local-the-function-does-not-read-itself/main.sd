@@ -1,11 +1,11 @@
 scene start
   local b = 5
   local function outer()
-    define thing with
+    define thing {
       function get()
         return b
       end
-    end
+    }
     return thing.get()
   end
   Got {outer()}.

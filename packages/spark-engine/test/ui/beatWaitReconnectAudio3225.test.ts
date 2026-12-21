@@ -1,4 +1,4 @@
-import { type File } from "@impower/sparkdown/src/compiler/types/File";
+import { type File } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, test } from "vitest";
 import { type Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
@@ -36,8 +36,8 @@ define image.SPRITE {
 
 layout main {
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }

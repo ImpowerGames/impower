@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ProgramStory } from "../../src/program/ProgramStory";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import {
   errorsOf,
@@ -57,7 +57,7 @@ function play(program: SparkProgram): { output: string; errors: string[] } {
 
 describe("a root define named after a builtin type root", () => {
   test.each(["game", "config", "color", "world", "image", "mixer", "character"])(
-    "`define %s with ... end` compiles and plays in a seeded compile",
+    "`define %s { … }` compiles and plays in a seeded compile",
     (root) => {
       const program = compileWith({ [MAIN]: scriptOverriding(root) }, true);
       expect(errorsOf(program)).toEqual([]);
@@ -67,7 +67,7 @@ describe("a root define named after a builtin type root", () => {
   );
 
   test.each(["game", "config", "color", "world"])(
-    "the unseeded compile of `define %s with ... end` agrees",
+    "the unseeded compile of `define %s { … }` agrees",
     (root) => {
       const texts = { [MAIN]: scriptOverriding(root) };
       const seeded = compileWith(texts, true);
@@ -504,11 +504,11 @@ define game {
     shows(
       `define config {
   probe = 7
-  ui = { root_text_size = "112.5%" }
+  ui = { screen_match_mode = "expand" }
 }
 `,
-      "{config.ui.root_text_size} {config.ui.layouts_element_name} {config.ui.probe}",
-      "112.5% layouts 7",
+      "{config.ui.screen_match_mode} {config.ui.layouts_element_name} {config.ui.probe}",
+      "expand layouts 7",
     );
   });
 
@@ -526,11 +526,11 @@ define game {
   test("a mixed table restating a member keeps the member", () => {
     shows(
       `define config {
-  ui = { [1] = 99, root_text_size = "112.5%" }
+  ui = { [1] = 99, screen_match_mode = "expand" }
 }
 `,
-      "{config.ui.root_text_size} {config.ui.layouts_element_name}",
-      "112.5% layouts",
+      "{config.ui.screen_match_mode} {config.ui.layouts_element_name}",
+      "expand layouts",
     );
   });
 

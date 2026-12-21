@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { SelectCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/SelectCompilerDocumentMessage";
+import { SelectCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/messages";
 import { DisplayPreviewMessage } from "../../src/main/workers/messages/DisplayPreviewMessage";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 

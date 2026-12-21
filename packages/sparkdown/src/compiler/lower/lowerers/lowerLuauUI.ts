@@ -1,23 +1,23 @@
 import type { SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import { findChildByName } from "../../syntax/cstTraversal";
+import type { CompiledBlock } from "../types";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
-import { findChildByName } from "../utils/alternatorArms";
-import { parseStructBody } from "./lowerStructBody";
-import { readStructBodyEntries } from "../utils/structBodyEntries";
-import { buildSparkleBody, warnAt } from "./lowerSparkleBody";
-import { TEMPLATE_TAG, TEMPLATED_TAGS } from "../../utils/layoutStreams";
-import { validateSparkleBlocks } from "../utils/validateSparkleBlocks";
-import { validateBlockStructure } from "../utils/validateBlockStructure";
+import { parseStructBody, readStructBodyEntries } from "../sparkle/sparkleStructBody";
+import { buildSparkleBody, warnAt } from "../sparkle/sparkleBody";
+import { TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/layoutTree";
+import { validateSparkleBlocks } from "../validation/validateSparkleStructure";
+import { validateBlockStructure } from "../validation/validateBlockEnds";
+import { makeSource } from "../weave/debugMetadata";
 import { ErrorType } from "../../../runtime/Error";
-import { entryTemplateWarnings, type TemplateRoot } from "../../utils/entryTemplates";
-import { propSpan } from "../../utils/propSpan";
+import { entryTemplateWarnings, type TemplateRoot } from "../../syntax/entryTemplates";
+import { propSpan } from "../../syntax/styleSyntax";
 import {
   type ComponentNode,
   type LayoutNode,
   type ScreenNode,
-} from "../../types/SparkleNode";
+} from "../../types/sparkleTypes";
 
 function collectFunctionParameterNames(
   node: SparkdownSyntaxNodeRef["node"],
@@ -50,14 +50,7 @@ function reportTemplateWarnings(root: TemplateRoot, ctx: LowerContext): void {
     ctx.diagnostics?.push({
       message: warning.message,
       severity: ErrorType.Warning,
-      source: {
-        fileName: null,
-        filePath: ctx.filePath ?? null,
-        startLineNumber: ctx.lineNumber(from) + 1,
-        endLineNumber: ctx.lineNumber(to) + 1,
-        startCharacterNumber: ctx.characterNumber(from) + 1,
-        endCharacterNumber: ctx.characterNumber(to) + 1,
-      },
+      source: makeSource(from, to, ctx),
       code: warning.code,
     });
   }
@@ -103,9 +96,7 @@ export function lowerLuauUI(
     nodeRef.node,
     `Luau${uiType === "layout" ? "Layout" : "Component"}_content`,
   );
-  const body = parseStructBody(readStructBodyEntries(contentNode, ctx), ctx, {
-    elementKeys: true,
-  });
+  const body = parseStructBody(readStructBodyEntries(contentNode), ctx);
 
   const struct: Record<string, unknown> = {
     $type: uiType,
@@ -172,9 +163,7 @@ export function lowerLuauScreen(
   if (!name) return { content: [] };
 
   const contentNode = findChildByName(nodeRef.node, "LuauScreen_content");
-  const body = parseStructBody(readStructBodyEntries(contentNode, ctx), ctx, {
-    elementKeys: true,
-  });
+  const body = parseStructBody(readStructBodyEntries(contentNode), ctx);
 
   const struct: Record<string, unknown> = {
     $type: "screen",

@@ -1,5 +1,5 @@
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
 import {
@@ -14,7 +14,7 @@ import { STYLE_TRANSFORMERS } from "../../../../sparkle-style-transformer/src/co
 import { ADD_PROP_DOCUMENTATION, type AddPropPlace } from "./addPropHelp";
 import { FROM_PROP_DOCUMENTATION } from "./fromPropHelp";
 import { SELECTABLE_PROPS } from "./selectorAttributeHelp";
-import { STYLE_IMAGE_DOCUMENTATION } from "./styleImageHelp";
+import { STYLE_IMAGE_DOCUMENTATION, STYLE_IMAGE_SLICE_DOCUMENTATION } from "./styleImageHelp";
 
 const PROPS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Structure.md#25-props";
@@ -55,6 +55,7 @@ const LAYOUT_PROPS: { name: string; documentation: string; anyBody?: true; strea
     ].join("\n\n"),
   },
   { name: "image", documentation: STYLE_IMAGE_DOCUMENTATION, anyBody: true },
+  { name: "image_slice", documentation: STYLE_IMAGE_SLICE_DOCUMENTATION, anyBody: true },
 ];
 
 const LAYOUT_PROP_NAMES = new Set(LAYOUT_PROPS.map((prop) => prop.name));

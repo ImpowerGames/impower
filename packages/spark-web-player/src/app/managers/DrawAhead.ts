@@ -8,6 +8,7 @@ export interface DrawAheadHost {
   busy(): boolean;
   seconds(): number;
   box(picture: DrawAheadPicture): string;
+  kinds(picture: DrawAheadPicture): string;
   mount(picture: DrawAheadPicture): MorphLayer[];
   unmount(layers: MorphLayer[]): void;
 }
@@ -39,7 +40,7 @@ const moving = (animation: Animation): boolean => {
 export class DrawAhead {
   protected queue: DrawAheadPicture[] = [];
   protected reaches = new Map<string, DrawAheadReach>();
-  protected drawn = new Map<string, { drawings: Map<string, number>; box: string; finished: boolean; texts: PoseTexts }>();
+  protected drawn = new Map<string, { drawings: Map<string, number>; box: string; kinds: string; finished: boolean; texts: PoseTexts }>();
   protected listed = new Map<string, DrawAheadPicture>();
   protected unfinished?: DrawAheadWork;
   protected changed = false;
@@ -115,10 +116,10 @@ export class DrawAhead {
   };
 
   interrupt() {
-    const queue = this.current && [this.current.picture, ...this.queue];
-    if (queue) this.halt();
-    this.unfinished = undefined;
-    if (queue) this.start(queue);
+    if (!this.current) return;
+    const queue = [this.current.picture, ...this.queue];
+    this.halt();
+    this.start(queue);
   }
 
   protected start(queue: DrawAheadPicture[]) {
@@ -231,11 +232,12 @@ export class DrawAhead {
       if (!picture) break;
       const key = drawnKey(picture);
       const box = this.host.box(picture);
+      const kinds = this.host.kinds(picture);
       const morphs = this.host.morphs();
       const known = this.drawn.get(key);
       const stopped = this.unfinished?.key === key ? this.unfinished : undefined;
       if (stopped) this.unfinished = undefined;
-      if (known?.finished && known.box === box && morphs?.retain(known.drawings, picture.distance)) continue;
+      if (known?.finished && known.box === box && known.kinds === kinds && morphs?.retain(known.drawings, picture.distance)) continue;
       const work = stopped?.box === box ? stopped : { key, box, drawings: new Map(), texts: new WeakMap() };
       const recording = new Map<string, number>();
       if (morphs) {
@@ -262,7 +264,7 @@ export class DrawAhead {
       this.host.unmount(layers);
       this.stopRecording(morphs);
       const drawings = finished ? recording : new Map([...(known?.box === box ? known.drawings : []), ...work.drawings, ...recording]);
-      this.drawn.set(key, { drawings, box, finished, texts: work.texts });
+      this.drawn.set(key, { drawings, box, kinds, finished, texts: work.texts });
       await this.wait(0, run);
     }
     if (run !== this.run) return;

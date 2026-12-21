@@ -6,6 +6,7 @@ import { placePicture } from "../../../spark-dom/src/utils/placePicture";
 import type { LayeredPicture } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { AssetCache, type ImageTarget } from "../../src/app/assets/AssetCache";
 import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
+import type { SvgLayerRaster } from "../../src/app/morph/svgLayerFile";
 import { installJSDOM } from "./domTestHarness";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -106,6 +107,7 @@ function setup(options: {
   size?: { width: number; height: number };
   backgroundSize?: string;
   patterns?: boolean;
+  rasterize?: (width: number, height: number) => Promise<SvgLayerRaster | undefined>;
 } = {}) {
   const env = installJSDOM();
   restore = env.restore;
@@ -121,6 +123,7 @@ function setup(options: {
     requestFrame: (callback) => frames.push(callback),
     cancelFrame: () => {},
     pictureCanvas: canvas.factory,
+    ...(options.rasterize ? { rasterizeSvgLayer: (_source: unknown, _natural: unknown, width: number, height: number) => options.rasterize!(width, height) } : {}),
     loadPicture: async (src) => {
       loads.push(src);
       return options.load ? options.load(src) : bitmap(src);
@@ -173,15 +176,18 @@ describe("a still layered picture made of image files is drawn on a canvas (#265
     ]);
   });
 
-  test("after its box is resized it is stretched to the new box, and drawn again at the new size once the resize settles", async () => {
-    const { span, canvas, mount } = setup({ resident: (src) => bitmap(src) });
+  test("after its box is resized it is recomposed at the new size at once, and not drawn again once the resize settles", async () => {
+    const { span, canvas, mount, loads } = setup({ resident: (src) => bitmap(src) });
     const layer = mount(SRCS, [OFFICE]);
     span.style.setProperty("height", "600px");
     layer.layout();
     expect(boxOf(span)!.getAttribute("style")).toBe("position:absolute;left:0px;top:0px;width:800px;height:600px");
-    expect(canvas.frames).toHaveLength(1);
-    await until(() => canvas.frames.length === 2, "the redraw once the resize settles");
+    expect([canvasOf(span)!.width, canvasOf(span)!.height]).toEqual([800, 600]);
+    expect(canvas.frames).toHaveLength(2);
     expect(canvas.frames[1]).toEqual(SRCS.map((src) => ({ src, x: 0, y: 0, width: 800, height: 600, alpha: 1 })));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(canvas.frames).toHaveLength(2);
+    expect(loads).toEqual([]);
   });
 
   test("a picture over another image keeps that image under the canvas, in its CSS order", () => {
@@ -301,6 +307,23 @@ describe("a still layered picture made of image files is drawn on a canvas (#265
     expect(canvas.fills.map(({ style, ...rect }) => ({ repetition: (style as RecordedPattern).repetition, ...rect }))).toEqual(
       ["office.png", "desk.png"].map(() => ({ repetition: "repeat", x: 0, y: 0, width: 200, height: 100 })),
     );
+  });
+
+  test("a repeating SVG whose viewBox has another shape than its tile is tiled from a cell it is fitted into as CSS fits it", async () => {
+    const fit = { width: 30, height: 30, alignX: 0.5, alignY: 0.5, slice: false };
+    const { span, canvas, mount } = setup({
+      load: async (src) => bitmap(src, { vector: { text: "<svg/>", viewBox: true, fit } as never }),
+      size: { width: 200, height: 100 },
+      patterns: true,
+      rasterize: async (width, height) => ({ image: { src: `raster ${width}x${height}` } as never, release: () => {} }),
+    });
+    span.style.setProperty("background-size", "40px 30px");
+    span.style.setProperty("background-position", "0px 0px");
+    span.style.setProperty("background-repeat", "repeat");
+    mount(["emblem.svg"], [{ layer: 0, span: 1, vector: true, files: [{ src: "emblem.svg", name: "emblem.svg" }] }]);
+    await until(() => canvas.fills.length > 0, "the pattern");
+    const { src, size } = canvas.fills.at(-1)!.style as RecordedPattern;
+    expect({ src, size }).toEqual({ src: "canvas", size: [40, 30] });
   });
 
   test("a spaced layer whose tiles leave gaps is painted through a pattern of the tile and its gap", () => {

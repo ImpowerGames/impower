@@ -1,4 +1,4 @@
-import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import { RecencySet, type RecencyEntry } from "./RecencySet";
 
 export interface SerializableRuntimeState {

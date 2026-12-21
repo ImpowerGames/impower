@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/SparkDiagnostic";
-import { lexLuauDocumentForTesting, nextLuauToken, noteLuauDocumentEdit, readLuauExpressionAfter } from "../../src/compiler/typecheck/readLuauAst";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
+import { lexLuauDocumentForTesting, LuauDocumentCache, nextLuauToken, readLuauExpressionAfter } from "../../src/compiler/typecheck/bridge/readLuauAst";
 import { officialErrorList } from "./officialSyntax";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
 
@@ -164,7 +164,6 @@ describe("a backtick string's boundaries, as Luau reads them", () => {
   test("a \\z escape before a no-break space and a line break", () => {
     const source = "`a \\z\u00a0\n   b`";
     expect(readLuauExpressionAfter(0, source).errors[0]?.message).toBe("Malformed string; did you forget to finish it?");
-    forgetLookups();
     expect(nextLuauToken(7, source)).toEqual({ text: "b", from: source.indexOf("b") });
   });
 
@@ -178,7 +177,6 @@ describe("a backtick string's boundaries, as Luau reads them", () => {
   test("a broken inner section's words, read no further than the bound", () => {
     const source = "`a {1 `b {x} c} d`";
     const bounded = readLuauExpressionAfter(0, source, 14);
-    forgetLookups();
     expect(bounded.errors).toEqual(readLuauExpressionAfter(0, source.slice(0, 14)).errors);
     expect(bounded.errors[0]?.message).toBe("Malformed interpolated string; did you forget to add a '}'?");
   });
@@ -199,21 +197,15 @@ describe("a backtick string's boundaries, as Luau reads them", () => {
   test("a read bounded inside a string's section reads what the text up to the bound gives", () => {
     const source = "`a {x} tail`";
     for (let to = 1; to <= source.length; to++) {
-      forgetLookups();
-      nextLuauToken(source.length, source);
-      const bounded = readLuauExpressionAfter(0, source, to);
-      forgetLookups();
+      const cache = new LuauDocumentCache();
+      nextLuauToken(source.length, source, source.length, cache);
+      const bounded = readLuauExpressionAfter(0, source, to, cache);
       expect(bounded.errors, `to ${to}`).toEqual(readLuauExpressionAfter(0, source.slice(0, to)).errors);
     }
   });
 });
 
-function forgetLookups() {
-  nextLuauToken(0, "");
-}
-
 describe("the lookups after an edit inside a backtick string's interpolation", () => {
-  const forget = () => nextLuauToken(0, "");
   const fresh = (from: number, source: string) => {
     const token = lexLuauDocumentForTesting(source).find((candidate) => candidate.from >= from);
     if (!token) return null;
@@ -222,27 +214,28 @@ describe("the lookups after an edit inside a backtick string's interpolation", (
 
   test("an edit far into a long interpolation", () => {
     const before = "local s = `a {" + "x + ".repeat(40) + "x} b`\n";
-    forget();
-    nextLuauToken(before.length, before);
+    const cache = new LuauDocumentCache();
+    nextLuauToken(before.length, before, before.length, cache);
     const at = before.lastIndexOf("x}");
     const after = before.slice(0, at) + "y" + before.slice(at + 1);
-    noteLuauDocumentEdit(before, after, at, at + 1, at + 1);
-    expect(nextLuauToken(at + 3, after)).toEqual(fresh(at + 3, after));
-    const cached = readLuauExpressionAfter(10, after);
-    forget();
+    cache.noteEdit(before, after, at, at + 1, at + 1);
+    expect(nextLuauToken(at + 3, after, after.length, cache)).toEqual(fresh(at + 3, after));
+    const cached = readLuauExpressionAfter(10, after, undefined, cache);
     expect(cached).toEqual(readLuauExpressionAfter(10, after));
     expect(cached.errors).toEqual([]);
   });
 
   test("an edit after a backtick string's \\z escape and the lines it skips (round 1)", () => {
     const before = "local s = `a \\z\n" + " ".repeat(160) + "x b`\n";
-    forget();
-    nextLuauToken(before.length, before);
+    const cache = new LuauDocumentCache();
+    nextLuauToken(before.length, before, before.length, cache);
     const at = before.indexOf("x b");
     const after = before.slice(0, at) + "{x}" + before.slice(at + 1);
-    noteLuauDocumentEdit(before, after, at, at + 1, at + 3);
-    const cached = { next: nextLuauToken(15, after), expression: readLuauExpressionAfter(10, after) };
-    forget();
+    cache.noteEdit(before, after, at, at + 1, at + 3);
+    const cached = {
+      next: nextLuauToken(15, after, after.length, cache),
+      expression: readLuauExpressionAfter(10, after, undefined, cache),
+    };
     expect(cached).toEqual({ next: fresh(15, after), expression: readLuauExpressionAfter(10, after) });
     expect(cached.expression.errors).toEqual([]);
   });
@@ -256,20 +249,22 @@ describe("the lookups after an edit inside a backtick string's interpolation", (
     const pieces = ["`", "{", "}", "{ ", " }", "\n", " ", "x", "1", "+", "`a {", "} b {", "} c`", "{1}", "--", "\\", "\\z", " ".repeat(70), "\\u{41}"];
     let source = Array.from({ length: 30 }, (_, i) =>
       i % 3 === 0 ? `local v${i} = \`a {${"x + ".repeat(20)}{ y = ${i} }} b {z} c\`\n` : i % 3 === 1 ? `f(\`a {g(\`b {${i}} c\`)} d\`)\n` : `-- ${"note ".repeat(16)}${i}\n`).join("");
-    forget();
+    const cache = new LuauDocumentCache();
     for (let step = 0; step < 150; step++) {
       const at = random(source.length + 1);
       const removed = random(4) === 0 ? random(8) : 0;
       const inserted = random(3) === 0 ? "" : pieces[random(pieces.length)]!;
       const before = source;
       source = source.slice(0, at) + inserted + source.slice(at + removed);
-      noteLuauDocumentEdit(before, source, at, Math.min(at + removed, before.length), at + inserted.length);
+      cache.noteEdit(before, source, at, Math.min(at + removed, before.length), at + inserted.length);
       const probes = Array.from({ length: 4 }, (_, i) => i % 2 === 0 ? Math.min(source.length, at + random(80)) : random(source.length + 1));
-      const found = { tokens: probes.map((from) => nextLuauToken(from, source)), expression: readLuauExpressionAfter(probes[0]!, source) };
+      const found = {
+        tokens: probes.map((from) => nextLuauToken(from, source, source.length, cache)),
+        expression: readLuauExpressionAfter(probes[0]!, source, undefined, cache),
+      };
       const tokens = probes.map((from) => fresh(from, source));
-      forget();
       expect(found, `step ${step}`).toEqual({ tokens, expression: readLuauExpressionAfter(probes[0]!, source) });
-      nextLuauToken(source.length, source);
+      nextLuauToken(source.length, source, source.length, cache);
     }
   });
 });

@@ -1,6 +1,6 @@
-import { isAtRuleState } from "../../constants/selectorStates";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { selectorRefusalAt } from "../../utils/selectorRefusal";
+import { isAtRuleState } from "../../syntax/styleConstants";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { selectorRefusalAt } from "../../syntax/styleSyntax";
 import type { DerivedTable, NodeView, StatementValidator } from "../contracts";
 import { sameJson } from "../inputTables";
 import { statementReader } from "../viewReader";

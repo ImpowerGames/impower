@@ -1,5 +1,5 @@
-import { Reference } from "@impower/sparkdown/src/compiler/classes/annotators/ReferenceAnnotator";
-import { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { Reference } from "@impower/sparkdown/src/compiler/documents";
+import { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { SparkdownLanguageServerWorkspace } from "../../classes/SparkdownLanguageServerWorkspace";
 import { referenceBindings } from "../annotations/referenceBindings";
 import { resolveDivertPath } from "../annotations/resolveDivertPath";

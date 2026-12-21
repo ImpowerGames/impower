@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
 import { describe, expect, it, vi } from "vitest";
@@ -116,6 +116,12 @@ describe("a variable name completes in a define value (I-3513)", () => {
   it("not inside a quoted value", () => {
     const labels = labelsAt(VARIABLES + 'define style.card {\n  margin = "ra|"\n}\n');
     expect(labels).not.toContain("radius");
+  });
+
+  it("not in a story-text literal's text, but in its braces", () => {
+    expect(labelsAt(VARIABLES + "define style.card {\n  margin = @`ra|`\n}\n")).not.toContain("radius");
+    expect(labelsAt(VARIABLES + "define character.x {\n  name = @`he|`\n}\n")).not.toContain("hero_name");
+    expect(labelsAt(VARIABLES + "define character.x {\n  name = @`{he|}`\n}\n")).toContain("hero_name");
   });
 
   it("unquoted beside quoted picture names after a style's `image =`", () => {

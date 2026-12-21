@@ -1,5 +1,5 @@
 import type { Game } from "@impower/spark-engine/src/game/core/classes/Game";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { Define } from "@impower/sparkdown/src/vm";
 import { describe, expect, test, vi } from "vitest";
 import { createSynthDefinitionResolver } from "../src/synth/createSynthDefinitionResolver";

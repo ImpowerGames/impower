@@ -1,11 +1,23 @@
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
 import type { ColorSchemeSetting } from "../../../../core/classes/messages/SetSimulatedColorSchemeMessage";
 
+export const SCREEN_MATCH_MODES = ["match", "expand", "shrink"] as const;
+
+export type ScreenMatchMode = (typeof SCREEN_MATCH_MODES)[number];
+
+export interface UIReferenceResolution {
+  width: number;
+  height: number;
+}
+
 export type SetThemeMethod = typeof SetThemeMessage.method;
 
 export interface SetThemeParams {
   breakpoints: Record<string, number>;
-  root_text_size?: string;
+  scale_with_screen_size?: boolean;
+  reference_resolution?: UIReferenceResolution;
+  screen_match_mode?: ScreenMatchMode;
+  match?: number;
   color_scheme?: ColorSchemeSetting;
   variables: string[];
 }

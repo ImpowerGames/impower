@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { createMorphHost, inlineMorphSource, type MorphHost } from "@impower/sparkdown/src/morph/hosts";
 import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
-import { MorphPlayback } from "../../src/app/morph/MorphPlayback";
+import { fixedSize, MorphPlayback } from "../../src/app/morph/MorphPlayback";
 import { drawPosesOnCanvases, layOutPictures } from "./canvasPoses";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
@@ -97,7 +97,8 @@ async function played(source: string, beats: number, budget?: (poses: number) =>
   const playback = MorphPlayback.for(h.overlay);
   playback.configure({ host: inProcessHost(() => h.game.program), seed: "test", requestFrame: () => 0, cancelFrame: () => {} });
   const poses = drawPosesOnCanvases(playback, { files: FILES });
-  if (budget) Object.defineProperty(playback, "frameBudget", { configurable: true, get: () => () => budget(400 * 300 * 4), set: () => {} });
+  const pose = fixedSize({ width: 100, height: 100 }, h.overlay.ownerDocument.defaultView);
+  if (budget) Object.defineProperty(playback, "frameBudget", { configurable: true, get: () => () => budget(pose.width * pose.height * 4), set: () => {} });
   await h.ready;
   h.jumpTo("start");
   for (let index = 0; index < beats; index++) {

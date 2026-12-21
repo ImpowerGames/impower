@@ -1,5 +1,5 @@
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { afterEach, describe, expect, test } from "vitest";
 import { GamePlayerController, setWorkspace } from "../src/GamePlayerController";
 import { displayPreviewFrom } from "../src/main/workers/displayPreviewFrom";

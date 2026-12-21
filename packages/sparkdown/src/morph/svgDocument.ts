@@ -251,6 +251,10 @@ const CSS_TRANSFORM_PROPERTIES = new Set([
   "offset-position",
 ]);
 
+export const hasCssTransform = (element: Element): boolean =>
+  element.attributes["transform-origin"] !== undefined ||
+  styleDeclarations(element).some(([name]) => CSS_TRANSFORM_PROPERTIES.has(name));
+
 const elementsOf = (children: Node[]): Element[] =>
   children.filter((c): c is Element => !!c && typeof c === "object");
 
@@ -266,10 +270,7 @@ export function readArtDocument(svg: string): ArtDocument | undefined {
   const byId = new Map<string, Element>();
   const visit = (element: Element, parent: ElementInfo | null, resource: boolean) => {
     const tag = element.tagName.toLowerCase();
-    const cssTransform =
-      element.attributes["transform-origin"] !== undefined ||
-      styleDeclarations(element).some(([name]) => CSS_TRANSFORM_PROPERTIES.has(name));
-    const own = cssTransform ? null : parseTransform(element.attributes["transform"]);
+    const own = hasCssTransform(element) ? null : parseTransform(element.attributes["transform"]);
     const parentSpace = parent ? parent.rootFromChildren : IDENTITY;
     const rootFromElement = parentSpace && own ? multiply(parentSpace, own) : null;
     const rootFromChildren = parent && tag === "svg" ? null : rootFromElement;

@@ -81,7 +81,7 @@ export function pacingTypingEnd(w, firedName) {
   let end = null;
   for (const animation of w.document.getAnimations()) {
     const target = animation.effect?.target;
-    if (!target?.classList?.contains("text_letter")) continue;
+    if (!target?.classList?.contains("textletter")) continue;
     const start = animation.startTime ?? timeline.currentTime;
     const computed = animation.effect.getComputedTiming();
     const at = start + (Number.isFinite(computed.endTime) ? computed.endTime : 0);
@@ -97,7 +97,7 @@ export function pacingMotion(w, firedName) {
   let longest = null;
   for (const animation of w.document.getAnimations()) {
     const target = animation.effect?.target;
-    if (!target || target.classList?.contains("text_letter")) continue;
+    if (!target || target.classList?.contains("textletter")) continue;
     const timing = animation.effect.getComputedTiming();
     if (!Number.isFinite(timing.activeDuration) || timing.activeDuration < 500) continue;
     const start = (animation.startTime ?? timeline.currentTime) + (animation.effect.getTiming().delay ?? 0);
@@ -135,7 +135,7 @@ export function pacingRead(w, { firedName, sinceClicks }) {
   }
   w.__pacing.paints = w.__pacing.paints.filter((p) => p.t >= w.performance.now() - 100);
   for (const m of clicks.slice(0, -1)) w.performance.clearMarks(m.name);
-  const lineText = [...w.document.querySelectorAll("#game .text_letter")].map((el) => el.textContent).join("").slice(0, 80);
+  const lineText = [...w.document.querySelectorAll("#game .textletter")].map((el) => el.textContent).join("").slice(0, 80);
   return {
     label,
     line: Number((label.match(/:(\d+) #/) ?? [])[1]) || null,

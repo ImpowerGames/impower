@@ -1,4 +1,4 @@
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { OUTSIDE_EVERY_SCENE_REFUSAL } from "../workers/messages/PlayMessage";
 
 export interface LinePoint {

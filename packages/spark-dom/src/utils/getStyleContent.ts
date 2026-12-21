@@ -1,7 +1,7 @@
 import {
   DATA_ATTRIBUTE_PROPS,
   ARIA_ATTRIBUTE_ALIASES,
-} from "../../../sparkdown/src/compiler/constants/dataAttributeProps";
+} from "@impower/sparkdown/src/compiler/syntax";
 import { getCssEquivalent } from "../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import type { ThemeVariables } from "../../../sparkle-style-transformer/src/types/themeVariables";
 import { getCssPropertyName } from "../../../sparkle-style-transformer/src/utils/getCssPropertyName";

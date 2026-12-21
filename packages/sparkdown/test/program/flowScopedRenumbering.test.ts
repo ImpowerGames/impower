@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { FlowBase } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Flow/FlowBase";
 import type { ParsedObject } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Object";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
@@ -62,7 +62,7 @@ function session(texts: Record<string, string>) {
     },
     renamedFlows(): string[] {
       const names = new Set<string>();
-      for (const obj of (compiler as any)._renamedNames as ParsedObject[]) {
+      for (const obj of (compiler as any)._story.renamedNamesLastRun as ParsedObject[]) {
         let at: ParsedObject | null = obj;
         while (at && !(at instanceof FlowBase && at.parent === at.story)) {
           at = at.parent;
@@ -72,7 +72,7 @@ function session(texts: Record<string, string>) {
       return [...names].sort();
     },
     resolvedForRenames(): number {
-      return (compiler as any)._programResolver
+      return (compiler.programResolver as any)
         .freshLastResolve()
         .filter((unit: { reason: string }) => unit.reason === "renamed").length;
     },
@@ -80,7 +80,7 @@ function session(texts: Record<string, string>) {
       return compiler.chunkStore!.emittedLastBuild;
     },
     numbered(): string[] {
-      return [...((compiler as any)._syntheticNamesLastRun as Map<string, string>).values()];
+      return [...((compiler as any)._story.syntheticNamesLastRun as Map<string, string>).values()];
     },
   };
 }

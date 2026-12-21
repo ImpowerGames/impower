@@ -19,7 +19,7 @@ Before building a reproduction, read [reproduction and diagnosis](references/dia
 
 Select the existing seam: invoke write-regression-test in reproduction-only mode for compiler/engine tests, drive-web-editor for editor/preview, or drive-vscode-web for extension behavior. Assets require a whole project. Look at captured pixels for visual bugs; measure performance symptoms and nondeterministic failure rates. Before interpreting empty language surfaces or a failing baseline suite, read [surface caveats](references/surface-caveats.md).
 
-Retain script/test, exact command, output, commit and screenshots. Once reproduced, investigate the cause within a bounded effort; label it confirmed only with confirming evidence, otherwise suspected or unknown. Do not implement the fix here.
+Retain script/test, exact command, output, commit and screenshots. A preserved CI test failure (run/attempt URL, commit SHA, job/shard, test name and assertion/stack excerpt) or local `scripts/test-suite.mjs` fail-to-pass flake marker on untouched code already counts as confirmed evidence of an intermittent defect: never drop it as “Not reproduced” merely because a single local run passed; apply the `test: flake` label (`node .agents/repos.mjs flake-label`) and place it under the standing Test Flakes umbrella (`node .agents/repos.mjs flakes`). Once reproduced or confirmed from CI logs, investigate the cause within a bounded effort; label the root cause confirmed only with confirming evidence, otherwise suspected or unknown. Do not implement the fix here.
 
 ## 3. If reproduction fails
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { File } from "../../src/compiler/types/File";
-import { SparkProgram, ScriptLocation } from "../../src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { File } from "../../src/compiler/types/programTypes";
+import { SparkProgram, ScriptLocation } from "../../src/compiler/types/programTypes";
 import { SHIFT_CASES, type Project } from "./fixtures/shiftCases";
 
 const uriOf = (name: string) => `file://proj/${name}.sd`;

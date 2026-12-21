@@ -1,10 +1,10 @@
-import { compiledAncestorThrough, contextMorphLookups } from "@impower/sparkdown/src/compiler/morph/collectMorphDiagnostics";
+import { compiledAncestorThrough, contextMorphLookups } from "@impower/sparkdown/src/compiler/morph";
 import {
   groupHasState,
   morphImageLabels,
   morphImages,
   morphRequirements,
-} from "@impower/sparkdown/src/compiler/morph/bindMorph";
+} from "@impower/sparkdown/src/compiler/morph";
 import {
   MORPH_BLENDS,
   MORPH_CLIP_FIELDS,
@@ -26,9 +26,9 @@ import {
   MORPH_TRIGGERS,
   MORPH_DEFAULT_VALUES,
   isChangeMorph,
-} from "@impower/sparkdown/src/compiler/morph/morphSchema";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { entryInsideQuote } from "@impower/sparkdown/src/compiler/utils/braceBlocks";
+} from "@impower/sparkdown/src/compiler/morph";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { entryInsideQuote } from "@impower/sparkdown/src/compiler/syntax";
 import {
   CompletionItemKind,
   InsertTextFormat,

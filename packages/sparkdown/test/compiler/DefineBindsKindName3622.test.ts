@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { declarationKind } from "../../src/compiler/utils/synthDeclarationAt";
+import { declarationKind } from "../../src/compiler/inspector/synthInspection";
 import { testCompiler } from "../engineUnderTest";
 
 type Diagnostic = { message: string; severity: number; line: number };

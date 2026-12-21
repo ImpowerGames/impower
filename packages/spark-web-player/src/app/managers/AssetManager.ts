@@ -80,6 +80,38 @@ export default class AssetManager extends Manager {
           keys.add(src);
         }
       }
+      if (this._cache?.hasResidentFonts()) {
+        const view = overlay.ownerDocument?.defaultView;
+        if (view) {
+          const families = new Set<string>();
+          const recordFont = (el: Element) => {
+            const family = view.getComputedStyle(el).fontFamily;
+            if (!family) {
+              return;
+            }
+            for (const part of family.split(",")) {
+              const cleaned = part.trim().replace(/^["']|["']$/g, "");
+              if (cleaned) {
+                families.add(cleaned);
+              }
+            }
+          };
+          recordFont(overlay);
+          for (const el of Array.from(overlay.querySelectorAll("*"))) {
+            const tag = el.tagName.toUpperCase();
+            if (tag === "STYLE" || tag === "SCRIPT") {
+              continue;
+            }
+            if (tag === "SPAN" && !el.className && !el.getAttribute("style")) {
+              continue;
+            }
+            recordFont(el);
+          }
+          for (const key of this._cache.residentFontKeysFor(families)) {
+            keys.add(key);
+          }
+        }
+      }
     }
     for (const src of pendingBatchImageSrcs(overlay)) {
       keys.add(src);

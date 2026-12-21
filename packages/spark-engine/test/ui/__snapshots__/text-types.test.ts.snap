@@ -11,11 +11,11 @@ exports[`text targets > action (default target) 1`] = `
         "text": "The room is quiet.",
       },
       "breakpoints": {
-        "lg": 1024,
-        "md": 768,
-        "sm": 640,
-        "xl": 1280,
-        "xs": 400,
+        "lg": 1536,
+        "md": 1152,
+        "sm": 960,
+        "xl": 1920,
+        "xs": 600,
       },
       "content": undefined,
       "element": "e-1",
@@ -138,11 +138,11 @@ exports[`text targets > inline color via underline / centered styling 1`] = `
         "text": "Some underlined words.",
       },
       "breakpoints": {
-        "lg": 1024,
-        "md": 768,
-        "sm": 640,
-        "xl": 1280,
-        "xs": 400,
+        "lg": 1536,
+        "md": 1152,
+        "sm": 960,
+        "xl": 1920,
+        "xs": 600,
       },
       "content": undefined,
       "element": "e-1",
@@ -184,82 +184,82 @@ exports[`text targets > inline color via underline / centered styling 1`] = `
         },
         {
           "after": 0.125,
+          "classes": [
+            "underline",
+          ],
           "control": "show",
-          "style": {
-            "text-decoration-line": "underline",
-          },
           "text": "u",
         },
         {
           "after": 0.15,
+          "classes": [
+            "underline",
+          ],
           "control": "show",
-          "style": {
-            "text-decoration-line": "underline",
-          },
           "text": "n",
         },
         {
           "after": 0.175,
+          "classes": [
+            "underline",
+          ],
           "control": "show",
-          "style": {
-            "text-decoration-line": "underline",
-          },
           "text": "d",
         },
         {
           "after": 0.19999999999999998,
+          "classes": [
+            "underline",
+          ],
           "control": "show",
-          "style": {
-            "text-decoration-line": "underline",
-          },
           "text": "e",
         },
         {
           "after": 0.22499999999999998,
+          "classes": [
+            "underline",
+          ],
           "control": "show",
-          "style": {
-            "text-decoration-line": "underline",
-          },
           "text": "r",
         },
         {
           "after": 0.24999999999999997,
+          "classes": [
+            "underline",
+          ],
           "control": "show",
-          "style": {
-            "text-decoration-line": "underline",
-          },
           "text": "l",
         },
         {
           "after": 0.27499999999999997,
+          "classes": [
+            "underline",
+          ],
           "control": "show",
-          "style": {
-            "text-decoration-line": "underline",
-          },
           "text": "i",
         },
         {
           "after": 0.3,
+          "classes": [
+            "underline",
+          ],
           "control": "show",
-          "style": {
-            "text-decoration-line": "underline",
-          },
           "text": "n",
         },
         {
           "after": 0.325,
+          "classes": [
+            "underline",
+          ],
           "control": "show",
-          "style": {
-            "text-decoration-line": "underline",
-          },
           "text": "e",
         },
         {
           "after": 0.35000000000000003,
+          "classes": [
+            "underline",
+          ],
           "control": "show",
-          "style": {
-            "text-decoration-line": "underline",
-          },
           "text": "d",
         },
         {
@@ -315,11 +315,11 @@ exports[`text targets > inline wavy / shaky animations 1`] = `
         "text": "This is wavy and shaky text.",
       },
       "breakpoints": {
-        "lg": 1024,
-        "md": 768,
-        "sm": 640,
-        "xl": 1280,
-        "xs": 400,
+        "lg": 1536,
+        "md": 1152,
+        "sm": 960,
+        "xl": 1920,
+        "xs": 600,
       },
       "content": undefined,
       "element": "e-1",
@@ -377,53 +377,45 @@ exports[`text targets > inline wavy / shaky animations 1`] = `
         {
           "after": 0.19999999999999998,
           "control": "show",
-          "style": {
-            "animation_delay": -0.06,
-            "animation_duration": "750ms",
-            "animation_iteration_count": "infinite",
-            "animation_name": "wavy",
-            "animation_timing_function": "ease-in-out",
-            "display": "inline-block",
-          },
+          "effects": [
+            {
+              "index": 0,
+              "name": "wavy",
+            },
+          ],
           "text": "w",
         },
         {
           "after": 0.22499999999999998,
           "control": "show",
-          "style": {
-            "animation_delay": -0.12,
-            "animation_duration": "750ms",
-            "animation_iteration_count": "infinite",
-            "animation_name": "wavy",
-            "animation_timing_function": "ease-in-out",
-            "display": "inline-block",
-          },
+          "effects": [
+            {
+              "index": 1,
+              "name": "wavy",
+            },
+          ],
           "text": "a",
         },
         {
           "after": 0.24999999999999997,
           "control": "show",
-          "style": {
-            "animation_delay": -0.18,
-            "animation_duration": "750ms",
-            "animation_iteration_count": "infinite",
-            "animation_name": "wavy",
-            "animation_timing_function": "ease-in-out",
-            "display": "inline-block",
-          },
+          "effects": [
+            {
+              "index": 2,
+              "name": "wavy",
+            },
+          ],
           "text": "v",
         },
         {
           "after": 0.27499999999999997,
           "control": "show",
-          "style": {
-            "animation_delay": -0.24,
-            "animation_duration": "750ms",
-            "animation_iteration_count": "infinite",
-            "animation_name": "wavy",
-            "animation_timing_function": "ease-in-out",
-            "display": "inline-block",
-          },
+          "effects": [
+            {
+              "index": 3,
+              "name": "wavy",
+            },
+          ],
           "text": "y",
         },
         {
@@ -454,66 +446,56 @@ exports[`text targets > inline wavy / shaky animations 1`] = `
         {
           "after": 0.4250000000000001,
           "control": "show",
-          "style": {
-            "animation_delay": -0.06,
-            "animation_duration": "300ms",
-            "animation_iteration_count": "infinite",
-            "animation_name": "shaky",
-            "animation_timing_function": "ease-in-out",
-            "display": "inline-block",
-          },
+          "effects": [
+            {
+              "index": 0,
+              "name": "shaky",
+            },
+          ],
           "text": "s",
         },
         {
           "after": 0.4500000000000001,
           "control": "show",
-          "style": {
-            "animation_delay": -0.12,
-            "animation_duration": "300ms",
-            "animation_iteration_count": "infinite",
-            "animation_name": "shaky",
-            "animation_timing_function": "ease-in-out",
-            "display": "inline-block",
-          },
+          "effects": [
+            {
+              "index": 1,
+              "name": "shaky",
+            },
+          ],
           "text": "h",
         },
         {
           "after": 0.47500000000000014,
           "control": "show",
-          "style": {
-            "animation_delay": -0.18,
-            "animation_duration": "300ms",
-            "animation_iteration_count": "infinite",
-            "animation_name": "shaky",
-            "animation_timing_function": "ease-in-out",
-            "display": "inline-block",
-          },
+          "effects": [
+            {
+              "index": 2,
+              "name": "shaky",
+            },
+          ],
           "text": "a",
         },
         {
           "after": 0.5000000000000001,
           "control": "show",
-          "style": {
-            "animation_delay": -0.24,
-            "animation_duration": "300ms",
-            "animation_iteration_count": "infinite",
-            "animation_name": "shaky",
-            "animation_timing_function": "ease-in-out",
-            "display": "inline-block",
-          },
+          "effects": [
+            {
+              "index": 3,
+              "name": "shaky",
+            },
+          ],
           "text": "k",
         },
         {
           "after": 0.5250000000000001,
           "control": "show",
-          "style": {
-            "animation_delay": -0.3,
-            "animation_duration": "300ms",
-            "animation_iteration_count": "infinite",
-            "animation_name": "shaky",
-            "animation_timing_function": "ease-in-out",
-            "display": "inline-block",
-          },
+          "effects": [
+            {
+              "index": 4,
+              "name": "shaky",
+            },
+          ],
           "text": "y",
         },
         {
@@ -548,6 +530,206 @@ exports[`text targets > inline wavy / shaky animations 1`] = `
         },
       ],
       "target": "action",
+      "textEffects": {
+        "shaky": {
+          "$name": "shaky",
+          "$type": "texteffect",
+          "keyframes": [
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": 0.016667,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": 0.016667,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": -0.016667,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": -0.033333,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": -0.033333,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": 0,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": 0.033333,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": 0.033333,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": 0.016667,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": -0.016667,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": -0.016667,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": 0.033333,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": -0.033333,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": 0.016667,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": 0.033333,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": 0.016667,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": -0.016667,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": -0.016667,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": 0.016667,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": 0.033333,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "em",
+                  "value": 0.016667,
+                },
+                "y": {
+                  "unit": "em",
+                  "value": -0.033333,
+                },
+              },
+            },
+          ],
+          "timing": {
+            "delay": 0,
+            "direction": "normal",
+            "duration": 0.3,
+            "easing": "ease-in-out",
+            "fill": "none",
+            "iterations": "infinite",
+            "stagger_delay": 0.06,
+          },
+        },
+        "wavy": {
+          "$name": "wavy",
+          "$type": "texteffect",
+          "keyframes": [
+            {
+              "translate": {
+                "x": {
+                  "unit": "px",
+                  "value": 0,
+                },
+                "y": {
+                  "unit": "px",
+                  "value": 0,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "px",
+                  "value": 0,
+                },
+                "y": {
+                  "unit": "%",
+                  "value": -15,
+                },
+              },
+            },
+            {
+              "translate": {
+                "x": {
+                  "unit": "px",
+                  "value": 0,
+                },
+                "y": {
+                  "unit": "px",
+                  "value": 0,
+                },
+              },
+            },
+          ],
+          "timing": {
+            "delay": 0,
+            "direction": "normal",
+            "duration": 0.75,
+            "easing": "ease-in-out",
+            "fill": "none",
+            "iterations": "infinite",
+            "stagger_delay": 0.06,
+          },
+        },
+      },
     },
   },
 ]
@@ -564,11 +746,11 @@ exports[`text targets > multi-line action with whitespace + text-align wrapping 
         "text": "First line here.",
       },
       "breakpoints": {
-        "lg": 1024,
-        "md": 768,
-        "sm": 640,
-        "xl": 1280,
-        "xs": 400,
+        "lg": 1536,
+        "md": 1152,
+        "sm": 960,
+        "xl": 1920,
+        "xs": 600,
       },
       "content": undefined,
       "element": "e-1",
@@ -681,11 +863,11 @@ exports[`text targets > scene heading ($:) 1`] = `
         "text": "INT. HOUSE - DAY",
       },
       "breakpoints": {
-        "lg": 1024,
-        "md": 768,
-        "sm": 640,
-        "xl": 1280,
-        "xs": 400,
+        "lg": 1536,
+        "md": 1152,
+        "sm": 960,
+        "xl": 1920,
+        "xs": 600,
       },
       "content": undefined,
       "element": "e-1",
@@ -798,11 +980,11 @@ exports[`text targets > title (^:) 1`] = `
         "text": "My Title",
       },
       "breakpoints": {
-        "lg": 1024,
-        "md": 768,
-        "sm": 640,
-        "xl": 1280,
-        "xs": 400,
+        "lg": 1536,
+        "md": 1152,
+        "sm": 960,
+        "xl": 1920,
+        "xs": 600,
       },
       "content": undefined,
       "element": "e-1",
@@ -848,11 +1030,11 @@ exports[`text targets > transition (%:) 1`] = `
         "text": "CUT TO:",
       },
       "breakpoints": {
-        "lg": 1024,
-        "md": 768,
-        "sm": 640,
-        "xl": 1280,
-        "xs": 400,
+        "lg": 1536,
+        "md": 1152,
+        "sm": 960,
+        "xl": 1920,
+        "xs": 600,
       },
       "content": undefined,
       "element": "e-1",

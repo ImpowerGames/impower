@@ -1,17 +1,17 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import {
   DEFAULT_MAX_STEPS,
   faithfulBudget,
   lastSearchStats,
   planRoute,
-} from "@impower/sparkdown/src/compiler/utils/planRoute";
+} from "@impower/sparkdown/src/route";
 import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";
 import {
   TOP_LEVEL_START,
   type ProgramAddress,
-} from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+} from "@impower/sparkdown/src/compiler/types";
 
 const URI = "inmemory:///main.sd";
 

@@ -1,6 +1,6 @@
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
-import { type SceneAssets } from "@impower/sparkdown/src/compiler/types/SceneAssets";
+import { type SceneAssets } from "@impower/sparkdown/src/compiler/types";
 import { type LoadInstruction } from "../../../core/types/Instruction";
 import { type Instructions } from "../../../core/types/Instructions";
 import { GiveUpAssetsMessage } from "../classes/messages/GiveUpAssetsMessage";

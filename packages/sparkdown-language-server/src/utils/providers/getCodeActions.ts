@@ -3,28 +3,28 @@ import {
   expectedTextOf,
   stillExpected,
   type FixKind,
-} from "@impower/sparkdown/src/compiler/utils/closeMatch";
-import { clauseWordKindFixOf, usingLineFixOf } from "@impower/sparkdown/src/compiler/utils/clauseWordKind";
-import { INCLUDE_LINE_MESSAGE } from "@impower/sparkdown/src/compiler/lower/lowerers/lowerInclude";
+} from "@impower/sparkdown/src/compiler/diagnostics";
+import { clauseWordKindFixOf, usingLineFixOf } from "@impower/sparkdown/src/compiler/syntax";
+import { INCLUDE_LINE_MESSAGE } from "@impower/sparkdown/src/compiler/lower";
 import {
   ADD_ASSET_COMMAND,
   missingAssetOf,
   type MissingAsset,
-} from "@impower/sparkdown/src/compiler/utils/missingAsset";
+} from "@impower/sparkdown/src/compiler/diagnostics";
 import {
   TOP_LEVEL_STATEMENT_MESSAGE,
   runnableTopLevelRuns,
-} from "@impower/sparkdown/src/compiler/utils/declarationOnly";
+} from "@impower/sparkdown/src/compiler/syntax";
 import {
   STORE_INSIDE_FLOW_MESSAGE,
   assignmentFixOf,
-} from "@impower/sparkdown/src/compiler/utils/declarationPlacement";
+} from "@impower/sparkdown/src/compiler/syntax";
 import {
   closeQuoteMessage,
   quotePathMessage,
   runFixesOf,
   type RunFix,
-} from "@impower/sparkdown/src/compiler/utils/runOperand";
+} from "@impower/sparkdown/src/compiler/story";
 import type { SyntaxNode } from "@lezer/common";
 import {
   CodeAction,

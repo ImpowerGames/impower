@@ -1,3 +1,5 @@
+import { SVG_PX_PER_UNIT as PX_PER_UNIT } from "../../../../sparkdown/src/attributes/svg";
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const SMIL = ["animate", "animateMotion", "animateTransform", "animateColor", "set"];
@@ -5,8 +7,6 @@ const SMIL = ["animate", "animateMotion", "animateTransform", "animateColor", "s
 const CSS_ANIMATION = /(?:^|[;{\s])(?:-[a-z]+-)?animation(?:-name)?\s*:/i;
 
 const MAX_LENGTH = 100000;
-
-const PX_PER_UNIT: Record<string, number> = { "": 1, px: 1, in: 96, cm: 96 / 2.54, mm: 96 / 25.4, q: 96 / 101.6, pt: 96 / 72, pc: 16 };
 
 export const ROOT_PROPERTIES: readonly string[] = [
   "width",
@@ -38,9 +38,76 @@ export const ROOT_PROPERTIES: readonly string[] = [
   "lighting-color",
 ];
 
+export interface SvgFit {
+  width: number;
+  height: number;
+  alignX: number;
+  alignY: number;
+  slice: boolean;
+}
+
 export interface SvgLayerSource {
   text: string;
   viewBox: boolean;
+  fit?: SvgFit;
+  intrinsic?: { width: number; height: number };
+}
+
+const ALIGN: Record<string, number> = { Min: 0, Mid: 0.5, Max: 1 };
+
+function svgViewBox(root: SVGSVGElement): { width: number; height: number } | undefined {
+  const box = (root.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/).map(Number);
+  const [width, height] = [box[2], box[3]];
+  if (box.length !== 4 || !box.every(Number.isFinite) || !(width! > 0) || !(height! > 0)) return undefined;
+  return { width: width!, height: height! };
+}
+
+function svgFit(root: SVGSVGElement): SvgFit | undefined {
+  const box = svgViewBox(root);
+  if (!box) return undefined;
+  const [first, second] = (root.getAttribute("preserveAspectRatio") ?? "").trim().split(/\s+/).filter((token) => token !== "defer");
+  const align = first || "xMidYMid";
+  if (align === "none") return undefined;
+  const match = /^x(Min|Mid|Max)Y(Min|Mid|Max)$/.exec(align);
+  if (!match) return undefined;
+  return { width: box.width, height: box.height, alignX: ALIGN[match[1]!]!, alignY: ALIGN[match[2]!]!, slice: second === "slice" };
+}
+
+export interface FitRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export function svgContentRect(fit: SvgFit, width: number, height: number): FitRect {
+  const scale = fit.slice ? Math.max(width / fit.width, height / fit.height) : Math.min(width / fit.width, height / fit.height);
+  const shown = { width: fit.width * scale, height: fit.height * scale };
+  return { x: (width - shown.width) * fit.alignX, y: (height - shown.height) * fit.alignY, ...shown };
+}
+
+export function fittedDraw(
+  fit: SvgFit | undefined,
+  drawn: { width: number; height: number },
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): { source: FitRect; target: FitRect } | undefined {
+  if (!fit || !(drawn.width > 0 && drawn.height > 0 && width > 0 && height > 0)) return undefined;
+  if (Math.abs(drawn.width / drawn.height - width / height) * Math.min(height, drawn.height) < 0.5) return undefined;
+  const from = svgContentRect(fit, drawn.width, drawn.height);
+  const to = svgContentRect(fit, width, height);
+  const scale = to.width / from.width;
+  const left = Math.max(0, from.x - to.x / scale);
+  const top = Math.max(0, from.y - to.y / scale);
+  const right = Math.min(drawn.width, from.x + (width - to.x) / scale);
+  const bottom = Math.min(drawn.height, from.y + (height - to.y) / scale);
+  const source = { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+  return {
+    source,
+    target: { x: x + to.x + (source.x - from.x) * scale, y: y + to.y + (source.y - from.y) * scale, width: source.width * scale, height: source.height * scale },
+  };
 }
 
 export type SvgLayerVerdict = { source: SvgLayerSource } | { reason: "animated" | "unsized" | "unread" } | { reason: "styled"; declaration: string };
@@ -263,15 +330,17 @@ function readSvgRoot(root: SVGSVGElement, text: string, options: { view?: View; 
   const refused = facts.rootProperties.find((property) => !ROOT_PROPERTIES.includes(property));
   if (refused !== undefined) return { reason: "styled", declaration: refused };
   const viewBox = root.hasAttribute("viewBox");
+  const width = length(root.getAttribute("width"));
+  const height = length(root.getAttribute("height"));
   if (!viewBox) {
-    const width = length(root.getAttribute("width"));
-    const height = length(root.getAttribute("height"));
     if (!width || !height) return { reason: "unsized" };
     const natural = options.natural;
     const off = (expected: number | undefined, actual: number | undefined) => expected !== undefined && actual !== undefined && Math.abs(expected - actual) > 1;
     if (natural && (!(natural.width > 0 && natural.height > 0) || off(width.px, natural.width) || off(height.px, natural.height))) return { reason: "unsized" };
   }
-  return { source: { text, viewBox } };
+  const fit = viewBox ? svgFit(root) : undefined;
+  const intrinsic = viewBox && !width && !height ? svgViewBox(root) : undefined;
+  return { source: { text, viewBox, ...(fit ? { fit } : {}), ...(intrinsic ? { intrinsic } : {}) } };
 }
 
 export function fittedSvgLayer(

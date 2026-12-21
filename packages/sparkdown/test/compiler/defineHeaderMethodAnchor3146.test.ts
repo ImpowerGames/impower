@@ -5,35 +5,27 @@ import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 
 const STORY = "scene start\n  Hello.\nend\n";
 
-const UNFINISHED_HEADERS = [
-  "define X as true with f() return 1 end end\n",
-  "define X as nil with f() return 1 end end\n",
-  "define X as Y --[[c]] with f() return 1 end end\n",
-  "define X --[[c]] as Y with f() return 1 end end\n",
-  "define X as --[[c]] Y with f() return 1 end end\n",
-];
-
-const FINISHED_HEADERS: [text: string, readings: string[]][] = [
+const HEADERS: [text: string, readings: string[]][] = [
   ["define Y.X { f() return 1 end }\n", ["f:method"]],
   ["define X { f() return 1 end }\n", ["f:method"]],
-  ["define X as Y with --[[c]] f() return 1 end end\n", ["f:method"]],
-  ["define X as Y with --[[a]] --[==[b]==] f() return 1 end end\n", ["f:method"]],
-  ["define X with --[====[a]b]====] f() return 1 end end\n", ["f:method"]],
-  ["define X as Y with --[=====[a]====]b]=====] f() return 1 end end\n", ["f:method"]],
-  ["define X typewriter with --[[c]] f() return 1 end end\n", ["f:method"]],
-  ["if c then define X with f() return 1 end end end\n", ["f:method"]],
-  ["define X as Y with --[[c]]  f()\n  return 1\n  end\nend\n", ["f:method"]],
-  ["define X with --[[a]] --[==[b]==]   f()\n  return 1\n  end\nend\n", ["f:method"]],
+  ["define Y.X { --[[c]] f() return 1 end }\n", ["f:method"]],
+  ["define Y.X { --[[a]] --[==[b]==] f() return 1 end }\n", ["f:method"]],
+  ["define X { --[====[a]b]====] f() return 1 end }\n", ["f:method"]],
+  ["define Y.X { --[=====[a]====]b]=====] f() return 1 end }\n", ["f:method"]],
+  ["define typewriter.X { --[[c]] f() return 1 end }\n", ["f:method"]],
+  ["if c then define X { f() return 1 end } end\n", ["f:method"]],
+  ["define Y.X { --[[c]]  f()\n  return 1\n  end\n}\n", ["f:method"]],
+  ["define X { --[[a]] --[==[b]==]   f()\n  return 1\n  end\n}\n", ["f:method"]],
   ["define X { f()\nreturn 1\n  end\n}\n", ["f:method"]],
   ["define Y.X {   f()\n  return 1\n  end\n}\n", ["f:method"]],
   ["define X {   f()\n return 1\n  end\n}\n", ["f:method"]],
-  ["function outer()\n  define X as Y with --[[c]]  f()\n    return 1\n    end\n  end\nend\n", ["f:method"]],
-  ["if c then define X with --[[c]] f()\n  return 1\n  end\nend end\n", ["f:method"]],
-  ["define X as Y with --[=====[ note ]====] fake() ]=====] f() return 2 end end\n", ["f:method"]],
-  ["define X typewriter with --[=====[ note ]====] fake() return 1 end ]=====] f() return 2 end end\n", ["f:method"]],
+  ["function outer()\n  define Y.X { --[[c]]  f()\n    return 1\n    end\n  }\nend\n", ["f:method"]],
+  ["if c then define X { --[[c]] f()\n  return 1\n  end\n} end\n", ["f:method"]],
+  ["define Y.X { --[=====[ note ]====] fake() ]=====] f() return 2 end }\n", ["f:method"]],
+  ["define typewriter.X { --[=====[ note ]====] fake() return 1 end ]=====] f() return 2 end }\n", ["f:method"]],
 ];
 
-const MULTILINE_AFTER_COMMENT = "define X as Y with --[[c]]  f()\n  return 1\n  end\nend\n";
+const MULTILINE_AFTER_COMMENT = "define Y.X { --[[c]]  f()\n  return 1\n  end\n}\n";
 
 function methodSpans(text: string): string[] {
   const spans: string[] = [];
@@ -45,17 +37,7 @@ function methodSpans(text: string): string[] {
 }
 
 describe("a method on a define's header line opens only where the define's begin stopped (I-3146)", () => {
-  for (const define of UNFINISHED_HEADERS) {
-    const text = `${define}${STORY}`;
-    test(`${JSON.stringify(define)}: a header the begin did not finish opens no method`, () => {
-      expect(methodSpans(text), stripAnsi(dumpTree(text))).toEqual([]);
-    });
-    test(`${JSON.stringify(define)}: engines agree`, async () => {
-      const result = await compareEnginesFull(text);
-      expect(result.divergences, formatDivergences(text, result.divergences)).toEqual([]);
-    });
-  }
-  for (const [define, readings] of FINISHED_HEADERS) {
+  for (const [define, readings] of HEADERS) {
     const text = `${define}${STORY}`;
     test(`${JSON.stringify(define)}: the method reading`, () => {
       expect(methodReadings(text), stripAnsi(dumpTree(text))).toEqual(readings);
@@ -65,7 +47,7 @@ describe("a method on a define's header line opens only where the define's begin
       expect(result.divergences, formatDivergences(text, result.divergences)).toEqual([]);
     });
   }
-  test("a method body on the lines after a comment that follows `with` stays the method's", () => {
+  test("a method body on the lines after a comment that follows `{` stays the method's", () => {
     const text = `define Y {\n}\n${MULTILINE_AFTER_COMMENT}${STORY}`;
     expect(methodSpans(text), stripAnsi(dumpTree(text))).toEqual(["f()\n  return 1\n  end"]);
     expect(errors(text), stripAnsi(dumpTree(text))).toEqual([]);

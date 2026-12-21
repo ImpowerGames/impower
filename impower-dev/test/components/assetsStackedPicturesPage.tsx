@@ -1,5 +1,5 @@
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
-import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompiledProgramMessage";
+import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/messages";
 import { render } from "preact";
 import Assets from "../../src/modules/spark-editor/components/assets";
 import { setAssetFiles } from "../../src/modules/spark-editor/utils/assetTypes";

@@ -1,8 +1,8 @@
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { ResponseMessage } from "@impower/jsonrpc/src/common/types/ResponseMessage";
-import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { GameConfiguration } from "../../types/GameConfiguration";
 import type { SaveData } from "../../types/SaveData";
 

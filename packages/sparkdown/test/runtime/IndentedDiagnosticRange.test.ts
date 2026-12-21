@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 const CHOICE_MARK = "must appear inside a `choose ... end` block";
 const EMPTY_DIVERT = "Empty diverts (->) are only valid on choices";

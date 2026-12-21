@@ -678,13 +678,25 @@ export function poseSpreadMask(mask: Element, pose: MorphSpreadMaskPose) {
   for (const [name, value] of spreadStroke(pose.spread)) setStyleProperty(path, name, value);
 }
 
+function viewBoxOrigin(viewBox?: string): [string, string] {
+  if (!viewBox) return ["0", "0"];
+  const parts = viewBox.trim().split(/[\s,]+/);
+  if (parts.length < 4) return ["0", "0"];
+  const minX = Number(parts[0]);
+  const minY = Number(parts[1]);
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) return ["0", "0"];
+  return [String(minX), String(minY)];
+}
+
 function renderMorphState(artifact: MorphArtifact, state: MorphFrameState): string {
   const clipData = state.clips;
+  const [originX, originY] = viewBoxOrigin(artifact.viewBox);
   const root: Element = {
     tagName: "svg",
     attributes: {
       xmlns: "http://www.w3.org/2000/svg",
       ...(artifact.viewBox ? { viewBox: artifact.viewBox } : {}),
+      ...(artifact.preserveAspectRatio ? { preserveAspectRatio: artifact.preserveAspectRatio } : {}),
       ...(artifact.width ? { width: artifact.width } : {}),
       ...(artifact.height ? { height: artifact.height } : {}),
     },
@@ -709,8 +721,8 @@ function renderMorphState(artifact: MorphArtifact, state: MorphFrameState): stri
         }
       }
     }
-    svg.attributes["x"] = "0";
-    svg.attributes["y"] = "0";
+    svg.attributes["x"] = originX;
+    svg.attributes["y"] = originY;
     svg.attributes["width"] = "100%";
     svg.attributes["height"] = "100%";
     root.children.push(svg);

@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -53,7 +53,10 @@ const editedSession = (find: string, by: string, first = false) => {
 };
 
 const restampedOffsets = (compiler: SparkdownCompiler, run: () => unknown): Set<number> => {
-  const spy = vi.spyOn(compiler, "offsetDebugMetadata");
+  const spy = vi.spyOn(
+    (compiler as unknown as { _story: { offsetDebugMetadata: (dm: unknown, offset: number, version: number) => void } })._story,
+    "offsetDebugMetadata",
+  );
   try {
     run();
     return new Set(spy.mock.calls.map(([, lineNumberOffset]) => lineNumberOffset));

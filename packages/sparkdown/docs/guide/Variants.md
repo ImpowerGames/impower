@@ -27,8 +27,8 @@ In a layout, `#variant=left` on a text element limits it to lines of that varian
 ```sparkdown
 layout main {
   box {
-    character_name #variant=left #clear { text }
-    character_name #variant=right #clear { text }
+    speakername #variant=left #clear { text }
+    speakername #variant=right #clear { text }
     dialogue #clear { text }
   }
 }
@@ -69,13 +69,13 @@ The built-in exchange looks plain: the lines sit on two sides, older lines are d
 
 ```sparkdown
 layout exchange in textbox {
-  exchange_names {
-    character_name.exchange_name #variant=left { stroke; text }
-    character_name.exchange_name #variant=right { stroke; text }
+  exchangenames {
+    speakername.exchangename #variant=left { stroke; text }
+    speakername.exchangename #variant=right { stroke; text }
   }
-  stream.exchange_lines {
-    template.dialogue.exchange_line #variant=left { stroke; text }
-    template.dialogue.exchange_line #variant=right { stroke; text }
+  stream.exchangelines {
+    template.dialogue.exchangeline #variant=left { stroke; text }
+    template.dialogue.exchangeline #variant=right { stroke; text }
   }
 }
 
@@ -90,20 +90,20 @@ To show each speaker's name above every line they say instead of in one row, put
 
 ```sparkdown
 layout exchange in textbox {
-  stream.exchange_lines {
-    template.exchange_line #variant=left {
-      character_name { stroke; text }
+  stream.exchangelines {
+    template.exchangeline #variant=left {
+      speakername { stroke; text }
       dialogue { stroke; text }
     }
-    template.exchange_line #variant=right {
-      character_name { stroke; text }
+    template.exchangeline #variant=right {
+      speakername { stroke; text }
       dialogue { stroke; text }
     }
   }
 }
 ```
 
-The words keep their own element so each outline stays on the text it belongs to, and the built-in `exchange_line` style lays the `dialogue` inside a line out at the line's own width and side.
+The words keep their own element so each outline stays on the text it belongs to, and the built-in `exchangeline` style lays the `dialogue` inside a line out at the line's own width and side.
 
 A message thread uses the same rules with other names:
 
@@ -135,7 +135,7 @@ When two layouts limit elements of one kind to one variant, the editor warns "`l
 A style selects the elements written with a prop the same way it selects any prop, with `#name=value`:
 
 ```sparkdown
-define style.character_name {
+define style.speakername {
   (#variant=left) { align_self = "start" }
   (#variant=right) { align_self = "end" }
 }
@@ -144,7 +144,7 @@ define style.character_name {
 `@variant(name)` and `@speaker(name)` test the newest line showing, anywhere in the game. They are true from the moment the line is shown until the next line replaces it, and a line with no variant, or no speaker, clears them. `@speaker` takes a character's define name:
 
 ```sparkdown
-define style.character_name {
+define style.speakername {
   (@speaker(raffles)) { text_color = "red40" }
   (@speaker(bunny)) { text_color = "sky60" }
 }
@@ -166,7 +166,48 @@ define typewriter.receive {
 }
 ```
 
-The name and the parenthetical above the line keep their own typewriters.
+Set `word_pause` (a unitless number in seconds, default `0`; do not add a unit suffix like `s`) to pause between words. With `letter_pause = 0` and `word_pause > 0`, a line reveals one whole word at a time — for example, an act title card:
+
+```sparkdown
+define typewriter.title {
+  letter_pause = 0
+  word_pause = 0.26
+}
+```
+
+When both `letter_pause` and `word_pause` are positive, `word_pause` adds an extra pause at each word boundary on top of letter-by-letter typing. Built-in typewriter targets are `typewriter` (base defaults), `typewriter.title`, `typewriter.heading`, `typewriter.transitional`, `typewriter.dialogue`, `typewriter.action`, `typewriter.speakername`, `typewriter.speakerparen`, `typewriter.parenthetical`, and `typewriter.portrait`; any other name (such as `typewriter.receive`) targets lines with that variant.
+
+The name above the line keeps its own typewriter (`typewriter.speakername`), and the cue's parenthetical uses the typewriter named after `config.interpreter.fallbacks.text_cue` (`typewriter.speakerparen` by default; see [Writing Text to the Screen](./WritingText.md#speaker-cue-parentheticals-and-the-text_cue-fallback)).
+
+### Prefix and suffix
+
+Every typewriter takes two string properties, `prefix` and `suffix`, both empty by default except `parenthetical` and `speakerparen`, which ship with `(` and `)`. A typewriter types its `prefix` before the first text of a box and its `suffix` after the last, at the typewriter's own pace. A cue's name (`speakername`) and parenthetical (`text_cue`, `speakerparen` by default) are each their own box, and each entry in a stream is its own box. A box that types no text, such as hidden text after `<!>` or a line that holds only directives, gets no pair.
+
+```sparkdown
+define typewriter.dialogue {
+  prefix = "“"
+  suffix = "”"
+}
+```
+
+With `prefix = "“"` and `suffix = "”"` on `typewriter.dialogue`:
+
+| Script | The box shows |
+| --- | --- |
+| `MC: Hello.` | “Hello.” |
+| `MC: One. > Two.` | “One.” then, after the click, “Two.” |
+| `MC: Hold on .. > .. tight.` | “Hold on, then after the click “Hold on tight.” |
+
+A `prefix` and `suffix` may hold plain text and `<tags>`. A look opened in the `prefix` lasts to the end of the `suffix`, whether closed or not, and covers every part of a carried box:
+
+```sparkdown
+define typewriter.whisper {
+  prefix = "<color=blue><i>("
+  suffix = ")</i></color>"
+}
+```
+
+Setting only `prefix` or `suffix` on a built-in typewriter keeps all of its other built-in settings. The screenplay export never prints a typewriter's `prefix` or `suffix`.
 
 ## In the screenplay
 

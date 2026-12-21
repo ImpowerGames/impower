@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { ChunkChanges } from "../../src/compiler/types/ProgramChangeSummary";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { ChunkChanges } from "../../src/compiler/types/programTypes";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
 import { ProgramRoot } from "../../src/program/ProgramRoot";
 import { rootChanges } from "../../src/program/rootChanges";

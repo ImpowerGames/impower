@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 
 const URI = "inmemory:///missing-then.sd";
 const MISSING_THEN = "Expected 'then' when parsing if statement, got <eof>";

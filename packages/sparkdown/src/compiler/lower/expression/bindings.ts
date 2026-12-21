@@ -3,11 +3,14 @@ import { FunctionCall } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Fun
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { lookupGlobalStdLibBuiltin } from "../../../runtime/StdLibSignatures";
 import type { LowerContext } from "../context";
-import { takesOffset } from "../recordingContext";
-import type { FunctionBinding } from "../utils/functionBindings";
-import { answersDeclaration, rootFlowAnswer } from "../utils/rootLocalReads";
-import { currentStatement } from "../utils/statementShape";
-import { validateStdLibDeprecation } from "../utils/validateStdLibDeprecation";
+import { takesOffset } from "../memo/recordingContext";
+import {
+  answersDeclaration,
+  rootFlowAnswer,
+  type FunctionBinding,
+} from "../luau/functionBindings";
+import { currentStatement } from "../memo/statementShape";
+import { validateStdLibDeprecation } from "../luau/luauAst";
 
 export function makeGlobalFunctionCall(
   name: Identifier,
@@ -86,7 +89,7 @@ export function scopeDeclaredLocals(
   };
 }
 
-export function localInScope(
+function localInScope(
   frame: ReadonlySet<string>,
   name: string,
   at: number | undefined,
@@ -96,7 +99,7 @@ export function localInScope(
   return !scope || scope.inScope(name, at);
 }
 
-export function recordSiblingRead(ctx: LowerContext, read: string): void {
+function recordSiblingRead(ctx: LowerContext, read: string): void {
   const reads = currentStatement(ctx)?.reads.other;
   if (reads && !reads.some((existing) => existing === read)) {
     reads.push(read);

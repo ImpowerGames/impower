@@ -1,13 +1,13 @@
-import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { STREAM_STACKS } from "@impower/sparkdown/src/compiler/lower/utils/validateStreamBody";
+import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { STREAM_STACKS } from "@impower/sparkdown/src/compiler/lower";
 import {
   braceBodyOwner,
   sparkleElementKeyParts,
   type BraceBlockPath,
-} from "@impower/sparkdown/src/compiler/utils/braceBlocks";
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
+} from "@impower/sparkdown/src/compiler/syntax";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
-import { configKindAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import { configKindAt } from "@impower/sparkdown/src/compiler/syntax";
 import { configCursorAt, configDefineKeyAt } from "./configCursor";
 import { type Tree } from "@lezer/common";
 import {
@@ -232,9 +232,7 @@ export const getStreamBlockHover = (
   const offset = document.offsetAt(position);
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
   const keyword = stack.find(
-    (node) =>
-      node.name === "LuauStreamKeyword" ||
-      (node.name === "LuauDefineKindName" && document.read(node.from, node.to) === STREAM_ELEMENT),
+    (node) => node.name === "LuauDefineKindName" && document.read(node.from, node.to) === STREAM_ELEMENT,
   );
   if (keyword) {
     return {

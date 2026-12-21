@@ -21,11 +21,11 @@ layout main {
     text
   }
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
-      character_parenthetical #clear {
+      speakerparen #clear {
         text
       }
     }
@@ -115,7 +115,7 @@ describe("the beat as data (#1988)", () => {
       ["title"],
       ["heading"],
       ["action"],
-      ["dialogue", "character_parenthetical", "character_name"],
+      ["dialogue", "speakerparen", "speakername"],
       ["transitional"],
       ["choice 0", "choice 1", "choice 2"],
     ]);
@@ -133,7 +133,7 @@ describe("the beat as data (#1988)", () => {
   it("describes a dialogue line with a parenthetical, naming its speaker", () => {
     expect(describedBy(beatWith("dialogue"))).toEqual({
       kind: "dialogue",
-      speaker: { name: "Hero", parenthetical: "(softly)", character: "HERO" },
+      speaker: { name: "Hero", parenthetical: "softly", character: "HERO" },
       options: undefined,
       line: lineOf("Who goes there?"),
     });

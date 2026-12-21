@@ -10,7 +10,7 @@ import {
   parseLayerName,
   resolveAttributes,
 } from "../../src/attributes";
-import { filterSVG } from "../../src/compiler/utils/filterSVG";
+import { filterSVG } from "../../src/compiler/syntax/imageResolution";
 
 const portrait = `<svg xmlns="http://www.w3.org/2000/svg">
   <g id="body"/>

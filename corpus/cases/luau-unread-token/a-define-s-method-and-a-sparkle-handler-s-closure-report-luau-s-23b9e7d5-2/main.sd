@@ -1,9 +1,9 @@
-define X with
+define X {
   greet()
     x = 1 @@ 2
     Hello
   end
-end
+}
 
 scene start
 end

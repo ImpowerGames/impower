@@ -1,4 +1,4 @@
-import type { ProgramAddress } from "../compiler/types/ProgramAddress";
+import type { ProgramAddress } from "../compiler/types/programAddress";
 import type { Done, Failed } from "./Failed";
 import type { FunctionId, Literal, TableId, ValueRef } from "./Value";
 

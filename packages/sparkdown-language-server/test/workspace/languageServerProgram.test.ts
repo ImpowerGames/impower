@@ -1,9 +1,9 @@
-import { AddCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/AddCompilerFileMessage";
-import { RemoveCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemoveCompilerFileMessage";
-import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerDocumentMessage";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
+import { AddCompilerFileMessage } from "@impower/sparkdown/src/compiler/messages";
+import { RemoveCompilerFileMessage } from "@impower/sparkdown/src/compiler/messages";
+import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/messages";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));

@@ -1,7 +1,7 @@
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
 import { LAYOUT_VERBS } from "@impower/sparkdown/language/sparkdown.layout-verbs";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
-import { createSparkdownParser } from "@impower/sparkdown/src/compiler/utils/createSparkdownParser";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { createSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
 import {
   DIRECTIVE_CLAUSE_WORDS,
   DIRECTIVE_CONTROL_WORDS,
@@ -11,11 +11,11 @@ import {
   readDirective,
   readSourceDirectives,
   type SourceDirective,
-} from "@impower/sparkdown/src/compiler/utils/readDirective";
+} from "@impower/sparkdown/src/compiler/syntax";
 import { getTimeValue } from "../../src/game/core/utils/getTimeValue";
 import { compareEngines } from "@impower/sparkdown/test/compiler/scopeEquality";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { layoutStreams } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import { beforeAll, describe, expect, test } from "vitest";
 import { MAIN_URI, compileUI, createHarness } from "../ui/harness/uiTestHarness";
 
@@ -657,16 +657,27 @@ const choiceInterpreterReadings = new Map<string, Reading>();
 
 beforeAll(async () => {
   for (const [line, found] of compilerReadingsOf(source, (line) => line % 2 === 1)) compilerReadings.set(line, found);
-  const harness = createHarness(source);
-  await harness.ready;
-  sparkle = harness.game.program?.sparkle;
-  context = harness.game.context as typeof context;
-  const seen = spyOnChunks(harness);
-  for (let i = 0; i < ROWS.length; i += 1) {
-    const before = seen.length;
-    await harness.preview(lineOf(i));
-    const found = seen[before];
-    if (found) interpreterReadings.set(lineOf(i), readingOf(writtenOn(source, lineOf(i), [found])[0]!));
+  for (let start = 0; start < ROWS.length; start += 100) {
+    const harness = createHarness(source);
+    await harness.ready;
+    if (start === 0) {
+      sparkle = harness.game.program?.sparkle;
+      context = {
+        animation: harness.game.context?.["animation"] as Record<string, unknown> | undefined,
+        transition: harness.game.context?.["transition"] as Record<string, unknown> | undefined,
+      };
+    }
+    const seen = spyOnChunks(harness);
+    const end = Math.min(start + 100, ROWS.length);
+    for (let i = start; i < end; i += 1) {
+      seen.length = 0;
+      harness.reset();
+      await harness.preview(lineOf(i));
+      const found = seen[0];
+      if (found) interpreterReadings.set(lineOf(i), readingOf(writtenOn(source, lineOf(i), [found])[0]!));
+    }
+    harness.reset();
+    seen.length = 0;
   }
 
   for (const [label, text] of CHOICE_ROWS) {
@@ -682,6 +693,7 @@ beforeAll(async () => {
     rowHarness.game.story.ChooseChoiceIndex(0);
     rowHarness.nextBeat();
     if (rowSeen.length > 0) choiceInterpreterReadings.set(label, merged(writtenOn(rowSource, CHOICE_LINE, rowSeen).map(readingOf)));
+    rowHarness.reset();
   }
 });
 
@@ -848,9 +860,17 @@ function gameColouring(directive: SourceDirective): string[] {
 }
 
 const parser = createSparkdownParser();
+let cachedColouringParse:
+  | { text: string; tree: ReturnType<typeof parser.parse>; directives: SourceDirective[] }
+  | undefined;
 
 function colouringOf(text: string, from: number, to: number) {
-  const tree = parser.parse(text);
+  if (!cachedColouringParse || cachedColouringParse.text !== text) {
+    const tree = parser.parse(text);
+    const directives = readSourceDirectives(tree, (a, b) => text.slice(a, b));
+    cachedColouringParse = { text, tree, directives };
+  }
+  const { tree, directives } = cachedColouringParse;
   const words: Coloured[] = [];
   tree.iterate({
     from,
@@ -864,7 +884,7 @@ function colouringOf(text: string, from: number, to: number) {
       return false;
     },
   });
-  const games = readSourceDirectives(tree, (a, b) => text.slice(a, b))
+  const games = directives
     .filter((directive) => directive.from >= from && directive.from < to)
     .map(gameColouring);
   const strings: string[] = [];

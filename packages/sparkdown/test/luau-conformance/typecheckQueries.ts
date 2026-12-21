@@ -1,18 +1,18 @@
-import { AstExprCall, visitAst } from "../../src/compiler/typecheck/Ast";
+import { AstExprCall, visitAst } from "../../src/compiler/typecheck/luau/Ast";
 import {
   findExprAtPosition,
   findTypeAtPosition,
-} from "../../src/compiler/typecheck/AstQuery";
-import type { Frontend } from "../../src/compiler/typecheck/Frontend";
-import { Position, type Location } from "../../src/compiler/typecheck/Location";
-import type { Module, SourceModule } from "../../src/compiler/typecheck/Module";
+} from "../../src/compiler/typecheck/luau/AstQuery";
+import type { Frontend } from "../../src/compiler/typecheck/luau/Frontend";
+import { Position, type Location } from "../../src/compiler/typecheck/luau/Location";
+import type { Module, SourceModule } from "../../src/compiler/typecheck/luau/Module";
 import {
   Normalizer,
   UnifierSharedState,
-} from "../../src/compiler/typecheck/Normalize";
-import { Subtyping } from "../../src/compiler/typecheck/Subtyping";
-import { toString, toStringPack } from "../../src/compiler/typecheck/ToString";
-import { TypeFunctionRuntime } from "../../src/compiler/typecheck/TypeFunction";
+} from "../../src/compiler/typecheck/luau/Normalize";
+import { Subtyping } from "../../src/compiler/typecheck/luau/Subtyping";
+import { toString, toStringPack } from "../../src/compiler/typecheck/luau/ToString";
+import { TypeFunctionRuntime } from "../../src/compiler/typecheck/luau/TypeFunction";
 import {
   flatten,
   follow,
@@ -24,7 +24,7 @@ import {
   type TypeFun,
   type TypeId,
   type TypePackId,
-} from "../../src/compiler/typecheck/Type";
+} from "../../src/compiler/typecheck/luau/Type";
 import type {
   CheckedType,
   LocationTuple,
@@ -66,7 +66,7 @@ export function queryType(
   module: Module,
   source: SourceModule,
   selector: TypeSelector,
-  diagnostics?: readonly import("../../src/compiler/typecheck/Error").LuauTypeError[],
+  diagnostics?: readonly import("../../src/compiler/typecheck/luau/Error").LuauTypeError[],
 ): CheckedType | undefined {
   let selected: TypeId | TypePackId | undefined, alias: TypeFun | undefined;
   if ("type" in selector)

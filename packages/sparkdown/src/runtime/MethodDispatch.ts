@@ -12,7 +12,9 @@ import {
 import { Void } from "./Void";
 import { StoryException } from "./StoryException";
 import { oneValue, spreadCallArgs } from "./CallArgs";
-import { coerceNumber, luauTypeOf } from "./StdLib";
+import { coerceNumber, luauNumberToString, luauTypeOf } from "./StdLib";
+import { PartsValue } from "./PartsValue";
+import { joinedStoryTextList } from "./storyTextValues";
 import { executeLuaPattern, luaPatternToJs } from "./LuaPatterns";
 
 export const METHOD_PREFIX = "__method_";
@@ -416,11 +418,26 @@ function methodRemove(params: InkObject[]): InkObject {
 function methodConcat(params: InkObject[]): InkObject {
   const t = asTable(params[0], "concat", "receiver");
   const arr = arrayPortion(t);
-  const sep = params[1] instanceof StringValue ? params[1].value ?? "" : "";
+  const given = params[1];
+  const sep =
+    given instanceof StringValue
+      ? given.value ?? ""
+      : given instanceof IntValue || given instanceof FloatValue
+        ? luauNumberToString(given.value ?? 0)
+        : "";
+  if (given != null && !(given instanceof NullValue) && !(given instanceof PartsValue) && !(given instanceof StringValue) && !(given instanceof IntValue) && !(given instanceof FloatValue)) {
+    throw new StoryException(`:concat: invalid argument #1 (string expected, got ${luauTypeOf(given)})`);
+  }
   const i = checkNumberArg(params[2], 2, "concat", true) ?? 1;
   const j = checkNumberArg(params[3], 3, "concat", true) ?? arr.length;
   const [start, end] = normalizeRange(i, j, arr.length);
   const slice = arr.slice(start, end);
+  if (given instanceof PartsValue || slice.some((v) => v instanceof PartsValue)) {
+    const separator = given instanceof PartsValue ? given : sep ? new StringValue(sep) : null;
+    const joined = joinedStoryTextList(slice, separator, luauNumberToString);
+    if (!joined) throw new StoryException(":concat: invalid value (not a string, number or story text)");
+    return joined;
+  }
   return new StringValue(
     slice.map((v) => (v == null ? "" : v.toString())).join(sep),
   );

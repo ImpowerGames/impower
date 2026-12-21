@@ -2,8 +2,8 @@ import { readFileSync, readdirSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { NO_START_SCENE_MESSAGE } from "@impower/sparkdown/src/compiler/utils/startScene";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { NO_START_SCENE_MESSAGE } from "@impower/sparkdown/src/compiler/diagnostics";
 import { formatSource } from "./formatSource";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));

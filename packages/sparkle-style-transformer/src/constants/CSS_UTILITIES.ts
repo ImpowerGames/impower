@@ -293,6 +293,10 @@ export const CSS_UTILITIES = {
     "": { "--image": "" },
   },
 
+  "image-slice": {
+    "": { "--image-slice": "" },
+  },
+
   "spinner-color": {
     "": { "--spinner-color": "" },
   },

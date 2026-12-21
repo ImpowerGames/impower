@@ -52,7 +52,7 @@ describe("LUAU_LIST_LINE_START_STATEMENT", () => {
 
   test("reaches the Luau reassignment's end with the statements #1147's review found missing", () => {
     const end = repository["LuauReassignment"]!.end!;
-    for (const token of ["goto", "continue", "elseif", "define", "style", "[:][:]"]) {
+    for (const token of ["goto", "continue", "elseif", "define", "[:][:]"]) {
       expect(end).toContain(token);
     }
   });

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { File } from "../../src/compiler/types/File";
-import { addressOf } from "../../src/compiler/types/ProgramAddress";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { File } from "../../src/compiler/types/programTypes";
+import { addressOf } from "../../src/compiler/types/programAddress";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 
 const URI = "file://proj/main.sd";
 
@@ -175,7 +175,7 @@ describe("incremental sceneAssets", () => {
     };
 
     const capturesOf = (compiler: SparkdownCompiler) =>
-      new Map<string, object>((compiler as any)._capturedSceneAssets?.captures);
+      new Map<string, object>((compiler as any)._story.lastCapturedSceneAssets?.captures);
 
     const keptScenes = (before: Map<string, object>, after: Map<string, object>) =>
       [...after]
@@ -243,7 +243,7 @@ describe("incremental sceneAssets", () => {
       quiet(() => {
         const compiler = started();
         const seeded = capturesOf(compiler);
-        (compiler as any)._chunkStore.reseed();
+        compiler.chunkStore!.reseed();
         const first = changeOf(STORY, "location_1", "elsewhere");
         compiler.updateDocument({ textDocument: { uri: URI, version: 2 }, contentChanges: first.contentChanges } as never);
         expect(sceneAssetsOf(compiler.compile({ textDocument: { uri: URI } }).program)).toEqual(coldSceneAssets(first.after));

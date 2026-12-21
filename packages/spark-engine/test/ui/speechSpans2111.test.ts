@@ -124,7 +124,7 @@ describe("the speech a typed line yields (#2111)", () => {
   });
 
   test("the cue's name and parenthetical add nothing to the speech", async () => {
-    const typedName = `define typewriter.character_name {
+    const typedName = `define typewriter.speakername {
   letter_pause = 0.025
 }
 `;

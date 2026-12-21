@@ -1,12 +1,9 @@
-import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { type SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types/SparkdownCompilerConfig";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { type DefinitionDeclaration } from "@impower/sparkdown/src/compiler/utils/definitionDeclarationAt";
-import { defineKindNode, defineParentNode } from "@impower/sparkdown/src/compiler/utils/defineParts";
-import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
-import { declarationKind, SYNTH_TYPE } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
-import { readLuauTrivia } from "@impower/sparkdown/src/compiler/typecheck/readLuauAst";
-import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { type SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
+import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/types";
+import { readLuauTrivia } from "@impower/sparkdown/src/compiler/typecheck";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import {
   Command,
@@ -18,8 +15,14 @@ import {
   type Hover,
   type Position,
 } from "vscode-languageserver";
-
-const LIST_ITEM = "[]";
+import {
+  defineFieldPath,
+  enclosingDefineHeader,
+  hoveredDefineFieldPath,
+  LIST_ITEM,
+  nextSibling,
+  tableEntryKey,
+} from "./defineFieldPath";
 
 const IDENTIFIER = /^[A-Za-z_]\w*$/;
 
@@ -28,8 +31,6 @@ const LONG_BRACKET = /^\[(=*)\[/;
 const OPENERS = new Set(["{", "(", "["]);
 
 const CLOSERS = new Set(["}", ")", "]"]);
-
-const ENTRY_BOUNDARIES = new Set(["LuauTable_content", "LuauAssignmentOperation", "LuauPropertyDefinition", "LuauDefine"]);
 
 type FieldShape = "table" | "list" | "value";
 
@@ -128,90 +129,8 @@ const synthFieldDocumentation =(field: SynthField): string => {
 };
 
 const enclosingSynthDefine = (node: SyntaxNode | null, read: (from: number, to: number) => string, program: SparkProgram | undefined) => {
-  for (let cursor = node; cursor; cursor = cursor.parent) {
-    if (cursor.name === "LuauDefine") {
-      const kindNode = defineKindNode(cursor);
-      const parentNode = defineParentNode(cursor);
-      const nameNode = getDescendent("LuauDefineName", cursor);
-      const kind = kindNode ? read(kindNode.from, kindNode.to).trim() : undefined;
-      const parent = parentNode ? read(parentNode.from, parentNode.to).trim() : undefined;
-      const name = nameNode ? read(nameNode.from, nameNode.to).trim() : "";
-      const declaration = { name, ...(kind ? { kind } : {}), ...(parent ? { parent } : {}) } as DefinitionDeclaration;
-      return declarationKind(declaration, program) === "synth" ? cursor : null;
-    }
-  }
-  return null;
-};
-
-const ancestorNamed = (node: SyntaxNode, name: string) => {
-  for (let cursor = node.parent; cursor; cursor = cursor.parent) {
-    if (cursor.name === name) return cursor;
-    if (ENTRY_BOUNDARIES.has(cursor.name) || cursor.name === "LuauTable") return null;
-  }
-  return null;
-};
-
-const isTrivia = (node: SyntaxNode) =>
-  node.name === "ExtraWhitespace" || node.name === "Newline" || node.name.endsWith("Comment");
-
-const previousSibling = (node: SyntaxNode) => {
-  let sibling = node.prevSibling;
-  while (sibling && isTrivia(sibling)) sibling = sibling.prevSibling;
-  return sibling;
-};
-
-const nextSibling = (node: SyntaxNode) => {
-  let sibling = node.nextSibling;
-  while (sibling && isTrivia(sibling)) sibling = sibling.nextSibling;
-  return sibling;
-};
-
-const tableEntryKey = (key: SyntaxNode, read: (from: number, to: number) => string) => {
-  const name = key.name === "LuauAccessPath" ? read(key.from, key.to).trim() : "";
-  return /^[A-Za-z_]\w*$/.test(name) ? name : null;
-};
-
-const tableKey = (table: SyntaxNode, read: (from: number, to: number) => string): string | null => {
-  const parent = table.parent;
-  if (parent?.name === "LuauTable_content") return LIST_ITEM;
-  if (parent?.name !== "LuauAssignmentOperation_content") return null;
-  const operation = parent.parent;
-  const holder = operation?.parent;
-  if (!operation || !holder) return null;
-  if (holder.name === "LuauTable_content") {
-    const key = previousSibling(operation);
-    return key ? tableEntryKey(key, read) : null;
-  }
-  if (holder.name === "LuauVariableAssignment_content") {
-    const assignment = holder.parent;
-    const property = assignment?.parent?.parent;
-    if (assignment?.name !== "LuauVariableAssignment" || property?.name !== "LuauPropertyDefinition") return null;
-    const name = getDescendent("LuauVariableName", assignment);
-    return name && name.from < operation.from ? read(name.from, name.to).trim() : null;
-  }
-  return null;
-};
-
-const blockKey = (block: SyntaxNode, read: (from: number, to: number) => string): string | null => {
-  const assignment = block.parent?.parent;
-  if (assignment?.name !== "LuauDefineBlockAssignment") return null;
-  const begin = assignment.getChild("LuauDefineBlockAssignment_begin");
-  const name = begin ? getDescendent("LuauVariableName", begin) : null;
-  return name ? read(name.from, name.to).trim() : null;
-};
-
-const fieldPath = (node: SyntaxNode, read: (from: number, to: number) => string): string[] | null => {
-  const path: string[] = [];
-  for (let cursor: SyntaxNode | null = node; cursor; cursor = cursor.parent) {
-    if (cursor.name === "LuauTable" || cursor.name === "LuauDefineBlock") {
-      const key = cursor.name === "LuauTable" ? tableKey(cursor, read) : blockKey(cursor, read);
-      if (key == null) return null;
-      path.unshift(key);
-    } else if (cursor.name === "LuauDefine") {
-      return path;
-    }
-  }
-  return null;
+  const header = enclosingDefineHeader(node, read, program);
+  return header?.resolvedKind === "synth" ? header.node : null;
 };
 
 const innermostTable = (tree: Tree, offset: number) => {
@@ -294,7 +213,7 @@ export const getSynthFieldCompletions = (
   if (!table || !enclosingSynthDefine(table, read, program)) return null;
   const entry = typedEntry(table, offset, read);
   if (entry.inTrivia) return [];
-  const path = entry.typed == null ? null : fieldPath(table, read);
+  const path = entry.typed == null ? null : defineFieldPath(table, read, true);
   const field = path ? fieldAt(path, program, config) : null;
   if (!path || !field || field.shape === "value") return null;
   if (field.shape === "list") return [];
@@ -336,24 +255,8 @@ export const getSynthFieldHover = (
   const read = (from: number, to: number) => document.read(from, to);
   const name = tree.resolveInner(offset, 1);
   if (name.name !== "LuauVariableName" || !enclosingSynthDefine(name, read, program)) return null;
-  const word = read(name.from, name.to).trim();
-  let path: string[] | null = null;
-  const assignment =
-    ancestorNamed(name, "LuauVariableAssignment_begin") ?? ancestorNamed(name, "LuauDefineBlockAssignment_begin");
-  const accessPath = ancestorNamed(name, "LuauAccessPath");
-  if (assignment && ancestorNamed(assignment, "LuauPropertyDefinition")) {
-    const parentPath = fieldPath(assignment.parent!, read);
-    path = parentPath ? [...parentPath, word] : null;
-  } else if (
-    accessPath?.name === "LuauAccessPath" &&
-    accessPath.parent?.name === "LuauTable_content" &&
-    nextSibling(accessPath)?.name === "LuauAssignmentOperation" &&
-    tableEntryKey(accessPath, read) === word
-  ) {
-    const parentPath = fieldPath(accessPath.parent.parent!, read);
-    path = parentPath ? [...parentPath, word] : null;
-  }
-  const field = path ? fieldAt(path, program, config) : null;
+  const hovered = hoveredDefineFieldPath(name, read, true);
+  const field = hovered ? fieldAt(hovered.path, program, config) : null;
   if (!field) return null;
   return {
     contents: { kind: MarkupKind.Markdown, value: synthFieldDocumentation(field) },

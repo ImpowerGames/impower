@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { SymbolKind } from "../../src/program/ProgramSymbols";
 import { testCompiler, testStory, type TestExternals, type TestStory } from "../engineUnderTest";

@@ -51,6 +51,7 @@ export function diagnosticsUsage(editor) {
     `  --timeout <ms>          how long one sample may wait for the project compile's diagnostics (default ${DIAGNOSTICS_DEFAULTS.timeout})`,
     `  --settle <ms>           the language server must have sent and received nothing for this long before a sample types (default ${DIAGNOSTICS_DEFAULTS.settle})`,
     "  --json <file>           also write the full report, with every sample's events",
+    "  --shot <file>           save a screenshot of the editor on the first measured edited sample",
     "  --headed                run a visible browser instead of headless",
   ];
 }
@@ -115,6 +116,9 @@ export function parseDiagnosticsArgs(args, editor) {
       case "--json":
         out.json = value(args, i++, name);
         break;
+      case "--shot":
+        out.shot = value(args, i++, name);
+        break;
       case "--headed":
         out.headed = true;
         break;
@@ -158,7 +162,21 @@ export function installServerHook() {
     const method = message && typeof message === "object" ? message.method : undefined;
     scope.__diagnosticTimingLast = Math.max(scope.__diagnosticTimingLast ?? -Infinity, t);
     if (direction === "out" && method === "textDocument/publishDiagnostics") {
-      log.push({ t, method, uri: message.params?.uri, version: message.params?.version ?? null, count: message.params?.diagnostics?.length ?? 0 });
+      const messageText = (m) => (typeof m === "string" ? m : typeof m?.value === "string" ? m.value : null);
+      const diagnostics = Array.isArray(message.params?.diagnostics)
+        ? message.params.diagnostics.map((d) => ({
+            severity: d?.severity ?? null,
+            range: d?.range
+              ? {
+                  start: { line: d.range.start?.line ?? null, character: d.range.start?.character ?? null },
+                  end: { line: d.range.end?.line ?? null, character: d.range.end?.character ?? null },
+                }
+              : null,
+            code: d?.code ?? null,
+            message: messageText(d?.message),
+          }))
+        : [];
+      log.push({ t, method, uri: message.params?.uri, version: message.params?.version ?? null, count: diagnostics.length, diagnostics });
     } else if (direction === "out" && method === "compiler/didCompile") {
       log.push({ t, method, scripts: { ...(message.params?.program?.scripts ?? {}) } });
     } else if (direction === "in" && method === "textDocument/didChange") {
@@ -234,6 +252,18 @@ export function classifyServerEvents(events, uri) {
 
 export const CLOCK_SLACK_MS = 1;
 
+export function diagnosticsOnLine(diagnostics, line) {
+  if (!Array.isArray(diagnostics)) return null;
+  if (line == null) return diagnostics;
+  const zeroLine = line - 1;
+  return diagnostics.filter((d) => {
+    const start = d?.range?.start?.line;
+    const end = d?.range?.end?.line;
+    if (typeof start !== "number" || typeof end !== "number") return false;
+    return start <= zeroLine && end >= zeroLine;
+  });
+}
+
 export function attributeDiagnosticsSample({ keys, server, file }) {
   if (!keys?.length) return { failure: "no keydown was recorded in the page" };
   const key = keys.at(-1);
@@ -254,9 +284,22 @@ export function attributeDiagnosticsSample({ keys, server, file }) {
   const project = compiled ? forEdit.find((e) => e.compile?.index === compiled.index) : undefined;
   const first = forEdit[0];
   const result = { ...base, earlierCompiles };
-  if (!compiled) return { ...result, ...(first ? { firstMs: ms(first.t - key.t) } : {}), failure: `no project compile of ${uri} version ${version} finished` };
+  if (!compiled) {
+    return {
+      ...result,
+      ...(first
+        ? {
+            firstMs: ms(first.t - key.t),
+            ...(Array.isArray(first.diagnostics) ? { firstDiagnostics: first.diagnostics } : {}),
+          }
+        : {}),
+      failure: `no project compile of ${uri} version ${version} finished`,
+    };
+  }
   const projectAt = project ?? compiled;
   const firstAt = first && first.index < projectAt.index ? first : projectAt;
+  const firstDiagnostics = firstAt.method === "textDocument/publishDiagnostics" && Array.isArray(firstAt.diagnostics) ? firstAt.diagnostics : null;
+  const projectDiagnostics = project && Array.isArray(project.diagnostics) ? project.diagnostics : null;
   return {
     ...result,
     firstMs: ms(firstAt.t - key.t),
@@ -264,6 +307,8 @@ export function attributeDiagnosticsSample({ keys, server, file }) {
     beforeProject: firstAt !== projectAt,
     projectSent: Boolean(project),
     diagnostics: project?.count ?? null,
+    ...(firstDiagnostics !== null ? { firstDiagnostics } : {}),
+    ...(projectDiagnostics !== null ? { projectDiagnostics } : {}),
   };
 }
 
@@ -369,6 +414,60 @@ export async function waitEditCompiled(adapter, settleMs, timeout) {
   }
 }
 
+const AUTO_PAIR_OPENERS = new Set(["[", "{", "(", '"', "'", "`", "<"]);
+
+export function splitAutoPairSegments(text) {
+  const segments = [];
+  let plain = "";
+  for (const ch of text) {
+    if (AUTO_PAIR_OPENERS.has(ch)) {
+      if (plain) {
+        segments.push(plain);
+        plain = "";
+      }
+      segments.push(ch);
+    } else {
+      plain += ch;
+    }
+  }
+  if (plain) segments.push(plain);
+  return segments;
+}
+
+export async function typeOption(adapter, text, { prefix, suffix, hasSelection = false, timeout = 500 } = {}) {
+  const hasOpener = [...text].some((ch) => AUTO_PAIR_OPENERS.has(ch));
+  if (!hasOpener || !adapter.press) {
+    await adapter.type(text);
+    return;
+  }
+  if (hasSelection) {
+    await adapter.press("Backspace");
+    if (adapter.peekLine) {
+      await waitFor(async () => (await adapter.peekLine()) === prefix + suffix, timeout, 15);
+    }
+  }
+  let typed = "";
+  for (const segment of splitAutoPairSegments(text)) {
+    await adapter.type(segment);
+    typed += segment;
+    if (segment.length === 1 && AUTO_PAIR_OPENERS.has(segment) && adapter.peekLine) {
+      const expectedPrefix = prefix + typed;
+      let actual = null;
+      await waitFor(async () => {
+        actual = await adapter.peekLine();
+        return typeof actual === "string" && actual.startsWith(expectedPrefix) && actual.endsWith(suffix);
+      }, timeout, 15);
+      if (typeof actual === "string" && actual.startsWith(expectedPrefix) && actual.endsWith(suffix)) {
+        const extra = actual.length - expectedPrefix.length - suffix.length;
+        if (extra > 0) {
+          for (let k = 0; k < extra; k++) await adapter.press("Delete");
+          await waitFor(async () => (await adapter.peekLine()) === expectedPrefix + suffix, timeout, 15);
+        }
+      }
+    }
+  }
+}
+
 export async function runDiagnosticSamples(options, adapter, report) {
   const lineText = await adapter.readLine();
   report.lineText = lineText;
@@ -378,9 +477,13 @@ export async function runDiagnosticSamples(options, adapter, report) {
   const cycle = replacementCycle(around.token, options.options);
   report.token = around.token;
   report.options = cycle;
-  const expectLine = (text) => lineText.slice(0, around.start) + text + lineText.slice(around.start + around.token.length);
+  const prefix = lineText.slice(0, around.start);
+  const suffix = lineText.slice(around.start + around.token.length);
+  const expectLine = (text) => prefix + text + suffix;
   let current = around.token;
   const total = options.warmup + options.samples;
+  let shotTaken = false;
+  const measuredHasEdited = Array.from({ length: options.samples }, (_, k) => cycle[(options.warmup + k) % cycle.length]).some((opt) => opt !== around.token);
   try {
     for (let i = 0; i < total; i++) {
       const option = cycle[i % cycle.length];
@@ -389,7 +492,7 @@ export async function runDiagnosticSamples(options, adapter, report) {
       const quiet = await waitServerQuiet(adapter, options.settle, options.timeout);
       await adapter.evaluateServer(takeServerEvents);
       await adapter.evaluatePage(takePageKeys);
-      await adapter.type(option);
+      await typeOption(adapter, option, { prefix, suffix, hasSelection: current.length > 0 });
       current = option;
       const compiled = await waitEditCompiled(adapter, options.settle, options.timeout);
       const server = await adapter.evaluateServer(takeServerEvents);
@@ -398,11 +501,28 @@ export async function runDiagnosticSamples(options, adapter, report) {
       if (!quiet) sample.notQuiet = `the language server was still busy ${options.timeout} ms after the previous sample`;
       if (!compiled && !sample.failure) sample.failure = `no project compile of the edit finished within ${options.timeout} ms`;
       adapter.progress?.(`sample ${i + 1}/${total}${sample.warmup ? " (warm-up)" : ""}: ${sample.failure ?? `first ${sample.firstMs} ms, project ${sample.projectMs} ms`}${quiet ? "" : "; the server never went quiet before it"}`);
-      const after = await adapter.readLine();
+      const after = adapter.peekLine ? await adapter.peekLine() : await adapter.readLine();
       if (after !== expectLine(option)) {
+        if (typeof after === "string" && after.startsWith(prefix) && after.endsWith(suffix) && after.length >= prefix.length + suffix.length) {
+          current = after.slice(prefix.length, after.length - suffix.length);
+        }
         sample.failure ??= `line ${options.line} reads ${JSON.stringify(after)} after typing ${JSON.stringify(option)}, not ${JSON.stringify(expectLine(option))}`;
         report.samples.push(sample);
         break;
+      }
+      const wantsShot =
+        Boolean(options.shot) &&
+        !shotTaken &&
+        !sample.failure &&
+        typeof adapter.screenshot === "function" &&
+        (measuredHasEdited ? !sample.warmup && option !== around.token : (!sample.warmup || i === options.warmup - 1) && (option !== around.token || i === total - 1));
+      if (wantsShot) {
+        await adapter.dismiss();
+        await adapter.screenshot(options.shot);
+        report.screenshot = path.resolve(options.shot);
+        report.screenshotSample = sample.index;
+        report.screenshotOption = option;
+        shotTaken = true;
       }
       report.samples.push(sample);
     }
@@ -411,7 +531,7 @@ export async function runDiagnosticSamples(options, adapter, report) {
       if (current !== around.token) {
         await adapter.dismiss();
         await adapter.selectToken(around.start, current.length);
-        await adapter.type(around.token);
+        await typeOption(adapter, around.token, { prefix, suffix, hasSelection: current.length > 0 });
         await adapter.dismiss();
         await waitEditCompiled(adapter, options.settle, options.timeout);
       }
@@ -424,13 +544,37 @@ export async function runDiagnosticSamples(options, adapter, report) {
   }
 }
 
+export function summarizeLineDiagnostics(samples, line) {
+  const byOption = {};
+  for (const sample of samples) {
+    if (sample.failure || sample.option == null) continue;
+    const first = diagnosticsOnLine(sample.firstDiagnostics, line);
+    const project = diagnosticsOnLine(sample.projectDiagnostics, line);
+    if (first === null && project === null) continue;
+    byOption[sample.option] = {
+      ...(first !== null ? { first } : {}),
+      ...(project !== null ? { project } : {}),
+    };
+  }
+  return Object.keys(byOption).length ? byOption : null;
+}
+
 export function finishReport(report) {
   const measured = report.samples.filter((s) => !s.warmup);
   report.summary = summarizeDiagnostics(measured);
   report.summary.warmupFailures = report.samples.filter((s) => s.warmup && s.failure).length;
+  const lineDiagnostics = summarizeLineDiagnostics(measured.length ? measured : report.samples, report.line);
+  if (lineDiagnostics) report.summary.lineDiagnostics = lineDiagnostics;
   report.verdict = verdict(report.summary);
   report.howTaken = HOW_TAKEN;
-  return { ...report, samples: report.samples.map(({ events, ...rest }) => rest) };
+  return {
+    ...report,
+    samples: report.samples.map(({ events, firstDiagnostics, projectDiagnostics, ...rest }) => ({
+      ...rest,
+      ...(Array.isArray(firstDiagnostics) ? { firstDiagnostics: diagnosticsOnLine(firstDiagnostics, report.line) } : {}),
+      ...(Array.isArray(projectDiagnostics) ? { projectDiagnostics: diagnosticsOnLine(projectDiagnostics, report.line) } : {}),
+    })),
+  };
 }
 
 export function runFailed(report) {

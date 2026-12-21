@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/Error";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/luau/Error";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { programContent } from "../programListing";
 
 const MAIN = "inmemory:///main.sd";

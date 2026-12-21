@@ -1,4 +1,4 @@
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { describe, expect, test } from "vitest";
 import { SymbolKind, type DocumentSymbol } from "vscode-languageserver";
 import { getDocumentSymbols } from "../../src/utils/providers/getDocumentSymbols";

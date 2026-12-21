@@ -18,7 +18,7 @@ test("an edit that turns a line into the kind before it shows the edited text on
     await h.select(2);
     await settle(40);
     const game: any = h.workerState.gameState.game!;
-    const frame = h.overlay.querySelector(".screen_textbox");
+    const frame = h.overlay.querySelector(".screentextbox");
     expect(frame).not.toBeNull();
     expect(h.overlay.textContent).toContain("Original.");
     let release!: () => void;

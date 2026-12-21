@@ -2,7 +2,7 @@ import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { GameEnding } from "@impower/spark-engine/src/game/core/types/GameEnding";
 import type { ShownBeatDescription } from "@impower/spark-engine/src/game/core/types/ShownBeatDescription";
-import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
+import type { SimulationError } from "@impower/sparkdown/src/route";
 
 export type DisplayPreviewMethod = typeof DisplayPreviewMessage.method;
 

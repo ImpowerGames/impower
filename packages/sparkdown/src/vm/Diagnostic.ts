@@ -1,4 +1,4 @@
-import type { ProgramAddress } from "../compiler/types/ProgramAddress";
+import type { ProgramAddress } from "../compiler/types/programAddress";
 import type { ConditionTaken } from "./VmRunning";
 
 export interface Diagnostic {

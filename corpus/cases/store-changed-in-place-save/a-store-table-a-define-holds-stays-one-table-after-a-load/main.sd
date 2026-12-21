@@ -1,7 +1,7 @@
 store t = { n = 1 }
-define Holder with
+define Holder {
   alias = t
-end
+}
 scene start
   First.
   & t.n = 2

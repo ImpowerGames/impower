@@ -1,4 +1,4 @@
-import type { BodyNode } from "@impower/sparkdown/src/compiler/types/SparkleNode";
+import type { BodyNode } from "@impower/sparkdown/src/compiler/types";
 
 export type ChildList = readonly [suffix: string, children: readonly BodyNode[] | undefined];
 

@@ -1,6 +1,6 @@
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
-end
+}
 
 scene start
   choose

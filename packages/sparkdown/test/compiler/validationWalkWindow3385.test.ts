@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import { ValidationAnnotator } from "../../src/compiler/classes/annotators/ValidationAnnotator";
-import { SparkdownCombinedAnnotator } from "../../src/compiler/classes/SparkdownCombinedAnnotator";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { ValidationAnnotator } from "../../src/compiler/documents/annotators/ValidationAnnotator";
+import { SparkdownCombinedAnnotator } from "../../src/compiler/documents/SparkdownCombinedAnnotator";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 
 const URI = "file:///project/main.sd";
 

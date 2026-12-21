@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { File } from "../../src/compiler/types/File";
-import { resolveImageLayers } from "../../src/compiler/utils/resolveImageLayers";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { File } from "../../src/compiler/types/programTypes";
+import { resolveImageLayers } from "../../src/compiler/syntax/imageResolution";
 import { imageFileNameOf, imageThingsOf } from "../../src/attributes/imageFileName";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
 import type { AttributeVocabulary } from "../../src/attributes/types";

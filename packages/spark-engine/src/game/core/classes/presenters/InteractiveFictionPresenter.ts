@@ -8,9 +8,21 @@ import type { Instructions } from "../../types/Instructions";
 import { pageKey } from "../../utils/pageKey";
 import type { Game } from "../Game";
 import type { PresentOptions, Presenter } from "./Presenter";
-import { clearStage, writeStage } from "./stage";
+import { applyLayoutDirectives, clearStage, writeStage } from "./stage";
+import { changesTextLayout } from "./textLayouts";
+import { planBeatWrites, prepareBeatWrites, writeBeatWrites } from "./beatWrites";
 
-export const SPEAKER_TARGETS = ["character_name", "character_parenthetical"];
+export const SPEAKER_TARGETS = ["speakername", "speakerparen"];
+
+export function isSpeakerTarget(
+  target: string,
+  cueParenTarget?: string,
+): boolean {
+  return (
+    SPEAKER_TARGETS.includes(target) ||
+    (Boolean(cueParenTarget) && target === cueParenTarget)
+  );
+}
 
 const LINE_KINDS: Record<string, PageEntry["kind"]> = {
   action: "action",
@@ -67,11 +79,21 @@ export class InteractiveFictionPresenter implements Presenter {
     ui.page.onChoose(this._options.choose);
     if (this._options.stage) {
       const textOnly = Boolean(this._options.textOnly);
+      const layoutsFirst = !textOnly && changesTextLayout(game, this._instructions);
+      if (layoutsFirst) {
+        applyLayoutDirectives(game, this._instructions, this._options.instant);
+      }
       if (!textOnly) {
         clearStage(game, this._instructions, ui.getTransientTargets());
       }
+      const writePlan = planBeatWrites(
+        this._instructions.writes,
+        Boolean(this._options.instant),
+      );
+      prepareBeatWrites(ui, writePlan);
       ui.reveal();
-      writeStage(game, this._instructions, this._options.instant, time, false, textOnly);
+      writeBeatWrites(ui, this._instructions, this._options.instant, time);
+      writeStage(game, this._instructions, this._options.instant, time, layoutsFirst, textOnly);
     }
     ui.page.show(Boolean(this._options.instant), time);
     if (composed) {
@@ -104,9 +126,10 @@ export class InteractiveFictionPresenter implements Presenter {
   protected entries(before: readonly PageEntry[]): PageRecord {
     const instructions = this._instructions;
     const text = instructions.text ?? {};
+    const cueParenTarget = this._game.context?.config?.["interpreter"]?.fallbacks?.text_cue;
     const lineTarget = Object.keys(text).find(
       (target) =>
-        !SPEAKER_TARGETS.includes(target) && !target.startsWith("choice "),
+        !isSpeakerTarget(target, cueParenTarget) && !target.startsWith("choice "),
     );
     const continued = lineTarget
       ? (instructions.extended?.[lineTarget] ?? 0)

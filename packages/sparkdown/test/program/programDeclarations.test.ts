@@ -5,8 +5,8 @@ import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import { chunkId } from "../../src/program/ProgramChunk";
 import { compileScript, MAIN_URI, programCompiler, programSession, storyBeats } from "./programHarness";
-import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 
 function posAt(text: string, offset: number) {
   let line = 0;

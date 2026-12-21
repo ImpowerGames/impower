@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { testCompiler } from "../engineUnderTest";
 import { recordedScript } from "../program/programHarness";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { officialErrorList, officialSyntaxErrors } from "./officialSyntax";
 import { checkLuau } from "../luau-conformance/typecheckTestHarness";
 

@@ -3,14 +3,18 @@ import { ContentList } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Cont
 import { Sequence } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Sequence/Sequence";
 import { SequenceType } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Sequence/SequenceType";
 import { ErrorType } from "../../../runtime/Error";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import { findChildByName } from "../../syntax/cstTraversal";
+import type { CompiledBlock } from "../types";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
-import type { ValuedArms } from "../utils/alternatorValue";
-import { findChildByName, lowerArms, reportAlternatorHead } from "../utils/alternatorArms";
-import { recordAlternatorSource } from "../utils/statementShape";
-import { statementSource } from "../utils/statementSource";
-import { wrapInWeave } from "../utils/wrapInWeave";
+import {
+  lowerArms,
+  reportAlternatorHead,
+  type ValuedArms,
+} from "../display/alternators";
+import { recordAlternatorSource } from "../memo/statementShape";
+import { statementSource } from "../weave/debugMetadata";
+import { wrapInWeave } from "../weave/blockWrappers";
 
 const TYPE_BY_KEYWORD: { [k: string]: SequenceType } = {
   queue: SequenceType.Once,

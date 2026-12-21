@@ -13,7 +13,7 @@ define config.ui {
 
 layout main {
   box {
-    character_name #clear { text }
+    speakername #clear { text }
     dialogue #clear { text }
     action #clear { text }
   }

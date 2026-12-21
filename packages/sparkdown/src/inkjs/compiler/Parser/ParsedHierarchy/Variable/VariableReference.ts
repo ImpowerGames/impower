@@ -12,7 +12,7 @@ import {
 } from "../../../../../runtime/StdLibSignatures";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op } from "../../../../../program/ProgramInstructions";
-import { UNRESOLVED_PATH_CODE, UNRESOLVED_VARIABLE_CODE } from "../../../../../compiler/types/DiagnosticCode";
+import { UNRESOLVED_PATH_CODE, UNRESOLVED_VARIABLE_CODE } from "../../../../../compiler/types/diagnosticTypes";
 import { NUMBERED_SYNTHETIC_NAME } from "../../../../../program/ProgramSymbols";
 
 export class VariableReference extends Expression {

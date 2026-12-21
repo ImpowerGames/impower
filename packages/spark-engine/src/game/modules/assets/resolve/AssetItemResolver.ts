@@ -1,4 +1,4 @@
-import { type SceneBeat } from "@impower/sparkdown/src/compiler/types/SceneAssets";
+import { type SceneBeat } from "@impower/sparkdown/src/compiler/types";
 import { type Instructions } from "../../../core/types/Instructions";
 import { getTimeValue } from "../../../core/utils/getTimeValue";
 import { type LoadAudioPlayerParams } from "../../audio/types/LoadAudioPlayerParams";

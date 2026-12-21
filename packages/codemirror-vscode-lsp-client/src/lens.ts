@@ -11,7 +11,11 @@ import {
   WidgetType,
 } from "@codemirror/view";
 import type * as lsp from "vscode-languageserver-protocol";
-import { pullInBackground } from "./backgroundPull";
+import {
+  cancelBackgroundPull,
+  pullInBackground,
+  scheduleBackgroundPull,
+} from "./backgroundPull";
 import { LSPClient, LSPClientExtension, RequestTimeoutError } from "./client";
 import { LSPPlugin } from "./plugin";
 
@@ -292,6 +296,7 @@ export function serverCodeLenses(): LSPClientExtension {
         client,
         params: lsp.DidOpenTextDocumentParams,
       ) => {
+        cancelBackgroundPull(client, params.textDocument.uri, "codeLens");
         pullInBackground(client, params.textDocument.uri, () =>
           updateDocumentCodeLenses(client, params.textDocument.uri),
         );
@@ -300,7 +305,7 @@ export function serverCodeLenses(): LSPClientExtension {
         client,
         params: lsp.DidChangeTextDocumentParams,
       ) => {
-        pullInBackground(client, params.textDocument.uri, () =>
+        scheduleBackgroundPull(client, params.textDocument.uri, "codeLens", () =>
           updateDocumentCodeLenses(client, params.textDocument.uri),
         );
       },
@@ -308,7 +313,7 @@ export function serverCodeLenses(): LSPClientExtension {
         client,
         params: lsp.PublishDiagnosticsParams,
       ) => {
-        pullInBackground(client, params.uri, () =>
+        scheduleBackgroundPull(client, params.uri, "codeLens", () =>
           updateDocumentCodeLenses(client, params.uri),
         );
       },

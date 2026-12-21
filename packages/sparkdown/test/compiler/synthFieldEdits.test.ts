@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import {
-  defineNodeAt,
-  planDefinitionEdits,
-  definitionFieldSources,
-  type FieldOperation,
-} from "../../src/compiler/utils/definitionFieldSources";
-import { synthNumberFields } from "../../src/compiler/utils/synthFieldSources";
-import { formatFieldNumber, nudgeFieldNumber } from "../../src/compiler/utils/formatFieldNumber";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { defineNodeAt, planDefinitionEdits, definitionFieldSources } from "../../src/compiler/inspector/definitionFieldSources";
+import type { FieldOperation } from "../../src/compiler/types/inspectionTypes";
+import { synthNumberFields } from "../../src/compiler/inspector/synthInspection";
+import { formatFieldNumber, nudgeFieldNumber } from "../../src/compiler/diagnostics/messageFormatting";
 
 const uri = "file:///synth.sd";
 
@@ -349,10 +345,10 @@ describe("synth field edits", () => {
   });
 
   it("edits only the declaration on the requested line when names repeat", () => {
-    const twice = `${coin}define coin as synth with\n  envelope = { attack = 0.010 }\nend\n`;
+    const twice = `${coin}define synth.coin {\n  envelope = { attack = 0.010 }\n}\n`;
     const result = edit(twice, 12, [{ kind: "set", path: ["envelope", "attack"], value: 0.02, step: 0.001 }]);
     expect(result).toEqual({
-      text: `${coin}define coin as synth with\n  envelope = { attack = 0.020 }\nend\n`,
+      text: `${coin}define synth.coin {\n  envelope = { attack = 0.020 }\n}\n`,
       count: 1,
     });
   });

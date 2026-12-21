@@ -18,7 +18,13 @@ Copy a neighboring passing test's imports and fixture syntax. Compiler tests liv
 
 Assert the ticket's behavior rather than patch shape. A file already failing wholesale is not a reproduction; compare its original failure set on the base. If a fixing task needs a package with no harness, read [package setup](references/setup.md) before creating one. A filing task uses a script or driver probe instead.
 
-Assert elapsed wall-clock time only as a hang guard whose limit is at least 100 times the measured passing cost. Measure speed targets in the pull request that meets them and guard them afterwards with a count of the work. Decide scaling growth by counted work, or for work inside a regex engine by interleaved paired samples taken so that a load spike during one sample cannot cross the bound.
+Assert elapsed wall-clock time only as a hang guard whose limit is at least 100 times the measured passing cost. Measure speed targets in the pull request that meets them and guard them afterwards with a count of the work. Decide scaling growth by counted work, or for work inside a regex engine by interleaved paired samples taken so that a load spike during one sample cannot cross the bound. Keep tests deterministic across the five recurring flake sources:
+
+- **Clocks and sleeps:** Use fake timers (`vi.useFakeTimers()`) or injected clocks instead of wall-clock `Date.now()` or real timers; never sleep for a fixed duration to wait for async work — await an explicit completion event or state condition.
+- **Async readiness:** Wait for the concrete ready signal (worker initialized, syntax highlight applied, beat or frame settled) before reading DOM, canvas, or worker state.
+- **Teardown and global leaks:** Unmount DOM and Preact trees, cancel pending timers, `requestAnimationFrame` callbacks, and host requests, and restore `globalThis` mutations in `afterEach`/`afterAll` so nothing fires after jsdom teardown or leaks into the next file in a CI shard.
+- **Cold-compile and startup budgets:** Do not rely on Vitest's 5 s default for tests paying cold compiler or fixture initialization or child-process startup — reuse immutable compiled fixtures across cases in the file, or set an explicit hang guard matching the 100x rule above.
+- **Host and OS isolation:** Never sample live host memory or CPU in unit fixtures, never probe bare PIDs without start-identity checks, never pick hardcoded or random unreserved ports (bind port `0`), and never point unit tests at the real machine-wide reservation store or shared temporary paths.
 
 ## Resource gate
 
@@ -33,6 +39,8 @@ The machine-wide reservation admits up to six runs, four per pool. Admission req
 For full verification, read [redgreen execution and recovery](references/redgreen.md) before the driver temporarily changes source files. Never use the shared stash. Name every changed source the test exercises, not the test itself. Use HEAD before committing and origin/main after committing; the driver reverts to its merge base with HEAD.
 
 Inspect the actual failing assertion and full saved logs; a nonzero exit or unrelated failure proves nothing. Require restoration hashes to match before proceeding. After interruption, preserve snapshots and compare source/restoration evidence before resuming. Import-breaking reverts and mutation proofs use the reference's controlled fallback.
+
+For a `test: flake` fix, identify and state the concrete nondeterminism mechanism (async or microtask ordering race, leaked global/jsdom/module state across tests or files, wall-clock or `requestAnimationFrame` timing assumption, ephemeral port or temp-path collision, DOM/worker readiness race, or worker teardown/heap contention). Prefer a deterministic regression test that drives the exact race, ordering or teardown boundary directly so it fails 100% on the base and passes 100% on the fix; when a flake is only statistically reproducible, run a bounded repeated-run or stress loop showing failure on the base and clean passes across the same count on the fix alongside a structural root-cause proof. Never mask a flake with Vitest `retry` options, arbitrary `setTimeout`/sleep delays, weakened assertions, skipped tests, or unjustified timeout bumps outside the 100× hang-guard rule above.
 
 ## 3. Broaden verification
 

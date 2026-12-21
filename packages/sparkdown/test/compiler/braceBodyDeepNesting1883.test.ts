@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
 import { parseSource } from "./grammarSnapshot";
 
@@ -88,9 +88,9 @@ describe("a struct brace body closes at its own } however deep an inner value ne
     });
   }
 
-  test.each(DEPTHS)("style: a property holding a depth-%i table", (depth) => {
-    const source = `style first {\n  t = ${nestedTable(depth)}\n}\n\nstyle second {\n  x = 1\n}\n`;
-    expect(topLevelNames(source)).toEqual(["LuauStyle", "LuauStyle"]);
+  test.each(DEPTHS)("define: a property holding a depth-%i table", (depth) => {
+    const source = `define style.first {\n  t = ${nestedTable(depth)}\n}\n\ndefine style.second {\n  x = 1\n}\n`;
+    expect(topLevelNames(source)).toEqual(["LuauDefine", "LuauDefine"]);
   });
 
   test("a deep handler and a deep prop lower with the parts after them", () => {

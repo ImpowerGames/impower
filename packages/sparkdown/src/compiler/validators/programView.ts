@@ -1,6 +1,6 @@
-import { getContextEntry } from "../utils/getContextEntry";
+import { getContextEntry } from "../syntax/contextEntries";
 import { isInputTable, type ProjectInputs, type ProjectReadView, type Table } from "./contracts";
-import { tableKeyId } from "./tableKey";
+import { tableKeyId } from "./contracts";
 
 export interface FinishedProgram extends Omit<ProjectInputs, "definitions" | "declaredParentTypes"> {
   context?: { [type: string]: { [name: string]: any } };

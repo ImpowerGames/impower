@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 const CLEAR_IN_STREAM =
   "A stream entry keeps its content for as long as the entry stays, so `#clear` has no effect inside a stream.";

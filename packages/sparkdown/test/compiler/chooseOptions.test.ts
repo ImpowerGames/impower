@@ -1,7 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 import { describe, expect, it } from "vitest";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import { chooseOptions } from "../../src/compiler/utils/chooseOptions";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { chooseOptions } from "../../src/compiler/syntax/alternators";
 import { run } from "../program/programScopes";
 
 const URI = "file:///options.sd";

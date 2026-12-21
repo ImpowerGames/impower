@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   SparkdownCombinedAnnotator,
   type SparkdownAnnotators,
-} from "../../src/compiler/classes/SparkdownCombinedAnnotator";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+} from "../../src/compiler/documents/SparkdownCombinedAnnotator";
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 
 const URI = "inmemory:///value-list.sd";
 const CHANNELS: (keyof SparkdownAnnotators)[] = [

@@ -1,6 +1,6 @@
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { diagnosticMarkup } from "../../utils/diagnosticMarkup";
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LocalSyntaxRule, NodeView } from "../contracts";
 
 export const BARE_GLUED_VALUE_CODE = "bare-glued-value";
@@ -11,6 +11,7 @@ const NOT_STORY_TEXT: ReadonlySet<string> = nodeNameSet([
   "LuauSingleQuotedString",
   "LuauMultilineString",
   "LuauInterpolatedString",
+  "LuauStoryTextLiteral",
   "Raw",
   "ChoiceStartRawContent",
   "ChoiceOnlyRawContent",
@@ -96,7 +97,10 @@ function textAfter(keyword: NodeView): NodeView[] {
 }
 
 const isValuePart = (node: NodeView): boolean =>
-  node.name === "Word" || VALUE_MARKS.has(node.name) || (node.name === "Punctuation" && !isSpace(node) && !isMark(node, "|"));
+  node.name === "Word" ||
+  node.name === "TextDirective" ||
+  VALUE_MARKS.has(node.name) ||
+  (node.name === "Punctuation" && !isSpace(node) && !isMark(node, "|"));
 
 function bareGluedValue(keyword: NodeView): { from: number; to: number; text: string } | null {
   if (!isSpace(keyword.prevSibling) || !glueEndingAt(skipSpaces(keyword.prevSibling))) return null;

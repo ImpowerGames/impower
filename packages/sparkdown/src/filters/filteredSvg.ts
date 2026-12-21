@@ -1,5 +1,5 @@
 import { normalizeSVGAttributeNames, type AttributeSelection } from "../attributes";
-import { filterSVG } from "../compiler/utils/filterSVG";
+import { filterSVG } from "../compiler/syntax/imageResolution";
 
 export const FILTER_VERSION = 4;
 export type ImageFilter = AttributeSelection;

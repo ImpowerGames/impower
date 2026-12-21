@@ -1,5 +1,5 @@
-import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
-import { isRunnableProgram } from "@impower/sparkdown/src/compiler/utils/programSummary";
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import { isRunnableProgram } from "@impower/sparkdown/src/compiler/workspace";
 import { describe, expect, it } from "vitest";
 import { programIdentity } from "../../src/utils/programIdentity";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
@@ -70,10 +70,10 @@ describe("the program PLAY runs", () => {
           text: "The first line, edited.",
         },
       ]);
-      const compiler = h.workerState.compilerState.compiler as any;
-      const parseIncrementally = compiler.parseIncrementally;
-      compiler.parseIncrementally = () => {
-        compiler.parseIncrementally = parseIncrementally;
+      const story = (h.workerState.compilerState.compiler as any)._story;
+      const parseIncrementally = story.parseIncrementally;
+      story.parseIncrementally = () => {
+        story.parseIncrementally = parseIncrementally;
         throw new Error("A compile that fails partway");
       };
       const realError = console.error;

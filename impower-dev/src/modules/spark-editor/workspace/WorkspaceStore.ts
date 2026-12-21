@@ -28,7 +28,7 @@ import { DidOpenTextDocumentMessage } from "@impower/spark-editor-protocol/src/p
 import type { DebugVariableNode } from "@impower/spark-web-player/src/components/DebugVariables/DebugVariables";
 import type { GameHistory } from "@impower/spark-engine/src/game/core/types/RunHistory";
 import type { DebugProtocol } from "@vscode/debugprotocol";
-import type { MissingAsset } from "@impower/sparkdown/src/compiler/utils/missingAsset";
+import type { MissingAsset } from "@impower/sparkdown/src/compiler/diagnostics";
 import type { SparkStoppedEventBody } from "@impower/spark-debug-adapter/src/SparkDebugSession";
 import { layoutState, type Layout } from "@impower/impower-ui/layout";
 import type {

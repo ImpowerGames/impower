@@ -56,7 +56,7 @@ const makePage = () => {
     }
   };
   const letters = () =>
-    Array.from(overlay.querySelectorAll(".dialogue .text .text_letter"));
+    Array.from(overlay.querySelectorAll(".dialogue .text .textletter"));
   const revealed = () =>
     letters().filter((letter) => {
       const reveal = (letter as any).__sdReveal as TimedAnimation | undefined;

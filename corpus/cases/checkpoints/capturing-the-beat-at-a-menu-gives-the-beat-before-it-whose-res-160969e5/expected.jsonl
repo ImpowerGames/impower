@@ -5,7 +5,7 @@
 {"op":"captureBeat","snapshot":"at-menu"}
 {"op":"choose","ok":true}
 {"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Went right.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Went right."}]}]}},"standing":{"status":"ready","untouched":false,"at":null,"previous":"main.sd:12:1","restsAfter":"main.sd:12:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
-{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"After "},{"kind":"value","text":"12"},{"kind":"text","text":".\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"After "},{"kind":"value","text":"12"},{"kind":"text","text":"."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:15:1","previous":"main.sd:14:1","restsAfter":"main.sd:14:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"After 12.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"After 12."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:15:1","previous":"main.sd:14:1","restsAfter":"main.sd:14:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
 {"op":"restore","ok":true}
 {"op":"standing","status":"ready","untouched":false,"at":"main.sd:5:1","previous":"main.sd:4:1","restsAfter":"main.sd:4:1","callDepth":1}
 {"op":"global","ok":true,"value":0}

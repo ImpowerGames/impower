@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { normalizeSource } from "../../src/compiler/utils/fingerprintSource";
+import { normalizeSource } from "../../src/compiler/syntax/fingerprintSource";
 import { fingerprintOf } from "../../src/program/ProgramSave";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import { compileScript, programSession } from "./programHarness";

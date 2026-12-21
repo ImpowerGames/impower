@@ -39,11 +39,8 @@ describe.skipIf(!OUT)("dump showcase", () => {
         "utf8",
       );
 
-    const rootFontSize = doc.documentElement.style.fontSize;
-    const rootStyle = rootFontSize ? ` style="font-size:${rootFontSize}"` : "";
-
     const page =
-      `<!doctype html><html${rootStyle}><head><meta charset="utf-8">` +
+      `<!doctype html><html><head><meta charset="utf-8">` +
       `<title>Ours</title><style>${shell}</style><style>${css}</style></head>` +
       `<body><spark-web-player><div id="viewport"><div id="game">` +
       `${h.overlay.innerHTML}` +

@@ -175,11 +175,11 @@ describe("the drawing pool tracks each holder of a drawing or an outline through
     };
     ui.onReceiveNotification({ jsonrpc: "2.0", method: "assets/draw", params: { pictures: [{ target: "backdrop", distance: 1, zoom: 1, scale: 1, content }] } } as never);
     await until(() => rasters.length === 1 && outlines.length === 1, "the picture drawn ahead and its outline being made");
-    expect(overlay.querySelectorAll(".instance").length).toBeGreaterThan(0);
+    expect(overlay.ownerDocument.querySelectorAll(".instance").length).toBeGreaterThan(0);
     ui.onDispose();
     for (const outline of outlines) outline.resolve();
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(overlay.querySelectorAll(".instance")).toHaveLength(0);
+    expect(overlay.ownerDocument.querySelectorAll(".instance")).toHaveLength(0);
     for (const raster of rasters) expect(raster.release).toHaveBeenCalledOnce();
     for (const outline of outlines) expect(outline.release).toHaveBeenCalledOnce();
     expect(playback.drawnAheadBytes()).toBe(0);

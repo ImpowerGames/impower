@@ -1,6 +1,6 @@
 import { type TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import { printTree } from "@impower/textmate-grammar-tree/src/tree/utils/printTree";
-import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
+import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 
 let cachedParser: TextmateGrammarParser | undefined;
 

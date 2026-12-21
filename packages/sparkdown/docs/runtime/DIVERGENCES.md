@@ -455,7 +455,7 @@ object of JS implementations. At engine init, `NativeFunctionCall` walks
 the table and registers each function under its dotted full name (e.g.
 `"math.floor"`), inferring arity from `fn.length` and registering for
 both int and float operand types. The lowerer's
-[`stdlibMapping`](src/compiler/lower/utils/stdlibMapping.ts) reads the
+[`mapStdLibCallToBuiltin`](src/compiler/lower/luau/luauAst.ts) reads the
 same table via `lookupStdLibBuiltin(receiver, method)`, so adding a new
 function is a one-line change in `StdLib.ts` — the compiler picks it up
 automatically.
@@ -717,7 +717,7 @@ Literal-level diagnostics match Luau's wording exactly:
 | `123x`, `0b123`, `0xg`, `1..2` | Malformed number |
 | `--[[unfinished` | Expected identifier when parsing expression, got unfinished comment |
 
-Luau's lexer fails these as `BrokenString` / `BrokenComment` / a number that does not convert; a TextMate grammar cannot fail a token, so the [`ValidationAnnotator`](src/compiler/classes/annotators/ValidationAnnotator.ts) recognizes the shapes instead: a string node that ends at its line with no closing quote, a block-comment node with no closing part, an escape node whose digits are missing or out of range, a number whose next character is a letter, digit, `_` or `.` (the grammar reads `123x` as the number `123` followed by `x`, so the diagnostic is what tells the author). A string with no closing quote ends at its line, as Luau's lexer ends it, so the function around it keeps its `end` and the lines after it are read as written (I-1318). The number check applies wherever a Luau number appears, which includes `define` and `config` field values (`version = 1.0.0` is malformed there, as it is in Luau); `style` and `theme` values are unit values rather than Luau numbers, and the inline text command's control argument is excluded, so `8px`, `1rem` and `<1.5x:...>` are not flagged.
+Luau's lexer fails these as `BrokenString` / `BrokenComment` / a number that does not convert; a TextMate grammar cannot fail a token, so the [`ValidationAnnotator`](../../src/compiler/documents/annotators/ValidationAnnotator.ts) recognizes the shapes instead: a string node that ends at its line with no closing quote, a block-comment node with no closing part, an escape node whose digits are missing or out of range, a number whose next character is a letter, digit, `_` or `.` (the grammar reads `123x` as the number `123` followed by `x`, so the diagnostic is what tells the author). A string with no closing quote ends at its line, as Luau's lexer ends it, so the function around it keeps its `end` and the lines after it are read as written (I-1318). The number check applies wherever a Luau number appears, which includes `define` and `config` field values (`version = 1.0.0` is malformed there, as it is in Luau); `style` and `theme` values are unit values rather than Luau numbers, and the inline text command's control argument is excluded, so `8px`, `1rem` and `<1.5x:...>` are not flagged.
 
 These literal cases are deliberately different:
 
@@ -818,32 +818,19 @@ These don't exist in stock Luau:
 
 ---
 
-## Known divergence: root font-size is fixed, Pico's is responsive
+## Resolved divergence: Pico root font-size vs. `config.ui.reference_resolution`
 
-The Pico showcase (`docs/sparkle/pico-showcase.sd`) is matched against the
-reference page property by property, with one deliberate exception: **our root
-font-size is a fixed 16px, Pico's scales with the viewport**
-(100% / 106.25% / 112.5% / 118.75% / 125% / 131.25% at its breakpoints). At the
-width the showcase is compared at, Pico resolves to 18px.
+Historically, the Pico showcase (`docs/sparkle/pico-showcase.sd`) differed from
+the Pico CSS reference page because `builtins.sd` used `rem` pinned to a fixed
+`16px` document root font-size (adjusted only via the now-retired
+`config.ui.root_text_size`), while Pico's root font-size scaled with the
+viewport (`100%` to `131.25%`, resolving to `18px` at the comparison width).
 
-Everything in the sheet is `rem`, so this is a uniform 12.5% difference in TEXT
-and in every rem-derived padding, corner and border — not a difference in any
-individual rule. Measuring with the root temporarily forced to 18px collapses
-the residual difference list to ~30 items, of which most are artifacts of how
-the two pages nest (see the commit that introduced the measurement rig), which
-is the evidence that the rest of the port is faithful.
-
-It is left as a divergence on purpose. Matching it means an `html`-level
-responsive rule, and because our stylesheet is injected into the document
-hosting `<spark-web-player>`, that would rescale type in EVERY game — a product
-decision, not a showcase one. If it is ever wanted, it is one rule mirroring
-Pico's breakpoints, and it is trivially revertible.
-
-**Do not try to fix this by setting a font-size on a container.** `rem` resolves
-against the document root, never against an ancestor, so a container-level size
-scales only text that INHERITS it. Headings (`h1: 2rem` … `h6: 1rem`) and every
-rem padding would stay pinned to the 16px root, and the type scale would break
-rather than match.
+`builtins.sd` now authors its UI in `1920×1080` logical `px` with
+`config.ui.scale_with_screen_size = true`, and `config.ui.root_text_size` has
+been removed. `docs/sparkle/pico-showcase.sd` rescales uniformly to match
+Pico's `18px` comparison density via `config.ui.reference_resolution = { width = 1707, height = 960 }`
+without mutating the host document's root font-size.
 
 ---
 

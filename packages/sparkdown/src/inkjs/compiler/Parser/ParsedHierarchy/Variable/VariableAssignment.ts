@@ -118,7 +118,10 @@ export class VariableAssignment extends ParsedObject {
   override get typeName() {
     if (this.isConstantDeclaration) {
       return "const";
-    } else if (this.structDefinition !== null) {
+    } else if (
+      this.structDefinition !== null ||
+      (this.isDefineDeclaration && this.variableName.startsWith("$"))
+    ) {
       return "define";
     } else if (this.isNewTemporaryDeclaration) {
       return "temp";

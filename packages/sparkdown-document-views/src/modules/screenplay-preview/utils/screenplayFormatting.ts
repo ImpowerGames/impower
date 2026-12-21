@@ -3,15 +3,15 @@ import type { EditorState, Line, Text } from "@codemirror/state";
 import { Extension, Facet, Range, RangeSet, StateField } from "@codemirror/state";
 import { Decoration, DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import { VSCodeLanguageSupport } from "@impower/codemirror-vscode-language/src";
-import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { cueVariant } from "@impower/sparkdown/src/compiler/utils/readCue";
+import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { cueVariant } from "@impower/sparkdown/src/compiler/syntax";
 import { SyntaxNode, SyntaxNodeRef, Tree } from "@lezer/common";
 import type { ScreenplayConfig } from "../../../../../sparkdown-screenplay/src/types/ScreenplayConfig";
 import type { ScreenplayTokenType } from "../../../../../sparkdown-screenplay/src/types/ScreenplayTokenType";
 import { PAGE_POSITIONS } from "../../../../../sparkdown-screenplay/src/constants/PAGE_POSITIONS";
 import type { FormattedText } from "../../../../../sparkdown-screenplay/src/types/FormattedText";
 import { GLUED_ALTERNATOR_BLOCKS } from "../../../../../sparkdown-screenplay/src/utils/alternativeMarks";
-import { isLineWords, printedLineStart } from "../../../../../sparkdown-screenplay/src/utils/leadingLinePieces";
+import { isLineWords, isStandaloneBareParenthetical, printedLineStart } from "../../../../../sparkdown-screenplay/src/utils/leadingLinePieces";
 import { blankLineTest, printsAsBlankLine } from "../../../../../sparkdown-screenplay/src/utils/printsAsBlankLine";
 import { SOURCE_COLOR } from "../../../../../sparkdown-screenplay/src/utils/styleText";
 import {
@@ -819,41 +819,43 @@ export const decorate = (
         }
       } else if (isLineWords(nodeRef)) {
         if (inDialogue) {
-          const start = printedLineStart(nodeRef.node);
-          const exported = exportedLinesFrom(start, to);
-          const last = dialogueContent.at(-1);
-          if (exported) {
-            dialogueContent.push({
-              type: "dialogue",
-              from: start,
-              to,
-              value: printedHtml(exported),
-              attributes: { style: getDialogueLineStyle(config, "dialogue") },
-            });
-          } else if (holdsPrintedText(from, to) && last?.type === "dialogue") {
-            last.to = to;
+          if (isStandaloneBareParenthetical(nodeRef.node)) {
+            const exported = exportedLinesFrom(from, to);
+            if (exported) {
+              dialogueContent.push({
+                type: "parenthetical",
+                from,
+                to,
+                value: printedHtml(exported),
+                attributes: {
+                  style: getDialogueLineStyle(config, "parenthetical"),
+                },
+              });
+            }
           } else {
-            dialogueContent.push({
-              type: "dialogue",
-              from,
-              to,
-              value: "",
-              attributes: { style: "display: none;" },
-            });
+            const start = printedLineStart(nodeRef.node);
+            const exported = exportedLinesFrom(start, to);
+            const last = dialogueContent.at(-1);
+            if (exported) {
+              dialogueContent.push({
+                type: "dialogue",
+                from: start,
+                to,
+                value: printedHtml(exported),
+                attributes: { style: getDialogueLineStyle(config, "dialogue") },
+              });
+            } else if (holdsPrintedText(from, to) && last?.type === "dialogue") {
+              last.to = to;
+            } else {
+              dialogueContent.push({
+                type: "dialogue",
+                from,
+                to,
+                value: "",
+                attributes: { style: "display: none;" },
+              });
+            }
           }
-        }
-      } else if (name === "ParentheticalLineContent") {
-        const exported = inDialogue ? exportedLinesFrom(from, to) : undefined;
-        if (exported) {
-          dialogueContent.push({
-            type: "parenthetical",
-            from,
-            to,
-            value: printedHtml(exported),
-            attributes: {
-              style: getDialogueLineStyle(config, "parenthetical"),
-            },
-          });
         }
       } else if (name === "Scene") {
         const sceneName = nameIn(from, to);

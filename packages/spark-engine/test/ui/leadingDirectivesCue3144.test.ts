@@ -36,7 +36,7 @@ screen textbox {
 }
 
 layout dialogue in textbox {
-  character_name #clear { text }
+  speakername #clear { text }
   dialogue #clear { text }
   dialogue.angry #clear { text }
 }
@@ -62,7 +62,7 @@ async function play(line: string) {
   await finishLine(h);
   const state = h.game.module.ui.state;
   const names = wire(h.messages)
-    .filter((message) => message?.method === "ui/write-text" && message.params.target === "character_name")
+    .filter((message) => message?.method === "ui/write-text" && message.params.target === "speakername")
     .map((message) => message.params.instructions.map((part: { text?: string }) => part.text ?? "").join("").trim());
   const variantsOf = (target: string) => (state.lineText?.[target] ?? []).map((line) => line.variant);
   const speakersOf = (target: string) => (state.lineText?.[target] ?? []).map((line) => line.speaker);
@@ -85,7 +85,7 @@ describe("every directive before a speaker runs when the speaker has a cue (#314
       expect(names).toContain(name);
       expect(speakersOf("dialogue")).toEqual(["ada"]);
       expect(variantsOf("dialogue")).toEqual([variant]);
-      expect(variantsOf("character_name")).toEqual([variant]);
+      expect(variantsOf("speakername")).toEqual([variant]);
     });
   }
 

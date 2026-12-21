@@ -5,9 +5,9 @@ function make()
     get = function() return n end
   }
 end
-define Holder with
+define Holder {
   pair = make()
-end
+}
 scene start
   & local inc = Holder.pair.inc
   First {inc()}.

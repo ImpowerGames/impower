@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { ValueMap } from "@impower/sparkdown/src/vm";
 import { Game } from "../../src/game/core/classes/Game";
 import { createHarness } from "./harness/uiTestHarness";
@@ -16,8 +16,8 @@ define character.VILLAIN {
 
 layout main {
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -47,7 +47,7 @@ const table = (fields: Record<string, string | boolean>): ValueMap => {
 };
 
 const cue = (beat: any): string =>
-  ((beat?.text?.character_name ?? []) as any[])
+  ((beat?.text?.speakername ?? []) as any[])
     .map((event: any) => event.text ?? "")
     .join("");
 

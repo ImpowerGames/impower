@@ -207,8 +207,8 @@ end
 const DUEL = EXCHANGE.replaceAll("[left]", "[west]").replaceAll("[right]", "[east]").replace(
   "scene start",
   `layout duel in textbox {
-  character_name.duel_name #variant=west { text }
-  character_name.duel_name #variant=east { text }
+  speakername.duel_name #variant=west { text }
+  speakername.duel_name #variant=east { text }
   stream {
     template.dialogue #variant=west { text }
     template.dialogue #variant=east { text }
@@ -632,7 +632,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
 describe("a layout that opened by itself, gathered to its close across clicks (I-3168)", () => {
   test("holds the second speaker's name at the first line and again after a step back to it", async () => {
     const h = await play(DUEL);
-    const east = idOf(h, "character_name duel_name", "east");
+    const east = idOf(h, "speakername duel_name", "east");
     expect(said(h)).toBe("Left one.");
     expect(look(h, east)).toBe("held");
     expect(written(h, east).at(-1)).toEqual({ text: "BUNNY", instant: false, held: true });
@@ -647,7 +647,7 @@ describe("a layout that opened by itself, gathered to its close across clicks (I
     await flushMicrotasks(10);
     await settle(h);
     expect(said(h)).toBe("Left one.");
-    const restored = idOf(h, "character_name duel_name", "east");
+    const restored = idOf(h, "speakername duel_name", "east");
     expect(look(h, restored)).toBe("held");
     expect(written(h, restored).at(-1)).toEqual({ text: "BUNNY", instant: false, held: true });
   });
@@ -676,7 +676,7 @@ describe("a reserved entry of a gathered run (I-3210)", () => {
 describe("the built-in `exchange` layout (I-3168)", () => {
   test("the second speaker's name holds its room from the first line and shows at every later line of the run", async () => {
     const h = await play(EXCHANGE);
-    const right = idOf(h, "character_name exchange_name", "right");
+    const right = idOf(h, "speakername exchangename", "right");
     expect(said(h)).toBe("Left one.");
     expect(look(h, right)).toBe("held");
     expect(written(h, right).at(-1)).toEqual({ text: "BUNNY", instant: false, held: true });

@@ -1,7 +1,7 @@
-import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
-import { PreviewCompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/PreviewCompileProgramMessage";
-import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerDocumentMessage";
-import { UpdateCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerFileMessage";
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import { PreviewCompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/messages";
+import { UpdateCompilerFileMessage } from "@impower/sparkdown/src/compiler/messages";
 import { afterEach, describe, expect, it } from "vitest";
 import { PreviewHintMessage } from "../../src/main/workers/messages/PreviewHintMessage";
 import { createPlayerHarness, MAIN_URI, settle, writtenText } from "./playerHarness";

@@ -1,8 +1,8 @@
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { type Reference } from "@impower/sparkdown/src/compiler/classes/annotators/ReferenceAnnotator";
-import { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { CHARACTER_ALIAS_ID } from "@impower/sparkdown/src/compiler/utils/characterAliasOwners";
-import { runOperandNameSpan } from "@impower/sparkdown/src/compiler/utils/runOperand";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { type Reference } from "@impower/sparkdown/src/compiler/documents";
+import { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { CHARACTER_ALIAS_ID } from "@impower/sparkdown/src/compiler/syntax";
+import { runOperandNameSpan } from "@impower/sparkdown/src/compiler/story";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import {
   AnnotatedTextEdit,
@@ -24,14 +24,14 @@ import {
 import { SparkdownLanguageServerWorkspace } from "../../classes/SparkdownLanguageServerWorkspace";
 import { SparkdownConfiguration } from "../../types/SparkdownConfiguration";
 import { getReferences, linkedTypes } from "./getReferences";
-import { getRenameRefusal } from "./getRenameRefusal";
+import { getRenameRefusal, type StoryTextSlot } from "./getRenameRefusal";
 import { getSymbol } from "./getSymbol";
 
 const RUN_FILE_NAME =
   /^[^\s./\\"'\p{C}\p{Zl}\p{Zp}](?:[^./\\"'\p{C}\p{Zl}\p{Zp}]*[^\s./\\"'\p{C}\p{Zl}\p{Zp}])?$/u;
 
 const isCharacterNameText = (reference: Reference): boolean =>
-  reference.declaration === "character_name" ||
+  reference.declaration === "speakername" ||
   !!reference.symbolIds?.some((id) => id.startsWith(CHARACTER_ALIAS_ID));
 
 const characterNameQuotes = (
@@ -69,6 +69,44 @@ const characterNameQuotes = (
   return quotes;
 };
 
+const characterNameStoryTexts = (
+  workspace: SparkdownLanguageServerWorkspace,
+  references: readonly Location[] | undefined,
+): StoryTextSlot[] =>
+  (references ?? []).flatMap(({ uri, range }) => {
+    const document = workspace.document(uri);
+    const tree = workspace.tree(uri);
+    if (!document || !tree) {
+      return [];
+    }
+    const from = document.offsetAt(range.start);
+    const to = document.offsetAt(range.end);
+    for (let node: SyntaxNode | null = tree.resolveInner(from, 1); node; node = node.parent) {
+      if (node.name === "LuauStoryTextLiteral") {
+        return [{ before: document.read(node.from, from), after: document.read(to, node.to) }];
+      }
+    }
+    return [];
+  });
+
+const anyInDefine = (
+  workspace: SparkdownLanguageServerWorkspace,
+  references: readonly Location[] | undefined,
+): boolean =>
+  (references ?? []).some(({ uri, range }) => {
+    const document = workspace.document(uri);
+    const tree = workspace.tree(uri);
+    if (!document || !tree) {
+      return false;
+    }
+    for (let node: SyntaxNode | null = tree.resolveInner(document.offsetAt(range.start), 1); node; node = node.parent) {
+      if (node.name === "LuauDefine") {
+        return true;
+      }
+    }
+    return false;
+  });
+
 const anyInChoiceCue = (
   workspace: SparkdownLanguageServerWorkspace,
   references: readonly Location[] | undefined,
@@ -87,6 +125,27 @@ const anyInChoiceCue = (
       if (node.name === "ChoiceCue") {
         return true;
       }
+    }
+    return false;
+  });
+
+const hasWorkspaceDeclaration = (
+  workspace: SparkdownLanguageServerWorkspace,
+  references: readonly Location[] | undefined,
+): boolean =>
+  (references ?? []).some(({ uri, range }) => {
+    const document = workspace.document(uri);
+    if (!document) {
+      return false;
+    }
+    const from = document.offsetAt(range.start);
+    const to = document.offsetAt(range.end);
+    const r = workspace.annotations(uri)?.references.iter(from);
+    while (r?.value && r.from <= from) {
+      if (r.from === from && r.to === to && r.value.type.declaration) {
+        return true;
+      }
+      r.next();
     }
     return false;
   });
@@ -147,6 +206,9 @@ export const getRenameEdits = (
       resolvedSymbolIds,
       characterNameQuotes(workspace, references),
       anyInChoiceCue(workspace, references),
+      characterNameStoryTexts(workspace, references),
+      anyInDefine(workspace, references),
+      hasWorkspaceDeclaration(workspace, references),
     );
     if (refusal) {
       throw new ResponseError(ErrorCodes.InvalidRequest, refusal);

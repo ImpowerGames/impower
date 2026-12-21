@@ -1,4 +1,4 @@
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { getVariantPicture, type ImageVariant } from "../../../packages/sparkdown-language-server/src/utils/providers/getVariantPicture";
 import WorkspaceAssets from "../../src/modules/spark-editor/workspace/WorkspaceAssets";
 import workspace from "../../src/modules/spark-editor/workspace/WorkspaceStore";

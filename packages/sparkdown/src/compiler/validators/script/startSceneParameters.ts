@@ -1,9 +1,8 @@
-import { START_FLOW_NAME } from "../../types/ProgramAddress";
-import { START_SCENE_PARAMETERS_CODE } from "../../types/DiagnosticCode";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { findWithin } from "../../utils/declarationOnly";
-import { diagnosticMarkup } from "../../utils/diagnosticMarkup";
-import { START_SCENE_PARAMETERS_MESSAGE } from "../../utils/startScene";
+import { START_FLOW_NAME } from "../../types/programAddress";
+import { START_SCENE_PARAMETERS_CODE } from "../../types/diagnosticTypes";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { findWithin } from "../../syntax/declarations";
+import { diagnosticMarkup, START_SCENE_PARAMETERS_MESSAGE } from "../../diagnostics/compilerDiagnostics";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
 
 const takesParameters = (scene: NodeView): boolean => {

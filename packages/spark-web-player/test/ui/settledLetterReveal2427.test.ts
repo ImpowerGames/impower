@@ -46,7 +46,7 @@ const makePage = () => {
   };
   const letters = () =>
     Array.from(
-      overlay.querySelectorAll(".dialogue .text .text_letter"),
+      overlay.querySelectorAll(".dialogue .text .textletter"),
     ) as HTMLElement[];
   const reveals = () =>
     animations.filter((animation) =>

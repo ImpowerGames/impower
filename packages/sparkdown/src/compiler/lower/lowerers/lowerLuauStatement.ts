@@ -1,5 +1,4 @@
 import { type SyntaxNode } from "@lezer/common";
-import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import {
@@ -22,12 +21,12 @@ import {
   AstStatSparkdownExplicit,
   AstStatSparkdownStore,
   AstStatWhile,
-} from "../../typecheck/Ast";
-import type { LuauStatementSource } from "../../typecheck/readLuauAst";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
-import { nodeNameSet } from "../../utils/nodeNameSet";
-import { REASSIGNMENT_NAMES } from "../../utils/reassignmentNames";
-import { VARIABLE_DEFINITION_NAMES } from "../../utils/variableDefinitionNames";
+} from "../../typecheck/luau/Ast";
+import type { LuauStatementSource } from "../../typecheck/bridge/readLuauAst";
+import type { CompiledBlock } from "../types";
+import { nodeNameSet } from "../../syntax/ruleNames";
+import { REASSIGNMENT_NAMES } from "../../syntax/ruleNames";
+import { VARIABLE_DEFINITION_NAMES } from "../../syntax/declarations";
 import type { LowerContext } from "../context";
 import { stampStatement } from "../lower";
 import { reportReadingErrors } from "../expression/lowerFunction";
@@ -37,16 +36,15 @@ import {
   offsetAt,
   readBlockAst,
   type LuauSource,
-} from "../utils/luauAst";
+} from "../luau/luauAst";
 import {
   forwardBlockDiagnostics,
   unwrapBlockContent,
-} from "../utils/unwrapBlock";
-import { makeSource } from "../utils/validateDefineStructure";
-import { validateStatementNode } from "../utils/validateAssignmentValue";
-import { wrapInWeave } from "../utils/wrapInWeave";
-import { armRunAlternator } from "../utils/alternatorArms";
-import { soleLocalAlternators } from "../utils/alternatorValue";
+  wrapInWeave,
+} from "../weave/blockWrappers";
+import { makeSource } from "../weave/debugMetadata";
+import { validateStatementNode } from "../validation/validateAssignmentValue";
+import { armRunAlternator, soleLocalAlternators } from "../display/alternators";
 import { lowerExplicitStatement } from "./lowerExplicitStatement";
 import { lowerLuauBreakStatement, lowerLuauContinueStatement } from "./lowerLuauBreakContinue";
 import { lowerLuauDoBlock } from "./lowerLuauDoBlock";
@@ -340,8 +338,4 @@ export function takesLines(stat: AstStat): boolean {
     return stat.func.body.hasEnd;
   }
   return true;
-}
-
-export function explicitDeclaration(node: SyntaxNode): SyntaxNode | null {
-  return getDescendent(["LuauSparkdownVariableDefinition"], node) ?? null;
 }

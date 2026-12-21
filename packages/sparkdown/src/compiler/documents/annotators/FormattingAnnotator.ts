@@ -1,0 +1,541 @@
+import { isExplicitRuleName, CALL_LIKE_OPENERS } from "../../syntax/ruleNames";
+import { namesValue, ALL_INLINE_ALTERNATOR_NAMES, isInsideOneLineAlternator, PRESERVE_WHITESPACE_ALTERNATOR_NAMES } from "../../syntax/alternators";
+import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../../types/documentTypes";
+import { nodeNameSet } from "../../syntax/ruleNames";
+import { braceBodySpacing, endsParenValue, isInDefineParenKey, isSpacedBraceEdge, keepsSpaceBeforeClass, precedesKeywordBraceBody, oneLineTableBraces, tableOuterGaps } from "../../syntax/braceFormatting";
+import { Range } from "@codemirror/state";
+import { getContextStack } from "@impower/textmate-grammar-tree/src/tree/utils/getContextStack";
+import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
+import { SparkdownAnnotation } from "../SparkdownAnnotation";
+import { SparkdownAnnotator } from "../SparkdownAnnotator";
+
+const KEYWORDS_REQUIRING_TRAILING_SPACE = nodeNameSet([
+  "LuauIfKeyword",
+  "LuauElseifKeyword",
+  "LuauForKeyword",
+  "LuauWhileKeyword",
+  "LuauRepeatKeyword",
+  "LuauChooseKeyword",
+  "LuauThenKeyword",
+  "LuauElseKeyword",
+  "LuauControlKeyword",
+  "LuauReturnKeyword",
+  "LuauDoKeyword",
+  "LuauNewKeyword",
+  "LuauLocalKeyword",
+  "LuauConstKeyword",
+  "LuauFunctionKeyword",
+  "LuauDefineKeyword",
+  "LuauAsKeyword",
+  "LuauInKeyword",
+  "LuauUntilKeyword",
+  "SceneKeyword",
+  "BranchKeyword",
+]);
+
+const KEYWORDS_REQUIRING_LEADING_SPACE = nodeNameSet([
+  "LuauThenKeyword",
+  "LuauElseKeyword",
+  "LuauElseifKeyword",
+]);
+
+const SPACED_PUNCTUATION_OPERATORS: Partial<
+  Record<SparkdownNodeName, { spelling: string; forceAfter: boolean }>
+> = {
+  LuauConcatOperator: { spelling: "..", forceAfter: true },
+  LuauTypeCastOperator: { spelling: "::", forceAfter: false },
+  LuauAssignmentOperator: { spelling: "..=", forceAfter: false },
+};
+
+function spacedPunctuationOperator(name: string): { spelling: string; forceAfter: boolean } | undefined {
+  for (const [original, spacing] of Object.entries(SPACED_PUNCTUATION_OPERATORS)) {
+    if (isExplicitRuleName(name, original)) return spacing;
+  }
+  return undefined;
+}
+
+function isInsideInlineAlternator(
+  node: SparkdownSyntaxNodeRef,
+  read: (from: number, to: number) => string,
+): boolean {
+  return isInsideOneLineAlternator(
+    node.node,
+    read,
+    PRESERVE_WHITESPACE_ALTERNATOR_NAMES,
+  );
+}
+
+function isInsideAnyInlineAlternator(
+  node: SparkdownSyntaxNodeRef,
+  read: (from: number, to: number) => string,
+): boolean {
+  return isInsideOneLineAlternator(node.node, read, ALL_INLINE_ALTERNATOR_NAMES);
+}
+
+function isAfterUnaryOperator(node: SparkdownSyntaxNodeRef): boolean {
+  const opNode = ancestorNamed(node.node, "LuauArithmeticOperator");
+  if (!opNode) return false;
+  if (node.from <= opNode.from) return false;
+  const operation = ancestorNamed(opNode, "LuauArithmeticOperation");
+  if (!operation) return false;
+
+  const before = significantBefore(opNode.prevSibling);
+  if (before) return NOT_AN_LHS.has(before.name);
+
+  if (
+    isExplicitRuleName(operation.parent?.name, "LuauLineContinuation_content") ||
+    operation.parent?.name === "LuauMinusLineContinuation_content"
+  ) {
+    return false;
+  }
+
+  const lhs = significantBefore(operation.prevSibling);
+  return !lhs || NOT_AN_LHS.has(lhs.name);
+}
+
+function isBetweenLengthAndOperator(node: SparkdownSyntaxNodeRef): boolean {
+  const opNode = ancestorNamed(node.node, "LuauArithmeticOperator");
+  if (!opNode || node.from > opNode.from) return false;
+  const operation = ancestorNamed(opNode, "LuauArithmeticOperation");
+  if (!operation || significantBefore(opNode.prevSibling)) return false;
+  return (
+    isExplicitRuleName(significantBefore(operation.prevSibling)?.name, "LuauLengthOperator")
+  );
+}
+
+const EVENT_VALUE_NAMES = new Set(["LuauSparkleEventHandler", "LuauSparkleEventParenAttribute_content"]);
+const EVENT_VALUE_GROUP_NAMES = [
+  "LuauSparkleValueParens",
+  "LuauParenthetical",
+  "LuauFunctionCallParameters",
+  "LuauTable",
+  "LuauSparkleHandlerClosure",
+];
+
+function inEventValueTop(node: SyntaxNode): boolean {
+  for (let walker = node.parent; walker; walker = walker.parent) {
+    if (EVENT_VALUE_GROUP_NAMES.some((n) => isExplicitRuleName(walker!.name, n))) return false;
+    if (EVENT_VALUE_NAMES.has(walker.name)) return true;
+  }
+  return false;
+}
+
+function ancestorNamed(node: SyntaxNode, name: string): SyntaxNode | null {
+  for (let walker = node.parent; walker; walker = walker.parent) {
+    if (isExplicitRuleName(walker.name, name)) return walker;
+  }
+  return null;
+}
+
+function isInsignificant(n: { name: string }): boolean {
+  return (
+    n.name === "Newline" ||
+    n.name === "Whitespace" ||
+    n.name === "ExtraWhitespace" ||
+    n.name === "OptionalWhitespace" ||
+    n.name === "RequiredWhitespace" ||
+    n.name === "TrailingWhitespace"
+  );
+}
+
+function isBeforeMidLineTag(
+  node: SyntaxNode,
+  read: (from: number, to: number) => string,
+): boolean {
+  const begin = node.parent?.parent;
+  return (
+    (begin?.name === "Tags_begin" ||
+      begin?.name === "SparkdownExplicitTags_begin") &&
+    read(node.to, node.to + 1) === "#"
+  );
+}
+
+function significantBefore(n: SyntaxNode | null): SyntaxNode | null {
+  while (n && isInsignificant(n)) n = n.prevSibling;
+  return n;
+}
+
+const NOT_AN_LHS = nodeNameSet([
+  "LuauArithmeticOperator",
+  "LuauLengthOperator",
+  "LuauAssignmentOperator",
+  "LuauCompareOperator",
+  "LuauConcatOperator",
+  "LuauLogicalOperator",
+  "LuauCommaSeparator",
+  "LuauCommaLineBreak",
+  "LuauThenOperator",
+  "LuauElseOperator",
+]);
+
+function followsLeadingGlue(node: SyntaxNode): boolean {
+  for (
+    let before: SyntaxNode | null = node.resolveInner(node.from, -1);
+    before && before.to === node.from;
+    before = before.parent
+  ) {
+    if (before.name === "LeadingGlue") return true;
+  }
+  return false;
+}
+
+function endsCue(node: SyntaxNode): boolean {
+  return (
+    node.name === "RequiredWhitespace" &&
+    (ancestorNamed(node, "ChoiceCue") !== null ||
+      ancestorNamed(node, "InlineDialogue_begin") !== null)
+  );
+}
+
+function precedesLeadingGlue(node: SyntaxNode): boolean {
+  for (
+    let after: SyntaxNode | null = node.resolveInner(node.to, 1);
+    after && after.from === node.to;
+    after = after.parent
+  ) {
+    if (after.name === "LeadingGlue") return true;
+  }
+  return false;
+}
+
+export type FormatType =
+  | "separator"
+  | "keyword_separator"
+  | "extra"
+  | "trailing"
+  | "newline"
+  | "indent"
+  | "frontmatter_begin"
+  | "frontmatter_end"
+  | "scene_begin"
+  | "branch_begin"
+  | "choice_mark"
+  | "sol_comment"
+  | "eol_divert"
+  | "blankline"
+  | "frontmatter"
+  | "top_level_begin";
+
+const INDENT_REGEX: RegExp = /^[ \t]*/;
+
+export class FormattingAnnotator extends SparkdownAnnotator<
+  SparkdownAnnotation<FormatType>
+> {
+  processedLineFrom = -1;
+
+  override begin(): void {
+    this.processedLineFrom = -1;
+  }
+
+  private isTopLevel(nodeRef: SparkdownSyntaxNodeRef): boolean {
+    const stack = getContextStack(nodeRef.node);
+    for (const ancestor of stack) {
+      if (ancestor === nodeRef.node) continue;
+      const name = ancestor.name;
+      if (name === "sparkdown") {
+        continue;
+      }
+      return false;
+    }
+    return true;
+  }
+
+  private readonly readText = (from: number, to: number): string => this.read(from, to);
+
+  private mark(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    type: FormatType,
+    from: number,
+    to: number = from,
+  ): void {
+    annotations.push(SparkdownAnnotation.mark<FormatType>(type).range(from, to));
+  }
+
+  private markLineStartIndent(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): void {
+    if (
+      nodeRef.from > this.processedLineFrom &&
+      (nodeRef.from === 0 || this.read(nodeRef.from - 1, nodeRef.from) === "\n")
+    ) {
+      const firstChar = this.read(nodeRef.from, nodeRef.from + 1);
+      if (firstChar !== "" && !/\s/.test(firstChar)) {
+        this.processedLineFrom = nodeRef.from;
+        this.mark(annotations, "indent", nodeRef.from);
+      }
+    }
+  }
+
+  private handleWhitespaceBoundary(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): boolean {
+    if (
+      nodeRef.name !== "Whitespace" &&
+      nodeRef.name !== "ExtraWhitespace" &&
+      nodeRef.name !== "OptionalWhitespace" &&
+      nodeRef.name !== "RequiredWhitespace" &&
+      nodeRef.name !== "TrailingWhitespace"
+    ) {
+      return false;
+    }
+    const currentLine = this.getLineAt(nodeRef.from);
+    if (currentLine.from === nodeRef.from) {
+      if (this.processedLineFrom < currentLine.from) {
+        this.processedLineFrom = currentLine.from;
+        const currentIndentation = currentLine.text.match(INDENT_REGEX)?.[0] || "";
+        this.mark(annotations, "indent", currentLine.from, currentLine.from + currentIndentation.length);
+      }
+      return true;
+    }
+    const nextChar = this.read(nodeRef.to, nodeRef.to + 1);
+    if (nextChar === "\n" || nextChar === "\r" || nextChar === "") {
+      this.mark(annotations, "trailing", nodeRef.from, nodeRef.to);
+      return true;
+    }
+    return false;
+  }
+
+  private markLogicalOperatorSpacing(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): void {
+    if (!isExplicitRuleName(nodeRef.name, "LuauLogicalOperator")) return;
+    let kwStart = nodeRef.from;
+    while (kwStart < nodeRef.to && (this.read(kwStart, kwStart + 1) === " " || this.read(kwStart, kwStart + 1) === "\t")) {
+      kwStart += 1;
+    }
+    for (const kw of ["and", "or", "not"]) {
+      if (this.read(kwStart, kwStart + kw.length) !== kw) continue;
+      const kwEnd = kwStart + kw.length;
+      let scan = kwEnd;
+      while (this.read(scan, scan + 1) === " " || this.read(scan, scan + 1) === "\t") scan += 1;
+      if (CALL_LIKE_OPENERS.has(this.read(scan, scan + 1))) {
+        this.mark(annotations, "keyword_separator", kwEnd);
+      }
+      break;
+    }
+  }
+
+  private markSpacedPunctuationOperator(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): void {
+    const spacedOperator = spacedPunctuationOperator(nodeRef.name);
+    if (!spacedOperator || inEventValueTop(nodeRef.node)) return;
+    let opStart = nodeRef.from;
+    while (opStart < nodeRef.to && (this.read(opStart, opStart + 1) === " " || this.read(opStart, opStart + 1) === "\t")) {
+      opStart += 1;
+    }
+    const { spelling, forceAfter } = spacedOperator;
+    if (this.read(opStart, opStart + spelling.length) !== spelling) return;
+    const opEnd = opStart + spelling.length;
+    const isLineBreak = (c: string) => c === "\n" || c === "\r" || c === "";
+    let beforeScan = opStart - 1;
+    while (beforeScan >= 0 && (this.read(beforeScan, beforeScan + 1) === " " || this.read(beforeScan, beforeScan + 1) === "\t")) {
+      beforeScan -= 1;
+    }
+    const before = beforeScan < 0 ? "" : this.read(beforeScan, beforeScan + 1);
+    let afterScan = opEnd;
+    while (this.read(afterScan, afterScan + 1) === " " || this.read(afterScan, afterScan + 1) === "\t") {
+      afterScan += 1;
+    }
+    const after = this.read(afterScan, afterScan + 1);
+    if (!isLineBreak(before)) this.mark(annotations, "keyword_separator", opStart);
+    if (forceAfter && !isLineBreak(after)) this.mark(annotations, "keyword_separator", opEnd);
+  }
+
+  private markKeywordSpacing(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): void {
+    if (KEYWORDS_REQUIRING_TRAILING_SPACE.has(nodeRef.name)) {
+      let scanPos = nodeRef.to;
+      while (this.read(scanPos, scanPos + 1) === " " || this.read(scanPos, scanPos + 1) === "\t") scanPos += 1;
+      if (CALL_LIKE_OPENERS.has(this.read(scanPos, scanPos + 1))) {
+        const insideInline =
+          nodeRef.name === "LuauControlKeyword" &&
+          (namesValue(nodeRef.node) || isInsideAnyInlineAlternator(nodeRef, this.readText));
+        if (!insideInline) this.mark(annotations, "keyword_separator", nodeRef.to);
+      }
+    }
+    if (KEYWORDS_REQUIRING_LEADING_SPACE.has(nodeRef.name)) {
+      const prevChar = this.read(nodeRef.from - 1, nodeRef.from);
+      if (nodeRef.from > this.getLineAt(nodeRef.from).from && prevChar !== " " && prevChar !== "\t") {
+        this.mark(annotations, "keyword_separator", nodeRef.from);
+      }
+      const nextChar = this.read(nodeRef.to, nodeRef.to + 1);
+      if (nextChar !== "" && !/\s/.test(nextChar) && !isInsideAnyInlineAlternator(nodeRef, this.readText)) {
+        this.mark(annotations, "separator", nodeRef.to);
+      }
+    }
+  }
+
+  private markTableAndBraceSpacing(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): void {
+    const tableGaps = tableOuterGaps(nodeRef.node, this.readText);
+    for (const gap of [tableGaps.before, tableGaps.after]) {
+      if (gap != null) this.mark(annotations, "keyword_separator", gap);
+    }
+    const tableBraces = oneLineTableBraces(nodeRef.node, this.readText);
+    if (tableBraces) {
+      this.mark(annotations, "keyword_separator", tableBraces.open + 1);
+      this.mark(annotations, "keyword_separator", tableBraces.close);
+    }
+    for (const mark of braceBodySpacing(nodeRef.node, this.readText)) {
+      this.mark(annotations, mark.type, mark.from, mark.to);
+    }
+  }
+
+  private markRequiredOrOptionalWhitespace(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): void {
+    if (isInsideInlineAlternator(nodeRef, this.readText)) return;
+    if (followsLeadingGlue(nodeRef.node) || isInDefineParenKey(nodeRef.node)) return;
+    if (nodeRef.name === "OptionalWhitespace" && inEventValueTop(nodeRef.node)) return;
+    if (
+      nodeRef.name === "OptionalWhitespace" &&
+      this.read(nodeRef.from - 1, nodeRef.from) === "@" &&
+      (ancestorNamed(nodeRef.node, "InlineWrite") || ancestorNamed(nodeRef.node, "BlockWrite"))
+    ) {
+      return;
+    }
+    if (
+      (this.read(nodeRef.from - 1, nodeRef.from) === ":" &&
+        (precedesLeadingGlue(nodeRef.node) || endsCue(nodeRef.node))) ||
+      isBeforeMidLineTag(nodeRef.node, this.readText) ||
+      keepsSpaceBeforeClass(nodeRef.node) ||
+      endsParenValue(nodeRef.node) ||
+      isSpacedBraceEdge(nodeRef.node, this.readText) ||
+      precedesKeywordBraceBody(nodeRef.node)
+    ) {
+      this.mark(annotations, "keyword_separator", nodeRef.from, nodeRef.to);
+      return;
+    }
+    const tightInline = isInsideAnyInlineAlternator(nodeRef, this.readText);
+    const tightUnary =
+      (isAfterUnaryOperator(nodeRef) && this.read(nodeRef.to, nodeRef.to + 1) !== "-") ||
+      isBetweenLengthAndOperator(nodeRef);
+    this.mark(annotations, tightInline || tightUnary ? "extra" : "separator", nodeRef.from, nodeRef.to);
+  }
+
+  private markExtraWhitespace(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): void {
+    if (isInsideInlineAlternator(nodeRef, this.readText) || isInDefineParenKey(nodeRef.node)) return;
+    if (
+      ancestorNamed(nodeRef.node, "LuauSparkleValueOverflow") ||
+      ancestorNamed(nodeRef.node, "LuauSparklePropParenOverflow") ||
+      ancestorNamed(nodeRef.node, "LuauSparklePropRunOverflow")
+    ) {
+      return;
+    }
+    const kind: FormatType =
+      isSpacedBraceEdge(nodeRef.node, this.readText) || precedesKeywordBraceBody(nodeRef.node)
+        ? "keyword_separator"
+        : "extra";
+    this.mark(annotations, kind, nodeRef.from, nodeRef.to);
+  }
+
+  private markTopLevelAndStructural(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): boolean {
+    if (nodeRef.name === "FrontMatter_begin") {
+      this.mark(annotations, "frontmatter_begin", nodeRef.from, nodeRef.to);
+      return true;
+    }
+    if (nodeRef.name === "SceneKeyword") {
+      this.mark(annotations, "scene_begin", nodeRef.from, nodeRef.to);
+      return true;
+    }
+    if (
+      nodeRef.name === "LuauFunctionDefinition" ||
+      nodeRef.name === "LuauFunctionTypeDeclaration" ||
+      nodeRef.name === "LuauDefine" ||
+      nodeRef.name === "LuauLayout" ||
+      nodeRef.name === "LuauScreen" ||
+      nodeRef.name === "LuauComponent"
+    ) {
+      if (this.isTopLevel(nodeRef)) this.mark(annotations, "top_level_begin", nodeRef.from);
+      return false;
+    }
+    if (nodeRef.name === "BranchKeyword") {
+      this.mark(annotations, "branch_begin", nodeRef.from, nodeRef.to);
+      return true;
+    }
+    return false;
+  }
+
+  private markStoryAndWhitespace(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): void {
+    if (nodeRef.name === "ChoiceMark") {
+      this.mark(annotations, "choice_mark", nodeRef.from, nodeRef.to);
+      return;
+    }
+    if (isExplicitRuleName(nodeRef.name, "Tag") && nodeRef.from === this.getLineAt(nodeRef.from).from) {
+      this.mark(annotations, "sol_comment", nodeRef.from, nodeRef.to);
+      return;
+    }
+    if (nodeRef.name === "Divert") {
+      if (!getDescendent("TunnelMark", nodeRef.node)) this.mark(annotations, "eol_divert", nodeRef.from, nodeRef.to);
+      return;
+    }
+    if (nodeRef.name === "RequiredWhitespace" || nodeRef.name === "OptionalWhitespace") {
+      this.markRequiredOrOptionalWhitespace(annotations, nodeRef);
+      return;
+    }
+    if (nodeRef.name === "ExtraWhitespace") {
+      this.markExtraWhitespace(annotations, nodeRef);
+      return;
+    }
+    if (nodeRef.name === "Newline") {
+      this.mark(annotations, "newline", nodeRef.from, nodeRef.to);
+      const nextLine = this.getLineAt(nodeRef.to);
+      if (this.processedLineFrom < nextLine.from) {
+        this.processedLineFrom = nextLine.from;
+        const currentIndentation = nextLine.text.match(INDENT_REGEX)?.[0] || "";
+        this.mark(annotations, "indent", nodeRef.to, nodeRef.to + currentIndentation.length);
+      }
+    }
+  }
+
+  override enter(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SparkdownSyntaxNodeRef,
+  ): Range<SparkdownAnnotation<FormatType>>[] {
+    this.markLineStartIndent(annotations, nodeRef);
+    if (this.handleWhitespaceBoundary(annotations, nodeRef)) return annotations;
+    if (this.markTopLevelAndStructural(annotations, nodeRef)) return annotations;
+    this.markLogicalOperatorSpacing(annotations, nodeRef);
+    this.markSpacedPunctuationOperator(annotations, nodeRef);
+    this.markKeywordSpacing(annotations, nodeRef);
+    this.markTableAndBraceSpacing(annotations, nodeRef);
+    this.markStoryAndWhitespace(annotations, nodeRef);
+    return annotations;
+  }
+
+  override leave(
+    annotations: Range<SparkdownAnnotation<FormatType>>[],
+    nodeRef: SyntaxNodeRef,
+  ): Range<SparkdownAnnotation<FormatType>>[] {
+    if (nodeRef.name === "FrontMatter") {
+      annotations.push(
+        SparkdownAnnotation.mark<FormatType>("frontmatter_end").range(
+          nodeRef.to,
+          nodeRef.to,
+        ),
+      );
+      return annotations;
+    }
+    return annotations;
+  }
+}

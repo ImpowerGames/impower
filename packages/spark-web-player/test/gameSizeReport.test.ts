@@ -131,7 +131,7 @@ it("fits the game to a requested aspect ratio and reports the fitted size", asyn
   }
 });
 
-it("scales a letterbox shorter than the reference height and reports the letterbox", async () => {
+it("sizes a short letterbox directly without scaling #game and reports the letterbox", async () => {
   const { host, viewport, game, pane, reports, controller, resize } = mount();
   try {
     pane.width = 600;
@@ -146,14 +146,12 @@ it("scales a letterbox shorter than the reference height and reports the letterb
     });
     sendProtocolMessage(request);
     await answered;
-    const scale = 204 / 720;
-    expect(game.style.width).toBe(`${(204 * 16) / 9 / scale}px`);
-    expect(parseFloat(game.style.width)).toBeCloseTo(1280, 5);
-    expect(game.style.height).toBe(`${204 / scale}px`);
-    expect(game.style.transform).toBe(`scale(${scale})`);
-    expect(game.style.transformOrigin).toMatch(/^0(px)? 0(px)?$/);
-    expect(parseFloat(game.style.marginRight)).toBeCloseTo(-(1280 - (204 * 16) / 9), 5);
-    expect(parseFloat(game.style.marginBottom)).toBeCloseTo(-(720 - 204), 5);
+    expect(parseFloat(game.style.width)).toBeCloseTo((204 * 16) / 9, 5);
+    expect(game.style.height).toBe("204px");
+    expect(game.style.transform).toBe("");
+    expect(game.style.transformOrigin).toBe("");
+    expect(game.style.marginRight).toBe("");
+    expect(game.style.marginBottom).toBe("");
     const short = reports.at(-1)!;
     expect(short).toMatchObject({ aspectRatio: "16:9", fit: "ratio" });
     expect(short.width).toBeCloseTo((204 * 16) / 9, 5);

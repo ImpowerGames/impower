@@ -81,7 +81,7 @@ layout chat {
     }
     stream.log #height=240px {
       template.dialogue.said {
-        character_name { text }
+        speakername { text }
         dialogue { text }
       }
       template.action.narrated { text }

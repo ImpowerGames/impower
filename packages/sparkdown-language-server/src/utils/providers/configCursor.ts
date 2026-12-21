@@ -4,7 +4,7 @@ import {
   configDefineCursor,
   configDefineKeyAt,
   readConfigDefine,
-} from "@impower/sparkdown/src/compiler/lower/lowerers/configDefineReading";
+} from "@impower/sparkdown/src/compiler/lower";
 import type { SyntaxNode, Tree } from "@lezer/common";
 
 export type { ConfigDefineCursor };

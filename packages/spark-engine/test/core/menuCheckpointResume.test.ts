@@ -106,7 +106,7 @@ describe("a Play whose first beat is a menu takes the pressed option", () => {
 
     test(`from a menu's extended caption, resumed ${resume}`, () => {
       const game = playFrom(EXTENDED_CAPTION, 7, resume);
-      expect(shownText(game, "character_name")).toBe("HERO");
+      expect(shownText(game, "speakername")).toBe("HERO");
       expect(shownText(game, "dialogue")).toBe("Pick one.");
       expect(pressLeave(game)).toBe("Left.");
     });

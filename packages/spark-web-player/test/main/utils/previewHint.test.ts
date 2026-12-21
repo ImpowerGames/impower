@@ -4,9 +4,9 @@ import {
   type AssetItem,
 } from "@impower/spark-engine/src/game/modules/assets/types/AssetItem";
 import { buildAttributeVocabulary } from "@impower/sparkdown/src/attributes";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { type File } from "@impower/sparkdown/src/compiler/types/File";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { type File } from "@impower/sparkdown/src/compiler/types";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, it } from "vitest";
 import {
   applyPreviewHint,
@@ -148,7 +148,7 @@ describe("planPreviewCompileHint (#3499)", () => {
   const planned = (before: string, after: string, files: File[]) => {
     const canonical = compile(scene(before), 1, files);
     const context = JSON.stringify(canonical.context!["filteredimage"]);
-    const hint = planPreviewCompileHint(canonical, [`  ${after}`], false);
+    const hint = planPreviewCompileHint(canonical, URI, [`  ${after}`], false);
     expect(JSON.stringify(canonical.context!["filteredimage"])).toBe(context);
     const edited = compile(scene(after), 2, files);
     const names = edited.sceneAssets!["A"]!.beats.flatMap((b) => b.image ?? []);
@@ -188,10 +188,25 @@ describe("planPreviewCompileHint (#3499)", () => {
     expect(hint.some((item) => "layer" in item && item.layer)).toBe(false);
   });
 
+  it("reads an edited line's pictures as the grammar does (#3658)", () => {
+    for (const line of [
+      "[[show portrait ava:sad]]",
+      "ADA [[show portrait ava:sad]]:",
+      "Say `hi [[show portrait ava:sad]]",
+      "A `raw` span, then [[show portrait ava:sad]]",
+      "Line one. // [[show portrait ava:sad]]",
+      "A `[[show portrait ava:sad]]` raw span",
+      "An \\[[show portrait ava:sad]] escape",
+    ]) {
+      const { hint, engine } = planned("[[show portrait ava]]", line, [ava]);
+      expect({ line, hint }).toEqual({ line, hint: engine });
+    }
+  });
+
   it("asks for nothing for a line without a picture, a name with no file, or a hidden picture", () => {
     const canonical = compile(scene("[[show portrait ava]]"), 1, [ava]);
     for (const line of ["  Line one.", "  [[show portrait nobody:sad]]", "  [[hide portrait ava]]", "  ((play music ava))"]) {
-      expect({ line, hint: planPreviewCompileHint(canonical, [line], true) }).toEqual({ line, hint: [] });
+      expect({ line, hint: planPreviewCompileHint(canonical, URI, [line], true) }).toEqual({ line, hint: [] });
     }
   });
 });
@@ -287,8 +302,8 @@ end
     const off = planPreviewHint(noisy, URI, line, on.state, false)!;
     expect([...off.cursor, ...inScene(off.predicted!)].map((item) => item.kind)).toEqual(["image", "image"]);
     expect(planPreviewHint(noisy, URI, line, off.state, false)).toBeNull();
-    expect(planPreviewCompileHint(noisy, ["  ((play sound theme))"], true)).toEqual(theme);
-    expect(planPreviewCompileHint(noisy, ["  ((play sound theme))"], false)).toEqual([]);
+    expect(planPreviewCompileHint(noisy, URI, ["  ((play sound theme))"], true)).toEqual(theme);
+    expect(planPreviewCompileHint(noisy, URI, ["  ((play sound theme))"], false)).toEqual([]);
   });
 
   it("asks for the same pictures the engine resolves for the same names", () => {

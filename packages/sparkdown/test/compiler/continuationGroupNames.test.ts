@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { File } from "../../src/compiler/types/File";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { File } from "../../src/compiler/types/programTypes";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { programListing } from "../programListing";
 import { describeRoot } from "../program/describeRoot";

@@ -8,19 +8,28 @@ import {
 } from "./harness/displayStyleHarness";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const BOLD = { "text-weight": "700" };
+const BOLD = ["bold"];
 
-type Run = { text: string; style?: Record<string, unknown> };
+type Run = { text: string; classes?: string[]; style?: Record<string, unknown> };
 
 const runs = (beat: Instructions, target: string): Run[] => {
   const out: Run[] = [];
   for (const event of beat.text?.[target] ?? []) {
+    const classes = event.classes?.length ? event.classes : undefined;
     const style = event.style && Object.keys(event.style).length ? event.style : undefined;
     const previous = out.at(-1);
-    if (previous && JSON.stringify(previous.style) === JSON.stringify(style)) {
+    if (
+      previous &&
+      JSON.stringify(previous.classes) === JSON.stringify(classes) &&
+      JSON.stringify(previous.style) === JSON.stringify(style)
+    ) {
       previous.text += event.text;
     } else {
-      out.push(style ? { text: event.text, style } : { text: event.text });
+      out.push({
+        text: event.text,
+        ...(classes ? { classes } : {}),
+        ...(style ? { style } : {}),
+      });
     }
   }
   return out;
@@ -45,13 +54,13 @@ async function spokenBeat(line: string): Promise<Instructions> {
   return beat!;
 }
 
-const VALUES = `store whisper = "<speed=0.6>"\nstore nickname = "<b>Ace"\nstore x = "plain"\n`;
+const VALUES = 'store whisper = @`<speed=0.6>`\nstore nickname = @`<b>Ace`\nstore x = "plain"\n';
 
 describe("a known look tag styles the text it encloses (#2145, #1491)", () => {
   test("A <b>word</b> here. shows word in bold", async () => {
     expect(await actionRuns("A <b>word</b> here.")).toEqual([
       { text: "A " },
-      { text: "word", style: BOLD },
+      { text: "word", classes: BOLD },
       { text: " here." },
     ]);
   });
@@ -59,9 +68,9 @@ describe("a known look tag styles the text it encloses (#2145, #1491)", () => {
   test("a look tag inside a mark keeps the mark's style and adds its own", async () => {
     expect(await actionRuns("A /a <u>b</u> c/ d")).toEqual([
       { text: "A " },
-      { text: "a ", style: { "text-style": "italic" } },
-      { text: "b", style: { "text-style": "italic", "text-decoration-line": "underline" } },
-      { text: " c", style: { "text-style": "italic" } },
+      { text: "a ", classes: ["italic"] },
+      { text: "b", classes: ["italic", "underline"] },
+      { text: " c", classes: ["italic"] },
       { text: " d" },
     ]);
   });
@@ -72,24 +81,26 @@ describe("a known look tag styles the text it encloses (#2145, #1491)", () => {
     const menuText = (menu.beat.choices ?? []).length;
     expect(menuText).toBeGreaterThan(0);
     const shown = Object.keys(menu.beat.text ?? {}).flatMap((target) => runs(menu.beat, target));
-    expect(shown).toContainEqual({ text: "far", style: BOLD });
+    expect(shown).toContainEqual({ text: "far", classes: BOLD });
     expect(runs(echo.beat, "action")).toEqual([
       { text: "Go " },
-      { text: "far", style: BOLD },
+      { text: "far", classes: BOLD },
       { text: " now" },
     ]);
   });
 });
 
 describe("a tag before a continuation's parenthetical (#2145)", () => {
-  test("the parenthetical still moves into the cue", async () => {
+  test("the parenthetical keeps its tag and routes to speakerparen when configured", async () => {
+    const fallback = `define config.interpreter {\n  fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }\n}\ndefine typewriter.speakerparen {\n  prefix = "("\n  suffix = ")"\n}\n`;
     const [, second] = await renderedBeats(
-      script("HERO:\n    Quiet .. >\n    .. <p=2>(louder)\n    now!"),
+      script("HERO:\n    Quiet .. >\n    .. <p=2>(louder)\n    now!", fallback),
       2,
     );
+    const written = (second!.beat.writes?.["speakerparen"] ?? []).map((e) => e.text ?? "").join("");
     const text = (target: string) => second!(target).map((cell) => cell.char).join("");
-    expect(text("character_parenthetical")).toBe("(louder)");
-    expect(text("dialogue")).toBe("Quiet now!");
+    expect(written).toBe("(louder)");
+    expect(text("dialogue")).toBe("Quiet \nnow!");
   });
 });
 
@@ -103,7 +114,7 @@ describe("an unknown tag is removed from the player's text (#2145)", () => {
   });
 });
 
-describe("a tag inside an inserted value acts where the value lands (#2145)", () => {
+describe("a tag inside an inserted story-text value acts where the value lands (#2145, I-3276)", () => {
   test("{whisper}Come closer. with whisper = <speed=0.6> types the line slower to its end", async () => {
     const after = (beat: Instructions) =>
       (beat.text?.["dialogue"] ?? []).map((event) => event.after ?? 0);
@@ -117,7 +128,7 @@ describe("a tag inside an inserted value acts where the value lands (#2145)", ()
   test("Everyone calls you {nickname} around here. with nickname = <b>Ace renders Ace around here. in bold", async () => {
     expect(await actionRuns("Everyone calls you {nickname} around here.", VALUES)).toEqual([
       { text: "Everyone calls you " },
-      { text: "Ace around here.", style: BOLD },
+      { text: "Ace around here.", classes: BOLD },
     ]);
   });
 });

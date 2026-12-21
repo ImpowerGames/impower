@@ -3,15 +3,17 @@ import { createBesideImageDefinitions } from "../../attributes/besideSource";
 import { fontFileNameOf } from "../../attributes/fontFileName";
 import { imageFileNameOf, imageMemberOf } from "../../attributes/imageFileName";
 import { createRasterImageDefinitions, isRasterLayerFile, rasterLayerOfFile } from "../../attributes/rasterSource";
-import type { File } from "../types/File";
-import type { DefineBinding } from "../types/SparkProgram";
-import { DiagnosticSeverity, type SparkDiagnostic } from "../types/SparkDiagnostic";
-import { sameContextEntry } from "../utils/contextReads";
-import { getContextEntry } from "../utils/getContextEntry";
-import { LANGUAGE_NAME } from "../utils/languageName";
-import { evaluatedIn, type PassWork } from "../utils/passWork";
-import { profile } from "../utils/profile";
-import { setContextEntry } from "../utils/setContextEntry";
+import type { File } from "../types/programTypes";
+import type { DefineBinding } from "../types/programTypes";
+import { DiagnosticSeverity, type SparkDiagnostic } from "../types/diagnosticTypes";
+import { assetCollisionDiagnostic } from "../diagnostics/compilerDiagnostics";
+import { sameContextEntry } from "../syntax/contextEntries";
+import { getContextEntry } from "../syntax/contextEntries";
+import { LANGUAGE_NAME } from "../types/documentTypes";
+import { evaluatedIn } from "../diagnostics/passWork";
+import type { PassWork } from "../types/diagnosticTypes";
+import { profile } from "../diagnostics/profile";
+import { setContextEntry } from "../syntax/contextEntries";
 import { inheritDefaults, isStructMap } from "./inheritDefaults";
 
 export type Context = { [type: string]: { [name: string]: any } };
@@ -41,6 +43,7 @@ export interface ContextBuildOptions {
   commit: boolean;
   work: PassWork;
   implicitWork: PassWork;
+  implicitTableWork: PassWork;
   profilerId?: string;
 }
 
@@ -62,6 +65,15 @@ interface FileDerived<T> {
 }
 
 type DefinedRead = readonly [type: string, name: string, keys: readonly string[], answer: string];
+
+interface ImplicitName {
+  text: string;
+  type: string;
+  name: string;
+  key: string;
+  fileName: string | undefined;
+  attributes: string[];
+}
 
 interface Layered {
   base: object | undefined;
@@ -128,20 +140,6 @@ const ensureTable = (context: Context, type: string): { [name: string]: any } =>
   return context[type]!;
 };
 
-export const assetCollisionDiagnostic = (otherUri: string, type: string, name: string): SparkDiagnostic => {
-  const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
-  return {
-    range,
-    severity: DiagnosticSeverity.Warning,
-    message: {
-      value: `Asset name collision: \`${name}\` (${type}) is provided by more than one file. Asset names are shared across the project, so a script that references \`${name}\` is ambiguous — rename or remove one of the files.`,
-      kind: "markdown",
-    },
-    relatedInformation: [{ location: { uri: otherUri, range }, message: `also provides \`${name}\`` }],
-    source: LANGUAGE_NAME,
-  };
-};
-
 const fileWarning = (message: string): SparkDiagnostic => ({
   range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
   severity: DiagnosticSeverity.Warning,
@@ -192,7 +190,7 @@ export class IncrementalContextBuilder {
   protected _serialCounter = 0;
   protected readonly _token = `c${nextBuilderOrdinal()}`;
   protected readonly _layers = new WeakMap<object, { base: Context; added: readonly string[] }>();
-  protected readonly _implicitTexts = new WeakMap<object, string>();
+  protected readonly _implicitNames = new WeakMap<object, ImplicitName>();
   protected readonly _fileFacts = new WeakMap<File, { raster: ReturnType<typeof rasterLayerOfFile>; member: ReturnType<typeof imageFileNameOf> | undefined }>();
 
   get baseBuilds(): number {
@@ -219,15 +217,15 @@ export class IncrementalContextBuilder {
     return true;
   }
 
-  build(sources: ContextSources, options: ContextBuildOptions): ContextBuild {
-    const { uri } = sources;
-    profile("start", options.profilerId, "buildContext", uri);
-    const memory = this.reuses() ? this._memory : undefined;
-    const contributions = this._pending;
-    const bindings = bindingsSignature(sources.bindings);
-    const reusable =
+  protected canReuseMemory(
+    memory: Memory | undefined,
+    sources: ContextSources,
+    contributions: readonly Context[],
+    bindings: string,
+  ): memory is Memory {
+    return (
       memory !== undefined &&
-      memory.uri === uri &&
+      memory.uri === sources.uri &&
       memory.seed === sources.seed &&
       memory.cloneSeed === sources.cloneSeed &&
       memory.stripImageData === sources.stripImageData &&
@@ -235,64 +233,78 @@ export class IncrementalContextBuilder {
       sameItems(memory.files, sources.files) &&
       memory.contributions.length === contributions.length &&
       memory.contributions.every((contribution, i) => sameContextEntry(contribution, contributions[i])) &&
-      memory.definedReads.every(([type, name, keys, answer]) => definedAnswer(sources.definitions, type, name, keys) === answer);
-    let base: Context;
-    let diagnostics: Diagnostics;
-    let revision: number;
-    let next: Memory;
+      memory.definedReads.every(([type, name, keys, answer]) => definedAnswer(sources.definitions, type, name, keys) === answer)
+    );
+  }
+
+  protected buildBase(
+    sources: ContextSources,
+    contributions: readonly Context[],
+    bindings: string,
+    memory: Memory | undefined,
+    options: ContextBuildOptions,
+  ): Memory {
+    profile("start", options.profilerId, "buildContextBase", sources.uri);
+    this._baseBuilds += 1;
+    const run = new Build(memory?.held);
+    const draft = this.seed(run, sources);
+    this.merge(run, draft, contributions);
+    const beside = this.assets(run, draft, sources, memory);
+    this.implicitImages(run, draft);
+    this.ancestors(run, draft, sources.bindings);
+    this.defaults(run, draft);
+    const base = this.keep(draft, memory?.base);
+    const diagnostics = run.diagnostics;
+    const revision = base === memory?.base ? memory.revision : ++this._revisionCounter;
     let keys = 0;
-    if (reusable) {
-      base = memory.base;
-      diagnostics = memory.diagnostics;
-      revision = memory.revision;
+    for (const table of Object.values(base)) keys += Object.keys(table ?? {}).length;
+    const evaluated = Math.min(run.evaluated.size, keys);
+    options.work.evaluated += evaluated;
+    options.work.reused += keys - evaluated;
+    profile("end", options.profilerId, "buildContextBase", sources.uri);
+    return {
+      uri: sources.uri,
+      seed: sources.seed,
+      cloneSeed: sources.cloneSeed,
+      contributions,
+      files: sources.files,
+      bindings,
+      stripImageData: sources.stripImageData,
+      held: run.held,
+      ...beside,
+      base,
+      diagnostics,
+      revision,
+      implicit: memory?.implicit ?? new Map(),
+      layered: memory?.layered ?? new Map(),
+      serials: memory?.serials ?? new Map(),
+    };
+  }
+
+  build(sources: ContextSources, options: ContextBuildOptions): ContextBuild {
+    const { uri } = sources;
+    profile("start", options.profilerId, "buildContext", uri);
+    const memory = this.reuses() ? this._memory : undefined;
+    const contributions = this._pending;
+    const bindings = bindingsSignature(sources.bindings);
+    let next: Memory;
+    if (this.canReuseMemory(memory, sources, contributions, bindings)) {
       next = { ...memory, contributions };
-      for (const table of Object.values(base)) keys += Object.keys(table ?? {}).length;
+      let keys = 0;
+      for (const table of Object.values(memory.base)) keys += Object.keys(table ?? {}).length;
       options.work.reused += keys;
     } else {
-      profile("start", options.profilerId, "buildContextBase", uri);
-      this._baseBuilds += 1;
-      const run = new Build(memory?.held);
-      const draft = this.seed(run, sources);
-      this.merge(run, draft, contributions);
-      const beside = this.assets(run, draft, sources, memory);
-      this.implicitImages(run, draft);
-      this.ancestors(run, draft, sources.bindings);
-      this.defaults(run, draft);
-      base = this.keep(draft, memory?.base);
-      diagnostics = run.diagnostics;
-      revision = base === memory?.base ? memory.revision : ++this._revisionCounter;
-      for (const table of Object.values(base)) keys += Object.keys(table ?? {}).length;
-      const evaluated = Math.min(run.evaluated.size, keys);
-      options.work.evaluated += evaluated;
-      options.work.reused += keys - evaluated;
-      next = {
-        uri,
-        seed: sources.seed,
-        cloneSeed: sources.cloneSeed,
-        contributions,
-        files: sources.files,
-        bindings,
-        stripImageData: sources.stripImageData,
-        held: run.held,
-        ...beside,
-        base,
-        diagnostics,
-        revision,
-        implicit: memory?.implicit ?? new Map(),
-        layered: memory?.layered ?? new Map(),
-        serials: memory?.serials ?? new Map(),
-      };
-      profile("end", options.profilerId, "buildContextBase", uri);
+      next = this.buildBase(sources, contributions, bindings, memory, options);
     }
-    const layer = this.layer(base, next, sources, options);
+    const layer = this.layer(next.base, next, sources, options);
     if (options.commit) {
       this._memory = { ...next, implicit: layer.implicit, layered: layer.layered, serials: layer.serials };
     }
     profile("end", options.profilerId, "buildContext", uri);
     return {
       context: layer.context,
-      diagnostics,
-      revision: `${this._token}:${revision}:${layer.serial}`,
+      diagnostics: next.diagnostics,
+      revision: `${this._token}:${next.revision}:${layer.serial}`,
     };
   }
 
@@ -371,15 +383,44 @@ export class IncrementalContextBuilder {
     return { derived: { files, reads, value }, fresh: true };
   }
 
-  protected assets(run: Build, draft: Context, sources: ContextSources, memory: Memory | undefined): Pick<Memory, "beside" | "raster" | "definedReads"> {
+  protected buildAssetEntry(
+    file: File,
+    present: boolean,
+    before: any,
+    defined: any,
+    stripImageData: boolean,
+  ): Record<string, any> {
+    const type = file.type;
+    const name = file.name;
+    const contextFile: Record<string, any> = present ? { ...(before || {}) } : { $type: type, $name: name };
+    if (contextFile["$type"] === undefined) contextFile["$type"] = type;
+    if (contextFile["$name"] === undefined) contextFile["$name"] = name;
+    if (defined?.["src"] === undefined) contextFile["src"] = file["src"];
+    if (type === "font") {
+      const fontFile = fontFileNameOf(name);
+      if (defined?.["font_family"] === undefined) contextFile["font_family"] = fontFile.family;
+      if (defined?.["font_weight"] === undefined) contextFile["font_weight"] = fontFile.weight;
+      if (defined?.["font_style"] === undefined) contextFile["font_style"] = fontFile.style;
+      if (defined?.["font_stretch"] === undefined) contextFile["font_stretch"] = "normal";
+      if (defined?.["font_display"] === undefined) contextFile["font_display"] = "block";
+    }
+    for (const [k, v] of Object.entries(file)) {
+      if (defined?.[k] === undefined) contextFile[k] = v;
+    }
+    const result: Record<string, any> = { ...file, ...contextFile };
+    delete result["text"];
+    if (stripImageData) delete result["data"];
+    return result;
+  }
+
+  protected populateFileAssets(
+    run: Build,
+    draft: Context,
+    sources: ContextSources,
+    readDefined: (type: string, name: string, keys: readonly string[]) => string,
+    isDefined: (type: string, name: string) => boolean,
+  ): void {
     const { files, definitions, stripImageData } = sources;
-    const definedReads: DefinedRead[] = [];
-    const readDefined = (type: string, name: string, keys: readonly string[]): string => {
-      const answer = definedAnswer(definitions, type, name, keys);
-      definedReads.push([type, name, keys, answer]);
-      return answer;
-    };
-    const isDefined = (type: string, name: string): boolean => readDefined(type, name, NO_KEYS) !== "";
     const rasterAliases = new Map<string, number>();
     for (const file of files) {
       if (isRasterLayerFile(file)) rasterAliases.set(file.name, (rasterAliases.get(file.name) ?? 0) + 1);
@@ -410,9 +451,7 @@ export class IncrementalContextBuilder {
         continue;
       }
       const name = file.name;
-      if (name && type !== "script") {
-        claim(file.uri, type, name);
-      }
+      if (name && type !== "script") claim(file.uri, type, name);
       const table = ensureTable(draft, type);
       const present = Object.hasOwn(table, name);
       const before = present ? table[name] : undefined;
@@ -421,27 +460,7 @@ export class IncrementalContextBuilder {
         `asset:${file.uri}`,
         `${type}/${name}`,
         [file, present, before, readDefined(type, name, assetKeys(file, type)), stripImageData],
-        () => {
-          const contextFile: Record<string, any> = present ? { ...(before || {}) } : { $type: type, $name: name };
-          if (contextFile["$type"] === undefined) contextFile["$type"] = type;
-          if (contextFile["$name"] === undefined) contextFile["$name"] = name;
-          if (defined?.["src"] === undefined) contextFile["src"] = file["src"];
-          if (type === "font") {
-            const fontFile = fontFileNameOf(name);
-            if (defined?.["font_family"] === undefined) contextFile["font_family"] = fontFile.family;
-            if (defined?.["font_weight"] === undefined) contextFile["font_weight"] = fontFile.weight;
-            if (defined?.["font_style"] === undefined) contextFile["font_style"] = fontFile.style;
-            if (defined?.["font_stretch"] === undefined) contextFile["font_stretch"] = "normal";
-            if (defined?.["font_display"] === undefined) contextFile["font_display"] = "block";
-          }
-          for (const [k, v] of Object.entries(file)) {
-            if (defined?.[k] === undefined) contextFile[k] = v;
-          }
-          const result: Record<string, any> = { ...file, ...contextFile };
-          delete result["text"];
-          if (stripImageData) delete result["data"];
-          return result;
-        },
+        () => this.buildAssetEntry(file, present, before, defined, stripImageData),
       );
       setContextEntry(draft, type, name, entry);
       if (explicitRaster) {
@@ -458,17 +477,23 @@ export class IncrementalContextBuilder {
         }
       }
     }
-    const authoredPicture = (name: string) =>
-      isDefined("layeredimage", name) || isDefined("image", name);
-    const beside = this.fromFiles(memory?.beside, files, authoredPicture, (defined) => createBesideImageDefinitions(files, defined));
-    const raster = this.fromFiles(memory?.raster, files, () => false, () => createRasterImageDefinitions(files));
+  }
+
+  protected applyDerivedImages(
+    run: Build,
+    draft: Context,
+    sources: ContextSources,
+    beside: { derived: FileDerived<ReturnType<typeof createBesideImageDefinitions>>; fresh: boolean },
+    raster: { derived: FileDerived<ReturnType<typeof createRasterImageDefinitions>>; fresh: boolean },
+    isDefined: (type: string, name: string) => boolean,
+  ): void {
     const images = ensureTable(draft, "image");
     const addGenerated = (source: string, generated: Record<string, any>) => {
       for (const [name, image] of Object.entries(generated)) {
-        images[name] = run.value(`${source}:${name}`, `image/${name}`, [image, stripImageData], () => {
+        images[name] = run.value(`${source}:${name}`, `image/${name}`, [image, sources.stripImageData], () => {
           const entry = { ...image };
           delete entry.text;
-          if (stripImageData) delete entry.data;
+          if (sources.stripImageData) delete entry.data;
           return entry;
         });
       }
@@ -485,8 +510,7 @@ export class IncrementalContextBuilder {
     const rasterImages = raster.derived.value;
     addGenerated("raster", rasterImages.images);
     for (const diagnostic of rasterImages.diagnostics) {
-      if (isDefined("layeredimage", diagnostic.folder)) continue;
-      run.warn(diagnostic.uri, fileWarning(diagnostic.message));
+      if (!isDefined("layeredimage", diagnostic.folder)) run.warn(diagnostic.uri, fileWarning(diagnostic.message));
     }
     for (const { name, firstUri, otherUri } of rasterImages.collisions) {
       if (isDefined("layeredimage", name)) continue;
@@ -506,6 +530,22 @@ export class IncrementalContextBuilder {
         if (raster.fresh) run.evaluated.add(`layeredimage/${name}`);
       }
     }
+  }
+
+  protected assets(run: Build, draft: Context, sources: ContextSources, memory: Memory | undefined): Pick<Memory, "beside" | "raster" | "definedReads"> {
+    const { files, definitions } = sources;
+    const definedReads: DefinedRead[] = [];
+    const readDefined = (type: string, name: string, keys: readonly string[]): string => {
+      const answer = definedAnswer(definitions, type, name, keys);
+      definedReads.push([type, name, keys, answer]);
+      return answer;
+    };
+    const isDefined = (type: string, name: string): boolean => readDefined(type, name, NO_KEYS) !== "";
+    this.populateFileAssets(run, draft, sources, readDefined, isDefined);
+    const authoredPicture = (name: string) => isDefined("layeredimage", name) || isDefined("image", name);
+    const beside = this.fromFiles(memory?.beside, files, authoredPicture, (defined) => createBesideImageDefinitions(files, defined));
+    const raster = this.fromFiles(memory?.raster, files, () => false, () => createRasterImageDefinitions(files));
+    this.applyDerivedImages(run, draft, sources, beside, raster, isDefined);
     this.rareOptions(run, draft);
     return { beside: beside.derived, raster: raster.derived, definedReads };
   }
@@ -587,6 +627,17 @@ export class IncrementalContextBuilder {
     for (const { kind, name, parent } of bindings?.values() ?? []) {
       if (parent && Object.hasOwn(draft[kind] ?? {}, name)) parentOf.set(`${kind}/${name}`, parent);
     }
+    for (const [name, struct] of Object.entries(draft["texteffect"] ?? {})) {
+      if (
+        !name.startsWith("$") &&
+        isStructMap(struct) &&
+        typeof struct["$extends"] === "string" &&
+        struct["$extends"] &&
+        !parentOf.has(`texteffect/${name}`)
+      ) {
+        parentOf.set(`texteffect/${name}`, struct["$extends"]);
+      }
+    }
     if (parentOf.size === 0) return;
     const effective = new Map<string, any>();
     const resolving = new Set<string>();
@@ -639,8 +690,9 @@ export class IncrementalContextBuilder {
       layer[type] = structs;
     }
     profile("end", options.profilerId, "contextLayerCopy", sources.uri);
-    const layerTypes = new Set<string>();
     const added: string[] = [];
+    const addedKeys = new Set<string>();
+    const entries = new Map<string, [string, unknown][]>();
     const implicit = new Map<string, Held>();
     profile("start", options.profilerId, "populateImplicitDefs", sources.uri);
     const resolved = new Set<string>();
@@ -650,23 +702,23 @@ export class IncrementalContextBuilder {
       if (!cursor) continue;
       while (cursor.value) {
         const mark: { readonly type: string } = cursor.value;
-        let text = this._implicitTexts.get(mark);
-        if (text === undefined) {
+        let named = this._implicitNames.get(mark);
+        if (named === undefined) {
           evaluatedIn(work, scriptUri);
-          text = sources.read(scriptUri, cursor.from, cursor.to).trim();
-          this._implicitTexts.set(mark, text);
-        } else {
-          work.reused += 1;
-        }
-        if (!resolved.has(text)) {
-          resolved.add(text);
-          const type = mark.type;
+          const text = sources.read(scriptUri, cursor.from, cursor.to).trim();
           const parts = text.split(":").map((part) => part.trim());
           const [fileName, ...attributes] = parts;
           const name = parts.join(":");
-          if (!getContextEntry(layer, type, name)) {
-            const key = `${type}/${name}`;
-            const defaultStruct = layer[type]?.["$default"];
+          named = { text, type: mark.type, name, key: `${mark.type}/${name}`, fileName, attributes };
+          this._implicitNames.set(mark, named);
+        } else {
+          work.reused += 1;
+        }
+        if (!resolved.has(named.text)) {
+          resolved.add(named.text);
+          const { type, name, key, fileName, attributes } = named;
+          if (!addedKeys.has(key) && !getContextEntry(base, type, name)) {
+            const defaultStruct = base[type]?.["$default"];
             const held = memory.implicit.get(key);
             const struct =
               held && held.inputs[0] === defaultStruct
@@ -676,12 +728,11 @@ export class IncrementalContextBuilder {
                     return isStructMap(defaultStruct) ? inheritDefaults(defaultStruct, own) : own;
                   })();
             implicit.set(key, { inputs: [defaultStruct], value: struct });
-            if (!layerTypes.has(type)) {
-              layer[type] = { ...layer[type] };
-              layerTypes.add(type);
-            }
-            setContextEntry(layer, type, name, struct);
+            addedKeys.add(key);
             added.push(key);
+            let list = entries.get(type);
+            if (!list) entries.set(type, (list = []));
+            list.push([name, struct]);
           }
         }
         cursor.next();
@@ -689,17 +740,7 @@ export class IncrementalContextBuilder {
     }
     profile("end", options.profilerId, "populateImplicitDefs", sources.uri);
     const layered = new Map(memory.layered);
-    const entries = new Map<string, [string, unknown][]>();
-    for (const key of added) {
-      const at = key.indexOf("/");
-      const type = key.slice(0, at);
-      const name = key.slice(at + 1);
-      let list = entries.get(type);
-      if (!list) entries.set(type, (list = []));
-      list.push([name, getContextEntry(layer, type, name)]);
-    }
-    for (const type of layerTypes) {
-      const list = entries.get(type) ?? [];
+    for (const [type, list] of entries) {
       const kept = layered.get(type);
       if (
         kept &&
@@ -708,7 +749,11 @@ export class IncrementalContextBuilder {
         kept.added.every(([name, struct], i) => name === list[i]![0] && struct === list[i]![1])
       ) {
         layer[type] = kept.map;
-      } else if (layer[type]) {
+        options.implicitTableWork.reused += 1;
+      } else {
+        options.implicitTableWork.evaluated += 1;
+        layer[type] = { ...layer[type] };
+        for (const [name, struct] of list) setContextEntry(layer, type, name, struct);
         layered.set(type, { base: base[type], added: list, map: layer[type]! });
       }
     }

@@ -6,7 +6,7 @@ end
 
 function run()
 
-define thing with
+define thing {
   function get()
     local math = 5
     local function read() return math end
@@ -15,7 +15,7 @@ define thing with
     write()
     return before, math
   end
-end
+}
 local before, after = thing.get()
 assert(before == 5, tostring(before))
 assert(after == 6, tostring(after))

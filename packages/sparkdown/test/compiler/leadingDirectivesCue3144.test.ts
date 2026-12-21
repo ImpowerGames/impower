@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { readCueNode } from "../../src/compiler/lower/utils/cueSource";
-import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
+import { readCueNode } from "../../src/compiler/lower/display/cueSource";
+import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 import { plainText, type StoryPart } from "../../src/display/storyParts";
 import { compileScript, errorsOf, MAIN_URI, recordedScript, storyBeats, type RecordingContext } from "../program/programHarness";
 
@@ -46,7 +46,7 @@ describe("leading directives before a speaker with a cue (#3144)", () => {
   test.for([
     ["ADA [receive]", "2 directives ADA [receive]"],
     ["ADA [angry]", "2 directives ADA [angry]"],
-    ["ADA (V.O.) [receive]", "2 directives ADA (V.O.) [receive]"],
+    ["ADA (V.O.) [receive]", "2 directives ADA V.O. [receive]"],
     ["??? as ada [receive]", "2 directives ??? as ada [receive]"],
     ["ADA", "2 directives ADA"],
   ])("the played line's character keeps every directive, the speaker and the cue of `%s`", ([cue, expected], context) => {

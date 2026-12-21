@@ -8,7 +8,11 @@ import {
 } from "@codemirror/state";
 import { Decoration, DecorationSet, EditorView } from "@codemirror/view";
 import type * as lsp from "vscode-languageserver-protocol";
-import { pullInBackground } from "./backgroundPull";
+import {
+  cancelBackgroundPull,
+  pullInBackground,
+  scheduleBackgroundPull,
+} from "./backgroundPull";
 import { LSPClient, LSPClientExtension } from "./client";
 import { LSPPlugin } from "./plugin";
 import { coalesceRequest } from "./requestCoalescer";
@@ -252,6 +256,7 @@ export function serverSemanticHighlighting(
     requestHandlers: {
       "workspace/semanticTokens/refresh": (client): null => {
         for (const file of client.workspace.files) {
+          cancelBackgroundPull(client, file.uri, "semanticTokens");
           pullInBackground(client, file.uri, () =>
             updateDocumentSemanticHighlighting(client, file.uri),
           );
@@ -264,6 +269,7 @@ export function serverSemanticHighlighting(
         client,
         params: lsp.DidOpenTextDocumentParams,
       ) => {
+        cancelBackgroundPull(client, params.textDocument.uri, "semanticTokens");
         pullInBackground(client, params.textDocument.uri, () =>
           updateDocumentSemanticHighlighting(client, params.textDocument.uri),
         );
@@ -272,15 +278,19 @@ export function serverSemanticHighlighting(
         client,
         params: lsp.DidChangeTextDocumentParams,
       ) => {
-        pullInBackground(client, params.textDocument.uri, () =>
-          updateDocumentSemanticHighlighting(client, params.textDocument.uri),
+        scheduleBackgroundPull(
+          client,
+          params.textDocument.uri,
+          "semanticTokens",
+          () =>
+            updateDocumentSemanticHighlighting(client, params.textDocument.uri),
         );
       },
       "textDocument/publishDiagnostics": (
         client,
         params: lsp.PublishDiagnosticsParams,
       ) => {
-        pullInBackground(client, params.uri, () =>
+        scheduleBackgroundPull(client, params.uri, "semanticTokens", () =>
           updateDocumentSemanticHighlighting(client, params.uri),
         );
       },

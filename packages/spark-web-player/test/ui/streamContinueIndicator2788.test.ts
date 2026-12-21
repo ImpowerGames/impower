@@ -14,10 +14,10 @@ const STORY = `define character.RAFFLES {
 layout phone {
   thread {
     stream {
-      template.dialogue.bubble { text; continue_indicator }
+      template.dialogue.bubble { text; continuemark }
     }
   }
-  continue_indicator
+  continuemark
 }
 
 scene start
@@ -28,8 +28,8 @@ scene start
 end
 `;
 
-const WAITING = "opacity 0, transition none";
-const FINISHED = "opacity 1, transition unset";
+const WAITING = "initial";
+const FINISHED = "settled";
 
 type IndicatorPresenter = {
   finish(): void;
@@ -62,18 +62,18 @@ async function show(h: DOMHarness) {
 }
 
 const indicator = (el: HTMLElement) =>
-  `opacity ${el.style.opacity}, transition ${el.style.transition || "unset"}`;
+  el.getAttribute("data-presence") ?? "settled";
 
 const entryIndicators = (h: DOMHarness) =>
   [
     ...h.overlay.querySelectorAll<HTMLElement>(
-      ".phone .stream > * > .continue_indicator",
+      ".phone .stream > * > .continuemark",
     ),
   ].map(indicator);
 
 const outsideIndicator = (h: DOMHarness) =>
   indicator(
-    h.overlay.querySelector<HTMLElement>(".phone > .continue_indicator")!,
+    h.overlay.querySelector<HTMLElement>(".phone > .continuemark")!,
   );
 
 describe("the continue indicator in a stream entry (#2788)", () => {
@@ -141,7 +141,7 @@ describe("the continue indicator in a stream entry (#2788)", () => {
     const displays = (harness: DOMHarness) =>
       [
         ...harness.overlay.querySelectorAll<HTMLElement>(
-          ".phone .continue_indicator",
+          ".phone .continuemark",
         ),
       ].map((el) => el.style.display);
     expect(displays(h)).toEqual(["none", "none", "none"]);

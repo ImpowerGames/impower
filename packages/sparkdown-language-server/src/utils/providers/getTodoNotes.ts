@@ -1,4 +1,4 @@
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { DiagnosticSeverity, type Diagnostic } from "vscode-languageserver";
 

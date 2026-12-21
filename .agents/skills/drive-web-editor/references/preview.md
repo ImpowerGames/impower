@@ -76,6 +76,8 @@ How to read it, before trusting the PNG:
 
 Then open the PNG and look at it. The JSON is a convenience, not the gate. A black Game Preview pane with a plausible-looking `route` is a real failure mode here.
 
+For animations, layout transitions, or morphs, settled before/after screenshots, `nonZeroAlpha > 0`, and canvas hash counts alone do not prove the motion or morph played cleanly. Capture and visually inspect a multi-frame transition strip covering the first rendered frame after the trigger, one or more mid-transition frames, and the settled end frame—covering both Preview mode scrubbing/clicking and Play mode entry/advance when the change touches presentation or morph playback.
+
 A minimal `.sd` that exercises heading and dialogue (dialogue is `NAME:` followed by an indented body; copy syntax from a passing fixture rather than from memory when the repro needs more than this):
 
 ```

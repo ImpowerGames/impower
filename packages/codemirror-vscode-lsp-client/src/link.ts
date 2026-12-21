@@ -13,7 +13,11 @@ import {
   ViewPlugin,
 } from "@codemirror/view";
 import type * as lsp from "vscode-languageserver-protocol";
-import { pullInBackground } from "./backgroundPull";
+import {
+  cancelBackgroundPull,
+  pullInBackground,
+  scheduleBackgroundPull,
+} from "./backgroundPull";
 import { LSPClient, LSPClientExtension } from "./client";
 import { LSPPlugin } from "./plugin";
 
@@ -286,6 +290,7 @@ export function serverDocumentLinks(): LSPClientExtension {
         client,
         params: lsp.DidOpenTextDocumentParams,
       ) => {
+        cancelBackgroundPull(client, params.textDocument.uri, "documentLink");
         pullInBackground(client, params.textDocument.uri, () =>
           updateDocumentLinks(client, params.textDocument.uri),
         );
@@ -294,15 +299,18 @@ export function serverDocumentLinks(): LSPClientExtension {
         client,
         params: lsp.DidChangeTextDocumentParams,
       ) => {
-        pullInBackground(client, params.textDocument.uri, () =>
-          updateDocumentLinks(client, params.textDocument.uri),
+        scheduleBackgroundPull(
+          client,
+          params.textDocument.uri,
+          "documentLink",
+          () => updateDocumentLinks(client, params.textDocument.uri),
         );
       },
       "textDocument/publishDiagnostics": (
         client,
         params: lsp.PublishDiagnosticsParams,
       ) => {
-        pullInBackground(client, params.uri, () =>
+        scheduleBackgroundPull(client, params.uri, "documentLink", () =>
           updateDocumentLinks(client, params.uri),
         );
       },

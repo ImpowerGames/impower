@@ -377,7 +377,6 @@ export function renderSummary(state, repository) {
     `Coordinator: session ${c.coordinator.session} on ${c.coordinator.host} (${c.coordinator.harness}, ${c.coordinator.model} at ${c.coordinator.effort}) since ${c.coordinator.since}.${prior ? ` Previous: ${prior}.` : ""}`,
     `Handoff: ${c.handoff ? `${c.handoff.state} since ${c.handoff.since}; new dispatch is stopped` : "none; dispatch continues"}.`,
     `Writers: ${c.writer.model} (${c.writer.source}); concurrency ${c.concurrency.limit}.`,
-    ...(c.lostHosts?.length ? [`Lost hosts: ${c.lostHosts.map((h) => `${h.host} (declared by ${h.coordinator} at ${h.time}: ${h.evidence})`).join("; ")}; their rounds count from the review thread.`] : []),
     "",
     `| Ticket | Action${c.observed ? ` (planned ${c.observed.at})` : ""} | PR | Owner | Work on its host | Reason |`,
     "| --- | --- | --- | --- | --- | --- |",
@@ -437,10 +436,9 @@ export function takeoverBrief(c, commit) {
   const lines = [`# Takeover brief for issue #${c.issue}`, "", `Checkpoint ${c.seq} (${commit ?? "this commit"}), ${c.time}, after ${c.transition}. Coordinator ${c.coordinator.session} on ${c.coordinator.host}.`, ""];
   lines.push("Resume with checkpoint.mjs resume in a new session; it takes over only by pushing a takeover checkpoint on top of this one. Then snapshot GitHub and plan: GitHub is the authority for issues, PR heads, review rounds and CI, and nothing below replaces that reading.", "");
   lines.push("- Every writer, pending start and process below belongs to the host it names. A destination's local view of another host proves nothing: an absent PID, an unlisted session or a missing launch directory there is not an exit. Such a writer stays unknown until it is observed on its own host, by its coordinator there or by the maintainer, and recorded as an observation naming that host.");
-  lines.push("- A review continuation belongs to the writer session that submitted it. Never claim it from another session; once that writer is observed to have ended, cancel and release the job on its host as the review supervisor describes, and continue the PR with a new writer whose round count continues from the PR's posted rounds.");
+  lines.push("- A review continuation belongs to the writer session that submitted it. Never claim it from another session; once that writer is observed to have ended, cancel and release the job on its host as the review supervisor describes, and continue the PR with a new writer.");
   lines.push(`- The periodic check-in is session-scoped and ended with its coordinator; recreate it on your own runner${c.checkIn?.command ? ` with: ${c.checkIn.command}` : ""}.`);
   lines.push("- New and replacement writers use your harness's default writer model unless the invocation's explicit model override still applies; writers already running keep their recorded model and effort. Confirm each new route with its preflight before dispatch, and let review-pr select reviewers against the actual new writer.", "");
-  if (c.lostHosts?.length) lines.push(`Machines whose review journals are declared lost: ${c.lostHosts.map((h) => `${h.host} (by ${h.coordinator} at ${h.time}: ${h.evidence})`).join("; ")}. Their rounds count from the review thread; every other machine's rounds are read from its journals.`, "");
   for (const n of ticketsIn(c)) {
     const t = c.tickets[n] ?? {};
     const snap = c.snapshots?.[n];
@@ -472,8 +470,8 @@ export function buildCheckpoint(record, { seq, previous, snapshotParents = [], k
     coordinator: record.coordinator, previousCoordinators: record.previousCoordinators,
     invocation: record.invocation, authority: record.authority, writer: record.writer, concurrency: record.concurrency,
     checkIn: record.checkIn ?? null, title: record.title ?? null,
-    ...(record.lostHosts?.length && { lostHosts: record.lostHosts }),
     tickets: portableTickets(record.tickets, host),
+    ...(record.flakes && Object.keys(record.flakes).length && { flakes: structuredClone(record.flakes) }),
     operations: record.operations ?? [], decisions: decisionLinks(record), diskRecoveries: record.diskRecoveries, verifications: record.verifications ?? [], filed: record.filed ?? {}, filedDismissed: record.filedDismissed ?? {},
     work: work ?? {}, snapshots,
     handoff: record.handoff ?? null,
@@ -486,9 +484,9 @@ export function buildCheckpoint(record, { seq, previous, snapshotParents = [], k
   return checkpoint;
 }
 
-const sameObservation = (a, b) => JSON.stringify(a ? { tickets: a.tickets, remaining: a.remaining } : null) === JSON.stringify(b ? { tickets: b.tickets, remaining: b.remaining } : null);
+const sameObservation = (a, b) => JSON.stringify(a ? { tickets: a.tickets, flakes: a.flakes ?? [], remaining: a.remaining } : null) === JSON.stringify(b ? { tickets: b.tickets, flakes: b.flakes ?? [], remaining: b.remaining } : null);
 
-export const observedFrom = (plan) => (plan ? { at: plan.plannedAt ?? new Date().toISOString(), tickets: plan.tickets.map((t) => ({ number: t.number, action: t.action, pr: t.pr ?? null, reason: t.reason })), remaining: plan.remaining ?? [] } : null);
+export const observedFrom = (plan) => (plan ? { at: plan.plannedAt ?? new Date().toISOString(), tickets: plan.tickets.map((t) => ({ number: t.number, action: t.action, pr: t.pr ?? null, reason: t.reason })), ...(plan.flakes?.length ? { flakes: plan.flakes.map((t) => ({ number: t.number, action: t.action, pr: t.pr ?? null, reason: t.reason })) } : {}), remaining: plan.remaining ?? [] } : null);
 
 export function publish(file, { coordinator, kind = "auto", transition = "an explicit publish", plan, snapshots = {}, host = os.hostname(), github, takeoverFrom, sync = true, onlyIfChanged = false } = {}) {
   const record = readRecord(file);
@@ -526,7 +524,7 @@ export function publish(file, { coordinator, kind = "auto", transition = "an exp
     const previousWork = head?.checkpoint.work ?? {};
     const work = {
       ...Object.fromEntries(Object.entries(previousWork).filter(([, w]) => w.host !== host)),
-      ...inventoryWork(record, { host, remote: codeRemote, snapshots: allSnapshots, previousWork, prs: Object.fromEntries((plan?.tickets ?? []).filter((t) => t.pr).map((t) => [t.number, t.pr])) }),
+      ...inventoryWork(record, { host, remote: codeRemote, snapshots: allSnapshots, previousWork, prs: Object.fromEntries([...(plan?.tickets ?? []), ...(plan?.flakes ?? [])].filter((t) => t.pr).map((t) => [t.number, t.pr])) }),
     };
     const extra = [...new Set(Object.values(allSnapshots).map((s) => s.commit))].filter((c) => !carried(c));
     const checkpoint = buildCheckpoint(record, { seq, previous, snapshotParents: extra, kind, transition, host, work, snapshots: allSnapshots, observed });
@@ -679,7 +677,7 @@ export function resume(options, { github, host = os.hostname(), defaults = readW
     coordinator: self,
     invocation: { text: invocation, merging, ...(writerModel !== undefined && { writerModel }), ...(options.writerModel === undefined && carried !== undefined && { writerModelFrom: prev.invocation.writerModelFrom ?? prev.coordinator.session }), ...(options.concurrency !== undefined && { concurrency: options.concurrency }) },
     authority: authorityFor(merging), writer, concurrency,
-    tickets: structuredClone(prev.tickets), diskRecoveries: prev.diskRecoveries, operations: prev.operations ?? [], decisionRefs: prev.decisions ?? [], verifications: prev.verifications ?? [], filed: structuredClone(prev.filed ?? {}), filedDismissed: structuredClone(prev.filedDismissed ?? {}),
+    tickets: structuredClone(prev.tickets), ...(prev.flakes && Object.keys(prev.flakes).length && { flakes: structuredClone(prev.flakes) }), diskRecoveries: prev.diskRecoveries, operations: prev.operations ?? [], decisionRefs: prev.decisions ?? [], verifications: prev.verifications ?? [], filed: structuredClone(prev.filed ?? {}), filedDismissed: structuredClone(prev.filedDismissed ?? {}),
     snapshots: structuredClone(prev.snapshots ?? {}),
     ...run,
     previousCoordinators: [...prev.previousCoordinators, { ...prev.coordinator, record: `checkpoint ${prev.seq} (${found.commit})`, invocation: prev.invocation, authority: prev.authority, ended: evidence }],
@@ -818,7 +816,7 @@ export const ciCovered = (op) => op.gate?.ciMain ?? op.gate?.originMain;
 export const landingText = (l, covered) => (l.baseMoved ? `; it landed on ${l.mergedOnto}, while its CI covered main ${covered}, so CI never ran on that combination before main's own run` : l.baseMoved === null ? "; where it landed could not be read" : "");
 
 export function reconcileOperations(record, { snapshot, firstParent }) {
-  const prs = new Map(snapshot.tickets.flatMap((t) => t.prs.map((p) => [p.number, p])));
+  const prs = new Map([...(snapshot.tickets ?? []), ...(snapshot.flakes ?? [])].flatMap((t) => (t.prs ?? []).map((p) => [p.number, p])));
   const results = [];
   for (const op of record.operations ?? []) {
     if (!["intent", "uncertain"].includes(op.state)) continue;

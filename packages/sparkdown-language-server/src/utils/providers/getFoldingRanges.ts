@@ -1,13 +1,13 @@
-import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/classes/SparkdownCombinedAnnotator";
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import {
   BRACE_BODY_NAMES,
   braceBodyCloseFrom,
   braceBodyOwner,
   KEYWORD_BRACE_BODY_NAMES,
   STRUCT_KEYWORD_BLOCK_NAMES,
-} from "@impower/sparkdown/src/compiler/utils/braceBlocks";
+} from "@impower/sparkdown/src/compiler/syntax";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { Range, type FoldingRange } from "vscode-languageserver";
 import {

@@ -264,7 +264,7 @@ await check("desktop freshness includes the Game Preview runtime, workers and we
   assert.ok(staleNames(groups).includes("out/webviews/game-webview.js"), "a build options file shared by the webview configs feeds every webview bundle");
   touch(path.join(ext, "webviews/sharedBuildOptions.mjs"), T0 - 5000);
   const missing = buildFreshness(groups, filesOf).missing;
-  assert.ok(missing.includes(path.join(ext, "out/webviews/screen-webview.js")));
+  assert.ok(missing.includes(path.join(ext, "out/webviews/inspector-webview.js")));
 });
 
 for (const configRelative of [

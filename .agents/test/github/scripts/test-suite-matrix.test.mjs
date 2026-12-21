@@ -18,7 +18,6 @@ const expectedGroups = {
     "packages/spark-debug-adapter",
     "packages/spark-editor-protocol",
     "packages/spark-morph",
-    "packages/sparkle-screen-renderer",
     "vscode-sparkdown",
   ],
 };

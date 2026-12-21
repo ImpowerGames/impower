@@ -9,8 +9,8 @@ import {
   migrateMarkdownClearProp,
   migrateScriptClearProp,
 } from "../../../../scripts/migrate-clear-prop/migrateClearProp";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import BUILTINS from "@impower/sparkdown/src/compiler/builtins/builtins.sd?raw";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { BUILTINS_PRELUDE_SOURCE as BUILTINS } from "@impower/sparkdown/src/compiler/builtins";
 
 const EXCHANGE_LAYOUT = /^layout exchange [\s\S]*?\n}\n/m;
 
@@ -197,7 +197,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     expect(migrated.text).toContain("heading #clear { text }");
     expect(migrated.text).toContain("caption #clear { text }");
     expect(migrated.text).toContain("dialogue.bubble { text }");
-    expect(migrated.text).toContain("character_name { text }");
+    expect(migrated.text).toContain("speakername { text }");
     expect(migrated.text).toContain("dialogue { text }");
     expect(migrated.text).toContain("action.narrated { text }");
     expect(migrated.migrated).toBe(2);

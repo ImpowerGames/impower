@@ -1,8 +1,8 @@
 import { MORPH_PICK_NONE } from "../../../morph/types";
-import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { pictureNamesOf } from "../../utils/directivePictures";
-import { isBuiltinMorphName, morphClauseOf, unknownMorphMessage } from "../../utils/morphClause";
-import { readSourceDirective, type SourceDirective } from "../../utils/readDirective";
+import { DiagnosticSeverity } from "../../types/diagnosticTypes";
+import { pictureNamesOf } from "../../syntax/directives";
+import { isBuiltinMorphName, morphClauseOf, unknownMorphMessage } from "../../syntax/directives";
+import { readSourceDirective, type SourceDirective } from "../../syntax/directives";
 import type { NodeView, ProjectReadView, StatementValidator } from "../contracts";
 import { pictureNamed, PICTURE_SPEECH, SPEECH_MORPH, type PictureKey } from "../tables/pictureSpeech";
 import { viewReader } from "../viewReader";

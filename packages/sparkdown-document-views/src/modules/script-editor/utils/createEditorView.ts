@@ -111,7 +111,7 @@ import { caretScrollMargin } from "./extensions/caretScrollMargin";
 import { statusPanel } from "./extensions/statusPanel";
 import { scriptLabel } from "./extensions/scriptLabel";
 import { touchAffordances } from "./extensions/touchAffordances";
-import { evaluatableExpressionRange } from "@impower/sparkdown/src/compiler/utils/evaluatableExpressionRange";
+import { evaluatableExpressionRange } from "@impower/sparkdown/src/compiler/syntax";
 
 const NEWLINE_REGEX = /\r\n|\r|\n/g;
 

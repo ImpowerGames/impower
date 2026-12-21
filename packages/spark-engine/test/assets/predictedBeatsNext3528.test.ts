@@ -1,4 +1,4 @@
-import type { SceneAssets, SceneBeat } from "@impower/sparkdown/src/compiler/types/SceneAssets";
+import type { SceneAssets, SceneBeat } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, it } from "vitest";
 import { predictedBeats } from "../../src/game/modules/assets/utils/predictedBeats";
 

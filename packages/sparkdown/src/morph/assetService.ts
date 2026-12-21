@@ -5,7 +5,7 @@ import {
   type FilteredSvgCache,
   type FilteredSvgFile,
 } from "../filters/filteredSvg";
-import { filterSVG } from "../compiler/utils/filterSVG";
+import { filterSVG } from "../compiler/syntax/imageResolution";
 import { hashText } from "./hash";
 import { morphOverlaps, parseMorphRecipe } from "./recipe";
 import type { MorphBakeService } from "./service";

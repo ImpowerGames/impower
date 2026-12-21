@@ -8,13 +8,13 @@ import {
   WorkerTransport,
   Workspace,
 } from "@impower/codemirror-vscode-lsp-client/src";
-import { sparkdownGrammarFor } from "@impower/sparkdown/src/compiler/utils/sparkdownGrammarFor";
+import { sparkdownGrammarFor } from "@impower/sparkdown/src/compiler/syntax";
 import {
   SPARKDOWN_EMBEDDED_LANGUAGES,
   SPARKDOWN_LANGUAGE_CONFIGS,
   SPARKDOWN_LANGUAGE_SNIPPETS,
   sparkdownLanguageFor,
-} from "@impower/sparkdown/src/compiler/utils/sparkdownLanguageFor";
+} from "@impower/sparkdown/src/compiler/syntax";
 import {
   type InitializeParams,
   type InitializeResult,

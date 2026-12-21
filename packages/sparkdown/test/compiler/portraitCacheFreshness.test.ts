@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getOrCreateFilteredSvg, type FilteredSvgCache } from "../../src/filters/filteredSvg";
 import { ImageVocabularyCache } from "../../src/workspace/utils/prepareImageFile";
-import { getImageCompositeSrc } from "../../src/compiler/utils/getImageComposite";
+import { getImageCompositeSrc, ImageCompositeCache } from "../../src/compiler/syntax/imagePreview";
 
 afterEach(() => vi.unstubAllGlobals());
 describe("portrait content freshness", () => {
@@ -84,9 +84,10 @@ it("revalidates remote image bytes behind unchanged local URL pointer versions",
     src: "https://cdn.example/remote-pointer/" + name + ".png",
   }]));
   const portrait = {$type: "layeredimage", assets: Object.keys(image).map($name => ({$type: "image", $name}))};
-  const first = await getImageCompositeSrc({image}, portrait);
+  const cache = new ImageCompositeCache();
+  const first = await getImageCompositeSrc({image}, portrait, { cache });
   expect(atob(first!.split(",")[1]!)).toBe("old,old");
   bytes = "new";
-  const second = await getImageCompositeSrc({image}, portrait);
+  const second = await getImageCompositeSrc({image}, portrait, { cache });
   expect(atob(second!.split(",")[1]!)).toBe("new,new");
 });

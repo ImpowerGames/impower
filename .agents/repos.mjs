@@ -22,6 +22,8 @@ export function readRepos(file = REPOS_FILE) {
   if (typeof data.autolinkPrefix !== "string" || !/^[A-Za-z][A-Za-z0-9]*-$/.test(data.autolinkPrefix)) fail("autolinkPrefix", "letters or digits ending in a dash");
   if (typeof data.cutover !== "boolean") fail("cutover", "true or false");
   if (!Number.isSafeInteger(data.feedbackInbox) || data.feedbackInbox < 1) fail("feedbackInbox", "a positive issue number");
+  if (!Number.isSafeInteger(data.testFlakesUmbrella) || data.testFlakesUmbrella < 1) fail("testFlakesUmbrella", "a positive issue number");
+  if (typeof data.flakeLabel !== "string" || !data.flakeLabel.trim() || data.flakeLabel !== data.flakeLabel.trim()) fail("flakeLabel", "a label name");
   const maintainer = data.maintainer;
   if (!maintainer || typeof maintainer !== "object" || Array.isArray(maintainer)) fail("maintainer", "an object naming the maintainer's login and the maintainer request labels");
   if (typeof maintainer.login !== "string" || !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(maintainer.login)) fail("maintainer.login", "a GitHub login");
@@ -44,6 +46,8 @@ export function readRepos(file = REPOS_FILE) {
     autolinkPrefix: data.autolinkPrefix,
     cutover: data.cutover,
     feedbackInbox: data.feedbackInbox,
+    testFlakesUmbrella: data.testFlakesUmbrella,
+    flakeLabel: data.flakeLabel,
     maintainer: Object.freeze({
       login: maintainer.login,
       labels: Object.freeze(Object.fromEntries(MAINTAINER_LABELS.map((key) => [key, labels[key]]))),
@@ -74,8 +78,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const repos = readRepos();
   if (what === "tickets" && process.argv.length === 3) console.log(ticketsRepo(repos));
   else if (what === "inbox" && process.argv.length === 3) console.log(repos.feedbackInbox);
+  else if (what === "flakes" && process.argv.length === 3) console.log(repos.testFlakesUmbrella);
+  else if (what === "flake-label" && process.argv.length === 3) console.log(repos.flakeLabel);
   else {
-    console.error("Usage: node .agents/repos.mjs tickets|inbox");
+    console.error("Usage: node .agents/repos.mjs tickets|inbox|flakes|flake-label");
     process.exit(2);
   }
 }

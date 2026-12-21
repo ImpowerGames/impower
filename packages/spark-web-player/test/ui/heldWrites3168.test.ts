@@ -59,7 +59,7 @@ const makePage = () => {
       animation.update();
     }
   };
-  const letters = () => Array.from(overlay.querySelectorAll(".dialogue .text .text_letter"));
+  const letters = () => Array.from(overlay.querySelectorAll(".dialogue .text .textletter"));
   const revealed = () =>
     letters().filter((letter) => {
       const reveal = (letter as any).__sdReveal as TimedAnimation | undefined;
@@ -151,7 +151,7 @@ describe("a held line released to its element and to one that holds nothing yet 
   const twoPlaces = () => {
     const page = makePage();
     page.overlay.innerHTML = `<div id="draft" class="dialogue draft"><div class="text"></div></div><div id="mirror" class="dialogue mirror"><div class="text"></div></div>`;
-    const lettersOf = (id: string) => Array.from(page.overlay.querySelectorAll(`#${id} .text .text_letter`));
+    const lettersOf = (id: string) => Array.from(page.overlay.querySelectorAll(`#${id} .text .textletter`));
     return { page, lettersOf };
   };
 

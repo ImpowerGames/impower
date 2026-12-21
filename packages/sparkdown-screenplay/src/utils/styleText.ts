@@ -1,4 +1,4 @@
-import type { StoryPart } from "../../../sparkdown/src/display/storyParts";
+import type { PrintedPart } from "../../../sparkdown/src/display/storyParts";
 import { readStoryTag } from "../../../sparkdown/src/display/storyTags";
 import { FormattedText } from "../types/FormattedText";
 import { TextOptions } from "../types/TextOptions";
@@ -49,7 +49,7 @@ const styleTemplate = (
 };
 
 export const styleText = (
-  runs: readonly StoryPart[],
+  runs: readonly PrintedPart[],
   overrides?: TextOptions,
   at?: number[],
 ): FormattedText[] => {
@@ -74,7 +74,7 @@ export const styleText = (
       continue;
     }
     if (run.kind === "directive") continue;
-    const fromSource = run.kind === "value";
+    const fromSource = run.kind === "source";
     if (fromSource !== source) {
       source = fromSource;
       template = undefined;

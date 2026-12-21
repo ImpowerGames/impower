@@ -1,4 +1,4 @@
-layout hud with
+layout hud {
   text "Hi" .a #width=3
   button @click=go .a "Hi"
-end
+}

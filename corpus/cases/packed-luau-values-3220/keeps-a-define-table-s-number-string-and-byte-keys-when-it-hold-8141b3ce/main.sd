@@ -1,19 +1,19 @@
-define unit with
+define unit {
   power = 0
-end
+}
 
-define sword as unit with
+define unit.sword {
   power = 5
-end
+}
 
-define hero as unit with
+define unit.hero {
   gear = { sword, label = "main" }
   slots = { [10] = sword }
   mixed = { ["1"] = "a", [1] = sword }
   marked = { ["\xff"] = sword }
   tagged = { sword, note = "\xfe" }
   only = { sword }
-end
+}
 
 scene start
   local label = unit.hero.gear.label

@@ -1,18 +1,18 @@
 import { describe, expect, test } from "vitest";
-import type { PlacedOutcome } from "../../src/compiler/classes/ProjectValidationRunner";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { SparkdownDocument } from "../../src/compiler/classes/SparkdownDocument";
+import type { PlacedOutcome } from "../../src/compiler/validators/ProjectValidationRunner";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { SparkdownDocument } from "../../src/compiler/documents/SparkdownDocument";
 import {
   DECLARATION_PLACEMENT_CODE,
   NO_START_SCENE_CODE,
   START_SCENE_PARAMETERS_CODE,
   TOP_LEVEL_STATEMENT_CODE,
   UNRESOLVED_VARIABLE_CODE,
-} from "../../src/compiler/types/DiagnosticCode";
-import { FAST_TIER_ORIGIN } from "../../src/compiler/types/DiagnosticOrigin";
-import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../../src/compiler/types/SparkDiagnostic";
-import type { FastTierDiagnostics } from "../../src/compiler/utils/fastTierDiagnostics";
-import { reconcileDiagnostics } from "../../src/compiler/utils/reconcileDiagnostics";
+} from "../../src/compiler/types/diagnosticTypes";
+import { FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
+import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
+import type { FastTierDiagnostics } from "../../src/compiler/diagnostics/fastTierDiagnostics";
+import { reconcileDiagnostics } from "../../src/compiler/diagnostics/reconcileDiagnostics";
 import type { Outcome } from "../../src/compiler/validators/contracts";
 
 const URI = "file:///main.sd";

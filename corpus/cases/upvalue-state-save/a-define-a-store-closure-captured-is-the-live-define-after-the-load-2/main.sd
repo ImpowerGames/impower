@@ -1,6 +1,6 @@
-define Hero with
+define Hero {
   title = "wanderer"
-end
+}
 
 function make()
   local alias = Hero

@@ -10,8 +10,8 @@ layout main {
     text
   }
   dialogue #clear {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -111,7 +111,7 @@ describe("display() glue join", () => {
     const first = harness.nextBeat();
     expect(texts(first)).toEqual({
       dialogue: "Pick one.",
-      character_name: "HERO",
+      speakername: "HERO",
     });
     expect(first?.choices ?? []).toEqual([]);
     await harness.display(first!, true);

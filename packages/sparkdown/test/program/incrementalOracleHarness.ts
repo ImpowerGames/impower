@@ -1,6 +1,6 @@
 import { expect } from "vitest";
-import type { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { isAnonymousSymbol, UNDEFINED_KIND } from "../../src/program/ProgramSymbols";
 import { describeRoot, MAIN_URI, programCompiler } from "./programHarness";

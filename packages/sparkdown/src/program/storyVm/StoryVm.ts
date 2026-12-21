@@ -1,4 +1,4 @@
-import { TOP_LEVEL_START, type ProgramAddress } from "../../compiler/types/ProgramAddress";
+import { TOP_LEVEL_START, type ProgramAddress } from "../../compiler/types/programAddress";
 import type { InkObject } from "../../runtime/Object";
 import { SimpleJson } from "../../runtime/SimpleJson";
 import { luauToString } from "../../runtime/StdLib";

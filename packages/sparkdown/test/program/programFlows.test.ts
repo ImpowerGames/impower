@@ -1195,7 +1195,7 @@ describe("the chunk store's table", () => {
     const s = session(text);
     const compiler = s.compiler as any;
     const store = s.compiler.chunkStore!;
-    expect(store.table).toBe(compiler._binaryTable);
+    expect(store.table).toBe(compiler._story.binaryTable);
     const first = s.first.chunks!;
     const game = new ProgramStory(first);
     expect(game.Continue()).toBe("Here 1.\n");
@@ -1206,7 +1206,7 @@ describe("the chunk store's table", () => {
     for (let i = 0; i < grown; i += 1) {
       store.table.strings.push(`unused ${i}`);
     }
-    compiler.maybeReseedBinaryTable();
+    compiler._story.maybeReseedBinaryTable();
     expect(store.table.generation).toBe(generation + 1);
     expect(first.table.strings).toBe(strings);
     expect(store.table.strings).not.toBe(strings);
@@ -1242,7 +1242,7 @@ describe("the chunk store's table", () => {
     for (let i = 0; i < grown; i += 1) {
       store.table.strings.push(`unused ${i}`);
     }
-    compiler.maybeReseedBinaryTable();
+    compiler._story.maybeReseedBinaryTable();
     expect(store.table.generation).toBe(generation + 1);
     const after = s.edit("  Pick", "  Picked").chunks!;
     expect(after.generation).toBe(generation + 1);

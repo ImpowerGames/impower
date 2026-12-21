@@ -22,7 +22,7 @@ define config.ui {
 screen textbox {
   textbox {
     box { image }
-    textbox_content {
+    textboxcontent {
       slot
     }
   }
@@ -728,7 +728,7 @@ end
     new Coordinator(h.game, {
       end: 0,
       speaker: { character: "mia" },
-      text: { character_name: [{ text: "MIA" }], dialogue: [{ text: "Hello." }] },
+      text: { speakername: [{ text: "MIA" }], dialogue: [{ text: "Hello." }] },
       image: { portrait: [{ control: "show", assets: ["second"] }] },
     } as never);
     await flushMicrotasks(50);

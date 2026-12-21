@@ -1,8 +1,8 @@
-theme dawn {
+define theme.dawn {
   g = 1
 }
 function f()
-  theme dusk {
+  define theme.dusk {
     g = 7
   }
   return 0

@@ -1,4 +1,5 @@
 import type { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import type { TextEffectApplication } from "@impower/sparkdown/src/compiler/types";
 
 export interface IInstruction {
   control?: string;
@@ -31,6 +32,9 @@ export interface CutsceneInstruction extends IInstruction {
 
 export interface TextInstruction extends IInstruction {
   text: string;
+  replace?: true;
+  classes?: string[];
+  effects?: TextEffectApplication[];
   style?: {
     position?: string;
     inset?: string;
@@ -41,11 +45,6 @@ export interface TextInstruction extends IInstruction {
     "white-space"?: string;
     background_color?: string;
     display?: string;
-    animation_name?: string;
-    animation_timing_function?: string;
-    animation_iteration_count?: string | number;
-    animation_duration?: string | number;
-    animation_delay?: string | number;
     [property: string]: string | number | undefined;
   };
 }

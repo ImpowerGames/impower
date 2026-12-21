@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { diagnose, diagnoseDetailed, diagnoseWithLints, lintMessagesInFunction } from "./diagnosticTestHarness";
 import { getParser } from "../compiler/grammarSnapshot";
-import { readLuauStatements } from "../../src/compiler/typecheck/readLuauAst";
+import { readLuauStatements } from "../../src/compiler/typecheck/bridge/readLuauAst";
 
 const SAME_LINE = "A new statement is on the same line; add semi-colon on previous statement to silence";
 const MULTI_LINE = "Statement spans multiple lines; use indentation to silence";

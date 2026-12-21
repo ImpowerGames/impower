@@ -13,8 +13,8 @@ define character.VILLAIN {
 
 layout main {
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -57,8 +57,8 @@ const shown = (game: any): string => {
       .map((event: any) => event.text ?? "")
       .join("");
   const entries = Object.entries(beat?.text ?? {});
-  return `${text(entries.filter(([t]) => !t.startsWith("character_")))}|${text(
-    entries.filter(([t]) => t === "character_name"),
+  return `${text(entries.filter(([t]) => !["speakername", "speakerparen"].includes(t)))}|${text(
+    entries.filter(([t]) => t === "speakername"),
   )}`;
 };
 

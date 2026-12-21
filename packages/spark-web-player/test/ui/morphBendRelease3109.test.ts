@@ -38,7 +38,7 @@ screen textbox {
       ${trim === "inside" ? "trim { image }" : ""}
     }
     ${trim === "beside" ? "trim { image }" : ""}
-    textbox_content {
+    textboxcontent {
       slot
     }
   }

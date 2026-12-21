@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { testCompiler } from "../engineUnderTest";
 import { diagnoseDetailed, diagnoseFilesDetailed, lintMessagesInFunction } from "../luau-conformance/diagnosticTestHarness";
 

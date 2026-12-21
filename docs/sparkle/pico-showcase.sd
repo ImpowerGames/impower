@@ -34,19 +34,8 @@
 // NOTE: `#href` takes relative/fragment URLs here — an absolute `https://` value
 // hits a known grammar bug with `://` in a prop value.
 
-// Pico's type scale is 18px at this width, not the browser's default 16px, and
-// every `rem` here resolves against the document ROOT — above the scope engine
-// styles are confined to — so this is the one metric that cannot be matched
-// per-element. `root_text_size` rescales the whole ui at once.
-//
-// (Pico steps it by viewport: 100 / 106.25 / 112.5 / 118.75 / 125 / 131.25% at
-// 576 / 768 / 1024 / 1280 / 1536px. One value cannot express that ladder, so
-// this pins the 768-1024px step the reference page is compared at.)
-//
-// Overriding a builtin define like this is also what the palette needs, and it
-// only started working once the prelude-override defect was fixed.
 define config.ui {
-  root_text_size = "112.5%"
+  reference_resolution = { width = 1707, height = 960 }
 }
 
 // THE PALETTE. The engine's defaults are Tailwind's ramps and STAY that way —

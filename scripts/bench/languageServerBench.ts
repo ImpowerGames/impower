@@ -1,9 +1,9 @@
 import * as fs from "node:fs";
 import { performance } from "node:perf_hooks";
-import { SparkdownCompiler } from "../../packages/sparkdown/src/compiler/classes/SparkdownCompiler";
-import type { SparkProgram } from "../../packages/sparkdown/src/compiler/types/SparkProgram";
-import { FLOW_RUNS } from "../../packages/sparkdown/src/compiler/utils/passWork";
-import { setRetainProfilerEntries } from "../../packages/sparkdown/src/compiler/utils/profile";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { FLOW_RUNS } from "@impower/sparkdown/src/compiler/diagnostics";
+import { setRetainProfilerEntries } from "@impower/sparkdown/src/compiler/diagnostics";
 import { ProgramTransportEncoder } from "../../packages/sparkdown/src/workspace/utils/programTransport";
 import { DEFAULT_DESCRIPTION_DEFINITIONS } from "../../packages/spark-engine/src/game/modules/DEFAULT_DESCRIPTION_DEFINITIONS";
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "../../packages/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";

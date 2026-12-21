@@ -94,17 +94,14 @@ const SELECTOR_STATE_ALIASES: ReadonlyMap<string, string> = table({
   bar: "::-webkit-progress-bar",
   fill: "::-webkit-progress-value",
   file_button: "::file-selector-button",
-  "file-button": "::file-selector-button",
   picker: "::-webkit-calendar-picker-indicator",
   swatch: "::-webkit-color-swatch",
   swatch_wrapper: "::-webkit-color-swatch-wrapper",
-  "swatch-wrapper": "::-webkit-color-swatch-wrapper",
   busy: '[aria-busy="true"]',
   latest: "[data-latest]",
   carried: "[data-carried]",
   typing: "[data-typing]",
   speaker_repeated: "[data-speaker-repeated]",
-  "speaker-repeated": "[data-speaker-repeated]",
   ...Object.fromEntries(PRESENCE_STATES.map((presence) => [presence, presenceSelector(presence)])),
 });
 
@@ -119,14 +116,11 @@ export const AT_RULE_STATES: ReadonlyMap<string, string> = table({
   media: "@media",
   scope: "@scope",
   supports: "@supports",
-  "starting-style": "@starting-style",
   starting_style: "@starting-style",
 });
 
 const SIZE_STATES: ReadonlyMap<string, string> = table({
-  "container-size": "@container(max-width:",
   container_size: "@container(max-width:",
-  "screen-size": "@container screen (max-width:",
   screen_size: "@container screen (max-width:",
 });
 
@@ -205,7 +199,7 @@ const listedState = (name: string): string => {
 };
 
 export const WRITTEN_SELECTOR_STATES: ReadonlySet<string> = new Set(
-  [...LISTED_STATES].flatMap((name) => [name, name.replaceAll("-", "_")]),
+  [...LISTED_STATES].map((name) => name.replaceAll("-", "_")),
 );
 
 export const isAtRuleState = (name: string): boolean => {

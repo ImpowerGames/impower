@@ -41,6 +41,8 @@ export const firstContentLine = (text: string): number | undefined => {
   return undefined;
 };
 
+const OUTLINE_DIAGNOSTICS_REFRESH_DELAY = 250;
+
 export default class WorkspaceOutline {
   protected readonly _sources: OutlineSources;
 
@@ -52,23 +54,43 @@ export default class WorkspaceOutline {
 
   protected _request = 0;
 
+  protected _refreshTimer: ReturnType<typeof setTimeout> | undefined;
+
   constructor(sources: OutlineSources) {
     this._sources = sources;
     this._disposers = [
       sources.onPublishedDiagnostics(({ uri, diagnostics }) => {
         this._diagnostics.set(uri, diagnostics);
         if (uri === this._uri && sources.hasFile(uri)) {
-          void this.refresh();
+          this.scheduleRefresh();
         }
       }),
       effect(() => {
         const uri = sources.openedUri();
         if (uri !== this._uri) {
           this._uri = uri;
+          this.cancelScheduledRefresh();
           void this.refresh();
         }
       }),
     ];
+  }
+
+  protected scheduleRefresh() {
+    this.cancelScheduledRefresh();
+    this._refreshTimer = setTimeout(() => {
+      this._refreshTimer = undefined;
+      if (this._uri && this._sources.hasFile(this._uri)) {
+        void this.refresh();
+      }
+    }, OUTLINE_DIAGNOSTICS_REFRESH_DELAY);
+  }
+
+  protected cancelScheduledRefresh() {
+    if (this._refreshTimer !== undefined) {
+      clearTimeout(this._refreshTimer);
+      this._refreshTimer = undefined;
+    }
   }
 
   async refresh() {
@@ -98,6 +120,7 @@ export default class WorkspaceOutline {
   }
 
   dispose() {
+    this.cancelScheduledRefresh();
     this._disposers.forEach((dispose) => dispose());
   }
 }

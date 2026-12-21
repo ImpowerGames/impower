@@ -29,15 +29,15 @@ const LAYOUT = `define config.ui {
 
 layout main {
   box {
-    character_name #variant=left #clear { text }
-    character_name #variant=right #clear { text }
+    speakername #variant=left #clear { text }
+    speakername #variant=right #clear { text }
     dialogue #speaker=bunny #clear { text }
     action #clear { text }
   }
 }
 `;
 
-const STYLES = `define style.character_name {
+const STYLES = `define style.speakername {
   (@speaker(bunny)) { text_color = "sky60" }
 }
 
@@ -222,16 +222,16 @@ end
 });
 
 describe("#variant and #speaker on a text element limit the lines it takes (#2741)", () => {
-  test("character_name #variant=left takes only left lines' names, and #speaker=bunny only Bunny's lines", async () => {
+  test("speakername #variant=left takes only left lines' names, and #speaker=bunny only Bunny's lines", async () => {
     const h = await start(`${CHARACTERS}\n${LAYOUT}\n${LINES}`);
     for (let beat = h.nextBeat(); beat; beat = h.nextBeat()) {
       await displayLive(h, beat);
     }
-    const left = elementId(h, "character_name", "data-variant", "left");
-    const right = elementId(h, "character_name", "data-variant", "right");
+    const left = elementId(h, "speakername", "data-variant", "left");
+    const right = elementId(h, "speakername", "data-variant", "right");
     const bunny = elementId(h, "dialogue", "data-speaker", "bunny");
-    expect(writtenTo(h, "character_name", left)).toEqual(["RAFFLES", "RAFFLES"]);
-    expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY"]);
+    expect(writtenTo(h, "speakername", left)).toEqual(["RAFFLES", "RAFFLES"]);
+    expect(writtenTo(h, "speakername", right)).toEqual(["BUNNY"]);
     expect(writtenTo(h, "dialogue", bunny)).toEqual(["Seriously???", "I'm busy!"]);
   });
 
@@ -240,16 +240,16 @@ describe("#variant and #speaker on a text element limit the lines it takes (#274
     await displayLive(h, h.nextBeat());
     await displayLive(h, h.nextBeat());
     const ui: any = h.game.module.ui;
-    expect(ui._state.lineText.character_name).toEqual([
+    expect(ui._state.lineText.speakername).toEqual([
       { variant: "right", speaker: "bunny", text: [{ text: "BUNNY" }] },
     ]);
-    const left = elementId(h, "character_name", "data-variant", "left");
-    const right = elementId(h, "character_name", "data-variant", "right");
+    const left = elementId(h, "speakername", "data-variant", "left");
+    const right = elementId(h, "speakername", "data-variant", "right");
     h.messages.length = 0;
-    await ui.text.restore("character_name");
+    await ui.text.restore("speakername");
     await flushMicrotasks(10);
-    expect(writtenTo(h, "character_name", left)).toEqual([]);
-    expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY"]);
+    expect(writtenTo(h, "speakername", left)).toEqual([]);
+    expect(writtenTo(h, "speakername", right)).toEqual(["BUNNY"]);
   });
 });
 
@@ -335,6 +335,6 @@ describe("a typewriter named after a variant types that variant's lines (#2741)"
     expect(new Set(received)).toEqual(new Set([0]));
     expect(plain.length).toBeGreaterThan(1);
     expect(plain.at(-1)).toBeGreaterThan(0);
-    expect(typed(beats[3], "character_name")).toEqual(typed(beats[5], "character_name"));
+    expect(typed(beats[3], "speakername")).toEqual(typed(beats[5], "speakername"));
   });
 });

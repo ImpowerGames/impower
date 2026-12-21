@@ -1,4 +1,4 @@
-import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import type { CoreBuiltins } from "./CoreBuiltins";
 import type { SystemConfiguration } from "./SystemConfiguration";
 

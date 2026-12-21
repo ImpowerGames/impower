@@ -5,7 +5,7 @@ import { needsInput } from "@impower/textmate-grammar-tree/src/grammar/utils/nee
 import { type Tree } from "@lezer/common";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import BUILTINS from "../../src/compiler/builtins/builtins.sd?raw";
-import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
+import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 
 afterEach(() => {
   vi.restoreAllMocks();

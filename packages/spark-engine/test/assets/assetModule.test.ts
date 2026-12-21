@@ -1,4 +1,4 @@
-import { type File } from "@impower/sparkdown/src/compiler/types/File";
+import { type File } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, it } from "vitest";
 import { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
@@ -455,11 +455,11 @@ end
   });
 
   it("collects a font styled on a layout's prefixed root", async () => {
-    const source = `define style.layout_title {
+    const source = `define style.layouttitle {
   font_family = "Fancy"
 }
 
-define style.layout_hud {
+define style.layouthud {
   font_family = "Fancy"
 }
 

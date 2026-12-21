@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
 import { describe, expect, it, vi } from "vitest";
@@ -84,6 +84,12 @@ describe("number forms complete in a numeric config define value (I-3640)", () =
 
   it("not inside a quoted value", () => {
     expect(labelsAt(spin('"Inf|"'))).not.toContain("Infinity");
+  });
+
+  it("not in a story-text literal's text, but in its braces", () => {
+    expect(labelsAt(spin("@`Inf|`"))).not.toContain("Infinity");
+    expect(labelsAt(spin("@`|`"))).not.toContain("Infinity");
+    expect(labelsAt(spin("@`{Inf|}`"))).toContain("Infinity");
   });
 });
 

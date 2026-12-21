@@ -1,5 +1,5 @@
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
-import { SPARKDOWN_EMBEDDED_LANGUAGES } from "@impower/sparkdown/src/compiler/utils/sparkdownLanguageFor";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { SPARKDOWN_EMBEDDED_LANGUAGES } from "@impower/sparkdown/src/compiler/syntax";
 import {
   createLanguageReader,
   type LanguageReader,

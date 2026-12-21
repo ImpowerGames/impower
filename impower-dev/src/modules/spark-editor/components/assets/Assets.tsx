@@ -112,7 +112,7 @@ import {
   type SelectionAction,
 } from "../library-page";
 import { addAssetFiles, addNamedAssetFile, landedView } from "../../workspace/addAssetFiles";
-import type { MissingAsset } from "@impower/sparkdown/src/compiler/utils/missingAsset";
+import type { MissingAsset } from "@impower/sparkdown/src/compiler/diagnostics";
 import { folderTitle } from "../../workspace/uploadSession";
 import AddUrlDialog from "./AddUrlDialog";
 import AssetRowMenu, { INSPECTOR_ACTIONS, rowEntries, type AssetRowAction } from "./AssetRowMenu";

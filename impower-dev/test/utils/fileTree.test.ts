@@ -12,7 +12,7 @@ import {
   needsFolderMigration,
   planFolderMigration,
 } from "../../src/modules/spark-editor/utils/fileTree";
-import { isInProject } from "@impower/sparkdown/src/compiler/utils/projectMembership";
+import { isInProject } from "@impower/sparkdown/src/compiler/workspace";
 
 describe("computeFolderMoves", () => {
   const paths = [

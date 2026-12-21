@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { officialSyntaxErrors } from "./officialSyntax";
 import { parseSource } from "./grammarSnapshot";
-import { readLuauUnits } from "../../src/compiler/typecheck/readLuauAst";
+import { readLuauUnits } from "../../src/compiler/typecheck/bridge/readLuauAst";
 import { functionSpans } from "../programListing";
 
 const URI = "inmemory:///main.sd";

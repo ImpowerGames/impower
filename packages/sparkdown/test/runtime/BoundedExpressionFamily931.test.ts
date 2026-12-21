@@ -3,7 +3,7 @@ import GRAMMAR from "../../language/sparkdown.language-grammar.json";
 import { parseSource } from "../compiler/grammarSnapshot";
 import { compareEnginesFull, treeScopeStackAt } from "../compiler/scopeEquality";
 import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { parseOfficialTree } from "../compiler/officialAstTestUtils";
 
 const repository = GRAMMAR.repository as Record<string, Record<string, unknown>>;
@@ -43,9 +43,9 @@ describe("closed narrative expression family", () => {
       "LuauTypeTrailingBlockComment", "LuauValueTrailingBlockComment",
       "LuauUncallableValueTrailingBlockComment", "LuauCallableValueTrailingBlockComment",
       "LuauString", "LuauDoubleQuotedString", "LuauSingleQuotedString",
-      "LuauMultilineString", "LuauInterpolatedString", "LuauRegexLiteral",
+      "LuauMultilineString", "LuauInterpolatedString", "LuauRegexLiteral", "LuauStoryTextLiteral",
       "LuauFunctionBody", "LuauFunctionDefinition", "LuauFunctionTypeDeclaration",
-      "LuauStyle", "LuauLayout", "LuauScreen", "LuauComponent", "LuauAnimation", "LuauTheme", "LuauFraming", "LuauMorph", "LuauStream", "LuauDefine",
+      "LuauLayout", "LuauScreen", "LuauComponent", "LuauDefine",
       "LuauParenthetical", "LuauTable", "LuauPropertyIndexer", "LuauFunctionCallParameters",
       "LuauTypeTableStruct", "LuauTypeFunctionParameters", "LuauTypeofFunctionParameters", "LuauAttributeList",
     ]);

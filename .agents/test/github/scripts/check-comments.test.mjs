@@ -100,6 +100,7 @@ try {
   const mpl = "/* This Source Code Form is subject to the terms of the Mozilla Public\n * License, v. 2.0. If a copy of the MPL was not distributed with this\n * file, You can obtain one at https://mozilla.org/MPL/2.0/. */\n";
   write("src/licensed.ts", `${mpl}\nexport const l = 1;\n`);
   write("src/escape.ts", "export const e = [\"\\u0001\"];\n");
+  write("packages/sparkdown/src/builtins.sd", "define a {\n  x = 1\n}\n");
   const base = commit("base");
 
   write("src/existing.ts", "export const a = 2; // legacy note kept from before the rule\n// re-asserts the border, since the normalize reset clears it\nexport const b = 2;\n");
@@ -120,6 +121,13 @@ try {
   write("src/licensed-copy.ts", `${mpl}\nexport const m = 1;\n`);
   write("src/licence-prose.ts", "export const p = 1;\n// keeps the copyright header because the generator depends on it\n");
   write("src/escape.ts", "export const e = [\"\\u0001\", \"\\u001f\"];\n// prose beside a control-character escape\n");
+  write("packages/sparkdown/src/builtins.sd", "// top prose\n/* block prose */\ndefine a {\n  -- luau prose\n  --[[ long prose ]]\n  x = 1\n}\n");
+  write("packages/sparkdown/src/clean.sd", "--!strict\n-- top-level dialogue\ndefine a {\n  -- workaround(chromium): quirk\n  bg = \"url(http://example.com) var(--x)\"\n}\n");
+  write("corpus/sample.sd", "// corpus prose\ndefine a {\n  -- corpus luau prose\n}\n");
+  write("packages/sparkdown/docs/sample.sd", "// docs prose\n");
+  write("packages/sparkdown/test/sample.sd", "// test prose\n");
+  write("packages/sparkdown/tests/sample.sd", "// tests prose\n");
+  write("packages/sparkdown/fixtures/sample.sd", "// fixtures prose\n");
   const head = commit("head");
   const caretNotation = (patch) => patch.replace(/\\u00([01][0-9a-f])/gi, (_, hex) => `\\^${String.fromCharCode(parseInt(hex, 16) + 64)}`);
 
@@ -142,6 +150,13 @@ try {
     record(base, "src/licensed-copy.ts", "added"),
     record(base, "src/licence-prose.ts", "added"),
     { ...record(base, "src/escape.ts"), patch: caretNotation(record(base, "src/escape.ts").patch) },
+    record(base, "packages/sparkdown/src/builtins.sd"),
+    record(base, "packages/sparkdown/src/clean.sd", "added"),
+    record(base, "corpus/sample.sd", "added"),
+    record(base, "packages/sparkdown/docs/sample.sd", "added"),
+    record(base, "packages/sparkdown/test/sample.sd", "added"),
+    record(base, "packages/sparkdown/tests/sample.sd", "added"),
+    record(base, "packages/sparkdown/fixtures/sample.sd", "added"),
   ];
   const result = checkComments({ root: checkout, records, mergeBase: base });
   const at = (file) => result.findings.filter((f) => f.file === file);
@@ -171,6 +186,11 @@ try {
   assert.deepEqual(at("src/licensed-copy.ts"), [], "an added licence notice passes, even where the same notice is already in another file");
   assert.deepEqual(at("src/licence-prose.ts").map((f) => f.line), [2], "prose that mentions copyright is a finding");
   assert.deepEqual(at("src/escape.ts").map((f) => f.line), [2], "a patch whose control-character escapes the listing rewrites in caret notation is still judged");
+  assert.deepEqual(at("packages/sparkdown/src/builtins.sd").map((f) => f.line), [1, 2, 4, 5], "non-exempt .sd source files fail on //, /* */, --, and --[[ ]] rationale comments");
+  assert.deepEqual(at("packages/sparkdown/src/clean.sd"), [], "non-exempt .sd source files allow --! directives, workarounds, strings with --/://, and top-level -- dialogue");
+  for (const exemptSd of ["corpus/sample.sd", "packages/sparkdown/docs/sample.sd", "packages/sparkdown/test/sample.sd", "packages/sparkdown/tests/sample.sd", "packages/sparkdown/fixtures/sample.sd"]) {
+    assert.deepEqual(at(exemptSd), [], `${exemptSd} is exempt from the comment check`);
+  }
 
   const workflow = fs.readFileSync(path.join(root, ".github/workflows/comment-check.yml"), "utf8");
   assert.match(workflow, /compare\/\$BASE_SHA\.\.\.\$HEAD_SHA" --jq '\.merge_base_commit\.sha'/, "the workflow takes the merge base the files endpoint diffs against");
@@ -180,8 +200,8 @@ try {
   assert.doesNotMatch(workflow, /changed-paths/, "no second list of code file types routes the check");
 
   const file = (filename, status = "modified") => ({ filename, status });
-  for (const name of ["src/theme.CSS", "src/a.TS", "scripts/run.Sh", "src/page.Html", "config.YML"]) assert.equal(needsCheck([file(name)]), true, `${name} is a code file whatever its extension's case`);
-  assert.equal(needsCheck([file("README.md"), file("docs/a.sd")]), false, "a pull request that changes no code file skips the check");
+  for (const name of ["src/theme.CSS", "src/a.TS", "scripts/run.Sh", "src/page.Html", "config.YML", "packages/sparkdown/src/builtins.sd"]) assert.equal(needsCheck([file(name)]), true, `${name} is a code file whatever its extension's case`);
+  assert.equal(needsCheck([file("README.md"), file("docs/a.sd"), file("corpus/a.sd"), file("packages/sparkdown/docs/a.sd"), file("packages/sparkdown/test/a.sd"), file("packages/sparkdown/tests/a.sd"), file("packages/sparkdown/fixtures/a.sd")]), false, "a pull request that changes only non-code or exempt .sd files skips the check");
   assert.equal(needsCheck([file("packages/sparkdown/src/inkjs/Story.ts"), file("impower-app/src/a.tsx")]), false, "a pull request confined to exempt paths skips the check");
   assert.equal(needsCheck([file("src/a.ts", "removed")]), false, "a pull request that only deletes code adds no comment");
   assert.equal(needsCheck(Array.from({ length: LISTING_LIMIT }, (_, k) => file(`docs/page-${k}.md`))), true, "a listing at the cap runs the check, which fails on it");

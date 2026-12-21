@@ -1,7 +1,7 @@
 import {
   type SceneBeat,
   type SceneImageWrite,
-} from "@impower/sparkdown/src/compiler/types/SceneAssets";
+} from "@impower/sparkdown/src/compiler/types";
 
 export interface PictureRun {
   target: string;

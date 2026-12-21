@@ -1,15 +1,17 @@
-define thing as kind with
+define kind {
+}
+define kind.thing {
   function get()
     return 3
   end
-end
+}
 function outer(v)
   local a = v
-  define thing with
+  define thing {
     function get()
       return a
     end
-  end
+  }
   return new thing():get()
 end
 scene start

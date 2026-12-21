@@ -1,7 +1,7 @@
 import type { MessageConnection } from "@impower/jsonrpc/src/browser/classes/MessageConnection";
 import type { Message } from "@impower/jsonrpc/src/common/types/Message";
-import { isRunnableProgram } from "@impower/sparkdown/src/compiler/utils/programSummary";
-import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
+import { isRunnableProgram } from "@impower/sparkdown/src/compiler/workspace";
+import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { isNotification } from "@impower/jsonrpc/src/common/utils/isNotification";
 import { isRequest } from "@impower/jsonrpc/src/common/utils/isRequest";
 import { DISCONNECTED } from "@impower/spark-engine/src/game/core/classes/Connection";
@@ -20,25 +20,25 @@ import {
   installGameWorker,
   NoGameError,
 } from "@impower/spark-engine/src/worker/installGameWorker";
-import { AddCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/AddCompilerFileMessage";
-import { RemoveCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemoveCompilerFileMessage";
+import { AddCompilerFileMessage } from "@impower/sparkdown/src/compiler/messages";
+import { RemoveCompilerFileMessage } from "@impower/sparkdown/src/compiler/messages";
 import {
   PreviewCompileProgramMessage,
   type PreviewCompileProgramParams,
-} from "@impower/sparkdown/src/compiler/classes/messages/PreviewCompileProgramMessage";
-import { SelectCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/SelectCompilerDocumentMessage";
+} from "@impower/sparkdown/src/compiler/messages";
+import { SelectCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/messages";
 import { SetGameStartingValuesMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameStartingValuesMessage";
 import { SetStartingDisplayModeMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetStartingDisplayModeMessage";
-import { UpdateCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerFileMessage";
+import { UpdateCompilerFileMessage } from "@impower/sparkdown/src/compiler/messages";
 import {
   TOP_LEVEL_START,
   type ProgramAddress,
-} from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+} from "@impower/sparkdown/src/compiler/types";
+import type { SimulationError } from "@impower/sparkdown/src/route";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { installSparkdownWorker } from "@impower/sparkdown/src/worker/installSparkdownWorker";
-import { InspectDefinitionMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
-import { EditDefinitionMessage } from "@impower/sparkdown/src/compiler/classes/messages/EditDefinitionMessage";
+import { InspectDefinitionMessage } from "@impower/sparkdown/src/compiler/messages";
+import { EditDefinitionMessage } from "@impower/sparkdown/src/compiler/messages";
 import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
 import { RenderSynthMessage, TRACK_POINTS } from "./messages/RenderSynthMessage";
 import { createDefinitionResolver } from "../../inspector/createDefinitionResolver";
@@ -482,6 +482,7 @@ export function installPlayerWorker(connection: MessageConnection) {
       }
       const cursor = planPreviewCompileHint(
         program,
+        params.textDocument.uri,
         editedLines(document, params.contentChanges),
         previewAudio,
       );

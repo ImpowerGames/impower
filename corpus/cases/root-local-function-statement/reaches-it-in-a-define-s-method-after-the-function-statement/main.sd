@@ -1,9 +1,9 @@
-define thing with
+define thing {
   function m()
     function type(x) return 'replacement' end
     return type(1)
   end
-end
+}
 scene start
   Got {thing.m()}.
 end

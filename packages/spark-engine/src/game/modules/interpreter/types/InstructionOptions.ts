@@ -8,4 +8,7 @@ export interface InstructionOptions {
   spoken?: boolean;
   playsDirectives?: boolean;
   shown?: readonly StoryPart[];
+  prefix?: string;
+  suffix?: string;
+  prefixShown?: boolean;
 }

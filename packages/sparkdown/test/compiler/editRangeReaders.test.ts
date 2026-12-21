@@ -1,13 +1,8 @@
 import { expect, test, vi } from "vitest";
 import { Text } from "@codemirror/state";
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
-import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import { lexLuauDocumentForTesting, luauPositionOffset, nextLuauToken, noteLuauDocumentEdit } from "../../src/compiler/typecheck/readLuauAst";
-
-const forget = () => {
-  luauPositionOffset({ line: 0, column: 0 } as never, "");
-  nextLuauToken(0, "");
-};
+import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
+import { lexLuauDocumentForTesting, LuauDocumentCache, luauPositionOffset, nextLuauToken } from "../../src/compiler/typecheck/bridge/readLuauAst";
 
 const block = (i: number) =>
   `function f${i}()\n  local x${i} = ${i} -- note ${i}\n  return x${i}\nend\n\nThe hero walks on, ${i} steps.\n\n`;
@@ -35,7 +30,6 @@ function slicesOnEdit(count: number) {
   const uri = `inmemory:///edit-range-readers-${count}.sd`;
   const source = Array.from({ length: count }, (_, i) => block(i)).join("") + tail;
   const registry = new SparkdownDocumentRegistry([...ANNOTATE]);
-  forget();
   registry.add({ textDocument: { uri, text: source, version: 1, languageId: "sparkdown" } });
   const before = "The hero stops.";
   const after = "The hero stops here.";
@@ -68,11 +62,11 @@ test("an edit at the bottom of a long document does not compare it with the docu
   expect(long.slices).toBeLessThanOrEqual(short.slices + 4);
 });
 
-function readings(text: string, probes: readonly number[]) {
+function readings(text: string, probes: readonly number[], cache?: LuauDocumentCache) {
   const lines = text.split("\n").length;
   return {
-    starts: Array.from({ length: lines + 1 }, (_, line) => luauPositionOffset({ line, column: 0 } as never, text)),
-    tokens: probes.map((from) => nextLuauToken(from, text)),
+    starts: Array.from({ length: lines + 1 }, (_, line) => luauPositionOffset({ line, column: 0 } as never, text, cache)),
+    tokens: probes.map((from) => nextLuauToken(from, text, text.length, cache)),
   };
 }
 
@@ -117,10 +111,10 @@ test.each(SHAPES)("after %s the readers give a fresh read's positions and tokens
   const uri = "inmemory:///edit-range-readers-shapes.sd";
   const source = Array.from({ length: 12 }, (_, i) => block(i)).join("") + tail;
   const registry = new SparkdownDocumentRegistry([...ANNOTATE]);
-  forget();
   registry.add({ textDocument: { uri, text: source, version: 1, languageId: "sparkdown" } });
+  const cache = registry.luauCacheFor(uri);
   const probesBefore = Array.from({ length: 16 }, (_, i) => Math.floor((source.length * i) / 16));
-  expect(readings(source, probesBefore)).toEqual(fresh(source, probesBefore));
+  expect(readings(source, probesBefore, cache)).toEqual(fresh(source, probesBefore));
   const edits = shape(source);
   let edited = source;
   const contentChanges: TextDocumentContentChangeEvent[] = [];
@@ -136,7 +130,7 @@ test.each(SHAPES)("after %s the readers give a fresh read's positions and tokens
   registry.update({ textDocument: { uri, version: 2 }, contentChanges });
   expect(registry.get(uri)!.getText()).toBe(edited);
   const probes = Array.from({ length: 24 }, (_, i) => Math.floor((edited.length * i) / 24)).concat(edited.length);
-  expect(readings(edited, probes)).toEqual(fresh(edited, probes));
+  expect(readings(edited, probes, cache)).toEqual(fresh(edited, probes));
 });
 
 function applyEdit(registry: SparkdownDocumentRegistry, uri: string, version: number, source: string, { from, to, insert }: Edit) {
@@ -151,7 +145,6 @@ test("two registries holding one document leave the readers a fresh read's posit
   let source = Array.from({ length: 12 }, (_, i) => block(i)).join("") + tail;
   const first = new SparkdownDocumentRegistry([...ANNOTATE]);
   const second = new SparkdownDocumentRegistry([...ANNOTATE]);
-  forget();
   for (const registry of [first, second]) {
     registry.add({ textDocument: { uri, text: source, version: 1, languageId: "sparkdown" } });
   }
@@ -167,7 +160,9 @@ test("two registries holding one document leave the readers a fresh read's posit
     applyEdit(second, uri, i + 2, source, change);
     source = edited;
     const probes = Array.from({ length: 24 }, (_, p) => Math.floor((source.length * p) / 24)).concat(source.length);
-    expect(readings(source, probes), `after edit ${i}`).toEqual(fresh(source, probes));
+    const expected = fresh(source, probes);
+    expect(readings(source, probes, first.luauCacheFor(uri)), `first after edit ${i}`).toEqual(expected);
+    expect(readings(source, probes, second.luauCacheFor(uri)), `second after edit ${i}`).toEqual(expected);
   });
 });
 
@@ -175,7 +170,6 @@ test("an edit after a deferred set leaves the readers a fresh read's positions a
   const uri = "inmemory:///edit-range-readers-deferred.sd";
   const source = Array.from({ length: 12 }, (_, i) => block(i)).join("") + tail;
   const registry = new SparkdownDocumentRegistry([...ANNOTATE]);
-  forget();
   registry.add({ textDocument: { uri, text: source, version: 1, languageId: "sparkdown" } });
   const replaced = source.replace("function f5", "\n\nfunction f5");
   registry.set({ textDocument: { uri, text: replaced, version: 2, languageId: "sparkdown" } }, { defer: true });
@@ -183,15 +177,15 @@ test("an edit after a deferred set leaves the readers a fresh read's positions a
   text = applyEdit(registry, uri, 4, text, { from: text.indexOf("return x9"), to: text.indexOf("return x9"), insert: "\n" });
   expect(registry.get(uri)!.getText()).toBe(text);
   const probes = Array.from({ length: 24 }, (_, p) => Math.floor((text.length * p) / 24)).concat(text.length);
-  expect(readings(text, probes)).toEqual(fresh(text, probes));
+  expect(readings(text, probes, registry.luauCacheFor(uri))).toEqual(fresh(text, probes));
 });
 
 test("a reader several edits behind carries what it read through all of them", () => {
   const lines = 2000;
   let text = `${"local a = 1\n".repeat(lines)}local x = value\n`;
   const probes = (t: string) => [t.length - 20, t.length - 4, 30];
-  forget();
-  readings(text, probes(text));
+  const cache = new LuauDocumentCache();
+  readings(text, probes(text), cache);
   const steps: Edit[] = [
     { from: 60, to: 60, insert: "\n\n" },
     { from: 6, to: 1, insert: "other\n" },
@@ -204,7 +198,7 @@ test("a reader several edits behind carries what it read through all of them", (
     const insert = step.insert;
     const before = text;
     text = text.slice(0, from) + insert + text.slice(to);
-    noteLuauDocumentEdit(before, text, from, to, from + insert.length);
+    cache.noteEdit(before, text, from, to, from + insert.length);
   }
   let scans = 0;
   const indexOf = String.prototype.indexOf;
@@ -214,7 +208,7 @@ test("a reader several edits behind carries what it read through all of them", (
   });
   let found: ReturnType<typeof readings>;
   try {
-    found = readings(text, probes(text));
+    found = readings(text, probes(text), cache);
   } finally {
     spy.mockRestore();
   }
@@ -226,22 +220,22 @@ test("an edit to another document between two reads makes the next read a fresh 
   const text = "local a = 1\nlocal b = 2\n";
   const edited = "local a = 1\n\nlocal b = 2\n";
   const probes = [0, 13, 20];
-  forget();
-  readings(text, probes);
-  noteLuauDocumentEdit("other\n", "other text\n", 5, 5, 10);
-  expect(readings(edited, probes)).toEqual(fresh(edited, probes));
+  const cache = new LuauDocumentCache();
+  readings(text, probes, cache);
+  cache.noteEdit("other\n", "other text\n", 5, 5, 10);
+  expect(readings(edited, probes, cache)).toEqual(fresh(edited, probes));
 });
 
 test("the readers take the edit's range as noted, without checking it against the texts", () => {
   const before = "local a = 1\nlocal b = 2\nlocal c = 3\n";
   const after = "local a = 1\n\n\nlocal b = 2\nlocal c = 3\n";
   const probes = [0, after.indexOf("b"), after.indexOf("c")];
-  forget();
-  readings(before, probes);
-  noteLuauDocumentEdit(before, after, before.length - 2, before.length, after.length);
-  expect(readings(after, probes)).not.toEqual(fresh(after, probes));
-  forget();
-  readings(before, probes);
-  noteLuauDocumentEdit(before, after, 12, 12, 14);
-  expect(readings(after, probes)).toEqual(fresh(after, probes));
+  const wrongRange = new LuauDocumentCache();
+  readings(before, probes, wrongRange);
+  wrongRange.noteEdit(before, after, before.length - 2, before.length, after.length);
+  expect(readings(after, probes, wrongRange)).not.toEqual(fresh(after, probes));
+  const rightRange = new LuauDocumentCache();
+  readings(before, probes, rightRange);
+  rightRange.noteEdit(before, after, 12, 12, 14);
+  expect(readings(after, probes, rightRange)).toEqual(fresh(after, probes));
 });

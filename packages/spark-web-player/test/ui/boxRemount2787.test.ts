@@ -83,7 +83,7 @@ const release = (h: DOMHarness) => {
 const at = advanceTo;
 
 const letters = (h: DOMHarness) => [
-  ...h.overlay.querySelectorAll<HTMLElement>(".main .dialogue .text .text_letter"),
+  ...h.overlay.querySelectorAll<HTMLElement>(".main .dialogue .text .textletter"),
 ];
 
 const visible = (h: DOMHarness) =>
@@ -364,7 +364,7 @@ describe("a box marked #clear stays cleared across a remount of its element (#27
 
 describe("a line still typing keeps its reveal when the whole box is replaced (#2787)", () => {
   const shown = (h: DOMHarness) =>
-    [...h.overlay.querySelectorAll<HTMLElement>(".main .dialogue .text_letter")]
+    [...h.overlay.querySelectorAll<HTMLElement>(".main .dialogue .textletter")]
       .filter((el) => {
         const reveal = (el as any).__sdReveal;
         return reveal
@@ -455,7 +455,7 @@ describe("a typing line's resume position in the cases round 3 left open (#2787)
   const typed = (text: string) => [...text].map((t, i) => ({ text: t, after: i * 0.05 }));
 
   const shownIn = (h: DOMHarness, box: string) =>
-    [...h.overlay.querySelectorAll<HTMLElement>(`.main .${box} .text_letter`)]
+    [...h.overlay.querySelectorAll<HTMLElement>(`.main .${box} .textletter`)]
       .filter((el) => {
         const reveal = (el as any).__sdReveal;
         return reveal
@@ -603,7 +603,7 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
   };
 
   const shown = (h: DOMHarness) =>
-    [...h.overlay.querySelectorAll<HTMLElement>(".main .dialogue .text_letter")]
+    [...h.overlay.querySelectorAll<HTMLElement>(".main .dialogue .textletter")]
       .filter((el) => {
         const reveal = (el as any).__sdReveal;
         return reveal
@@ -715,7 +715,7 @@ describe("a replayed line resumes where a line never replayed has got to (#2787)
   }`);
 
   const shownIn = (h: DOMHarness, box: string) =>
-    [...h.overlay.querySelectorAll<HTMLElement>(`.main .${box} .text_letter`)].filter((el) => {
+    [...h.overlay.querySelectorAll<HTMLElement>(`.main .${box} .textletter`)].filter((el) => {
       const reveal = (el as any).__sdReveal;
       return reveal
         ? reveal.currentTime != null &&

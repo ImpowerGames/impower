@@ -2,17 +2,17 @@ import {
   appendPart,
   isTextPart,
   plainText,
-  type StoryPart,
+  type PrintedPart,
 } from "../../../sparkdown/src/display/storyParts";
 
 export { trimmedCounts } from "../../../sparkdown/src/display/storyParts";
 
-export const styledLength = (runs: readonly StoryPart[]): number => plainText(runs).length;
+export const styledLength = (runs: readonly PrintedPart[]): number => plainText(runs).length;
 
-export const textParts = (text: string): StoryPart[] => (text ? [{ kind: "text", text }] : []);
+export const textParts = (text: string): PrintedPart[] => (text ? [{ kind: "text", text }] : []);
 
-export function sliceParts(runs: readonly StoryPart[], from: number, to: number): StoryPart[] {
-  const out: StoryPart[] = [];
+export function sliceParts(runs: readonly PrintedPart[], from: number, to: number): PrintedPart[] {
+  const out: PrintedPart[] = [];
   let at = 0;
   for (const run of runs) {
     if (!isTextPart(run)) {

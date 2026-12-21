@@ -1,12 +1,12 @@
 import { MultiReturnType } from "../../../inkjs/compiler/Parser/ParsedHierarchy/MultiReturnType";
 import { ReturnType } from "../../../inkjs/compiler/Parser/ParsedHierarchy/ReturnType";
-import { AstStatReturn } from "../../typecheck/Ast";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
+import { AstStatReturn } from "../../typecheck/luau/Ast";
+import type { CompiledBlock } from "../types";
 import type { LowerContext } from "../context";
 import { lowerCallArguments } from "../expression/lowerExpression";
-import { stampDebugMetadata } from "../utils/debugMetadata";
-import { rangeOf } from "../utils/luauAst";
-import { wrapInWeave } from "../utils/wrapInWeave";
+import { stampDebugMetadata } from "../weave/debugMetadata";
+import { rangeOf } from "../luau/luauAst";
+import { wrapInWeave } from "../weave/blockWrappers";
 import type { StatementSite } from "./lowerLuauStatement";
 
 export function lowerLuauReturnStatement(

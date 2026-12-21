@@ -1,5 +1,5 @@
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { ProgramTransportEncoder } from "@impower/sparkdown/src/workspace/utils/programTransport";
 import { describe, expect, test } from "vitest";
 import { answerPreviewLine } from "../../src/utils/providers/answerPreviewLine";

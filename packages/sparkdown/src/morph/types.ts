@@ -1,4 +1,4 @@
-export const MORPH_BAKE_FORMAT = 29;
+export const MORPH_BAKE_FORMAT = 30;
 
 export const MORPH_DEFAULT_FRAME_RATE = 60;
 
@@ -253,6 +253,7 @@ export interface MorphArtifact {
   variant?: string;
   status: "live" | "static";
   viewBox?: string;
+  preserveAspectRatio?: string;
   width?: string;
   height?: string;
   rest: string;

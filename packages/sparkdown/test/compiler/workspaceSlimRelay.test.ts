@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { CompiledProgramMessage } from "../../src/compiler/classes/messages/CompiledProgramMessage";
-import { CompileProgramMessage } from "../../src/compiler/classes/messages/CompileProgramMessage";
-import type { File } from "../../src/compiler/types/File";
-import { NO_START_SCENE_MESSAGE } from "../../src/compiler/utils/startScene";
+import { CompiledProgramMessage } from "../../src/compiler/messages/compilationMessages";
+import { CompileProgramMessage } from "../../src/compiler/messages/compilationMessages";
+import type { File } from "../../src/compiler/types/programTypes";
+import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
 
 const MAIN = "file://proj/main.sd";

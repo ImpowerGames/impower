@@ -15,7 +15,7 @@ import {
   SNIPPET_DEGRADATIONS,
   type SnippetDegradation,
 } from "@impower/codemirror-vscode-language/src/utils/convertSnippetToTemplate";
-import { sparkdownGrammarFor } from "@impower/sparkdown/src/compiler/utils/sparkdownGrammarFor";
+import { sparkdownGrammarFor } from "@impower/sparkdown/src/compiler/syntax";
 import {
   SPARKDOWN_EMBEDDED_LANGUAGES,
   SPARKDOWN_LANGUAGE,
@@ -23,7 +23,7 @@ import {
   SPARKDOWN_LANGUAGE_SNIPPETS,
   SPARKDOWN_LUAU_LANGUAGE,
   sparkdownLanguageFor,
-} from "@impower/sparkdown/src/compiler/utils/sparkdownLanguageFor";
+} from "@impower/sparkdown/src/compiler/syntax";
 import { parseSource } from "@impower/sparkdown/test/compiler/grammarSnapshot";
 import { createHash } from "node:crypto";
 import fs from "node:fs";

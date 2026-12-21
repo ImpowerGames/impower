@@ -1,7 +1,7 @@
 import { printTree } from "@impower/textmate-grammar-tree/src/tree/utils/printTree";
 import { TreeFragment } from "@lezer/common";
 import { describe, expect, test } from "vitest";
-import { SparkdownDocument } from "../../src/compiler/classes/SparkdownDocument";
+import { SparkdownDocument } from "../../src/compiler/documents/SparkdownDocument";
 import { getParser } from "../compiler/grammarSnapshot";
 import {
   FINISH_KEYWORD_PAST_A_SLICE,

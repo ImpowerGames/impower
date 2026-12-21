@@ -106,9 +106,9 @@ import { RestartGameMessage } from "@impower/spark-engine/src/game/core/classes/
 import { PlayBeatMessage } from "@impower/spark-editor-protocol/src/protocols/preview/PlayBeatMessage";
 import { StartGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/StartGameMessage";
 import { StopGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/StopGameMessage";
-import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompiledProgramMessage";
-import { playRefusalOf } from "@impower/sparkdown/src/compiler/utils/startScene";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import { playRefusalOf } from "@impower/sparkdown/src/compiler/workspace";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { startRefusalAt } from "@impower/spark-web-player/src/main/utils/startRefusal";
 import {
   type DocumentSymbol,

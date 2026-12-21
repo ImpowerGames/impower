@@ -1,5 +1,5 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
-import { PICTURE_ELEMENT_NAME, sameTargetElement } from "@impower/sparkdown/src/compiler/utils/elementMatch";
+import { PICTURE_ELEMENT_NAME, sameTargetElement } from "@impower/sparkdown/src/compiler/syntax";
 import type { ImageInstruction, WithInstruction } from "../../../core/types/Instruction";
 import { getTimeValue } from "../../../core/utils/getTimeValue";
 import type { PresenceLooks } from "../../../core/utils/presenceStyleBlocks";
@@ -242,7 +242,11 @@ export const pictureLineAnimations = (
   context: AnimationContext | undefined,
   e: ImageInstruction,
   instant: boolean,
-  { layerElementName, holdOnePass = false }: { layerElementName?: string; holdOnePass?: boolean } = {},
+  {
+    layerElementName,
+    holdOnePass = false,
+    revealLayer = true,
+  }: { layerElementName?: string; holdOnePass?: boolean; revealLayer?: boolean } = {},
 ): PictureLineAnimations => {
   const result: PictureLineAnimations = {
     targetAnimations: [],
@@ -252,7 +256,7 @@ export const pictureLineAnimations = (
   };
   const assets = e.assets;
   const pictured = Boolean(assets && assets.length > 0);
-  if (e.control === "show" && pictured) {
+  if (revealLayer && e.control === "show" && pictured) {
     const reveal = animationDefinition(
       context,
       { name: "show", after: e.after, ...beatOffset(e), over: 0, ...(e.ease !== undefined ? { ease: e.ease } : {}) },

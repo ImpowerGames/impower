@@ -4,6 +4,8 @@
   "autolinkPrefix": "I-",
   "cutover": true,
   "feedbackInbox": 355,
+  "testFlakesUmbrella": 3741,
+  "flakeLabel": "test: flake",
   "maintainer": {
     "login": "lovelle-cardoso",
     "labels": {

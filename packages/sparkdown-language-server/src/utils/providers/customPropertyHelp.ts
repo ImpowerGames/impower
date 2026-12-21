@@ -1,10 +1,11 @@
-import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
+import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
-import { configKindAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import { configKindAt } from "@impower/sparkdown/src/compiler/syntax";
 import { type ConfigDefineCursor, configCursorAt, configDefineKeyAt } from "./configCursor";
+import { readDefineValue } from "./defineValueAt";
 import {
   CompletionItemKind,
   MarkupKind,
@@ -285,10 +286,9 @@ export const getCustomPropertyCompletions = (
   return items;
 };
 
-const NAME_HOSTS: Record<string, (stack: readonly SyntaxNode[], read: Read) => boolean> = {
+const NAME_HOSTS: Partial<Record<SparkdownNodeName, (stack: readonly SyntaxNode[]) => boolean>> = {
   StyleAttributeName: (stack) =>
     stack.some((node) => node.name === "LuauSparklePropAttribute") && stack.some((node) => SPARKLE_BODIES.has(node.name)),
-  DeclarationScalarPropertyKey: (stack, read) => configKindAt(stack, read) === "style",
 };
 
 export const getCustomPropertyHover = (
@@ -308,7 +308,10 @@ export const getCustomPropertyHover = (
   if (inDefine(stack)) {
     const cursor = configCursorAt(tree, offset, read);
     const key = cursor?.reading.kind === "style" ? configDefineKeyAt(cursor, offset, read) : null;
-    const value = cursor && VALUE_HOST_KINDS.has(cursor.reading.kind) ? cursor.value : null;
+    const value =
+      cursor?.value && VALUE_HOST_KINDS.has(cursor.reading.kind)
+        ? readDefineValue(tree, offset, cursor.value, read).value
+        : null;
     if (key?.field.key.startsWith(PREFIX)) {
       span = { from: key.from, to: key.to };
     } else if (value?.quote) {
@@ -318,7 +321,7 @@ export const getCustomPropertyHover = (
         if (offset >= from && offset <= to) span = { from, to };
       }
     }
-  } else if (nameNode && NAME_HOSTS[nameNode.name]!(stack, read) && document.read(nameNode.from, nameNode.to).startsWith(PREFIX)) {
+  } else if (nameNode && NAME_HOSTS[nameNode.name]!(stack) && document.read(nameNode.from, nameNode.to).startsWith(PREFIX)) {
     span = { from: nameNode.from, to: nameNode.to };
   } else if (valueHost(stack, read)) {
     const lineStart = document.offsetAt({ line: position.line, character: 0 });

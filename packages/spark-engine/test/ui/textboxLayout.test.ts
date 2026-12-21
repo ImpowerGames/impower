@@ -23,8 +23,8 @@ const OWN_MAIN = `define character.HERO {
 
 layout main {
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -815,7 +815,7 @@ end
     );
     expect(initialLayouts(h.game)).toEqual(["main", "textbox"]);
     expect(mounted(h)).toEqual(["main"]);
-    expect(shown(h, "character_name")).toBe("HERO");
+    expect(shown(h, "speakername")).toBe("HERO");
     expect(shown(h, "dialogue")).toBe("Hi there.");
     expect(unshown()).toBe(0);
   });

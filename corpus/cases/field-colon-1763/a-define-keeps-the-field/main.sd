@@ -1,6 +1,6 @@
-define box with
+define box {
   speed: 2
-end
+}
 
 -> start
 scene start

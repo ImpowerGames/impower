@@ -1,6 +1,6 @@
 import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import { SetStartingDisplayModeMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetStartingDisplayModeMessage";
-import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
 import { searchRouteTo } from "../src/main/workers/searchRouteTo";
@@ -165,7 +165,7 @@ describe("a selection on the program the last route was planned on", () => {
     });
     try {
       const box = () =>
-        Array.from(h.overlay.querySelectorAll<HTMLElement>(".screen_textbox .text_letter"))
+        Array.from(h.overlay.querySelectorAll<HTMLElement>(".screentextbox .textletter"))
           .map((l) => l.textContent)
           .join("");
       await h.compile();
@@ -190,7 +190,7 @@ describe("a selection on the program the last route was planned on", () => {
     });
     try {
       const column = () =>
-        Array.from(h.overlay.querySelectorAll<HTMLElement>(".textstream_column > *")).map((el) => el.textContent?.trim() ?? "");
+        Array.from(h.overlay.querySelectorAll<HTMLElement>(".textstreamcolumn > *")).map((el) => el.textContent?.trim() ?? "");
       await h.compile();
       await h.select(lineIn(source, "Cold air"));
       await settle(40);

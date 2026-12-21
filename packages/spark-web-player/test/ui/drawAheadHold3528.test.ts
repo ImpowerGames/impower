@@ -24,6 +24,7 @@ function setup() {
     busy: () => false,
     seconds: () => 0,
     box: () => "100x100",
+    kinds: () => "image",
     mount: (p) => {
       mounted.push(String((p.content as { imageNames?: string }).imageNames));
       let drawn = false;

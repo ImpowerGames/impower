@@ -1,4 +1,4 @@
-import { nodeNameSet } from "../../utils/nodeNameSet";
+import { nodeNameSet } from "../../syntax/ruleNames";
 import { type SyntaxNode } from "@lezer/common";
 import { Conditional } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
 import { ConditionalSingleBranch } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/ConditionalSingleBranch";
@@ -6,21 +6,20 @@ import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expre
 import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/UnaryExpression";
 import { NativeFunctionCall } from "../../../runtime/NativeFunctionCall";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import { AstStatIf } from "../../typecheck/Ast";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
+import { AstStatIf } from "../../typecheck/luau/Ast";
+import { findChildByName } from "../../syntax/cstTraversal";
+import type { CompiledBlock } from "../types";
 import type { LowerContext } from "../context";
 import { lowerExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";
-import { findChildByName } from "../utils/alternatorArms";
-import { headerLineRange, stampDebugMetadata } from "../utils/debugMetadata";
-import { rangeOf } from "../utils/luauAst";
+import { headerLineRange, stampDebugMetadata } from "../weave/debugMetadata";
+import { rangeOf } from "../luau/luauAst";
 import {
   bodyOfBlock,
   openBody,
   type BodyShape,
-} from "../utils/statementShape";
-import { wrapInScope } from "../utils/wrapInScope";
-import { wrapInWeave } from "../utils/wrapInWeave";
+} from "../memo/statementShape";
+import { wrapInScope, wrapInWeave } from "../weave/blockWrappers";
 import { statementNodeAt, unreadStatement, type StatementSite } from "./lowerLuauStatement";
 
 const IF_NODES = nodeNameSet(["LuauSparkdownIfBlock", "LuauIfBlock", "LuauSparkdownExplicitIfBlock"]);

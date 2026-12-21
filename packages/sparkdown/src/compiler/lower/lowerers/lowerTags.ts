@@ -1,13 +1,13 @@
-import { isExplicitRuleName } from "../../utils/explicitRuleNames";
+import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { type SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Tag } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
-import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import type { CompiledBlock } from "../types";
+import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
-import { lowerTagContent } from "../utils/lowerTagContent";
-import { wrapInWeave } from "../utils/wrapInWeave";
+import { lowerTagContent } from "../display/tagContent";
+import { wrapInWeave } from "../weave/blockWrappers";
 
 function findChild(parent: SyntaxNode, name: string): SyntaxNode | null {
   let c = parent.firstChild;

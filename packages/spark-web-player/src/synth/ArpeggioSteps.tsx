@@ -1,5 +1,5 @@
 import { schema_synth } from "@impower/spark-engine/src/game/modules/audio/constructors/schema_synth";
-import type { FieldSources } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
+import type { FieldSources } from "@impower/sparkdown/src/compiler/types";
 import { useState } from "preact/hooks";
 import {
   addArpeggioStep,

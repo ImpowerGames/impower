@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getBuiltinDefinitionSource, getTypeFunctionDefinitionSource } from "../src/compiler/typecheck/EmbeddedBuiltinDefinitions.ts";
+import { getBuiltinDefinitionSource, getTypeFunctionDefinitionSource } from "../src/compiler/typecheck/luau/EmbeddedBuiltinDefinitions.ts";
 import { loadOfficialLuau } from "../test/compiler/officialLuau.ts";
 
 const check = process.argv.slice(2);
@@ -12,8 +12,8 @@ if (check.some((arg) => arg !== "--check") || check.length > 1)
 const upstream = JSON.parse(readFileSync(new URL("../test/luau-conformance/upstream/ast/build.json", import.meta.url), "utf8")).upstream;
 const parse = await loadOfficialLuau();
 const inputs = [
-  ["builtin", getBuiltinDefinitionSource(), "../src/compiler/typecheck/definitions/builtin.json"],
-  ["type-functions", getTypeFunctionDefinitionSource(), "../src/compiler/typecheck/definitions/type-functions.json"],
+  ["builtin", getBuiltinDefinitionSource(), "../src/compiler/typecheck/luau/definitions/builtin.json"],
+  ["type-functions", getTypeFunctionDefinitionSource(), "../src/compiler/typecheck/luau/definitions/type-functions.json"],
   ["checked-abs test fixture", readFileSync(new URL("../test/compiler/definition-fixtures/checked-abs.luau", import.meta.url), "utf8"), "../test/compiler/definition-fixtures/checked-abs.json"],
 ];
 

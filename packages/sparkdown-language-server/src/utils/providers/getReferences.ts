@@ -1,8 +1,8 @@
 import { RangeCursor } from "@codemirror/state";
-import { SparkdownAnnotation } from "@impower/sparkdown/src/compiler/classes/SparkdownAnnotation";
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { Reference } from "@impower/sparkdown/src/compiler/classes/annotators/ReferenceAnnotator";
-import { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { SparkdownAnnotation } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { Reference } from "@impower/sparkdown/src/compiler/documents";
+import { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { type Tree } from "@lezer/common";
 import {
   DocumentHighlight,

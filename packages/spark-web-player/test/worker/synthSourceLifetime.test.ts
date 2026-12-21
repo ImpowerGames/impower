@@ -4,7 +4,7 @@ import { ConfigureDefinitionPreview, EditDefinitionInPreview } from "@impower/sp
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
 import { FileChangeType } from "@impower/spark-editor-protocol/src/enums/FileChangeType";
-import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
 import { createPlayerHarness, LoopbackConnection, settle } from "./playerHarness";
 import { holdInspection, installWorkspaceAdapter } from "./workspaceAdapter";
 

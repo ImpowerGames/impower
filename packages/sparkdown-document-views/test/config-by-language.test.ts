@@ -4,12 +4,12 @@ import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { vscodeLanguage } from "@impower/codemirror-vscode-language/src";
 import { onEnterRulesCommand } from "@impower/codemirror-vscode-language/src/extensions/vscodeOnEnterRules";
-import { sparkdownGrammarFor } from "@impower/sparkdown/src/compiler/utils/sparkdownGrammarFor";
+import { sparkdownGrammarFor } from "@impower/sparkdown/src/compiler/syntax";
 import {
   SPARKDOWN_EMBEDDED_LANGUAGES,
   SPARKDOWN_LANGUAGE_CONFIGS,
   sparkdownLanguageFor,
-} from "@impower/sparkdown/src/compiler/utils/sparkdownLanguageFor";
+} from "@impower/sparkdown/src/compiler/syntax";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 if (!Range.prototype.getClientRects) {
@@ -202,8 +202,6 @@ describe("Enter after a block header agrees with VS Code, which reads the cursor
   });
 
   const LUAU_BODY_HEADERS: [header: string, body: string][] = [
-    ["define Hero with", "  x = 1"],
-    ["define companion as character with", "  x = 1"],
     ["function f()", "  return 1"],
   ];
 

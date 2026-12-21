@@ -85,8 +85,8 @@ async function harness(stored: Record<string, string>) {
   await (globalThis as any).onmessage({ data: {
     jsonrpc: "2.0", method: "workspace/didChangeConfiguration", params: { settings },
   } });
-  const { SparkdownCompiler } = await import("@impower/sparkdown/src/compiler/classes/SparkdownCompiler");
-  const { SparkdownDocumentRegistry } = await import("@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry");
+  const { SparkdownCompiler } = await import("@impower/sparkdown/src/compiler");
+  const { SparkdownDocumentRegistry } = await import("@impower/sparkdown/src/compiler/documents");
   const { SparkdownLanguageServerWorkspace } = await import(
     "../../../packages/sparkdown-language-server/src/classes/SparkdownLanguageServerWorkspace"
   );

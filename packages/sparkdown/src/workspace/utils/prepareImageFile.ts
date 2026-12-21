@@ -4,8 +4,8 @@ import {
   normalizeSVGAttributeNames,
   type AttributeVocabulary,
 } from "../../attributes";
-import type { File } from "../../compiler/types/File";
-import { buildSVGSource } from "../../compiler/utils/buildSVGSource";
+import type { File } from "../../compiler/types/programTypes";
+import { buildSVGSource } from "../../compiler/syntax/imageResolution";
 
 export class ImageVocabularyCache {
   private entries = new Map<string, { signature: string; vocabulary: AttributeVocabulary }>();

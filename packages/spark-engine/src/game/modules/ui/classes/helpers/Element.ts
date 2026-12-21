@@ -1,4 +1,4 @@
-import { matchesSelector } from "@impower/sparkdown/src/compiler/utils/elementMatch";
+import { matchesSelector } from "@impower/sparkdown/src/compiler/syntax";
 
 export class Element {
   protected static _revision = 0;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { filterImage } from "../../src/compiler/utils/filterImage";
-import { sortFilteredName } from "../../src/compiler/utils/sortFilteredName";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { filterImage } from "../../src/compiler/syntax/imageResolution";
+import { sortFilteredName } from "../../src/compiler/syntax/imageResolution";
 
 const URI = "file:///main.sd";
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg"><g data-name="face.happy default" id="happy"/><g data-name="face.sad" id="sad"/><g data-name="hat.on" id="hat"/><g data-name="look.far-left default" id="left"/></svg>`;

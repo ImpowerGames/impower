@@ -1,4 +1,4 @@
-import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { getScriptReferences } from "../../../packages/sparkdown-language-server/src/utils/providers/getScriptReferences";
 import { describe, expect, it } from "vitest";
 import { scriptRows } from "../../src/modules/spark-editor/workspace/scriptsListing";

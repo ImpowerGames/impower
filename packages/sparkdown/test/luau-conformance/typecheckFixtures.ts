@@ -1,12 +1,12 @@
 import {
   AstExprConstantString,
   AstExprIndexName,
-} from "../../src/compiler/typecheck/Ast";
+} from "../../src/compiler/typecheck/luau/Ast";
 import {
   addGlobalBinding,
   registerBuiltinGlobals,
-} from "../../src/compiler/typecheck/BuiltinDefinitions";
-import { Frontend } from "../../src/compiler/typecheck/Frontend";
+} from "../../src/compiler/typecheck/luau/BuiltinDefinitions";
+import { Frontend } from "../../src/compiler/typecheck/luau/Frontend";
 import {
   boundType,
   emplaceType,
@@ -26,7 +26,7 @@ import {
   TypeFun,
   unionType,
   type TypeId,
-} from "../../src/compiler/typecheck/Type";
+} from "../../src/compiler/typecheck/luau/Type";
 
 export function registerHiddenTypes(frontend: Frontend): void {
   const arena = frontend.globals.globalTypes;

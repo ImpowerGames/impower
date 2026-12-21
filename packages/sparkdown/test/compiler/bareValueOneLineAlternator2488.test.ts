@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
-import { isOneLineStorySet } from "../../src/compiler/utils/alternatorDecision";
+import { isOneLineStorySet } from "../../src/compiler/syntax/alternators";
 import { getParser } from "./grammarSnapshot";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
 

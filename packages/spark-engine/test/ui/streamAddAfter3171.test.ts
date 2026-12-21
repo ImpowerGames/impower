@@ -1244,7 +1244,7 @@ MIA [receive]: one
 SAM [send]: Got it. >
 [[close phone]] [[open speech]] MIA: Hello.
 `,
-        `${PHONE_HIDE}\nlayout speech {\n  character_name { text }\n  dialogue { text }\n}\n`,
+        `${PHONE_HIDE}\nlayout speech {\n  speakername { text }\n  dialogue { text }\n}\n`,
       ),
       "Got it.",
     );
@@ -1668,7 +1668,7 @@ layout phone {
 }
 
 layout speech {
-  character_name { text }
+  speakername { text }
   dialogue { text }
 }
 
