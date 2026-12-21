@@ -385,7 +385,7 @@ const assigns = (names: string | undefined, statement: StatementSource): boolean
 };
 
 interface CarriedBuild {
-  root?: ProgramRoot;
+  root: ProgramRoot | undefined;
 }
 
 interface CarriedVerdict {
@@ -564,8 +564,7 @@ export class ChunkStore {
       return [start, statements.length] as const;
     });
     const carried = new Set<StatementSource>();
-    const carriedBuild: CarriedBuild = {};
-    this._carriedBuild = commit ? carriedBuild : undefined;
+    this._carriedBuild = commit ? { root: previous } : undefined;
     let lo = -1;
     let hi = -1;
     const stale: StatementSource[] = [];

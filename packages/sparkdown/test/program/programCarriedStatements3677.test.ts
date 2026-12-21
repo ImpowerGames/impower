@@ -193,6 +193,46 @@ describe("an incremental compile skips statements carried unchanged", () => {
     expect(describeRoot(s.root)).toEqual(describeRoot(cold(s.text).chunks!));
   });
 
+  it("carries declarations of several names and the fields of a define", () => {
+    const s = session(
+      [
+        "store left, right = 1, 2",
+        "define character.hero {",
+        '  name = "Hero"',
+        '  color = "red"',
+        "}",
+        story(),
+      ].join("\n"),
+    );
+    s.edit("Scene 3 says line 8.", "Scene 3 tells line 8.");
+    expect(s.store.emittedLastBuild).toBe(1);
+    expect(s.store.passesLastBuild.carriedChecks).toBeLessThanOrEqual(CHECKED);
+    expect(describeRoot(s.root)).toEqual(describeRoot(cold(s.text).chunks!));
+    s.edit("store left, right = 1, 2", "store left, middle = 1, 2");
+    expect(describeRoot(s.root)).toEqual(describeRoot(cold(s.text).chunks!));
+    s.edit('color = "red"', 'color = "blue"');
+    expect(describeRoot(s.root)).toEqual(describeRoot(cold(s.text).chunks!));
+    s.edit("Scene 4 says line 1.", "Scene 4 tells line 1.");
+    expect(s.store.emittedLastBuild).toBe(1);
+    expect(s.store.passesLastBuild.carriedChecks).toBeLessThanOrEqual(CHECKED);
+    expect(describeRoot(s.root)).toEqual(describeRoot(cold(s.text).chunks!));
+  });
+
+  it("still skips carried statements after a compile that failed before committing", () => {
+    const s = session(story(3));
+    const committed = s.store.current;
+    s.edit("store v1 = 1", "store v1 = missingFn()");
+    expect(s.store.current === committed).toBe(true);
+    expect(s.store.passesLastBuild.carriedChecks).toBeLessThanOrEqual(CHECKED);
+    const { root, text } = s.preview("missingFn()", "7");
+    expect(s.store.passesLastBuild.carriedChecks).toBeLessThanOrEqual(CHECKED);
+    expect(describeRoot(root)).toEqual(describeRoot(cold(text).chunks!));
+    s.edit("missingFn()", "8");
+    expect(s.store.current === committed).toBe(false);
+    expect(s.store.passesLastBuild.carriedChecks).toBeLessThanOrEqual(CHECKED);
+    expect(describeRoot(s.root)).toEqual(describeRoot(cold(s.text).chunks!));
+  });
+
   it("checks carried statements again after the table is reseeded, then skips them", () => {
     const s = session(story(3));
     s.edit("Scene 1 says line 2.", "Scene 1 tells line 2.");
@@ -212,8 +252,10 @@ describe("an incremental compile skips statements carried unchanged", () => {
     const s = session();
     s.edit("Left goes on, line 5.", "Left went on, line 5.");
     expect(s.store.emittedLastBuild).toBeLessThanOrEqual(2);
+    expect(s.store.passesLastBuild.carriedChecks).toBeLessThanOrEqual(CHECKED);
     expect(describeRoot(s.root)).toEqual(describeRoot(cold(s.text).chunks!));
     const { root, text } = s.preview("Right goes on, line 9.", "Right went on, line 9.");
+    expect(s.store.passesLastBuild.carriedChecks).toBeLessThanOrEqual(CHECKED);
     expect(describeRoot(root)).toEqual(describeRoot(cold(text).chunks!));
     s.edit("  After the choice.\n", "  After the choice.\n  Then more.\n");
     expect(describeRoot(s.root)).toEqual(describeRoot(cold(s.text).chunks!));
