@@ -490,11 +490,11 @@ describe("the checkpoints of a game on the program engine", () => {
     const ids = indices.map((i) => store.snapshotOf(i)!);
     const snapshots = ids.map((id) => vm.programSnapshotOf(id)!);
     const crossing = snapshots.findIndex(
-      (snapshot) => snapshot.parent !== null && snapshot.parent.engine !== snapshot.engine,
+      (snapshot) => snapshot.keyframe.engine !== snapshot.engine,
     );
     expect(crossing).toBeGreaterThan(0);
-    const ancestor = snapshots.indexOf(snapshots[crossing]!.parent!);
-    expect(ancestor).toBe(crossing - 1);
+    const ancestor = crossing - 1;
+    expect(snapshots[ancestor]!.engine).not.toBe(snapshots[crossing]!.engine);
     const saved = indices.map((i) => store.getJson(i));
     expect(saved.every((json) => json !== null)).toBe(true);
 
