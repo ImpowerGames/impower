@@ -1,3 +1,4 @@
+import type { NodeType } from "@lezer/common";
 import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
 import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 import { getParser, parseSource } from "./grammarSnapshot";
@@ -20,31 +21,29 @@ function parseAs(source: string, { luauFile = false }: EngineOptions) {
 
 const rootScopeOf = ({ luauFile = false }: EngineOptions) => (luauFile ? LUAU_FILE_SCOPE_NAME : SCOPE_NAME);
 
-const NAME_BY_TYPE_ID = new Map<string, string>();
-for (const node of (getParser() as any).grammar.nodes as any[]) {
-  const props = node?.props ?? {};
-  if (typeof props.name === "string") {
-    NAME_BY_TYPE_ID.set(node.typeId, props.name);
+export function treeNodeScope(type: NodeType): string | undefined {
+  for (const parser of [getParser(), luauFileParser] as any[]) {
+    if (parser?.nodeSet.types[type.id] === type) {
+      const scope = parser.grammar.nodes[type.id].props.name;
+      return typeof scope === "string" ? scope : undefined;
+    }
   }
-}
-
-export function treeNodeScope(nodeName: string): string | undefined {
-  return NAME_BY_TYPE_ID.get(nodeName);
+  return undefined;
 }
 
 export function treeScopeStackAt(tree: any, offset: number, options: EngineOptions = {}): string[] {
   const node = tree.resolveInner(offset, 1);
-  const chain: string[] = [];
+  const chain: NodeType[] = [];
   let n: any = node;
   while (n) {
-    chain.unshift(n.name);
+    chain.unshift(n.type);
     n = n.parent;
   }
   const scopes: string[] = [rootScopeOf(options)];
   for (let i = 0; i < chain.length; i++) {
-    const name = chain[i]!;
-    if (name === chain[i - 1]) continue;
-    const sc = treeNodeScope(name);
+    const type = chain[i]!;
+    if (type.name === chain[i - 1]?.name) continue;
+    const sc = treeNodeScope(type);
     if (sc) {
       for (const part of sc.split(/\s+/)) {
         if (part) scopes.push(part);
