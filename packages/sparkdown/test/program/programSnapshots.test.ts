@@ -582,7 +582,7 @@ describe("the digest and restores a route search reads", () => {
 });
 
 describe("snapshots across engines, aliases and keyframes", () => {
-  it("takes a keyframe after restoring a snapshot of an older table generation, so the counts it remapped stay remapped", () => {
+  it("takes a delta holding every count after restoring a snapshot of an older table generation, so the counts it remapped stay remapped", () => {
     const text = [
       "scene early",
       "  Early.",
@@ -615,12 +615,25 @@ describe("snapshots across engines, aliases and keyframes", () => {
       );
     expect(visits()).toBe(1);
     const mark = after.capture();
-    expect(mark.keyframe).toBe(mark);
+    expect(mark.parent).toBe(ended);
+    expect(mark.visits).not.toBeNull();
     after.ChoosePathString("here", true);
     expect(next(after, 10)).toEqual(["Here! 2."]);
     expect(visits()).toBe(2);
+    const twice = after.capture();
+    expect(twice.parent).toBe(mark);
+    expect(twice.visits).toBeNull();
+    const whole = after.snapshots.stats.wholeRestores;
     expect(after.restore(mark)).toBe(true);
     expect(visits()).toBe(1);
+    expect(after.restore(twice)).toBe(true);
+    expect(visits()).toBe(2);
+    expect(after.snapshots.stats.wholeRestores).toBe(whole);
+    const third = sharing(reseeded, game.snapshots);
+    expect(third.restore(twice)).toBe(true);
+    expect(
+      third.state.VisitCount(countIdOf(reseeded.table, reseeded.table.symbolIds.get("here")!)),
+    ).toBe(2);
   });
 
   it("reads one table two globals hold apart from two tables that hold the same, both made since the keyframe", () => {
@@ -836,5 +849,169 @@ describe("the digest of two arrivals from one keyframe", () => {
     expect(next(s, 1)).toEqual(["Written 1."]);
     s.capture();
     expect(programSnapshotDigest(snapshot)).toBe(before);
+  });
+});
+
+describe("a capture after an edit", () => {
+  const TABLES = 12;
+  const TEXT = [
+    ...Array.from({ length: TABLES }, (_, i) => `store t${i} = { x = 0 }`),
+    "store seen = 0",
+    "",
+    "",
+    "",
+    "scene start",
+    "  One.",
+    ...Array.from({ length: TABLES }, (_, i) => `  & t${i}.x = 1`),
+    "  & seen = seen + 1",
+    "  Two {seen}.",
+    "  & t0.x = t0.x + 1",
+    "  Three {t0.x}.",
+    "  & seen = seen + 1",
+    "  Four {seen} {start}.",
+    "  Five.",
+    "end",
+    "",
+  ].join("\n");
+
+  const played = () => {
+    const s = programSession(TEXT);
+    const game = sharing(s.root);
+    expect(next(game, 2)).toEqual(["One.", "Two 1."]);
+    const checkpoint = game.captureBeat();
+    return { s, game, checkpoint };
+  };
+
+  const resumedAfterEdit = () => {
+    const { s, game, checkpoint } = played();
+    const edited = s.edit("  Five.", "  Five, edited.");
+    const resumed = sharing(edited, game.snapshots);
+    expect(resumed.restore(checkpoint)).toBe(true);
+    return { edited, resumed, checkpoint };
+  };
+
+  it("chains to the checkpoint restored from before the edit and records only the tables written since, walking none", () => {
+    const { checkpoint, resumed } = resumedAfterEdit();
+    expect(checkpoint.keyframe).toBe(checkpoint);
+    const stats = resumed.snapshots.stats;
+    const before = { ...stats };
+    expect(next(resumed, 1)).toEqual(["Three 2."]);
+    const delta = resumed.capture();
+    expect(stats.keyframes - before.keyframes).toBe(0);
+    expect(stats.walked - before.walked).toBe(0);
+    expect(stats.tables - before.tables).toBe(1);
+    expect(delta.parent).toBe(checkpoint);
+    expect(delta.keyframe).toBe(checkpoint);
+    expect([...delta.tables.keys()]).toEqual([global(resumed, "t0")]);
+  });
+
+  it("restores, saves and loads to the same state as a whole capture taken at the same point", () => {
+    const { edited, resumed } = resumedAfterEdit();
+    expect(next(resumed, 1)).toEqual(["Three 2."]);
+    const delta = resumed.capture();
+    const json = resumed.state.toJson();
+    const whole = resumed.capture(true);
+    expect(whole.keyframe).toBe(whole);
+    const deltaSave = resumed.saveOfSnapshot(delta);
+    const wholeSave = resumed.saveOfSnapshot(whole);
+    expect(deltaSave).not.toBeNull();
+    expect(deltaSave).toBe(wholeSave);
+    expect(next(resumed, 2)).toEqual(["Four 2 1.", "Five, edited."]);
+    for (const snapshot of [delta, whole, delta]) {
+      expect(resumed.restore(snapshot)).toBe(true);
+      expect(resumed.state.toJson()).toBe(json);
+    }
+    for (const save of [deltaSave!, wholeSave!]) {
+      const loaded = sharing(edited);
+      loaded.loadSave(save);
+      expect(next(loaded, 10)).toEqual(["Four 2 1.", "Five, edited."]);
+    }
+  });
+
+  it("saves the same after the edit from a chained capture as a save written before the edit loads to", () => {
+    const { s, game, checkpoint } = played();
+    const saved = game.saveOfSnapshot(checkpoint)!;
+    const edited = s.edit("  Five.", "  Five, edited.");
+    const resumed = sharing(edited, game.snapshots);
+    expect(resumed.restore(checkpoint)).toBe(true);
+    const delta = resumed.capture();
+    expect(delta.parent).toBe(checkpoint);
+    const loaded = sharing(edited);
+    loaded.loadSave(saved);
+    expect(resumed.saveOfSnapshot(delta)).toBe(loaded.saveOfSnapshot(loaded.capture()));
+    expect(next(loaded, 10)).toEqual(["Three 2.", "Four 2 1.", "Five, edited."]);
+    expect(resumed.restore(delta)).toBe(true);
+    expect(next(resumed, 10)).toEqual(["Three 2.", "Four 2 1.", "Five, edited."]);
+  });
+
+  it("restores by keys while both ends stay after the edit, and whole once the path between them crosses back over it", () => {
+    const { checkpoint, resumed } = resumedAfterEdit();
+    const stats = resumed.snapshots.stats;
+    expect(next(resumed, 1)).toEqual(["Three 2."]);
+    const first = resumed.capture();
+    const firstJson = resumed.state.toJson();
+    expect(next(resumed, 1)).toEqual(["Four 2 1."]);
+    const later = resumed.capture();
+    expect(later.parent).toBe(first);
+    const laterJson = resumed.state.toJson();
+    let whole = stats.wholeRestores;
+    expect(resumed.restore(first)).toBe(true);
+    expect(resumed.state.toJson()).toBe(firstJson);
+    expect(resumed.restore(later)).toBe(true);
+    expect(resumed.state.toJson()).toBe(laterJson);
+    expect(stats.wholeRestores).toBe(whole);
+    expect(resumed.restore(checkpoint)).toBe(true);
+    expect(stats.wholeRestores).toBe(whole + 1);
+    expect(next(resumed, 1)).toEqual(["Three 2."]);
+    const again = resumed.capture();
+    expect(again.parent).toBe(checkpoint);
+    whole = stats.wholeRestores;
+    expect(resumed.restore(later)).toBe(true);
+    expect(resumed.state.toJson()).toBe(laterJson);
+    expect(stats.wholeRestores).toBe(whole + 1);
+    expect(resumed.restore(again)).toBe(true);
+    expect(resumed.state.toJson()).toBe(firstJson);
+    expect(next(resumed, 10)).toEqual(["Four 2 1.", "Five, edited."]);
+  });
+
+  it("chains across a second edit, restoring the counts of each generation through its own table", () => {
+    const { s, game, checkpoint } = played();
+    const once = s.edit("  Five.", "  Five, edited.");
+    const resumed = sharing(once, game.snapshots);
+    expect(resumed.restore(checkpoint)).toBe(true);
+    expect(next(resumed, 1)).toEqual(["Three 2."]);
+    const delta = resumed.capture();
+    s.reseed();
+    const twice = s.edit("  Five, edited.", "  Five, edited twice.");
+    expect(twice.generation).toBeGreaterThan(once.generation);
+    const again = sharing(twice, game.snapshots);
+    expect(again.restore(delta)).toBe(true);
+    const chained = again.capture();
+    expect(chained.parent).toBe(delta);
+    expect(chained.keyframe).toBe(checkpoint);
+    const json = again.state.toJson();
+    expect(next(again, 10)).toEqual(["Four 2 1.", "Five, edited twice."]);
+    expect(again.restore(chained)).toBe(true);
+    expect(again.state.toJson()).toBe(json);
+    expect(next(again, 10)).toEqual(["Four 2 1.", "Five, edited twice."]);
+  });
+
+  it("digests two arrivals from one chained capture alike, and apart when only a count differs", () => {
+    const { resumed } = resumedAfterEdit();
+    const start = resumed.capture();
+    const startId = countIdOf(resumed.root.table, resumed.root.table.symbolIds.get("start")!);
+    const arrive = (bump: boolean) => {
+      expect(resumed.restore(start)).toBe(true);
+      expect(next(resumed, 1)).toEqual(["Three 2."]);
+      if (bump) {
+        resumed.state.SetCount(startId, resumed.state.VisitCount(startId) + 5, null);
+      }
+      return programSnapshotDigest(resumed.capture());
+    };
+    const plain = arrive(false);
+    expect(arrive(false)).toBe(plain);
+    const bumped = arrive(true);
+    expect(bumped).not.toBe(plain);
+    expect(arrive(true)).toBe(bumped);
   });
 });

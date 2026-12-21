@@ -535,6 +535,8 @@ export class ProgramStory implements StoryEngine {
     const snapshot = this._stillSnapshot;
     return snapshot &&
       tracker.base === snapshot &&
+      snapshot.engine === this &&
+      snapshot.generation === this.root.generation &&
       this._stillAtStep === this.stepCount &&
       tracker.tables.size === 0 &&
       tracker.cells.size === 0 &&

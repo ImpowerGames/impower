@@ -46,6 +46,7 @@ export class ProgramSnapshots {
     outputs: 0,
     wholeRestores: 0,
     restoredKeys: 0,
+    walked: 0,
   };
 
   protected _identities = new WeakMap<object, number>();
@@ -319,12 +320,15 @@ export const captureSnapshot = (
   stats.frames += positional.frames;
   stats.outputs += positional.output.length;
   const root = state.root;
+  const continued =
+    parent !== null && sameRun(parent, engine, root.generation);
   let snapshot: ProgramSnapshot;
   if (whole) {
     const globals = new Map<string, InkObject | undefined>(
       state.variablesState.globalEntries,
     );
     const reached = reachedFrom(state, positional);
+    stats.walked += reached.tables.size + reached.cells.size;
     const tables = new Map<ObjectValue, TableCopy>();
     for (const table of reached.tables) {
       if (snapshots.pristineTable(table) || tracker.tables.has(table)) {
@@ -372,7 +376,7 @@ export const captureSnapshot = (
       reached: reachedSet,
       unreached,
       link:
-        parent && snapshots.bridgeable(parent)
+        parent && continued && snapshots.bridgeable(parent)
           ? snapshots.linkTo(parent, {
               counts: new Set(tracker.counts),
               globals: new Set(tracker.globals),
@@ -398,17 +402,28 @@ export const captureSnapshot = (
     snapshot = self;
     unbridgeBeyond(snapshot);
   } else {
-    const ids = Int32Array.from(tracker.counts);
-    const visits = new Uint32Array(ids.length);
-    const turns = new Int32Array(ids.length);
-    ids.forEach((id, i) => {
-      visits[i] = state.visits[id] ?? 0;
-      turns[i] = state.turns[id] ?? NEVER_VISITED;
-    });
     const live = state.variablesState.globalEntries;
-    const globals = new Map<string, InkObject | undefined>();
-    for (const name of tracker.globals) {
-      globals.set(name, live.get(name));
+    let ids: Int32Array | null = null;
+    let countVisits: Uint32Array | null = null;
+    let countTurns: Int32Array | null = null;
+    let globals: Map<string, InkObject | undefined>;
+    if (continued) {
+      const changed = Int32Array.from(tracker.counts);
+      const visits = new Uint32Array(changed.length);
+      const turns = new Int32Array(changed.length);
+      changed.forEach((id, i) => {
+        visits[i] = state.visits[id] ?? 0;
+        turns[i] = state.turns[id] ?? NEVER_VISITED;
+      });
+      ids = changed;
+      countVisits = visits;
+      countTurns = turns;
+      globals = new Map();
+      for (const name of tracker.globals) {
+        globals.set(name, live.get(name));
+      }
+    } else {
+      globals = new Map(live);
     }
     const tables = new Map<ObjectValue, TableCopy>();
     for (const table of tracker.tables) {
@@ -419,7 +434,7 @@ export const captureSnapshot = (
       cells.set(cell, copyCell(cell));
     }
     stats.deltas += 1;
-    stats.counts += ids.length;
+    stats.counts += ids ? ids.length : state.visits.length;
     stats.globals += globals.size;
     stats.tables += tables.size;
     stats.cells += cells.size;
@@ -437,11 +452,11 @@ export const captureSnapshot = (
       engine,
       declared: state.variablesState.Declared,
       positional,
-      visits: null,
-      turns: null,
+      visits: continued ? null : state.visits.slice(),
+      turns: continued ? null : state.turns.slice(),
       countIds: ids,
-      countVisits: visits,
-      countTurns: turns,
+      countVisits,
+      countTurns,
       globals,
       tables,
       cells,
@@ -498,6 +513,11 @@ const reachedFrom = (
 
 export const NEVER_VISITED = -0x80000000;
 
+const sameRun = (snapshot: ProgramSnapshot, engine: object, generation: number): boolean =>
+  snapshot.engine === engine && snapshot.generation === generation;
+
+const holdsAllCountsAndGlobals = (snapshot: ProgramSnapshot): boolean => snapshot.visits !== null;
+
 export const chainOf = (snapshot: ProgramSnapshot): ProgramSnapshot[] => {
   const chain: ProgramSnapshot[] = [];
   for (let at: ProgramSnapshot | null = snapshot; at; at = at.parent) {
@@ -519,32 +539,35 @@ export interface KeyedState {
 
 export const keyedStateOf = (snapshot: ProgramSnapshot): KeyedState => {
   const chain = chainOf(snapshot);
-  const keyframe = chain[0]!;
-  let size = keyframe.visits!.length;
-  for (const delta of chain) {
-    delta.countIds?.forEach((id) => {
+  const from = chain.findLastIndex(holdsAllCountsAndGlobals);
+  const base = chain[from]!;
+  let size = base.visits!.length;
+  for (let i = from + 1; i < chain.length; i += 1) {
+    chain[i]!.countIds!.forEach((id) => {
       size = Math.max(size, id + 1);
     });
   }
   const visits = new Uint32Array(size);
-  visits.set(keyframe.visits!);
+  visits.set(base.visits!);
   const turns = new Int32Array(size).fill(NEVER_VISITED);
-  turns.set(keyframe.turns!);
+  turns.set(base.turns!);
   const globals = new Map<string, InkObject>();
   const tables = new Map<ObjectValue, TableCopy>();
   const cells = new Map<VariablePointerValue, CellCopy>();
-  for (const at of chain) {
-    at.countIds?.forEach((id, i) => {
-      visits[id] = at.countVisits![i]!;
-      turns[id] = at.countTurns![i]!;
-    });
-    for (const [name, value] of at.globals) {
-      if (value === undefined) globals.delete(name);
-      else globals.set(name, value);
+  chain.forEach((at, i) => {
+    if (i >= from) {
+      at.countIds?.forEach((id, j) => {
+        visits[id] = at.countVisits![j]!;
+        turns[id] = at.countTurns![j]!;
+      });
+      for (const [name, value] of at.globals) {
+        if (value === undefined) globals.delete(name);
+        else globals.set(name, value);
+      }
     }
     for (const [table, copy] of at.tables) tables.set(table, copy);
     for (const [cell, copy] of at.cells) cells.set(cell, copy);
-  }
+  });
   return { visits, turns, globals, tables, cells };
 };
 
@@ -609,11 +632,7 @@ export const restoreSnapshot = (
     state.turns = counts.turns;
   }
   state.installPositional(placed);
-  tracker.reset(
-    snapshot.engine === engine && snapshot.generation === root.generation
-      ? snapshot
-      : null,
-  );
+  tracker.reset(snapshot);
   return true;
 };
 
@@ -622,13 +641,15 @@ const viewChain = (snapshot: ProgramSnapshot): ProgramSnapshot[] =>
 
 const countIn = (chain: readonly ProgramSnapshot[], id: number): [number, number] => {
   for (const at of chain) {
-    const i = at.countIds ? at.countIds.indexOf(id) : -1;
+    if (holdsAllCountsAndGlobals(at)) {
+      return [at.visits![id] ?? 0, at.turns![id] ?? NEVER_VISITED];
+    }
+    const i = at.countIds!.indexOf(id);
     if (i >= 0) {
       return [at.countVisits![i]!, at.countTurns![i]!];
     }
   }
-  const keyframe = chain[chain.length - 1]!;
-  return [keyframe.visits![id] ?? 0, keyframe.turns![id] ?? NEVER_VISITED];
+  return [0, NEVER_VISITED];
 };
 
 const globalIn = (
@@ -636,7 +657,7 @@ const globalIn = (
   name: string,
 ): InkObject | undefined => {
   for (const at of chain) {
-    if (at.globals.has(name)) return at.globals.get(name);
+    if (holdsAllCountsAndGlobals(at) || at.globals.has(name)) return at.globals.get(name);
   }
   return undefined;
 };
@@ -686,6 +707,9 @@ const keysOf = (deltas: readonly ProgramSnapshot[], into?: Keys): Keys => {
     cells: new Set<VariablePointerValue>(),
   };
   for (const delta of deltas) {
+    if (delta.visits) {
+      for (let id = 0; id < delta.visits.length; id += 1) keys.counts.add(id);
+    }
     delta.countIds?.forEach((id) => keys.counts.add(id));
     for (const name of delta.globals.keys()) keys.globals.add(name);
     for (const table of delta.tables.keys()) keys.tables.add(table);
@@ -735,8 +759,11 @@ const keysBetween = (tracker: SnapshotTracker, snapshot: ProgramSnapshot): Keys 
   return keys;
 };
 
-const stepBefore = (snapshot: ProgramSnapshot): ProgramSnapshot | null =>
-  snapshot.keyframe === snapshot ? (snapshot.link?.target.snapshot ?? null) : snapshot.parent;
+const stepBefore = (snapshot: ProgramSnapshot): ProgramSnapshot | null => {
+  const before =
+    snapshot.keyframe === snapshot ? (snapshot.link?.target.snapshot ?? null) : snapshot.parent;
+  return before && sameRun(before, snapshot.engine, snapshot.generation) ? before : null;
+};
 
 export interface BridgeTarget {
   snapshot: ProgramSnapshot | null;
@@ -835,7 +862,8 @@ export const programSnapshotDigest = (snapshot: ProgramSnapshot): string => {
   const keyframe = snapshot.keyframe;
   const chain = viewChain(snapshot);
   const values = new ValueHasher(snapshot.snapshots, keyframe.reached, chain);
-  out.add(`k${keyframe.id}`);
+  const base = chain.find(holdsAllCountsAndGlobals)!;
+  out.add(base === keyframe ? `k${keyframe.id}` : `k${keyframe.id}b${base.id}`);
   const p = snapshot.positional;
   const position = (at: PositionCopy | null) =>
     out.add(at ? `${at.chunk}:${at.entry}:${at.offset}:${at.sequence}` : "-");
@@ -884,19 +912,22 @@ export const programSnapshotDigest = (snapshot: ProgramSnapshot): string => {
     position(choice.target);
     thread(choice.thread);
   }
-  const keys = keysOf(chainOf(snapshot).slice(1));
-  for (const id of [...keys.counts].sort((a, b) => a - b)) {
+  const ordered = chainOf(snapshot);
+  const keys = keysOf(ordered.slice(1));
+  const counted =
+    base === keyframe ? keys : keysOf(ordered.slice(ordered.indexOf(base) + 1));
+  for (const id of [...counted.counts].sort((a, b) => a - b)) {
     const [visits, turn] = countIn(chain, id);
     if (
-      visits !== (keyframe.visits![id] ?? 0) ||
-      turn !== (keyframe.turns![id] ?? NEVER_VISITED)
+      visits !== (base.visits![id] ?? 0) ||
+      turn !== (base.turns![id] ?? NEVER_VISITED)
     ) {
       out.add(`#${id}:${visits}:${turn}`);
     }
   }
-  for (const name of [...keys.globals].sort()) {
+  for (const name of [...counted.globals].sort()) {
     const now = globalIn(chain, name);
-    const then = keyframe.globals.get(name);
+    const then = base.globals.get(name);
     if (!sameValue(now, then, snapshot, chain)) {
       out.add(`g${name}=${values.hash(now)}`);
     }
