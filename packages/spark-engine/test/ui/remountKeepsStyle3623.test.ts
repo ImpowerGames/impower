@@ -179,8 +179,6 @@ scene start
 end
 `;
 
-const CONTINUEMARK_IF_SOURCE = ENTRY_IF_SOURCE.replace("continue_indicator { text }", "continuemark { text }");
-
 async function playNextDialogue(h: UIHarness) {
   let beat = h.nextBeat();
   while (beat && !beat.text?.["dialogue"]) {
@@ -264,25 +262,36 @@ describe("an element rebuilt by an if change inside stream entries in Play (#362
     expect(badges.map((el: any) => written(h, el.id).attributes["data-x"])).toEqual(["1", "1"]);
   });
 
-  test("gets back each entry's own continuemark presence, as Play showed it", async () => {
-    const h = createHarness(CONTINUEMARK_IF_SOURCE, 0, { reactive: true, beforeConnect: playing });
-    await h.ready;
-    const ui: any = h.game.module.ui;
-    h.jumpToFlow("start");
-    await playNextDialogue(h);
-    ui.setWaitingIndicator("continuemark", "settled");
-    await playNextDialogue(h);
-    ui.setWaitingIndicator("continuemark", "hidden");
-    await flushMicrotasks(20);
-    const presence = (harness: UIHarness) =>
-      ui.findElements("continuemark").map((el: any) => written(harness, el.id).attributes["data-presence"] ?? null);
-    const played = presence(h);
-    expect(played).toEqual([null, "initial"]);
-    await setFlag(h, false);
-    h.reset();
-    await setFlag(h, true);
-    expect(presence(h)).toEqual(played);
-  });
+  test.each([
+    ["an if inside the entry, both entries marked", ENTRY_IF_SOURCE, ["settled", "hidden"], [null, "initial"]],
+    ["an if inside the entry, only the newer entry marked", ENTRY_IF_SOURCE, [null, "hidden"], [null, "initial"]],
+    ["an if inside the entry, only the older entry marked", ENTRY_IF_SOURCE, ["hidden", null], ["initial", null]],
+    ["the whole stream inside the if, both entries marked", STREAM_IF_SOURCE, ["settled", "hidden"], [null, "initial"]],
+    ["the whole stream inside the if, only the newer entry marked", STREAM_IF_SOURCE, [null, "hidden"], [null, "initial"]],
+    ["the whole stream inside the if, only the older entry marked", STREAM_IF_SOURCE, ["hidden", null], ["initial", null]],
+  ] as [string, string, ("settled" | "hidden" | null)[], (string | null)[]][])(
+    "gets back each entry's own waiting presence, as Play showed it (%s)",
+    async (_, source, marks, expected) => {
+      const h = createHarness(source, 0, { reactive: true, beforeConnect: playing });
+      await h.ready;
+      const ui: any = h.game.module.ui;
+      h.jumpToFlow("start");
+      for (const mark of marks) {
+        await playNextDialogue(h);
+        if (mark) {
+          ui.setWaitingIndicator("badge", mark);
+        }
+      }
+      await flushMicrotasks(20);
+      const presence = (harness: UIHarness) =>
+        ui.findElements("badge").map((el: any) => written(harness, el.id).attributes["data-presence"] ?? null);
+      expect(presence(h)).toEqual(expected);
+      await setFlag(h, false);
+      h.reset();
+      await setFlag(h, true);
+      expect(presence(h)).toEqual(expected);
+    },
+  );
 
   test("keeps a style written to every entry where the entry already saved a style for that element", async () => {
     const h = createHarness(ENTRY_IF_SOURCE, 0, { reactive: true, beforeConnect: playing });
