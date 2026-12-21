@@ -291,6 +291,50 @@ describe("returning to a line after a click on an earlier line of the scene", ()
     );
   }, 120_000);
 
+  for (const before of [
+    ["Between the visits."],
+    ["Between the visits.", "Tail 10 {total}."],
+    ["Between the visits.", "Tail 10 {total}.", "Tail 20 {total}."],
+  ]) {
+    test(`replays only the target's last steps when the lines clicked before the target were ${before.join(", ")}`, () => {
+      const preview = new Preview(TEXT);
+      for (const label of before) {
+        preview.click(label);
+      }
+      const first = preview.click("Target beat");
+      const targetStep = preview.game!.plannedRoute!.steps.length - 1;
+      for (let visit = 0; visit < 2; visit += 1) {
+        preview.click("Between the visits.");
+        const replays = watchReplays();
+        const returned = preview.click("Target beat");
+        expect(returned).toEqual(first);
+        expect(replays[0]!.fromStep).toBeGreaterThanOrEqual(targetStep - 2);
+        vi.restoreAllMocks();
+      }
+      expect(first).toEqual(fromTheTop(preview, "Target beat"));
+    }, 120_000);
+  }
+
+  for (const between of [
+    ["Between the visits.", "Tail 10 {total}."],
+    ["Between the visits.", "Tail 10 {total}.", "Between the visits."],
+    ["Between the visits.", "Tail 10 {total}.", "Tail 5 {total}."],
+  ]) {
+    test(`replays only the target's last steps when the lines clicked since the target were ${between.join(", ")}`, () => {
+      const preview = new Preview(TEXT);
+      const first = preview.click("Target beat");
+      const targetStep = preview.game!.plannedRoute!.steps.length - 1;
+      for (const label of between) {
+        preview.click(label);
+      }
+      const replays = watchReplays();
+      const returned = preview.click("Target beat");
+      expect(returned).toEqual(first);
+      expect(returned).toEqual(fromTheTop(preview, "Target beat"));
+      expect(replays[0]!.fromStep).toBeGreaterThanOrEqual(targetStep - 2);
+    }, 120_000);
+  }
+
   test("answers as a route from the top does when the next click goes forward past the earlier target", () => {
     const preview = new Preview(TEXT);
     preview.click("Tail 10 {total}.");

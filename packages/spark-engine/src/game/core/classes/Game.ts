@@ -2245,7 +2245,7 @@ export class Game<T extends M = {}> {
       return;
     }
     const kept = this._checkpoints.kept;
-    if (kept && count > kept.from) {
+    if (kept && this._checkpoints.length > Math.max(count, kept.from)) {
       const deepest = planned.steps.findLastIndex(
         (step) => step.checkpoint != null,
       );
