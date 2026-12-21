@@ -243,6 +243,27 @@ interface KeptRoute {
 const sameDecision = (a: RouteOverride, b: RouteOverride): boolean =>
   a.kind === b.kind && a.site === b.site && a.value === b.value;
 
+const followsKeptRoute = (
+  kept: KeptRoute,
+  route: { steps: readonly RouteStep[]; decisions: readonly RouteOverride[] },
+  at: number,
+  taken: number,
+): boolean => {
+  const step = kept.steps[at];
+  const other = route.steps[at];
+  return (
+    step != null &&
+    other != null &&
+    step.seq === other.seq &&
+    step.address === other.address &&
+    kept.decisions.length >= taken &&
+    route.decisions.length >= taken &&
+    kept.decisions
+      .slice(0, taken)
+      .every((d, j) => sameDecision(d, route.decisions[j]!))
+  );
+};
+
 const CARRY_LIMIT = 100;
 
 const SKIPPED_AUDIO_CHANNELS: ReadonlySet<string> = new Set(["typewriter", "voice"]);
@@ -2226,6 +2247,23 @@ export class Game<T extends M = {}> {
       this._checkpoints.truncate(count);
       return;
     }
+    const kept = this._checkpoints.kept;
+    if (kept && count > kept.from) {
+      const deepest = planned.steps.findLastIndex(
+        (step) => step.checkpoint != null,
+      );
+      if (
+        deepest < 0 ||
+        !followsKeptRoute(
+          kept.route,
+          planned,
+          deepest,
+          planned.steps[deepest]!.decision + 1,
+        )
+      ) {
+        this._checkpoints.dropKept();
+      }
+    }
     const errors = new Map<number, RouteError[]>();
     for (const e of this._routeErrors) {
       if (e.at >= count) {
@@ -2275,21 +2313,11 @@ export class Game<T extends M = {}> {
       if (checkpoint < kept.from) {
         return undefined;
       }
-      const next = newRoute.steps[i]!;
-      if (step.seq !== next.seq || step.address !== next.address) {
-        continue;
-      }
       const taken = Math.max(
         step.decision + 1,
         this._checkpoints.keptMarkOf(checkpoint)?.taken ?? 0,
       );
-      if (
-        kept.route.decisions.length < taken ||
-        newRoute.decisions.length < taken ||
-        !kept.route.decisions
-          .slice(0, taken)
-          .every((d, j) => sameDecision(d, newRoute.decisions[j]!))
-      ) {
+      if (!followsKeptRoute(kept.route, newRoute, i, taken)) {
         continue;
       }
       const snapshot = this._checkpoints.keptSnapshotOf(checkpoint);

@@ -252,8 +252,16 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
     this._chainEnd = null;
     this._foldExhaustedAt = -1;
     kept.from = through + 1;
-    if (kept.entries.length === 0) {
+    const next = kept.entries[0];
+    if (!next) {
       this._kept = null;
+    } else if (!next.folded && !next.chainStart) {
+      const chain = copyChain(this.chainAt(through));
+      applyChanges(chain, next.rt);
+      const was = runtimeBytes(next.rt);
+      next.rt = { pe: Array.from(chain.pe), ce: chain.ce, cde: chain.cde };
+      next.chainStart = true;
+      next.bytes += runtimeBytes(next.rt) - was;
     }
     return marks;
   }

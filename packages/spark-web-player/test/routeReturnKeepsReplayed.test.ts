@@ -371,3 +371,52 @@ describe("what was kept after a click on an earlier line", () => {
     lookBack(preview, () => mode(preview.game!), mode);
   }, 120_000);
 });
+
+describe("a look-back on the other option's branch", () => {
+  const BRANCHES = [
+    "store side = 0",
+    "",
+    "scene start",
+    "  Opening beat.",
+    "  choose",
+    "    + [Left]",
+    "      side = 1",
+    ...Array.from({ length: 15 }, (_, i) => `      Left ${i} {side}.`),
+    "    + [Right]",
+    "      side = 2",
+    ...Array.from({ length: 15 }, (_, i) => `      Right ${i} {side}.`),
+    "  end",
+    "end",
+    "",
+  ].join("\n");
+
+  test("keeps that branch's checkpoints in place of the first branch's, so the return replays only its last steps", () => {
+    const preview = new Preview(BRANCHES);
+    preview.click("Left 14 {side}.");
+    const deep = preview.click("Right 14 {side}.");
+    const deepStep = preview.game!.plannedRoute!.steps.length - 1;
+    preview.click("Right 3 {side}.");
+    const backStep = stepOfLine(
+      preview.game!,
+      lineOf(BRANCHES, "Right 3 {side}."),
+    );
+    const replays = watchReplays();
+    const returned = preview.click("Right 14 {side}.");
+    expect(returned).toEqual(deep);
+    expect(returned).toEqual(fromTheTop(preview, "Right 14 {side}."));
+    expect(preview.game!.story.variablesState["side"]).toBe(2);
+    expect(replays[0]!.fromStep).toBeGreaterThan(backStep);
+    expect(replays[0]!.fromStep).toBeGreaterThanOrEqual(deepStep - 2);
+  }, 120_000);
+});
+
+describe("starting PLAY", () => {
+  test("drops the checkpoints a look-back kept", () => {
+    const preview = new Preview(TEXT);
+    preview.click("Target beat");
+    preview.click("Between the visits.");
+    expect(preview.game!.checkpoints.kept).not.toBeNull();
+    quiet(() => preview.game!.start());
+    expect(preview.game!.checkpoints.kept).toBeNull();
+  }, 120_000);
+});

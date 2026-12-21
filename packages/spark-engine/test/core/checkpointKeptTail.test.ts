@@ -6,9 +6,10 @@ function keptStore(keptLimit: number) {
   const live = { state: new RuntimeState() };
   const released: number[] = [];
   let snapshots = 0;
+  const reuse: number[] = [];
   const store = new CheckpointStore<number, string>(
     {
-      captureBeat: () => ++snapshots,
+      captureBeat: () => reuse.shift() ?? ++snapshots,
       releaseSnapshot: (snapshot) => {
         released.push(snapshot);
       },
@@ -35,7 +36,7 @@ function keptStore(keptLimit: number) {
   };
   const runtimeOf = (i: number) =>
     store.snapshotAt(i)!.save["runtime"] as string;
-  return { store, released, capture, runtimeOf };
+  return { store, released, capture, runtimeOf, reuse };
 }
 
 describe("the checkpoints a store keeps aside", () => {
@@ -114,5 +115,38 @@ describe("the checkpoints a store keeps aside", () => {
       expect(runtimeOf(i), `checkpoint ${i}`).toBe(original[i]);
     }
     expect(store.kept).toBeNull();
+  });
+
+  test("leave the first one still kept able to rebuild its collections after the live checkpoints before it fold", () => {
+    const { store, capture, runtimeOf } = keptStore(100);
+    for (let n = 0; n < 14; n += 1) {
+      capture(n);
+    }
+    const original = Array.from({ length: 14 }, (_, i) => runtimeOf(i));
+    store.keep(5, () => "route", (index) => index);
+    capture(100);
+    store.restoreKept(10);
+    for (let n = 200; n < 203; n += 1) {
+      capture(n);
+    }
+    expect(store.fold(0, 0).length).toBeGreaterThan(0);
+    expect(store.isFolded(10)).toBe(true);
+    expect(store.restoreKept(13)).toEqual([11, 12, 13]);
+    for (let i = 11; i < 14; i += 1) {
+      expect(runtimeOf(i), `checkpoint ${i}`).toBe(original[i]);
+    }
+  });
+
+  test("are dropped, without releasing it, when a capture hands back a snapshot one of them holds", () => {
+    const { store, released, capture, reuse } = keptStore(100);
+    for (let n = 0; n < 8; n += 1) {
+      capture(n);
+    }
+    store.keep(3, () => "route", (index) => index);
+    reuse.push(5);
+    capture(100);
+    expect(store.kept).toBeNull();
+    expect(store.snapshotOf(3)).toBe(5);
+    expect(released.sort((a, b) => a - b)).toEqual([4, 6, 7, 8]);
   });
 });
