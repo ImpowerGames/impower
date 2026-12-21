@@ -138,7 +138,11 @@ export class StoryChunkBuilder {
   protected _scannedTexts: ScannedTexts = new Map();
   protected _lastDeclarationWarnings: readonly DeclarationWarning[] = [];
 
-  lastProgramBuild?: ProgramBuild & { declarations: number; functions: number };
+  lastProgramBuild?: ProgramBuild & {
+    declarations: number;
+    functions: number;
+    walked: number;
+  };
 
   constructor(protected readonly _vmBackend: ProgramVmBackend) {}
 
@@ -287,6 +291,7 @@ export class StoryChunkBuilder {
       unsupported,
       declarations: flows.declarations.length,
       functions: flows.functions,
+      walked: flows.walked,
     };
     let variableLiterals: VariableLiterals = new Map();
     let styleVariables: ReadonlyMap<string, VariableFields> = new Map();
