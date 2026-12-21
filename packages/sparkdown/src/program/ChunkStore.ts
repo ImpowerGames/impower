@@ -359,6 +359,43 @@ const assignedNames = (statement: StatementSource): string | undefined =>
     ? (statement as DeclarationSource).globals.map((g) => g.name).join("\u0000")
     : undefined;
 
+const assigns = (names: string | undefined, statement: StatementSource): boolean => {
+  if (!("globals" in statement)) {
+    return names === undefined;
+  }
+  if (names === undefined) {
+    return false;
+  }
+  const globals = (statement as DeclarationSource).globals;
+  let at = 0;
+  for (let g = 0; g < globals.length; g += 1) {
+    if (g > 0) {
+      if (names.charCodeAt(at) !== 0) {
+        return false;
+      }
+      at += 1;
+    }
+    const name = globals[g]!.name;
+    if (!names.startsWith(name, at)) {
+      return false;
+    }
+    at += name.length;
+  }
+  return at === names.length;
+};
+
+interface CarriedBuild {
+  root?: ProgramRoot;
+}
+
+interface CarriedVerdict {
+  readonly chunk: ProgramChunk;
+  readonly placement: string;
+  readonly globals: string | undefined;
+  readonly defines: string | undefined;
+  build: CarriedBuild;
+}
+
 export class ChunkStore {
   readonly table: ProgramTable;
 
@@ -400,6 +437,8 @@ export class ChunkStore {
   >();
   protected _statementCounts = new WeakMap<ProgramRoot, number>();
   protected _sequenceInFunction = new Map<number, boolean>();
+  protected _carriedVerdicts = new WeakMap<object, CarriedVerdict>();
+  protected _carriedBuild: CarriedBuild | undefined;
 
   constructor(table: ProgramTable = createProgramTable()) {
     this.table = table;
@@ -525,8 +564,11 @@ export class ChunkStore {
       return [start, statements.length] as const;
     });
     const carried = new Set<StatementSource>();
+    const carriedBuild: CarriedBuild = {};
+    this._carriedBuild = commit ? carriedBuild : undefined;
     let lo = -1;
     let hi = -1;
+    const stale: StatementSource[] = [];
     const kept = statements.map((statement, i) => {
       const chunk =
         this.keepCarried(this._byBlock, statement, previous, flagged, carried) ??
@@ -534,10 +576,13 @@ export class ChunkStore {
       if (!carried.has(statement)) {
         lo = lo < 0 ? i : lo;
         hi = Math.max(hi, (ends.get(statement) ?? i + 1) - 1);
+        if (statement.memo) {
+          stale.push(statement);
+        }
       }
       return chunk;
     });
-    this.memosKept(statements, carried);
+    this.memosKept(stale);
     const nesting = {
       owner: (statement: StatementSource) => owners.get(statement),
       oldLine: (chunk: ProgramChunk) =>
@@ -642,10 +687,10 @@ export class ChunkStore {
         }
       }
     }
-    for (const statement of everyStatement) {
+    everyStatement.forEach((statement, i) => {
       const chunk = chunkOf.get(statement);
       if (!chunk || (carried.has(statement) && !recheck.has(chunk))) {
-        continue;
+        return;
       }
       passes.anonymous += 1;
       if (
@@ -653,11 +698,16 @@ export class ChunkStore {
         !this.factsHold(chunk, true)
       ) {
         chunkOf.set(statement, undefined);
-        carried.delete(statement);
+        if (carried.delete(statement)) {
+          this._carriedVerdicts.delete(statement.block);
+          if (statement.memo && i < statements.length) {
+            stale.push(statement);
+          }
+        }
         this._inherit.set(statement, chunk);
       }
-    }
-    this.memosKept(statements, carried);
+    });
+    this.memosKept(stale);
     const unsettled = new Set<StatementSource>();
     const declarationWindows = new Map<string, { lo: number; hi: number }>();
     const widen = (uri: string, from: number, to: number) => {
@@ -768,6 +818,7 @@ export class ChunkStore {
                   globals: declaration.globals,
                 }),
           );
+          this.noteCarriable(declaration, chunk);
         } catch (e) {
           if (!(e instanceof UnsupportedConstruct)) {
             throw emitFailure(e, declaration.uri, declaration);
@@ -1096,6 +1147,9 @@ export class ChunkStore {
     statements: readonly StatementSource[],
   ): void {
     this.current = root;
+    if (this._carriedBuild) {
+      this._carriedBuild.root = root;
+    }
     this._functionChunks = functionChunks;
     this._committedFacts = new Map(facts);
     this._committedLabels = this._labels;
@@ -1804,6 +1858,7 @@ export class ChunkStore {
       if (!chunk) {
         try {
           chunk = this.emit(statement, (input) => this._writer.write(input));
+          this.noteCarriable(statement, chunk);
         } catch (e) {
           if (!(e instanceof UnsupportedConstruct)) {
             throw emitFailure(e, home.uri, statement);
@@ -2198,11 +2253,52 @@ export class ChunkStore {
     ) {
       return undefined;
     }
-    const info = this._info.get(chunk);
+    const verdict = this._carriedVerdicts.get(statement.block);
     if (
+      verdict?.chunk === chunk &&
+      verdict.build.root === previous &&
+      verdict.placement === this.placementOf(statement) &&
+      verdict.defines === statement.defines &&
+      assigns(verdict.globals, statement) &&
+      !statement.bodies?.length &&
+      previous.generation === this.table.generation
+    ) {
+      if (this._carriedBuild) {
+        verdict.build = this._carriedBuild;
+      }
+    } else if (this.carries(statement, chunk, previous)) {
+      this.noteCarriable(statement, chunk);
+    } else {
+      return undefined;
+    }
+    this._used.add(chunk);
+    carried.add(statement);
+    return chunk;
+  }
+
+  protected noteCarriable(statement: StatementSource, chunk: ProgramChunk): void {
+    if (this._carriedBuild && !statement.bodies?.length) {
+      this._carriedVerdicts.set(statement.block, {
+        chunk,
+        placement: this.placementOf(statement),
+        globals: assignedNames(statement),
+        defines: statement.defines,
+        build: this._carriedBuild,
+      });
+    }
+  }
+
+  protected carries(
+    statement: StatementSource,
+    chunk: ProgramChunk,
+    previous: ProgramRoot,
+  ): boolean {
+    this.passesLastBuild.carriedChecks += 1;
+    const info = this._info.get(chunk);
+    return !(
       !info ||
       info.generation !== this.table.generation ||
-      info.globals !== assignedNames(statement) ||
+      !assigns(info.globals, statement) ||
       info.defines !== statement.defines ||
       info.placement !== this.placementOf(statement) ||
       !holdsChunkIn(previous, chunk) ||
@@ -2212,21 +2308,10 @@ export class ChunkStore {
           previous.body(chunk, k)?.arrays.chunks.length !== body.statements.length ||
           blockField(chunk, k, B_HEAD_LINES) !== body.headLines,
       )
-    ) {
-      return undefined;
-    }
-    this._used.add(chunk);
-    carried.add(statement);
-    return chunk;
+    );
   }
 
-  protected memosKept(
-    statements: readonly StatementSource[],
-    carried: ReadonlySet<StatementSource>,
-  ): void {
-    const stale = statements.filter(
-      (statement) => statement.memo && !carried.has(statement),
-    );
+  protected memosKept(stale: readonly StatementSource[]): void {
     if (stale.length > 0) {
       throw new StatementMemoRetry(
         stale.map((statement) => statement.block as StatementMemoEntry),
@@ -3517,6 +3602,7 @@ export interface BuildPasses {
   chunkTable: number;
   order: number;
   assembly: number;
+  carriedChecks: number;
 }
 
 const emptyPasses = (): BuildPasses => ({
@@ -3529,6 +3615,7 @@ const emptyPasses = (): BuildPasses => ({
   chunkTable: 0,
   order: 0,
   assembly: 0,
+  carriedChecks: 0,
 });
 
 interface SequenceHome {

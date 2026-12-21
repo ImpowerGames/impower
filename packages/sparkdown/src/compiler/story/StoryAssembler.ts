@@ -151,7 +151,7 @@ export class StoryAssembler {
   set chunkStore(value: ChunkStore | undefined) { this._chunks.chunkStore = value; }
   get _chunkStoreBlocks(): Set<object> | undefined { return this._chunks.chunkStoreBlocks; }
   set _chunkStoreBlocks(value: Set<object> | undefined) { this._chunks.chunkStoreBlocks = value; }
-  get lastProgramBuild(): (ProgramBuild & { declarations: number; functions: number }) | undefined {
+  get lastProgramBuild(): (ProgramBuild & { declarations: number; functions: number; walked: number }) | undefined {
     return this._chunks.lastProgramBuild;
   }
   get binaryTable(): ProgramTable { return this._chunks.binaryTable; }
