@@ -975,15 +975,23 @@ describe("a capture after an edit", () => {
   });
 
   it("chains across a second edit, restoring the counts of each generation through its own table", () => {
-    const { s, game, checkpoint } = played();
-    const once = s.edit("  Five.", "  Five, edited.");
+    const EARLY = "scene early\n  Early.\nend\n\n";
+    const s = programSession(TEXT.replace("scene start", `${EARLY}scene start`));
+    const game = sharing(s.root);
+    expect(next(game, 2)).toEqual(["One.", "Two 1."]);
+    const checkpoint = game.captureBeat();
+    const once = s.edit(EARLY, "");
     const resumed = sharing(once, game.snapshots);
     expect(resumed.restore(checkpoint)).toBe(true);
     expect(next(resumed, 1)).toEqual(["Three 2."]);
     const delta = resumed.capture();
+    expect(delta.parent).toBe(checkpoint);
     s.reseed();
-    const twice = s.edit("  Five, edited.", "  Five, edited twice.");
+    const twice = s.edit("  Five.", "  Five, edited twice.");
     expect(twice.generation).toBeGreaterThan(once.generation);
+    const startId = (root: ProgramRoot) =>
+      countIdOf(root.table, root.table.symbolIds.get("start")!);
+    expect(startId(twice)).not.toBe(startId(once));
     const again = sharing(twice, game.snapshots);
     expect(again.restore(delta)).toBe(true);
     const chained = again.capture();
@@ -1014,4 +1022,113 @@ describe("a capture after an edit", () => {
     expect(bumped).not.toBe(plain);
     expect(arrive(true)).toBe(bumped);
   });
+
+  const forcing = (verdict: boolean) => ({
+    forceCondition: () => verdict,
+    forceChoice: () => null,
+    willForceCondition: () => true,
+    willForceChoice: () => false,
+    saveSnapshot: () => ({ conditionPointer: {}, choicePointer: {} }),
+  });
+
+  it.each([
+    {
+      made: "a table",
+      stores: ["store item = nil"],
+      before: ["  & item = { x = 0 }"],
+      left: ["    & item.x = 1"],
+      right: ["    & item.x = 2"],
+      after: [],
+      shown: "{item.x}",
+      outcomes: ["1", "2"],
+    },
+    {
+      made: "a closed cell",
+      stores: ["store inc = nil", "store get = nil"],
+      before: [
+        "  local function make()",
+        "    local n = 0",
+        "    inc = function(d) n = n + d end",
+        "    get = function() return n end",
+        "  end",
+        "  & make()",
+      ],
+      left: ["    & inc(1)"],
+      right: ["    & inc(2)"],
+      after: [],
+      shown: "{get()}",
+      outcomes: ["1", "2"],
+    },
+    {
+      made: "a table another global comes to alias",
+      stores: ["store a = nil", "store b = nil"],
+      before: ["  & a = { x = 0 }"],
+      left: ["    & b = a"],
+      right: ["    & b = { x = 0 }"],
+      after: ["  & a.x = 7"],
+      shown: "{b.x}",
+      outcomes: ["7", "0"],
+    },
+    {
+      made: "a table written and then replaced",
+      stores: ["store item = nil"],
+      before: ["  & item = { x = 1 }"],
+      left: ["    & item.x = 2", "    & item = { x = 2 }"],
+      right: ["    & item.x = 1"],
+      after: [],
+      shown: "{item.x}",
+      outcomes: ["2", "1"],
+    },
+  ])(
+    "digests two arrivals that change $made made between the keyframe and the edit apart, as it does from a whole capture",
+    ({ stores, before, left, right, after, shown, outcomes }) => {
+      const text = [
+        ...stores,
+        "",
+        "",
+        "",
+        "scene start",
+        "  Begin.",
+        ...before,
+        "  Mid.",
+        "  if true then",
+        ...left,
+        "  else",
+        ...right,
+        "  end",
+        "  Same.",
+        ...after,
+        `  Then ${shown}.`,
+        "end",
+        "",
+      ].join("\n");
+      const s = programSession(text);
+      const game = sharing(s.root);
+      expect(next(game, 1)).toEqual(["Begin."]);
+      const keyframe = game.capture(true);
+      const edited = s.edit(`  Then ${shown}.`, `  Then! ${shown}.`);
+      const resumed = sharing(edited, game.snapshots);
+      expect(resumed.restore(keyframe)).toBe(true);
+      expect(next(resumed, 1)).toEqual(["Mid."]);
+      const chained = resumed.capture();
+      expect(chained.parent).toBe(keyframe);
+      const whole = resumed.capture(true);
+      const arrive = (from: typeof chained, verdict: boolean) => {
+        expect(resumed.restore(from)).toBe(true);
+        resumed.simulator = forcing(verdict);
+        expect(next(resumed, 1)).toEqual(["Same."]);
+        resumed.simulator = null;
+        const digest = programSnapshotDigest(resumed.capture());
+        expect(next(resumed, 1)).toEqual([`Then! ${verdict ? outcomes[0] : outcomes[1]}.`]);
+        return digest;
+      };
+      for (const from of [whole, chained]) {
+        const first = arrive(from, true);
+        const second = arrive(from, false);
+        expect(second).not.toBe(first);
+        expect(arrive(from, true)).toBe(first);
+        expect(arrive(from, false)).toBe(second);
+      }
+    },
+  );
 });
