@@ -471,7 +471,7 @@ export class Game<T extends M = {}> {
 
   protected _resumeShown?: Instructions | null;
 
-  protected _resumeStill = false;
+  protected _firstBeatStill = false;
 
   protected _resumeRequeued = false;
 
@@ -1670,7 +1670,10 @@ export class Game<T extends M = {}> {
     }
     this.module.ui.markRestored();
     if (previewing == null || previewing === false) {
-      await this.module.ui.finishConnect(epoch);
+      this.module.ui.finishConnect(epoch);
+      if (this._state === "running") {
+        this.module.ui.showHeldConnect();
+      }
     }
   }
 
@@ -2691,7 +2694,7 @@ export class Game<T extends M = {}> {
     const resumed = this._resumeShown;
     this._resumeShown = undefined;
     if (resumed !== undefined) {
-      this._resumeStill = true;
+      this._firstBeatStill = true;
       this.observeStanding();
       this.noteSceneEntry(null);
       if (resumed && !resumed.choices?.length) {
@@ -2699,12 +2702,14 @@ export class Game<T extends M = {}> {
         this._resumeRequeued = true;
       }
       this.continue(true);
-      this._resumeStill = false;
+      this._firstBeatStill = false;
       this.endResumedEnding();
     } else if (this._simulation === "success") {
       this.observeStanding();
       this.saveFirstScene();
+      this._firstBeatStill = true;
       this.continue(true);
+      this._firstBeatStill = false;
     } else if (this._simulation === "fail") {
       this.module.interpreter.clearQueuedBeats();
       this.rewindStory();
@@ -2714,8 +2719,11 @@ export class Game<T extends M = {}> {
       }
       this.observeScene(this._startAddress);
       this.saveFirstScene();
+      this._firstBeatStill = true;
       this.continue();
+      this._firstBeatStill = false;
     } else {
+      this.module.ui.showHeldConnect();
       if (save) {
         this.load(save);
         this.observeStanding();
@@ -2725,6 +2733,9 @@ export class Game<T extends M = {}> {
       }
       this.saveFirstScene();
       this.continue();
+    }
+    if (!this._coordinator) {
+      this.module.ui.showHeldConnect();
     }
     if (this._clock) {
       this._clock.add((time) => this.update(time));
@@ -4241,14 +4252,14 @@ export class Game<T extends M = {}> {
       this._coordinator = new Coordinator(this, instructions, {
         settled: drawing === "settled" ? "presented" : undefined,
         held: drawing === "held",
-        still: this._resumeStill,
+        still: this._firstBeatStill,
         imageRecordsBefore: this._resumeImageRecords,
         styleImageRecordsAfter: this._resumeStyleImageRecords,
         ...(drawing === "whole"
           ? { whole: true, audio: this._finishingRun?.audio ?? {} }
           : {}),
       });
-      this._resumeStill = false;
+      this._firstBeatStill = false;
       this._resumeRequeued = false;
       this._resumeImageRecords = undefined;
       this._resumeStyleImageRecords = undefined;

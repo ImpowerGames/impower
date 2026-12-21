@@ -296,7 +296,8 @@ export class AssetCache {
 
   clearDerivedPins(provider: () => Iterable<string>): void {
     if (this._derivedPins === provider) {
-      this._derivedPins = () => [];
+      const shown = [...provider()];
+      this._derivedPins = () => shown;
     }
   }
 

@@ -108,7 +108,7 @@ const screenOps = (messages: any[]) =>
   );
 
 describe("Play connect composes initial reconcile atomically (#3714)", () => {
-  test("does not flush partial reconcile or showing reset while fonts are loading, and delivers one swept batch", async () => {
+  test("does not flush partial reconcile or showing reset while fonts are loading, and holds one swept batch for the first beat", async () => {
     const h = createHarness(STORY, 0, {
       assets: FONTS,
       holdAssets: true,
@@ -128,6 +128,11 @@ describe("Play connect composes initial reconcile atomically (#3714)", () => {
       await flushMicrotasks(20);
     }
     await h.ready;
+
+    expect(screenOps(h.messages)).toEqual([]);
+    expect(batches(h.messages)).toEqual([]);
+    h.game.module.ui.showHeldConnect();
+    await flushMicrotasks(10);
 
     expect(screenOps(h.messages)).toEqual([]);
     const [batch, ...more] = batches(h.messages);
@@ -199,6 +204,10 @@ describe("Play connect composes initial reconcile atomically (#3714)", () => {
       await flushMicrotasks(20);
     }
     await second;
+    expect(screenOps(h.messages)).toEqual([]);
+    expect(batches(h.messages)).toEqual([]);
+    h.game.module.ui.showHeldConnect();
+    await flushMicrotasks(10);
     expect(screenOps(h.messages)).toEqual([]);
     const [batch, ...more] = batches(h.messages);
     expect(more).toEqual([]);

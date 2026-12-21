@@ -148,7 +148,7 @@ async function setup() {
     messages: { id?: string | null; method: string; params: unknown }[],
     waitsForPictures?: { id: string; method: string; params: unknown }[],
     beatNumber: number | null = 1,
-    settled: { settledBy?: { id?: string; method: string; params: unknown }[]; settledPictures?: { id: string; method: string; params: unknown }[] } = {},
+    settled: { settles?: boolean; settledBy?: { id?: string; method: string; params: unknown }[]; settledPictures?: { id: string; method: string; params: unknown }[] } = {},
   ) => {
     h.ui.onReceiveNotification({
       jsonrpc: "2.0",
@@ -158,6 +158,7 @@ async function setup() {
         ...(waitsForPictures ? { waitsForPictures: waitsForPictures.map((message) => ({ jsonrpc: "2.0", ...message })) } : {}),
         ...(settled.settledBy ? { settledBy: settled.settledBy.map((message) => ({ jsonrpc: "2.0", ...message })) } : {}),
         ...(settled.settledPictures ? { settledPictures: settled.settledPictures.map((message) => ({ jsonrpc: "2.0", ...message })) } : {}),
+        ...(settled.settles ? { settled: true } : {}),
         ...(beatNumber !== null ? { beat: beatNumber } : {}),
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
       },
@@ -257,6 +258,29 @@ describe("what a batch draws for its settled style pictures lives until the beat
 
     t.rasters[0]!.resolve(raster("/src/box-header.svg", DRAWN.width, DRAWN.height));
     await until(() => t.events.length === 1, "the batch after drawing");
+  });
+
+  test("a holder hidden by its cleared content shows in the same batch that draws its settled style picture (#3748)", async () => {
+    const t = await setup();
+    styledImage(t, (el) =>
+      el.classList.contains("other") && el.closest('[data-showing~="exchange"]') ? '"box:header.on"' : "",
+    );
+    const holderEl = t.h.overlay.querySelector(".other") as HTMLElement;
+    const holder = t.idOf(".other");
+    holderEl.style.display = "none";
+    const boxArt = (name: string, src: string) => ({ id: `art-${name}`, method: "ui/write-image", params: { ...show("other", name, src), elements: [holder] } });
+
+    t.send(370, [boxChange(t)], undefined, 2, {
+      settles: true,
+      settledBy: [exchange],
+      settledPictures: [boxArt("box:header.on", "/src/box-header.svg")],
+    });
+    await until(() => t.rasters.length === 1, "the settled raster");
+    t.rasters[0]!.resolve(raster("/src/box-header.svg", DRAWN.width, DRAWN.height));
+    await until(() => t.events.length === 1, "the batch after drawing");
+
+    expect(holderEl.style.display).not.toBe("none");
+    expect(holderEl.querySelector("span.instance[image='box:header.on']")).not.toBeNull();
   });
 
   test("a style-picture holder hidden by settledBy or inside a hidden parent is skipped with no raster", async () => {

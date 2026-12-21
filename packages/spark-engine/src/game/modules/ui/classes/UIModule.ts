@@ -547,6 +547,7 @@ interface Composition {
   afterSent: (() => void)[];
   expected: (string | number)[];
   ending?: boolean;
+  heldForBeat?: boolean;
   time?: number;
   sweep?: boolean;
   swap?: boolean;
@@ -1750,18 +1751,32 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._sweptBeforePlay = true;
   }
 
-  async finishConnect(epoch?: number): Promise<void> {
-    if (
-      (epoch !== undefined && this.superseded(epoch)) ||
-      !this._compose ||
-      this._compose.kind !== "display"
-    ) {
+  finishConnect(epoch?: number): void {
+    const c = this._compose;
+    if ((epoch !== undefined && this.superseded(epoch)) || !c || c.kind !== "display") {
       return;
     }
     this.reconcileRoutedLayouts();
-    this._compose.standing = this.standingScreen();
+    c.standing = this.standingScreen();
+    c.sweep = true;
+    c.heldForBeat = true;
     this._sweptBeforePlay = true;
-    await this.endCompose({ sweep: true });
+    this.keepStanding(c);
+  }
+
+  showHeldConnect(): void {
+    const c = this._compose;
+    if (c?.heldForBeat) {
+      c.heldForBeat = false;
+      void this.endCompose({ sweep: true });
+    }
+  }
+
+  protected keepStanding(c: Composition): void {
+    if (c.standing) {
+      this._standing = c.standing;
+      this._standingOps = this._uiOps;
+    }
   }
 
   sweepReconcile() {
@@ -3830,6 +3845,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return false;
     }
     const open = this._compose;
+    if (open?.heldForBeat) {
+      return this.adoptHeld(open, kind, number);
+    }
     if (
       open &&
       ((open.kind === "display" && !(open.ending && this._beatPlaying)) ||
@@ -3863,6 +3881,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.sendCompose(open, false);
     }
     this._compose = next;
+    return true;
+  }
+
+  protected adoptHeld(held: Composition, kind: "display" | "beat", number?: number): boolean {
+    this.flushUIBatch(false);
+    held.heldForBeat = false;
+    held.kind = kind;
+    const beat = this._beat;
+    if (kind === "beat" && beat && !beat.composition) {
+      beat.composition = held;
+      held.beat = beat;
+    }
+    held.number = number ?? held.beat?.number ?? this.startBeat();
+    this.keepStanding(held);
+    held.standing = undefined;
     return true;
   }
 
@@ -3904,9 +3937,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     c.ending = true;
+    c.heldForBeat = false;
     c.settled = this.endsTransitions();
     c.time = options.time;
-    c.sweep = options.sweep;
+    c.sweep = options.sweep || c.sweep;
     c.swap = options.swap;
     c.after = options.after;
     await this.realized(c);
