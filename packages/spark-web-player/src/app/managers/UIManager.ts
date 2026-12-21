@@ -4953,6 +4953,7 @@ export default class UIManager extends Manager {
     }
     if (DrawAheadMessage.type.isNotification(msg)) {
       this._drawAhead.receive(msg.params.pictures);
+      this.morphs?.askAgain();
       return;
     }
     this.endPreviewCutscene(msg);

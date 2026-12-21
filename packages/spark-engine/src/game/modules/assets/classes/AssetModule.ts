@@ -239,6 +239,7 @@ export class AssetModule extends Module<
       flow && entry
         ? this._predictor.drawAheadPictures(flow, entry, this.shownAddressIn(flow), this.previewing)
         : [];
+    this._game.module.ui.forecastMorphs(pictures.map((picture) => picture.content));
     void this.emit(DrawAheadMessage.type.notification({ pictures }));
   }
 

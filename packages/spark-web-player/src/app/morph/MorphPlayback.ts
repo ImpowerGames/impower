@@ -1367,6 +1367,10 @@ export class MorphPlayback {
     this.delivered.deliver(params.key, params);
   }
 
+  askAgain() {
+    this.delivered.askAgain();
+  }
+
   set askGame(ask: ((key: string) => void) | undefined) {
     this.delivered.ask = ask;
   }
@@ -1797,6 +1801,12 @@ class DeliveredArtifacts {
     }
     for (const wake of this.waiting.get(key) ?? []) wake();
     this.waiting.delete(key);
+  }
+
+  askAgain() {
+    for (const [key, waiters] of this.waiting) {
+      if (waiters.size > 0) this.ask?.(key);
+    }
   }
 
   wait(key: string, signal: AbortSignal): Promise<MorphArtifact> {

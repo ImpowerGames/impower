@@ -418,6 +418,12 @@ interface ShownPicture {
 }
 
 
+interface MorphBaking {
+  controller: AbortController;
+  shown: boolean;
+  settled: boolean;
+}
+
 interface Retirement {
   name?: string;
   held: Set<string>;
@@ -2233,10 +2239,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
+  override onDestroy(): void {
+    this.dropMorphBakes(() => true);
+  }
+
   override async onConnected() {
+    for (const bake of this._morphBakes.values()) {
+      bake.shown = false;
+    }
     this._morphSent.clear();
     this._morphWritten.clear();
-    this._morphBaking = new Set();
+    this._morphsAhead = [];
     this.discardCompose();
     this._showingSent = undefined;
     this._lineSent = undefined;
@@ -6024,35 +6037,116 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _morphWritten = new Map<string, MorphRef>();
 
-  protected _morphBaking = new Set<string>();
+  protected _morphAnswered = new Set<string>();
 
-  protected deliverMorphArtifact(ref: MorphRef, again = false) {
-    if (ref.src) {
+  protected _morphBakes = new Map<string, MorphBaking>();
+
+  protected _morphsAhead: MorphRef[] = [];
+
+  protected bakedHere(contents: (WriteImageInstruction["content"] | undefined)[]): MorphRef[] {
+    const plays = contents.flatMap((content) => content?.morph?.plays ?? []);
+    const refs = [...plays, ...plays.flatMap((play) => play.picture?.files.flatMap((file) => file.plays ?? []) ?? [])]
+      .map((play) => play.ref)
+      .filter((ref) => !ref.src);
+    for (const ref of refs) {
+      this._morphWritten.set(ref.key, ref);
+    }
+    return refs;
+  }
+
+  protected dropMorphBakes(drops: (bake: MorphBaking, key: string) => boolean) {
+    for (const [key, bake] of [...this._morphBakes]) {
+      if (drops(bake, key)) {
+        this._morphBakes.delete(key);
+        bake.controller.abort();
+      }
+    }
+  }
+
+  protected bakeShownMorphs(instructions: WriteImageInstruction[]) {
+    for (const ref of this.bakedHere(instructions.map((instruction) => instruction.content))) {
+      const baking = this._morphBakes.get(ref.key);
+      if (baking) {
+        baking.shown = true;
+        baking.settled = false;
+      } else if (!this._morphSent.has(ref.key)) {
+        this.bakeMorph(ref, true);
+      } else {
+        continue;
+      }
+      this.dropMorphBakes((bake) => !bake.shown);
+    }
+  }
+
+  forecastMorphs(contents: WriteImageInstruction["content"][]) {
+    this._morphsAhead = this.bakedHere(contents);
+    const listed = new Set(this._morphsAhead.map((ref) => ref.key));
+    const previewing = Boolean(this.context.system.previewing);
+    for (const bake of this._morphBakes.values()) {
+      bake.shown &&= !(previewing && bake.settled);
+      bake.settled = true;
+    }
+    const waits = this.bakesShownMorph();
+    this.dropMorphBakes((bake, key) => !bake.shown && (waits || !listed.has(key)));
+    this.bakeMorphsAhead();
+  }
+
+  protected bakesShownMorph(): boolean {
+    return [...this._morphBakes.values()].some((bake) => bake.shown);
+  }
+
+  protected bakeMorphsAhead() {
+    if (this.bakesShownMorph()) {
       return;
     }
-    this._morphWritten.set(ref.key, ref);
-    if (this._morphBaking.has(ref.key) || (this._morphSent.has(ref.key) && !again)) {
+    for (const ref of this._morphsAhead) {
+      if (!this._morphBakes.has(ref.key) && !this._morphAnswered.has(ref.key)) {
+        this.bakeMorph(ref, false);
+      }
+    }
+  }
+
+  protected needMorph(key: string) {
+    const ref = this._morphWritten.get(key);
+    if (!ref || this._morphBakes.has(key)) {
       return;
     }
-    this._morphSent.add(ref.key);
-    this._morphBaking.add(ref.key);
+    if (!this._morphsAhead.some((ahead) => ahead.key === key)) {
+      this._morphsAhead.unshift(ref);
+    }
+    if (this._morphAnswered.delete(key)) {
+      this.bakeMorph(ref, false);
+    } else {
+      this.bakeMorphsAhead();
+    }
+  }
+
+  protected bakeMorph(ref: MorphRef, shown: boolean) {
+    const bake: MorphBaking = { controller: new AbortController(), shown, settled: false };
+    const { signal } = bake.controller;
+    this._morphBakes.set(ref.key, bake);
     this._morphHost ??= createMorphHost({
       service: new MorphBakeService(),
       channel: () => this._game.program?.morphs,
       readSource: inlineMorphSource(() => this.context as any),
     });
-    const baking = this._morphBaking;
     const send = (params: MorphArtifactParams) => {
-      baking.delete(ref.key);
-      return this._game.connection.emit(MorphArtifactMessage.type.notification(params));
+      if (signal.aborted) {
+        return;
+      }
+      this._morphBakes.delete(ref.key);
+      this._morphSent.add(ref.key);
+      this._morphAnswered.add(ref.key);
+      void this._game.connection.emit(MorphArtifactMessage.type.notification(params));
+      this.bakeMorphsAhead();
     };
-    this._morphHost.resolve(ref).then(
+    this._morphHost.resolve(ref, { signal }).then(
       (handle) => {
-        void send({ key: ref.key, artifact: JSON.parse(JSON.stringify(handle.artifact)) });
+        send({ key: ref.key, artifact: JSON.parse(JSON.stringify(handle.artifact)) });
         handle.release();
       },
       (error) => {
-        void send({ key: ref.key, error: error instanceof Error ? error.message : String(error) });
+        send({ key: ref.key, error: error instanceof Error ? error.message : String(error) });
       },
     );
   }
@@ -6110,7 +6204,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const froms = this.pairedPictures(assets, shown);
     const plays: MorphLayerPlay[] = [];
     const playsOf = (ref: MorphRef, owner: string | undefined): MorphPlay[] => {
-      this.deliverMorphArtifact(ref);
       return ref.morphs.map((morph) => {
         const timing = this.morphTiming(morph);
         const changed = ref.recipes?.[morph];
@@ -11761,11 +11854,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       predict(assets: string[]): WriteImageInstruction["content"] | undefined {
-        return this.resolve([{ control: "show", assets }], true)[0]?.content;
+        return this.draft([{ control: "show", assets }], true)[0]?.content;
       }
 
       effectScale(event: ImageInstruction): number {
-        const out = this.resolve([event], true)[0];
+        const out = this.draft([event], true)[0];
         const lineAnimations = out?.targetAnimations ?? [];
         const arms = [...new Set(lineAnimations.flatMap(({ arm }) => (arm == null ? [] : [arm])))];
         return arms.reduce(
@@ -11782,7 +11875,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       showing(): { target: string; content: NonNullable<WriteImageInstruction["content"]>; at?: string }[] {
         return Object.entries($._state.image ?? {}).flatMap(([target, events]) => {
           const shown = this.shownEvent(events);
-          const content = shown ? this.resolve([shown], true)[0]?.content : undefined;
+          const content = shown ? this.draft([shown], true)[0]?.content : undefined;
           return content ? [{ target, content, ...(shown?.at ? { at: shown.at } : {}) }] : [];
         });
       }
@@ -11894,7 +11987,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return view;
       }
 
-      protected resolve(
+      protected resolve(...args: Parameters<typeof this.draft>): WriteImageInstruction[] {
+        const instructions = this.draft(...args);
+        $.bakeShownMorphs(instructions);
+        return instructions;
+      }
+
+      protected draft(
         sequence: ImageInstruction[],
         instant: boolean,
         view: PictureView = { picture: false },
@@ -15060,10 +15159,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override onReceiveNotification(msg: NotificationMessage): void {
     if (MorphNeedMessage.type.isNotification(msg)) {
-      const ref = this._morphWritten.get(msg.params.key);
-      if (ref) {
-        this.deliverMorphArtifact(ref, true);
-      }
+      this.needMorph(msg.params.key);
       return;
     }
     if (MorphStillMessage.type.isNotification(msg)) {
