@@ -442,10 +442,19 @@ try {
   assert.deepEqual([handed720.released, state720.checkpoint.tickets[721].owner], [[721], null], "a refused snapshot does not keep an ended writer as owner");
   const publish720 = () => cp.prepareHandoff(rec720, { coordinator: "local_src72", expectRevision: rev(rec720), step: "publish", github, host: SRC });
   assert.deepEqual(publish720().uncertain.map((u) => [u.ticket, u.status]), [[721, "not snapshotted"]], "publishing again keeps reporting the released writer's refused snapshot");
+  const stop720 = () => { cp.prepareHandoff(rec720, { coordinator: "local_src72", expectRevision: rev(rec720), step: "stop", github, host: SRC }); return run.readRecord(rec720).handoff.since; };
+  const since720 = run.readRecord(rec720).handoff.since;
+  assert.equal(stop720(), since720, "stopping again continues the same handoff");
+  assert.deepEqual(publish720().uncertain.map((u) => [u.ticket, u.status]), [[721, "not snapshotted"]]);
   fs.writeFileSync(path.join(wt721, "notes.txt"), "no secret\n");
   const fixed720 = publish720();
   assert.deepEqual([fixed720.checkpoint.saved, fixed720.snapshots[721]?.clean, fixed720.uncertain], [true, false, []], "and snapshots its work once the reason is fixed");
   assert.equal(cp.fetchState(src, "origin", "acme/widgets", 720).checkpoint.snapshots[721].commit, fixed720.snapshots[721].commit);
+  mutate(rec720, "local_src72", (r) => { delete r.handoff; });
+  assert.notEqual(stop720(), since720);
+  fs.writeFileSync(path.join(wt721, "notes.txt"), `token ${fakeToken}\n`);
+  const later720 = publish720();
+  assert.deepEqual([later720.snapshots, later720.uncertain], [{}, []], "a later handoff does not snapshot or list a writer an earlier one released");
 
   const elsewhere = path.join(tmp, "elsewhere.git");
   git(tmp, "init", "-q", "--bare", "-b", "main", elsewhere);
@@ -841,6 +850,7 @@ try {
   last761.owner.adopted = { pr: 102 };
   reused760.tickets[761].history.unshift({ ...structuredClone(last761), owner: { ...structuredClone(last761.owner), branch: "feat/761-older", adopted: { pr: 101 } } });
   assert.deepEqual(Object.values(cp.inventoryWork(reused760, { host: SRC, remote: "origin" })).map((w) => [w.ticket, w.branch, w.pr]), [[761, "feat/761-first", 102]], "a reused worktree is inventoried for its latest writer");
+  assert.deepEqual(cp.inventoryWork({ ...reused760, handoff: { ...reused760.handoff, since: "a later handoff" } }, { host: SRC, remote: "origin" }), {}, "a later handoff does not inventory an earlier one's released writer anew");
   const found760 = cp.discover({ repository: "acme/widgets", issue: 760, checkout: dst3, github });
   assert.deepEqual([found760.found, found760.checkpoint.previous, found760.checkpoint.snapshotParents.length], [true, null, 1], "the first checkpoint names its snapshot parent");
   assert.equal(fs.readFileSync(path.join(cp.retrieve({ repository: "acme/widgets", issue: 760, checkout: dst3, ticket: 761, worktree: path.join(tmp, "dst3-wt-761") }).worktree, "draft.txt"), "utf8"), "first draft\n");

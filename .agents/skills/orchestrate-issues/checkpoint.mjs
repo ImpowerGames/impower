@@ -211,7 +211,7 @@ export const redactCredentials = (text) => String(text).replace(/([a-z][a-z0-9+.
 function releasedAtHandoff(record, ticket, host) {
   if (!record.handoff || ticket.owner || ticket.pending) return null;
   const owner = ticket.history?.at(-1)?.owner;
-  return owner?.observedAtHandoff && (owner.handle?.host ?? host) === host ? owner : null;
+  return owner?.observedAtHandoff?.handoffSince === record.handoff.since && (owner.handle?.host ?? host) === host ? owner : null;
 }
 
 export function inventoryWork(record, { host = os.hostname(), remote, snapshots = {}, prs = {}, previousWork = {} } = {}) {
@@ -721,7 +721,7 @@ function savedOrReported(run) {
 
 export function prepareHandoff(file, { coordinator, expectRevision, step, observations = {}, host = os.hostname(), github }) {
   if (step === "stop") {
-    const { record } = updateRecord(file, { expectRevision, coordinator }, (r) => { r.handoff = { state: "preparing", since: new Date().toISOString(), by: coordinator }; r.log.push({ time: r.handoff.since, event: "handoff-stop" }); });
+    const { record } = updateRecord(file, { expectRevision, coordinator }, (r) => { const time = new Date().toISOString(); r.handoff = { state: "preparing", since: r.handoff?.since ?? time, by: coordinator }; r.log.push({ time, event: "handoff-stop" }); });
     return { revision: record.revision, checkpoint: savedOrReported(() => publish(file, { coordinator, kind: "handoff", transition: "the handoff stopped new dispatch", host, github })) };
   }
   if (step !== "publish") throw new Error("--step must be stop or publish");
@@ -740,7 +740,7 @@ export function prepareHandoff(file, { coordinator, expectRevision, step, observ
     for (const [n, t] of Object.entries(r.tickets)) {
       if (t.owner) {
         const s = ownerStatus(t.owner, observations, { host });
-        t.owner.observedAtHandoff = { status: s.status, reason: s.reason, host, time: new Date().toISOString() };
+        t.owner.observedAtHandoff = { status: s.status, reason: s.reason, host, time: new Date().toISOString(), handoffSince: r.handoff.since };
         if (s.status !== "exited") uncertain.push({ ticket: Number(n), status: s.status, reason: s.reason });
         else {
           try { release(r, { ticket: Number(n), observations, evidence: "observed at the planned handoff", host }); released.push(Number(n)); }
