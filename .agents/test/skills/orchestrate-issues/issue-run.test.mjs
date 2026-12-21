@@ -408,7 +408,7 @@ try {
   const artifacts = path.join(tmp, "artifacts");
   fs.mkdirSync(artifacts);
 
-  assert.deepEqual(run.resolveWriterModel("claude", undefined, defaults), { model: "claude-opus-5-5", source: "claude orchestrator default" });
+  assert.deepEqual(run.resolveWriterModel("claude", undefined, defaults), { model: "claude-opus-5-6", source: "claude orchestrator default" });
   assert.deepEqual(run.resolveWriterModel("codex", undefined, defaults), { model: "gpt-6.2-sol", source: "codex orchestrator default" });
   assert.deepEqual(run.resolveWriterModel("claude", "gpt-6.2-astra", defaults), { model: "gpt-6.2-astra", source: "invocation" });
   assert.deepEqual(run.resolveWriterModel("claude", "neon", defaults), { model: "gemini-4-neon", source: "invocation" });
