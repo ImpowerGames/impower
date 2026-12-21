@@ -259,11 +259,18 @@ export function installPlayerWorker(connection: MessageConnection) {
     }
   };
 
+  let gameTouches = 0;
   let takeovers = 0;
-  let holder: { beatOnly: boolean; settled: Promise<void> } | undefined;
+  type GameHolder = {
+    file: string;
+    line: number;
+    beatOnly: boolean;
+    settled: Promise<void>;
+  };
+  let holder: GameHolder | undefined;
   const heldBack: (() => void)[] = [];
   const whenGameFree = (work: () => void) => {
-    if (holder) {
+    if (holder?.beatOnly) {
       heldBack.push(work);
     } else {
       work();
@@ -275,11 +282,13 @@ export function installPlayerWorker(connection: MessageConnection) {
       heldBack.shift()!();
     }
   };
-  const takeOverGame = () => {
+  const takeOverGame = (at: { file: string; line: number }) => {
     takeovers += 1;
     freeGame();
     let settle!: () => void;
-    const held = {
+    const held: GameHolder = {
+      file: at.file,
+      line: at.line,
       beatOnly: false,
       settled: new Promise<void>((resolve) => (settle = resolve)),
     };
@@ -297,6 +306,7 @@ export function installPlayerWorker(connection: MessageConnection) {
   };
 
   const updateGameProgram = (game: Game, program: SparkProgram) => {
+    gameTouches += 1;
     profile("start", compiler.profilerId + " " + "game/update");
     game.updateProgram(program);
     profile("end", compiler.profilerId + " " + "game/update");
@@ -368,6 +378,7 @@ export function installPlayerWorker(connection: MessageConnection) {
     releaseUnneeded();
 
     whenGameFree(() => {
+      gameTouches += 1;
       const game = createOrUpdateGame(params.program);
       if (params.program.startFrom) {
         profile("start", compiler.profilerId + " " + "game/setStartFrom");
@@ -390,6 +401,7 @@ export function installPlayerWorker(connection: MessageConnection) {
     }
     const log = new RouteSearchLog();
     whenGameFree(() => {
+      gameTouches += 1;
       const game = createOrUpdateGame(params.program);
       profile("start", profilerId + " " + "game/setStartFrom");
       game.setStartFrom(params.startFrom, "last");
@@ -435,6 +447,7 @@ export function installPlayerWorker(connection: MessageConnection) {
     whenGameFree(() => {
       const running = gameState.running != null;
       if (!running) {
+        gameTouches += 1;
         const kept = canonicalId ? displayable.get(canonicalId) : undefined;
         if (kept && gameState.game && gameState.game.program !== kept.program) {
           createOrUpdateGame(kept.program);
@@ -677,15 +690,19 @@ export function installPlayerWorker(connection: MessageConnection) {
     if (display !== displays) {
       return { displayed: false };
     }
-    while (holder?.beatOnly) {
+    while (
+      holder?.beatOnly &&
+      holder.file === params.file &&
+      holder.line === params.line
+    ) {
       await holder.settled;
       if (display !== displays) {
         return { displayed: false };
       }
     }
-    const { held, takeover, release } = takeOverGame();
+    const { held, takeover, release } = takeOverGame(params);
     try {
-      return await displayHolding(params, held, takeover);
+      return await displayHolding(params, display, held, takeover);
     } finally {
       release();
     }
@@ -693,112 +710,132 @@ export function installPlayerWorker(connection: MessageConnection) {
 
   const displayHolding = async (
     params: DisplayPreviewParams,
-    held: { beatOnly: boolean },
+    display: number,
+    held: GameHolder,
     takeover: number,
   ): Promise<DisplayPreviewResult> => {
     routingTo = { file: params.file, line: params.line };
-    const fresh = params.fresh === true;
-    const entry = displayable.get(params.program);
-    const game = entry
-      ? (gameState.game ?? createOrUpdateGame(entry.program))
-      : undefined;
-    if (!entry || !game) {
-      return { displayed: false, missing: true };
-    }
-    if (params.fresh) {
-      game.module.audio.forgetHeard();
-    }
-    const programChanged =
-      fresh || displayedId !== entry.id || game.program !== entry.program;
-    if (game.program !== entry.program) {
-      updateGameProgram(game, entry.program);
-    }
-    const superseded = () =>
-      takeover !== takeovers || gameState.game !== game;
-    const shown = previewPoint(entry.program, {
-      file: params.file,
-      line: params.line,
-    });
-    if (!shown) {
-      displayedId = entry.id;
-      standing = undefined;
-      lastPath = undefined;
-      releaseUnneeded();
-      const displayed = await game.previewNothing(sendToPage, superseded);
-      return {
-        displayed,
-        beatRefusal: OUTSIDE_EVERY_SCENE_REFUSAL,
-        shownBeatDescription: null,
-      };
-    }
-    const route = routeTo(game, entry, shown.point, shown.beat);
-    displayedId = entry.id;
-    releaseUnneeded();
-    const stepErrors: SimulationError[] = [];
-    displayErrors = stepErrors;
-    const beatOnly = workerBeatOnly(standing, {
-      game,
-      fresh,
-      checkpoint: route.checkpoint,
-    });
-    standing = undefined;
-    let path: DisplayPath | undefined;
-    const displaying = displayPreviewFrom(game, {
-      program: entry.program,
-      programChanged,
-      file: shown.point.file,
-      line: shown.point.line,
-      address: shown.point.address,
-      relocate: (from) =>
-        startPoint(entry.program, { file: from.file, line: from.line }, "last")
-          ?.point ?? from,
-      speculative: params.speculative,
-      checkpoint: route.checkpoint,
-      simulationFailure: route.simulationFailure,
-      route: route.route,
-      ending: route.ending,
-      runFrom: route.shownAddress,
-      beatOnly,
-      playId: params.playId,
-      onPath: (taken) => {
-        path = taken;
-        held.beatOnly = taken.beatOnly;
-      },
-      send: sendToPage,
-      superseded,
-    });
-    let displayed: boolean;
-    try {
-      displayed = await displaying;
-    } finally {
-      if (displayErrors === stepErrors) {
-        displayErrors = undefined;
+    let fresh = params.fresh === true;
+    for (;;) {
+      held.beatOnly = false;
+      const entry = displayable.get(params.program);
+      const game = entry
+        ? (gameState.game ?? createOrUpdateGame(entry.program))
+        : undefined;
+      if (!entry || !game) {
+        return { displayed: false, missing: true };
       }
-    }
-    const taken: DisplayPath | undefined = path;
-    lastPath = taken;
-    if (displayed) {
-      standing = { game };
-    }
-    return displayed
-      ? {
+      if (params.fresh) {
+        game.module.audio.forgetHeard();
+      }
+      const programChanged =
+        fresh || displayedId !== entry.id || game.program !== entry.program;
+      if (game.program !== entry.program) {
+        updateGameProgram(game, entry.program);
+      }
+      const touches = gameTouches;
+      const superseded = () =>
+        takeover !== takeovers ||
+        gameState.game !== game ||
+        gameTouches !== touches;
+      const shown = previewPoint(entry.program, {
+        file: params.file,
+        line: params.line,
+      });
+      if (!shown) {
+        displayedId = entry.id;
+        standing = undefined;
+        lastPath = undefined;
+        releaseUnneeded();
+        const displayed = await game.previewNothing(
+          sendToPage,
+          () => takeover !== takeovers || gameState.game !== game,
+        );
+        return {
           displayed,
-          errors: [...(route.simulationErrors ?? []), ...stepErrors],
-          ...(game.previewEnding ? { ending: game.previewEnding } : {}),
-          ...(params.playId != null ? { playing: game.playingBeat } : {}),
-          ...(game.previewShowsBeat
-            ? game.previewedAddress != null
-              ? { shownAddress: game.previewedAddress }
-              : {}
-            : { beatRefusal: NO_BEAT_REFUSAL }),
-          shownBeatDescription: game.previewShownDescription,
-          ...(taken
-            ? taken.beatOnly
-              ? { path: "beat" as const }
-              : { path: "full" as const, refused: taken.refused }
-            : { path: "repeat" as const }),
+          beatRefusal: OUTSIDE_EVERY_SCENE_REFUSAL,
+          shownBeatDescription: null,
+        };
+      }
+      const route = routeTo(game, entry, shown.point, shown.beat);
+      displayedId = entry.id;
+      releaseUnneeded();
+      const stepErrors: SimulationError[] = [];
+      displayErrors = stepErrors;
+      const beatOnly = workerBeatOnly(standing, {
+        game,
+        fresh,
+        checkpoint: route.checkpoint,
+      });
+      standing = undefined;
+      let path: DisplayPath | undefined;
+      const displaying = displayPreviewFrom(game, {
+        program: entry.program,
+        programChanged,
+        file: shown.point.file,
+        line: shown.point.line,
+        address: shown.point.address,
+        relocate: (from) =>
+          startPoint(entry.program, { file: from.file, line: from.line }, "last")
+            ?.point ?? from,
+        speculative: params.speculative,
+        checkpoint: route.checkpoint,
+        simulationFailure: route.simulationFailure,
+        route: route.route,
+        ending: route.ending,
+        runFrom: route.shownAddress,
+        beatOnly,
+        playId: params.playId,
+        onPath: (taken) => {
+          path = taken;
+          held.beatOnly = taken.beatOnly;
+        },
+        send: sendToPage,
+        superseded,
+      });
+      let displayed: boolean;
+      try {
+        displayed = await displaying;
+      } finally {
+        if (displayErrors === stepErrors) {
+          displayErrors = undefined;
         }
-      : { displayed };
+      }
+      if (
+        !displayed &&
+        display === displays &&
+        gameState.game === game &&
+        gameTouches !== touches &&
+        programIdentity(game.program) === params.program
+      ) {
+        fresh = true;
+        continue;
+      }
+      const taken: DisplayPath | undefined = path;
+      lastPath = taken;
+      if (displayed) {
+        standing = { game };
+      }
+      return displayed
+        ? {
+            displayed,
+            errors: [...(route.simulationErrors ?? []), ...stepErrors],
+            ...(game.previewEnding ? { ending: game.previewEnding } : {}),
+            ...(params.playId != null ? { playing: game.playingBeat } : {}),
+            ...(game.previewShowsBeat
+              ? game.previewedAddress != null
+                ? { shownAddress: game.previewedAddress }
+                : {}
+              : { beatRefusal: NO_BEAT_REFUSAL }),
+            shownBeatDescription: game.previewShownDescription,
+            ...(taken
+              ? taken.beatOnly
+                ? { path: "beat" as const }
+                : { path: "full" as const, refused: taken.refused }
+              : { path: "repeat" as const }),
+          }
+        : { displayed };
+    }
   };
 
   let current:
