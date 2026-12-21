@@ -1355,6 +1355,24 @@ describe("a beat-only display", () => {
     expect(a.shown.frame).toEqual(full.shown.frame);
   }, 120_000);
 
+  it("answers a display waiting for a beat-only one as soon as PLAY takes the game over", async () => {
+    const p = await player(SOURCE, SECOND);
+    await p.suggest("The second line.", "The line zero.");
+    after(p);
+    const hold = holdFirstPreview(p);
+    const first = p.suggest("The second line.", "The line one.");
+    await settle(200);
+    const second = p.suggest("The second line.", "The line two.");
+    await settle(200);
+    expect(after(p).answers).toEqual([]);
+    const playing = p.h.controller.startGameAndApp();
+    await settle(200);
+    const beforeRelease = after(p).answers;
+    hold.release();
+    await Promise.all([first, second, playing]);
+    expect(beforeRelease).toContainEqual({ displayed: false });
+  }, 120_000);
+
   it("shows a typed edit beat-only after a display the edit arrived during, as a full display shows it", async () => {
     const { a, full } = await twins(SOURCE, SECOND, async (p) => {
       const hold = holdFirstPreview(p);

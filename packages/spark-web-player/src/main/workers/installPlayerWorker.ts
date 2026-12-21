@@ -266,6 +266,7 @@ export function installPlayerWorker(connection: MessageConnection) {
     line: number;
     beatOnly: boolean;
     settled: Promise<void>;
+    settle: () => void;
   };
   let holder: GameHolder | undefined;
   const heldBack: (() => void)[] = [];
@@ -277,10 +278,16 @@ export function installPlayerWorker(connection: MessageConnection) {
     }
   };
   const freeGame = () => {
+    const released = holder;
     holder = undefined;
     while (!holder && heldBack.length > 0) {
-      heldBack.shift()!();
+      try {
+        heldBack.shift()!();
+      } catch (e) {
+        console.error(e);
+      }
     }
+    released?.settle();
   };
   const takeOverGame = (at: { file: string; line: number }) => {
     takeovers += 1;
@@ -291,6 +298,7 @@ export function installPlayerWorker(connection: MessageConnection) {
       line: at.line,
       beatOnly: false,
       settled: new Promise<void>((resolve) => (settle = resolve)),
+      settle: () => settle(),
     };
     holder = held;
     return {
@@ -300,7 +308,7 @@ export function installPlayerWorker(connection: MessageConnection) {
         if (holder === held) {
           freeGame();
         }
-        settle();
+        held.settle();
       },
     };
   };
@@ -444,11 +452,11 @@ export function installPlayerWorker(connection: MessageConnection) {
       };
     }
     const log = routeSearches;
+    const kept = canonicalId ? displayable.get(canonicalId) : undefined;
     whenGameFree(() => {
       const running = gameState.running != null;
       if (!running) {
         gameTouches += 1;
-        const kept = canonicalId ? displayable.get(canonicalId) : undefined;
         if (kept && gameState.game && gameState.game.program !== kept.program) {
           createOrUpdateGame(kept.program);
           releaseUnneeded();
