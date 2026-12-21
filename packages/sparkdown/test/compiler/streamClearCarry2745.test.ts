@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { compileScript } from "../program/programHarness";
 import { guideExamples } from "./guideExamples";
+import { streamPropsOf } from "./streamPropsOf";
 
 const NO_END = "Scene is missing its closing";
 
@@ -79,14 +80,14 @@ describe("the `clear` and `carry` stream settings (I-2745)", () => {
     }
   });
 
-  test("the guide's clearing example compiles with no diagnostics", () => {
+  test("the guide's replacing example compiles with no diagnostics", () => {
     const examples = guideExamples("Streams.md")
       .map((example) => example.code)
-      .filter((code) => code.includes("carry = 1"));
+      .filter((code) => code.includes("#carry=1"));
     expect(examples).toHaveLength(1);
     const { program, found } = compiled(examples[0]!);
     expect(found.filter((d) => !d.message.startsWith("Cannot find character named"))).toEqual([]);
-    expect(program.context?.["stream"]?.["phone"]).toMatchObject({ clear: "run", carry: 1 });
+    expect(streamPropsOf(program, "phone")).toEqual({ advance: "auto", pause: "0.6s", replace: "run", carry: 1 });
   });
 
   test("an unknown setting names all four settings", () => {

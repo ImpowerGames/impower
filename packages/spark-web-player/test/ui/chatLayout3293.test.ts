@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { layoutStreams } from "../../../sparkdown/src/compiler/syntax/layoutStreams";
+import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import type { Clock } from "../../../spark-engine/src/game/core/classes/Clock";
 import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordinator";
 import { streamSettings } from "../../../spark-engine/src/game/core/classes/presenters/streamRuns";
