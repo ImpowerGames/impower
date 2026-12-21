@@ -1,7 +1,0 @@
-scene start
-  A ->b
-
-end
-scene b
-  B
-end

@@ -1,7 +1,8 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, test } from "vitest";
-import { caseFilesOf, caseFolder, listCases, readCase, writeCase } from "../corpus/caseFiles";
+import { caseLinesOf, readArea, writeCase } from "../corpus/caseFiles";
+import type { CorpusCase } from "../corpus/caseFormat";
 import { CORPUS_ROOT } from "../corpus/corpusRoot";
 import { loadOfficialLuauVm, type LuauVm } from "./officialLuauVm";
 import {
@@ -32,24 +33,24 @@ describe("the vendored upstream Luau conformance files", () => {
     for (const reason of Object.values(UPSTREAM_SKIPS)) {
       expect(reason).toMatch(/^Sparkdown has no /);
     }
+    const heldCases = (): Map<string, CorpusCase> =>
+      new Map(readArea(CORPUS_ROOT, UPSTREAM_AREA).map((corpusCase) => [corpusCase.name, corpusCase]));
+    let held = heldCases();
     for (const file of files) {
-      const ref = { area: UPSTREAM_AREA, name: upstreamCaseName(file) };
+      const name = upstreamCaseName(file);
       if (file in UPSTREAM_SKIPS) {
-        expect(existsSync(caseFolder(CORPUS_ROOT, ref)), `${file} is skipped and has a case`).toBe(false);
+        expect(held.has(name), `${file} is skipped and has a case`).toBe(false);
         continue;
       }
       const wanted = upstreamCase(file);
-      if (recording && !existsSync(caseFolder(CORPUS_ROOT, ref))) {
+      if (recording && !held.has(name)) {
         writeCase(CORPUS_ROOT, wanted);
+        held = heldCases();
       }
-      expect(caseFilesOf(readCase(CORPUS_ROOT, ref)), `the case of ${file}`).toEqual(caseFilesOf(wanted));
+      const read = held.get(name);
+      expect(read && caseLinesOf(read), `the case of ${file}`).toEqual(caseLinesOf(wanted));
     }
-    expect(
-      listCases(CORPUS_ROOT)
-        .filter((ref) => ref.area === UPSTREAM_AREA)
-        .map((ref) => ref.name)
-        .sort(),
-    ).toEqual(cased.map(upstreamCaseName).sort());
+    expect([...held.keys()].sort()).toEqual(cased.map(upstreamCaseName).sort());
   });
 
   test("keep only patches that apply, each naming the feature Sparkdown lacks", () => {

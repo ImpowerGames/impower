@@ -1082,6 +1082,7 @@ export class MorphPlayback {
   protected static readonly SLICED_SVG_LIMIT = 32;
   recording?: Map<string, number>;
   poseTexts?: PoseTexts;
+  keptPoseText?: (artifact: MorphArtifact, key: string) => string | undefined;
   protected sources = new WeakMap<SvgLayerSource, number>();
   protected sourceCount = 0;
 
@@ -4220,7 +4221,8 @@ export class MorphLayer {
   }
 
   protected keptText(owner: PoseOwner, poses: PoseFrames, id: string, sliceKey = ""): string | undefined {
-    return this.playback.poseTexts?.get(poses.artifact)?.get(this.keptTextKey(owner, poses, id, sliceKey));
+    const key = this.keptTextKey(owner, poses, id, sliceKey);
+    return this.playback.poseTexts?.get(poses.artifact)?.get(key) ?? this.playback.keptPoseText?.(poses.artifact, key);
   }
 
   protected keepText(owner: PoseOwner, poses: PoseFrames, id: string, text: string, sliceKey = "") {
@@ -4234,9 +4236,7 @@ export class MorphLayer {
   protected poseRequest(owner: PoseOwner, poses: PoseFrames, set: PoseSet, id: string, frame: PoseFrame): DepartureSource | undefined {
     const files = this.posePicture(poses);
     const ahead = this.forecast !== undefined;
-    const text = files
-      ? ((ahead ? this.keptText(owner, poses, id, set.sliceKey) : undefined) ?? this.poseMarkup(owner, poses.artifact, frame, set))
-      : undefined;
+    const text = files ? (this.keptText(owner, poses, id, set.sliceKey) ?? this.poseMarkup(owner, poses.artifact, frame, set)) : undefined;
     if (ahead && text !== undefined) this.keepText(owner, poses, id, text, set.sliceKey);
     const poseBitmap = files?.bitmaps.get(poses.index);
     return text && files

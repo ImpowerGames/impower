@@ -9,45 +9,48 @@ The operations are those of the VM's surface, which `docs/engine/vm-surface.md` 
 ```
 corpus/
   README.md
-  schema/                      the JSON Schema of each kind of file, and value.schema.json, the values they share
-  cases/<area>/<name>/         one case
+  schema/                      the JSON Schema of the marks, the steps, a record, an exemption and a line of unrecorded.jsonl, and value.schema.json, the values they share
+  cases/<area>.jsonl           the cases of one area
   exemptions/<area>.jsonl      the cases of an area that the TypeScript VM does not pass
   unrecorded.jsonl             the tests of the covered folders that have no case, and why
   build/                       packed programs, written by the pack step and not checked in
 ```
 
-An area groups cases about one subject, and a case's name says what it shows. Both are lowercase words and numbers joined by hyphens. A case is named everywhere by `<area>/<name>`. `cases/`, its areas and its cases hold only plain folders and files: a reader refuses a link or junction anywhere under `cases/`, and the harness refuses to write through one.
+An area groups cases about one subject, and a case's name says what it shows. Both are lowercase words and numbers joined by hyphens. A case is named everywhere by `<area>/<name>`. `cases/` holds one plain file for each area, named by the area followed by `.jsonl`, and nothing else: a reader refuses a folder, a link or junction, or any other file there, and the harness refuses to write through a link.
 
-Every file of a case, every exemption list, `unrecorded.jsonl` and every JSON file under `build/` is UTF-8 text with no byte order mark, whose lines are separated by line feeds alone, with no carriage return anywhere. `expected.jsonl`, each exemption list and `unrecorded.jsonl` also end their last line with a line feed. The `.bin` files under `build/` are bytes.
+Every area's file, every exemption list, `unrecorded.jsonl` and every JSON file under `build/` is UTF-8 text with no byte order mark, whose lines are separated by line feeds alone, with no carriage return anywhere. Each area's file, each exemption list and `unrecorded.jsonl` hold one JSON object on each line, have no blank line, and end their last line with a line feed. The `.bin` files under `build/` are bytes.
 
-The format's own JSON files are `case.json`, `steps.json`, `expected.jsonl`, the exemption lists, `unrecorded.jsonl`, the positions files and the `update-<n>.json` files. In them, no object writes the same key twice, and every string and key holds well-formed text, with no lone UTF-16 surrogate written as an escape. A project file is the story's own text, so only the text rules above apply to it, even when its name ends in `.json`. A reader takes every number as the IEEE double nearest to its numeral, and checks a field that must be a whole number against that double, so a numeral too long for a double reads as its rounded value.
+The format's own JSON files are the areas' files, the exemption lists, `unrecorded.jsonl`, the positions files and the `update-<n>.json` files. In them, no object writes the same key twice, and every string and key holds well-formed text, with no lone UTF-16 surrogate written as an escape. A reader takes every number as the IEEE double nearest to its numeral, and checks a field that must be a whole number against that double, so a numeral too long for a double reads as its rounded value.
 
 ## A case
 
-A case is one folder.
+A case is a run of lines of its area's file. Its first line names it, and the lines after it, up to the next case's first line or the end of the file, hold the rest of it. Each line is one object, and its keys say which kind of line it is:
 
-| File | Holds | Schema |
-| --- | --- | --- |
-| `case.json` | the case's marks | `schema/case.schema.json` |
-| `steps.json` | the steps, a JSON array in the order they are performed | `schema/steps.schema.json` |
-| `expected.jsonl` | the expected records, one JSON object on each line | `schema/record.schema.json`, for each line |
-| `edits/<edit>/` | the files of one edit to the project, each at the path of the project file it replaces | |
-| `saves/<name>.json` | a stored save, the text of a save written before the case, which a step loads by `<name>` | |
-| every other file | the project: `main.sd`, which is the script the story is compiled from, and any file beside it or in a folder below | |
+| Line | Keys | Holds | Schema |
+| --- | --- | --- | --- |
+| the case | `case`, `marks` | `case`, the case's name, and `marks`, its marks | `schema/case.schema.json`, for `marks` |
+| a file | `file`, `text` | one file of the project: `file`, its path, and `text`, its text | |
+| an edit's file | `edit`, `file`, `text` | one file of an edit to the project: `edit`, the edit's name, `file`, the path of the project file it replaces, and `text`, its new text | |
+| a stored save | `save`, `text` | `save`, the save's name, and `text`, the text of a save written before the case, which a step loads by that name | |
+| a step | `step`, `expected` | `step`, one step, and `expected`, its expected record | `schema/record.schema.json`, for `expected` |
 
-A case holds as many records as steps. Steps and records are numbered from 1: record 3 is on line 3 of `expected.jsonl`, belongs to the third step, and has that step's `op`. `expected.jsonl` has no blank line, and its last line ends in a line feed.
+A case's lines come in that order: the case's own line, then its files in the order of their paths, then its edits' files in the order of their edits' names and then of their paths, then its stored saves in the order of their names, then its steps in the order they are performed. Names and paths are ordered in UTF-16 code units, and none appears twice. The case's own line begins with the characters `{"case":`, which no other kind of line begins with, so a reader finds each case without reading the others. An area's file lists its cases in the order of their names, each once, and its first line is the first line of a case. The steps of a case, in their order, form a JSON array that `schema/steps.schema.json` checks.
 
-The project holds `main.sd`. A file's path inside the case is its folder names and file name joined by `/`. Each part is portable: letters, digits, `.`, `_` and `-`, neither beginning nor ending with `.`, and not a name Windows keeps for a device (`con`, `prn`, `aux`, `nul`, `com1` to `com9`, `lpt1` to `lpt9`, in any letters, with or without an extension). So a path has no backslash and no colon, which a [position](#positions) uses to end the path. No part is itself a file of the case, so nothing lies inside `case.json`. No two paths of a case are the same when letter case is ignored, every folder is spelled the same way in every path that passes through it (so `Assets/a.sd` and `assets/b.sd` cannot both be there), and no path begins with a reserved name (`case.json`, `steps.json`, `expected.jsonl`, `edits`, `saves`) in other letters, since a file system that ignores case would hold them as one. A case holds no empty folder. An edit's folder name is a name as areas' are. Every folder under `edits/` is the edit of some `setProgram` step, and every file in it replaces a file the project holds. `saves/` holds files only, each named by a name as areas' are followed by `.json`, and each is loaded by some `loadSave` or `loadSaveValues` step. A stored save is input to the case, as a project file is, so only the text rules above apply to it. Every position in a record names a file the project holds.
+The harness writes every line as `JSON.stringify` writes the object with its keys in the order the table gives, so a case written again from what was read is written as the same lines. A change to one case changes only its own lines, and a case added to an area adds only its own.
 
-The schemas check the shape of each JSON file and each line. The rules of this document that relate a case's files, steps and records to one another, and the rules on encoding and line ends, are no schema's to check. A reader checks them all and refuses a case that breaks any of them, as well as one the schemas refuse.
+A case holds as many records as steps. Steps and records are numbered from 1: record 3 is the record on the line of the third step, and has that step's `op`.
+
+The project holds `main.sd`, which is the script the story is compiled from, and any other file beside it or in a folder below. A file's path is its folder names and file name joined by `/`. Each part is portable: letters, digits, `.`, `_` and `-`, neither beginning nor ending with `.`, and not a name Windows keeps for a device (`con`, `prn`, `aux`, `nul`, `com1` to `com9`, `lpt1` to `lpt9`, in any letters, with or without an extension). So a path has no backslash and no colon, which a [position](#positions) uses to end the path. No path lies inside another file's path. No two paths of a case are the same when letter case is ignored, and every folder is spelled the same way in every path that passes through it (so `Assets/a.sd` and `assets/b.sd` cannot both be there), since a file system that ignores case would hold them as one. A project file is the story's own text, so only the text rules above apply to its text, even when its name ends in `.json`. An edit's name is a name as areas' are. Every edit is the edit of some `setProgram` step, and every file of an edit replaces a file the project holds. A stored save's name is a name as areas' are, and each stored save is loaded by some `loadSave` or `loadSaveValues` step. A stored save is input to the case, as a project file is, so only the text rules above apply to its text. Every position in a record names a file the project holds.
+
+The schemas check the shape of the marks, the steps and each record. The rules of this document that relate a case's lines, files, steps and records to one another, and the rules on encoding and line ends, are no schema's to check. A reader checks them all and refuses a case that breaks any of them, as well as one the schemas refuse.
 
 ### Marks
 
-`case.json` is one object.
+The marks are one object.
 
 | Field | Holds |
 | --- | --- |
-| `area` | the area the case is filed under, the same as its folder's |
+| `area` | the area the case is filed under, the same as its file's |
 | `layer` | `"story"` for a case whose records were recorded from the TypeScript VM, or `"luau"` for a case whose records state what Luau does |
 | `tolerance` | absent, or `"one-ulp"` for a case whose story numbers are compared with the tolerance [Comparing](#comparing) gives |
 | `recordedFrom` | absent, or the test the case was recorded from: `file`, the test file's path in the repository, and `test`, the test's full name |
@@ -107,7 +110,7 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `op` | Fields | The runner calls |
 | --- | --- | --- |
 | `createVm` | `options`, optional: any of `rewindBeats`, `saveHistory`, `processEscapes` and `collapseWhitespace` | `createVm(program, host, options)` with the case's packed program and the host above |
-| `setProgram` | `edit`, the name of a folder under `edits/` | `setProgram(update)` with the packed update of this step |
+| `setProgram` | `edit`, the name of an edit of the case | `setProgram(update)` with the packed update of this step |
 | `reset` | `seed`, optional, a whole number | `reset(seed)` |
 | `reseed` | `seed`, a whole number | `reseed(seed)` |
 | `start` | `target`: `{ "kind": "beginning" }`, or `{ "kind": "flow", "name": ..., "args": [...] }` with `args` optional; and `preset`, optional: `seed`, a whole number, and `values`, a list of [changes](#save-values) | `start(target, preset)` |
@@ -154,7 +157,7 @@ A change is `{ "key": ..., "value": ... }`, or `{ "form": ..., "value": ... }` f
 
 ### An edit
 
-A `setProgram` step applies an edited source as a program update. The files under `edits/<edit>/` are the new text of the project files at the same paths, and every other project file stays as it is.
+A `setProgram` step applies an edited source as a program update. The files of its edit are the new text of the project files at the same paths, and every other project file stays as it is.
 
 The pack step makes the update the way an editor would. For each file of the edit, in the order of their paths, it replaces one stretch of the file's text: the text between the longest prefix the old and the new text share and the longest suffix they share after that prefix. It then compiles the project again and packs the update from the program before to the program after. Paths are ordered, and the prefix and suffix measured, in UTF-16 code units. A runner that has no compiler takes `update-<n>.bin`.
 
@@ -294,7 +297,7 @@ SPARKDOWN_CORPUS_RECORD=1 node scripts/test-suite.mjs run packages/sparkdown tes
 - A test that makes a story and never plays it writes no case.
 - A story with a step that ran while the test that made it was not the test vitest was running, its hooks included, is not recorded. So a story another test plays after its own test has finished is not recorded.
 - The area is the test file's name and the case's name is the test's title, both lowered and joined by hyphens. A name longer than 72 characters is cut and ends in a hash of the whole title. Where two tests of the file that both record a case would take the same name, each takes that name cut the same way, ending in a hash of the test's full name instead: its suites' titles and its own, joined by ` > `. The stories a test played are numbered in the order the test made them, counting only those it played: the second takes the name with `-2` after it, and so on.
-- The harness only creates cases. It writes no case for a test the corpus already holds cases from, whatever names they took, and it refuses to write a case whose folder already exists, whatever is there, a link or junction included; it reports either refusal. To record a test again, delete its cases and run the recording again. The harness writes `case.json` last, so a write that fails part way leaves a folder without it, which a reader refuses and which is deleted the same way.
+- The harness only creates cases. It writes no case for a test the corpus already holds cases from, whatever names they took, and it refuses to write a case its area already holds; it reports either refusal. To record a test again, delete its cases, each from its first line to the line before the next case's, and run the recording again. The harness writes an area's file whole: it writes the new text beside the file and then moves it into the file's place, so a write that fails part way leaves the file as it was, beside a file that is not an area's, which a reader refuses until it is deleted.
 - A test may also drive the surface step by step: `perform(step)` plays any step and returns its record, `edit(files)` applies an edit to the project as a `setProgram` step, and `store(name, save)` keeps a save's text as a stored save of the case for a later step to load. `packages/sparkdown/test/memory/memoryRecordingHarness.ts` makes such a story from a test's source.
 - A test may bind a function of its script from outside, declared in the test's source as `external name(parameters)`. A case holds no such declaration: its source holds each one as a function that returns the constant the test's function returned, after an `if` with an `elseif` for each other list of arguments the test's function was given, each comparing the count and the values of the call's arguments. A zero is also compared by its sign, through the infinity one divided by it gives, because Luau's `==` holds `0` and `-0` equal; not-a-number is compared as a value unequal to itself. An external that is declared and never called gets an `if` no call can satisfy. The case's records hold the branch conditions those comparisons evaluate, so a script that skips, adds or reorders a call of the external, or gives it other arguments, no longer replays. The harness plays the case before it writes it, and records nothing when anything but those conditions differs from what the test's story recorded, or when the conditions did not take the branch of each call the test's function was given. A test whose external returns different values over the test, a binding made again included, or a table, is not recorded, and neither is a test whose external is given a table or a function, which no constant can be compared with, or is given or returns a string holding a lone UTF-16 surrogate, which a case's source cannot hold, or a code unit from 0x80 to 0xFF, which the TypeScript VM holds alike for a byte and the character of that code, so a case's source cannot say which one Luau compares. A string constant writes a delete character as the escape `\127`. A test that calls an external it never binds is not recorded either, because the case's function for it returns where the test's story raised.
 - When one story a test played cannot be recorded, the test's other stories are not recorded either, so a test is recorded whole or not at all. The harness judges every story of a file, the check of a Luau-layer story against the official VM included, before it writes any case.
@@ -349,7 +352,8 @@ What the TypeScript tools do not prove:
 
 - The harness ties a step to the test vitest is running when the step runs. Work left running by an earlier test that plays a story while that story's own test runs counts as the story's test.
 - The hook finds the stories a test of a story-test folder plays outside the recording harness by the file's imports, not per test. Once a file has a line for one of its tests, another test of that file that plays outside the harness has no line and is not detected.
-- The link checks look at each folder when a reader or the harness reaches it. A link another process puts in place of a folder during a read or a write is not detected.
+- The link checks look at `cases/` and an area's file when a reader or the harness reaches them. A link another process puts in place of either during a read or a write is not detected.
+- The harness writes an area's file by reading it, adding the case and writing it whole. Two processes recording cases of one area at once can each write the file without the other's case, so one recording run writes an area at a time.
 - Numbers are read as doubles, so a reader cannot tell a whole-number field written with more digits than a double holds from the rounded value.
 - The path rules aim at one file per path on Windows, macOS and Linux file systems. They do not cover every reserved name or length limit of every file system.
 - The pack tests read the build folder with the TypeScript loader. No runner in another language has read it yet.
@@ -362,4 +366,4 @@ The replay files `packages/sparkdown/test/corpus/corpusReplay01.test.ts` to `cor
 node scripts/test-suite.mjs run packages/sparkdown test/corpus/corpusRunner.test.ts test/corpus/corpusReplay01.test.ts
 ```
 
-`packages/sparkdown/test/corpus/corpusBuild.test.ts` replays the same cases as a runner with no compiler would. It reads each case's steps and expected records from the case folder, and its programs, updates and positions from the files the pack step writes into a build folder and from nothing else. It checks that each positions file holds exactly the addresses of the program it belongs to. It also runs the pack step's command itself on a scratch repository, from a directory outside it, and replays a case from what it wrote.
+`packages/sparkdown/test/corpus/corpusBuild.test.ts` replays the same cases as a runner with no compiler would. It reads each case's steps and expected records from its area's file, and its programs, updates and positions from the files the pack step writes into a build folder and from nothing else. It checks that each positions file holds exactly the addresses of the program it belongs to. It also runs the pack step's command itself on a scratch repository, from a directory outside it, and replays a case from what it wrote.

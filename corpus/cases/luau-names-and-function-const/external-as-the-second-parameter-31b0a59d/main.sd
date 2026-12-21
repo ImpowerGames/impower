@@ -1,6 +1,0 @@
-function f(a, EXTERNAL)
-  return a + EXTERNAL
-end
-scene start
-  Go {f(1, 2)}.
-end

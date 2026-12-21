@@ -1,8 +1,0 @@
-scene start
-  Value {f()}.
-end
-function f()
-  local component = 7
-  local y = component
-  return y
-end

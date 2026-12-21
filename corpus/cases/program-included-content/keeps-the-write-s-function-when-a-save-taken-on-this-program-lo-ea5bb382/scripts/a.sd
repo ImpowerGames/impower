@@ -1,1 +1,0 @@
-& store api = {}; function api.f() return 7 end

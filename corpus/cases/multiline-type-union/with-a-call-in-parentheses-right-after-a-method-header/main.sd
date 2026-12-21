@@ -1,5 +1,0 @@
-store t = {}
-function t:m()(function() print(1) end)() return 5 end
-scene start
-  Value {t:m()}.
-end

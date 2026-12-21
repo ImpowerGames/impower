@@ -1,3 +1,0 @@
-scene start
-  Value {cycle "a" | tostring(!true) | "b" end}.
-end

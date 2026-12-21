@@ -1,9 +1,0 @@
-function f()
-  local function define()
-    return 3
-  end
-  return define()
-end
-scene start
-  Go {f()}.
-end

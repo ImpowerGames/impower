@@ -1,6 +1,0 @@
-store b = true
-
-scene start
-  {b == 1}
-  {b == true}
-end

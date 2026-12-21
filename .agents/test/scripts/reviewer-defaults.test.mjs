@@ -25,14 +25,14 @@ const pick = (writer, writerEffort, blocked = [], setting = windows) => { const 
 const order = { claude: ["gemini", "codex"], gemini: ["claude", "codex"], codex: ["claude", "gemini"] };
 
 const expected = {
-  fable: ["low medium high xhigh max", "gemini-4-carbon low medium high high high", "gpt-6.2-astra low medium high xhigh max", "claude-opus-5-5 low medium high xhigh max"],
+  fable: ["low medium high xhigh max", "gemini-4-carbon low medium high high high", "gpt-6.2-astra low medium high xhigh max", "claude-opus-5-6 low medium high xhigh max"],
   opus: ["low medium high xhigh max", "gemini-4-neon low medium high xhigh xhigh", "gpt-6.2-sol low medium high xhigh max", "claude-sonnet-5-5 low medium high xhigh max"],
-  sonnet: ["low medium high xhigh max", "gemini-4-hydrogen low medium high xhigh xhigh", "gpt-6.1-terra low medium high xhigh max", "claude-opus-5-5 low medium high xhigh max"],
+  sonnet: ["low medium high xhigh max", "gemini-4-hydrogen low medium high xhigh xhigh", "gpt-6.1-terra low medium high xhigh max", "claude-opus-5-6 low medium high xhigh max"],
   carbon: ["low medium high", "claude-fable-5-2 low medium high", "gpt-6.2-astra low medium high", "gemini-4-neon low medium high"],
-  neon: ["low medium high xhigh", "claude-opus-5-5 low medium high xhigh", "gpt-6.2-sol low medium high xhigh", "gemini-4-hydrogen low medium high xhigh"],
+  neon: ["low medium high xhigh", "claude-opus-5-6 low medium high xhigh", "gpt-6.2-sol low medium high xhigh", "gemini-4-hydrogen low medium high xhigh"],
   hydrogen: ["low medium high xhigh", "claude-sonnet-5-5 low medium high xhigh", "gpt-6.1-terra low medium high xhigh", "gemini-4-neon low medium high xhigh"],
   astra: ["low medium high xhigh max ultra", "claude-fable-5-2 low medium high xhigh max max", "gemini-4-carbon low medium high high high high", "gpt-6.2-sol low medium high xhigh max max"],
-  sol: ["low medium high xhigh max ultra", "claude-opus-5-5 low medium high xhigh max max", "gemini-4-neon low medium high xhigh xhigh xhigh", "gpt-6.1-terra low medium high xhigh max max"],
+  sol: ["low medium high xhigh max ultra", "claude-opus-5-6 low medium high xhigh max max", "gemini-4-neon low medium high xhigh xhigh xhigh", "gpt-6.1-terra low medium high xhigh max max"],
   terra: ["low medium high xhigh max ultra", "claude-sonnet-5-5 low medium high xhigh max max", "gemini-4-hydrogen low medium high xhigh xhigh xhigh", "gpt-6.2-sol low medium high xhigh max max"],
 };
 assert.deepEqual(Object.keys(expected).sort(), Object.keys(table.families).sort(), "every family has expected routes");
@@ -60,10 +60,10 @@ assert.equal(pick("claude-fable-5-2", "xhigh"), "gemini-4-carbon/high", "Fable a
 assert.equal(pick("gemini-4-carbon", "high"), "claude-fable-5-2/high", "Carbon at high is reviewed by Fable at high");
 assert.equal(pick("gpt-6.2-astra", "ultra"), "claude-fable-5-2/max", "a Codex writer at ultra gets its Claude reviewer at max");
 assert.equal(pick("claude-opus-4-8", "medium"), "gemini-4-neon/medium", "an older id resolves through its family to the mapped family's latest id");
-assert.equal(pick("gpt-5.6-sol", "high"), "claude-opus-5-5/high", "an older Codex id resolves through its family");
+assert.equal(pick("gpt-5.6-sol", "high"), "claude-opus-5-6/high", "an older Codex id resolves through its family");
 assert.equal(pick("claude-opus-5-5[1m]", "medium"), "gemini-4-neon/medium", "a context-window suffix does not change the writer's family");
 const writerDefaults = JSON.parse(fs.readFileSync(path.join(root, ".claude", "writer-defaults.json"), "utf8"));
-assert.equal(writerDefaults.orchestrators.claude.model, "claude-opus-5-5", "a Claude orchestrator's default writer is Opus 5.5");
+assert.equal(writerDefaults.orchestrators.claude.model, "claude-opus-5-6", "a Claude orchestrator's default writer is Opus 5.6");
 const orchestratorVendor = { claude: "claude", codex: "codex", antigravity: "gemini" };
 for (const [harness, { model }] of Object.entries(writerDefaults.orchestrators)) {
   const family = familyOf(defaults, model);
@@ -71,8 +71,8 @@ for (const [harness, { model }] of Object.entries(writerDefaults.orchestrators))
   assert.equal(family.vendor, orchestratorVendor[harness], `the ${harness} orchestrator's default writer ${model} belongs to its own vendor`);
 }
 for (const [effort, field] of [["low", "Low"], ["medium", "Medium"], ["high", "High"]]) {
-  assert.equal(pick("claude-opus-5-5", effort), `gemini-4-neon/${effort}`, `ticket Effort ${field} runs the default writer at ${effort} with Neon at ${effort}`);
-  assert.equal(pick("gemini-4-neon", effort), `claude-opus-5-5/${effort}`, `a Neon writer at ${effort} is reviewed by Opus 5.5 at ${effort}`);
+  assert.equal(pick("claude-opus-5-6", effort), `gemini-4-neon/${effort}`, `ticket Effort ${field} runs the default writer at ${effort} with Neon at ${effort}`);
+  assert.equal(pick("gemini-4-neon", effort), `claude-opus-5-6/${effort}`, `a Neon writer at ${effort} is reviewed by Opus 5.6 at ${effort}`);
 }
 const ceiling = resolveReviewer({ writer: "claude-opus-5-5", writerEffort: "max" }, root, { setting: windows });
 assert.deepEqual([ceiling.writerEffort, ceiling.reviewerEffort, ceiling.effortCeiling, ceiling.writerFamily, ceiling.reviewerFamily, ceiling.tier], ["max", "xhigh", "xhigh", "opus", "neon", "middle"], "the selection records both efforts and the reviewer family's ceiling");
@@ -113,12 +113,12 @@ console.log("PASS: the reviewer runs at the writer's effort within its family's 
 
 {
   assert.equal(modelId("neon", defaults), "gemini-4-neon");
-  assert.equal(modelId("opus[1m]", defaults), "claude-opus-5-5[1m]");
+  assert.equal(modelId("opus[1m]", defaults), "claude-opus-5-6[1m]");
   assert.equal(modelId("claude-opus-4-8", defaults), "claude-opus-4-8", "an id is stored as given");
   const plan = { writer: "opus", reviewer: "neon", steps: { review: { role: "review", model: "neon" }, fix: { role: "implement", model: "opus" } }, reviews: [{ model: "neon" }] };
   canonicalPlanModels(plan, root);
   assert.equal(plan.reviews[0].model, "gemini-4-neon", "a supervised plan's reviews are stored by id too");
-  assert.deepEqual([plan.writer, plan.reviewer, plan.steps.review.model, plan.steps.fix.model], ["claude-opus-5-5", "gemini-4-neon", "gemini-4-neon", "claude-opus-5-5"], "family names in a plan are stored as the family's latest id");
+  assert.deepEqual([plan.writer, plan.reviewer, plan.steps.review.model, plan.steps.fix.model], ["claude-opus-5-6", "gemini-4-neon", "gemini-4-neon", "claude-opus-5-6"], "family names in a plan are stored as the family's latest id");
   assert.equal(pick("sonnet", "low"), "gemini-4-hydrogen/low", "the resolver accepts a family name");
   assert.throws(() => pick("quartz", "low"), /Writer quartz is not a known model id or family; known families: fable, opus, sonnet, carbon, neon, hydrogen, astra, sol, terra/);
   assert.throws(() => pick("claude-haiku-4-5", "low"), /not a known model id or family/);

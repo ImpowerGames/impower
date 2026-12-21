@@ -1,4 +1,0 @@
-function f()
-  if true then
-    Hi there.
-  end

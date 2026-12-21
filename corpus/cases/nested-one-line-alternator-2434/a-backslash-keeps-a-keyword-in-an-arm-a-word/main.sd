@@ -1,6 +1,0 @@
-scene start
-  for i = 1, 4 do
-    cycle | \queue | shuffle end
-  end
-  After.
-end

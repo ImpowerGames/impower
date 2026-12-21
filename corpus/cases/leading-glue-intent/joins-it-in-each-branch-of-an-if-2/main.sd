@@ -1,9 +1,0 @@
-store has_key = false
-scene start
-  You see a ..
-  if has_key then
-    .. rusty key.
-  else
-    .. locked door.
-  end
-end

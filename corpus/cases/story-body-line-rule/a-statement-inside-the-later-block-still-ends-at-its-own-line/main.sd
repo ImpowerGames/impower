@@ -1,7 +1,0 @@
-scene start
-  local a = 0 if true then
-    local b = 1 +
-    local c = 2
-    Value {c}.
-  end
-end

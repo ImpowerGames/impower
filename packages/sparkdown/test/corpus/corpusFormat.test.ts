@@ -2,8 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
-import { parseCase, readCase, readExemptions } from "./caseFiles";
-import type { Files, Plain } from "./caseFormat";
+import { caseLinesOf, listAreas, listCases, parseArea, readArea, readExemptions } from "./caseFiles";
+import type { Plain } from "./caseFormat";
+import { caseLines, caseText, parseOneCase, type CaseFileLine, type CaseTextOptions } from "./caseText";
 import { areaOfTestFile, caseNameOfTest, titlesShareCaseName } from "./caseNames";
 import { checkedExemption, checkedMarks, checkedRecord, checkedSteps } from "./caseSchema";
 import { firstDifference } from "./compareRecords";
@@ -254,7 +255,7 @@ describe("the schema of a case's files", () => {
   });
 });
 
-describe("reading a case from its files", () => {
+describe("reading a case from its area's file", () => {
   const REF = { area: "saves", name: "a-case" };
   const ENDED = {
     op: "run",
@@ -266,16 +267,18 @@ describe("reading a case from its files", () => {
     ambientReads: 0,
   };
 
-  const filesOf = (steps: object[], records: object[], more: [string, string][] = []): Files =>
-    new Map([
-      ["main.sd", "scene start\nend\n"],
-      ["case.json", '{ "area": "saves", "layer": "story" }\n'],
-      ["steps.json", `${JSON.stringify(steps)}\n`],
-      ["expected.jsonl", records.map((record) => `${JSON.stringify(record)}\n`).join("")],
-      ...more,
-    ]);
-
   const CREATED = { op: "createVm", ok: true, diagnostics: [] };
+
+  const filesOf = (steps: object[], records: object[], more: CaseFileLine[] = [], options: CaseTextOptions = {}): string =>
+    caseText(REF, steps, records, more, options);
+
+  const parseCase = parseOneCase;
+
+  const withLine = (text: string, line: number, replaced: string): string => {
+    const lines = text.split("\n");
+    lines[line - 1] = replaced;
+    return lines.join("\n");
+  };
 
   test("reads a case that follows every rule", () => {
     const read = parseCase(
@@ -289,140 +292,172 @@ describe("reading a case from its files", () => {
     expect([...read.project.keys()]).toEqual(["main.sd"]);
   });
 
-  test("refuses a blank line in the records, naming the line as it stands in the file", () => {
-    const files = new Map(filesOf([{ op: "createVm" }], [CREATED]));
-    files.set("expected.jsonl", `\n${JSON.stringify(CREATED)}\n`);
-    expect(() => parseCase(REF, files)).toThrow("saves/a-case/expected.jsonl line 1 is blank");
+  test("writes a case as the lines it reads back", () => {
+    const text = filesOf(
+      [{ op: "createVm" }, { op: "setProgram", edit: "more" }],
+      [CREATED, { op: "setProgram", ok: true, declarations: "carried", diagnostics: [] }],
+      [{ file: "notes/b.sd", text: "x\n" }, { file: "notes/a.sd", text: "y\n" }, { edit: "more", file: "main.sd", text: "scene start\n  Hi.\nend\n" }],
+    );
+    const read = parseCase(REF, text);
+    expect(`${caseLinesOf(read).join("\n")}\n`).toBe(text);
+    expect(caseLinesOf(read)[0]).toBe('{"case":"a-case","marks":{"area":"saves","layer":"story"}}');
   });
 
-  test("refuses records whose last line has no line feed", () => {
-    const files = new Map(filesOf([{ op: "createVm" }], [CREATED]));
-    files.set("expected.jsonl", JSON.stringify(CREATED));
-    expect(() => parseCase(REF, files)).toThrow(/does not end its last line with a line feed/);
+  test("refuses to write a case whose expected records and steps differ in number", () => {
+    const read = parseCase(REF, filesOf([{ op: "createVm" }], [CREATED]));
+    const message = "saves/a-case holds 1 steps and 2 expected records, and a case holds one record for each step.";
+    expect(() => caseLinesOf({ ...read, expected: [...read.expected, read.expected[0]!] })).toThrow(message);
+    expect(() => caseLinesOf({ ...read, expected: [] })).toThrow("saves/a-case holds 1 steps and 0 expected records");
+  });
+
+  test("refuses a blank line in the area's file, naming the line as it stands in the file", () => {
+    const text = filesOf([{ op: "createVm" }], [CREATED]);
+    expect(() => parseCase(REF, `${text}\n`)).toThrow("cases/saves.jsonl line 4 is blank");
+  });
+
+  test("refuses an area's file whose last line has no line feed", () => {
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }], [CREATED]).slice(0, -1))).toThrow(/does not end its last line with a line feed/);
+  });
+
+  test("refuses a line that holds none of a case's kinds of line", () => {
+    const text = filesOf([{ op: "createVm" }], [CREATED]);
+    expect(() => parseCase(REF, withLine(text, 3, JSON.stringify({ step: { op: "createVm" } })))).toThrow(
+      "cases/saves.jsonl line 3 holds the keys step, and a line of an area holds a case, a file, an edit's file, a stored save or a step.",
+    );
+    expect(() => parseCase(REF, withLine(text, 2, JSON.stringify({ file: "main.sd", text: 1 })))).toThrow(
+      "cases/saves.jsonl line 2 holds a text that is not a string.",
+    );
+    expect(() => parseCase(REF, withLine(text, 1, '{ "case": "a-case", "marks": { "area": "saves", "layer": "story" } }'))).toThrow(
+      "cases/saves.jsonl line 1 comes before the first case of cases/saves.jsonl.",
+    );
+  });
+
+  test("refuses a case whose lines are out of their order", () => {
+    const steps = [{ op: "createVm" }];
+    const stepFirst = caseLines(REF, steps, [CREATED]);
+    expect(() => parseCase(REF, `${[stepFirst[0], stepFirst[2], stepFirst[1]].join("\n")}\n`)).toThrow(
+      "cases/saves.jsonl line 3 is out of place in saves/a-case",
+    );
+    const files = caseLines(REF, steps, [CREATED], [{ file: "a.sd", text: "x\n" }]);
+    expect(() => parseCase(REF, `${[files[0], files[2], files[1], files[3]].join("\n")}\n`)).toThrow(
+      "cases/saves.jsonl line 3 is out of place in saves/a-case",
+    );
+    expect(() => parseCase(REF, `${[files[0], files[1], files[1], files[3]].join("\n")}\n`)).toThrow(
+      "cases/saves.jsonl line 3 is out of place in saves/a-case",
+    );
+  });
+
+  test("lists an area's cases once each in the order of their names", () => {
+    const first = caseText({ area: "saves", name: "b-case" }, [{ op: "createVm" }], [CREATED]);
+    const second = caseText(REF, [{ op: "createVm" }], [CREATED]);
+    expect(parseArea("saves", `${second}${first}`).map((read) => read.name)).toEqual(["a-case", "b-case"]);
+    expect(() => parseArea("saves", `${first}${second}`)).toThrow(
+      "cases/saves.jsonl line 4 begins the case a-case after b-case, and an area lists its cases once each in the order of their names.",
+    );
+    expect(() => parseArea("saves", `${second}${second}`)).toThrow("begins the case a-case after a-case");
   });
 
   test("refuses a record that is not of its step's operation", () => {
     expect(() => parseCase(REF, filesOf([{ op: "createVm" }, { op: "standing" }], [CREATED, ENDED]))).toThrow(
-      "saves/a-case/expected.jsonl line 2 is the record of run, and step 2 is standing.",
+      "Record 2 of saves/a-case is the record of run, and step 2 is standing.",
+    );
+  });
+
+  test("refuses a step without its expected record", () => {
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }, { op: "standing" }], [CREATED]))).toThrow(
+      "cases/saves.jsonl line 4 holds the keys step",
     );
   });
 
   test("refuses a case without main.sd", () => {
-    const files = new Map(filesOf([{ op: "createVm" }], [CREATED]));
-    files.delete("main.sd");
-    files.set("other.sd", "scene start\nend\n");
-    expect(() => parseCase(REF, files)).toThrow("saves/a-case holds no main.sd, the script its story is compiled from.");
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }], [CREATED], [{ file: "other.sd", text: "scene start\nend\n" }], { main: null }))).toThrow(
+      "saves/a-case holds no main.sd, the script its story is compiled from.",
+    );
   });
 
   test("refuses a position in a file the project does not hold", () => {
     const placed = { ...ENDED, standing: { ...ENDED.standing, at: "absent.sd:900:1" } };
     expect(() => parseCase(REF, filesOf([{ op: "createVm" }, { op: "run" }], [CREATED, placed]))).toThrow(
-      "saves/a-case/expected.jsonl line 2 places at at absent.sd:900:1, and the project holds no absent.sd.",
+      "Record 2 of saves/a-case places at at absent.sd:900:1, and the project holds no absent.sd.",
     );
     const inDisplay = { ...ENDED, stop: { ...ENDED.stop, last: { parts: [], tags: [], display: [{ at: "absent.sd:1:1" }] } } };
     parseCase(REF, filesOf([{ op: "createVm" }, { op: "run" }], [CREATED, inDisplay]));
   });
 
-  test("refuses a file path that is not a path inside the case's folder", () => {
-    const files = new Map(filesOf([{ op: "createVm" }], [CREATED]));
-    files.set("wrong//path.sd", "x\n");
-    expect(() => parseCase(REF, files)).toThrow("saves/a-case names a file wrong//path.sd, which is not a portable path inside its folder.");
-    for (const path of ["notes\\intro.sd", "notes/intro.sd.", "chap:1.sd", "CON.sd", "notes/lpt1", ".hidden.sd"]) {
-      const odd = new Map(filesOf([{ op: "createVm" }], [CREATED]));
-      odd.set(path, "x\n");
-      expect(() => parseCase(REF, odd)).toThrow(`saves/a-case names a file ${path}, which is not a portable path inside its folder.`);
+  test("refuses a file path that is not a portable path", () => {
+    for (const path of ["wrong//path.sd", "notes\\intro.sd", "notes/intro.sd.", "chap:1.sd", "CON.sd", "notes/lpt1", ".hidden.sd"]) {
+      expect(() => parseCase(REF, filesOf([{ op: "createVm" }], [CREATED], [{ file: path, text: "x\n" }]))).toThrow(
+        `saves/a-case names a file ${path}, which is not a portable path.`,
+      );
     }
   });
 
-  test("refuses two paths one file system would hold as one, or a reserved name in other letters", () => {
-    const alias = new Map(filesOf([{ op: "createVm" }], [CREATED]));
-    alias.set("CASE.JSON", "{}\n");
-    expect(() => parseCase(REF, alias)).toThrow("saves/a-case names the files case.json and CASE.JSON, which a file system that ignores case holds as one.");
-    const edits = new Map(filesOf([{ op: "createVm" }], [CREATED]));
-    edits.set("Edits/more/main.sd", "x\n");
-    expect(() => parseCase(REF, edits)).toThrow("saves/a-case names a file Edits/more/main.sd, which a file system that ignores case puts at edits.");
-    const folders = new Map(filesOf([{ op: "createVm" }], [CREATED]));
-    folders.set("Assets/a.sd", "x\n");
-    folders.set("assets/b.sd", "x\n");
-    expect(() => parseCase(REF, folders)).toThrow("saves/a-case spells one folder both Assets and assets, which a file system that ignores case holds as one.");
+  test("refuses two paths one file system would hold as one, or a file inside a file", () => {
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }], [CREATED], [{ file: "MAIN.sd", text: "x\n" }]))).toThrow(
+      "saves/a-case names the files MAIN.sd and main.sd, which a file system that ignores case holds as one.",
+    );
+    expect(() =>
+      parseCase(REF, filesOf([{ op: "createVm" }], [CREATED], [{ file: "Assets/a.sd", text: "x\n" }, { file: "assets/b.sd", text: "x\n" }])),
+    ).toThrow("saves/a-case spells one folder both Assets and assets, which a file system that ignores case holds as one.");
+    expect(() =>
+      parseCase(REF, filesOf([{ op: "createVm" }], [CREATED], [{ file: "scenes.sd", text: "x\n" }, { file: "scenes.sd/more.sd", text: "x\n" }])),
+    ).toThrow("saves/a-case names a file scenes.sd/more.sd inside scenes.sd, which is a file.");
   });
 
   test("refuses text a case's files cannot hold as UTF-8 that reads back the same", () => {
-    const surrogate = new Map(filesOf([{ op: "createVm" }], [CREATED]));
-    surrogate.set("notes.sd", "\ud800\n");
-    expect(() => parseCase(REF, surrogate)).toThrow("saves/a-case/notes.sd holds a lone UTF-16 surrogate");
-    const marked = new Map(filesOf([{ op: "createVm" }], [CREATED]));
-    marked.set("notes.sd", "\ufeffscene notes\nend\n");
-    expect(() => parseCase(REF, marked)).toThrow("saves/a-case/notes.sd begins with a byte order mark");
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }], [CREATED], [{ file: "notes.sd", text: "\ud800\n" }]))).toThrow(
+      "cases/saves.jsonl line 3 holds a string with a lone UTF-16 surrogate",
+    );
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }], [CREATED], [{ file: "notes.sd", text: "\ufeffscene notes\nend\n" }]))).toThrow(
+      "saves/a-case/notes.sd begins with a byte order mark",
+    );
   });
 
-  test("refuses marks that record the case from a path outside the repository", () => {
-    const files = new Map(filesOf([{ op: "createVm" }], [CREATED]));
-    files.set("case.json", `${JSON.stringify({ area: "saves", layer: "story", recordedFrom: { file: "../outside.test.ts", test: "t" } })}\n`);
-    expect(() => parseCase(REF, files)).toThrow("saves/a-case/case.json records the case from ../outside.test.ts, which is not a path inside the repository.");
-  });
-
-  test("refuses an empty folder in a case", () => {
-    const corpusRoot = mkdtempSync(join(tmpdir(), "corpus-empty-"));
-    try {
-      const folder = join(corpusRoot, "cases", "saves", "a-case");
-      mkdirSync(join(folder, "edits", "unused"), { recursive: true });
-      for (const [path, text] of filesOf([{ op: "createVm" }], [CREATED])) {
-        writeFileSync(join(folder, path), text);
-      }
-      expect(() => readCase(corpusRoot, REF)).toThrow("saves/a-case/edits/unused is an empty folder, and a case holds none.");
-    } finally {
-      rmSync(corpusRoot, { recursive: true, force: true });
-    }
-  });
-
-  test("refuses a file that is not UTF-8", () => {
-    const corpusRoot = mkdtempSync(join(tmpdir(), "corpus-utf8-"));
-    try {
-      const folder = join(corpusRoot, "cases", "saves", "a-case");
-      mkdirSync(folder, { recursive: true });
-      for (const [path, text] of filesOf([{ op: "createVm" }], [CREATED])) {
-        writeFileSync(join(folder, path), text);
-      }
-      writeFileSync(join(folder, "main.sd"), Buffer.from([0x73, 0xff, 0x0a]));
-      expect(() => readCase(corpusRoot, REF)).toThrow(/main\.sd is not UTF-8 text/);
-    } finally {
-      rmSync(corpusRoot, { recursive: true, force: true });
-    }
+  test("refuses marks that record the case from a path outside the repository, or file it under another area", () => {
+    const outside = { area: "saves", layer: "story", recordedFrom: { file: "../outside.test.ts", test: "t" } };
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }], [CREATED], [], { marks: outside }))).toThrow(
+      "The marks of saves/a-case record the case from ../outside.test.ts, which is not a path inside the repository.",
+    );
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }], [CREATED], [], { marks: { area: "choices", layer: "story" } }))).toThrow(
+      "The marks of saves/a-case mark the case as area choices, and it is filed under saves.",
+    );
   });
 
   test("refuses a carriage return in any file", () => {
-    const files = new Map(filesOf([{ op: "createVm" }], [CREATED]));
-    files.set("main.sd", "scene start\r\nend\r\n");
-    expect(() => parseCase(REF, files)).toThrow(/main\.sd holds a carriage return/);
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }], [CREATED], [], { main: "scene start\r\nend\r\n" }))).toThrow(
+      /main\.sd holds a carriage return/,
+    );
   });
 
   test("refuses a key written twice in one object, which would hide what the first one held", () => {
-    const files = new Map(filesOf([{ op: "createVm" }, { op: "global", name: "x" }], [CREATED, { op: "global", ok: true, value: 1 }]));
-    files.set("expected.jsonl", `${JSON.stringify(CREATED)}\n{"op":"global","ok":true,"value":-0,"value":1}\n`);
-    expect(() => parseCase(REF, files)).toThrow(/negative zero as the bare number -0/);
-    files.set("expected.jsonl", `${JSON.stringify(CREATED)}\n{"op":"global","ok":true,"value":2,"value":1}\n`);
-    expect(() => parseCase(REF, files)).toThrow('saves/a-case/expected.jsonl line 2 writes the key "value" twice in one object.');
-    files.set("expected.jsonl", `${JSON.stringify(CREATED)}\n{"op":"global","ok":true,"value":{"a":1,"b":{"a":2}}}\n`);
-    parseCase(REF, files);
-    files.set("expected.jsonl", `${JSON.stringify(CREATED)}\n{"op":"global","ok":true,"value":[1e-01,1e-0,-1.5e-3,0]}\n`);
-    expect(parseCase(REF, files).expected[1]).toMatchObject({ value: [0.1, 1, -0.0015, 0] });
-    files.set("expected.jsonl", `${JSON.stringify(CREATED)}\n{"op":"global","ok":true,"value":-0e+1}\n`);
-    expect(() => parseCase(REF, files)).toThrow(/negative zero as the bare number -0e\+1/);
-    files.set("expected.jsonl", `${JSON.stringify(CREATED)}\n{"op":"global","ok":true,"value":"\\ud800"}\n`);
-    expect(() => parseCase(REF, files)).toThrow("saves/a-case/expected.jsonl line 2 holds a string with a lone UTF-16 surrogate, which a case cannot carry.");
+    const text = filesOf([{ op: "createVm" }, { op: "global", name: "x" }], [CREATED, { op: "global", ok: true, value: 1 }]);
+    const recordOf = (record: string): string => withLine(text, 4, `{"step":{"op":"global","name":"x"},"expected":${record}}`);
+    expect(() => parseCase(REF, recordOf('{"op":"global","ok":true,"value":-0,"value":1}'))).toThrow(/negative zero as the bare number -0/);
+    expect(() => parseCase(REF, recordOf('{"op":"global","ok":true,"value":2,"value":1}'))).toThrow(
+      'cases/saves.jsonl line 4 writes the key "value" twice in one object.',
+    );
+    parseCase(REF, recordOf('{"op":"global","ok":true,"value":{"a":1,"b":{"a":2}}}'));
+    expect(parseCase(REF, recordOf('{"op":"global","ok":true,"value":[1e-01,1e-0,-1.5e-3,0]}')).expected[1]).toMatchObject({
+      value: [0.1, 1, -0.0015, 0],
+    });
+    expect(() => parseCase(REF, recordOf('{"op":"global","ok":true,"value":-0e+1}'))).toThrow(/negative zero as the bare number -0e\+1/);
+    expect(() => parseCase(REF, recordOf('{"op":"global","ok":true,"value":"\\ud800"}'))).toThrow(
+      "cases/saves.jsonl line 4 holds a string with a lone UTF-16 surrogate, which a case cannot carry.",
+    );
   });
 
   test("refuses negative zero written as a bare number", () => {
-    const files = new Map(filesOf([{ op: "createVm" }, { op: "setGlobal", name: "x", value: 0 }], [CREATED, { op: "setGlobal", ok: true }]));
-    files.set("steps.json", '[{ "op": "createVm" }, { "op": "setGlobal", "name": "x", "value": -0 }]\n');
-    expect(() => parseCase(REF, files)).toThrow(/writes negative zero as the bare number -0/);
+    const text = filesOf([{ op: "createVm" }, { op: "setGlobal", name: "x", value: 0 }], [CREATED, { op: "setGlobal", ok: true }]);
+    expect(() => parseCase(REF, withLine(text, 4, '{"step":{"op":"setGlobal","name":"x","value":-0},"expected":{"op":"setGlobal","ok":true}}'))).toThrow(
+      /writes negative zero as the bare number -0/,
+    );
   });
 
   test("refuses an area or a case name that is not lowercase words joined by hyphens", () => {
-    const files = filesOf([{ op: "createVm" }], [CREATED]);
-    expect(() => parseCase({ area: "saves", name: "Choices" }, files)).toThrow(/case name Choices is not/);
-    expect(() => parseCase({ area: "Saves", name: "a-case" }, files)).toThrow(/area Saves is not/);
+    expect(() => parseCase({ area: "saves", name: "Choices" }, caseText({ area: "saves", name: "Choices" }, [{ op: "createVm" }], [CREATED]))).toThrow(
+      /case name Choices is not/,
+    );
+    expect(() => parseCase({ area: "Saves", name: "a-case" }, filesOf([{ op: "createVm" }], [CREATED]))).toThrow(/area Saves is not/);
   });
 
   test("refuses two saves of one name, even when the first declined", () => {
@@ -452,14 +487,61 @@ describe("reading a case from its files", () => {
     ).toThrow(/the step that would have written it declined/);
   });
 
-  test("refuses an edit no step applies, and an edit of a file the project lacks", () => {
+  test("refuses an edit no step applies, an edit of a file the project lacks, and a step applying an edit the case lacks", () => {
     const set = { op: "setProgram", ok: true, declarations: "carried", diagnostics: [] };
-    expect(() => parseCase(REF, filesOf([{ op: "createVm" }], [CREATED], [["edits/unused/main.sd", "x\n"]]))).toThrow(
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }], [CREATED], [{ edit: "unused", file: "main.sd", text: "x\n" }]))).toThrow(
       "saves/a-case holds the edit unused, and no step applies it.",
     );
     expect(() =>
-      parseCase(REF, filesOf([{ op: "createVm" }, { op: "setProgram", edit: "more" }], [CREATED, set], [["edits/more/other.sd", "x\n"]])),
+      parseCase(REF, filesOf([{ op: "createVm" }, { op: "setProgram", edit: "more" }], [CREATED, set], [{ edit: "more", file: "other.sd", text: "x\n" }])),
     ).toThrow("The edit more of saves/a-case replaces other.sd, and the project holds no such file.");
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }, { op: "setProgram", edit: "more" }], [CREATED, set]))).toThrow(
+      "Step 2 of saves/a-case applies the edit more, and the case holds no edit of that name.",
+    );
+    expect(() =>
+      parseCase(REF, filesOf([{ op: "createVm" }, { op: "setProgram", edit: "More" }], [CREATED, set], [{ edit: "More", file: "main.sd", text: "x\n" }])),
+    ).toThrow(/edit More is not/);
+  });
+});
+
+describe("the files of the corpus's cases", () => {
+  const CREATED = { op: "createVm", ok: true, diagnostics: [] };
+
+  const scratchCorpus = (): string => {
+    const corpusRoot = mkdtempSync(join(tmpdir(), "corpus-files-"));
+    mkdirSync(join(corpusRoot, "cases"));
+    return corpusRoot;
+  };
+
+  test("reads each area from its file, and refuses one that is not UTF-8", () => {
+    const corpusRoot = scratchCorpus();
+    try {
+      writeFileSync(join(corpusRoot, "cases", "saves.jsonl"), caseText({ area: "saves", name: "a-case" }, [{ op: "createVm" }], [CREATED]));
+      expect(listAreas(corpusRoot)).toEqual(["saves"]);
+      expect(listCases(corpusRoot)).toEqual([{ area: "saves", name: "a-case" }]);
+      writeFileSync(join(corpusRoot, "cases", "saves.jsonl"), Buffer.from([0x7b, 0xff, 0x0a]));
+      expect(() => readArea(corpusRoot, "saves")).toThrow("cases/saves.jsonl is not UTF-8 text.");
+    } finally {
+      rmSync(corpusRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("refuses a folder or any other file under cases/", () => {
+    const corpusRoot = scratchCorpus();
+    try {
+      mkdirSync(join(corpusRoot, "cases", "saves", "a-case"), { recursive: true });
+      expect(() => listCases(corpusRoot)).toThrow(
+        "cases/saves is not an area's file, and cases/ holds one file <area>.jsonl for each area and nothing else.",
+      );
+      rmSync(join(corpusRoot, "cases", "saves"), { recursive: true });
+      writeFileSync(join(corpusRoot, "cases", "notes.txt"), "x\n");
+      expect(() => listCases(corpusRoot)).toThrow("cases/notes.txt is not an area's file");
+      rmSync(join(corpusRoot, "cases", "notes.txt"));
+      writeFileSync(join(corpusRoot, "cases", "Saves.jsonl"), "");
+      expect(() => listCases(corpusRoot)).toThrow(/area Saves is not/);
+    } finally {
+      rmSync(corpusRoot, { recursive: true, force: true });
+    }
   });
 });
 
@@ -472,9 +554,14 @@ describe("the exemption list", () => {
 
   const EXEMPT = { step: 2, field: "stop.kind", reason: "The current VM sorts by text.", ticket: "I-3025" };
 
+  const held = new Map<string, Set<string>>();
+
   const holdCase = (area: string, name: string): void => {
-    mkdirSync(join(corpusRoot, "cases", area, name), { recursive: true });
-    writeFileSync(join(corpusRoot, "cases", area, name, "case.json"), "{}\n");
+    const names = held.get(area) ?? new Set<string>();
+    held.set(area, names.add(name));
+    mkdirSync(join(corpusRoot, "cases"), { recursive: true });
+    const lines = [...names].sort().map((each) => `${JSON.stringify({ case: each, marks: { area, layer: "story" } })}\n`);
+    writeFileSync(join(corpusRoot, "cases", `${area}.jsonl`), lines.join(""));
   };
 
   const writeList = (area: string, lines: object[]): void => {

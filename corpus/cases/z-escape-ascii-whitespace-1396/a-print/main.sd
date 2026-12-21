@@ -1,3 +1,0 @@
-scene start
-  & print("a\z b")
-end

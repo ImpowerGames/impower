@@ -1,4 +1,0 @@
-scene start
-  local type = function() return 'custom' end
-  Got {{type}}.
-end

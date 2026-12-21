@@ -200,17 +200,16 @@ describe("AssetCache: warming through the document", () => {
     expect(loading("/slow0.svg")).toBeDefined();
   });
 
-  it("pauses prefetches for a gate queued behind a released gate's loads", async () => {
+  it("starts a gate at once beside a released gate's loads, and pauses prefetches for it", async () => {
     const { cache, loading } = makeCache();
     void cache.request(images(6, "old"), 0, "restore");
     cache.release(["restore"], false);
     void cache.request([image("/new.svg")], 0, "restore");
-    expect(loading("/new.svg")).toBeUndefined();
+    expect(loading("/new.svg")).toBeDefined();
     cache.prefetch([image("/w.svg")], 2);
     expect(loading("/w.svg")).toBeUndefined();
     loading("/old0.svg")!.finishLoad();
     await settle();
-    expect(loading("/new.svg")).toBeDefined();
     expect(loading("/w.svg")).toBeUndefined();
     loading("/new.svg")!.finishLoad();
     await settle();
@@ -299,7 +298,7 @@ describe("AssetCache: warming through the document", () => {
   });
 
   it("retries a failed hint behind the hints that have not been tried", async () => {
-    const { cache, loading, priorityOf } = makeCache();
+    const { cache, loading } = makeCache();
     cache.hint(images(6, "h"));
     loading("/h0.svg")!.fail();
     await settle();
@@ -312,10 +311,7 @@ describe("AssetCache: warming through the document", () => {
     cache.release(["beat:old"], false);
     loading("/old.svg")!.fail();
     await settle();
-    expect(priorityOf("/old.svg")).toBe(2);
-    expect((cache as any)._queues[0].map((e: any) => e.key)).not.toContain(
-      "/old.svg",
-    );
+    expect(cache.has("/old.svg")).toBe(false);
   });
 
   it("sends a released gate's picture back to the load's priority when a load still waits on it", async () => {
@@ -338,7 +334,7 @@ describe("AssetCache: warming through the document", () => {
     void cache.request([image("/h5.svg")], 1, "load:B");
     expect(priorityOf("/h5.svg")).toBe(0);
     cache.hint([image("/k0.svg")]);
-    expect(priorityOf("/h4.svg")).toBe(2);
+    expect(cache.has("/h4.svg")).toBe(false);
     expect(priorityOf("/h5.svg")).toBe(1);
   });
 
@@ -389,20 +385,18 @@ describe("AssetCache: warming through the document", () => {
     expect(cache.stateOf("/h4.svg")).toBe("queued");
     expect(priorityOf("/h4.svg")).toBe(0);
     cache.hint([image("/k0.svg")]);
-    expect(priorityOf("/h4.svg")).toBe(2);
-    expect(priorityOf("/h5.svg")).toBe(2);
-    expect(priorityOf("/k0.svg")).toBe(0);
-    loading("/h0.svg")!.finishLoad();
-    await settle();
+    expect(cache.has("/h4.svg")).toBe(false);
+    expect(cache.has("/h5.svg")).toBe(false);
     expect(loading("/k0.svg")).toBeDefined();
     expect(loading("/h1.svg")).toBeDefined();
-    cache.hint(images(3, "j"));
+    cache.hint(images(6, "j"));
+    expect(cache.stateOf("/j5.svg")).toBe("queued");
     cache.hint([]);
-    expect(priorityOf("/j2.svg")).toBe(2);
+    expect(cache.has("/j5.svg")).toBe(false);
   });
 
-  it("takes a released gate's queued pictures out of the express lane", async () => {
-    const { cache, loading, priorityOf } = makeCache();
+  it("drops a released gate's queued pictures, and starts the next gate beside its loads", async () => {
+    const { cache, loading } = makeCache();
     for (let scrub = 0; scrub < 3; scrub++) {
       void cache.request(images(8, `s${scrub}p`), 0, "restore");
       cache.release(["restore"], false);
@@ -411,15 +405,12 @@ describe("AssetCache: warming through the document", () => {
       for (let i = 0; i < 8; i++) {
         const src = `/s${scrub}p${i}.svg`;
         if (!loading(src)) {
-          expect({ src, priority: priorityOf(src) }).toEqual({ src, priority: 2 });
+          expect({ src, kept: cache.has(src) }).toEqual({ src, kept: false });
         }
       }
     }
-    expect((cache as any)._queues[0]).toEqual([]);
+    expect(cache.queuedCount).toBe(0);
     void cache.request([image("/wanted.svg")], 0, "restore");
-    expect(cache.stateOf("/wanted.svg")).toBe("queued");
-    loading("/s0p0.svg")!.finishLoad();
-    await settle();
     expect(loading("/wanted.svg")).toBeDefined();
   });
 

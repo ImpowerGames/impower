@@ -1,5 +1,0 @@
-scene start
-  Value {f()}.
-end
-function f(): number
-  | string --[[c]] return 5 end

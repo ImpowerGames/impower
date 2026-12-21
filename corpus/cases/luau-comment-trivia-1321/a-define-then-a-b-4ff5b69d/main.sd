@@ -1,6 +1,0 @@
-define character.O {
-  name = "Orion"
-}
-scene start
-  Values 1.
-end

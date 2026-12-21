@@ -1,8 +1,0 @@
-{
-  "area": "chained-value-call",
-  "layer": "luau",
-  "recordedFrom": {
-    "file": "packages/sparkdown/test/luau-conformance/ChainedValueCall.test.ts",
-    "test": "chained value-calls f(a)(b) > regression: single-call f(a) still works (no chain)"
-  }
-}

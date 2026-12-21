@@ -2316,24 +2316,30 @@ await check("F5 waits for all runtime producers before starting the worker copie
     return child;
   };
   const promise = watchRuntime(FIXTURE_ROOT, { start, log: line => logs.push(line), io: { readFileSync: () => Buffer.from("current worker"), statSync: () => ({ size: 42 }) } });
-  assert.equal(children.length, 6);
-  assert.equal(runtimeBuilders.length, 6);
+  assert.equal(children.length, 5);
+  assert.equal(runtimeBuilders.length, 5);
   children[0].child.stdout.write("worker: build failed\n");
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(children.length, 6, "failure must not release the copier");
-  for (const { child } of children.slice(0, 5)) child.stdout.write("producer: build finished\n");
+  assert.equal(children.length, 5, "failure must not release the copier");
+  for (const { child } of children.slice(0, 4)) child.stdout.write("producer: build finished\n");
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(children.length, 6, "last webview is still building");
-  children[5].child.stdout.write("producer: build finished\n");
+  assert.equal(children.length, 5, "last webview is still building");
+  children[4].child.stdout.write("producer: build finished\n");
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(children.length, 7);
-  assert.deepEqual(children[6].args, ["scripts/esbuild.ts", "--watch"]);
+  assert.equal(children.length, 6);
+  assert.deepEqual(children[5].args, ["scripts/esbuild.ts", "--watch"]);
   assert.ok(!logs.includes("[watch] F5: build finished"));
-  children[6].child.stdout.write("extension: build finished\n");
+  children[5].child.stdout.write("extension: build finished\n");
   const watcher = await promise;
   assert.equal(logs.at(-1), "[watch] F5: build finished");
   watcher.stop();
   assert.ok(children.every(({ child }) => child.killed));
+});
+
+await check("every F5 runtime builder script exists in the repository", async () => {
+  const { runtimeBuilders } = await import("../../../../vscode-sparkdown/scripts/f5.mjs");
+  const root = path.resolve(import.meta.dirname, "../../../..");
+  for (const [dir, script] of runtimeBuilders) assert.ok(fs.existsSync(path.join(root, dir, script)), `${dir}/${script} is missing`);
 });
 
 await check("diagnostics attaches to the extension host's language server worker by its title and waits for it to start", async () => {

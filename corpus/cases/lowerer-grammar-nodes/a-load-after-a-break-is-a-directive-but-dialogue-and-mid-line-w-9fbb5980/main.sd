@@ -1,6 +1,0 @@
-scene start
-  Before > load forest
-  HERO: load forest
-  We load forest
-  done
-end

@@ -1,7 +1,0 @@
-scene start
-  choose
-    + Go [left] now // note
-      Hi.
-      done
-  end
-end

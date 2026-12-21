@@ -216,7 +216,8 @@ describe("the entry states the built-in chat uses (I-3293)", () => {
     const mount = [...ui.streams._mounted.values()].flat()[0];
     ui.flushUIBatch();
     const before = h.messages.length;
-    ui.streams.remounted((el: unknown) => el !== mount.element);
+    const rebuilt = (el: unknown) => el !== mount.element;
+    ui.streams.remounted(rebuilt, rebuilt, () => true);
     ui.flushUIBatch();
     const marks = wire(h.messages.slice(before)).filter(
       (m: any) => m?.params?.element === id && m.params.attributes && "data-typing" in m.params.attributes,

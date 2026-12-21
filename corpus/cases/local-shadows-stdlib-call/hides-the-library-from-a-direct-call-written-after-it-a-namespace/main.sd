@@ -1,4 +1,0 @@
-scene start
-  local math = { abs = function(v) return 77 end }
-  Got {math.abs(-3)}.
-end

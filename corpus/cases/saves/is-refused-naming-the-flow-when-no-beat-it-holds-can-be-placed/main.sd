@@ -1,9 +1,0 @@
-scene start
-  -> other
-end
-
-scene other
-  L1.
-  L2.
-  L3.
-end

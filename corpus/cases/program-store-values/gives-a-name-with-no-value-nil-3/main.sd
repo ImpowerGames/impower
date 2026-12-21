@@ -1,5 +1,0 @@
-store a, b = 3, 4
-
-scene start
-  Value {a} and {b}.
-end

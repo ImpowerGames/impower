@@ -1,8 +1,0 @@
-{
-  "area": "unfinished-assignment",
-  "layer": "story",
-  "recordedFrom": {
-    "file": "packages/sparkdown/test/runtime/UnfinishedAssignment.test.ts",
-    "test": "an unfinished assignment > `& x =` reports one error, leaves the store as it was and saves"
-  }
-}
