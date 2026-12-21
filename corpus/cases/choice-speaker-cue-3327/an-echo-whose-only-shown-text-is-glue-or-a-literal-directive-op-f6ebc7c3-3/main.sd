@@ -1,7 +1,0 @@
-scene start
-  choose
-    * BUNNY [send]: ((
-  end
-  Done.
-  done
-end

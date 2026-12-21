@@ -1,7 +1,0 @@
-define image.BG {
-  src = "x"
-}
-scene start
-  The sun rises. [[show backdrop BG]]
-  done
-end

@@ -1,5 +1,0 @@
-store chain = 1
-
-scene start
-  You have {chain} left.
-end

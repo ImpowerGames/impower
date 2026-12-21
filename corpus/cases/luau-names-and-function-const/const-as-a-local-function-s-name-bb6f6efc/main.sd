@@ -1,9 +1,0 @@
-function f()
-  local function const()
-    return 3
-  end
-  return const()
-end
-scene start
-  Go {f()}.
-end

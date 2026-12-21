@@ -1,6 +1,0 @@
-define character.O {
-  name = "Orion"
-} --[=========[a]==========]b]=========]
-scene start
-  Values 1.
-end

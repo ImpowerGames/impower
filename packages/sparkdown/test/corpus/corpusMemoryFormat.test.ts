@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { caseFilesOf, listCases, parseCase, readCase } from "./caseFiles";
-import type { CorpusCase, Files, StepRecord } from "./caseFormat";
+import { caseLinesOf, listCases, readCase } from "./caseFiles";
+import type { CorpusCase, StepRecord } from "./caseFormat";
+import { caseText, parseOneCase as parseCase, type CaseFileLine } from "./caseText";
 import { checkedRecord, checkedSteps } from "./caseSchema";
 import { CasePlayer } from "./CasePlayer";
 import { CaseProgram } from "./CaseProgram";
@@ -26,14 +27,7 @@ const BEAT = (snapshot: string, decisions: string[] = []) => ({
   decisions,
 });
 
-const filesOf = (steps: object[], records: object[], more: [string, string][] = []): Files =>
-  new Map([
-    ["main.sd", "scene start\nend\n"],
-    ["case.json", '{ "area": "saves", "layer": "story" }\n'],
-    ["steps.json", `${JSON.stringify(steps)}\n`],
-    ["expected.jsonl", records.map((record) => `${JSON.stringify(record)}\n`).join("")],
-    ...more,
-  ]);
+const filesOf = (steps: object[], records: object[], more: CaseFileLine[] = []): string => caseText(REF, steps, records, more);
 
 describe("the schema of the memory steps", () => {
   test("accepts each step of checkpoints, saves, save values and starting values", () => {
@@ -121,23 +115,22 @@ describe("reading a case with stored saves, snapshots and forms", () => {
     { op: "savedKey", found: true },
     { op: "applySaveValues", skipped: [] },
   ];
-  const SHIPPED: [string, string] = ["saves/shipped.json", '{ "engine": "program" }\n'];
+  const SHIPPED: CaseFileLine = { save: "shipped", text: '{ "engine": "program" }\n' };
 
-  test("reads a case that follows every rule, and writes its stored saves back where it read them", () => {
+  test("reads a case that follows every rule, and writes its stored saves back as it read them", () => {
     const read = parseCase(REF, filesOf(STEPS, RECORDS, [SHIPPED]));
     expect([...read.saves!]).toEqual([["shipped", '{ "engine": "program" }\n']]);
     expect([...read.project.keys()]).toEqual(["main.sd"]);
-    expect(caseFilesOf(read).get("saves/shipped.json")).toBe(SHIPPED[1]);
+    expect(caseLinesOf(read)).toContain(JSON.stringify(SHIPPED));
   });
 
-  test("refuses a stored save no step loads, one outside saves/<name>.json, and a written save that takes its name", () => {
+  test("refuses a stored save no step loads, one whose name is no name, and a written save that takes its name", () => {
     expect(() => parseCase(REF, filesOf([{ op: "createVm" }], [CREATED], [SHIPPED]))).toThrow(
       "saves/a-case stores the save shipped, and no step loads it.",
     );
-    expect(() => parseCase(REF, filesOf(STEPS, RECORDS, [SHIPPED, ["saves/old/shipped.json", "{}\n"]]))).toThrow(
-      "saves/a-case/saves/old/shipped.json is not a stored save, a file saves/<name>.json.",
+    expect(() => parseCase(REF, filesOf(STEPS, RECORDS, [SHIPPED, { save: "old/shipped", text: "{}\n" }]))).toThrow(
+      "The stored save old/shipped is not lowercase words and numbers joined by hyphens.",
     );
-    expect(() => parseCase(REF, filesOf(STEPS, RECORDS, [SHIPPED, ["saves/notes.txt", "x\n"]]))).toThrow(/is not a stored save/);
     expect(() =>
       parseCase(
         REF,
@@ -198,14 +191,14 @@ describe("reading a case with stored saves, snapshots and forms", () => {
           [CREATED, { op: "applySaveValues", skipped: [{ form: "ghost", reason: "wrongType" }] }],
         ),
       ),
-    ).toThrow("saves/a-case/expected.jsonl line 2 skips a change under the form ghost, and step 2 makes no change under it.");
+    ).toThrow("Record 2 of saves/a-case skips a change under the form ghost, and step 2 makes no change under it.");
   });
 
   test("refuses save values listed out of the order of their keys, or twice", () => {
     const values = (keys: string[]) => ({ op: "saveValues", values: keys.map((key) => ({ key, value: 1 })), frames: [] });
     expect(parseCase(REF, filesOf([{ op: "createVm" }, { op: "saveValues" }], [CREATED, values(["seed", "store:n"])])).steps).toHaveLength(2);
     expect(() => parseCase(REF, filesOf([{ op: "createVm" }, { op: "saveValues" }], [CREATED, values(["store:n", "seed"])]))).toThrow(
-      "saves/a-case/expected.jsonl line 2 lists the save value seed after store:n, and a record lists save values once each in the order of their keys.",
+      "Record 2 of saves/a-case lists the save value seed after store:n, and a record lists save values once each in the order of their keys.",
     );
     expect(() => parseCase(REF, filesOf([{ op: "createVm" }, { op: "saveValues" }], [CREATED, values(["seed", "seed"])]))).toThrow(
       /lists the save value seed after seed/,
@@ -262,17 +255,17 @@ describe("reading a case with stored saves, snapshots and forms", () => {
     const withValues = { op: "start", ok: true, diagnostics: [], skipped: [] };
     expect(parseCase(REF, filesOf([{ op: "createVm" }, preset], [CREATED, withValues])).steps).toHaveLength(2);
     expect(() => parseCase(REF, filesOf([{ op: "createVm" }, preset], [CREATED, { op: "start", ok: true }]))).toThrow(
-      "saves/a-case/expected.jsonl line 2 lacks the diagnostics and skipped values of a start with a preset.",
+      "Record 2 of saves/a-case lacks the diagnostics and skipped values of a start with a preset.",
     );
     expect(() => parseCase(REF, filesOf([{ op: "createVm" }, plain], [CREATED, withValues]))).toThrow(
-      "saves/a-case/expected.jsonl line 2 holds the diagnostics and skipped values of a start without a preset.",
+      "Record 2 of saves/a-case holds the diagnostics and skipped values of a start without a preset.",
     );
   });
 
   test("refuses a decision placed in a file the project does not hold", () => {
     expect(() =>
       parseCase(REF, filesOf([{ op: "createVm" }, { op: "history", as: "h" }], [CREATED, { op: "history", beats: [BEAT("h-1", ["other.sd:1:1"])] }])),
-    ).toThrow("saves/a-case/expected.jsonl line 2 places decisions at other.sd:1:1, and the project holds no other.sd.");
+    ).toThrow("Record 2 of saves/a-case places decisions at other.sd:1:1, and the project holds no other.sd.");
   });
 });
 

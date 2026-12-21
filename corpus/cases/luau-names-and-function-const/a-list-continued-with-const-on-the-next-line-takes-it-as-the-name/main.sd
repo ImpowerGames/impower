@@ -1,8 +1,0 @@
-function f()
-  local a,
-    const = 1, 2
-  return a + const
-end
-scene start
-  Go {f()}.
-end

@@ -1,9 +1,0 @@
-scene start
-  Value {f()}.
-end
-function f()
-  local t = { a = 5 }
-  local y = 1 + t
-    .a
-  return y
-end

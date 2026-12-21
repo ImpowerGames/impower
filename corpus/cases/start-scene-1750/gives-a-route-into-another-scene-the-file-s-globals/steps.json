@@ -1,7 +1,0 @@
-[
-  {"op":"createVm"},
-  {"op":"start","target":{"kind":"flow","name":"forest"}},
-  {"op":"standing"},
-  {"op":"run"},
-  {"op":"run"}
-]

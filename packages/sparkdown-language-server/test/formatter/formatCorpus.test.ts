@@ -1,3 +1,4 @@
+import { corpusScripts } from "@impower/sparkdown/test/corpus/caseFiles";
 import { execFileSync } from "child_process";
 import { readFileSync } from "fs";
 import { dirname, join, resolve } from "path";
@@ -8,35 +9,46 @@ import { tokenChange } from "./tokenChanges";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 
-const tracked = execFileSync("git", ["ls-files", "-z", "--", "*.sd"], {
-  cwd: REPO,
-  encoding: "utf8",
-  maxBuffer: 64 * 1024 * 1024,
-})
-  .split("\0")
-  .filter(Boolean);
+const gitFiles = (pattern: string): string[] =>
+  execFileSync("git", ["ls-files", "-z", "--", pattern], {
+    cwd: REPO,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  })
+    .split("\0")
+    .filter(Boolean);
+
+const scripts = new Map<string, () => string>(
+  gitFiles("*.sd").map((path) => [path, () => readFileSync(join(REPO, path), "utf8")]),
+);
+
+for (const script of corpusScripts(join(REPO, "corpus"))) {
+  scripts.set(`corpus/${script.path}`, () => script.text);
+}
+
+const tracked = [...scripts.keys()];
 
 const TOKEN_CHANGES_UNDER_TICKET: Readonly<Record<string, string>> = {
-  "corpus/cases/luau-upstream/closure/main.sd": "I-3270",
+  "corpus/cases/luau-upstream.jsonl closure/main.sd": "I-3270",
 };
 
 const UNSTABLE_FORMATS_UNDER_TICKET: Readonly<Record<string, string>> = {
-  "corpus/cases/decide-after-value-parse-2501/a-concatenation-mood-day-is-diagnosed-bare-asking-for-brackets-d4b52ced/main.sd":
+  "corpus/cases/decide-after-value-parse-2501.jsonl a-concatenation-mood-day-is-diagnosed-bare-asking-for-brackets-d4b52ced/main.sd":
     "I-3329",
-  "corpus/cases/decide-after-value-parse-2501/a-concatenation-mood-day-is-diagnosed-bare-asking-for-brackets-d4b52ced-2/main.sd":
+  "corpus/cases/decide-after-value-parse-2501.jsonl a-concatenation-mood-day-is-diagnosed-bare-asking-for-brackets-d4b52ced-2/main.sd":
     "I-3329",
-  "corpus/cases/leading-dot-continuation/a-minus-negative-first-condition-line-runs/main.sd":
+  "corpus/cases/leading-dot-continuation.jsonl a-minus-negative-first-condition-line-runs/main.sd":
     "I-3376",
-  "corpus/cases/luau-unread-token/1318-another-language-s-operators/main.sd":
+  "corpus/cases/luau-unread-token.jsonl 1318-another-language-s-operators/main.sd":
     "I-3330",
-  "corpus/cases/luau-unread-token/1318-reports-the-export-and-the-other-language-s-operators-2/main.sd":
+  "corpus/cases/luau-unread-token.jsonl 1318-reports-the-export-and-the-other-language-s-operators-2/main.sd":
     "I-3330",
-  "corpus/cases/luau-unread-token/takes-every-token-it-cannot-read-in-every-pure-luau-body-and-bracket/main.sd":
+  "corpus/cases/luau-unread-token.jsonl takes-every-token-it-cannot-read-in-every-pure-luau-body-and-bracket/main.sd":
     "I-3330",
 };
 
 const SLOW_FORMATS_UNDER_TICKET: Readonly<Record<string, string>> = {
-  "corpus/cases/program-choices/compiles-and-runs-a-choose-of-5-000-choices/main.sd":
+  "corpus/cases/program-choices.jsonl compiles-and-runs-a-choose-of-5-000-choices/main.sd":
     "I-3331",
 };
 
@@ -59,10 +71,7 @@ describe("tracked scripts format stably", () => {
       path,
       async () => {
         await new Promise((resolve) => setImmediate(resolve));
-        const source = readFileSync(join(REPO, path), "utf8").replace(
-          /\r\n|\r/g,
-          "\n",
-        );
+        const source = scripts.get(path)!().replace(/\r\n|\r/g, "\n");
         const once = formatSource(source);
         const ticket = TOKEN_CHANGES_UNDER_TICKET[path];
         if (ticket !== undefined) {

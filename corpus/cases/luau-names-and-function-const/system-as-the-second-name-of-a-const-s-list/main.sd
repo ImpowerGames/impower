@@ -1,7 +1,0 @@
-function f()
-  const a, system = 1, 2
-  return a + system
-end
-scene start
-  Go {f()}.
-end

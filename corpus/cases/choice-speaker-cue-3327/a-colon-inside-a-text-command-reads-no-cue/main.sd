@@ -1,7 +1,0 @@
-scene start
-  choose
-    * Go <b: x> now
-  end
-  Done.
-  done
-end

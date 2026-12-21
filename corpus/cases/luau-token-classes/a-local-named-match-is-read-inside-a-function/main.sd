@@ -1,8 +1,0 @@
-scene start
-  Value {f()}.
-end
-function f()
-  local match = 7
-  local y = match
-  return y
-end

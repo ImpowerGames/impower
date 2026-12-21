@@ -1,1 +1,0 @@
-& store api = { make = function() return function() return 3 end end }; function api.f() return function() return 7 end end

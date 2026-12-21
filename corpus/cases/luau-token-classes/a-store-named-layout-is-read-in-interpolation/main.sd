@@ -1,5 +1,0 @@
-store layout = 1
-
-scene start
-  You have {layout} left.
-end

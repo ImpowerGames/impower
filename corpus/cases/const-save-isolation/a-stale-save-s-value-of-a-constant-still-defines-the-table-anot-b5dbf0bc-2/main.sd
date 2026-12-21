@@ -1,5 +1,0 @@
-const K = 10
-store alias = nil
-scene start
-  {K}
-end

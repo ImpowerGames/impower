@@ -1,3 +1,0 @@
-scene start
-  Main {api.twice(3)}.
-end

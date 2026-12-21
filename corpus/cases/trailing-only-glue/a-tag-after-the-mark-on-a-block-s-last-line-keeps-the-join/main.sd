@@ -1,5 +1,0 @@
-scene start
-  ALICE:
-    A .. # marker
-  .. B
-end

@@ -1,9 +1,0 @@
-scene start
-  -> side ->
-  label after
-  Visits {start}.
-  done
-end
-scene side
-  ->-> start.after
-end

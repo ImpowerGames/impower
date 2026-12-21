@@ -1,4 +1,0 @@
-scene start
-  & if true then local v = cycle match("x") | x = "a" end|elseif false then end
-  Done.
-end

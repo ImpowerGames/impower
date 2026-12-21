@@ -1,8 +1,0 @@
-define X {
-  greet(c)
-             local y: = 2
-  end
-}
-
-scene start
-end

@@ -1,8 +1,0 @@
-function f()
-  local x = 5
-  local k, b = [[the local shop]], x
-  return k .. b
-end
-scene start
-  Value {f()}.
-end

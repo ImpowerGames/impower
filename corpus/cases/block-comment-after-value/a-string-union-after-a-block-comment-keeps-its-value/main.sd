@@ -1,7 +1,0 @@
-function f()
-  local w: "a" --[[c]] | "b" = "a"
-  return w
-end
-scene start
-  Value {f()}.
-end

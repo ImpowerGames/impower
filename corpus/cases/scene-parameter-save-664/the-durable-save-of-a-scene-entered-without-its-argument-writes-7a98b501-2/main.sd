@@ -1,6 +1,0 @@
-scene entry(first: string)
-  Hello {first}.
-  Bye {first}.
-end
-scene start
-end

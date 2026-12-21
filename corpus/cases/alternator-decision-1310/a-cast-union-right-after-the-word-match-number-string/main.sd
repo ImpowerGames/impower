@@ -1,9 +1,0 @@
-function f()
-  local match = "q"
-  local s = match :: number | string
-  return s
-end
-
-scene start
-  Value {f()}.
-end

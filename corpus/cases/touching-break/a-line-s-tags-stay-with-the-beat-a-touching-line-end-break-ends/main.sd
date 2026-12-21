@@ -1,5 +1,0 @@
-scene start
-  HERO:
-    Hi.># first
-    Bye. # second
-end

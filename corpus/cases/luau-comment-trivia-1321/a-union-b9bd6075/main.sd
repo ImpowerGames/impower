@@ -1,4 +1,0 @@
-scene start
-  local w: number | --[[c]] string = 5
-  Value {w}.
-end
