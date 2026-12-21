@@ -118,16 +118,18 @@ describe("predict_distance counts the beats that show text, not the beats that n
     ]);
   });
 
-  it("keeps the stopped preview's window to the beats around the cursor that show text", async () => {
-    const line = lineOf(ROOM, "Line one.");
-    const h = createHarness(configured(1, ROOM), line, { assets: ASSETS });
-    await h.ready;
-    h.reset();
-    const address = h.game.locator.addressAt(MAIN_URI, line, { beat: "last" });
-    const assets = h.game.module.assets as any;
-    assets._previewWindow = null;
-    assets.predictAround("A", address, false);
-    expect(prefetched(h.messages)).toEqual([[2, ["room.png"]]]);
+  it("counts the beats that show text after the stopped preview's line", async () => {
+    const previewed = async (distance: number) => {
+      const line = lineOf(ROOM, "Line one.");
+      const h = createHarness(configured(distance, ROOM), line, { assets: ASSETS });
+      await h.ready;
+      h.reset();
+      await h.preview(line);
+      await flushMicrotasks(20);
+      return prefetched(h.messages).filter(([, items]: any) => items.length > 0);
+    };
+    expect(await previewed(2)).toEqual([]);
+    expect(await previewed(3)).toEqual([[1, ["bunny.png"]]]);
   });
 
   it("draws ahead only the pictures inside the horizon of beats that show text", async () => {
@@ -171,7 +173,7 @@ const drawnPictures = (h: any) => {
 };
 
 describe("a directive line's pictures are drawn with the beat that shows them (#2827, round 1)", () => {
-  it("shows the directive lines after the stopped preview's cursor with the line they display with, so none of them is drawn ahead", async () => {
+  it("shows the directive lines after the stopped preview's cursor with the line they display with, so only the pictures on screen are listed", async () => {
     const story = configured(
       1,
       `scene start
@@ -191,7 +193,10 @@ end
     const image = (h.game.module.ui as any).image;
     expect(image.shown("backdrop")).toEqual({ assets: ["dusk"] });
     expect(image.shown("portrait")).toEqual({ assets: ["nova"] });
-    expect(drawnPictures(h)).toEqual([]);
+    expect(drawnPictures(h)).toEqual([
+      { name: "nova", distance: 1 },
+      { name: "dusk", distance: 1 },
+    ]);
   });
 
   it("draws a loaded scene's first pictures when the beat settled on is a directive line after the scene's last text", async () => {
@@ -228,5 +233,41 @@ end
       { beat: "last" },
     );
     expect(drawnPictures(h)).toEqual([{ name: "hall", distance: 1 }]);
+  });
+});
+
+describe("a picture on the stopped preview's screen is drawn ahead first and at its own framing (#3528)", () => {
+  it("lists an on-screen portrait at distance one and its framing's zoom when a later line shows it again", async () => {
+    const story = configured(
+      3,
+      `define framing.close {
+  zoom = 1.5
+}
+
+scene start
+  [[show portrait nova at close]]
+  Line one.
+  [[show backdrop hall]]
+  Line two.
+  [[hide portrait]]
+  Line three.
+  [[show portrait nova]]
+  Line four.
+end
+`,
+    );
+    const lines = story.split("\n");
+    const line = lines.indexOf("  [[show portrait nova at close]]");
+    const h = createHarness(story, line, { assets: DRAW_ASSETS });
+    await h.ready;
+    await h.preview(line);
+    expect(h.errors).toEqual([]);
+    expect((h.game.module.ui as any).image.shown("portrait")).toEqual({ assets: ["nova"], at: "close" });
+    h.reset();
+    h.game.module.assets.onBeatSettled();
+    const pictures = h.messages
+      .filter((m: any) => m?.method === "assets/draw")
+      .flatMap((m: any) => m.params.pictures.map((p: any) => ({ name: p.content.imageNames, distance: p.distance, zoom: p.zoom })));
+    expect(pictures.filter((p: any) => p.name === "nova")).toEqual([{ name: "nova", distance: 1, zoom: 1.5 }]);
   });
 });

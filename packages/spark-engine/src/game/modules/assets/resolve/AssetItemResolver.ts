@@ -23,6 +23,11 @@ export interface AssetFontEntry {
   readonly unicode_range?: string;
 }
 
+export interface PredictedMedia {
+  readonly audio: boolean;
+  readonly video: boolean;
+}
+
 export interface AssetCatalogPort {
   getImageSrcsByName(
     name: string,
@@ -102,6 +107,21 @@ export function appendResolvedImageSrcs(
   }
 }
 
+export function resolvedAudioItems(
+  resolved: Iterable<LoadAudioPlayerParams>,
+): AssetItem[] {
+  const items: AssetItem[] = [];
+  const seen = new Set<string>();
+  for (const params of resolved) {
+    if (params.synth || !params.src || seen.has(params.key)) {
+      continue;
+    }
+    seen.add(params.key);
+    items.push({ kind: "audio", params });
+  }
+  return items;
+}
+
 function buildFontAssetItem(
   fontName: string,
   font: AssetFontEntry | undefined,
@@ -164,20 +184,10 @@ export class AssetItemResolver {
   }
 
   resolveAudioItems(names: Iterable<string>): AssetItem[] {
-    const items: AssetItem[] = [];
-    const seen = new Set<string>();
     const list = [...names].filter((n) => n && n !== "none");
-    if (list.length === 0) {
-      return items;
-    }
-    for (const params of this._port.resolveAudioLoadParams("sound", list)) {
-      if (params.synth || !params.src || seen.has(params.key)) {
-        continue;
-      }
-      seen.add(params.key);
-      items.push({ kind: "audio", params });
-    }
-    return items;
+    return list.length === 0
+      ? []
+      : resolvedAudioItems(this._port.resolveAudioLoadParams("sound", list));
   }
 
   resolveFontItems(layoutNames: Iterable<string>): AssetItem[] {
@@ -208,7 +218,7 @@ export class AssetItemResolver {
     return items;
   }
 
-  itemsForBeats(beats: Iterable<SceneBeat>, timed: boolean): AssetItem[] {
+  itemsForBeats(beats: Iterable<SceneBeat>, media: PredictedMedia): AssetItem[] {
     const images: string[] = [];
     const layouts: string[] = [];
     const audios: string[] = [];
@@ -226,11 +236,11 @@ export class AssetItemResolver {
     const items = [
       ...this.resolveImageItems(images),
       ...this.resolveFontItems(layouts),
-      ...(timed ? this.resolveAudioItems(audios) : []),
+      ...(media.audio ? this.resolveAudioItems(audios) : []),
     ];
     const seen = new Set<string>();
     return items.filter((item) => {
-      if (!timed && item.kind === "video") {
+      if (!media.video && item.kind === "video") {
         return false;
       }
       const key = assetItemKey(item);

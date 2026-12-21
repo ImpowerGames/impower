@@ -29,5 +29,6 @@ export interface WorkerDisplayWorkspace {
   sourceGeneration(uri: string): number;
   programHeld(program: string): Promise<void>;
   addWorkerHangListener(listener: (hang: WorkerHang) => void): () => void;
+  addSelectionListener(listener: (selecting: boolean) => void): () => void;
   isSetAside(point: PreviewPoint): boolean;
 }

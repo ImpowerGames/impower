@@ -6542,6 +6542,14 @@ export default class UIManager extends Manager {
   private _pendingPreviewReplay?: PreviewReplay;
   private _heldPreviewReplay?: PreviewReplay;
 
+  holdDrawingAhead() {
+    this._drawAhead.hold();
+  }
+
+  releaseDrawingAhead() {
+    this._drawAhead.release();
+  }
+
   beginPreviewReplay(playId?: number) {
     this._tracksPreviewReplays = true;
     this.cancelPreviewReplay();
