@@ -4,7 +4,7 @@ Every launcher plan supplies `writer` and `writerEffort` read from the runner, n
 
 ## Discover the writer's model and effort
 
-- Claude Code desktop: the session metadata tool (`get_session` with `self`) returns `model` (for example `claude-opus-5-5`) and `effort` (for example `medium`). Every shell command also receives `CLAUDE_EFFORT` with the session's effort; no variable carries the model. Whether `CLAUDE_EFFORT` follows an effort change made during the session is unverified, because a session cannot change its own effort; prefer the metadata tool.
+- Claude Code desktop: the session metadata tool (`get_session` with `self`) returns `model` (for example `claude-opus-5-6`) and `effort` (for example `medium`). Every shell command also receives `CLAUDE_EFFORT` with the session's effort; no variable carries the model. Whether `CLAUDE_EFFORT` follows an effort change made during the session is unverified, because a session cannot change its own effort; prefer the metadata tool.
 - Claude Code on the web (a cloud container): the session metadata tool `get_session` with `session_id` omitted returns `session_context.model` and `session_context.effort_level`, and every shell command receives `CLAUDE_EFFORT`.
 - Claude Code CLI: the launch arguments `--model` and `--effort` or the settings they default from, plus `CLAUDE_EFFORT` in shell commands.
 - Codex: each session writes a rollout file `~/.codex/sessions/<yyyy>/<mm>/<dd>/rollout-<timestamp>-<thread id>.jsonl`. Its `turn_context` rows carry `payload.model` (for example `gpt-6.2-astra`) and `payload.effort` (for example `max`); the latest row is current. `~/.codex/config.toml` holds only the defaults, as `model` and `model_reasoning_effort`, which a session's launch arguments can override. Codex exports no equivalent environment variable.
@@ -17,7 +17,7 @@ Every launcher plan supplies `writer` and `writerEffort` read from the runner, n
 | Tier | Claude | Gemini | Codex | Same-vendor neighbour |
 | --- | --- | --- | --- | --- |
 | top | `fable`: `claude-fable-5-2` | `carbon`: `gemini-4-carbon` | `astra`: `gpt-6.2-astra` | middle |
-| middle | `opus`: `claude-opus-5-5`, `claude-opus-4-8` | `neon`: `gemini-4-neon` | `sol`: `gpt-6.2-sol`, `gpt-5.6-sol` | light |
+| middle | `opus`: `claude-opus-5-6`, `claude-opus-5-5`, `claude-opus-4-8` | `neon`: `gemini-4-neon` | `sol`: `gpt-6.2-sol`, `gpt-5.6-sol` | light |
 | light | `sonnet`: `claude-sonnet-5-5` | `hydrogen`: `gemini-4-hydrogen`, `gemini-helium` | `terra`: `gpt-6.1-terra` | middle |
 
 Claude families run at `low` through `max`; Carbon at `low` through `high`; Neon and Hydrogen at `low` through `xhigh`; Codex families write at `low` through `ultra` and review at `low` through `max`. The table also holds each writer vendor's reviewer vendor order (Claude: Gemini then Codex; Gemini: Claude then Codex; Codex: Claude then Gemini). The writer model used when the user names none is in `.claude/writer-defaults.json`, as [runner writing](runner-writing.md) describes.

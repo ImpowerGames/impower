@@ -83,7 +83,7 @@ function fakeGithub() {
 }
 
 const ticket = (number, more = {}) => ({ number, title: `ticket ${number}`, state: "open", parent: 500, container: false, effort: "Medium", delivered: false, blockers: [], prs: [], worktrees: [], ...more });
-const available = (route, numbers) => ({ route, model: "claude-opus-5-5", verdicts: numbers.map((n) => ({ ticket: n, effort: "medium", verdict: "available" })) });
+const available = (route, numbers) => ({ route, model: "claude-opus-5-6", verdicts: numbers.map((n) => ({ ticket: n, effort: "medium", verdict: "available" })) });
 
 try {
   const remote = path.join(tmp, "remote.git");
@@ -106,7 +106,7 @@ try {
 
   const init = (issue, coordinator, extra = {}) => {
     const record = path.join(srcPrivate, `run-${issue}.json`);
-    run.initRecord({ record, checkout: src, repository: "acme/widgets", issue, coordinator, harness: "claude", coordinatorModel: "claude-opus-5-5", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: `Use orchestrate-issues for #${issue}.`, ...extra }, { defaults, freeBytes: 100 * GB, totalMemory: 64 * GB, host: SRC });
+    run.initRecord({ record, checkout: src, repository: "acme/widgets", issue, coordinator, harness: "claude", coordinatorModel: "claude-opus-5-6", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: `Use orchestrate-issues for #${issue}.`, ...extra }, { defaults, freeBytes: 100 * GB, totalMemory: 64 * GB, host: SRC });
     return record;
   };
   const rev = (file) => run.readRecord(file).revision;
@@ -116,7 +116,7 @@ try {
     git(src, "worktree", "add", "-q", "-b", branch, worktree, "main");
     const found = { ...snapshot, tickets: snapshot.tickets.map((t) => (t.number === number ? { ...t, worktrees: [{ path: worktree, branch, head: "x" }] } : t)) };
     const planFile = write(`plan-${number}-${Date.now()}.json`, run.planDispatch({ record: run.readRecord(file), snapshot: found, preflights: [], freeBytes: 100 * GB, defaults, host: SRC }));
-    mutate(file, coordinator, (r) => run.adopt(r, { plan: planFile, ticket: number, handleKind: "session", handle: `local_w${number}`, route: "claude-desktop", model: "claude-opus-5-5", effort: "medium", worktree, branch, host: SRC }));
+    mutate(file, coordinator, (r) => run.adopt(r, { plan: planFile, ticket: number, handleKind: "session", handle: `local_w${number}`, route: "claude-desktop", model: "claude-opus-5-6", effort: "medium", worktree, branch, host: SRC }));
     return worktree;
   };
 
@@ -156,7 +156,7 @@ try {
   const wt503 = path.join(tmp, "src-wt-503");
   git(src, "worktree", "add", "-q", "-b", "feat/503-gamma", wt503, "main");
   const adoptPlan = write("plan-503.json", run.planDispatch({ record: run.readRecord(rec500), snapshot: { ...snap500, tickets: snap500.tickets.map((t) => (t.number === 503 ? { ...t, worktrees: [{ path: wt503, branch: "feat/503-gamma", head: "x" }] } : t)) }, preflights: [], freeBytes: 100 * GB, defaults, host: SRC }));
-  mutate(rec500, "local_src", (r) => run.adopt(r, { plan: adoptPlan, ticket: 503, handleKind: "session", handle: "local_w503", route: "claude-desktop", model: "claude-opus-5-5", effort: "medium", worktree: wt503, host: SRC }));
+  mutate(rec500, "local_src", (r) => run.adopt(r, { plan: adoptPlan, ticket: 503, handleKind: "session", handle: "local_w503", route: "claude-desktop", model: "claude-opus-5-6", effort: "medium", worktree: wt503, host: SRC }));
   const jobDir = path.join(jobRootOf(src), "pr-603", "round-1", "launch-undirected-1");
   fs.mkdirSync(jobDir, { recursive: true });
   fs.writeFileSync(path.join(jobDir, "journal.jsonl"), [
@@ -165,7 +165,7 @@ try {
     { event: "finished" },
   ].map((r) => JSON.stringify(r)).join("\n") + "\n");
   fs.writeFileSync(worktreePaths(wt503).lock, JSON.stringify({ host: SRC, processIdentity: { pid: 4242, start: "9" }, journal: path.join(jobDir, "journal.jsonl") }));
-  const report = write("report-503.json", { model: "claude-opus-5-5", effort: "medium", permissionMode: null, pr: 603, reviewedHead: "a".repeat(40), rounds: { "gpt-6.2-sol": 1 }, findings: "two blocking, awaiting adjudication", verification: "red/green", ci: "pending", filed: "None", next: "adjudicate round 1" });
+  const report = write("report-503.json", { model: "claude-opus-5-6", effort: "medium", permissionMode: null, pr: 603, reviewedHead: "a".repeat(40), rounds: { "gpt-6.2-sol": 1 }, findings: "two blocking, awaiting adjudication", verification: "red/green", ci: "pending", filed: "None", next: "adjudicate round 1" });
   mutate(rec500, "local_src", (r) => run.result(r, { ticket: 503, report }));
   const blockedDir = path.join(jobRootOf(src), "pr-603", "round-2", "launch-ax-2");
   fs.mkdirSync(blockedDir, { recursive: true });
@@ -246,7 +246,7 @@ try {
   assert.ok(kinds["504:operation"]);
   const d = run.readRecord(rec500d);
   assert.equal(d.writer.model, "gpt-6.2-sol", "new writers use the new harness's default");
-  assert.equal(d.tickets[502].owner.model, "claude-opus-5-5", "a running writer keeps its recorded identity");
+  assert.equal(d.tickets[502].owner.model, "claude-opus-5-6", "a running writer keeps its recorded identity");
   assert.deepEqual(d.tickets[503].results[0].report.rounds, { "gpt-6.2-sol": 1 }, "reports survive the takeover");
   assert.equal(d.previousCoordinators.at(-1).session, "local_src");
   assert.match(d.previousCoordinators.at(-1).ended, /usage limit/);
@@ -563,7 +563,7 @@ try {
   assert.deepEqual([after792.unpushed, after792.head === h790.snapshots[792].head], [true, false], "the head moved after the snapshot");
   fs.appendFileSync(path.join(wt791, "draft.txt"), "edited after the last save\n");
   const rec790b = path.join(srcPrivate, "run-790-second-account.json");
-  const sameHost = cp.resume({ record: rec790b, checkout: src, repository: "acme/widgets", issue: 790, coordinator: "local_src79b", harness: "claude", coordinatorModel: "claude-opus-5-5", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #790.", evidence: "the first account reached its usage limit" }, { github, host: SRC, defaults, totalMemory: 64 * GB });
+  const sameHost = cp.resume({ record: rec790b, checkout: src, repository: "acme/widgets", issue: 790, coordinator: "local_src79b", harness: "claude", coordinatorModel: "claude-opus-5-6", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #790.", evidence: "the first account reached its usage limit" }, { github, host: SRC, defaults, totalMemory: 64 * GB });
   assert.ok(sameHost.limitations.some((l) => l.ticket === 792 && l.kind === "unpublished" && /src-host held unpushed commits in .* that may exist only there/.test(l.detail)), "commits after a matching snapshot are not hidden");
   assert.ok(sameHost.limitations.some((l) => l.ticket === 791 && l.kind === "unpublished" && /src-host held unfinished files/.test(l.detail)), "the takeover reports what its own checkpoint observed");
   const taken790 = cp.fetchState(dst4, "origin", "acme/widgets", 790);
@@ -623,7 +623,7 @@ try {
   assert.ok([799, 800].every((n) => lim795.some((l) => l.ticket === n && l.kind === "unpublished")), "refused work is reported as existing only on its host");
 
   const dst5 = clone("dst5"), dst6 = clone("dst6");
-  const takeover795 = (checkout, record, coordinator, host) => cp.resume({ record, checkout, repository: "acme/widgets", issue: 795, coordinator, harness: "claude", coordinatorModel: "claude-opus-5-5", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #795.", evidence: `${coordinator}'s predecessor is out of usage` }, { github, host, defaults, totalMemory: 64 * GB });
+  const takeover795 = (checkout, record, coordinator, host) => cp.resume({ record, checkout, repository: "acme/widgets", issue: 795, coordinator, harness: "claude", coordinatorModel: "claude-opus-5-6", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #795.", evidence: `${coordinator}'s predecessor is out of usage` }, { github, host, defaults, totalMemory: 64 * GB });
   takeover795(dst5, path.join(dstPrivate, "run-795.json"), "local_dst95", DST);
   fs.mkdirSync(path.join(tmp, "third-private"));
   const third = takeover795(dst6, path.join(tmp, "third-private", "run-795.json"), "local_third95", THIRD);
@@ -702,12 +702,12 @@ try {
   assert.deepEqual(decisionLinked(cp.fetchState(src, "origin", "acme/widgets", 810).checkpoint), links810, "the published decision is linked; the intent is not");
   const dst7 = clone("dst7"), dst8 = clone("dst8");
   const rec810b = path.join(dstPrivate, "run-810.json");
-  const resume810 = (record, checkout, coordinator, host) => cp.resume({ record, checkout, repository: "acme/widgets", issue: 810, coordinator, harness: "claude", coordinatorModel: "claude-opus-5-5", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #810.", evidence: "the previous coordinator is out of usage" }, { github, host, defaults, totalMemory: 64 * GB });
+  const resume810 = (record, checkout, coordinator, host) => cp.resume({ record, checkout, repository: "acme/widgets", issue: 810, coordinator, harness: "claude", coordinatorModel: "claude-opus-5-6", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #810.", evidence: "the previous coordinator is out of usage" }, { github, host, defaults, totalMemory: 64 * GB });
   resume810(rec810b, dst7, "local_dst81", DST);
   const wt813b = path.join(tmp, "dst7-wt-813");
   cp.retrieve({ repository: "acme/widgets", issue: 810, checkout: dst7, ticket: 813, worktree: wt813b });
   const planB = write("plan-810b.json", run.planDispatch({ record: run.readRecord(rec810b), snapshot: { ...snap810, tickets: snap810.tickets.map((t) => (t.number === 813 ? { ...t, worktrees: [{ path: wt813b, branch: "feat/813-adopted", head: "x" }] } : t)) }, preflights: [], freeBytes: 100 * GB, defaults, host: DST }));
-  mutate(rec810b, "local_dst81", (r) => run.adopt(r, { plan: planB, ticket: 813, handleKind: "session", handle: "local_b813", route: "claude-desktop", model: "claude-opus-5-5", effort: "medium", worktree: wt813b, host: DST }));
+  mutate(rec810b, "local_dst81", (r) => run.adopt(r, { plan: planB, ticket: 813, handleKind: "session", handle: "local_b813", route: "claude-desktop", model: "claude-opus-5-6", effort: "medium", worktree: wt813b, host: DST }));
   assert.equal(cp.autoCheckpoint(rec810b, { coordinator: "local_dst81", transition: "the adoption", github, host: DST }).saved, true);
   const adopted810 = cp.fetchState(dst8, "origin", "acme/widgets", 810).checkpoint;
   assert.deepEqual(decisionLinked(adopted810), links810, "the takeover keeps each decision link once");
@@ -776,12 +776,12 @@ try {
   assert.match(lim820(cp.fetchState(dst, "origin", "acme/widgets", 820).checkpoint)(822), /src-host held unfinished files/, "and it survives the release");
   const dst9 = clone("dst9");
   const rec820b = path.join(dstPrivate, "run-820.json");
-  cp.resume({ record: rec820b, checkout: dst9, repository: "acme/widgets", issue: 820, coordinator: "local_dst82", harness: "claude", coordinatorModel: "claude-opus-5-5", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #820.", evidence: "the source account is out of usage" }, { github, host: DST, defaults, totalMemory: 64 * GB });
+  cp.resume({ record: rec820b, checkout: dst9, repository: "acme/widgets", issue: 820, coordinator: "local_dst82", harness: "claude", coordinatorModel: "claude-opus-5-6", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #820.", evidence: "the source account is out of usage" }, { github, host: DST, defaults, totalMemory: 64 * GB });
   mutate(rec820b, "local_dst82", (r) => run.release(r, { ticket: 823, observations: { sessions: { local_w823: { state: "archived", host: SRC } } }, host: DST, evidence: "the maintainer archived it on the source" }));
   const wt823b = path.join(tmp, "dst9-wt-823");
   cp.retrieve({ repository: "acme/widgets", issue: 820, checkout: dst9, ticket: 823, worktree: wt823b });
   const plan820 = write("plan-820b.json", run.planDispatch({ record: run.readRecord(rec820b), snapshot: { ...snap820, tickets: snap820.tickets.map((t) => (t.number === 823 ? { ...t, worktrees: [{ path: wt823b, branch: "feat/823-replaced", head: "x" }] } : t)) }, preflights: [], freeBytes: 100 * GB, defaults, host: DST }));
-  mutate(rec820b, "local_dst82", (r) => run.adopt(r, { plan: plan820, ticket: 823, handleKind: "session", handle: "local_b823", route: "claude-desktop", model: "claude-opus-5-5", effort: "medium", worktree: wt823b, host: DST }));
+  mutate(rec820b, "local_dst82", (r) => run.adopt(r, { plan: plan820, ticket: 823, handleKind: "session", handle: "local_b823", route: "claude-desktop", model: "claude-opus-5-6", effort: "medium", worktree: wt823b, host: DST }));
   fs.writeFileSync(path.join(wt823b, "draft.txt"), "snapshot B\n");
   cp.prepareHandoff(rec820b, { coordinator: "local_dst82", expectRevision: rev(rec820b), step: "stop", github, host: DST });
   const h820b = cp.prepareHandoff(rec820b, { coordinator: "local_dst82", expectRevision: rev(rec820b), step: "publish", observations: { sessions: { local_b823: { state: "running" } } }, github, host: DST });
@@ -819,7 +819,7 @@ try {
 
   const rec700d = path.join(tmp, "dst2-private", "run-700.json");
   fs.mkdirSync(path.dirname(rec700d));
-  const taken700 = cp.resume({ record: rec700d, checkout: dst2, repository: "acme/widgets", issue: 700, coordinator: "local_dst7", harness: "claude", coordinatorModel: "claude-opus-5-5", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #700.", evidence: "planned handoff" }, { github, host: DST, defaults, totalMemory: 64 * GB });
+  const taken700 = cp.resume({ record: rec700d, checkout: dst2, repository: "acme/widgets", issue: 700, coordinator: "local_dst7", harness: "claude", coordinatorModel: "claude-opus-5-6", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #700.", evidence: "planned handoff" }, { github, host: DST, defaults, totalMemory: 64 * GB });
   assert.equal(run.readRecord(rec700d).writer.model, "gpt-6.2-astra");
   assert.match(run.readRecord(rec700d).writer.source, /carried from local_src7/);
   assert.ok(taken700.limitations.some((l) => l.ticket === 702 && l.kind === "snapshot"));
@@ -836,18 +836,18 @@ try {
   const pointer700 = run.pointerFile(dst2, "acme/widgets", 700);
   fs.unlinkSync(pointer700);
   assert.throws(() => mutate(rec700d, "local_dst7", () => {}), /no longer coordinates the parent issue/);
-  const repairedTakeover = cp.resume({ record: rec700d, checkout: dst2, repository: "acme/widgets", issue: 700, coordinator: "local_dst7", harness: "claude", coordinatorModel: "claude-opus-5-5", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #700.", evidence: "planned handoff" }, { github, host: DST, defaults, totalMemory: 64 * GB });
+  const repairedTakeover = cp.resume({ record: rec700d, checkout: dst2, repository: "acme/widgets", issue: 700, coordinator: "local_dst7", harness: "claude", coordinatorModel: "claude-opus-5-6", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #700.", evidence: "planned handoff" }, { github, host: DST, defaults, totalMemory: 64 * GB });
   assert.equal(repairedTakeover.action, "resume");
   mutate(rec700d, "local_dst7", (r) => { r.log.pop(); });
   const rec700e = path.join(tmp, "dst2-private", "run-700-second.json");
-  cp.resume({ record: rec700e, checkout: dst2, repository: "acme/widgets", issue: 700, coordinator: "local_dst7b", harness: "claude", coordinatorModel: "claude-opus-5-5", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #700.", evidence: "the second account is out of usage" }, { github, host: DST, defaults, totalMemory: 64 * GB });
+  cp.resume({ record: rec700e, checkout: dst2, repository: "acme/widgets", issue: 700, coordinator: "local_dst7b", harness: "claude", coordinatorModel: "claude-opus-5-6", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #700.", evidence: "the second account is out of usage" }, { github, host: DST, defaults, totalMemory: 64 * GB });
   assert.deepEqual([run.readRecord(rec700e).writer.model, run.readRecord(rec700e).invocation.writerModel], ["gpt-6.2-astra", "gpt-6.2-astra"], "an explicit writer override survives every takeover");
   assert.match(run.readRecord(rec700e).writer.source, /carried from local_src7/);
 
   const rec800 = path.join(dstPrivate, "run-800.json");
-  run.initRecord({ record: rec800, checkout: dst, repository: "acme/widgets", issue: 800, coordinator: "local_cli", harness: "claude", coordinatorModel: "claude-opus-5-5", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #800." }, { defaults, freeBytes: 100 * GB, totalMemory: 64 * GB });
+  run.initRecord({ record: rec800, checkout: dst, repository: "acme/widgets", issue: 800, coordinator: "local_cli", harness: "claude", coordinatorModel: "claude-opus-5-6", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #800." }, { defaults, freeBytes: 100 * GB, totalMemory: 64 * GB });
   cp.main(["enable", "--record", rec800, "--coordinator", "local_cli", "--expect-revision", "1"], { github });
-  assert.throws(() => cp.main(["resume", "--record", path.join(dstPrivate, "run-800b.json"), "--checkout", dst, "--repo", "acme/widgets", "--issue", "800", "--harness", "claude", "--coordinator", "local_0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", "--coordinator-mode", "bypassPermissions", "--coordinator-model", "claude-opus-5-5", "--coordinator-effort", "high", "--invocation", "Use orchestrate-issues for #800."], { github }), /--slug must be two to four lowercase words/);
+  assert.throws(() => cp.main(["resume", "--record", path.join(dstPrivate, "run-800b.json"), "--checkout", dst, "--repo", "acme/widgets", "--issue", "800", "--harness", "claude", "--coordinator", "local_0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", "--coordinator-mode", "bypassPermissions", "--coordinator-model", "claude-opus-5-6", "--coordinator-effort", "high", "--invocation", "Use orchestrate-issues for #800."], { github }), /--slug must be two to four lowercase words/);
   const snap800 = { repository: "acme/widgets", issue: { number: 800, state: "open" }, originMain: "x", tickets: [ticket(801, { parent: 800 })] };
   const plan800 = write("plan-800.json", run.planDispatch({ record: run.readRecord(rec800), snapshot: snap800, preflights: [available("claude-cli", [801])], freeBytes: 100 * GB, defaults }));
   const claim800 = () => run.main(["claim", "--record", rec800, "--coordinator", "local_cli", "--expect-revision", String(rev(rec800)), "--plan", plan800, "--ticket", "801", "--worktree", path.join(tmp, "dst-wt-801"), "--branch", "feat/801-cli", "--artifact-parent", dstPrivate], { defaults, github });
@@ -888,7 +888,7 @@ try {
   fs.writeFileSync(path.join(hooks3, "reference-transaction"), `#!/bin/sh\n[ "$1" = committed ] || { cat > /dev/null; exit 0; }\nunset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR\nwhile read old new ref; do\n  [ "$ref" = refs/remotes/origin/orchestrate-state/issue-740 ] || continue\n  [ -e "${posix(cut)}" ] && continue\n  git -C "${posix(dst)}" show "$new:checkpoint.json" 2>/dev/null | grep -q '"session": "local_dst74"' || continue\n  : > "${posix(cut)}"\n  git -C "${posix(dst)}" config remote.origin.url "${posix(path.join(tmp, "unreachable.git"))}"\ndone\nexit 0\n`);
   fs.chmodSync(path.join(hooks3, "reference-transaction"), 0o755);
   const rec740d = path.join(dstPrivate, "run-740.json");
-  const takeover740 = { record: rec740d, checkout: dst, repository: "acme/widgets", issue: 740, coordinator: "local_dst74", harness: "claude", coordinatorModel: "claude-opus-5-5", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #740.", evidence: "the source account is out of usage" };
+  const takeover740 = { record: rec740d, checkout: dst, repository: "acme/widgets", issue: 740, coordinator: "local_dst74", harness: "claude", coordinatorModel: "claude-opus-5-6", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #740.", evidence: "the source account is out of usage" };
   git(dst, "config", "core.hooksPath", hooks3.replace(/\\/g, "/"));
   try { assert.throws(() => cp.resume(takeover740, { github, host: DST, defaults, totalMemory: 64 * GB }), /outcome is uncertain/); }
   finally { git(dst, "config", "--unset", "core.hooksPath"); git(dst, "config", "remote.origin.url", realUrl); }
@@ -923,7 +923,7 @@ try {
     withWriterMemory(() => cli("claim", "--plan", cliPlan(), "--ticket", String(n), "--worktree", path.join(tmp, `dst-wt-${n}`), "--branch", `feat/${n}-ended`, "--artifact-parent", dstPrivate));
     const launchDir = run.launchDirOf(run.readRecord(rec800).tickets[n].pending, n);
     const spawner = () => { fs.writeFileSync(path.join(launchDir, "out.jsonl"), `${JSON.stringify({ type: "system", subtype: "init", session_id: `00000000-0000-4000-8000-000000000${n}` })}\n`); return { started: true, pid: 2 ** 24 + n * 4 }; };
-    mutate(rec800, "local_cli", (r) => run.launch(r, { ticket: n, executable: process.execPath, args: ["-p", "--model", "claude-opus-5-5", "--effort", "medium", "--permission-mode", "bypassPermissions"], prompt: plan800, spawner }));
+    mutate(rec800, "local_cli", (r) => run.launch(r, { ticket: n, executable: process.execPath, args: ["-p", "--model", "claude-opus-5-6", "--effort", "medium", "--permission-mode", "bypassPermissions"], prompt: plan800, spawner }));
   };
   endedWriter(802);
   assert.equal(cli("open", "--ticket", "802", "--executable", process.execPath).checkpoint.saved, true);
@@ -989,7 +989,7 @@ try {
     const stores = { [CODE]: fakeGithub(), [INTERNAL]: fakeGithub() };
     const commentsFor = (repository) => stores[repository];
     const record = path.join(split, "run-900.json");
-    run.initRecord({ record, checkout, repository: CODE, ...run.startRepositories(CODE, ON), issue: 900, coordinator: "local_split", harness: "claude", coordinatorModel: "claude-opus-5-5", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #900." }, { defaults, freeBytes: 100 * GB, totalMemory: 64 * GB });
+    run.initRecord({ record, checkout, repository: CODE, ...run.startRepositories(CODE, ON), issue: 900, coordinator: "local_split", harness: "claude", coordinatorModel: "claude-opus-5-6", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #900." }, { defaults, freeBytes: 100 * GB, totalMemory: 64 * GB });
     const enableCli = (...more) => cp.main(["enable", "--record", record, "--coordinator", "local_split", "--expect-revision", String(rev(record)), ...more], { commentsFor });
     assert.throws(() => enableCli(), new RegExp(`No remote of .* names only the tickets repository ${INTERNAL}.*git remote add internal https://github\\.com/${INTERNAL}\\.git`), "without a remote of the tickets repository nothing is published");
     git(checkout, "remote", "add", "internal", internalRemote);
@@ -1023,7 +1023,7 @@ try {
     git(checkout, "worktree", "add", "-q", "-b", branch, worktree, "main");
     git(worktree, "push", "-q", "origin", branch);
     fs.writeFileSync(path.join(worktree, "work.txt"), "unfinished\n");
-    mutate(record, "local_split", (r) => { r.tickets[901] = { owner: { route: "claude-desktop", model: "claude-opus-5-5", effort: "medium", worktree, branch, handle: { kind: "session", id: "local_w901", host: SRC }, since: new Date().toISOString() }, pending: null, history: [], results: [] }; });
+    mutate(record, "local_split", (r) => { r.tickets[901] = { owner: { route: "claude-desktop", model: "claude-opus-5-6", effort: "medium", worktree, branch, handle: { kind: "session", id: "local_w901", host: SRC }, since: new Date().toISOString() }, pending: null, history: [], results: [] }; });
     assert.equal(cp.snapshotCredentials(worktree, git(worktree, "rev-parse", "HEAD"), [], "internal", { live: true }).length, 1, "measured against the internal repository alone, the public fixture would refuse the snapshot");
     cp.prepareHandoff(record, { coordinator: "local_split", expectRevision: rev(record), step: "stop", github: stores[INTERNAL], host: SRC });
     const handed = cp.prepareHandoff(record, { coordinator: "local_split", expectRevision: rev(record), step: "publish", observations: { sessions: { local_w901: { state: "running", host: SRC } } }, github: stores[INTERNAL], host: SRC });
@@ -1053,7 +1053,7 @@ try {
     const retrieved = cp.main(["retrieve", "--repo", CODE, "--issue", "900", "--checkout", destination, "--ticket", "901", "--worktree", path.join(split, "wt-901-retrieved")], { repos: ON });
     assert.equal(retrieved.verified, true);
     assert.equal(fs.readFileSync(path.join(split, "wt-901-retrieved", "work.txt"), "utf8"), "unfinished\n");
-    const takeoverArgs = (file) => ["resume", "--record", file, "--checkout", destination, "--repo", CODE, "--issue", "900", "--harness", "claude", "--coordinator", "local_0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c90", "--coordinator-mode", "bypassPermissions", "--coordinator-model", "claude-opus-5-5", "--coordinator-effort", "high", "--slug", "split-run", "--invocation", "Use orchestrate-issues for #900.", "--merging", "maintainer", "--evidence", "the previous coordinator's session was archived"];
+    const takeoverArgs = (file) => ["resume", "--record", file, "--checkout", destination, "--repo", CODE, "--issue", "900", "--harness", "claude", "--coordinator", "local_0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c90", "--coordinator-mode", "bypassPermissions", "--coordinator-model", "claude-opus-5-6", "--coordinator-effort", "high", "--slug", "split-run", "--invocation", "Use orchestrate-issues for #900.", "--merging", "maintainer", "--evidence", "the previous coordinator's session was archived"];
     assert.throws(() => cp.main(takeoverArgs(path.join(split, "run-900-off.json")), { repos: OFF, commentsFor }), /has no checkpoint on orchestrate-state\/issue-900/);
     const taken900 = cp.main(takeoverArgs(path.join(split, "run-900b.json")), { repos: ON, commentsFor });
     assert.equal(taken900.action, "takeover");
@@ -1078,7 +1078,7 @@ try {
     try { raced = cp.fetchState(checkout, "internal", CODE, 900, INTERNAL); } finally { assert.equal(afterListing(), true, "the takeover was pushed between the listing and the fetch"); }
     assert.deepEqual([raced.commit, raced.checkpoint.coordinator.session], [successor, "local_successor"], "the fetched takeover is read, not the listed checkpoint");
     const public900 = path.join(split, "run-900-public.json");
-    run.initRecord({ record: public900, checkout, repository: CODE, issue: 900, coordinator: "local_public900", harness: "claude", coordinatorModel: "claude-opus-5-5", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #900." }, { defaults, freeBytes: 100 * GB, totalMemory: 64 * GB });
+    run.initRecord({ record: public900, checkout, repository: CODE, issue: 900, coordinator: "local_public900", harness: "claude", coordinatorModel: "claude-opus-5-6", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #900." }, { defaults, freeBytes: 100 * GB, totalMemory: 64 * GB });
     assert.equal(cp.enable(public900, { coordinator: "local_public900", expectRevision: 1, github: stores[CODE] }).checkpoint.saved, true);
     const publicCommit = git(checkout, "ls-remote", "origin", "refs/heads/orchestrate-state/issue-900").split("\t")[0];
     const afterFetch = interleave((args) => args[0] === "fetch" && args.includes("origin") && args.some((a) => String(a).includes("refs/orchestrate-issues/")), () => cp.fetchState(checkout, "internal", CODE, 900, INTERNAL));
@@ -1089,7 +1089,7 @@ try {
 
   {
     const expected = (issue, what) => (error) => error.message.includes(`Issue #${issue} was orchestrated under ${run.BEFORE_RENAME.skill}: ${what}`) && error.message.includes(run.BEFORE_RENAME.commit) && error.message.includes(`.agents/skills/${run.BEFORE_RENAME.skill}`);
-    const takeover = (issue) => cp.main(["resume", "--record", path.join(dstPrivate, `run-${issue}.json`), "--checkout", dst, "--repo", "acme/widgets", "--issue", String(issue), "--harness", "claude", "--coordinator", "local_0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", "--coordinator-mode", "bypassPermissions", "--coordinator-model", "claude-opus-5-5", "--coordinator-effort", "high", "--slug", "old-run", "--invocation", `Use orchestrate-issues for #${issue}.`, "--merging", "maintainer", "--evidence", "the previous coordinator ended"], { github });
+    const takeover = (issue) => cp.main(["resume", "--record", path.join(dstPrivate, `run-${issue}.json`), "--checkout", dst, "--repo", "acme/widgets", "--issue", String(issue), "--harness", "claude", "--coordinator", "local_0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", "--coordinator-mode", "bypassPermissions", "--coordinator-model", "claude-opus-5-6", "--coordinator-effort", "high", "--slug", "old-run", "--invocation", `Use orchestrate-issues for #${issue}.`, "--merging", "maintainer", "--evidence", "the previous coordinator ended"], { github });
     const v1 = (issue) => `${JSON.stringify({ version: 1, repository: "acme/widgets", feature: issue, seq: 1, previous: null, snapshotParents: [], time: "2026-10-17T00:00:00.000Z", kind: "automatic", transition: "init", coordinator: { session: "local_old", host: SRC }, tickets: {} })}\n`;
     const oldBranch = run.BEFORE_RENAME.stateBranch(5000);
     git(src, "push", "-q", "origin", `${cp.writeCommit(src, { "checkpoint.json": v1(5000), "brief.md": "old\n" }, [], "checkpoint 1 of acme/widgets#5000: init\n")}:refs/heads/${oldBranch}`);
