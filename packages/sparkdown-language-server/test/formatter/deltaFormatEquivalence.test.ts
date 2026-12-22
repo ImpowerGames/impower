@@ -79,13 +79,13 @@ define style.panel as button {
   corner = "md"
 }
 
-layout settings {
+view settings {
   column #class=root {
     text #class=title "Settings"
   }
 }
 
-layout hud {
+view hud {
   column.panel {
     text.title "Inventory"
     row { text "a"; text "b" }

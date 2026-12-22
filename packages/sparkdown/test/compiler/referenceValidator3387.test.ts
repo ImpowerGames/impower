@@ -32,7 +32,7 @@ function screenplay(): string {
   L.push("  speed = 5");
   L.push("}");
   L.push("");
-  L.push("layout hud {");
+  L.push("view hud {");
   L.push("  column {");
   L.push('    button "Go" @click=go_on');
   L.push("  }");
@@ -140,7 +140,7 @@ describe("the reference validator's statements and items (#3387)", () => {
 
   it("evaluates only the statement that holds the reference an edit changes", () => {
     const buttons = Array.from({ length: 6 }, (_, i) => `    button "Go ${i}" @click=go_${i}`);
-    const text = `function go_0()\nend\n\nlayout hud {\n  column {\n${buttons.join("\n")}\n  }\n}\n\nscene start\n  Hello.\nend\n`;
+    const text = `function go_0()\nend\n\nview hud {\n  column {\n${buttons.join("\n")}\n  }\n}\n\nscene start\n  Hello.\nend\n`;
     const compiler = compilerFor(text);
     compile(compiler);
     const handlers = (program: ReturnType<typeof compile>) => diagnostics(program).filter((d) => d.includes("for this handler")).length;
@@ -288,7 +288,7 @@ const project = (story: string, definitions: string) => {
 };
 
 const STORY_TEXT = [
-  "layout hud {",
+  "view hud {",
   "  column {",
   '    button "Go" @click=go_on',
   '    button "Back" @click=lobby',

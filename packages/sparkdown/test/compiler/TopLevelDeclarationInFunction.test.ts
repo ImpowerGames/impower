@@ -49,8 +49,9 @@ function compile(source: string): {
 const DECLARATIONS = [
   {
     keyword: "layout",
+    written: "view",
     name: "form",
-    lines: ["layout form {", '  text "G: {g}"', '  button "Go" @click={ g = 1 }', "}"],
+    lines: ["view form {", '  text "G: {g}"', '  button "Go" @click={ g = 1 }', "}"],
   },
   { keyword: "component", name: "card", lines: ["component card {", "  box {", "  }", "}"] },
   { keyword: "style", name: "fancy", lines: ["define style.fancy {", '  color = "red"', "}"], offset: 7 },
@@ -171,7 +172,7 @@ describe("a top-level Sparkle declaration inside a function (I-1405)", () => {
             startLine: shape.line,
             startCharacter: shape.column + ("offset" in decl ? decl.offset : 0),
             endLine: shape.line,
-            endCharacter: shape.column + ("offset" in decl ? decl.offset : 0) + decl.keyword.length,
+            endCharacter: shape.column + ("offset" in decl ? decl.offset : 0) + ("written" in decl ? decl.written : decl.keyword).length,
           },
         ]);
         expect(context[decl.keyword]?.[decl.name]).toBeUndefined();

@@ -26,7 +26,7 @@ const PHONE = `define character.RAFFLES {
   name = "RAFFLES"
 }
 
-layout phone {
+view phone {
   thread {
     stream {
       template.dialogue.bubble { text }

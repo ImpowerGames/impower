@@ -38,7 +38,7 @@ text_color = "red"
   });
 
   test("layout element blocks fold the same way", () => {
-    const folds = foldsOf(`layout hud {
+    const folds = foldsOf(`view hud {
 column.panel {
 row.item {
 text "a"
@@ -100,7 +100,7 @@ describe("provider · folding struct keyword brace bodies", () => {
     text_color = "white"
   }
 }
-layout hud in menu as base {
+view hud in menu as base {
   column.panel {
     text "a"
   }

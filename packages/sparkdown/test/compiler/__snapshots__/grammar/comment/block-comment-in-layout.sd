@@ -1,4 +1,4 @@
-layout Main {
+view Main {
   /*x*/
   box {}
 }

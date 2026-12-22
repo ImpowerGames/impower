@@ -47,7 +47,7 @@ end
 describe("a style's `image` property (#3062)", () => {
   test("compiles with no diagnostic as a style's own property, under conditions and states, in a nested selector and inline", () => {
     const { diagnostics, program } = compile(`${SCREEN}
-layout menu {
+view menu {
   confirm #image=ui_box:header.on { image }
 }
 
@@ -72,7 +72,7 @@ define style.frame {
 
   test("gives each value written with options a named look", () => {
     const { program } = compile(`${SCREEN}
-layout menu {
+view menu {
   confirm #image=ui_box:header.on { image }
 }
 
@@ -339,7 +339,7 @@ ${style}`);
   slot
 }
 
-layout hud {
+view hud {
   badge
 }
 
@@ -372,7 +372,7 @@ define style.box {
 
   test("lists an inline `#image=none` with no picture it always sets", () => {
     const { program } = compile(`${SCREEN}
-layout menu {
+view menu {
   confirm #image=none { image }
 }
 `);
@@ -437,7 +437,7 @@ define style.frame {
 
   test("lists an element whose picture is set only inline, with no conditions", () => {
     const { program } = compile(`${SCREEN}
-layout menu {
+view menu {
   confirm #image=ui_box:header.on { image }
 }
 `);
@@ -490,7 +490,7 @@ define style.frame {
 
   test("warns at a bound inline value", () => {
     const { diagnostics } = compile(`${SCREEN}
-layout menu {
+view menu {
   confirm #image={look} { image }
 }
 

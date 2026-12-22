@@ -10,7 +10,7 @@ describe("formatting a layout body written with brace blocks", () => {
   }
 }
 
-layout inventory {
+view inventory {
   column.panel #child_gap=8 {
     text.title "Inventory"
     for item in player.bag do
@@ -36,7 +36,7 @@ layout inventory {
   });
 
   test("an element whose parts go on over later lines round-trips unchanged", () => {
-    const source = `layout popup {
+    const source = `view popup {
   button
     .fancy
     #bg_color=green
@@ -62,7 +62,7 @@ layout inventory {
   });
 
   test("a handler that spans lines is formatted as the Luau code it is", () => {
-    const source = `layout popup {
+    const source = `view popup {
   button
     .fancy
     @click={
@@ -76,7 +76,7 @@ layout inventory {
   }
 }
 `;
-    expect(formatSource(source)).toBe(`layout popup {
+    expect(formatSource(source)).toBe(`view popup {
   button
     .fancy
     @click={
@@ -93,7 +93,7 @@ layout inventory {
   });
 
   test("lines inside a block indent by its braces, and the lines after it keep their level", () => {
-    const source = `layout hud {
+    const source = `view hud {
       column.panel {
 text.title "Inventory"
           row.item {
@@ -105,7 +105,7 @@ text.title "Inventory"
     }
 }
 `;
-    expect(formatSource(source)).toBe(`layout hud {
+    expect(formatSource(source)).toBe(`view hud {
   column.panel {
     text.title "Inventory"
     row.item {

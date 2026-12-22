@@ -2,7 +2,7 @@ define --[[ note ]] style.banner {
   color = "red"
 }
 
-layout --[[ note ]] hud {
+view --[[ note ]] hud {
   text "hi"
 }
 

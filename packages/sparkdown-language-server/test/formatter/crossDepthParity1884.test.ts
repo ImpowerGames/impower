@@ -13,7 +13,7 @@ const collapse = (text: string, d: number) =>
   d === 1 ? text : text.split("f(".repeat(d)).join("f(").split(")".repeat(d)).join(")");
 
 const source = (head: string) =>
-  `${PREFIX}layout first {\n  row { ${head} .wide "Over"; text "after" }\n  text "tail"\n}\nlayout second { text "x" }\nscene start\n  Hi.\nend\n`;
+  `${PREFIX}view first {\n  row { ${head} .wide "Over"; text "after" }\n  text "tail"\n}\nview second { text "x" }\nscene start\n  Hi.\nend\n`;
 
 interface Family {
   name: string;

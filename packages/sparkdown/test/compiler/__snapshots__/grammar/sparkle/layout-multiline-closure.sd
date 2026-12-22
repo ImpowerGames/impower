@@ -1,4 +1,4 @@
-layout handlers {
+view handlers {
   button "Go" @click={
     score = 0
     combo = combo + 1
@@ -54,6 +54,6 @@ layout handlers {
   }
 }
 
-layout still {
+view still {
   text "compiles"
 }

@@ -129,7 +129,7 @@ describe.each([
 
   describe("Enter between `{` and `}` in a brace body (#1228)", () => {
     const cases: [string, string, string, string][] = [
-      ["layout", "layout hud {", "  column.panel {", "}"],
+      ["layout", "view hud {", "  column.panel {", "}"],
       ["layout", "  column.panel {", "    row.item {", "}"],
       ["layout", "  column.panel {", "    row.item #gap=4 {", " }"],
       ["layout", "  column {", '    button.primary "Save" @click=save() {', "}"],

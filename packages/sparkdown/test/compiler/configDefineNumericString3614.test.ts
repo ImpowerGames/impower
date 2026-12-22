@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { compileScript } from "../program/programHarness";
 
-const PHONE = `layout phone {
+const PHONE = `view phone {
   thread {
     stream {
       template.dialogue.bubble { text }
