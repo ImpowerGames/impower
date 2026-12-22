@@ -11094,21 +11094,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             const line = this.entryFor(node, instructions, at);
             const pending = ending.get(id);
             const joins = pending !== undefined && !this.continuesEntry(node, line, pending, at);
-            const propOf = $.streamSettings.entryProps.propsAt(node, at, run?.lanes.get(id)?.gathering.reads ?? instructions);
-            const after = $.streamSettings.entryProps.startsAfter({
+            const { entryProps } = $.streamSettings;
+            const after = entryProps.startsAfter({
               template: line && this.resolvedTemplate(node, line, at),
-              propOf,
+              propOf: entryProps.propsAt(node, at, run?.lanes.get(id)?.gathering.reads ?? instructions),
               known: knownAfter(states[id], states[id]?.beat === beat || Boolean(instructions.hold), key, (last) =>
                 this.continuesEntry(node, line, last, at),
               ),
             });
-            return { node, id, at, line, joins, adds: joins || (line !== undefined && !after), after, propOf };
+            return { node, id, at, line, joins, adds: joins || (line !== undefined && !after), after };
           });
           const adds = lines.some((stream) => stream.adds);
           const entered = lines.some((stream) => stream.line !== undefined);
           const repeated =
             Boolean(instructions.hold) || lines.some(({ id }) => states[id]?.beat === beat);
-          for (const { node, id, at, line, joins, after, propOf } of lines) {
+          for (const { node, id, at, line, joins, after } of lines) {
             const lane = run?.lanes.get(id);
             const stream = states[id] ?? { entries: [], current: 0 };
             const repeat = stream.beat === beat || Boolean(instructions.hold);
@@ -11168,7 +11168,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 closed,
                 holdsOwn: reserves && !endsAfter(-1, line),
                 after,
-                propOf,
+                propOf: $.streamSettings.entryProps.propsAt(node, at, instructions),
               },
               ahead,
               at,

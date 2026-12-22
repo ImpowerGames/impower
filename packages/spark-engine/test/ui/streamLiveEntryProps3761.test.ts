@@ -408,6 +408,42 @@ describe("`#from` follows a story variable (I-3761)", () => {
     await everyWay(source, "two", "three");
   });
 
+  describe("among the lines of a gathered run each entry reads its own value", () => {
+    const auto = (props: string) => phone(thread(props, "#advance=auto"));
+
+    test("an entry added as the run starts, and those added as it goes on", async () => {
+      const source = story(
+        auto("#from={origin}"),
+        `SAM [send]: one
+         origin = "bar"
+         SAM [send]: two
+         origin = "nowhere"
+         MIA [receive]: three >
+         MIA [receive]: four >`,
+      );
+      const h = await start(source);
+      expect(settled(h)).toEqual(["one from draft"]);
+      await followsTo(h, "three");
+      expect(settled(h)).toEqual(["one from draft", "two from bar", "three"]);
+      expect(notices(h)).toEqual([]);
+      await everyWay(source, "one", "four", { stop: "three" });
+    });
+
+    test("an entry of the run before, added as the run starts", async () => {
+      const source = story(
+        auto("#add=after #from={origin}"),
+        `SAM [send]: one >
+         origin = "bar"
+         MIA [receive]: two
+         origin = "ghost"
+         MIA [receive]: three >
+         MIA [receive]: four >`,
+      );
+      const { play } = await everyWay(source, "two", "four", { stop: "three" });
+      expect(play).toMatchObject({ entries: ["one from bar", "two"], held: ["three"] });
+    });
+  });
+
   test("an entry whose room was held travels to it without being drawn again", async () => {
     const source = story(
       phone(thread("#from={origin}", "#advance=auto")),
