@@ -69,7 +69,7 @@ function play(source: string) {
 }
 
 const phone = (templates: string) => `${CHARACTERS}
-layout phone {
+view phone {
   thread {
     stream {
 ${templates}
@@ -148,12 +148,12 @@ describe("a stream's entries come from its template elements (#3206)", () => {
     const h = play(
       phone(`      template.incoming #variant=receive { badge { dialogue { text } } }
       template.dialogue.fallback { text }`).replace(
-        "layout phone {",
+        "view phone {",
         `component badge {
   box { slot.caption }
 }
 
-layout phone {`,
+view phone {`,
       ),
     );
     h.tapTo("Hello?");
@@ -196,7 +196,7 @@ layout phone {`,
 
 describe("a cast's entries come from its template elements (#3206)", () => {
   const story = (templates: string) => `${CHARACTERS}
-layout main {
+view main {
   stage {
     cast {
 ${templates}
@@ -248,7 +248,7 @@ end
 
 describe("a saved cast entry follows its character's template (#3206)", () => {
   const story = (templates: string[]) => `${CHARACTERS}
-layout main {
+view main {
   stage {
     cast {
       ${templates.join("\n      ")}
@@ -311,11 +311,11 @@ component feed {
   }
 }
 
-layout conversation {
+view conversation {
   feed { fill.message { dialogue { text } } }
 }
 
-layout narration {
+view narration {
   feed { fill.message { action { text } } }
 }
 
@@ -347,7 +347,7 @@ end
       `${CHARACTERS}
 store selected = "mia"
 
-layout main {
+view main {
   cast {
     template.other { fallback { image } }
     template.special #speaker={selected} { portrait { image } }
@@ -401,7 +401,7 @@ component feed {
   }
 }
 
-layout journal {
+view journal {
   if conversationMode then
     feed { fill.message { dialogue { text } } }
   else
@@ -435,7 +435,7 @@ end
   const boundCast = (body: string) => `${CHARACTERS}
 store selected = "mia"
 
-layout main {
+view main {
   cast {
     ${body}
   }
@@ -496,7 +496,7 @@ end
   const ALPHA = "    template.dialogue.alpha #variant=a { text }";
   const BETA = "    template.dialogue.beta { text }";
   const reorderable = (templates: string[]) => `${CHARACTERS}
-layout phone {
+view phone {
   stream {
 ${templates.join("\n")}
   }
@@ -559,7 +559,7 @@ end
     const h = await resume(`${CHARACTERS}
 store selected = "mia"
 
-layout phone {
+view phone {
   stream {
     template.dialogue.alpha #speaker={selected} { text }
   }
@@ -585,7 +585,7 @@ component template {
   banner
 }
 
-layout phone {
+view phone {
   stream {
     template.dialogue.alpha { text }
   }
@@ -645,7 +645,7 @@ component feed(who) {
   stream { template.dialogue #speaker={who} { text } }
 }
 
-layout phone { feed("mia") }
+view phone { feed("mia") }
 
 scene start
   [[open phone]] MIA: First line.
@@ -667,7 +667,7 @@ end
     ["beside an unlimited template", "template.dialogue.fallback { text }"],
   ])("a variant template limited to another speaker does not claim the line's layout %s", async (_, fallback) => {
     const h = await begin(`${CHARACTERS}
-layout phone {
+view phone {
   stream {
     template.dialogue #variant=side #speaker=mia { text }
     ${fallback}
@@ -727,7 +727,7 @@ store people = { "mia" }`, `for person in people do
     const h = await begin(`${CHARACTERS}
 ${components}
 
-layout phone { ${call} }
+view phone { ${call} }
 
 scene start
   [[open phone]] MIA: First line.
@@ -749,7 +749,7 @@ ${FEED}
 
 store people = { "mia" }
 
-layout phone {
+view phone {
   for person in people do
     feed(person)
   end
@@ -788,7 +788,7 @@ store people = { "mia" }
 screen device {
 }
 
-layout phone in device {
+view phone in device {
   for person in people do
     feed(person)
   end
@@ -823,11 +823,11 @@ screen device {
   }
 }
 
-layout home in device {
+view home in device {
   text "Home"
 }
 
-layout phone in device {
+view phone in device {
   feed(count_arg())
 }`;
   const uiMessages = (h: Awaited<ReturnType<typeof begin>>) =>
@@ -885,9 +885,9 @@ component feed(who) {
   stream { template.dialogue #variant=side #speaker={who} { text } }
 }
 
-layout phone { feed(count_arg()) }
+view phone { feed(count_arg()) }
 
-layout receiver { dialogue { text } }
+view receiver { dialogue { text } }
 
 scene start
   [[open receiver]] MIA [side]: Already received.
@@ -911,7 +911,7 @@ component feed(who) {
   }
 }
 
-layout phone {
+view phone {
   feed("mia")
 }
 
@@ -935,7 +935,7 @@ end
     ["restyle in place", [MIA_TEMPLATE.replace("{ text }", "{ text #opacity=0.5 }"), OTHER]],
   ] as const)("a save on a cleared run's continued line resumes as one carried entry after the templates %s", async (_, after) => {
     const story = (templates: string[]) => `${CHARACTERS}
-layout phone {
+view phone {
   stream {
 ${templates.join("\n")}
   }

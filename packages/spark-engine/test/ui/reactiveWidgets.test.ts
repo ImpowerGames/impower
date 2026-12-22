@@ -14,7 +14,7 @@ describe("interactive widgets", () => {
 function bump()
   n = n + 1
 end
-layout form {
+view form {
   link "Continue" @click=bump
 }
 `,
@@ -31,7 +31,7 @@ layout form {
   test("dropdown renders a <select> with <option> children", async () => {
     const h = createHarness(
       `store difficulty = "normal"
-layout form {
+view form {
   dropdown #value={difficulty} @change={ difficulty = event.value } {
     option "Easy" #value="easy"
     option "Normal" #value="normal"
@@ -50,7 +50,7 @@ layout form {
   test("dropdown selects the bound value after its options exist", async () => {
     const h = createHarness(
       `store difficulty = "hard"
-layout form {
+view form {
   dropdown #value={difficulty} {
     option "Easy" #value="easy"
     option "Hard" #value="hard"
@@ -72,7 +72,7 @@ layout form {
   test("dropdown writes the chosen value back on @change", async () => {
     const h = createHarness(
       `store difficulty = "normal"
-layout form {
+view form {
   dropdown #value={difficulty} @change={ difficulty = event.value } {
     option "Easy" #value="easy"
     option "Hard" #value="hard"
@@ -92,7 +92,7 @@ layout form {
   test("an option's value defaults to its label text", async () => {
     const h = createHarness(
       `store choice = "Banana"
-layout form {
+view form {
   dropdown #value={choice} {
     option "Apple"
     option "Banana"
@@ -112,7 +112,7 @@ layout form {
     const h = createHarness(
       `store label = "Apple"
 store choice = "Apple"
-layout form {
+view form {
   dropdown #value={choice} {
     option "{label}"
     option "Banana"
@@ -140,7 +140,7 @@ layout form {
 function rename()
   who = "Friend"
 end
-layout form {
+view form {
   input #placeholder="Hi {who}"
 }
 `,
@@ -163,7 +163,7 @@ layout form {
   test("slider exposes an engine-computed --_fill-percentage", async () => {
     const h = createHarness(
       `store volume = 25
-layout form {
+view form {
   slider #value={volume} #min=0 #max=100
 }
 `,
@@ -182,7 +182,7 @@ layout form {
   test("slider --_fill-percentage follows the value reactively", async () => {
     const h = createHarness(
       `store volume = 25
-layout form {
+view form {
   slider #value={volume} #min=0 #max=100
 }
 `,

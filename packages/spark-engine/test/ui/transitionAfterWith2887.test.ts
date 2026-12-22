@@ -2,10 +2,10 @@ import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { partsOf } from "../harness/markedParts";
 
-const LAYOUTS = `layout main {
+const LAYOUTS = `view main {
   textbox { dialogue { text } }
 }
-layout menu { text "Menu" }
+view menu { text "Menu" }
 `;
 
 const flatten = (messages: any[]): any[] =>

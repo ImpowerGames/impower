@@ -9,7 +9,7 @@ define style.card as base {
 ${keys}  color = "red"
 }
 
-layout main {
+view main {
   action.card {
     text
   }

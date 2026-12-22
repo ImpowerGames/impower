@@ -22,11 +22,11 @@ screen textbox {
   }
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   dialogue #clear { text }
 }
 
-layout stage {
+view stage {
   portrait { image }
 }
 

@@ -21,7 +21,7 @@ component incoming {
   end
 }
 
-layout phone {
+view phone {
   stream { template.dialogue { incoming } }
   ${double ? "stream { template.dialogue { incoming } }" : ""}
 }

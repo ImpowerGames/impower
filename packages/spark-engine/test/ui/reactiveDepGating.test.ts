@@ -35,7 +35,7 @@ store b = 2
 function bumpA()
   a = a + 1
 end
-layout hud {
+view hud {
   text "a={a}"
   text "b={b}"
 }
@@ -66,7 +66,7 @@ store score = 0
 function hurt()
   player.hp = player.hp - 10
 end
-layout hud {
+view hud {
   text "hp={player.hp}"
   text "score={score}"
 }
@@ -96,7 +96,7 @@ store b = 2
 function bumpHidden()
   b = b
 end
-layout hud {
+view hud {
   text "a={a}"
 }
 `,

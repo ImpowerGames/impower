@@ -31,12 +31,12 @@ const TEXTBOX = `screen textbox {
   }
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout handset in textbox {
+view handset in textbox {
   thread {
     stream {
       template.dialogue.bubble #variant=message { text }
@@ -138,7 +138,7 @@ ${story("[[show illustration script_picture]]")}`,
   test("a cast portrait whose style picture changed after the line showed it", async () => {
     const h = await startHeld(
       `${PICTURES}${TEXTBOX}
-layout main {
+view main {
   stage {
     cast {
       template.actor { portrait { image } }

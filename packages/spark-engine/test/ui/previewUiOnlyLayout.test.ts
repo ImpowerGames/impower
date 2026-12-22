@@ -14,21 +14,21 @@ describe("preview a UI-only reactive layout emits no ink flow error", () => {
   test("interpolation prop binding", async () => {
     await previewClean(
       "prop",
-      `store email = ""\nlayout main {\n  input #value={email}\n}\n`,
+      `store email = ""\nview main {\n  input #value={email}\n}\n`,
     );
   });
 
   test("inline @event handler closure", async () => {
     await previewClean(
       "handler",
-      `store email = ""\nlayout main {\n  input #value={email} @input={ email = event.value }\n}\n`,
+      `store email = ""\nview main {\n  input #value={email} @input={ email = event.value }\n}\n`,
     );
   });
 
   test("text interpolation in a nested column", async () => {
     await previewClean(
       "text",
-      `store hp = 5\nlayout main {\n  column #child_gap=8 {\n    text "HP: {hp}"\n    button "Go"\n  }\n}\n`,
+      `store hp = 5\nview main {\n  column #child_gap=8 {\n    text "HP: {hp}"\n    button "Go"\n  }\n}\n`,
     );
   });
 });

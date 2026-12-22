@@ -22,7 +22,7 @@ define character.BUNNY {
   name = "BUNNY"
 }
 
-layout phone {
+view phone {
   thread {
     stream {
       template.dialogue.bubble { text }
@@ -30,7 +30,7 @@ layout phone {
   }
 }
 
-layout note {
+view note {
   stream {
     template.note.memo { text }
   }
@@ -517,11 +517,11 @@ describe("a line that continues the newest entry across a close (I-2745)", () =>
   name = "RAFFLES"
 }
 
-layout main {
+view main {
   cast { template.actor { portrait #clear { image } } }
 }
 
-layout phone {
+view phone {
   stream {
     template.dialogue.bubble { text }
   }
@@ -571,11 +571,11 @@ describe("a cast picture shown with a carried line (I-2745)", () => {
   name = "RAFFLES"
 }
 
-layout main {
+view main {
   cast { template.actor { portrait #clear { image } } }
 }
 
-layout phone {
+view phone {
   stream {
     template.dialogue.bubble { text }
   }

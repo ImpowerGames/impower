@@ -8,7 +8,7 @@ import {
 } from "../../src/game/modules/interpreter/parse/storyLineTokens";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const SCREEN = `layout main {
+const SCREEN = `view main {
   action #clear {
     text
   }
