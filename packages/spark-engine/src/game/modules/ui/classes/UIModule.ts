@@ -94,7 +94,6 @@ import {
   templateSignature,
   templatesReadScope,
   type TemplateCaller,
-  type TemplateLabel,
 } from "@impower/sparkdown/src/compiler/syntax";
 import {
   holdsElement,
@@ -2495,10 +2494,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._slotCallers.set(slots, caller);
     }
     return caller;
-  }
-
-  protected templateLabel(template: ElementNode, key: TemplateLabel, envOf: () => ReactiveEnv): string | undefined {
-    return this.scopes.labelOf(template, key, envOf);
   }
 
   protected _quiet = new QuietReads();
@@ -9128,7 +9123,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           element,
           line,
           (node) => this.scopes.branchOf(layoutName, node, () => this.mountedBranch(layoutName, node)),
-          (template, key) => this.templateLabel(template, key, () => this.streams.envOf(layoutName, template)),
+          (template, key) => this.scopes.labelOf(template, key, () => this.streams.envOf(layoutName, template)),
         )
       : this.layoutHolds(layoutName, [element], true);
   }
@@ -9141,7 +9136,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       element,
       line,
       (node) => (closed ? undefined : this.scopes.branchOf(layoutName, node, () => this.mountedBranch(layoutName, node))),
-      (template, key) => this.templateLabel(template, key, () => (closed ? {} : this.streams.envOf(layoutName, template))),
+      (template, key) => this.scopes.labelOf(template, key, () => (closed ? {} : this.streams.envOf(layoutName, template))),
     );
   }
 
@@ -13158,7 +13153,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const caller = scope?.slots ? $.slotCaller(scope.slots) : layoutStreamCallers(sparkle, at.layout)[at.index];
         const cueParenTarget = $.context?.config?.["interpreter"]?.fallbacks?.text_cue;
         return streamTemplate(node, instructions, {
-          labelOf: (child, key) => $.templateLabel(child, key, envOf),
+          labelOf: (child, key) => $.scopes.labelOf(child, key, envOf),
           ...(sparkle?.components ? { components: sparkle.components } : {}),
           ...(caller ? { caller } : {}),
           ...(cueParenTarget ? { cueParenTarget } : {}),
@@ -14683,7 +14678,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected chosen(node: StreamNode, owner: string, key: string): number {
         const envOf = () => $.scopes.envOf(streamAt(key).layout, node, $.attachedMount(this._mounted.get(key))?.scope.env);
-        return chooseCastTemplate(node, owner, (template, label) => $.templateLabel(template, label, envOf));
+        return chooseCastTemplate(node, owner, (template, label) => $.scopes.labelOf(template, label, envOf));
       }
 
       protected templateOf(
