@@ -1382,10 +1382,6 @@ export default class UIManager extends Manager {
     this._scaling = undefined;
     const disposedOverlay = this.app.overlay as (HTMLElement & { __sdScaleOwner?: UIManager }) | undefined;
     if (disposedOverlay?.__sdScaleOwner === this) {
-      disposedOverlay.style.width = "";
-      disposedOverlay.style.height = "";
-      disposedOverlay.style.transform = "";
-      disposedOverlay.style.transformOrigin = "";
       delete disposedOverlay.__sdScaleOwner;
     }
     this.unwatchStyleImages();
