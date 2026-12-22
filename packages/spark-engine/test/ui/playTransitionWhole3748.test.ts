@@ -222,8 +222,8 @@ describe("Play builds the screen in one frame (#3748)", () => {
     expect(reconciles(shown)).toBe(true);
   });
 
-  test("a held Play's first batch names no settled picture for a holder the script hid, restyled hidden or restored hidden", async () => {
-    const settledHolders = async (hiding: "none" | "hide" | "style" | "restored") => {
+  test("a held Play's first batch names a hidden holder's style picture where the engine's own readback reveals that holder", async () => {
+    for (const hiding of ["hide", "style", "restored"] as const) {
       const h = await connect({
         simulation: "success",
         source: BOXED_STORY,
@@ -244,18 +244,18 @@ describe("Play builds the screen in one frame (#3748)", () => {
       h.game.start();
       await settle(h);
       const [first] = uiBatches(h.messages);
-      expect(first?.settled).toBe(true);
-      return {
-        box: box.id,
-        holders: flattenMessages(first.settledPictures ?? []).flatMap((m: any) => m.params?.elements ?? []),
-      };
-    };
+      expect(first?.settled, hiding).toBe(true);
+      const holders = flattenMessages(first.settledPictures ?? []).flatMap((m: any) => m.params?.elements ?? []);
+      expect(holders, hiding).toContain(box.id);
 
-    const shown = await settledHolders("none");
-    expect(shown.holders).toContain(shown.box);
-    for (const hiding of ["hide", "style", "restored"] as const) {
-      const hidden = await settledHolders(hiding);
-      expect(hidden.holders, hiding).not.toContain(hidden.box);
+      const from = h.messages.length;
+      h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: box.id, image: "ui_box" } } as any);
+      await flushMicrotasks(40);
+      const readback = flattenMessages(h.messages.slice(from));
+      expect(
+        readback.some((m: any) => m?.method === "ui/update" && m.params?.element === box.id && m.params?.style?.display === null),
+        hiding,
+      ).toBe(true);
     }
   });
 

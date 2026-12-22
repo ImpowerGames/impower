@@ -1281,8 +1281,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _showingHidden = new WeakSet<Element>();
 
-  protected _keptHidden = new WeakSet<Element>();
-
   protected _showingContent = new WeakSet<Element>();
 
   protected _overwritten: Record<ContentKind, WeakSet<Element>> = { text: new WeakSet(), image: new WeakSet() };
@@ -3729,17 +3727,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._showingHidden.add(element);
     } else {
       this._showingHidden.delete(element);
-      this._keptHidden.delete(element);
-    }
-  }
-
-  protected noteStyleDisplay(element: Element, style: Record<string, string | null> | null): void {
-    if (style === null || "display" in style) {
-      if (style?.["display"] === "none") {
-        this._keptHidden.add(element);
-      } else {
-        this._keptHidden.delete(element);
-      }
     }
   }
 
@@ -4153,7 +4140,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected settledStylePictures(elements: readonly Element[]): IMessage[] {
     return this.candidateStylePictures(
-      elements.filter((element) => this.attached(element) && !this._keptHidden.has(element)),
+      elements.filter((element) => this.attached(element)),
       true,
     );
   }
@@ -5538,21 +5525,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const turn = ++this._waitingIndicatorSeq;
       this._waitingIndicatorTurn.set(el, turn);
       if (mode === "hidden") {
-        this._keptHidden.add(el);
         this._waitingIndicatorState.set(el, "initial");
         this.updateElementUncounted(el, {
           style: { display: "none" },
           attributes: { [PRESENCE_ATTRIBUTE]: "initial" },
         });
       } else if (mode === "settled") {
-        this._keptHidden.delete(el);
         this._waitingIndicatorState.set(el, "shown");
         this.updateElementUncounted(el, {
           style: { display: null },
           attributes: { [PRESENCE_ATTRIBUTE]: null },
         });
       } else if (mode === "initial") {
-        this._keptHidden.delete(el);
         const prev = this._waitingIndicatorState.get(el);
         const elNames = [...new Set([target, ...el.name.split(/\s+/).filter(Boolean)])];
         const canHide = moving && hasFiniteHideMotion(styles, elNames);
@@ -5568,7 +5552,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           });
         }
       } else {
-        this._keptHidden.delete(el);
         const prev = this._waitingIndicatorState.get(el);
         this._waitingIndicatorState.set(el, "shown");
         if (moving) {
@@ -5745,7 +5728,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   hide(target: string): void {
     for (const targetEl of this.findElements(target)) {
       this.noteHidden(targetEl, true);
-      this._keptHidden.add(targetEl);
       this.updateElement(targetEl, {
         style: { display: "none" },
       });
@@ -5760,7 +5742,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const path = this.elementPath(targetEl) ?? "";
         const hidden = { style: { display: "none" } };
         this.noteHidden(targetEl, true);
-        this._keptHidden.add(targetEl);
         if (!this.isSlotElement(targetEl) || this._ownPaths.text.has(path) || this._ownPaths.image.has(path)) {
           this.updateElement(targetEl, hidden);
         } else {
@@ -12406,7 +12387,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ) {
         for (const targetEl of $.findElements(target)) {
           if (targetEl && (!within || within(targetEl)) && (!waiting || $.streams.waits(targetEl))) {
-            $.noteStyleDisplay(targetEl, style);
             $.updateElementUncounted(targetEl, { style });
           }
         }
@@ -13530,7 +13510,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 continue;
               }
               if (field === "styles") {
-                $.noteStyleDisplay(el, patch);
                 $.updateElement(el, { style: patch });
               } else {
                 $.updateElementUncounted(el, { attributes: patch });

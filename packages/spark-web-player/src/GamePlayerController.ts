@@ -3547,7 +3547,7 @@ export class GamePlayerController {
           this._app = undefined;
         }
         if (!app.destroyed) {
-          await app.destroy(true);
+          await this.destroyApp(app);
         }
         return abandon();
       }
@@ -3637,6 +3637,13 @@ export class GamePlayerController {
     }
   }
 
+  protected async destroyApp(app: Application): Promise<void> {
+    await app.destroy(true);
+    if (this._disposed) {
+      getSharedAssetCache().releaseHandedOffPins();
+    }
+  }
+
   protected async releaseGames() {
     const plays = this._plays;
     const ending = this.endWorkerPlay();
@@ -3647,7 +3654,7 @@ export class GamePlayerController {
     if (app && plays === this._plays) {
       await app.initializing;
       if (plays === this._plays) {
-        const destroying = app.destroy(true);
+        const destroying = this.destroyApp(app);
         if (this._app === app) {
           this._app = undefined;
         }
@@ -3694,7 +3701,7 @@ export class GamePlayerController {
       this._app = undefined;
       if (!building) {
         await app.initializing;
-        await app.destroy(true);
+        await this.destroyApp(app);
       }
     }
   }
@@ -3965,7 +3972,7 @@ export class GamePlayerController {
     if (old && owned()) {
       this.setPreviewOutputApp(undefined);
       profile("start", "app/destroy");
-      await old.destroy(true);
+      await this.destroyApp(old);
       if (this._app === old) {
         this._app = undefined;
       }
@@ -3991,7 +3998,7 @@ export class GamePlayerController {
       await app.init();
     } catch (e) {
       if (this._app !== app) {
-        await app.destroy(true);
+        await this.destroyApp(app);
       }
       throw e;
     }
@@ -4338,7 +4345,7 @@ export class GamePlayerController {
               link.detach();
             }
             await app.initializing;
-            await app.destroy(true);
+            await this.destroyApp(app);
             return app;
           })
           .finally(() => {
