@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { Game } from "../../src/game/core/classes/Game";
 import type { CastEntry } from "../../src/game/modules/ui/types/CastState";
 import { createHarness, flattenMessages, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+import { beatText } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "file:///local/main.sd";
 
@@ -127,7 +128,7 @@ function compile(source: string): SparkProgram {
 }
 
 function newGame(source: string) {
-  return new Game({
+  return gameUnderTest({
     now: () => 0,
     setTimeout: (() => 0) as never,
     resolve: (path: string) => path,
@@ -152,7 +153,7 @@ function play(header: string, story: string) {
   const source = `${header}\n${story}`;
   const game = newGame(source);
   const ui: any = game.module.ui;
-  const text = () => (game.story.currentText ?? "").trim();
+  const text = () => beatText(game.vm).trim();
   const tapTo = (shown: string) => {
     for (let i = 0; i < 16 && text() !== shown; i += 1) {
       game.clickedToContinue();
@@ -460,11 +461,11 @@ end
     };
     const to = async (text: string) => {
       await settle();
-      for (let i = 0; i < 16 && h.game.story.currentText?.trim() !== text; i += 1) {
+      for (let i = 0; i < 16 && beatText(h.game.vm).trim() !== text; i += 1) {
         h.game.clickedToContinue();
         await settle();
       }
-      expect(h.game.story.currentText?.trim()).toBe(text);
+      expect(beatText(h.game.vm).trim()).toBe(text);
     };
     return { h, ui: h.game.module.ui as any, to };
   };
@@ -571,7 +572,7 @@ end
     const back = await h.game.rollBack("beat");
     await flushMicrotasks(50);
     expect(back.moved).toBe(true);
-    expect(h.game.story.currentText?.trim()).toBe("Two.");
+    expect(beatText(h.game.vm).trim()).toBe("Two.");
     expect(posesOf(ui)).toEqual({ mia: ["crouch"], sam: [] });
     const content = sentContent(h.messages, ui, "mia");
     expect(animationsOf(content).map((a) => a.name)).toContain("crouch");
@@ -611,13 +612,13 @@ end
     await flushMicrotasks(10);
     const ui: any = h.game.module.ui;
     await scrub(faded);
-    expect(h.game.story.currentText?.trim()).toBe("Faded and lowered.");
+    expect(beatText(h.game.vm).trim()).toBe("Faded and lowered.");
     expect(posesOf(ui)["mia"]).toContain("crouch");
     const portrait = portraitOf(h.messages, ui, "mia");
     expect(portrait).toBeDefined();
     h.reset();
     await scrub(rest);
-    expect(h.game.story.currentText?.trim()).toBe("At rest.");
+    expect(beatText(h.game.vm).trim()).toBe("At rest.");
     expect(posesOf(ui)).toEqual({ mia: [], sam: [] });
     const content = (flattenMessages(h.messages) as any[])
       .filter((m) => m?.method === "ui/write-image" && m.params?.elements?.includes(portrait.id))

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { compileProgram } from "../../../harness/compileProgram";
-import { Game } from "../../../../src/game/core/classes/Game";
+import { gameUnderTest } from "../../../harness/gameUnderTest";
 
 const createGame = () =>
-  new Game({
+  gameUnderTest({
     program: compileProgram("A beat.\n"),
   } as never);
 

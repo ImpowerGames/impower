@@ -1,9 +1,20 @@
 import { describe, expect, test } from "vitest";
-import { createHarness } from "./harness/uiTestHarness";
+import { createHarness, type UIHarness } from "./harness/uiTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
+import { callInStory } from "../harness/gameUnderTest";
+import { type Deps } from "@impower/sparkdown/src/vm";
 
 function bindingAt(program: any, screen: string, childIndex: number): any {
   const node = program.sparkle.layouts[screen].children[childIndex];
   return node.content.find((p: any) => p.kind === "binding").binding;
+}
+
+function readsOf(h: UIHarness, exprId: string): Deps {
+  const called = h.game.vm.callTracked(exprId, []);
+  if (!called.ok) {
+    throw new Error(`The binding ${exprId} was not evaluated: ${called.failure.kind}.`);
+  }
+  return called.reads;
 }
 
 describe("reactive dependency primitive (Phase 4 I7)", () => {
@@ -20,20 +31,14 @@ view hud {
       { reactive: true },
     );
     await h.ready;
-    const story: any = h.game.story;
-    const vs = story.variablesState;
     const program = h.game.program as any;
 
-    vs.beginReactiveRead();
-    story.EvaluateFunction(bindingAt(program, "hud", 0).exprId, []);
-    const hpDeps = vs.endReactiveRead();
-    expect(hpDeps.globals.has("hp")).toBe(true);
+    const hpDeps = readsOf(h, bindingAt(program, "hud", 0).exprId);
+    expect(hpDeps.globals).toContain("hp");
 
-    vs.beginReactiveRead();
-    story.EvaluateFunction(bindingAt(program, "hud", 1).exprId, []);
-    const playerDeps = vs.endReactiveRead();
-    expect(playerDeps.globals.has("player")).toBe(true);
-    expect(playerDeps.tables.size).toBeGreaterThan(0);
+    const playerDeps = readsOf(h, bindingAt(program, "hud", 1).exprId);
+    expect(playerDeps.globals).toContain("player");
+    expect(playerDeps.tables.length).toBeGreaterThan(0);
   });
 
   test("a global write registers as a global change", async () => {
@@ -47,11 +52,9 @@ view hud {
       { reactive: true },
     );
     await h.ready;
-    const vs = (h.game.story as any).variablesState;
-    vs.takeReactiveChanges();
-    vs.$("hp", 42);
-    const changes = vs.takeReactiveChanges();
-    expect(changes.globals.has("hp")).toBe(true);
+    h.game.vm.takeChanges();
+    setGlobal(h.game.vm, "hp", 42);
+    expect(h.game.vm.takeChanges().globals).toContain("hp");
   });
 
   test("a table-field write registers as a table change matching the read dep", async () => {
@@ -68,22 +71,17 @@ view hud {
       { reactive: true },
     );
     await h.ready;
-    const story: any = h.game.story;
-    const vs = story.variablesState;
     const program = h.game.program as any;
 
-    vs.beginReactiveRead();
-    story.EvaluateFunction(bindingAt(program, "hud", 0).exprId, []);
-    const deps = vs.endReactiveRead();
+    const deps = readsOf(h, bindingAt(program, "hud", 0).exprId);
 
-    vs.takeReactiveChanges();
-    story.EvaluateFunction("hurt", []);
-    const changes = vs.takeReactiveChanges();
+    h.game.vm.takeChanges();
+    callInStory(h.game, "hurt");
+    const changes = h.game.vm.takeChanges();
 
-    expect(changes.globals.has("player")).toBe(false);
-    expect(changes.tables.size).toBeGreaterThan(0);
-    const intersects = [...changes.tables].some((t) => deps.tables.has(t));
-    expect(intersects).toBe(true);
+    expect(changes.globals).not.toContain("player");
+    expect(changes.tables.length).toBeGreaterThan(0);
+    expect(changes.tables.some((table) => deps.tables.includes(table))).toBe(true);
   });
 
   test("dep tracking is enabled once reactive screens mount", async () => {
@@ -95,10 +93,7 @@ view hud {
 `,
     );
     await h.ready;
-    const vs = (h.game.story as any).variablesState;
-    expect(vs.reactiveDepsEnabled).toBe(true);
-    vs.$("hp", 7);
-    const changes = vs.takeReactiveChanges();
-    expect(changes.globals.has("hp")).toBe(true);
+    setGlobal(h.game.vm, "hp", 7);
+    expect(h.game.vm.takeChanges().globals).toContain("hp");
   });
 });

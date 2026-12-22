@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
-import { Game } from "../../src/game/core/classes/Game";
+import type { Game } from "../../src/game/core/classes/Game";
 import { streamSettings } from "../../src/game/core/classes/presenters/streamRuns";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
@@ -13,6 +13,8 @@ import {
   MAIN_URI,
 } from "./harness/uiTestHarness";
 import { coordinator, finishThenPress, tick, typed } from "./harness/reactiveDrivers";
+import { beatText } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const DEFS = `define character.RAFFLES {
   name = "RAFFLES"
@@ -107,7 +109,7 @@ function stepped(source: string) {
     seedBuiltinsIntoStory: true,
   });
   const program = compiler.compile({ textDocument: { uri: MAIN } }).program as SparkProgram;
-  const game = new Game({
+  const game = gameUnderTest({
     now: () => 0,
     setTimeout: (() => 0) as never,
     resolve: (path: string) => path,
@@ -116,7 +118,7 @@ function stepped(source: string) {
     program,
   } as never);
   game.start();
-  const text = () => (game.story.currentText ?? "").trim();
+  const text = () => beatText(game.vm).trim();
   const tapTo = (line: string) => {
     for (let i = 0; i < 12 && text() !== line; i += 1) {
       game.clickedToContinue();

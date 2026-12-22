@@ -1,13 +1,15 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, type UIHarness } from "./harness/uiTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
+import { type Value } from "@impower/sparkdown/src/vm";
 
 const spanTexts = (msgs: unknown[]): unknown[] =>
   msgs
     .filter((m: any) => m.params?.type === "span")
     .map((m: any) => m.params?.content?.text);
 
-const set = (h: UIHarness, name: string, value: unknown): void =>
-  (h.game.story as any).variablesState.$(name, value);
+const set = (h: UIHarness, name: string, value: Value): void =>
+  setGlobal(h.game.vm, name, value);
 
 const refresh = (h: UIHarness): void =>
   (h.game.module.ui as any).refreshLayouts();

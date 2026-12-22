@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { compileProgram } from "../../../harness/compileProgram";
-import { Game } from "../../../../src/game/core/classes/Game";
+import type { Game } from "../../../../src/game/core/classes/Game";
+import { gameUnderTest } from "../../../harness/gameUnderTest";
 
 const STORY = [
   "scene start",
@@ -30,7 +31,7 @@ const BODYLESS = [
 
 const awaited = (source = STORY) => {
   const program = compileProgram(source);
-  const game = new Game({
+  const game = gameUnderTest({
     program,
     now: () => 0,
     setTimeout: (handler: Function) => {

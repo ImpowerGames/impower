@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flattenMessages, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+import { callInStory } from "../harness/gameUnderTest";
 
 const LAYOUT = `view phone {
   handset {
@@ -410,7 +411,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     const draft = idOf(h, "dialogue draft");
     expect(look(h, draft)).toBe("held");
     const from = wire(h).length;
-    h.game.story.EvaluateFunction("toggle", []);
+    callInStory(h.game, "toggle");
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(30);
     expect(said(h)).toBe("slight problem");
@@ -435,7 +436,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     const h = await play(SWAPPED);
     expect(look(h, idOf(h, "dialogue draft"))).toBe("held");
     for (let i = 0; i < 4; i += 1) {
-      h.game.story.EvaluateFunction("toggle", []);
+      callInStory(h.game, "toggle");
       h.game.module.ui.refreshLayouts();
       await flushMicrotasks(30);
     }
@@ -450,7 +451,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     expect(look(h, draft)).toBe("held");
     const from = wire(h).length;
     for (let i = 0; i < 2; i += 1) {
-      h.game.story.EvaluateFunction("toggle", []);
+      callInStory(h.game, "toggle");
       h.game.module.ui.refreshLayouts();
       await flushMicrotasks(30);
     }
@@ -494,7 +495,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     const h = await play(REMOVED);
     const draft = idOf(h, "dialogue draft");
     expect(look(h, draft)).toBe("held");
-    h.game.story.EvaluateFunction("hide_draft", []);
+    callInStory(h.game, "hide_draft");
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(30);
     expect(said(h)).toBe("slight problem");
@@ -505,7 +506,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     const h = await play(REVARIED);
     const draft = idOf(h, "dialogue draft");
     expect(look(h, draft)).toBe("held");
-    h.game.story.EvaluateFunction("turn", []);
+    callInStory(h.game, "turn");
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(30);
     expect(said(h)).toBe("slight problem");

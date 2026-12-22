@@ -3,6 +3,7 @@ import type { Game } from "../../src/game/core/classes/Game";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const DEFS = `define character.RAFFLES {
   name = "RAFFLES"
@@ -469,7 +470,7 @@ end
   }
 
   const remountBranches = async (h: Harness) => {
-    (h.game.story as any).variablesState.$("alternate", true);
+    setGlobal(h.game.vm, "alternate", true);
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(30);
   };

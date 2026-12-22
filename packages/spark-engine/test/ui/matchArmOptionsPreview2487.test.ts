@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createHarness } from "./harness/uiTestHarness";
+import { beatText, choiceTexts } from "@impower/sparkdown/test/vmReads";
 
 const ONE_LINE_ARMS = `scene start
   choose
@@ -82,9 +83,8 @@ describe("a choose block whose preamble holds a match with option arms (#2487)",
       const h = createHarness(source, 0, { reactive: true, autoOpenAll: false });
       await h.ready;
       h.game.start();
-      const story = h.game.story;
-      expect((story.currentText ?? "").trim()).toBe("Prompt.");
-      expect(story.currentChoices.map((choice) => choice.text)).toEqual(options);
+      expect(beatText(h.game.vm).trim()).toBe("Prompt.");
+      expect(choiceTexts(h.game.vm)).toEqual(options);
     });
   });
 });

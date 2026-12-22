@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { Game } from "../../src/game/core/classes/Game";
 import type { PageEntry } from "../../src/game/modules/ui/types/PageState";
 import { createHarness, flattenMessages, normalizeMessages } from "./harness/uiTestHarness";
+import { beatText } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "file:///local/main.sd";
 
@@ -35,7 +36,7 @@ function compile(source: string): SparkProgram {
 
 function play(source: string) {
   const logged: { message: unknown; severity: string }[] = [];
-  const game = new Game({
+  const game = gameUnderTest({
     now: () => 0,
     setTimeout: (() => 0) as never,
     resolve: (path: string) => path,
@@ -43,7 +44,7 @@ function play(source: string) {
     log: (message: unknown, severity: string) => logged.push({ message, severity }),
     program: compile(source),
   } as never);
-  const text = () => (game.story.currentText ?? "").trim();
+  const text = () => beatText(game.vm).trim();
   const page = () => game.module.ui.page.entries as PageEntry[];
   const tapTo = (shown: string) => {
     for (let i = 0; i < 12 && text() !== shown; i += 1) {
