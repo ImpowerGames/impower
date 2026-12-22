@@ -530,7 +530,7 @@ const UI_RECORD_SYNTAX = importFormSyntax(
 );
 
 const GAME_COLLABORATOR_FILES = [
-  "packages/spark-engine/src/game/core/{program,execution,route,saves,debug}/**",
+  "packages/spark-engine/src/game/core/{program,execution,route,saves,preview,debug}/**",
 ];
 
 const GAME_PURE_FILES = [
@@ -540,8 +540,27 @@ const GAME_PURE_FILES = [
 
 const GAME_UPWARD_SYNTAX = importFormSyntax(
   "/(^|[\\\\/])Game(\\.[cm]?[jt]s)?$/",
-  "Collaborators under packages/spark-engine/src/game/core/{program,execution,route,saves,debug} hold no reference back to the game that owns them: import Game nowhere there; take the Vm, the ProgramView or a narrow structural port instead.",
+  "Collaborators under packages/spark-engine/src/game/core/{program,execution,route,saves,preview,debug} hold no reference back to the game that owns them: import Game nowhere there; take the Vm, the ProgramView or a narrow structural port instead.",
 );
+
+const GAME_COORDINATOR_FILES = [
+  "packages/spark-engine/src/game/core/classes/{Game,GameSurface}.ts",
+];
+
+const GAME_REVERSE_MESSAGE =
+  "Game.ts and GameSurface.ts coordinate the collaborators under packages/spark-engine/src/game/core/{program,execution,route,saves,preview,debug}: leave route planning, save value listing, breakpoint resolution and story positions to them instead of importing planRoute, planRouteFallback, routeResume, listedSaveValues, startingValueListing, programBreakpoints or storyPositions directly.";
+
+const GAME_REVERSE_SYNTAX = [
+  ...importFormSyntax(
+    "/(^|[\\\\/])(planRoute|planRouteFallback|routeResume|routeResumePoints|listedSaveValues|startingValueListing|programBreakpoints|storyPositions)(\\.[cm]?[jt]s)?$/",
+    GAME_REVERSE_MESSAGE,
+  ),
+  ...forbiddenBarrelExportSyntax(
+    "/^@impower\\/sparkdown\\/src\\/route$/",
+    "/^(planRoute|planRouteFallback)$/",
+    GAME_REVERSE_MESSAGE,
+  ),
+];
 
 const GAME_PURE_SYNTAX = importFormSyntax(
   "/^@impower\\/jsonrpc([\\\\/].*)?$|(^|[\\\\/])(Connection|DEFAULT_MODULES|[A-Za-z]*Module|[A-Za-z0-9_]+Message)(\\.[cm]?[jt]s)?$|(^|[\\\\/])messages([\\\\/]|$)/",
@@ -1089,6 +1108,18 @@ export default withVitestRetryRules([
         ...COMPILER_BARREL_SYNTAX,
         ...GAME_UPWARD_SYNTAX,
         ...GAME_PURE_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: GAME_COORDINATOR_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+        ...GAME_REVERSE_SYNTAX,
       ],
     },
   },

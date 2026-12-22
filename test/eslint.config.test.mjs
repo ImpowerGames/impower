@@ -2353,12 +2353,16 @@ const GAME_COLLABORATORS = [
   "program/ProgramView.ts",
   "program/probe.ts",
   "route/PreviewRoutePresenter.ts",
+  "route/RoutePlanner.ts",
   "route/nested/probe.ts",
   "execution/RunHistoryController.ts",
+  "execution/StoryRunner.ts",
   "execution/nested/probe.ts",
   "saves/SaveValueEditor.ts",
   "saves/GameSaveStore.ts",
   "saves/probe.ts",
+  "preview/GamePreviewController.ts",
+  "preview/nested/probe.ts",
   "debug/BreakpointRegistry.ts",
   "debug/DebugInspector.ts",
 ];
@@ -2379,7 +2383,7 @@ test("game collaborators cannot import Game in any import form", async () => {
       ]) {
         const messages = await lint(file, code);
         assert.equal(messages.length, 1, `${file} (${spec}): ${messages.join("; ")}`);
-        assert.match(messages[0], /^no-restricted-syntax: .*core\/\{program,execution,route,saves,debug\}/);
+        assert.match(messages[0], /^no-restricted-syntax: .*core\/\{program,execution,route,saves,preview,debug\}/);
       }
     }
     await assertRefused(file, PROBE, "no-restricted-syntax");
@@ -2418,15 +2422,76 @@ test("the preview route presenter and the save value editor cannot import Connec
   }
 });
 
+const GAME_COORDINATORS = ["Game", "GameSurface"].map((name) => `${GAME_CORE}/classes/${name}.ts`);
+
+test("Game cannot import the route, save value, breakpoint and position helpers its collaborators own", async () => {
+  const message = /^no-restricted-syntax: Game\.ts and GameSurface\.ts coordinate the collaborators/;
+  for (const file of GAME_COORDINATORS) {
+    for (const spec of [
+      "../route/routeResumePoints",
+      "../utils/listedSaveValues",
+      "../utils/listedSaveValues.ts",
+      "../utils/startingValueListing",
+      "../utils/programBreakpoints",
+      "../utils/storyPositions",
+      "./planRoute",
+      "./planRouteFallback",
+      "./routeResume",
+    ]) {
+      for (const code of [
+        ...IMPORT_FORMS(spec),
+        `// eslint-disable-next-line no-restricted-syntax\nimport { probe } from "${spec}";\nexport const p = probe;\n`,
+      ]) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file} (${spec}): ${messages.join("; ")}`);
+        assert.match(messages[0], message);
+      }
+    }
+    for (const symbol of ["planRoute", "planRouteFallback"]) {
+      for (const code of [
+        `import { ${symbol} } from "@impower/sparkdown/src/route";\nexport const plan = ${symbol};\n`,
+        `import { ${symbol} as plan } from "@impower/sparkdown/src/route";\nexport { plan };\n`,
+        `export { ${symbol} } from "@impower/sparkdown/src/route";\n`,
+        `export type T = import("@impower/sparkdown/src/route").${symbol};\n`,
+      ]) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file}: ${messages.join("; ")}`);
+        assert.match(messages[0], message);
+      }
+    }
+    await assertRefused(file, PROBE, "no-restricted-syntax");
+    assert.deepEqual(
+      await lint(
+        file,
+        'import type { RoutePlan } from "@impower/sparkdown/src/route";\nimport { RoutePlanner } from "../route/RoutePlanner";\nexport type P = [RoutePlan, RoutePlanner];\n',
+      ),
+      [],
+    );
+  }
+});
+
+test("Game and the files it is wired from pass the size limits without a baseline entry", async () => {
+  const files = ["Game", "GameSurface", "gameCollaborators", "gameContext"].map((name) => `${GAME_CORE}/classes/${name}.ts`);
+  const results = await eslint().lintFiles(files);
+  assert.equal(results.length, files.length);
+  assert.deepEqual(
+    results.flatMap((result) =>
+      result.messages.map((m) => `${path.relative(ROOT, result.filePath)}:${m.line}: ${m.message}`),
+    ),
+    [],
+  );
+  assert.deepEqual(Object.keys(readBaseline()).filter((file) => files.includes(file)), []);
+});
+
 test("the game's collaborators hold to their boundaries and need no size limits baseline entry", async () => {
-  const results = await eslint().lintFiles([`${GAME_CORE}/{program,execution,route,saves,debug}/**/*.ts`]);
+  const results = await eslint().lintFiles([`${GAME_CORE}/{program,execution,route,saves,preview,debug}/**/*.ts`]);
   const violations = results.flatMap((result) =>
     result.messages.map((m) => `${path.relative(ROOT, result.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`),
   );
-  assert.ok(results.length >= 9, `only ${results.length} game collaborator files linted`);
+  assert.ok(results.length >= 23, `only ${results.length} game collaborator files linted`);
   assert.deepEqual(violations, []);
   const listed = Object.keys(readBaseline()).filter((file) =>
-    ["program", "execution", "route", "saves", "debug"].some((folder) => file.startsWith(`${GAME_CORE}/${folder}/`)),
+    ["program", "execution", "route", "saves", "preview", "debug"].some((folder) => file.startsWith(`${GAME_CORE}/${folder}/`)),
   );
   assert.deepEqual(listed, []);
 });
