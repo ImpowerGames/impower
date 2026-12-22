@@ -1,33 +1,333 @@
+import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 
 const MAIN = "inmemory:///main.sd";
+const STORY = "scene start\n  A coin.\nend\n\n";
+const FIRST_LINE = STORY.split("\n").length - 1;
 
-const compile = (text: string) => {
+const configured = (text: string) => {
   const compiler = new SparkdownCompiler();
   compiler.configure({
-    files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
-  });
-  return compiler.compile({ textDocument: { uri: MAIN } }).program;
+    useBuiltinsPrelude: true,
+    definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS },
+    files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text: STORY + text, version: 1, languageId: "sparkdown" }],
+  } as never);
+  return compiler;
 };
 
-const problems = (text: string): string[] =>
-  Object.values(compile(text).diagnostics ?? {})
-    .flat()
-    .map((d: any) => (typeof d.message === "string" ? d.message : d.message.value));
+const compile = (text: string) => configured(text).compile({ textDocument: { uri: MAIN } } as never).program;
 
-describe("a property its type does not declare", () => {
-  test("warns on a built-in configuration", () => {
-    expect(problems(`define config.assets {\n  predict_distanse = 10\n}\n`)).toEqual([
-      "Cannot add property `predict_distanse` to config `assets`.\nDid you mean `predict_distance`?\nWrite `declare predict_distanse` to add it on purpose.",
-    ]);
+const reported = (program: ReturnType<typeof compile>) =>
+  Object.values(program.diagnostics ?? {})
+    .flat()
+    .map((diagnostic: any) => ({
+      ...diagnostic,
+      text: typeof diagnostic.message === "string" ? diagnostic.message : diagnostic.message.value,
+    }));
+
+const problems = (text: string): string[] => reported(compile(text)).map((diagnostic) => diagnostic.text);
+
+const unknown = (key: string, owner: string, suggestion?: string) =>
+  `Cannot add property \`${key}\` to ${owner}.${suggestion ? ` Did you mean \`${suggestion}\`?` : ""} To add it on purpose, write \`declare ${key}\`.`;
+
+const unknownInTable = (key: string, owner: string, table: string, suggestion?: string) =>
+  `Cannot add property \`${key}\` to ${owner}.${suggestion ? ` Did you mean \`${suggestion}\`?` : ""} To add it on purpose, write \`${table}\` as a \`{ … }\` block and put \`declare\` before \`${key}\` in it.`;
+
+const redundant = (key: string, owner: string) =>
+  `Property \`${key}\` is already declared by ${owner}; remove \`declare\` to override it.`;
+
+const SPELL = [
+  "define spell {",
+  "  power = 1",
+  "  school {",
+  "    element = \"fire\"",
+  "    rank = 1",
+  "  }",
+  "  steps {",
+  "    {",
+  "      word = \"\"",
+  "      pause = 0",
+  "    }",
+  "  }",
+  "}",
+  "",
+].join("\n");
+
+interface Kind {
+  label: string;
+  root: string;
+  type: string;
+  property: string;
+  misspelled: string;
+  value: string;
+  block: string;
+  inner: string;
+  innerMisspelled: string;
+  list: string;
+  item: string;
+  itemMisspelled: string;
+}
+
+const KINDS: Kind[] = [
+  {
+    label: "a custom type",
+    root: SPELL,
+    type: "spell",
+    property: "power",
+    misspelled: "powr",
+    value: "2",
+    block: "school",
+    inner: "element",
+    innerMisspelled: "elemnt",
+    list: "steps",
+    item: "pause",
+    itemMisspelled: "pawse",
+  },
+  {
+    label: "a built-in type",
+    root: "",
+    type: "animation",
+    property: "target",
+    misspelled: "targt",
+    value: "layer.self",
+    block: "timing",
+    inner: "duration",
+    innerMisspelled: "durtion",
+    list: "keyframes",
+    item: "opacity",
+    itemMisspelled: "opacty",
+  },
+];
+
+describe.each(KINDS)("a definition built on $label", (kind) => {
+  const { root, type } = kind;
+  const owner = `${type} \`mine\``;
+  const define = (...body: string[]) => `${root}define ${type}.mine {\n${body.map((line) => `  ${line}\n`).join("")}}\n`;
+
+  test("may set every property the type declares", () => {
+    expect(
+      problems(
+        define(
+          `${kind.property} = ${kind.value}`,
+          `${kind.block} {`,
+          `  ${kind.inner} = 1`,
+          "}",
+          `${kind.list} {`,
+          "  {",
+          `    ${kind.item} = 1`,
+          "  }",
+          "}",
+        ),
+      ).filter((text) => text.includes("property") || text.includes("Property")),
+    ).toEqual([]);
+  });
+
+  test("warns about a property near a declared one and suggests it", () => {
+    expect(problems(define(`${kind.misspelled} = 1`))).toEqual([unknown(kind.misspelled, owner, kind.property)]);
+  });
+
+  test("warns about a property near nothing without a suggestion", () => {
+    expect(problems(define("zzqx = 1"))).toEqual([unknown("zzqx", owner)]);
   });
 
   test("warns inside a nested block", () => {
-    expect(problems(`define animation.fade {\n  timing {\n    durration = 1\n  }\n}\n`)).toHaveLength(1);
+    expect(problems(define(`${kind.block} {`, `  ${kind.innerMisspelled} = 1`, "  zzqx = 2", "}"))).toEqual([
+      unknown(kind.innerMisspelled, owner, kind.inner),
+      unknown("zzqx", owner),
+    ]);
   });
 
-  test("`declare` adds it on purpose", () => {
-    expect(problems(`define character.villain {\n  name = "V"\n  declare lair = "Volcano"\n}\n`)).toEqual([]);
+  test("warns inside a list item", () => {
+    expect(problems(define(`${kind.list} {`, "  {", `    ${kind.itemMisspelled} = 1`, "  }", "}"))).toEqual([
+      unknown(kind.itemMisspelled, owner, kind.item),
+    ]);
+  });
+
+  test("treats an inline table as the same content in a block", () => {
+    expect(problems(define(`${kind.block} = { ${kind.innerMisspelled} = 1 }`))).toEqual([
+      unknownInTable(kind.innerMisspelled, owner, kind.block, kind.inner),
+    ]);
+    expect(problems(define(`${kind.list} = { { ${kind.itemMisspelled} = 1 } }`))).toEqual([
+      unknownInTable(kind.itemMisspelled, owner, kind.list, kind.item),
+    ]);
+  });
+
+  test("`declare` adds a property on purpose at the top, in a block and in a list item", () => {
+    expect(
+      problems(
+        define(
+          "declare zzqx = 1",
+          `${kind.block} {`,
+          "  declare zzqy = 1",
+          "}",
+          `${kind.list} {`,
+          "  {",
+          "    declare zzqz = 1",
+          "  }",
+          "}",
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  test("`declare` on a block covers everything inside it", () => {
+    expect(problems(define("declare zzqx {", "  one = 1", "  two {", "    three = 3", "  }", "}"))).toEqual([]);
+  });
+
+  test("`declare` on a property the type already has is redundant", () => {
+    expect(problems(define(`declare ${kind.property} = ${kind.value}`))).toEqual([redundant(kind.property, type)]);
+    expect(problems(define(`${kind.block} {`, `  declare ${kind.inner} = 1`, "}"))).toEqual([redundant(kind.inner, type)]);
+    expect(problems(define(`declare ${kind.block} {`, `  ${kind.inner} = 1`, "}"))).toEqual([redundant(kind.block, type)]);
+  });
+
+  test("a property a parent declares is known in a definition built on the parent", () => {
+    const parent = define("declare zzqx = 1", "declare zzqy {", "  one = 1", "}");
+    expect(problems(`${parent}define ${type}.child as mine {\n  zzqx = 2\n  zzqy {\n    one = 2\n  }\n}\n`)).toEqual([]);
+    expect(problems(`${parent}define ${type}.child as mine {\n  zzqz = 2\n}\n`)).toHaveLength(1);
+    expect(problems(`${parent}define ${type}.child as mine {\n  zzqy {\n    ona = 2\n  }\n}\n`)).toEqual([
+      unknown("ona", `${type} \`child\``, "one"),
+    ]);
+    expect(problems(`${parent}define ${type}.child as mine {\n  declare zzqx = 2\n}\n`)).toEqual([redundant("zzqx", owner)]);
+  });
+
+  test("a property a parent sets without `declare` stays unknown in both", () => {
+    expect(problems(`${define("zzqx = 1")}define ${type}.child as mine {\n  zzqx = 2\n}\n`)).toEqual([
+      unknown("zzqx", owner),
+      unknown("zzqx", `${type} \`child\``),
+    ]);
+  });
+
+  test("`...` in a block opens that block alone", () => {
+    const parent = define("declare zzqx {", "  ...", "  one = 1", "}");
+    expect(problems(`${parent}define ${type}.child as mine {\n  zzqx {\n    two = 2\n  }\n}\n`)).toEqual([]);
+    expect(problems(`${parent}define ${type}.child as mine {\n  zzqz = 2\n}\n`)).toHaveLength(1);
+  });
+
+  test("`...` at the top opens the definition and what is built on it", () => {
+    expect(problems(`${define("...", "zzqx = 1")}define ${type}.child as mine {\n  zzqz = 2\n}\n`)).toEqual([]);
+  });
+
+  test("a flagged property keeps its value at run time", () => {
+    const table = (text: string) => compile(text).context?.[type]?.["mine"];
+    const body = (mark: string) => define(`${mark}zzqx = 7`, `${kind.block} {`, `  ${mark}zzqy = 8`, "}");
+    expect(table(body(""))).toMatchObject({ zzqx: 7, [kind.block]: { zzqy: 8 } });
+    expect(table(body(""))).toEqual(table(body("declare ")));
+  });
+});
+
+describe("a root define", () => {
+  test("is never checked", () => {
+    expect(problems("define gadget {\n  one = 1\n  two {\n    three = 3\n  }\n}\n")).toEqual([]);
+  });
+
+  test("may write `declare` and `...`", () => {
+    expect(problems("define gadget {\n  ...\n  declare one = 1\n}\n\ndefine gadget.mine {\n  two = 2\n}\n")).toEqual([]);
+  });
+
+  test("lends its methods to what is built on it", () => {
+    expect(
+      problems(
+        "define gadget {\n  one = 1\n  function gadget.spin()\n    return 1\n  end\n}\n\ndefine gadget.mine {\n  function gadget.spin()\n    return 2\n  end\n}\n",
+      ).filter((text) => text.includes("roperty")),
+    ).toEqual([]);
+  });
+});
+
+describe("the built-in types", () => {
+  test("a misspelled setting of a built-in configuration warns", () => {
+    expect(problems("define config.assets {\n  predict_distanse = 10\n}\n")).toEqual([
+      unknown("predict_distanse", "config `assets`", "predict_distance"),
+    ]);
+  });
+
+  test("every setting of the built-in configurations is known", () => {
+    expect(
+      problems(
+        [
+          "define config.assets {\n  predict_distance = 10\n  loading_min = 1\n}\n",
+          "define config.ui {\n  match = 0.5\n  breakpoints {\n    phone = 300\n  }\n}\n",
+          "define config.interpreter {\n  directives {\n    whisper = \"&\"\n  }\n  fallbacks {\n    layer = \"portrait\"\n  }\n}\n",
+          "define config.movie {\n  stop_music = false\n}\n",
+          "define config.typecheck {\n  mode = \"strict\"\n}\n",
+        ].join("\n"),
+      ),
+    ).toEqual([]);
+  });
+
+  test("a property known only in a block is suggested with its place", () => {
+    expect(problems("define animation.mine {\n  duration = 1\n}\n")).toEqual([
+      unknown("duration", "animation `mine`", "timing.duration"),
+    ]);
+  });
+
+  test("a property known only at the top is not suggested in a block", () => {
+    expect(problems("define synth.mine {\n  envelope {\n    volume = 0.2\n  }\n}\n")).toEqual([
+      unknown("volume", "synth `mine`"),
+    ]);
+  });
+
+  test("a project's define of a built-in name is checked against it and its type", () => {
+    expect(problems("define transition.screenfade {\n  screen = animation.whitepulse\n}\n")).toEqual([]);
+    expect(problems("define transition.mine as screenfade {\n  screen = animation.whitepulse\n}\n")).toEqual([]);
+    expect(problems("define transition.mine {\n  screen = animation.whitepulse\n}\n")).toEqual([
+      unknown("screen", "transition `mine`"),
+    ]);
+  });
+
+  test("optional properties are known", () => {
+    expect(problems("define character.mine {\n  color = color.red\n}\n")).toEqual([]);
+    expect(problems("define color.mine {\n  value = \"#fff\"\n}\n")).toEqual([]);
+    expect(problems("define synth.mine {\n  arpeggio {\n    steps {\n      {\n        level = 1\n      }\n    }\n  }\n}\n")).toEqual([]);
+    expect(problems("define animation.mine {\n  keyframes {\n    {\n      offset = 0.5\n    }\n  }\n  timing {\n    end_delay = 1\n  }\n}\n")).toEqual([]);
+  });
+
+  test("a type marked `$recursive` is skipped", () => {
+    expect(problems("define style.mine {\n  zzqx = 1\n  inner {\n    zzqy = 2\n  }\n}\n").filter((text) => text.includes("Cannot add"))).toEqual([]);
+    expect(
+      problems("define tree {\n  [\"$recursive\"] = true\n  one = 1\n}\n\ndefine tree.mine {\n  zzqx = 1\n}\n"),
+    ).toEqual([]);
+  });
+
+  test("a definition of an unknown type is left alone", () => {
+    expect(problems("define nowhere.mine {\n  zzqx = 1\n}\n").filter((text) => text.includes("Cannot add"))).toEqual([]);
+  });
+});
+
+describe("the reported diagnostics", () => {
+  test("are warnings that name the suggestion and its range for a fix", () => {
+    const [misspelled] = reported(compile(`${SPELL}define spell.mine {\n  powr = 2\n}\n`));
+    const line = FIRST_LINE + SPELL.split("\n").length;
+    expect(misspelled).toMatchObject({
+      severity: DiagnosticSeverity.Warning,
+      code: "unknown-property",
+      range: { start: { line, character: 2 }, end: { line, character: 6 } },
+      data: { unknownProperty: { name: "powr", suggestion: "power" }, expect: "powr" },
+    });
+  });
+
+  test("a redundant `declare` covers the word itself", () => {
+    const [extra] = reported(compile(`${SPELL}define spell.mine {\n  declare power = 2\n}\n`));
+    const line = FIRST_LINE + SPELL.split("\n").length;
+    expect(extra).toMatchObject({
+      severity: DiagnosticSeverity.Warning,
+      code: "redundant-declare",
+      range: { start: { line, character: 2 }, end: { line, character: 9 } },
+      data: { redundantDeclare: { name: "power" }, expect: "declare" },
+    });
+  });
+
+  test("follow an edit to the type in another part of the script", () => {
+    const text = `${SPELL}define spell.mine {\n  powr = 2\n}\n`;
+    const compiler = configured(text);
+    const params = { textDocument: { uri: MAIN } } as never;
+    expect(reported(compiler.compile(params).program)).toHaveLength(1);
+    const line = FIRST_LINE + 1;
+    compiler.updateDocument({
+      textDocument: { uri: MAIN, version: 2 },
+      contentChanges: [{ range: { start: { line, character: 2 }, end: { line, character: 7 } }, text: "powr" }],
+    } as never);
+    expect(reported(compiler.compile(params).program)).toEqual([]);
   });
 });
