@@ -19,7 +19,7 @@ const CORPUS_DIRS = [
 const CORPUS_FILES = ["packages/sparkdown/src/compiler/builtins/builtins.sd"];
 
 const KEYWORDS: Record<string, string> = {
-  LuauLayout: "view",
+  LuauView: "view",
   LuauComponent: "component",
   LuauScreen: "screen",
 };

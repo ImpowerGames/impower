@@ -42,7 +42,7 @@ export interface UIBuiltins {
   component: Record<string, any>;
   theme: Record<string, any>;
   style: Record<string, Style>;
-  layout: Record<string, any>;
+  view: Record<string, any>;
   layer: Record<string, {}>;
   animation: Record<string, Animation>;
   morph: Record<string, Morph>;

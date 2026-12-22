@@ -37,7 +37,7 @@ text_color = "red"
     expect(folds).toEqual(expect.arrayContaining([[1, 3], [4, 8], [5, 7]]));
   });
 
-  test("layout element blocks fold the same way", () => {
+  test("view element blocks fold the same way", () => {
     const folds = foldsOf(`view hud {
 column.panel {
 row.item {

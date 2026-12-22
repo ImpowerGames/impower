@@ -156,19 +156,19 @@ describe("provider · references to a nested key in a brace body", () => {
     ]);
   });
 
-  test("a nested layout element's path comes from its blocks, keyed as the static struct keys it", () => {
-    const layout = `view hud {
+  test("a nested view element's path comes from its blocks, keyed as the static struct keys it", () => {
+    const view = `view hud {
   column.panel {
     row.item.x { text "a" }
     card(1) { b }
   }
 }
 `;
-    expect(structIds(layout, "layout")).toEqual([
-      "layout.hud.column panel",
-      "layout.hud.column panel.row item x",
-      "layout.hud.column panel.row item x.text",
-      "layout.hud.column panel.b",
+    expect(structIds(view, "view")).toEqual([
+      "view.hud.column panel",
+      "view.hud.column panel.row item x",
+      "view.hud.column panel.row item x.text",
+      "view.hud.column panel.b",
     ]);
   });
 });

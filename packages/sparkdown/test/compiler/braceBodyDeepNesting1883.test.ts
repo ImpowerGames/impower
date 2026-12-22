@@ -50,8 +50,8 @@ const strip = (value: unknown): any =>
     ),
   );
 
-const layoutTree = (program: SparkProgram, name: string) =>
-  strip((program as any).sparkle?.layouts?.[name]);
+const viewTree = (program: SparkProgram, name: string) =>
+  strip((program as any).sparkle?.views?.[name]);
 
 const twoStructs = (keyword: string, line: string) =>
   [
@@ -69,7 +69,7 @@ const DEPTHS = [8, 9, 12, 20];
 
 describe("a struct brace body closes at its own } however deep an inner value nests", () => {
   for (const keyword of ["view", "component"]) {
-    const node = keyword === "view" ? "LuauLayout" : "LuauComponent";
+    const node = keyword === "view" ? "LuauView" : "LuauComponent";
 
     test.each(DEPTHS)(`${keyword}: an event handler holding a depth-%i table`, (depth) => {
       const source = twoStructs(
@@ -107,7 +107,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
       ].join("\n"),
     );
     expect(errors).toEqual([]);
-    const [row] = layoutTree(program, "first").children;
+    const [row] = viewTree(program, "first").children;
     expect(row.children.map((c: any) => c.tag)).toEqual(["button", "text"]);
     const [button, after] = row.children;
     expect(button.content).toEqual([{ kind: "literal", text: "Over" }]);
@@ -119,7 +119,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
       binding: { source: deep },
     });
     expect(after.content).toEqual([{ kind: "literal", text: "after" }]);
-    expect(layoutTree(program, "second").children.map((c: any) => c.tag)).toEqual([
+    expect(viewTree(program, "second").children.map((c: any) => c.tag)).toEqual([
       "text",
     ]);
   });
@@ -138,7 +138,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
       ].join("\n"),
     );
     expect(errors).toEqual([]);
-    const [row] = layoutTree(program, "first").children;
+    const [row] = viewTree(program, "first").children;
     expect(row.children.map((c: any) => c.tag)).toEqual(["text", "text"]);
     expect(row.children[0].props.items).toEqual({
       kind: "binding",

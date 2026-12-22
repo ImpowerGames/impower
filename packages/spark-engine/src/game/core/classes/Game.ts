@@ -1028,7 +1028,7 @@ export class Game<T extends M = {}> {
       this._vm = created.vm;
       this._declarationsRun += 1;
     }
-    this._vm.trackChanges(program.sparkle?.layouts ? "on" : "off");
+    this._vm.trackChanges(program.sparkle?.views ? "on" : "off");
     this._storyEnded = null;
     this._storyEndedAt = null;
     this.noteChangedFlows(before, program);
@@ -1212,7 +1212,7 @@ export class Game<T extends M = {}> {
         if (
           !same(p.image, q.image) ||
           !same(p.audio, q.audio) ||
-          !same(p.layouts, q.layouts) ||
+          !same(p.views, q.views) ||
           !same(p.loads, q.loads)
         ) {
           return true;
@@ -1232,8 +1232,8 @@ export class Game<T extends M = {}> {
     };
     this.assignRuntimeDefines();
     assignChannel(this._program.assets);
-    if (this._program.layouts) {
-      this._context["layout"] = this._program.layouts;
+    if (this._program.views) {
+      this._context["view"] = this._program.views;
     }
     if (this._program.screens) {
       this._context["screen"] = this._program.screens;

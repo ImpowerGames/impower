@@ -351,7 +351,7 @@ function publishSparkleBlock(params: {
       publishedSparkle = rebasedSparkleSpans(sparkle, deltaLines, deltaFrom);
     }
   }
-  for (const kind of ["layouts", "screens", "components"] as const) {
+  for (const kind of ["views", "screens", "components"] as const) {
     const trees = publishedSparkle[kind];
     if (trees && !sparkleCollides) {
       program.sparkle ??= {};

@@ -97,11 +97,11 @@ describe("screen/component structural lowering (static context channel)", () => 
   }
 }
 `,
-      "layout",
+      "view",
       "hud",
     );
     expect(struct).toEqual({
-      $type: "layout",
+      $type: "view",
       $name: "hud",
       $recursive: true,
       column: { button: "Use", text: "HP: {hp}" },

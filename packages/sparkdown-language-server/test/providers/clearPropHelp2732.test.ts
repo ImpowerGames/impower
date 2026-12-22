@@ -33,7 +33,7 @@ describe("#clear in the editor (I-2732)", () => {
     "portrait #cl|",
     "portrait #| { image }",
     "portrait.left #gap=4 #cl| { image }",
-  ])("completion offers clear after # on a layout element: %s", (head) => {
+  ])("completion offers clear after # on a view element: %s", (head) => {
     const source = `view main {\n  stage {\n    ${head}\n  }\n}\n`;
     const item = completeAt(source, undefined, "#").find((i) => i.label === "clear");
     expect(item).toBeDefined();
@@ -41,7 +41,7 @@ describe("#clear in the editor (I-2732)", () => {
     expect(result.text).toBe(source.replace(/#\w*\|/, "#clear"));
   });
 
-  test("completion does not offer clear after # outside a layout", () => {
+  test("completion does not offer clear after # outside a view", () => {
     const source = "component card {\n  portrait #|\n}\n";
     expect(completeAt(source, undefined, "#").map((i) => i.label)).not.toContain("clear");
   });

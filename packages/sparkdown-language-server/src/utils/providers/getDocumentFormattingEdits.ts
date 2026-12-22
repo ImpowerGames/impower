@@ -658,7 +658,7 @@ export const getFormatting = (
           ? stack.find(
               (n) =>
                 n &&
-                (n.name === "LuauLayout_content" ||
+                (n.name === "LuauView_content" ||
                   n.name === "LuauScreen_content" ||
                   n.name === "LuauComponent_content"),
             )

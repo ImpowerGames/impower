@@ -240,7 +240,7 @@ export function validateDefineTypeShadow(
 const TOP_LEVEL_DECLARATIONS: Readonly<
   Partial<Record<SparkdownNodeName, { keyword: string; node: SparkdownNodeName }>>
 > = {
-  LuauLayout: { keyword: "view", node: "LuauLayoutKeyword" },
+  LuauView: { keyword: "view", node: "LuauViewKeyword" },
   LuauComponent: { keyword: "component", node: "LuauComponentKeyword" },
   LuauScreen: { keyword: "screen", node: "LuauScreenKeyword" },
 };

@@ -7,7 +7,7 @@ import { configDefineBodyKindAround } from "./defineSyntax";
 import { findChildByName } from "./cstTraversal";
 import type { ElementNode, PropValue } from "../types/sparkleTypes";
 import type { SparkRange, SparkProgram, StyleImageConditions } from "../types/programTypes";
-import { LayoutVerb } from "../../../language/sparkdown.layout-verbs";
+import { ViewVerb } from "../../../language/sparkdown.view-verbs";
 
 export type { StyleImageConditions };
 
@@ -404,18 +404,18 @@ export const propSpan = (prop: unknown): SparkRange | undefined =>
     ? (prop as { [PROP_SPAN]?: SparkRange })[PROP_SPAN]
     : undefined;
 
-export type LayoutDirectiveTargetType = "layout" | "screen";
+export type ViewDirectiveTargetType = "view" | "screen";
 
-export const layoutDirectiveTargetTypes = (control: string): readonly LayoutDirectiveTargetType[] =>
-  control === LayoutVerb.navigate ? ["screen"] : ["layout", "screen"];
+export const viewDirectiveTargetTypes = (control: string): readonly ViewDirectiveTargetType[] =>
+  control === ViewVerb.navigate ? ["screen"] : ["view", "screen"];
 
-export const layoutDirectiveTargetNames = (
+export const viewDirectiveTargetNames = (
   program: SparkProgram | undefined,
   control: string,
-): Map<string, LayoutDirectiveTargetType> => {
-  const names = new Map<string, LayoutDirectiveTargetType>();
-  for (const type of layoutDirectiveTargetTypes(control)) {
-    const declared = type === "layout" ? program?.sparkle?.layouts : program?.sparkle?.screens;
+): Map<string, ViewDirectiveTargetType> => {
+  const names = new Map<string, ViewDirectiveTargetType>();
+  for (const type of viewDirectiveTargetTypes(control)) {
+    const declared = type === "view" ? program?.sparkle?.views : program?.sparkle?.screens;
     for (const name of Object.keys(declared ?? {})) {
       if (!name.startsWith("$") && !names.has(name)) {
         names.set(name, type);

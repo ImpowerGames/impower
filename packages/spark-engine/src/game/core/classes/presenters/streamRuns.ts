@@ -1,6 +1,6 @@
-import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import { ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
 import {
-  layoutStreams,
+  viewStreams,
   marksClear,
   streamSettingOf,
   writtenStreamProp,
@@ -45,8 +45,8 @@ function holdsStreams(game: Game): boolean {
   }
   let holds = streamLayouts.get(sparkle);
   if (holds === undefined) {
-    holds = Object.keys(sparkle.layouts ?? {}).some(
-      (layout) => layoutStreams(sparkle, layout).length > 0,
+    holds = Object.keys(sparkle.views ?? {}).some(
+      (layout) => viewStreams(sparkle, layout).length > 0,
     );
     streamLayouts.set(sparkle, holds);
   }
@@ -87,7 +87,7 @@ function gatheringsOf(
   const ui = game.module.ui;
   const opened = ui.autoLayoutsAfter(events);
   for (const layout of ui.openedLayoutsAfter(events)) {
-    const streams = layoutStreams(game.program?.sparkle, layout).map((node, index) => ({
+    const streams = viewStreams(game.program?.sparkle, layout).map((node, index) => ({
       node,
       at: { layout, index },
     }));
@@ -140,7 +140,7 @@ const restarts = (own: LayoutInstruction[], layout: string): boolean =>
   own.some(
     (event) =>
       event.name === layout &&
-      (event.control === LayoutVerb.clear || event.control === LayoutVerb.close),
+      (event.control === ViewVerb.clear || event.control === ViewVerb.close),
   );
 
 export function streamRun(

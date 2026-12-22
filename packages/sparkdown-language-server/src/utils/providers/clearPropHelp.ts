@@ -35,7 +35,7 @@ const VALUE_CONTEXT = /Closure|Interpolat|CallArguments|Parens|Expression|String
 const VARIANTS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Variants.md";
 
-const LAYOUT_PROPS: { name: string; documentation: string; anyBody?: true; places?: readonly AddPropPlace[] }[] = [
+const VIEW_PROPS: { name: string; documentation: string; anyBody?: true; places?: readonly AddPropPlace[] }[] = [
   ...Object.entries(STREAM_PROP_DOCS).map(([name, documentation]) => ({
     name,
     documentation,
@@ -67,7 +67,7 @@ const LAYOUT_PROPS: { name: string; documentation: string; anyBody?: true; place
   { name: "image_slice", documentation: STYLE_IMAGE_SLICE_DOCUMENTATION, anyBody: true },
 ];
 
-const LAYOUT_PROP_NAMES = new Set(LAYOUT_PROPS.map((prop) => prop.name));
+const VIEW_PROP_NAMES = new Set(VIEW_PROPS.map((prop) => prop.name));
 
 const ELEMENT_PROPS: readonly string[] = [
   ...new Set(
@@ -75,9 +75,9 @@ const ELEMENT_PROPS: readonly string[] = [
       .filter((name) => !name.startsWith("-"))
       .map((name) => name.replaceAll("-", "_")),
   ),
-].filter((name) => !LAYOUT_PROP_NAMES.has(name));
+].filter((name) => !VIEW_PROP_NAMES.has(name));
 
-export const getLayoutPropCompletions = (
+export const getViewPropCompletions = (
   leftStack: { name: string }[],
   lineBeforeCursor: string,
   lineAfterCursor: string,
@@ -86,7 +86,7 @@ export const getLayoutPropCompletions = (
   place: AddPropPlace = "elsewhere",
 ): CompletionItem[] => {
   const typed = PROP_AFTER_HEAD.exec(lineBeforeCursor)?.[1];
-  const inLayout = leftStack.some((node) => node.name === "LuauLayout");
+  const inView = leftStack.some((node) => node.name === "LuauView");
   if (
     typed == null ||
     !leftStack.some((node) => STREAM_BODIES.has(node.name)) ||
@@ -96,9 +96,9 @@ export const getLayoutPropCompletions = (
   }
   const rest = NAME_AFTER_CURSOR.exec(lineAfterCursor)![0];
   const replaced = range(cursor - typed.length, cursor + rest.length);
-  const layoutProps: CompletionItem[] = LAYOUT_PROPS.filter(
+  const viewProps: CompletionItem[] = VIEW_PROPS.filter(
     (prop) =>
-      (prop.anyBody || inLayout) &&
+      (prop.anyBody || inView) &&
       (!prop.places || prop.places.includes(place)) &&
       prop.name.startsWith(typed),
   ).map((prop) => ({
@@ -114,7 +114,7 @@ export const getLayoutPropCompletions = (
     labelDetails: { description: "prop" },
     textEdit: { newText: name, range: replaced },
   }));
-  return [...layoutProps, ...elementProps];
+  return [...viewProps, ...elementProps];
 };
 
 export const getClearPropHover = (
@@ -131,7 +131,7 @@ export const getClearPropHover = (
   const onStream =
     addPropPlace(stack, (from, to) => document.read(from, to)) === "stream" &&
     stack.some((node) => STREAM_BODIES.has(node.name));
-  if (!onStream && !stack.some((node) => node.name === "LuauLayout")) {
+  if (!onStream && !stack.some((node) => node.name === "LuauView")) {
     return null;
   }
   return {

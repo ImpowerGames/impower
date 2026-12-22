@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { variantLayouts } from "@impower/sparkdown/src/compiler/syntax";
+import { variantViews } from "@impower/sparkdown/src/compiler/syntax";
 import { routeLine } from "../../src/game/core/classes/presenters/textLayouts";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
@@ -747,7 +747,7 @@ const descendants = (el: any): any[] => (el ? [el, ...el.children.flatMap(descen
 
 function phoneElements(h: Harness): Set<string> {
   const layout = ui(h)._mountedLayouts.get("phone");
-  const screen = h.game.program?.sparkle?.layouts?.["phone"]?.screen;
+  const screen = h.game.program?.sparkle?.views?.["phone"]?.screen;
   const frame = screen ? ui(h)._mountedScreens.get(screen)?.element : undefined;
   return new Set(
     [...descendants(layout?.element), ...descendants(frame)]
@@ -803,7 +803,7 @@ async function observe(tree: Tree, alt: boolean): Promise<Observed> {
       ui(h).layoutHoldsLine("phone", line.kind, { variant: line.variant, speaker: line.speaker }),
     ),
     claimed: LINES.map((line) =>
-      line.variant ? variantLayouts(sparkle, line.kind, line.variant).includes("phone") : false,
+      line.variant ? variantViews(sparkle, line.kind, line.variant).includes("phone") : false,
     ),
   };
 }

@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { addsAfter, layoutStreams } from "../../src/compiler/syntax/layoutStreams";
+import { addsAfter, viewStreams } from "../../src/compiler/syntax/viewStreams";
 
 function compile(source: string) {
   const uri = "file:///main.sd";
@@ -49,7 +49,7 @@ describe("the `#add` prop on a stream template (I-3171)", () => {
 `;
     expect(warnings(source)).toEqual([]);
     const { program } = compile(source);
-    const [stream] = layoutStreams(program.sparkle, "phone");
+    const [stream] = viewStreams(program.sparkle, "phone");
     expect(stream!.templates.map((template) => addsAfter(template))).toEqual([true, false]);
   });
 

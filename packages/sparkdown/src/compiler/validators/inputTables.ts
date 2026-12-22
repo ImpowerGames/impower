@@ -18,9 +18,9 @@ export const FUNCTION_LOCATIONS = locations("functionLocations");
 export const SCENE_LOCATIONS = locations("sceneLocations");
 export const KNOT_LOCATIONS = locations("knotLocations");
 
-export type SparkleKind = "layouts" | "screens" | "components";
+export type SparkleKind = "views" | "screens" | "components";
 
-export const SPARKLE_KINDS: readonly SparkleKind[] = ["layouts", "screens", "components"];
+export const SPARKLE_KINDS: readonly SparkleKind[] = ["views", "screens", "components"];
 
 export const SPARKLE_NAMES: InputTable<SparkleKind, readonly string[]> = {
   name: "sparkleNames",

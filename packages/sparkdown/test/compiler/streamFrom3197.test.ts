@@ -60,7 +60,7 @@ describe("#from names the element a stream entry starts level with (#3197)", () 
     ).toEqual([]);
   });
 
-  test("a word no element written in the layout carries gets a warning that names the layout", () => {
+  test("a word no element written in the view carries gets a warning that names the view", () => {
     expect(fromWarnings(phone("template.dialogue.bubble.outgoing #variant=send #from=drft { text }"))).toEqual([
       "5: No element in `phone` has the name or class `drft`.",
     ]);

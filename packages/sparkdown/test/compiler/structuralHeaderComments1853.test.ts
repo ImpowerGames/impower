@@ -26,7 +26,7 @@ describe("a header's block comments belong to its keyword's begin", () => {
   test.each([
     ["define", "LuauDefine", "define --[[ c ]] Person {\n  name = \"a\"\n}\n", "Person"],
     ["define with a kind", "LuauDefine", "define --[=[ c ]=] --[[ a]b ]] style.banner {\n  color = \"red\"\n}\n", "banner"],
-    ["layout", "LuauLayout", "view --[[ note ]] hud {\n  text \"hi\"\n}\n", "hud"],
+    ["view", "LuauView", "view --[[ note ]] hud {\n  text \"hi\"\n}\n", "hud"],
     ["screen", "LuauScreen", "screen --[[ c ]] hud {\n}\n", "hud"],
     ["component", "LuauComponent", "component --[[ note ]] card {\n  text \"card\"\n}\n", "card"],
   ])("%s reads its name after the comment, which its begin holds", (_, rule, source, name) => {
@@ -69,7 +69,7 @@ describe("a header's block comments belong to its keyword's begin", () => {
 
   test.each([
     "LuauScreenNameHeader",
-    "LuauLayoutNameAndInheritance",
+    "LuauViewNameAndInheritance",
     "LuauComponentNameAndInheritance",
     "LuauTypeFunctionName",
   ])("%s opens only where its parent's begin ended", (rule) => {

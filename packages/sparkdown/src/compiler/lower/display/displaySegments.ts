@@ -589,7 +589,7 @@ function appendTextDirectiveSegment(
   const classified = classifyTextDirective(
     node,
     ctx.read,
-    (name) => ctx.layoutElementNames?.has(name) ?? false,
+    (name) => ctx.viewElementNames?.has(name) ?? false,
   );
   if (!classified) {
     out.push(new Text(applyDisplayEscapes(ctx.read(node.from, node.to))));
@@ -598,7 +598,7 @@ function appendTextDirectiveSegment(
   const bare = resolveBareTextDirective(
     classified,
     ctx.textFallback,
-    (name) => ctx.layoutElementNames?.has(name) ?? false,
+    (name) => ctx.viewElementNames?.has(name) ?? false,
   );
   if (bare) {
     const bodyObjects = processDisplayBody(node, bare.range.from, bare.range.to, ctx, "inline", {

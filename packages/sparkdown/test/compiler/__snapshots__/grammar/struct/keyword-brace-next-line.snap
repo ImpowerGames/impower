@@ -1,20 +1,20 @@
 sparkdown [0..118]
- ├─ LuauLayout [0..37]
- │   ├─ LuauLayout_begin [0..5]
- │   │   ├─ LuauLayout_begin_c1 0
+ ├─ LuauView [0..37]
+ │   ├─ LuauView_begin [0..5]
+ │   │   ├─ LuauView_begin_c1 0
  │   │   │   └─ OptionalWhitespace 0
- │   │   ├─ LuauLayout_begin_c2 [0..4]
- │   │   │   └─ LuauLayoutKeyword [0..4]: "view"
- │   │   └─ LuauLayout_begin_c3 [4..5]
- │   │       └─ LuauLayout_begin_c3 [4..5]
+ │   │   ├─ LuauView_begin_c2 [0..4]
+ │   │   │   └─ LuauViewKeyword [0..4]: "view"
+ │   │   └─ LuauView_begin_c3 [4..5]
+ │   │       └─ LuauView_begin_c3 [4..5]
  │   │           └─ OptionalWhitespace [4..5]: " "
- │   ├─ LuauLayout_content [5..37]
- │   │   ├─ LuauLayoutNameAndInheritance [5..8]
- │   │   │   ├─ LuauLayoutNameAndInheritance_begin [5..8]
- │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [5..8]
+ │   ├─ LuauView_content [5..37]
+ │   │   ├─ LuauViewNameAndInheritance [5..8]
+ │   │   │   ├─ LuauViewNameAndInheritance_begin [5..8]
+ │   │   │   │   └─ LuauViewNameAndInheritance_begin_c1 [5..8]
  │   │   │   │       └─ LuauDefineName [5..8]: "hud"
- │   │   │   └─ LuauLayoutNameAndInheritance_end 8
- │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 8
+ │   │   │   └─ LuauViewNameAndInheritance_end 8
+ │   │   │       └─ LuauViewNameAndInheritance_end_c1 8
  │   │   ├─ Newline [8..9]: "\n"
  │   │   ├─ ExtraWhitespace [9..11]: "  "
  │   │   └─ LuauSparkleBraceBody [11..37]
@@ -66,8 +66,8 @@ sparkdown [0..118]
  │   │       └─ LuauSparkleBraceBody_end [36..37]
  │   │           └─ LuauSparkleBraceBody_end_c1 [36..37]
  │   │               └─ LuauStructBlockClose [36..37]: "}"
- │   └─ LuauLayout_end 37
- │       └─ LuauLayout_end_c1 37
+ │   └─ LuauView_end 37
+ │       └─ LuauView_end_c1 37
  ├─ Newline [37..38]: "\n"
  ├─ Newline [38..39]: "\n"
  ├─ LuauDefine [39..78]

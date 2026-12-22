@@ -55,7 +55,7 @@ describe("editor help for the template element (#3206)", { timeout: 60000 }, () 
     expect(item?.insertText).toBe("template.${1:actor} {\n\t$0\n}");
   });
 
-  it("offers template inside a stream written on one line with its layout", () => {
+  it("offers template inside a stream written on one line with its view", () => {
     const item = complete("view inline { stream { tem@0 } }\n", { program }).items.find((i) => i.label === "template");
     expect(item?.insertText).toBe("template.${1:dialogue} {\n\t$0\n}");
   });

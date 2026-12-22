@@ -106,7 +106,7 @@ function surface(program: SparkProgram, uri: string, lines: number) {
   return {
     context: stable(program.context),
     ui: stable({
-      layouts: program.layouts,
+      views: program.views,
       screens: program.screens,
       components: program.components,
       styles: program.styles,

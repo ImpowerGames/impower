@@ -2,8 +2,8 @@ import { readStoryTag } from "../../../display/storyTags";
 import { classifyTextDirective } from "../../syntax/directives";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { NodeView, ProjectReadView, StatementValidator } from "../contracts";
-import { ELEMENT_CLOSE_MATCH, ELEMENT_NAMED, ELEMENT_OF_CLASS } from "../tables/layoutElements";
-import { LINE_LAYOUT_HOLDS_ELEMENT, TEXT_FALLBACK } from "../tables/layoutTrees";
+import { ELEMENT_CLOSE_MATCH, ELEMENT_NAMED, ELEMENT_OF_CLASS } from "../tables/viewElements";
+import { LINE_VIEW_HOLDS_ELEMENT, TEXT_FALLBACK } from "../tables/viewTrees";
 
 export const WRITE_TARGET_CODE = "write-target";
 
@@ -120,7 +120,7 @@ const checkTextDirective = (
     emit(fallback, true);
     if (isHiddenBySuppressTag(node)) return [];
     const lineTarget = lineTargetOf(node);
-    if (lineTarget && !read.get(LINE_LAYOUT_HOLDS_ELEMENT, [lineTarget, fallback])) {
+    if (lineTarget && !read.get(LINE_VIEW_HOLDS_ELEMENT, [lineTarget, fallback])) {
       return [
         {
           kind: "diagnostic" as const,
