@@ -17,6 +17,7 @@ import { countIdOf } from "../../src/program/ProgramSymbols";
 import { chunkId } from "../../src/program/ProgramChunk";
 import { testVm } from "../engineUnderTest";
 import { compileScript, programSession, rootChunks } from "./programHarness";
+import { storyOf } from "../tsVmInternals";
 
 const story = (text: string) =>
   new ProgramStory(compileScript(text).program.chunks!);
@@ -427,7 +428,7 @@ describe("a route search on the program engine", () => {
   it("forks snapshots that are deltas, restoring one for each node it expands", () => {
     const root = compileScript(BRANCHES).program.chunks!;
     const { vm } = testVm(root);
-    const before = { ...vm.story.snapshots.stats };
+    const before = { ...storyOf(vm).snapshots.stats };
     const nodes = faithfulBudget.nodes;
     faithfulBudget.nodes = 0;
     let plan;
@@ -436,7 +437,7 @@ describe("a route search on the program engine", () => {
     } finally {
       faithfulBudget.nodes = nodes;
     }
-    const stats = vm.story.snapshots.stats;
+    const stats = storyOf(vm).snapshots.stats;
     expect(plan).toBeNull();
     expect(lastSearchStats.endReason).toBe("exhausted");
     expect(lastSearchStats.nodesExpanded).toBeGreaterThan(5);
@@ -444,7 +445,7 @@ describe("a route search on the program engine", () => {
     expect(stats.keyframes - before.keyframes).toBe(2);
     expect(stats.deltas - before.deltas).toBeGreaterThan(5);
     expect(
-      stats.globals - before.globals - vm.story.variablesState.globalEntries.size,
+      stats.globals - before.globals - storyOf(vm).variablesState.globalEntries.size,
     ).toBeLessThan(stats.deltas - before.deltas);
     expect(stats.restores - before.restores).toBe(lastSearchStats.nodesExpanded);
     expect(stats.wholeRestores - before.wholeRestores).toBe(0);

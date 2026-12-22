@@ -30,6 +30,7 @@ import { SetGameBreakpointsMessage } from "../game/core/classes/messages/SetGame
 import { SetGameStartingValuesMessage } from "../game/core/classes/messages/SetGameStartingValuesMessage";
 import { SetStartingDisplayModeMessage, type StartingDisplayMode } from "../game/core/classes/messages/SetStartingDisplayModeMessage";
 import { GetGameStartingValueListingMessage } from "../game/core/classes/messages/GetGameStartingValueListingMessage";
+import type { ProgramVmBackend } from "@impower/sparkdown/src/program/ProgramVmBackend";
 import type { StartingValues } from "@impower/sparkdown/src/program/startingValueLiterals";
 import { SetGameDataBreakpointsMessage } from "../game/core/classes/messages/SetGameDataBreakpointsMessage";
 import { SetGameVariableMessage } from "../game/core/classes/messages/SetGameVariableMessage";
@@ -73,7 +74,7 @@ const rollHolding = async (
   return { ...result, held: held && result.moved };
 };
 
-export function installGameWorker(connection: MessageConnection) {
+export function installGameWorker(connection: MessageConnection, vmBackend?: ProgramVmBackend) {
   console.log("running spark-engine v1.0");
 
   const frames: {
@@ -148,6 +149,7 @@ export function installGameWorker(connection: MessageConnection) {
     const game = new Game({
       ...systemConfiguration,
       ...options,
+      vmBackend,
       breakpoints: options.breakpoints ?? pending.breakpoints,
       functionBreakpoints:
         options.functionBreakpoints ?? pending.functionBreakpoints,

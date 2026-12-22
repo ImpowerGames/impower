@@ -1,15 +1,15 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
-import { createStoryVm } from "@impower/sparkdown/src/ts-vm/storyVm/StoryVm";
 import type { Define } from "@impower/sparkdown/src/vm";
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 
 export const compileProgram = (
   source: string,
   options: { seedBuiltinsIntoStory?: boolean } = {},
 ) => {
   const uri = "inmemory:///main.sd";
-  const compiler = new SparkdownCompiler();
+  const compiler = new SparkdownCompiler(vmBackendUnderTest);
   compiler.configure({
     ...options,
     files: [
@@ -72,7 +72,7 @@ export const programDefinesOf = (
   program: Parameters<typeof requireChunks>[0],
   what = "fixture",
 ): readonly Define[] =>
-  createStoryVm(requireChunks(program, what).chunks as ProgramRoot, {
+  vmBackendUnderTest.create(requireChunks(program, what).chunks as ProgramRoot, {
     log: () => {},
     unixTime: () => 0,
     clock: () => 0,

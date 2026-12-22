@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { runToStop, script, vmOf } from "./storyVmHarness";
+import { storyVmOf } from "../tsVmInternals";
 
 const STORY = script(
   "store gold = 1",
@@ -131,13 +132,13 @@ describe("the story VM's snapshot operations over ProgramStory", () => {
     vm.run();
     vm.run();
     const historyId = vm.history().at(-1)!.snapshot;
-    const held = vm.programSnapshotOf(historyId)!;
+    const held = storyVmOf(vm).programSnapshotOf(historyId)!;
     const promoted = vm.captureBeat("keyframe");
     expect(promoted).not.toBe(historyId);
     for (let i = 0; i < 1100; i += 1) {
       vm.capture("keyframe");
     }
-    expect(vm.programSnapshotOf(historyId)).toBe(held);
+    expect(storyVmOf(vm).programSnapshotOf(historyId)).toBe(held);
     expect(vm.snapshotNeeds(historyId)).not.toBeNull();
     expect(vm.loadSnapshot(historyId)).toEqual({ ok: true });
   });
@@ -147,7 +148,7 @@ describe("the story VM's snapshot operations over ProgramStory", () => {
       const { vm } = vmOf(script("scene start", "  choose", `    * ${option}`, "      Done.", "  end", "end"));
       expect(runToStop(vm).last.stop.kind).toBe("choices");
       const snapshot = vm.capture("keyframe");
-      expect(vm.programSnapshotOf(snapshot)!.positional.choices).toHaveLength(1);
+      expect(storyVmOf(vm).programSnapshotOf(snapshot)!.positional.choices).toHaveLength(1);
       return vm.snapshotsSize([snapshot])!;
     };
     expect(sizeAtMenu(`<b>${"y".repeat(4000)}</b>`) - sizeAtMenu("<b>y</b>")).toBeGreaterThanOrEqual(4 * 3999);
