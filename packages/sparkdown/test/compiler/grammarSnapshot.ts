@@ -2,17 +2,19 @@ import { type TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/t
 import { printTree } from "@impower/textmate-grammar-tree/src/tree/utils/printTree";
 import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 
-let cachedParser: TextmateGrammarParser | undefined;
+const parsers = new Map<boolean, TextmateGrammarParser>();
 
-export function getParser(): TextmateGrammarParser {
-  if (!cachedParser) {
-    cachedParser = createSparkdownParser();
+export function getParser(luauFile = false): TextmateGrammarParser {
+  let parser = parsers.get(luauFile);
+  if (!parser) {
+    parser = createSparkdownParser(luauFile ? "inmemory:///grammar-snapshot.luau" : undefined);
+    parsers.set(luauFile, parser);
   }
-  return cachedParser;
+  return parser;
 }
 
-export function parseSource(source: string) {
-  return getParser().parse(source);
+export function parseSource(source: string, luauFile = false) {
+  return getParser(luauFile).parse(source);
 }
 
 export function dumpTree(source: string): string {

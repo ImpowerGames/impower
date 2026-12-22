@@ -154,6 +154,7 @@ export type Step =
   | { readonly op: "takeWriteSummary" }
   | { readonly op: "trackChanges"; readonly tracking: Tracking }
   | { readonly op: "callTracked"; readonly name: string; readonly args: readonly ArgumentStep[]; readonly as: string }
+  | { readonly op: "textTracked"; readonly value: ArgumentStep }
   | { readonly op: "takeChanges"; readonly as: string }
   | { readonly op: "restoreChanges"; readonly changes: string };
 
@@ -421,11 +422,23 @@ export type StepRecord =
       readonly reads: DepsRecord;
     } & CallRecordFields)
   | Declined<"callTracked", TrackedCallFailureRecord>
+  | ({
+      readonly op: "textTracked";
+      readonly ok: true;
+      readonly text: string;
+      readonly reads: DepsRecord;
+    } & CallRecordFields)
+  | Declined<"textTracked", TrackedTextFailureRecord>
   | ({ readonly op: "takeChanges" } & DepsRecord)
   | { readonly op: "restoreChanges" };
 
 export type TrackedCallFailureRecord =
   | { readonly kind: "unknownFunction" }
+  | { readonly kind: "paused" }
+  | ({ readonly kind: "raised"; readonly reads: DepsRecord } & CallRecordFields)
+  | { readonly kind: "staleArgument"; readonly index: number };
+
+export type TrackedTextFailureRecord =
   | { readonly kind: "paused" }
   | ({ readonly kind: "raised"; readonly reads: DepsRecord } & CallRecordFields)
   | { readonly kind: "staleArgument"; readonly index: number };

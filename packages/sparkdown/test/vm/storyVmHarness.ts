@@ -1,6 +1,6 @@
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import type { StoryVm } from "../../src/program/storyVm/StoryVm";
-import type { DeclarationDiagnostic, Host, RunOptions, RunResult, VmOptions } from "../../src/vm";
+import type { DeclarationDiagnostic, Host, RunOptions, RunResult, Vm, VmOptions } from "../../src/vm";
 import { fixedHost, testVm } from "../engineUnderTest";
 import { compileScript } from "../program/programHarness";
 import { plainText } from "../../src/display/storyParts";
@@ -28,7 +28,7 @@ export const vmOf = (text: string, options: VmOptions = {}, host: Host = fixedHo
 };
 
 export const runToStop = (
-  vm: StoryVm,
+  vm: Vm,
   options: RunOptions = {},
   kinds: readonly RunResult["stop"]["kind"][] = ["choices", "ended"],
 ): { texts: string[]; last: RunResult } => {

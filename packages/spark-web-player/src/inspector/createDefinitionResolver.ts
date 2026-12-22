@@ -2,7 +2,7 @@ import type { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import { buildDefinesContext, readProgramDefine } from "@impower/sparkdown/src/compiler/context";
 import type { SparkProgram, TypedDefinitionResolver } from "@impower/sparkdown/src/compiler/types";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
-import { createStoryVm } from "@impower/sparkdown/src/program/storyVm/StoryVm";
+import { STORY_VM_BACKEND, type ProgramVmBackend } from "@impower/sparkdown/src/program/ProgramVmBackend";
 import type { Define, Host } from "@impower/sparkdown/src/vm";
 
 const DEFINES_HOST: Host = {
@@ -13,7 +13,10 @@ const DEFINES_HOST: Host = {
   progress: () => {},
 };
 
-export function createDefinitionResolver(currentGame?: () => Game | undefined): TypedDefinitionResolver {
+export function createDefinitionResolver(
+  currentGame?: () => Game | undefined,
+  vmBackend: ProgramVmBackend = STORY_VM_BACKEND,
+): TypedDefinitionResolver {
   const programs = new WeakMap<SparkProgram, {
     defines: readonly Define[];
     defaults: Map<string, Record<string, unknown> | undefined>;
@@ -27,7 +30,7 @@ export function createDefinitionResolver(currentGame?: () => Game | undefined): 
     if (!program.chunks) return undefined;
     let compiled = programs.get(program);
     if (!compiled) {
-      compiled = { defines: createStoryVm(program.chunks, DEFINES_HOST).vm.defines(), defaults: new Map() };
+      compiled = { defines: vmBackend.create(program.chunks, DEFINES_HOST).vm.defines(), defaults: new Map() };
       programs.set(program, compiled);
     }
     if (!compiled.defaults.has(type)) {
