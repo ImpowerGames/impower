@@ -93,7 +93,7 @@ async function start(first: string, second = first) {
         .filter((m) => m?.method === "assets/draw")
         .flatMap((m) => m.params.pictures)
         .filter((p: any) => p.target === "portrait")
-        .map((p: any) => ({ plays: plays(p.content), zoom: p.zoom }));
+        .map((p: any) => ({ plays: plays(p.content), zoom: p.zoom, distance: p.distance }));
     },
   };
 }
@@ -128,6 +128,13 @@ describe("a picture with a morph clause is drawn ahead with the plays it is writ
   test("the picture on screen shown again with the same clause is one picture", async () => {
     const { show, ahead } = await start("mia morph none", "mia at close morph none");
     const now = await show("Line one.");
-    expect(ahead()).toEqual([{ plays: now, zoom: 1 }]);
+    expect(ahead()).toEqual([{ plays: now, zoom: 1, distance: 1 }]);
+  });
+
+  test("two lines whose clauses come to the same morphs share one picture, at the nearer line and the larger zoom", async () => {
+    const plain = (await start("mia", "mia at close")).ahead();
+    expect(plain).toHaveLength(1);
+    expect(plain[0]!.zoom).toBe(1.5);
+    expect((await start("mia", "mia at close morph talk")).ahead()).toEqual(plain);
   });
 });
