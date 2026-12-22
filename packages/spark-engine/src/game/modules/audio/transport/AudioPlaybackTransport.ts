@@ -3,7 +3,7 @@ import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMe
 import type { AudioInstruction } from "../../../core/types/Instruction";
 import type { SettledLoop, StoppedLoop } from "../../../core/types/RunHistory";
 import type { AudioCatalogPort } from "../catalog/AudioAssetCatalog";
-import { SynthBuffer } from "../classes/helpers/SynthBuffer";
+import { ToneSampleCache } from "../classes/helpers/ToneSampleCache";
 import { AudioClockMessage } from "../classes/messages/AudioClockMessage";
 import { AudioReleasedMessage } from "../classes/messages/AudioReleasedMessage";
 import { AudioSampleRateMessage } from "../classes/messages/AudioSampleRateMessage";
@@ -134,6 +134,7 @@ export class AudioPlaybackTransport {
   private _awaitingTriggers = new Set<number>();
   private _beatWait?: { end: () => void };
   private readonly _limit: AudioLoadLimit;
+  private readonly _toneSamples = new ToneSampleCache();
 
   constructor(host: AudioTransportHost) {
     this._host = host;
@@ -681,7 +682,7 @@ export class AudioPlaybackTransport {
         if (this._host.getEpoch() !== epoch) return "empty";
         this._pageHolds.delete(held);
       }
-      const samples = new SynthBuffer(data.synth, data.tones, sampleRate).soundBuffer;
+      const samples = this._toneSamples.render(data.synth, data.tones, sampleRate);
       const loaded = await this._host.emitSettled(
         LoadAudioPlayerMessage.type.request({ ...data, mixer, mixerGain, samples, sampleRate }),
         [samples.buffer],
