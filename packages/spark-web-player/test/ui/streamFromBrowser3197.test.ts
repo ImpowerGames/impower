@@ -59,7 +59,7 @@ const phone = (options: {
 view phone {
   handset {
     ${options.above ?? ""}
-    stream.thread {
+    stream.thread #advance=auto #pause=0.6s ${options.settings ?? "#replace=run #stack=bottom"} {
       template.dialogue.bubble.incoming #variant=receive { text }
       template.dialogue.bubble.outgoing #variant=send ${options.outgoing ?? "#add=after #from=draft"} { text }
     }
@@ -71,12 +71,6 @@ view phone {
     }
     ${options.below ?? ""}
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
-  ${options.settings ?? 'clear = "run"\n  stack = "bottom"'}
 }
 
 define style.thread {
@@ -213,7 +207,7 @@ describe("in Chromium, a `#from` entry whose `@initial` is not its settled look 
   let send: Across;
 
   beforeAll(async () => {
-    page = await open(phone({ script: EXAMPLE_SCRIPT, settings: 'stack = "bottom"', settledOutgoing: false }));
+    page = await open(phone({ script: EXAMPLE_SCRIPT, settings: "#stack=bottom", settledOutgoing: false }));
     await call<Sample>(page, "until", REPLY);
     send = await call<Across>(page, "across", "maybe");
   }, 180_000);
@@ -270,7 +264,7 @@ describe("in Chromium, `#from` naming a word two elements carry (I-3197)", () =>
         outgoing: "#add=after #from=spot",
         above: "header.spot { }",
         below: "footer.spot { }",
-        settings: 'stack = "bottom"',
+        settings: "#stack=bottom",
         script: EXAMPLE_SCRIPT,
       }),
     );

@@ -17,15 +17,9 @@ const SCRIPT = `define character.RAFFLES {
 }
 
 view phone {
-  stream.thread.messages #height=240px {
+  stream.thread.messages #advance=auto #pause=0.6s #stack=bottom #height=240px {
     template.dialogue.bubble { text }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
-  stack = "bottom"
 }
 
 define style.thread {

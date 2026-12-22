@@ -11,7 +11,7 @@ define character.SAM {
 }
 
 view phone {
-  stream.thread {
+  stream.thread #advance=auto #pause=0.2s #replace=run {
     template.dialogue.bubble.incoming #variant=receive { text }
     template.dialogue.bubble.outgoing #variant=send #add=after { text }
   }
@@ -19,12 +19,6 @@ view phone {
 
 define style.bubble {
   (@hide) { opacity = 0, transition_duration = "0.22s" }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.2s"
-  clear = "run"
 }
 
 scene start
@@ -104,7 +98,7 @@ async function send(h: H) {
   await tick(h);
 }
 
-test("a send in a `clear = run` stream holds the swap in the player until the old bubbles' @hide ends, then shows the next page", async () => {
+test("a send in a `#replace=run` stream holds the swap in the player until the old bubbles' @hide ends, then shows the next page", async () => {
   const { h, finishHides } = await atSend();
   await send(h);
   expect(shown(h)).toBe("three");

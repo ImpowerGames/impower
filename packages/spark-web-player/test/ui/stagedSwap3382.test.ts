@@ -12,7 +12,7 @@ define character.SAM {
 }
 
 view phone {
-  stream.thread {
+  stream.thread #advance=auto #pause=0.2s #replace=run {
     template.dialogue.bubble.incoming #variant=receive { text }
     template.dialogue.bubble.outgoing #variant=send #add=after { text }
   }
@@ -24,12 +24,6 @@ define style.bubble {
 
 define style.incoming {
   (@initial) { opacity = 0 }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.2s"
-  clear = "run"
 }
 
 scene start
@@ -155,8 +149,8 @@ test("a send writes the next page hidden before the leaving bubbles start their 
   }
 });
 
-test("with `carry = 1` the carried bubble stays in place through the leave and the written page lands after it", async () => {
-  const { h, leaving, finishHides } = await atSend(SOURCE.replace('  clear = "run"', '  clear = "run"\n  carry = 1'));
+test("with `#carry=1` the carried bubble stays in place through the leave and the written page lands after it", async () => {
+  const { h, leaving, finishHides } = await atSend(SOURCE.replace("#replace=run", "#replace=run #carry=1"));
   h.game.clickedToContinue();
   await tick(h);
   expect(shown(h)).toBe("three");

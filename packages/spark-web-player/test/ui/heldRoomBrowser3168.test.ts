@@ -37,7 +37,7 @@ const REPLY = "Anything you can do about it? Because I would rather not wait out
 
 const EXAMPLE = `view phone {
   handset {
-    stream.thread {
+    stream.thread #advance=auto #pause=0.6s {
       template.dialogue.bubble.incoming #variant=receive { text }
       template.dialogue.bubble.outgoing #variant=send { text }
     }
@@ -48,11 +48,6 @@ const EXAMPLE = `view phone {
       }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
 }
 
 define style.handset { width = "220px" }
