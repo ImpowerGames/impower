@@ -35,14 +35,14 @@ const scene = (body: string) =>
   ["define image.BG {", '  src = "https://example.com/bg.png"', "}", "", "= scene", "", body, ""].join("\n");
 
 describe("layer reference validity", () => {
-  it("accepts the elements the builtin layout declares", () => {
+  it("accepts the elements the builtin view declares", () => {
     const program = compile(
       scene("  [[show backdrop BG]]\n  [[show portrait BG]]\n  [[hide backdrop]]"),
     );
     expect(missingLayers(program)).toEqual([]);
   });
 
-  it("accepts an element the author declares in their own layout", () => {
+  it("accepts an element the author declares in their own view", () => {
     const program = compile(
       [
         "view main {",
@@ -100,7 +100,7 @@ describe("layer reference validity", () => {
     expect(missingLayers(program)).toEqual([]);
   });
 
-  it("still reports a name no layout declares", () => {
+  it("still reports a name no view declares", () => {
     const program = compile(scene("  [[show backdropp BG]]"));
     expect(missingLayers(program)).toEqual(["backdropp"]);
   });

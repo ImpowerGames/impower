@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 
-describe("a function in a handler of a layout in a function", () => {
+describe("a function in a handler of a view in a function", () => {
   test.for([
     ["a function value", "local h = function() a = 2 end h()"],
     ["a local function", "local function h() a = 2 end h()"],
     ["a const function", "const function h() a = 2 end h()"],
-  ])("%s fails nothing but the layout's own placement", ([_label, handler], context) => {
+  ])("%s fails nothing but the view's own placement", ([_label, handler], context) => {
     const ctx = makeRuntimeStoryFromSource(`scene start
   Go {f()}.
 end

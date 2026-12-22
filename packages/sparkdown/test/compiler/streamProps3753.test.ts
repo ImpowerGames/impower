@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { layoutStreams } from "../../src/compiler/syntax/layoutStreams";
+import { viewStreams } from "../../src/compiler/syntax/viewStreams";
 import {
   STREAM_PROP_NAMES,
   readStreamProp,
@@ -33,7 +33,7 @@ function warnings(source: string): string[] {
     .filter((line) => /`?#(advance|pause|replace|carry|stack)/.test(line));
 }
 
-const layout = (props: string) => `view phone {
+const view = (props: string) => `view phone {
   stream.thread ${props} {
     template.dialogue.bubble { text }
   }
@@ -57,9 +57,9 @@ const NAMES: StreamPropName[] = ["advance", "pause", "replace", "carry", "stack"
 
 describe("the settings a `stream` element takes as props (I-3753)", () => {
   test("each prop is lowered on the stream node with its written value", () => {
-    const source = layout("#advance=auto #pause=0.6s #replace=run #carry=1 #stack=bottom");
+    const source = view("#advance=auto #pause=0.6s #replace=run #carry=1 #stack=bottom");
     expect(warnings(source)).toEqual([]);
-    const [stream] = layoutStreams(compile(source).sparkle, "phone");
+    const [stream] = viewStreams(compile(source).sparkle, "phone");
     expect(Object.fromEntries(Object.entries(stream!.props).map(([name, prop]) => [name, { ...prop }]))).toEqual({
       advance: { kind: "literal", value: "auto" },
       pause: { kind: "literal", value: "0.6s" },
@@ -90,7 +90,7 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
     "#stack=top",
     "#stack=bottom",
   ])("`%s` gets no warning", (prop) => {
-    expect(warnings(layout(prop))).toEqual([]);
+    expect(warnings(view(prop))).toEqual([]);
   });
 
   test.each([
@@ -112,7 +112,7 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
     ["stack", "#stack=up"],
     ["stack", "#stack"],
   ] as const)("a wrong or missing value of `#%s` gets the warning that lists its values: `%s`", (name, prop) => {
-    expect(warnings(layout(prop))).toEqual([`2 ${prop} | ${VALUES[name]}`]);
+    expect(warnings(view(prop))).toEqual([`2 ${prop} | ${VALUES[name]}`]);
   });
 
   test.each(NAMES)("`#%s=` with nothing after the `=` gets the warning that lists its values", (name) => {
@@ -169,7 +169,7 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
 
   test("a bound value gets neither warning", () => {
     const bound = NAMES.map((name) => `#${name}={setting}`).join(" ");
-    expect(warnings(`store setting = "auto"\n${layout(bound)}`)).toEqual([]);
+    expect(warnings(`store setting = "auto"\n${view(bound)}`)).toEqual([]);
     expect(warnings(`store setting = "auto"\nview phone {\n  thread ${bound} { text }\n}\n`)).toEqual([]);
   });
 });

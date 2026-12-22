@@ -38,7 +38,7 @@ function marked(compiler: SparkdownCompiler, text: string): string[] {
   const program = compiler.compile({ textDocument: { uri: URI } }).program;
   const lines = text.split("\n");
   return ((program.diagnostics as any)?.[URI] ?? [])
-    .filter((d: any) => d.code === "variant-layouts")
+    .filter((d: any) => d.code === "variant-views")
     .map((d: any) => {
       const { start, end } = d.range;
       return `${start.line}:${lines[start.line]!.slice(start.character, end.character)}`;
@@ -51,7 +51,7 @@ function cold(text: string): string[] {
   return marked(compiler, text);
 }
 
-describe("the variant warning after an edit above the layouts (I-2744)", () => {
+describe("the variant warning after an edit above the views (I-2744)", () => {
   it("marks the written props where a fresh compile marks them", () => {
     const compiler = new SparkdownCompiler();
     compiler.configure({ files: [file(SOURCE, 1)] } as any);

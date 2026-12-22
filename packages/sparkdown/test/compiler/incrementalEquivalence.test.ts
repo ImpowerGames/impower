@@ -32,7 +32,7 @@ const constructMarkers = (p = "") => ({
   "store named after an edit's define": `store ${p}thing = 1`,
   "store holding a method": `store ${p}acc =`,
   "function with assignments, loops and a closure": `function ${p}reckon()`,
-  "layout with bindings": `view ${p}stats {`,
+  "view with bindings": `view ${p}stats {`,
 });
 
 type Construct = keyof ReturnType<typeof constructMarkers>;
@@ -98,7 +98,7 @@ const carriedEdits: CarriedEdit[] = [
     bugs: "#668, #674",
     find: "The rest of the scene runs on here.",
     replace: "The rest of the scene runs on and on here.",
-    carries: ["tag line", "store named after an edit's define", "store holding a method", "layout with bindings"],
+    carries: ["tag line", "store named after an edit's define", "store holding a method", "view with bindings"],
   },
   {
     name: "edit a loop body inside a function",
@@ -108,11 +108,11 @@ const carriedEdits: CarriedEdit[] = [
     carries: ["tag line", "tagged scene", "choose with a then clause", "store named after an edit's define", "store holding a method"],
   },
   {
-    name: "edit a layout binding",
+    name: "edit a view binding",
     bugs: "#848, #858",
     find: '  text "{trust} {t.a}"',
     replace: '  text "{trust} {t.b}"',
-    carries: except("layout with bindings"),
+    carries: except("view with bindings"),
   },
 ];
 

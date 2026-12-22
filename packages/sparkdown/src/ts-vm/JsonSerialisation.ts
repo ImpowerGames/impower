@@ -18,7 +18,7 @@ import { NativeFunctionCall } from "./NativeFunctionCall";
 import { Void } from "./Void";
 import { Tag } from "./Tag";
 import { DIRECTIVE_CLOSE, PartMark, PartsValue, VALUE_CLOSE, VALUE_OPEN } from "./PartsValue";
-import { canonicalParts, deepFreeze, type StoryPart } from "../display/storyParts";
+import { deepFreeze, savedStoryText, type StoryPart } from "../display/storyParts";
 import { InkObject } from "./Object";
 import { asOrNull } from "../compiler/types/TypeAssertion";
 import { throwNullException } from "./NullException";
@@ -729,13 +729,14 @@ export class JsonSerialisation {
 
       if (typeof obj["^runs"] === "string") {
         const runs: unknown = JSON.parse(obj["^runs"]);
-        const parts = Array.isArray(runs) ? canonicalParts(runs) : undefined;
+        const parts = Array.isArray(runs) ? savedStoryText(runs) : undefined;
         if (!parts) throw new Error("Story text of a save that is not a list of story parts.");
         return new PartsValue(deepFreeze<StoryPart[]>(parts));
       }
 
       if (typeof obj["^run"] === "string") {
         const mark = JSON.parse(obj["^run"]);
+        if (mark.kind === "directive" && savedStoryText([mark])?.length === 0) return new PartsValue([]);
         return mark.kind === "valueOpen"
           ? VALUE_OPEN
           : mark.kind === "valueClose"

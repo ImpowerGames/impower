@@ -459,7 +459,7 @@ export class FormattingAnnotator extends SparkdownAnnotator<
       nodeRef.name === "LuauFunctionDefinition" ||
       nodeRef.name === "LuauFunctionTypeDeclaration" ||
       nodeRef.name === "LuauDefine" ||
-      nodeRef.name === "LuauLayout" ||
+      nodeRef.name === "LuauView" ||
       nodeRef.name === "LuauScreen" ||
       nodeRef.name === "LuauComponent"
     ) {

@@ -8,13 +8,13 @@ import {
   BRACE_CHAPTERS,
   guideChapters,
   guideExamples,
-  isLayoutFragment,
+  isViewFragment,
   type GuideExample,
 } from "./guideExamples";
 
 const DECLARATIONS = new Set([
   "LuauDefine",
-  "LuauLayout",
+  "LuauView",
   "LuauComponent",
 ]);
 
@@ -160,7 +160,7 @@ describe("the Sparkle guide's examples", () => {
         EXAMPLES.some(
           (e) =>
             e.chapter === chapter &&
-            !isLayoutFragment(e.code) &&
+            !isViewFragment(e.code) &&
             readDeclarations(e.script).declarations.length > 0,
         ),
         chapter,
@@ -186,12 +186,12 @@ describe("the Sparkle guide's examples", () => {
 
 const style = (rule: string) =>
   `define style.dialogue {\n  (${rule}) { color = "red" }\n}\n`;
-const layout = (body: string) => `view hud {\n  ${body}\n}\n`;
+const view = (body: string) => `view hud {\n  ${body}\n}\n`;
 
 describe("the guide's form check", () => {
   test.each([
-    ["a `:` header", layout(`column:\n    text "a"`)],
-    ["a `-` item", layout(`column {\n    -\n      text "a"\n  }`)],
+    ["a `:` header", view(`column:\n    text "a"`)],
+    ["a `-` item", view(`column {\n    -\n      text "a"\n  }`)],
   ])("reports %s", (_, source) => {
     expect(readDeclarations(source).problems).not.toEqual([]);
   });
@@ -259,12 +259,12 @@ describe("the guide's form check", () => {
     ["a non-ASCII dotted class", style("> text.заголовок")],
     ["a bare element name", style("text")],
     [
-      "dotted classes in a layout",
-      layout(`row.hud { text.title "a"; text.заголовок "b" }`),
+      "dotted classes in a view",
+      view(`row.hud { text.title "a"; text.заголовок "b" }`),
     ],
     [
       "a slot name and a fill",
-      layout(`box { slot.footer }\n  card { fill.footer { text } }`),
+      view(`box { slot.footer }\n  card { fill.footer { text } }`),
     ],
     [
       "a theme key of two words",

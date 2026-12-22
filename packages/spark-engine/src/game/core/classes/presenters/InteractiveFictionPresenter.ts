@@ -1,4 +1,4 @@
-import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import { ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
 import type {
   PageEntry,
   PageRecord,
@@ -138,7 +138,7 @@ export class InteractiveFictionPresenter implements Presenter {
       .flat()
       .some(
         (event) =>
-          event.control === LayoutVerb.clear &&
+          event.control === ViewVerb.clear &&
           event.name === TEXTSTREAM_LAYOUT,
       );
     let keep = cleared ? 0 : before.length;

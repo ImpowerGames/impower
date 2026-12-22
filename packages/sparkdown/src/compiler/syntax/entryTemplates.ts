@@ -1,8 +1,8 @@
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ElementNode } from "../types/sparkleTypes";
-import { addsAfter, droppedEntries, fromWord, templateKinds, templateKindsOf } from "./layoutStreams";
-import { isStream, isTemplated, type TemplateCaller } from "./layoutTree";
-import { controlFlowBodies, walkLayoutTree } from "./layoutTree";
+import { addsAfter, droppedEntries, fromWord, templateKinds, templateKindsOf } from "./viewStreams";
+import { isStream, isTemplated, type TemplateCaller } from "./viewTree";
+import { controlFlowBodies, walkViewTree } from "./viewTree";
 import {
   readStreamProp,
   STREAM_PROP_NAMES,
@@ -69,8 +69,8 @@ export const CLEAR_VALUE =
 
 export const onlyOnStream = (key: string) => `\`#${key}\` only applies to a \`stream\`.`;
 
-export const fromNamesNothing = (layout: string, word: string) =>
-  `No element in \`${layout}\` has the name or class \`${word}\`.`;
+export const fromNamesNothing = (view: string, word: string) =>
+  `No element in \`${view}\` has the name or class \`${word}\`.`;
 
 export const writtenWords = (
   nodes: readonly BodyNode[] | undefined,
@@ -108,8 +108,8 @@ export const templateCallers = (sparkle: Sparkle | undefined): TemplateCallers =
   return (node) => {
     if (!callers) {
       const found = new Map<ElementNode, (TemplateCaller | undefined)[]>();
-      for (const layout of Object.keys(sparkle?.layouts ?? {})) {
-        walkLayoutTree(sparkle, layout, ({ node: seen, template }) => {
+      for (const view of Object.keys(sparkle?.views ?? {})) {
+        walkViewTree(sparkle, view, ({ node: seen, template }) => {
           if (template?.choice === seen) {
             let list = found.get(seen);
             if (!list) {

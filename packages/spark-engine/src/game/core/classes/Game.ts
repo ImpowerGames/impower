@@ -956,7 +956,7 @@ export class Game<T extends M = {}> {
       this._breakpoints = new BreakpointRegistry(this._programView, this._vm);
       this._declarationsRun += 1;
     }
-    this._vm.trackChanges(program.sparkle?.layouts ? "on" : "off");
+    this._vm.trackChanges(program.sparkle?.views ? "on" : "off");
     this._storyEnded = null;
     this._storyEndedAt = null;
     this.noteChangedFlows(before, program);

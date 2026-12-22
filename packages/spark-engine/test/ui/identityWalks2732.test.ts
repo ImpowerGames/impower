@@ -106,7 +106,7 @@ describe("every node kind of the layout tree is walked the same way (I-2732)", (
         nodes.push(node);
         all.push(...markers);
       }
-      program.sparkle.layouts.probe = { kind: "layout", name: "probe", children: nodes };
+      program.sparkle.views.probe = { kind: "view", name: "probe", children: nodes };
       ui.catalog.rebuild();
       return all;
     };

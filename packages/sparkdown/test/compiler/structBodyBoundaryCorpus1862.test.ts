@@ -58,7 +58,7 @@ beforeAll(() => {
 const described = (failures: { path: string; text: string }[]) =>
   failures.map((failure) => `${failure.path}\n${failure.text}`);
 
-describe("a layout, component or screen brace body whose entries all start at column 0", () => {
+describe("a view, component or screen brace body whose entries all start at column 0", () => {
   test("the corpus supplies at least the closed bodies the repository holds today", () => {
     expect(corpusCount).toBeGreaterThanOrEqual(CORPUS_BODIES);
   });

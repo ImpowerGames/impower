@@ -64,12 +64,12 @@ describe("editor completion and hover for image_slice (#3734)", () => {
     expect(docText(item)).toContain('"13.5 0 6.5 0"');
   });
 
-  test("offers image_slice with documentation for inline #image_slice in layout and screen", () => {
-    const inLayout = completeAt(`view main {\n  box #image_s@0 { image }\n}\n`, "#");
-    const layoutItem = inLayout.find((c) => String(c.label) === "image_slice");
-    expect(layoutItem).toBeDefined();
-    expect(docText(layoutItem)).toContain("`image_slice` 9-slices");
-    expect(docText(layoutItem)).toContain('#image_slice="13.5 0 6.5 0"');
+  test("offers image_slice with documentation for inline #image_slice in view and screen", () => {
+    const inView = completeAt(`view main {\n  box #image_s@0 { image }\n}\n`, "#");
+    const viewItem = inView.find((c) => String(c.label) === "image_slice");
+    expect(viewItem).toBeDefined();
+    expect(docText(viewItem)).toContain("`image_slice` 9-slices");
+    expect(docText(viewItem)).toContain('#image_slice="13.5 0 6.5 0"');
 
     const inScreen = completeAt(`screen textbox {\n  box #image_s@0 { image }\n}\n`, "#");
     expect(inScreen.map((c) => String(c.label))).toContain("image_slice");

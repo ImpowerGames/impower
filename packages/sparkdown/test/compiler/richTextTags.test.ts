@@ -38,31 +38,31 @@ function diagnose(source: string): string[] {
   return out;
 }
 
-const layout = (line: string) => `view main {\n  ${line}\n}\n`;
+const view = (line: string) => `view main {\n  ${line}\n}\n`;
 
 describe("rich text tags · tokenization", () => {
   test("recognized tags are their own nodes, not string characters", () => {
     const names = nodeNames(
-      layout('text "a <b>bold</b> and <color=sky60>tint</color>"'),
+      view('text "a <b>bold</b> and <color=sky60>tint</color>"'),
     );
     expect(names.filter((n) => n === "SparkleRichTextTag").length).toBe(4);
     expect(names).not.toContain("SparkleRichTextTagUnknown");
   });
 
   test("a tag-shaped token with an unknown name is a DISTINCT node", () => {
-    const names = nodeNames(layout('text "a <notatag>x"'));
+    const names = nodeNames(view('text "a <notatag>x"'));
     expect(names).toContain("SparkleRichTextTagUnknown");
   });
 
   test("prose that merely contains `<` is not a tag at all", () => {
-    const names = nodeNames(layout('text "5 < 6 and a > b"'));
+    const names = nodeNames(view('text "5 < 6 and a > b"'));
     expect(names).not.toContain("SparkleRichTextTag");
     expect(names).not.toContain("SparkleRichTextTagUnknown");
   });
 
   test("tags are tokenized inside INTERPOLATED strings too", () => {
     const names = nodeNames(
-      "store n = 1\n" + layout('text "count <b>{n}</b> done"'),
+      "store n = 1\n" + view('text "count <b>{n}</b> done"'),
     );
     expect(names.filter((n) => n === "SparkleRichTextTag").length).toBe(2);
   });
@@ -70,7 +70,7 @@ describe("rich text tags · tokenization", () => {
 
 describe("rich text tags · diagnostics", () => {
   test("an unknown tag warns", () => {
-    const msgs = diagnose(layout('text "a <bold>x</bold>"'));
+    const msgs = diagnose(view('text "a <bold>x</bold>"'));
     expect(msgs.some((m) => m.includes("Unrecognized rich text tag"))).toBe(
       true,
     );
@@ -79,7 +79,7 @@ describe("rich text tags · diagnostics", () => {
 
   test("recognized tags do not warn", () => {
     const msgs = diagnose(
-      layout(
+      view(
         'text "<b>a</b><i>b</i><u>c</u><s>d</s><sub>e</sub><sup>f</sup><mark=amber60>g</mark><color=sky60>h</color><size=2rem>i</size><br><noparse>x</noparse>"',
       ),
     );
@@ -87,12 +87,12 @@ describe("rich text tags · diagnostics", () => {
   });
 
   test("prose with `<` does not warn", () => {
-    expect(diagnose(layout('text "5 < 6, a > b, x <- y"'))).toEqual([]);
+    expect(diagnose(view('text "5 < 6, a > b, x <- y"'))).toEqual([]);
   });
 
   test("a tag inside a #prop value does not warn", () => {
     expect(
-      diagnose(layout('field #placeholder="type <b>here</b>"')),
+      diagnose(view('field #placeholder="type <b>here</b>"')),
     ).toEqual([]);
   });
 });

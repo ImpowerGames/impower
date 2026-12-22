@@ -152,7 +152,7 @@ describe("text directives (write TARGET text) and (erase TARGET) compiler & guid
     expect(doubleParenWrite).not.toContain("TextDirective");
   });
 
-  test("warns on unknown targets with write-target hints, accepts multi-file layouts, and warns on empty write naming erase", () => {
+  test("warns on unknown targets with write-target hints, accepts multi-file views, and warns on empty write naming erase", () => {
     const source = `view hud {
   location { text }
   text.clock

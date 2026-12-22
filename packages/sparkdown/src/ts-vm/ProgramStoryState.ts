@@ -5,7 +5,7 @@ import type { InkObject } from "./Object";
 import { PushPopType } from "./PushPop";
 import { SimpleJson } from "./SimpleJson";
 import { StringBuilder } from "./StringBuilder";
-import { hasContent, plainText, type StoryPart } from "../display/storyParts";
+import { hasContent, plainText, savedStoryText, type StoryPart } from "../display/storyParts";
 import { PartMark, partsOf, tableParts } from "./PartsValue";
 import { Tag } from "./Tag";
 import {
@@ -336,7 +336,8 @@ function savedParts(saved: unknown, text: string): readonly StoryPart[] {
   if (typeof saved === "string") {
     try {
       const runs = JSON.parse(saved);
-      if (Array.isArray(runs)) return runs as StoryPart[];
+      const parts = Array.isArray(runs) ? savedStoryText(runs) : undefined;
+      if (parts) return parts;
     } catch {
       return text ? [{ kind: "text", text }] : [];
     }

@@ -1,15 +1,15 @@
 import { describe, expect, test } from "vitest";
 import { compileSource } from "./compileSnapshot";
 
-function layouts(source: string): any {
+function views(source: string): any {
   const entries = compileSource(source);
-  return entries.find((e) => e.block?.sparkle?.layouts)?.block?.sparkle?.layouts;
+  return entries.find((e) => e.block?.sparkle?.views)?.block?.sparkle?.views;
 }
 
 describe("an inline custom property", () => {
   test("parses, and does not swallow the props after it", () => {
     const props =
-      layouts(`view main {
+      views(`view main {
   row #__my_var=4 #gap=12 {
     text "x"
   }

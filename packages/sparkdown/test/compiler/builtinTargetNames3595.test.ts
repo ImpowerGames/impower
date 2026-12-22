@@ -69,14 +69,14 @@ const REMOVED_STYLE_PARTS: readonly (readonly string[])[] = [
   ["text", "letter"],
   ["cutscene", "video"],
   ["screen", "textbox"],
-  ["layout", "dialogue"],
-  ["layout", "action"],
-  ["layout", "title"],
-  ["layout", "heading"],
-  ["layout", "transitional"],
-  ["layout", "choices"],
-  ["layout", "textbox"],
-  ["layout", "textstream"],
+  ["view", "dialogue"],
+  ["view", "action"],
+  ["view", "title"],
+  ["view", "heading"],
+  ["view", "transitional"],
+  ["view", "choices"],
+  ["view", "textbox"],
+  ["view", "textstream"],
   ["loading", "backdrop"],
   ["loading", "content"],
   ["loading", "bar"],
@@ -120,7 +120,7 @@ function diagnosticMessages(source: string): string[] {
     .map((d: any) => (typeof d.message === "string" ? d.message : (d.message?.value ?? "")));
 }
 
-describe("builtin speaker, prompt, typewriter, cutscene and layout sub-style names", () => {
+describe("builtin speaker, prompt, typewriter, cutscene and view sub-style names", () => {
   test("defines all renamed builtin styles and typewriters and omits removed underscored names", () => {
     const { program } = compileScript("scene start\n  Hello.\nend\n");
     const styles = (program.context as Record<string, any>)?.["style"];

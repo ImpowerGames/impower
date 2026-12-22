@@ -254,7 +254,7 @@ describe("finding the function or branch a builtin's name declares in a long scr
   });
 });
 
-describe("a stream whose layout is not declared (#3452)", () => {
+describe("a stream whose view is not declared (#3452)", () => {
   const STREAM = ["define stream.phone {", "  advance = \"auto\"", "}"];
   const unnamed = (...text: string[]) =>
     reportsIn(project({ [MAIN]: lines(...text, ...START) }).compile(), MAIN).filter(({ message }) => message === "No view is named `phone`.");
@@ -268,19 +268,19 @@ describe("a stream whose layout is not declared (#3452)", () => {
   });
 });
 
-describe("the statements a change to the layouts evaluates (#3452)", () => {
-  const LAYOUT = lines("view tray {", "  text clock", "  text gauge", "}");
+describe("the statements a change to the views evaluates (#3452)", () => {
+  const VIEW = lines("view tray {", "  text clock", "  text gauge", "}");
   const scene = (name: string, ...body: string[]) => ["", `scene ${name}`, ...body.map((line) => `  ${line}`), "end"];
   const STORY = lines(
     ...scene("start", "Hi."),
     ...scene("asks_old", "@clock: 12:00"),
     ...scene("asks_new", "@dial: 12:00"),
     ...scene("asks_other", "@gauge: 7"),
-    ...scene("asks_layout", "[[hide tray]]"),
+    ...scene("asks_view", "[[hide tray]]"),
   );
 
   test("after an element is renamed are the ones that asked about its old or its new name", () => {
-    const { compiler, compile, edit } = project({ [MAIN]: STORY, [OTHER]: LAYOUT });
+    const { compiler, compile, edit } = project({ [MAIN]: STORY, [OTHER]: VIEW });
     const missing = (program: SparkProgram) => reportsIn(program, MAIN).filter(({ message }) => message.includes("No view element")).map(({ at }) => at);
     const before = missing(compile());
     const after = missing(edit(OTHER, "text clock", "text dial"));

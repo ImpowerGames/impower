@@ -23,7 +23,7 @@ const compiled = (source: string) => {
   const errors = Object.values(program.diagnostics ?? {})
     .flat()
     .filter((d: any) => d.severity === 1);
-  const button = (program as any).sparkle.layouts.first.children[0].children[0];
+  const button = (program as any).sparkle.views.first.children[0].children[0];
   return { errors, handler: button.events[0]?.handler?.binding?.source, classes: button.classes, content: button.content };
 };
 

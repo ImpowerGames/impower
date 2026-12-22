@@ -182,7 +182,7 @@ end
     expect(spDiags[0]?.message).toContain("off screen");
   });
 
-  test("warns write-target on (write this down.) when no layout declares this", () => {
+  test("warns write-target on (write this down.) when no view declares this", () => {
     const source = `scene start
   (write this down.)
 end

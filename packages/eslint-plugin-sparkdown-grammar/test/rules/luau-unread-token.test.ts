@@ -132,13 +132,13 @@ Parenthetical:
 LuauSparkdownDoBlock:
   begin: do
   end: (end)\\b
-LuauLayout:
-  begin: layout
+LuauView:
+  begin: view
   end: (end)\\b`,
   });
   assert.deepEqual(findings(source), []);
   assert.match(exemption("LuauSparkdownExplicitDoBlock")!, /story scope/);
-  assert.match(exemption("LuauLayout")!, /interface block/);
+  assert.match(exemption("LuauView")!, /interface block/);
   assert.equal(exemption("LuauSparkleHandlerClosure"), undefined);
   assert.equal(exemption("LuauFunctionCallParameters"), undefined);
 });

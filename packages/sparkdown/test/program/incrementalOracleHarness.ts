@@ -332,7 +332,7 @@ export const EDITS: Edit[] = [
   { name: "rename a callee", find: "function bonus(", replace: "function bonus_renamed(" },
   { name: "edit a line of the then clause below a choice", find: "The rest of the scene runs on here.", replace: "The rest of the scene runs on and on here." },
   { name: "edit a loop body inside a function", find: "    t.a = t.a + i", replace: "    t.a = t.a + i * 2" },
-  { name: "edit a layout binding", find: '  text "{trust} {t.a}"', replace: '  text "{trust} {t.b}"' },
+  { name: "edit a view binding", find: '  text "{trust} {t.a}"', replace: '  text "{trust} {t.b}"' },
   { name: "insert dialogue into an if body", find: "  hero: I trust you in scene 3.\n", replace: "  hero: I trust you in scene 3.\n  hero: And more.\n" },
   { name: "insert a local into an else body", find: "  hero: Not yet in scene 8.\n", replace: "  local x = 1\n  hero: Not yet in scene 8.\n" },
   { name: "insert a line into a choice body", find: "    You press on.\n", replace: "    You press on.\n    hero: Quickly now.\n" },

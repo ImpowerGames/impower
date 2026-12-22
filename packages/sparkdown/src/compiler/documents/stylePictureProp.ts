@@ -191,7 +191,7 @@ export const readImageElementContent = (
   return pictureValue(read, node.from, node.to);
 };
 
-const SPARKLE_HOSTS = new Set(["LuauLayout", "LuauComponent", "LuauScreen"]);
+const SPARKLE_HOSTS = new Set(["LuauView", "LuauComponent", "LuauScreen"]);
 
 const continuedElement = (continuation: SyntaxNode, owners: ContinuationOwners): SyntaxNode | null => {
   let host = continuation.parent;

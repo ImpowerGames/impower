@@ -4,7 +4,7 @@ import { setGlobal } from "@impower/sparkdown/test/vmReads";
 import { callInStory } from "../harness/gameUnderTest";
 
 function exprId(program: any, screen: string, childIndex: number): string {
-  const node = program.sparkle.layouts[screen].children[childIndex];
+  const node = program.sparkle.views[screen].children[childIndex];
   return node.content.find((p: any) => p.kind === "binding").binding.exprId;
 }
 

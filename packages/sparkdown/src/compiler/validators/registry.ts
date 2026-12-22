@@ -24,11 +24,11 @@ import { CLEAR_TARGETS } from "./statement/clearTargets";
 import { DEFINE_KINDS } from "./statement/defineKinds";
 import { MORPH_CLAUSES } from "./statement/morphClauses";
 import { PICTURE_CYCLES, PICTURE_DEFINES, PICTURE_LOOK, PICTURE_LOOK_FINDINGS, PICTURE_REFERENCES, PICTURE_VOCABULARY } from "./statement/pictureLooks";
-import { ENTRY_TEMPLATES, LAYOUT_VARIANT_CLAIMS, LAYOUT_VARIANT_LIMITS, SPEAKER_NAMES, VARIANT_LAYOUTS } from "./project/layoutChecks";
+import { ENTRY_TEMPLATES, VIEW_VARIANT_CLAIMS, VIEW_VARIANT_LIMITS, SPEAKER_NAMES, VARIANT_VIEWS } from "./project/viewChecks";
 import { SHOWING_NAMES } from "./statement/showingNames";
 import { START_SCENE, SCENE_DECLARED } from "./statement/startScene";
 import { STORY_TAGS } from "./statement/storyTags";
-import { STREAM_LAYOUTS } from "./statement/streamLayouts";
+import { STREAM_VIEWS } from "./statement/streamViews";
 import { STYLE_IMAGE_HOLDERS } from "./statement/styleImageHolders";
 import { TYPEWRITER_EFFECTS } from "./statement/typewriterEffects";
 import { UNSEEN_HIDES } from "./statement/unseenHides";
@@ -50,8 +50,8 @@ import { STRAY_CLAUSES } from "./syntax/strayClauses";
 import { UNNAMED_CLEAR } from "./syntax/unnamedClear";
 import { USING_LINE_FORM } from "./syntax/usingLineForm";
 import { KIND_REACHED, TYPES_OF_NAME } from "./tables/defineKinds";
-import { CONTENT_NAMED, ELEMENT_CLOSE_MATCH, ELEMENT_LABEL, ELEMENT_NAMED, ELEMENT_OF_CLASS, LAYOUT_NAMED, SHOWING_NAMED, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./tables/layoutElements";
-import { CLEARS_NO_STREAM, IMAGE_HOLDERS, LINE_LAYOUT_HOLDS_ELEMENT, REACHED_COMPONENTS, SUBJECT_HOLDS_IMAGE, TEXT_FALLBACK } from "./tables/layoutTrees";
+import { CONTENT_NAMED, ELEMENT_CLOSE_MATCH, ELEMENT_LABEL, ELEMENT_NAMED, ELEMENT_OF_CLASS, VIEW_NAMED, SHOWING_NAMED, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./tables/viewElements";
+import { CLEARS_NO_STREAM, IMAGE_HOLDERS, LINE_VIEW_HOLDS_ELEMENT, REACHED_COMPONENTS, SUBJECT_HOLDS_IMAGE, TEXT_FALLBACK } from "./tables/viewTrees";
 import { PICTURE_SPEECH, SPEECH_MORPH } from "./tables/pictureSpeech";
 
 export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
@@ -99,7 +99,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   SHOWING_NAMES,
   START_SCENE,
   STORY_TAGS,
-  STREAM_LAYOUTS,
+  STREAM_VIEWS,
   STYLE_IMAGE_HOLDERS,
   TYPEWRITER_EFFECTS,
   UNSEEN_HIDES,
@@ -107,7 +107,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   WRITE_TARGETS,
 ];
 
-export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY, VARIANT_LAYOUTS, SPEAKER_NAMES, ENTRY_TEMPLATES];
+export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY, VARIANT_VIEWS, SPEAKER_NAMES, ENTRY_TEMPLATES];
 
 export const GROUP_VALIDATORS: readonly GroupValidator<any>[] = [PICTURE_CYCLES];
 
@@ -134,10 +134,10 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   IMAGE_OWNER,
   KIND_REACHED,
   LAYER_NAME,
-  LAYOUT_VARIANT_CLAIMS,
-  LAYOUT_VARIANT_LIMITS,
-  LAYOUT_NAMED,
-  LINE_LAYOUT_HOLDS_ELEMENT,
+  VIEW_VARIANT_CLAIMS,
+  VIEW_VARIANT_LIMITS,
+  VIEW_NAMED,
+  LINE_VIEW_HOLDS_ELEMENT,
   PICTURED_CHARACTER,
   PICTURE_LOOK,
   PICTURE_LOOK_FINDINGS,

@@ -137,7 +137,7 @@ describe("provider · animation property completion in brace bodies", () => {
   });
 });
 
-describe("provider · element completion in layout and component brace blocks", () => {
+describe("provider · element completion in view and component brace blocks", () => {
   const elementProgram = compileProject(
     `view parts {\n  row { text "x" }\n}\n\nscene start\nend\n`,
   );

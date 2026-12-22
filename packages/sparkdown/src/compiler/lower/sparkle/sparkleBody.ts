@@ -2,8 +2,8 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
 import { firstDescendant } from "../../syntax/cstTraversal";
-import { recordDroppedEntries, type DroppedEntry } from "../../syntax/layoutStreams";
-import { isTemplated, TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/layoutTree";
+import { recordDroppedEntries, type DroppedEntry } from "../../syntax/viewStreams";
+import { isTemplated, TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/viewTree";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import { locateProp } from "../../syntax/styleSyntax";
 import type {
