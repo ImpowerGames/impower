@@ -13,7 +13,7 @@ define character.BUNNY {
   name = "BUNNY"
 }
 
-layout phone {
+view phone {
   thread {
     stream {
       template.dialogue.bubble { text }
@@ -189,7 +189,7 @@ function toggle()
   expanded = not expanded
 end
 
-layout phone {
+view phone {
   stream {
     template.dialogue.bubble {
       if expanded then
@@ -266,7 +266,7 @@ function toggle()
   expanded = not expanded
 end
 
-layout phone {
+view phone {
   stream {
     template.dialogue.bubble {
       ${body}

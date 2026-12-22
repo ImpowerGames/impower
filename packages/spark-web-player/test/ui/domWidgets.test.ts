@@ -5,7 +5,7 @@ describe("dom widgets", () => {
   test("dropdown's <option>s are direct children of the <select> and the bound value selects", async () => {
     const h = createDOMHarness(
       `store difficulty = "hard"
-layout form {
+view form {
   dropdown #value={difficulty} {
     option "Easy" #value="easy"
     option "Normal" #value="normal"
@@ -27,7 +27,7 @@ layout form {
   test("field renders a real <input> whose value follows state", async () => {
     const h = createDOMHarness(
       `store name = "Zelda"
-layout form {
+view form {
   input #value={name}
 }
 `,
@@ -44,7 +44,7 @@ layout form {
   test("slider gets a --_fill-percentage custom property on the real element", async () => {
     const h = createDOMHarness(
       `store volume = 40
-layout form {
+view form {
   slider #value={volume} #min=0 #max=100
 }
 `,
@@ -65,7 +65,7 @@ layout form {
       `store name = "Zelda"
 store on = true
 store vol = 40
-layout form {
+view form {
   button "Go" @click=noop
   link "More" @click=noop
   input #value={name}

@@ -35,7 +35,7 @@ const PHONE = `define character.RAFFLES {
   name = "RAFFLES"
 }
 
-layout phone {
+view phone {
   thread {
     stream.messages {
       template.dialogue.bubble { text }
@@ -73,7 +73,7 @@ const LOG = (align: string) => `define character.RAFFLES {
   name = "RAFFLES"
 }
 
-layout log {
+view log {
   stream.lines #height=300px {
     template.dialogue.line { text }
   }
@@ -293,7 +293,7 @@ component swap {
 }`
 }
 
-layout phone {
+view phone {
   thread {
     stream {
       template.bubble { swap { dialogue { text } } }
@@ -447,7 +447,7 @@ component later {
 }`
 }
 
-layout phone {
+view phone {
   thread {
     stream.messages {
       template #variant=alternate { swap }
@@ -684,7 +684,7 @@ const OPACITY_ONLY = (stack: "top" | "bottom") => `define character.RAFFLES {
   name = "RAFFLES"
 }
 
-layout phone {
+view phone {
   thread {
     stream {
       template.dialogue.bubble { text }
@@ -731,7 +731,7 @@ component message {
   end
 }
 
-layout phone {
+view phone {
   thread {
     stream {
       template.steady { message { text } }
@@ -784,7 +784,7 @@ component empty {
   end
 }
 
-layout phone {
+view phone {
   thread {
     stream {
       template #variant=alternate { swap { text } }
@@ -913,7 +913,7 @@ component message {
   end
 }
 
-layout phone {
+view phone {
   thread {
     stream {
       template.steady { message { text } }

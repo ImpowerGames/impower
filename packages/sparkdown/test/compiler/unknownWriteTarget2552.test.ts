@@ -26,7 +26,7 @@ const script = (element: string, write = "@clock: 12:00") => `define config.ui {
   layouts_initial = { "textbox", "hud" }
 }
 
-layout hud {
+view hud {
   ${element}
 }
 

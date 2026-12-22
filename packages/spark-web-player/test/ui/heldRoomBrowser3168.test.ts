@@ -35,7 +35,7 @@ interface Sample {
 
 const REPLY = "Anything you can do about it? Because I would rather not wait out here all night.";
 
-const EXAMPLE = `layout phone {
+const EXAMPLE = `view phone {
   handset {
     stream.thread {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -198,7 +198,7 @@ describe("in Chromium, the reply strip beside a gathered thread (I-3168)", () =>
 });
 
 const SCREENED = EXAMPLE.replace(
-  `layout phone {
+  `view phone {
   handset {`,
   `screen handset_screen {
   slot
@@ -210,7 +210,7 @@ const SCREENED = EXAMPLE.replace(
   }
 }
 
-layout phone in handset_screen {
+view phone in handset_screen {
   handset {`,
 ).replace(
   `    compose {

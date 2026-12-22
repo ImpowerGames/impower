@@ -26,7 +26,7 @@ async function play(source: string): Promise<DOMHarness> {
 
 const SOURCE = (declarations: string) => `${declarations}
 
-layout inventory {
+view inventory {
   box.card { text "Rope" }
 }
 
@@ -49,7 +49,7 @@ describe("a style value naming a variable is evaluated when the defines initiali
 
   const FAMILY = (declarations: string) => `${declarations}
 
-layout inventory {
+view inventory {
   box.ledger_base { text "Rope" }
   box.ledger_child { text "Twine" }
 }

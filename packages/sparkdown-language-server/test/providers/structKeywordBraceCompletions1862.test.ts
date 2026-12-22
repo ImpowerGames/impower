@@ -22,8 +22,8 @@ const labelsAt = (source: string) =>
 
 describe("provider · `{` completion on struct keyword headers", () => {
   const HEADERS = [
-    "layout title in menu |",
-    "layout title in menu as base |",
+    "view title in menu |",
+    "view title in menu as base |",
     "component card(title) |",
     "component card(title) as box |",
     "screen menu |",
@@ -38,7 +38,7 @@ describe("provider · `{` completion on struct keyword headers", () => {
   }
 
   test("the parent after `as` is still offered rather than `{`", () => {
-    const labels = labelsAt("layout title as |\n");
+    const labels = labelsAt("view title as |\n");
     expect(labels).not.toContain("{");
   });
 

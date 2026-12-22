@@ -1,4 +1,4 @@
-layout l {
+view l {
   column {
     image: black
   }

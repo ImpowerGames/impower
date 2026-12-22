@@ -3,7 +3,7 @@ import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { globalOf, madeByTheFactory } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `store count = 0
-layout main {
+view main {
   column {
     text "Count {count}"
     button "Add" @click=add

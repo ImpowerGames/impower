@@ -15,7 +15,7 @@ define image.ui_action {
 `;
 
 const HIDDEN_PICTURE = `${PICTURES}
-layout card {
+view card {
   box {
     image
   }
@@ -44,13 +44,13 @@ end
 `;
 
 const SHOWING = `${PICTURES}
-layout hud {
+view hud {
   stats {
     text "HUD"
   }
 }
 
-layout panel {
+view panel {
   box {
     image
   }
@@ -86,7 +86,7 @@ function set_show(v)
   return ""
 end
 
-layout panel {
+view panel {
   if show_box then
     dialogue {
       text

@@ -9,7 +9,7 @@ function layouts(source: string): any {
 describe("an inline custom property", () => {
   test("parses, and does not swallow the props after it", () => {
     const props =
-      layouts(`layout main {
+      layouts(`view main {
   row #__my_var=4 #gap=12 {
     text "x"
   }

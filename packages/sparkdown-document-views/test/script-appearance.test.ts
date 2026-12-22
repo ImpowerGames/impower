@@ -62,7 +62,7 @@ const SCRIPT = [
   '    local s = "str"',
   "  end",
   "end",
-  "layout main {",
+  "view main {",
   "  divider_line",
   "}",
 ].join("\n");

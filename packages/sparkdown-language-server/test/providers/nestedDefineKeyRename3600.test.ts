@@ -81,7 +81,7 @@ define animation.pulse {
   (@hovered) { color = "red" }
   (.panel) { color = "blue" }
 }
-layout hud {
+view hud {
   column.panel { text "hi" }
 }
 `;

@@ -1,4 +1,4 @@
-layout main {
+view main {
   stage {
     mask.shadow_1
     text.title "Inventory"

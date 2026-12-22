@@ -90,7 +90,7 @@ describe("animation/theme structural lowering", () => {
 describe("screen/component structural lowering (static context channel)", () => {
   test("static screen body excises inline `@event` / `#prop` attributes", () => {
     const struct = ctxOf(
-      `layout hud {
+      `view hud {
   column #gap=16 {
     button "Use" @click=use_item
     text "HP: {hp}" #color=red

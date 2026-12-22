@@ -14,7 +14,7 @@ import { setGlobal } from "@impower/sparkdown/test/vmReads";
 const BREAKPOINTS = { sm: 640 };
 
 const layout = (names: { gap: string; margin: string; role: string; label: string }) => `
-layout hud {
+view hud {
   column.panel #${names.gap}=16 #${names.role}=score {
     text.score "Score" #${names.margin}=8 #${names.label}="Score"
   }
@@ -53,7 +53,7 @@ describe("underscore inline props render as their CSS names (#3302)", () => {
 
   test("every element kind emits underscore attribute props with hyphens, at mount and after its binding changes", async () => {
     const h = await render(`store role = "first"
-layout form {
+view form {
   box.panel #data_role={role} #aria_label={role}
   input #data_role={role} #aria_label={role}
   textarea #data_role={role} #aria_label={role}
@@ -92,7 +92,7 @@ define style.card {
   (@first_of_type) { opacity = 0.25 }
 }
 
-layout hud {
+view hud {
   column.card {
     text "Score"
   }

@@ -39,7 +39,7 @@ function runClasses(h: any): [string, string[]][] {
 
 describe("inline rich text", () => {
   test("plain text is still a single unstyled run", async () => {
-    const h = await render(`layout main {
+    const h = await render(`view main {
   text "Just words."
 }
 `);
@@ -51,7 +51,7 @@ describe("inline rich text", () => {
   });
 
   test("mixed runs flow inside one line", async () => {
-    const h = await render(`layout main {
+    const h = await render(`view main {
   text "Some <b>bold</b> and <i>italic</i> here."
 }
 `);
@@ -72,7 +72,7 @@ describe("inline rich text", () => {
   });
 
   test("nested tags merge, and the whole set of flag tags maps", async () => {
-    const h = await render(`layout main {
+    const h = await render(`view main {
   text "<b><i>bi</i></b><u>u</u><s>s</s><sup>up</sup><nobr>nb</nobr>"
 }
 `);
@@ -98,7 +98,7 @@ describe("inline rich text", () => {
   });
 
   test("value tags resolve theme colors and sizes", async () => {
-    const h = await render(`layout main {
+    const h = await render(`view main {
   text "<color=sky60>tinted</color><mark=amber60>hl</mark><size=2rem>big</size>"
 }
 `);
@@ -109,7 +109,7 @@ describe("inline rich text", () => {
   });
 
   test("a quoted value survives whitespace on either side of it", async () => {
-    const h = await render(`layout main {
+    const h = await render(`view main {
   text '<color= "red">spaced</color><color="blue" >tight</color>'
 }
 `);
@@ -120,7 +120,7 @@ describe("inline rich text", () => {
   });
 
   test("`<noparse>` and unknown tags stay literal", async () => {
-    const h = await render(`layout main {
+    const h = await render(`view main {
   text "<noparse><b>kept</b></noparse> 5 < 6 <notatag>x"
 }
 `);
@@ -130,7 +130,7 @@ describe("inline rich text", () => {
   });
 
   test("`<br>` becomes a line break", async () => {
-    const h = await render(`layout main {
+    const h = await render(`view main {
   text "a<br>b"
 }
 `);
@@ -145,7 +145,7 @@ end
 function tagged()
   label = "<i>slanted</i>"
 end
-layout main {
+view main {
   text "x {label}"
   button "Go" @click=plain
   button "Tag" @click=tagged
@@ -175,7 +175,7 @@ layout main {
 
   test("`<noparse>` spanning a bound plain string keeps surrounding tags literal", async () => {
     const h = await render(`store label = "x"
-layout main {
+view main {
   text "<noparse><b>{label}</b></noparse>"
 }
 `);
@@ -186,7 +186,7 @@ layout main {
 
   test("a bound plain string inside a literal tag inherits the outer style without parsing its own tags", async () => {
     const h = await render(`store label = "<i>raw</i>"
-layout main {
+view main {
   text "<b>{label}</b>"
 }
 `);
@@ -201,7 +201,7 @@ layout main {
 describe("a bound story-text value renders its look as runs (I-3276)", () => {
   test("a literal's marks and tags style its runs", async () => {
     const h = await render(
-      ["store label = @`*bold* and <i>italic</i>`", "layout main {", '  text "x {label}"', "}", ""].join("\n"),
+      ["store label = @`*bold* and <i>italic</i>`", "view main {", '  text "x {label}"', "}", ""].join("\n"),
     );
     const r = runs(h);
     const c = runClasses(h);
@@ -218,7 +218,7 @@ describe("a bound story-text value renders its look as runs (I-3276)", () => {
         "function swap()",
         "  label = @`<i>slanted</i>`",
         "end",
-        "layout main {",
+        "view main {",
         '  text "x {label}"',
         '  button "Go" @click=swap',
         "}",

@@ -18,7 +18,7 @@ const PROJECT = `define style.card {
   border_color = "var(__accent)"
 }
 
-layout main {
+view main {
   column.card #__gutter=20px {
     text "Score"
   }

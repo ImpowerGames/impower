@@ -655,6 +655,10 @@ export class ProgramStory implements StoryEngine {
     }
   }
 
+  noteReachedFlags(snapshot: ProgramSnapshot): void {
+    snapshot.reachedFlags ??= (snapshot.beat ?? this.currentBeat())?.flags ?? 0;
+  }
+
   protected currentBeat(): BeatRecord | null {
     return this._currentBeat && this._currentAtStep === this.stepCount ? this._currentBeat : null;
   }
@@ -727,12 +731,17 @@ export class ProgramStory implements StoryEngine {
     return record;
   }
 
-  saveOfSnapshot(snapshot: ProgramSnapshot, gameVersion = "", withHistory = false): string | null {
+  saveOfSnapshot(snapshot: ProgramSnapshot, gameVersion = "", withHistory = false, reached = false): string | null {
     this.IfInsideContinueWeCant("save");
     const after = snapshot.afterChoice;
     const beat = after ? after.menu : snapshot;
     const chosen = this.choiceHere(snapshot);
     const record = this.history.recordOf(beat) ?? this.recordFor(beat, chosen);
+    if (reached) {
+      const decisions = chosen === undefined ? [] : [chosen];
+      const flags = beat.reachedFlags ?? record.flags;
+      return this.saveOf([{ ...record, flags, decisions }], chosen, gameVersion);
+    }
     return this.saveOf(withHistory ? (this.history.upTo(beat) ?? [record]) : [record], chosen, gameVersion);
   }
 
@@ -1183,7 +1192,7 @@ export class ProgramStory implements StoryEngine {
     const held = this._state.beatSnapshot;
     const record = held ? this.history.recordOf(held) : undefined;
     if (record) {
-      record.decisions.push(Number(choice.sourcePath));
+      record.decisions.splice(0, record.decisions.length, Number(choice.sourcePath));
     }
     this._chosenAt = record ?? null;
     this._currentBeat = null;

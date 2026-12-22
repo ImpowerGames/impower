@@ -11,7 +11,7 @@ define character.BUNNY {
   name = "BUNNY"
 }
 
-layout phone {
+view phone {
   thread {
     stream {
       template.dialogue.bubble { text }
@@ -159,7 +159,7 @@ function toggle()
 end
 
 ${frame ? SHELL : ""}
-layout phone${frame ? " in shell" : ""} {
+view phone${frame ? " in shell" : ""} {
   thread {
     stream {
       template.dialogue.bubble {

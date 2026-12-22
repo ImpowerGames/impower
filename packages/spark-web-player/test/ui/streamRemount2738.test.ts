@@ -21,7 +21,7 @@ function toggle()
 end
 
 ${frame ? "screen shell {\n  if expanded then\n    panel.first { slot }\n  else\n    panel.second { slot }\n  end\n}\n" : ""}
-layout phone${frame ? " in shell" : ""} {
+view phone${frame ? " in shell" : ""} {
   stream.feed {
     template.dialogue.bubble {
       ${body}

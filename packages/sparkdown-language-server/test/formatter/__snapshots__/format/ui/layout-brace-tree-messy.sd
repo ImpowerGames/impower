@@ -4,7 +4,7 @@ function go_back() end
 
 function save() end
 
-layout settings {
+view settings {
 column.menu   #child_gap=16   {
       text .title "Settings"
   row{button "Back" @click=go_back;button "Apply" @click=save}

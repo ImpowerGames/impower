@@ -1,4 +1,4 @@
-layout hud {
+view hud {
   stage {
     backdrop {
       image "black"

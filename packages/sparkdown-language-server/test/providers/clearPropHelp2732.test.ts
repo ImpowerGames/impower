@@ -34,7 +34,7 @@ describe("#clear in the editor (I-2732)", () => {
     "portrait #| { image }",
     "portrait.left #gap=4 #cl| { image }",
   ])("completion offers clear after # on a layout element: %s", (head) => {
-    const source = `layout main {\n  stage {\n    ${head}\n  }\n}\n`;
+    const source = `view main {\n  stage {\n    ${head}\n  }\n}\n`;
     const item = completeAt(source, undefined, "#").find((i) => i.label === "clear");
     expect(item).toBeDefined();
     const result = accept(source, item!);
@@ -47,7 +47,7 @@ describe("#clear in the editor (I-2732)", () => {
   });
 
   test("hover over #clear describes when the element empties", async () => {
-    const source = "layout main {\n  stage {\n    portrait #clear { image }\n  }\n}\n";
+    const source = "view main {\n  stage {\n    portrait #clear { image }\n  }\n}\n";
     const hover = await hoverAt(source, "clear");
     expect(hover?.marked).toBe("#clear");
     expect(hover?.value).toContain("lasts as long as the line that put it there");
@@ -55,7 +55,7 @@ describe("#clear in the editor (I-2732)", () => {
   });
 
   test("hover over another prop is not the #clear description", async () => {
-    const source = "layout main {\n  stage {\n    portrait #gap=4 { image }\n  }\n}\n";
+    const source = "view main {\n  stage {\n    portrait #gap=4 { image }\n  }\n}\n";
     const hover = await hoverAt(source, "gap");
     expect(hover?.value ?? "").not.toContain("lasts as long as the line");
   });

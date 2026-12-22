@@ -113,7 +113,7 @@ export interface StoryEngine {
   captureBeat(keyframe?: boolean): ProgramSnapshot;
   canRestore(snapshot: ProgramSnapshot, translate?: boolean): boolean;
   restore(snapshot: ProgramSnapshot, translate?: boolean): boolean;
-  saveOfSnapshot(snapshot: ProgramSnapshot, gameVersion?: string, withHistory?: boolean): string | null;
+  saveOfSnapshot(snapshot: ProgramSnapshot, gameVersion?: string, withHistory?: boolean, reached?: boolean): string | null;
   toSave(gameVersion?: string): string;
   loadSave(json: string): SaveHeader;
   checkSave(json: string): void;

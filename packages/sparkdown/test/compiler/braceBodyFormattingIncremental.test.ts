@@ -42,7 +42,7 @@ function fixture() {
   for (let i = 0; i < 40; i++) {
     lines.push(`store pad_${i} = ${i}`);
   }
-  lines.push(`layout hud {
+  lines.push(`view hud {
   column.panel #gap=4 {
     row { text "a"; text "b" }
     text "c" .note

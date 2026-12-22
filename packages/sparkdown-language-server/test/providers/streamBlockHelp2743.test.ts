@@ -10,7 +10,7 @@ import { compileProject, complete } from "./completionHarness";
 
 const URI = "file:///proj/main.sd";
 
-const LAYOUT = `layout phone {
+const LAYOUT = `view phone {
   thread {
     stream {
       template.dialogue.bubble { text }
@@ -66,7 +66,7 @@ describe("editor help for the stream block (I-2743)", () => {
   });
 
   it("still offers the stream element inside a layout body", () => {
-    const item = complete("layout log {\n  str@0\n}\n", { program }).items.find((i) => i.label === "stream");
+    const item = complete("view log {\n  str@0\n}\n", { program }).items.find((i) => i.label === "stream");
     expect((item!.documentation as { value: string }).value).toBe(STREAM_ELEMENT_DESCRIPTION);
   });
 

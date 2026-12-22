@@ -1,4 +1,4 @@
-layout mistakes {
+view mistakes {
   column {
     row:
     - text
@@ -22,7 +22,7 @@ layout mistakes {
   }
 }
 
-layout overflow {
+view overflow {
   column {
     card(f(f(f(f(f(f(1))))))) { text "body" }
   }
@@ -38,7 +38,7 @@ layout overflow {
   text "last"
 }
 
-layout typing {
+view typing {
   column {
     if
   }
@@ -51,6 +51,6 @@ layout typing {
   row { match mode do case 1 text end }
 }
 
-layout after {
+view after {
   text "after"
 }

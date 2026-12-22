@@ -34,7 +34,7 @@ const unterminated = (source: string): string[] =>
 
 describe("inline handler closure termination", () => {
   test("a single-line closure compiles cleanly (no diagnostic)", () => {
-    const src = `layout form {
+    const src = `view form {
   field @input={ name = event.value }
 }
 `;
@@ -42,7 +42,7 @@ describe("inline handler closure termination", () => {
   });
 
   test("a closure whose `}` is on a later line compiles cleanly", () => {
-    const src = `layout form {
+    const src = `view form {
   button "x" @click={ score = 0
     combo = 0 }
 }
@@ -51,7 +51,7 @@ describe("inline handler closure termination", () => {
   });
 
   test("a closure with no `}` is flagged", () => {
-    const src = `layout form {
+    const src = `view form {
   button "x" @click={ score = 0
     combo = 0
 `;

@@ -1,7 +1,7 @@
 store score = 0
 store combo = 0
 
-layout popup {
+view popup {
   button
     .fancy
     #bg_color=green
