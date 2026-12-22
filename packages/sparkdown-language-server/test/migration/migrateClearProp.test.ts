@@ -12,7 +12,7 @@ import {
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { BUILTINS_PRELUDE_SOURCE as BUILTINS } from "@impower/sparkdown/src/compiler/builtins";
 
-const EXCHANGE_VIEW = /^view exchange [\s\S]*?\n}\n/m;
+const EXCHANGE_VIEW = /^layout exchange [\s\S]*?\n}\n/m;
 
 const BUILTINS_CLEARED_EACH_LINE = BUILTINS.replace(EXCHANGE_VIEW, "");
 
@@ -112,8 +112,8 @@ function clearMarkTargets(view: Record<string, any>): string[] {
 }
 
 function bodyNames(text: string): ["view" | "screen", string][] {
-  const names = [...text.matchAll(/^(view|screen) ([A-Za-z_][A-Za-z0-9_]*)/gm)].map(
-    (m) => [m[1], m[2]] as ["view" | "screen", string],
+  const names = [...text.matchAll(/^(view|layout|screen) ([A-Za-z_][A-Za-z0-9_]*)/gm)].map(
+    (m) => [m[1] === "screen" ? "screen" : "view", m[2]] as ["view" | "screen", string],
   );
   expect(names.length).toBeGreaterThan(0);
   return names;
