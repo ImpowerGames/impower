@@ -359,6 +359,51 @@ describe("returning to a line after a click on an earlier line of the scene", ()
   }, 120_000);
 });
 
+describe("a look-back to the menu of a choice the route went past", () => {
+  const MENU = [
+    "store side = 0",
+    "",
+    "scene start",
+    "  Opening beat.",
+    "  Between.",
+    "  choose",
+    "    + [Left]",
+    "      side = 2",
+    "      Left beat {side}.",
+    "    + [Right]",
+    "      side = 3",
+    "      Right beat {side}.",
+    "  end",
+    "  Tail {side}.",
+    "end",
+    "",
+  ].join("\n");
+
+  for (const past of [
+    ["Tail {side}."],
+    ["Right beat {side}."],
+    ["Tail {side}.", "Right beat {side}."],
+  ]) {
+    test(`answers as a route from the top does after clicks on ${past.join(", ")}`, () => {
+      const preview = new Preview(MENU);
+      for (const label of past) {
+        preview.click(label);
+      }
+      const menu = preview.click("choose");
+      expect(JSON.parse(menu.checkpoint).story.beats[0].decisions).toEqual([]);
+      expect(menu).toEqual(fromTheTop(preview, "choose"));
+      for (const label of [
+        "Tail {side}.",
+        "Right beat {side}.",
+        "choose",
+        "Between.",
+      ]) {
+        expect(preview.click(label)).toEqual(fromTheTop(preview, label));
+      }
+    }, 120_000);
+  }
+});
+
 describe("what was kept after a click on an earlier line", () => {
   const lookBack = (
     preview: Preview,

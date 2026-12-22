@@ -264,12 +264,9 @@ export class BeatHistory {
     const record: BeatRecord = {
       snapshot,
       flags: flags | (was?.flags ?? 0),
-      decisions: [...(was?.decisions ?? [])],
-      ...(was?.root ? { root: was.root } : {}),
+      decisions: [],
+      ...(this.root ? { root: this.root } : {}),
     };
-    if (this.root) {
-      translateDecisions(record, this.root, this.root);
-    }
     snapshot.beat = record;
     this.records.push(record);
     if (this.records.length > Math.max(1, this.limit)) {
@@ -298,6 +295,7 @@ export class BeatHistory {
       const record = this.records[i]!;
       if (record.snapshot === snapshot || record === snapshot.beat) {
         (record as { snapshot: ProgramSnapshot }).snapshot = snapshot;
+        record.decisions.length = 0;
         this.records.length = i + 1;
         this.provisional = false;
         return;
@@ -342,6 +340,8 @@ const translateDecisions = (record: BeatRecord, root: ProgramRoot, from: Program
   record.decisions.length = 0;
   record.decisions.push(...decisions);
 };
+
+const takenOf = (chosen: number | undefined): number[] => (chosen === undefined ? [] : [chosen]);
 
 interface SuspendedStep {
   depth: number;
@@ -578,9 +578,9 @@ export class ProgramStory implements StoryEngine {
     if (after) {
       const menu = after.menu;
       const chosen = this.choiceHere(snapshot);
-      this._chosenAt =
-        this.history.records.find((record) => record.snapshot === menu || record === menu.beat) ??
-        this.recordFor(menu, chosen);
+      const kept = this.history.records.find((record) => record.snapshot === menu || record === menu.beat);
+      kept?.decisions.splice(0, Infinity, ...takenOf(chosen));
+      this._chosenAt = kept ?? this.recordFor(menu, chosen);
       this._chosenAddress = chosen ?? -1;
     } else {
       this._chosenAt = null;
@@ -720,15 +720,7 @@ export class ProgramStory implements StoryEngine {
 
   protected recordFor(snapshot: ProgramSnapshot, chosen?: number): BeatRecord {
     const beat = snapshot.beat as BeatRecord | undefined;
-    const record: BeatRecord = { snapshot, flags: beat?.flags ?? 0, decisions: [...(beat?.decisions ?? [])] };
-    if (beat) {
-      const engine = snapshot.engine;
-      translateDecisions(record, this.root, beat.root ?? (engine instanceof ProgramStory ? engine.root : this.root));
-    }
-    if (chosen !== undefined && !record.decisions.includes(chosen)) {
-      record.decisions.push(chosen);
-    }
-    return record;
+    return { snapshot, flags: beat?.flags ?? 0, decisions: takenOf(chosen), root: this.root };
   }
 
   saveOfSnapshot(snapshot: ProgramSnapshot, gameVersion = "", withHistory = false): string | null {
@@ -736,8 +728,8 @@ export class ProgramStory implements StoryEngine {
     const after = snapshot.afterChoice;
     const beat = after ? after.menu : snapshot;
     const chosen = this.choiceHere(snapshot);
-    const record = this.history.recordOf(beat) ?? this.recordFor(beat, chosen);
-    return this.saveOf(withHistory ? (this.history.upTo(beat) ?? [record]) : [record], chosen, gameVersion);
+    const before = (withHistory && this.history.upTo(beat)?.slice(0, -1)) || [];
+    return this.saveOf([...before, this.recordFor(beat, chosen)], chosen, gameVersion);
   }
 
   protected choiceHere(snapshot: ProgramSnapshot): number | undefined {
@@ -838,10 +830,9 @@ export class ProgramStory implements StoryEngine {
     this._currentBeat = null;
     this.notMovedSince(records[records.length - 1]?.snapshot ?? null);
     const report = load.report;
+    records.at(-1)?.decisions.splice(0);
     if (load.chosen !== undefined && records.length > 0) {
       const menu = records[records.length - 1]!;
-      const index = menu.decisions.lastIndexOf(load.chosen);
-      if (index >= 0) menu.decisions.splice(index, 1);
       this.history.replace(records, false);
       this.Continue();
       const choice = this._state.currentChoices.find(
@@ -895,9 +886,7 @@ export class ProgramStory implements StoryEngine {
     ) {
       return false;
     }
-    const beat = this.history.recordOf(snapshot) ?? this.recordFor(snapshot);
-    const flags = beat.flags;
-    const decisions = [...beat.decisions];
+    const { flags, decisions } = this.recordFor(snapshot);
     if (!this.restoreInPlace(snapshot, false)) {
       return false;
     }

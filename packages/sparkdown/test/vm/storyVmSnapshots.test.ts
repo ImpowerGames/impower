@@ -101,6 +101,90 @@ describe("the story VM's snapshot operations over ProgramStory", () => {
     expect(runToStop(vm).texts[0]).toBe("First.");
   });
 
+  describe("a snapshot of a menu's beat, after a choice was made from that menu", () => {
+    type Vm = ReturnType<typeof vmOf>["vm"];
+
+    const pastTheChoice = () => {
+      const { vm } = vmOf(STORY);
+      const stop = runToStop(vm).last.stop;
+      if (stop.kind !== "choices") throw new Error("no menu");
+      const [pay, leave] = stop.choices.map((choice) => choice.address) as [number, number];
+      const menu = vm.captureBeat("delta");
+      vm.choose(0);
+      const chosen = vm.captureBeat("delta");
+      runToStop(vm);
+      return { vm, pay, leave, menu, chosen };
+    };
+    const saved = (result: { ok: boolean; save?: string }) => {
+      if (!result.ok) throw new Error("not saved");
+      return result.save!;
+    };
+    const decided = (save: string): number[] =>
+      JSON.parse(save).beats.flatMap((beat: any) => beat.decisions.map((d: any) => d.a.ch[2]));
+    const taken = (vm: Vm) => vm.history().flatMap((record) => record.decisions);
+
+    test("restores to a menu with no choice made, and records only the choice made then", () => {
+      const { vm, menu, pay, leave } = pastTheChoice();
+      expect(taken(vm)).toEqual([pay]);
+      expect(vm.restore(menu)).toEqual({ ok: true });
+      expect(taken(vm)).toEqual([]);
+      expect(runToStop(vm).last.stop.kind).toBe("choices");
+      expect(decided(saved(vm.toSave("")))).toEqual([]);
+      vm.choose(1);
+      expect(taken(vm)).toEqual([leave]);
+      expect(runToStop(vm).texts).toEqual(["Leave", "Left."]);
+      expect(decided(saved(vm.toSave("")))).toEqual([1]);
+    });
+
+    for (const history of ["beat", "history"] as const) {
+      test(`is saved with no choice made, and the save resumes at the menu (${history})`, () => {
+        const { vm, menu, leave } = pastTheChoice();
+        const save = saved(vm.toSaveAt(menu, "", history));
+        expect(decided(save)).toEqual([]);
+        const resumed = vmOf(STORY).vm;
+        expect(resumed.loadSave(save)).toMatchObject({ ok: true, chose: null });
+        expect(taken(resumed)).toEqual([]);
+        expect(runToStop(resumed).last.stop.kind).toBe("choices");
+        resumed.choose(1);
+        expect(taken(resumed)).toEqual([leave]);
+        expect(runToStop(resumed).texts).toEqual(["Leave", "Left."]);
+      });
+    }
+
+    test("leaves the snapshot taken after the choice with that choice, whichever choice was made since", () => {
+      const { vm, menu, chosen, pay } = pastTheChoice();
+      vm.restore(menu);
+      runToStop(vm);
+      vm.choose(1);
+      runToStop(vm);
+      const kept = saved(vm.toSaveAt(chosen, "", "history"));
+      expect(vm.restore(chosen)).toEqual({ ok: true });
+      expect(taken(vm)).toEqual([pay]);
+      for (const save of [kept, saved(vm.toSave(""))]) {
+        expect(decided(save)).toEqual([0]);
+        const resumed = vmOf(STORY).vm;
+        expect(resumed.loadSave(save)).toMatchObject({ ok: true, report: { chosen: "taken" } });
+        expect(taken(resumed)).toEqual([pay]);
+        expect(runToStop(resumed).texts).toEqual(["Pay", "Paid."]);
+      }
+      expect(runToStop(vm).texts).toEqual(["Pay", "Paid."]);
+    });
+
+    test("restores to a menu with no choice made once a save made past the choice is loaded", () => {
+      const { vm, pay, leave } = pastTheChoice();
+      const save = saved(vm.toSave(""));
+      expect(decided(save)).toEqual([0]);
+      const resumed = vmOf(STORY).vm;
+      resumed.loadSave(save);
+      const before = resumed.history().find((record) => record.decisions.includes(pay))!;
+      expect(resumed.restore(before.snapshot)).toEqual({ ok: true });
+      runToStop(resumed);
+      resumed.choose(1);
+      expect(taken(resumed)).toEqual([leave]);
+      expect(runToStop(resumed).texts).toEqual(["Leave", "Left."]);
+    });
+  });
+
   test("loads a snapshot as its save would load, refusing one after a choice", () => {
     const { vm } = vmOf(STORY);
     vm.run();
