@@ -109,7 +109,7 @@ describe("routing an inherited beat reads survives a resume", () => {
     game.start();
     advanceTo(game, "A B C");
     game.checkpoint();
-    const index = game._checkpoints.length - 1;
+    const index = game.checkpoints.length - 1;
     const uninterrupted = playOn(game, 2);
     expect(playOn(game, 1)).toEqual(["G H|VILLAIN"]);
     expect(game.restoreCheckpoint(index)).toBe(true);
@@ -124,7 +124,7 @@ describe("routing an inherited beat reads survives a resume", () => {
     advanceTo(game, "A B C");
     game.checkpoint();
     const json = game.checkpointJson(
-      game._checkpoints.checkpointAt(game._checkpoints.length - 1),
+      game.checkpoints.checkpointAt(game.checkpoints.length - 1),
     );
     expect(json).not.toBeNull();
     const uninterrupted = playOn(game, 2);

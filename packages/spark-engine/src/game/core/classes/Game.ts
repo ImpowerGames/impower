@@ -68,9 +68,12 @@ import {
 import type { SaveValues } from "@impower/sparkdown/src/program/saveValueSet";
 import { uuid } from "@impower/sparkdown/src/compiler/syntax";
 import { DEFAULT_MODULES } from "../../modules/DEFAULT_MODULES";
-import type { UIState } from "../../modules/ui/classes/UIModule";
 import { BreakpointRegistry } from "../debug/BreakpointRegistry";
 import { DebugInspector, type DebugHost } from "../debug/DebugInspector";
+import {
+  RunHistoryController,
+  type RollHost,
+} from "../execution/RunHistoryController";
 import { ProgramView, documentLocationIn } from "../program/ProgramView";
 import {
   previewRouteOf,
@@ -80,7 +83,6 @@ import {
 } from "../route/PreviewRoutePresenter";
 import { GameSaveStore, type SaveHost } from "../saves/GameSaveStore";
 import { SaveValueEditor } from "../saves/SaveValueEditor";
-import type { RecursiveReadonly } from "../types/RecursiveReadonly";
 import { ErrorType } from "../enums/ErrorType";
 import type { DocumentLocation } from "../types/DocumentLocation";
 import type { GameEnding } from "../types/GameEnding";
@@ -104,9 +106,7 @@ import type {
   GameHistory,
   RollResult,
   RollTarget,
-  SettledBeat,
 } from "../types/RunHistory";
-import { HISTORY_REASONS } from "../constants/HISTORY_REASONS";
 import { ownList } from "../utils/ownEntry";
 import { SceneTracker } from "./SceneTracker";
 import type { GameSave, SaveListed, SaveSource } from "../types/GameSave";
@@ -129,7 +129,7 @@ import {
   type RewrittenSince,
 } from "../utils/routeToBeat";
 import { storyPositions, type StoryPositions } from "../utils/storyPositions";
-import { CheckpointStore, type StoredCheckpoint } from "./CheckpointStore";
+import type { CheckpointHost, StoredCheckpoint } from "./CheckpointStore";
 import { Clock } from "./Clock";
 import { Connection } from "./Connection";
 import { Coordinator } from "./Coordinator";
@@ -159,16 +159,12 @@ import { GameFinishedMessage } from "./messages/GameFinishedMessage";
 import { GameHitBreakpointMessage } from "./messages/GameHitBreakpointMessage";
 import { GamePlayedBeatMessage } from "./messages/GamePlayedBeatMessage";
 import { GamePreviewedMessage } from "./messages/GamePreviewedMessage";
-import { GameRolledMessage } from "./messages/GameRolledMessage";
 import { GameStartedMessage } from "./messages/GameStartedMessage";
 import { GameStartedThreadMessage } from "./messages/GameStartedThreadMessage";
 import { GameShownBeatMessage } from "./messages/GameShownBeatMessage";
 import { GameSteppedMessage } from "./messages/GameSteppedMessage";
 import { Module } from "./Module";
-import { RunRecord } from "./RunRecord";
 import { RuntimeState } from "./RuntimeState";
-
-const CHECKPOINT_BYTE_BUDGET = 64 * 1024 * 1024;
 
 interface RouteError {
   at: number;
@@ -261,44 +257,6 @@ interface BeatPlay<G extends Game> {
   coordinator: Coordinator<G>;
 }
 
-interface Stage {
-  text: string[];
-  image: string[];
-  pictureCleared: string[];
-  style: Map<string, string[]>;
-  attributes: Map<string, string[]>;
-  layout: string[];
-}
-
-const stageOf = (state: RecursiveReadonly<UIState>): Stage => ({
-  text: Object.keys(state.text ?? {}),
-  image: Object.keys(state.image ?? {}),
-  pictureCleared: [...(state.pictureCleared ?? [])],
-  style: new Map(
-    Object.entries(state.style ?? {}).map(([target, set]) => [
-      target,
-      Object.keys(set ?? {}),
-    ]),
-  ),
-  attributes: new Map(
-    Object.entries(state.attributes ?? {}).map(([target, set]) => [
-      target,
-      Object.keys(set ?? {}),
-    ]),
-  ),
-  layout: (state.layout ?? []).map((layout) => layout.name),
-});
-
-const unsetKeys = (
-  keys: string[],
-  kept: Readonly<Record<string, string | null>> | undefined,
-): Record<string, null> | null => {
-  const unset = keys.filter((key) => kept?.[key] == null);
-  return unset.length > 0
-    ? Object.fromEntries(unset.map((key) => [key, null]))
-    : null;
-};
-
 export class Game<T extends M = {}> {
   protected _clock?: Clock;
   get clock() {
@@ -383,8 +341,6 @@ export class Game<T extends M = {}> {
     playId?: number;
   } | null = null;
 
-  protected _shownChoices: string[] = [];
-
   protected _executionStepLimit = 2_000_000;
 
   protected _executionStepsRemaining = 2_000_000;
@@ -447,7 +403,7 @@ export class Game<T extends M = {}> {
 
   get stop(): HeldStop | null {
     return this._inspector.stopHeldAt(
-      this._run.moves,
+      this._runHistory.run.moves,
       this._positions.previous(),
     );
   }
@@ -517,8 +473,6 @@ export class Game<T extends M = {}> {
     this._tunnelEndsAtBase =
       value != null && this.root.startsAwayFromStart(value);
   }
-
-  protected _playedMenus: { sources: string[]; taken: string }[] = [];
 
   protected _startAddress?: ProgramAddress | null;
   get startAddress() {
@@ -694,18 +648,10 @@ export class Game<T extends M = {}> {
     return this._routeTargetEnding;
   }
 
-  protected _checkpoints!: CheckpointStore<RouteCheckpointMark, KeptRoute>;
+  protected _runHistory!: RunHistoryController<RouteCheckpointMark, KeptRoute>;
   get checkpoints() {
-    return this._checkpoints;
+    return this._runHistory.checkpoints;
   }
-
-  protected _checkpointByteBudget = CHECKPOINT_BYTE_BUDGET;
-
-  protected _run = new RunRecord();
-
-  protected _rolls = 0;
-
-  protected _rollsDrawing = 0;
 
   protected _saves!: GameSaveStore;
 
@@ -758,31 +704,20 @@ export class Game<T extends M = {}> {
     }
     this._executionStepsRemaining = this._executionStepLimit;
 
-    this._checkpoints = new CheckpointStore(
+    this._runHistory = new RunHistoryController(
+      this.checkpointHost(),
+      this.rollHost(),
       {
-        captureBeat: (kind) => this._vm.captureBeat(kind),
-        releaseSnapshot: (snapshot) => this._vm.releaseSnapshot(snapshot),
-        snapshotNeeds: (snapshot) => this._vm.snapshotNeeds(snapshot),
-        snapshotsSize: (snapshots) => this._vm.snapshotsSize(snapshots),
-        saveWithoutStory: () => this._saves.buildSave(true, false),
-        saveOf: (snapshot) => {
-          const routed = this._plannedRoute !== null && this._state !== "running";
-          return this._saves.storyAt(snapshot, routed ? "reached" : "beat");
-        },
-        durableExecuted: (executed) => this._saves.durableExecuted(executed),
-        snapshotRuntime: () => this._runtimeState.snapshotFull(),
-        drainRuntime: () => this._runtimeState.drainDeltas(),
+        baseInterval: options?.checkpointBaseInterval,
+        byteBudget: options?.checkpointByteBudget,
       },
-      { baseInterval: options?.checkpointBaseInterval ?? 50 },
     );
-    this._checkpointByteBudget =
-      options?.checkpointByteBudget ?? CHECKPOINT_BYTE_BUDGET;
 
     this._saves = new GameSaveStore(
       this._vm,
       this._programView,
       this._breakpoints,
-      this._checkpoints,
+      this.checkpoints,
       this.saveHost(),
       { version: options?.version, savesSceneEntries: options?.savesSceneEntries },
     );
@@ -945,6 +880,74 @@ export class Game<T extends M = {}> {
         return game._ending?.location ?? null;
       },
       lastExecutedAddress: () => this.lastExecutedAddress(),
+    };
+  }
+
+  protected checkpointHost(): CheckpointHost {
+    return {
+      captureBeat: (kind) => this._vm.captureBeat(kind),
+      releaseSnapshot: (snapshot) => this._vm.releaseSnapshot(snapshot),
+      snapshotNeeds: (snapshot) => this._vm.snapshotNeeds(snapshot),
+      snapshotsSize: (snapshots) => this._vm.snapshotsSize(snapshots),
+      saveWithoutStory: () => this._saves.buildSave(true, false),
+      saveOf: (snapshot) => {
+        const routed = this._plannedRoute !== null && this._state !== "running";
+        return this._saves.storyAt(snapshot, routed ? "reached" : "beat");
+      },
+      durableExecuted: (executed) => this._saves.durableExecuted(executed),
+      snapshotRuntime: () => this._runtimeState.snapshotFull(),
+      drainRuntime: () => this._runtimeState.drainDeltas(),
+    };
+  }
+
+  protected rollHost(): RollHost {
+    const game = this;
+    return {
+      get destroyed() {
+        return game._destroyed;
+      },
+      get whenDestroyed() {
+        return game._whenDestroyed;
+      },
+      get connection() {
+        return game._connection;
+      },
+      get ui() {
+        return game.module.ui;
+      },
+      get audio() {
+        return game.module.audio;
+      },
+      get assets() {
+        return game.module.assets;
+      },
+      get interpreter() {
+        return game.module.interpreter;
+      },
+      stoppedDepth: () => this._inspector.stoppedDepth(),
+      restoreCheckpoint: (index) => this.restoreCheckpoint(index),
+      rerunToMenu: () => this.rerunToMenu(),
+      leaveShownBeat: () => {
+        this._ending = null;
+        this._errorEnding = null;
+        this.dropCoordinator();
+      },
+      standOnRestored: () => {
+        this._executingLocation =
+          this.lastExecutedScriptLocation() ?? this._executingLocation;
+        this._awaiting = this._executingLocation;
+        return this._executingLocation
+          ? this.getDocumentLocation(this._executingLocation)
+          : null;
+      },
+      showRestored: (shown) => {
+        this.showStartingDisplayMode();
+        this._shownBeatOnScreen = shown;
+        this.dropCoordinator();
+        this._coordinator = new Coordinator(this, shown, {
+          settled: "restored",
+        });
+      },
     };
   }
 
@@ -1158,7 +1161,7 @@ export class Game<T extends M = {}> {
     );
     this.module.ui.page.choose(index);
     if (this._simulation !== "simulating") {
-      this._playedMenus.push({
+      this._runHistory.notePlayedMenu({
         sources: menu.map((choice) => String(choice.address)),
         taken: String(menu[index]?.address),
       });
@@ -1400,7 +1403,7 @@ export class Game<T extends M = {}> {
     options: { holdForFirstBeat?: boolean } = {},
   ) {
     this.cancelPreview();
-    this._shownChoices = [];
+    this._runHistory.forgetShownChoices();
     this.beginChangesSince();
     this._connection.connectOutput(send);
     const epoch = this._connection.beginEpoch();
@@ -1437,7 +1440,7 @@ export class Game<T extends M = {}> {
   ) {
     this.cancelPreview();
     if (moved) {
-      this._shownChoices = [];
+      this._runHistory.forgetShownChoices();
     }
     this.beginChangesSince();
     this._connection.connectOutput(send);
@@ -1655,7 +1658,7 @@ export class Game<T extends M = {}> {
     },
   ) {
     const index = this.stepCheckpoint(seq, expected);
-    return index === null ? null : this._checkpoints.getJson(index);
+    return index === null ? null : this.checkpoints.getJson(index);
   }
 
   protected stepCheckpoint(
@@ -1694,7 +1697,7 @@ export class Game<T extends M = {}> {
             ) {
               return null;
             }
-            const snapshot = this._checkpoints.snapshotOf(step.checkpoint);
+            const snapshot = this.checkpoints.snapshotOf(step.checkpoint);
             return snapshot !== undefined && this._vm.canSaveAt(snapshot)
               ? step.checkpoint
               : null;
@@ -1801,12 +1804,12 @@ export class Game<T extends M = {}> {
   protected putCheckpointsAside(route: RoutePlan, count: number): void {
     const planned = this._plannedRoute;
     if (!planned || !this.keepsRouteCheckpoints(route)) {
-      this._checkpoints.dropKept();
-      this._checkpoints.truncate(count);
+      this.checkpoints.dropKept();
+      this.checkpoints.truncate(count);
       return;
     }
-    const kept = this._checkpoints.kept;
-    if (kept && this._checkpoints.length > Math.max(count, kept.from)) {
+    const kept = this.checkpoints.kept;
+    if (kept && this.checkpoints.length > Math.max(count, kept.from)) {
       const deepest = planned.steps.findLastIndex(
         (step) => step.checkpoint != null,
       );
@@ -1823,7 +1826,7 @@ export class Game<T extends M = {}> {
           ),
         )
       ) {
-        this._checkpoints.dropKept();
+        this.checkpoints.dropKept();
       }
     }
     const errors = new Map<number, RouteError[]>();
@@ -1837,7 +1840,7 @@ export class Game<T extends M = {}> {
         }
       }
     }
-    this._checkpoints.keep(
+    this.checkpoints.keep(
       count,
       () => ({
         steps: planned.steps.map((step) => ({ ...step })),
@@ -1856,7 +1859,7 @@ export class Game<T extends M = {}> {
     newRoute: RoutePlan,
     deeperThan: number,
   ): StoredCheckpoint | null | undefined {
-    const kept = this._checkpoints.kept;
+    const kept = this.checkpoints.kept;
     if (!kept || !this.keepsRouteCheckpoints(newRoute)) {
       return undefined;
     }
@@ -1877,17 +1880,17 @@ export class Game<T extends M = {}> {
       }
       const taken = Math.max(
         step.decision + 1,
-        this._checkpoints.keptMarkOf(checkpoint)?.taken ?? 0,
+        this.checkpoints.keptMarkOf(checkpoint)?.taken ?? 0,
       );
       if (!followsKeptRoute(kept.route, newRoute, i, taken)) {
         continue;
       }
-      const snapshot = this._checkpoints.keptSnapshotOf(checkpoint);
+      const snapshot = this.checkpoints.keptSnapshotOf(checkpoint);
       if (snapshot === undefined || !this._vm.canSaveAt(snapshot)) {
         continue;
       }
       const from = kept.from;
-      const marks = this._checkpoints.restoreKept(checkpoint);
+      const marks = this.checkpoints.restoreKept(checkpoint);
       if (!marks) {
         return undefined;
       }
@@ -1926,7 +1929,7 @@ export class Game<T extends M = {}> {
       this._routeTargetShows = true;
       return;
     }
-    const last = this._checkpoints.length - 1;
+    const last = this.checkpoints.length - 1;
     const ending = this.endedAs();
     const ahead: RunAhead =
       ending === "error"
@@ -1947,7 +1950,7 @@ export class Game<T extends M = {}> {
     this.module.interpreter.requeue({ ...this._shownBeat, hold: true });
     const cursor = this._checkpointStepCursors[last];
     const decisionsTaken = this._checkpointDecisionsTaken[last];
-    this._checkpoints.truncate(last);
+    this.checkpoints.truncate(last);
     this.checkpoint();
     this._checkpointStepCursors[last] = cursor;
     this._checkpointShownBeats[last] = this._shownBeat;
@@ -2010,7 +2013,7 @@ export class Game<T extends M = {}> {
       ? this._checkpointShownBeats[startCheckpoint]
       : undefined;
     if (!resumed && startCheckpoint >= 0) {
-      this._checkpoints.truncate(0);
+      this.checkpoints.truncate(0);
       this._checkpointStepCursors.length = 0;
       this._checkpointShownBeats.length = 0;
       this._checkpointDecisionsTaken.length = 0;
@@ -2223,7 +2226,7 @@ export class Game<T extends M = {}> {
       return null;
     }
     let tried = 0;
-    for (let i = this._checkpoints.length - 1; i >= 0; i -= 1) {
+    for (let i = this.checkpoints.length - 1; i >= 0; i -= 1) {
       const cursor = this._checkpointStepCursors[i];
       if (cursor == null || cursor < 1 || cursor > validSteps) {
         continue;
@@ -2245,7 +2248,7 @@ export class Game<T extends M = {}> {
       return undefined;
     }
     let tried = 0;
-    for (let i = this._checkpoints.length - 1; i >= 0; i -= 1) {
+    for (let i = this.checkpoints.length - 1; i >= 0; i -= 1) {
       const cursor = this._checkpointStepCursors[i];
       if (cursor == null || cursor < 1 || cursor > validSteps) {
         continue;
@@ -2303,7 +2306,7 @@ export class Game<T extends M = {}> {
     validSteps: number,
   ): { snapshot: SnapshotId; at: number } | null {
     const route = this._plannedRoute;
-    const snapshot = this._checkpoints.snapshotOf(checkpointIndex);
+    const snapshot = this.checkpoints.snapshotOf(checkpointIndex);
     if (
       !route ||
       snapshot === undefined ||
@@ -2424,8 +2427,8 @@ export class Game<T extends M = {}> {
 
   start(save: string = ""): void {
     this.cancelPreview();
-    this._checkpoints.dropKept();
-    this._run.clear();
+    this.checkpoints.dropKept();
+    this._runHistory.run.clear();
     this._state = "running";
     this._ending = null;
     this._errorEnding = null;
@@ -2575,9 +2578,9 @@ export class Game<T extends M = {}> {
 
   updateCheckpointState(module: object): void {
     const name = this._moduleNames.find((k) => this._modules[k] === module);
-    if (name && this._checkpoints.length > 0) {
-      this._checkpoints.replaceModuleState(
-        this._checkpoints.length - 1,
+    if (name && this.checkpoints.length > 0) {
+      this.checkpoints.replaceModuleState(
+        this.checkpoints.length - 1,
         name,
         this._modules[name]!.state,
       );
@@ -2585,19 +2588,19 @@ export class Game<T extends M = {}> {
   }
 
   checkpoint(): void {
-    this._checkpoints.capture();
-    this._checkpointStepCursors.length = this._checkpoints.length;
-    this._checkpointShownBeats.length = this._checkpoints.length;
-    this._checkpointDecisionsTaken.length = this._checkpoints.length;
-    if (this._checkpoints.length > 0) {
+    this.checkpoints.capture();
+    this._checkpointStepCursors.length = this.checkpoints.length;
+    this._checkpointShownBeats.length = this.checkpoints.length;
+    this._checkpointDecisionsTaken.length = this.checkpoints.length;
+    if (this.checkpoints.length > 0) {
       const simulating = this._simulation === "simulating";
-      this._checkpointStepCursors[this._checkpoints.length - 1] = simulating
+      this._checkpointStepCursors[this.checkpoints.length - 1] = simulating
         ? this._plannedRouteStepCursor
         : undefined;
-      this._checkpointShownBeats[this._checkpoints.length - 1] = simulating
+      this._checkpointShownBeats[this.checkpoints.length - 1] = simulating
         ? this._shownBeat
         : undefined;
-      this._checkpointDecisionsTaken[this._checkpoints.length - 1] =
+      this._checkpointDecisionsTaken[this.checkpoints.length - 1] =
         simulating && this._routeDecisionsFrom !== null
           ? Math.max(this._routeDecisionsFrom, 0) +
             this._vm.decisionCursors().taken
@@ -2613,199 +2616,29 @@ export class Game<T extends M = {}> {
     );
   }
 
-  protected recordBeat(shown: Instructions): void {
-    const checkpoint = this._checkpoints.length - 1;
-    this._run.record({ checkpoint, shown, menus: this._playedMenus.length });
-    this._checkpoints.charge(checkpoint, JSON.stringify(shown).length * 2);
-    const folded = this._checkpoints.fold(
-      this._checkpointByteBudget,
-      this._run.first!.checkpoint,
-    );
-    if (folded.length > 0) {
-      this._run.drop(new Set(folded));
-    }
-  }
-
   protected forkRun(): void {
-    const beat = this._run.current;
-    if (!beat) {
-      return;
+    if (this._runHistory.forkRun()) {
+      const kept = this.checkpoints.length;
+      this._checkpointStepCursors.length = kept;
+      this._checkpointShownBeats.length = kept;
+      this._checkpointDecisionsTaken.length = kept;
     }
-    this._run.truncateAfterCurrent();
-    const kept = beat.checkpoint + 1;
-    this._checkpoints.truncate(kept);
-    this._checkpointStepCursors.length = kept;
-    this._checkpointShownBeats.length = kept;
-    this._checkpointDecisionsTaken.length = kept;
-    this._playedMenus.length = beat.menus;
   }
 
   get history(): GameHistory {
-    const run = this._run;
-    const canRollBack = run.canRollBack;
-    const canRollForward = run.canRollForward;
-    const behindLatest = run.behindLatest;
-    const canStepOut = this._inspector.stoppedDepth() > 1;
-    return {
-      canRollBack,
-      canRollForward,
-      behindLatest,
-      canStepOut,
-      rollBackRefusal: canRollBack ? null : HISTORY_REASONS.rollBack,
-      rollForwardRefusal: canRollForward ? null : HISTORY_REASONS.rollForward,
-      stepRefusal: behindLatest ? HISTORY_REASONS.step : null,
-      stepOutRefusal: canStepOut ? null : HISTORY_REASONS.stepOut,
-      heldChoices: run.heldChoices,
-    };
+    return this._runHistory.history;
   }
 
-  async rollBack(to: RollTarget, choice?: number): Promise<RollResult> {
-    if (choice != null) {
-      const target = this._run.backToChoice(choice);
-      return target === null
-        ? {
-            moved: false,
-            reason: HISTORY_REASONS.choiceGone,
-            history: this.history,
-          }
-        : this.rollTo(target);
-    }
-    const target = this._run.backFrom(to);
-    return target === null
-      ? { moved: false, reason: HISTORY_REASONS.rollBack, history: this.history }
-      : this.rollTo(target);
+  rollBack(to: RollTarget, choice?: number): Promise<RollResult> {
+    return this._runHistory.rollBack(to, choice);
   }
 
-  async rollForward(to: RollTarget): Promise<RollResult> {
-    const target = this._run.forwardFrom(to);
-    return target === null
-      ? {
-          moved: false,
-          reason: HISTORY_REASONS.rollForward,
-          history: this.history,
-        }
-      : this.rollTo(target);
+  rollForward(to: RollTarget): Promise<RollResult> {
+    return this._runHistory.rollForward(to);
   }
 
   protected rollForwardOnTap(): void {
     this.rollForward("beat").catch((e) => this.log(e, "error"));
-  }
-
-  protected async rollTo(target: number): Promise<RollResult> {
-    const beat = this._run.beats[target]!;
-    const audio = this.module.audio;
-    const ui = this.module.ui;
-    const before = audio.loopsPlaying();
-    const stage = stageOf(ui.state);
-    if (!this.restoreCheckpoint(beat.checkpoint)) {
-      throw new Error("This beat can no longer be restored.");
-    }
-    const shown = ui.scopes.due(beat.shown);
-    const menu = shown.choices?.length ? this.rerunToMenu() : [];
-    this._connection.beginEpoch();
-    const roll = ++this._rolls;
-    this._ending = null;
-    this._errorEnding = null;
-    this.dropCoordinator();
-    ui.setMotion(false);
-    this.clearChoices("rollback cleanup");
-    this._run.moveTo(target);
-    this._executingLocation =
-      this.lastExecutedScriptLocation() ?? this._executingLocation;
-    this._awaiting = this._executingLocation;
-    const { loops, stoppedLoops } = audio.settleLoops(before);
-    const restored: SettledBeat = {
-      beat: target,
-      location: this._executingLocation
-        ? this.getDocumentLocation(this._executingLocation)
-        : null,
-      choices: menu.map((c) =>
-        this.module.interpreter.plainText(c.parts),
-      ),
-      chosen: beat.chosen ?? null,
-      textRevealed: true,
-      transitionsEnded: true,
-      oneShotsSilent: true,
-      timersRestarted: true,
-      loops,
-      stoppedLoops,
-    };
-    this._rollsDrawing += 1;
-    try {
-      await Promise.race([
-        Promise.all([
-          ...this.clearStageBeyond(stage),
-          ui.onRestore(),
-          this.module.assets.onRestore(),
-        ]),
-        this._whenDestroyed,
-      ]);
-    } finally {
-      this._rollsDrawing -= 1;
-    }
-    const history = this.history;
-    if (roll !== this._rolls || this._destroyed) {
-      return { moved: false, superseded: true, history };
-    }
-    this.showStartingDisplayMode();
-    this.noteShownChoices(shown);
-    this._shownBeatOnScreen = shown;
-    this.dropCoordinator();
-    this._coordinator = new Coordinator(this, shown, {
-      settled: "restored",
-    });
-    this.connection.emit(
-      GameRolledMessage.type.notification({
-        restored,
-        history,
-        executed: beat.executed && { ...beat.executed, history },
-      }),
-    );
-    return { moved: true, restored, history };
-  }
-
-  protected clearStageBeyond(stage: Stage): Promise<void>[] {
-    const ui = this.module.ui;
-    const now = ui.state;
-    const saved = ui.heldTextElements();
-    const cleared: Promise<void>[] = [
-      ui.text.change(
-        "rollback cleanup",
-        stage.text.filter((target) => {
-          const elements = ui.textElements(target);
-          return elements.length === 0 || !elements.every((el) => saved.has(el));
-        }),
-      ),
-    ];
-    for (const target of stage.image) {
-      cleared.push(now.image?.[target] ? ui.image.clearFilled(target, stage.pictureCleared) : ui.image.clear(target));
-    }
-    for (const [target, keys] of stage.style) {
-      const unset = unsetKeys(keys, now.style?.[target]);
-      if (unset) {
-        cleared.push(ui.style.update(target, unset));
-      }
-    }
-    for (const [target, keys] of stage.attributes) {
-      const unset = unsetKeys(keys, now.attributes?.[target]);
-      if (unset) {
-        cleared.push(ui.attributes.update(target, unset));
-      }
-    }
-    for (const name of stage.layout) {
-      if (!now.layout?.some((layout) => layout.name === name)) {
-        cleared.push(ui.closeLayout(name, undefined, true));
-      }
-    }
-    return cleared;
-  }
-
-  protected supersedeRolls(): void {
-    if (this._rollsDrawing > 0) {
-      this._connection.beginEpoch();
-      this.module.audio.restartPending();
-    }
-    this._rolls += 1;
   }
 
   save(): string {
@@ -2849,14 +2682,14 @@ export class Game<T extends M = {}> {
   }
 
   newestCheckpoint(): StoredCheckpoint | null {
-    const checkpoint = this._checkpoints.checkpointAt(-1);
+    const checkpoint = this.checkpoints.checkpointAt(-1);
     return checkpoint && this._vm.canSaveAt(checkpoint.snapshot)
       ? checkpoint
       : null;
   }
 
   checkpointJson(checkpoint: StoredCheckpoint | null): string | null {
-    return checkpoint ? this._checkpoints.jsonOf(checkpoint) : null;
+    return checkpoint ? this.checkpoints.jsonOf(checkpoint) : null;
   }
 
   loadCheckpoint(checkpoint: StoredCheckpoint): boolean {
@@ -2946,8 +2779,8 @@ export class Game<T extends M = {}> {
     if (this._ending) {
       return true;
     }
-    this.supersedeRolls();
-    if (this._run.behindLatest) {
+    this._runHistory.supersedeRolls();
+    if (this._runHistory.run.behindLatest) {
       this.forkRun();
     }
     if (
@@ -3023,10 +2856,10 @@ export class Game<T extends M = {}> {
     if (this._ending) {
       return true;
     }
-    if (this._run.behindLatest) {
+    if (this._runHistory.run.behindLatest) {
       return false;
     }
-    this.supersedeRolls();
+    this._runHistory.supersedeRolls();
     this.cancelPreview();
     this._awaiting = null;
     this.resetExecutionBudget();
@@ -3286,7 +3119,7 @@ export class Game<T extends M = {}> {
     if (step?.address !== address) {
       return;
     }
-    const latestCheckpoint = this._checkpoints.length - 1;
+    const latestCheckpoint = this.checkpoints.length - 1;
     if (latestCheckpoint >= 0) {
       step.checkpoint = latestCheckpoint;
     }
@@ -3500,7 +3333,7 @@ export class Game<T extends M = {}> {
       this._firstBeatStill = false;
       this._saves.forgetResumedBeat();
       if (this._simulation !== "simulating") {
-        this.noteShownChoices(instructions);
+        this._runHistory.noteShownChoices(instructions);
         this._shownBeatOnScreen = instructions;
       } else {
         this._shownBeat = instructions;
@@ -3523,7 +3356,7 @@ export class Game<T extends M = {}> {
       this.checkpoint();
     }
     if (instructions && this.recordsRun()) {
-      this.recordBeat(instructions);
+      this._runHistory.recordBeat(instructions);
     }
     if (instructions && this._simulation !== "simulating") {
       this._saves.writeSceneSave();
@@ -3538,7 +3371,7 @@ export class Game<T extends M = {}> {
       this._state === "running" &&
       this._simulation !== "simulating" &&
       !this._holdingFlush &&
-      !this._run.behindLatest &&
+      !this._runHistory.run.behindLatest &&
       this.module.interpreter.hasQueuedBeats
     );
   }
@@ -3557,7 +3390,7 @@ export class Game<T extends M = {}> {
   }
 
   autoAdvancedToContinue() {
-    if (this._ending || this._run.behindLatest) {
+    if (this._ending || this._runHistory.run.behindLatest) {
       return;
     }
     this.notifyAutoAdvancedToContinue();
@@ -3568,7 +3401,7 @@ export class Game<T extends M = {}> {
     if (this._ending) {
       return;
     }
-    if (this._run.behindLatest) {
+    if (this._runHistory.run.behindLatest) {
       this.rollForwardOnTap();
       return;
     }
@@ -3585,7 +3418,7 @@ export class Game<T extends M = {}> {
     if (this._ending) {
       return;
     }
-    if (this._run.behindLatest) {
+    if (this._runHistory.run.behindLatest) {
       this.rollForwardOnTap();
       return;
     }
@@ -3601,7 +3434,7 @@ export class Game<T extends M = {}> {
     if (!Number.isInteger(index) || index < 0 || index >= menu.length) {
       throw new Error("choice out of range");
     }
-    const beat = this._run.current;
+    const beat = this._runHistory.run.current;
     let made: { checkpoint: number; text: string } | null = null;
     if (beat?.shown.choices?.length) {
       made = {
@@ -3610,7 +3443,7 @@ export class Game<T extends M = {}> {
           .plainText(menu[index]?.parts ?? [])
           .trim(),
       };
-      if (this._run.behindLatest) {
+      if (this._runHistory.run.behindLatest) {
         if (beat.chosen === index) {
           this.rollForwardOnTap();
           return;
@@ -3621,7 +3454,7 @@ export class Game<T extends M = {}> {
     }
     const picked = menu[index]?.address;
     const option = picked === undefined ? null : this.documentLocationOf(picked);
-    this._shownChoices = [];
+    this._runHistory.forgetShownChoices();
     this._vm.choose(index);
     this.noteChoiceTaken(menu, index);
     this.checkpoint();
@@ -3630,16 +3463,7 @@ export class Game<T extends M = {}> {
   }
 
   clearChoices(reason: "leave choices" | "rollback cleanup") {
-    const targets = this._shownChoices;
-    this._shownChoices = [];
-    for (const target of targets) {
-      this.module.ui.unobserve("click", target);
-    }
-    this.module.ui.clearChoices(reason, targets);
-  }
-
-  protected noteShownChoices(instructions: Instructions | null) {
-    this._shownChoices = [...(instructions?.choices ?? [])];
+    this._runHistory.clearChoices(reason);
   }
 
   jumpTo(address: ProgramAddress, withStartingValues = false) {
@@ -3678,7 +3502,7 @@ export class Game<T extends M = {}> {
 
   protected notifyHitBreakpoint() {
     const beat = this.stopAt("breakpoint");
-    this._run.markHeld();
+    this._runHistory.run.markHeld();
     this.connection.emit(
       GameHitBreakpointMessage.type.notification({
         location: this.getDocumentLocation(this._executingLocation),
@@ -3919,7 +3743,7 @@ export class Game<T extends M = {}> {
   }
 
   runMenus(route: RunMenu[]): RunMenu[] {
-    return runMenus(route, this._playedMenus);
+    return runMenus(route, this._runHistory.playedMenus);
   }
 
   runMeetings(menus: RunMenu[]): RunMeeting[] | null {
@@ -3927,8 +3751,8 @@ export class Game<T extends M = {}> {
   }
 
   protected notifyExecuted(params: GameExecutedParams = this.executedParams()) {
-    const beat = this._run.current;
-    if (beat && !beat.executed && !this._run.behindLatest && this.recordsRun()) {
+    const beat = this._runHistory.run.current;
+    if (beat && !beat.executed && !this._runHistory.run.behindLatest && this.recordsRun()) {
       beat.executed = params;
     }
     this.connection.emit(GameExecutedMessage.type.notification(params));
@@ -3937,8 +3761,8 @@ export class Game<T extends M = {}> {
   protected holdStop(reason: HeldStop["reason"]) {
     this._inspector.holdStop({
       reason,
-      beat: this._run.current,
-      runMoves: this._run.moves,
+      beat: this._runHistory.run.current,
+      runMoves: this._runHistory.run.moves,
       address: this._positions.previous(),
       location: this._executingLocation,
       queued: this.module.interpreter.hasQueuedBeats,
@@ -4046,7 +3870,7 @@ export class Game<T extends M = {}> {
     }
     if (this._replaying) {
       this._routeErrors.push({
-        at: this._checkpoints.length,
+        at: this.checkpoints.length,
         error: { message, type, location: this.getDocumentLocation(location) },
       });
       return;
@@ -4362,7 +4186,7 @@ export class Game<T extends M = {}> {
   }
 
   protected beatPlayed(): void {
-    this._checkpoints.truncate(this._checkpoints.length - 1);
+    this.checkpoints.truncate(this.checkpoints.length - 1);
     this.checkpoint();
     this.stopBeatPlay();
   }
@@ -4410,7 +4234,7 @@ export class Game<T extends M = {}> {
       if (playId != null) {
         this._beatPlay = { id: playId, coordinator: this._coordinator };
       }
-      this.noteShownChoices(instructions);
+      this._runHistory.noteShownChoices(instructions);
       if (
         !this._coordinator.shouldContinue() &&
         (!(instructions.load || instructions.cutscene) ||

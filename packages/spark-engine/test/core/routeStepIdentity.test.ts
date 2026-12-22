@@ -146,7 +146,7 @@ end
 
     game.patchAndSimulateRoute(planTo(game, program as any, 44)!);
     expect(loads).toBe(0);
-    expect(anyGame._checkpoints.length).toBeGreaterThan(1);
+    expect(anyGame.checkpoints.length).toBeGreaterThan(1);
 
     game.patchAndSimulateRoute(planTo(game, program as any, 84)!);
     expect(loads).toBe(1);

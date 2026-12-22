@@ -182,7 +182,7 @@ describe("spaced `>` break", () => {
     harness.jumpToFlow("start");
     harness.nextBeat();
     harness.game.checkpoint();
-    const index = (harness.game as any)._checkpoints.length - 1;
+    const index = (harness.game as any).checkpoints.length - 1;
     const rest = [harness.nextBeat(), harness.nextBeat()];
     expect(rest.map(cue)).toEqual(["HERO", "HERO"]);
     expect(harness.game.restoreCheckpoint(index)).toBe(true);

@@ -269,6 +269,7 @@ describe("play, choices, endings and checkpoints reach the story VM through its 
     "classes/RuntimeState.ts",
     "debug/BreakpointRegistry.ts",
     "debug/DebugInspector.ts",
+    "execution/RunHistoryController.ts",
     "program/ProgramView.ts",
     "route/PreviewRoutePresenter.ts",
     "saves/GameSaveStore.ts",
