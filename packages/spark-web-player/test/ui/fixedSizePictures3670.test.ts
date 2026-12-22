@@ -7,7 +7,7 @@ import { createDOMHarness, untilShown } from "./domTestHarness";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const SOURCE = `layout main {
+const SOURCE = `view main {
   stage {
     backdrop {
       image

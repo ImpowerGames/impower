@@ -37,7 +37,7 @@ define style.dialogue {
   (@hide) { opacity = 0, transition_duration = "120ms" }
 }
 
-layout main {
+view main {
   dialogue #clear {
     text
   }
@@ -305,7 +305,7 @@ define style.badge {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+view main {
   if shown then
     badge {
       text "Badge"
@@ -363,7 +363,7 @@ define style.dialogue {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+view main {
   dialogue #clear {
     text
     image

@@ -11,7 +11,7 @@ const SOURCE = `store n = 0
 define style.locked {
   interactable = false
 }
-layout main {
+view main {
   column {
     button.locked "Class lock" @click={ n = n + 1 }
     button "Prop lock" #interactable=false @click={ n = n + 1 }
@@ -77,7 +77,7 @@ describe("handler pointer opt-in in the page", () => {
 
   test("only the ui writes the handler marker", async () => {
     const { h } = await render(`store n = 0
-layout main {
+view main {
   stroke "Outline" @click={ n = n + 1 }
   box #data_ui_handler="forged"
 }

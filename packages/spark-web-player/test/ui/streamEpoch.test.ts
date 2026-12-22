@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 import { MessageRouter } from "../../src/app/MessageRouter";
 import { createDOMHarness, flushMicrotasks, serializeDOM } from "./domTestHarness";
 
-const EARLIER = `layout main {
+const EARLIER = `view main {
   stage {
     earlier_panel #clear {
       text
@@ -13,7 +13,7 @@ const EARLIER = `layout main {
 }
 `;
 
-const LATER = `layout main {
+const LATER = `view main {
   stage {
     later_panel #clear {
       text

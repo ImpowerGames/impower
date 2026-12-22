@@ -248,7 +248,7 @@ describe("the preview displayed from the worker's game", () => {
       "utf8",
     );
     const lines = text.split("\n");
-    const layoutStart = lines.indexOf("layout main {");
+    const layoutStart = lines.indexOf("view main {");
     const layoutEnd = lines.indexOf("scene start") - 1;
     const steps: Step[] = [0.25, 0.5, 0.75, 0.95].map((at) => ({
       select: layoutStart + Math.floor((layoutEnd - layoutStart) * at),

@@ -23,7 +23,7 @@ scene start
 end
 `;
 
-const LAYOUT_ONLY = `layout hud {
+const LAYOUT_ONLY = `view hud {
   text "Static."
 }
 scene start

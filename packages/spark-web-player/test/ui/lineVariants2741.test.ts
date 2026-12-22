@@ -47,7 +47,7 @@ define config.ui {
   layouts_initial = { "textbox", "hud" }
 }
 
-layout hud {
+view hud {
   frame {
     text "HUD"
   }

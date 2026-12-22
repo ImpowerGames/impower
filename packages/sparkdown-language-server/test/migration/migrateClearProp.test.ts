@@ -192,7 +192,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
 
   test("leaves a stream's templates as written while marking the elements beside it", () => {
     const source = readFileSync(join(FIXTURES, "input/layouts.sd"), "utf8");
-    const chat = source.slice(source.indexOf("layout chat"), source.lastIndexOf("scene start"));
+    const chat = source.slice(source.indexOf("view chat"), source.lastIndexOf("scene start"));
     const migrated = migrateClearProp(chat);
     expect(migrated.text).toContain("heading #clear { text }");
     expect(migrated.text).toContain("caption #clear { text }");

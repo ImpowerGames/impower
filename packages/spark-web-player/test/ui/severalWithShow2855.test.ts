@@ -17,7 +17,7 @@ define transition.uneven {
   on_hide = animation.shake
   on_show = animation.fadein
 }
-layout main {
+view main {
   stage {
     portrait { image }
   }
