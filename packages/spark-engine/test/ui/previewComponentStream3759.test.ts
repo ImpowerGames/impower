@@ -321,6 +321,22 @@ MIA [send]: three
     expect(await previewed(source, ["three"], "main")).toEqual(["two", "three"]);
   });
 
+  test.each([
+    ["shows", ["main", "phone"]],
+    ["hides", ["main", "phone", "dialogue"]],
+  ])("a line on the beat that opens its view reads the condition `%s` around the stream", async (condition, opened) => {
+    const source = script(
+      view(`if ${condition} then
+    stream.lines { template.dialogue.bubble { text } }
+  end`),
+      "MIA: one",
+    );
+    for (const h of [await playTo(source, "one"), await previewLines(source, ["one"])]) {
+      expect(h.game.module.ui.openedLayoutsAfter([])).toEqual(opened);
+      expect(held(h, "phone")).toEqual(["one"]);
+    }
+  });
+
   test("an argument that raises an error reports it once, in play and in the preview", async () => {
     const source = script(`${THREAD}${view("thread(pick(side))")}`, SWITCHED);
     for (const h of [await playTo(source, "two"), await previewLines(source, ["four"])]) {

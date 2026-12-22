@@ -1468,6 +1468,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._mountedLayouts = new Map();
     this._mountedScreens = new Map();
     this._premounts = new Map();
+    this.scopes.beginBeat([]);
     this._morphEpoch += 1;
     this._clearedPictures = undefined;
     this._clearedStyleShows = undefined;
@@ -2519,7 +2520,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return opening || this.openedLayoutsAfter([]).includes(layout);
     }
     if (!this._mountedLayouts.has(layout)) {
-      return false;
+      return opening;
     }
     const previewing = this.context?.system?.previewing;
     if (this._refreshAll || (previewing != null && previewing !== false)) {
