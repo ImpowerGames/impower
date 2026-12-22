@@ -161,6 +161,8 @@ const lineOf = (name) => {
   return line ? { script, line: Number(line) } : null;
 };
 
+const nameOf = (result) => `${result.script}:${result.line}`;
+
 export function analyzeLine(record, { hasWords = false } = {}) {
   const { click, base, frames, marks, nodes = {}, written = [], sound = null } = record;
   if (click == null) return { failure: "the click never reached the page" };
@@ -172,19 +174,20 @@ export function analyzeLine(record, { hasWords = false } = {}) {
   const from = (origin, at) => (at == null ? null : Math.round(at - origin));
   const mark = (step) => marks.find(([name]) => name === `batch ${step} ${label}`)?.[1];
   const states = statesOf(record);
-  const letterState = states.find((state, i) => i > 0 && newLetterIn(states[0], state));
+  const following = fires.slice(1);
+  const own = following.length ? states.filter((state, i) => i === 0 || state.t < following[0][1]) : states;
+  const letterState = own.find((state, i) => i > 0 && newLetterIn(states[0], state));
   const letter = letterState && newLetterIn(states[0], letterState);
-  const nextFire = letterState && fires.find(([, at]) => at > letterState.t)?.[1];
-  const own = nextFire == null ? states : states.filter((state) => state.t < nextFire);
   const boxAt = letter ? lastSizeChange(own, letterState, letter) : null;
-  const wrote = written.some((target) => !SPEAKER_TARGETS.includes(target)) || states.some((state) => [...state.elements.values()].some((el) => isWords(state, el) && states[0].elements.get(el.id)?.content !== el.content));
+  const wrote = (!following.length && written.some((target) => !SPEAKER_TARGETS.includes(target))) || own.some((state) => [...state.elements.values()].some((el) => isWords(state, el) && states[0].elements.get(el.id)?.content !== el.content));
   const costs = frames.map((frame) => frame.cost ?? 0).sort((a, b) => a - b);
   const result = {
     ...lineOf(firedName),
+    followedBy: following.map(([name]) => nameOf(lineOf(name))),
     received: from(click, mark("received")),
     ready: from(click, mark("ready")),
     fired: from(click, firedAt),
-    firstChange: from(click, firstVisibleChange(states)?.t),
+    firstChange: from(click, firstVisibleChange(own)?.t),
     pictures: newPictures(own, firedAt, nodes),
     firstLetter: from(firedAt, letterState?.t),
     boxLastResize: from(firedAt, boxAt),
@@ -223,8 +226,6 @@ const FIGURES = [
   ["longestGap", "longest frame gap"],
 ];
 
-const nameOf = (result) => `${result.script}:${result.line}`;
-
 function pictureCell(rows) {
   const groups = Map.groupBy(rows.flatMap((row) => row.pictures), (picture) => `${picture.image}${picture.target ? ` in ${picture.target}` : ""}${picture.arrives ? "" : " (another look)"}`);
   return [...groups].map(([name, seen]) => `${name} ${spread(seen.map((p) => p.firstFrame))}, faded in ${seen.filter((p) => p.faded).length} of ${seen.length}`).join("; ") || "-";
@@ -239,7 +240,8 @@ function table(title, rows, factor) {
   const headers = [...FIGURES.map(([, label]) => label), "new pictures, from fired", "jumps", "load before, %", "sound delay"];
   const lines = [...Map.groupBy(rows, nameOf)].map(([name, seen]) => {
     const jumps = seen.reduce((sum, row) => sum + row.jumps.length, 0);
-    return [`${name}${seen[0].kind ? ` ${seen[0].kind}` : ""}${factor}`, ...FIGURES.map(([key]) => spread(seen.map((row) => row[key]))), pictureCell(seen), String(jumps), spread(seen.map((row) => row.loadBefore)), soundCell(seen)];
+    const then = [...new Set(seen.flatMap((row) => row.followedBy))];
+    return [`${name}${seen[0].kind ? ` ${seen[0].kind}` : ""}${then.length ? `, then ${then.join(", ")}` : ""}${factor}`, ...FIGURES.map(([key]) => spread(seen.map((row) => row[key]))), pictureCell(seen), String(jumps), spread(seen.map((row) => row.loadBefore)), soundCell(seen)];
   });
   return [title, "", `| line | ${headers.join(" | ")} |`, `|---|${headers.map(() => "---").join("|")}|`, ...lines.map((cells) => `| ${cells.join(" | ")} |`)].join("\n");
 }

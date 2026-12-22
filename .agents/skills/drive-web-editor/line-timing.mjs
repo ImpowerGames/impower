@@ -212,7 +212,7 @@ export function failureOf(result, after, planned) {
 
 async function runBrowser(browser, options, cases, out, report, deps) {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-line-timing-"));
-  const run = { browser, environment: null, quiet: null, sound: null, graphics: null, userAgent: null };
+  const run = { browser, environment: null, quiet: null, sound: null, userAgent: null };
   report.runs.push(run);
   const played = new Set();
   let pageConsole = [];
@@ -234,7 +234,7 @@ async function runBrowser(browser, options, cases, out, report, deps) {
             const onResult = async ({ record, result, click, after }) => {
               const name = result.line == null ? null : `${result.script}:${result.line}`;
               const row = { browser, round, start: plan.line, click, slow: options.slow, firstTime: name != null && !played.has(name), loadBefore, ...result };
-              if (name) played.add(name);
+              for (const line of [name, ...(result.followedBy ?? [])]) if (line) played.add(line);
               report.results.push(row);
               run.sound = result.sound ?? run.sound;
               if (row.failure) report.failed.push(`browser ${browser} round ${round}, ${failureOf(row, after, plan.lines?.[click - 1]?.line)}`);

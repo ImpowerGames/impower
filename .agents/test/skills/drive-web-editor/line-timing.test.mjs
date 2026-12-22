@@ -148,7 +148,23 @@ await check("a line that follows by itself does not lend its box to the line bef
   const marks = [...MARKS, ["batch fired main.sd:14 #4", at(12) - 1]];
   const line = analyzeLine(recording({ ...speaking, 6: { rows: [frameRow(600)], moving: [[1, 1]] }, 13: { rows: [frameRow(800)], moving: [[1, 1]] } }, { marks }));
   assert.equal(line.line, 12);
+  assert.deepEqual(line.followedBy, ["main.sd:14"]);
   assert.equal(line.boxLastResize, at(6) - FIRED);
+});
+
+await check("a line without words, or whose words never show, takes nothing from the line that follows by itself", () => {
+  const marks = [...MARKS, ["batch fired main.sd:14 #4", at(8) - 1]];
+  const shifted = words(14, "W", 1).map(([id, parent, left, ...rest]) => [id, parent, left + 9, ...rest]);
+  const follower = { 9: { rows: [frameRow(600), ...newPortrait(1)], moving: [[1, 1]] }, 11: { rows: words(14, "W", 1) }, 12: { rows: shifted } };
+  const wordless = analyzeLine(recording(follower, { marks }));
+  assert.equal(wordless.failure, undefined);
+  assert.deepEqual([wordless.firstChange, wordless.firstLetter, wordless.boxLastResize, wordless.letterAfterBox], [null, null, null, null]);
+  assert.deepEqual(wordless.pictures, []);
+  assert.equal(wordless.jumps.length, 1, "a jump in the line that follows is still reported");
+  assert.match(analyzeLine(recording(follower, { marks }), { hasWords: true }).failure, /never showed a letter/);
+  assert.match(analyzeLine(recording({ 4: speaking[4], 11: speaking[8] }, { marks })).failure, /never showed a letter/);
+  const own = analyzeLine(recording({ 5: { rows: newPortrait(1) }, 11: { rows: words(14, "W", 1) } }, { marks }));
+  assert.deepEqual(own.pictures.map((p) => [p.image, p.firstFrame]), [["toby", at(5) - FIRED]]);
 });
 
 await check("the longest gap is the longest time between two frames", () => {
@@ -227,6 +243,7 @@ await check("a line recorded from the fixture gives back its figures", () => {
   assert.deepEqual(line, {
     script: "main.sd",
     line: 130,
+    followedBy: [],
     received: 36,
     ready: 62,
     fired: 157,
@@ -256,6 +273,9 @@ await check("the report has a row for each line, the first time apart from later
   assert.match(text, /moved 6 px \(-6, 0\) in frame 11/);
   assert.match(text, /sound running, output delay 40 ms, so the page holds a line 60 ms/);
   assert.ok(!text.includes("slowed"));
+  const report = reportOf();
+  const followed = formatReport({ ...report, results: report.results.map((row) => ({ ...row, followedBy: ["main.sd:14"] })) });
+  assert.ok(followed.includes("| main.sd:12, then main.sd:14 |"));
 });
 
 await check("a slowed run names its factor and the workers' full speed beside every table and line", () => {
