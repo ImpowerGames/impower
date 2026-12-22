@@ -4368,7 +4368,7 @@ export default class UIManager extends Manager {
               );
             }
             return (
-              (!types || this._textWritten.has(el)) &&
+              (!types || (passOpen && this._textWritten.has(el))) &&
               revOf(kind, el) === at.rev &&
               (kind === WriteTextMessage.type
                 ? h.txt === sig &&

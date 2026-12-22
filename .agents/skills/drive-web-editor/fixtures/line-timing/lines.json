@@ -1,0 +1,35 @@
+{
+  "start": 120,
+  "lines": [
+    {
+      "line": 123,
+      "kind": "new speaker",
+      "text": "Where to?"
+    },
+    {
+      "line": 127,
+      "kind": "same speaker, another expression",
+      "text": "Is it far?"
+    },
+    {
+      "line": 130,
+      "kind": "narration after speech",
+      "text": "They slip out of the window."
+    },
+    {
+      "line": 132,
+      "kind": "words only",
+      "text": "The street is empty."
+    },
+    {
+      "line": 135,
+      "kind": "narration, new background",
+      "text": "A garden opens behind the wall."
+    },
+    {
+      "line": 138,
+      "kind": "speech after narration",
+      "text": "Here we are."
+    }
+  ]
+}
