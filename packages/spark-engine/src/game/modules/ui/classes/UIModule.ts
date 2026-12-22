@@ -33,6 +33,7 @@ import { linePick } from "@impower/sparkdown/src/compiler/syntax";
 import { default_morph } from "../constructors/default_morph";
 import { pageKey } from "../../../core/utils/pageKey";
 import { streamSettings, type StreamRun } from "../../../core/classes/presenters/streamRuns";
+import { endsLinesIn } from "../../../core/classes/presenters/textLayouts";
 import {
   finalBeatWritePhase,
   splitBeatWritePhases,
@@ -49,6 +50,7 @@ import {
   HELD_ROOM_ATTRIBUTE,
   isAttributeProp,
   isReservedAttribute,
+  marksClear,
   PRESENCE_ATTRIBUTE,
   STREAM_FROM_ATTRIBUTE,
   STREAM_ORIGIN_ATTRIBUTE,
@@ -336,11 +338,6 @@ function pictureFileName(file: { src: string; uri?: string; name?: string }): st
   } catch {
     return leaf || name;
   }
-}
-
-function marksClear(node: ElementNode): boolean {
-  const clear = node.props["clear"];
-  return clear?.kind === "literal" && clear.value === true;
 }
 
 function nodeShape(
@@ -12851,13 +12848,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             const joins = pending !== undefined && !this.continuesEntry(node, line, pending, at);
             const adds =
               joins || (line !== undefined && !addsAfter(this.resolvedTemplate(node, line, at)));
-            return { node, id, at, line, adds };
+            return { node, id, at, line, joins, adds };
           });
           const adds = lines.some((stream) => stream.adds);
           const entered = lines.some((stream) => stream.line !== undefined);
           const repeated =
             Boolean(instructions.hold) || lines.some(({ id }) => states[id]?.beat === beat);
-          for (const { node, id, at, line } of lines) {
+          for (const { node, id, at, line, joins } of lines) {
             const lane = run?.lanes.get(id);
             const stream = states[id] ?? { entries: [], current: 0 };
             const repeat = stream.beat === beat || Boolean(instructions.hold);
@@ -12866,8 +12863,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             const turns =
               settings.replace === "run" &&
               (!previous || Boolean(previous.ends) || Boolean(previous.unturned) || !entered);
-            const clears = restarted || (turns && adds);
-            const carry = clears ? settings.carry : undefined;
+            const empties =
+              settings.clear &&
+              !repeated &&
+              line === undefined &&
+              !joins &&
+              stream.entries.length > (stream.reserved ?? 0) &&
+              endsLinesIn($._game, instructions, layout);
+            const clears = restarted || (turns && adds) || empties;
+            const carry = empties ? 0 : clears ? settings.carry : undefined;
             const kept = repeated ? ownEntry($._state.streamAhead, id) : lane?.ahead.map(aheadLine);
             if (kept && kept.length > 0) {
               aheads.set(id, kept);
@@ -14667,10 +14671,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected linesShowing(opened: readonly string[]): CastLine[] {
         const lines: CastLine[] = Object.entries($._state.streams ?? {}).flatMap(
-          ([key, stream]) =>
-            stream.entries.length > stream.current
-              ? [{ key, index: stream.current, entry: stream.entries[stream.current]!.id }]
-              : [],
+          ([key, stream]) => {
+            const entry = stream.entries[stream.current];
+            const started = stream.entries.length - (stream.reserved ?? 0) > stream.current;
+            return entry && (started || entry.id === stream.after?.id)
+              ? [{ key, index: stream.current, entry: entry.id }]
+              : [];
+          },
         );
         const page = $._state.page;
         if (page && opened.includes(PAGE_SCROLLER)) {

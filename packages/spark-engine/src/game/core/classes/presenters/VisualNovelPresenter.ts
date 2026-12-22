@@ -9,6 +9,7 @@ import {
   keptThroughMenu,
   menuLeavesWithItsLayout,
   presentsText,
+  writesOnly,
 } from "./textLayouts";
 
 export function writeBeatText(
@@ -105,16 +106,7 @@ export class VisualNovelPresenter implements Presenter {
 
     const writePlan = planBeatWrites(instructions.writes, Boolean(instant));
 
-    const writesOnly =
-      Boolean(instructions.writes) &&
-      !instructions.text &&
-      !instructions.choices &&
-      !instructions.image &&
-      !instructions.audio &&
-      !instructions.timed &&
-      !instructions.pause;
-
-    if ((!extended || instructions.text) && !writesOnly) {
+    if ((!extended || instructions.text) && !writesOnly(instructions)) {
       const textWritten = Object.keys(instructions.text ?? {});
       const written = [...textWritten, ...writePlan.writeTargets];
       const writtenEvents = (target: string) =>

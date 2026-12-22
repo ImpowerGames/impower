@@ -259,24 +259,49 @@ function isMenu(game: Game, instructions: Instructions): boolean {
   return kinds.length === 1 && kinds[0] === MENU_KIND;
 }
 
+function menusBesideLine(game: Game, instructions: Instructions): string[] | undefined {
+  if (!isMenu(game, instructions)) {
+    return undefined;
+  }
+  const ui = game.module.ui;
+  const open = ui.openedLayoutsAfter(layoutEvents(instructions));
+  return open.includes(TEXTSTREAM_LAYOUT)
+    ? undefined
+    : open.filter((name) => ui.layoutHolds(name, [MENU_ELEMENT]));
+}
+
 export function keptThroughMenu(
   game: Game,
   instructions: Instructions,
   targets: readonly string[],
 ): string[] {
-  if (!isMenu(game, instructions)) {
-    return [];
-  }
-  const ui = game.module.ui;
-  const open = ui.openedLayoutsAfter(layoutEvents(instructions));
-  if (open.includes(TEXTSTREAM_LAYOUT)) {
-    return [];
-  }
-  const menus = open.filter((name) => ui.layoutHolds(name, [MENU_ELEMENT]));
-  return targets.filter(
-    (target) =>
-      !menus.some((name) => ui.layoutHolds(name, [elementName(target)])),
+  const menus = menusBesideLine(game, instructions);
+  return menus
+    ? targets.filter(
+        (target) =>
+          !menus.some((name) => game.module.ui.layoutHolds(name, [elementName(target)])),
+      )
+    : [];
+}
+
+export function writesOnly(instructions: Instructions): boolean {
+  return (
+    Boolean(instructions.writes) &&
+    !instructions.text &&
+    !instructions.choices &&
+    !instructions.image &&
+    !instructions.audio &&
+    !instructions.timed &&
+    !instructions.pause
   );
+}
+
+export function endsLinesIn(game: Game, instructions: Instructions, layout: string): boolean {
+  if (instructions.extended || writesOnly(instructions)) {
+    return false;
+  }
+  const menus = menusBesideLine(game, instructions);
+  return !menus || menus.includes(layout);
 }
 
 export function menuLeavesWithItsLayout(game: Game): boolean {

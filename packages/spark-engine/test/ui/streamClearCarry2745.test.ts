@@ -178,6 +178,7 @@ describe("the stream settings `clear` and `carry` (I-2745)", () => {
       replace: "run",
       carry: 2,
       stack: "top",
+      clear: false,
     });
     expect(settingsOf(h, "note")).toEqual({
       advance: "click",
@@ -185,6 +186,7 @@ describe("the stream settings `clear` and `carry` (I-2745)", () => {
       replace: undefined,
       carry: 0,
       stack: "top",
+      clear: false,
     });
   });
 });

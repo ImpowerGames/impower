@@ -280,6 +280,16 @@ layout main {
 - An element with no content is not on screen.
 - `#clear` belongs to the element it is written on: another element with the same name and no `#clear` keeps its content, while a line that writes to the name still writes to both. An element inside a component takes `#clear` the same way, and each place the component is used has its own copy.
 
+`#clear` can be written in three places, and "on screen" means something slightly different in each:
+
+| Where `#clear` is written | How long the content stays |
+| --- | --- |
+| On an element, such as `portrait #clear { image }` | Until the next line shows. |
+| On a stream, such as `stream.thread #clear { … }` | The same rule, applied to the stream's entries: they stay while the story shows lines the stream takes, and all leave at the first line it has no template for, or at a beat with no words (see [`#clear` on a stream](./Streams.md#clear-on-a-stream)). |
+| On a picture or name inside a cast's template, such as `cast { template.actor { portrait #clear { image } } }` | Until the next line shows, and also while its line's entry stays in a stream (see [How long an entry stays](./Streams.md#how-long-an-entry-stays)). |
+
+An ordinary element marked `#clear` beside a stream lasts one line, whether or not that line's entry stays in the stream. To keep a speaker's picture up for as long as their message, put it in a cast.
+
 A text part that a line can leave out, such as the speaker's name, a cue parenthetical (`speakerparen`) or a layout's own `parenthetical` element ([Writing Text to the Screen](./WritingText.md#bare-parentheses-text-and-the-text-fallback)), needs `#clear`, or it keeps showing the last one. The built-in text box marks each of its parts `#clear`. Leaving it off gives a heading or a caption that stays until the next one.
 
 In the editor, typing `#` after an element in a layout offers `clear`, and hovering over `#clear` describes it.

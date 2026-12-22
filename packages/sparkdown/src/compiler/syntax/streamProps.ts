@@ -8,9 +8,10 @@ export interface StreamSettings {
   replace: "run" | undefined;
   carry: number;
   stack: "top" | "bottom";
+  clear: boolean;
 }
 
-export type StreamPropName = keyof StreamSettings;
+export type StreamPropName = Exclude<keyof StreamSettings, "clear">;
 
 export interface StreamProp {
   values: readonly string[] | "time" | "count";
@@ -64,6 +65,11 @@ export function streamSettingOf<K extends StreamPropName>(name: K, value: unknow
   const { builtIn }: StreamProp = STREAM_PROPS[name];
   return builtIn === undefined ? (undefined as StreamSettings[K]) : streamSettingOf(name, builtIn);
 }
+
+export const marksClear = (node: ElementNode): boolean => {
+  const clear = Object.hasOwn(node.props ?? {}, "clear") ? node.props["clear"] : undefined;
+  return clear?.kind === "literal" && clear.value === true;
+};
 
 export const writtenStreamProp = (
   node: ElementNode,
