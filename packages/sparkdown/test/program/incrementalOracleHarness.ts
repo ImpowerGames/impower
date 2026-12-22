@@ -324,7 +324,7 @@ export const EDITS: Edit[] = [
   { name: "edit store initial value", find: "store trust = 0", replace: "store trust = 1" },
   { name: "rename a scene (cross-flow divert target)", find: "scene scene_4", replace: "scene scene_renamed" },
   { name: "delete a whole line above many flows", find: "store visited_count = 0\n", replace: "" },
-  { name: "append a whole new scene at end", find: 'view hud {\n  text "{trust} {t.a}"\n}\n', replace: 'view hud {\n  text "{trust} {t.a}"\n}\n\nscene scene_extra\n= INT. NEW - DAY\n:\n  Brand new action.\n-> DONE\nend\n' },
+  { name: "append a whole new scene at end", find: 'view stats {\n  text "{trust} {t.a}"\n}\n', replace: 'view stats {\n  text "{trust} {t.a}"\n}\n\nscene scene_extra\n= INT. NEW - DAY\n:\n  Brand new action.\n-> DONE\nend\n' },
   { name: "insert a top-level function at the top of the file", find: "define character.hero {", replace: "function later()\n  return 7\nend\n\ndefine character.hero {" },
   { name: "insert a define at the top of the file", find: "define character.hero {", replace: "define thing {\n  x = 1\n}\n\ndefine thing.sidekick {\n  x = 2\n}\n\ndefine character.hero {" },
   { name: "insert a tag line at the top of the file", find: "define character.hero {", replace: "# opening\n\ndefine character.hero {" },

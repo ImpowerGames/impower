@@ -35,7 +35,7 @@ export function constructs(p = ""): string[] {
     `  return g() + ${p}acc:add(3).n + x`,
     "end",
     "",
-    `view ${p}hud {`,
+    `view ${p}stats {`,
     `  text "{trust} {${p}t.a}"`,
     "}",
     "",
