@@ -11737,8 +11737,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         await this.applyChanges(target, state, true, undefined, undefined, false, [element], false, false, undefined, false);
       }
 
-      predict(assets: string[], speaker?: string): WriteImageInstruction["content"] | undefined {
-        return this.resolve([{ control: "show", assets, speaker }], true)[0]?.content;
+      predict(assets: string[], speaker?: string, morph?: string): WriteImageInstruction["content"] | undefined {
+        return this.resolve([{ control: "show", assets, speaker, morph }], true)[0]?.content;
       }
 
       effectScale(event: ImageInstruction): number {
@@ -11752,7 +11752,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         );
       }
 
-      shown(target: string): { assets: string[]; at?: string } | undefined {
+      shown(target: string): { assets: string[]; at?: string; morph?: string } | undefined {
         return this.shownIn($._state.image?.[target] ?? []);
       }
 
@@ -11778,10 +11778,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return shown?.assets?.length ? shown : undefined;
       }
 
-      shownIn(events: readonly ImageInstruction[]): { assets: string[]; at?: string } | undefined {
+      shownIn(events: readonly ImageInstruction[]): { assets: string[]; at?: string; morph?: string } | undefined {
         const shown = this.shownEvent(events);
         return shown?.assets?.length
-          ? { assets: shown.assets, ...(shown.at ? { at: shown.at } : {}) }
+          ? { assets: shown.assets, ...(shown.at ? { at: shown.at } : {}), ...(shown.morph ? { morph: shown.morph } : {}) }
           : undefined;
       }
 
