@@ -917,6 +917,10 @@ export class VariablesState extends VariablesStateAccessor<
     }
   }
 
+  public get readsRecorded(): boolean {
+    return this._reactiveReadTables !== null;
+  }
+
   public recordReactiveTableRead(table: object): void {
     if (this._reactiveReadTables && table) {
       this._reactiveReadTables.add(table);
@@ -944,6 +948,11 @@ export class VariablesState extends VariablesStateAccessor<
   private _writtenCells = new Set<VariablePointerValue>();
 
   public WriteBarrier(table: ObjectValue): void {
+    this.BookkeepingBarrier(table);
+    this.recordReactiveTableChange(table.value!);
+  }
+
+  public BookkeepingBarrier(table: ObjectValue): void {
     this.snapshotBarrier?.table(table);
     if (this.trackWrites) {
       this._writtenTables.add(table);

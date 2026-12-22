@@ -1013,7 +1013,6 @@ export class StoryVm implements Vm {
       } else {
         map.set(keyText(key), written);
       }
-      variables.recordReactiveTableChange(map);
       this._story.forgetChoice();
       this._untouched = false;
       return DONE;

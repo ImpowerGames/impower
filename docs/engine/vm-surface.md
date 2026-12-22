@@ -666,6 +666,15 @@ Runs a function as `call` does, with two differences. Tables and functions cross
 - A call of a library function the VM looks for in a global of the library's name first, as `math.floor` in `math`, lists that name.
 - An assignment lists nothing by itself.
 
+`reads.tables` lists every table whose contents or metatable the call looked at, however the script looked, so every table whose change could change the result is listed:
+
+- An index (`t.key`, `t[k]`), a path, `#t`, `rawlen`, `rawget` and `next` list the table, whether or not they find a value.
+- A loop lists the table it goes over once it takes a step, with or without `pairs` or `ipairs`. A loop over `instances` or `iinstances` lists the type and every type it inherits from, and `props` lists the table and every table it inherits from.
+- `unpack`, a library function that reads a table, as `table.concat`, `table.find`, `table.clone` and `table.remove`, and a built-in method, as `items:len()`, list the tables they read. `table.move` lists its source. `sortby` lists the rows as well, whose keys it compares.
+- A lookup that goes on through `__index` lists each table it reaches and the metatable that led there. `getmetatable`, `tostring` and an operator or a call that looks for a metamethod list the table and its metatable. `new` lists the type and every type it inherits from, with their metatables.
+- A use that needs only which table it is lists nothing: passing it, storing it, returning it, comparing it with `nil`, or `type(t)`.
+- A write lists nothing by itself: an assignment to a field, `rawset`, `setmetatable`, and the library functions that only write, as `table.insert`, `table.sort` and `table.clear`.
+
 A caller that evaluates several bindings for one element makes one tracked call for each and joins their reads.
 
 #### `textTracked(value)`
@@ -678,6 +687,8 @@ Writes a value as text the way the story writes an interpolated `{value}`, which
 #### `takeChanges()`
 
 Returns the changed set, the names of the globals assigned and the ids of the tables written since it was last taken, and empties it.
+
+A table is written when its contents, its metatable or its frozen state is set: by an assignment to a field, by `rawset`, `setmetatable` or `table.freeze`, by a library function that writes a table, as `table.insert`, `table.remove`, `table.sort`, `table.move` into its destination and `table.clear`, by a declaration the script runs, or by the caller through `setEntry`, `setHostField` or `applySaveValues`. A write counts whether or not the value it sets is a new one. Reading a table never puts it in the set, and neither does showing a line, though the VM joins the line's parts in the table it is shown from.
 
 #### `restoreChanges(changes)`
 

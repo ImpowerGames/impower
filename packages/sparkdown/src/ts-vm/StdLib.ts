@@ -49,6 +49,23 @@ export interface StdLibEntry extends StdLibSignature {
 
 export type StateAwareStdLibEntry = StdLibEntry;
 
+export function readTable(story: any, v: unknown): void {
+  if (v instanceof ObjectValue) {
+    story.state.variablesState.recordReactiveTableRead(v.value!);
+  }
+}
+
+export function readMetatable(story: any, v: unknown): void {
+  if (
+    v instanceof ObjectValue &&
+    story.state.variablesState.readsRecorded &&
+    luauTypeOf(v) !== "function"
+  ) {
+    readTable(story, v);
+    readTable(story, v.metatable);
+  }
+}
+
 export function coerceNumber(v: any): number | null {
   if (typeof v === "number") return v;
   if (typeof v === "string") return parseLuauNumber(v);
@@ -120,6 +137,7 @@ function luauPointerId(context: VmContext, o: object, counted: boolean): string 
 export function luauToString(story: any, v: any, counted = true): string {
   if (v == null) return "nil";
   if (v instanceof PartsValue) return v.toString();
+  readMetatable(story, v);
   if (v instanceof ObjectValue && v.metatable instanceof ObjectValue) {
     const handler = (v.metatable.value as Map<string, AbstractValue>)?.get(
       "__tostring",
@@ -1166,6 +1184,7 @@ function gsubTableLookup(
 ): AbstractValue | null {
   let base: any = tbl;
   for (let depth = 0; depth < 32; depth++) {
+    readMetatable(story, base);
     const direct = (base.value as Map<string, AbstractValue>)?.get(key);
     if (direct != null) return direct;
     const mt = base?.metatable;
@@ -1497,6 +1516,7 @@ function unpackImpl(story: any, args: any[], fnName: string): any[] {
     story.Error(`${fnName}: first argument must be a table`);
     return [];
   }
+  readTable(story, args[0]);
   const map = args[0].value as Map<string, AbstractValue> | null;
   if (!map) return [];
   let len = 0;
@@ -1588,14 +1608,16 @@ const BUILTIN_ITER_CURSOR = "__builtin_iter_cursor";
 type IterStep = (
   state: AbstractValue,
   cursor: AbstractValue | null,
-  scratch?: Map<string, AbstractValue> | null,
+  scratch: Map<string, AbstractValue> | null,
+  read: (table: ObjectValue) => void,
 ) => { values: AbstractValue[]; nextCursor: AbstractValue } | null;
 
 const ITER_KEY_SNAPSHOT = "__iter_key_snapshot";
 
 const BUILTIN_ITERATORS: Record<string, IterStep> = {
-  pairs: (state, cursor, scratch) => {
+  pairs: (state, cursor, scratch, read) => {
     if (!(state instanceof ObjectValue)) return null;
+    read(state);
     const map = state.value as Map<string, AbstractValue> | null;
     if (!map) return null;
     const atStart =
@@ -1636,8 +1658,9 @@ const BUILTIN_ITERATORS: Record<string, IterStep> = {
       nextCursor: new StringValue(key),
     };
   },
-  ipairs: (state, cursor) => {
+  ipairs: (state, cursor, _scratch, read) => {
     if (!(state instanceof ObjectValue)) return null;
+    read(state);
     const map = state.value as Map<string, AbstractValue> | null;
     if (!map) return null;
     const prev =
@@ -1652,16 +1675,24 @@ const BUILTIN_ITERATORS: Record<string, IterStep> = {
     if (v instanceof NullValue) return null;
     return { values: [new IntValue(i), v], nextCursor: new IntValue(i) };
   },
-  instances: (state, cursor, scratch) => {
+  instances: (state, cursor, scratch, read) => {
     if (!(state instanceof ObjectValue) || !state.value) return null;
-    const map = instanceHome(state).value as Map<string, AbstractValue> | null;
+    const home = instanceHome(state);
+    const map = home.value as Map<string, AbstractValue> | null;
     if (!map) return null;
+    read(home);
     const atStart =
       cursor == null ||
       cursor instanceof NullValue ||
       (cursor as any).value === null;
     let keys: string[];
-    const memberKeys = () => instanceKeys(state, map);
+    const memberKeys = () => {
+      for (const level of defineChain(state)) {
+        read(level);
+        if (level.metatable) read(level.metatable);
+      }
+      return instanceKeys(state, map);
+    };
     if (scratch) {
       if (atStart || !scratch.has(ITER_KEY_SNAPSHOT)) {
         keys = memberKeys();
@@ -1688,16 +1719,24 @@ const BUILTIN_ITERATORS: Record<string, IterStep> = {
       nextCursor: new StringValue(key),
     };
   },
-  iinstances: (state, cursor, scratch) => {
+  iinstances: (state, cursor, scratch, read) => {
     if (!(state instanceof ObjectValue) || !state.value) return null;
-    const map = instanceHome(state).value as Map<string, AbstractValue> | null;
+    const home = instanceHome(state);
+    const map = home.value as Map<string, AbstractValue> | null;
     if (!map) return null;
+    read(home);
     const atStart =
       cursor == null ||
       cursor instanceof NullValue ||
       (cursor as any).value === null;
     let keys: string[];
-    const memberKeys = () => instanceKeys(state, map);
+    const memberKeys = () => {
+      for (const level of defineChain(state)) {
+        read(level);
+        if (level.metatable) read(level.metatable);
+      }
+      return instanceKeys(state, map);
+    };
     if (scratch) {
       if (atStart || !scratch.has(ITER_KEY_SNAPSHOT)) {
         keys = memberKeys();
@@ -1802,8 +1841,9 @@ function makeBuiltinIterator(name: string, table: ObjectValue): ObjectValue {
 
 export function stepBuiltinIterator(
   iter: ObjectValue,
-  stateArg?: AbstractValue | null,
-  ctrlArg?: AbstractValue | null,
+  stateArg: AbstractValue | null | undefined,
+  ctrlArg: AbstractValue | null | undefined,
+  read: (table: ObjectValue) => void,
 ): AbstractValue {
   const map = iter.value as Map<string, AbstractValue> | null;
   if (!map) return new NullValue();
@@ -1816,7 +1856,7 @@ export function stepBuiltinIterator(
   const explicitState =
     stateArg != null && !(stateArg instanceof NullValue) ? stateArg : null;
   if (explicitState !== null) {
-    const result = step(explicitState, ctrlArg ?? null, map);
+    const result = step(explicitState, ctrlArg ?? null, map, read);
     if (!result) return new NullValue();
     if (result.values.length === 0) return new NullValue();
     if (result.values.length === 1) return result.values[0]!;
@@ -1826,7 +1866,7 @@ export function stepBuiltinIterator(
   const state = map.get(BUILTIN_ITER_STATE) as AbstractValue | undefined;
   if (state == null) return new NullValue();
   const cursor = (map.get(BUILTIN_ITER_CURSOR) ?? null) as AbstractValue | null;
-  const result = step(state, cursor, map);
+  const result = step(state, cursor, map, read);
   if (!result) {
     return new NullValue();
   }
@@ -2368,6 +2408,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     } else {
       const langContainer =
         story.state.variablesState.GetVariableWithName("lang");
+      readTable(story, langContainer);
       const obj = (langContainer as any)?.value;
       if (obj instanceof Map) {
         const inner = coerceString(obj.get("current"));
@@ -2526,12 +2567,13 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
 
   rawlen: (story, [v]) => {
     if (isPlainTable(v)) {
+      readTable(story, v);
       const map = v.value as Map<string, any>;
       const hint = (map as any).__luauBoundary;
       story.state.variablesState.PrepareTableWrite?.(v);
       const border = luauTableBorder(map);
       if ((map as any).__luauBoundary !== hint) {
-        story.state.variablesState.WriteBarrier(v);
+        story.state.variablesState.BookkeepingBarrier(v);
       }
       return border;
     }
@@ -2562,7 +2604,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     if (payload instanceof ObjectValue && payload.value) {
       story.state.variablesState.PrepareTableWrite?.(payload);
       if (joinDisplayParts(payload.value)) {
-        writtenIn(story)(payload);
+        story.state.variablesState.BookkeepingBarrier(payload);
       }
     }
     const flag = (key: string) => {
@@ -2581,7 +2623,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       ) {
       } else {
         story.Warning(NOT_JOINED);
-        writtenIn(story)(payload as ObjectValue);
+        story.state.variablesState.BookkeepingBarrier(payload as ObjectValue);
         (payload as ObjectValue).value?.delete("continues");
       }
     }
@@ -2663,6 +2705,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     }
     const t = args[0];
     if (!(t instanceof ObjectValue)) return new NullValue();
+    readMetatable(story, t);
     const mt = t.metatable;
     if (!(mt instanceof ObjectValue)) return new NullValue();
     const protect = (mt.value as Map<string, AbstractValue>)?.get(
@@ -2845,6 +2888,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     if (map.has(GLOBALS_PROXY_TAG)) {
       return story.state.variablesState.ReadGlobalByName(key) ?? null;
     }
+    readTable(story, t);
     return map.get(key) ?? null;
   },
 
@@ -3282,6 +3326,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       story.Error("table.getn: argument must be a table");
       return 0;
     }
+    readTable(story, t);
     let n = 0;
     while (map.has(String(n + 1))) n++;
     return n;
@@ -3295,6 +3340,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       story.Error("table.maxn: argument must be a table");
       return 0;
     }
+    readTable(story, t);
     let max = 0;
     for (const k of map.keys()) {
       const n = Number(k);
@@ -3312,6 +3358,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       story.Error("table.concat: first argument must be a table");
       return "";
     }
+    readTable(story, t);
     let sep = "";
     const i = args.length > 2 ? (coerceNumber(args[2]) ?? 1) : 1;
     let len = 0;
@@ -3366,6 +3413,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       story.Error("table.find: first argument must be a table");
       return null;
     }
+    readTable(story, t);
     const target = args[1];
     const targetRaw =
       target != null && typeof target === "object" && "value" in target
@@ -3387,6 +3435,8 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
               "__eq",
             ) ?? null)
           : null;
+      readMetatable(story, a);
+      readMetatable(story, b);
       const ha = handlerOf(a);
       const hb = handlerOf(b);
       if (ha == null || hb == null || ha instanceof NullValue) return false;
@@ -3419,6 +3469,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       story.Error("table.foreach: first argument must be a table");
       return new NullValue();
     }
+    readTable(story, t);
     const map = t.value as Map<string, AbstractValue>;
     for (const [k, v] of map) {
       const keyValue: AbstractValue = /^-?\d+$/.test(k)
@@ -3441,6 +3492,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       story.Error("table.foreachi: first argument must be a table");
       return new NullValue();
     }
+    readTable(story, t);
     const map = t.value as Map<string, AbstractValue>;
     let i = 1;
     while (map.has(String(i))) {
@@ -3514,6 +3566,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       story.Error("table.remove: cannot mutate a frozen table");
       return null;
     }
+    readTable(story, t);
     const map = t.value!;
     let len = 0;
     while (map.has(String(len + 1))) len++;
@@ -3579,6 +3632,8 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       const bv = (b as any)?.value;
       if (typeof av === "number" && typeof bv === "number") return av < bv;
       if (typeof av === "string" && typeof bv === "string") return av < bv;
+      readMetatable(story, a);
+      readMetatable(story, b);
       const mt =
         luauTypeOf(a) === luauTypeOf(b)
           ? (a as { metatable?: any })?.metatable
@@ -3649,6 +3704,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       story.Error("table.clone: argument must be a table");
       return null;
     }
+    readMetatable(story, t);
     if (t.metatable instanceof ObjectValue) {
       const protect = (
         t.metatable.value as Map<string, AbstractValue>
@@ -3725,6 +3781,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     const e = checkInt(args[2], 3);
     const t = checkInt(args[3], 4);
     const a1 = requireTableArg(story, args[0], 1, "move");
+    readTable(story, a1);
     const a5 = args.length > 4 ? args[4] : undefined;
     const a5Absent =
       a5 === undefined ||
@@ -3783,7 +3840,10 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     t.Freeze();
     return t;
   },
-  "table.isfrozen": (_, [t]) => t instanceof ObjectValue && t.isFrozen,
+  "table.isfrozen": (story, [t]) => {
+    readTable(story, t);
+    return t instanceof ObjectValue && t.isFrozen;
+  },
   "table.unpack": (story, args) => unpackImpl(story, args, "table.unpack"),
   unpack: (story, args) => unpackImpl(story, args, "unpack"),
 
@@ -3797,6 +3857,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       story.Error("next: first argument must be a table");
       return new NullValue();
     }
+    readTable(story, t);
     const keys = Array.from(map.keys());
     const kArg = args[1];
     const isNilKey =
@@ -3836,6 +3897,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     inst.metatable = new ObjectValue(mtMap);
 
     const chain = defineChain(cls);
+    for (const level of chain) readMetatable(story, level);
     copyStoreDefaults(chain, inst);
 
     for (const level of chain) {
@@ -3977,6 +4039,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
         ? (f as any).value
         : null;
     if (map instanceof Map) {
+      if (!map.has(BUILTIN_ITER_TAG)) readMetatable(story, f);
       const mt = (f as { metatable?: any }).metatable;
       const mtMap =
         mt != null && typeof mt === "object" ? mt.value : null;
@@ -4091,6 +4154,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     let cur: ObjectValue | null = x;
     let guard = 0;
     while (cur instanceof ObjectValue && guard++ < 64) {
+      readMetatable(story, cur);
       for (const [k, v] of cur.value as Map<string, AbstractValue>) {
         if (k.startsWith("__")) continue;
         if (flat.has(k) || shadowed.has(k)) continue;
@@ -4126,6 +4190,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       story.Error("os.time: argument must be a table");
       return 0;
     }
+    readTable(story, t);
     const field = (k: string): number | null => {
       const v = map.get(k);
       if (v == null || v instanceof NullValue) return null;

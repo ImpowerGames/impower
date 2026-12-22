@@ -32,6 +32,8 @@ import {
   luauStringToBytes,
   luauTypeOf,
   lookupAnyStdLib,
+  readMetatable,
+  readTable,
   stepBuiltinIterator,
   unwrapArgsForPureStdLibFn,
   type StdLibEntry,
@@ -157,6 +159,15 @@ export function lookupMetamethod(
   return v;
 }
 
+export function readMetamethod(
+  story: any,
+  obj: any,
+  name: string,
+): AbstractValue | null {
+  readMetatable(story, obj);
+  return lookupMetamethod(obj, name);
+}
+
 function indexThroughMetatable(
   story: any,
   base: any,
@@ -166,9 +177,10 @@ function indexThroughMetatable(
 ): AbstractValue | null {
   if (depth > INDEX_DEPTH_LIMIT) return null;
   if (!(base instanceof ObjectValue)) return null;
+  readTable(story, base);
   const direct = base.value?.get(keyStr);
   if (direct != null) return direct as AbstractValue;
-  const indexFn = lookupMetamethod(base, "__index");
+  const indexFn = readMetamethod(story, base, "__index");
   if (indexFn == null) return null;
   if (isMetamethodFunction(indexFn)) {
     const results = story.CallMetamethod(indexFn, [
@@ -377,14 +389,14 @@ function tryBinaryMetamethod(
         return new BoolValue(invertEq ? !same : same);
       }
     }
-    handler = sameComparisonHandler(callLhs, callRhs, metaName);
+    handler = sameComparisonHandler(story, callLhs, callRhs, metaName);
     if (handler == null) {
       return lhs.value === rhs.value ? new BoolValue(!invertEq) : null;
     }
   } else if (metaName === "__lt" || metaName === "__le") {
-    handler = sameComparisonHandler(callLhs, callRhs, metaName);
+    handler = sameComparisonHandler(story, callLhs, callRhs, metaName);
     if (handler == null && metaName === "__le") {
-      const lt = sameComparisonHandler(callRhs, callLhs, "__lt");
+      const lt = sameComparisonHandler(story, callRhs, callLhs, "__lt");
       if (lt == null) return null;
       const results = story.CallMetamethod(lt, [callRhs, callLhs]) as
         | AbstractValue[]
@@ -396,7 +408,7 @@ function tryBinaryMetamethod(
     }
   } else {
     handler =
-      lookupMetamethod(callLhs, metaName) ?? lookupMetamethod(callRhs, metaName);
+      readMetamethod(story, callLhs, metaName) ?? readMetamethod(story, callRhs, metaName);
   }
   if (handler == null) return null;
   const results = story.CallMetamethod(handler, [callLhs, callRhs]) as
@@ -411,9 +423,9 @@ function tryBinaryMetamethod(
   return first;
 }
 
-function sameComparisonHandler(lhs: any, rhs: any, metaName: string): any {
-  const handlerL = lookupMetamethod(lhs, metaName);
-  const handlerR = lookupMetamethod(rhs, metaName);
+function sameComparisonHandler(story: any, lhs: any, rhs: any, metaName: string): any {
+  const handlerL = readMetamethod(story, lhs, metaName);
+  const handlerR = readMetamethod(story, rhs, metaName);
   if (
     metaName === "__eq" &&
     handlerL != null &&
@@ -441,7 +453,7 @@ function tryUnaryMetamethod(
   const metaName = UNOP_TO_METAMETHOD[opName];
   if (!metaName) return null;
   if (!(operand instanceof ObjectValue)) return null;
-  const handler = lookupMetamethod(operand, metaName);
+  const handler = readMetamethod(story, operand, metaName);
   if (handler == null) return null;
   const results = story.CallMetamethod(handler, [operand]) as
     | AbstractValue[]
@@ -657,11 +669,12 @@ function stepIteratorCall(story: any, iterator: ObjectValue, count: number): voi
   }
   const iterCtrl = story.state.PopEvaluationStack();
   const iterState = story.state.PopEvaluationStack();
-  story.state.variablesState.WriteBarrier(iterator);
+  story.state.variablesState.BookkeepingBarrier(iterator);
   const result = stepBuiltinIterator(
     iterator,
     iterState as AbstractValue,
     iterCtrl as AbstractValue,
+    (table) => readTable(story, table),
   );
   story.state.PushEvaluationStack(result);
 }
@@ -811,7 +824,7 @@ export function callVariableTarget(
     return closureTarget;
   }
   if (varContents instanceof ObjectValue) {
-    const callHandler = lookupMetamethod(varContents, "__call");
+    const callHandler = readMetamethod(story, varContents, "__call");
     if (callHandler != null) {
       callThroughHandler(story, varContents, callHandler, callSiteArgCount);
       return null;
@@ -882,7 +895,7 @@ export function callValueAsFunction(
     }
   }
   if (callTarget instanceof ObjectValue) {
-    const callHandler = lookupMetamethod(callTarget, "__call");
+    const callHandler = readMetamethod(story, callTarget, "__call");
     if (callHandler != null) {
       callThroughHandler(story, callTarget, callHandler, callSiteArgCount);
       return;
@@ -899,7 +912,7 @@ export function callValueAsFunction(
       const nmReceiver = nmArgs[0];
       const nmHandler =
         nmReceiver instanceof ObjectValue
-          ? lookupMetamethod(nmReceiver, "__namecall")
+          ? readMetamethod(story, nmReceiver, "__namecall")
           : null;
       if (nmHandler != null && !(nmHandler instanceof NullValue)) {
         spreadCallArgs(nmArgs);
@@ -1001,9 +1014,6 @@ function rawStore(
   } else {
     base.value!.set(keyStr, val);
   }
-  if (story.state.variablesState.reactiveDepsEnabled) {
-    story.state.variablesState.recordReactiveTableChange(base.value);
-  }
 }
 
 export function tableFromPairs(
@@ -1088,9 +1098,7 @@ export function indexValue(
     }
   }
   if (indexBase instanceof ObjectValue) {
-    if (story.state.variablesState.reactiveDepsEnabled) {
-      story.state.variablesState.recordReactiveTableRead(indexBase.value!);
-    }
+    readTable(story, indexBase);
     const direct = indexBase.value?.get(keyStr) ?? null;
     if (direct != null) {
       resolved = direct;
@@ -1195,9 +1203,7 @@ export function readVariable(story: any, name: string | null): InkObject {
           break;
         }
         if (cur instanceof ObjectValue) {
-          if (story.state.variablesState.reactiveDepsEnabled) {
-            story.state.variablesState.recordReactiveTableRead(cur.value!);
-          }
+          readTable(story, cur);
           const direct = cur.value?.get(seg);
           if (direct != null) {
             cur = direct;
@@ -1271,8 +1277,6 @@ export function readVariable(story: any, name: string | null): InkObject {
   return foundValue;
 }
 
-const RANDOM_METHOD = `${METHOD_PREFIX}random`;
-
 export function callNativeFunction(
   story: any,
   func: NativeFunctionCall,
@@ -1288,6 +1292,7 @@ export function callNativeFunction(
       nsOverride instanceof ObjectValue &&
       !(nsOverride.value as Map<string, AbstractValue>)?.has(GLOBALS_PROXY_TAG)
     ) {
+      readTable(story, nsOverride);
       const member = (nsOverride.value as Map<string, AbstractValue>)?.get(
         func.name.slice(nsDotIdx + 1),
       );
@@ -1333,14 +1338,20 @@ export function callNativeFunction(
   if (table) {
     story.state.variablesState.PrepareTableWrite?.(table);
   }
-  if (fname === RANDOM_METHOD) {
-    return callBuiltinMethod(fname, funcParams, () =>
-      drawStoryRandom(story.context, story.state),
+  if (fname.startsWith(METHOD_PREFIX)) {
+    return callBuiltinMethod(
+      fname,
+      funcParams,
+      () => drawStoryRandom(story.context, story.state),
+      (read) => readTable(story, read),
     );
   }
   const result = func.Call(funcParams);
-  if (table && (table.value as any)?.__luauBoundary !== hint) {
-    story.state.variablesState.WriteBarrier(table);
+  if (table) {
+    readTable(story, table);
+    if ((table.value as any)?.__luauBoundary !== hint) {
+      story.state.variablesState.BookkeepingBarrier(table);
+    }
   }
   return result;
 }
