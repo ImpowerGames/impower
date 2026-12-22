@@ -2,6 +2,7 @@ import { builtinModules } from "node:module";
 import tsParser from "@typescript-eslint/parser";
 import yml from "eslint-plugin-yml";
 import sparkdownGrammar from "./packages/eslint-plugin-sparkdown-grammar/src/index.ts";
+import { readBaseline, sizeLimitConfigs } from "./scripts/size-limits.mjs";
 
 const SCRIPT_FILES = ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"];
 
@@ -631,6 +632,7 @@ export default withVitestRetryRules([
     files: SCRIPT_FILES,
     languageOptions: { parser: tsParser },
   },
+  ...sizeLimitConfigs(readBaseline()),
   {
     files: SCRIPT_FILES,
     ignores: ["packages/impower-ui/**", "packages/sparkdown/**"],
