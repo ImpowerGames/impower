@@ -44,7 +44,6 @@
     "onView:sparkdown-cheatsheet",
     "onWebviewPanel:sparkdown-preview-screenplay",
     "onWebviewPanel:sparkdown-preview-game",
-    "onWebviewPanel:sparkdown-preview-screen",
     "onWebviewPanel:sparkdown-inspector",
     "onDebugResolve:mock",
     "onDebugDynamicConfigurations:mock",

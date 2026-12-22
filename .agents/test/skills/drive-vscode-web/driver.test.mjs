@@ -250,7 +250,7 @@ await check("the served build rule names the outputs checked for freshness and t
   assert.throws(() => buildRule(ext, path.join(scratch, "nowhere")), /holds no package with a src directory/, "a packages directory with no package source is refused rather than guarded by nothing");
 });
 
-await check("desktop freshness includes the Game Preview runtime, workers and webviews", () => {
+await check("desktop freshness includes the Game Preview runtime, workers and webviews", async () => {
   const groups = buildRule(ext, packages, fs, "desktop");
   assert.ok(groups.some(g => relOf(g) === "out/webviews/game-webview.js"));
   assert.ok(groups.some(g => relOf(g) === "out/workers/sparkdown-screenplay-pdf.js"));
@@ -265,6 +265,10 @@ await check("desktop freshness includes the Game Preview runtime, workers and we
   touch(path.join(ext, "webviews/sharedBuildOptions.mjs"), T0 - 5000);
   const missing = buildFreshness(groups, filesOf).missing;
   assert.ok(missing.includes(path.join(ext, "out/webviews/inspector-webview.js")));
+  const { runtimeBuilders } = await import("../../../../vscode-sparkdown/scripts/f5.mjs");
+  const built = runtimeBuilders.filter(([dir]) => dir.startsWith("vscode-sparkdown/webviews/")).map(([dir]) => `out/webviews/${path.basename(dir)}.js`);
+  const required = groups.map(relOf).filter(name => name.startsWith("out/webviews/"));
+  assert.deepEqual(required.sort(), built.sort(), "desktop freshness requires exactly the webviews the extension builds");
 });
 
 for (const configRelative of [
@@ -290,7 +294,7 @@ for (const configRelative of [
     const configStamp = path.join(configExt, "out/.drive-vscode-desktop-build.json");
     const accepted = checkBuild(configDeps);
     const stamped = fs.readFileSync(configStamp, "utf8");
-    assert.equal(accepted.artifacts, 7);
+    assert.equal(accepted.artifacts, 6);
     touch(configFile, T0 + 10000);
     assert.deepEqual(checkBuild(configDeps), accepted);
     assert.equal(fs.readFileSync(configStamp, "utf8"), stamped);
@@ -300,7 +304,7 @@ for (const configRelative of [
     at(path.join(configExt, "out/extension.js"), T0 + 30000, "rebuilt extension");
     assert.throws(() => checkBuild(configDeps), err => err instanceof Refusal && /older than/.test(err.message));
     for (const group of groups) at(group.artifact, T0 + 30000, "rebuilt runtime");
-    assert.equal(checkBuild(configDeps).artifacts, 7, "outputs rebuilt after the changed configuration remain usable");
+    assert.equal(checkBuild(configDeps).artifacts, 6, "outputs rebuilt after the changed configuration remain usable");
     assert.equal(JSON.parse(fs.readFileSync(configStamp, "utf8")).sources[configRelative], createHash("sha1").update(fs.readFileSync(configFile)).digest("hex"));
   });
 }
