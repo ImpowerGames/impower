@@ -84,6 +84,38 @@ scene start
 end
 `;
 
+const FONT_STORY = `define config.ui {
+  views_initial = { "textbox" }
+}
+
+define font.fancy {
+  src = "https://example.com/fancy.woff2"
+}
+
+define style.speakername {
+  font_family = "fancy"
+}
+
+define character.raffles {
+  name = "RAFFLES"
+}
+
+screen textbox {
+  textbox {
+    slot
+  }
+}
+
+view dialogue in textbox {
+  speakername #clear { text }
+  dialogue #clear { text }
+}
+
+scene start
+  raffles: Hospitals are rackets, Bunny.
+end
+`;
+
 const lineOf = (source: string, text: string) =>
   source.split("\n").findIndex((line) => line.includes(text));
 
@@ -120,6 +152,7 @@ const connect = async (
     holdForFirstBeat?: boolean;
     source?: string;
     assets?: any[];
+    autoOpenAll?: boolean;
     beforeConnect?: (game: Game) => void;
   } = {},
 ) => {
@@ -127,6 +160,7 @@ const connect = async (
   const h = createHarness(source, 0, {
     holdForFirstBeat: options.holdForFirstBeat ?? true,
     ...(options.assets ? { assets: options.assets } : {}),
+    autoOpenAll: options.autoOpenAll,
     beforeConnect: (game: Game) => {
       game.context.system.composeBeats = true;
       game.context.system.previewing = undefined;
@@ -258,6 +292,28 @@ describe("Play builds the screen in one frame (#3748)", () => {
       ).toBe(true);
     }
   });
+
+  for (const waiting of [false, true]) {
+    test(`a first line whose layout mounts late goes out with its name and words in the held connect's batch${waiting ? ", while the screen still waits on other work" : ""}`, async () => {
+      const h = await connect({ simulation: "success", source: FONT_STORY, autoOpenAll: false });
+      let realize = () => {};
+      if (waiting) {
+        h.game.module.ui.composeWait(new Promise<void>((resolve) => (realize = resolve)));
+      }
+      h.game.start();
+      await settle(h);
+      if (waiting) {
+        expect(uiBatches(h.messages)).toEqual([]);
+        realize();
+        await settle(h);
+      }
+
+      const drawn = uiBatches(h.messages);
+      expectWholeFirstBeat(drawn[0], "Hospitals are rackets");
+      expect(writesText(drawn[0], "RAFFLES")).toBe(true);
+      expect(drawn.slice(1).some((batch) => writesText(batch, "Hospitals"))).toBe(false);
+    });
+  }
 
   test("a stream ending before the first beat shows the held connect once its screen is realized", async () => {
     const h = await connect({ simulation: "success" });

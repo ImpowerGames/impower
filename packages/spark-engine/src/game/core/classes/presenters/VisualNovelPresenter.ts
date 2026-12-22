@@ -239,7 +239,7 @@ export class VisualNovelPresenter implements Presenter {
     if (!settled) {
       return;
     }
-    void settled.then(() => {
+    const redelivered = settled.then(async () => {
       const arrivals = this.textTargets().flatMap((target, index) => {
         const before = written[index] ?? [];
         const added = ui
@@ -256,14 +256,18 @@ export class VisualNovelPresenter implements Presenter {
       }
       this.writeIndicator(Boolean(this._options.instant || this._finished));
       this.bindChoices();
-      for (const { target, added } of arrivals) {
-        void ui.text.restoreOnto(target, added);
-      }
+      const restored = arrivals.map(({ target, added }) =>
+        ui.text.restoreOnto(target, added),
+      );
       ui.reveal();
       ui.refreshLayouts();
       if (composed) {
         void ui.endCompose(time != null ? { time } : {});
       }
+      await Promise.all(restored);
     });
+    if (ui.still) {
+      ui.composeWait(redelivered);
+    }
   }
 }

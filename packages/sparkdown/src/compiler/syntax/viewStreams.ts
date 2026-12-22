@@ -1,7 +1,7 @@
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ComponentNode, ElementNode, StreamNode } from "../types/sparkleTypes";
 import { hashText } from "../../morph/hash";
-import { controlFlowBodies, fillsOf, isCast, isStream, isTemplated, walkViewTree, type TemplateCaller } from "./viewTree";
+import { controlFlowBodies, fillsOf, isCast, isStream, isTemplated, walkViewTree, type ViewTreePath, type TemplateCaller } from "./viewTree";
 
 export type TemplateLabel = "variant" | "speaker";
 
@@ -255,6 +255,58 @@ export function viewStreamCallers(
   viewTemplated(sparkle, viewName, isStream, callers);
   byView.set(viewName, callers);
   return callers;
+}
+
+export interface TemplatedPaths {
+  owners: ReadonlyMap<ElementNode, readonly ViewTreePath[]>;
+  regions: ReadonlyMap<object, readonly ViewTreePath[]>;
+}
+
+const pathsBySparkle = new WeakMap<object, Map<string, TemplatedPaths>>();
+
+const samePath = (a: ViewTreePath, b: ViewTreePath): boolean =>
+  a.length === b.length && a.every((step, index) => step === b[index]);
+
+function findTemplatedPaths(sparkle: SparkProgram["sparkle"] | undefined, viewName: string): TemplatedPaths {
+  const owners = new Map<ElementNode, ViewTreePath[]>();
+  const regions = new Map<object, ViewTreePath[]>();
+  walkViewTree(sparkle, viewName, ({ node, template, screen, path }) => {
+    if (template || screen || !isTemplated(node)) {
+      return;
+    }
+    owners.set(node, [...(owners.get(node) ?? []), path]);
+    path.forEach((step, index) => {
+      if (step.kind !== "branch" && step.kind !== "loop") {
+        return;
+      }
+      const before = path.slice(0, index);
+      const known = regions.get(step.node) ?? [];
+      if (!known.some((other) => samePath(other, before))) {
+        regions.set(step.node, [...known, before]);
+      }
+    });
+  });
+  return { owners, regions };
+}
+
+export function templatedPaths(
+  sparkle: SparkProgram["sparkle"] | undefined,
+  viewName: string,
+): TemplatedPaths {
+  if (!sparkle) {
+    return findTemplatedPaths(sparkle, viewName);
+  }
+  let byView = pathsBySparkle.get(sparkle);
+  if (!byView) {
+    byView = new Map();
+    pathsBySparkle.set(sparkle, byView);
+  }
+  let paths = byView.get(viewName);
+  if (!paths) {
+    paths = findTemplatedPaths(sparkle, viewName);
+    byView.set(viewName, paths);
+  }
+  return paths;
 }
 
 function viewTemplated(

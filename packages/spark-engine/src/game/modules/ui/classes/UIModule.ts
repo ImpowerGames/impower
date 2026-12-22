@@ -40,6 +40,8 @@ import {
 } from "../../../core/classes/presenters/beatWrites";
 import { isLayeredImage, isPictureFile, isVectorFile } from "../utils/imageFiles";
 import { holdsWords, lineEntry, lineLabelled, streamAt, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
+import { QuietReads, TemplatedScopes } from "../utils/templatedScopes";
+import { mountedBranch } from "../utils/mountedBranch";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 import {
   BOOLEAN_ATTRIBUTES,
@@ -92,7 +94,6 @@ import {
   templateSignature,
   templatesReadScope,
   type TemplateCaller,
-  type TemplateLabel,
 } from "@impower/sparkdown/src/compiler/syntax";
 import {
   holdsElement,
@@ -1296,6 +1297,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onProgramUpdate(): void {
+    this.scopes.release();
     this.initLayouts();
   }
 
@@ -1387,6 +1389,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected noteCall(record: CallRecord): void {
+    if (this._quiet.takes(record.draws > 0 || record.diagnostics.some(({ severity }) => severity === "error"))) {
+      return;
+    }
     const watch = this._buildWatch;
     if (watch && (record.draws > 0 || record.ambientReads > 0 || record.diagnostics.length > 0)) {
       watch.touched = true;
@@ -1395,12 +1400,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected noteFailedBinding(): void {
+    if (this._quiet.takes(true)) {
+      return;
+    }
     if (this._building) {
       this._building.writes = true;
     }
   }
 
   protected reportRuntimeError(what: string, e: unknown): void {
+    if (this._quiet.takes(true)) {
+      return;
+    }
     const detail = e instanceof Error ? e.message : String(e);
     this._game.reportDiagnostics([
       { severity: "error", message: `${what}: ${detail}`, address: null },
@@ -1458,6 +1469,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._mountedLayouts = new Map();
     this._mountedScreens = new Map();
     this._premounts = new Map();
+    this.scopes.reset();
     this._morphEpoch += 1;
     this._clearedPictures = undefined;
     this._clearedStyleShows = undefined;
@@ -1473,15 +1485,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.page.loaded();
     this.streams.loaded();
     this.casts.loaded();
+    this.scopes.loaded();
   }
 
   protected _returnMounts?: () => void;
 
   override onReplay(): void {
+    this.scopes.release();
     this._returnMounts = this.setMountsAside();
   }
 
   override onReplayEnd(): void {
+    this.scopes.release();
     this._returnMounts?.();
     this._returnMounts = undefined;
   }
@@ -2481,26 +2496,41 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return caller;
   }
 
-  protected templateLabel(template: ElementNode, key: TemplateLabel, envOf: () => ReactiveEnv): string | undefined {
-    const prop = Object.hasOwn(template.props ?? {}, key) ? template.props[key] : undefined;
-    if (!prop) {
-      return undefined;
+  protected _quiet = new QuietReads();
+
+  readonly scopes = new TemplatedScopes({
+    sparkle: () => this._game.program?.sparkle,
+    moved: (layout) => this.scopeMoved(layout),
+    waiting: () => this._game.module.interpreter.queuedBeats,
+    tracking: () => Boolean(this._building ?? this._reads),
+    resolve: (prop, env) => this.resolveProp(prop, env),
+    quietly: (read) => this._quiet.read(read),
+    tracked: (read) => this.tracked(read),
+    vm: () => this._game.vm,
+    bindParams: (component, call, caller, env) => this.applyComponentParams(component, call, caller, env),
+    selectBranch: (node, env) => this.selectBranch(node, env),
+    forEntries: (node, env) => this.forEntries(node, env),
+    bindLoop: (node, env, key, value) => this.bindLoopVars(node.bindings, env, key, value),
+    holdEntries: (entries) => this.holdEntries(entries),
+    releaseEnv: (env) => this.releaseEnv(env),
+  });
+
+  protected attachedMount<M extends { element: Element }>(mounts: readonly M[] | undefined): M | undefined {
+    return mounts?.find((mount) => this.attached(mount.element));
+  }
+
+  protected scopeMoved(layout: string): boolean {
+    if (this._game.replaying || !this._mountedLayouts.has(layout)) {
+      return true;
     }
-    let value: unknown;
-    if (prop.kind === "literal") {
-      value = prop.value;
-    } else {
-      const env = envOf();
-      const bindings =
-        prop.kind === "binding"
-          ? [prop.binding]
-          : prop.content.flatMap((part) => (part.kind === "binding" ? [part.binding] : []));
-      if (!bindings.every((binding) => (binding.params ?? []).every((name) => name in env))) {
-        return undefined;
-      }
-      value = this.resolveProp(prop, env);
+    const previewing = this.context?.system?.previewing;
+    if (this._refreshAll || (previewing != null && previewing !== false)) {
+      return true;
     }
-    return value == null || value === "" ? undefined : String(value);
+    const vm = this._game.vm;
+    const changes = vm.takeChanges();
+    vm.restoreChanges(changes);
+    return changes.globals.length > 0 || changes.tables.length > 0;
   }
 
   protected limited(element: Element): boolean {
@@ -3801,7 +3831,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       open &&
       ((open.kind === "display" && !(open.ending && this._beatPlaying)) ||
         !open.ending ||
-        (open.beat === this._beat && open.beat?.presenting))
+        (this._beat ? open.beat === this._beat && open.beat.presenting : open.number === number))
     ) {
       return false;
     }
@@ -7693,14 +7723,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const handler = ev.handler;
     const callback = (event: Event): void => {
       const eventTable = this.buildEventTable(event);
-      if (handler.kind === "ref") {
-        this.runHandlerFunction(handler.name, eventTable);
-      } else {
-        this.evalBinding(handler.binding, {
-          ...scope.env,
-          event: { kind: "value", value: eventTable } satisfies Argument,
-        });
-      }
+      this.scopes.across(() => {
+        if (handler.kind === "ref") {
+          this.runHandlerFunction(handler.name, eventTable);
+        } else {
+          const value = { kind: "value", value: eventTable } satisfies Argument;
+          this.evalBinding(handler.binding, { ...scope.env, event: value });
+        }
+      });
       this.refreshLayouts();
     };
     this._events[ev.event] ??= {};
@@ -9092,20 +9122,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           layoutName,
           element,
           line,
-          (node) => this.mountedBranch(layoutName, node),
-          (template, key) => this.templateLabel(template, key, () => this.streams.envOf(layoutName, template)),
+          (node) => this.scopes.branchOf(layoutName, node, () => this.mountedBranch(layoutName, node)),
+          (template, key) => this.scopes.labelOf(template, key, () => this.streams.envOf(layoutName, template)),
         )
       : this.layoutHolds(layoutName, [element], true);
   }
 
   layoutClaimsLine(layoutName: string, element: string, line: LineLabels): boolean {
+    const closed = !this._mountedLayouts.has(layoutName) && !this.openedLayoutsAfter([]).includes(layoutName);
     return claimsVariantLine(
       this._game.program?.sparkle,
       layoutName,
       element,
       line,
-      (node) => this.mountedBranch(layoutName, node),
-      (template, key) => this.templateLabel(template, key, () => this.streams.envOf(layoutName, template)),
+      (node) => (closed ? undefined : this.scopes.branchOf(layoutName, node, () => this.mountedBranch(layoutName, node))),
+      (template, key) => this.scopes.labelOf(template, key, () => (closed ? {} : this.streams.envOf(layoutName, template))),
     );
   }
 
@@ -9115,38 +9146,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return undefined;
     }
     const screen = mounted.screen ? this._mountedScreens.get(mounted.screen) : undefined;
-    const chosen = new Set<number>();
-    const visit = (scope: ReactiveScope): void => {
-      for (const region of scope.regions) {
-        if (region.kind === "cond") {
-          if (region.node === node) {
-            chosen.add(region.active);
-          }
-          visit(region.scope);
-        } else if (region.kind === "for") {
-          if (region.node === node) {
-            chosen.add(region.iterations.length > 0 ? 0 : -1);
-          }
-          region.iterations.forEach((iteration) => visit(iteration.scope));
-          if (region.elseScope) {
-            visit(region.elseScope);
-          }
-        } else if (region.kind === "component") {
-          visit(region.scope);
-        }
-      }
-      for (const stream of scope.streams) {
-        stream.entries.forEach((view) => visit(view.scope));
-      }
-      for (const cast of scope.casts) {
-        cast.views.forEach((view) => visit(view.scope));
-      }
-    };
-    visit(mounted.scope);
-    if (screen) {
-      visit(screen.scope);
-    }
-    return chosen.size === 1 ? [...chosen][0] : undefined;
+    return mountedBranch(screen ? [mounted.scope, screen.scope] : [mounted.scope], node);
   }
 
   layoutHolds(
@@ -9225,6 +9225,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const hidden = frame && frame !== framed ? frame.element : element;
       this.updateElement(hidden, { style: { visibility: "hidden" } });
       this._premounts.set(event.name, { element, hidden, framed });
+      this.scopes.mounted(event.name);
     }
   }
 
@@ -13135,24 +13136,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       envOf(layout: string, template: ElementNode): ReactiveEnv {
         const sparkle = $._game.program?.sparkle;
-        const index = viewStreams(sparkle, layout).findIndex((node) => node.templates.includes(template));
-        return index < 0 ? {} : this.scopeEnv({ layout, index });
+        const nodes = viewStreams(sparkle, layout);
+        const index = nodes.findIndex((node) => node.templates.includes(template));
+        return index < 0 ? {} : this.scopeEnv(nodes[index]!, { layout, index });
       }
 
-      protected scopeEnv(at: StreamAt): ReactiveEnv {
-        const scope = this._mounted.get(streamKey(at.layout, at.index))?.[0]?.scope;
-        return scope ? scope.env : {};
+      protected scopeEnv(node: StreamNode, at: StreamAt): ReactiveEnv {
+        return $.scopes.envOf(at.layout, node, $.attachedMount(this._mounted.get(streamKey(at.layout, at.index)))?.scope.env);
       }
 
       templateFor(node: StreamNode, instructions: Instructions, at: StreamAt): number {
         const sparkle = $._game.program?.sparkle;
-        const scope = this._mounted.get(streamKey(at.layout, at.index))?.[0]?.scope;
+        const scope = $.attachedMount(this._mounted.get(streamKey(at.layout, at.index)))?.scope;
         let env: ReactiveEnv | undefined;
-        const envOf = () => (env ??= this.scopeEnv(at));
+        const envOf = () => (env ??= this.scopeEnv(node, at));
         const caller = scope?.slots ? $.slotCaller(scope.slots) : viewStreamCallers(sparkle, at.layout)[at.index];
         const cueParenTarget = $.context?.config?.["interpreter"]?.fallbacks?.text_cue;
         return streamTemplate(node, instructions, {
-          labelOf: (child, key) => $.templateLabel(child, key, envOf),
+          labelOf: (child, key) => $.scopes.labelOf(child, key, envOf),
           ...(sparkle?.components ? { components: sparkle.components } : {}),
           ...(caller ? { caller } : {}),
           ...(cueParenTarget ? { cueParenTarget } : {}),
@@ -13173,7 +13174,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (!writesWords(text, cueParenTarget)) {
           return undefined;
         }
-        const template = this.templateFor(node, instructions, at);
+        const template = $.scopes.forLine(instructions, () => this.templateFor(node, instructions, at));
         if (template < 0) {
           return undefined;
         }
@@ -14676,8 +14677,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected chosen(node: StreamNode, owner: string, key: string): number {
-        const env = this._mounted.get(key)?.[0]?.scope.env ?? {};
-        return chooseCastTemplate(node, owner, (template, label) => $.templateLabel(template, label, () => env));
+        const envOf = () => $.scopes.envOf(streamAt(key).layout, node, $.attachedMount(this._mounted.get(key))?.scope.env);
+        return chooseCastTemplate(node, owner, (template, label) => $.scopes.labelOf(template, label, envOf));
       }
 
       protected templateOf(

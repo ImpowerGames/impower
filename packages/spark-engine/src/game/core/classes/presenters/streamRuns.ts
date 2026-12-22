@@ -73,7 +73,14 @@ const showsWords = (game: Game, routed: Instructions): boolean =>
   writesWords(routed.text, game.context?.config?.["interpreter"]?.fallbacks?.text_cue);
 
 const takesLine = (game: Game, { node, at }: Pick<StreamGathering, "node" | "at">, routed: Instructions): boolean =>
-  game.module.ui.streams.templateFor(node, routed, at) >= 0;
+  game.module.ui.scopes.forLine(routed, () => game.module.ui.streams.templateFor(node, routed, at) >= 0);
+
+function routeAhead(game: Game, beat: Instructions, prior?: readonly LayoutInstruction[]): Instructions {
+  const { scopes } = game.module.ui;
+  const routed = scopes.forLine(beat, () => routeLine(game, beat, prior));
+  scopes.sameLine(routed, beat);
+  return routed;
+}
 
 function gatheringsOf(
   game: Game,
@@ -153,7 +160,7 @@ export function streamRun(
   if (!first || !holdsStreams(game)) {
     return { lanes, open: false };
   }
-  const routedFirst = routeLine(game, first);
+  const routedFirst = routeAhead(game, first);
   let events = layoutEvents(routedFirst);
   const positions = new Map<string, number>();
   const gatherings = gatheringsOf(game, routedFirst, events);
@@ -183,7 +190,7 @@ export function streamRun(
     if (index === rest.length - 1 && pending(beat)) {
       return { lanes, open: true };
     }
-    const routed = routeLine(game, beat, events);
+    const routed = routeAhead(game, beat, events);
     const own = layoutEvents(routed);
     const after = [...events, ...own];
     const open = showsWords(game, routed) ? game.module.ui.openedLayoutsAfter(after) : [];
@@ -222,7 +229,11 @@ export function streamRun(
     }
     events = after;
   }
-  return { lanes, open: positions.size > 0 };
+  const open = positions.size > 0;
+  if (open) {
+    game.module.ui.scopes.readAhead(beats.at(-1)!, game.module.ui.openedLayoutsAfter(events));
+  }
+  return { lanes, open };
 }
 
 const advancesBy = (lanes: readonly StreamLane[], beat: Instructions): boolean =>
