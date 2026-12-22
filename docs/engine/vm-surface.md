@@ -742,7 +742,7 @@ for (;;) {
 
 The adapter also takes its program by reference: `createStoryVm(root, host, options)` constructs a VM over a `ProgramRoot`, and `setProgramRoot(root)` replaces the program, decides and answers as `setProgram` does. The game, the compiler's declaration run and the definition resolver reach these two only through a `ProgramVmBackend` (`packages/sparkdown/src/program/ProgramVmBackend.ts`), which creates a `Vm` from a root and applies the next root to it. Each takes the backend as an optional argument, and the adapter's is the default.
 
-The game's saves, debugger and interface still drive the story itself until I-3017 to I-3019 move them onto this surface; the route planner and the game's route replay reach the VM only through `Vm`. For them the adapter lends `story`, the `ProgramStory` it holds, and `programSnapshotOf(snapshot)`, the `ProgramSnapshot` behind a snapshot id; neither is part of `Vm`. While a `Vm` operation runs, the adapter sets aside an `onError` handler such a caller left on the story, so the operation's result carries the script's errors, and outside its operations the story hands its errors to that handler.
+Every caller outside `packages/sparkdown/src/ts-vm` reaches the VM only through `Vm`, and `packages/sparkdown/test/vmBoundary.test.ts` fails when product source other than `ProgramVmBackend.ts` names a module of that directory. For the tests of its internals the adapter lends `story`, the `ProgramStory` it holds, and `programSnapshotOf(snapshot)`, the `ProgramSnapshot` behind a snapshot id; neither is part of `Vm`. While a `Vm` operation runs, the adapter sets aside an `onError` handler such a test left on the story, so the operation's result carries the script's errors, and outside its operations the story hands its errors to that handler.
 
 Each adapter VM holds a `VmContext` (`ts-vm/VmContext.ts`): its host, its counts of draws and ambient reads, and the identities that `tostring` prints for a table and that a table takes as a key. Every `ProgramStory` the VM builds, a replaced program's included, shares it, so the script's `log`, its clock, its local-time reads, `progress` and the seed that construction, `reset` and a replaced program take from `unixTime` all reach that host, and the numbers of printed identities go on from the last one the VM gave. A `ProgramStory` built without a context, as the benches build one, gets the process host of `program/processHost.ts`, the one file in the VM's directories that reads the machine; `test/vm/vmHost.test.ts` scans for any other.
 
@@ -943,7 +943,7 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 
 Each table takes one list of the inventory in I-3011 in that list's order. A row's second cell says where the member goes in one of three ways. It names what serves the member, and the first name it gives is one the declarations hold. In any of the three, a qualified name such as `RunResult.executed` is one the declarations hold, member by member, unless it names a function of the script's own library. Or it begins "Program root", which means a lookup on the compile side's program root, taken by the caller from the compiled program and never from the VM. Or it begins "No counterpart:" and gives the reason.
 
-### Members of `StoryEngine` used outside the VM
+### Story members used outside the VM
 
 | Member | Goes to |
 | --- | --- |
@@ -998,7 +998,7 @@ Each table takes one list of the inventory in I-3011 in that list's order. A row
 | `loadSave` | `loadSave`. |
 | `checkSave` | `checkSave`. |
 
-### Members used outside the VM that `StoryEngine` does not declare
+### Further story members used outside the VM
 
 | Member | Goes to |
 | --- | --- |
@@ -1026,7 +1026,7 @@ Each table takes one list of the inventory in I-3011 in that list's order. A row
 | constructor option `declarations` | No counterpart: `setProgram` carries the declarations. |
 | constructor option `reactiveDeps` | `trackChanges`. |
 
-### Members of `StoryEngine` with no caller outside the VM
+### Story members with no caller outside the VM
 
 None is on the surface, as I-3011 settles.
 

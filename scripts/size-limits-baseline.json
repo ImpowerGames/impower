@@ -4,7 +4,7 @@
     "complexity": 47
   },
   "packages/spark-engine/src/game/core/classes/Game.ts": {
-    "max-lines": 5735,
+    "max-lines": 5724,
     "max-lines-per-function": 206,
     "complexity": 69
   },

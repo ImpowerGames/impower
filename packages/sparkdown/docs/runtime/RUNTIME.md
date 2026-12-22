@@ -18,7 +18,9 @@ The program engine lives in `ts-vm/`, and the compile side that builds its progr
 | --- | --- |
 | [`ts-vm/ProgramStory.ts`](../../src/ts-vm/ProgramStory.ts) | The engine: `ContinueInternal`, `ContinueSingleStep`, `Step` and the `execute` switch over the opcodes, choices, calls, jumps and the declaration run |
 | [`ts-vm/ProgramStoryState.ts`](../../src/ts-vm/ProgramStoryState.ts) | The engine's mutable state: position, block stack, eval stack, output, the waiting line end, counts, choices |
-| [`ts-vm/StoryEngine.ts`](../../src/ts-vm/StoryEngine.ts) | The surface a game, the route planner and the standard library run a story through; `ProgramStory` is its one implementer |
+| [`vm/`](../../src/vm/index.ts) | The `Vm` surface, the only way code outside `ts-vm/` runs a story; [`docs/engine/vm-surface.md`](../../../../docs/engine/vm-surface.md) specifies it |
+| [`ts-vm/storyVm/StoryVm.ts`](../../src/ts-vm/storyVm/StoryVm.ts) | The adapter that implements `Vm` over `ProgramStory` |
+| [`program/ProgramVmBackend.ts`](../../src/program/ProgramVmBackend.ts) | Creates a `Vm` over a program root and gives it the next one; its default, `STORY_VM_BACKEND`, is the one import of `ts-vm/` from outside it |
 | [`program/ProgramInstructions.ts`](../../src/program/ProgramInstructions.ts) | The opcodes (`Op`), their flags and the instruction word's layout |
 | [`program/ProgramChunk.ts`](../../src/program/ProgramChunk.ts) | A chunk's header, tables and block rows, and the address helpers (`addressOf`, `chunkOfAddress`, `offsetOfAddress`) |
 | [`program/ProgramRoot.ts`](../../src/program/ProgramRoot.ts) | One version of the whole program: sequences, flows, symbol definitions, the declaration chunks (`initialization`), `addressAt` and `locationOf` |
@@ -47,9 +49,11 @@ The value layer the engine runs on lives in `ts-vm/` too:
 | [`ts-vm/ControlCommand.ts`](../../src/ts-vm/ControlCommand.ts) | The markers the engine writes into its output (`BeginString`, `BeginTag`, `EndTag`) |
 | [`ts-vm/outputWhitespace.ts`](../../src/ts-vm/outputWhitespace.ts) | How output text is cleaned (`cleanOutputWhitespace`) |
 
-The layer still holds pieces of ink that no Sparkdown program reaches: the wire objects the engine never emits (`DivertTargetValue`, `Path`, and the control commands other than the output markers and `BeginScope`/`EndScope`). They are not part of the value model, and #1753 removes them. Ink's list type is gone (#1752): Sparkdown has no list syntax, and a call of one of ink's `LIST_*` builtins reports that the `LIST` type is not supported.
+Ink's list type is gone (#1752): Sparkdown has no list syntax, and a call of one of ink's `LIST_*` builtins reports that the `LIST` type is not supported.
 
-The parsed objects that emit chunks are the classes under `inkjs/compiler/Parser/ParsedHierarchy/`, each with an `EmitProgram` method; `LOWERING.md` covers how the lowerer builds them. A game builds its engine in `packages/spark-engine/src/game/core/classes/Game.ts` (`new ProgramStory(chunks, ...)`, where `chunks` is the compile's `program.chunks`).
+The parsed objects that emit chunks are the classes under `inkjs/compiler/Parser/ParsedHierarchy/`, each with an `EmitProgram` method; `LOWERING.md` covers how the lowerer builds them. A game makes its VM in `packages/spark-engine/src/game/core/classes/Game.ts`, by its backend's `create(chunks, host, options)`, where `chunks` is the compile's `program.chunks`.
+
+No product source outside `ts-vm/` imports a module of that directory, apart from `program/ProgramVmBackend.ts`. `packages/sparkdown/test/vmBoundary.test.ts` fails when one does. The members of `ProgramStory` this guide names are the engine's own: the engine's code and the tests of its internals call them, and everything else calls `Vm`.
 
 ---
 
@@ -63,7 +67,7 @@ The parsed objects that emit chunks are the classes under `inkjs/compiler/Parser
 - **A flow is a sequence too.** Scenes, branches and top-level functions are flows under their qualified names, and a flow's first chunk binds its parameters. A script's top level holds declarations, which belong to no flow. The story starts in the scene named `start` (`START_FLOW_NAME`), wherever it is declared: `ResetState` runs the declarations, then positions the story at the top of `start`, or nowhere when the program has no such scene.
 - **Anything outside the chunk is a symbol.** A jump inside a chunk is relative; a target in another chunk is a symbol id that the root resolves ([section 2](../../../../docs/engine/binary-program.md#2-symbols)). Names the compiler generates hold a `$` (`__synth$<flow>$<n>`, `__group$<flow>$<n>`, `__binding$...`), which no author's name can, and an author sees a generated function as `<anonymous>` ([Generated names](../../../../docs/engine/binary-program.md#generated-names)).
 - **Declarations run first.** `store`, `const` and `define` statements and a top-level `run` line are chunks of their script's declaration sequence; `ResetState` runs them (`root.initialization`) before the story starts. A `.luau` script compiled as the program keeps its code in its declaration sequence too, but a Luau file's code runs only where a `run` line calls it, so such a program runs nothing: the compile marks its root (`ProgramStoryTables.luauEntry`), `ResetState` runs none of its declarations, its own or any other script's, and the story stands nowhere.
-- **A position outside the engine is a number.** An address is `chunkId * 2^21 + offset` (`ProgramAddress`, `compiler/types/ProgramAddress.ts`); `root.locationOf(address)` gives its script and range, and `root.addressAt(uri, line)` the reverse ([section 8](../../../../docs/engine/binary-program.md#8-addresses)). A line with no address, and no line below it in its script that has one, starts a run at `TOP_LEVEL_START`, which is -1 and which the story resolves to the top of `start` (`ProgramStory.ChooseStart`).
+- **A position outside the engine is a number.** An address is `chunkId * 2^21 + offset` (`ProgramAddress`, `compiler/types/programAddress.ts`); `root.locationOf(address)` gives its script and range, and `root.addressAt(uri, line)` the reverse ([section 8](../../../../docs/engine/binary-program.md#8-addresses)). A line with no address, and no line below it in its script that has one, starts a run at `TOP_LEVEL_START`, which is -1 and which the story resolves to the top of `start` (`ProgramStory.ChooseStart`).
 
 The instructions are listed in [section 3](../../../../docs/engine/binary-program.md#3-the-instruction-set) with their effect on the eval stack, the output, the call stack and the counts, and in `Op` with a comment each. [What replaces the runtime objects](../../../../docs/engine/binary-program.md#what-replaces-the-runtime-objects) maps each control command of the deleted object engine to its instruction, which helps when reading older tickets.
 
@@ -171,13 +175,13 @@ The continue stops when:
 - the output ends in a newline outside a capture (a line was written: `display` writes its table and then a newline),
 - the story can no longer continue (`canContinue` is false: a `Done` that stops the flow, an `End`, the end of content, or choices raised),
 - a `StoryException` is raised (it becomes an error that `onError` receives), or
-- `pauseBeforeEvaluatingConditions` is set and the next instruction is a decision (a `JumpIfFalse` or `Choice` with the decision flag, or a `JumpIfKeep` with `KEEP_DECISION`; a Luau expression's `JumpIfKeep` or `JumpIfFalse` is a decision only outside a function body, `ProgramRoot.inFunction`); `pausedBeforeCondition` names its address and `pausedConditionValue` the verdict the decision reaches unforced (its condition is already on the evaluation stack, read by Luau truthiness at a Luau expression). The route planner uses this together with `simulator`, which forces a decision's verdict.
+- `pauseBeforeEvaluatingConditions` is set and the next instruction is a decision (a `JumpIfFalse` or `Choice` with the decision flag, or a `JumpIfKeep` with `KEEP_DECISION`; a Luau expression's `JumpIfKeep` or `JumpIfFalse` is a decision only outside a function body, `ProgramRoot.inFunction`); `pausedBeforeCondition` names its address and `pausedConditionValue` the verdict the decision reaches unforced (its condition is already on the evaluation stack, read by Luau truthiness at a Luau expression). The adapter sets it for a run with `RunOptions.decisions`, which the route planner makes, together with `simulator`, which forces the verdicts `setDecisions` gave.
 
 What happens around the loop:
 
 - **Declarations.** `ResetState` builds a fresh `ProgramStoryState` over a call stack of the engine's own (`CallStack.ForProgram`) and a `VariablesState`, runs every declaration chunk in `root.initialization` (`runDeclarations`), and lands the position at the start of the scene named `start` (`startSymbol`), or leaves it null when the program has no such scene.
 - **Choices.** A `Choice` instruction pops its texts and condition and, unless the condition is false or a once-only choice was already visited, adds a `ProgramChoice` that holds a fork of the current thread and its entry offset (`raiseChoice`). The `Done` that ends a `choose` block's presentation carries the hold flag: it stops the flow only when a choice that chunk raised is waiting. `ChooseChoiceIndex` takes a choice, the story resumes at its entry in the thread it was raised in, and the next continue runs it. When every waiting choice is an invisible default, the engine takes the first one itself. [Section 4 of the design](../../../../docs/engine/binary-program.md#4-weaves-in-linear-code) shows a whole `choose` chunk.
-- **Calls.** `Call`, `CallVar` and `CallValue` push a call stack element with a program frame beside it (`ProgramStoryState.PushFrame`; `frameOf` reads it back) and move to the function's entry; `Return` pops it and resumes the caller after its call. A host calls a function through `EvaluateFunction`, and a builtin that takes a function (`table.sort`'s comparator, a metamethod, `pcall`) calls it through `CallLuauFunction` or `CallLuauFunctionProtected`, a metamethod by way of `CallMetamethod`; each steps the function to its return against an output of its own (§4). `CallMetamethod` counts no visit for the handler while `EvaluateFunction` or the `__tostring` of `textTracked` runs.
+- **Calls.** `Call`, `CallVar` and `CallValue` push a call stack element with a program frame beside it (`ProgramStoryState.PushFrame`; `frameOf` reads it back) and move to the function's entry; `Return` pops it and resumes the caller after its call. The adapter calls a function for its host (`call`, `callTracked`) through `EvaluateFunction`, and a builtin that takes a function (`table.sort`'s comparator, a metamethod, `pcall`) calls it through `CallLuauFunction` or `CallLuauFunctionProtected`, a metamethod by way of `CallMetamethod`; each steps the function to its return against an output of its own (§4). `CallMetamethod` counts no visit for the handler while `EvaluateFunction` or the `__tostring` of `textTracked` runs.
 - **Jumps.** `JumpSym` and `JumpVar` move to where a symbol is defined, rebuild the block stack and the frame's scopes for the target (`land`), and count the flows the jump enters ([section 5](../../../../docs/engine/binary-program.md#5-counts)). `ChoosePathString(name)` and `ChooseAddress(address)` do the same from outside.
 
 ### 3.1 Display tables
@@ -347,23 +351,23 @@ Most new behaviour needs no new instruction: a builtin in `ts-vm/StdLib.ts` call
 ### 11.1 Listing a program
 
 ```typescript
-import { BinaryProgramReader } from "../../program/BinaryProgramReader";
-import { compileScript } from "./programHarness"; // tests/program/
+import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
+import { compileScript } from "./programHarness"; // test/program/
 
 const root = compileScript(source).program.chunks!;
 const reader = new BinaryProgramReader(root);
 console.log(reader.listing(root.flowNamed("start")!).join("\n"));
 ```
 
-prints a flow's statements as in §2, with each block's body under it. `flowListings` and `programListing` (`tests/programListing.ts`) give every flow's instructions, and the declarations', as lists of strings a test can search. If the listing is wrong, the bug is in lowering or emitting; if it is right and the run is wrong, it is in the engine or the value layer. A compile that holds a construct the writer has no emit path for makes no program (`program.chunks` is absent) and reports the construct at its statement's line (`compiler/story/unsupportedConstructMessage.ts`).
+prints a flow's statements as in §2, with each block's body under it. `flowListings` and `programListing` (`test/programListing.ts`) give every flow's instructions, and the declarations', as lists of strings a test can search. If the listing is wrong, the bug is in lowering or emitting; if it is right and the run is wrong, it is in the engine or the value layer. A compile that holds a construct the writer has no emit path for makes no program (`program.chunks` is absent) and reports the construct at its statement's line (`compiler/story/unsupportedConstructMessage.ts`).
 
 ### 11.2 Running a story in a test
 
-`compileScript` and `storyBeats` / `storyRun` (`tests/program/programHarness.ts`) compile a script and run it from its start: each beat's text, tags and display tables, the errors with their type, and the menus with the choice taken at each. `testCompiler` and `testStory` (`tests/engineUnderTest.ts`) serve the ink fixtures ported as tests, which declare `external` functions: a test-only adapter rewrites each `external` line into a Sparkdown function that calls a test builtin, and `TestProgramStory.BindExternalFunction` supplies the JavaScript behind it. The engine itself has no external functions, and a compile outside the tests reports an `external` declaration as an error. Run test files only through `node scripts/test-suite.mjs run packages/sparkdown <test-file> --wait <seconds>`, from the repository root.
+`compileScript` and `storyBeats` / `storyRun` (`test/program/programHarness.ts`) compile a script and run it from its start: each beat's text, tags and display tables, the errors with their type, and the menus with the choice taken at each. `testCompiler` and `testStory` (`test/engineUnderTest.ts`) serve the ink fixtures ported as tests, which declare `external` functions: a test-only adapter rewrites each `external` line into a Sparkdown function that calls a test builtin, and `TestProgramStory.BindExternalFunction` supplies the JavaScript behind it. The engine itself has no external functions, and a compile outside the tests reports an `external` declaration as an error. Run test files only through `node scripts/test-suite.mjs run packages/sparkdown <test-file> --wait <seconds>`, from the repository root.
 
 ### 11.3 Tracing instructions
 
-`traceSteps(story)` (`tests/program/programTrace.ts`) runs a story one instruction at a time and returns, for each, the instruction as text with the eval stack, the output, the scopes and the block depth it left:
+`traceSteps(story)` (`test/program/programTrace.ts`) runs a story one instruction at a time and returns, for each, the instruction as text with the eval stack, the output, the scopes and the block depth it left:
 
 ```
 {"op":"GetVar gold","stack":["\"target\"","\"action\"","\"text\"","3"],...}
@@ -372,7 +376,7 @@ prints a flow's statements as in §2, with each block's body under it. `flowList
 {"op":"EnterBlock 0",...,"blocks":1}
 ```
 
-A step trace does not reset the output between lines as a continue does, so read it for the stack and the scopes rather than for line breaks. In a running game, `onExecute(address)` and `executedLog` see each instruction's address, and `root.locationOf(address)` turns one into its script and range. `debugFrames(threadIndex)` gives the call frames as the debugger shows them: `name` is readable (a function the compiler named shows as `<anonymous>`), and `scope` is the label the program holds, which keeps two anonymous functions apart.
+A step trace does not reset the output between lines as a continue does, so read it for the stack and the scopes rather than for line breaks. In a running game, the `executed` of a run's result holds each instruction's address, and `root.locationOf(address)` turns one into its script and range. The VM's `frames(thread)` gives the call frames as the debugger shows them: `name` is readable (a function the compiler named shows as `<anonymous>`), and `scope` is the label the program holds, which keeps two anonymous functions apart.
 
 ### 11.4 Common runtime symptoms
 
@@ -423,4 +427,4 @@ If a runtime behaviour does not match ink's, check DIVERGENCES.md before treatin
 - `ts-vm/NativeFunctionCall.ts`: operator implementations.
 - `ts-vm/Value.ts`: the value classes.
 - `ts-vm/StdLib.ts`: the builtins, `display` among them.
-- `tests/program/programHarness.ts` and `tests/program/programTrace.ts`: compiling, running and tracing a script in a test.
+- `test/program/programHarness.ts` and `test/program/programTrace.ts`: compiling, running and tracing a script in a test.
