@@ -39,19 +39,19 @@ define style.plain {
   (@initial) { opacity = 0 }
 }
 
-layout menu {
+view menu {
   box { image }
 }
 
-layout badge {
+view badge {
   tag { image }
 }
 
-layout frame {
+view frame {
   plain { image }
 }
 
-layout main {
+view main {
   dialogue #clear {
     text
   }

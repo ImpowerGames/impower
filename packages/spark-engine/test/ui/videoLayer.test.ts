@@ -16,7 +16,7 @@ const ASSETS: File[] = [
   asset("image", "room", "png"),
 ];
 
-const DEFS = `layout main {
+const DEFS = `view main {
   stage {
     backdrop #clear {
       image

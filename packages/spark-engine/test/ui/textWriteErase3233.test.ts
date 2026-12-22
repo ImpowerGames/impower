@@ -11,7 +11,7 @@ import { coordinator, press, tick, typed } from "./harness/reactiveDrivers";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const INTERPRETER_DIR = resolve(HERE, "../../src/game/modules/interpreter");
 
-const BEACH_SCRIPT = `layout hud {
+const BEACH_SCRIPT = `view hud {
   location { text }
   day { text }
 }
@@ -76,7 +76,7 @@ async function advance(h: Harness): Promise<void> {
 
 describe("text directives (write TARGET text) and (erase TARGET) (#3233)", () => {
   test("beach script writes location and day without clicks, replaces on second write, and erases day without a click", async () => {
-    const source = `layout hud {
+    const source = `view hud {
   location { text }
   day { text }
 }
@@ -139,7 +139,7 @@ define typewriter.dialogue {
   letter_pause = 0.02
 }
 
-layout hud {
+view hud {
   location { text }
 }
 
@@ -190,7 +190,7 @@ end
   });
 
   test("#clear drops written text on the next line that does not write to it; non-#clear keeps it", async () => {
-    const source = `layout hud {
+    const source = `view hud {
   sticky { text }
   transient #clear { text }
 }
@@ -214,7 +214,7 @@ end
   });
 
   test("write to closed layout does not open it and appears when the layout opens later", async () => {
-    const source = `layout hud {
+    const source = `view hud {
   location { text }
 }
 
@@ -240,7 +240,7 @@ end
   });
 
   test("<!>(write location Beach) writes nothing", async () => {
-    const source = `layout hud {
+    const source = `view hud {
   location { text }
 }
 
@@ -257,7 +257,7 @@ end
   });
 
   test("written text survives save/load, checkpoint restore, and step back", async () => {
-    const source = `layout hud {
+    const source = `view hud {
   location { text }
   day { text }
 }
@@ -323,7 +323,7 @@ end
   test("{value} holding (write location Beach) shows as text and writes nothing, and the interpreter never scans text for a single-paren directive", async () => {
     const source = `store literal = "(write location Beach)"
 
-layout hud {
+view hud {
   location { text }
 }
 
@@ -375,7 +375,7 @@ define character.MC {
   name = "MC"
 }
 
-layout hud {
+view hud {
   banner { text }
 }
 
@@ -412,7 +412,7 @@ define typewriter.location {
   letter_pause = 0.04
 }
 
-layout hud {
+view hud {
   location { text }
 }
 
@@ -490,7 +490,7 @@ define typewriter.location {
   letter_pause = 0.02
 }
 
-layout hud {
+view hud {
   location { text }
 }
 
@@ -524,7 +524,7 @@ end
   });
 
   test("non-write @target text on a closed layout clears on [[open hud]] consistently across live play and save/load", async () => {
-    const source = `layout hud {
+    const source = `view hud {
   location { text }
 }
 

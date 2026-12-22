@@ -17,7 +17,7 @@ describe("reactive components (C1)", () => {
       `component greeting(who) {
   text "Hi {who}"
 }
-layout main {
+view main {
   greeting("World")
 }
 `,
@@ -33,7 +33,7 @@ layout main {
       `component stat_row(label, value) {
   text "{label}: {value}"
 }
-layout main {
+view main {
   stat_row("HP", 100)
 }
 `,
@@ -52,7 +52,7 @@ layout main {
     slot
   }
 }
-layout main {
+view main {
   card("Inventory") {
     text "body content"
   }
@@ -76,7 +76,7 @@ layout main {
     slot.footer
   }
 }
-layout main {
+view main {
   panel {
     text "main body"
     fill.footer {
@@ -104,7 +104,7 @@ end
 component badge(n) {
   text "score: {n}"
 }
-layout main {
+view main {
   badge(score)
 }
 `,
@@ -129,7 +129,7 @@ layout main {
 component row_item(x) {
   text "item: {x}"
 }
-layout main {
+view main {
   for it in items do
     row_item(it)
   end
@@ -152,7 +152,7 @@ end
 component card(title) {
   text "{title}"
 }
-layout main {
+view main {
   card("Score is {score}")
 }
 `,

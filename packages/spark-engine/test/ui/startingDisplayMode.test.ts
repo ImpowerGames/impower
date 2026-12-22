@@ -9,7 +9,7 @@ import type { PageEntry } from "../../src/game/modules/ui/types/PageState";
 
 const MAIN = "file:///local/main.sd";
 
-const HUD = `layout hud {
+const HUD = `view hud {
   stat #clear {
     text
   }

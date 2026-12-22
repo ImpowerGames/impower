@@ -35,7 +35,7 @@ describe("a literal directive opener prints as written in the screenplay (I-2337
   });
 });
 
-const LAYOUT = `layout main {
+const LAYOUT = `view main {
   textbox {
     speakerinfo {
       speakername #clear {

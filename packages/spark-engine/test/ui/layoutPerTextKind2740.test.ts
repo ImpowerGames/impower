@@ -96,7 +96,7 @@ end
   });
 
   test("a line goes to an open layout the author opened that holds its kind, and nothing opens beside it", async () => {
-    const h = await play(`layout talk {
+    const h = await play(`view talk {
   panel {
     speakername #clear { text }
     dialogue #clear { text }
@@ -118,7 +118,7 @@ end
   });
 
   test("@note: opens layout note, and the next dialogue line closes it", async () => {
-    const h = await play(`layout note {
+    const h = await play(`view note {
   paper {
     note #clear { text }
   }
@@ -167,7 +167,7 @@ end
   });
 
   test("a beat that only runs a directive and lasts no time keeps the box", async () => {
-    const h = await play(`layout hud {
+    const h = await play(`view hud {
   meter { text "HUD" }
 }
 
@@ -200,7 +200,7 @@ end
     expect(findAll(built, "textbox")).toEqual([]);
     expect(built.game.module.ui.findIds("choice")).toHaveLength(6);
 
-    const own = await play(`layout main {
+    const own = await play(`view main {
   choice.0 #clear { text }
   choice.1 #clear { text }
 }
@@ -213,13 +213,13 @@ ${MENU}`);
   });
 
   test("a project whose own main holds dialogue keeps its own textbox layout closed at the start, so a line shows once", async () => {
-    const h = await play(`layout main {
+    const h = await play(`view main {
   textbox {
     dialogue #clear { text }
   }
 }
 
-layout textbox {
+view textbox {
   textbox {
     dialogue #clear { text }
   }

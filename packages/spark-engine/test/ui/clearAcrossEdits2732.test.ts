@@ -45,7 +45,7 @@ end
 type Kind = (typeof KINDS)[keyof typeof KINDS];
 
 const layout = (name: string, children: string) => `
-layout ${name} {
+view ${name} {
   textbox {
 ${children}
     action #clear { text }
@@ -146,7 +146,7 @@ describe("state written before a layout edit (I-2732)", () => {
         await h.ready;
         expect(h.errors).toEqual([]);
         const ui: any = h.game.module.ui;
-        const root = source.includes("layout box") ? "box" : "textbox";
+        const root = source.includes("view box") ? "box" : "textbox";
         const every: any[] = ui.textElements(k.tag);
         const elements = every.filter((el) => inLayout(ui.elementPath(el), root));
         expect(elements).toHaveLength(roles.length);
@@ -173,7 +173,7 @@ describe("state written before a layout edit (I-2732)", () => {
 
 describe("two element structures whose fingerprints agree in their first 32 bits (I-2732)", () => {
   const pair = (classes: string, children: string) => `
-layout textbox {
+view textbox {
   textbox.${classes} {
 ${children}
     action #clear { text }

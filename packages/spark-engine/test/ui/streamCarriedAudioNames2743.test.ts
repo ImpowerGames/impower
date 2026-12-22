@@ -16,7 +16,7 @@ describe("audio carried through a finished run on channels named after Object.pr
 define audio.beep {
   src = "https://example.com/beep.wav"
 }
-layout phone {
+view phone {
   thread { stream { template.dialogue { text } } }
 }
 define stream.phone { advance = "auto", pause = "0.6s" }

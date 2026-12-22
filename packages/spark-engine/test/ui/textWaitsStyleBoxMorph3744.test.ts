@@ -221,7 +221,7 @@ screen textbox {
   }
 }
 
-layout led in textbox {
+view led in textbox {
   led #clear { text }
   stream {
     template.item #variant={mode} {

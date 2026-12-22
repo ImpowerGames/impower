@@ -7,7 +7,7 @@ const SOURCE = `define character.HERO {
   name = "Hero"
 }
 
-layout main {
+view main {
   title #clear {
     text
   }
@@ -194,7 +194,7 @@ const MENU_AFTER_PICTURE = `define image.BG {
   src = "https://example.com/bg.png"
 }
 
-layout main {
+view main {
   stage {
     backdrop #clear {
       image

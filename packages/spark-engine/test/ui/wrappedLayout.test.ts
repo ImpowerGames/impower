@@ -43,7 +43,7 @@ describe("a closure handler over several lines", () => {
     test(`${label} runs each statement`, async () => {
       const h = createHarness(
         `${STATE}
-layout hud {
+view hud {
   column.panel {
     text "HP: {hp}"
     text "Clicks: {clicks}"
@@ -72,7 +72,7 @@ layout hud {
 describe("a wrapped layout mounts as its one-line form", () => {
   test("same elements, names and classes, and the same message stream", async () => {
     const wrapped = createHarness(`${STATE}
-layout hud {
+view hud {
   column
     .panel
     #child_gap=8
@@ -90,7 +90,7 @@ layout hud {
 }
 `);
     const oneLine = createHarness(`${STATE}
-layout hud {
+view hud {
   column.panel #child_gap=8 {
     text.title "Inventory"
     button.primary "Use" { text "inside" }
