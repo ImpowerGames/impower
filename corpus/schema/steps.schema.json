@@ -360,6 +360,27 @@
         "as": { "$ref": "#/$defs/name" }
       }
     },
+    "toSaveAt": {
+      "type": "object",
+      "required": ["op", "snapshot", "gameVersion", "history", "as"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "toSaveAt" },
+        "snapshot": { "$ref": "#/$defs/name" },
+        "gameVersion": { "type": "string" },
+        "history": { "enum": ["beat", "history", "reached"] },
+        "as": { "$ref": "#/$defs/name" }
+      }
+    },
+    "canSaveAt": {
+      "type": "object",
+      "required": ["op", "snapshot"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "canSaveAt" },
+        "snapshot": { "$ref": "#/$defs/name" }
+      }
+    },
     "loadSave": {
       "type": "object",
       "required": ["op", "save"],
@@ -486,6 +507,8 @@
             "global",
             "setGlobal",
             "toSave",
+            "toSaveAt",
+            "canSaveAt",
             "loadSave",
             "capture",
             "captureBeat",
@@ -528,6 +551,8 @@
         { "if": { "properties": { "op": { "const": "global" } } }, "then": { "$ref": "#/$defs/global" } },
         { "if": { "properties": { "op": { "const": "setGlobal" } } }, "then": { "$ref": "#/$defs/setGlobal" } },
         { "if": { "properties": { "op": { "const": "toSave" } } }, "then": { "$ref": "#/$defs/toSave" } },
+        { "if": { "properties": { "op": { "const": "toSaveAt" } } }, "then": { "$ref": "#/$defs/toSaveAt" } },
+        { "if": { "properties": { "op": { "const": "canSaveAt" } } }, "then": { "$ref": "#/$defs/canSaveAt" } },
         { "if": { "properties": { "op": { "const": "loadSave" } } }, "then": { "$ref": "#/$defs/loadSave" } },
         { "if": { "properties": { "op": { "enum": ["capture", "captureBeat"] } } }, "then": { "$ref": "#/$defs/capture" } },
         { "if": { "properties": { "op": { "const": "restore" } } }, "then": { "$ref": "#/$defs/restore" } },
