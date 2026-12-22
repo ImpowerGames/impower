@@ -6,7 +6,7 @@ import { type ConfigDefineValueAt, readConfigDefine } from "@impower/sparkdown/s
 import { constantNumber, GLOBAL_NUMBERS } from "@impower/sparkdown/src/compiler/lower";
 import { MORPH_LITERAL_KEYS } from "@impower/sparkdown/src/compiler/morph";
 import { AstExprConstantNumber, AstExprUnary, type AstExpr } from "@impower/sparkdown/src/compiler/typecheck";
-import { STDLIB_CONSTANTS } from "@impower/sparkdown/src/ts-vm/StdLib";
+import { STDLIB_CONSTANTS } from "@impower/sparkdown/src/program/stdlib/stdLibConstants";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
 import {

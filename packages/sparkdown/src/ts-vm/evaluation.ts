@@ -37,13 +37,14 @@ import {
   type StdLibEntry,
 } from "./StdLib";
 import {
+  METHOD_PREFIX,
   isPureNumberStdLibOp,
   isStdLibFunctionName,
   isStdLibNamespaceName,
   missingStdLibArgMessage,
   stdLibRequiredArgs,
 } from "../program/stdlib/StdLibSignatures";
-import { callBuiltinMethod, METHOD_PREFIX } from "./MethodDispatch";
+import { callBuiltinMethod } from "./MethodDispatch";
 import { drawStoryRandom } from "./StoryRandom";
 import type { VmContext } from "./VmContext";
 import { luauRuntimeError } from "./StoryException";

@@ -46,7 +46,7 @@ import { STORY_VM_BACKEND, type ProgramVmBackend } from "./ProgramVmBackend";
 import { exportsLabel, sameDeclarationCode } from "./declarationCode";
 import type { DeclarationDiagnostic, Define, Diagnostic, Host, Vm } from "../vm";
 import { processHost } from "./processHost";
-import { StepLimitExceeded } from "../ts-vm/StoryException";
+import { StepLimitExceeded } from "./StepLimitExceeded";
 import { declaresGlobal } from "./declaresGlobal";
 import {
   ChunkTable,

@@ -106,7 +106,7 @@ export const valueOfLiteral = (literal: Literal, context: VmContext): AbstractVa
   }
   if (isLiteralTable(literal)) {
     const storyText = storyTextOfLiteral(literal);
-    if (storyText) return storyText;
+    if (storyText) return new PartsValue(storyText);
     const pairs: AbstractValue[] = [];
     let position = 1;
     for (const entry of literal.entries) {

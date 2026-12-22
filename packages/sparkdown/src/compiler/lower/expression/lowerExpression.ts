@@ -28,9 +28,10 @@ import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Obj
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { ErrorType } from "../../types/Error";
-import { lookupStdLibConstant, METHOD_PREFIX } from "../../../ts-vm/StdLib";
+import { lookupStdLibConstant } from "../../../program/stdlib/stdLibConstants";
 import { makeSource } from "../weave/debugMetadata";
 import {
+  METHOD_PREFIX,
   isBuiltinMethod,
   lookupGlobalStdLibBuiltin,
 } from "../../../program/stdlib/StdLibSignatures";

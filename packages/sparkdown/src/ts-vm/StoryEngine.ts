@@ -1,6 +1,7 @@
 import type { StoryPart } from "../display/storyParts";
 import type { CallStack } from "./CallStack";
-import type { ErrorType, RaisedError } from "../compiler/types/Error";
+import type { ErrorType } from "../compiler/types/Error";
+import type { RaisedError } from "./RaisedError";
 import type { PushPopType } from "./PushPop";
 import type { Simulator } from "./Simulator";
 import type { ProgramAddress } from "../compiler/types/programAddress";

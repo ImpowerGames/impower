@@ -1,4 +1,3 @@
-import { ControlCommand as RuntimeControlCommand } from "../../../ts-vm/ControlCommand";
 import { Divert } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
@@ -18,7 +17,7 @@ function scopeUnwind(ctx: LowerContext, targetDepth: number): ParsedObject[] {
   recordLoopDepth(ctx, count);
   const out: ParsedObject[] = [];
   for (let i = 0; i < count; i++) {
-    out.push(new Wrap(RuntimeControlCommand.EndScope()));
+    out.push(new Wrap({ kind: "endScope" }));
   }
   return out;
 }

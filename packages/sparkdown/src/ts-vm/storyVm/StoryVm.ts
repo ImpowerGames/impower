@@ -2,7 +2,8 @@ import { TOP_LEVEL_START, type ProgramAddress } from "../../compiler/types/progr
 import type { InkObject } from "../Object";
 import { SimpleJson } from "../SimpleJson";
 import { luauToString } from "../StdLib";
-import { StepLimitExceeded, StoryException } from "../StoryException";
+import { StepLimitExceeded } from "../../program/StepLimitExceeded";
+import { StoryException } from "../StoryException";
 import { VmContext } from "../VmContext";
 import {
   type AbstractValue,

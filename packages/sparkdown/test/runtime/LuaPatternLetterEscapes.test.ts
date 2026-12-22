@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { executeLuaPattern, luaPatternToJs } from "../../src/program/stdlib/LuaPatterns";
+import { luaPatternToJs } from "../../src/program/stdlib/LuaPatterns";
+import { executeLuaPattern } from "../../src/ts-vm/executeLuaPattern";
 import { fengariGmatch } from "../luau-conformance/_fengariOracle";
 
 const run = (p: string, s: string) => executeLuaPattern(luaPatternToJs(p), s, 0);

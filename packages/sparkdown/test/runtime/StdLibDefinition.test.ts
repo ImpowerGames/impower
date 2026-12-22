@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import { METHOD_DISPATCH } from "../../src/ts-vm/MethodDispatch";
 import {
   STDLIB,
-  STDLIB_CONSTANTS,
   STDLIB_IMPLEMENTATIONS,
   joinStdLib,
 } from "../../src/ts-vm/StdLib";
+import { NativeFunctionCall } from "../../src/ts-vm/NativeFunctionCall";
+import { NATIVE_FUNCTION_ARITIES } from "../../src/program/stdlib/nativeFunctions";
+import { STDLIB_CONSTANTS } from "../../src/program/stdlib/stdLibConstants";
 import {
   STDLIB_CONSTANT_NAMES,
   STDLIB_METHOD_NAMES,
@@ -26,7 +28,7 @@ describe("the standard library definition file", () => {
     expect(STDLIB.size).toBe(STDLIB_SIGNATURES.size);
   });
 
-  it("names exactly the constants StdLib.ts defines", () => {
+  it("names exactly the constants stdLibConstants.ts defines", () => {
     expect(sorted(STDLIB_CONSTANT_NAMES)).toEqual(
       sorted(Object.keys(STDLIB_CONSTANTS)),
     );
@@ -35,6 +37,16 @@ describe("the standard library definition file", () => {
   it("names exactly the methods MethodDispatch.ts dispatches", () => {
     expect(sorted(STDLIB_METHOD_NAMES)).toEqual(
       sorted(Object.keys(METHOD_DISPATCH)),
+    );
+  });
+
+  it("gives the compiler the native functions the VM registers, each with the arity the VM calls it with", () => {
+    NativeFunctionCall.GenerateNativeFunctionsIfNecessary();
+    const registered = [...NativeFunctionCall._nativeFunctions!].map(
+      ([name, native]) => [name, native.numberOfParameters],
+    );
+    expect(Object.fromEntries(NATIVE_FUNCTION_ARITIES)).toEqual(
+      Object.fromEntries(registered),
     );
   });
 

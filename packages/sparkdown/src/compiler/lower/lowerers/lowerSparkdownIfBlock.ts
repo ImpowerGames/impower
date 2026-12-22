@@ -4,7 +4,7 @@ import { Conditional } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Cond
 import { ConditionalSingleBranch } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Conditional/ConditionalSingleBranch";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/UnaryExpression";
-import { NativeFunctionCall } from "../../../ts-vm/NativeFunctionCall";
+import { NativeOperator } from "../../../program/stdlib/nativeFunctions";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { AstStatIf } from "../../typecheck/luau/Ast";
 import { findChildByName } from "../../syntax/cstTraversal";
@@ -143,7 +143,7 @@ function buildBranch(
   if (condition) {
     branch.ownExpression = new UnaryExpression(
       condition,
-      NativeFunctionCall.LuauTruthy,
+      NativeOperator.LuauTruthy,
     );
   }
   branch.isElse = isElse;

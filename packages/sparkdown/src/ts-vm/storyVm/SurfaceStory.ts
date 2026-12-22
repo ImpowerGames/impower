@@ -1,4 +1,4 @@
-import type { RaisedError } from "../../compiler/types/Error";
+import type { RaisedError } from "../RaisedError";
 import type { InkObject } from "../Object";
 import { PushPopType } from "../PushPop";
 import { MultiValue } from "../Value";

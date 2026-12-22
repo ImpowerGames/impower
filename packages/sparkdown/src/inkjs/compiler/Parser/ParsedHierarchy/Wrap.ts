@@ -1,45 +1,32 @@
 import { ParsedObject } from "./Object";
-import { ControlCommand } from "../../../../ts-vm/ControlCommand";
-import { InkObject as RuntimeObject } from "../../../../ts-vm/Object";
-import { Tag as RuntimeTag } from "../../../../ts-vm/Tag";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import { Op } from "../../../../program/ProgramInstructions";
 
-export class Wrap<T extends RuntimeObject> extends ParsedObject {
-  constructor(private _objToWrap: T) {
+export type WrappedMarker =
+  | { readonly kind: "beginScope" }
+  | { readonly kind: "endScope" }
+  | { readonly kind: "tag"; readonly text: string };
+
+export class Wrap extends ParsedObject {
+  constructor(readonly marker: WrappedMarker) {
     super();
   }
 
-  /** The runtime-layer object it stands for: a scope marker or a tag. */
-  get wrapped(): T {
-    return this._objToWrap;
-  }
-
-  /** Nothing but the object it wraps. */
   protected override Prepare(): boolean {
-    return this._objToWrap != null;
+    return true;
   }
 
-  // A block's scope markers are the instructions of the same names, and a
-  // legacy tag, which an inline alternator's arm writes inside the string
-  // of its line, is `Tag` with its text. Any other wrapped runtime object is
-  // not emitted yet.
   public override EmitProgram(emitter: ProgramEmitter): void {
-    const wrapped = this._objToWrap;
-    if (wrapped instanceof RuntimeTag) {
-      emitter.emit(Op.Tag, emitter.string(wrapped.text));
-      return;
-    }
-    if (wrapped instanceof ControlCommand) {
-      if (wrapped.commandType === ControlCommand.CommandType.BeginScope) {
+    switch (this.marker.kind) {
+      case "beginScope":
         emitter.emit(Op.BeginScope);
         return;
-      }
-      if (wrapped.commandType === ControlCommand.CommandType.EndScope) {
+      case "endScope":
         emitter.emit(Op.EndScope);
         return;
-      }
+      case "tag":
+        emitter.emit(Op.Tag, emitter.string(this.marker.text));
+        return;
     }
-    emitter.unsupported(this.typeName);
   }
 }

@@ -1,9 +1,6 @@
 import { describe, expect, test } from "vitest";
-import {
-  executeLuaPattern,
-  LuaPatternError,
-  luaPatternToJs,
-} from "../../src/program/stdlib/LuaPatterns";
+import { LuaPatternError, luaPatternToJs } from "../../src/program/stdlib/LuaPatterns";
+import { executeLuaPattern } from "../../src/ts-vm/executeLuaPattern";
 
 describe("luaPatternToJs compiled-pattern cache", () => {
   test("compiling the same pattern twice returns the same compiled pattern", () => {

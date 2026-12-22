@@ -1,9 +1,6 @@
 import { describe, expect, test } from "vitest";
-import {
-  executeLuaPattern,
-  luaPatternToJs,
-  LuaPatternError,
-} from "../../src/program/stdlib/LuaPatterns";
+import { luaPatternToJs, LuaPatternError } from "../../src/program/stdlib/LuaPatterns";
+import { executeLuaPattern } from "../../src/ts-vm/executeLuaPattern";
 import {
   fengariFind,
   fengariGmatch,

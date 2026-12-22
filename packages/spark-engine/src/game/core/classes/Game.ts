@@ -4,6 +4,7 @@ import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/Noti
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { ResponseError } from "@impower/jsonrpc/src/common/types/ResponseError";
 import {
+  ErrorType as InkErrorType,
   TOP_LEVEL_START,
   type ProgramAddress,
   type ProgramLocator,
@@ -99,7 +100,6 @@ import {
 } from "@impower/sparkdown/src/program/saveValueSet";
 import { uuid } from "@impower/sparkdown/src/compiler/syntax";
 import { rootLocator } from "@impower/sparkdown/src/compiler/workspace";
-import { ErrorType as InkErrorType } from "@impower/sparkdown/src/compiler/types/Error";
 import { DEFAULT_MODULES } from "../../modules/DEFAULT_MODULES";
 import { loadingBeats } from "../../modules/assets/utils/loadingBeats";
 import { beatIndexIn } from "../../modules/assets/utils/predictedBeats";

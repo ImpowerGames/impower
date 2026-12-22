@@ -4,6 +4,8 @@ export type PureStdLibType = "number" | "string";
 
 export const VARIADIC_ARITY = -1;
 
+export const METHOD_PREFIX = "__method_";
+
 export interface StdLibSignature {
   arity: number;
   minArgs?: number;

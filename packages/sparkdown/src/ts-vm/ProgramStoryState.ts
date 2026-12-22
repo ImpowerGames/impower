@@ -1,5 +1,5 @@
 import { ControlCommand } from "./ControlCommand";
-import type { RaisedError } from "../compiler/types/Error";
+import type { RaisedError } from "./RaisedError";
 import { JsonSerialisation } from "./JsonSerialisation";
 import type { InkObject } from "./Object";
 import { PushPopType } from "./PushPop";

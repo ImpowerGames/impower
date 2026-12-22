@@ -18,7 +18,6 @@ import { ClosestFlowBase } from "./ClosestFlowBase";
 import { Identifier } from "../Identifier";
 import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import { DebugMetadata } from "../../../../../compiler/diagnostics/DebugMetadata";
-import { ControlCommand as RuntimeControlCommand } from "../../../../../ts-vm/ControlCommand";
 import { Wrap } from "../Wrap";
 import { Conditional } from "../Conditional/Conditional";
 import { RecordingMap, recordRead, resolutionTap } from "../ResolutionTap";
@@ -276,14 +275,9 @@ function* openObjects(
   for (let i = end - 1; i >= 0; i--) {
     const obj = content[i]!;
     if (obj instanceof Wrap) {
-      const command = asOrNull(obj.wrapped, RuntimeControlCommand)
-        ?.commandType;
-      if (command === RuntimeControlCommand.CommandType.EndScope) {
+      if (obj.marker.kind === "endScope") {
         closedScopes++;
-      } else if (
-        command === RuntimeControlCommand.CommandType.BeginScope &&
-        closedScopes > 0
-      ) {
+      } else if (obj.marker.kind === "beginScope" && closedScopes > 0) {
         closedScopes--;
       }
     } else if (

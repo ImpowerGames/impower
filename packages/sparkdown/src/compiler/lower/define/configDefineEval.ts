@@ -1,5 +1,5 @@
 import { ErrorType } from "../../types/Error";
-import { lookupStdLibConstant } from "../../../ts-vm/StdLib";
+import { lookupStdLibConstant } from "../../../program/stdlib/stdLibConstants";
 import { setStructField } from "../../../program/StructDefinition";
 import type { VariableLookup } from "../../syntax/contextEntries";
 import type { ConfigDefineKind } from "../../syntax/defineSyntax";

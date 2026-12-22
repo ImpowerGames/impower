@@ -20,10 +20,3 @@ export function luauRuntimeError(message: string): StoryException {
   e.positionPending = true;
   return e;
 }
-
-export class StepLimitExceeded extends Error {
-  constructor() {
-    super("Step limit exceeded");
-    this.name = "StepLimitExceeded";
-  }
-}

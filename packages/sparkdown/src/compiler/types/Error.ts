@@ -7,12 +7,6 @@ export interface SourceMetadata {
   endCharacterNumber: number;
 }
 
-export interface RaisedError {
-  message: string;
-  path: string | null;
-  address?: number;
-}
-
 export interface DiagnosticDetail {
   code: string;
   data?: unknown;
@@ -23,13 +17,6 @@ export type ErrorHandler = (
   type: ErrorType,
   source: SourceMetadata | null,
   detail?: DiagnosticDetail | null,
-) => void;
-
-export type RuntimeErrorHandler = (
-  message: string,
-  type: ErrorType,
-  source: SourceMetadata | null,
-  raised?: RaisedError | null,
 ) => void;
 
 export enum ErrorType {

@@ -1,7 +1,8 @@
 import { oneValue } from "./CallArgs";
 import { ControlCommand } from "./ControlCommand";
 import { getPluralCategory } from "./PluralRules";
-import { StepLimitExceeded, StoryException } from "./StoryException";
+import { StepLimitExceeded } from "../program/StepLimitExceeded";
+import { StoryException } from "./StoryException";
 import { drawStoryRandom } from "./StoryRandom";
 import type { VmContext } from "./VmContext";
 import { Void } from "./Void";
@@ -25,12 +26,8 @@ import {
   VariablePointerValue,
   functionText,
 } from "./Value";
-import {
-  luaPatternToJs,
-  executeLuaPattern,
-  LuaPatternError,
-  type PatternMatchResult,
-} from "../program/stdlib/LuaPatterns";
+import { luaPatternToJs, LuaPatternError } from "../program/stdlib/LuaPatterns";
+import { executeLuaPattern, type PatternMatchResult } from "./executeLuaPattern";
 import {
   STDLIB_SIGNATURES,
   missingStdLibArgMessage,
@@ -1579,7 +1576,6 @@ import { checkNumberArg } from "./MethodDispatch";
 export {
   callBuiltinMethod,
   METHOD_DISPATCH,
-  METHOD_PREFIX,
 } from "./MethodDispatch";
 
 
@@ -4459,26 +4455,6 @@ export const STDLIB: ReadonlyMap<string, StdLibEntry> = joinStdLib(
   STDLIB_SIGNATURES,
   STDLIB_IMPLEMENTATIONS,
 );
-
-export const STDLIB_CONSTANTS: Record<string, number | string | boolean> = {
-  "math.pi": Math.PI,
-  "math.huge": Infinity,
-  "math.tau": Math.PI * 2,
-  "math.sqrt2": Math.SQRT2,
-  "math.e": Math.E,
-  "math.phi": (1 + Math.sqrt(5)) / 2,
-  "math.nan": NaN,
-
-  "utf8.charpattern": "[\0-\x7F\xC2-\xF4][\x80-\xBF]*",
-
-  _VERSION: "Luau",
-};
-
-export function lookupStdLibConstant(
-  name: string,
-): number | string | boolean | undefined {
-  return Object.hasOwn(STDLIB_CONSTANTS, name) ? STDLIB_CONSTANTS[name] : undefined;
-}
 
 export function lookupAnyStdLib(name: string): StdLibEntry | null {
   return STDLIB.get(name) ?? null;

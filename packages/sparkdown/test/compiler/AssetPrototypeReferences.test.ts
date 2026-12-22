@@ -7,8 +7,8 @@ import { ProgramTransportDecoder, ProgramTransportEncoder } from "../../src/work
 import {
   lookupAnyStdLib,
   lookupStateAwareStdLib,
-  lookupStdLibConstant,
 } from "../../src/ts-vm/StdLib";
+import { lookupStdLibConstant } from "../../src/program/stdlib/stdLibConstants";
 import {
   isPureNumberStdLibOp,
   isStdLibFunctionName,

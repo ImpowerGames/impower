@@ -15,7 +15,6 @@ import {
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { TunnelOnwards } from "../../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
 import { ErrorType } from "../../types/Error";
-import { Tag as RuntimeTag } from "../../../ts-vm/Tag";
 import {
   ALTERNATOR_CANDIDATES,
   alternatorArms,
@@ -794,7 +793,7 @@ function lowerArmContent(
     const tagContent = getDescendent("ArmTagContent", tag);
     const raw = tagContent ? ctx.read(tagContent.from, tagContent.to).trim() : "";
     if (raw.length > 0 && inString) {
-      out.push(new LegacyTag(new RuntimeTag(raw)));
+      out.push(new LegacyTag(raw));
     } else if (raw.length > 0) {
       out.push(new Tag(true));
       out.push(new Text(raw));

@@ -18,7 +18,6 @@ import { InkObject } from "./Object";
 import {
   getPureStdLibEntries,
   METHOD_DISPATCH,
-  METHOD_PREFIX,
   callBuiltinMethod,
   lookupAnyStdLib,
   luauNumberToString,
@@ -27,6 +26,7 @@ import {
   parseLuauNumber,
 } from "./StdLib";
 import {
+  METHOD_PREFIX,
   VARIADIC_ARITY,
   isPureNumberStdLibOp,
   missingStdLibArgMessage,
@@ -34,6 +34,7 @@ import {
 } from "../program/stdlib/StdLibSignatures";
 import { asOrThrows } from "../compiler/types/TypeAssertion";
 import { throwNullException } from "./NullException";
+import { NativeOperator } from "../program/stdlib/nativeFunctions";
 
 type BinaryOp<T> = (left: T, right: T) => any;
 
@@ -118,31 +119,31 @@ const luauConcatOperand = (p: InkObject | undefined): string | null => {
 };
 
 export class NativeFunctionCall extends InkObject {
-  public static readonly Add: string = "+";
-  public static readonly Subtract: string = "-";
-  public static readonly Divide: string = "/";
-  public static readonly Multiply: string = "*";
-  public static readonly Mod: string = "%";
-  public static readonly Negate: string = "_";
-  public static readonly Equal: string = "==";
-  public static readonly Greater: string = ">";
-  public static readonly Less: string = "<";
-  public static readonly GreaterThanOrEquals: string = ">=";
-  public static readonly LessThanOrEquals: string = "<=";
-  public static readonly NotEquals: string = "!=";
-  public static readonly Not: string = "not";
-  public static readonly And: string = "and";
-  public static readonly Or: string = "or";
-  public static readonly LuauTruthy: string = "TRUTHY";
-  public static readonly Concat: string = "..";
-  public static readonly Min: string = "MIN";
-  public static readonly Max: string = "MAX";
-  public static readonly Pow: string = "POW";
-  public static readonly Floor: string = "FLOOR";
-  public static readonly Ceiling: string = "CEILING";
-  public static readonly Int: string = "INT";
-  public static readonly Float: string = "FLOAT";
-  public static readonly Length: string = "LEN";
+  public static readonly Add: string = NativeOperator.Add;
+  public static readonly Subtract: string = NativeOperator.Subtract;
+  public static readonly Divide: string = NativeOperator.Divide;
+  public static readonly Multiply: string = NativeOperator.Multiply;
+  public static readonly Mod: string = NativeOperator.Mod;
+  public static readonly Negate: string = NativeOperator.Negate;
+  public static readonly Equal: string = NativeOperator.Equal;
+  public static readonly Greater: string = NativeOperator.Greater;
+  public static readonly Less: string = NativeOperator.Less;
+  public static readonly GreaterThanOrEquals: string = NativeOperator.GreaterThanOrEquals;
+  public static readonly LessThanOrEquals: string = NativeOperator.LessThanOrEquals;
+  public static readonly NotEquals: string = NativeOperator.NotEquals;
+  public static readonly Not: string = NativeOperator.Not;
+  public static readonly And: string = NativeOperator.And;
+  public static readonly Or: string = NativeOperator.Or;
+  public static readonly LuauTruthy: string = NativeOperator.LuauTruthy;
+  public static readonly Concat: string = NativeOperator.Concat;
+  public static readonly Min: string = NativeOperator.Min;
+  public static readonly Max: string = NativeOperator.Max;
+  public static readonly Pow: string = NativeOperator.Pow;
+  public static readonly Floor: string = NativeOperator.Floor;
+  public static readonly Ceiling: string = NativeOperator.Ceiling;
+  public static readonly Int: string = NativeOperator.Int;
+  public static readonly Float: string = NativeOperator.Float;
+  public static readonly Length: string = NativeOperator.Length;
 
   public static CallWithName(functionName: string, actualArity?: number) {
     const call = new NativeFunctionCall(functionName);

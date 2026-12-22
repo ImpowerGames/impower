@@ -15,9 +15,9 @@ import { oneValue, spreadCallArgs } from "./CallArgs";
 import { coerceNumber, luauNumberToString, luauTypeOf } from "./StdLib";
 import { PartsValue } from "./PartsValue";
 import { joinedStoryTextList } from "./storyTextValues";
-import { executeLuaPattern, luaPatternToJs } from "../program/stdlib/LuaPatterns";
-
-export const METHOD_PREFIX = "__method_";
+import { luaPatternToJs } from "../program/stdlib/LuaPatterns";
+import { METHOD_PREFIX } from "../program/stdlib/StdLibSignatures";
+import { executeLuaPattern } from "./executeLuaPattern";
 
 export type BuiltinMethod = (params: InkObject[]) => InkObject | null;
 

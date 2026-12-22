@@ -1,7 +1,8 @@
 import { debugFileName } from "../compiler/syntax/serialization";
 import { ControlCommand } from "./ControlCommand";
 import { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
-import { ErrorType, type RaisedError } from "../compiler/types/Error";
+import { ErrorType } from "../compiler/types/Error";
+import type { RaisedError } from "./RaisedError";
 import { NativeFunctionCall } from "./NativeFunctionCall";
 import { DECLARATION_STEPS, PROGRESS_STEPS, VmContext } from "./VmContext";
 import { InkObject } from "./Object";
@@ -18,11 +19,8 @@ import {
   luauTypeOf,
 } from "./StdLib";
 import { arrangeArgsFor, callNativeFunction, callValueAsFunction, callVariableTarget, captureParts, captureString, captureTag, extractClosureTarget, indexValue, isFunctionReference, lookupMetamethod, normalizeLuauCallArgs, oneValue, openVariablePointer, packTuple, popLuauCondition, pushStdLibResult, keepLegacyRootBinding, readVariable, rootGlobalPointer, rootSlotPointer, sequenceShuffleIndex, shortCircuitDecides, spreadCallArgs, storeIndex, tableFromPairs, tryInvokeStdLibMarkerValue, unpackTuple, type FunctionTarget } from "./evaluation";
-import {
-  StepLimitExceeded,
-  StoryException,
-  luauRuntimeError,
-} from "./StoryException";
+import { StepLimitExceeded } from "../program/StepLimitExceeded";
+import { StoryException, luauRuntimeError } from "./StoryException";
 import { StringBuilder } from "./StringBuilder";
 import { Tag } from "./Tag";
 import { asOrThrows } from "../compiler/types/TypeAssertion";
