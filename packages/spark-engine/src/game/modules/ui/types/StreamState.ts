@@ -29,6 +29,7 @@ export interface StreamState {
   after?: StreamEntry;
   joined?: StreamEntry;
   ended?: true;
+  stack?: "top" | "bottom";
   styles?: Record<number, Record<string, Record<string, string>>>;
   attributes?: Record<number, Record<string, Record<string, string>>>;
 }

@@ -21,6 +21,10 @@ function slow_down()
   gap = "3s"
 end
 
+function keep_two()
+  keep = 2
+end
+
 define character.MIA {
   name = "MIA"
 }
@@ -138,7 +142,9 @@ async function playTo(h: Harness, line: string) {
 const played = async (source: string, line: string) => playTo(await start(source), line);
 
 async function previewed(source: string, ...words: string[]) {
-  const rows = words.map((line) => source.split("\n").findIndex((row) => row.includes(`: ${line}`)));
+  const rows = words.map((line) =>
+    source.split("\n").findIndex((row) => row.includes(`: ${line}`) || row.trim().startsWith(line)),
+  );
   const h = createHarness(source, rows[0], { reactive: true, autoOpenAll: false, connect: false });
   expect(h.errors).toEqual([]);
   for (const [index, row] of rows.entries()) {
@@ -328,6 +334,53 @@ describe("a change made between the lines of a gathered run applies to the whole
   });
 });
 
+describe("a change made after a run's last line leaves that run as it was (I-3760)", () => {
+  test.each([
+    ["[[clear phone]]", "MIA: three >"],
+    ["[[close phone]]", "The phone goes dark. >"],
+    ["The door creaks. >", "MIA: three >"],
+  ])("before `%s`", async (after, last) => {
+    const lines = `MIA: one\nMIA: two\nmode = "click"\ngap = "soon"\nside = "bottom"\n${after}\n${last}`;
+    const h = await start(story(phone("#advance={mode} #pause={gap} #stack={side}"), lines));
+    expect(shown(h)).toBe("one");
+    expect(pacing(h)).toEqual({ auto: true, pause: 0.6 });
+    expect(stack(h)).toBe("top");
+    expect(notices(h)).toEqual([]);
+    await followsTo(h, "two");
+    expect(pacing(h).auto).toBe(false);
+  });
+});
+
+describe("a stream keeps the way it stacks through a line it does not take (I-3760)", () => {
+  const source = story(
+    phone("#stack={side}"),
+    'side = "bottom"\nMIA: one >\nside = "top"\nThe door creaks. >\nMIA: two >',
+  );
+  const line = "The door creaks.";
+
+  test("in play, after a step back or a load, and in the preview", async () => {
+    const { play, after } = await everyWay(source, line, "two");
+    expect(play.stack).toBe("bottom");
+    expect(after.stack).toBe("top");
+  });
+
+  test("a game started again reads the variable again", async () => {
+    const again = story(phone("#stack={side}"), 'The door creaks. >\nside = "bottom"\nMIA: one >');
+    const h = await played(again, line);
+    expect(stack(h)).toBe("top");
+    await playTo(h, "one");
+    expect(stack(h)).toBe("bottom");
+    h.game.reset();
+    await h.reconnect();
+    h.game.context.system.previewing = undefined;
+    h.game.start();
+    await settle(h);
+    await tick(h, 0);
+    expect(shown(h)).toBe(line);
+    expect(stack(h)).toBe("top");
+  });
+});
+
 describe("a view that opened by itself reads lines past a wait (I-3760)", () => {
   const inDialogue = (props: string, lines: string) => story(phone(props, "dialogue"), lines, "");
 
@@ -395,6 +448,17 @@ view phone {
     expect(pacing(h)).toEqual({ auto: true, pause: 3 });
     expect(notices(h)).toEqual([]);
   });
+});
+
+test("a button that changes `#carry` changes a clear that waits behind the line on screen (I-3760)", async () => {
+  const views = phone("#advance=auto #carry={keep}").replace(/\}\n$/, '  button "Keep" @click=keep_two\n}\n');
+  const source = story(views, "MIA: one\nMIA: two\nMIA: three\n[[clear phone]]\nMIA: four >");
+  expect(entries(await played(source, "four"))).toEqual(["four"]);
+  const h = await start(source);
+  h.emitEvent("click", h.observedElementIds()[0]!);
+  await followsTo(h, "three");
+  await playTo(h, "four");
+  expect(entries(h)).toEqual(["two (carried)", "three (carried)", "four"]);
 });
 
 describe("a live value that is not valid is reported and the stream uses the built-in value (I-3760)", () => {
@@ -492,6 +556,22 @@ describe("a live value that is not valid is reported and the stream uses the bui
       "`#pause` got `late`",
       "`#pause` got `late`",
     ]);
+  });
+
+  test("a clear reports nothing for a stream beside it whose `#carry` is written", async () => {
+    const views = `view phone {
+  stream #carry="bad" { ${TEMPLATE} }
+  stream #carry={keep} { ${TEMPLATE} }
+}
+`;
+    const h = createHarness(story(views, "MIA: one >\nkeep = 1\n[[clear phone]]\nMIA: two >"), 0, { autoOpenAll: false });
+    await h.ready;
+    h.game.context.system.previewing = undefined;
+    h.game.start();
+    await settle(h);
+    await playTo(h, "two");
+    expect(notices(h)).toEqual([]);
+    expect([0, 1].map((index) => h.game.module.ui.streams.entries("phone", index).length)).toEqual([1, 2]);
   });
 
   test("a clear on its own reports the count it reads", async () => {

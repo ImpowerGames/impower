@@ -212,16 +212,15 @@ function gatheringOf(
   const readings: StreamReading[][] = [];
   const readNow = () => nodes.map(({ node, at }) => ui.streamSettings.readingOf(node, at));
   const read = (index: number): StreamReading[] =>
-    (readings[index] ??= unfinished(index)
-      ? ui.scopes.apart(readNow)
-      : ui.scopes.forLine(beats[index]!, readNow));
+    (readings[index] ??= ui.scopes.forLine(beats[index]!, readNow));
+  const joinsRun = (index: number): boolean => index <= last && takes(index).some(Boolean);
   const ends: number[] = [];
   const endOf = (index: number): number => {
     let end = index;
     while (ends[end] === undefined) {
       const beat = beats[end]!;
       const taking = read(end).filter((_, stream) => takes(end)[stream]);
-      if (end === last || (end !== index && taking.length === 0) || stopsAfter(beat) || waitsAfter(beat, taking)) {
+      if (stopsAfter(beat) || waitsAfter(beat, taking) || !joinsRun(end + 1)) {
         ends[end] = end;
       } else {
         end += 1;

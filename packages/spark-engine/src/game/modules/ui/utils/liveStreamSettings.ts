@@ -30,6 +30,7 @@ export interface StreamSettingsReads {
   game(): Game;
   scopes(): TemplatedScopes;
   quietly<T>(read: () => T): { value: T };
+  stackOf(at: StreamAt): StreamSettings["stack"] | undefined;
   envAt(node: StreamNode, at: StreamAt): ScopeEnv;
 }
 
@@ -40,6 +41,7 @@ export interface StreamBeat {
   previous: StreamRunState | undefined;
   events: readonly LayoutInstruction[];
   takes: boolean;
+  repeat: boolean;
   entered: boolean;
   adds: boolean;
   empties: boolean;
@@ -47,6 +49,7 @@ export interface StreamBeat {
 
 export interface StreamTurn {
   stack: StreamSettings["stack"];
+  kept: StreamSettings["stack"] | undefined;
   turns: boolean;
   clears: boolean;
   carry: number | undefined;
@@ -68,8 +71,6 @@ const runAfter = (
 });
 
 export class LiveStreamSettings {
-  protected _stacks = new Map<string, StreamSettings["stack"]>();
-
   protected _refused = new Set<string>();
 
   constructor(protected _reads: StreamSettingsReads) {}
@@ -96,8 +97,10 @@ export class LiveStreamSettings {
       ...(takes ? refused : []),
       ...(restarted && !closed ? clearing.refused.filter(({ name }) => name === "carry") : []),
     ]);
+    const stack = closed ? settings.stack : this.stackAfter(beat, settings);
     return {
-      stack: (takes ? undefined : this._stacks.get(id)) ?? settings.stack,
+      stack,
+      kept: this.restacks(node) ? stack : undefined,
       turns,
       clears,
       carry: empties ? 0 : clears ? carried : undefined,
@@ -105,8 +108,16 @@ export class LiveStreamSettings {
     };
   }
 
+  restacks(node: StreamNode): boolean {
+    return liveStreamProps(node).includes("stack");
+  }
+
+  protected stackAfter({ node, at, takes, repeat }: StreamBeat, { stack }: StreamSettings): StreamSettings["stack"] {
+    return takes && !repeat ? stack : (this.keptStack(node, at) ?? stack);
+  }
+
   stackAtMount(node: StreamNode, at: StreamAt, env: ScopeEnv): StreamSettings["stack"] {
-    const known = this._stacks.get(streamKey(at.layout, at.index));
+    const known = this.keptStack(node, at);
     if (known) {
       return known;
     }
@@ -116,22 +127,6 @@ export class LiveStreamSettings {
       readSettings(node, (name) => (name === "stack" ? scopes.valueOf(node, name, envOf) : undefined)),
     );
     return value.settings.stack;
-  }
-
-  stacked(id: string): boolean {
-    return this._stacks.has(id);
-  }
-
-  keepStack(id: string, stack: StreamSettings["stack"]): void {
-    this._stacks.set(id, stack);
-  }
-
-  keepStacksOf(ids: readonly string[]): void {
-    for (const id of [...this._stacks.keys()]) {
-      if (!ids.includes(id)) {
-        this._stacks.delete(id);
-      }
-    }
   }
 
   noteClears(beats: readonly Instructions[]): void {
@@ -147,13 +142,19 @@ export class LiveStreamSettings {
       if (nodes.some((node) => liveStreamProps(node).includes("carry"))) {
         event.carry = scopes.apart(() =>
           nodes.map((node, index) => {
+            if (!liveStreamProps(node).includes("carry")) {
+              return streamSettingOf("carry", writtenStreamProp(node, "carry"));
+            }
             const envOf = () => this._reads.envAt(node, { layout: event.name, index });
-            const written = writtenStreamProp(node, "carry");
-            return (typeof written === "number" ? written : scopes.valueOf(node, "carry", envOf)) ?? null;
+            return scopes.valueOf(node, "carry", envOf) ?? null;
           }),
         );
       }
     }
+  }
+
+  protected keptStack(node: StreamNode, at: StreamAt): StreamSettings["stack"] | undefined {
+    return this.restacks(node) ? this._reads.stackOf(at) : undefined;
   }
 
   forgetRefused(): void {

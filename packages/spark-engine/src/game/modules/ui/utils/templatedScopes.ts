@@ -2,6 +2,7 @@ import {
   isStream,
   liveStreamProps,
   templatedPaths,
+  viewStreams,
   type StreamPropName,
   type ViewTreePath,
   type TemplateLabel,
@@ -240,6 +241,7 @@ export class TemplatedScopes {
           Object.entries(line.around).map(([layout, around]) => [layout, this.updated(layout, around, changed)]),
         );
       }
+      this.updateCarries(line, changed);
     });
     this.dropAhead();
   }
@@ -439,6 +441,21 @@ export class TemplatedScopes {
       }),
     );
     return { branches, props, params };
+  }
+
+  protected updateCarries(line: Instructions, changed: Deps): void {
+    for (const event of Object.values(line.layout ?? {}).flat()) {
+      event.carry = event.carry?.map((got, index) => {
+        const node = viewStreams(this._reads.sparkle(), event.name)[index];
+        if (!node || !liveStreamProps(node).includes("carry")) {
+          return got;
+        }
+        const read = this.readAfter(event.name, changed, new Map(), () =>
+          this.valueOf(node, "carry", () => this.envOf(event.name, node, undefined)),
+        );
+        return read.touched && !read.failed ? (read.value ?? null) : got;
+      });
+    }
   }
 
   protected readAfter<T>(

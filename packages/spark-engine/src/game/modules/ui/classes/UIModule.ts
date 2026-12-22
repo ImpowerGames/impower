@@ -1993,6 +1993,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     scopes: () => this.scopes,
     quietly: (read) => this.bindings.quietly(read),
     envAt: (node, at) => this.streams.scopeEnv(node, at),
+    stackOf: ({ layout, index }) => this._state.streams?.[streamKey(layout, index)]?.stack,
   });
 
   protected attachedMount<M extends { element: Element }>(mounts: readonly M[] | undefined): M | undefined {
@@ -5803,8 +5804,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const { key, layout, index } = templated;
       const at = { layout, index };
       const bottom = this.streamSettings.stackAtMount(node, at, scope.env) === "bottom";
-      if (bottom) {
-        this.updateElement(el, { attributes: { [STREAM_STACK_ATTRIBUTE]: "bottom" } });
+      if (bottom || this.streamSettings.restacks(node)) {
+        this.updateElement(el, { attributes: { [STREAM_STACK_ATTRIBUTE]: bottom ? "bottom" : null } });
       }
       const mounted: MountedStream = {
         key,
@@ -11040,7 +11041,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._loaded = true;
         this._reveals.clear();
         this._closing.clear();
-        $.streamSettings.keepStacksOf([]);
         this._typing.clear();
         this._beat = undefined;
         for (const stream of Object.values($._state.streams ?? {})) {
@@ -11110,8 +11110,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             const empties =
               marksClear(node) && !repeated && !takes &&
               stream.entries.length > (stream.reserved ?? 0) && endsLinesIn($._game, instructions, layout);
-            const { stack, turns, clears, carry, run: counted } = $.streamSettings.turnOf(instructions, {
-              node, at, lane, previous, events: own, takes, entered, adds, empties,
+            const { stack, kept: keptStack, turns, clears, carry, run: counted } = $.streamSettings.turnOf(instructions, {
+              node, at, lane, previous, events: own, takes, repeat, entered, adds, empties,
             });
             this.restack(id, stack);
             const kept = repeated ? ownEntry($._state.streamAhead, id) : lane?.ahead.map(aheadLine);
@@ -11166,6 +11166,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             );
             stream.beat = beat;
             stream.key = key;
+            if (keptStack) {
+              stream.stack = keptStack;
+            } else {
+              delete stream.stack;
+            }
             live[id] = stream;
           }
         }
@@ -11175,7 +11180,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             this._closing.set(id, stream);
           }
         }
-        $.streamSettings.keepStacksOf(Object.keys(live));
         if (Object.keys(live).length > 0) {
           $._state.streams = live;
         } else {
@@ -11194,7 +11198,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected restack(id: string, stack: StreamSettings["stack"]): void {
-        $.streamSettings.keepStack(id, stack);
         const bottom = stack === "bottom";
         for (const mount of this._mounted.get(id) ?? []) {
           if (mount.bottom === bottom) {
@@ -11716,7 +11719,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._closing.clear();
         for (const [id, mounts] of this._mounted) {
           const mount = $.attachedMount(mounts);
-          if (mount && !$.streamSettings.stacked(id)) {
+          if (mount) {
             this.restack(id, $.streamSettings.stackAtMount(mount.node, mount.at, mount.scope.env));
           }
         }
