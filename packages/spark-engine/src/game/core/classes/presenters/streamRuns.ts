@@ -52,18 +52,14 @@ function holdsStreams(game: GameStage): boolean {
   return holds;
 }
 
-export function streamSettings(game: GameStage, node: ElementNode, { layout }: StreamAt): StreamSettings {
-  const blocks = (game.context as Record<string, any> | undefined)?.["stream"];
-  const block =
-    blocks && Object.hasOwn(blocks, layout) ? blocks[layout] : blocks?.["$default"];
-  const setting = <K extends StreamPropName>(name: K, blockValue: unknown) =>
-    streamSettingOf(name, writtenStreamProp(node, name) ?? blockValue);
+export function streamSettings(node: ElementNode): StreamSettings {
+  const setting = <K extends StreamPropName>(name: K) => streamSettingOf(name, writtenStreamProp(node, name));
   return {
-    advance: setting("advance", block?.advance),
-    pause: setting("pause", block?.pause),
-    replace: setting("replace", block?.clear),
-    carry: setting("carry", block?.carry),
-    stack: setting("stack", block?.stack),
+    advance: setting("advance"),
+    pause: setting("pause"),
+    replace: setting("replace"),
+    carry: setting("carry"),
+    stack: setting("stack"),
     clear: marksClear(node),
   };
 }
@@ -104,7 +100,7 @@ function gatheringsOf(
           node,
           at,
           opened: opened.includes(layout),
-          settings: streamSettings(game, node, at),
+          settings: streamSettings(node),
         })),
       );
     }

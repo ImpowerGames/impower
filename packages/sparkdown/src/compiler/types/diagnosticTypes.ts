@@ -68,7 +68,6 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "style-image-values",
   "at-rule-lists",
   "clear-targets",
-  "stream-views",
   "variant-views",
   "speaker-names",
   "entry-templates",

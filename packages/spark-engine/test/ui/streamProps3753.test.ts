@@ -56,9 +56,7 @@ const pacing = (h: Harness): { auto: boolean; pause?: number } => {
 };
 
 const settingsOf = (h: Harness, layout = "phone") =>
-  viewStreams(h.game.program?.sparkle, layout).map((node, index) =>
-    streamSettings(h.game, node, { layout, index }),
-  );
+  viewStreams(h.game.program?.sparkle, layout).map(streamSettings);
 
 async function load(source: string) {
   const h = createHarness(source, 0, { autoOpenAll: false });
@@ -116,31 +114,31 @@ describe("a stream takes its settings from its own props (I-3753)", () => {
     ]);
   });
 
-  test("a setting with no prop comes from the layout's block, and a prop wins over the block", async () => {
-    const h = await load(
-      `define stream.phone {
+  test("a type the author names `stream` sets nothing on a stream", async () => {
+    const type = "stream";
+    const h = await play(
+      `define ${type} {
   advance = "auto"
-  pause = "2s"
+  pause = "0.1s"
   clear = "run"
-  carry = 3
   stack = "bottom"
 }
 
-${story(phone("", "#advance=click #pause=0.6s #carry=1 #stack=top"), "RAFFLES: one")}`,
+${story(phone(""), "RAFFLES: one\nRAFFLES: two")}`,
     );
-    expect(settingsOf(h)).toEqual([
-      { advance: "auto", pause: 2, replace: "run", carry: 3, stack: "bottom", clear: false },
-      { advance: "click", pause: 0.6, replace: "run", carry: 1, stack: "top", clear: false },
-    ]);
+    expect((h.game.context as any)[type]?.["$default"]).toMatchObject({ advance: "auto", stack: "bottom" });
+    expect(pacing(h)).toEqual({ auto: false });
+    await waits(h);
+    await clickTo(h, "two");
+    expect(entries(h)).toEqual(["one", "two"]);
   });
 
   test("a value a prop does not take reads as the built-in value, and a live value as the prop not written", async () => {
-    const block = 'define stream.phone {\n  advance = "auto"\n  pause = "2s"\n  carry = 3\n}\n\n';
     const layouts = phone("#advance=fast #pause=soon #carry=1.5 #replace=never", "#advance={mode} #pause={gap}");
-    const h = await load(`store mode = "click"\nstore gap = "1s"\n\n${block}${story(layouts, "RAFFLES: one")}`);
+    const h = await load(`store mode = "click"\nstore gap = "1s"\n\n${story(layouts, "RAFFLES: one")}`);
     expect(settingsOf(h)).toEqual([
       { advance: "click", pause: 0.4, replace: undefined, carry: 0, stack: "top", clear: false },
-      { advance: "auto", pause: 2, replace: undefined, carry: 3, stack: "top", clear: false },
+      { advance: "click", pause: 0.4, replace: undefined, carry: 0, stack: "top", clear: false },
     ]);
   });
 

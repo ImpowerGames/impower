@@ -58,14 +58,6 @@ const CASES: Case[] = [
     expected: 1.5,
   },
   {
-    kind: "stream",
-    name: "main",
-    path: ["carry"],
-    variable: "const kept = 3",
-    declaration: "define stream.main { carry = kept }",
-    expected: 3,
-  },
-  {
     kind: "morph",
     name: "blink",
     path: ["timing", "duration"],

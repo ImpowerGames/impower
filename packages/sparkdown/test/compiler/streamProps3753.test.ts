@@ -8,6 +8,8 @@ import {
   type StreamPropName,
 } from "../../src/compiler/syntax/streamProps";
 import { ENGINE_PROPS } from "../../src/compiler/syntax/styleConstants";
+import { guideExamples } from "./guideExamples";
+import { streamPropsOf } from "./streamPropsOf";
 
 const URI = "file:///main.sd";
 
@@ -24,14 +26,15 @@ function compile(source: string) {
 const written = (source: string, range: { start: any; end: any }): string =>
   source.split("\n")[range.start.line]!.slice(range.start.character, range.end.character);
 
-function warnings(source: string): string[] {
-  return (compile(source).diagnostics?.[URI] ?? [])
-    .map((d) => {
-      const message = typeof d.message === "string" ? d.message : d.message.value;
-      return `${d.severity} ${written(source, d.range)} | ${message}`;
-    })
-    .filter((line) => /`?#(advance|pause|replace|carry|stack)/.test(line));
+function reports(source: string): string[] {
+  return (compile(source).diagnostics?.[URI] ?? []).map((d) => {
+    const message = typeof d.message === "string" ? d.message : d.message.value;
+    return `${d.severity} ${written(source, d.range)} | ${message}`;
+  });
 }
+
+const warnings = (source: string): string[] =>
+  reports(source).filter((line) => /`?#(advance|pause|replace|carry|stack)/.test(line));
 
 const view = (props: string) => `view phone {
   stream.thread ${props} {
@@ -81,7 +84,9 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
     "#pause=0.6s",
     "#pause=600ms",
     "#pause=.5s",
+    "#pause=2.5s",
     '#pause="0.6s"',
+    '#pause="1"',
     "#pause=1",
     "#pause=0",
     "#replace=run",
@@ -102,6 +107,7 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
     ["pause", "#pause=-1s"],
     ["pause", "#pause=-1"],
     ["pause", '#pause=""'],
+    ["pause", '#pause="1.s"'],
     ["replace", "#replace=never"],
     ["replace", "#replace"],
     ["replace", '#replace=""'],
@@ -109,7 +115,9 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
     ["carry", "#carry"],
     ["carry", "#carry=1.5"],
     ["carry", "#carry=-1"],
+    ["carry", '#carry="1"'],
     ["stack", "#stack=up"],
+    ["stack", "#stack=Bottom"],
     ["stack", "#stack"],
   ] as const)("a wrong or missing value of `#%s` gets the warning that lists its values: `%s`", (name, prop) => {
     expect(warnings(view(prop))).toEqual([`2 ${prop} | ${VALUES[name]}`]);
@@ -171,6 +179,59 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
     const bound = NAMES.map((name) => `#${name}={setting}`).join(" ");
     expect(warnings(`store setting = "auto"\n${view(bound)}`)).toEqual([]);
     expect(warnings(`store setting = "auto"\nview phone {\n  thread ${bound} { text }\n}\n`)).toEqual([]);
+  });
+});
+
+describe("`stream` is not a define kind (I-3758)", () => {
+  const PHONE = view("#pause=600ms #carry=1");
+  const SCENE = "\nscene start\n  [[open phone]]\n  Hello.\nend\n";
+
+  test("`define stream.phone` gets what any unknown kind gets and no other message, and the view's stream keeps its own props", () => {
+    const source = `${PHONE}\ndefine stream.phone { advance = "auto" }\n${SCENE}`;
+    const unknown = source.replace("define stream.", "define ledger.");
+    expect(reports(source)).toEqual(reports(unknown).map((line) => line.replaceAll("ledger", "stream")));
+    expect(reports(source).filter((line) => line.startsWith("1 "))).toEqual([
+      "1 stream | `stream` is not a builtin kind or a type declared with `define stream { … }`.",
+    ]);
+    expect(streamPropsOf(compile(source), "phone")).toEqual({ pause: "600ms", carry: 1 });
+    expect(compile(`${PHONE}${SCENE}`).context?.["stream"]).toBeUndefined();
+  });
+});
+
+describe("the guide's streams and the attributes the engine sets", () => {
+  const guideExample = (holds: (code: string) => boolean) => {
+    const examples = guideExamples("Streams.md")
+      .map((example) => example.code)
+      .filter(holds);
+    expect(examples).toHaveLength(1);
+    return examples[0]!;
+  };
+  const besidesSpeakers = (source: string) =>
+    reports(source).filter((line) => !line.includes("| Cannot find character named"));
+
+  test("the guide's replacing example compiles, with only its undeclared speakers reported (I-2745)", () => {
+    const code = guideExample((text) => text.includes("#carry=1"));
+    expect(besidesSpeakers(code)).toEqual([]);
+    expect(streamPropsOf(compile(code), "phone")).toEqual({ advance: "auto", pause: "0.6s", replace: "run", carry: 1 });
+  });
+
+  test("the guide's stacking example compiles, with only its undeclared speakers reported (I-3167)", () => {
+    const code = guideExample((text) => text.includes("#stack=bottom") && !text.includes("#add=after"));
+    expect(besidesSpeakers(code)).toEqual([]);
+    expect(streamPropsOf(compile(code), "phone")).toEqual({ advance: "auto", pause: "0.6s", stack: "bottom" });
+  });
+
+  test("the attributes the engine sets for stacking are not author props, and ordinary data attributes of similar names still are (I-3167)", () => {
+    const withProp = (name: string) =>
+      view("").replace("dialogue.bubble {", `dialogue.bubble #${name}=cards {`);
+    const unrecognized = (name: string) =>
+      reports(withProp(name)).filter((line) => line.includes(`| Unrecognized prop \`#${name}\``));
+    for (const name of ["data_stream_stack", "data_stream_reserved"]) {
+      expect(unrecognized(name), name).toHaveLength(1);
+    }
+    for (const name of ["data_stack", "data_reserved"]) {
+      expect(unrecognized(name), name).toEqual([]);
+    }
   });
 });
 

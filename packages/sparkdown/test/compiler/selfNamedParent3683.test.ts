@@ -30,7 +30,7 @@ const undeclared = (kind: string, parent: string) =>
 const ownParent = (kind: string, name: string) =>
   `\`${kind}.${name}\` is never its own parent. Remove \`as ${name}\`: \`define ${kind}.${name} { … }\` already extends an earlier \`${kind}.${name}\`.`;
 
-const KINDS = ["style", "animation", "theme", "framing", "stream", "texteffect"];
+const KINDS = ["style", "animation", "theme", "framing", "texteffect"];
 
 describe("a define whose `as` parent is its own name", () => {
   test.each(KINDS)("a %s refuses an undeclared parent", (kind) => {

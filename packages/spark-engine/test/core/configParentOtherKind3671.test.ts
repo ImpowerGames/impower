@@ -138,7 +138,6 @@ define animation.card as base {
     { kind: "animation", field: "timing {\n    duration = 7\n  }", read: (v: any) => v.timing.duration, expected: 7 },
     { kind: "theme", field: 'colors {\n    primary = "#123456"\n  }', read: (v: any) => v.colors.primary, expected: "#123456" },
     { kind: "framing", field: "zoom = 1.5", read: (v: any) => v.zoom, expected: 1.5 },
-    { kind: "stream", field: 'pause = "0.6s"', read: (v: any) => v.pause, expected: "0.6s" },
   ])("a $kind inherits a parent declared under a declared type that is one of its defines", async ({ kind, field, read, expected }) => {
     const ctx = await contextOf(`define family {
 }
