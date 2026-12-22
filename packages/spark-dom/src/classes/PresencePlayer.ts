@@ -1,5 +1,6 @@
 import {
   PRESENCE_ATTRIBUTE,
+  PRESENCE_WAITING,
   type Presence,
 } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import type AnimationHold from "./AnimationHold";
@@ -57,16 +58,12 @@ export default class PresencePlayer {
 
   protected _plays = new WeakMap<Element, object>();
 
-  protected _replays = 0;
+  protected _arrivals = new Map<Element, Map<number, () => void>>();
 
   constructor(
     protected hold: AnimationHold,
     protected appeared: (element: HTMLElement) => void = () => {},
   ) {}
-
-  get replaying(): boolean {
-    return this._replays > 0;
-  }
 
   protected animations(element: Element): Animation[] {
     const animated = element as Animated;
@@ -78,7 +75,14 @@ export default class PresencePlayer {
   async play(
     element: HTMLElement,
     presence: Exclude<Presence, "initial">,
-  ) {
+    arrival?: number,
+  ): Promise<void> {
+    if (arrival != null) {
+      return this.wait(element, arrival);
+    }
+    if (presence === "hide") {
+      this.dropArrivals(element);
+    }
     if (
       presence === "show" &&
       element.getAttribute(PRESENCE_ATTRIBUTE) !== "initial"
@@ -147,6 +151,39 @@ export default class PresencePlayer {
     this.release(element, carried);
   }
 
+  protected wait(element: Element, arrival: number): Promise<void> {
+    return new Promise((resolve) => {
+      const arrivals = this._arrivals.get(element) ?? new Map<number, () => void>();
+      this._arrivals.set(element, arrivals.set(arrival, resolve));
+    });
+  }
+
+  protected dropArrivals(element: Element): void {
+    const arrivals = this._arrivals.get(element);
+    this._arrivals.delete(element);
+    for (const end of arrivals?.values() ?? []) {
+      end();
+    }
+  }
+
+  arrival(element: HTMLElement, arrival: number | undefined): (() => void) | undefined {
+    const arrivals = this._arrivals.get(element);
+    const end = arrival == null ? undefined : arrivals?.get(arrival);
+    if (!end) {
+      return undefined;
+    }
+    return () => {
+      arrivals!.delete(arrival!);
+      if (arrivals!.size === 0) {
+        this._arrivals.delete(element);
+      }
+      const settle = this.enterInitial([element]);
+      element.setAttribute(PRESENCE_ATTRIBUTE, "initial");
+      settle();
+      void this.play(element, "show").then(end);
+    };
+  }
+
   protected release(
     element: Element,
     carried = this._carried.get(element),
@@ -169,15 +206,17 @@ export default class PresencePlayer {
   }
 
   endWithin(root: Element): void {
-    for (const element of [...this._motions.keys(), ...this._carried.keys()]) {
+    for (const element of [...this._motions.keys(), ...this._carried.keys(), ...this._arrivals.keys()]) {
       if (root === element || root.contains(element)) {
+        this.dropArrivals(element);
         this.end(element);
       }
     }
   }
 
   endAll(): void {
-    for (const element of [...this._motions.keys(), ...this._carried.keys()]) {
+    for (const element of [...this._motions.keys(), ...this._carried.keys(), ...this._arrivals.keys()]) {
+      this.dropArrivals(element);
       this.end(element);
     }
   }
@@ -230,24 +269,13 @@ export default class PresencePlayer {
     };
   }
 
-  async replay(element: HTMLElement): Promise<void> {
-    const settle = this.enterInitial([element]);
-    element.setAttribute(PRESENCE_ATTRIBUTE, "initial");
-    settle();
-    this._replays += 1;
-    try {
-      await this.play(element, "show");
-    } finally {
-      this._replays -= 1;
-    }
-  }
-
   change(element: Element, presence: string | null): () => void {
     this._before.delete(element);
+    this.dropArrivals(element);
     if (presence === "initial") {
       return this.enterInitial([element]);
     }
-    if (presence != null) {
+    if (presence != null && presence !== PRESENCE_WAITING) {
       this.end(element);
       return () => {};
     }

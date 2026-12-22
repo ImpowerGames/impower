@@ -177,7 +177,7 @@ define style.portrait {
 }
 ```
 
-The picture is drawn at the opacity the element's style gives, so a portrait styled with `opacity = 0.6` shows its pictures at 0.6. `[[hide portrait]]` keeps the element hidden until a line shows it again or gives it a new picture.
+The picture is drawn at the opacity the element's style gives, so a portrait styled with `opacity = 0.6` shows its pictures at 0.6. `[[hide portrait]]` keeps the element hidden until a line shows it again or gives it a new picture. When that `[[show]]` comes later in its line, by its `after` or by its place among the words, the hidden or empty portrait stays unseen until then, and its `@initial` and `@show` play from that moment.
 
 An element appears when it gains its content, when its view opens with no `using` clause, and when the `if`, `for` or `match` branch that holds it is added. The continue indicator (`continuemark`) also uses `@initial`, `@show`, and `@hide` when a line starts typing, finishes, and advances (see [Around the box](./Views.md#around-the-box)). Whenever an element appears via `@show`, any idle morph (`trigger = "appear"`, the default) inside it restarts its timing, including any `delay`, from that moment. It leaves when it loses its content, when its view closes with no `using` clause, and when its branch is removed. A `using` clause on `open`, `close` or `navigate` plays its transition in place of the blocks for that change, and a `with` clause plays its animation beside them. An element whose styles hold no `@hide` is removed at once.
 

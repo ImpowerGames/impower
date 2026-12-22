@@ -35,6 +35,8 @@ import {
 import { aheadLine, holdsWords, lineEntry, lineLabelled, numberEntries, streamAt, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
 import { TemplatedScopes } from "../utils/templatedScopes";
 import { mountedBranch } from "../utils/mountedBranch";
+import { LaterArrivals } from "../utils/laterArrivals";
+import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 import {
   BOOLEAN_ATTRIBUTES,
@@ -350,26 +352,11 @@ interface PresenceRecord {
   leave?: Leave;
   retiring?: Retirement;
   bend?: StyleBend;
+  arrival?: number;
 }
 
 const presenceAttributes = (mark: Record<string, string | null>) =>
   Object.keys(mark).length > 0 ? { attributes: mark } : {};
-
-type MotionPhase = "leave" | "move" | "arrive";
-
-interface OwnedMotion {
-  phase: MotionPhase;
-  removes?: boolean;
-  drops?: boolean;
-  ahead?: boolean;
-  hides?: Element[];
-  late?: boolean;
-  resumes?: boolean;
-  started?: Promise<unknown>;
-  start: () => Promise<unknown>;
-  finish: () => void;
-  settle: () => void;
-}
 
 interface BeatPicture {
   elements: Element[];
@@ -4680,7 +4667,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (outgoing && (outgoing.kind !== kind || (pending && kind === "text"))) {
       outgoing.hide(true);
     }
-    const shown = Boolean(pending) || contents.size > 0;
+    const shown = Boolean(pending) || (contents.size > 0 && !(kind === "text" && this._presence.get(element)?.arrival));
     contents.add(kind);
     return !shown && moving && this.styled("show", [element]);
   }
@@ -4790,7 +4777,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._presence.delete(element);
       return { [PRESENCE_ATTRIBUTE]: "initial" };
     }
-    if (this._presence.get(element)?.presence === "hide") {
+    const motion = this._presence.get(element);
+    if (motion?.presence === "hide" || motion?.arrival) {
       this._presence.delete(element);
       return { [PRESENCE_ATTRIBUTE]: null };
     }
@@ -4822,7 +4810,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (bend && owner) {
       bend.number = owner.number;
     }
-    const starting = bend && presence === "show" ? [...bend.elements].filter((element) => this.presenceImages(element).has("initial")) : [];
+    const starting = bend && presence === "show" && !motions.get(elements[0]!)?.arrival ? [...bend.elements].filter((element) => this.presenceImages(element).has("initial")) : [];
     const initial = starting.length > 0 ? this.sampleStyleBend(bend!, false, () => true, starting) : undefined;
     const play = initial
       ? () =>
@@ -4893,8 +4881,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     bend?: StyleBend,
   ): Promise<Set<Element>> {
     this.flushUIBatch();
+    const later = motions.get(elements[0]!)?.arrival != null;
     const showing =
-      bend && presence === "show" ? [...bend.elements].filter((element) => this.presenceImages(element).has("show")) : [];
+      bend && presence === "show" ? [...bend.elements].filter((element) => later || this.presenceImages(element).has("show")) : [];
     const rest = bend ? [...bend.elements].filter((element) => !showing.includes(element)) : [];
     if (bend && showing.length > 0) {
       bend.showing = { elements: new Set(showing), writes: [] };
@@ -4904,6 +4893,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         effects: elements.map((element) => ({
           element: element.id,
           presence,
+          ...(later ? { arrival: motions.get(element)!.arrival } : {}),
         })),
       }),
     );
@@ -10277,26 +10267,26 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.supersedeBeatPictures(leaving);
         }
         const writing = targetEls.filter((el) => !leaving.includes(el));
+        const later = new LaterArrivals<Element>(moving && revealLayer && !animateOnly ? (sequence ?? []) : [], time != null, $.context as AnimationContext);
         for (const targetEl of departing ? [] : writing) {
+          const waits = later.waits(targetEl, $._leaving.has(targetEl) || $.contentsOf(targetEl).size > 0);
           if (hides) {
             $.noteHidden(targetEl, false);
             const contents = $.contentsOf(targetEl);
             contents.delete("image");
             $.updateElementUncounted(targetEl, {
               style: { display: null },
-              ...presenceAttributes(
-                contents.size === 0 ? $.settleMark(targetEl) : {},
-              ),
+              ...presenceAttributes(later.mark(waits, contents.size === 0 ? $.settleMark(targetEl) : {})),
             });
           } else if (sequence && !animateOnly) {
             $.noteHidden(targetEl, false);
-            const arrives = $.arrives(targetEl, "image", moving);
+            const arrives = $.arrives(targetEl, "image", moving) && !waits;
             if (arrives) {
               arriving.push(targetEl);
             }
             $.updateElementUncounted(targetEl, {
               style: { display: null },
-              ...presenceAttributes($.presenceMark(targetEl, arrives)),
+              ...presenceAttributes(later.mark(waits, $.presenceMark(targetEl, arrives))),
             });
           } else if (!sequence && $.contentsOf(targetEl).size === 0 && !$._heldRoom.has(targetEl)) {
             $.noteHidden(targetEl, true);
@@ -10323,6 +10313,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (arriving.length > 0) {
           void $.present(arriving, "show");
         }
+        for (const ids of later.motions) {
+          void $.present([...ids.keys()], "show", (el) => ({ arrival: ids.get(el) }), null, $.composingBeat());
+        }
         const plays =
           !instant &&
           (writing.some((el) => !arriving.includes(el)) ||
@@ -10334,7 +10327,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const at = part.startsWithLine ? time : $.wordsTime(time);
           const request = WriteImageMessage.type.request({
             target,
-            instructions: this.resolve(part.sequence, instant, partView, targetEls[0]?.name, revealLayer),
+            instructions: later.into(part.sequence, this.resolve(part.sequence, instant, partView, targetEls[0]?.name, revealLayer)),
             instant,
             ...(at != null ? { time: at } : {}),
             ...(part.startsWithLine ? { startsWithLine: true as const } : {}),

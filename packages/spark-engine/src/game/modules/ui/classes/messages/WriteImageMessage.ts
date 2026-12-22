@@ -29,6 +29,7 @@ export interface WriteImageInstruction {
   framing?: PictureFraming;
   travel?: PictureTravel;
   targetAnimations?: LineAnimation[];
+  arrivals?: { element: string; id: number }[];
   content?: {
     background: string;
     imageNames: string;

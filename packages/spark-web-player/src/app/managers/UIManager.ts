@@ -2317,7 +2317,7 @@ export default class UIManager extends Manager {
             changes.push([el, name, value == null ? null : String(value)]);
           }
         } else if (PresenceElementsMessage.type.isRequest(msg)) {
-          for (const effect of p.effects ?? []) {
+          for (const effect of msg.params.effects.filter(({ arrival }) => arrival == null)) {
             changes.push([this.peekElement(effect.element), PRESENCE_ATTRIBUTE, effect.presence]);
           }
         }
@@ -4901,7 +4901,7 @@ export default class UIManager extends Manager {
           played.push(effect.element);
           this._hidden.delete(element);
           this._hiding.delete(element);
-          const presence = this._presence.play(element, effect.presence);
+          const presence = this._presence.play(element, effect.presence, effect.arrival);
           this._presenceTurn.set(element, presence);
           if (effect.presence === "hide") {
             this._hiding.add(element);
@@ -4955,7 +4955,7 @@ export default class UIManager extends Manager {
     const view = this.app.overlay?.ownerDocument.defaultView ?? globalThis;
     return untilMotionEnds(
       () => this._motion !== motion,
-      () => this._heldAt != null || this.busy() || this._presenting > 0 || this._presence.replaying,
+      () => this._heldAt != null || this.busy() || this._presenting > 0,
       () => this.playedAnimations().filter((animation) => !motion.before.has(animation)),
       () => new Promise((resolve) => view.requestAnimationFrame(resolve)),
     );
@@ -6133,7 +6133,7 @@ export default class UIManager extends Manager {
           }
           if (animation.releases) {
             const begins = (startTime ?? 0) <= this.preciseNow(this.documentNow()) + PREPARED_FRAME_MS;
-            playLayerShow(targetEl, animation, effects, player, targetPlayers, begins, { settle: (own) => this.dropSettledAnimation(own), arrive: (el) => void this._presence.replay(el) });
+            playLayerShow(targetEl, animation, effects, player, targetPlayers, begins, { settle: (own) => this.dropSettledAnimation(own), arrival: () => this._presence.arrival(targetEl, instruction.arrivals?.find(({ element }) => element === (targetEl as any).__sdId)?.id) });
             continue;
           }
           const created = effects.flatMap((e) => player.add(e));

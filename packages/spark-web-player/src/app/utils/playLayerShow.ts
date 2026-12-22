@@ -3,7 +3,6 @@ import { drivenByStyle } from "../../../../spark-dom/src/classes/PresencePlayer"
 import { endAtStyleOpacity } from "../../../../spark-dom/src/utils/endAtStyleOpacity";
 import { takeOpacityFrom } from "../../../../spark-dom/src/utils/takeOpacityFrom";
 import type { LineAnimation } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
-import { PRESENCE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 
 type Played = Element & { getAnimations?: () => globalThis.Animation[] };
 
@@ -14,14 +13,11 @@ const heldOn = (element: Played, players: readonly AnimationPlayer[]): globalThi
   ]),
 ];
 
-const opacityOf = (element: Element): string =>
-  element.ownerDocument.defaultView?.getComputedStyle(element).opacity ?? "";
-
 const opacityUnder = (animation: globalThis.Animation): string => {
   const effect = animation.effect as KeyframeEffect;
   const keyframes = effect.getKeyframes() as Keyframe[];
   effect.setKeyframes([]);
-  const opacity = opacityOf(effect.target!);
+  const opacity = effect.target!.ownerDocument.defaultView?.getComputedStyle(effect.target!).opacity ?? "";
   effect.setKeyframes(keyframes);
   return opacity;
 };
@@ -33,7 +29,7 @@ export function playLayerShow(
   player: AnimationPlayer,
   players: readonly AnimationPlayer[],
   begins: boolean,
-  then: { settle: (animation: globalThis.Animation) => void; arrive: (layer: HTMLElement) => void },
+  then: { settle: (animation: globalThis.Animation) => void; arrival: () => (() => void) | undefined },
 ): void {
   const elements = [...new Set([layer, ...effects.map(({ element }) => element)])];
   const earlier = elements.flatMap((element) => heldOn(element, players));
@@ -54,23 +50,18 @@ export function playLayerShow(
     for (const animation of earlier) {
       animation.currentTime ??= 0;
     }
-    const shown = lasts ? own.map(opacityUnder) : [];
+    const arrive = then.arrival();
+    const shown = lasts ? own.map((animation) => (arrive ? "0" : opacityUnder(animation))) : [];
     release();
+    arrive?.();
     shown.forEach((opacity, i) => endAtStyleOpacity(own[i]!, opacity));
-  };
-  const startLater = () => {
-    const unseen = !lasts && Number(opacityOf(layer)) === 0;
-    start();
-    if (unseen && layer.getAttribute(PRESENCE_ATTRIBUTE) !== "hide" && Number(opacityOf(layer)) > 0) {
-      then.arrive(layer);
-    }
   };
   if (begins && !(Number(delay) > 0)) {
     start();
   } else {
     void player
       .addKeyframes(layer, [], { ...show.timing, duration: "0s", iterations: 1, fill: "none" })
-      .finished.then(startLater, () => undefined);
+      .finished.then(start, () => undefined);
   }
   for (const animation of own) {
     animation.finished.then(

@@ -34,7 +34,7 @@ function look(el: HTMLElement): Look {
     let product = 1;
     for (let node: HTMLElement | null = span; node && node.id !== "game-ui"; node = node.parentElement) {
       const own = getComputedStyle(node);
-      product *= own.display === "none" ? 0 : Number(own.opacity);
+      product *= own.display === "none" || own.visibility === "hidden" ? 0 : Number(own.opacity);
     }
     return product;
   };
@@ -108,6 +108,12 @@ async function advance(selector: string, ms: number): Promise<Frame[]> {
   return [before, ...(await record(selector, ms))];
 }
 
+async function cut(selector: string, ms: number, after: number): Promise<Frame[]> {
+  await advance(selector, ms);
+  click();
+  return record(selector, after);
+}
+
 async function interrupt(selector: string, ms: number, target: string, picture: string): Promise<Frame[]> {
   const before = await advance(selector, ms);
   void game.module.ui.image.write(target, [{ control: "show", assets: [picture] }]);
@@ -167,6 +173,7 @@ async function loadSave(source: string, css: string, selector: string): Promise<
   boot,
   rest,
   advance,
+  cut,
   interrupt,
   preview,
   replayBeat,

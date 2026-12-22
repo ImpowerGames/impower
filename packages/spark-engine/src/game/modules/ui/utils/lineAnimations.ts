@@ -339,6 +339,9 @@ export const pictureLineAnimations = (
   return result;
 };
 
+export const layerShowDelay = (context: AnimationContext | undefined, e: ImageInstruction): number =>
+  getTimeValue(pictureLineAnimations(context, e, false).targetAnimations.find((animation) => animation.releases)?.timing.delay) ?? 0;
+
 export const layoutAnimation = (
   context: AnimationContext | undefined,
   direction: "enter" | "exit",
