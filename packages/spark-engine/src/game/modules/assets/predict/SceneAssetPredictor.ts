@@ -17,6 +17,7 @@ import {
   shownCount,
   shownIndex,
 } from "../utils/loadingBeats";
+import { morphPlaysKey } from "../utils/morphPlaysKey";
 import {
   pictureRuns,
   reachable,
@@ -35,12 +36,12 @@ export interface PicturePreviewPort {
   readonly context: object;
   readonly layerFallback: string | undefined;
   isSceneLoadPinned(flow: string): boolean;
-  shown(target: string): { assets: string[]; at?: string } | undefined;
+  shown(target: string): { assets: string[]; at?: string; morph?: string } | undefined;
   showing(): readonly { target: string; content: DrawAheadPicture["content"]; at?: string }[];
   stylePictures(): readonly { target: string; picture: string }[];
   getFraming(name: string | undefined): { readonly zoom?: number } | undefined;
   effectScale(event: ImageInstruction): number;
-  predictPicture(assets: string[], speaker?: string): DrawAheadPicture["content"] | undefined;
+  predictPicture(assets: string[], speaker?: string, morph?: string): DrawAheadPicture["content"] | undefined;
 }
 
 export interface PrefetchBatch {
@@ -159,7 +160,12 @@ export class SceneAssetPredictor {
         continue;
       }
       const zoom = Math.max(1, this._port.getFraming(at)?.zoom ?? 1);
-      const listed = pictures.find((p) => p.target === target && p.content.background === content.background);
+      const listed = pictures.find(
+        (p) =>
+          p.target === target &&
+          p.content.background === content.background &&
+          morphPlaysKey(p.content) === morphPlaysKey(content),
+      );
       if (listed) {
         listed.distance = 1;
         listed.zoom = Math.max(listed.zoom, zoom);
@@ -240,7 +246,7 @@ export class SceneAssetPredictor {
       if (run.distance <= 0) {
         continue;
       }
-      const content = this.drawContent(run.assets, run.speaker);
+      const content = this.drawContent(run.assets, run.speaker, run.morph);
       if (!content) {
         continue;
       }
@@ -252,7 +258,7 @@ export class SceneAssetPredictor {
         1,
         ...run.effects.map((write) => this.effectScale(write, run.assets)),
       );
-      const key = `${run.target}\n${run.assets.join("+")}\n${run.speaker}`;
+      const key = `${run.target}\n${run.assets.join("+")}\n${run.speaker}\n${run.morph}`;
       const known = merged.get(key);
       if (known) {
         known.distance = Math.min(known.distance, run.distance);
@@ -405,15 +411,19 @@ export class SceneAssetPredictor {
     return scale;
   }
 
-  drawContent(assets: string[], speaker?: string): DrawAheadPicture["content"] | undefined {
+  drawContent(
+    assets: string[],
+    speaker?: string,
+    morph?: string,
+  ): DrawAheadPicture["content"] | undefined {
     const context = this._port.context;
     if (this._drawContent?.context !== context) {
       this._drawContent = { context, byNames: new Map() };
     }
-    const key = `${assets.join("+")}\n${speaker}`;
+    const key = `${assets.join("+")}\n${speaker}\n${morph}`;
     let content = this._drawContent.byNames.get(key);
     if (content === undefined) {
-      const made = this._port.predictPicture(assets, speaker);
+      const made = this._port.predictPicture(assets, speaker, morph);
       content =
         made && !made.video && (made.pictures?.length || made.morph)
           ? made
