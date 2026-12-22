@@ -453,11 +453,11 @@ end
   });
 
   it("collects a font styled on a layout's prefixed root", async () => {
-    const source = `define style.layouttitle {
+    const source = `define style.viewtitle {
   font_family = "Fancy"
 }
 
-define style.layouthud {
+define style.viewhud {
   font_family = "Fancy"
 }
 

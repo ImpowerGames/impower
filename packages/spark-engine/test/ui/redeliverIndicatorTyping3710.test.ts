@@ -3,7 +3,7 @@ import { VisualNovelPresenter } from "../../src/game/core/classes/presenters/Vis
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
 const SOURCE = `define config.ui {
-  layouts_initial = { "textbox" }
+  views_initial = { "textbox" }
 }
 
 define font.fancy {

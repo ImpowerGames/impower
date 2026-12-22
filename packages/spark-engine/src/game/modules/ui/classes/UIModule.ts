@@ -172,6 +172,7 @@ import { sameShownParts, shownText } from "@impower/sparkdown/src/display/storyP
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { EmptiedPictures } from "../utils/EmptiedPictures";
+import { losesOwnContent, replacedPictures } from "../utils/losesOwnContent";
 import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
 import {
@@ -1589,6 +1590,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return changed;
   }
 
+  losesOwnContent(held?: Record<ContentKind, Set<Element>>): boolean {
+    return losesOwnContent(
+      this.getOrCreateRootLayoutElement(),
+      this._overwritten,
+      held ?? { text: this.heldTextElements(), image: replacedPictures(this._state.image, (name) => this.textElements(name)) },
+      (kind: ContentKind, el) =>
+        this.catalog.ownPaths[kind].has(this.elementPath(el) ?? "") ||
+        (!this.isSlotElement(el) && !this._clearMarked.has(el)),
+    );
+  }
+
   protected restoresContent(shown: ContentRecords): boolean {
     const ownOf = (elements: Set<Element>, kind: ContentKind) =>
       new Set([...elements].filter((el) => this.catalog.ownPaths[kind].has(this.elementPath(el) ?? "")));
@@ -1597,17 +1609,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       image: Object.keys(shown.image ?? {}),
     });
     const ownHeld = { text: ownOf(held.text, "text"), image: ownOf(held.image, "image") };
-    if (this.catalog.ownPaths.text.size > 0 || this.catalog.ownPaths.image.size > 0) {
-      const lost = (el: Element): boolean =>
-        (Object.keys(ownHeld) as ContentKind[]).some(
-          (kind) =>
-            this._overwritten[kind].has(el) &&
-            !ownHeld[kind].has(el) &&
-            this.catalog.ownPaths[kind].has(this.elementPath(el) ?? ""),
-        ) || el.children.some(lost);
-      if (lost(this.getOrCreateRootLayoutElement())) {
-        return false;
-      }
+    if (this.losesOwnContent(held)) {
+      return false;
     }
     const changed = this.changedContent(shown);
     const ownEmptied = this._emptiedPictures.notRedrawn(
@@ -5290,7 +5293,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected conceal() {
-    const target = this.context.config?.ui?.layouts_element_name;
+    const target = this.context.config?.ui?.views_element_name;
     if (target) {
       const uiRoot = this._root?.findChild(target);
       if (uiRoot) {
@@ -5300,7 +5303,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   reveal() {
-    const target = this.context.config?.ui.layouts_element_name;
+    const target = this.context.config?.ui.views_element_name;
     if (target) {
       const uiRoot = this._root?.findChild(target);
       if (uiRoot) {
@@ -5458,7 +5461,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!this._root) {
       this._root = this.getOrCreateRootElement();
     }
-    const target = this.context.config?.ui.layouts_element_name;
+    const target = this.context.config?.ui.views_element_name;
     const existingElement = target ? this._root.findChild(target) : undefined;
     return (
       existingElement ||
@@ -8340,7 +8343,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       transition ? [{ using: transition }] : undefined,
       Boolean(this.context.system.previewing) || !this.context.system.transitions,
     ).catch((e) => {
-      this.reportRuntimeError("Could not open the ending layout", e);
+      this.reportRuntimeError("Could not open the ending view", e);
     });
   }
 
@@ -8370,7 +8373,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         resolved ? [{ using: resolved }] : undefined,
         !this.context.system.transitions,
       ).catch((e) => {
-        this.reportRuntimeError("Could not open the loading layout", e);
+        this.reportRuntimeError("Could not open the loading view", e);
       });
     }
   }
@@ -8651,7 +8654,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._unknownLayoutVerbs.add(name);
     const code = (word: string) => "`" + word + "`";
     this._game.log(
-      `${code(name)} is not a layout command, so it was skipped; the layout commands are ${LAYOUT_VERBS.map(code).join(", ")}.`,
+      `${code(name)} is not a view command, so it was skipped; the view commands are ${LAYOUT_VERBS.map(code).join(", ")}.`,
       "warning",
     );
   }
@@ -9239,7 +9242,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this._warnedWriteTargets.add(name);
     this._game.warn(
-      `No layout element is named \`${name}\`, so the line written to it draws nothing.`,
+      `No view element is named \`${name}\`, so the line written to it draws nothing.`,
     );
   }
 

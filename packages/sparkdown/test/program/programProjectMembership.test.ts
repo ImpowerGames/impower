@@ -450,7 +450,7 @@ describe("declaration order", () => {
       MAIN,
       hosts[host],
     );
-    const message = `Layout \`hud\` is declared in main.sd and in scripts/${file}. Declare it in one script.`;
+    const message = `View \`hud\` is declared in main.sd and in scripts/${file}. Declare it in one script.`;
     expect(reported(program, message)).toEqual([
       [MAIN, 0],
       [other, 0],

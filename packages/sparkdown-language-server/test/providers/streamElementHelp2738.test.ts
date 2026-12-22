@@ -73,7 +73,7 @@ describe("editor help for the stream element (#2738)", () => {
   });
 
   it("says that clear works on a layout's stream", () => {
-    expect(LAYOUT_CONTROL_DESCRIPTIONS.clear).toContain("every entry from the layout's streams");
+    expect(LAYOUT_CONTROL_DESCRIPTIONS.clear).toContain("every entry from the view's streams");
   });
 
   it("warns when clear names a layout with no stream, and is quiet for one with a stream", () => {

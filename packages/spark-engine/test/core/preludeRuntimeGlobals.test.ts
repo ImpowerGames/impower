@@ -23,7 +23,7 @@ describe("P5 prerequisite: the prelude's story carries builtin __def globals", (
     const ui = ctx["config"]?.["ui"] as any;
     expect(ui).toMatchObject({
       styles_element_name: "styles",
-      layouts_element_name: "layouts",
+      views_element_name: "views",
       $type: "config",
       $name: "ui",
     });

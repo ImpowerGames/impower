@@ -8,7 +8,7 @@ const SOURCE = `define character.mia {
 }
 
 define config.ui {
-  layouts_initial = { "main" }
+  views_initial = { "main" }
 }
 
 view main {

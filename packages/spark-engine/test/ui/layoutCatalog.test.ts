@@ -64,7 +64,7 @@ view plain {
   text "b"
 }
 `);
-    expect(catalog.layoutRootName("menu")).toBe("layoutmenu");
+    expect(catalog.layoutRootName("menu")).toBe("viewmenu");
     expect(catalog.layoutRootName("plain")).toBe("plain");
     expect(catalog.layoutHolds("menu", ["menu"])).toBe(true);
     expect(catalog.layoutHolds("plain", ["menu"])).toBe(false);

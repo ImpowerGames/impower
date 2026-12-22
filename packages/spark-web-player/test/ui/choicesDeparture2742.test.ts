@@ -36,7 +36,7 @@ async function menu(source = SOURCE) {
   await tick(h);
   h.game.clickedToContinue();
   await tick(h);
-  expect(h.overlay.querySelectorAll(".layoutchoices")).toHaveLength(1);
+  expect(h.overlay.querySelectorAll(".viewchoices")).toHaveLength(1);
   expect((h.game as any)._coordinator._instructions.choices).toHaveLength(2);
   return h;
 }
@@ -74,7 +74,7 @@ function pick(h: H, index = 0) {
 }
 
 const menus = (h: H) =>
-  Array.from(h.overlay.querySelectorAll(".layoutchoices")).map(
+  Array.from(h.overlay.querySelectorAll(".viewchoices")).map(
     (el) => el.textContent,
   );
 

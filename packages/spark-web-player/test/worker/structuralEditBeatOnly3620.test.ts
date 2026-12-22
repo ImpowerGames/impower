@@ -31,7 +31,7 @@ scene other
 end
 `;
 
-const OWN_LAYOUT = `layout main {
+const OWN_LAYOUT = `view main {
   stage {
     backdrop {
       image
@@ -76,7 +76,7 @@ function pay()
   return ""
 end
 
-layout main {
+view main {
   textbox {
     badge {
       text "Gold {gold}"
@@ -98,7 +98,7 @@ const VISITED = `function f()
   return ""
 end
 
-layout main {
+view main {
   badge {
     text "{count.visits(-> f)}"
   }
@@ -134,7 +134,7 @@ define audio.storm {
   src = "https://example.com/storm.mp3"
 }
 
-layout main {
+view main {
   stage {
     backdrop {
       image

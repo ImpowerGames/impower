@@ -26,7 +26,7 @@ export const STREAM_LAYOUTS: StatementValidator<NodeView> = {
         to: nameNode.to,
         code: STREAM_LAYOUT_CODE,
         severity: DiagnosticSeverity.Warning,
-        message: { kind: "markdown", value: `No layout is named \`${name}\`.` },
+        message: { kind: "markdown", value: `No view is named \`${name}\`.` },
       },
     ];
   },

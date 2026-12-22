@@ -186,7 +186,7 @@ const getCustomPropertyNames = (program: SparkProgram | undefined): CustomProper
   }
   const sparkle = program?.sparkle;
   for (const [kind, bodies] of [
-    ["layout", sparkle?.layouts],
+    ["view", sparkle?.layouts],
     ["screen", sparkle?.screens],
     ["component", sparkle?.components],
   ] as const) {

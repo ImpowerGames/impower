@@ -29,8 +29,8 @@ define config {
 
 define config.ui {
   styles_element_name = "styles"
-  layouts_element_name = "layouts"
-  layouts_initial = { "textbox" }
+  views_element_name = "views"
+  views_initial = { "textbox" }
   breakpoints = { xs = 600, sm = 960, md = 1152, lg = 1536, xl = 1920 }
   scale_with_screen_size = true
   reference_resolution = { width = 1920, height = 1080 }
@@ -1196,7 +1196,7 @@ define style.main {
   text_color = "slate80"
 }
 
-define style.layouts {
+define style.views {
   isolation = "isolate"
   text_size = "24px"
   (& >> :where(#data_ui_handler)) {
@@ -1534,35 +1534,35 @@ define style.screentextbox {
   z_index = -1
 }
 
-define style.layoutdialogue {
+define style.viewdialogue {
   position = "static"
 }
 
-define style.layoutaction {
+define style.viewaction {
   position = "static"
 }
 
-define style.layouttitle {
+define style.viewtitle {
   position = "static"
 }
 
-define style.layoutheading {
+define style.viewheading {
   position = "static"
 }
 
-define style.layouttransitional {
+define style.viewtransitional {
   position = "static"
 }
 
-define style.layoutchoices {
+define style.viewchoices {
   z_index = -1
 }
 
-define style.layouttextbox {
+define style.viewtextbox {
   z_index = -1
 }
 
-define style.layouttextstream {
+define style.viewtextstream {
   z_index = -1
 }
 
