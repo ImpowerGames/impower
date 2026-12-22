@@ -71,9 +71,9 @@ describe("saves, save editing and starting values reach the story VM through its
 
   test("the game imports nothing of the VM's save values, saved positions or start plans", () => {
     const imports = sparkdownImports(readFileSync(GAME, "utf8"));
-    expect(imports.has("program/saveValues")).toBe(false);
-    expect(imports.has("program/ProgramSave")).toBe(false);
-    expect(imports.has("program/startingValues")).toBe(false);
+    expect(imports.has("ts-vm/saveValues")).toBe(false);
+    expect(imports.has("ts-vm/ProgramSave")).toBe(false);
+    expect(imports.has("ts-vm/startingValues")).toBe(false);
   });
 
   test("the game follows data breakpoints and carries them across a load only through the surface's watches", () => {

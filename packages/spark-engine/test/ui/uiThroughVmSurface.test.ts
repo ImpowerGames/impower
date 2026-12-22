@@ -12,7 +12,7 @@ const SPARKDOWN = "@impower/sparkdown/src/";
 
 const SPARKDOWN_SRC = join(GAME, "../../../sparkdown/src");
 
-const VM_MODULES = [/^program\//, /^runtime\//];
+const VM_MODULES = [/^program\//, /^ts-vm\//];
 
 const sparkdownModule = (spec: string, file: string): string | null => {
   if (spec.startsWith(SPARKDOWN)) return spec.slice(SPARKDOWN.length);
@@ -101,22 +101,22 @@ describe("the scan the check is held to", () => {
   test("names an import of the program or the runtime, and passes the surface and the compiler", () => {
     const text = [
       'import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";',
-      'import { stripStyleCodes } from "@impower/sparkdown/src/runtime/displayStyle";',
+      'import { stripStyleCodes } from "@impower/sparkdown/src/ts-vm/displayStyle";',
       'import type { Vm } from "@impower/sparkdown/src/vm";',
       'import { linePick } from "@impower/sparkdown/src/compiler/syntax";',
     ].join("\n");
-    expect(vmModulesImportedBy(text, join(GAME, "core/utils/example.ts"))).toEqual(["program/ProgramStory", "runtime/displayStyle"]);
+    expect(vmModulesImportedBy(text, join(GAME, "core/utils/example.ts"))).toEqual(["ts-vm/ProgramStory", "ts-vm/displayStyle"]);
   });
 
   test("resolves a relative import from a file inside sparkdown, and ignores one that stays in the engine", () => {
     const text = [
-      'import { ProgramStory } from "../../program/ProgramStory";',
-      'import { stripStyleCodes } from "../../runtime/displayStyle";',
+      'import { ProgramStory } from "../../ts-vm/ProgramStory";',
+      'import { stripStyleCodes } from "../../ts-vm/displayStyle";',
       'import type { Define } from "../../vm";',
       'import { MORPH_OWN_FIELDS } from "../morph/morphSchema";',
     ].join("\n");
     expect(vmModulesImportedBy(text, join(SPARKDOWN_SRC, "compiler/context/example.ts")))
-      .toEqual(["program/ProgramStory", "runtime/displayStyle"]);
+      .toEqual(["ts-vm/ProgramStory", "ts-vm/displayStyle"]);
     expect(vmModulesImportedBy('import { Game } from "../../program/Game";', join(GAME, "core/utils/example.ts")))
       .toEqual([]);
   });

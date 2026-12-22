@@ -46,7 +46,7 @@ inkjs ParsedHierarchy
     │  (EmitProgram methods + program/BinaryProgramWriter.ts)
     ▼
 Binary program (ProgramRoot with typed-array chunks)
-    │  (program/ProgramStory.ts interpreter, see RUNTIME.md)
+    │  (ts-vm/ProgramStory.ts interpreter, see RUNTIME.md)
     ▼
 Output stream + state
 ```

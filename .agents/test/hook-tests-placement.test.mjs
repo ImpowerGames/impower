@@ -81,7 +81,7 @@ for (const [family, added] of FAMILIES) {
 const productChange = [
   "docs/engine/vm-surface.md",
   "packages/spark-engine/src/game/core/classes/Game.ts",
-  "packages/sparkdown/src/program/storyVm/StoryVm.ts",
+  "packages/sparkdown/src/ts-vm/storyVm/StoryVm.ts",
   "packages/spark-web-player/src/main/workers/searchRouteTo.ts",
   "scripts/bench/routeSearchBench.ts",
   ...tracked.filter((file) => (file.startsWith("scripts/bench/") || file.startsWith("docs/") || file.startsWith("test/scripts/bench/")) && !shared.has(file)),

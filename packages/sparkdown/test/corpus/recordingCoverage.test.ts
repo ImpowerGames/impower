@@ -172,7 +172,7 @@ const wholeLine = (file: string): UnrecordedTest => ({
 
 const storyTests = (...outsidePlays: string[]): FileScope => ({ coverage: "story-tests", outsidePlays });
 
-const OUTSIDE = "ProgramStory from src/program/ProgramStory";
+const OUTSIDE = "ProgramStory from src/ts-vm/ProgramStory";
 
 describe("the coverage of a program or compiler test file by the corpus", () => {
   test("a test that plays no story is a check of the compiler and needs no line", () => {
@@ -251,8 +251,8 @@ describe("the stories a test file plays outside the recording harness", () => {
       'import * as scopes from "./programScopes";',
     ].join("\n");
     expect(outsidePlaysOf(source, at)).toEqual([
-      "ProgramStory from src/program/ProgramStory",
-      "IntValue from src/runtime/Value",
+      "ProgramStory from src/ts-vm/ProgramStory",
+      "IntValue from src/ts-vm/Value",
       "testStory from test/engineUnderTest",
       "* from test/program/programScopes",
     ]);
