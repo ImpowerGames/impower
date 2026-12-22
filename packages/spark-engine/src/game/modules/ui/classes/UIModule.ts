@@ -5631,7 +5631,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected conceal() {
-    const target = this.context.config?.ui?.layouts_element_name;
+    const target = this.context.config?.ui?.views_element_name;
     if (target) {
       const uiRoot = this._root?.findChild(target);
       if (uiRoot) {
@@ -5641,7 +5641,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   reveal() {
-    const target = this.context.config?.ui.layouts_element_name;
+    const target = this.context.config?.ui.views_element_name;
     if (target) {
       const uiRoot = this._root?.findChild(target);
       if (uiRoot) {
@@ -5846,7 +5846,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const layout = this._game.program?.sparkle?.layouts?.[layoutName];
     const components = this._game.program?.sparkle?.components ?? {};
     const classes = new Set<string>([
-      "layouts",
+      "views",
       "main",
       layoutName,
       this.layoutRootName(layoutName),
@@ -6476,7 +6476,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!this._root) {
       this._root = this.getOrCreateRootElement();
     }
-    const target = this.context.config?.ui.layouts_element_name;
+    const target = this.context.config?.ui.views_element_name;
     const existingElement = target ? this._root.findChild(target) : undefined;
     return (
       existingElement ||
@@ -6495,7 +6495,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected layoutRootName(layoutName: string): string {
     return this._clearOnContinue.has(layoutName) ||
       this.layoutHolds(layoutName, [layoutName])
-      ? `layout${layoutName}`
+      ? `view${layoutName}`
       : layoutName;
   }
 
@@ -9758,7 +9758,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       transition ? [{ using: transition }] : undefined,
       Boolean(this.context.system.previewing) || !this.context.system.transitions,
     ).catch((e) => {
-      this.reportRuntimeError("Could not open the ending layout", e);
+      this.reportRuntimeError("Could not open the ending view", e);
     });
   }
 
@@ -9788,7 +9788,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         resolved ? [{ using: resolved }] : undefined,
         !this.context.system.transitions,
       ).catch((e) => {
-        this.reportRuntimeError("Could not open the loading layout", e);
+        this.reportRuntimeError("Could not open the loading view", e);
       });
     }
   }
@@ -10069,7 +10069,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._unknownLayoutVerbs.add(name);
     const code = (word: string) => "`" + word + "`";
     this._game.log(
-      `${code(name)} is not a layout command, so it was skipped; the layout commands are ${LAYOUT_VERBS.map(code).join(", ")}.`,
+      `${code(name)} is not a view command, so it was skipped; the view commands are ${LAYOUT_VERBS.map(code).join(", ")}.`,
       "warning",
     );
   }
@@ -10657,7 +10657,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this._warnedWriteTargets.add(name);
     this._game.warn(
-      `No layout element is named \`${name}\`, so the line written to it draws nothing.`,
+      `No view element is named \`${name}\`, so the line written to it draws nothing.`,
     );
   }
 

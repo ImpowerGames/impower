@@ -62,9 +62,9 @@ describe("layout lifecycle directive validation ([[open/close LAYOUT]])", () => 
     ).toBe(true);
   });
 
-  test("opening an undefined layout warns about the layout", () => {
+  test("opening an undefined view warns about the view", () => {
     const diags = diagnosticsFor(LAYOUT + inStart("[[open ghost]]"));
-    expect(diags.some((m) => m.includes("Cannot find layout"))).toBe(true);
+    expect(diags.some((m) => m.includes("Cannot find view"))).toBe(true);
     expect(diags.some((m) => m.includes("Unrecognized"))).toBe(false);
   });
 
@@ -102,9 +102,9 @@ describe("screen navigation directive validation ([[navigate SCREEN to LAYOUT]])
     );
   });
 
-  test("navigating to an undefined layout warns about the layout", () => {
+  test("navigating to an undefined view warns about the view", () => {
     const diags = diagnosticsFor(MENU + inStart("[[navigate menu to ghost]]"));
-    expect(diags.some((m) => m.includes("Cannot find layout"))).toBe(true);
+    expect(diags.some((m) => m.includes("Cannot find view"))).toBe(true);
   });
 
   test("an undefined screen warns about the screen", () => {
@@ -157,7 +157,7 @@ describe("[[open]] and [[close]] on a screen (I-2740)", () => {
 
   test("a name that is neither a layout nor a screen still warns", () => {
     expect(diagnosticsFor(inStart("[[close textbax]]"))).toEqual([
-      expect.stringContaining("Cannot find layout named `textbax`"),
+      expect.stringContaining("Cannot find view named `textbax`"),
     ]);
   });
 });
@@ -165,7 +165,7 @@ describe("[[open]] and [[close]] on a screen (I-2740)", () => {
 describe("[[clear]] with no layout (#1991)", () => {
   test("warns that clear names no layout", () => {
     expect(diagnosticsFor(inStart("[[clear]]"))).toEqual([
-      "Incomplete `clear`: name the layout to clear\n> e.g. `[[clear textstream]]`",
+      "Incomplete `clear`: name the view to clear\n> e.g. `[[clear textstream]]`",
     ]);
   });
 });

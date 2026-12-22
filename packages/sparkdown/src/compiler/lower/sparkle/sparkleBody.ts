@@ -166,8 +166,8 @@ const TEXT_IGNORED: Readonly<Record<string, string>> = {
 };
 
 const IN_SCREEN_BODY: Readonly<Record<string, string>> = {
-  stream: "A stream belongs in a layout. A screen's body is shared by its layouts, so a stream here shows no lines.",
-  cast: "A cast belongs in a layout. A screen's body is shared by its layouts, so a cast here shows no pictures or names.",
+  stream: "A stream belongs in a view. A screen's body is shared by its views, so a stream here shows no lines.",
+  cast: "A cast belongs in a view. A screen's body is shared by its views, so a cast here shows no pictures or names.",
 };
 
 const entryIgnored = (tag: string, word: string) =>

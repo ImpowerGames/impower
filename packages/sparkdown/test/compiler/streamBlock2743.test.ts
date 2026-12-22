@@ -67,7 +67,7 @@ describe("the stream block (I-2743)", () => {
     const source = `${PHONE}\ndefine stream.phnoe {\n  advance = "auto"\n}\n${SCENE}`;
     const line = source.split("\n").findIndex((text) => text.startsWith("define stream.phnoe"));
     expect(compiled(source).found).toEqual([
-      { severity: 2, line, word: "phnoe", message: "No layout is named `phnoe`." },
+      { severity: 2, line, word: "phnoe", message: "No view is named `phnoe`." },
     ]);
   });
 

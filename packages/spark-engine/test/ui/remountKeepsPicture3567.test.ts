@@ -9,7 +9,7 @@ import {
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `define config.ui {
-  layouts_initial = { main }
+  views_initial = { main }
 }
 
 define image.SEAL {

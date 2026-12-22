@@ -516,7 +516,7 @@ exports[`a checkpoint saved during a simulated route > displays the layout, port
   font-weight: 400;
   color: var(--theme-color-slate80);
 }
-spark-web-player #game .layouts {
+spark-web-player #game .views {
   isolation: isolate;
   font-size: 24px;
   & :where([data-ui-handler]) {
@@ -831,28 +831,28 @@ spark-web-player #game .stage {
 spark-web-player #game .screentextbox {
   z-index: -1;
 }
-spark-web-player #game .layoutdialogue {
+spark-web-player #game .viewdialogue {
   position: static;
 }
-spark-web-player #game .layoutaction {
+spark-web-player #game .viewaction {
   position: static;
 }
-spark-web-player #game .layouttitle {
+spark-web-player #game .viewtitle {
   position: static;
 }
-spark-web-player #game .layoutheading {
+spark-web-player #game .viewheading {
   position: static;
 }
-spark-web-player #game .layouttransitional {
+spark-web-player #game .viewtransitional {
   position: static;
 }
-spark-web-player #game .layoutchoices {
+spark-web-player #game .viewchoices {
   z-index: -1;
 }
-spark-web-player #game .layouttextbox {
+spark-web-player #game .viewtextbox {
   z-index: -1;
 }
-spark-web-player #game .layouttextstream {
+spark-web-player #game .viewtextstream {
   z-index: -1;
 }
 spark-web-player #game .backdrop {
@@ -3430,7 +3430,7 @@ The line being previewed.",
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutdialogue",
+                          "class": "viewdialogue",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -3455,7 +3455,7 @@ The line being previewed.",
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutaction",
+                          "class": "viewaction",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -3480,7 +3480,7 @@ The line being previewed.",
                               "tag": "div",
                             },
                           ],
-                          "class": "layouttitle",
+                          "class": "viewtitle",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -3505,7 +3505,7 @@ The line being previewed.",
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutheading",
+                          "class": "viewheading",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -3530,7 +3530,7 @@ The line being previewed.",
                               "tag": "div",
                             },
                           ],
-                          "class": "layouttransitional",
+                          "class": "viewtransitional",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -3716,7 +3716,7 @@ The line being previewed.",
                   "tag": "div",
                 },
               ],
-              "class": "layoutchoices",
+              "class": "viewchoices",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
@@ -3736,12 +3736,12 @@ The line being previewed.",
                   "tag": "div",
                 },
               ],
-              "class": "layouttextstream",
+              "class": "viewtextstream",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
           ],
-          "class": "layouts",
+          "class": "views",
           "style": "position: absolute; inset: 0px; opacity: 1;",
           "tag": "div",
         },

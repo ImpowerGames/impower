@@ -1,6 +1,6 @@
 import { type SyntaxNode } from "@lezer/common";
 import type ts from "typescript";
-import { createSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
+import { createSparkdownParser, topLevelStatements } from "@impower/sparkdown/src/compiler/syntax";
 import { applyEdits, descendants, rewriteFences, type Edit } from "../migrate-clear-prop/migrateClearProp";
 
 export type RenamePass = "piece" | "surround";
@@ -26,14 +26,30 @@ function enclosing(node: SyntaxNode, name: string): SyntaxNode | null {
   return at;
 }
 
+function declarationsRead(text: string, pass: RenamePass): string {
+  const { from, to } = PASSES[pass];
+  return pass === "piece" ? text.replace(new RegExp(`\\b${from}(?=\\s)`, "g"), to.padEnd(from.length)) : text;
+}
+
+function hasBody(text: string, declaration: SyntaxNode, bodyOnly: boolean): boolean {
+  const after = text.slice(declaration.to);
+  return descendants(declaration, "LuauSparkleBraceBody").length > 0
+    ? /^[ \t]*(?:\r?\n|$|\/\/|--)/.test(after)
+    : !bodyOnly && /^\s*\{/.test(after);
+}
+
 function keywordsOf(text: string, pass: RenamePass, bodyOnly: boolean): number[] {
   const { node, keyword, from } = PASSES[pass];
   if (!new RegExp(`\\b${from}\\s`).test(text)) return [];
-  return descendants(parser.parse(text).topNode, keyword)
-    .filter((found) => text.slice(found.from, found.to) === from)
+  const top = parser.parse(declarationsRead(text, pass)).topNode;
+  const statements: SyntaxNode[] = [];
+  for (let child = top.firstChild; child; child = child.nextSibling) statements.push(child);
+  const declarations = topLevelStatements(statements, (start, end) => text.slice(start, end));
+  return descendants(top, keyword)
+    .filter((found) => text.startsWith(from, found.from))
     .filter((found) => {
       const declaration = enclosing(found, node);
-      return declaration && (!bodyOnly || descendants(declaration, "LuauSparkleBraceBody").length > 0);
+      return declaration && declarations.has(declaration.from) && hasBody(text, declaration, bodyOnly);
     })
     .map((found) => found.from);
 }
