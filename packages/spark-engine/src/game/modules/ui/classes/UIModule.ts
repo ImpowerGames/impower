@@ -3831,7 +3831,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       open &&
       ((open.kind === "display" && !(open.ending && this._beatPlaying)) ||
         !open.ending ||
-        (open.beat === this._beat && open.beat?.presenting))
+        (this._beat ? open.beat === this._beat && open.beat.presenting : open.number === number))
     ) {
       return false;
     }
