@@ -1,7 +1,7 @@
 import { expect } from "vitest";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { Op } from "../../src/program/ProgramInstructions";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { blockScopes } from "../../src/program/ProgramChunk";
 import { SymbolKind } from "../../src/program/ProgramSymbols";
 import { compileScript } from "./programHarness";

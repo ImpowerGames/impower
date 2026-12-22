@@ -57,7 +57,7 @@ const actor = `define character.RAFFLES {
   name = "RAFFLES"
 }
 `;
-const layout = (name: string, templates = "template.dialogue { text }") => `layout ${name} {
+const layout = (name: string, templates = "template.dialogue { text }") => `view ${name} {
   thread { stream { ${templates} } }
 }
 `;

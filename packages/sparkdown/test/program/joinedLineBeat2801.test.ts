@@ -4,8 +4,8 @@ import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { BinaryProgramWriter, describeInstruction } from "../../src/program/BinaryProgramWriter";
 import { LINE_START_CONTINUES, Op } from "../../src/program/ProgramInstructions";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { layoutOf } from "../../src/program/ProgramSave";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { layoutOf } from "../../src/ts-vm/ProgramSave";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { codeOffset, writtenOffset } from "../../src/program/writtenOffsets";
 
 const source = (body: string) => `scene start\n  ${body}\n  After.\nend\n`;

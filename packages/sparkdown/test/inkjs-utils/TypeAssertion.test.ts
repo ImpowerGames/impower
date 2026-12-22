@@ -6,7 +6,7 @@ import {
   asOrThrows,
   isEquatable,
   nullIfUndefined,
-} from "../../src/runtime/TypeAssertion";
+} from "../../src/compiler/types/TypeAssertion";
 
 describe("TypeAssertion", () => {
   class MainClass {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CallStack } from "../../src/runtime/CallStack";
-import type { InkObject } from "../../src/runtime/Object";
-import { VariablesState } from "../../src/runtime/VariablesState";
+import { CallStack } from "../../src/ts-vm/CallStack";
+import type { InkObject } from "../../src/ts-vm/Object";
+import { VariablesState } from "../../src/ts-vm/VariablesState";
 import {
   MultiValue,
   ObjectValue,
@@ -9,9 +9,9 @@ import {
   Value,
   ValueType,
   VariablePointerValue,
-} from "../../src/runtime/Value";
+} from "../../src/ts-vm/Value";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { exportCount, exportSymbol } from "../../src/program/ProgramChunk";
 import {
   compileScript,

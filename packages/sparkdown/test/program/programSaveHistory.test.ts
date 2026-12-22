@@ -5,15 +5,15 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import type { ObjectValue } from "../../src/runtime/Value";
+import type { ObjectValue } from "../../src/ts-vm/Value";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import {
   BEAT_DECISIONS_FIXED,
   BEAT_REWIND_FLOOR,
   BEAT_WAITED,
   SAVE_FORMAT,
-} from "../../src/program/ProgramSave";
-import { ProgramStory } from "../../src/program/ProgramStory";
+} from "../../src/ts-vm/ProgramSave";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { compileScript, programSession } from "./programHarness";
 import { SAVE_SCENARIOS, SCENARIO_MARKER } from "./programSaveScenarios";
 

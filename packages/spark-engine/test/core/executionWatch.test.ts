@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { PROGRESS_STEPS } from "@impower/sparkdown/src/runtime/VmContext";
-import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
+import { PROGRESS_STEPS } from "@impower/sparkdown/src/ts-vm/VmContext";
+import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
 import { Game } from "../../src/game/core/classes/Game";
 import { createHarness, MAIN_URI } from "../ui/harness/uiTestHarness";
 

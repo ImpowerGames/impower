@@ -25,7 +25,7 @@ define character.sam {
   name = "SAM"
 }
 
-layout main {
+view main {
   stage {
     cast {
       template.actor {
@@ -190,7 +190,7 @@ end
 
 describe("a name that is both a layer and a character (#2748)", () => {
   test("hide and animate use the layer and leave the character's entry", () => {
-    const h = play(`layout mia {
+    const h = play(`view mia {
   image
 }
 

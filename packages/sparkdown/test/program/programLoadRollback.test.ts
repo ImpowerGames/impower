@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { ProgramStory } from "../../src/program/ProgramStory";
-import type { IntValue } from "../../src/runtime/Value";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
+import type { IntValue } from "../../src/ts-vm/Value";
 import { compileScript } from "./programHarness";
 
 const SCRIPT = [

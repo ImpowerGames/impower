@@ -6,7 +6,7 @@ import { FunctionCall } from "../../inkjs/compiler/Parser/ParsedHierarchy/Functi
 import { Text } from "../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import type { VariableAssignment } from "../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { VariableReference } from "../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
-import { setStructField } from "../../runtime/StructDefinition";
+import { setStructField } from "../../program/StructDefinition";
 import {
   holdsVariableReads,
   recordVariableReads,

@@ -6,14 +6,14 @@ import {
 } from "./harness/uiTestHarness";
 
 const SOURCE = `store hp = 100
-layout main {
+view main {
   textbox {
     dialogue #clear {
       text
     }
   }
 }
-layout hud {
+view hud {
   text "HP: {hp}"
 }
 
@@ -112,14 +112,14 @@ describe("screen lifecycle ([[open/close SCREEN]])", () => {
 
   test("the line's using, over, after and ease reach the enter animation", async () => {
     const h = createHarness(
-      `layout main {
+      `view main {
   textbox {
     dialogue #clear {
       text
     }
   }
 }
-layout hud {
+view hud {
   text "static"
 }
 
@@ -149,14 +149,14 @@ end
 
   test("`wait` clause inflates the beat duration so advance blocks", async () => {
     const h = createHarness(
-      `layout main {
+      `view main {
   textbox {
     dialogue #clear {
       text
     }
   }
 }
-layout hud {
+view hud {
   text "static"
 }
 
@@ -197,7 +197,7 @@ end
 });
 
 const NAV_SOURCE = `store hp = 100
-layout main {
+view main {
   textbox {
     dialogue #clear {
       text
@@ -208,13 +208,13 @@ screen overlay {
 }
 screen menu {
 }
-layout hud in overlay {
+view hud in overlay {
   text "HP: {hp}"
 }
-layout pause in menu {
+view pause in menu {
   text "Paused"
 }
-layout settings in menu {
+view settings in menu {
   text "Settings"
 }
 
@@ -289,14 +289,14 @@ describe("screen navigation ([[navigate <container> to <screen>]])", () => {
 
   test("incomplete `[[navigate <container>]]` (no `to`) is a runtime no-op", async () => {
     const h = createHarness(
-      `layout main {
+      `view main {
   textbox {
     dialogue #clear {
       text
     }
   }
 }
-layout pause in menu {
+view pause in menu {
   text "Paused"
 }
 

@@ -18,7 +18,7 @@ define character.HERO {
   name = "HERO"
 }
 
-layout main {
+view main {
   stage {
     backdrop {
       image
@@ -29,7 +29,7 @@ layout main {
   }
 }
 
-layout textbox {
+view textbox {
   textbox {
     speakername #clear {
       text
@@ -216,7 +216,7 @@ end
 
   test("a restore leaves an element both targets share to the newer one and keeps the older one on its own element", async () => {
     const { ui, restored, destinations } = await playThenRestore(`
-layout textbox {
+view textbox {
   textbox {
     solo_dialogue.dialogue { text "Dialogue" }
     solo_action.action { text "Action" }
@@ -248,7 +248,7 @@ layout textbox {
     "a save %s puts back nothing on a #clear element %s when it connects, and shows its line again when the game starts",
     async (_, __, element, unstamped) => {
       const source = `
-layout textbox {
+view textbox {
   textbox { ${element} #clear { text } }
 }
 
@@ -305,7 +305,7 @@ end
 
   test("a restore records no line stamp", async () => {
     const { ui, stamps } = await playThenRestore(`
-layout textbox {
+view textbox {
   textbox { dialogue.action { text "Says:" } }
 }
 `);
@@ -318,7 +318,7 @@ layout textbox {
 
   test("line stamps stay numbered one up in the order their lines ran", async () => {
     const h = createHarness(`
-layout textbox {
+view textbox {
   textbox {
     action { text }
     title { text }
@@ -351,7 +351,7 @@ end
   });
 
   const CHOICE_SOURCE = `
-layout textbox {
+view textbox {
   choices {
     choice.0 { text }
     choice.1 { text }
@@ -460,7 +460,7 @@ end
     "a save %s keeps an earlier line on an element without #clear that another name wrote when the game resumes",
     async (_, unstamped) => {
       const source = `${SHARED_PREFIX}
-layout textbox {
+view textbox {
   textbox {
     title.action { text }
     dialogue #clear { text }
@@ -515,14 +515,14 @@ end
 
   test("a stream's templates leave an element of the same name outside the stream on screen", async () => {
     const h = createHarness(`${SHARED_PREFIX}
-layout main {
+view main {
   action { text "Ready" }
   stream {
     template.action { text }
   }
 }
 
-layout textbox {
+view textbox {
   textbox { dialogue #clear { text } }
 }
 
@@ -543,7 +543,7 @@ end
   name = "HERO"
 }
 
-layout main {
+view main {
   textbox {
     dialogue.action { text "Default" }
     title { text "Title" }
@@ -595,7 +595,7 @@ end
 
   test("a restore puts back only the newest line's text on an element two targets share", async () => {
     const { ui, restored } = await playThenRestore(`
-layout textbox {
+view textbox {
   textbox {
     dialogue.action {
       text "Says:"
@@ -609,7 +609,7 @@ layout textbox {
 
   test("a restore keeps a target's text on its own element when another element carries both names", async () => {
     const { ui, restored } = await playThenRestore(`
-layout textbox {
+view textbox {
   textbox {
     dialogue { text "Dialogue" }
     action { text "Action" }
@@ -633,7 +633,7 @@ component shared_box {
   dialogue.action { text "Says:" }
 }
 
-layout textbox {
+view textbox {
   textbox { shared_box }
 }
 `);
@@ -645,7 +645,7 @@ layout textbox {
   test("a restore puts nothing back on a #clear element a later line emptied, whichever name wrote it", async () => {
     const { ui, restored } = await playThenRestore(
       `
-layout textbox {
+view textbox {
   textbox { dialogue.action #clear { text } }
 }
 `,

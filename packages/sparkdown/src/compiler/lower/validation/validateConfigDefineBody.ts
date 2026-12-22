@@ -1,4 +1,4 @@
-import { ErrorType } from "../../../runtime/Error";
+import { ErrorType } from "../../types/Error";
 import { readStreamProp, STREAM_PROPS } from "../../syntax/streamProps";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";

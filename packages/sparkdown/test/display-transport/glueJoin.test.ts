@@ -3,7 +3,7 @@ import { continueShowedSomething, cueText, shownParts, type ContinuingStory } fr
 import { makeRuntimeStoryFromSource, type RecordingContext } from "../runtime/runtimeRecordingHarness";
 import type { StoryPart } from "../../src/display/storyParts";
 import { testCompiler, testStory } from "../engineUnderTest";
-import type { Simulator } from "../../src/runtime/Simulator";
+import type { Simulator } from "../../src/ts-vm/Simulator";
 
 interface Step {
   text: string;

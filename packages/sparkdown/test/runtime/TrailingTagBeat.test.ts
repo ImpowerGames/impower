@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { Op } from "../../src/program/ProgramInstructions";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { chunkOfAddress, offsetOfAddress } from "../../src/program/ProgramChunk";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";

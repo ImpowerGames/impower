@@ -70,13 +70,13 @@ async function play(source: string) {
 }
 
 describe("arrival and leave looks count in the layout whose styles hold them (I-3293)", () => {
-  const SOURCE = `layout card {
+  const SOURCE = `view card {
   box.panel {
     dialogue { text }
   }
 }
 
-layout phone {
+view phone {
   stream.thread {
     template.dialogue.bubble { text }
   }
@@ -130,13 +130,13 @@ end
 
   test("a line moves layouts only when an open layout's styles name `layout` in a transition, so the built-in chat's do not count while it is closed", async () => {
     const h = createHarness(
-      `layout card {
+      `view card {
   box.panel {
     dialogue { text }
   }
 }
 
-layout phone {
+view phone {
   stream.thread {
     template.dialogue.bubble { text }
   }

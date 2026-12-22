@@ -5,7 +5,7 @@ authors can use the same functions they're familiar with from Luau /
 Roblox / Lua 5.1. This document tracks what's implemented today and what
 still needs to land.
 
-**Source of truth**: [`src/runtime/StdLib.ts`](src/runtime/StdLib.ts).
+**Source of truth**: [`src/ts-vm/StdLib.ts`](src/ts-vm/StdLib.ts).
 The unified `STDLIB` table holds every Luau stdlib function keyed by its
 dotted full name (`"math.abs"`, `"plural.category"`, `"assert"`, ...).
 Each entry is `{arity, pure?, fn(story, args)}`. Pure entries
@@ -61,7 +61,8 @@ lowerer also emits an Information-severity LSP diagnostic tagged
 ## Constants
 
 Identifier accesses that evaluate to a fixed value (e.g. `math.pi`,
-`_VERSION`). Implemented via `STDLIB_CONSTANTS` in StdLib.ts — the
+`_VERSION`). Implemented via `STDLIB_CONSTANTS` in
+`src/program/stdlib/stdLibConstants.ts` — the
 lowerer detects the dotted path and emits the value directly as a
 literal expression at compile time (no runtime dispatch). Top-level
 constants like `_G` / `_VERSION` are tagged by `LuauStdLibGlobals`
@@ -450,8 +451,9 @@ can land in `STDLIB`:
   `string.match`, `string.gmatch`, `string.gsub` (string + table +
   function replacement forms) cover the full Lua-pattern surface
   including `%f[]` frontier, `()` position capture, and `%b{xy}`
-  balanced match. Patterns translate via `luaPatternToJs` →
-  `executeLuaPattern` (`runtime/LuaPatterns.ts`). Function-form
+  balanced match. Patterns translate via `luaPatternToJs`
+  (`program/stdlib/LuaPatterns.ts`) → `executeLuaPattern`
+  (`ts-vm/executeLuaPattern.ts`). Function-form
   `gsub` calls the user fn via `story.CallLuauFunction` per match.
 
 - **Protected call (LANDED)** — `pcall` / `xpcall` use
@@ -500,7 +502,7 @@ can land in `STDLIB`:
 ## How to add a new entry
 
 The single source of truth is the `STDLIB` table in
-[`src/runtime/StdLib.ts`](src/runtime/StdLib.ts). Every
+[`src/ts-vm/StdLib.ts`](src/ts-vm/StdLib.ts). Every
 entry has `{arity, pure?, fn(story, args)}`.
 
 ### Pure (auto-mounted on `NativeFunctionCall`)

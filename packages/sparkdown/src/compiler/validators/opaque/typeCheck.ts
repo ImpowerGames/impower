@@ -1,4 +1,4 @@
-import { STDLIB_SIGNATURES } from "../../../runtime/StdLibSignatures";
+import { STDLIB_SIGNATURES } from "../../../program/stdlib/StdLibSignatures";
 import { rangeContains } from "../../diagnostics/compilerDiagnostics";
 import type { PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";

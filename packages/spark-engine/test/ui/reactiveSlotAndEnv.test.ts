@@ -40,7 +40,7 @@ component card {
     slot
   end
 }
-layout main {
+view main {
   card()
     text "child content"
 }
@@ -62,7 +62,7 @@ component card {
     slot
   end
 }
-layout main {
+view main {
   card()
     text "inside the loop"
 }
@@ -85,7 +85,7 @@ store list = { "one" }
 function swap()
   players = { { name = "C" }, { name = "D" } }
 end
-layout main {
+view main {
   for k, player in players do
     for x in list do
       text "{player.name}:{x}"
@@ -118,7 +118,7 @@ end
 function drop()
   rows = { 1 }
 end
-layout main {
+view main {
   for r in rows do
     button "Row" @click=noop
   end

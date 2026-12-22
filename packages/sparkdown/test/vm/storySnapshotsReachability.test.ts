@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import type { ProgramSnapshot } from "../../src/program/ProgramSnapshots";
-import { StorySnapshots } from "../../src/program/storyVm/StorySnapshots";
+import type { ProgramSnapshot } from "../../src/ts-vm/ProgramSnapshots";
+import { StorySnapshots } from "../../src/ts-vm/storyVm/StorySnapshots";
 
 const counter = { parents: 0 };
 

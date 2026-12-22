@@ -2,7 +2,7 @@ import type { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
-import { ErrorType } from "../../../runtime/Error";
+import { ErrorType } from "../../types/Error";
 import { isOneLineStorySet } from "../../syntax/alternators";
 import { keywordBraceBody } from "../../syntax/braceBlocks";
 import { findChildByName } from "../../syntax/cstTraversal";

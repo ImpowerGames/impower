@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { fingerprintOf } from "../../src/program/ProgramSave";
+import { fingerprintOf } from "../../src/ts-vm/ProgramSave";
 import { compileScript } from "./programHarness";
 
 const silence = <T>(run: () => T): T => {

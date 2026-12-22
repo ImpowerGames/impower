@@ -1,10 +1,10 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { SyntaxNode } from "@lezer/common";
-import { ErrorType } from "../../../runtime/Error";
+import { ErrorType } from "../../types/Error";
 import {
   lookupStdLibBuiltin,
   lookupStdLibDeprecation,
-} from "../../../runtime/StdLibSignatures";
+} from "../../../program/stdlib/StdLibSignatures";
 import { findChildByName } from "../../syntax/cstTraversal";
 import {
   AstExprFunction,

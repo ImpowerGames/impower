@@ -12,7 +12,7 @@ define character.BUNNY {
   name = "BUNNY"
 }
 
-layout phone {
+view phone {
   thread {
     stream {
       template.dialogue.bubble { text }
@@ -422,7 +422,7 @@ component incoming {
   end
 }
 
-layout phone {
+view phone {
   stream {
     template.dialogue { incoming }
   }

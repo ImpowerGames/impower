@@ -1,7 +1,7 @@
 import { Expression } from "./Expression";
 import { ParsedObject } from "../Object";
 import { Text } from "../Text";
-import { asOrNull } from "../../../../../runtime/TypeAssertion";
+import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op } from "../../../../../program/ProgramInstructions";
 import { joinBytes, textBytes } from "../../../../../program/luauBytes";

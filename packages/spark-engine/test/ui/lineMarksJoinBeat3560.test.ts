@@ -11,7 +11,7 @@ define config.ui {
   layouts_initial = { "main" }
 }
 
-layout main {
+view main {
   box {
     speakername #clear { text }
     dialogue #clear { text }

@@ -1,9 +1,9 @@
 import { unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { afterEach, describe, expect, it } from "vitest";
-import { shuffleDraws } from "../../src/runtime/evaluation";
+import { shuffleDraws } from "../../src/ts-vm/evaluation";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { Op } from "../../src/program/ProgramInstructions";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { compileScript, describeRoot, errorsOf, MAIN_URI, programCompiler, rootChunks, storyRun } from "./programHarness";
 import {
   expectExactDepth,

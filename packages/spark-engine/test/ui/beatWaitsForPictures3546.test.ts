@@ -27,7 +27,7 @@ define style.action {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+view main {
   portrait {
     image
   }
@@ -104,7 +104,7 @@ const SAME_BOX = `define character.mia {
   name = "MIA"
 }
 
-layout main {
+view main {
   stage {
     cast {
       template.actor {
@@ -120,7 +120,7 @@ screen textbox {
   }
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
@@ -418,12 +418,12 @@ screen textbox {
   }
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout action in textbox {
+view action in textbox {
   action #clear { text }
 }
 
@@ -565,7 +565,7 @@ define character.hero {
   name = "HERO"
 }
 
-layout dialogue {
+view dialogue {
   box { image }
   speakername #clear { text }
   dialogue #clear { text }
@@ -595,12 +595,12 @@ screen textbox {
   }
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout action in textbox {
+view action in textbox {
   action #clear { text }
 }
 
@@ -631,7 +631,7 @@ const LEAVING_NAMEPLATE = `define character.hero {
   name = "HERO"
 }
 
-layout main {
+view main {
   box { image }
   speakername #clear { text }
   dialogue #clear { text }
@@ -661,7 +661,7 @@ const LEAVING_NAMEPLATE_WITH_ART = `define character.hero {
   name = "HERO"
 }
 
-layout main {
+view main {
   box { image }
   speakername #clear {
     nameplate_art { image }
@@ -715,12 +715,12 @@ screen textbox {
   }
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout action in textbox {
+view action in textbox {
   action #clear { text }
 }
 
