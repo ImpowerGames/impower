@@ -40,11 +40,12 @@ function sample(at: number, before: string): Sample {
   const layers = Array.from(document.querySelectorAll<HTMLElement>("#game-ui .backdrop *")).map(
     (el) => `${getComputedStyle(el).backgroundImage} ${el.getAttribute("src") ?? ""}`,
   );
+  const old = shownText(".dialogue") === before;
   return {
     at,
     background: ["dawn", "dusk"].filter((name) => layers.some((layer) => layer.includes(name))).join("+"),
-    old: shownText(".dialogue") === before,
-    letters: shownText(".action").length,
+    old,
+    letters: old ? 0 : shownText(".dialogue, .action").length,
   };
 }
 

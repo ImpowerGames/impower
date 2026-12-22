@@ -107,7 +107,7 @@ const describeFrames = (frames: Sample[]) =>
 describe("in Chromium, a background written at the start of a line (I-3797)", () => {
   test.each([
     ["while the text box still arrives", "[[show backdrop dusk]] The sky darkens.", "0.4s", 1200, 380],
-    ["when the words begin with a pause", "[[show backdrop dusk]] <wait=0.8>The sky darkens.", "0s", 1600, 750],
+    ["when nothing moves and the words begin with a pause", "SAM: [[show backdrop dusk]] <wait=0.9>The sky darkens.", "0s", 1800, 800],
   ])("changes in the frame the old line goes, %s", async (_, line, arrival, ms, wordsAfter) => {
     const frames = await advance(line, arrival, ms);
     const told = describeFrames(frames);
@@ -116,6 +116,7 @@ describe("in Chromium, a background written at the start of a line (I-3797)", ()
     const changed = frames.findIndex((sample) => sample.background.includes("dusk"));
     expect(gone, told).toBeGreaterThan(0);
     expect(changed, told).toBe(gone);
+    expect(frames[changed]!.at, told).toBeLessThan(600);
     const typed = frames.findIndex((sample) => sample.letters > 0);
     expect(typed, told).toBeGreaterThan(changed);
     expect(frames[typed]!.at - frames[changed]!.at, told).toBeGreaterThan(wordsAfter);
