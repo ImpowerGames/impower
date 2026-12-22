@@ -3,6 +3,8 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { Game } from "../../src/game/core/classes/Game";
 import type { CastEntry } from "../../src/game/modules/ui/types/CastState";
+import { coordinator, tick } from "./harness/reactiveDrivers";
+import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const MAIN = "file:///local/main.sd";
 
@@ -68,15 +70,17 @@ function play(source: string) {
       }
       expect(text()).toBe(line);
     },
-    pictures: () =>
-      Object.fromEntries(
-        (game.module.ui.casts.entries("main") as CastEntry[]).map((entry) => {
-          const last = (entry.image?.["portrait"] ?? []).at(-1);
-          return [entry.speaker, last?.control === "show" ? (last.assets ?? []) : []];
-        }),
-      ),
+    pictures: () => picturesOf(game),
   };
 }
+
+const picturesOf = (game: Game) =>
+  Object.fromEntries(
+    (game.module.ui.casts.entries("main") as CastEntry[]).map((entry) => {
+      const last = (entry.image?.["portrait"] ?? []).at(-1);
+      return [entry.speaker, last?.control === "show" ? (last.assets ?? []) : []];
+    }),
+  );
 
 const EXCHANGE = `  [[mia@happy]]
   MIA: One.
@@ -100,8 +104,8 @@ describe("a cast's `#clear` picture beside a stream marked `#clear` (I-3756)", (
     expect(h.pictures()).toEqual({ mia: ["mia@happy"], sam: ["sam@calm"] });
   });
 
-  test("shown with one stream's line of a gathered run, leaves when that stream empties and not with the other stream's next line", () => {
-    const h = play(
+  test("shown with one stream's line of a gathered run, leaves when that stream empties and not with the other stream's next line", async () => {
+    const h = createHarness(
       story(
         `  stream.left #advance=auto #clear { template.dialogue.line #speaker=mia { text } }
   stream.right #advance=auto #clear { template.dialogue.line #speaker=sam { text } }`,
@@ -110,10 +114,25 @@ describe("a cast's `#clear` picture beside a stream marked `#clear` (I-3756)", (
   SAM: Two.
   MIA: Three.`,
       ),
+      0,
+      { autoOpenAll: false, assets: PICTURES as never },
     );
-    h.tapTo("Two.");
-    expect(h.pictures()).toEqual({ sam: ["sam@calm"] });
-    h.tapTo("Three.");
-    expect(h.pictures()).toEqual({ sam: [] });
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    h.game.context.system.previewing = undefined;
+    h.game.start();
+    await flushMicrotasks(10);
+    const lineOf = () =>
+      (coordinator(h)?._instructions?.text?.["dialogue"] ?? []).map((event: { text: string }) => event.text).join("");
+    const reach = async (line: string) => {
+      for (let elapsed = 0; elapsed < 20000 && lineOf() !== line; elapsed += 50) {
+        await tick(h, 50);
+      }
+      expect(lineOf()).toBe(line);
+    };
+    await reach("Two.");
+    expect(picturesOf(h.game)).toEqual({ sam: ["sam@calm"] });
+    await reach("Three.");
+    expect(picturesOf(h.game)).toEqual({ sam: [] });
   });
 });

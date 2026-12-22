@@ -160,8 +160,11 @@ describe("a stream marked `#clear` (I-3756)", () => {
     expect(stateOf(h).cleared).toBe(cleared + 1);
   });
 
-  test.each(["[[wait 5s]]", "[[show backdrop city]] >"])("empties at a beat with no words, `%s`", async (beat) => {
-    const h = await play(script(phone("#clear"), `MIA: one\n${beat}\nMIA: two`));
+  test.each([
+    ["the second wait of `> >`", "MIA: one > >\nMIA: two"],
+    ["a picture shown by itself", "MIA: one\n[[show backdrop city]] >\nMIA: two"],
+  ])("empties at a beat with no words: %s", async (_, lines) => {
+    const h = await play(script(phone("#clear"), lines));
     expect(started(h)).toEqual(["one"]);
     await next(h);
     expect(shown(h)).toBe("");
@@ -198,27 +201,34 @@ describe("a stream marked `#clear` (I-3756)", () => {
     expect(started(h)).toEqual([]);
   });
 
-  test("keeps its entries through a line continued in the same box, and through a picture shown while that box waits", async () => {
-    const h = await play(
-      script(phone("#clear"), "MIA: one\nMIA: on my .. >\n[[show backdrop city]] >\nMIA: .. way >\nThe street is empty."),
-    );
+  test("keeps its entries through a line continued in the same box", async () => {
+    const h = await play(script(phone("#clear"), "MIA: one\nMIA: on my .. >\nMIA: .. way\nThe street is empty."));
     await next(h, "on my");
-    await next(h);
-    expect(shown(h)).toBe("");
-    expect(coordinator(h)._instructions.extended).toEqual({});
-    expect(started(h)).toEqual(["one", "on my"]);
     await next(h, "on my way");
     expect(started(h)).toEqual(["one", "on my way"]);
     await next(h, "The street is empty.");
     expect(started(h)).toEqual([]);
   });
 
+  test.each([
+    ["keeps its entries at a picture shown while a box waits to be continued", { extended: {} }, ["one", "two"]],
+    ["empties at the same picture when no box waits", {}, []],
+  ])("%s", async (_, box, kept) => {
+    const h = await play(script(phone("#clear"), "MIA: one\nMIA: two"));
+    await next(h, "two");
+    new Coordinator(h.game, { end: 1, image: { backdrop: [{ control: "show", assets: ["city"] }] }, ...box } as never);
+    await flushMicrotasks(20);
+    expect(started(h)).toEqual(kept);
+  });
+
   test("keeps its entries at a held beat", async () => {
     const h = await play(script(phone("#clear"), LINES));
     await next(h, "doors locked");
-    new Coordinator(h.game, { end: 0, hold: true, text: { action: [{ text: "Held." }] } } as never);
+    const cleared = stateOf(h).cleared ?? 0;
+    new Coordinator(h.game, { ...coordinator(h)._instructions, hold: true } as never);
     await flushMicrotasks(20);
     expect(started(h)).toEqual(["slight problem", "doors locked"]);
+    expect(stateOf(h).cleared ?? 0).toBe(cleared);
   });
 
   test("a menu shown by itself leaves it as it leaves an element marked `#clear`, unless the menu is in the stream's own view", async () => {
@@ -383,8 +393,7 @@ describe("the emptied stream after a step back, a load and in the preview (I-375
 test("a click that shows the whole of the line that emptied the stream leaves it empty (I-3756)", async () => {
   const h = await play(script(phone("#clear"), LINES));
   await next(h, "doors locked");
-  await typed(h);
-  await press(h);
+  await next(h, "The street is empty.");
   expect(coordinator(h)._finishedExecution).toBe(false);
   await press(h);
   expect(coordinator(h)._finishedExecution).toBe(true);

@@ -237,7 +237,7 @@ This is the rule `#clear` has on any element (see [`#clear`: content that lasts 
 
 - A line the stream has a template for never empties it. That includes a line whose template carries `#add=after`, before its entry joins (see [Adding an entry when its line ends](#adding-an-entry-when-its-line-ends)).
 - A beat with no words, such as a wait or a picture shown by itself, empties it, unless an `#add=after` entry joins at that beat.
-- A beat that carries on in the same box after a `>` break, and a picture shown while that box waits, leave the entries alone.
+- A beat that carries on in the same box after a `>` break, and a picture shown while that box waits, leave the entries alone. So does a directive that only opens, closes or clears a view.
 - A menu shown by itself leaves the entries alone, unless its choices are in the stream's own view.
 - Every entry leaves by its `@hide`, and the stream's box changes size once, as at a `[[clear NAME]]`. `#carry` keeps none of them.
 - In a view with more than one stream, a line only one of them takes empties the others that are marked `#clear`.

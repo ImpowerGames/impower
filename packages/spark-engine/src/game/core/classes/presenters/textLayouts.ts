@@ -284,20 +284,8 @@ export function keptThroughMenu(
     : [];
 }
 
-export function writesOnly(instructions: Instructions): boolean {
-  return (
-    Boolean(instructions.writes) &&
-    !instructions.text &&
-    !instructions.choices &&
-    !instructions.image &&
-    !instructions.audio &&
-    !instructions.timed &&
-    !instructions.pause
-  );
-}
-
 export function endsLinesIn(game: Game, instructions: Instructions, layout: string): boolean {
-  if (instructions.extended || writesOnly(instructions)) {
+  if (instructions.extended || !takesTime(instructions)) {
     return false;
   }
   const menus = menusBesideLine(game, instructions);

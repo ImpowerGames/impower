@@ -39,7 +39,7 @@ import {
   splitBeatWritePhases,
 } from "../../../core/classes/presenters/beatWrites";
 import { isLayeredImage, isPictureFile, isVectorFile } from "../utils/imageFiles";
-import { holdsWords, lineLabelled, streamAt, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
+import { holdsWords, lineEntry, lineLabelled, streamAt, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 import {
   BOOLEAN_ATTRIBUTES,
@@ -12864,12 +12864,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               settings.replace === "run" &&
               (!previous || Boolean(previous.ends) || Boolean(previous.unturned) || !entered);
             const empties =
-              settings.clear &&
-              !repeated &&
-              line === undefined &&
-              !joins &&
-              stream.entries.length > (stream.reserved ?? 0) &&
-              endsLinesIn($._game, instructions, layout);
+              settings.clear && !repeated && !line && !joins &&
+              stream.entries.length > (stream.reserved ?? 0) && endsLinesIn($._game, instructions, layout);
             const clears = restarted || (turns && adds) || empties;
             const carry = empties ? 0 : clears ? settings.carry : undefined;
             const kept = repeated ? ownEntry($._state.streamAhead, id) : lane?.ahead.map(aheadLine);
@@ -14672,11 +14668,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       protected linesShowing(opened: readonly string[]): CastLine[] {
         const lines: CastLine[] = Object.entries($._state.streams ?? {}).flatMap(
           ([key, stream]) => {
-            const entry = stream.entries[stream.current];
-            const started = stream.entries.length - (stream.reserved ?? 0) > stream.current;
-            return entry && (started || entry.id === stream.after?.id)
-              ? [{ key, index: stream.current, entry: entry.id }]
-              : [];
+            const entry = lineEntry(stream);
+            return entry ? [{ key, index: stream.current, entry: entry.id }] : [];
           },
         );
         const page = $._state.page;

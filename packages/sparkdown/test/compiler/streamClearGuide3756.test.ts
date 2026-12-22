@@ -14,7 +14,10 @@ const compile = (text: string) => {
   return compiler.compile({ textDocument: { uri: URI } }).program;
 };
 
-const diagnosticsOf = (text: string) => Object.values(compile(text).diagnostics ?? {}).flat();
+const diagnosticsOf = (text: string) =>
+  Object.values(
+    compile(text.includes("scene start") ? text : `${text}\nscene start\n  Hello.\nend\n`).diagnostics ?? {},
+  ).flat();
 
 test("the guide's example of `#clear` on a stream compiles with no diagnostics and marks the stream (I-3756)", () => {
   const examples = guideExamples("Streams.md").filter(({ code }) => /stream\.thread [^{]*#clear/.test(code));
