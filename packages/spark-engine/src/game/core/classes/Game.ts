@@ -912,7 +912,8 @@ export class Game<T extends M = {}> {
         snapshotsSize: (snapshots) => this._vm.snapshotsSize(snapshots),
         saveWithoutStory: () => this.buildSave(true, false),
         saveOf: (snapshot) => {
-          const saved = this._vm.toSaveAt(snapshot, this._version, "beat");
+          const routed = this._plannedRoute !== null && this._state !== "running";
+          const saved = this._vm.toSaveAt(snapshot, this._version, routed ? "reached" : "beat");
           return saved.ok ? saved.save : null;
         },
         durableExecuted: (executed) => this.durableExecuted(executed),

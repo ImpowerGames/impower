@@ -419,7 +419,7 @@ An estimate, in bytes, of what the listed snapshots hold together, counting once
 
 #### `history()`
 
-The beat history, oldest first, the newest `rewindBeats` records of it: the points a rewind can return to. Under `history: "record"` it gains the point the story is first run from, the point each line ends at, and the point right after each choice; a line that ends in a menu adds none, since the start of its beat stands for the menu. A record is `snapshot`, which restores the story to the point; `waited`, whether the record was made at a line end, where the story rested, as against a point a beat only began from, such as the one right after a choice; `rewindFloor` and `decisionsFixed`, the two rewind flags a save keeps; and `decisions`, the addresses of the choices taken from the menu of the beat that began there, in the order taken. Restoring the record's snapshot returns the story to before those choices, so the record then holds none. No operation sets the two rewind flags: a record has them when the save it was loaded from held them. Which points become records, and which record is newest, when the story is restored, loaded, written to between beats or run without history, is for [the corpus](#what-the-corpus-settles).
+The beat history, oldest first, the newest `rewindBeats` records of it: the points a rewind can return to. Under `history: "record"` it gains the point the story is first run from, the point each line ends at, and the point right after each choice; a line that ends in a menu adds none, since the start of its beat stands for the menu. A record is `snapshot`, which restores the story to the point; `waited`, whether the record was made at a line end, where the story rested, as against a point a beat only began from, such as the one right after a choice; `rewindFloor` and `decisionsFixed`, the two rewind flags a save keeps; and `decisions`, the addresses of the choices taken from the menu of the beat that began there, in the order taken. No operation sets the two rewind flags: a record has them when the save it was loaded from held them. Which points become records, and which record is newest, when the story is restored, loaded, written to between beats or run without history, is for [the corpus](#what-the-corpus-settles).
 
 ## Saves
 
@@ -434,7 +434,7 @@ Writes a save of the story: the newest `saveHistory` records of the beat history
 
 #### `toSaveAt(snapshot, gameVersion, history)`
 
-Writes a save of the beat a snapshot holds and leaves the story as it stands. `history` is `"beat"` for that beat alone or `"history"` for the beat history up to it. For a snapshot after a choice, the save holds the menu's beat with the choice taken, which `loadSave` takes again.
+Writes a save of the beat a snapshot holds and leaves the story as it stands. `history` is `"beat"` for that beat alone, `"history"` for the beat history up to it, or `"reached"` for that beat alone as the story first reached the snapshot. The first two write the choice the beat's record holds, which can have been made after the snapshot was taken; `"reached"` leaves out such a choice, so the save does not depend on what was played after the snapshot. The game asks for it when it saves the checkpoints of a preview's route. For a snapshot after a choice, the save holds the menu's beat with the choice taken, which `loadSave` takes again.
 
 - **Returns:** `save`.
 - **Fails:** `staleSnapshot`; `unrestorable`, when the snapshot cannot be restored in the program the VM holds.

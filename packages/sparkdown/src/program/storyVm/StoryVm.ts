@@ -788,7 +788,7 @@ export class StoryVm implements Vm {
       }
       const save = this.savableAt(programSnapshot)
         ? this.keepingHostFields(() =>
-            this._story.saveOfSnapshot(programSnapshot, gameVersion, history === "history"),
+            this._story.saveOfSnapshot(programSnapshot, gameVersion, history === "history", history === "reached"),
           )
         : null;
       return save === null ? fail({ kind: "unrestorable" }) : { ok: true, save };
