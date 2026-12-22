@@ -882,28 +882,41 @@ describe("a capture after an edit", () => {
     return { s, game, checkpoint };
   };
 
-  const resumedAfterEdit = () => {
+  const resumedAfterEdit = ({ reseeds } = { reseeds: false }) => {
     const { s, game, checkpoint } = played();
+    const before = s.root.generation;
+    if (reseeds) {
+      s.reseed();
+    }
     const edited = s.edit("  Five.", "  Five, edited.");
+    expect(edited.generation > before).toBe(reseeds);
     const resumed = sharing(edited, game.snapshots);
     expect(resumed.restore(checkpoint)).toBe(true);
     return { edited, resumed, checkpoint };
   };
 
-  it("chains to the checkpoint restored from before the edit and records only the tables written since, walking none", () => {
-    const { checkpoint, resumed } = resumedAfterEdit();
-    expect(checkpoint.keyframe).toBe(checkpoint);
-    const stats = resumed.snapshots.stats;
-    const before = { ...stats };
-    expect(next(resumed, 1)).toEqual(["Three 2."]);
-    const delta = resumed.capture();
-    expect(stats.keyframes - before.keyframes).toBe(0);
-    expect(stats.walked - before.walked).toBe(0);
-    expect(stats.tables - before.tables).toBe(1);
-    expect(delta.parent).toBe(checkpoint);
-    expect(delta.keyframe).toBe(checkpoint);
-    expect([...delta.tables.keys()]).toEqual([global(resumed, "t0")]);
-  });
+  it.each([
+    { generation: "the same generation", reseeds: false },
+    { generation: "a newer generation", reseeds: true },
+  ])(
+    "chains to the checkpoint restored from before an edit into $generation and records only the tables written since, walking none",
+    ({ reseeds }) => {
+      const { checkpoint, resumed } = resumedAfterEdit({ reseeds });
+      expect(checkpoint.keyframe).toBe(checkpoint);
+      const stats = resumed.snapshots.stats;
+      const before = { ...stats };
+      expect(next(resumed, 1)).toEqual(["Three 2."]);
+      const delta = resumed.capture();
+      expect(stats.keyframes - before.keyframes).toBe(0);
+      expect(stats.walked - before.walked).toBe(0);
+      expect(stats.tables - before.tables).toBe(1);
+      expect(delta.parent).toBe(checkpoint);
+      expect(delta.keyframe).toBe(checkpoint);
+      expect([...delta.tables.keys()]).toEqual([global(resumed, "t0")]);
+      resumed.capture(true);
+      expect(stats.walked - before.walked).toBeGreaterThan(1);
+    },
+  );
 
   it("restores, saves and loads to the same state as a whole capture taken at the same point", () => {
     const { edited, resumed } = resumedAfterEdit();
