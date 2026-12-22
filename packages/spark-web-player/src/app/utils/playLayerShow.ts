@@ -1,8 +1,8 @@
 import AnimationPlayer, { getEffectTiming, type AnimationEffect } from "../../../../spark-dom/src/classes/AnimationPlayer";
 import { drivenByStyle } from "../../../../spark-dom/src/classes/PresencePlayer";
+import { endAtStyleOpacity } from "../../../../spark-dom/src/utils/endAtStyleOpacity";
 import { takeOpacityFrom } from "../../../../spark-dom/src/utils/takeOpacityFrom";
 import type { LineAnimation } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
-import { PRESENCE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 
 type Played = Element & { getAnimations?: () => globalThis.Animation[] };
 
@@ -12,6 +12,11 @@ const heldOn = (element: Played, players: readonly AnimationPlayer[]): globalThi
     ...players.flatMap((player) => player.animationsOn(element)),
   ]),
 ];
+
+const opacityOf = (animation: globalThis.Animation): string => {
+  const element = (animation.effect as KeyframeEffect | null)?.target;
+  return element?.ownerDocument.defaultView?.getComputedStyle(element).opacity ?? "";
+};
 
 export function playLayerShow(
   layer: HTMLElement,
@@ -24,30 +29,26 @@ export function playLayerShow(
 ): void {
   const elements = [...new Set([layer, ...effects.map(({ element }) => element)])];
   const earlier = elements.flatMap((element) => heldOn(element, players));
-  const release = () => earlier.forEach(takeOpacityFrom);
+  const own = show.keyframes.length > 0 ? effects.flatMap((effect) => player.add(effect)) : [];
   const { delay = 0, duration = 0 } = getEffectTiming(show.timing);
-  const atOnce = begins && !(Number(delay) > 0) && !(Number(duration) > 0);
-  if (atOnce) {
-    release();
-  }
-  if (show.keyframes.length === 0) {
-    if (!atOnce) {
-      void player.addKeyframes(layer, [], show.timing).finished.then(release, () => undefined);
-    }
-    return;
-  }
-  const own = effects.flatMap((effect) => player.add(effect));
-  const arrives = () => layer.hasAttribute(PRESENCE_ATTRIBUTE);
-  if (atOnce && arrives()) {
-    own.forEach(takeOpacityFrom);
+  const start = () => {
+    const shown = own.map(opacityOf);
+    earlier.forEach(takeOpacityFrom);
+    own.forEach((animation, i) =>
+      Number(duration) > 0 ? endAtStyleOpacity(animation, shown[i]!) : takeOpacityFrom(animation),
+    );
+  };
+  if (begins && !(Number(delay) > 0)) {
+    start();
+  } else {
+    void player
+      .addKeyframes(layer, [], { ...show.timing, duration: "0s", iterations: 1, fill: "none" })
+      .finished.then(start, () => undefined);
   }
   for (const animation of own) {
     animation.finished.then(
       () => {
-        release();
-        if (arrives()) {
-          takeOpacityFrom(animation);
-        }
+        takeOpacityFrom(animation);
         settle(animation);
       },
       () => undefined,

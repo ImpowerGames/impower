@@ -171,7 +171,7 @@ An element that shows a picture takes the same blocks. Here a portrait fades in 
 ```sparkdown
 define style.portrait {
   opacity = 1
-  transition = "opacity 0.22s"
+  transition_duration = "220ms"
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
 }

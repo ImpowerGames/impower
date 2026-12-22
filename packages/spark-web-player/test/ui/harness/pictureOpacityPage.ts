@@ -58,7 +58,7 @@ function look(el: HTMLElement): Look {
 
 const looks = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(`#game-ui ${selector}`)).map(look);
 
-async function boot(source: string, css: string, play: boolean) {
+async function boot(source: string, css: string, play: boolean, beforeConnect?: (game: any) => void) {
   ({ game, ui } = await bootPlayer(
     source,
     css,
@@ -66,6 +66,7 @@ async function boot(source: string, css: string, play: boolean) {
     undefined,
     () => performance.now(),
     play,
+    beforeConnect,
   ));
 }
 
@@ -134,13 +135,12 @@ async function stepBack(selector: string): Promise<Look[]> {
 async function loadSave(source: string, css: string, selector: string): Promise<Look[]> {
   await rest();
   const saved = game.saveHere();
-  await boot(source, css, false);
-  game.context.system.previewing = undefined;
-  if (!game.loadToResume(saved.data)) {
-    throw new Error("the save did not load");
-  }
-  game.start();
-  await flush(30);
+  await boot(source, css, true, (loading) => {
+    loading.context.system.previewing = undefined;
+    if (!loading.loadToResume(saved.data)) {
+      throw new Error("the save did not load");
+    }
+  });
   await rest();
   return looks(selector);
 }

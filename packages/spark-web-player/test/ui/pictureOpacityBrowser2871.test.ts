@@ -328,12 +328,31 @@ describe("in Chromium, an element that shows pictures takes its opacity from its
       const [, shows, hides] = await played(source, 3, 1300);
       expect(shows![0]!.looks[0]!.drawn, tell(shows!)).toBe(0);
       expect(partly(showing(shows!, "raffles")).length, tell(shows!)).toBeGreaterThan(0);
+      expectRises(showing(shows!, "raffles").map(({ drawn }) => drawn), tell(shows!));
       expect(shows!.at(-1)!.looks[0]!.drawn, tell(shows!)).toBe(1);
       expect(partly(showing(hides!, "raffles")).length, tell(hides!)).toBeGreaterThan(2);
       expect(hides!.at(-1)!.looks[0]!.drawn, tell(hides!)).toBe(0);
     },
     120_000,
   );
+
+  test.each([
+    ["[[show portrait]]", 0],
+    ["[[show portrait over 0.2s]]", 3],
+    ["[[show portrait after 0.3s over 0.2s]]", 3],
+  ])("`%s` brings a hidden portrait styled at 0.6 back to 0.6, with no jump", async (show, frames) => {
+    const source = story(LAYER, FAINT, [
+      "RAFFLES: [[show portrait raffles]] Follow me.",
+      "[[hide portrait]] They slip out.",
+      `${show} Quietly.`,
+    ]);
+    const [, shows] = await played(source, 2, 1000);
+    const drawn = showing(shows!, "raffles").map((look) => look.drawn);
+    expect(drawn[0], tell(shows!)).toBe(0);
+    expect(drawn.filter((opacity) => opacity > 0 && opacity < 0.6).length, tell(shows!)).toBeGreaterThanOrEqual(frames);
+    expectRises(drawn, tell(shows!));
+    expect(drawn.at(-1), tell(shows!)).toBeCloseTo(0.6, 5);
+  }, 120_000);
 
   test("a second picture shown while the portrait's `@initial` animation plays leaves that animation playing", async () => {
     const styles = `define style.portrait {
@@ -369,7 +388,7 @@ describe("in Chromium, a preview, a step back and a loaded save show a portrait 
     ["[[hide portrait]] They slip out.", undefined, 0],
     ["[[show portrait bunny]] Quietly.", "bunny", 1],
     ["[[hide portrait]] Gone.", undefined, 0],
-    ["[[show portrait raffles]] Back again.", "raffles", 1],
+    ["[[show portrait]] Back again.", "bunny", 1],
   ];
 
   describe.each([
@@ -408,7 +427,7 @@ describe("in Chromium, a preview, a step back and a loaded save show a portrait 
     }, 180_000);
 
     test("after a save loads", async () => {
-      for (const at of [0, 1, 2]) {
+      for (const at of [0, 1, 2, 4]) {
         await open(source, true, async (page) => {
           for (let i = 0; i < at; i += 1) {
             await call(page, "advance", ".portrait", 900);
