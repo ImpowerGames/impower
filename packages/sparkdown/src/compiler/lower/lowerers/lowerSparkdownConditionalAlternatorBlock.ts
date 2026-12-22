@@ -9,7 +9,7 @@ import { StringExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy
 import { FunctionCall } from "../../../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
-import { ErrorType } from "../../../runtime/Error";
+import { ErrorType } from "../../types/Error";
 import type { CompiledBlock, InkDiagnostic } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";

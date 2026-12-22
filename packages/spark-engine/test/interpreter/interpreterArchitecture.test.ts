@@ -53,7 +53,7 @@ describe("InterpreterModule architecture and doc drift guard", () => {
           spec.includes("sparkdown/src/display") ||
           /(^|\/)(readDirective|readCue)(\.[cm]?[jt]s)?$/.test(spec) ||
           spec.includes("sparkdown/src/program") ||
-          spec.includes("sparkdown/src/runtime"),
+          spec.includes("sparkdown/src/ts-vm"),
       ),
     ).toEqual([]);
     expect(imports).toEqual(
@@ -83,7 +83,7 @@ describe("InterpreterModule architecture and doc drift guard", () => {
             ) ||
             spec.includes("core/classes/messages") ||
             spec.includes("sparkdown/src/program") ||
-            spec.includes("sparkdown/src/runtime"),
+            spec.includes("sparkdown/src/ts-vm"),
         ),
         collaborator.path,
       ).toEqual([]);

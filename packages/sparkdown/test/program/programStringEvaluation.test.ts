@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ControlCommand } from "../../src/runtime/ControlCommand";
-import type { InkObject } from "../../src/runtime/Object";
-import { CallStack } from "../../src/runtime/CallStack";
-import { StringValue } from "../../src/runtime/Value";
-import { ProgramStoryState } from "../../src/program/ProgramStoryState";
+import { ControlCommand } from "../../src/ts-vm/ControlCommand";
+import type { InkObject } from "../../src/ts-vm/Object";
+import { CallStack } from "../../src/ts-vm/CallStack";
+import { StringValue } from "../../src/ts-vm/Value";
+import { ProgramStoryState } from "../../src/ts-vm/ProgramStoryState";
 
 const newState = () =>
   new ProgramStoryState(

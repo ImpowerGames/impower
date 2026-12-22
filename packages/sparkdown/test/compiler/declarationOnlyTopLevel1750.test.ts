@@ -1,7 +1,7 @@
 
 import { describe, expect, it } from "vitest";
 import { LOCAL_OUTSIDE_FLOW_MESSAGE } from "../../src/compiler/syntax/declarationPlacement";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import {
   MAIN_URI,
   errorsOf,

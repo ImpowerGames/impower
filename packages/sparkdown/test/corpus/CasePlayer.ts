@@ -1,6 +1,6 @@
 import type { ProgramAddress } from "../../src/compiler/types/programAddress";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { createPackedStoryVm } from "../../src/program/storyVm/StoryVm";
+import { createPackedStoryVm } from "../../src/ts-vm/storyVm/StoryVm";
 import type {
   Argument,
   Beat,

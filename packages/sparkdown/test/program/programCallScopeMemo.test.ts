@@ -4,7 +4,7 @@ import type { CompiledBlock } from "../../src/compiler/documents/annotators/Comp
 import { resolveCallableBinding, scopeDeclaredLocals } from "../../src/compiler/lower/expression/bindings";
 import { readsHold, recordLowering } from "../../src/compiler/lower/memo/recordingContext";
 import type { StatementShape } from "../../src/compiler/lower/memo/statementShape";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { describeRoot, MAIN_URI, programCompiler, programSession, storyBeats } from "./programHarness";
 
 const quietly = <T>(run: () => T): T => {

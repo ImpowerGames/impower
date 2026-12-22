@@ -5,7 +5,6 @@ import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import { Wrap } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Wrap";
-import { ControlCommand as RuntimeControlCommand } from "../../../runtime/ControlCommand";
 import { loopBodyBlock } from "../../syntax/luauTreeHelpers";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { isStoryHeaderOnlyLoop } from "../../syntax/storyBlocks";
@@ -16,9 +15,9 @@ import { buildDebugMetadata, makeSource } from "./debugMetadata";
 
 export function wrapInScope(body: ParsedObject[]): ParsedObject[] {
   return [
-    new Wrap(RuntimeControlCommand.BeginScope()),
+    new Wrap({ kind: "beginScope" }),
     ...body,
-    new Wrap(RuntimeControlCommand.EndScope()),
+    new Wrap({ kind: "endScope" }),
   ];
 }
 

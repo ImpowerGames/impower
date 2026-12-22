@@ -1,4 +1,4 @@
-import { CallStack } from "@impower/sparkdown/src/runtime/CallStack";
+import { CallStack } from "@impower/sparkdown/src/ts-vm/CallStack";
 import { describe, expect, test } from "vitest";
 import { createHarness, MAIN_URI } from "../ui/harness/uiTestHarness";
 

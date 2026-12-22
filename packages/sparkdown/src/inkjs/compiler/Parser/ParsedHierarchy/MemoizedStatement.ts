@@ -1,4 +1,4 @@
-import { DebugMetadata } from "../../../../runtime/DebugMetadata";
+import { DebugMetadata } from "../../../../compiler/diagnostics/DebugMetadata";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import { ParsedObject } from "./Object";
 import { resolutionTap } from "./ResolutionTap";

@@ -1,8 +1,8 @@
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import { noteResolved } from "../../../../program/StatementWatch";
-import { DebugMetadata } from "../../../../runtime/DebugMetadata";
-import type { DiagnosticDetail } from "../../../../runtime/Error";
-import { asOrNull } from "../../../../runtime/TypeAssertion";
+import { DebugMetadata } from "../../../../compiler/diagnostics/DebugMetadata";
+import type { DiagnosticDetail } from "../../../../compiler/types/Error";
+import { asOrNull } from "../../../../compiler/types/TypeAssertion";
 import { currentCompileEpoch } from "./CompileEpoch";
 import type { FindQueryFunc } from "./FindQueryFunc";
 import { Identifier } from "./Identifier";

@@ -1,7 +1,7 @@
 import type { File } from "./programTypes";
 import type { StartingValues } from "../../program/startingValueLiterals";
-import type { SourceMetadata } from "../../runtime/Error";
-import type { StructDefinitionTable } from "../../runtime/StructDefinition";
+import type { SourceMetadata } from "./Error";
+import type { StructDefinitionTable } from "../../program/StructDefinition";
 
 export interface SparkdownCompilerConfig {
   definitions?: SparkdownCompilerDefinitions;

@@ -1,4 +1,4 @@
-import { ErrorType } from "../../../runtime/Error";
+import { ErrorType } from "../../types/Error";
 import { readAlpha, readColor } from "../../syntax/color";
 import { isSafeCssEasing } from "../../syntax/contextEntries";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";

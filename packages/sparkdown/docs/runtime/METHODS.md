@@ -224,5 +224,5 @@ for the Luau-stdlib `s:upper()` cases).
 
 Runtime: each `__method_*` registers in a new `METHOD_DISPATCH` table
 parallel to `STDLIB` in
-[`src/runtime/StdLib.ts`](src/runtime/StdLib.ts). Receiver
+[`src/ts-vm/StdLib.ts`](src/ts-vm/StdLib.ts). Receiver
 type-check is the helper's first line.

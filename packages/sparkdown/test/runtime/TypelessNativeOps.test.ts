@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import "../engineUnderTest";
-import { NativeFunctionCall } from "../../src/runtime/NativeFunctionCall";
-import { InkObject } from "../../src/runtime/Object";
+import { NativeFunctionCall } from "../../src/ts-vm/NativeFunctionCall";
+import { InkObject } from "../../src/ts-vm/Object";
 import {
   BoolValue,
   FloatValue,
@@ -10,7 +10,7 @@ import {
   ObjectValue,
   StringValue,
   Value,
-} from "../../src/runtime/Value";
+} from "../../src/ts-vm/Value";
 
 const TYPELESS_OPS: Array<[string, number]> = [
   [NativeFunctionCall.Not, 1],

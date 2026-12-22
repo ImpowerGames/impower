@@ -1,5 +1,5 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
-import { ProgramStory } from "../../packages/sparkdown/src/program/ProgramStory";
+import { ProgramStory } from "../../packages/sparkdown/src/ts-vm/ProgramStory";
 import { UNDEFINED_KIND } from "../../packages/sparkdown/src/program/ProgramSymbols";
 import { Game } from "../../packages/spark-engine/src/game/core/classes/Game";
 import { MAIN_URI, benchSystem, configurePlayerCompiler, loadProjectFiles } from "./benchProject";

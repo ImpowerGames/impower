@@ -2,7 +2,7 @@ import type { IFileHandler } from "../../inkjs/compiler/IFileHandler";
 import { ErrorType } from "../../inkjs/compiler/Parser/ErrorType";
 import { IncludedFile } from "../../inkjs/compiler/Parser/ParsedHierarchy/IncludedFile";
 import type { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";
-import type { SourceMetadata } from "../../runtime/Error";
+import type { SourceMetadata } from "../types/Error";
 import type { RunOperand } from "../documents/annotators/CompilationAnnotator";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import { displayScriptPath, hasLuauExtension } from "../syntax/parser";

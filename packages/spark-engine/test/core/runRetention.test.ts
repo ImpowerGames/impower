@@ -1,4 +1,4 @@
-import type { StoryVm } from "@impower/sparkdown/src/program/storyVm/StoryVm";
+import type { StoryVm } from "@impower/sparkdown/src/ts-vm/storyVm/StoryVm";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";

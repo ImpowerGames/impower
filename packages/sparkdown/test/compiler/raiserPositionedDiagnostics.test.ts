@@ -4,7 +4,7 @@ import { Identifier } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Iden
 import { Knot } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Knot";
 import { Story } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Story";
 import { Text } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Text";
-import { DebugMetadata } from "../../src/runtime/DebugMetadata";
+import { DebugMetadata } from "../../src/compiler/diagnostics/DebugMetadata";
 
 const URI = "file:///main.sd";
 

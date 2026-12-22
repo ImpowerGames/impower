@@ -6,7 +6,7 @@ import { Story } from "../Story";
 import { SymbolType } from "../SymbolType";
 import { VariableReference } from "./VariableReference";
 import { Identifier } from "../Identifier";
-import { asOrNull } from "../../../../../runtime/TypeAssertion";
+import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import { StructDefinition } from "../Struct/StructDefinition";
 import { currentCompileEpoch } from "../CompileEpoch";
 import { resolutionTap } from "../ResolutionTap";

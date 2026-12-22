@@ -6,18 +6,10 @@ import { REPO_ROOT } from "./corpusRoot";
 const PACKAGE = "packages/sparkdown/";
 
 const VM_MODULES: readonly string[] = [
-  "src/runtime/",
+  "src/ts-vm/",
   "src/vm",
   "src/vm/",
-  "src/program/ProgramStory",
-  "src/program/ProgramStoryState",
-  "src/program/ProgramSave",
-  "src/program/ProgramSnapshots",
-  "src/program/StoryEngine",
   "src/program/StatementWatch",
-  "src/program/saveValues",
-  "src/program/startingValues",
-  "src/program/storyVm/",
   "src/route/planRoute",
   "src/route/planRouteFaithful",
   "src/route/planRouteFallback",

@@ -2,6 +2,7 @@ export * from "./configTypes";
 export * from "./declarationTypes";
 export * from "./diagnosticTypes";
 export * from "./documentTypes";
+export { ErrorType } from "./Error";
 export * from "./inspectionTypes";
 export * from "./programAddress";
 export * from "./programTypes";
