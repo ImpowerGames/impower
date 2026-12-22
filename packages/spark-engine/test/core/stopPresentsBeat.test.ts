@@ -1,8 +1,10 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
-import { Game } from "../../src/game/core/classes/Game";
+import type { Game } from "../../src/game/core/classes/Game";
 import { compileProgram } from "../harness/compileProgram";
 import { compileUI } from "../ui/harness/uiTestHarness";
+import { beatText } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "inmemory:///main.sd";
 
@@ -40,7 +42,7 @@ const TUNNEL_LINE = lineOf("Inside the tunnel, mood is {mood}.");
 let program: ReturnType<typeof compileProgram>;
 
 const play = () => {
-  const game = new Game({
+  const game = gameUnderTest({
     program,
     now: () => 0,
     setTimeout: (handler: Function) => {
@@ -254,7 +256,7 @@ describe("a debugger stop leaves a beat the settled drawing cannot finish to run
       ? compileUI(source, { assets: assets as never }).program
       : compileProgram(source);
     expect(compiled.chunks).toBeDefined();
-    return new Game({
+    return gameUnderTest({
       program: compiled,
       now: () => 0,
       setTimeout: () => 0,
@@ -416,9 +418,9 @@ describe("a debugger stop leaves a beat the settled drawing cannot finish to run
     game.update({ deltaMS: 100 } as never);
     expect(game.module.audio.loopsPlaying().get("music")?.size).toBe(1);
     game.clickedToContinue();
-    expect(game.story.currentText?.trim()).toBe("Later.");
+    expect(beatText(game.vm).trim()).toBe("Later.");
     expect((await game.rollBack("beat")).moved).toBe(true);
-    expect(game.story.currentText).toContain("With music.");
+    expect(beatText(game.vm)).toContain("With music.");
     expect(game.module.audio.loopsHeld().get("music")?.size ?? 0).toBe(1);
     expect(game.module.audio.loopsPlaying().get("music")?.size ?? 0).toBe(1);
   });
@@ -502,7 +504,7 @@ describe("a beat a Step presents joins the page as a new beat", () => {
 
   it("keeps the earlier paragraph in a textstream, through the stop and Resume", () => {
     const { program: compiled } = compileUI(TEXTSTREAM);
-    const game = new Game({
+    const game = gameUnderTest({
       program: compiled,
       now: () => 0,
       setTimeout: () => 0,
@@ -551,7 +553,7 @@ describe("a beat a Step presents ends the sound and voice of the beat before it,
             "",
           ].join("\n"),
         );
-        const game = new Game({
+        const game = gameUnderTest({
           program: compiled,
           now: () => 0,
           setTimeout: () => 0,
@@ -581,7 +583,7 @@ describe("a beat a Step presents ends the sound and voice of the beat before it,
         } else {
           game.clickedToContinue();
         }
-        expect(game.story.currentText?.trim()).toBe("Second.");
+        expect(beatText(game.vm).trim()).toBe("Second.");
         await settle();
         expect(game.module.audio.loopsHeld().get(channel)?.size ?? 0).toBe(0);
       });
@@ -592,7 +594,7 @@ describe("a beat a Step presents ends the sound and voice of the beat before it,
     const { program: compiled } = compileUI(
       "scene start\n  First.\n  Second.\n  Third.\nend\n",
     );
-    const game = new Game({
+    const game = gameUnderTest({
       program: compiled,
       now: () => 0,
       setTimeout: () => 0,
@@ -662,7 +664,7 @@ describe("a stop notification says whether the stopped line's beat is on screen"
         ] as never,
       },
     ).program;
-    const game = new Game({
+    const game = gameUnderTest({
       program: compiled,
       now: () => 0,
       setTimeout: () => 0,

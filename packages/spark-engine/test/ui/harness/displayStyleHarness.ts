@@ -72,7 +72,7 @@ export async function renderedChoiceBeats(source: string, choice = 0) {
     return beat;
   };
   const menu = await nextBeat();
-  harness.game.story.ChooseChoiceIndex(choice);
+  harness.game.vm.choose(choice);
   const echo = await nextBeat();
   harness.game.destroy();
   return { menu: cellsIn(menu), echo: cellsIn(echo) };

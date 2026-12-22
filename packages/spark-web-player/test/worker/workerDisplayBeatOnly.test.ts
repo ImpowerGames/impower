@@ -1248,8 +1248,7 @@ describe("a beat-only display", () => {
     const { a, full } = await twins(RETAINED, lineIn(RETAINED, "  choose"), async (p) => {
       await p.edit("Never said.", "Never, ever said.");
       const edited = after(p);
-      const state: any = (p.game.story as any).state;
-      return { edited, at: [state.previousFlow, state.previousAddress] };
+      return { edited, at: [p.game.vm.standing().previous, p.game.vm.stack()] };
     });
     expectBeatOnly(a.edited);
     expect(a.at).toEqual(full.at);

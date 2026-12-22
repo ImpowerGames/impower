@@ -5,9 +5,10 @@ import ts from "typescript";
 import { describe, expect, test } from "vitest";
 import { TOP_LEVEL_START } from "@impower/sparkdown/src/compiler/types";
 import { startSettingKey, storeKey } from "@impower/sparkdown/src/program/startingValueLiterals";
-import { Game } from "../../src/game/core/classes/Game";
 import { compileSrc, example, newGame, routeTo } from "../harness/startingValuesGame";
 import { storyReachesIn } from "../harness/storyReaches";
+import { beatText, runLine } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), "../../src/game/core/classes/Game.ts");
 
@@ -175,7 +176,7 @@ describe("an edited save", () => {
     expect(game.load(game.playableSave(edited).data)).toBe(true);
     const shown: string[] = [];
     for (let guard = 0; guard < 4; guard += 1) {
-      shown.push(game.story.currentText ?? "");
+      shown.push(beatText(game.vm));
       game.continue();
     }
     expect(shown.join("")).toContain("Pear 8.");
@@ -394,7 +395,7 @@ describe("inspecting saves and starting values", () => {
   test("reports no progress of the inspecting VMs as the game's", () => {
     const lines = ["store gold = 1", "scene start", "  Before {gold}.", "  After.", "end"];
     const heard: (number | null)[] = [];
-    const game: any = new Game({
+    const game: any = gameUnderTest({
       program: compileSrc(lines.join("\n")).program,
       progress: (_game: unknown, at: number | null) => heard.push(at),
       now: () => 0,
@@ -432,14 +433,14 @@ describe("starting the story's first scene with its starting values", () => {
     const game = gameOf(["store kit = {hp = 1}", "scene start", "  HP {kit.hp}, turn {count.turns()}.", "end"]);
     game.setStartingValues({ start: { "store:kit.hp": "9", "store:kit": "{hp = 3}" } });
     game.jumpTo(TOP_LEVEL_START, true);
-    expect(game.story.Continue().trim()).toBe("HP 9, turn 0.");
+    expect(runLine(game.vm).trim()).toBe("HP 9, turn 0.");
   });
 
   test("passes a route's arguments to the first scene and begins a turn", () => {
     const game = gameOf(["scene start(amount)", "  Value {amount or -1}, turn {count.turns()}.", "end"]);
     game.setStartingValues({ start: { "param:amount": "42" } });
     game.jumpToFlow("start");
-    expect(game.story.Continue().trim()).toBe("Value 42, turn 1.");
+    expect(runLine(game.vm).trim()).toBe("Value 42, turn 1.");
   });
 
   test("applies two values set on one field through different names in the order they were set", () => {
@@ -456,14 +457,14 @@ describe("starting the story's first scene with its starting values", () => {
       const game = gameOf(lines);
       game.setStartingValues({ start: { "store:character.hero.trust": "7", "store:pal.trust": "9" } });
       enter(game);
-      expect(game.story.Continue().trim()).toBe("Trust 9 9.");
+      expect(runLine(game.vm).trim()).toBe("Trust 9 9.");
     }
   });
 
   test("begins no turn for a route into a first scene without arguments", () => {
     const game = gameOf(["scene start", "  Turn {count.turns()}.", "end"]);
     game.jumpToFlow("start");
-    expect(game.story.Continue().trim()).toBe("Turn 0.");
+    expect(runLine(game.vm).trim()).toBe("Turn 0.");
   });
 });
 
@@ -499,7 +500,7 @@ describe("an instance that inherits its define through another table", () => {
     const game = gameOf();
     game.setStartingValues({ start: { "store:pal.trust": "9" } });
     game.jumpTo(TOP_LEVEL_START, true);
-    expect(game.story.Continue().trim()).toBe("Trust 9, warmth 6.");
+    expect(runLine(game.vm).trim()).toBe("Trust 9, warmth 6.");
   });
 });
 
@@ -531,13 +532,13 @@ describe("an instance at the edge of what a script's field read reaches", () => 
     expect(palRows(game)).toEqual([["pal.trust", "5"]]);
     game.setStartingValues({ start: { "store:pal.trust": "9" } });
     game.jumpTo(TOP_LEVEL_START, true);
-    expect(game.story.Continue().trim()).toBe("Trust 9.");
+    expect(runLine(game.vm).trim()).toBe("Trust 9.");
   });
 
   test("lists no field the script cannot read", () => {
     const game = gameOf(33);
     expect(palRows(game)).toEqual([]);
     game.jumpTo(TOP_LEVEL_START, true);
-    expect(game.story.Continue().trim()).toBe("Trust -1.");
+    expect(runLine(game.vm).trim()).toBe("Trust -1.");
   });
 });

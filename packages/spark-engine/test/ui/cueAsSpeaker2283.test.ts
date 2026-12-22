@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { Game } from "../../src/game/core/classes/Game";
 import type { GameSave } from "../../src/game/core/types/GameSave";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { compileSrc } from "../harness/startingValuesGame";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const DEFS = `define character.raffles {
   name = "RAFFLES"
@@ -121,7 +121,7 @@ end
 `;
 
 const playGame = (program: unknown) =>
-  new Game({
+  gameUnderTest({
     program: program as any,
     now: () => 0,
     setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {

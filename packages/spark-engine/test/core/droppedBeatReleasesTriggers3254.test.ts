@@ -2,12 +2,13 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { Clock } from "../../src/game/core/classes/Clock";
-import { Game } from "../../src/game/core/classes/Game";
+import type { Game } from "../../src/game/core/classes/Game";
 import {
   createHarness,
   flushMicrotasks,
   MAIN_URI,
 } from "../ui/harness/uiTestHarness";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "file:///local/main.sd";
 
@@ -74,7 +75,7 @@ const expectReleased = (game: Game, ids: number[]) => {
 };
 
 function run() {
-  const game = new Game({
+  const game = gameUnderTest({
     now: () => 0,
     setTimeout: (() => 0) as never,
     resolve: (path: string) => path,

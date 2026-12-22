@@ -1,5 +1,6 @@
 import { EventMessage } from "../../../../spark-engine/src/game/core/classes/messages/EventMessage";
 import { bootPlayer, flush, uiScale } from "./playerBoot";
+import { callInStory } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 interface Rect {
   top: number;
@@ -342,7 +343,7 @@ async function afterReveal(text: string, wait: number) {
 }
 
 async function evaluate(fn: string) {
-  game.story.EvaluateFunction(fn, []);
+  callInStory(game, fn);
   game.module.ui.refreshLayouts();
   await settle();
   return sample();

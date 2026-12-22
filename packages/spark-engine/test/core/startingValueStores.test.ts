@@ -20,6 +20,8 @@ import {
 } from "../harness/startingValuesGame";
 import { requireChunks } from "../harness/compileProgram";
 import { presetOrder } from "../../src/game/core/utils/storyPositions";
+import { runLines } from "@impower/sparkdown/test/vmReads";
+import { storyOf } from "@impower/sparkdown/test/tsVmInternals";
 
 describe("a change of starting values", () => {
   test.each([
@@ -96,7 +98,7 @@ describe("a store's value set by its path", () => {
     ];
     const afterEdit = (values: StartingValues) => {
       const { game, compiler } = routeTo(lines, 3, values);
-      const story = Object.getPrototypeOf(game.story);
+      const story = Object.getPrototypeOf(storyOf(game.vm));
       const run = story.runDeclarations;
       let runs = 0;
       story.runDeclarations = function (this: unknown, ...args: unknown[]) {
@@ -296,7 +298,7 @@ describe("a line no route reaches, jumped to with the start's values", () => {
     const game: any = newGame(program);
     game.setStartingValues(values);
     game.jumpTo(program.chunks!.addressAt(URI, line - 1), true);
-    return game.story.ContinueMaximally() as string;
+    return runLines(game.vm);
   };
 
   test("keeps the scene's parameters past the end of the block the line is in", () => {

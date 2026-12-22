@@ -5,7 +5,8 @@ import recordSchema from "../../../../corpus/schema/record.schema.json";
 import stepsSchema from "../../../../corpus/schema/steps.schema.json";
 import unrecordedSchema from "../../../../corpus/schema/unrecorded.schema.json";
 import valueSchema from "../../../../corpus/schema/value.schema.json";
-import type { CaseMarks, Exemption, Step, StepRecord, UnrecordedTest } from "./caseFormat";
+import vmTieSchema from "../../../../corpus/schema/vm-tie.schema.json";
+import type { CaseMarks, Exemption, Step, StepRecord, UnrecordedTest, VmTie } from "./caseFormat";
 
 const ajv = new Ajv2020({ allowUnionTypes: true, strictTypes: false, strictTuples: false }).addSchema(valueSchema);
 
@@ -28,3 +29,5 @@ export const checkedRecord = checker<StepRecord>(recordSchema, "an expected reco
 export const checkedExemption = checker<Exemption>(exemptionSchema, "an exemption of the corpus");
 
 export const checkedUnrecorded = checker<UnrecordedTest>(unrecordedSchema, "a line of the list of unrecorded tests");
+
+export const checkedVmTie = checker<VmTie>(vmTieSchema, "a line of the list of tests tied to the TypeScript VM");

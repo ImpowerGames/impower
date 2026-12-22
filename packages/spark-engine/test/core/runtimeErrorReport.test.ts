@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Game } from "../../src/game/core/classes/Game";
 import { createHarness } from "../ui/harness/uiTestHarness";
+import { canRun } from "@impower/sparkdown/test/vmReads";
 
 const CONTINUES_WARNING =
   "This line begins with `..`, but the line shown before it does not end with `..`, so it does not join it.";
@@ -32,7 +33,7 @@ describe("a runtime warning", () => {
     ]);
     expect(warnings[0].location.range.start.line).toBe(4);
     expect(h.game.state).toBe("running");
-    expect(h.game.story.canContinue).toBe(true);
+    expect(canRun(h.game.vm)).toBe(true);
 
     h.reset();
     h.game.continue();
@@ -59,7 +60,7 @@ describe("a runtime error", () => {
     h.game.continue();
     const errors = runtimeErrors(h.messages);
     expect(errors.map((e) => [e.type, e.message])).toEqual([[1, "boom"]]);
-    expect(h.game.story.canContinue).toBe(false);
+    expect(canRun(h.game.vm)).toBe(false);
   });
 
   test("raised in a display line is reported on that line", async () => {

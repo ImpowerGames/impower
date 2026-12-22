@@ -1,13 +1,15 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, type UIHarness } from "./harness/uiTestHarness";
+import { callInStory } from "../harness/gameUnderTest";
 
 const spanTexts = (msgs: unknown[]): unknown[] =>
   msgs
     .filter((m: any) => m.params?.type === "span")
     .map((m: any) => m.params?.content?.text);
 
-const run = (h: UIHarness, fn: string): void =>
-  (h.game.story as any).EvaluateFunction(fn, []);
+const run = (h: UIHarness, fn: string): void => {
+  callInStory(h.game, fn);
+};
 const refresh = (h: UIHarness): void =>
   (h.game.module.ui as any).refreshLayouts();
 

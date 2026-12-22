@@ -2,10 +2,11 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { Clock } from "../../src/game/core/classes/Clock";
-import { Game } from "../../src/game/core/classes/Game";
 import { startingLayouts } from "../../src/game/core/classes/presenters/textLayouts";
 import type { StartingDisplayMode } from "../../src/game/core/classes/messages/SetStartingDisplayModeMessage";
 import type { PageEntry } from "../../src/game/modules/ui/types/PageState";
+import { beatText, choiceTexts, choicesOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "file:///local/main.sd";
 
@@ -82,7 +83,7 @@ function compile(source: string): SparkProgram {
 }
 
 function play(source: string, startingDisplayMode?: StartingDisplayMode) {
-  const game = new Game({
+  const game = gameUnderTest({
     now: () => 0,
     setTimeout: (() => 0) as never,
     resolve: (path: string) => path,
@@ -91,7 +92,7 @@ function play(source: string, startingDisplayMode?: StartingDisplayMode) {
     program: compile(source),
     startingDisplayMode,
   } as never);
-  const text = () => (game.story.currentText ?? "").trim();
+  const text = () => beatText(game.vm).trim();
   const page = () => game.module.ui.page.entries as PageEntry[];
   const open = () => game.module.ui.openedLayoutsAfter([]);
   const textbox = () =>
@@ -199,7 +200,7 @@ ${STORY}`);
     expect(h.text()).toBe("Something is wrong.");
     h.game.clickedToContinue();
     (h.game as any)._coordinator?.onUpdate({ deltaMS: 0 } as Clock);
-    expect(h.game.story.currentChoices.map((c) => c.text)).toEqual([
+    expect(choiceTexts(h.game.vm)).toEqual([
       "Run.",
       "Wait.",
     ]);
@@ -323,7 +324,7 @@ ${STORY}`);
   test("a save written before the page counted beats, at an open choice, resumes with one options entry", () => {
     const h = play(STORY, "textstream");
     h.game.start();
-    for (let i = 0; i < 8 && h.game.story.currentChoices.length === 0; i += 1) {
+    for (let i = 0; i < 8 && choicesOf(h.game.vm).length === 0; i += 1) {
       h.game.clickedToContinue();
     }
     const before = h.page().length;

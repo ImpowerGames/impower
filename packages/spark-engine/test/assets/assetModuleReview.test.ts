@@ -176,7 +176,7 @@ describe("AssetModule, after review", () => {
     const stepUntil = (text: string) => {
       for (let i = 0; i < 12; i++) {
         const beat = h.nextBeat();
-        const previous = (h.game.story as any).previousAddress as number;
+        const previous = h.game.vm.standing().previous as number;
         h.game.observeScene(previous >= 0 ? previous : undefined);
         if (beat?.load) {
           assets.runLoad(beat.load);

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { holdsPresentedText } from "../../src/game/core/classes/presenters/textLayouts";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `view main {
   textbox {
@@ -209,7 +210,7 @@ view options in menu {
     await ui(h).openLayout("home", undefined, true);
     expect(only(h, "home_page").parent?.parent?.name).toBe("left_panel");
 
-    (h.game.story as any).variablesState.$("left", false);
+    setGlobal(h.game.vm, "left", false);
     ui(h).refreshLayouts();
     expect(findAll(h, "left_panel")).toEqual([]);
     expect(only(h, "home").parent?.name).toBe("right_panel");
@@ -236,7 +237,7 @@ view home in menu {
     await ui(h).openLayout("home", undefined, true);
     expect(only(h, "home").parent?.name).toBe("frame");
 
-    (h.game.story as any).variablesState.$("framed", false);
+    setGlobal(h.game.vm, "framed", false);
     ui(h).refreshLayouts();
     expect(findAll(h, "frame")).toEqual([]);
     expect(childNames(only(h, "menu"))).toEqual(["banner", "home"]);
@@ -257,7 +258,7 @@ view home in menu { home_page }
     await ui(h).openLayout("home", undefined, true);
     expect(childNames(only(h, "menu"))).toEqual(["shared_heading", "home"]);
 
-    (h.game.story as any).variablesState.$("expanded", true);
+    setGlobal(h.game.vm, "expanded", true);
     ui(h).refreshLayouts();
     expect(childNames(only(h, "menu"))).toEqual([
       "shared_heading",
@@ -375,7 +376,7 @@ view home in menu { home_page }
     await ui(h).openLayout("home", undefined, true);
     expect(only(h, "home").parent?.name).toBe("frame");
 
-    (h.game.story as any).variablesState.$("framed", false);
+    setGlobal(h.game.vm, "framed", false);
     ui(h).refreshLayouts();
     expect(findAll(h, "frame")).toEqual([]);
     only(h, "banner");

@@ -18,6 +18,7 @@ import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import { beforeAll, describe, expect, test } from "vitest";
 import { MAIN_URI, compileUI, createHarness } from "../ui/harness/uiTestHarness";
+import { choicesOf } from "@impower/sparkdown/test/vmReads";
 
 type Bracket = "image" | "audio";
 type Row = readonly [label: string, bracket: Bracket, text: string];
@@ -689,8 +690,8 @@ beforeAll(async () => {
     await rowHarness.ready;
     const rowSeen = spyOnChunks(rowHarness);
     await rowHarness.preview(0);
-    if (rowHarness.game.story.currentChoices.length !== 1) continue;
-    rowHarness.game.story.ChooseChoiceIndex(0);
+    if (choicesOf(rowHarness.game.vm).length !== 1) continue;
+    rowHarness.game.vm.choose(0);
     rowHarness.nextBeat();
     if (rowSeen.length > 0) choiceInterpreterReadings.set(label, merged(writtenOn(rowSource, CHOICE_LINE, rowSeen).map(readingOf)));
     rowHarness.reset();
@@ -1004,8 +1005,8 @@ describe("the grammar colours every directive word as the game reads it (I-2224)
     await harness.ready;
     const seen = spyOnChunks(harness);
     await harness.preview(2);
-    if (harness.game.story.currentChoices.length === 1) {
-      harness.game.story.ChooseChoiceIndex(0);
+    if (choicesOf(harness.game.vm).length === 1) {
+      harness.game.vm.choose(0);
       harness.nextBeat();
     }
     expect(seen.flatMap(({ assets }) => assets)).toEqual([]);

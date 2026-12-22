@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";
+import { gameUnderTest } from "../harness/gameUnderTest";
+import { storyOf } from "@impower/sparkdown/test/tsVmInternals";
 
 const URI = "inmemory:///main.sd";
 
@@ -55,7 +57,7 @@ const ORDINARY = [
 ].join("\n");
 
 const newGame = (program: unknown, executionStepLimit?: number) =>
-  new Game({
+  gameUnderTest({
     program: program as any,
     now: () => performance.now(),
     ...(executionStepLimit ? { executionStepLimit } : {}),
@@ -83,7 +85,7 @@ const probe = (game: Game): Probe => {
     return realError(message, ...rest);
   };
 
-  const story: any = game.story;
+  const story: any = storyOf(game.vm);
   let advances = 0;
   let cap = Infinity;
   const realSingleStep = story.ContinueSingleStep.bind(story);
@@ -150,7 +152,7 @@ const expectDiscardedForFree = (p: Probe) => {
 
 const driveToOpenLine = () => {
   const p = probe(newGame(compileSrc(ORDINARY)));
-  const story: any = p.game.story;
+  const story: any = storyOf(p.game.vm);
   story.ChoosePathString("start");
   for (let i = 0; i < 60 && story.canContinue; i += 1) {
     story.ContinueAsync();
@@ -244,7 +246,7 @@ describe("the route planner lets go of an open line too", () => {
     const program = compileSrc(UNFINISHABLE_LINE);
     const game = newGame(program);
     const anyGame = game as any;
-    const story: any = game.story;
+    const story: any = storyOf(game.vm);
 
     let advances = 0;
     const cap = 600_000;
@@ -296,7 +298,7 @@ describe("letting go of an ordinary open line", () => {
     expect(p.midLine()).toBe(false);
     expectDiscardedForFree(p);
 
-    const story: any = p.game.story;
+    const story: any = storyOf(p.game.vm);
     story.ChoosePathString("start");
     const lines: string[] = [];
     let guard = 0;
@@ -318,7 +320,7 @@ describe("letting go of an ordinary open line", () => {
 describe("a cancel is refused from inside a continue", () => {
   test("it throws rather than turning the running slice unbounded", () => {
     const game = newGame(compileSrc(ORDINARY));
-    const story: any = game.story;
+    const story: any = storyOf(game.vm);
     story.ChoosePathString("start");
 
     let thrown: Error | null = null;
@@ -352,7 +354,7 @@ describe("ordinary content is unaffected", () => {
   test("a normal story replays its lines in order after a rewind", () => {
     const program = compileSrc(ORDINARY);
     const game = newGame(program);
-    const story: any = game.story;
+    const story: any = storyOf(game.vm);
 
     const readAll = () => {
       const lines: string[] = [];

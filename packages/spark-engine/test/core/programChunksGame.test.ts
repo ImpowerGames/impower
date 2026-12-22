@@ -3,10 +3,10 @@ import { buildBeatsFixture } from "../../../../scripts/bench/preview-fixture.mjs
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { unsupportedConstructMessage } from "@impower/sparkdown/src/compiler/story";
-import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
-import { storyBeats } from "@impower/sparkdown/test/program/programHarness";
-import { Game } from "../../src/game/core/classes/Game";
+import type { Game } from "../../src/game/core/classes/Game";
 import { GameEncounteredRuntimeErrorMessage } from "../../src/game/core/classes/messages/GameEncounteredRuntimeError";
+import { gameUnderTest } from "../harness/gameUnderTest";
+import { canRun, madeByTheFactory, runLine } from "@impower/sparkdown/test/vmReads";
 
 const MAIN = "file:///local/main.sd";
 
@@ -35,7 +35,7 @@ function createGame(
   program: SparkProgram,
   startFrom: { file: string; line: number },
 ) {
-  return new Game({
+  return gameUnderTest({
     now: () => 0,
     setTimeout: (handler: Function) => {
       handler();
@@ -92,7 +92,7 @@ function playGame(game: Game, each?: (game: Game) => void) {
     }
     each?.(game);
   }
-  return { flushed, errors, finished, engine: game.story, game };
+  return { flushed, errors, finished, game };
 }
 
 const shown = (flushed: any[]) =>
@@ -119,7 +119,7 @@ describe("a game that runs statement chunks", () => {
     const { program } = compile(texts);
     expect(program.chunks).toBeDefined();
     const chunks = play(program, startFrom);
-    expect(chunks.engine).toBeInstanceOf(ProgramStory);
+    expect(madeByTheFactory(chunks.game.vm)).toBe(true);
     expect(chunks.finished).toBe(true);
     expect(chunks.flushed.length).toBeGreaterThan(90);
   });
@@ -143,7 +143,7 @@ describe("a game that runs statement chunks", () => {
     const { program } = compile(texts);
     expect(program.chunks).toBeDefined();
     const chunks = play(program, startFrom);
-    expect(chunks.engine).toBeInstanceOf(ProgramStory);
+    expect(madeByTheFactory(chunks.game.vm)).toBe(true);
     expect(chunks.finished).toBe(true);
     expect(chunks.flushed.length).toBeGreaterThan(3);
     expect(shown(chunks.flushed)).toEqual([
@@ -203,7 +203,7 @@ describe("a game that runs statement chunks", () => {
     for (let turns = 0; turns < 20; turns += 1) {
       game.clickedToContinue();
     }
-    expect(game.story).toBeInstanceOf(ProgramStory);
+    expect(madeByTheFactory(game.vm)).toBe(true);
     const dialogue = flushed.map((beat) =>
       (beat.text?.dialogue ?? []).map((show: { text: string }) => show.text).join(""),
     );
@@ -231,7 +231,7 @@ describe("a game that runs statement chunks", () => {
     const { program } = compile(texts);
     expect(program.chunks).toBeDefined();
     const chunks = play(program, startFrom);
-    expect(chunks.engine).toBeInstanceOf(ProgramStory);
+    expect(madeByTheFactory(chunks.game.vm)).toBe(true);
     expect(chunks.finished).toBe(true);
     expect(chunks.flushed.some((f) => f.choices?.length)).toBe(true);
     expect(shown(chunks.flushed)).toEqual([
@@ -261,7 +261,7 @@ describe("a game that runs statement chunks", () => {
     const { program } = compile(texts);
     expect(program.chunks).toBeDefined();
     const chunks = play(program, startFrom);
-    expect(chunks.engine).toBeInstanceOf(ProgramStory);
+    expect(madeByTheFactory(chunks.game.vm)).toBe(true);
     expect(chunks.finished).toBe(true);
     expect(chunks.flushed.some((f) => f.choices?.length === 2)).toBe(true);
     expect(shown(chunks.flushed)).toEqual([
@@ -321,7 +321,7 @@ describe("a game started at a line", () => {
       const { program } = compile({ [MAIN]: text });
       expect(program.chunks).toBeDefined();
       const chunks = play(program, startFrom);
-      expect(chunks.engine).toBeInstanceOf(ProgramStory);
+      expect(madeByTheFactory(chunks.game.vm)).toBe(true);
       expect(chunks.flushed.length).toBeGreaterThan(0);
       expect({ flushed: shown(chunks.flushed), errors: chunks.errors }).toEqual(played);
     });
@@ -332,11 +332,12 @@ describe("a game started at a line", () => {
         const game = createGame(program, { file: MAIN, line });
         const address = game.locator.addressAt(MAIN, line, { beat });
         expect(typeof address).toBe("number");
-        const engine = game.story as unknown as ProgramStory;
-        expect(engine).toBeInstanceOf(ProgramStory);
-        engine.ChooseAddress(address as number);
-        const story = storyBeats(game.story);
-        expect(story.beats.map((b) => b.text)).toEqual(beats[beat]);
+        expect(game.vm.start({ kind: "address", address: address as number }).ok).toBe(true);
+        const texts: string[] = [];
+        while (canRun(game.vm)) {
+          texts.push(runLine(game.vm));
+        }
+        expect(texts.filter((shows) => shows !== "")).toEqual(beats[beat]);
       });
     }
   }
@@ -374,7 +375,7 @@ describe("a game's save", () => {
     const run = play(program, startFrom, (game) => {
       loads.push(game.load(game.save()));
     });
-    expect(run.engine).toBeInstanceOf(ProgramStory);
+    expect(madeByTheFactory(run.game.vm)).toBe(true);
     expect(run.finished).toBe(true);
     expect(loads.length).toBeGreaterThan(4);
     expect(loads.every((loaded) => loaded)).toBe(true);

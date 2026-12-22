@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import { compileUI, createHarness, settle } from "./harness/uiTestHarness";
+import { beatText } from "@impower/sparkdown/test/vmReads";
 
 const story = (screen: string, layout: string) => `define character.BUNNY {
   name = "BUNNY"
@@ -28,11 +29,11 @@ async function play(source: string) {
   h.game.context.system.previewing = undefined;
   h.game.start();
   await settle(h);
-  for (let i = 0; i < 12 && (h.game.story.currentText ?? "").trim() !== "hello"; i += 1) {
+  for (let i = 0; i < 12 && beatText(h.game.vm).trim() !== "hello"; i += 1) {
     h.game.clickedToContinue();
     await settle(h);
   }
-  expect((h.game.story.currentText ?? "").trim()).toBe("hello");
+  expect(beatText(h.game.vm).trim()).toBe("hello");
   const ui = h.game.module.ui as any;
   const said = (entry: StreamEntry) => (entry.text["dialogue"] ?? []).map((event) => event.text).join("");
   return {

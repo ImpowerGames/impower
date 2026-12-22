@@ -24,9 +24,10 @@ import {
   routeTo,
   shown,
 } from "../harness/startingValuesGame";
-import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
+import { canRun, choiceTexts, globalOf, seedOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 describe("a route starts with the scene's starting values", () => {
   test("a parameter's value is the argument the scene is entered with", () => {
@@ -82,10 +83,10 @@ describe("a route starts with the scene's starting values", () => {
       },
     });
     expect(game.simulation).toBe("success");
-    while (game.story.canContinue) {
-      game.story.Continue();
+    while (canRun(game.vm)) {
+      game.vm.run();
     }
-    expect(game.story.currentChoices.map((c: any) => c.text)).toEqual(["Lie."]);
+    expect(choiceTexts(game.vm)).toEqual(["Lie."]);
   });
 
   test("a value whose name left the script, or that does not parse, is not applied", () => {
@@ -97,7 +98,7 @@ describe("a route starts with the scene's starting values", () => {
       },
     });
     expect(game.simulation).toBe("success");
-    expect(game.story.variablesState["suspect"]).toBe("Ana");
+    expect(globalOf(game.vm, "suspect")).toBe("Ana");
   });
 });
 
@@ -118,7 +119,7 @@ describe("the seed", () => {
       game.simulate();
       expect(game.simulation).toBe("success");
       expect(shown(game)).toMatch(/Drew [A-H]/);
-      out.push([shown(game).trim(), game.story.state.storySeed]);
+      out.push([shown(game).trim(), seedOf(game.vm) as number]);
     }
     return out;
   };
@@ -212,7 +213,7 @@ describe("first values", () => {
     const { game, compiler } = routeTo(example, 20, {
       interrogation: { [paramKey("hour")]: '"nine"' },
     });
-    expect(game.story.variablesState["trust"]).not.toBe(0);
+    expect(globalOf(game.vm, "trust")).not.toBe(0);
     const firstOf = (name: string) =>
       game
         .startingValueListing("interrogation")
@@ -413,9 +414,9 @@ describe("PLAY from the start scene", () => {
       const preview: any = newGame(program);
       preview.setStartFrom({ file: URI, line: 2 });
       preview.simulate();
-      expect(preview.story.state.storySeed).toBe(0);
+      expect(seedOf(preview.vm)).toBe(0);
 
-      const play: any = new Game({
+      const play: any = gameUnderTest({
         program: program as any,
         startFrom: { file: URI, line: 2 },
         now: () => 0,
@@ -426,9 +427,9 @@ describe("PLAY from the start scene", () => {
       } as any);
       play.simulate();
       expect(play.simulation).toBe("success");
-      expect(play.story.state.storySeed).toBe(0);
-      expect(play.story.variablesState["draw"]).toBe(
-        preview.story.variablesState["draw"],
+      expect(seedOf(play.vm)).toBe(0);
+      expect(globalOf(play.vm, "draw")).toBe(
+        globalOf(preview.vm, "draw"),
       );
     } finally {
       clock.mockRestore();
@@ -437,7 +438,7 @@ describe("PLAY from the start scene", () => {
 
   test("with the start scene's seed set, draws from that seed", () => {
     const { program } = compileSrc(drawing.join("\n"));
-    const play: any = new Game({
+    const play: any = gameUnderTest({
       program: program as any,
       startFrom: { file: URI, line: 2 },
       startingValues: { [START_FLOW_NAME]: { [SEED_KEY]: "9" } },
@@ -449,7 +450,7 @@ describe("PLAY from the start scene", () => {
     } as any);
     play.simulate();
     expect(play.simulation).toBe("success");
-    expect(play.story.state.storySeed).toBe(9);
+    expect(seedOf(play.vm)).toBe(9);
   });
 });
 

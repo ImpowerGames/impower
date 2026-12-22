@@ -1,10 +1,10 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { describe, expect, it } from "vitest";
-import { Game } from "../../../../src/game/core/classes/Game";
 import { preludeContext } from "../../../harness/compilePrelude";
 import { SynthBuffer } from "../../../../src/game/modules/audio/classes/helpers/SynthBuffer";
 import { LoadAudioPlayerParams } from "../../../../src/game/modules/audio/types/LoadAudioPlayerParams";
 import { parseTones } from "../../../../src/game/modules/audio/utils/parseTones";
+import { gameUnderTest } from "../../../harness/gameUnderTest";
 
 const PRELUDE_SYNTH = preludeContext()["synth"] as Record<string, any>;
 
@@ -63,7 +63,7 @@ const audioEmittedBy = async (script: string) => {
     textDocument: { uri: MAIN_URI },
   } as any).program;
 
-  const game = new Game({
+  const game = gameUnderTest({
     program,
     now: () => 0,
     setTimeout: (handler: Function) => {

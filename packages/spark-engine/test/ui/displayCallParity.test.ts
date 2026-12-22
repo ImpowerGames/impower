@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { canRun, choicesOf } from "@impower/sparkdown/test/vmReads";
 
 const SCREEN = `define character.HERO {
   name = "HERO"
@@ -123,9 +124,9 @@ async function renderedBeats(source: string): Promise<Beat[]> {
       await flushMicrotasks();
       continue;
     }
-    const s: any = harness.game.story;
-    if (s.canContinue || s.currentChoices.length === 0) break;
-    s.ChooseChoiceIndex(0);
+    const { vm } = harness.game;
+    if (canRun(vm) || choicesOf(vm).length === 0) break;
+    vm.choose(0);
   }
   return out;
 }
@@ -579,9 +580,9 @@ describe("display() load beats", () => {
           run.push(beat);
           continue;
         }
-        const s: any = harness.game.story;
-        if (!pick || s.canContinue || s.currentChoices.length === 0) break;
-        s.ChooseChoiceIndex(0);
+        const { vm } = harness.game;
+        if (!pick || canRun(vm) || choicesOf(vm).length === 0) break;
+        vm.choose(0);
       }
       const shown = run.filter((b) => b.load || b.text).slice(pick ? 1 : 0);
       expect(shown.map((b) => Boolean(b.load))).toEqual([false, true, false]);

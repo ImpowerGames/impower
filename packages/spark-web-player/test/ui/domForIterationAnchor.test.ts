@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
+import { callInStory } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const SOURCE = `store rows = { "1", "2" }
 store shown = ""
@@ -67,7 +68,7 @@ describe("anchorFor escaping a for-iteration", () => {
         .filter((t: string) => t !== "" && t !== "■");
 
     expect(textOrder()).toEqual(["A1", "A2"]);
-    (h.game.story as any).EvaluateFunction("reveal", []);
+    callInStory(h.game, "reveal");
     (h.game.module.ui as any).refreshLayouts();
     await flushMicrotasks(20);
     expect(textOrder()).toEqual(["A1", "B1", "A2"]);

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, type UIHarness } from "./harness/uiTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const writes = (h: UIHarness): any[] =>
   h
@@ -71,7 +72,7 @@ view main {
     const [button] = created(h, "button");
     expect(button.style?.interactable).toBe("false");
     expect(pointerStyles(h, button.element)).toEqual([]);
-    (h.game.story as any).variablesState.$("locked", false);
+    setGlobal(h.game.vm, "locked", false);
     (h.game.module.ui as any).refreshLayouts();
     const last = writes(h)
       .filter((p) => p.element === button.element && p.style?.interactable)

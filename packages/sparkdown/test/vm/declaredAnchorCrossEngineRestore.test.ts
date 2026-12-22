@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { testVm } from "../engineUnderTest";
 import { programSession } from "../program/programHarness";
 import { script } from "./storyVmHarness";
+import { vmBackendUnderTest } from "../vmUnderTest";
 
 const STORY = script("store hud = {coins = 2}", "scene start", "  Hello.", "  Bye.", "end");
 
@@ -73,7 +74,7 @@ const restoredAfterEdit = (
   const next = options.rerun
     ? session.edit("scene start", "store added = 1\nscene start")
     : session.edit("Bye.", "Bye now.");
-  expect(vm.setProgramRoot(next)).toMatchObject({
+  expect(vmBackendUnderTest.update(vm, next)).toMatchObject({
     ok: true,
     declarations: options.rerun ? "rerun" : "carried",
   });
@@ -136,7 +137,7 @@ describe("save after restoring a pre-edit snapshot", () => {
     vm.run();
     const beforeEdit = vm.capture("keyframe");
     const next = session.edit("red = 1", "red = 3");
-    expect(vm.setProgramRoot(next)).toMatchObject({ ok: true });
+    expect(vmBackendUnderTest.update(vm, next)).toMatchObject({ ok: true });
     vm.reset();
     expect(vm.restore(beforeEdit, "translated")).toEqual({ ok: true });
     expect(vm.global("palette")).toEqual({ ok: true, value: { red: 3 } });
@@ -171,7 +172,7 @@ describe("save after restoring a pre-edit snapshot", () => {
     vm.run();
     const beforeEdit = vm.capture("keyframe");
     const saved = saveOf(vm);
-    expect(vm.setProgramRoot(session.edit("Bye.", "Bye now."))).toMatchObject({
+    expect(vmBackendUnderTest.update(vm, session.edit("Bye.", "Bye now."))).toMatchObject({
       ok: true,
     });
     vm.reset();

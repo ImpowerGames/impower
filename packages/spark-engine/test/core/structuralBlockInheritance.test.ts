@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { buildDefinesContext } from "@impower/sparkdown/src/compiler/context";
 import { compileUI, createHarness } from "../ui/harness/uiTestHarness";
+import { storyOf } from "@impower/sparkdown/test/tsVmInternals";
 
 const SCENE = `
 scene start
@@ -14,7 +15,7 @@ const gameOf = async (source: string) => {
   return harness.game;
 };
 
-const storyOf = async (source: string) => (await gameOf(source)).story as any;
+const storyFrom = async (source: string) => storyOf((await gameOf(source)).vm);
 
 const contextOf = async (source: string) =>
   buildDefinesContext((await gameOf(source)).vm.defines()) as any;
@@ -263,7 +264,7 @@ define morph.b as a {
   fallback = "cut"
 }
 `);
-    const story = game.story as any;
+    const story = storyOf(game.vm);
     expect(chainOf(story, "$morph_a")).toEqual(["a", "morph"]);
     expect(chainOf(story, "$morph_b")).toEqual(["b", "a", "morph"]);
     const ctx = buildDefinesContext(game.vm.defines()) as any;
@@ -279,7 +280,7 @@ define morph.b as a {
 }
 `,
     ).join("\n");
-    const story = await storyOf(blocks);
+    const story = await storyFrom(blocks);
     for (let i = 0; i < count; i += 1) {
       const chain = chainOf(story, `$theme_n${i}`);
       expect(chain).not.toContain("<cycle>");

@@ -920,6 +920,7 @@ test("interpreter collaborators cannot import InterpreterModule, Game, Module, C
     "../../audio/classes/AudioModule",
     "../../ui/classes/UIModule",
     "../../audio/classes/helpers/SynthBuffer",
+    "../../audio/classes/helpers/ToneSampleCache",
     "../../../../core/classes/messages/GameStartedMessage",
   ];
   for (const dir of INTERPRETER_COLLABORATOR_DIRS) {
@@ -1212,7 +1213,7 @@ test("audio collaborators cannot import AudioModule, sibling Modules or Game in 
   }
 });
 
-test("pure audio catalog and planner collaborators cannot import transport, Connection, Module, SynthBuffer or message classes, and catalog cannot import plan", async () => {
+test("pure audio catalog and planner collaborators cannot import transport, Connection, Module, SynthBuffer, ToneSampleCache or message classes, and catalog cannot import plan", async () => {
   for (const file of AUDIO_PURE_PROBES) {
     for (const spec of [
       "../transport/AudioPlaybackTransport",
@@ -1225,6 +1226,7 @@ test("pure audio catalog and planner collaborators cannot import transport, Conn
       "timers",
       "timers/promises",
       "../classes/helpers/SynthBuffer",
+      "../classes/helpers/ToneSampleCache",
       "../classes/messages/LoadAudioPlayerMessage",
       "../classes/messages/BatchAudioPlayersMessage",
       "../classes/messages/AudioClockMessage",
@@ -1272,9 +1274,10 @@ test("pure audio catalog and planner collaborators cannot import transport, Conn
   );
 });
 
-test("AudioModule.ts reverse boundary refuses direct SynthBuffer or parseTones imports", async () => {
+test("AudioModule.ts reverse boundary refuses direct SynthBuffer, ToneSampleCache or parseTones imports", async () => {
   for (const spec of [
     "./helpers/SynthBuffer",
+    "./helpers/ToneSampleCache",
     "./helpers/SynthBuffer.ts",
     "../utils/parseTones",
     "../utils/parseTones.ts",

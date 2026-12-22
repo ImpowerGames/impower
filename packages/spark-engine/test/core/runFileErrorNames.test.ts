@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
-import { Game } from "../../src/game/core/classes/Game";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "file:///C:/proj/main.sd";
 const HELPER = "file:///C:/proj/helper.luau";
@@ -27,7 +27,7 @@ function endedGame(luau: string) {
     seedBuiltinsIntoStory: true,
   });
   const program = compiler.compile({ textDocument: { uri: MAIN } }).program;
-  const game = new Game({
+  const game = gameUnderTest({
     now: () => 0,
     setTimeout: (() => 0) as never,
     resolve: (p: string) => p,

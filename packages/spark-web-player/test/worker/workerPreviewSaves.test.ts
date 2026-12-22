@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PreviewSave } from "@impower/spark-editor-protocol/src/protocols/preview/ListSavesMessage";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
+import { globalOf } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `store trust = 0
 store suspect = "Ana"
@@ -195,7 +196,7 @@ describe("saves made while playing in the player", () => {
       const running = h.playing()!;
       expect(running).toBeDefined();
       expect(shownText(running)).toContain("Where were you at nine?");
-      expect(running.story.state.variablesState["trust"]).toBe(0);
+      expect(globalOf(running.vm, "trust")).toBe(0);
 
       expect(await h.controller.handleStartGame({ id: 99, params: {} })).toMatchObject({
         result: { success: true },

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, type UIHarness } from "./harness/uiTestHarness";
+import { globalOf, setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const creates = (h: UIHarness): any[] =>
   h.snapshotFiltered("ui/create").map((m: any) => m.params);
@@ -72,7 +73,7 @@ view settings {
     const [label] = createdOfType(h, "label");
     expect(textsUnder(h, label.element)).toEqual(["Notify Ada"]);
     h.reset();
-    (h.game.story as any).variablesState.$("who", "Grace");
+    setGlobal(h.game.vm, "who", "Grace");
     (h.game.module.ui as any).refreshLayouts();
     const update = h
       .snapshotFiltered("ui/update")
@@ -118,7 +119,7 @@ view settings {
     expect(input.style?.displayed).toBeUndefined();
 
     let seen = ui().length;
-    (h.game.story as any).variablesState.$("shown", false);
+    setGlobal(h.game.vm, "shown", false);
     (h.game.module.ui as any).refreshLayouts();
     const hidden = ui()
       .slice(seen)
@@ -154,7 +155,6 @@ view settings {
       { reactive: true },
     );
     await h.ready;
-    const vs = (h.game.story as any).variablesState;
     const ui = (): any[] => h.snapshotFiltered("ui/").map((m: any) => m);
     const label = ui().find(
       (m) => m.method === "ui/create" && m.params.type === "label",
@@ -162,14 +162,14 @@ view settings {
     const input = ui().find(
       (m) => m.method === "ui/create" && m.params.type === "input",
     ).params;
-    expect(vs.$("calls")).toBe(1);
+    expect(globalOf(h.game.vm, "calls")).toBe(1);
     expect(label.style?.displayed).toBe("true");
     expect(input.style?.displayed).toBeUndefined();
 
     const seen = ui().length;
-    vs.$("flag", false);
+    setGlobal(h.game.vm, "flag", false);
     (h.game.module.ui as any).refreshLayouts();
-    expect(vs.$("calls")).toBe(2);
+    expect(globalOf(h.game.vm, "calls")).toBe(2);
     const hidden = ui()
       .slice(seen)
       .filter(
@@ -201,7 +201,7 @@ view settings {
     expect(input.style?.interactable).toBeUndefined();
 
     const seen = ui().length;
-    (h.game.story as any).variablesState.$("locked", false);
+    setGlobal(h.game.vm, "locked", false);
     (h.game.module.ui as any).refreshLayouts();
     const unlocked = ui()
       .slice(seen)
@@ -241,7 +241,7 @@ view settings {
     expect(pointerStyles(bare.element)).toEqual([]);
     expect(h.observedElementIds()).toHaveLength(2);
 
-    (h.game.story as any).variablesState.$("locked", true);
+    setGlobal(h.game.vm, "locked", true);
     (h.game.module.ui as any).refreshLayouts();
     expect(pointerStyles(control.element)).toEqual([]);
     const locks = ui().filter(
@@ -293,7 +293,7 @@ view settings {
     const before = markedAndLabelled();
     expect(before.labelled).toHaveLength(2);
     expect(before.marked).toEqual(before.labelled);
-    (h.game.story as any).variablesState.$("flag", "changed");
+    setGlobal(h.game.vm, "flag", "changed");
     (h.game.module.ui as any).refreshLayouts();
     const after = markedAndLabelled();
     expect(after.marked).toEqual(after.labelled);
@@ -315,7 +315,7 @@ view settings {
     await h.ready;
     const events = (h.game.module.ui as any)._events;
     expect(Object.keys(events.input ?? {})).toHaveLength(1);
-    (h.game.story as any).variablesState.$("show", false);
+    setGlobal(h.game.vm, "show", false);
     (h.game.module.ui as any).refreshLayouts();
     expect(createdOfType(h, "label")).toHaveLength(1);
     expect(Object.keys(events.input ?? {})).toEqual([]);
@@ -340,7 +340,7 @@ view settings {
     await h.ready;
     const events = (h.game.module.ui as any)._events;
     expect(Object.keys(events.click ?? {})).toHaveLength(1);
-    (h.game.story as any).variablesState.$("show", false);
+    setGlobal(h.game.vm, "show", false);
     (h.game.module.ui as any).refreshLayouts();
     expect(Object.keys(events.click ?? {})).toEqual([]);
   });
@@ -372,7 +372,7 @@ view settings {
     expect(inputs[0].style?.grow).toBeUndefined();
 
     const seen = ui().length;
-    (h.game.story as any).variablesState.$("first", 0);
+    setGlobal(h.game.vm, "first", 0);
     (h.game.module.ui as any).refreshLayouts();
     const reordered = ui()
       .slice(seen)
@@ -462,7 +462,7 @@ view settings {
     }
 
     const seen = ui().length;
-    (h.game.story as any).variablesState.$("fade", 1);
+    setGlobal(h.game.vm, "fade", 1);
     (h.game.module.ui as any).refreshLayouts();
     const faded = ui()
       .slice(seen)
@@ -553,9 +553,9 @@ view settings {
     const observed = h.observedElementIds();
     expect(observed).toHaveLength(1);
     h.emitEvent("input", observed[0]!, { value: 30 });
-    expect((h.game.story as any).variablesState.$("volume")).toBe(30);
+    expect(globalOf(h.game.vm, "volume")).toBe(30);
     h.reset();
-    (h.game.story as any).variablesState.$("volume", 55);
+    setGlobal(h.game.vm, "volume", 55);
     (h.game.module.ui as any).refreshLayouts();
     const update = h
       .snapshotFiltered("ui/update")

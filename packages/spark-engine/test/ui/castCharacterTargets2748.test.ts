@@ -3,9 +3,10 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
-import { Game } from "../../src/game/core/classes/Game";
 import type { CastEntry } from "../../src/game/modules/ui/types/CastState";
 import { createHarness, flattenMessages, flushMicrotasks } from "./harness/uiTestHarness";
+import { beatText } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "file:///local/main.sd";
 
@@ -49,7 +50,7 @@ function compile(source: string): SparkProgram {
 }
 
 function play(story: string, header = HEADER) {
-  const game = new Game({
+  const game = gameUnderTest({
     now: () => 0,
     setTimeout: (() => 0) as never,
     resolve: (path: string) => path,
@@ -58,7 +59,7 @@ function play(story: string, header = HEADER) {
     program: compile(`${header}\n${story}`),
   } as never);
   const ui: any = game.module.ui;
-  const text = () => (game.story.currentText ?? "").trim();
+  const text = () => beatText(game.vm).trim();
   const entries = () => ui.casts.entries("main") as CastEntry[];
   const tapTo = (shown: string) => {
     for (let i = 0; i < 16 && text() !== shown; i += 1) {
@@ -104,7 +105,7 @@ end
   });
 
   test("hiding a character whose #clear picture has emptied removes the kept entry", () => {
-    const game = new Game({
+    const game = gameUnderTest({
       now: () => 0,
       setTimeout: (() => 0) as never,
       resolve: (path: string) => path,
@@ -121,7 +122,7 @@ end
 `),
     } as never);
     const ui: any = game.module.ui;
-    const text = () => (game.story.currentText ?? "").trim();
+    const text = () => beatText(game.vm).trim();
     const tapTo = (shown: string) => {
       for (let i = 0; i < 16 && text() !== shown; i += 1) {
         game.clickedToContinue();

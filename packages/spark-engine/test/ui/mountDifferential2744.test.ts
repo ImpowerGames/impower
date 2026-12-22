@@ -3,6 +3,7 @@ import { variantLayouts } from "@impower/sparkdown/src/compiler/syntax";
 import { routeLine } from "../../src/game/core/classes/presenters/textLayouts";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { callInStory } from "../harness/gameUnderTest";
 
 const DEFS = `define character.bunny {
   name = "BUNNY"
@@ -863,10 +864,10 @@ end
     );
     await h.ready;
     expect(h.errors).toEqual([]);
-    const before = h.game.story.EvaluateFunction("getCalls", []);
+    const before = callInStory(h.game, "getCalls");
     routeLine(h.game, { text: { dialogue: [{ text: "hello" }] } } as any);
     expect(ui(h).layoutHoldsLine("main", "dialogue", {})).toBe(true);
-    expect(h.game.story.EvaluateFunction("getCalls", [])).toBe(before);
+    expect(callInStory(h.game, "getCalls")).toBe(before);
   });
 
   test("a condition in a template the line does not use reports no error", async () => {

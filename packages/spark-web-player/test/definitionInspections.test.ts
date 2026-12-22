@@ -2,10 +2,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { defineDeclarationAt, type DefinitionInspection } from "@impower/sparkdown/src/compiler/inspector";
 import { createDefinitionResolver } from "../src/inspector/createDefinitionResolver";
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 
 const uri = "file:///main.sd";
 const story = "scene start\n  A panel.\nend\n";
-const resolve = createDefinitionResolver();
+const resolve = createDefinitionResolver(undefined, vmBackendUnderTest);
 
 const stubInspection: DefinitionInspection = {
   noun: "stub",

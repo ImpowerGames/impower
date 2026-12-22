@@ -5,6 +5,8 @@ import type { RoutePlan } from "@impower/sparkdown/src/route";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
 import { searchRouteTo } from "../src/main/workers/searchRouteTo";
+import { globalIfDeclared, globalOf, runLines } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -110,8 +112,8 @@ const outcomeOf = (game: Game, checkpoint: string | undefined): Outcome => ({
   shows: game.routeTargetShows,
   ending: game.routeTargetEnding,
   steps: (game.plannedRoute?.steps ?? []).map((s) => s.address),
-  total: game.story.variablesState["total"],
-  visits: game.story.variablesState["visits"],
+  total: globalIfDeclared(game.vm, "total"),
+  visits: globalIfDeclared(game.vm, "visits"),
 });
 
 class Preview {
@@ -147,7 +149,7 @@ class Preview {
 
   protected route(program: SparkProgram) {
     if (!this.game) {
-      this.game = new Game({ program, ...GAME_OPTIONS } as never);
+      this.game = gameUnderTest({ program, ...GAME_OPTIONS } as never);
       this.configure(this.game);
     } else {
       this.game.updateProgram(program);
@@ -208,7 +210,7 @@ function fromTheTop(
   configure: (game: Game) => void = () => {},
 ): Outcome {
   const program = preview.last!.program;
-  const game = new Game({ program, ...GAME_OPTIONS } as never);
+  const game = gameUnderTest({ program, ...GAME_OPTIONS } as never);
   configure(game);
   game.setStartFrom({ file: URI, line: lineOf(preview.text, label) });
   const to = game.startAddress;
@@ -430,9 +432,8 @@ describe("a checkpoint saved in PLAY after a preview", () => {
     const decisions = () =>
       JSON.parse(JSON.parse(game.checkpointJson(checkpoint)!).story).beats[0]
         .decisions;
-    const story = game.programStory;
-    while (story.canContinue) story.Continue();
-    story.ChooseChoiceIndex(1);
+    runLines(game.vm);
+    expect(game.vm.choose(1).ok).toBe(true);
     expect(decisions()).toEqual([]);
     quiet(() => game.start());
     expect(decisions()).toHaveLength(1);
@@ -530,7 +531,7 @@ describe("a look-back on the other option's branch", () => {
     const returned = preview.click("Right 14 {side}.");
     expect(returned).toEqual(deep);
     expect(returned).toEqual(fromTheTop(preview, "Right 14 {side}."));
-    expect(preview.game!.story.variablesState["side"]).toBe(2);
+    expect(globalOf(preview.game!.vm, "side")).toBe(2);
     expect(replays[0]!.fromStep).toBeGreaterThan(backStep);
     expect(replays[0]!.fromStep).toBeGreaterThanOrEqual(deepStep - 2);
   }, 120_000);

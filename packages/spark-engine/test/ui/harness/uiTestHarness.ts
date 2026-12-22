@@ -3,8 +3,9 @@ import type { SystemConfiguration } from "../../../src/game/core/types/SystemCon
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { type File } from "@impower/sparkdown/src/compiler/types";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 import { writeBeatText } from "../../../src/game/core/classes/presenters/VisualNovelPresenter";
-import { Game } from "../../../src/game/core/classes/Game";
+import type { Game } from "../../../src/game/core/classes/Game";
 import type { Instructions } from "../../../src/game/core/types/Instructions";
 import { BEAT_LEAD_MS } from "../../../src/game/core/utils/sharedClock";
 import {
@@ -12,6 +13,7 @@ import {
   type AssetItem,
 } from "../../../src/game/modules/assets/types/AssetItem";
 import { cloneMessage } from "../../harness/cloneMessage";
+import { gameUnderTest } from "../../harness/gameUnderTest";
 import { openEveryLayout } from "../../harness/openEveryLayout";
 
 export const MAIN_URI = "inmemory:///main.sd";
@@ -58,7 +60,7 @@ export function compileUI(
     scripts?: Record<string, string>;
   },
 ) {
-  const compiler = new SparkdownCompiler();
+  const compiler = new SparkdownCompiler(vmBackendUnderTest);
   compiler.configure({
     useBuiltinsPrelude: true,
     seedBuiltinsIntoStory: opts?.seedBuiltinsIntoStory ?? true,
@@ -157,7 +159,7 @@ export function createHarness(
 
   const pendingTimers: Array<{ fn: Function; args: any[]; ms: number }> = [];
 
-  const game = new Game({
+  const game = gameUnderTest({
     program: program as any,
     previewFrom: { file: MAIN_URI, line: startLine },
     progress: opts?.progress,

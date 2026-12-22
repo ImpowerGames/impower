@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { callInStory } from "../harness/gameUnderTest";
 import { createHarness, type UIHarness } from "./harness/uiTestHarness";
 
 const LAYOUT = `store items = {"rope", "lamp"}
@@ -43,7 +44,7 @@ view hud {
 `;
 
 const run = (h: UIHarness, fn: string): void => {
-  (h.game.story as any).EvaluateFunction(fn, []);
+  callInStory(h.game, fn);
 };
 
 const shownAfter = async (fn: string): Promise<string[]> => {

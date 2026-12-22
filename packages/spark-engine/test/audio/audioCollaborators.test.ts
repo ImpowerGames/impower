@@ -285,7 +285,7 @@ interface EmittedCall {
 }
 
 describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
-  it("transfers SynthBuffer samples once per held epoch, re-synthesizes after release, re-arms triggers across page reloads, and bounds restoreChannel by timeout", async () => {
+  it("transfers synthesised samples once per held epoch, re-synthesizes after release, re-arms triggers across page reloads, and bounds restoreChannel by timeout", async () => {
     const catalogMod = await importCollaborator<CatalogModule>(
       "catalog/AudioAssetCatalog.ts",
     );

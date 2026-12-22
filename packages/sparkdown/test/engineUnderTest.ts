@@ -10,9 +10,9 @@ import { loadProgram } from "../src/program/loadProgram";
 import { packProgram } from "../src/program/packProgram";
 import type { ProgramRoot } from "../src/program/ProgramRoot";
 import { ProgramStory } from "../src/ts-vm/ProgramStory";
-import { createStoryVm, type StoryVmCreated } from "../src/ts-vm/storyVm/StoryVm";
-import type { Host, VmOptions } from "../src/vm";
+import type { Host, VmCreated, VmOptions } from "../src/vm";
 import { CORPUS_HOST } from "./corpus/CasePlayer";
+import { vmBackendUnderTest } from "./vmUnderTest";
 
 const TEST_EXTERNAL = "__test_external";
 
@@ -91,7 +91,7 @@ class ProgramEngineCompiler extends SparkdownCompiler {
 }
 
 export function testCompiler(): SparkdownCompiler {
-  return new ProgramEngineCompiler();
+  return new ProgramEngineCompiler(vmBackendUnderTest);
 }
 
 export type TestStory = TestProgramStory;
@@ -122,9 +122,9 @@ export function testVm(
   root: ProgramRoot | undefined,
   options: VmOptions = {},
   host: Host = fixedHost(),
-): StoryVmCreated {
+): VmCreated {
   if (!root) {
     throw new Error("The compile built no statement chunks, so there is no story to run.");
   }
-  return createStoryVm(root, host, options);
+  return vmBackendUnderTest.create(root, host, options);
 }
