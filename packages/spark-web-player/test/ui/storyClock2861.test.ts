@@ -15,7 +15,7 @@ function toggle()
   expanded = not expanded
 end
 
-layout main {
+view main {
   dialogue {
     if expanded then
       text.first
@@ -242,7 +242,7 @@ describe("a remounted line replays on the story clock (#2861)", () => {
 
 describe("a remounted line replays on the story clock, whatever path writes it (#2861)", () => {
   const sourceWith = (layout: string, open: string) =>
-    SOURCE.replace(/layout main \{[\s\S]*?\n\}\n/, `${layout}\n`).replace("[[open main]]", `[[open ${open}]]`);
+    SOURCE.replace(/view main \{[\s\S]*?\n\}\n/, `${layout}\n`).replace("[[open main]]", `[[open ${open}]]`);
 
   async function opened(source: string) {
     const h = harness(source);
@@ -285,7 +285,7 @@ describe("a remounted line replays on the story clock, whatever path writes it (
 
   test("the textstream page reopened while its line types, after a pause", async () => {
     const h = await opened(
-      sourceWith("layout textstream {\n  textstream.paper.ink {\n    textstreamcolumn\n  }\n}", "textstream"),
+      sourceWith("view textstream {\n  textstream.paper.ink {\n    textstreamcolumn\n  }\n}", "textstream"),
     );
     await at(100);
     await beat(h);
@@ -411,25 +411,25 @@ describe("a line first presented during a pause keeps its time on every path (#2
       kind: "a box",
       name: "main",
       selector: ".main .dialogue",
-      layout: `layout main {\n  dialogue {\n    ${branch}\n  }\n}`,
+      layout: `view main {\n  dialogue {\n    ${branch}\n  }\n}`,
     },
     {
       kind: "the textstream page",
       name: "textstream",
       selector: ".textstreamcolumn",
-      layout: `layout textstream {\n  textstream.paper.ink {\n    textstreamcolumn\n  }\n}`,
+      layout: `view textstream {\n  textstream.paper.ink {\n    textstreamcolumn\n  }\n}`,
     },
     {
       kind: "a stream entry",
       name: "phone",
       selector: ".phone .stream",
-      layout: `layout phone {\n  stream.feed {\n    template.dialogue.bubble {\n      ${branch}\n    }\n  }\n}`,
+      layout: `view phone {\n  stream.feed {\n    template.dialogue.bubble {\n      ${branch}\n    }\n  }\n}`,
     },
     {
       kind: "a stream mounted twice by a for loop",
       name: "phone",
       selector: ".phone .stream",
-      layout: `layout phone {\n  for row in rows do\n    stream.feed {\n      template.dialogue.bubble {\n        ${branch}\n      }\n    }\n  end\n}`,
+      layout: `view phone {\n  for row in rows do\n    stream.feed {\n      template.dialogue.bubble {\n        ${branch}\n      }\n    }\n  end\n}`,
     },
   ];
 

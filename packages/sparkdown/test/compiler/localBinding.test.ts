@@ -201,7 +201,7 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
 
   test("a const in an event handler binds inside the handler", () => {
     const { bindingOf, offset } = bindingsOf(
-      'layout form {\n  button "Go" @click={ const settings = 1 print(settings) }\n}\n',
+      'view form {\n  button "Go" @click={ const settings = 1 print(settings) }\n}\n',
     );
     expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
   });
@@ -217,7 +217,7 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
 
   test("a layout for loop binds its variable in its body and not after it", () => {
     const { bindingOf, offset } = bindingsOf(
-      'layout inventory {\n  column {\n    for settings in bag do\n      row {\n        image #src={settings.icon}\n      }\n    end\n    text "{settings}"\n  }\n}\n',
+      'view inventory {\n  column {\n    for settings in bag do\n      row {\n        image #src={settings.icon}\n      }\n    end\n    text "{settings}"\n  }\n}\n',
     );
     expect(bindingOf("settings", 1)).toBe(offset("settings", 1));
     expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
@@ -226,7 +226,7 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
 
   test("an event handler's implicit event parameter binds inside the handler only", () => {
     const { bindingOf, offset } = bindingsOf(
-      'layout form {\n  button "Go" @click={ x = event.value }\n  button "Save" @click=print(event)\n}\nscene s\n  {event}\nend\n',
+      'view form {\n  button "Go" @click={ x = event.value }\n  button "Save" @click=print(event)\n}\nscene s\n  {event}\nend\n',
     );
     expect(bindingOf("event", 1)).toBe(offset("{ x = event"));
     expect(bindingOf("event", 2)).not.toBeNull();
@@ -272,7 +272,7 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
 
   test("a layout loop's variable does not reach the loop's else", () => {
     const { bindingOf, offset } = bindingsOf(
-      'layout inventory {\n  for settings in bag do\n    text "{settings.score}"\n  else\n    text "{settings.score}"\n  end\n}\n',
+      'view inventory {\n  for settings in bag do\n    text "{settings.score}"\n  else\n    text "{settings.score}"\n  end\n}\n',
     );
     expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
     expect(bindingOf("settings", 3)).toBeNull();

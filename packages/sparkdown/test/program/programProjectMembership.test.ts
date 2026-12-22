@@ -331,8 +331,8 @@ describe("declaration order", () => {
   it("reports a layout declared in two scripts, naming both", () => {
     const UI = `${ROOT}scripts/ui.sd`;
     const program = compileProject({
-      [MAIN]: lines("layout hud {", '  text "Main"', "}", "scene start", "  Main.", "end"),
-      [UI]: lines("layout hud {", '  text "UI"', "}"),
+      [MAIN]: lines("view hud {", '  text "Main"', "}", "scene start", "  Main.", "end"),
+      [UI]: lines("view hud {", '  text "UI"', "}"),
     });
     const errors = Object.entries(program.diagnostics ?? {}).flatMap(
       ([uri, diagnostics]) =>
@@ -378,10 +378,10 @@ describe("declaration order", () => {
   it("keeps a layout declared twice in one script as the later declaration, with no report", () => {
     const program = compileProject({
       [MAIN]: lines(
-        "layout hud {",
+        "view hud {",
         '  text "First"',
         "}",
-        "layout hud {",
+        "view hud {",
         '  text "Second"',
         "}",
         "scene start",
@@ -444,8 +444,8 @@ describe("declaration order", () => {
     const other = `${ROOT}scripts/${spelled}`;
     const program = compileProject(
       {
-        [MAIN]: lines("layout hud {", '  text "Main"', "}", "scene start", "  Main.", "end"),
-        [other]: lines("layout hud {", '  text "Other"', "}"),
+        [MAIN]: lines("view hud {", '  text "Main"', "}", "scene start", "  Main.", "end"),
+        [other]: lines("view hud {", '  text "Other"', "}"),
       },
       MAIN,
       hosts[host],
@@ -459,9 +459,9 @@ describe("declaration order", () => {
 
   it("registers main's declarations first and then each script's by path", () => {
     const program = compileProject({
-      [MAIN]: lines("layout zeta {", '  text "Z"', "}", "scene start", "  Main.", "end"),
-      [`${ROOT}scripts/b.sd`]: lines("layout beta {", '  text "B"', "}"),
-      [`${ROOT}scripts/a.sd`]: lines("layout alpha {", '  text "A"', "}"),
+      [MAIN]: lines("view zeta {", '  text "Z"', "}", "scene start", "  Main.", "end"),
+      [`${ROOT}scripts/b.sd`]: lines("view beta {", '  text "B"', "}"),
+      [`${ROOT}scripts/a.sd`]: lines("view alpha {", '  text "A"', "}"),
     });
     expect(errorsOf(program)).toEqual([]);
     expect(

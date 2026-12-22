@@ -32,10 +32,10 @@ test("anonymous list item completes values from its array schema", () => {
 });
 
 const elementProgram = compileProject(
-  `layout parts {\n  row { text "x" }\n}\n\nscene start\nend\n`,
+  `view parts {\n  row { text "x" }\n}\n\nscene start\nend\n`,
 );
 
-describe.each(["layout", "component"])("%s independent element completions", keyword => {
+describe.each(["view", "component"])("%s independent element completions", keyword => {
 
   test.each([
     "ro|", "text ro|", 'text "x" ro|', "text 'x' ro|",

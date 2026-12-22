@@ -28,7 +28,7 @@ function diagnostics(source: string): string[] {
 
 const fromWarnings = (source: string) => diagnostics(source).filter((line) => line.includes("`#from`") || line.includes("name or class"));
 
-const phone = (template: string, compose = "dialogue.draft #variant=send #clear { rule\n text }") => `layout phone {
+const phone = (template: string, compose = "dialogue.draft #variant=send #clear { rule\n text }") => `view phone {
   handset {
     stream.thread {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -110,7 +110,7 @@ describe("#from names the element a stream entry starts level with (#3197)", () 
 
   test("#from outside a stream and on a cast's template warns where it applies", () => {
     expect(
-      fromWarnings(`layout phone {
+      fromWarnings(`view phone {
   strip #from=strip { text }
   stream {
     template.dialogue #from=strip { text }

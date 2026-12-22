@@ -476,7 +476,7 @@ describe("a body a lowerer reads", () => {
       expect(sparkdownErrors(`define Thing {\n  run()\n    ${body}\n  end\n}\n`)).toEqual(expected());
     });
     test(`a Sparkle handler ${body}`, () => {
-      expect(sparkdownErrors(`layout main {\n  button @click={\n    ${body}\n  }\n}\n`)).toEqual(expected());
+      expect(sparkdownErrors(`view main {\n  button @click={\n    ${body}\n  }\n}\n`)).toEqual(expected());
     });
   }
 });

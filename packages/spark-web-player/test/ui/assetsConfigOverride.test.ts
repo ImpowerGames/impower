@@ -4,7 +4,7 @@ import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 function source(defines: string): string {
   return [
     defines,
-    "layout main {",
+    "view main {",
     "  column {",
     '    text "hello"',
     "  }",

@@ -78,14 +78,14 @@ end
 
 test("formatting still glues a class to a name that ends in a digit", () => {
   expectFormatsTo(
-    `layout a {
+    `view a {
   column {
     text2 .title
     text .level2 .big
   }
 }
 `,
-    `layout a {
+    `view a {
   column {
     text2.title
     text.level2.big
@@ -166,7 +166,7 @@ end
 test("formatting glues a class to an underscored or long name ending in a digit", () => {
   const long = "text" + "1".repeat(65);
   expectFormatsTo(
-    `layout a {
+    `view a {
   column {
     text_2 .title
     text.level_2 .title
@@ -174,7 +174,7 @@ test("formatting glues a class to an underscored or long name ending in a digit"
   }
 }
 `,
-    `layout a {
+    `view a {
   column {
     text_2.title
     text.level_2.title

@@ -11,7 +11,7 @@ define character.SAM {
   name = "SAM"
 }
 
-layout phone {
+view phone {
   stream.thread {
     template.dialogue.bubble.incoming #variant=receive { text }
     template.dialogue.bubble.outgoing #variant=send #add=after { text }

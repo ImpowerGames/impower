@@ -1,4 +1,4 @@
-layout main {
+view main {
 theme --[[ note ]]
 theme --[====[ note ] extra ]====]
 screen label

@@ -40,7 +40,7 @@ const VALUE =
 
 describe("the `#add` prop on a stream template (I-3171)", () => {
   test("`#add=after` on a stream template is accepted and read by the template", () => {
-    const source = `layout phone {
+    const source = `view phone {
   stream {
     template.dialogue.bubble.outgoing #variant=send #add=after { text }
     template.dialogue.bubble { text }
@@ -55,7 +55,7 @@ describe("the `#add` prop on a stream template (I-3171)", () => {
 
   test("`#add` warns outside a stream template, on a cast template, with no value and with another value", () => {
     expect(
-      warnings(`layout phone {
+      warnings(`view phone {
   strip #add=after { text }
   stream {
     template.dialogue #add { text }

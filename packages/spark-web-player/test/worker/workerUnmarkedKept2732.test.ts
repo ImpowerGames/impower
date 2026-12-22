@@ -30,7 +30,7 @@ const SOURCE = `define style.box {
   flex_direction = "column"
 }
 
-layout textbox {
+view textbox {
   box {
     title { text }
     action #clear { text }

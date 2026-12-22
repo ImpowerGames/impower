@@ -1077,7 +1077,7 @@ export function indexValue(
     indexBase.value?.has(GLOBALS_PROXY_TAG)
   ) {
     return (
-      story.state.variablesState.GetGlobalVariableValue(keyStr) ??
+      story.state.variablesState.ReadGlobalByName(keyStr) ??
       new NullValue()
     );
   }
@@ -1164,10 +1164,6 @@ export function readVariable(story: any, name: string | null): InkObject {
     return new ObjectValue(proxyMap);
   }
 
-  if (story.state.variablesState.reactiveDepsEnabled && name) {
-    story.state.variablesState.recordReactiveGlobalRead(name.split(".")[0]!);
-  }
-
   foundValue = story.state.variablesState.GetVariableWithName(name);
 
   let dottedIndexError: string | null = null;
@@ -1177,7 +1173,7 @@ export function readVariable(story: any, name: string | null): InkObject {
     let walkStart = 1;
     let cur: unknown;
     if (segs[0] === "_G" && segs.length > 1) {
-      cur = story.state.variablesState.GetGlobalVariableValue(segs[1]!);
+      cur = story.state.variablesState.ReadGlobalByName(segs[1]!);
       walkStart = 2;
       if (cur == null) {
         if (segs.length > 2) {
@@ -1285,7 +1281,7 @@ export function callNativeFunction(
 ): InkObject | null {
   const nsDotIdx = func.name.indexOf(".");
   if (nsDotIdx > 0) {
-    const nsOverride = story.state.variablesState.GetGlobalVariableValue(
+    const nsOverride = story.state.variablesState.ReadGlobalByName(
       func.name.slice(0, nsDotIdx),
     ) as AbstractValue | null;
     if (

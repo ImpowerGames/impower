@@ -85,8 +85,8 @@ const POSITIONS: [string, (depth: number) => string][] = [
 ];
 
 describe("a struct brace body closes at its own } however deep a line's parentheses nest", () => {
-  for (const keyword of ["layout", "component"]) {
-    const node = keyword === "layout" ? "LuauLayout" : "LuauComponent";
+  for (const keyword of ["view", "component"]) {
+    const node = keyword === "view" ? "LuauLayout" : "LuauComponent";
     for (const [position, head] of POSITIONS) {
       test.each(DEPTHS)(`${keyword}: ${position} nested %i deep`, (depth) => {
         const source = twoStructs(keyword, `row { ${head(depth)} "Over"; text "after" }`);
@@ -97,14 +97,14 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
 
   test.each(POSITIONS)("an unclosed parenthesis in %s stops before the block's `}`", (_, head) => {
     const line = head(1).replace(/[)]+$/, "");
-    const source = twoStructs("layout", `row { ${line} "Over"; text "after" }`);
+    const source = twoStructs("view", `row { ${line} "Over"; text "after" }`);
     expect(topLevelNames(source)).toEqual(["LuauLayout", "LuauLayout"]);
   });
 
   test.each(POSITIONS)("an unclosed parenthesis in %s ends at its line", (_, head) => {
     const line = head(8).replace(/[)]+$/, "");
     const { program } = compile(
-      ["layout first {", `  ${line}`, '  text "after"', "}", "", "layout second {", '  text "x"', "}"].join(
+      ["view first {", `  ${line}`, '  text "after"', "}", "", "view second {", '  text "x"', "}"].join(
         "\n",
       ),
     );
@@ -120,7 +120,7 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
     const deep = nestedCall(depth);
     const { program, errors } = compile(
       twoStructs(
-        "layout",
+        "view",
         `row { card(${nestedCall(depth - 1)}) "A"; button @click=${deep} "B"; text #x=${deep} "C"; text "after" }`,
       ),
     );
@@ -153,7 +153,7 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
     const deep = nestedCall(8);
     const { program, errors } = compile(
       twoStructs(
-        "layout",
+        "view",
         `row { button @click=${handler} #y=f(1) #x=${deep} .wide "Over"; text "after" }`,
       ),
     );
@@ -175,7 +175,7 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
   test("a `--` in a deep prop value is text, as in a shallow one", () => {
     const deep = `var(${nestedCall(7).replace("1", "--accent")})`;
     const { program, errors } = compile(
-      twoStructs("layout", `row { text #x=${deep} "Over"; text "after" }`),
+      twoStructs("view", `row { text #x=${deep} "Over"; text "after" }`),
     );
     expect(errors).toEqual([]);
     const [row] = layoutTree(program, "first").children;
@@ -190,7 +190,7 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
 
   const firstChild = (head: string) => {
     const { program, errors } = compile(
-      twoStructs("layout", `row { ${head} "Over"; text "after" }`),
+      twoStructs("view", `row { ${head} "Over"; text "after" }`),
     );
     const [row] = layoutTree(program, "first").children;
     return { child: row.children[0], errors, second: layoutTree(program, "second") };
@@ -276,7 +276,7 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
   test("a deep event value on a continuation line joins its element", () => {
     const deep = nestedCall(9);
     const { program, errors } = compile(
-      ["layout first {", '  button "Go"', `    @click=${deep}`, '  text "after"', "}"].join(
+      ["view first {", '  button "Go"', `    @click=${deep}`, '  text "after"', "}"].join(
         "\n",
       ),
     );

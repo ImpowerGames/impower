@@ -131,7 +131,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
 
   test("SPARKLE_PROP_SYNTAX and SPARKLE_TREE_SYNTAX validate Sparkle props, closures, elements, and blocks standalone", () => {
     const propSource = [
-      "layout hud {",
+      "view hud {",
       '  box @bogusevent=fn #bogusprop=1 #clear={x} #image_slice=-5 #items={',
       "  } {",
       '    text "<bogus>hi</bogus>"',
@@ -151,7 +151,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
     );
 
     const treeSource = [
-      "layout hud {",
+      "view hud {",
       "  dialogue clear",
       "  box = 1",
       "}",

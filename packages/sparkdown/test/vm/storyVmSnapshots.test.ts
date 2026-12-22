@@ -101,6 +101,111 @@ describe("the story VM's snapshot operations over ProgramStory", () => {
     expect(runToStop(vm).texts[0]).toBe("First.");
   });
 
+  describe("a snapshot of a menu's beat, after a choice was made from that menu", () => {
+    const pastTheChoice = () => {
+      const { vm } = vmOf(STORY);
+      const stop = runToStop(vm).last.stop;
+      if (stop.kind !== "choices") throw new Error("no menu");
+      const [pay, leave] = stop.choices.map((choice) => choice.address) as [number, number];
+      const menu = vm.captureBeat("delta");
+      vm.choose(0);
+      const chosen = vm.captureBeat("delta");
+      runToStop(vm);
+      return { vm, pay, leave, menu, chosen };
+    };
+    type Vm = ReturnType<typeof pastTheChoice>["vm"];
+
+    const saved = (result: { ok: boolean; save?: string }) => {
+      if (!result.ok) throw new Error("not saved");
+      return result.save!;
+    };
+    const decided = (save: string): number[] =>
+      JSON.parse(save).beats.flatMap((beat: any) => beat.decisions.map((d: any) => d.a.ch[2]));
+    const taken = (vm: Vm) => vm.history().flatMap((record) => record.decisions);
+
+    test("keeps the choice on its beat when a rewind restores it, until another choice replaces it", () => {
+      const { vm, menu, pay, leave } = pastTheChoice();
+      expect(vm.restore(menu)).toEqual({ ok: true });
+      expect(taken(vm)).toEqual([pay]);
+      expect(runToStop(vm).last.stop.kind).toBe("choices");
+      vm.choose(1);
+      expect(taken(vm)).toEqual([leave]);
+      expect(runToStop(vm).texts).toEqual(["Leave", "Left."]);
+      const save = saved(vm.toSave(""));
+      expect(decided(save)).toEqual([1]);
+      const resumed = vmOf(STORY).vm;
+      expect(resumed.loadSave(save)).toMatchObject({ ok: true });
+      expect(taken(resumed)).toEqual([leave]);
+    });
+
+    test("is saved as reached with only what came before it, wherever the story stands and whichever choice was made since", () => {
+      const { vm, menu, chosen, pay } = pastTheChoice();
+      const reached = (snapshot: number) => saved(vm.toSaveAt(snapshot, "", "reached"));
+      const past = [reached(menu), reached(chosen)];
+      expect(past.map(decided)).toEqual([[], [0]]);
+      vm.restore(menu, "exact");
+      expect([reached(menu), reached(chosen)]).toEqual(past);
+      runToStop(vm);
+      vm.choose(1);
+      runToStop(vm);
+      expect([reached(menu), reached(chosen)]).toEqual(past);
+      const atMenu = vmOf(STORY).vm;
+      expect(atMenu.loadSave(past[0]!)).toMatchObject({ ok: true, chose: null });
+      expect(runToStop(atMenu).last.stop.kind).toBe("choices");
+      const afterPay = vmOf(STORY).vm;
+      expect(afterPay.loadSave(past[1]!)).toMatchObject({ ok: true, report: { chosen: "taken" } });
+      expect(taken(afterPay)).toEqual([pay]);
+      expect(runToStop(afterPay).texts).toEqual(["Pay", "Paid."]);
+    });
+
+    for (const kind of ["delta", "keyframe"] as const) {
+      test(`every snapshot is saved as reached with the same text whatever is played after it (${kind})`, () => {
+        const { vm } = vmOf(STORY);
+        const kept: { at: string; snapshot: number; save: string }[] = [];
+        const reached = (snapshot: number) => saved(vm.toSaveAt(snapshot, "", "reached"));
+        const take = (at: string) => {
+          for (const snapshot of [vm.capture(kind), vm.captureBeat(kind)]) {
+            expect(vm.canSaveAt(snapshot)).toBe(true);
+            kept.push({ at, snapshot, save: reached(snapshot) });
+          }
+        };
+        const check = () => {
+          expect(kept.filter(({ snapshot, save }) => reached(snapshot) !== save).map(({ at }) => at)).toEqual([]);
+        };
+        take("the start");
+        while (vm.standing().status !== "choosing") {
+          vm.run();
+          take(vm.standing().status);
+          check();
+        }
+        vm.choose(0);
+        take("the choice");
+        runToStop(vm);
+        check();
+        for (const { snapshot } of [...kept].reverse()) {
+          for (const placement of ["exact", "translated"] as const) {
+            expect(vm.restore(snapshot, placement)).toEqual({ ok: true });
+            runToStop(vm);
+            check();
+            if (vm.standing().status === "choosing") {
+              vm.choose(1);
+              runToStop(vm);
+              check();
+            }
+          }
+        }
+      });
+    }
+
+    test("is saved in play with the choice its beat records", () => {
+      const { vm, menu } = pastTheChoice();
+      expect(decided(saved(vm.toSaveAt(menu, "", "beat")))).toEqual([0]);
+      expect(decided(saved(vm.toSaveAt(menu, "", "history")))).toEqual([0]);
+      vm.restore(menu);
+      expect(decided(saved(vm.toSaveAt(menu, "", "beat")))).toEqual([0]);
+    });
+  });
+
   test("loads a snapshot as its save would load, refusing one after a choice", () => {
     const { vm } = vmOf(STORY);
     vm.run();

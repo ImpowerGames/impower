@@ -1,4 +1,4 @@
-layout main {
+view main {
 if busy then
   text "busy"
 end

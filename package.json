@@ -11,6 +11,7 @@
     "typecheck": "node scripts/typecheck.mjs",
     "check:listrow-overflow": "node scripts/check-listrow-overflow.mjs",
     "check:node-names": "node scripts/check-node-names.mjs",
+    "lint:size-baseline": "node scripts/update-size-limits-baseline.mjs",
     "lint:radix-boundary": "eslint --no-inline-config --max-warnings 0 \"**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}\""
   },
   "workspaces": [

@@ -13,7 +13,7 @@ const styles = (overlay: HTMLElement) =>
 describe("a custom property written with a leading __", () => {
   test("an inline prop sets the custom property and a child's var() reads it", async () => {
     const h = createDOMHarness(
-      `layout main {
+      `view main {
   box.outer #__theme_size_gutter=20px {
     box.inner #padding="var(__theme_size_gutter)"
   }
@@ -36,7 +36,7 @@ describe("a custom property written with a leading __", () => {
   __accent = "red"
   border_color = "var(__accent)"
 }
-layout main {
+view main {
   box.card
 }
 `,
@@ -51,7 +51,7 @@ layout main {
 
   test("a var() written as CSS text passes through as written", async () => {
     const h = createDOMHarness(
-      `layout main {
+      `view main {
   box.sample #__raw_name=4px #padding="var(__raw_name)"
 }
 `,
@@ -132,7 +132,7 @@ describe("a theme variable is named through the underscore mapping", () => {
   value = "#0000ff"
 }
 define style.sample { color = "brand_40" }
-layout main {
+view main {
   box.sample #__theme_color_brand_40="#ff0000"
 }
 `,
@@ -163,7 +163,7 @@ describe("a __ name with an uppercase letter keeps its case", () => {
   value = "#0000ff"
 }
 define style.sample { border_color = "var(__theme_color_skyBlue)" }
-layout main {
+view main {
   box.sample #__theme_color_skyBlue="#ff0000"
 }
 `,
@@ -184,7 +184,7 @@ layout main {
   __myValue = "red"
   border_color = "var(__myValue)"
 }
-layout main {
+view main {
   box.card
 }
 `,

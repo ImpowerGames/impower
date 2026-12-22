@@ -41,7 +41,7 @@ describe("@initial, @show and @hide in a style (#2733)", () => {
   (@show) { transition_duration = "280ms" }
   (@hide) { opacity = 0, transition_duration = "0s" }
 }
-layout main {
+view main {
   frame
 }
 `);
@@ -88,7 +88,7 @@ define style.bubble {
   (@show) { animation = "pop", animation_duration = "0.3s" }
   (@hide) { animation = "pop", animation_duration = "0.3s" }
 }
-layout main {
+view main {
   bubble
 }
 `);

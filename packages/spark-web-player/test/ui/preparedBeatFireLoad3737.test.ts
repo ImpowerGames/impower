@@ -16,7 +16,7 @@ const SCRIPT = `define character.RAFFLES {
   name = "Raffles"
 }
 
-layout phone {
+view phone {
   stream.thread.messages #height=240px {
     template.dialogue.bubble { text }
   }

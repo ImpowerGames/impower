@@ -13,6 +13,7 @@ import { readRepos, reviewThread } from "../../repos.mjs";
 import { validateCodexReviewer } from "../../scripts/native-reviewer.mjs";
 import { installReviewerHooks } from "../../scripts/reviewer-security.mjs";
 import { reserveReviewerSlot, releaseReviewerSlot, recoverReviewerSlot, processIdentity, reviewerSlotStatus } from "../../../scripts/reviewer-slots.mjs";
+import { goneWithin } from "./fixtures/gone-within.mjs";
 const offline = { listComments: () => [] };
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-handoff-"));
@@ -854,7 +855,7 @@ for(const mode of ["recorded","uncertain"]){
     fs.writeFileSync(ready+".release","exit");
     if(worker.exitCode===null)worker.kill();
     await bounded(done);
-    if(state)await until(()=>processIdentity(state.child.pid)===null);
+    if(state)await goneWithin(state.child,{ms:60000});
   }
   if(mode==="recorded")assert.equal(recoverReviewerSlot(state.file).recovered,state.file);
   else assert.throws(()=>recoverReviewerSlot(state.file),/Uncertain reviewer launch/,"an interrupted spawn-registration gap remains occupied even after a probe says its child exited");
@@ -960,13 +961,14 @@ assert.equal(fs.readdirSync(path.join(scratch,"fast-slots")).length,0);
 console.log("PASS: a cleanly exited review without its completion artifact completes from its one posted report");
 config.steps.first.args=["-e","setTimeout(()=>process.exit(2),60000).unref();let p='';process.stdin.on('data',c=>p+=c);process.stdin.on('end',()=>{if(p.startsWith('Reviewer route probe'))console.log('OK');})","--","--model","reviewer-test"];
 config.journal=path.join(scratch,"journal-failure.jsonl");write();
-let ownedPid;
+let ownedChild;
 const writeSync=fs.writeSync;
 try {
-  fs.writeSync=(fd,data,...args)=>{if(typeof data==="string" && data.includes('"event":"running"')){ownedPid=JSON.parse(data).pid;throw new Error("injected post-spawn journal failure");}return writeSync(fd,data,...args);};
+  fs.writeSync=(fd,data,...args)=>{if(typeof data==="string" && data.includes('"event":"running"')){ownedChild=processIdentity(JSON.parse(data).pid);throw new Error("injected post-spawn journal failure");}return writeSync(fd,data,...args);};
   await assert.rejects(handoff(file,{jobRoot:scratch,slotRoot:path.join(scratch,"failure-slots")}),/injected post-spawn journal failure/);
 } finally {fs.writeSync=writeSync;}
-assert.equal(processIdentity(ownedPid),null,"a journal failure cannot leave a child awaiting its prompt");
+assert.ok(ownedChild,"the child was identified while it awaited its prompt");
+assert.notDeepEqual(processIdentity(ownedChild.pid),ownedChild,"a journal failure cannot leave a child awaiting its prompt");
 assert.equal(fs.readdirSync(path.join(scratch,"failure-slots")).length,0,"confirmed termination releases its reservation");
 assert.equal(fs.existsSync(lock),false,"confirmed child close releases the worktree lock");
 console.log("PASS: confirmed-absent children, marker diagnostics, and actual post-spawn journal failure cleanup");
@@ -993,7 +995,7 @@ for(const mode of ["combined","retained"]){
     assert.ok(record.child.start,"identity must survive a failure of every later durable write");
     if(mode==="combined"){
       assert.match(output,/reservation retained at .*secondary storage failure/);
-      assert.equal(processIdentity(record.child.pid),null);
+      assert.notDeepEqual(processIdentity(record.child.pid),record.child);
       assert.equal(recoverReviewerSlot(slotFile).recovered,slotFile);
     }else{
       assert.match(output,/child exit unconfirmed/);
@@ -1008,7 +1010,7 @@ for(const mode of ["combined","retained"]){
   } finally {
     fs.writeFileSync(taskRelease,"exit");
     await bounded(done);
-    if(record)await until(()=>processIdentity(record.child.pid)===null);
+    if(record)await goneWithin(record.child,{ms:60000});
   }
   if(mode==="retained")assert.equal(recoverReviewerSlot(path.join(taskPool,"slot-0.jsonl")).recovered,path.join(taskPool,"slot-0.jsonl"));
 }
@@ -1018,16 +1020,17 @@ const finishedRelease=path.join(scratch,"finished-release");
 const finishedPool=path.join(scratch,"finished-slots");
 config.journal=path.join(scratch,"finished-release-failure.jsonl");
 config.steps.first.args=[reviewer,path.join(scratch,"finished.posted"),finishedRelease,"--model","reviewer-test"];write();
-let finishedPid;
+let finishedChild;
 try{
   fs.writeSync=(fd,data,...args)=>{
-    if(typeof data==="string"&&data.includes('"event":"running"')){finishedPid=JSON.parse(data).pid;fs.writeFileSync(finishedRelease,"exit");}
+    if(typeof data==="string"&&data.includes('"event":"running"')){finishedChild=processIdentity(JSON.parse(data).pid);fs.writeFileSync(finishedRelease,"exit");}
     if(typeof data==="string"&&data.includes('"phase":"exited"'))throw new Error("injected slot release failure");
     return writeSync(fd,data,...args);
   };
   await assert.rejects(handoff(file,{jobRoot:scratch,slotRoot:finishedPool}),/Child exit confirmed \(code 0\).*reservation retained at .*injected slot release failure.*validation has not run/);
 }finally{fs.writeSync=writeSync;fs.writeFileSync(finishedRelease,"exit");}
-assert.equal(processIdentity(finishedPid),null);
+assert.ok(finishedChild,"the reviewer was identified before its release");
+assert.notDeepEqual(processIdentity(finishedChild.pid),finishedChild);
 const finishedRows=fs.readFileSync(config.journal,"utf8").trim().split("\n").map(JSON.parse);
 assert.ok(finishedRows.findIndex(row=>row.event==="exited")>=0);
 assert.ok(finishedRows.findIndex(row=>row.event==="exited")<finishedRows.findIndex(row=>row.event==="blocked"));
@@ -1039,16 +1042,16 @@ for(const mode of ["already-exited","uncertain-exit-journal"]){
   const pool=path.join(scratch,mode+"-slots");
   config.journal=path.join(scratch,mode+".jsonl");
   config.steps.first.args=["-e","process.stdout.write('OK',()=>process.exit(0))","--","--model","reviewer-test"];write();
-  let exitedPid;
+  let exitObserved=false;
   try{
     fs.writeSync=(fd,data,...args)=>{
       if(typeof data==="string"&&data.includes(mode==="already-exited"?'"event":"running"':'"event":"exited"'))throw new Error("injected final journal failure");
       return writeSync(fd,data,...args);
     };
     await assert.rejects(handoff(file,{jobRoot:scratch,slotRoot:pool,identifyProcess:(pid)=>{
-      exitedPid=pid;
       const end=Date.now()+10000;
       while(processIdentity(pid)!==null){if(Date.now()>end)throw new Error("fixture child did not exit");Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,10);}
+      exitObserved=true;
       if(mode==="uncertain-exit-journal")throw new Error("injected identity uncertainty");
       return null;
     }}),error=>{
@@ -1058,7 +1061,7 @@ for(const mode of ["already-exited","uncertain-exit-journal"]){
       return true;
     });
   }finally{fs.writeSync=writeSync;}
-  assert.equal(processIdentity(exitedPid),null);
+  assert.equal(exitObserved,true);
   assert.equal(fs.readdirSync(pool).length,0,"confirmed close releases capacity even when identity and exit journal writes failed");
   assert.equal(fs.existsSync(lock),false);
 }

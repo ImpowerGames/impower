@@ -27,12 +27,12 @@ const SOURCE = `screen textbox {
   }
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout action in textbox {
+view action in textbox {
   action #clear { text }
 }
 

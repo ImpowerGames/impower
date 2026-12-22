@@ -52,7 +52,7 @@ const PARTS = 400;
 
 const showing = (header: string, key: (selector: string) => string) =>
   [
-    "layout hud {",
+    "view hud {",
     "  column {",
     "  }",
     "}",

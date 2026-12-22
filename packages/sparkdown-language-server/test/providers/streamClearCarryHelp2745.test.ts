@@ -9,7 +9,7 @@ import {
 import { accept, completeAt } from "./braceCompletionHarness";
 import { compileProject, complete } from "./completionHarness";
 
-const LAYOUT = `layout phone {
+const LAYOUT = `view phone {
   thread {
     stream {
       template.dialogue.bubble { text }
