@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { callInStory } from "../harness/gameUnderTest";
 import { watchHeldRefs } from "../harness/heldRefs";
+import { coordinator, finishThenPress, tick } from "./harness/reactiveDrivers";
 import { compileUI, createHarness, flattenMessages, flushMicrotasks, settle, type UIHarness } from "./harness/uiTestHarness";
 
 const STORES = `store hero = {name = "Ada"}
@@ -482,5 +483,97 @@ describe("the entries of a stream and the characters of a cast release what they
     casts.restore();
     expect(refs.count()).toBe(0);
     expect(refs.refused()).toBe(0);
+  });
+});
+
+const WAITING = `define character.MIA {
+  name = "MIA"
+}
+
+store person = {side = "receive"}
+store shows = true
+
+function hide_card()
+  shows = false
+end
+
+component card(who) {
+  text "card: {who.side}"
+}
+
+component thread(who) {
+  stream.lines {
+    template.dialogue.bubble #variant={who.side} { text }
+  }
+}
+
+view dialogue {
+  thread(person)
+  if shows then
+    card(person)
+  end
+}
+
+scene start
+  MIA [receive]: one
+  person = {side = "send"}
+  MIA [send]: two
+  person = {side = "other"}
+  MIA [other]: three
+end
+`;
+
+describe("a line read before it is shown", () => {
+  const wordsShown = (h: UIHarness): string =>
+    (coordinator(h)?._instructions?.text?.dialogue ?? []).map((event: { text?: string }) => event.text).join("");
+
+  const playing = async () => {
+    const h = createHarness(WAITING, 0, { autoOpenAll: false });
+    expect(h.errors).toEqual([]);
+    const refs = watchHeldRefs(h.game.vm);
+    await h.ready;
+    h.game.context.system.previewing = undefined;
+    h.game.start();
+    const ui = h.game.module.ui as any;
+    const settleBeat = async () => {
+      for (let i = 0; i < 6; i += 1) {
+        await tick(h, 0);
+      }
+    };
+    await settleBeat();
+    expect(wordsShown(h)).toBe("one");
+    expect(h.game.module.interpreter.queuedBeats.length).toBeGreaterThan(0);
+    const waiting = [...ui.scopes._ahead].flatMap((reads: any) => reads.bound);
+    expect(waiting.length).toBeGreaterThan(0);
+    return { h, refs, ui, settleBeat, waiting };
+  };
+
+  test("keeps the values it read while other parts of the screen go", async () => {
+    const { h, refs, ui, settleBeat, waiting } = await playing();
+    const sides = () => waiting.map((env: any) => ui.bindings.entries(env.who));
+    const before = sides();
+    expect(before.every((entries: unknown[]) => entries.length === 1)).toBe(true);
+    const count = refs.count();
+    callInStory(h.game, "hide_card");
+    ui.refreshLayouts();
+    await flushMicrotasks(10);
+    expect(refs.count()).toBe(count - 1);
+    expect(sides()).toEqual(before);
+    for (const words of ["two", "three"]) {
+      await finishThenPress(h);
+      await settleBeat();
+      expect(wordsShown(h)).toBe(words);
+    }
+    expect(ui.streams.entries("dialogue").map((entry: any) => entry.template ?? -1)).toEqual([0, 0, 0]);
+    expect(refs.refused()).toBe(0);
+    expect(runtimeErrors(h)).toEqual([]);
+    ui.scopes.release();
+    expect(refs.count()).toBe(1);
+  });
+
+  test("gives them back when the game resets before it is shown", async () => {
+    const { h, refs } = await playing();
+    h.game.reset();
+    expect(refs.count()).toBe(0);
   });
 });

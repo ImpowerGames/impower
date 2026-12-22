@@ -1,5 +1,6 @@
 import type { Binding } from "@impower/sparkdown/src/compiler/types";
 import type { CallRecord, Deps, HostFieldPath, ValueMap, Vm } from "@impower/sparkdown/src/vm";
+import { QuietReads } from "../utils/templatedScopes";
 import { ScopeRefArena } from "./ScopeRefArena";
 import {
   argumentOf,
@@ -36,6 +37,8 @@ export interface VmBindingPort {
 export class VmBindingRuntime {
   readonly refs: ScopeRefArena<ReactiveEnv>;
 
+  protected readonly _quiet = new QuietReads();
+
   protected _reads?: ReactiveDeps;
 
   protected _watch?: { reported: number; touched: boolean };
@@ -45,6 +48,10 @@ export class VmBindingRuntime {
       hold: (ref) => _port.vm().holdRef(ref),
       release: (ref) => _port.vm()?.releaseRef(ref),
     });
+  }
+
+  get tracking(): boolean {
+    return this._reads !== undefined;
   }
 
   tracked<T>(work: () => T): { value: T; deps: ReactiveDeps } {
@@ -158,6 +165,14 @@ export class VmBindingRuntime {
     return this._port.vm().takeChanges();
   }
 
+  restoreChanges(changes: Deps): void {
+    this._port.vm().restoreChanges(changes);
+  }
+
+  quietly<T>(read: () => T): { value: T; failed: boolean } {
+    return this._quiet.read(read);
+  }
+
   withoutChanges<T>(work: () => T): T {
     const vm = this._port.vm();
     const pending = vm.takeChanges();
@@ -199,6 +214,9 @@ export class VmBindingRuntime {
   }
 
   reportError(what: string, e: unknown): void {
+    if (this._quiet.takes(true)) {
+      return;
+    }
     this._port.report(`${what}: ${e instanceof Error ? e.message : String(e)}`);
   }
 
@@ -246,6 +264,9 @@ export class VmBindingRuntime {
   }
 
   protected noteCall(record: CallRecord): void {
+    if (this._quiet.takes(record.draws > 0 || record.diagnostics.some(({ severity }) => severity === "error"))) {
+      return;
+    }
     if (this._watch && (record.draws > 0 || record.ambientReads > 0 || record.diagnostics.length > 0)) {
       this._watch.touched = true;
     }
@@ -253,6 +274,9 @@ export class VmBindingRuntime {
   }
 
   protected noteFailedBinding(): void {
+    if (this._quiet.takes(true)) {
+      return;
+    }
     const building = this._port.building();
     if (building) {
       building.writes = true;

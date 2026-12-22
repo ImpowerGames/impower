@@ -41,12 +41,17 @@ export class ScopeRefArena<Scope extends Record<string, unknown> = Record<string
     (scope as Record<string, unknown>)[name] = value;
   }
 
-  whileHolding(values: readonly unknown[], work: () => void): void {
+  hold(values: readonly unknown[]): () => void {
     const held = values.filter(isStoryRef).filter((ref) => this._port.hold(ref));
+    return () => held.splice(0).forEach((ref) => this._port.release(ref));
+  }
+
+  whileHolding(values: readonly unknown[], work: () => void): void {
+    const release = this.hold(values);
     try {
       work();
     } finally {
-      held.forEach((ref) => this._port.release(ref));
+      release();
     }
   }
 
