@@ -88,10 +88,10 @@ npm run vscode:dev # at the monorepo root — builds + watches the extension
 
 `vscode:dev` runs this package's `watch` (`npm-run-all -p watch:*`), which builds
 and watches everything the extension bundles: the language server, the
-spark-web-player, the screenplay-PDF exporter, and the screenplay / game / screen
-/ inspector webviews, plus the extension host code itself.
+spark-web-player, the screenplay-PDF exporter, and the screenplay / game /
+inspector webviews, plus the extension host code itself.
 
-Alternatively, open the monorepo root and press **F5** using _Launch vscode-sparkdown_. Its background task builds and watches both workers and all four webviews, then starts the extension build and worker copier. The development host opens only after the initial runtime outputs are ready, including when those outputs were missing. Reload the development host to load subsequent extension or webview builds. Use one of these watch workflows at a time.
+Alternatively, open the monorepo root and press **F5** using _Launch vscode-sparkdown_. Its background task builds and watches both workers and all three webviews, then starts the extension build and worker copier. The development host opens only after the initial runtime outputs are ready, including when those outputs were missing. Reload the development host to load subsequent extension or webview builds. Use one of these watch workflows at a time.
 
 > Working on the **web app** instead of the extension? Use `npm run web:dev` from
 > the root — see the [root README](../README.md).

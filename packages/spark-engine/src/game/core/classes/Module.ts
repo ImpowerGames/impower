@@ -22,7 +22,16 @@ export abstract class Module<
     return this._game.context as GameContext<B>;
   }
 
-  protected _state: S = {} as S;
+  protected _ownState: S = {} as S;
+
+  protected get _state(): S {
+    return this._ownState;
+  }
+
+  protected set _state(state: S) {
+    this._ownState = state;
+  }
+
   public get state() {
     return this._state as RecursiveReadonly<S>;
   }

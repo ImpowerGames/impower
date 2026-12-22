@@ -61,7 +61,7 @@ async function written(source: string, assets: any[], again?: string) {
   await harness.ready;
   await harness.preview(source.split("\n").findIndex((line) => line.includes("Line one.")));
   await new Promise((resolve) => setTimeout(resolve, 200));
-  const rewritten = again ? (harness.game as any).module.ui.getMorphContent([again], () => undefined) : undefined;
+  const rewritten = again ? (harness.game as any).module.ui.morphs.content([again], () => undefined) : undefined;
   await new Promise((resolve) => setTimeout(resolve, 200));
   const messages = flattenMessages(harness.messages);
   const writes = messages.filter(
@@ -118,9 +118,9 @@ describe("an image write of a picture made of image files (#2629)", () => {
     await harness.preview(source.split("\n").findIndex((line) => line.includes("Line one.")));
     const ui = (harness.game as any).module.ui;
     const pick = (asset: string) => (asset === "cy" ? "none" : undefined);
-    expect(ui.getBackgroundImageFromString("cy").split("url(").length - 1).toBe(2);
-    expect(ui.getBackgroundImageFromString("cy", undefined, "none").split("url(").length - 1).toBe(1);
-    const content = ui.getMorphContent(["cy", "kit"], pick);
+    expect(ui.pictures.getBackgroundImageFromString("cy").split("url(").length - 1).toBe(2);
+    expect(ui.pictures.getBackgroundImageFromString("cy", undefined, "none").split("url(").length - 1).toBe(1);
+    const content = ui.morphs.content(["cy", "kit"], pick);
     expect(content.plays.map((play: any) => [play.morph, play.layer, play.picture?.span])).toEqual([["lids_blink", 1, 1]]);
   });
 
@@ -132,9 +132,9 @@ describe("an image write of a picture made of image files (#2629)", () => {
     await harness.ready;
     await harness.preview(source.split("\n").findIndex((line) => line.includes("Line one.")));
     const ui = (harness.game as any).module.ui;
-    expect(ui.getBackgroundImageFromString("kit")).toBe('url("/src/overlay.png")');
-    expect(ui.getBackgroundImageFromString("kit", undefined, "none")).toBe("none");
-    expect(ui.getBackgroundImageFromString("teal", undefined, "none")).toBe("linear-gradient(teal)");
+    expect(ui.pictures.getBackgroundImageFromString("kit")).toBe('url("/src/overlay.png")');
+    expect(ui.pictures.getBackgroundImageFromString("kit", undefined, "none")).toBe("none");
+    expect(ui.pictures.getBackgroundImageFromString("teal", undefined, "none")).toBe("linear-gradient(teal)");
   });
 
   test("a hand-written picture whose base file has the picture's own name plays its morph and bakes its layered artwork", async () => {
@@ -163,10 +163,10 @@ describe("an image write of a picture made of image files (#2629)", () => {
     const ui = (harness.game as any).module.ui;
     const own = () => undefined;
     const none = () => "none";
-    const srcs = (pick: unknown) => ui.getImageAssets("", "kit", undefined, pick).map((asset: any) => asset.src);
-    const inWrite = ui.withPictureLooks(() => [srcs(own), srcs(none), srcs(own), srcs(none)]);
+    const srcs = (pick: unknown) => ui.pictures.getImageAssets("", "kit", undefined, pick).map((asset: any) => asset.src);
+    const inWrite = ui.pictures.withPictureLooks(() => [srcs(own), srcs(none), srcs(own), srcs(none)]);
     expect(inWrite).toEqual([["/src/overlay.png"], [], ["/src/overlay.png"], []]);
-    expect(ui.withPictureLooks(() => [srcs(none), srcs(own)])).toEqual([[], ["/src/overlay.png"]]);
+    expect(ui.pictures.withPictureLooks(() => [srcs(none), srcs(own)])).toEqual([[], ["/src/overlay.png"]]);
   });
 
   test("a write that throws part-way closes its look cache, so the next write resolves afresh", async () => {
@@ -177,14 +177,14 @@ describe("an image write of a picture made of image files (#2629)", () => {
     await harness.preview(source.split("\n").findIndex((line) => line.includes("Line one.")));
     const ui = (harness.game as any).module.ui;
     expect(() =>
-      ui.withPictureLooks(() => {
-        ui.pictureLook("", "kit");
+      ui.pictures.withPictureLooks(() => {
+        ui.pictures.pictureLook("", "kit");
         throw new Error("part-way");
       }),
     ).toThrow("part-way");
-    const first = ui.pictureLook("", "kit");
-    expect(ui.pictureLook("", "kit")).not.toBe(first);
-    ui.withPictureLooks(() => expect(ui.pictureLook("", "kit")).toBe(ui.pictureLook("", "kit")));
+    const first = ui.pictures.pictureLook("", "kit");
+    expect(ui.pictures.pictureLook("", "kit")).not.toBe(first);
+    ui.pictures.withPictureLooks(() => expect(ui.pictures.pictureLook("", "kit")).toBe(ui.pictures.pictureLook("", "kit")));
   });
 
   test("a named image that shows no layer paints none without a pick too, and is still an image, not a video", async () => {
@@ -198,11 +198,11 @@ describe("an image write of a picture made of image files (#2629)", () => {
     await harness.preview(source.split("\n").findIndex((line) => line.includes("Line one.")));
     const ui = (harness.game as any).module.ui;
     expect(ui.getImageSrcsByName("kit")).toBeNull();
-    expect(ui.getBackgroundImageFromString("kit")).toBe("none");
-    expect(ui.getBackgroundImageFromValue({ $name: "kit" })).toBe("none");
-    expect(ui.getVideoSrcByName("kit")).toBeUndefined();
-    expect(["kit", "base_file"].map((asset) => ui.getBackgroundImageFromString(asset)).reverse().join(", ")).toBe('url("/src/base_file.png"), none');
-    expect(ui.getImageUrlsFromBackground(ui.getBackgroundImageFromString("kit"))).toEqual([]);
+    expect(ui.pictures.getBackgroundImageFromString("kit")).toBe("none");
+    expect(ui.pictures.getBackgroundImageFromValue({ $name: "kit" })).toBe("none");
+    expect(ui.pictures.getVideoSrcByName("kit")).toBeUndefined();
+    expect(["kit", "base_file"].map((asset) => ui.pictures.getBackgroundImageFromString(asset)).reverse().join(", ")).toBe('url("/src/base_file.png"), none');
+    expect(ui.pictures.getImageUrlsFromBackground(ui.pictures.getBackgroundImageFromString("kit"))).toEqual([]);
   });
 
   test("an overlay-only picture whose morph rests on its overlay shows that overlay through every way the engine paints it", async () => {
@@ -215,10 +215,10 @@ describe("an image write of a picture made of image files (#2629)", () => {
     await new Promise((resolve) => setTimeout(resolve, 200));
     const ui = (harness.game as any).module.ui;
     const overlay = 'url("/src/overlay.png")';
-    expect(ui.getImageAssets("", "kit").map((asset: any) => asset.src)).toEqual(["/src/overlay.png"]);
+    expect(ui.pictures.getImageAssets("", "kit").map((asset: any) => asset.src)).toEqual(["/src/overlay.png"]);
     expect(ui.getImageSrcsByName("kit")).toEqual(["/src/overlay.png"]);
-    expect(ui.getBackgroundImageFromString("kit")).toBe(overlay);
-    expect(ui.getBackgroundImageFromString("kit", undefined, "none")).toBe(overlay);
+    expect(ui.pictures.getBackgroundImageFromString("kit")).toBe(overlay);
+    expect(ui.pictures.getBackgroundImageFromString("kit", undefined, "none")).toBe(overlay);
     const created: any[] = [];
     const createElement = ui.createElement;
     ui.createElement = (_parent: unknown, state: any) => (created.push(state), {});
@@ -228,8 +228,8 @@ describe("an image write of a picture made of image files (#2629)", () => {
       ["span", overlay, undefined],
       ["img", undefined, "/src/overlay.png"],
     ]);
-    expect(ui.imagePick({ speaker: "HERO" }, "kit")).toBeUndefined();
-    const content = ui.getMorphContent(["kit"], () => undefined);
+    expect(ui.pictures.imagePick({ speaker: "HERO" }, "kit")).toBeUndefined();
+    const content = ui.morphs.content(["kit"], () => undefined);
     expect(content.plays.map((play: any) => [play.morph, play.layer, play.picture])).toEqual([
       ["show", 0, { span: 1, files: [{ src: "/src/overlay.png", name: "overlay.png" }] }],
     ]);

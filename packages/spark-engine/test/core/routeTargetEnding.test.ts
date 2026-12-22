@@ -132,7 +132,7 @@ describe("the route search's answer to how the run from a line ends", () => {
     expect(route).toBeTruthy();
     game.patchAndSimulateRoute(route);
     expect(game.routeTargetEnding?.location?.range.start.line).toBe(2);
-    const checkpoint = anyGame._checkpoints.length - 1;
+    const checkpoint = anyGame.checkpoints.length - 1;
 
     game.jumpToFlow("other");
     game.continue();

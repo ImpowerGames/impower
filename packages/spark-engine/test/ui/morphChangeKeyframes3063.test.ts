@@ -131,9 +131,9 @@ describe("a change morph's keyframes name the change it plays on (#3063)", () =>
     };
     await harness.ready;
     const ui = harness.game.module.ui as any;
-    ui.reportMorphShare("box", { morphs: ["a", "b"], groups: ["header", "rim"] });
-    ui.reportMorphShare("box", { morphs: ["a", "b", "header"], groups: ["rim"] });
-    ui.reportMorphShare("box", { morphs: ["a", "b"], groups: ["header", "rim"] });
+    ui.morphs.reportShare("box", { morphs: ["a", "b"], groups: ["header", "rim"] });
+    ui.morphs.reportShare("box", { morphs: ["a", "b", "header"], groups: ["rim"] });
+    ui.morphs.reportShare("box", { morphs: ["a", "b"], groups: ["header", "rim"] });
     expect(warnings).toEqual([
       expect.stringContaining("`a`, `b` share groups `header`, `rim`"),
       expect.stringContaining("`a`, `b`, `header` share group `rim`"),

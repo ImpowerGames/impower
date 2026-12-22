@@ -35,7 +35,7 @@ const replayOf = async (source: string) => {
   const harness = createHarness(source);
   await harness.ready;
   const ui: any = harness.game.module.ui;
-  return ui.morphTiming("talk").replay;
+  return ui.pictures.morphTiming("talk").replay;
 };
 
 describe("the engine never plays a replay whose count is above 1000 (#2695)", () => {

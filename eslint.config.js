@@ -510,8 +510,27 @@ const AUDIO_REVERSE_SYNTAX = importFormSyntax(
   "AudioModule.ts is a thin coordinator: delegate tone parsing to AudioAssetCatalog and synthesis to AudioPlaybackTransport instead of importing SynthBuffer, ToneSampleCache, parseTones or synthesizeSound directly.",
 );
 
+const UI_FOUNDATION_FILES = [
+  "packages/spark-engine/src/game/modules/ui/{state,inspect,media,reactive}/**",
+];
+
+const UI_RECORD_FILES = [
+  "packages/spark-engine/src/game/modules/ui/state/UIStateStore.ts",
+  "packages/spark-engine/src/game/modules/ui/inspect/LayoutCatalog.ts",
+];
+
+const UI_FOUNDATION_SYNTAX = importFormSyntax(
+  "/(^|[\\\\/])(UIModule|AssetModule|AudioModule|InterpreterModule|WorldModule|CoreModule|DEFAULT_MODULES|Coordinator|Game|Module)(\\.[cm]?[jt]s)?$|(^|[\\\\/])sparkdown[\\\\/]src[\\\\/](ts-vm|program)([\\\\/]|$)/",
+  "Collaborators under packages/spark-engine/src/game/modules/ui/{state,inspect,media,reactive} stand below UIModule: import neither UIModule, sibling Modules, Coordinator, Game nor the story VM's own modules there; take narrow structural ports and @impower/sparkdown/src/vm instead.",
+);
+
+const UI_RECORD_SYNTAX = importFormSyntax(
+  "/^@impower[\\\\/]jsonrpc([\\\\/].*)?$|(^|[\\\\/])(Connection|Element)(\\.[cm]?[jt]s)?$|(^|[\\\\/])classes[\\\\/]messages([\\\\/]|$)|(^|[\\\\/])messages[\\\\/]|Message(\\.[cm]?[jt]s)?$/",
+  "UIStateStore.ts and LayoutCatalog.ts hold records and program facts only: import neither Connection, message classes nor Element there.",
+);
+
 const GAME_COLLABORATOR_FILES = [
-  "packages/spark-engine/src/game/core/{program,route,saves,debug}/**",
+  "packages/spark-engine/src/game/core/{program,execution,route,saves,debug}/**",
 ];
 
 const GAME_PURE_FILES = [
@@ -521,7 +540,7 @@ const GAME_PURE_FILES = [
 
 const GAME_UPWARD_SYNTAX = importFormSyntax(
   "/(^|[\\\\/])Game(\\.[cm]?[jt]s)?$/",
-  "Collaborators under packages/spark-engine/src/game/core/{program,route,saves,debug} hold no reference back to the game that owns them: import Game nowhere there; take the Vm, the ProgramView or a narrow structural port instead.",
+  "Collaborators under packages/spark-engine/src/game/core/{program,execution,route,saves,debug} hold no reference back to the game that owns them: import Game nowhere there; take the Vm, the ProgramView or a narrow structural port instead.",
 );
 
 const GAME_PURE_SYNTAX = importFormSyntax(
@@ -1016,6 +1035,35 @@ export default withVitestRetryRules([
         ...ROUTE_BARREL_SYNTAX,
         ...COMPILER_BARREL_SYNTAX,
         ...AUDIO_REVERSE_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: UI_FOUNDATION_FILES,
+    rules: {
+      "max-lines": ["error", { max: 900, skipBlankLines: true, skipComments: true }],
+      "max-lines-per-function": ["error", { max: 100, skipBlankLines: true, skipComments: true }],
+      complexity: ["error", 25],
+      "max-params": ["error", 7],
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+        ...UI_FOUNDATION_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: UI_RECORD_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+        ...UI_FOUNDATION_SYNTAX,
+        ...UI_RECORD_SYNTAX,
       ],
     },
   },

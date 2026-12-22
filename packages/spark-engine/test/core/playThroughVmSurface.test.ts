@@ -268,8 +268,11 @@ describe("play, choices, endings and checkpoints reach the story VM through its 
     "classes/Game.ts",
     "classes/RuntimeState.ts",
     "debug/BreakpointRegistry.ts",
+    "debug/DebugInspector.ts",
+    "execution/RunHistoryController.ts",
     "program/ProgramView.ts",
     "route/PreviewRoutePresenter.ts",
+    "saves/GameSaveStore.ts",
     "saves/SaveValueEditor.ts",
     "utils/storyPositions.ts",
   ])("%s imports no module of the VM's internals", (file) => {

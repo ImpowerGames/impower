@@ -81,7 +81,7 @@ const play = () => {
       typed: typing.mock.contexts.includes(coordinator),
     };
   };
-  const beats = () => internal._run.beats.length as number;
+  const beats = () => internal._runHistory.run.beats.length as number;
   return {
     game,
     methods,
@@ -379,12 +379,12 @@ describe("a debugger stop leaves a beat the settled drawing cannot finish to run
     expect(playing.mock.contexts).not.toContain(coordinator);
     expect(settling).not.toHaveBeenCalled();
     expect(game.paused).toBe(true);
-    const beats = (game as any)._run.beats.length;
+    const beats = (game as any)._runHistory.run.beats.length;
     expect(game.resume()).toBe(false);
     expect(game.paused).toBe(false);
     tick(game);
     expect((game as any)._coordinator).toBe(coordinator);
-    expect((game as any)._run.beats.length).toBe(beats);
+    expect((game as any)._runHistory.run.beats.length).toBe(beats);
   });
 
   it("keeps a held music beat's loop when history returns to it after Resume", async () => {
@@ -476,10 +476,10 @@ describe("a debugger stop leaves a beat the settled drawing cannot finish to run
     await game.rollBack("beat");
     await game.rollBack("beat");
     expect(shown(game)).toEqual(first);
-    const count = (game as any)._run.beats.length;
+    const count = (game as any)._runHistory.run.beats.length;
     game.pause();
     expect(shown(game)).toEqual(first);
-    expect((game as any)._run.beats.length).toBe(count);
+    expect((game as any)._runHistory.run.beats.length).toBe(count);
     expect(game.history.behindLatest).toBe(true);
   });
 });
@@ -513,7 +513,7 @@ describe("a beat a Step presents joins the page as a new beat", () => {
     game.start();
     expect(paragraphs(game)).toEqual(["First beat."]);
     game.pause();
-    for (let i = 0; i < 30 && (game as any)._run.beats.length < 2; i += 1) {
+    for (let i = 0; i < 30 && (game as any)._runHistory.run.beats.length < 2; i += 1) {
       game.step("over");
     }
     expect(game.paused).toBe(true);
@@ -573,7 +573,7 @@ describe("a beat a Step presents ends the sound and voice of the beat before it,
           game.pause();
           for (
             let i = 0;
-            i < 30 && (game as any)._run.beats.length < 2;
+            i < 30 && (game as any)._runHistory.run.beats.length < 2;
             i += 1
           ) {
             game.step("over");
@@ -603,7 +603,7 @@ describe("a beat a Step presents ends the sound and voice of the beat before it,
     game.start();
     const displayed = vi.spyOn(game.module.assets, "onBeatDisplayed");
     game.pause();
-    for (let i = 0; i < 30 && (game as any)._run.beats.length < 2; i += 1) {
+    for (let i = 0; i < 30 && (game as any)._runHistory.run.beats.length < 2; i += 1) {
       game.step("over");
     }
     expect(displayed).toHaveBeenCalledOnce();
