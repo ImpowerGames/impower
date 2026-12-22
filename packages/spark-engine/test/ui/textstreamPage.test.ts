@@ -708,7 +708,7 @@ describe("the page marks its scroller (#1990)", () => {
   test("a layout that wraps the column inside the textstream scroller marks the scroller, not the wrapper", async () => {
     const h = createHarness(
       `${OPEN_TEXTSTREAM}
-layout textstream {
+view textstream {
   textstream.paper.ink {
     wrapper {
       textstreamcolumn
@@ -728,7 +728,7 @@ end
   test("a textstream layout with no textstream element marks its root, which takes the name and its scroll style", async () => {
     const h = createHarness(
       `${OPEN_TEXTSTREAM}
-layout textstream {
+view textstream {
   reader {
     textstreamcolumn
   }
@@ -749,7 +749,7 @@ end
   layouts_initial = { "reader_page" }
 }
 
-layout reader_page {
+view reader_page {
   reader {
     textstreamcolumn
   }

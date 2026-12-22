@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
 
-const MAIN = `layout main {
+const MAIN = `view main {
   textbox {
     dialogue #clear {
       text
@@ -70,7 +70,7 @@ const start = async (source: string, motion = false) => {
 
 describe("`using` on `open`, `close` and `navigate` (I-2885)", () => {
   test("`using` plays the transition timed by the line, and each `with` beside it", async () => {
-    const { h, ui } = await start(`${MAIN}layout inventory {
+    const { h, ui } = await start(`${MAIN}view inventory {
   text "Bag"
 }
 
@@ -97,7 +97,7 @@ end
   });
 
   test("a layout with no presence styles shows and hides by the built-in `show` and `hide` beside a `with`", async () => {
-    const { h } = await start(`${MAIN}layout inventory {
+    const { h } = await start(`${MAIN}view inventory {
   text "Bag"
 }
 
@@ -119,7 +119,7 @@ end
 
   test("on a styled layout a `with` plays beside the styled arrival and departure", async () => {
     const { h, ui } = await start(
-      `${MAIN}${STYLED}layout panel {
+      `${MAIN}${STYLED}view panel {
   bag {
     text "Bag"
   }
@@ -149,7 +149,7 @@ end
 
   test("on a styled layout `using` takes the place of the styled arrival and departure", async () => {
     const { h } = await start(
-      `${MAIN}${STYLED}layout panel {
+      `${MAIN}${STYLED}view panel {
   bag {
     text "Bag"
   }
@@ -178,10 +178,10 @@ end
   test("`navigate … using fade` gives the leaving layout `fadeout` and the arriving layout `fadein`", async () => {
     const { h } = await start(`${MAIN}screen menu {
 }
-layout pause in menu {
+view pause in menu {
   text "Paused"
 }
-layout settings in menu {
+view settings in menu {
   text "Settings"
 }
 
@@ -203,7 +203,7 @@ end
   });
 
   test("`wait` holds for the `using` transition and every `with`", async () => {
-    const { h } = await start(`${MAIN}layout inventory {
+    const { h } = await start(`${MAIN}view inventory {
   text "Bag"
 }
 
@@ -212,7 +212,7 @@ scene start
 end
 `);
     expect(h.nextBeat()!.end).toBeCloseTo(0.9);
-    const later = await start(`${MAIN}layout inventory {
+    const later = await start(`${MAIN}view inventory {
   text "Bag"
 }
 
@@ -227,7 +227,7 @@ end
     "a styled layout that leaves with a `with` is removed only once its departure and its `with` have both ended (%s)",
     async (order) => {
       const h = createHarness(
-        `${MAIN}${STYLED}layout panel {
+        `${MAIN}${STYLED}view panel {
   bag {
     text "Bag"
   }
@@ -277,7 +277,7 @@ end
   ])(
     "`%s … using screenfade over 2s` plays its half and its `screen` pulse, each stretched as on a picture line",
     async (verb, line, half) => {
-      const { h } = await start(`layout main {
+      const { h } = await start(`view main {
   textbox {
     dialogue #clear {
       text
@@ -287,7 +287,7 @@ end
     animation
   }
 }
-layout inventory {
+view inventory {
   text "Bag"
 }
 
@@ -319,7 +319,7 @@ end
   );
 
   test("a part whose layer is inside the layout the line opens does not play", async () => {
-    const { h, ui } = await start(`${MAIN}layout inventory {
+    const { h, ui } = await start(`${MAIN}view inventory {
   screen {
     animation
   }
@@ -344,7 +344,7 @@ end
   }
   slot
 }
-layout pause in menu {
+view pause in menu {
   text "Paused"
 }
 
@@ -361,7 +361,7 @@ end
 
   test("without a composing line, a part whose layer is inside the closing layout does not play, and the layout leaves after its own half", async () => {
     const h = createHarness(
-      `${MAIN}layout inventory {
+      `${MAIN}view inventory {
   screen {
     animation
   }
@@ -396,10 +396,10 @@ end
   }
   slot
 }
-layout pause in menu {
+view pause in menu {
   text "Paused"
 }
-layout settings in menu {
+view settings in menu {
   text "Settings"
 }
 `,
@@ -421,7 +421,7 @@ layout settings in menu {
     expect(sent(h, "ui/destroy").filter((m: any) => m.params?.element === frame)).toHaveLength(1);
   });
 
-  const SCREEN_MAIN = `layout main {
+  const SCREEN_MAIN = `view main {
   textbox {
     dialogue #clear {
       text
@@ -431,7 +431,7 @@ layout settings in menu {
     animation
   }
 }
-layout inventory {
+view inventory {
   text "Bag"
 }
 `;
@@ -489,13 +489,13 @@ layout inventory {
   }
   slot
 }
-layout pause in menu {
+view pause in menu {
   text "Paused"
 }
-layout settings in menu {
+view settings in menu {
   text "Settings"
 }
-layout inventory {
+view inventory {
   text "Bag"
 }
 `;
@@ -533,13 +533,13 @@ layout inventory {
     }
   });
 
-  const HUD = `${MAIN}layout hud {
+  const HUD = `${MAIN}view hud {
   screen {
     animation
   }
   text "HUD"
 }
-layout inventory {
+view inventory {
   text "Bag"
 }
 `;
@@ -571,7 +571,7 @@ layout inventory {
   });
 
 
-  const TWO_LAYERS = `layout main {
+  const TWO_LAYERS = `view main {
   textbox {
     dialogue #clear {
       text
@@ -587,13 +587,13 @@ screen menu {
   }
   slot
 }
-layout pause in menu {
+view pause in menu {
   text "Paused"
 }
-layout settings in menu {
+view settings in menu {
   text "Settings"
 }
-layout inventory {
+view inventory {
   text "Bag"
 }
 `;
@@ -687,7 +687,7 @@ layout inventory {
   on_hide = animation.blackpulse
 }
 
-layout inventory {
+view inventory {
   text "Bag"
 }
 
@@ -699,7 +699,7 @@ end
   });
 
   test("a late presence reply after motion is turned off does not release a styled departure before its `with` ends", async () => {
-    const h = createHarness(`${MAIN}${STYLED}layout panel {
+    const h = createHarness(`${MAIN}${STYLED}view panel {
   bag {
     text "Bag"
   }
@@ -798,7 +798,7 @@ end
     const h = createHarness(
       `${SCREEN_MAIN}screen menu {
 }
-layout settings in menu {
+view settings in menu {
   text "Settings"
 }
 `,
@@ -831,7 +831,7 @@ layout settings in menu {
   });
 
   describe("a screen frame being taken away gets no part", () => {
-    const STYLED_MENU = `layout main {
+    const STYLED_MENU = `view main {
   textbox {
     dialogue #clear {
       text
@@ -851,15 +851,15 @@ screen menu {
   }
   slot
 }
-layout pause in menu {
+view pause in menu {
   panel {
     text "Paused"
   }
 }
-layout settings in menu {
+view settings in menu {
   text "Settings"
 }
-layout inventory {
+view inventory {
   text "Bag"
 }
 `;
@@ -975,7 +975,7 @@ layout inventory {
     });
   });
 
-  const NAVIGATE = (pauseScreen: boolean) => `layout main {
+  const NAVIGATE = (pauseScreen: boolean) => `view main {
   textbox {
     dialogue #clear {
       text
@@ -984,10 +984,10 @@ layout inventory {
 ${pauseScreen ? "" : "  screen {\n    animation\n  }\n"}}
 screen menu {
 }
-layout pause in menu {
+view pause in menu {
 ${pauseScreen ? "  screen {\n    animation\n  }\n" : ""}  text "Paused"
 }
-layout settings in menu {
+view settings in menu {
   text "Settings"
 }
 `;
@@ -1065,7 +1065,7 @@ layout settings in menu {
   ])("`wait` on `%s` holds for the stretched pulse, 2s", async (line) => {
     const { h } = await start(`${MAIN}screen menu {
 }
-layout inventory in menu {
+view inventory in menu {
   text "Bag"
 }
 
@@ -1077,7 +1077,7 @@ end
   });
 
   test("`wait` holds for the longest part of a `using` transition", async () => {
-    const { h } = await start(`${MAIN}layout inventory {
+    const { h } = await start(`${MAIN}view inventory {
   text "Bag"
 }
 
@@ -1086,7 +1086,7 @@ scene start
 end
 `);
     expect(h.nextBeat()!.end).toBeCloseTo(2);
-    const declared = await start(`${MAIN}layout inventory {
+    const declared = await start(`${MAIN}view inventory {
   text "Bag"
 }
 
@@ -1098,7 +1098,7 @@ end
   });
 
   test("`wait` on a styled layout counts each `with`", async () => {
-    const { h } = await start(`${MAIN}${STYLED}layout panel {
+    const { h } = await start(`${MAIN}${STYLED}view panel {
   bag {
     text "Bag"
   }

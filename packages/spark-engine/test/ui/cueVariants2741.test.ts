@@ -27,7 +27,7 @@ const LAYOUT = `define config.ui {
   layouts_initial = { "main" }
 }
 
-layout main {
+view main {
   box {
     speakername #variant=left #clear { text }
     speakername #variant=right #clear { text }
@@ -190,7 +190,7 @@ define config.ui {
   layouts_initial = { "main" }
 }
 
-layout main {
+view main {
   box {
     note #clear.${name} #speaker=bunny { text }
   }
@@ -263,7 +263,7 @@ define config.ui {
   layouts_initial = { "main" }
 }
 
-layout main {
+view main {
   dialogue #${prop}={selected} #clear { text }
 }
 

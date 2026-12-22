@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const MAIN = `layout main {
+const MAIN = `view main {
   textbox {
     dialogue #clear {
       text
@@ -43,7 +43,7 @@ const drive = async (h: ReturnType<typeof createHarness>, instant = false) => {
 describe("several `with` clauses on open, close and navigate lines", () => {
   test("open plays its `using` fadein and the shake together; close plays fadeout and shake, then removes", async () => {
     const h = createHarness(
-      `${MAIN}layout inventory {
+      `${MAIN}view inventory {
   text "Bag"
 }
 
@@ -87,10 +87,10 @@ end
     const h = createHarness(
       `${MAIN}screen menu {
 }
-layout pause in menu {
+view pause in menu {
   text "Paused"
 }
-layout settings in menu {
+view settings in menu {
   text "Settings"
 }
 
@@ -118,7 +118,7 @@ end
 
   test("two `with` entries both play, and wait holds for the longest one even when it comes first", async () => {
     const h = createHarness(
-      `${MAIN}layout inventory {
+      `${MAIN}view inventory {
   text "Bag"
 }
 
@@ -149,10 +149,10 @@ end
     const h = createHarness(
       `${MAIN}screen menu {
 }
-layout pause in menu {
+view pause in menu {
   text "Paused"
 }
-layout settings in menu {
+view settings in menu {
   text "Settings"
 }
 
@@ -198,7 +198,7 @@ end
   (@show) { transition_duration = "280ms" }
   (@hide) { opacity = 0 }
 }
-layout inventory {
+view inventory {
   bag {
     text "Bag"
   }

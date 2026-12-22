@@ -8,7 +8,7 @@ describe("two-way binding (input write-back)", () => {
   test("input renders as <input> with its bound value", async () => {
     const h = createHarness(
       `store name = "Zelda"
-layout form {
+view form {
   input #value={name}
 }
 `,
@@ -30,7 +30,7 @@ layout form {
 function set_name(event)
   name = event.value
 end
-layout form {
+view form {
   input #value={name} @input=set_name
 }
 `,
@@ -50,7 +50,7 @@ layout form {
 function set_muted(event)
   muted = event.checked
 end
-layout form {
+view form {
   checkbox #checked={muted} @change=set_muted(event)
 }
 `,
@@ -67,7 +67,7 @@ layout form {
   test("@input inline-closure writes the typed value back (event.value)", async () => {
     const h = createHarness(
       `store name = "Zelda"
-layout form {
+view form {
   input #value={name} @input={ name = event.value }
 }
 `,
@@ -84,7 +84,7 @@ layout form {
   test("@change inline-closure reading event.checked toggles a boolean", async () => {
     const h = createHarness(
       `store muted = false
-layout form {
+view form {
   checkbox #checked={muted} @change={ muted = event.checked }
 }
 `,
@@ -102,7 +102,7 @@ layout form {
     const h = createHarness(
       `store score = 10
 store combo = 3
-layout form {
+view form {
   button "Reset" @click={ score = 0; combo = 0 }
 }
 `,
@@ -120,7 +120,7 @@ layout form {
   test("a numeric input writes a NUMBER back (store keeps its type)", async () => {
     const h = createHarness(
       `store volume = 50
-layout form {
+view form {
   slider #value={volume} #min=0 #max=100 @input={ volume = event.value }
 }
 `,
@@ -138,7 +138,7 @@ layout form {
   test("a fractional numeric input writes a float", async () => {
     const h = createHarness(
       `store rate = 1
-layout form {
+view form {
   slider #value={rate} #min=0 #max=2 @input={ rate = event.value }
 }
 `,
@@ -154,7 +154,7 @@ layout form {
   test("a text input still writes a string", async () => {
     const h = createHarness(
       `store name = "Zelda"
-layout form {
+view form {
   input #value={name} @input={ name = event.value }
 }
 `,
@@ -174,7 +174,7 @@ layout form {
 function reset_score()
   score = 0
 end
-layout form {
+view form {
   button "Reset" @click={ reset_score() }
 }
 `,
@@ -191,7 +191,7 @@ layout form {
   test("@input inline-closure writes a property target (`obj.field = event.value`)", async () => {
     const h = createHarness(
       `store player = { name = "Zelda" }
-layout form {
+view form {
   input #value={player.name} @input={ player.name = event.value }
 }
 `,
@@ -217,7 +217,7 @@ layout form {
 function clear_name(event)
   name = ""
 end
-layout form {
+view form {
   input #value={name} @input=set_name
   button "Clear" @click=clear_name
 }

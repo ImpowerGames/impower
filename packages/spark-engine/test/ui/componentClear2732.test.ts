@@ -17,7 +17,7 @@ component banner {
   frame { ${tag}${mark} { ${leaf} } }
 }
 
-layout textbox {
+view textbox {
   textbox {
     action #clear { text }
 ${Array.from({ length: uses }, () => "    banner()").join("\n")}
@@ -112,7 +112,7 @@ component banner {
   frame { crest() }
 }
 
-layout textbox {
+view textbox {
   textbox {
     action #clear { text }
     banner()

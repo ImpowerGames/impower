@@ -17,7 +17,7 @@ define image.SHADOW {
   src = "https://example.com/shadow.png"
 }
 
-layout main {
+view main {
   stage {
     backdrop #clear {
       image
