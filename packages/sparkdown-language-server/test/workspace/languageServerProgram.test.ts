@@ -4,7 +4,8 @@ import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/m
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
-import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
+import { globalOf, QUIET_HOST } from "@impower/sparkdown/test/vmReads";
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { getOffsetSourceLocation } from "../../src/utils/providers/getOffsetSourceLocation";
@@ -96,8 +97,8 @@ const coldCompile = (text: string) => {
 const diagnosticsOf = (program: SparkProgram) => program.diagnostics?.[MAIN] ?? [];
 
 const globalsOf = (program: SparkProgram, names: readonly string[]) => {
-  const story = new ProgramStory(program.chunks!);
-  return Object.fromEntries(names.map((name) => [name, story.variablesState.$(name)]));
+  const { vm } = vmBackendUnderTest.create(program.chunks!, QUIET_HOST);
+  return Object.fromEntries(names.map((name) => [name, globalOf(vm, name)]));
 };
 
 const BEATS = [
