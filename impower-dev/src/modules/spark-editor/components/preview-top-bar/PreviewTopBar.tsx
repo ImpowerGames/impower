@@ -427,6 +427,7 @@ export default function PreviewTopBar(props: PreviewTopBarProps) {
   const playing = running && !ended;
   const pausable = playing && !game?.paused;
   const loading = !!game?.loading;
+  const restarting = loading || game?.awaitingPicture === "play";
   const awaitsPicture = !!game?.starting || loading || !!game?.awaitingPicture;
   useStartAnnouncements(!!game?.starting, running);
   const refusal = live ? undefined : game?.playRefusal;
@@ -456,7 +457,7 @@ export default function PreviewTopBar(props: PreviewTopBarProps) {
           <ControlButton
             label="Play Again"
             icon={RestartIcon}
-            disabled={loading}
+            disabled={restarting}
             onClick={() => void withWindow((window) => window.replayGame())}
           />
         ) : null}

@@ -91,6 +91,8 @@ const button = () =>
   host.querySelector<HTMLButtonElement>(
     '[aria-label="Play From Here"], [aria-label="Stop"]',
   )!;
+const playAgain = () =>
+  host.querySelector<HTMLButtonElement>('[aria-label="Play Again"]');
 const ring = () => host.querySelector<SVGElement>("[data-loading-ring]");
 const read = () => ({
   name: button().getAttribute("aria-label"),
@@ -212,12 +214,32 @@ describe("the ring around the preview's Play button", () => {
     expect(restarts).toBe(1);
     expect(read()).toEqual(STOPPABLE);
     const drawn = ring();
+    expect(playAgain()!.disabled).toBe(true);
     await player("play");
+    await act(() => win.syncGameEnded(true));
+    expect(playAgain()!.disabled).toBe(true);
+    await act(() => win.replayGame());
+    expect(restarts).toBe(1);
     await act(() => win.syncGameEnded(false));
     expect(read()).toEqual(STOPPABLE);
     expect(ring()).toBe(drawn);
     await player(null);
     expect(read()).toEqual(RUNNING);
+  });
+
+  it("goes when the player has not answered Play Again by the launch limit, and Play Again can be pressed", async () => {
+    await connect();
+    await press();
+    await reply(true);
+    await act(() => win.syncGameEnded(true));
+    await act(() => win.replayGame());
+    await wait(LAUNCH_LIMIT_MS - 1);
+    expect(read()).toEqual(STOPPABLE);
+    await wait(1);
+    expect(read()).toEqual(RUNNING);
+    expect(playAgain()!.disabled).toBe(false);
+    await act(() => win.replayGame());
+    expect(restarts).toBe(2);
   });
 
   it("goes when the player is lost while the preview is on its way", async () => {
