@@ -1,8 +1,10 @@
 import {
   isStream,
+  liveEntryProps,
   liveStreamProps,
   templatedPaths,
   viewStreams,
+  type EntryPropName,
   type StreamPropName,
   type ViewTreePath,
   type TemplateLabel,
@@ -71,7 +73,7 @@ export class QuietReads {
 
 export type LiveValue = string | number;
 
-type LiveKey = TemplateLabel | StreamPropName;
+type LiveKey = TemplateLabel | StreamPropName | EntryPropName;
 
 interface LiveProp {
   element: ElementNode;
@@ -125,7 +127,9 @@ const livePropsOf = (owner: StreamNode): LiveProp[] => {
     });
   return [
     ...(isStream(owner) ? live(owner, liveStreamProps(owner)) : []),
-    ...owner.templates.flatMap((template) => live(template, LABELS)),
+    ...owner.templates.flatMap((template) =>
+      live(template, isStream(owner) ? [...LABELS, ...liveEntryProps(template)] : LABELS),
+    ),
   ];
 };
 
@@ -146,9 +150,6 @@ const decidedBranches = (
       return branch == null ? [] : [[node, { branch, replaced: false }] as const];
     }),
   );
-
-const hasValues = (env: ScopeEnv): ScopeEnv =>
-  Object.fromEntries(Object.entries(env).filter(([, value]) => value != null));
 
 export class TemplatedScopes {
   protected _shown = noReads();
@@ -270,8 +271,7 @@ export class TemplatedScopes {
     }
     const read = this.kept(this.now.envs, layout, node, () => {
       const { value, failed } = this._reads.quietly(() => this.showingEnv(layout, node));
-      const env = value ?? NO_PARAMS;
-      return { env: mounted ? env : hasValues(env), failed };
+      return { env: value ?? NO_PARAMS, failed };
     });
     return read.failed ? (mounted ?? NO_PARAMS) : read.env;
   }

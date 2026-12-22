@@ -1,8 +1,8 @@
 import { ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
 import {
-  liveStreamProps,
   viewStreams,
   marksClear,
+  readsLiveProps,
   readStreamProp,
   streamPropOf,
   streamSettingOf,
@@ -32,12 +32,14 @@ export interface StreamGathering extends StreamReading {
   node: StreamNode;
   at: StreamAt;
   opened: boolean;
+  reads: Instructions;
 }
 
 export interface StreamLane {
   gathering: StreamGathering;
   takes: boolean;
   ahead: Instructions[];
+  aheadReads: Instructions[];
   follows: boolean;
   ends: boolean;
   waits: boolean;
@@ -64,9 +66,7 @@ function layoutsWithStreams(game: GameStage): { all: string[]; live: string[] } 
     const all = Object.keys(sparkle.views ?? {}).filter((layout) => viewStreams(sparkle, layout).length > 0);
     found = {
       all,
-      live: all.filter((layout) =>
-        viewStreams(sparkle, layout).some((node) => liveStreamProps(node).length > 0),
-      ),
+      live: all.filter((layout) => viewStreams(sparkle, layout).some(readsLiveProps)),
     };
     streamLayouts.set(sparkle, found);
   }
@@ -196,7 +196,7 @@ function gatheringOf(
   const ui = game.module.ui;
   const opened = ui.autoLayoutsAfter(line(0).after).includes(layout);
   const nodes = viewStreams(game.program?.sparkle, layout).map((node, index) => ({ node, at: { layout, index } }));
-  const live = nodes.some(({ node }) => liveStreamProps(node).length > 0);
+  const live = nodes.some(({ node }) => readsLiveProps(node));
   const last = beats.length - 1;
   const unfinished = (index: number) => index > 0 && index === last && pending(beats[index]!);
   const taken: boolean[][] = [];
@@ -233,8 +233,9 @@ function gatheringOf(
   const lines: GatheredLine[] = [];
   return (index) => {
     if (!lines[index]) {
-      const settled = written ?? read(endOf(index));
-      const streams = nodes.map((stream, at) => ({ ...stream, opened, ...settled[at]! }));
+      const end = written ? index : endOf(index);
+      const settled = written ?? read(end);
+      const streams = nodes.map((stream, at) => ({ ...stream, opened, reads: beats[end]!, ...settled[at]! }));
       lines[index] = { streams, taking: streams.filter((_, at) => takes(index)[at]) };
     }
     return lines[index]!;
@@ -269,6 +270,13 @@ const restarts = (own: LayoutInstruction[], layout: string): boolean =>
       (event.control === ViewVerb.clear || event.control === ViewVerb.close),
   );
 
+function layoutsRead(game: Game, { own, after }: RunLine): string[] {
+  const opened = game.module.ui.openedLayoutsAfter(after);
+  const closed = own.filter((event) => event.control === ViewVerb.close).map((event) => event.name);
+  const { live } = layoutsWithStreams(game);
+  return [...opened, ...live.filter((layout) => closed.includes(layout) && !opened.includes(layout))];
+}
+
 function openingLanes(
   game: GameStage,
   first: Instructions,
@@ -292,7 +300,7 @@ function openingLanes(
     const ends = endsRun(first, gathering, taking, limited) || (limited && position % RUN_LINE_LIMIT === 0);
     return {
       key: streamKey(gathering.at.layout, index),
-      lane: { gathering, takes: taking.includes(gathering), ahead: [], follows: false, ends, waits },
+      lane: { gathering, takes: taking.includes(gathering), ahead: [], aheadReads: [], follows: false, ends, waits },
       position,
     };
   });
@@ -368,6 +376,7 @@ export function streamRun(
           continue;
         }
         lane.ahead.push(routed);
+        lane.aheadReads.push(gathering.reads);
         if (endsRun(beat, gathering, taking, limited) || (position + 1) % RUN_LINE_LIMIT === 0) {
           positions.delete(key);
         } else {
@@ -378,10 +387,7 @@ export function streamRun(
   }
   const open = positions.size > 0;
   if (open) {
-    game.module.ui.scopes.readAhead(
-      beats.at(-1)!,
-      game.module.ui.openedLayoutsAfter(line(beats.length - 1).after),
-    );
+    game.module.ui.scopes.readAhead(beats.at(-1)!, layoutsRead(game, line(beats.length - 1)));
   }
   return { lanes, open };
 }
