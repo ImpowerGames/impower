@@ -38,7 +38,7 @@ import {
   splitBeatWritePhases,
 } from "../../../core/classes/presenters/beatWrites";
 import { isLayeredImage, isPictureFile, isVectorFile } from "../utils/imageFiles";
-import { holdsWords, lineLabelled, streamAt, streamKey, streamTemplate, writesWords } from "../utils/streamTemplate";
+import { holdsWords, lineLabelled, streamAt, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 import {
   BOOLEAN_ATTRIBUTES,
@@ -192,6 +192,7 @@ import { collectLayerNames } from "@impower/sparkdown/src/compiler/validators";
 import { sameShownParts, shownText } from "@impower/sparkdown/src/display/storyParts";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { bodyChildLists } from "../utils/bodyChildren";
+import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
 import { getVarName } from "../utils/getVarName";
 import {
   isPlainRichText,
@@ -547,6 +548,7 @@ interface Composition {
   afterSent: (() => void)[];
   expected: (string | number)[];
   ending?: boolean;
+  heldForBeat?: boolean;
   time?: number;
   sweep?: boolean;
   swap?: boolean;
@@ -1003,11 +1005,6 @@ interface CastEntryView {
   scope: ReactiveScope;
   written: Map<string, string>;
   marks: string;
-}
-
-interface StreamAt {
-  layout: string;
-  index: number;
 }
 
 interface MountedCast {
@@ -1749,18 +1746,40 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._sweptBeforePlay = true;
   }
 
-  async finishConnect(epoch?: number): Promise<void> {
-    if (
-      (epoch !== undefined && this.superseded(epoch)) ||
-      !this._compose ||
-      this._compose.kind !== "display"
-    ) {
+  async finishConnect(epoch?: number, holdForFirstBeat = false): Promise<void> {
+    const c = this._compose;
+    if ((epoch !== undefined && this.superseded(epoch)) || !c || c.kind !== "display") {
       return;
     }
     this.reconcileRoutedLayouts();
-    this._compose.standing = this.standingScreen();
+    c.standing = this.standingScreen();
     this._sweptBeforePlay = true;
-    await this.endCompose({ sweep: true });
+    if (!holdForFirstBeat) {
+      await this.endCompose({ sweep: true });
+      return;
+    }
+    c.sweep = true;
+    c.heldForBeat = true;
+    this.keepStanding(c);
+  }
+
+  get holdingConnect(): boolean {
+    return this._compose?.heldForBeat === true;
+  }
+
+  showHeldConnect(): void {
+    const c = this._compose;
+    if (c?.heldForBeat) {
+      c.heldForBeat = false;
+      void this.endCompose({ sweep: true });
+    }
+  }
+
+  protected keepStanding(c: Composition): void {
+    if (c.standing) {
+      this._standing = c.standing;
+      this._standingOps = this._uiOps;
+    }
   }
 
   sweepReconcile() {
@@ -3795,6 +3814,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return false;
     }
     const open = this._compose;
+    if (open?.heldForBeat) {
+      if (kind === "beat") {
+        return this.adoptHeld(open, number);
+      }
+      this.showHeldConnect();
+    }
     if (
       open &&
       ((open.kind === "display" && !(open.ending && this._beatPlaying)) ||
@@ -3828,6 +3853,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.sendCompose(open, false);
     }
     this._compose = next;
+    return true;
+  }
+
+  protected adoptHeld(held: Composition, number?: number): boolean {
+    this.flushUIBatch(false);
+    held.heldForBeat = false;
+    held.kind = "beat";
+    const beat = this._beat;
+    if (beat && !beat.composition) {
+      beat.composition = held;
+      held.beat = beat;
+    }
+    held.number = number ?? held.beat?.number ?? this.startBeat();
+    this.keepStanding(held);
+    held.standing = undefined;
     return true;
   }
 
@@ -3869,9 +3909,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     c.ending = true;
+    c.heldForBeat = false;
     c.settled = this.endsTransitions();
     c.time = options.time;
-    c.sweep = options.sweep;
+    c.sweep = options.sweep || c.sweep;
     c.swap = options.swap;
     c.after = options.after;
     await this.realized(c);
@@ -5086,7 +5127,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return (
       this._motion &&
       this.canMove() &&
-      (this._compose?.kind !== "display" || this._beatPlaying)
+      (this._compose?.kind !== "display" || this._compose.heldForBeat === true || this._beatPlaying)
     );
   }
 
@@ -7045,13 +7086,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const templated = this.templatedKeyOf(parent, node, layoutStreams);
     if (templated) {
       const { key, layout, index } = templated;
-      const bottom = streamSettings(this._game, layout).stack === "bottom";
+      const at = { layout, index };
+      const bottom = streamSettings(this._game, node, at).stack === "bottom";
       if (bottom) {
         this.updateElement(el, { attributes: { [STREAM_STACK_ATTRIBUTE]: "bottom" } });
       }
       const mounted: MountedStream = {
         key,
-        at: { layout, index },
+        at,
         element: el,
         node,
         scope,
@@ -7634,7 +7676,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected resolveShown(propValue: PropValue, env: ReactiveEnv): unknown {
     const value = this.resolveProp(propValue, env);
-    return isStoryRef(value) ? this.textOf(value) : value;
+    const binding = propValue.kind === "binding" ? propValue.binding : undefined;
+    return isStoryRef(value) ? this.textOf(value, binding) : value;
   }
 
   protected resolveProp(propValue: PropValue, env: ReactiveEnv): unknown {
@@ -7818,7 +7861,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         writer.insert(storyTextSegments(value.text));
         key.push({ text: value.text });
       } else {
-        const text = this.textOf(value);
+        const text = this.textOf(value, part.binding);
         key.push(text);
         if (text) {
           writer.insert([{ text }]);
@@ -8280,13 +8323,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         text += part.text;
       } else {
         const value = this.evalBinding(part.binding, env);
-        text += this.textOf(value);
+        text += this.textOf(value, part.binding);
       }
     }
     return text;
   }
 
-  protected textOf(value: unknown): string {
+  protected textOf(value: unknown, binding?: Binding): string {
     if (value === undefined) {
       return "";
     }
@@ -8318,7 +8361,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const failure = written.failure;
     if (failure.kind === "raised") {
       this.noteReads(failure.reads);
-      this.noteCall(failure);
+      this.noteCall(diagnosticsAtBinding(failure, this._game.program.chunks, binding));
     } else if (failure.kind === "paused") {
       this.reportRuntimeError("Error writing a value as text", "the story is paused inside a line");
     } else {
@@ -12774,14 +12817,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return $._state.streams?.[streamKey(layout, index)]?.entries ?? [];
       }
 
-      runLines(layout: string): number {
-        const run = this.runOf(layout);
+      runLines(layout: string, index = 0): number {
+        const run = this.runOf(streamKey(layout, index));
         return !run || run.ends ? 0 : run.lines;
       }
 
-      protected runOf(layout: string): StreamRunState | undefined {
-        const runs = $._state.streamRuns;
-        return runs && Object.hasOwn(runs, layout) ? runs[layout] : undefined;
+      protected runOf(key: string): StreamRunState | undefined {
+        return ownEntry($._state.streamRuns, key);
       }
 
       loaded(): void {
@@ -12846,56 +12888,47 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const closed = own.some((event) => event.control === LayoutVerb.close);
           const restarted =
             closed || own.some((event) => event.control === LayoutVerb.clear);
-          const nodes = layoutStreams(sparkle, layout);
-          const lane = run?.lanes.get(layout);
-          const gathered = lane !== undefined;
-          const taken = nodes.map((node, index) => {
-            const at = { layout, index };
-            const entry = this.entryFor(node, instructions, at);
-            const pending = ending.get(streamKey(layout, index));
-            return {
-              entry,
-              adds: entry !== undefined && !addsAfter(this.resolvedTemplate(node, entry, at)),
-              joins: pending !== undefined && !this.continuesEntry(node, entry, pending, at),
-            };
-          });
-          const adds = taken.some((line) => line.adds || line.joins);
-          const entered = taken.some((line) => line.entry !== undefined);
-          const member = adds || entered;
-          const previous = this.runOf(layout);
-          const repeated = nodes.some(
-            (_, index) => states[streamKey(layout, index)]?.beat === beat,
-          );
-          const settings = streamSettings($._game, layout);
-          const turns =
-            settings.clear === "run" &&
-            (!previous || Boolean(previous.ends) || Boolean(previous.unturned) || !entered);
-          const clears = restarted || (turns && adds);
-          const carry = clears ? settings.carry : undefined;
-          const kept =
-            repeated || instructions.hold
-              ? ownEntry($._state.streamAhead, layout)
-              : lane?.ahead.map(aheadLine);
-          if (kept && kept.length > 0) {
-            aheads.set(layout, kept);
-          }
-          if (repeated || instructions.hold) {
-            if (previous) {
-              runs.set(layout, previous);
-            }
-          } else if (member) {
-            runs.set(layout, {
-              lines: (restarted || !previous || previous.ends ? 0 : previous.lines) + 1,
-              ...(!gathered || lane.ends ? { ends: true as const } : {}),
-              ...(turns && !clears ? { unturned: true as const } : {}),
-            });
-          }
-          const reserves = lane !== undefined && !(turns && !clears);
-          nodes.forEach((node, index) => {
+          const lines = layoutStreams(sparkle, layout).map((node, index) => {
             const id = streamKey(layout, index);
             const at = { layout, index };
+            const line = this.entryFor(node, instructions, at);
+            const pending = ending.get(id);
+            const joins = pending !== undefined && !this.continuesEntry(node, line, pending, at);
+            const adds =
+              joins || (line !== undefined && !addsAfter(this.resolvedTemplate(node, line, at)));
+            return { node, id, at, line, adds };
+          });
+          const adds = lines.some((stream) => stream.adds);
+          const entered = lines.some((stream) => stream.line !== undefined);
+          const repeated =
+            Boolean(instructions.hold) || lines.some(({ id }) => states[id]?.beat === beat);
+          for (const { node, id, at, line } of lines) {
+            const lane = run?.lanes.get(id);
             const stream = states[id] ?? { entries: [], current: 0 };
             const repeat = stream.beat === beat || Boolean(instructions.hold);
+            const previous = this.runOf(id);
+            const settings = streamSettings($._game, node, at);
+            const turns =
+              settings.replace === "run" &&
+              (!previous || Boolean(previous.ends) || Boolean(previous.unturned) || !entered);
+            const clears = restarted || (turns && adds);
+            const carry = clears ? settings.carry : undefined;
+            const kept = repeated ? ownEntry($._state.streamAhead, id) : lane?.ahead.map(aheadLine);
+            if (kept && kept.length > 0) {
+              aheads.set(id, kept);
+            }
+            if (repeated) {
+              if (previous) {
+                runs.set(id, previous);
+              }
+            } else if (adds || entered) {
+              runs.set(id, {
+                lines: (restarted || !previous || previous.ends ? 0 : previous.lines) + 1,
+                ...(!lane || lane.ends ? { ends: true as const } : {}),
+                ...(turns && !clears ? { unturned: true as const } : {}),
+              });
+            }
+            const reserves = lane !== undefined && !(turns && !clears);
             const endsAfter = (position: number, from: StreamEntry | undefined) => {
               let last = position;
               let entry = from;
@@ -12929,7 +12962,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 repeat,
                 carry,
                 closed,
-                holdsOwn: reserves && !endsAfter(-1, this.entryFor(node, instructions, at)),
+                holdsOwn: reserves && !endsAfter(-1, line),
               },
               ahead,
               at,
@@ -12937,7 +12970,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             stream.beat = beat;
             stream.key = key;
             live[id] = stream;
-          });
+          }
         }
         this._closing.clear();
         for (const [id, stream] of before) {
@@ -13210,10 +13243,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return;
         }
         const plan = new Map<Element, { target: string; events: TextInstruction[] }>();
-        for (const [layout, ahead] of Object.entries($._state.streamAhead ?? {})) {
-          const mounted = $._mountedLayouts.get(layout);
-          const root = mounted?.element;
-          if (!root || !$.partTargetLive(root)) {
+        const sparkle = $._game.program?.sparkle;
+        for (const [layout, mounted] of $._mountedLayouts) {
+          const root = mounted.element;
+          const ahead = layoutStreams(sparkle, layout)
+            .map((_, index) => ownEntry($._state.streamAhead, streamKey(layout, index)) ?? [])
+            .reduce((longest, lines) => (lines.length > longest.length ? lines : longest), []);
+          if (ahead.length === 0 || !root || !$.partTargetLive(root)) {
             continue;
           }
           const host = mounted.screen ? $._mountedScreens.get(mounted.screen)?.element : undefined;

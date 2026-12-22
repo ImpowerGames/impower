@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { streamPropsOf } from "./streamPropsOf";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GUIDE = resolve(HERE, "../../docs/guide");
@@ -70,7 +71,7 @@ describe("the phone thread sample and its guide section (#3172)", () => {
   test("the sample project compiles with no diagnostics and sets each part the section describes", () => {
     const program = compile(SAMPLE);
     expect(diagnosticsOf(program)).toEqual([]);
-    expect(program.context?.["stream"]?.["phone"]).toMatchObject({ advance: "auto", clear: "run", stack: "bottom" });
+    expect(streamPropsOf(program, "phone")).toEqual({ advance: "auto", pause: "0.4s", replace: "run", stack: "bottom" });
     expect(program.context?.["typewriter"]?.["receive"]?.["letter_pause"]).toBe(0);
     const style = program.context?.["style"] ?? {};
     expect(style["incoming"]).toMatchObject({
@@ -107,12 +108,9 @@ describe("the phone thread sample and its guide section (#3172)", () => {
 
   test("every example in the section compiles with no diagnostics", () => {
     const blocks = sparkdownBlocks(SECTION);
-    expect(blocks).toHaveLength(10);
-    const layout = blocks.find((block) => /^(?:layout|view) phone \{/.test(block))!;
+    expect(blocks).toHaveLength(9);
     for (const block of blocks) {
-      const own = block.startsWith("define stream.phone {") ? `${layout}\n${block}` : block;
-      const script = `${CHARACTERS}\n${withStory(own)}`;
-      expect(diagnosticsOf(compile(script)), block).toEqual([]);
+      expect(diagnosticsOf(compile(`${CHARACTERS}\n${withStory(block)}`)), block).toEqual([]);
     }
   });
 
@@ -128,7 +126,7 @@ describe("the phone thread sample and its guide section (#3172)", () => {
       expect(section.context?.["style"]?.[name], name).toEqual(sample.context?.["style"]?.[name]);
     }
     expect(section.context?.["animation"]?.["typing"]).toEqual(sample.context?.["animation"]?.["typing"]);
-    expect(section.context?.["stream"]?.["phone"]).toEqual(sample.context?.["stream"]?.["phone"]);
+    expect(streamPropsOf(section, "phone")).toEqual(streamPropsOf(sample, "phone"));
     expect(SECTION).toContain("The header, `contact` with its `contact_name`, `spade` and `header_rule`, is plain styling");
   });
 

@@ -3556,7 +3556,7 @@ view exchange in textbox {
       text
     }
   }
-  stream.exchangelines {
+  stream.exchangelines #advance=auto {
     template.dialogue.exchangeline #variant=left {
       stroke
       text
@@ -3568,13 +3568,9 @@ view exchange in textbox {
   }
 }
 
-define stream.exchange {
-  advance = "auto"
-}
-
 view chat {
   chatwindow {
-    stream.chatthread {
+    stream.chatthread #advance=auto #stack=bottom {
       template.dialogue.chatmessage {
         chatrow {
           avatar.chatavatar {
@@ -3626,11 +3622,6 @@ view chat {
       }
     }
   }
-}
-
-define stream.chat {
-  advance = "auto"
-  stack = "bottom"
 }
 
 view choices {

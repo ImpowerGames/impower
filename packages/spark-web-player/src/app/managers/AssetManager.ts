@@ -190,7 +190,7 @@ export default class AssetManager extends Manager {
     this._unsubscribe = undefined;
     if (this._cache) {
       if (this._derivedPinsProvider) {
-        this._cache.clearDerivedPins(this._derivedPinsProvider);
+        this._cache.handOffDerivedPins(this._derivedPinsProvider);
       }
       if (this._audioDecoder) {
         this._cache.clearAudioDecoder(this._audioDecoder);
