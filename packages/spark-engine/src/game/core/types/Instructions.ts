@@ -76,5 +76,6 @@ export interface Instructions {
    *  own (pictures, sound or a load while the box waits), which leaves the
    *  box's text on the page. */
   extended?: Record<string, number>;
+  wordsAfter?: number;
   end: number;
 }

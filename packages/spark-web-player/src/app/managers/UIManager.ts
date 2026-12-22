@@ -90,7 +90,7 @@ import {
   WriteImageMessage,
   type WriteImageParams,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
-import { WriteTextMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
+import { WriteTextMessage, type WriteTextParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
 import { MorphArtifactMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MorphArtifactMessage";
 import { MorphNeedMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MorphNeedMessage";
 import { MorphStillMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MorphStillMessage";
@@ -1033,6 +1033,7 @@ export default class UIManager extends Manager {
     }
     (el as any).__sdWait?.cancel();
     delete (el as any).__sdWait;
+    delete (el as any).__sdHeldReveal;
     delete (el as any).__sdTxt;
     delete (el as any).__sdTxtFx;
     delete (el as any).__sdTxtRev;
@@ -3534,7 +3535,7 @@ export default class UIManager extends Manager {
     if (!Number.isFinite(now) || shown == null || shown - now > COMMIT_WAIT_LIMIT_MS) {
       return 0;
     }
-    let first: number | undefined;
+    let first = ops.some((op) => (op as RequestMessage<string, WriteImageParams>).params?.startsWithLine) ? 0 : undefined;
     for (const op of ops) {
       const msg = op as RequestMessage;
       if (!WriteTextMessage.type.isRequest(msg)) {
@@ -3542,11 +3543,12 @@ export default class UIManager extends Manager {
       }
       const decision = plan.get(op);
       const write = msg.params;
-      if (
-        write.held ||
-        write.instructions.length === 0 ||
-        (decision !== "write" && decision !== "rebuild")
-      ) {
+      const releases = decision === "same" && this.releasesHeld(write);
+      if (write.held || write.instructions.length === 0 || (decision !== "write" && decision !== "rebuild" && !releases)) {
+        continue;
+      }
+      if (releases && write.instant) {
+        first = 0;
         continue;
       }
       for (const instruction of write.instructions.slice(write.shown ?? 0)) {
@@ -3559,6 +3561,10 @@ export default class UIManager extends Manager {
     }
     const wait = shown + (first ?? 0) * 1000 - now;
     return wait >= 1 ? wait : 0;
+  }
+
+  protected releasesHeld(write: WriteTextParams): boolean {
+    return this.writeTargets(write.target, write.elements).some((el) => (el as any).__sdHeldReveal);
   }
 
   protected measureLayouts(params: BatchElementsParams, ops: IMessage[]) {
@@ -5527,6 +5533,7 @@ export default class UIManager extends Manager {
       } else {
         (targetEl as any).__sdReveal?.cancel();
         delete (targetEl as any).__sdReveal;
+        delete (targetEl as any).__sdHeldReveal;
         if (instructions.length === 0 || empty) {
           (targetEl as any).__sdWait?.cancel();
           delete (targetEl as any).__sdWait;
@@ -5650,11 +5657,9 @@ export default class UIManager extends Manager {
           animations: [getHiddenUntilAnimation(wait)],
         })[0];
       }
-      for (const el of targetEls) {
-        if (held) {
+      if (held) {
+        for (const el of targetEls) {
           (el as any).__sdHeldReveal = player;
-        } else {
-          delete (el as any).__sdHeldReveal;
         }
       }
       await player.play(
