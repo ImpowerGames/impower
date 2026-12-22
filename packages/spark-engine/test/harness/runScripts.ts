@@ -350,3 +350,71 @@ scene start
   MIA: Last {seen}.
 end
 `;
+
+const streamChanges = (first: string, second: string): string => `store mode = "${first}"
+store seen = 0
+
+function second()
+  mode = "${second}"
+  seen = seen + 1
+  return seen
+end
+
+function first()
+  mode = "${first}"
+  seen = seen + 10
+  return seen
+end
+
+view dialogue {
+  stream.thread #advance={mode} {
+    template.dialogue.bubble { text }
+  }
+}
+
+scene start
+  MIA: One {seen}.
+  MIA: Two {seen}.
+  & mode = "${second}"
+  & seen = seen + 1
+  MIA: Three {seen}.
+  MIA: Four {seen}.
+  & mode = "${first}"
+  MIA: Five {seen}.
+  MIA: Six {second()} then {seen}.
+  MIA: Seven {seen}.
+  MIA: Eight {first()} then {second()} then {first()}.
+  MIA: Nine {seen}.
+  & mode = "${second}"
+  choose
+    * [Again]
+      MIA: Ten {seen}.
+      & mode = "${first}"
+      MIA: Eleven {second()}.
+      -> further
+    * [On]
+      & mode = "${second}"
+      -> further
+  end
+end
+
+scene further
+  & seen = seen + 1
+  MIA: Twelve {seen}.
+  & mode = "${first}"
+  MIA: Thirteen {seen}.
+  & mode = "${second}"
+  -> last
+end
+
+scene last
+  MIA: Fourteen {first()}.
+  MIA: Fifteen {seen}.
+  MIA: Sixteen {second()}.
+  & mode = "${first}"
+end
+`;
+
+export const STREAM_SLOWS = streamChanges("auto", "click");
+
+export const STREAM_HURRIES = streamChanges("click", "auto");

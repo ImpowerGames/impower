@@ -23,6 +23,8 @@ import {
   PLAIN_ERROR,
   RECURSION,
   SCENES,
+  STREAM_HURRIES,
+  STREAM_SLOWS,
   STREAMS,
   THREADS,
   WARNINGS,
@@ -81,6 +83,8 @@ const PLAYS: Record<string, string> = {
   PLAIN_ERROR,
   RECURSION,
   SCENES,
+  STREAM_HURRIES,
+  STREAM_SLOWS,
   STREAMS,
   THREADS,
   WARNINGS,
@@ -103,6 +107,19 @@ const ROUTE_LINES: [name: string, source: string, text: string][] = [
   ["inside a stream's run", STREAMS, "MIA: Four {slower()}."],
   ["after a stream's run", STREAMS, "MIA: Seven {seen}."],
   ["past a stream in a choice", STREAMS, "MIA: Count {i}."],
+  ...[STREAM_SLOWS, STREAM_HURRIES].flatMap((source) =>
+    [
+      "MIA: Three {seen}.",
+      "MIA: Six {second()} then {seen}.",
+      "MIA: Eleven {second()}.",
+      "MIA: Thirteen {seen}.",
+      "MIA: Sixteen {second()}.",
+    ].map((text): [string, string, string] => [
+      `where a stream's pace changes, to ${text}`,
+      source,
+      text,
+    ]),
+  ),
 ];
 
 describe("a beat run in one batch leaves what running it instruction by instruction leaves", () => {
