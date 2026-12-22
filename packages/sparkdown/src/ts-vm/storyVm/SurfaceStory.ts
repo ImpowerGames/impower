@@ -137,6 +137,16 @@ export class SurfaceStory extends ProgramStory {
     return super.completeFunctionEvaluation();
   }
 
+  betweenInstructions(work: () => void): void {
+    const running = this._running;
+    this._running = null;
+    try {
+      work();
+    } finally {
+      this._running = running;
+    }
+  }
+
   takeReturned(): InkObject[] {
     const returned = this._returned;
     this._returned = [];

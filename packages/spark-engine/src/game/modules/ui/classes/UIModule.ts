@@ -192,6 +192,7 @@ import { collectLayerNames } from "@impower/sparkdown/src/compiler/validators";
 import { sameShownParts, shownText } from "@impower/sparkdown/src/display/storyParts";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { bodyChildLists } from "../utils/bodyChildren";
+import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
 import { getVarName } from "../utils/getVarName";
 import {
   isPlainRichText,
@@ -7634,7 +7635,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected resolveShown(propValue: PropValue, env: ReactiveEnv): unknown {
     const value = this.resolveProp(propValue, env);
-    return isStoryRef(value) ? this.textOf(value) : value;
+    const binding = propValue.kind === "binding" ? propValue.binding : undefined;
+    return isStoryRef(value) ? this.textOf(value, binding) : value;
   }
 
   protected resolveProp(propValue: PropValue, env: ReactiveEnv): unknown {
@@ -7818,7 +7820,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         writer.insert(storyTextSegments(value.text));
         key.push({ text: value.text });
       } else {
-        const text = this.textOf(value);
+        const text = this.textOf(value, part.binding);
         key.push(text);
         if (text) {
           writer.insert([{ text }]);
@@ -8280,13 +8282,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         text += part.text;
       } else {
         const value = this.evalBinding(part.binding, env);
-        text += this.textOf(value);
+        text += this.textOf(value, part.binding);
       }
     }
     return text;
   }
 
-  protected textOf(value: unknown): string {
+  protected textOf(value: unknown, binding?: Binding): string {
     if (value === undefined) {
       return "";
     }
@@ -8318,7 +8320,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const failure = written.failure;
     if (failure.kind === "raised") {
       this.noteReads(failure.reads);
-      this.noteCall(failure);
+      this.noteCall(diagnosticsAtBinding(failure, this._game.program.chunks, binding));
     } else if (failure.kind === "paused") {
       this.reportRuntimeError("Error writing a value as text", "the story is paused inside a line");
     } else {
