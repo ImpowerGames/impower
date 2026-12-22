@@ -67,10 +67,7 @@ import {
   type SearchOptions,
   type SimulationError,
 } from "@impower/sparkdown/src/route";
-import {
-  globalsDeclaredBy,
-  parametersOf,
-} from "@impower/sparkdown/src/program/rootStartingValues";
+import { parametersOf } from "@impower/sparkdown/src/program/rootStartingValues";
 import {
   ownEntry,
   parseLiteral,
@@ -96,10 +93,7 @@ import {
   type SaveValues,
 } from "@impower/sparkdown/src/program/saveValueSet";
 import { uuid } from "@impower/sparkdown/src/compiler/syntax";
-import { rootLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { DEFAULT_MODULES } from "../../modules/DEFAULT_MODULES";
-import { loadingBeats } from "../../modules/assets/utils/loadingBeats";
-import { beatIndexIn } from "../../modules/assets/utils/predictedBeats";
 import {
   pickImageRecords,
   pickStyleImageRecords,
@@ -109,6 +103,7 @@ import {
   type StyleImageRecords,
   type UIState,
 } from "../../modules/ui/classes/UIModule";
+import { ProgramView, documentLocationIn } from "../program/ProgramView";
 import type { RecursiveReadonly } from "../types/RecursiveReadonly";
 import { ErrorType } from "../enums/ErrorType";
 import type { Breakpoint } from "../types/Breakpoint";
@@ -151,7 +146,6 @@ import type { StackFrame } from "../types/StackFrame";
 import type { SystemConfiguration } from "../types/SystemConfiguration";
 import type { Thread } from "../types/Thread";
 import type { Variable,VariablePresentationHint } from "../types/Variable";
-import { buildDefinesContext, overlayStructs } from "@impower/sparkdown/src/compiler/context";
 import { lineRanges } from "../utils/executedLineRanges";
 import {
   programAssignmentAddresses,
@@ -422,9 +416,10 @@ export class Game<T extends M = {}> {
   protected _seed: number | undefined;
 
 
-  protected _scripts: string[] = [];
+  protected readonly _programView = new ProgramView();
+
   get scripts() {
-    return this._scripts;
+    return this._programView.scripts;
   }
 
   protected _coordinator: Coordinator<typeof this> | null = null;
@@ -473,9 +468,8 @@ export class Game<T extends M = {}> {
 
   protected _positions!: StoryPositions;
 
-  protected _locator!: ProgramLocator;
   get locator(): ProgramLocator {
-    return this._locator;
+    return this._programView.locator;
   }
 
   protected _sceneTracker = new SceneTracker((flow) =>
@@ -484,8 +478,6 @@ export class Game<T extends M = {}> {
   get sceneTracker() {
     return this._sceneTracker;
   }
-
-  protected _sceneProgram?: SparkProgram;
 
   protected _declarationsRun = 0;
   get declarationsRun() {
@@ -698,15 +690,12 @@ export class Game<T extends M = {}> {
     return this._state;
   }
 
-  protected _program: SparkProgram;
-  get program() {
-    return this._program;
+  get program(): SparkProgram {
+    return this._programView.program;
   }
 
-  protected _definesContextBuilds = 0;
-  protected _definesContextBuilt = false;
   get definesContextBuilds() {
-    return this._definesContextBuilds;
+    return this._programView.definesContextBuilds;
   }
 
   protected _destroyed = false;
@@ -847,7 +836,7 @@ export class Game<T extends M = {}> {
   protected _rewindBeats = 128;
 
   protected get root(): ProgramRoot {
-    return this._program.chunks!;
+    return this._programView.root;
   }
 
   constructor(
@@ -864,7 +853,7 @@ export class Game<T extends M = {}> {
     this._saveHistory = options.saveHistory ?? 16;
     this._rewindBeats = options.rewindBeats ?? 128;
     this._host = this.storyHost(options.progress, options.log);
-    this._program = this.updateProgram(options.program);
+    this.updateProgram(options.program);
 
     this._connection = new Connection({
       onReceive: (msg) => this.onReceive(msg),
@@ -943,7 +932,7 @@ export class Game<T extends M = {}> {
       },
     };
 
-    this.assignContextChannels();
+    this.syncContextChannels();
 
     const allModules = {
       ...modules,
@@ -991,16 +980,8 @@ export class Game<T extends M = {}> {
   updateProgram(program: SparkProgram) {
     this.cancelPreview();
     this._awaiting = null;
-    const before = this._program;
-    this._program = program;
-    const chunks = program.chunks;
-    if (!chunks) {
-      throw new Error(
-        "Program must be successfully compiled before it can be run",
-      );
-    }
-    this._scripts = Object.keys(this._program.scripts);
-    this._locator = rootLocator(chunks);
+    const before = this._programView.update(program);
+    const chunks = this.root;
     let declared: readonly Diagnostic[] = [];
     if (this._vm) {
       const set = this._vmBackend.update(this._vm, chunks);
@@ -1036,19 +1017,19 @@ export class Game<T extends M = {}> {
     this.reportDiagnostics(declared);
     this.resolveBreakpoints();
     if (this._moduleNames && this._moduleNames.length > 0) {
-      this.assignContextChannels();
+      this.syncContextChannels();
       for (const moduleName of this._moduleNames) {
         this._modules[moduleName]?.onProgramUpdate();
       }
       this._previewedAddress = undefined;
     }
-    return this._program;
+    return this.program;
   }
 
   protected beginChangesSince(): void {
     const previewing = this._context.system.previewing;
     this._changesSince = {
-      program: this._program,
+      program: this.program,
       beat:
         typeof previewing === "number" ? this.beatStart(previewing) : undefined,
       scene: typeof previewing === "number" ? this.sceneOf(previewing) : undefined,
@@ -1106,7 +1087,7 @@ export class Game<T extends M = {}> {
   protected beatStart(
     address: ProgramAddress,
   ): { uri: string; line: number } | undefined {
-    const at = this.locator.locationOf(address);
+    const at = this._programView.locationOf(address);
     return at ? { uri: at.uri, line: at.startLine } : undefined;
   }
 
@@ -1149,147 +1130,12 @@ export class Game<T extends M = {}> {
     );
   }
 
-  protected settleSceneMap(cursor: ProgramAddress | null | undefined): void {
-    const before = this._sceneProgram;
-    if (before === this._program) {
-      return;
-    }
-    this._sceneProgram = this._program;
-    if (before && this.sceneMapChanged(before, cursor)) {
-      this._sceneTracker.reset();
-    }
-  }
-
-  protected sceneMapChanged(
-    before: SparkProgram,
-    cursor: ProgramAddress | null | undefined,
-  ): boolean {
-    const a = before.sceneAssets ?? {};
-    const b = this._program.sceneAssets ?? {};
-    if (a === b) {
-      return false;
-    }
-    const same = (x: readonly string[] = [], y: readonly string[] = []) =>
-      x === y || (x.length === y.length && x.every((v, i) => v === y[i]));
-    const flows = Object.keys(b);
-    if (flows.length !== Object.keys(a).length) {
-      return true;
-    }
-    const cursorFlow = cursor != null ? this.sceneOf(cursor) : null;
-    for (const flow of flows) {
-      const x = a[flow];
-      const y = b[flow];
-      if (!x || !y) {
-        return true;
-      }
-      if (x === y) {
-        continue;
-      }
-      if (
-        x.kind !== y.kind ||
-        !same(x.successors, y.successors) ||
-        !same(x.calls, y.calls) ||
-        Boolean(x.dynamic) !== Boolean(y.dynamic) ||
-        !same(x.dynamicBases, y.dynamicBases)
-      ) {
-        return true;
-      }
-      const xs = loadingBeats(x);
-      const ys = loadingBeats(y);
-      if (xs.length !== ys.length) {
-        return true;
-      }
-      const skip =
-        flow === cursorFlow && cursor != null
-          ? beatIndexIn(ys, this.locator, cursor)
-          : -1;
-      for (let i = 0; i < ys.length; i += 1) {
-        const p = xs[i]!;
-        const q = ys[i]!;
-        if (i === skip || p === q) {
-          continue;
-        }
-        if (
-          !same(p.image, q.image) ||
-          !same(p.audio, q.audio) ||
-          !same(p.layouts, q.layouts) ||
-          !same(p.loads, q.loads)
-        ) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
-  protected assignContextChannels() {
-    const assignChannel = (src?: { [type: string]: any }) => {
-      if (src) {
-        for (const [type, structs] of Object.entries(src)) {
-          this._context[type] = structs;
-        }
-      }
-    };
-    this.assignRuntimeDefines();
-    assignChannel(this._program.assets);
-    if (this._program.layouts) {
-      this._context["layout"] = this._program.layouts;
-    }
-    if (this._program.screens) {
-      this._context["screen"] = this._program.screens;
-    }
-    if (this._program.components) {
-      this._context["component"] = this._program.components;
-    }
-    this._context["style"] = this.styles();
-  }
-
-  protected _declaredStyles?: Record<string, unknown>;
-
-  protected _overlaidStyles?: {
-    compiled: Record<string, unknown> | undefined;
-    declared: Record<string, unknown>;
-    styles: Record<string, unknown>;
-  };
-
-  protected styles(): Record<string, unknown> | undefined {
-    const compiled = this._program.styles;
-    const declared = this._declaredStyles;
-    if (!declared) {
-      this._overlaidStyles = undefined;
-      return compiled;
-    }
-    const cached = this._overlaidStyles;
-    if (cached && cached.compiled === compiled && cached.declared === declared) {
-      return cached.styles;
-    }
-    const styles = overlayStructs(compiled, declared);
-    this._overlaidStyles = { compiled, declared, styles };
-    return styles;
-  }
-
-  protected assignRuntimeDefines() {
-    if (this._declarationsCarried && this._definesContextBuilt) {
-      return;
-    }
-    const defines = this._vm.defines();
-    if (defines.length === 0) {
-      this._declaredStyles = undefined;
-      return;
-    }
-    const runtime = buildDefinesContext(defines);
-    if (!runtime["synth"] && !runtime["character"] && !runtime["color"]) {
-      console.warn(
-        "spark-engine: the runtime story carries no builtin defines — was the program compiled without `seedBuiltinsIntoStory`? Builtin types (colors, synths, typewriters, …) will be missing from the game context.",
-      );
-    }
-    const { style, ...others } = runtime;
-    this._declaredStyles = style;
-    for (const [type, structs] of Object.entries(others)) {
-      this._context[type] = structs;
-    }
-    this._definesContextBuilds++;
-    this._definesContextBuilt = true;
+  protected syncContextChannels() {
+    this._programView.syncContextChannels(
+      this._context,
+      this._vm,
+      this._declarationsCarried,
+    );
   }
 
   protected static refuseDeclared(diagnostics: readonly Diagnostic[]): void {
@@ -1366,7 +1212,7 @@ export class Game<T extends M = {}> {
   describeFailedRouteSearch(
     to: ProgramAddress | null | undefined,
   ): SimulationFailure {
-    if (to == null || this._locator.locationOf(to) === undefined) {
+    if (to == null || this._programView.locationOf(to) === undefined) {
       return "unroutable";
     }
     if (lastSearchStats.endReason === "exhausted") {
@@ -1383,34 +1229,23 @@ export class Game<T extends M = {}> {
   }
 
   isFunctionFlow(flow: string): boolean {
-    const kind = this._program?.sceneAssets?.[flow]?.kind;
-    if (kind) {
-      return kind === "function";
-    }
-    return (
-      Boolean(this._program?.functionLocations?.[flow]) ||
-      flow.startsWith("__")
-    );
+    return this._programView.isFunctionFlow(flow);
   }
 
   sceneOf(address: ProgramAddress | null | undefined): string | null {
-    return address == null
-      ? null
-      : (this._locator.sceneAt(address) ?? null);
+    return this._programView.sceneOf(address);
   }
 
   routeStartOf(address: ProgramAddress): string {
-    return this.sceneOf(address) ?? START_FLOW_NAME;
+    return this._programView.routeStartOf(address);
   }
 
   routeStartsOf(address: ProgramAddress): string[] {
-    const scene = this.routeStartOf(address);
-    const branch = this.root.branchAt(address);
-    return branch === undefined || branch === scene ? [scene] : [scene, branch];
+    return this._programView.routeStartsOf(address);
   }
 
   jumpStartOf(address: ProgramAddress): string {
-    return this.routeStartsOf(address).at(-1)!;
+    return this._programView.jumpStartOf(address);
   }
 
   get startingValues(): StartingValues {
@@ -1506,12 +1341,12 @@ export class Game<T extends M = {}> {
   }
 
   protected startingValueSource(): StartingValueSource {
-    const uris = Object.keys(this._program.scripts ?? {});
+    const uris = Object.keys(this.program.scripts ?? {});
     const flows: { name: string; uri: string; line: number }[] = [];
     for (const locations of [
-      this._program.sceneLocations,
-      this._program.branchLocations,
-      this._program.labelLocations,
+      this.program.sceneLocations,
+      this.program.branchLocations,
+      this.program.labelLocations,
     ]) {
       for (const [name, location] of Object.entries(locations ?? {})) {
         const uri = uris[location[0]];
@@ -1524,7 +1359,7 @@ export class Game<T extends M = {}> {
       uris,
       flows,
       lineText: (uri, line) => this._scriptLineText?.(uri, line),
-      storeTypes: this._program.storeTypes,
+      storeTypes: this.program.storeTypes,
     };
   }
 
@@ -1632,7 +1467,9 @@ export class Game<T extends M = {}> {
     if (this._destroyed || this._simulation === "simulating") {
       return;
     }
-    this.settleSceneMap(address);
+    if (this._programView.settleSceneMap(address)) {
+      this._sceneTracker.reset();
+    }
     if (
       scene === this._sceneTracker.current ||
       (scene && this.isFunctionFlow(scene))
@@ -1790,8 +1627,8 @@ export class Game<T extends M = {}> {
     ) {
       return "flows";
     }
-    const before = this._sceneProgram;
-    if (!before || this.sceneMapChanged(before, cursor)) {
+    const before = this._programView.sceneProgram;
+    if (!before || this._programView.didSceneMapChange(before, cursor)) {
       return "scenes";
     }
     return null;
@@ -1805,7 +1642,7 @@ export class Game<T extends M = {}> {
       since.beat !== undefined &&
       cursor != null &&
       since.scene === this.sceneOf(cursor) &&
-      (since.program === this._program || this.editExtendsRoute(since, cursor)) &&
+      (since.program === this.program || this.editExtendsRoute(since, cursor)) &&
       this.module.ui.standsForLoadedState()
     );
   }
@@ -1831,7 +1668,7 @@ export class Game<T extends M = {}> {
       startFrom.address ??
       this.locator.addressAt(startFrom.file, startFrom.line, { beat }) ??
       TOP_LEVEL_START;
-    const trueLocation = this.locator.locationOf(this._startAddress);
+    const trueLocation = this._programView.locationOf(this._startAddress);
     if (trueLocation) {
       this._startFrom = { file: trueLocation.uri, line: trueLocation.startLine };
       return this._startFrom;
@@ -1881,7 +1718,7 @@ export class Game<T extends M = {}> {
     message: string,
   ): Breakpoint {
     const location =
-      address === undefined ? undefined : this.locator.locationOf(address);
+      address === undefined ? undefined : this._programView.locationOf(address);
     if (!location) {
       return { verified: false, reason: "failed", message };
     }
@@ -1901,12 +1738,12 @@ export class Game<T extends M = {}> {
     let first: number | undefined;
     let key: [number, number, number] | undefined;
     for (const address of addresses) {
-      const location = this.locator.locationOf(address);
+      const location = this._programView.locationOf(address);
       if (!location) {
         continue;
       }
       const at: [number, number, number] = [
-        this._scripts.indexOf(location.uri),
+        this.scripts.indexOf(location.uri),
         location.startLine,
         location.startColumn,
       ];
@@ -1961,13 +1798,13 @@ export class Game<T extends M = {}> {
     this._requestedBreakpoints.functions = functionBreakpoints;
     this._functionBreakAddresses = new Set();
     const actual = functionBreakpoints.map((b) => {
-      const declared = this._program.functionLocations?.[b.name];
+      const declared = this.program.functionLocations?.[b.name];
       const address = programFunctionAddress(
         this.root,
         b.name,
-        declared && this._scripts[declared[0]] !== undefined
+        declared && this.scripts[declared[0]] !== undefined
           ? {
-              uri: this._scripts[declared[0]]!,
+              uri: this.scripts[declared[0]]!,
               line: declared[1],
               column: declared[2],
             }
@@ -2177,7 +2014,7 @@ export class Game<T extends M = {}> {
       (e) => e.at <= fromCheckpoint,
     );
     this._plannedRoute = route;
-    this._plannedRouteChangeId = this._program.changes?.id;
+    this._plannedRouteChangeId = this.program.changes?.id;
     this._plannedRouteRoot = this.root;
     this._plannedRouteStart = this.keptStartPlan(route.from).json;
     this._plannedRouteDisplayMode = this._startingDisplayMode;
@@ -2227,7 +2064,7 @@ export class Game<T extends M = {}> {
 
   protected keepsRouteCheckpoints(route: RoutePlan): boolean {
     const planned = this._plannedRoute;
-    const changes = this._program.changes;
+    const changes = this.program.changes;
     const chunks = changes?.chunks;
     return (
       planned != null &&
@@ -2512,12 +2349,12 @@ export class Game<T extends M = {}> {
     if ((route.pins ?? "") !== this.pinnedOptions.key) {
       return { replayOnly: false };
     }
-    if (!this._program.changes) {
+    if (!this.program.changes) {
       return { replayOnly: false };
     }
     if (
       this._plannedRouteRoot === this.root &&
-      this._plannedRouteChangeId === this._program.changes.id
+      this._plannedRouteChangeId === this.program.changes.id
     ) {
       const validSteps = route.steps.length;
       const replayCheckpointIndex = this.findReplayCheckpoint(validSteps);
@@ -2531,16 +2368,16 @@ export class Game<T extends M = {}> {
       route.steps,
       this._plannedRouteRoot,
       this.root,
-      this._program.changes,
+      this.program.changes,
       this._plannedRouteChangeId,
     );
     const replayOnly = route.to === to && validSteps === route.steps.length;
     const pinned = this.pinnedOptions;
-    const chunks = this._program.changes.chunks;
+    const chunks = this.program.changes.chunks;
     const sameLine =
       route.to === to ||
       (chunks != null &&
-        this._program.changes.since === this._plannedRouteChangeId &&
+        this.program.changes.since === this._plannedRouteChangeId &&
         chunks.dropped.length === 1 &&
         chunks.emitted.length === 1 &&
         chunks.dropped[0] === chunkOfAddress(route.to) &&
@@ -2630,7 +2467,7 @@ export class Game<T extends M = {}> {
 
   protected heldLevelZeroWorks(): Map<string, LevelZeroWork> {
     const root = this.root;
-    const changeId = this._program.changes?.id;
+    const changeId = this.program.changes?.id;
     if (this._levelZeroRoot !== root || this._levelZeroChangeId !== changeId) {
       const before = this._levelZeroRoot;
       for (const [key, work] of this._levelZeroWorks) {
@@ -2640,7 +2477,7 @@ export class Game<T extends M = {}> {
             work,
             before,
             root,
-            this._program.changes,
+            this.program.changes,
             this._levelZeroChangeId,
           )
         ) {
@@ -4608,12 +4445,12 @@ export class Game<T extends M = {}> {
     if (withStartingValues) {
       const plan = this.startPlan(this.jumpStartOf(address));
       this.resetStory(plan.seed);
-      this._tunnelEndsAtBase = this.jumpEndsTunnelAtBase(address);
+      this._tunnelEndsAtBase = this._programView.jumpEndsTunnelAtBase(address);
       this.placeStory(address, plan.args ?? [], plan);
       return;
     }
     this.resetStory();
-    this._tunnelEndsAtBase = this.jumpEndsTunnelAtBase(address);
+    this._tunnelEndsAtBase = this._programView.jumpEndsTunnelAtBase(address);
     this.placeStory(address);
   }
 
@@ -4625,11 +4462,6 @@ export class Game<T extends M = {}> {
     if (this._positions.jumpTo(address, args, preset)) {
       throw new Error(`Address not found: ${address}`);
     }
-  }
-
-  protected jumpEndsTunnelAtBase(address: ProgramAddress): boolean {
-    const flow = this.root.branchAt(address) ?? this.root.sceneAt(address);
-    return flow !== undefined && this.root.startsAwayFromStart(flow);
   }
 
   jumpToFlow(flow: string) {
@@ -4816,7 +4648,7 @@ export class Game<T extends M = {}> {
       first ??= l;
       last = l;
       if (detailed) {
-        const uri = this.scriptUri(l[0]);
+        const uri = this._programView.scriptUri(l[0]);
         for (let line = l[1]; line <= l[3]; line++) {
           if (untakenOption(uri, line)) {
             continue;
@@ -4876,7 +4708,7 @@ export class Game<T extends M = {}> {
       return location ? { script: location[0], line: location[1] } : undefined;
     };
     const target =
-      this.documentLocationOf(route.to) ?? this.lineLocation(this._program.uri, 0);
+      this.documentLocationOf(route.to) ?? this.lineLocation(this.program.uri, 0);
     const scene = this.flowDocumentLocationOf(route.from);
     const firstStep = route.steps.find(
       (step) => this.scriptLocationOf(step.address) !== undefined,
@@ -4894,7 +4726,7 @@ export class Game<T extends M = {}> {
       ((script: number) => {
         let found = structures.get(script);
         if (!found) {
-          found = source.structure(this.scriptUri(script));
+          found = source.structure(this._programView.scriptUri(script));
           structures.set(script, found);
         }
         return found;
@@ -4909,7 +4741,7 @@ export class Game<T extends M = {}> {
     for (const decision of reported) {
       const location = decision.loop
         ? this.lineLocation(
-            this.scriptUri(decision.loop.script),
+            this._programView.scriptUri(decision.loop.script),
             decision.loop.line,
           )
         : this.documentLocationOf(decision.site);
@@ -5017,7 +4849,7 @@ export class Game<T extends M = {}> {
     }
     const ranges: Record<string, number[]> = {};
     for (const [script, list] of lines) {
-      ranges[this.scriptUri(script)] = lineRanges(list);
+      ranges[this._programView.scriptUri(script)] = lineRanges(list);
     }
     return ranges;
   }
@@ -5260,24 +5092,6 @@ export class Game<T extends M = {}> {
     return [...frames.slice(0, -1), { ...top, name, scope }];
   }
 
-  protected _storyGlobals?: { root: unknown; names: Set<string> };
-
-  protected storyGlobalNames(): Set<string> {
-    const root = this.root;
-    if (this._storyGlobals?.root !== root) {
-      const names = new Set<string>();
-      for (const uri of Object.keys(this._program.scripts ?? {})) {
-        for (const chunk of root?.declarations(uri)?.arrays.chunks ?? []) {
-          for (const name of globalsDeclaredBy(root!, chunk)) {
-            names.add(name);
-          }
-        }
-      }
-      this._storyGlobals = { root, names };
-    }
-    return this._storyGlobals.names;
-  }
-
   getVarVariables(): Variable[] {
     return this.globalVariables(true);
   }
@@ -5287,7 +5101,7 @@ export class Game<T extends M = {}> {
   }
 
   protected globalVariables(story: boolean): Variable[] {
-    const declared = this.storyGlobalNames();
+    const declared = this._programView.storyGlobalNames();
     return (this._vm.variables({ kind: "globals" }) ?? [])
       .filter((global) => declared.has(global.name) === story)
       .map((global) =>
@@ -6102,60 +5916,21 @@ export class Game<T extends M = {}> {
   scriptLocationOf(
     address: ProgramAddress | null | undefined,
   ): ScriptLocation | undefined {
-    return Game.scriptLocationIn(
-      this._scripts,
-      this._locator,
-      address,
-    );
+    return this._programView.scriptLocationOf(address);
   }
 
   documentLocationOf(
     address: ProgramAddress | null | undefined,
   ): DocumentLocation | null {
-    const location = this.scriptLocationOf(address);
-    return location ? this.getDocumentLocation(location) : null;
+    return this._programView.documentLocationOf(address);
   }
 
   getDocumentLocation(location: ScriptLocation | null | undefined) {
-    return Game.documentLocation(this._program, this._scripts, location);
-  }
-
-  protected scriptUri(scriptIndex: number | undefined) {
-    return scriptIndex != null
-      ? (this._scripts[scriptIndex] ?? this._program.uri)
-      : this._program.uri;
-  }
-
-  protected static scriptLocationIn(
-    scripts: readonly string[],
-    locator: ProgramLocator,
-    address: ProgramAddress | null | undefined,
-  ): ScriptLocation | undefined {
-    if (address == null) {
-      return undefined;
-    }
-    const location = locator.locationOf(address);
-    if (location) {
-      const script = scripts.indexOf(location.uri);
-      return [
-        script < 0 ? 0 : script,
-        location.startLine,
-        location.startColumn,
-        location.endLine,
-        location.endColumn,
-      ];
-    }
-    return undefined;
+    return this._programView.documentLocation(location);
   }
 
   flowDocumentLocationOf(flow: string): DocumentLocation | null {
-    const program = this._program;
-    const location =
-      program.knotLocations?.[flow] ||
-      program.functionLocations?.[flow] ||
-      program.sceneLocations?.[flow] ||
-      program.branchLocations?.[flow];
-    return location ? this.getDocumentLocation(location) : null;
+    return this._programView.flowDocumentLocationOf(flow);
   }
 
   static documentLocation(
@@ -6163,23 +5938,6 @@ export class Game<T extends M = {}> {
     scripts: string[],
     location: ScriptLocation | null | undefined,
   ): DocumentLocation {
-    const [scriptIndex, startLine, startColumn, endLine, endColumn] =
-      location || [];
-    const uri =
-      scriptIndex != null ? (scripts[scriptIndex] ?? program.uri) : program.uri;
-    return {
-      uri,
-      range: {
-        start: {
-          line: startLine ?? 0,
-          character: startColumn ?? 0,
-        },
-        end: {
-          line: endLine ?? 0,
-          character: endColumn ?? 0,
-        },
-      },
-    };
+    return documentLocationIn(program, scripts, location);
   }
-
 }
