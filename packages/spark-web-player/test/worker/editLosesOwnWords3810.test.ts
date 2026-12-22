@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { atRest, createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
-const worded = (action: string) => `layout main {
+const worded = (action: string) => `view main {
   textbox {
     speakername { text }
     dialogue { text }
@@ -17,7 +17,7 @@ scene start
 end
 `;
 
-const menu = (second: string) => `layout main {
+const menu = (second: string) => `view main {
   textbox {
     dialogue { text }
     action { text }
@@ -50,7 +50,7 @@ define image.HAPPY {
 
 store flag = true
 
-layout main {
+view main {
   stage {
     illustration { image "BOX" }
   }
