@@ -825,6 +825,7 @@ export class StoryLineParser {
       voiced,
       yelled,
       raw: state.spanRaw,
+      ...(state.inPrefix ? { inPrefix: true as const } : {}),
       centered,
       bolded,
       italicized,
@@ -905,6 +906,7 @@ export class StoryLineParser {
     const timingContinues = this.canContinueTiming(prev, char, nextChunk);
     if (prev && timingContinues && this.hasSameChunkStyle(prev, nextChunk)) {
       prev.text = (prev.text ?? "") + char;
+      if (!nextChunk.inPrefix) delete prev.inPrefix;
       return;
     }
     if (timingContinues) {

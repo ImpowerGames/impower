@@ -63,13 +63,13 @@ async function played(content: string, target: string) {
     .filter((m: any) => m?.method === "ui/write-image" && m.params?.target === target)
     .at(-1)?.params;
   const letters = Object.values(beat.text ?? {}).flat() as { text?: string; after?: number }[];
-  return { letters, instruction: write?.instructions.at(-1) };
+  return { wordsAfter: beat.wordsAfter ?? 0, letters, instruction: write?.instructions.at(-1) };
 }
 
 const line = async (directive: string) => {
   const target = directive.split(" ")[1]!;
-  const { letters, instruction } = await played(`[[${directive}]] Hello`, target);
-  return { held: letters[0]?.after ?? 0, instruction };
+  const { wordsAfter, letters, instruction } = await played(`[[${directive}]] Hello`, target);
+  return { held: wordsAfter + (letters[0]?.after ?? 0), instruction };
 };
 
 const timing = (animation: any) => ({

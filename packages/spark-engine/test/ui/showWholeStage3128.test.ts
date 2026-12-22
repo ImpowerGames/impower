@@ -114,7 +114,7 @@ scene start
   [[show illustration first_picture]]
   [[show backdrop first_picture]]
   ADA: Ready.
-  [[show illustration second_picture]] ADA [receive]: The new picture, on a line long enough to still be typing when the click lands. [[animate backdrop with shake]]
+  ADA [receive]: The new picture, on a line long enough to still be typing when the click lands. [[show illustration second_picture]] [[animate backdrop with shake]]
   ADA [receive]: Read this as well.
   ADA [receive]: And this.
 end
@@ -327,7 +327,7 @@ describe("a click that shows a started line whole leaves its picture writes as t
 
   for (const composeBeats of [true, false]) {
     test(`a click settles the line's picture only on the holders it wrote, with composeBeats ${composeBeats}`, async () => {
-      const h = createHarness(HOLDERS, 0, {
+      const h = createHarness(HOLDERS(), 0, {
         reactive: true,
         autoOpenAll: false,
         beforeConnect: (game) => {
@@ -375,7 +375,7 @@ describe("a click that shows a started line whole leaves its picture writes as t
   }
 
   test("a click sends a held show to the holder a style left alone and not to the one it hovered", async () => {
-    const h = createHarness(HOLDERS.replace("store extra = false", "store extra = true").replace("slot\n  }\n}", "slot\n  }\n}\n\ndefine style.frame {\n  transition = \"layout 0.2s\"\n}"), 0, {
+    const h = createHarness(HOLDERS(true).replace("store extra = false", "store extra = true").replace("slot\n  }\n}", "slot\n  }\n}\n\ndefine style.frame {\n  transition = \"layout 0.2s\"\n}"), 0, {
       reactive: true,
       autoOpenAll: false,
       holdLayout: true,
@@ -640,12 +640,12 @@ ${holders ? "\ndefine style.frame {\n  transition = \"layout 0.2s\"\n}\n" : ""}
 scene start
   [[show picture old_picture]]
   ADA: Ready.
-  [[show picture new_picture with fadein over 1s]] ${holders ? "[[animate picture#0 with shake]] " : ""}ADA: This line is long enough to be typing when the player clicks again.
+  ${holders ? "" : "[[show picture new_picture with fadein over 1s]] "}ADA: This line is long enough to be typing when the player clicks again.${holders ? " [[show picture new_picture with fadein over 1s]] [[animate picture#0 with shake]]" : ""}
   ADA: Done. >
 end
 `;
 
-const HOLDERS = `store extra = false
+const HOLDERS = (afterWords = false) => `store extra = false
 
 define character.ada {
   name = "ADA"
@@ -688,7 +688,7 @@ define style.picture {
 
 scene start
   ADA: Ready.
-  [[show picture scripted with fadein over 4s]] ADA: A long line the player will complete early, after another holder has arrived with its own picture.
+  ${afterWords ? "" : "[[show picture scripted with fadein over 4s]] "}ADA: A long line the player will complete early, after another holder has arrived with its own picture.${afterWords ? " [[show picture scripted with fadein over 4s]]" : ""}
   ADA: Done. >
 end
 `;

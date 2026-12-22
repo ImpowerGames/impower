@@ -99,6 +99,7 @@ export interface WriteImageParams {
   elements?: string[];
   reportsExit?: boolean;
   bends?: boolean;
+  startsWithLine?: true;
 }
 
 export class WriteImageMessage {

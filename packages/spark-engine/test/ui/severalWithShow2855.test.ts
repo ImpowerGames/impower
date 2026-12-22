@@ -40,7 +40,7 @@ async function played(line: string, shown: readonly (readonly [layer: string, pi
     .filter((m: any) => m?.method === "ui/write-image" && m.params?.target === target)
     .at(-1)?.params;
   const firstLetter = Object.values(beat.text ?? {}).flat()[0] as { after?: number } | undefined;
-  return { held: firstLetter?.after ?? 0, instruction: write?.instructions.at(-1) };
+  return { held: (beat.wordsAfter ?? 0) + (firstLetter?.after ?? 0), instruction: write?.instructions.at(-1) };
 }
 
 const timing = (animation: any) => ({

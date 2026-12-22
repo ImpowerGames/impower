@@ -232,11 +232,35 @@ The box appears folded and unfolds as it arrives, and folds again before it is r
 - `@hide`: the element bends to that picture when it leaves, and is removed when the bend ends.
 - An arrival or a departure lasts at least as long as the bend it starts, so a line that waits for the arrival waits for the bend, and one click finishes both.
 
-A line waits for the motion it causes. The elements that leave because of the line play their `@hide` and are removed, then the elements whose place or size the line changes move there where their style names a `layout` transition, then the elements that arrive because of it play their arrival, and only then does the line's own timeline start: its typing, and the pictures, sounds and animations written on it. A line that makes nothing appear or leave and changes the shape of no box with a `layout` transition starts at once. A screen line's `wait` holds for exactly that motion and adds nothing after it, so `[[open inventory using fade over 2s wait]]` continues after 2 seconds, and a screen line with nothing to play continues at once. When the game plays no transitions, a line does not wait for its motion: its animations play all at once, and a screen line's `wait` holds for the longest animation the line names, as declared or as `over` stretches it, so a `navigate` with `using fade over 2s` waits 2 seconds there.
+A line waits for the motion it causes. The elements that leave because of the line play their `@hide` and are removed, then the elements whose place or size the line changes move there where their style names a `layout` transition, then the elements that arrive because of it play their arrival, and only then do the line's words start, with the sounds and animations written on the line and the pictures written after its first word or first pause. A picture written before them does not wait: it changes [as the line starts](#pictures-that-start-with-the-line). A line that makes nothing appear or leave and changes the shape of no box with a `layout` transition starts at once. A screen line's `wait` holds for exactly that motion and adds nothing after it, so `[[open inventory using fade over 2s wait]]` continues after 2 seconds, and a screen line with nothing to play continues at once. When the game plays no transitions, a line does not wait for its motion: its animations play all at once, and a screen line's `wait` holds for the longest animation the line names, as declared or as `over` stretches it, so a `navigate` with `using fade over 2s` waits 2 seconds there.
 
 Text that takes no time to type, such as a line at `<speed=0>` or under a typewriter with `letter_pause = 0` and `word_pause = 0`, is there from the moment its element appears; only typed text waits. One click during the wait or the typing finishes the motion and shows the whole line.
 
 Pausing the game holds a motion where it is. The editor preview on a line, a step back and a loaded save show the settled look with no motion, and so does a click that shows a whole line at once.
+
+#### Pictures that start with the line
+
+A picture written before a line's first word and first pause changes in the frame the line starts, beside the motion the line causes. That covers `[[show]]`, `[[hide]]` and a picture's name on its own, on any element. A speaker's name is a word here only while it types letter by letter. An `[[animate]]` or a sound written there still starts with the words. So does a picture written after a view, a sound or an `[[animate]]` that says to `wait`: in `[[open inventory wait]] [[show backdrop dusk]] You look inside.` the background changes once the inventory has opened.
+
+```sparkdown
+scene start
+  [[show backdrop dusk]]
+  The sky turns to a painted dusk.
+
+  [[show backdrop dawn over 2s wait]] Morning, at last.
+
+  It grows dark. [[show backdrop dusk]]
+end
+```
+
+The first line shows the new background at the click, and its words wait for the text box to arrive. The second starts its fade at the click, and its words start once the 2 seconds are over or the line's motion has ended, whichever comes later. The third changes the background after its words.
+
+A `wait` works differently on a row of its own:
+
+- **On the same row as the words**, the picture's `wait` runs beside the line's motion: a 2-second fade and a text box that takes 0.4 seconds to arrive hold the words for 2 seconds.
+- **On a row of its own**, a picture with `wait` is a line of its own. It holds the story until it has ended, and the next line then starts with its own motion. A picture without `wait` on a row of its own joins the next line, as the first example does.
+
+A second picture written after one that waits starts once that wait is over, and still does not wait for the line's motion.
 
 ### Custom properties
 
