@@ -1,7 +1,7 @@
 import type { ElementNode, StreamNode } from "@impower/sparkdown/src/compiler/types";
 import { chooseTemplate, type ChooseTemplateOptions } from "@impower/sparkdown/src/compiler/syntax";
 import type { Instructions } from "../../../core/types/Instructions";
-import type { StreamEntry, StreamState } from "../types/StreamState";
+import type { StreamAheadLine, StreamEntry, StreamState } from "../types/StreamState";
 import { isSpeakerTarget } from "../../../core/classes/presenters/InteractiveFictionPresenter";
 
 export interface StreamAt {
@@ -14,6 +14,27 @@ export const streamKey = (layout: string, index: number) => `${layout}/${index}`
 export const streamAt = (key: string): StreamAt => {
   const split = key.lastIndexOf("/");
   return { layout: key.slice(0, split), index: Number(key.slice(split + 1)) };
+};
+
+export const aheadLine = (beat: Instructions): StreamAheadLine => {
+  const line: StreamAheadLine = { text: beat.text ?? {} };
+  if (beat.variant) line.variant = beat.variant;
+  if (beat.speaker?.character) line.speaker = beat.speaker.character;
+  return line;
+};
+
+export const numberEntries = (stream: StreamState): void => {
+  if (stream.next !== undefined) {
+    return;
+  }
+  stream.entries = stream.entries.map((entry, index) => ({ ...entry, id: index }));
+  if (stream.absorbed) {
+    stream.absorbed = stream.absorbed.map((entry, index) => ({
+      ...entry,
+      id: (stream.restart ? 0 : stream.current) + index,
+    }));
+  }
+  stream.next = stream.entries.length - (stream.reserved ?? 0);
 };
 
 export const lineEntry = (stream: StreamState): StreamEntry | undefined =>

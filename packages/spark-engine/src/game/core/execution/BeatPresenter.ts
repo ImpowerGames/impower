@@ -2,7 +2,12 @@ import type { Ending as StoryEnding, Vm } from "@impower/sparkdown/src/vm";
 import type { Coordinator } from "../classes/Coordinator";
 import type { StartingDisplayMode } from "../classes/messages/SetStartingDisplayModeMessage";
 import { TEXTSTREAM_LAYOUT } from "../classes/presenters/InteractiveFictionPresenter";
-import { markRun, streamRun } from "../classes/presenters/streamRuns";
+import { isOnLineAfter, isScreenLine } from "../classes/presenters/screenLine";
+import {
+  gathersAhead,
+  linesGathered,
+  markRun,
+} from "../classes/presenters/streamRuns";
 import {
   closeMenuAtEnd,
   initialLayouts,
@@ -145,46 +150,31 @@ export class BeatPresenter {
   }
 
   readsAhead(): boolean {
-    return (
-      !this._host.simulating &&
-      streamRun(
-        this._host.stage,
-        this.interpreter.queuedBeats,
-        this._host.saves.resumeRequeued,
-      ).open
+    return gathersAhead(
+      this._host.stage,
+      this._vm.standing().status,
+      this._host.simulating,
+      this._host.saves.resumeRequeued,
     );
   }
 
+  linesGathered(): number {
+    return linesGathered(this._host.stage);
+  }
+
+  noteClears(): void {
+    this.ui.streamSettings.noteClears(this.interpreter.queuedBeats);
+  }
+
   simulationCarriesScreenLine(): boolean {
-    if (!this._host.simulating) {
-      return false;
-    }
-    const queued = this.interpreter.queuedBeats;
-    const beat = queued[0];
-    return (
-      queued.length === 1 &&
-      beat?.layout != null &&
-      !beat.text &&
-      !beat.load?.length &&
-      !beat.cutscene?.length &&
-      !beat.choices?.length
-    );
+    return this._host.simulating && isScreenLine(this.interpreter.queuedBeats);
   }
 
   placeSimulatedScreenLine(screenLine: Instructions): void {
     const interpreter = this.interpreter;
     const beat = interpreter.queuedBeats[0];
-    const above = screenLine.source;
-    const below = beat?.source;
     const joined =
-      beat?.text &&
-      !beat.load?.length &&
-      !beat.cutscene?.length &&
-      above != null &&
-      below != null &&
-      above[0] === below[0] &&
-      above[3] + 1 === below[1] &&
-      this._host.reachedTarget
+      isOnLineAfter(screenLine, beat) && this._host.reachedTarget
         ? interpreter.joinLayoutBefore(beat, screenLine)
         : undefined;
     if (joined) {
@@ -200,8 +190,12 @@ export class BeatPresenter {
     const screenLine = this._simulatedScreenLine;
     this._simulatedScreenLine = null;
     if (screenLine && this.interpreter.nextBeat === screenLine) {
-      this.showBeat(this.flushBeat() ?? null, "playing");
+      this.playNext();
     }
+  }
+
+  playNext(): void {
+    this.showBeat(this.flushBeat() ?? null, "playing");
   }
 
   protected flushBeat(): Instructions | undefined {

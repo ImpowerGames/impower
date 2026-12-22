@@ -291,6 +291,42 @@ The thread has the height of all three bubbles from the start. "slight problem" 
 - A click during a run shows the remaining lines at once, settled.
 - The built-in `exchange` view fills from the top.
 
+### Live values
+
+`#advance`, `#pause`, `#replace`, `#carry` and `#stack` take a live value written with `{ }`, as any prop does:
+
+```sparkdown
+store message_pause = "0.6s"
+store thread_mode = "auto"
+
+view phone {
+  stream.thread #advance={thread_mode} #pause={message_pause} {
+    template.dialogue.bubble { text }
+  }
+}
+
+scene start
+  [[open phone]]
+  MIA: slight problem
+  MIA: doors locked >
+  MIA: maybe
+  MIA: could try picking it
+end
+```
+
+"doors locked" follows the first line after 0.6 seconds. If the story sets `message_pause = "1.5s"` before "maybe", the last line follows that one after 1.5 seconds.
+
+A stream reads its settings when a line starts, so a change applies from the next line the stream takes. It never changes a line that is already showing:
+
+- `#advance` and `#pause` decide how that line moves on to the one after it.
+- `#replace` decides whether the next run turns the page, and `#carry` how many entries stay when it does.
+- `[[clear NAME]]` reads `#carry` when it runs.
+- `#stack` stacks the whole stream the new way when that line starts.
+
+Game logic between the lines of a run runs before the run's first line shows (see [Runs are gathered](#runs-are-gathered)), so a change made inside a run applies to the whole run. End a line with `>` where a change should take hold.
+
+A value that is nil or empty text counts as the prop not written. A value the prop does not take is reported while the game runs, as a warning in the Problems panel, and the story plays on with what the stream does without the prop. When `thread_mode` holds `"fast"`, the warning is "`#advance` got `fast`. It should be `click`, where each line waits for a click, or `auto`, where each line follows the one before it. This stream waits for a click." Each stream reports the same wrong value of a prop once, not at every line.
+
 ### Adding an entry when its line ends
 
 A template with `#add=after` adds its entry when its line ends instead of when it starts. While the line is on screen it shows wherever else an element is named for it, such as a reply strip under a thread, and when the story moves on its entry joins the stream, so a reply typed in the strip joins the thread when it is sent:

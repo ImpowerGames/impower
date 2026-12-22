@@ -38,6 +38,8 @@ import type { SceneObserver } from "./SceneObserver";
 
 export type Traversal = "in" | "out" | "over" | "continue";
 
+export type TargetArrival = "reached" | "showed";
+
 type ShownChoice = Pick<Choice, "parts" | "address">;
 
 export type StoryVm = Pick<
@@ -76,7 +78,10 @@ export interface RunnerHost {
   releaseAbandonedGates(): void;
   storyReset(): void;
   passed(address: ProgramAddress): void;
-  arriveAtTarget(): boolean;
+  arriveAtTarget(
+    status: Standing["status"],
+    stepping: boolean,
+  ): TargetArrival | null;
   stoppedByEngine(): void;
   choiceTaken(menu: readonly ShownChoice[], index: number): void;
   report(
@@ -156,6 +161,7 @@ export class StoryRunner {
     | "carryOn"
     | "ending"
     | "endOnError"
+    | "noteClears"
     | "passStoppedBeat"
     | "placeSimulatedScreenLine"
     | "presentsAtStop"
@@ -524,8 +530,9 @@ export class StoryRunner {
     }
     this.notePassed();
     const status = this._vm.standing().status;
-    if (status !== "paused" && this._host.arriveAtTarget()) {
-      return true;
+    const arrival = this._host.arriveAtTarget(status, step !== null);
+    if (arrival) {
+      return arrival === "reached" ? true : undefined;
     }
     if (this.showsQueued(step) || !storyRuns(status)) {
       return this.showQueued(step, status);
@@ -768,6 +775,7 @@ export class StoryRunner {
       location,
       this._host.simulating && this._host.reachedTarget,
     );
+    this._beats.noteClears();
     if (screenLine) {
       this._beats.placeSimulatedScreenLine(screenLine);
     }

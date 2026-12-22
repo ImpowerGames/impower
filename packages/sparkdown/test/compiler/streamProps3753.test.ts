@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { viewStreams } from "../../src/compiler/syntax/viewStreams";
+import { templatesReadScope, viewStreams } from "../../src/compiler/syntax/viewStreams";
 import {
   STREAM_PROP_NAMES,
+  liveStreamProps,
   readStreamProp,
   streamSettingOf,
   type StreamPropName,
@@ -175,10 +176,12 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
     ]);
   });
 
-  test("a bound value gets neither warning", () => {
-    const bound = NAMES.map((name) => `#${name}={setting}`).join(" ");
-    expect(warnings(`store setting = "auto"\n${view(bound)}`)).toEqual([]);
-    expect(warnings(`store setting = "auto"\nview phone {\n  thread ${bound} { text }\n}\n`)).toEqual([]);
+  test.each(["{setting}", '"{setting}"'])("a live value %s gets the placement warning away from a stream, and none on one", (value) => {
+    const live = NAMES.map((name) => `#${name}=${value}`).join(" ");
+    expect(warnings(`store setting = "auto"\n${view(live)}`)).toEqual([]);
+    expect(warnings(`store setting = "auto"\nview phone {\n  thread ${live} { text }\n}\n`)).toEqual(
+      NAMES.map((name) => `2 #${name}=${value} | \`#${name}\` only applies to a \`stream\`.`),
+    );
   });
 });
 
@@ -221,6 +224,13 @@ describe("the guide's streams and the attributes the engine sets", () => {
     expect(streamPropsOf(compile(code), "phone")).toEqual({ advance: "auto", pause: "0.6s", stack: "bottom" });
   });
 
+  test("the guide's example of live values compiles, with only its undeclared speakers reported (I-3760)", () => {
+    const code = guideExample((text) => text.includes("#advance={"));
+    expect(besidesSpeakers(code)).toEqual([]);
+    const { sparkle } = compile(code);
+    expect(liveStreamProps(viewStreams(sparkle, "phone")[0]!).sort()).toEqual(["advance", "pause"]);
+  });
+
   test("the attributes the engine sets for stacking are not author props, and ordinary data attributes of similar names still are (I-3167)", () => {
     const withProp = (name: string) =>
       view("").replace("dialogue.bubble {", `dialogue.bubble #${name}=cards {`);
@@ -232,6 +242,15 @@ describe("the guide's streams and the attributes the engine sets", () => {
     for (const name of ["data_stack", "data_reserved"]) {
       expect(unrecognized(name), name).toEqual([]);
     }
+  });
+});
+
+describe("a view whose stream has a live prop is read in its scope before its first line (I-3760)", () => {
+  test.each(NAMES)("`#%s`", (name) => {
+    const readsScope = (value: string) =>
+      templatesReadScope(compile(`store setting = "auto"\n${view(`#${name}=${value}`)}`).sparkle, "phone");
+    expect(readsScope("{setting}")).toBe(true);
+    expect(readsScope("1")).toBe(false);
   });
 });
 

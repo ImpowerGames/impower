@@ -103,15 +103,6 @@ const holdStop = (
     queued: game.module.interpreter.hasQueuedBeats,
   });
 
-const arriveAtTarget = ({ planner, beats }: GameCollaborators): boolean => {
-  if (!planner.simulating || !planner.reachedTarget) {
-    return false;
-  }
-  beats.showSimulatedScreenLine();
-  planner.reachTarget();
-  return true;
-};
-
 const sceneHost = (
   { game, eachModule }: GameInternals,
   parts: GameCollaborators,
@@ -246,7 +237,8 @@ const runnerHost = (
     releaseAbandonedGates: () => game.module.assets.releaseAbandonedGates(),
     storyReset: () => parts.planner.loseTargetWatch(),
     passed: (address) => parts.planner.passed(address),
-    arriveAtTarget: () => arriveAtTarget(parts),
+    arriveAtTarget: (status, stepping) =>
+      parts.planner.arriveAtTarget(status, stepping),
     stoppedByEngine: () => parts.planner.stoppedByEngine(),
     choiceTaken: (menu, index) => {
       game.module.ui.page.choose(index);
@@ -278,8 +270,8 @@ const plannerHost = (
   get system() {
     return game.context.system;
   },
-  get startingDisplayMode() {
-    return parts.beats.startingDisplayMode;
+  get beats() {
+    return parts.beats;
   },
   get startPlans() {
     return game.startPlans;

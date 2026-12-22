@@ -23,6 +23,7 @@ import {
   PLAIN_ERROR,
   RECURSION,
   SCENES,
+  STREAMS,
   THREADS,
   WARNINGS,
 } from "../../harness/runScripts";
@@ -80,6 +81,7 @@ const PLAYS: Record<string, string> = {
   PLAIN_ERROR,
   RECURSION,
   SCENES,
+  STREAMS,
   THREADS,
   WARNINGS,
 };
@@ -98,6 +100,9 @@ const ROUTE_LINES: [name: string, source: string, text: string][] = [
   ["past a thread", THREADS, "Last {seen}."],
   ["past a default choice", DEFAULT_CHOICE, "Last {seen}."],
   ["past another scene's closure", CLOSURES, "Again {total}."],
+  ["inside a stream's run", STREAMS, "MIA: Four {slower()}."],
+  ["after a stream's run", STREAMS, "MIA: Seven {seen}."],
+  ["past a stream in a choice", STREAMS, "MIA: Count {i}."],
 ];
 
 describe("a beat run in one batch leaves what running it instruction by instruction leaves", () => {

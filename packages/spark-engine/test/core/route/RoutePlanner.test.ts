@@ -16,10 +16,11 @@ const routeOf = (...addresses: number[]): RoutePlan => ({
   choices: [],
 });
 
-const plannerOf = (runs: readonly number[]) => {
+const plannerOf = (runs: readonly number[], linesGathered = 0) => {
   const root = {};
   const tracked: string[] = [];
   const stored: number[] = [];
+  const played: string[] = [];
   const runtime = new RuntimeState();
   const vm = {
     counts: () => ({ draws: 0, ambientReads: 0 }),
@@ -57,7 +58,13 @@ const plannerOf = (runs: readonly number[]) => {
     interpreter: { hasQueuedBeats: true, requeue: () => {} },
     checkpoints: checkpoints as never,
     system: {} as never,
-    startingDisplayMode: "textbox",
+    beats: {
+      startingDisplayMode: "textbox",
+      linesGathered: () => linesGathered,
+      readsAhead: () => false,
+      showSimulatedScreenLine: () => void played.push("screen line"),
+      playNext: () => void played.push("next"),
+    },
     startPlans: () => ({}) as never,
     startPlanKey: () => "",
     resetModules: () => {},
@@ -70,9 +77,13 @@ const plannerOf = (runs: readonly number[]) => {
     },
     play: () => {
       for (const address of runs) {
+        planner.arriveAtTarget("ready", false);
+        runner.runtimeState.recordExecution(address);
         planner.passed(address);
         if (address === TARGET) {
-          planner.reachTarget();
+          for (let i = 0; i < 9 && planner.simulating; i += 1) {
+            planner.arriveAtTarget("ready", false);
+          }
           return;
         }
         planner.noteShown({ text: { line: [{ text: String(address) }] } } as unknown as Instructions);
@@ -82,7 +93,7 @@ const plannerOf = (runs: readonly number[]) => {
   };
   const view = { root, program: { changes: { id: 1 } }, documentLocationOf: () => null };
   const planner = new RoutePlanner(vm as never, view as never, runner as never, host);
-  return { planner, tracked, stored, host };
+  return { planner, tracked, stored, played, host };
 };
 
 const metaOf = (planner: RoutePlanner): [number, any][] => [...(planner as any)._routeCheckpoints];
@@ -101,6 +112,36 @@ describe("a route's replay", () => {
       [2, 3, "30", 1],
       [3, 4, "30", 1],
     ]);
+  });
+
+  test("first shows the lines that were waiting before the target ran", () => {
+    const { planner, played, tracked } = plannerOf([10, TARGET], 2);
+    planner.replayPatchedRoute(routeOf(10, TARGET));
+    expect(played).toEqual(["next", "next", "screen line"]);
+    expect(planner.simulation).toBe("success");
+    expect(tracked).toEqual(["off", "on", "off"]);
+  });
+
+  test("reads on for the target's line while the lines before it still gather", () => {
+    const { planner, played, host } = plannerOf([10, TARGET], 1);
+    const answers = [true, true, false];
+    host.beats.readsAhead = () => answers.shift()!;
+    planner.replayPatchedRoute(routeOf(10, TARGET));
+    expect(answers).toEqual([]);
+    expect(played).toEqual(["next", "screen line"]);
+  });
+
+  test("does not end inside the target's line", () => {
+    const { planner, host } = plannerOf([10, TARGET]);
+    const inside: unknown[] = [];
+    host.play = () => {
+      planner.arriveAtTarget("ready", false);
+      planner["_runner"].runtimeState.recordExecution(TARGET);
+      inside.push(planner.arriveAtTarget("paused", false), planner.simulating);
+      inside.push(planner.arriveAtTarget("ready", false), planner.simulating);
+    };
+    planner.replayPatchedRoute(routeOf(10, TARGET));
+    expect(inside).toEqual([null, true, "reached", false]);
   });
 
   test("fails as diverged when the story stops short of the target", () => {

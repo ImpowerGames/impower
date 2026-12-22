@@ -19,14 +19,15 @@ import {
   type RunAhead,
   type SimulationError,
 } from "@impower/sparkdown/src/route";
-import type { Vm, VmCounts } from "@impower/sparkdown/src/vm";
+import type { Standing, Vm, VmCounts } from "@impower/sparkdown/src/vm";
 import type { InterpreterModule } from "../../modules/interpreter/classes/InterpreterModule";
 import type { CheckpointStore, StoredCheckpoint } from "../classes/CheckpointStore";
 import type { SimulationFailure } from "../classes/messages/GameExecutedMessage";
 import type { StartingDisplayMode } from "../classes/messages/SetStartingDisplayModeMessage";
 import { RuntimeState } from "../classes/RuntimeState";
 import { ErrorType } from "../enums/ErrorType";
-import type { StoryRunner } from "../execution/StoryRunner";
+import type { BeatPresenter } from "../execution/BeatPresenter";
+import type { StoryRunner, TargetArrival } from "../execution/StoryRunner";
 import type { ProgramView } from "../program/ProgramView";
 import type { DocumentLocation } from "../types/DocumentLocation";
 import type { GameContext } from "../types/GameContext";
@@ -34,6 +35,7 @@ import type { GameEnding } from "../types/GameEnding";
 import type { Instructions } from "../types/Instructions";
 import type { PreviewRoute, ScriptSource } from "../types/PreviewRoute";
 import type { RouteResumption } from "../types/RouteResumption";
+import { storyRuns } from "../utils/storyRuns";
 import {
   findKeptStep,
   followsKeptRoute,
@@ -76,7 +78,14 @@ export interface PlannerHost {
   readonly interpreter: Pick<InterpreterModule, "hasQueuedBeats" | "requeue">;
   readonly checkpoints: CheckpointStore<RouteCheckpointMark, KeptRoute>;
   readonly system: GameContext["system"];
-  readonly startingDisplayMode: StartingDisplayMode;
+  readonly beats: Pick<
+    BeatPresenter,
+    | "linesGathered"
+    | "playNext"
+    | "readsAhead"
+    | "showSimulatedScreenLine"
+    | "startingDisplayMode"
+  >;
   readonly startPlans: (from: string) => StartSetting;
   startPlanKey(from: string): string;
   resetModules(): void;
@@ -226,6 +235,8 @@ export class RoutePlanner {
   protected _routeDecisionsFrom: number | null = null;
 
   protected _routeCursorAddress: ProgramAddress | null = null;
+
+  protected _linesBeforeTarget = 0;
 
   protected _shownBeat?: Instructions;
 
@@ -544,7 +555,7 @@ export class RoutePlanner {
     this._plannedRouteChangeId = this._view.program.changes?.id;
     this._plannedRouteRoot = this._view.root;
     this._plannedRouteStart = this._host.startPlanKey(route.from);
-    this._plannedRouteDisplayMode = this._host.startingDisplayMode;
+    this._plannedRouteDisplayMode = this._host.beats.startingDisplayMode;
     this.simulateFlow = route.from;
     this._startAddress = route.to;
     this._routeDecisionsFrom = fromDecision;
@@ -574,6 +585,7 @@ export class RoutePlanner {
       this._runner.jumpToFlow(route.from);
     }
     this._simulation = "simulating";
+    this._linesBeforeTarget = 0;
     this._runner.beginReplay();
     this._routeCursorAddress = null;
     if (this._plannedRouteStepCursor >= route.steps.length - 1) {
@@ -612,7 +624,33 @@ export class RoutePlanner {
     }
   }
 
-  reachTarget(): void {
+  arriveAtTarget(
+    status: Standing["status"],
+    stepping: boolean,
+  ): TargetArrival | null {
+    const { beats } = this._host;
+    if (!this.simulating || !this.reachedTarget) {
+      this._linesBeforeTarget = this.simulating ? beats.linesGathered() : 0;
+      return null;
+    }
+    if (status === "paused") {
+      return null;
+    }
+    if (this._linesBeforeTarget === 0) {
+      beats.showSimulatedScreenLine();
+      this.reachTarget();
+      return "reached";
+    }
+    this._targetWatch.end();
+    if (storyRuns(status) && !stepping && beats.readsAhead()) {
+      return null;
+    }
+    this._linesBeforeTarget -= 1;
+    beats.playNext();
+    return "showed";
+  }
+
+  protected reachTarget(): void {
     this._targetWatch.end();
     this._host.checkpoint();
     this._simulation = "success";
@@ -812,7 +850,8 @@ export class RoutePlanner {
     return (
       this._plannedRoute?.from === from &&
       this._host.startPlanKey(from) === this._plannedRouteStart &&
-      this._host.startingDisplayMode === this._plannedRouteDisplayMode
+      this._host.beats.startingDisplayMode ===
+        this._plannedRouteDisplayMode
     );
   }
 

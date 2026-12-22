@@ -290,3 +290,63 @@ scene start
   Never.
 end
 `;
+
+export const STREAMS = `store mode = "auto"
+store gap = "0.6s"
+store page = ""
+store keep = 0
+store side = "top"
+store seen = 0
+
+function slower()
+  gap = "2s"
+  seen = seen + 1
+  return seen
+end
+
+view dialogue {
+  stream.thread #advance={mode} #pause={gap} #replace={page} #carry={keep} #stack={side} {
+    template.dialogue.bubble { text }
+  }
+}
+
+view phone {
+  stream.log #advance=auto #pause={gap} {
+    template.dialogue.bubble { text }
+  }
+}
+
+scene start
+  MIA: One {seen}.
+  MIA: Two {slower()}. >
+  & side = "bottom"
+  MIA: Three {seen}.
+  & keep = 1
+  & page = "run"
+  MIA: Four {slower()}.
+  MIA: Five. >
+  if seen > 1 then
+    & gap = "1s"
+    MIA: Six {seen}.
+  end
+  [[clear dialogue]]
+  & mode = "click"
+  MIA: Seven {seen}.
+  MIA: Eight {slower()}.
+  choose
+    * [Text]
+      & mode = "auto"
+      [[open phone]]
+      MIA: Nine {seen}.
+      MIA: Ten {slower()}.
+    * [Talk]
+      MIA: Eleven {seen}.
+  end
+  for i = 1, 3 do
+    & seen = seen + i
+    MIA: Count {i}.
+  end
+  [[close phone]]
+  MIA: Last {seen}.
+end
+`;
