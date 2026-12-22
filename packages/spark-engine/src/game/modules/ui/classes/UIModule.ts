@@ -26,7 +26,13 @@ import { MorphNeedMessage } from "./messages/MorphNeedMessage";
 import { MorphStillMessage } from "./messages/MorphStillMessage";
 import { hashText } from "@impower/sparkdown/src/morph/hash";
 import { pageKey } from "../../../core/utils/pageKey";
-import { streamSettings, type StreamRun } from "../../../core/classes/presenters/streamRuns";
+import {
+  liveSettingLayouts,
+  readSettings,
+  type RefusedSetting,
+  type StreamReading,
+  type StreamRun,
+} from "../../../core/classes/presenters/streamRuns";
 import { endsLinesIn } from "../../../core/classes/presenters/textLayouts";
 import {
   finalBeatWritePhase,
@@ -79,6 +85,13 @@ import {
   fromWord,
   isCast,
   isStream,
+  liveStreamProps,
+  readStreamProp,
+  refusedStreamProp,
+  streamPropOf,
+  streamSettingOf,
+  type StreamSettings,
+  writtenStreamProp,
   viewCasts,
   viewStreamCallers,
   viewStreams,
@@ -171,7 +184,7 @@ import { bodyChildLists } from "../utils/bodyChildren";
 import { EmptiedPictures } from "../utils/EmptiedPictures";
 import { losesOwnContent, replacedPictures } from "../utils/losesOwnContent";
 import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
-import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
+import { diagnosticsAtBinding, flowStart } from "../utils/diagnosticsAtBinding";
 import { placeWritten, startHeld, type PlayedTimes } from "../utils/heldStart";
 import { nextPictureView, pictureHide, pictureParts, type PictureView } from "../utils/pictureSequence";
 import { isSpeakerTarget } from "../../../core/classes/presenters/InteractiveFictionPresenter";
@@ -985,6 +998,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override onProgramUpdate(): void {
     this.scopes.release();
+    this.streams.forgetRefused();
     this.catalog.rebuild();
   }
 
@@ -1006,6 +1020,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override onReset() {
     this.bindings.refs.releaseAll();
+    this.streams.forgetRefused();
     this._carriedStylePictures = undefined;
     this._carriedStyleConditions = undefined;
     this.stateStore.forgetPassing();
@@ -1043,6 +1058,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override onReplay(): void {
     this.scopes.release();
+    this.streams.forgetRefused();
     this._returnMounts = this.setMountsAside();
   }
 
@@ -1993,6 +2009,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     waiting: () => this._game.module.interpreter.queuedBeats,
     tracking: () => Boolean(this._building) || this.bindings.tracking,
     resolve: (prop, env) => this.resolveProp(prop, env),
+    text: (value) => this.textOf(value),
     quietly: (read) => this.bindings.quietly(read),
     tracked: (read) => this.bindings.tracked(read),
     vm: () => this.bindings,
@@ -5811,7 +5828,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (templated) {
       const { key, layout, index } = templated;
       const at = { layout, index };
-      const bottom = streamSettings(node).stack === "bottom";
+      const bottom = this.streams.stackAtMount(node, at, scope.env) === "bottom";
       if (bottom) {
         this.updateElement(el, { attributes: { [STREAM_STACK_ATTRIBUTE]: "bottom" } });
       }
@@ -6396,6 +6413,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.mountEvent(el, ev, scope);
     }
     return el;
+  }
+
+  protected locationOfProp(prop: PropValue | undefined): ScriptLocation | undefined {
+    const binding =
+      prop?.kind === "binding"
+        ? prop.binding
+        : prop?.kind === "content"
+          ? prop.content.flatMap((part) => (part.kind === "binding" ? [part.binding] : []))[0]
+          : undefined;
+    return binding && this._game.scriptLocationOf(flowStart(this._game.program.chunks, binding.exprId));
   }
 
   protected resolveShown(propValue: PropValue, env: ReactiveEnv): unknown {
@@ -11028,6 +11055,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected _closing = new Map<string, StreamState>();
 
+      protected _stacks = new Map<string, StreamSettings["stack"]>();
+
+      protected _refused = new Set<string>();
+
       protected _loaded = false;
 
       protected _resumed = false;
@@ -11036,9 +11067,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return $._state.streams?.[streamKey(layout, index)]?.entries ?? [];
       }
 
-      runLines(layout: string, index = 0): number {
+      runLines(layout: string, index = 0, turns = false): number {
         const run = this.runOf(streamKey(layout, index));
-        return !run || run.ends ? 0 : run.lines;
+        return !run || run.ends || (turns && run.waited) ? 0 : run.lines;
       }
 
       protected runOf(key: string): StreamRunState | undefined {
@@ -11049,6 +11080,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._loaded = true;
         this._reveals.clear();
         this._closing.clear();
+        this._stacks.clear();
         this._typing.clear();
         this._beat = undefined;
         for (const stream of Object.values($._state.streams ?? {})) {
@@ -11121,20 +11153,27 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const entered = lines.some((stream) => stream.line !== undefined);
           const repeated =
             Boolean(instructions.hold) || lines.some(({ id }) => states[id]?.beat === beat);
-          for (const { node, id, at, line, joins } of lines) {
+          for (const [index, { node, id, at, line, joins }] of lines.entries()) {
             const lane = run?.lanes.get(id);
             const stream = states[id] ?? { entries: [], current: 0 };
             const repeat = stream.beat === beat || Boolean(instructions.hold);
             const previous = this.runOf(id);
-            const settings = streamSettings(node);
-            const turns =
-              settings.replace === "run" &&
-              (!previous || Boolean(previous.ends) || Boolean(previous.unturned) || !entered);
+            const { settings, refused } = lane?.gathering ?? this.readingAt(node, at, instructions);
+            const cleared = own.findLast((event) => event.control === ViewVerb.clear && event.carry);
+            const clearing = this.carryAt(cleared, index) ?? { carry: settings.carry, refused };
+            const ended = !previous || Boolean(previous.ends) || (settings.replace === "run" && Boolean(previous.waited));
+            const turns = settings.replace === "run" && (ended || Boolean(previous?.unturned) || !entered);
             const empties =
               settings.clear && !repeated && !line && !joins &&
               stream.entries.length > (stream.reserved ?? 0) && endsLinesIn($._game, instructions, layout);
             const clears = restarted || (turns && adds) || empties;
-            const carry = empties ? 0 : clears ? settings.carry : undefined;
+            const turnCarry = turns && adds ? settings.carry : Infinity;
+            const carry = empties ? 0 : clears ? Math.min(restarted ? clearing.carry : Infinity, turnCarry) : undefined;
+            this.warnRefused(node, id, [
+              ...(line || joins ? refused : []),
+              ...(restarted && !closed ? clearing.refused.filter(({ name }) => name === "carry") : []),
+            ]);
+            this.restack(id, line || joins || !this._stacks.has(id) ? settings.stack : this._stacks.get(id)!);
             const kept = repeated ? ownEntry($._state.streamAhead, id) : lane?.ahead.map(aheadLine);
             if (kept && kept.length > 0) {
               aheads.set(id, kept);
@@ -11145,8 +11184,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               }
             } else if (adds || entered) {
               runs.set(id, {
-                lines: (restarted || !previous || previous.ends ? 0 : previous.lines) + 1,
+                lines: (restarted || ended ? 0 : (previous?.lines ?? 0)) + 1,
                 ...(!lane || lane.ends ? { ends: true as const } : {}),
+                ...(lane?.waits && !lane.ends && liveStreamProps(node).includes("replace") ? { waited: true as const } : {}),
                 ...(turns && !clears ? { unturned: true as const } : {}),
               });
             }
@@ -11200,6 +11240,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             this._closing.set(id, stream);
           }
         }
+        for (const id of [...this._stacks.keys()]) {
+          if (!live[id]) {
+            this._stacks.delete(id);
+          }
+        }
         if (Object.keys(live).length > 0) {
           $._state.streams = live;
         } else {
@@ -11215,6 +11260,90 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         } else {
           delete $._state.streamAhead;
         }
+      }
+
+      readingOf(node: StreamNode, at: StreamAt): StreamReading {
+        const envOf = () => this.scopeEnv(node, at);
+        return readSettings(node, (name) => $.scopes.valueOf(node, name, envOf));
+      }
+
+      protected readingAt(node: StreamNode, at: StreamAt, instructions: Instructions): StreamReading {
+        return $.scopes.forLine(instructions, () => this.readingOf(node, at));
+      }
+
+      stackAtMount(node: StreamNode, at: StreamAt, env: ReactiveEnv): StreamSettings["stack"] {
+        const known = this._stacks.get(streamKey(at.layout, at.index));
+        if (known) {
+          return known;
+        }
+        const envOf = () => $.scopes.envOf(at.layout, node, env);
+        const { value } = $.bindings.quietly(() =>
+          readSettings(node, (name) => (name === "stack" ? $.scopes.valueOf(node, name, envOf) : undefined)),
+        );
+        return value.settings.stack;
+      }
+
+      protected restack(id: string, stack: StreamSettings["stack"]): void {
+        this._stacks.set(id, stack);
+        const bottom = stack === "bottom";
+        for (const mount of this._mounted.get(id) ?? []) {
+          if (mount.bottom === bottom) {
+            continue;
+          }
+          mount.bottom = bottom;
+          $.updateElement(mount.element, { attributes: { [STREAM_STACK_ATTRIBUTE]: bottom ? "bottom" : null } });
+          for (const view of mount.entries) {
+            if (view.reserved) {
+              this.mark(view, STREAM_RESERVED_ATTRIBUTE, bottom ? "" : null);
+            }
+          }
+        }
+      }
+
+      noteClears(beats: readonly Instructions[]): void {
+        const layouts = liveSettingLayouts($._game);
+        const events = layouts.length > 0 ? beats.flatMap((beat) => Object.values(beat.layout ?? {}).flat()) : [];
+        for (const event of events) {
+          if (event.control !== ViewVerb.clear || event.carry || !layouts.includes(event.name)) {
+            continue;
+          }
+          const nodes = viewStreams($._game.program?.sparkle, event.name);
+          if (nodes.some((node) => liveStreamProps(node).includes("carry"))) {
+            event.carry = $.scopes.apart(() =>
+              nodes.map((node, index) => {
+                const envOf = () => this.scopeEnv(node, { layout: event.name, index });
+                const written = writtenStreamProp(node, "carry");
+                return (typeof written === "number" ? written : $.scopes.valueOf(node, "carry", envOf)) ?? null;
+              }),
+            );
+          }
+        }
+      }
+
+      protected carryAt(
+        cleared: LayoutInstruction | undefined,
+        index: number,
+      ): { carry: number; refused: RefusedSetting[] } | undefined {
+        const got = cleared?.carry?.[index];
+        if (got === undefined) {
+          return undefined;
+        }
+        const refused = got !== null && !readStreamProp("carry", got).valid;
+        return { carry: streamSettingOf("carry", got), refused: refused ? [{ name: "carry", got }] : [] };
+      }
+
+      protected warnRefused(node: StreamNode, id: string, refused: readonly RefusedSetting[]): void {
+        for (const { name, got } of refused) {
+          const key = JSON.stringify([id, name, got]);
+          if (!this._refused.has(key)) {
+            this._refused.add(key);
+            $._game.warnOnRoute(refusedStreamProp(name, got), $.locationOfProp(streamPropOf(node, name)));
+          }
+        }
+      }
+
+      forgetRefused(): void {
+        this._refused.clear();
       }
 
       protected recordStream(
@@ -11721,6 +11850,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       restore(): void {
         this._closing.clear();
+        for (const [id, mounts] of this._mounted) {
+          const mount = $.attachedMount(mounts);
+          if (mount && !this._stacks.has(id)) {
+            this.restack(id, this.stackAtMount(mount.node, mount.at, mount.scope.env));
+          }
+        }
         this._presented = { instant: true };
         this.sync(this._presented, 0);
         this.hold();

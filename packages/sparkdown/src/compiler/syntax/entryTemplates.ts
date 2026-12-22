@@ -6,6 +6,7 @@ import { controlFlowBodies, walkViewTree } from "./viewTree";
 import {
   readStreamProp,
   STREAM_PROP_NAMES,
+  STREAM_PROPS,
   STREAM_TEMPLATE_PROPS,
   writtenStreamProp,
   type StreamPropName,
@@ -51,18 +52,33 @@ export const ADD_VALUE =
 export const FROM_VALUE =
   "`#from` names the element the entry starts level with, by its name or one of its classes\n> e.g. `#from=draft`";
 
-export const STREAM_PROP_VALUES: Readonly<Record<StreamPropName, string>> = {
-  advance:
-    "`#advance` should be `click`, where each line waits for a click, or `auto`, where each line follows the one before it\n> e.g. `#advance=auto`",
-  pause:
-    "`#pause` should be a time, how long after a line finishes typing the next one starts\n> e.g. `#pause=0.6s`, `#pause=600ms`",
-  replace:
-    "`#replace` should be `run`, where each new run replaces the entries of the runs before it; without `#replace` the stream adds to what it holds\n> e.g. `#replace=run`",
-  carry:
-    "`#carry` should be a count, how many of the newest entries stay through a replace and through `[[clear NAME]]`\n> e.g. `#carry=1`",
+const STREAM_PROP_TAKES: Readonly<Record<StreamPropName, string>> = {
+  advance: "`click`, where each line waits for a click, or `auto`, where each line follows the one before it",
+  pause: "a time, how long after a line finishes typing the next one starts",
+  replace: "`run`, where each new run replaces the entries of the runs before it",
+  carry: "a count, how many of the newest entries stay through a replace and through `[[clear NAME]]`",
   stack:
-    "`#stack` should be `top`, where lines fill the stream from its top, or `bottom`, where each line arrives at the bottom and the entries before it move up\n> e.g. `#stack=bottom`",
+    "`top`, where lines fill the stream from its top, or `bottom`, where each line arrives at the bottom and the entries before it move up",
 };
+
+export const STREAM_PROP_VALUES: Readonly<Record<StreamPropName, string>> = {
+  advance: `\`#advance\` should be ${STREAM_PROP_TAKES.advance}\n> e.g. \`#advance=auto\``,
+  pause: `\`#pause\` should be ${STREAM_PROP_TAKES.pause}\n> e.g. \`#pause=0.6s\`, \`#pause=600ms\``,
+  replace: `\`#replace\` should be ${STREAM_PROP_TAKES.replace}; without \`#replace\` the stream adds to what it holds\n> e.g. \`#replace=run\``,
+  carry: `\`#carry\` should be ${STREAM_PROP_TAKES.carry}\n> e.g. \`#carry=1\``,
+  stack: `\`#stack\` should be ${STREAM_PROP_TAKES.stack}\n> e.g. \`#stack=bottom\``,
+};
+
+const STREAM_PROP_FALLBACK: Readonly<Record<StreamPropName, string>> = {
+  advance: "waits for a click",
+  pause: `pauses for \`${STREAM_PROPS.pause.builtIn}\``,
+  replace: "adds to what it holds",
+  carry: "carries none",
+  stack: "stacks from its top",
+};
+
+export const refusedStreamProp = (name: StreamPropName, got: string | number): string =>
+  `\`#${name}\` got \`${got}\`. It should be ${STREAM_PROP_TAKES[name]}. This stream ${STREAM_PROP_FALLBACK[name]}.`;
 
 export const CLEAR_VALUE =
   "`#clear` should be written with no value, or as `#clear=true` or `#clear=false`; any other value is ignored\n> e.g. `#clear`";

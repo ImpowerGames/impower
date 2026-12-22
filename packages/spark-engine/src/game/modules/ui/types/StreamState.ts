@@ -42,5 +42,6 @@ export interface StreamAheadLine {
 export interface StreamRunState {
   lines: number;
   ends?: true;
+  waited?: true;
   unturned?: true;
 }
