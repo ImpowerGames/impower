@@ -1242,6 +1242,32 @@ test("UI foundation collaborators stay inside the size limits with no baseline e
   assert.deepEqual(violations, []);
 });
 
+const UI_RENDERER_FILES = [
+  "packages/spark-engine/src/game/modules/ui/reactive/SparkleDomRenderer.ts",
+  "packages/spark-engine/src/game/modules/ui/reactive/PropResolver.ts",
+];
+
+test("SparkleDomRenderer.ts and PropResolver.ts cannot import UIModule or the story VM's own modules", async () => {
+  for (const file of UI_RENDERER_FILES) {
+    for (const spec of [
+      "../classes/UIModule",
+      "../classes/UIModule.ts",
+      "@impower/spark-engine/src/game/modules/ui/classes/UIModule",
+      "@impower/sparkdown/src/ts-vm/ProgramStory",
+      "../../../../../../sparkdown/src/ts-vm/ProgramStory",
+    ]) {
+      for (const code of IMPORT_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file} (${spec}): ${messages.join("; ")}`);
+        assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      }
+    }
+    const [result] = await eslint().lintFiles([file]);
+    assert.deepEqual(result.messages, []);
+    assert.equal(readBaseline()[file], undefined);
+  }
+});
+
 const AUDIO_COLLABORATOR_PROBES = [
   "packages/spark-engine/src/game/modules/audio/catalog/probe.ts",
   "packages/spark-engine/src/game/modules/audio/plan/probe.ts",
