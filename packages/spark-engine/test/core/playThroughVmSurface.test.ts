@@ -291,9 +291,9 @@ describe("play, choices, endings and checkpoints reach the story VM through its 
 describe("the scan the check is held to", () => {
   test("names an import of the story, its state, its snapshots or the runtime, and passes the surface", () => {
     const text = [
-      'import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";',
-      'import type { ProgramSnapshot } from "@impower/sparkdown/src/program/ProgramSnapshots";',
-      'import { NullValue } from "@impower/sparkdown/src/runtime/Value";',
+      'import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";',
+      'import type { ProgramSnapshot } from "@impower/sparkdown/src/ts-vm/ProgramSnapshots";',
+      'import { NullValue } from "@impower/sparkdown/src/ts-vm/Value";',
       'import type { Vm } from "@impower/sparkdown/src/vm";',
       'import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";',
     ].join("\n");

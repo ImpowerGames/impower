@@ -5,7 +5,7 @@ import {
   type CompiledDirective,
   type CompiledTag,
 } from "../display/storyParts";
-import { setStructField, type StructDefinitionTable } from "../runtime/StructDefinition";
+import { setStructField, type StructDefinitionTable } from "./StructDefinition";
 import { ByteReader } from "./ByteReader";
 import { ByteWriter } from "./ByteWriter";
 import { PackedProgramError } from "./PackedProgramError";

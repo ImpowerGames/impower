@@ -5,7 +5,7 @@ import { Divert } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Di
 import { Gather } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/UnaryExpression";
-import { NativeFunctionCall } from "../../../runtime/NativeFunctionCall";
+import { NativeFunctionCall } from "../../../ts-vm/NativeFunctionCall";
 import type { CompiledBlock } from "../types";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { AstStatWhile } from "../../typecheck/luau/Ast";

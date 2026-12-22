@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { shuffleDraws } from "../../src/runtime/evaluation";
+import { shuffleDraws } from "../../src/ts-vm/evaluation";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { ChunkStore, type FlowSource } from "../../src/program/ChunkStore";
 import { FACT_PARAMS, PARAM_REFERENCE, PARAM_VALUE } from "../../src/program/ProgramFacts";
 import { Op } from "../../src/program/ProgramInstructions";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import type { ProgramChunk } from "../../src/program/ProgramChunk";
 import { flowScreenplay } from "./flowScreenplay";
 import {

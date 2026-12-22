@@ -1,5 +1,5 @@
 import { STORE_VARARGS_CODE } from "../../types/diagnosticTypes";
-import { ErrorType } from "../../../runtime/Error";
+import { ErrorType } from "../../types/Error";
 import { ConstantDeclaration } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ConstantDeclaration";
 import { MultiVariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/MultiVariableAssignment";
 import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";

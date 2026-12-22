@@ -15,7 +15,7 @@ import {
   type ProgramChunk,
 } from "../../src/program/ProgramChunk";
 import { ProgramRoot, chunkIn, type SequenceRow } from "../../src/program/ProgramRoot";
-import { createStoryVm } from "../../src/program/storyVm/StoryVm";
+import { createStoryVm } from "../../src/ts-vm/storyVm/StoryVm";
 import { CORPUS_HOST } from "../corpus/CasePlayer";
 import { firstDifference } from "./packedProgramHarness";
 import { programSession } from "./programHarness";

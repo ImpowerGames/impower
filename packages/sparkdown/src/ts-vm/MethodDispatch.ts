@@ -15,7 +15,7 @@ import { oneValue, spreadCallArgs } from "./CallArgs";
 import { coerceNumber, luauNumberToString, luauTypeOf } from "./StdLib";
 import { PartsValue } from "./PartsValue";
 import { joinedStoryTextList } from "./storyTextValues";
-import { executeLuaPattern, luaPatternToJs } from "./LuaPatterns";
+import { executeLuaPattern, luaPatternToJs } from "../program/stdlib/LuaPatterns";
 
 export const METHOD_PREFIX = "__method_";
 

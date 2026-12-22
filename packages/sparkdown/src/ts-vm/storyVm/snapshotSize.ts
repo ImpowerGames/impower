@@ -1,6 +1,6 @@
 import type { StoryPart } from "../../display/storyParts";
-import { PartMark, PartsValue } from "../../runtime/PartsValue";
-import { ObjectValue, StringValue, VariablePointerValue } from "../../runtime/Value";
+import { PartMark, PartsValue } from "../PartsValue";
+import { ObjectValue, StringValue, VariablePointerValue } from "../Value";
 import type { ProgramSnapshot, ProgramSnapshots } from "../ProgramSnapshots";
 import type { ThreadCopy } from "../ProgramStoryState";
 

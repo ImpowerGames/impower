@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { RaisedError } from "../../src/runtime/Error";
+import type { RaisedError } from "../../src/compiler/types/Error";
 import { testCompiler, testStory } from "../engineUnderTest";
 
 const URI = "inmemory:///main.sd";

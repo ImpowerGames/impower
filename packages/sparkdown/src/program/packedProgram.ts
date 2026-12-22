@@ -1,5 +1,5 @@
 import type { CompiledDirective, CompiledTag } from "../display/storyParts";
-import type { StructDefinitionTable } from "../runtime/StructDefinition";
+import type { StructDefinitionTable } from "./StructDefinition";
 import type { ChunkParts } from "./chunkParts";
 import type { ProgramChunk } from "./ProgramChunk";
 import type { RunFile } from "./ProgramRoot";

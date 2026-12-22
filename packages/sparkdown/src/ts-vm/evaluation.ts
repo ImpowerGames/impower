@@ -42,7 +42,7 @@ import {
   isStdLibNamespaceName,
   missingStdLibArgMessage,
   stdLibRequiredArgs,
-} from "./StdLibSignatures";
+} from "../program/stdlib/StdLibSignatures";
 import { callBuiltinMethod, METHOD_PREFIX } from "./MethodDispatch";
 import { drawStoryRandom } from "./StoryRandom";
 import type { VmContext } from "./VmContext";
@@ -50,7 +50,7 @@ import { luauRuntimeError } from "./StoryException";
 import { PRNG } from "./PRNG";
 import { INDEX_DEPTH_LIMIT } from "./storedFields";
 import { StringBuilder } from "./StringBuilder";
-import { asOrNull } from "./TypeAssertion";
+import { asOrNull } from "../compiler/types/TypeAssertion";
 
 
 if (!Number.isInteger) {

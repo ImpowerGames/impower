@@ -9,13 +9,13 @@ import {
   type ProgramLocator,
 } from "@impower/sparkdown/src/compiler/types";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
+import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import {
   STORY_VM_BACKEND,
   type ProgramVmBackend,
 } from "@impower/sparkdown/src/program/ProgramVmBackend";
-import { StoryVm } from "@impower/sparkdown/src/program/storyVm/StoryVm";
+import { StoryVm } from "@impower/sparkdown/src/ts-vm/storyVm/StoryVm";
 import type {
   CallRecord,
   Choice,
@@ -99,7 +99,7 @@ import {
 } from "@impower/sparkdown/src/program/saveValueSet";
 import { uuid } from "@impower/sparkdown/src/compiler/syntax";
 import { rootLocator } from "@impower/sparkdown/src/compiler/workspace";
-import { ErrorType as InkErrorType } from "@impower/sparkdown/src/runtime/Error";
+import { ErrorType as InkErrorType } from "@impower/sparkdown/src/compiler/types/Error";
 import { DEFAULT_MODULES } from "../../modules/DEFAULT_MODULES";
 import { loadingBeats } from "../../modules/assets/utils/loadingBeats";
 import { beatIndexIn } from "../../modules/assets/utils/predictedBeats";

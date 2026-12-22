@@ -14,8 +14,8 @@ import {
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { TunnelOnwards } from "../../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
-import { ErrorType } from "../../../runtime/Error";
-import { Tag as RuntimeTag } from "../../../runtime/Tag";
+import { ErrorType } from "../../types/Error";
+import { Tag as RuntimeTag } from "../../../ts-vm/Tag";
 import {
   ALTERNATOR_CANDIDATES,
   alternatorArms,

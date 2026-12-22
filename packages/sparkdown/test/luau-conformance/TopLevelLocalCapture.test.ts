@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import type { RecordingContext } from "../corpus/recordedStory";
 import { compileScript, programSession, recordedScript, storyBeats } from "../program/programHarness";

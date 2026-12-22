@@ -1,7 +1,7 @@
 import { InkObject } from "./Object";
 import { stdLibMarkerMapName } from "./StdLibMarker";
 import { StoryException } from "./StoryException";
-import { asOrThrows } from "./TypeAssertion";
+import { asOrThrows } from "../compiler/types/TypeAssertion";
 import { tryParseInt, tryParseFloat } from "./TryGetResult";
 import { throwNullException } from "./NullException";
 import { Void } from "./Void";

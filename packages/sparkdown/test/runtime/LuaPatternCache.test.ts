@@ -3,7 +3,7 @@ import {
   executeLuaPattern,
   LuaPatternError,
   luaPatternToJs,
-} from "../../src/runtime/LuaPatterns";
+} from "../../src/program/stdlib/LuaPatterns";
 
 describe("luaPatternToJs compiled-pattern cache", () => {
   test("compiling the same pattern twice returns the same compiled pattern", () => {

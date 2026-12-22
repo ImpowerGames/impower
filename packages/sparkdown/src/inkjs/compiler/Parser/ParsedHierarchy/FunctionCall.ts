@@ -1,13 +1,13 @@
-import { isStateAwareStdLib } from "../../../../runtime/StdLibSignatures";
+import { isStateAwareStdLib } from "../../../../program/stdlib/StdLibSignatures";
 import { Divert } from "./Divert/Divert";
 import { DivertTarget } from "./Divert/DivertTarget";
 import { Expression } from "./Expression/Expression";
-import { NativeFunctionCall } from "../../../../runtime/NativeFunctionCall";
+import { NativeFunctionCall } from "../../../../ts-vm/NativeFunctionCall";
 import { Path } from "./Path";
 import { Story } from "./Story";
 import { VariableReference } from "./Variable/VariableReference";
 import { Identifier } from "./Identifier";
-import { asOrNull } from "../../../../runtime/TypeAssertion";
+import { asOrNull } from "../../../../compiler/types/TypeAssertion";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import {
   CALL_DISCARD,

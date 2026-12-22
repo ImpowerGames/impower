@@ -1,7 +1,7 @@
-import type { CallStack } from "../../runtime/CallStack";
-import type { InkObject } from "../../runtime/Object";
-import { PushPopType } from "../../runtime/PushPop";
-import { VariablePointerValue } from "../../runtime/Value";
+import type { CallStack } from "../CallStack";
+import type { InkObject } from "../Object";
+import { PushPopType } from "../PushPop";
+import { VariablePointerValue } from "../Value";
 import type {
   Done,
   Failed,

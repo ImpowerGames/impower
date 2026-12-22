@@ -12,7 +12,7 @@ import {
   SymbolKind,
   type SymbolKindValue,
 } from "../../src/program/ProgramSymbols";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { cumulativeEdits } from "./cumulativeEdits";
 import { FUNCTION_INSERTS, functionScreenplay } from "./functionScreenplay";
 import {

@@ -30,7 +30,7 @@ import {
   executeLuaPattern,
   LuaPatternError,
   type PatternMatchResult,
-} from "./LuaPatterns";
+} from "../program/stdlib/LuaPatterns";
 import {
   STDLIB_SIGNATURES,
   missingStdLibArgMessage,
@@ -38,7 +38,7 @@ import {
   stdLibRequiredArgs,
   type PureStdLibType,
   type StdLibSignature,
-} from "./StdLibSignatures";
+} from "../program/stdlib/StdLibSignatures";
 
 export type NumericUnary = (v: number) => number;
 export type NumericBinary = (a: number, b: number) => number;

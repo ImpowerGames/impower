@@ -1,4 +1,4 @@
-import { LuaPatternError, luaPatternToJs } from "../../runtime/LuaPatterns";
+import { LuaPatternError, luaPatternToJs } from "../../program/stdlib/LuaPatterns";
 import { AstExpr, AstExprCall, AstExprConstantBool, AstExprConstantString, AstExprGlobal, AstExprGroup, AstExprIndexName } from "../typecheck/luau/Ast";
 
 const NUL = String.fromCharCode(0);

@@ -5,7 +5,7 @@ import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import { Wrap } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Wrap";
-import { ControlCommand as RuntimeControlCommand } from "../../../runtime/ControlCommand";
+import { ControlCommand as RuntimeControlCommand } from "../../../ts-vm/ControlCommand";
 import { loopBodyBlock } from "../../syntax/luauTreeHelpers";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { isStoryHeaderOnlyLoop } from "../../syntax/storyBlocks";

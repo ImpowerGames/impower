@@ -1,18 +1,18 @@
-import type { ProgramTable } from "./ProgramTable";
-import type { InkObject } from "../runtime/Object";
+import type { ProgramTable } from "../program/ProgramTable";
+import type { InkObject } from "./Object";
 import {
   type AbstractValue,
   ObjectValue,
   Value,
   VariablePointerValue,
-} from "../runtime/Value";
-import { PartMark, PartsValue } from "../runtime/PartsValue";
+} from "./Value";
+import { PartMark, PartsValue } from "./PartsValue";
 import type {
   DeclaredGlobals,
   SnapshotBarrier,
-} from "../runtime/VariablesState";
-import type { ProgramRoot } from "./ProgramRoot";
-import { countIdOf } from "./ProgramSymbols";
+} from "./VariablesState";
+import type { ProgramRoot } from "../program/ProgramRoot";
+import { countIdOf } from "../program/ProgramSymbols";
 import type {
   PlacedPositional,
   PositionCopy,

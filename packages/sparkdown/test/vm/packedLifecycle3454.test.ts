@@ -5,7 +5,7 @@ import { Op, opOf } from "../../src/program/ProgramInstructions";
 import { rootChanges } from "../../src/program/rootChanges";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { createPackedStoryVm } from "../../src/program/storyVm/StoryVm";
+import { createPackedStoryVm } from "../../src/ts-vm/storyVm/StoryVm";
 import type { CreateVm, Vm } from "../../src/vm";
 import { fixedHost } from "../engineUnderTest";
 import { programSession, rootChunks } from "../program/programHarness";

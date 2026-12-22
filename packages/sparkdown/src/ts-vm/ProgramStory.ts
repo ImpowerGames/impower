@@ -1,31 +1,31 @@
 import { debugFileName } from "../compiler/syntax/serialization";
-import { ControlCommand } from "../runtime/ControlCommand";
-import { DebugMetadata } from "../runtime/DebugMetadata";
-import { ErrorType, type RaisedError } from "../runtime/Error";
-import { NativeFunctionCall } from "../runtime/NativeFunctionCall";
-import { DECLARATION_STEPS, PROGRESS_STEPS, VmContext } from "../runtime/VmContext";
-import { InkObject } from "../runtime/Object";
-import { stdLibMarkerName } from "../runtime/StdLibMarker";
-import { missingStdLibArgMessage } from "../runtime/StdLibSignatures";
-import { cleanOutputWhitespace } from "../runtime/outputWhitespace";
-import { PushPopType } from "../runtime/PushPop";
-import type { Simulator } from "../runtime/Simulator";
+import { ControlCommand } from "./ControlCommand";
+import { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
+import { ErrorType, type RaisedError } from "../compiler/types/Error";
+import { NativeFunctionCall } from "./NativeFunctionCall";
+import { DECLARATION_STEPS, PROGRESS_STEPS, VmContext } from "./VmContext";
+import { InkObject } from "./Object";
+import { stdLibMarkerName } from "./StdLibMarker";
+import { missingStdLibArgMessage } from "../program/stdlib/StdLibSignatures";
+import { cleanOutputWhitespace } from "./outputWhitespace";
+import { PushPopType } from "./PushPop";
+import type { Simulator } from "./Simulator";
 import type { ProgramAddress } from "../compiler/types/programAddress";
 import {
   firstMissingStdLibArg,
   lookupStateAwareStdLib,
   luauToString,
   luauTypeOf,
-} from "../runtime/StdLib";
-import { arrangeArgsFor, callNativeFunction, callValueAsFunction, callVariableTarget, captureParts, captureString, captureTag, extractClosureTarget, indexValue, isFunctionReference, lookupMetamethod, normalizeLuauCallArgs, oneValue, openVariablePointer, packTuple, popLuauCondition, pushStdLibResult, keepLegacyRootBinding, readVariable, rootGlobalPointer, rootSlotPointer, sequenceShuffleIndex, shortCircuitDecides, spreadCallArgs, storeIndex, tableFromPairs, tryInvokeStdLibMarkerValue, unpackTuple, type FunctionTarget } from "../runtime/evaluation";
+} from "./StdLib";
+import { arrangeArgsFor, callNativeFunction, callValueAsFunction, callVariableTarget, captureParts, captureString, captureTag, extractClosureTarget, indexValue, isFunctionReference, lookupMetamethod, normalizeLuauCallArgs, oneValue, openVariablePointer, packTuple, popLuauCondition, pushStdLibResult, keepLegacyRootBinding, readVariable, rootGlobalPointer, rootSlotPointer, sequenceShuffleIndex, shortCircuitDecides, spreadCallArgs, storeIndex, tableFromPairs, tryInvokeStdLibMarkerValue, unpackTuple, type FunctionTarget } from "./evaluation";
 import {
   StepLimitExceeded,
   StoryException,
   luauRuntimeError,
-} from "../runtime/StoryException";
-import { StringBuilder } from "../runtime/StringBuilder";
-import { Tag } from "../runtime/Tag";
-import { asOrThrows } from "../runtime/TypeAssertion";
+} from "./StoryException";
+import { StringBuilder } from "./StringBuilder";
+import { Tag } from "./Tag";
+import { asOrThrows } from "../compiler/types/TypeAssertion";
 import {
   AbstractValue,
   BoolValue,
@@ -40,17 +40,17 @@ import {
   ValueType,
   VariablePointerValue,
   isLuauTruthy,
-} from "../runtime/Value";
-import { VariableAssignment } from "../runtime/VariableAssignment";
+} from "./Value";
+import { VariableAssignment } from "./VariableAssignment";
 import {
   type DeclaredGlobals,
   VariablesState,
-} from "../runtime/VariablesState";
-import { CallStack } from "../runtime/CallStack";
-import type { StructDefinitionTable } from "../runtime/StructDefinition";
-import { Void } from "../runtime/Void";
-import { BinaryProgramReader } from "./BinaryProgramReader";
-import { declaresGlobal } from "./declaresGlobal";
+} from "./VariablesState";
+import { CallStack } from "./CallStack";
+import type { StructDefinitionTable } from "../program/StructDefinition";
+import { Void } from "./Void";
+import { BinaryProgramReader } from "../program/BinaryProgramReader";
+import { declaresGlobal } from "../program/declaresGlobal";
 import {
   BEAT_WAITED,
   checkSave,
@@ -108,8 +108,8 @@ import {
   auxOf,
   flagsOf,
   opOf,
-} from "./ProgramInstructions";
-import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
+} from "../program/ProgramInstructions";
+import type { ProgramRoot, SequenceRow } from "../program/ProgramRoot";
 import {
   START_FLOW_NAME,
   SymbolKind,
@@ -117,7 +117,7 @@ import {
   countIdOf,
   isAnonymousSymbol,
   readableSymbolLabel,
-} from "./ProgramSymbols";
+} from "../program/ProgramSymbols";
 import {
   ProgramChoice,
   ProgramStoryState,
@@ -152,8 +152,8 @@ import {
   lineRowAt,
   lineRowField,
   type ProgramChunk,
-} from "./ProgramChunk";
-import { sameDeclarationCode } from "./declarationCode";
+} from "../program/ProgramChunk";
+import { sameDeclarationCode } from "../program/declarationCode";
 import type { DebugFrame, StoryEngine, StoryErrorHandler } from "./StoryEngine";
 import {
   cleanParts,
@@ -164,7 +164,7 @@ import {
   type CompiledTag,
   type StoryPart,
 } from "../display/storyParts";
-import { DIRECTIVE_CLOSE, PartMark, PartsValue, VALUE_CLOSE, VALUE_OPEN } from "../runtime/PartsValue";
+import { DIRECTIVE_CLOSE, PartMark, PartsValue, VALUE_CLOSE, VALUE_OPEN } from "./PartsValue";
 
 const OPERATOR_NATIVES = new Set([
   NativeFunctionCall.Add,

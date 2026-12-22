@@ -108,7 +108,7 @@ describe("the scan the check is held to", () => {
   test("passes over the value layer, other modules and other packages", () => {
     expect(
       withRepo({
-        "packages/sparkdown/src/program/A.ts": `import { B } from "../runtime/Value";\nimport { C } from "@impower/sparkdown/src/runtime/CallStack";\nimport { expect } from "vitest";\n`,
+        "packages/sparkdown/src/program/A.ts": `import { B } from "../runtime/Value";\nimport { C } from "@impower/sparkdown/src/ts-vm/CallStack";\nimport { expect } from "vitest";\n`,
       }),
     ).toEqual([]);
   });

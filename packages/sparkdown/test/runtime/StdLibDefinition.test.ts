@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { METHOD_DISPATCH } from "../../src/runtime/MethodDispatch";
+import { METHOD_DISPATCH } from "../../src/ts-vm/MethodDispatch";
 import {
   STDLIB,
   STDLIB_CONSTANTS,
   STDLIB_IMPLEMENTATIONS,
   joinStdLib,
-} from "../../src/runtime/StdLib";
+} from "../../src/ts-vm/StdLib";
 import {
   STDLIB_CONSTANT_NAMES,
   STDLIB_METHOD_NAMES,
@@ -14,7 +14,7 @@ import {
   lookupStdLibBuiltin,
   lookupStdLibSignature,
   type StdLibSignature,
-} from "../../src/runtime/StdLibSignatures";
+} from "../../src/program/stdlib/StdLibSignatures";
 
 const sorted = (names: Iterable<string>) => [...names].sort();
 

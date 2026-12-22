@@ -1,4 +1,4 @@
-import type { ObjectValue, SymbolValue } from "../../runtime/Value";
+import type { ObjectValue, SymbolValue } from "../Value";
 import type { FunctionId, TableId, ValueRef } from "../../vm";
 
 export type TableMap = Map<string, unknown>;

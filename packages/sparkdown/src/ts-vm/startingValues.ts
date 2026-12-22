@@ -1,10 +1,10 @@
-import { tableFromPairs } from "../runtime/evaluation";
-import { VariableAssignment } from "../runtime/VariableAssignment";
-import type { InkObject } from "../runtime/Object";
-import { VmContext } from "../runtime/VmContext";
-import { stdLibMarkerMapName } from "../runtime/StdLibMarker";
-import { PartsValue } from "../runtime/PartsValue";
-import { storyTextLiteral, storyTextOfLiteral } from "./storyTextLiterals";
+import { tableFromPairs } from "./evaluation";
+import { VariableAssignment } from "./VariableAssignment";
+import type { InkObject } from "./Object";
+import { VmContext } from "./VmContext";
+import { stdLibMarkerMapName } from "./StdLibMarker";
+import { PartsValue } from "./PartsValue";
+import { storyTextLiteral, storyTextOfLiteral } from "../program/storyTextLiterals";
 import {
   AbstractValue,
   BoolValue,
@@ -14,12 +14,12 @@ import {
   ObjectValue,
   StringValue,
   Value,
-} from "../runtime/Value";
-import type { ProgramRoot } from "./ProgramRoot";
+} from "./Value";
+import type { ProgramRoot } from "../program/ProgramRoot";
 import type { ProgramStory } from "./ProgramStory";
 import { flowScopeOwners } from "./ProgramStoryState";
-import { SymbolKind } from "./ProgramSymbols";
-import { countedPlaces, globalsDeclaredBy, parametersOf } from "./rootStartingValues";
+import { SymbolKind } from "../program/ProgramSymbols";
+import { countedPlaces, globalsDeclaredBy, parametersOf } from "../program/rootStartingValues";
 import { SurfaceStory } from "./storyVm/SurfaceStory";
 import { readableStoredFieldsOf } from "./storyVm/storyDefines";
 import {
@@ -33,7 +33,7 @@ import {
   type Literal,
   type LiteralTable,
   type StartSetting,
-} from "./startingValueLiterals";
+} from "../program/startingValueLiterals";
 
 const keyTextOf = (key: FieldKey): string =>
   typeof key === "string" ? key : Value.Create(key)!.toString();

@@ -3,9 +3,9 @@ import { continueShowedSomething, cueText, shownParts } from "../runtime/runtime
 import { makeRuntimeStoryFromSource, type RecordingContext } from "../runtime/runtimeRecordingHarness";
 import type { StoryPart } from "../../src/display/storyParts";
 import { testCompiler, testStory } from "../engineUnderTest";
-import { ControlCommand } from "../../src/runtime/ControlCommand";
-import { ObjectValue, StringValue } from "../../src/runtime/Value";
-import { PartsValue } from "../../src/runtime/PartsValue";
+import { ControlCommand } from "../../src/ts-vm/ControlCommand";
+import { ObjectValue, StringValue } from "../../src/ts-vm/Value";
+import { PartsValue } from "../../src/ts-vm/PartsValue";
 
 interface Step {
   text: string;

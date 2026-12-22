@@ -1,5 +1,5 @@
 import type { Game } from "@impower/spark-engine/src/game/core/classes/Game";
-import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
+import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 

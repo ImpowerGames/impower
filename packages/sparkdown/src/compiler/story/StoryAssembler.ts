@@ -13,8 +13,8 @@ import { ProgramResolver, type MemoCandidate } from "../../program/ProgramResolv
 import type { CapturedProgramAssets } from "../../program/programSceneAssets";
 import type { ProgramTable } from "../../program/ProgramTable";
 import { watchStatements, type StatementWatch } from "../../program/StatementWatch";
-import type { DebugMetadata } from "../../runtime/DebugMetadata";
-import type { SourceMetadata } from "../../runtime/Error";
+import type { DebugMetadata } from "../diagnostics/DebugMetadata";
+import type { SourceMetadata } from "../types/Error";
 import type { PreludeProvider } from "../builtins/preludeTypes";
 import { stampOrigin } from "../diagnostics/compilerDiagnostics";
 import { FLOW_RUNS, type PassWorkCounter } from "../diagnostics/passWork";

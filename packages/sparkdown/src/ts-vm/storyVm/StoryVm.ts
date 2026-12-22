@@ -1,18 +1,18 @@
 import { TOP_LEVEL_START, type ProgramAddress } from "../../compiler/types/programAddress";
-import type { InkObject } from "../../runtime/Object";
-import { SimpleJson } from "../../runtime/SimpleJson";
-import { luauToString } from "../../runtime/StdLib";
-import { StepLimitExceeded, StoryException } from "../../runtime/StoryException";
-import { VmContext } from "../../runtime/VmContext";
+import type { InkObject } from "../Object";
+import { SimpleJson } from "../SimpleJson";
+import { luauToString } from "../StdLib";
+import { StepLimitExceeded, StoryException } from "../StoryException";
+import { VmContext } from "../VmContext";
 import {
   type AbstractValue,
   NullValue,
   ObjectValue,
   SymbolValue,
   VariablePointerValue,
-} from "../../runtime/Value";
-import { stdLibMarkerName } from "../../runtime/StdLibMarker";
-import type { VariableBinding } from "../../runtime/VariablesState";
+} from "../Value";
+import { stdLibMarkerName } from "../StdLibMarker";
+import type { VariableBinding } from "../VariablesState";
 import type {
   Argument,
   BeatRecord,
@@ -104,11 +104,11 @@ import {
   isInstructionOffset,
   offsetOfAddress,
   type ProgramChunk,
-} from "../ProgramChunk";
+} from "../../program/ProgramChunk";
 import { programSnapshotDigest, type ProgramSnapshot } from "../ProgramSnapshots";
-import { Op, opOf } from "../ProgramInstructions";
-import type { ProgramRoot } from "../ProgramRoot";
-import { loadProgram, loadProgramUpdate } from "../loadProgram";
+import { Op, opOf } from "../../program/ProgramInstructions";
+import type { ProgramRoot } from "../../program/ProgramRoot";
+import { loadProgram, loadProgramUpdate } from "../../program/loadProgram";
 import { readPacked } from "./readPacked";
 import {
   BEAT_DECISIONS_FIXED,
@@ -122,7 +122,7 @@ import {
   placeStatement,
   statementSave,
 } from "../ProgramSave";
-import { ANONYMOUS_FUNCTION_LABEL, SymbolKind, UNDEFINED_KIND } from "../ProgramSymbols";
+import { ANONYMOUS_FUNCTION_LABEL, SymbolKind, UNDEFINED_KIND } from "../../program/ProgramSymbols";
 import {
   applyStartPreset,
   bindStartArguments,

@@ -3,7 +3,7 @@ import {
   executeLuaPattern,
   luaPatternToJs,
   LuaPatternError,
-} from "../../src/runtime/LuaPatterns";
+} from "../../src/program/stdlib/LuaPatterns";
 import {
   fengariFind,
   fengariGmatch,

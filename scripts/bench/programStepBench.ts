@@ -3,11 +3,11 @@ import * as fs from "node:fs";
 import { performance } from "node:perf_hooks";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { plainText } from "../../packages/sparkdown/src/display/storyParts";
-import { ProgramStory } from "../../packages/sparkdown/src/program/ProgramStory";
+import { ProgramStory } from "../../packages/sparkdown/src/ts-vm/ProgramStory";
 import type { ProgramRoot } from "../../packages/sparkdown/src/program/ProgramRoot";
 import { codeWords } from "../../packages/sparkdown/src/program/ProgramChunk";
-import { createStoryVm } from "../../packages/sparkdown/src/program/storyVm/StoryVm";
-import { copyOut } from "../../packages/sparkdown/src/program/storyVm/storyValues";
+import { createStoryVm } from "../../packages/sparkdown/src/ts-vm/storyVm/StoryVm";
+import { copyOut } from "../../packages/sparkdown/src/ts-vm/storyVm/storyValues";
 import type { Beat, Host, Value } from "../../packages/sparkdown/src/vm";
 import { MAIN_URI, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats } from "./benchProject";
 

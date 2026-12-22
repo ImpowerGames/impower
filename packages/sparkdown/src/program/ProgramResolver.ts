@@ -44,12 +44,12 @@ import { MultiVariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarch
 import { memoGatherOf } from "../inkjs/compiler/Parser/ParsedHierarchy/Gather/MemoizedGather";
 import { VariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { Weave } from "../inkjs/compiler/Parser/ParsedHierarchy/Weave";
-import { DebugMetadata } from "../runtime/DebugMetadata";
-import type { DiagnosticDetail, SourceMetadata } from "../runtime/Error";
-import { structDefinitionTable } from "../runtime/StructDefinition";
+import { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
+import type { DiagnosticDetail, SourceMetadata } from "../compiler/types/Error";
+import { structDefinitionTable } from "./StructDefinition";
 import type { ProgramStoryTables } from "./ProgramRoot";
 import { NUMBERED_SYNTHETIC_NAME } from "./ProgramSymbols";
-import type { StructDefinition as RuntimeStructDefinition } from "../runtime/StructDefinition";
+import type { StructDefinition as RuntimeStructDefinition } from "./StructDefinition";
 import type {
   MemoReported,
   MemoResolution,

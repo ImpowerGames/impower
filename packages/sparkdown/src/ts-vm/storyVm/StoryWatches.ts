@@ -1,10 +1,10 @@
-import type { InkObject } from "../../runtime/Object";
-import { VariablePointerValue } from "../../runtime/Value";
-import type { VariableBinding, VariablesState } from "../../runtime/VariablesState";
+import type { InkObject } from "../Object";
+import { VariablePointerValue } from "../Value";
+import type { VariableBinding, VariablesState } from "../VariablesState";
 import type { Watch, WatchedCapture } from "../../vm";
 import type { ProgramStory } from "../ProgramStory";
 import { isStoryFunction, isStoryTable } from "./storyValues";
-import { processToken } from "../../runtime/processHost";
+import { processToken } from "../../program/processHost";
 
 interface Followed {
   readonly watch: Watch;

@@ -20,7 +20,7 @@ import { Tag } from "./Tag";
 import { DIRECTIVE_CLOSE, PartMark, PartsValue, VALUE_CLOSE, VALUE_OPEN } from "./PartsValue";
 import { canonicalParts, deepFreeze, type StoryPart } from "../display/storyParts";
 import { InkObject } from "./Object";
-import { asOrNull } from "./TypeAssertion";
+import { asOrNull } from "../compiler/types/TypeAssertion";
 import { throwNullException } from "./NullException";
 import { SimpleJson } from "./SimpleJson";
 import { storedFieldNames } from "./storedFields";

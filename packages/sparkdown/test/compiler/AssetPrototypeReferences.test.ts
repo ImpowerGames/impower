@@ -8,14 +8,14 @@ import {
   lookupAnyStdLib,
   lookupStateAwareStdLib,
   lookupStdLibConstant,
-} from "../../src/runtime/StdLib";
+} from "../../src/ts-vm/StdLib";
 import {
   isPureNumberStdLibOp,
   isStdLibFunctionName,
   lookupGlobalStdLibBuiltin,
   lookupStdLibBuiltin,
   lookupStdLibDeprecation,
-} from "../../src/runtime/StdLibSignatures";
+} from "../../src/program/stdlib/StdLibSignatures";
 
 const uri = "file:///project/main.sd";
 const names = ["ordinary", "toString", "constructor", "hasOwnProperty", "__proto__"];

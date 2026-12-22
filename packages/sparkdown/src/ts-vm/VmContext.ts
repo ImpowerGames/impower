@@ -1,7 +1,7 @@
 import type { Host } from "../vm/Host";
 import type { VmCounts } from "../vm/VmRunning";
 import { PRNG } from "./PRNG";
-import { processHost } from "./processHost";
+import { processHost } from "../program/processHost";
 
 export const PROGRESS_STEPS = 1_024;
 export const DECLARATION_STEPS = 10_000_000;

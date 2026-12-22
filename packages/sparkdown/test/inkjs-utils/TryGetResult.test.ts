@@ -3,7 +3,7 @@ import {
   tryGetValueFromMap,
   tryParseFloat,
   tryParseInt,
-} from "../../src/runtime/TryGetResult";
+} from "../../src/ts-vm/TryGetResult";
 
 describe("TryGetResult", () => {
   describe("tryGetValueFromMap", () => {

@@ -100,7 +100,7 @@ describe("the UI module, the interpreter module and the defines context reach th
 describe("the scan the check is held to", () => {
   test("names an import of the program or the runtime, and passes the surface and the compiler", () => {
     const text = [
-      'import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";',
+      'import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";',
       'import { stripStyleCodes } from "@impower/sparkdown/src/runtime/displayStyle";',
       'import type { Vm } from "@impower/sparkdown/src/vm";',
       'import { linePick } from "@impower/sparkdown/src/compiler/syntax";',

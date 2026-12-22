@@ -11,7 +11,7 @@ import { VariableAssignment } from "./VariableAssignment";
 import { InkObject } from "./Object";
 import { StoryException } from "./StoryException";
 import { JsonSerialisation } from "./JsonSerialisation";
-import { asOrThrows, asOrNull, isEquatable } from "./TypeAssertion";
+import { asOrThrows, asOrNull, isEquatable } from "../compiler/types/TypeAssertion";
 import { tryGetValueFromMap } from "./TryGetResult";
 import { throwNullException } from "./NullException";
 import { CallStack } from "./CallStack";

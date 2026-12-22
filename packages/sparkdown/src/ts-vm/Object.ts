@@ -1,4 +1,4 @@
-import { DebugMetadata } from "./DebugMetadata";
+import { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
 
 export class InkObject {
   public parent: InkObject | null = null;

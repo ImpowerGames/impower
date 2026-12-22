@@ -1,10 +1,10 @@
-import { NativeFunctionCall } from "../../runtime/NativeFunctionCall";
-import { lookupStateAwareStdLib } from "../../runtime/StdLib";
+import { NativeFunctionCall } from "../NativeFunctionCall";
+import { lookupStateAwareStdLib } from "../StdLib";
 import type { Done, Failed, UpdateFailure } from "../../vm";
-import { PackedProgramError } from "../PackedProgramError";
-import { HEADER_WORDS, chunkId, codeWords, type ProgramChunk } from "../ProgramChunk";
-import { Op, opOf } from "../ProgramInstructions";
-import type { ProgramRoot } from "../ProgramRoot";
+import { PackedProgramError } from "../../program/PackedProgramError";
+import { HEADER_WORDS, chunkId, codeWords, type ProgramChunk } from "../../program/ProgramChunk";
+import { Op, opOf } from "../../program/ProgramInstructions";
+import type { ProgramRoot } from "../../program/ProgramRoot";
 
 interface ReadPacked extends Done {
   readonly root: ProgramRoot;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { RaisedError } from "../../src/runtime/Error";
+import type { RaisedError } from "../../src/compiler/types/Error";
 import { rootOf } from "../programListing";
 import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
 

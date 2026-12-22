@@ -1,5 +1,5 @@
 import { STORY_TEXT_KEY, deepFreeze, storyTextOf, type StoryPart, type StoryText } from "../display/storyParts";
-import { PartsValue } from "../runtime/PartsValue";
+import { PartsValue } from "../ts-vm/PartsValue";
 import { isLiteralTable, type Literal, type LiteralTable } from "./startingValueLiterals";
 
 type Json = null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json };

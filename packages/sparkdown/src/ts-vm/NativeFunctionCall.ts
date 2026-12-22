@@ -31,8 +31,8 @@ import {
   isPureNumberStdLibOp,
   missingStdLibArgMessage,
   stdLibRequiredArgs,
-} from "./StdLibSignatures";
-import { asOrThrows } from "./TypeAssertion";
+} from "../program/stdlib/StdLibSignatures";
+import { asOrThrows } from "../compiler/types/TypeAssertion";
 import { throwNullException } from "./NullException";
 
 type BinaryOp<T> = (left: T, right: T) => any;

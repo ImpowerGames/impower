@@ -1,6 +1,6 @@
-import { JsonSerialisation } from "../runtime/JsonSerialisation";
-import type { InkObject } from "../runtime/Object";
-import { SimpleJson } from "../runtime/SimpleJson";
+import { JsonSerialisation } from "./JsonSerialisation";
+import type { InkObject } from "./Object";
+import { SimpleJson } from "./SimpleJson";
 import {
   BoolValue,
   FloatValue,
@@ -10,25 +10,25 @@ import {
   SymbolRef,
   SymbolValue,
   VariablePointerValue,
-} from "../runtime/Value";
+} from "./Value";
 import {
   alignParts,
   chunkPartsOf,
   partOfBlock,
   type ChunkPartKind,
-} from "./chunkParts";
-import { hash64 } from "./hash64";
-import { declaresGlobal } from "./declaresGlobal";
-import { Op, opOf } from "./ProgramInstructions";
-import { entryParameters } from "./rootStartingValues";
+} from "../program/chunkParts";
+import { hash64 } from "../program/hash64";
+import { declaresGlobal } from "../program/declaresGlobal";
+import { Op, opOf } from "../program/ProgramInstructions";
+import { entryParameters } from "../program/rootStartingValues";
 import { copyCell, putCell, type CellCopy, type ProgramSnapshot } from "./ProgramSnapshots";
-import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
+import type { ProgramRoot, SequenceRow } from "../program/ProgramRoot";
 import {
   SymbolKind,
   UNDEFINED_KIND,
   countIdOf,
   isAnonymousSymbol,
-} from "./ProgramSymbols";
+} from "../program/ProgramSymbols";
 import {
   blockStackOf,
   type PlacedPositional,
@@ -60,8 +60,8 @@ import {
   codeWords,
   offsetOfAddress,
   type ProgramChunk,
-} from "./ProgramChunk";
-import { codeOffset, writtenOffset } from "./writtenOffsets";
+} from "../program/ProgramChunk";
+import { codeOffset, writtenOffset } from "../program/writtenOffsets";
 
 export const SAVE_FORMAT = 3;
 

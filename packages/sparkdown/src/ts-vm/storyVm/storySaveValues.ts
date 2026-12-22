@@ -7,7 +7,7 @@ import type {
 } from "../../vm";
 import type { SavedFrameScopes } from "../ProgramSave";
 import type { ProgramStory } from "../ProgramStory";
-import { readLocalKey } from "../saveValueSet";
+import { readLocalKey } from "../../program/saveValueSet";
 import {
   applySaveValueChanges,
   countFormKey,
@@ -15,7 +15,7 @@ import {
   readStoryValues,
   savedFrameValues,
 } from "../saveValues";
-import { SEED_KEY, isFormKey, isPlaceKey, isWholeCount } from "../startingValueLiterals";
+import { SEED_KEY, isFormKey, isPlaceKey, isWholeCount } from "../../program/startingValueLiterals";
 import { readSavedForm } from "./savedForms";
 import {
   startingValueTargets,

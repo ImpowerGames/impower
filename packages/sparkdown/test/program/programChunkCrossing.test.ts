@@ -10,7 +10,7 @@ import {
 } from "../../src/program/ChunkStore";
 import type { ProgramEmitter } from "../../src/program/ProgramEmitter";
 import { Op } from "../../src/program/ProgramInstructions";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { internSymbol, SymbolKind } from "../../src/program/ProgramSymbols";
 import {
   BLOCK_ROW_WORDS,

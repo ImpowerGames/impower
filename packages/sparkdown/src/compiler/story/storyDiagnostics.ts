@@ -8,8 +8,8 @@ import type {
   UnsupportedConstructSite,
 } from "../../program/ChunkStore";
 import { StatementFailure } from "../../program/ProgramEmitter";
-import type { DebugMetadata } from "../../runtime/DebugMetadata";
-import type { SourceMetadata } from "../../runtime/Error";
+import type { DebugMetadata } from "../diagnostics/DebugMetadata";
+import type { SourceMetadata } from "../types/Error";
 import { buildDiagnostic } from "../diagnostics/compilerDiagnostics";
 import { severityOf } from "../diagnostics/loweringDiagnostics";
 import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";

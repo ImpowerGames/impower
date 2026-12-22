@@ -9,9 +9,9 @@ import {
   loopOf,
   type LoopShape,
 } from "../compiler/lower/memo/statementShape";
-import type { DebugMetadata } from "../runtime/DebugMetadata";
+import type { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
 import { Choice } from "../inkjs/compiler/Parser/ParsedHierarchy/Choice";
-import { ControlCommand } from "../runtime/ControlCommand";
+import { ControlCommand } from "../ts-vm/ControlCommand";
 import { Conditional } from "../inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
 import type { ConditionalSingleBranch } from "../inkjs/compiler/Parser/ParsedHierarchy/Conditional/ConditionalSingleBranch";
 import { Divert } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";

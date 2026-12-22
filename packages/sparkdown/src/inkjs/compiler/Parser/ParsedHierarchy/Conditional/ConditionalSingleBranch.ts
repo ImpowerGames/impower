@@ -3,7 +3,7 @@ import { ParsedObject } from "../Object";
 import { Story } from "../Story";
 import { Text } from "../Text";
 import { Weave } from "../Weave";
-import { asOrNull } from "../../../../../runtime/TypeAssertion";
+import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import type {
   ProgramEmitter,
   ProgramLabel,

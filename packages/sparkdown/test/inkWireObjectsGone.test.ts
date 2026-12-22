@@ -3,7 +3,7 @@ import { dirname, join, normalize, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, test } from "vitest";
-import { ControlCommand } from "../src/runtime/ControlCommand";
+import { ControlCommand } from "../src/ts-vm/ControlCommand";
 import { scanOf, sourcesUnder } from "./repositoryScan";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "../../..");

@@ -1,5 +1,5 @@
 import { Expression } from "./Expression";
-import { NativeFunctionCall } from "../../../../../runtime/NativeFunctionCall";
+import { NativeFunctionCall } from "../../../../../ts-vm/NativeFunctionCall";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op } from "../../../../../program/ProgramInstructions";
 

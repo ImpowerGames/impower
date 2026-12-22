@@ -1,7 +1,7 @@
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { FunctionCall } from "../../../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
-import { lookupGlobalStdLibBuiltin } from "../../../runtime/StdLibSignatures";
+import { lookupGlobalStdLibBuiltin } from "../../../program/stdlib/StdLibSignatures";
 import type { LowerContext } from "../context";
 import { takesOffset } from "../memo/recordingContext";
 import {

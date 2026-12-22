@@ -32,7 +32,7 @@ export class Tag extends ParsedObject {
   };
 }
 
-import { Tag as RuntimeTag } from "../../../../runtime/Tag";
+import { Tag as RuntimeTag } from "../../../../ts-vm/Tag";
 import { Wrap } from "./Wrap";
 export class LegacyTag extends Wrap<RuntimeTag> {
   constructor(tag: RuntimeTag) {

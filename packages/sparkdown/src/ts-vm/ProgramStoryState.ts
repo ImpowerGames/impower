@@ -1,35 +1,35 @@
-import { ControlCommand } from "../runtime/ControlCommand";
-import type { RaisedError } from "../runtime/Error";
-import { JsonSerialisation } from "../runtime/JsonSerialisation";
-import type { InkObject } from "../runtime/Object";
-import { PushPopType } from "../runtime/PushPop";
-import { SimpleJson } from "../runtime/SimpleJson";
-import { StringBuilder } from "../runtime/StringBuilder";
+import { ControlCommand } from "./ControlCommand";
+import type { RaisedError } from "../compiler/types/Error";
+import { JsonSerialisation } from "./JsonSerialisation";
+import type { InkObject } from "./Object";
+import { PushPopType } from "./PushPop";
+import { SimpleJson } from "./SimpleJson";
+import { StringBuilder } from "./StringBuilder";
 import { hasContent, plainText, type StoryPart } from "../display/storyParts";
-import { PartMark, partsOf, tableParts } from "../runtime/PartsValue";
-import { Tag } from "../runtime/Tag";
+import { PartMark, partsOf, tableParts } from "./PartsValue";
+import { Tag } from "./Tag";
 import {
   MultiValue,
   NullValue,
   ObjectValue,
   StringValue,
   type VariablePointerValue,
-} from "../runtime/Value";
+} from "./Value";
 import type { SnapshotTracker, ProgramSnapshot } from "./ProgramSnapshots";
-import type { VariablesState } from "../runtime/VariablesState";
-import { CallStack } from "../runtime/CallStack";
+import type { VariablesState } from "./VariablesState";
+import { CallStack } from "./CallStack";
 import {
   findOpenString,
   isBeginString,
   splitHeadTailWhitespace,
-} from "../runtime/outputWhitespace";
-import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
+} from "./outputWhitespace";
+import type { ProgramRoot, SequenceRow } from "../program/ProgramRoot";
 import {
   SymbolKind,
   UNDEFINED_KIND,
   countIdOf,
   isAnonymousSymbol,
-} from "./ProgramSymbols";
+} from "../program/ProgramSymbols";
 import {
   BLOCK_FUNCTION,
   HEADER_WORDS,
@@ -39,9 +39,9 @@ import {
   chunkId,
   codeWords,
   type ProgramChunk,
-} from "./ProgramChunk";
-import { Op, opOf } from "./ProgramInstructions";
-import { Choice } from "../runtime/Choice";
+} from "../program/ProgramChunk";
+import { Op, opOf } from "../program/ProgramInstructions";
+import { Choice } from "./Choice";
 
 export interface ProgramPosition {
   sequence: SequenceRow;

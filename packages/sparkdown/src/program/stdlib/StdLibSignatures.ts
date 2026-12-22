@@ -1,4 +1,4 @@
-import STDLIB_DEFINITION from "../../language/sparkdown.stdlib.json";
+import STDLIB_DEFINITION from "../../../language/sparkdown.stdlib.json";
 
 export type PureStdLibType = "number" | "string";
 

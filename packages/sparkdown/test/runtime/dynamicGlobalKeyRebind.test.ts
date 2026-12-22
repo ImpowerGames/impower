@@ -3,7 +3,7 @@ import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { Op } from "../../src/program/ProgramInstructions";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import {
   coldSurface,
   CONFIG,

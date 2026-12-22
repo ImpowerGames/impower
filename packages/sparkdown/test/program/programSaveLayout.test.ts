@@ -5,11 +5,11 @@ import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { normalizeSource } from "../../src/compiler/syntax/fingerprintSource";
-import { fingerprintOf } from "../../src/program/ProgramSave";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { fingerprintOf } from "../../src/ts-vm/ProgramSave";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { compileScript, programSession } from "./programHarness";
 import { SAVE_SCENARIOS, SCENARIO_MARKER } from "./programSaveScenarios";
-import { CallStack } from "../../src/runtime/CallStack";
+import { CallStack } from "../../src/ts-vm/CallStack";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 

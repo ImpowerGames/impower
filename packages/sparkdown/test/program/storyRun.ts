@@ -1,4 +1,4 @@
-import { ObjectValue } from "../../src/runtime/Value";
+import { ObjectValue } from "../../src/ts-vm/Value";
 import type { Value } from "../../src/vm";
 
 export interface Beat {

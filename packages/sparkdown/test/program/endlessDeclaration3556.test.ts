@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ProgramStory } from "../../src/program/ProgramStory";
-import { StringValue } from "../../src/runtime/Value";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
+import { StringValue } from "../../src/ts-vm/Value";
 import { MAIN_URI, errorsOf, programCompiler, programSession, scriptFiles } from "./programHarness";
 
 const MOST_STEPS = 10_500_000;

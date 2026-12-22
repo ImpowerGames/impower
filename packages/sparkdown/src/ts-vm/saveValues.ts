@@ -1,13 +1,13 @@
-import type { InkObject } from "../runtime/Object";
-import { ObjectValue, VariablePointerValue } from "../runtime/Value";
+import type { InkObject } from "./Object";
+import { ObjectValue, VariablePointerValue } from "./Value";
 import type { FrameLink, Literal, SavedFrame, SavedLocal, SaveValue } from "../vm";
-import { addressOf, chunkId } from "./ProgramChunk";
-import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
+import { addressOf, chunkId } from "../program/ProgramChunk";
+import type { ProgramRoot, SequenceRow } from "../program/ProgramRoot";
 import { countsSave, placeCounts, type SavedFrameScopes } from "./ProgramSave";
 import type { ProgramStory } from "./ProgramStory";
 import { flowScopeOwners } from "./ProgramStoryState";
-import { readLocalKey } from "./saveValueSet";
-import { FORM_KEY_PREFIX, SEED_KEY, isFormKey, isPlaceKey } from "./startingValueLiterals";
+import { readLocalKey } from "../program/saveValueSet";
+import { FORM_KEY_PREFIX, SEED_KEY, isFormKey, isPlaceKey } from "../program/startingValueLiterals";
 import {
   fieldOf,
   literalOfValue,

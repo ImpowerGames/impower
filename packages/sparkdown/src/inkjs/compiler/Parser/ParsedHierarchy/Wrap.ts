@@ -1,7 +1,7 @@
 import { ParsedObject } from "./Object";
-import { ControlCommand } from "../../../../runtime/ControlCommand";
-import { InkObject as RuntimeObject } from "../../../../runtime/Object";
-import { Tag as RuntimeTag } from "../../../../runtime/Tag";
+import { ControlCommand } from "../../../../ts-vm/ControlCommand";
+import { InkObject as RuntimeObject } from "../../../../ts-vm/Object";
+import { Tag as RuntimeTag } from "../../../../ts-vm/Tag";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import { Op } from "../../../../program/ProgramInstructions";
 

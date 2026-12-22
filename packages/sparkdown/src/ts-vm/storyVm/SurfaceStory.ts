@@ -1,10 +1,10 @@
-import type { RaisedError } from "../../runtime/Error";
-import type { InkObject } from "../../runtime/Object";
-import { PushPopType } from "../../runtime/PushPop";
-import { MultiValue } from "../../runtime/Value";
-import { Void } from "../../runtime/Void";
+import type { RaisedError } from "../../compiler/types/Error";
+import type { InkObject } from "../Object";
+import { PushPopType } from "../PushPop";
+import { MultiValue } from "../Value";
+import { Void } from "../Void";
 import type { DeclarationDiagnostic, Diagnostic } from "../../vm";
-import { addressOf } from "../ProgramChunk";
+import { addressOf } from "../../program/ProgramChunk";
 import type { ProgramSnapshot } from "../ProgramSnapshots";
 import { readSave, readSaveValues, type SavedFrameScopes } from "../ProgramSave";
 import { ProgramStory } from "../ProgramStory";

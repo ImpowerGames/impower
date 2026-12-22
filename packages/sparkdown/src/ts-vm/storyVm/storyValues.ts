@@ -1,9 +1,9 @@
-import { tableFromPairs } from "../../runtime/evaluation";
-import type { InkObject } from "../../runtime/Object";
-import type { VmContext } from "../../runtime/VmContext";
+import { tableFromPairs } from "../evaluation";
+import type { InkObject } from "../Object";
+import type { VmContext } from "../VmContext";
 import { canonicalParts, deepFreeze, type StoryPart } from "../../display/storyParts";
-import { PartsValue } from "../../runtime/PartsValue";
-import { stdLibMarkerMapName } from "../../runtime/StdLibMarker";
+import { PartsValue } from "../PartsValue";
+import { stdLibMarkerMapName } from "../StdLibMarker";
 import {
   AbstractValue,
   BoolValue,
@@ -15,7 +15,7 @@ import {
   StringValue,
   SymbolValue,
   Value as StoryValue,
-} from "../../runtime/Value";
+} from "../Value";
 import type { Argument, Scalar, Value, ValueMap, ValueRef } from "../../vm";
 import type { StoryFunction, StoryRefs } from "./StoryRefs";
 

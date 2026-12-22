@@ -1,6 +1,6 @@
-import { DebugMetadata } from "../../../../../runtime/DebugMetadata";
-import type { DiagnosticDetail } from "../../../../../runtime/Error";
-import { asOrNull } from "../../../../../runtime/TypeAssertion";
+import { DebugMetadata } from "../../../../../compiler/diagnostics/DebugMetadata";
+import type { DiagnosticDetail } from "../../../../../compiler/types/Error";
+import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import { Argument } from "../Argument";
 import { Expression } from "../Expression/Expression";
 import { ClosestFlowBase } from "../Flow/ClosestFlowBase";

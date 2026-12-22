@@ -7,7 +7,7 @@ import { Divert } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Divert/D
 import { ChunkStore, type FlowSource } from "../../src/program/ChunkStore";
 import type { ProgramEmitter } from "../../src/program/ProgramEmitter";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import {
   B_SEQUENCE,
   blockCount,

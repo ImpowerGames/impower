@@ -1,5 +1,5 @@
 import type { ProgramAddress } from "../../compiler/types/programAddress";
-import type { Simulator, SimulatorSnapshot } from "../../runtime/Simulator";
+import type { Simulator, SimulatorSnapshot } from "../Simulator";
 import type { DecisionCursors, SiteCursor, Verdict } from "../../vm";
 
 class SiteQueues<T> {

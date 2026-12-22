@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { diagnoseDetailed, lintInFunction } from "../luau-conformance/diagnosticTestHarness";
-import { STDLIB } from "../../src/runtime/StdLib";
-import { VmContext } from "../../src/runtime/VmContext";
+import { STDLIB } from "../../src/ts-vm/StdLib";
+import { VmContext } from "../../src/ts-vm/VmContext";
 
 const lints = (source: string) => diagnoseDetailed(source).filter((d) => d.code === "FormatString");
 const inFunction = (body: string) => lints(`& run()\nfunction run(s, f, p)\n${body}\nend\n`).map((d) => d.message);

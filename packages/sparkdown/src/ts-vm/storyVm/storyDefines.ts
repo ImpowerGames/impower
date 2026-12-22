@@ -1,5 +1,5 @@
-import { INDEX_DEPTH_LIMIT, storedFieldNames } from "../../runtime/storedFields";
-import { ObjectValue, StringValue, VariablePointerValue } from "../../runtime/Value";
+import { INDEX_DEPTH_LIMIT, storedFieldNames } from "../storedFields";
+import { ObjectValue, StringValue, VariablePointerValue } from "../Value";
 import type { Define, ValueMap } from "../../vm";
 import type { ProgramStory } from "../ProgramStory";
 import { copyFields } from "./storyValues";

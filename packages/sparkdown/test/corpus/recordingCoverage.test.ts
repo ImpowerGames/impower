@@ -243,9 +243,9 @@ describe("the stories a test file plays outside the recording harness", () => {
   test("are the value imports of VM modules and of the harnesses that make stories of their own", () => {
     const source = [
       'import { describe } from "vitest";',
-      'import { ProgramStory } from "../../src/program/ProgramStory";',
-      'import type { ObjectValue } from "../../src/runtime/Value";',
-      'import { type Value, IntValue } from "../../src/runtime/Value";',
+      'import { ProgramStory } from "../../src/ts-vm/ProgramStory";',
+      'import type { ObjectValue } from "../../src/ts-vm/Value";',
+      'import { type Value, IntValue } from "../../src/ts-vm/Value";',
       'import { testCompiler, testStory } from "../engineUnderTest";',
       'import {\n  compileScript,\n  recordedScript,\n} from "./programHarness";',
       'import * as scopes from "./programScopes";',
@@ -262,7 +262,7 @@ describe("the stories a test file plays outside the recording harness", () => {
     const source = [
       'import { compileScript, recordedScript, storyBeats } from "./programHarness";',
       'import { testCompiler } from "../engineUnderTest";',
-      'import type { ProgramStory } from "../../src/program/ProgramStory";',
+      'import type { ProgramStory } from "../../src/ts-vm/ProgramStory";',
     ].join("\n");
     expect(outsidePlaysOf(source, at)).toEqual([]);
   });
