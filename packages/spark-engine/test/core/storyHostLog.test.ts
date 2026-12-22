@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -26,7 +27,7 @@ const compileSrc = (src: string) => {
 test("a game hands a script's log to its log option, a declaration's included", () => {
   const program = compileSrc('store logged = log("declared")\n\nscene start\n  Hello.\nend\n');
   const logged: [unknown, string][] = [];
-  const game = new Game({
+  const game = gameUnderTest({
     program: program as any,
     log: (message: unknown, severity: string) => {
       logged.push([message, severity]);

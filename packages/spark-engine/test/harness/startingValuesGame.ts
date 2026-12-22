@@ -1,12 +1,14 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { StartingValues } from "@impower/sparkdown/src/program/startingValueLiterals";
-import { Game } from "../../src/game/core/classes/Game";
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
+import { beatText } from "@impower/sparkdown/test/vmReads";
 import { requireChunks } from "./compileProgram";
+import { gameUnderTest } from "./gameUnderTest";
 
 export const URI = "inmemory:///main.sd";
 
 export function compileSrc(src: string) {
-  const compiler = new SparkdownCompiler();
+  const compiler = new SparkdownCompiler(vmBackendUnderTest);
   compiler.configure({
     useBuiltinsPrelude: true,
     seedBuiltinsIntoStory: true,
@@ -27,7 +29,7 @@ export function compileSrc(src: string) {
 }
 
 export const newGame = (program: unknown) =>
-  new Game({
+  gameUnderTest({
     program: program as any,
     now: () => 0,
     setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {
@@ -47,7 +49,7 @@ export function routeTo(lines: string[], line: number, values: StartingValues = 
   return { game, compiler };
 }
 
-export const shown = (game: any): string => game.story.currentText ?? "";
+export const shown = (game: any): string => beatText(game.vm);
 
 export const decisionsOf = (game: any, compiler: SparkdownCompiler) =>
   game

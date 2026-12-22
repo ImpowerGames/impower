@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
 import { searchRouteTo } from "../src/main/workers/searchRouteTo";
 import { createPlayerHarness, MAIN_URI, settle } from "./worker/playerHarness";
+import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -56,7 +57,7 @@ function compile(text: string) {
 }
 
 function gameOf(program: unknown) {
-  return new Game({
+  return gameUnderTest({
     program,
     now: () => 0,
     setTimeout: ((fn: Function) => {

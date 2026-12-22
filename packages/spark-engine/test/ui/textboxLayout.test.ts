@@ -9,11 +9,12 @@ import {
   MAIN_URI,
   type UIHarness,
 } from "./harness/uiTestHarness";
+import { choiceTexts } from "@impower/sparkdown/test/vmReads";
 
-const UNSHOWN = "No open layout shows this text. Open textbox or textstream.";
+const UNSHOWN = "No open view shows this text. Open textbox or textstream.";
 
 const NO_INITIAL_LAYOUTS = `define config.ui {
-  layouts_initial = { }
+  views_initial = { }
 }
 `;
 
@@ -157,11 +158,11 @@ const FANCY_CHOICES = `define style.choices {
 `;
 
 const ACTION_FIRST = `define config.ui {
-  layouts_initial = { "textbox", "action" }
+  views_initial = { "textbox", "action" }
 }
 `;
 
-describe("the textbox layout and ui.layouts_initial", () => {
+describe("the textbox layout and ui.views_initial", () => {
   test("an [[open textbox]] in a played beat shows that beat's own line", async () => {
     const h = createHarness(
       `define character.HERO {
@@ -693,7 +694,7 @@ end
   test("a navigate that closes the only text layout reports the unshown text", async () => {
     const h = createHarness(
       `define config.ui {
-  layouts_initial = { "page" }
+  views_initial = { "page" }
 }
 
 screen menu {
@@ -767,7 +768,7 @@ end
     });
   });
 
-  test("with the default layouts_initial a dialogue line shows in the textbox layout", async () => {
+  test("with the default views_initial a dialogue line shows in the textbox layout", async () => {
     const { h, unshown } = await previewAt(
       `scene start\n  Hello there.\nend\n`,
       1,
@@ -777,7 +778,7 @@ end
     expect(unshown()).toBe(0);
   });
 
-  test("with layouts_initial = { } no text shows and the play log says so once", async () => {
+  test("with views_initial = { } no text shows and the play log says so once", async () => {
     const { h, unshown } = await previewAt(
       `${NO_INITIAL_LAYOUTS}\nscene start\n  First line.\n  Second line.\nend\n`,
       6,
@@ -825,9 +826,9 @@ end
     expect(initialLayouts(h.game)).toEqual(["main", "textbox"]);
   });
 
-  test("an overlay in layouts_initial opens beside textbox even when it holds a text element", async () => {
+  test("an overlay in views_initial opens beside textbox even when it holds a text element", async () => {
     const source = `define config.ui {
-  layouts_initial = { "textbox", "inventory" }
+  views_initial = { "textbox", "inventory" }
 }
 
 view inventory {
@@ -845,9 +846,9 @@ end
     expect(mounted(h)).toEqual(["main", "inventory", "action"]);
   });
 
-  test("an overlay in layouts_initial opens beside a project's own main, and no built-in box opens", async () => {
+  test("an overlay in views_initial opens beside a project's own main, and no built-in box opens", async () => {
     const source = `define config.ui {
-  layouts_initial = { "textbox", "inventory" }
+  views_initial = { "textbox", "inventory" }
 }
 
 ${OWN_MAIN}
@@ -927,7 +928,7 @@ end
   test("a menu with the textbox screen closed still opens choices, which stands outside the screen", async () => {
     const source = `${NO_INITIAL_LAYOUTS}\nscene start\n  choose\n    * [Stay.]\n      Stayed.\n    * [Leave.]\n      Left.\n  end\nend\n`;
     const { h, unshown } = await previewAt(source, 5);
-    expect(h.game.story.currentChoices.map((c) => c.text)).toEqual([
+    expect(choiceTexts(h.game.vm)).toEqual([
       "Stay.",
       "Leave.",
     ]);
@@ -955,7 +956,7 @@ scene start
 end
 `;
     const { h, unshown } = await previewAt(source, lineOf(source, "  choose"));
-    expect(h.game.story.currentChoices.map((c) => c.text)).toEqual([
+    expect(choiceTexts(h.game.vm)).toEqual([
       "Stay.",
       "Leave.",
     ]);

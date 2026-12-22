@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, type UIHarness } from "./harness/uiTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
+import { callInStory } from "../harness/gameUnderTest";
 
 function exprId(program: any, screen: string, childIndex: number): string {
   const node = program.sparkle.layouts[screen].children[childIndex];
@@ -7,18 +9,19 @@ function exprId(program: any, screen: string, childIndex: number): string {
 }
 
 function spyEvalFunction(h: UIHarness): Record<string, number> {
-  const story: any = h.game.story;
+  const { vm } = h.game;
   const calls: Record<string, number> = {};
-  const orig = story.EvaluateFunction.bind(story);
-  story.EvaluateFunction = (name: string, args: any[] = []) => {
+  const callTracked = vm.callTracked.bind(vm);
+  vm.callTracked = (name, args) => {
     calls[name] = (calls[name] ?? 0) + 1;
-    return orig(name, args);
+    return callTracked(name, args);
   };
   return calls;
 }
 
-const run = (h: UIHarness, fn: string): void =>
-  (h.game.story as any).EvaluateFunction(fn, []);
+const run = (h: UIHarness, fn: string): void => {
+  callInStory(h.game, fn);
+};
 const refresh = (h: UIHarness): void =>
   (h.game.module.ui as any).refreshLayouts();
 const updates = (h: UIHarness): string[] =>
@@ -109,7 +112,7 @@ view hud {
 
     h.reset();
     const calls = spyEvalFunction(h);
-    (h.game.story as any).variablesState.$("b", 5);
+    setGlobal(h.game.vm, "b", 5);
     refresh(h);
 
     expect(calls[aId] ?? 0).toBe(0);

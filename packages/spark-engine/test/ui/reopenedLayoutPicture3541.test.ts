@@ -3,6 +3,7 @@ import type { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { clickToContinue } from "./harness/reactiveDrivers";
 import { createHarness, flushMicrotasks, settle, type UIHarness } from "./harness/uiTestHarness";
+import { beatText } from "@impower/sparkdown/test/vmReads";
 
 const DEFS = `define image.SEAL {
   src = "https://example.com/seal.svg"
@@ -13,7 +14,7 @@ define image.PLAIN {
 }
 
 define config.ui {
-  layouts_initial = { }
+  views_initial = { }
 }
 `;
 
@@ -530,7 +531,7 @@ end
     );
     await h.ready;
     h.game.start();
-    const at = () => h.game.story.currentText?.trim();
+    const at = () => beatText(h.game.vm).trim();
     for (let i = 0; i < 12 && at() !== "Third."; i += 1) {
       await settle(h);
       await clickToContinue(h);
@@ -569,12 +570,12 @@ end
     );
     await h.ready;
     h.game.start();
-    for (let i = 0; i < 12 && h.game.story.currentText?.trim() !== "Sixth."; i += 1) {
+    for (let i = 0; i < 12 && beatText(h.game.vm).trim() !== "Sixth."; i += 1) {
       await settle(h);
       await clickToContinue(h);
     }
     await settle(h);
-    expect(h.game.story.currentText?.trim()).toBe("Sixth.");
+    expect(beatText(h.game.vm).trim()).toBe("Sixth.");
     const ui = h.game.module.ui;
     const inLayout = (layout: string) => ui.findIds("bare").find((id) => id.includes(layout))!;
     const last = (id: string) =>
@@ -590,14 +591,14 @@ end
     h.reset();
     expect((await h.game.rollBack("beat")).moved).toBe(true);
     await settle(h);
-    expect(h.game.story.currentText?.trim()).toBe("Fifth.");
+    expect(beatText(h.game.vm).trim()).toBe("Fifth.");
     expect(last(inLayout("holder"))).toEqual(["SEAL"]);
     expect(last(inLayout("board"))).toEqual([]);
 
     h.reset();
     expect((await h.game.rollBack("beat")).moved).toBe(true);
     await settle(h);
-    expect(h.game.story.currentText?.trim()).toBe("Fourth.");
+    expect(beatText(h.game.vm).trim()).toBe("Fourth.");
     expect(last(inLayout("holder"))).toEqual(["SEAL"]);
     expect(last(inLayout("board"))).toBeUndefined();
   });

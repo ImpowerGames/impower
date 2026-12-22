@@ -8,6 +8,8 @@ import {
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
 import { searchRouteTo } from "../src/main/workers/searchRouteTo";
+import { globalOf, stepsRunSoFar } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -69,7 +71,7 @@ function compile(compiler: SparkdownCompiler) {
 }
 
 function gameOf(program: unknown) {
-  return new Game({
+  return gameUnderTest({
     program,
     now: () => 0,
     setTimeout: ((fn: Function) => {
@@ -103,12 +105,11 @@ function watchSearches() {
   const searches: { steps: number; resumed: boolean }[] = [];
   const planRoute = Game.planRoute.bind(Game);
   vi.spyOn(Game, "planRoute").mockImplementation(((...args: unknown[]) => {
-    const story = (args[0] as { story: { stepCount: number } }).story;
     const options = args[4] as { resumeFrom?: unknown } | undefined;
-    const before = story.stepCount;
+    const before = stepsRunSoFar();
     const route = planRoute(...(args as Parameters<typeof Game.planRoute>));
     searches.push({
-      steps: story.stepCount - before,
+      steps: stepsRunSoFar() - before,
       resumed: options?.resumeFrom != null,
     });
     return route;
@@ -123,7 +124,7 @@ function scrub(game: Game, lines: string[], label: string) {
   expect(game.simulation).toBe("success");
   const route = game.plannedRoute!;
   return {
-    total: game.story.variablesState["total"] as number,
+    total: globalOf(game.vm, "total") as number,
     fallback: route.fallback ?? false,
     decisions: route.decisions,
     addresses: route.steps.map((s) => s.address),
@@ -273,7 +274,7 @@ describe("a route search after an earlier one's level zero", () => {
       return kept.startAddress!;
     };
     const plan = (game: Game, target: number, levelZeroStore?: LevelZeroStore) => {
-      const before = game.story.stepCount;
+      const before = stepsRunSoFar();
       const route = Game.planRoute(
         game.vm,
         game.program.chunks!,
@@ -281,7 +282,7 @@ describe("a route search after an earlier one's level zero", () => {
         target,
         { levelZeroStore, maxSteps: 5_000 },
       );
-      return { route, steps: game.story.stepCount - before };
+      return { route, steps: stepsRunSoFar() - before };
     };
     const first = plan(kept, to("Inside first"), store);
     expect(first.route?.fallback).toBe(true);

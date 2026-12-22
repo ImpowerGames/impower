@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "vm-tie.schema.json",
+  "title": "One test file tied to the TypeScript VM's internals (a line of vm-ties.jsonl)",
+  "type": "object",
+  "required": ["file", "fate", "reason"],
+  "additionalProperties": false,
+  "properties": {
+    "file": { "type": "string", "pattern": "^packages/[A-Za-z0-9._-]+/test(/[A-Za-z0-9._-]+)*\\.tsx?$" },
+    "fate": { "enum": ["deleted", "rewritten", "compile-side"] },
+    "reason": { "type": "string", "minLength": 1 }
+  }
+}

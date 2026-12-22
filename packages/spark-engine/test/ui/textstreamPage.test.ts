@@ -3,7 +3,7 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
-import { Game } from "../../src/game/core/classes/Game";
+import type { Game } from "../../src/game/core/classes/Game";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { GameFinishedMessage } from "../../src/game/core/classes/messages/GameFinishedMessage";
 import type { PageEntry } from "../../src/game/modules/ui/types/PageState";
@@ -13,6 +13,8 @@ import {
   flushMicrotasks,
   type UIHarness,
 } from "./harness/uiTestHarness";
+import { beatText, choicesOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "file:///local/main.sd";
 
@@ -34,7 +36,7 @@ define character.JON {
 `;
 
 const OPEN_TEXTSTREAM = `define config.ui {
-  layouts_initial = { "textstream" }
+  views_initial = { "textstream" }
 }
 `;
 
@@ -42,7 +44,7 @@ const withColorScheme = (colorScheme: string) =>
   OPEN_TEXTSTREAM.replace(/\}\n$/, `  color_scheme = "${colorScheme}"\n}\n`);
 
 const OPEN_BOTH =`define config.ui {
-  layouts_initial = { "textbox", "textstream" }
+  views_initial = { "textbox", "textstream" }
 }
 `;
 
@@ -95,7 +97,7 @@ function compile(source: string): SparkProgram {
 }
 
 function play(source = FIXTURE) {
-  const game = new Game({
+  const game = gameUnderTest({
     now: () => 0,
     setTimeout: (() => 0) as never,
     resolve: (path: string) => path,
@@ -103,7 +105,7 @@ function play(source = FIXTURE) {
     log: () => {},
     program: compile(source),
   } as never);
-  const text = () => (game.story.currentText ?? "").trim();
+  const text = () => beatText(game.vm).trim();
   const page = () => game.module.ui.page.entries as PageEntry[];
   const tapTo = (shown: string) => {
     for (let i = 0; i < 12 && text() !== shown; i += 1) {
@@ -115,7 +117,7 @@ function play(source = FIXTURE) {
     for (
       let i = 0;
       i < 12 &&
-      !(game.story.currentChoices.length > 0 && page().at(-1)?.kind === "options");
+      !(choicesOf(game.vm).length > 0 && page().at(-1)?.kind === "options");
       i += 1
     ) {
       game.clickedToContinue();
@@ -435,7 +437,7 @@ describe("with textbox and textstream both open (#1990)", () => {
     h.emitEvent("click", options[0].params.element);
     await flushMicrotasks(10);
     expect(h.game.module.ui.page.entries.map(describeEntry)).toContain("chosen Run.");
-    expect(h.game.story.currentChoices).toHaveLength(0);
+    expect(choicesOf(h.game.vm)).toHaveLength(0);
     const flat = flattenMessages(h.messages);
     expect(flat.some((m: any) => m.method === "ui/create" && m.params.name === "textstreamchosen muted")).toBe(true);
   });
@@ -649,7 +651,7 @@ end
     const page = (h: UIHarness) => {
       const flat = h.snapshotFiltered("ui/") as any[];
       const at = flat.findIndex(
-        (m) => m.method === "ui/create" && m.params?.name === "layouttextstream",
+        (m) => m.method === "ui/create" && m.params?.name === "viewtextstream",
       );
       expect(at).toBeGreaterThanOrEqual(0);
       const slice = flat.slice(at, at + 4);
@@ -746,7 +748,7 @@ end
   test("a column in a layout of another name, with no textstream ancestor, marks the column's parent", async () => {
     const h = createHarness(
       `define config.ui {
-  layouts_initial = { "reader_page" }
+  views_initial = { "reader_page" }
 }
 
 view reader_page {

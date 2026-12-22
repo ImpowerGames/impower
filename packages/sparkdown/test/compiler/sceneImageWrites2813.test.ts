@@ -72,6 +72,23 @@ describe("the scene table carries each image write's framing (#2813)", () => {
   });
 });
 
+describe("the scene table carries each image write's morph clause (I-3827)", () => {
+  it("lists the clause on a write that has one and leaves it out of one that has none", () => {
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      files: [
+        script("scene start\n  [[show portrait nova morph none]]\n  One.\n  [[show portrait nova]]\n  Two.\nend\n"),
+        asset("image", "nova", "svg"),
+      ],
+    });
+    const beats = listed(compiler.compile({ textDocument: { uri: URI } }).program.sceneAssets!["start"]!.beats);
+    expect(beats.map((beat) => beat.writes)).toEqual([
+      [{ target: "portrait", image: ["nova"], morph: "none" }],
+      [{ target: "portrait", image: ["nova"] }],
+    ]);
+  });
+});
+
 const BRANCHES = `scene start
   Pick a door:
   choose

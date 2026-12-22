@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { EventMessage } from "../../../spark-engine/src/game/core/classes/messages/EventMessage";
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
+import { callInStory } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const STORY = `define character.RAFFLES {
   name = "RAFFLES"
@@ -184,7 +185,7 @@ describe("reserved entries through a remount while a line is typing (I-2743)", (
     expect(shown(h)).toBe("first message");
     expect(coordinator(h)._finishedExecution).toBe(false);
     expect(hidden(h)).toEqual([false, true, true]);
-    h.game.story.EvaluateFunction("toggle", []);
+    callInStory(h.game, "toggle");
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(40);
     await settle(h);

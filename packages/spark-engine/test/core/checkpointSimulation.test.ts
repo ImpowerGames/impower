@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";
+import { globalOf, savedValueOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -19,7 +21,7 @@ function compileSrc(src: string) {
 }
 
 function newGame(program: unknown) {
-  return new Game({
+  return gameUnderTest({
     program: program as any,
     now: () => 0,
     setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {
@@ -30,15 +32,12 @@ function newGame(program: unknown) {
 }
 
 function fp(game: Game, vars: string[]) {
-  const vs: any = game.story.variablesState;
+  const { status, at, restsAfter } = game.vm.standing();
   const o: Record<string, unknown> = {
-    text: (game.story.currentText ?? "").trim(),
-    startVisits:
-      (game.story.state as any)
-        .GetVisitCountEntries()
-        .find(([key]: [string, number]) => key === "start")?.[1] ?? 0,
+    stands: [status, at, restsAfter],
+    startVisits: savedValueOf(game.vm, "visits:start") ?? 0,
   };
-  for (const n of vars) o[n] = vs.$(n);
+  for (const n of vars) o[n] = globalOf(game.vm, n);
   return JSON.stringify(o);
 }
 
@@ -71,8 +70,7 @@ describe("save / load / simulate (linear)", () => {
     const game = newGame(program);
     game.setStartFrom({ file: URI, line: LINEAR_T.fourth });
     game.simulate();
-    const vs: any = game.story.variablesState;
-    expect({ score: vs.$("score"), flag: vs.$("flag") }).toEqual({ score: 30, flag: true });
+    expect({ score: globalOf(game.vm, "score"), flag: globalOf(game.vm, "flag") }).toEqual({ score: 30, flag: true });
   });
 
   test("simulate() to a MID line reflects only beats up to it", () => {
@@ -80,8 +78,7 @@ describe("save / load / simulate (linear)", () => {
     const game = newGame(program);
     game.setStartFrom({ file: URI, line: LINEAR_T.third });
     game.simulate();
-    const vs: any = game.story.variablesState;
-    expect({ score: vs.$("score"), flag: vs.$("flag") }).toEqual({ score: 10, flag: true });
+    expect({ score: globalOf(game.vm, "score"), flag: globalOf(game.vm, "flag") }).toEqual({ score: 10, flag: true });
   });
 
   test("save() → load() into a fresh game round-trips state + re-saves identically", () => {

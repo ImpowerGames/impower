@@ -42,7 +42,7 @@ const VALID_SPARKLE_EVENTS = new Set([
 const VALID_STYLE_PROPS = new Set<string>(VALID_STYLE_PROPS_DATA.props);
 
 const TREE_LINE_FORM =
-  "A line in a layout, component or screen is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`).";
+  "A line in a view, component or screen is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`).";
 
 const TREE_DECLARATIONS: ReadonlySet<string> = nodeNameSet(["LuauLayout", "LuauComponent", "LuauScreen"]);
 const LAYOUT_NAMES: ReadonlySet<string> = nodeNameSet(["LuauLayout"]);
@@ -191,7 +191,7 @@ function checkPropAttributeNode(node: NodeView, place: ScriptPlace): Outcome[] {
     if (nameNode && bound && nameNode.text().trim().replace(/^#/, "") === "clear") {
       outcomes.push(
         validationDiagnostic(
-          "`#clear` takes no bound value; the mark is read once when the layout is built, so this element is never emptied after its line. Write `#clear` bare, or `#clear=true` or `#clear=false`.",
+          "`#clear` takes no bound value; the mark is read once when the view is built, so this element is never emptied after its line. Write `#clear` bare, or `#clear=true` or `#clear=false`.",
           node.from,
           node.to,
           DiagnosticSeverity.Error,

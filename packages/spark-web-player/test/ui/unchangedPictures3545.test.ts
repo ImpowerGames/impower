@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { VM_IN_PAGE } from "./harness/vmInPage";
 
 interface Result {
   writes: number;
@@ -25,6 +26,7 @@ beforeAll(async () => {
   await build({
     entryPoints: [resolve(__dirname, "harness/unchangedPicturePage.ts")],
     bundle: true,
+    define: VM_IN_PAGE,
     format: "iife",
     outfile: join(outDir, "page.js"),
     loader: { ".sd": "text", ".svg": "text" },

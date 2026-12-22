@@ -2,10 +2,11 @@ import v8 from "node:v8";
 import { runInNewContext } from "node:vm";
 import { describe, expect, test } from "vitest";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
-import type { StoryVm } from "../../src/ts-vm/storyVm/StoryVm";
+import type { Vm } from "../../src/vm";
 import { ObjectValue } from "../../src/ts-vm/Value";
 import { fixedHost, testVm } from "../engineUnderTest";
 import { rootOf, runToStop, script } from "./storyVmHarness";
+import { storyOf, storyVmOf } from "../tsVmInternals";
 
 const STORY = script(
   "store hud = {loading = {active = false}}",
@@ -32,7 +33,7 @@ const live = (constructor: Function): number => {
   return v8.queryObjects(constructor, { format: "count" }) as number;
 };
 
-const leftAliveBy = (constructor: Function, use: (vm: StoryVm) => void): number => {
+const leftAliveBy = (constructor: Function, use: (vm: Vm) => void): number => {
   use(testVm(ROOT, {}, fixedHost()).vm);
   const before = live(constructor);
   for (let i = 0; i < 8; i += 1) {
@@ -41,8 +42,8 @@ const leftAliveBy = (constructor: Function, use: (vm: StoryVm) => void): number 
   return live(constructor) - before;
 };
 
-const loadingTableOf = (vm: StoryVm): WeakRef<object> => {
-  const hud = vm.story.state.variablesState.globalEntries.get("hud") as ObjectValue;
+const loadingTableOf = (vm: Vm): WeakRef<object> => {
+  const hud = storyOf(vm).state.variablesState.globalEntries.get("hud") as ObjectValue;
   return new WeakRef((hud.value!.get("loading") as ObjectValue).value!);
 };
 
@@ -111,7 +112,7 @@ describe("a dropped story VM within one job", () => {
     }
     await new Promise((resolve) => setTimeout(resolve, 0));
     live(ObjectValue);
-    expect(vm.story.snapshots.writtenTables().length).toBeLessThan(1024);
+    expect(storyOf(vm).snapshots.writtenTables().length).toBeLessThan(1024);
   });
 
   test("lets a table the host wrote into go once the story replaces it, and still writes the host's field into the table that replaced it", async () => {
@@ -139,7 +140,7 @@ describe("a live story VM across jobs", () => {
     const payload = (() => {
       expect(vm.setGlobal("hud", {})).toEqual({ ok: true });
       expect(vm.setHostField(["hud", "loading"], { active: true })).toEqual({ ok: true });
-      const hud = vm.story.state.variablesState.globalEntries.get("hud") as ObjectValue;
+      const hud = storyOf(vm).state.variablesState.globalEntries.get("hud") as ObjectValue;
       return new WeakRef(hud.value!.get("loading") as ObjectValue);
     })();
     expect(vm.setGlobal("hud", {})).toEqual({ ok: true });
@@ -184,21 +185,21 @@ describe("a live story VM across jobs", () => {
     const { vm } = testVm(ROOT, {}, fixedHost());
     expect(vm.setGlobal("hud", { data: "x".repeat(256 * 1024) })).toEqual({ ok: true });
     const old = vm.capture("keyframe");
-    const oldSnapshot = new WeakRef(vm.programSnapshotOf(old)!);
+    const oldSnapshot = new WeakRef(storyVmOf(vm).programSnapshotOf(old)!);
     expect(vm.setGlobal("hud", {})).toEqual({ ok: true });
     const latest = vm.capture("keyframe");
     vm.releaseSnapshot(old);
     expect(vm.canRestore(old)).toBe(false);
     await nextJob();
     expect(oldSnapshot.deref()).toBeUndefined();
-    expect(vm.programSnapshotOf(latest)!.link?.target.snapshot ?? null).toBeNull();
+    expect(storyVmOf(vm).programSnapshotOf(latest)!.link?.target.snapshot ?? null).toBeNull();
     expect(vm.restore(latest)).toEqual({ ok: true });
   });
 
   test("lets a released keyframe go when the next keyframe is captured after the release", async () => {
     const { vm } = testVm(ROOT, {}, fixedHost());
     const before = vm.capture("keyframe");
-    const released = new WeakRef(vm.programSnapshotOf(before)!);
+    const released = new WeakRef(storyVmOf(vm).programSnapshotOf(before)!);
     vm.releaseSnapshot(before);
     expect(vm.canRestore(before)).toBe(false);
     expect(vm.setGlobal("gold", 5)).toEqual({ ok: true });
@@ -212,7 +213,7 @@ describe("a live story VM across jobs", () => {
   test("lets a released keyframe go when a save left an unnamed snapshot between it and the next keyframe", async () => {
     const { vm } = testVm(ROOT, {}, fixedHost());
     const before = vm.capture("keyframe");
-    const released = new WeakRef(vm.programSnapshotOf(before)!);
+    const released = new WeakRef(storyVmOf(vm).programSnapshotOf(before)!);
     expect(vm.setGlobal("gold", 5)).toEqual({ ok: true });
     expect(vm.toSaveAt(before, "1.0", "beat").ok).toBe(true);
     const after = vm.capture("keyframe");
@@ -230,7 +231,7 @@ describe("a live story VM across jobs", () => {
     const branches = Array.from({ length: 32 }, (_, i) => {
       expect(vm.setGlobal("gold", i + 2)).toEqual({ ok: true });
       const branch = vm.capture("keyframe");
-      const link = vm.programSnapshotOf(branch)!.link;
+      const link = storyVmOf(vm).programSnapshotOf(branch)!.link;
       if (!link) throw new Error("the branch keyframe has no bridge");
       const record = new WeakRef(link);
       vm.releaseSnapshot(branch);
@@ -248,7 +249,7 @@ describe("a live story VM across jobs", () => {
     expect(vm.call("scratch", []).ok).toBe(true);
     const after = vm.capture("keyframe");
     const scratch = (() => {
-      const link = vm.programSnapshotOf(after)!.link;
+      const link = storyVmOf(vm).programSnapshotOf(after)!.link;
       if (!link) throw new Error("the later keyframe has no bridge");
       const [table] = [...(link.target.keys.get(link)?.tables ?? [])];
       if (!table) throw new Error("the bridge recorded no written table");
@@ -266,7 +267,7 @@ describe("a live story VM across jobs", () => {
     expect(vm.run().stop.kind).toBe("beat");
     const recorded = vm.history().at(-1)!.snapshot;
     expect(vm.restore(recorded)).toEqual({ ok: true });
-    const recordedSnapshot = new WeakRef(vm.programSnapshotOf(recorded)!);
+    const recordedSnapshot = new WeakRef(storyVmOf(vm).programSnapshotOf(recorded)!);
     const successor = vm.capture("keyframe");
     vm.releaseSnapshot(recorded);
     expect(vm.canRestore(recorded)).toBe(true);
@@ -285,7 +286,7 @@ describe("a released beat snapshot the history stops recording", () => {
     expect(vm.run().stop.kind).toBe("beat");
     const recorded = vm.history().at(-1)!.snapshot;
     expect(vm.restore(recorded)).toEqual({ ok: true });
-    const recordedSnapshot = new WeakRef(vm.programSnapshotOf(recorded)!);
+    const recordedSnapshot = new WeakRef(storyVmOf(vm).programSnapshotOf(recorded)!);
     const successor = vm.capture("keyframe");
     vm.releaseSnapshot(recorded);
     expect(vm.canRestore(recorded)).toBe(true);
@@ -293,7 +294,7 @@ describe("a released beat snapshot the history stops recording", () => {
     await nextJob();
     expect(recordedSnapshot.deref()).toBeUndefined();
     expect(vm.history().map((record) => record.snapshot)).toEqual([start]);
-    expect(vm.programSnapshotOf(successor)!.link?.target.snapshot ?? null).toBeNull();
+    expect(storyVmOf(vm).programSnapshotOf(successor)!.link?.target.snapshot ?? null).toBeNull();
     expect(vm.restore(successor)).toEqual({ ok: true });
   });
 
@@ -304,9 +305,9 @@ describe("a released beat snapshot the history stops recording", () => {
       const start = vm.capture("keyframe");
       expect(vm.setGlobal("gold", 10)).toEqual({ ok: true });
       const keyframe = vm.capture("keyframe");
-      const keyframeSnapshot = new WeakRef(vm.programSnapshotOf(keyframe)!);
+      const keyframeSnapshot = new WeakRef(storyVmOf(vm).programSnapshotOf(keyframe)!);
       expect(vm.run().stop.kind).toBe("beat");
-      const beat = new WeakRef(vm.story.history.records.at(-1)!.snapshot);
+      const beat = new WeakRef(storyOf(vm).history.records.at(-1)!.snapshot);
       const successor = vm.capture("keyframe");
       vm.releaseSnapshot(keyframe);
       if (drop === "a rewind") {
@@ -329,29 +330,29 @@ describe("a beat snapshot nobody owned that a keyframe bridged to", () => {
     expect(vm.run({ steps: 1 }).stop.kind).toBe("stepLimit");
     const kept = vm.capture("keyframe");
     const first = vm.history()[0]!.snapshot;
-    const firstSnapshot = new WeakRef(vm.programSnapshotOf(first)!);
-    expect(vm.programSnapshotOf(kept)!.link?.target.snapshot).toBe(firstSnapshot.deref());
+    const firstSnapshot = new WeakRef(storyVmOf(vm).programSnapshotOf(first)!);
+    expect(storyVmOf(vm).programSnapshotOf(kept)!.link?.target.snapshot).toBe(firstSnapshot.deref());
     expect(vm.restore(first)).toEqual({ ok: true });
     expect(vm.run().stop.kind).toBe("beat");
     expect(vm.run().stop.kind).toBe("beat");
     expect(vm.history().map((record) => record.snapshot)).not.toContain(first);
     vm.reset(1);
     await nextJob();
-    expect(vm.programSnapshotOf(kept)!.link?.target.snapshot ?? null).toBeNull();
+    expect(storyVmOf(vm).programSnapshotOf(kept)!.link?.target.snapshot ?? null).toBeNull();
     expect(vm.restore(kept)).toEqual({ ok: true });
   });
 
   test("is let go, with the released keyframe it came from, when it enters and leaves the history within one run", async () => {
     const { vm } = testVm(THREE_BEATS, { rewindBeats: 1 }, fixedHost());
     const keyframe = vm.capture("keyframe");
-    const keyframeSnapshot = new WeakRef(vm.programSnapshotOf(keyframe)!);
+    const keyframeSnapshot = new WeakRef(storyVmOf(vm).programSnapshotOf(keyframe)!);
     for (let i = 0; i < 63; i += 1) {
       expect(vm.setGlobal("gold", i + 2)).toEqual({ ok: true });
       vm.releaseSnapshot(vm.capture("delta"));
     }
     expect(vm.setGlobal("gold", 99)).toEqual({ ok: true });
     expect(vm.run().stop.kind).toBe("beat");
-    const ended = vm.story.history.records.at(-1)!.snapshot;
+    const ended = storyOf(vm).history.records.at(-1)!.snapshot;
     expect(ended.keyframe).toBe(ended);
     expect(ended.link?.target.snapshot ?? null).toBeNull();
     vm.releaseSnapshot(keyframe);

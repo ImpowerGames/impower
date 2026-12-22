@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Game } from "../../src/game/core/classes/Game";
 import { compileProgram } from "../harness/compileProgram";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const TUNNEL = [
   "store visits = 0",
@@ -27,7 +27,7 @@ const AFTER_CALL_LINE = 5;
 const FIRST_TUNNEL_LINE = 9;
 
 const play = () => {
-  const game = new Game({
+  const game = gameUnderTest({
     program: compileProgram(TUNNEL),
     now: () => 0,
     setTimeout: (handler: Function) => {

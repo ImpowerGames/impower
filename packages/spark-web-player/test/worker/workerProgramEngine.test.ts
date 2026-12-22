@@ -1,7 +1,8 @@
-import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
 import { unsupportedConstructMessage } from "@impower/sparkdown/src/compiler/story";
 import { describe, expect, it } from "vitest";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
+import { madeByTheFactory } from "@impower/sparkdown/test/vmReads";
+import { type Game } from "@impower/spark-engine/src/game/core/classes/Game";
 
 const SOURCE = `scene start
   HERO:
@@ -125,7 +126,7 @@ async function authorSteps() {
     await h.controller.stopGame("quit");
     await settle(40);
     frame("stop");
-    return { frames, loaded, movedOn, engine: running.story as unknown };
+    return { frames, loaded, movedOn, vm: running.vm };
   } finally {
     h.dispose();
   }
@@ -134,7 +135,7 @@ async function authorSteps() {
 describe("the frames the author sees", () => {
   it("show each step's beat on the program engine, and a preview update makes no sound", async () => {
     const on = await authorSteps();
-    expect(on.engine instanceof ProgramStory).toBe(true);
+    expect(madeByTheFactory(on.vm)).toBe(true);
     const shown = (step: string, text: string) =>
       JSON.stringify(on.frames.find((f) => f.step === step)?.overlay).includes(text);
     expect(shown("select", "The second line.")).toBe(true);
@@ -176,13 +177,13 @@ describe("the player's worker", () => {
       compiler.addEventListener("compiler/didCompile", (params: any) => {
         compiled.push({ program: params.program, produced: params.produced });
       });
-      const onProgramEngine = (story: unknown) => story instanceof ProgramStory;
+      const onProgramEngine = (game: Game | undefined) => game !== undefined && madeByTheFactory(game.vm);
 
       expect(await h.compile()).not.toHaveProperty("error");
       await h.select(SECOND);
       const game = h.workerState.gameState.game;
       const program = game?.program;
-      expect(onProgramEngine(game?.story)).toBe(true);
+      expect(onProgramEngine(game)).toBe(true);
       expect(h.overlay.textContent).toContain("The second line.");
 
       const at = { line: END, character: 0 };
@@ -201,7 +202,7 @@ describe("the player's worker", () => {
 
       expect(await h.controller.startGameAndApp()).toBe(true);
       await settle(40);
-      expect(onProgramEngine(h.playing()?.story)).toBe(true);
+      expect(onProgramEngine(h.playing())).toBe(true);
       expect(h.playing()?.program === program).toBe(true);
       await h.controller.stopGame("quit");
       await settle(40);
@@ -212,12 +213,12 @@ describe("the player's worker", () => {
       expect(await h.compile()).not.toHaveProperty("error");
       await h.select(SECOND);
       expect(h.workerState.gameState.game?.program.chunks).toBeDefined();
-      expect(onProgramEngine(h.workerState.gameState.game?.story)).toBe(true);
+      expect(onProgramEngine(h.workerState.gameState.game)).toBe(true);
       expect(h.overlay.textContent).toContain("The second line.");
 
       expect(await h.controller.startGameAndApp()).toBe(true);
       await settle(40);
-      expect(onProgramEngine(h.playing()?.story)).toBe(true);
+      expect(onProgramEngine(h.playing())).toBe(true);
       await h.controller.stopGame("quit");
       await settle(40);
     } finally {

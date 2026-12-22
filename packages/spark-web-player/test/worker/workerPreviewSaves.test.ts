@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PreviewSave } from "@impower/spark-editor-protocol/src/protocols/preview/ListSavesMessage";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
+import { globalOf } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `store trust = 0
 store suspect = "Ana"
@@ -77,7 +78,7 @@ const advanceTo = async (h: any, text: string) => {
 };
 
 const ENDING = "scene start\n  First.\n  Last.\n  fin\nend\n";
-const OPEN_TEXTSTREAM = 'define config.ui {\n  layouts_initial = { "textstream" }\n}\n\n';
+const OPEN_TEXTSTREAM = 'define config.ui {\n  views_initial = { "textstream" }\n}\n\n';
 
 describe("a save taken at the ending (#2189)", () => {
   for (const [mode, prelude] of [
@@ -195,7 +196,7 @@ describe("saves made while playing in the player", () => {
       const running = h.playing()!;
       expect(running).toBeDefined();
       expect(shownText(running)).toContain("Where were you at nine?");
-      expect(running.story.state.variablesState["trust"]).toBe(0);
+      expect(globalOf(running.vm, "trust")).toBe(0);
 
       expect(await h.controller.handleStartGame({ id: 99, params: {} })).toMatchObject({
         result: { success: true },

@@ -676,7 +676,7 @@ describe("a function's `const` reassigned from a body read on its own", () => {
       fn(`  const a = 1\n  view form {\n    button "Go" @click={ ${handler} }\n  }\n  return a`), context,
     );
     expect([...ctx.errorMessages]).toEqual([
-      "'layout' is a top-level declaration and cannot be written inside a function",
+      "'view' is a top-level declaration and cannot be written inside a function",
       REASSIGNED,
     ]);
   });

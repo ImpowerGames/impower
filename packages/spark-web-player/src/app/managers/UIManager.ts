@@ -119,6 +119,7 @@ import { ConfigureAssetsMessage } from "../../../../spark-engine/src/game/module
 import { DrawAheadMessage, type DrawAheadPicture } from "../../../../spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
 import { DrawAhead } from "./DrawAhead";
 import { getEventData } from "../utils/getEventData";
+import { typesLetters, type WriteParams } from "../utils/typesLetters";
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 
 type WriteDecision =
@@ -165,13 +166,6 @@ const offsetTopOf = (node: HTMLElement) => {
     top += at.offsetTop;
   }
   return top;
-};
-
-type WriteParams = {
-  target: string;
-  instructions: any[];
-  elements?: string[];
-  textEffects?: Record<string, TextEffect>;
 };
 
 interface HeldState {
@@ -923,6 +917,8 @@ export default class UIManager extends Manager {
   protected _staleImageTargets = new Set<HTMLElement>();
 
   protected _staleTextTargets = new Set<HTMLElement>();
+
+  protected _textWritten = new WeakSet<HTMLElement>();
 
   protected _placeCursor = new Map<Element, Element>();
 
@@ -4356,6 +4352,7 @@ export default class UIManager extends Manager {
           (p.instructions as { control?: string; content?: unknown }[]).some(
             (e) => e.control === "show" && e.content != null,
           );
+        const types = kind === WriteTextMessage.type && !this.app.previewing && typesLetters(p);
         const undone =
           same &&
           p.instructions.length > 0 &&
@@ -4371,6 +4368,7 @@ export default class UIManager extends Manager {
               );
             }
             return (
+              (!types || (passOpen && this._textWritten.has(el))) &&
               revOf(kind, el) === at.rev &&
               (kind === WriteTextMessage.type
                 ? h.txt === sig &&
@@ -5398,6 +5396,7 @@ export default class UIManager extends Manager {
       : [];
     for (const el of targetEls) {
       this._staleTextTargets.delete(el);
+      this._textWritten.add(el);
     }
     const sig = JSON.stringify(instructions);
     const fxSig = textEffects ? JSON.stringify(textEffects) : "";

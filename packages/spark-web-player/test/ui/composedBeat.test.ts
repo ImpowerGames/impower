@@ -18,6 +18,7 @@ import {
   flushMicrotasks,
   untilShown,
 } from "./domTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 let beatNumber = 0;
 
@@ -579,7 +580,7 @@ scene start
   HERO: Second.
 end
 `);
-    h.game.story.variablesState.$("alternate", true);
+    setGlobal(h.game.vm, "alternate", true);
     await playNext(h);
 
     expect(texts(h, ".dialogue > .text")).toEqual(["Second.", "NEW"]);

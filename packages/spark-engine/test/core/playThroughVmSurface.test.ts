@@ -9,6 +9,8 @@ import { TOP_LEVEL_START } from "@impower/sparkdown/src/compiler/types";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { paramKey } from "@impower/sparkdown/src/program/startingValueLiterals";
 import { Game } from "../../src/game/core/classes/Game";
+import { beatText, seedOf } from "@impower/sparkdown/test/vmReads";
+import { callInStory, gameUnderTest } from "../harness/gameUnderTest";
 
 const CORE = join(dirname(fileURLToPath(import.meta.url)), "../../src/game/core");
 
@@ -44,7 +46,7 @@ const created = (
   program: SparkProgram,
   progress?: (game: Game, at: number | null) => void,
 ): Game =>
-  new Game({
+  gameUnderTest({
     program,
     progress,
     now: () => 0,
@@ -122,7 +124,7 @@ const choosing = (game: Game) => () => game.vm.standing().status === "choosing";
 
 const ended = (game: Game) => () => game.ending !== null;
 
-const shownText = (game: Game): string => (game.story.currentText ?? "").trim();
+const shownText = (game: Game): string => beatText(game.vm).trim();
 
 describe("a game played through the story VM's surface", () => {
   test("takes the choice the menu shows, records it, and ends the story with fin", () => {
@@ -170,7 +172,7 @@ describe("a game played through the story VM's surface", () => {
 
   test("jumps into a start scene with parameters, binding its starting values", () => {
     const program = compiled(["scene start(a)", "  At the start {a}.", "end", ""].join("\n"));
-    const game = new Game({
+    const game = gameUnderTest({
       program,
       startingValues: { start: { [paramKey("a")]: "42" } },
       now: () => 0,
@@ -193,7 +195,7 @@ describe("a game played through the story VM's surface", () => {
     const program = compiled(
       ["scene start", "  -> main", "end", "scene main", "  Turn {count.turns()}.", "  done", "end", ""].join("\n"),
     );
-    const game = new Game({
+    const game = gameUnderTest({
       program,
       now: () => 0,
       setTimeout: (() => 0) as never,
@@ -263,6 +265,7 @@ const sourceOf = (file: string): string => readFileSync(join(CORE, file), "utf8"
 describe("play, choices, endings and checkpoints reach the story VM through its surface", () => {
   test.each([
     "classes/CheckpointStore.ts",
+    "classes/Game.ts",
     "classes/RuntimeState.ts",
     "utils/storyPositions.ts",
   ])("%s imports no module of the VM's internals", (file) => {
@@ -273,17 +276,13 @@ describe("play, choices, endings and checkpoints reach the story VM through its 
     expect(existsSync(join(CORE, "utils/imageParts.ts"))).toBe(false);
   });
 
-  test("the game imports none of the VM's snapshots, positions or step limit", () => {
-    expect(
-      internalsImportedBy(sourceOf("classes/Game.ts")).filter((module) =>
-        [
-          "ts-vm/ProgramSnapshots",
-          "ts-vm/ProgramStoryState",
-          "ts-vm/StoryException",
-          "program/StepLimitExceeded",
-        ].includes(module),
-      ),
-    ).toEqual([]);
+  test("a game exposes its VM and no story", () => {
+    const game = created(compiled(SPIN));
+    try {
+      expect(["vm", "story", "programStory", "hookDirectStoryRuns"].filter((member) => member in game)).toEqual(["vm"]);
+    } finally {
+      game.destroy();
+    }
   });
 });
 
@@ -310,7 +309,7 @@ describe("what the game hears of its story outside the VM's runs", () => {
     const game = created(compiled(SPIN), (_game, at) => heard.push(at));
     try {
       heard.length = 0;
-      game.story.EvaluateFunction("spin", []);
+      callInStory(game, "spin");
       expect(heard.length).toBeGreaterThan(0);
     } finally {
       game.destroy();
@@ -323,7 +322,7 @@ describe("what the game hears of its story outside the VM's runs", () => {
     try {
       game.updateProgram(compiled(SPIN.replace("Ready.", "Ready again.")));
       heard.length = 0;
-      game.story.EvaluateFunction("spin", []);
+      callInStory(game, "spin");
       expect(heard.length).toBeGreaterThan(0);
     } finally {
       game.destroy();
@@ -374,7 +373,11 @@ describe("what the game hears of its story outside the VM's runs", () => {
     atSecond(4, () => game.updateProgram(edited));
     expect(errors.join(" ")).toContain("expired initializer");
     expect(game.program).toBe(edited);
-    expect(game.story.root).toBe(edited.chunks);
+    errors.length = 0;
+    atSecond(2, () => game.jumpToFlow("start"));
+    expect(errors).toEqual([]);
+    atSecond(3, () => game.jumpToFlow("start"));
+    expect(errors.join(" ")).toContain("expired initializer");
   });
 
   test("records a condition a function its story runs directly evaluates, as a layout's handler does", () => {
@@ -395,7 +398,7 @@ describe("what the game hears of its story outside the VM's runs", () => {
       ),
     );
     const before = game.runtimeState.conditionsEncountered.length;
-    game.story.EvaluateFunction("handler", []);
+    callInStory(game, "handler");
     expect(game.runtimeState.conditionsEncountered.slice(before)).toEqual([{ selected: true }]);
   });
 
@@ -530,7 +533,7 @@ describe("what the game hears of its story outside the VM's runs", () => {
   test("draws a reset after an edit from a fresh seed, not from the seed of the jump before the edit", () => {
     const text = ["store draw = math.random(1, 100000)", "scene start", "  Draw {draw}.", "end", ""].join("\n");
     const seeded = (program: SparkProgram): Game =>
-      new Game({
+      gameUnderTest({
         program,
         startingValues: { start: { seed: "7" } },
         now: () => 0,
@@ -542,13 +545,13 @@ describe("what the game hears of its story outside the VM's runs", () => {
     const edited = atSecond(1, () => compiled(text.replace("Draw", "Edited draw")));
     const game = atSecond(1, () => seeded(compiled(text)));
     atSecond(1, () => game.jumpToFlow("start"));
-    expect(game.story.state.storySeed).toBe(7);
+    expect(seedOf(game.vm)).toBe(7);
     atSecond(2, () => game.updateProgram(edited));
     atSecond(2, () => game.reset());
 
     const fresh = atSecond(1, () => seeded(edited));
     atSecond(2, () => fresh.reset());
-    expect(game.story.state.storySeed).not.toBe(7);
-    expect(game.story.state.storySeed).toBe(fresh.story.state.storySeed);
+    expect(seedOf(game.vm)).not.toBe(7);
+    expect(seedOf(game.vm)).toBe(seedOf(fresh.vm));
   });
 });

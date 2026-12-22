@@ -105,7 +105,7 @@ A table id or function id is good, which is to say it names its table or functio
 
 - While the story reaches the table or function.
 - From the operation that returned it until the script next runs, which is when the next `run`, `call`, `callTracked` or `textTracked` begins. It may be passed to that operation as an argument. So a list a binding built and returned can be read with `entries`, and handed to the next binding, though nothing in the story reaches it.
-- While a caller holds it. `holdRef` keeps one across any number of runs and `releaseRef` ends one hold. A caller holds what it keeps, as a layout holds the items of a list it shows, and holds first what it passes to more than one call.
+- While a caller holds it. `holdRef` keeps one across any number of runs and `releaseRef` ends one hold. A caller holds what it keeps, as a view holds the items of a list it shows, and holds first what it passes to more than one call.
 
 Outside these cases an id may be stale. When a VM reclaims what nothing reaches is its own concern, so whether such an id still answers differs between VMs and nothing depends on it. Every id goes stale when the story's tables are replaced (the table of ids above), whoever holds it, and that ends its holds.
 
@@ -338,7 +338,7 @@ Assigns a global the value, copied in. The write is one the story could have mad
 
 Writes one field of a table in which the host publishes its own state to the script, as the engine does with `game.loading` and `game.ending`. `path`, a `HostFieldPath`, is a global's name followed by one or more field names; every name but the last is read as a table's own field, and the last names the field written. The value is copied in, and a `null` value removes the field.
 
-The write is the host's and not the story's. No snapshot records it, so restoring a snapshot does not undo it, the write summary does not count it, and a frozen table takes it. The changed set does record the table, so a layout bound to it refreshes.
+The write is the host's and not the story's. No snapshot records it, so restoring a snapshot does not undo it, the write summary does not count it, and a frozen table takes it. The changed set does record the table, so a view bound to it refreshes.
 
 The current VM differs. It copies a table into a snapshot or a save whole, so a snapshot or save it takes holds a host field's value as it stood. On the VM that wrote the field, the adapter writes the host's live value back after every restore and after every save checked, written or refused, so none of them undoes it there. A `loadSave` or `loadSaveValues` that succeeds replaces the story's tables, and the loaded tables hold the value the save held until the host writes the field again. The difference is one the exemption list of I-3011 carries: the current VM cannot tell the host's field from the story's when it copies a table without a change to how it copies snapshots, which the adapter does not make.
 
@@ -679,9 +679,9 @@ A caller that evaluates several bindings for one element makes one tracked call 
 
 #### `textTracked(value)`
 
-Writes a value as text the way the story writes an interpolated `{value}`, which is the way Luau's `tostring` writes it: `nil`, `true` or `false`, a number in Luau's form, a string as itself, a function as `function: ` and its name, a table with a `__tostring` metamethod as the string or number the metamethod returns, and any other table as its identity. An identity is `table: 0x` and a number in lowercase hexadecimal, padded with zeros to eight digits. The VM numbers a table when it first writes that table's identity, whether for the script or for `textTracked`, from 1 in the order it does so, and the table keeps its number, so the first is `table: 0x00000001` in every VM. `value` is an `Argument`, so a table or function a tracked call returned passes by id. A `__tostring` metamethod runs as script, inside the operation, and its reads are tracked as a tracked call's are, so a layout that shows a table writes it again when something its metamethod read changes. A scalar is written without running the script: it reads nothing and never fails.
+Writes a value as text the way the story writes an interpolated `{value}`, which is the way Luau's `tostring` writes it: `nil`, `true` or `false`, a number in Luau's form, a string as itself, a function as `function: ` and its name, a table with a `__tostring` metamethod as the string or number the metamethod returns, and any other table as its identity. An identity is `table: 0x` and a number in lowercase hexadecimal, padded with zeros to eight digits. The VM numbers a table when it first writes that table's identity, whether for the script or for `textTracked`, from 1 in the order it does so, and the table keeps its number, so the first is `table: 0x00000001` in every VM. `value` is an `Argument`, so a table or function a tracked call returned passes by id. A `__tostring` metamethod runs as script, inside the operation, and its reads are tracked as a tracked call's are, so a view that shows a table writes it again when something its metamethod read changes. A scalar is written without running the script: it reads nothing and never fails.
 
-- **Returns:** `text`; `reads`, `diagnostics`, `conditions`, `draws` and `ambientReads`, as `callTracked`. The identity of a table is not counted as an ambient read, so a layout that shows a table keeps its beat-only display; a later display may keep an identity that a rebuilt story would number differently. Running `__tostring` counts no visit, and neither does a metamethod that `__tostring` triggers, as in a tracked call.
+- **Returns:** `text`; `reads`, `diagnostics`, `conditions`, `draws` and `ambientReads`, as `callTracked`. The identity of a table is not counted as an ambient read, so a view that shows a table keeps its beat-only display; a later display may keep an identity that a rebuilt story would number differently. Running `__tostring` counts no visit, and neither does a metamethod that `__tostring` triggers, as in a tracked call.
 - **Fails:** `paused`, as `call` fails with it, for a table or a function; `staleArgument`, with `index` 0, when the value's id is stale, and nothing has run then; and `raised`, with `reads`, when the metamethod raises or returns neither a string nor a number, which raises `'__tostring' must return a string`. The VM raises that error after the metamethod has returned, and `attempt to call a number value` (or the type it is) before a `__tostring` that cannot be called runs, so in both the diagnostic's `address` is `null`. When a script instruction writes the table instead, inside the metamethod or in a run or call, the `address` is that instruction's.
 
 #### `takeChanges()`
@@ -742,7 +742,7 @@ for (;;) {
 
 The adapter also takes its program by reference: `createStoryVm(root, host, options)` constructs a VM over a `ProgramRoot`, and `setProgramRoot(root)` replaces the program, decides and answers as `setProgram` does. The game, the compiler's declaration run and the definition resolver reach these two only through a `ProgramVmBackend` (`packages/sparkdown/src/program/ProgramVmBackend.ts`), which creates a `Vm` from a root and applies the next root to it. Each takes the backend as an optional argument, and the adapter's is the default.
 
-The game's saves, debugger and interface still drive the story itself until I-3017 to I-3019 move them onto this surface; the route planner and the game's route replay reach the VM only through `Vm`. For them the adapter lends `story`, the `ProgramStory` it holds, and `programSnapshotOf(snapshot)`, the `ProgramSnapshot` behind a snapshot id; neither is part of `Vm`. While a `Vm` operation runs, the adapter sets aside an `onError` handler such a caller left on the story, so the operation's result carries the script's errors, and outside its operations the story hands its errors to that handler.
+Every caller outside `packages/sparkdown/src/ts-vm` reaches the VM only through `Vm`, and `packages/sparkdown/test/vmBoundary.test.ts` fails when product source other than `ProgramVmBackend.ts` names a module of that directory. For the tests of its internals the adapter lends `story`, the `ProgramStory` it holds, and `programSnapshotOf(snapshot)`, the `ProgramSnapshot` behind a snapshot id; neither is part of `Vm`. While a `Vm` operation runs, the adapter sets aside an `onError` handler such a test left on the story, so the operation's result carries the script's errors, and outside its operations the story hands its errors to that handler.
 
 Each adapter VM holds a `VmContext` (`ts-vm/VmContext.ts`): its host, its counts of draws and ambient reads, and the identities that `tostring` prints for a table and that a table takes as a key. Every `ProgramStory` the VM builds, a replaced program's included, shares it, so the script's `log`, its clock, its local-time reads, `progress` and the seed that construction, `reset` and a replaced program take from `unixTime` all reach that host, and the numbers of printed identities go on from the last one the VM gave. A `ProgramStory` built without a context, as the benches build one, gets the process host of `program/processHost.ts`, the one file in the VM's directories that reads the machine; `test/vm/vmHost.test.ts` scans for any other.
 
@@ -834,9 +834,9 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 
 **Decision:** `callTracked` takes `Argument`s and returns `ValueRef`s, in both of which a table or a function is its id, and `entries` reads a table by id. `call` copies. An id is good while the story reaches what it names, from the operation that returned it until the script next runs, and for as long as the caller holds it with `holdRef`.
 
-**Reason:** a `for` region of a layout keeps each item of the table it loops over, passes it to the bindings inside the loop and matches items across refreshes by which table each is (`UIModule.ts:5348-5370`). A copy would make every refresh rebuild every iteration, and a handler that changes its item would change a copy. The item can as well be a function, and the table can be one the binding has just built, which nothing in the story reaches. A VM that reclaims what the story no longer reaches needs to be told what a caller still keeps, which a JavaScript reference says today without being asked. A copy is still what a reader with no such need wants, and it is the form a recorded corpus step can hold, since an id means nothing in another VM.
+**Reason:** a `for` region of a view keeps each item of the table it loops over, passes it to the bindings inside the loop and matches items across refreshes by which table each is (`UIModule.ts:5348-5370`). A copy would make every refresh rebuild every iteration, and a handler that changes its item would change a copy. The item can as well be a function, and the table can be one the binding has just built, which nothing in the story reaches. A VM that reclaims what the story no longer reaches needs to be told what a caller still keeps, which a JavaScript reference says today without being asked. A copy is still what a reader with no such need wants, and it is the form a recorded corpus step can hold, since an id means nothing in another VM.
 
-**Alternative:** copies everywhere, with the loop redesigned to address items by path. A table reference inside `Value`, which a map with the same keys could not be told from. An id that keeps its table until the caller releases it, which leaks every table a caller forgets. An id kept until the next `run`, which spares a caller the hold before a second call and lets a layout that refreshes many times on one beat pile up every list its bindings built.
+**Alternative:** copies everywhere, with the loop redesigned to address items by path. A table reference inside `Value`, which a map with the same keys could not be told from. An id that keeps its table until the caller releases it, which leaks every table a caller forgets. An id kept until the next `run`, which spares a caller the hold before a second call and lets a view that refreshes many times on one beat pile up every list its bindings built.
 
 ### The host's own fields are written apart from the story's
 
@@ -943,7 +943,7 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 
 Each table takes one list of the inventory in I-3011 in that list's order. A row's second cell says where the member goes in one of three ways. It names what serves the member, and the first name it gives is one the declarations hold. In any of the three, a qualified name such as `RunResult.executed` is one the declarations hold, member by member, unless it names a function of the script's own library. Or it begins "Program root", which means a lookup on the compile side's program root, taken by the caller from the compiled program and never from the VM. Or it begins "No counterpart:" and gives the reason.
 
-### Members of `StoryEngine` used outside the VM
+### Story members used outside the VM
 
 | Member | Goes to |
 | --- | --- |
@@ -998,7 +998,7 @@ Each table takes one list of the inventory in I-3011 in that list's order. A row
 | `loadSave` | `loadSave`. |
 | `checkSave` | `checkSave`. |
 
-### Members used outside the VM that `StoryEngine` does not declare
+### Further story members used outside the VM
 
 | Member | Goes to |
 | --- | --- |
@@ -1026,7 +1026,7 @@ Each table takes one list of the inventory in I-3011 in that list's order. A row
 | constructor option `declarations` | No counterpart: `setProgram` carries the declarations. |
 | constructor option `reactiveDeps` | `trackChanges`. |
 
-### Members of `StoryEngine` with no caller outside the VM
+### Story members with no caller outside the VM
 
 None is on the surface, as I-3011 settles.
 

@@ -11,6 +11,7 @@ import { MAIN_FILE, TOP_LEVEL_POSITION, type Files, type Position } from "./case
 import type { PackedProgram, ProgramUpdate } from "../../src/vm";
 import type { CaseSource } from "./CasePlayer";
 import { addressesOf, firstAddresses } from "./programAddresses";
+import { vmBackendUnderTest } from "../vmUnderTest";
 
 const PROJECT_URI = "inmemory:///";
 
@@ -56,7 +57,7 @@ const replacementOf = (before: string, after: string): Replacement => {
 };
 
 export class CaseProgram implements CaseSource {
-  protected readonly _compiler = new SparkdownCompiler();
+  protected readonly _compiler = new SparkdownCompiler(vmBackendUnderTest);
   protected readonly _texts: Map<string, string>;
   protected readonly _versions = new Map<string, number>();
   protected _program: SparkProgram;

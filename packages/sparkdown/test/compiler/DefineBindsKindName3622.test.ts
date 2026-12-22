@@ -41,7 +41,7 @@ ${body}
 end
 `;
 
-const COMPANION = `external host_record(v)
+const COMPANION = `function host_record(v) end
 
 define character.companion {
   store trust = 0

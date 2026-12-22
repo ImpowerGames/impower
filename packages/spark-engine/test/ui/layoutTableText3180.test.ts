@@ -33,7 +33,7 @@ end
     .filter((m: any) => typeof m.params?.content?.text === "string")
     .map((m: any) => m.params.content.text as string)
     .filter((t) => t.startsWith("shown: "));
-  return { h, layout: spans.at(-1), story: written.join("").trim() };
+  return { h, layout: spans.at(-1), line: written.join("").trim() };
 };
 
 const clicked = async (source: string, read: (m: any) => unknown) => {
@@ -55,9 +55,9 @@ const clicked = async (source: string, read: (m: any) => unknown) => {
 
 describe("a layout that interpolates a value shows the text a story line shows (I-3417)", () => {
   test("a plain table shows its identity", async () => {
-    const { layout, story } = await run(`store hero = { name = "Ada" }`, "hero");
-    expect(story).toMatch(/^table: 0x[0-9a-f]{8}$/);
-    expect(layout).toBe(`shown: ${story}`);
+    const { layout, line } = await run(`store hero = { name = "Ada" }`, "hero");
+    expect(line).toMatch(/^table: 0x[0-9a-f]{8}$/);
+    expect(layout).toBe(`shown: ${line}`);
   });
 
   for (const [label, store, expr, expected] of [
@@ -68,8 +68,8 @@ describe("a layout that interpolates a value shows the text a story line shows (
     ["a function", `function greet()\n  return "hi"\nend`, "greet", "function: greet"],
   ] as const) {
     test(label, async () => {
-      const { layout, story } = await run(store, expr);
-      expect(story).toBe(expected);
+      const { layout, line } = await run(store, expr);
+      expect(line).toBe(expected);
       expect(layout).toBe(`shown: ${expected}`);
     });
   }

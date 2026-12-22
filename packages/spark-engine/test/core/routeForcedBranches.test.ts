@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";
+import { globalOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -27,7 +29,7 @@ function compileSrc(src: string) {
 }
 
 const newGame = (program: unknown) =>
-  new Game({
+  gameUnderTest({
     program: program as any,
     now: () => 0,
     setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {
@@ -45,7 +47,7 @@ function previewedStore(
   game.setStartFrom({ file: URI, line: line - 1 });
   game.simulate();
   expect(game.simulation).toBe("success");
-  return game.story.variablesState[name];
+  return globalOf(game.vm, name);
 }
 
 function routeTo(lines: string[], label: string, options?: object) {

@@ -1,7 +1,9 @@
 import type { Game } from "@impower/spark-engine/src/game/core/classes/Game";
-import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
+import { type Value, type ValueMap, type ValueRef, type Vm } from "@impower/sparkdown/src/vm";
+import { seedOf as seedOfVm } from "@impower/sparkdown/test/vmReads";
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 
 const SOURCE = `define Hero {
   store hp = 10
@@ -43,6 +45,13 @@ scene start
   HERO:
     The last beat, with {names.first}.
 end
+
+function titleOfHero()
+  if hero then
+    return hero.title
+  end
+  return nil
+end
 `;
 
 const SOURCE_UNSAVED = SOURCE.replace(
@@ -69,19 +78,33 @@ type CheckpointGame = Game & {
   newestCheckpoint(): unknown;
 };
 
+const tableIn = (vm: Vm, name: string): ValueMap | null => {
+  const read = vm.global(name);
+  return read.ok && read.value !== null && typeof read.value === "object" && !Array.isArray(read.value)
+    ? (read.value as ValueMap)
+    : null;
+};
+
+const tableOf = (refs: readonly { readonly name: string; readonly value: ValueRef }[], name: string): number => {
+  const ref = refs.find((entry) => entry.name === name)?.value;
+  if (ref?.kind !== "table") {
+    throw new Error(`"${name}" holds no table.`);
+  }
+  return ref.table;
+};
+
+const titleOfHero = (vm: Vm): Value => {
+  const called = vm.call("titleOfHero", []);
+  if (!called.ok) {
+    throw new Error(`The hero's title cannot be read: ${called.failure.kind}.`);
+  }
+  return called.values[0] ?? null;
+};
+
 const held = (game: Game) => {
-  const story = game.programStory;
-  const hero = story.variablesState.GetVariableWithName("hero") as {
-    value?: Map<string, { value?: unknown }>;
-    metatable?: { value?: Map<string, { value?: Map<string, { value?: unknown }> }> };
-  } | null;
-  const own = hero?.value instanceof Map ? hero.value : null;
-  const ownTitle = own?.get("title")?.value;
-  const guide = story.variablesState.GetVariableWithName("guide") as {
-    value?: Map<string, { value?: unknown }>;
-  } | null;
-  const guideMap = guide?.value instanceof Map ? guide.value : null;
-  const classTitle = hero?.metatable?.value?.get("__index")?.value?.get("title")?.value;
+  const { vm } = game;
+  const hero = tableIn(vm, "hero");
+  const guide = tableIn(vm, "guide");
   const save = JSON.parse(game.save());
   const saved = JSON.parse(save.story);
   for (const beat of saved.beats) {
@@ -93,11 +116,11 @@ const held = (game: Game) => {
     executed: game.runtimeState.pathsExecutedThisFrame.toArray(),
     choices: game.runtimeState.choicesEncountered,
     conditions: game.runtimeState.conditionsEncountered,
-    beats: story.beats.length,
-    heroOwn: own ? [...own.keys()].filter((k) => !k.startsWith("__")).sort() : null,
-    heroTitle: ownTitle ?? classTitle ?? null,
-    heroHp: own?.get("hp")?.value ?? null,
-    guideTitle: guideMap?.get("title")?.value ?? null,
+    beats: vm.history().length,
+    heroOwn: hero ? Object.keys(hero).filter((k) => !k.startsWith("__")).sort() : null,
+    heroTitle: titleOfHero(vm),
+    heroHp: hero?.["hp"] ?? null,
+    guideTitle: guide?.["title"] ?? null,
   };
 };
 
@@ -125,27 +148,25 @@ async function walk(
     startFrom: { file: MAIN_URI, line: first },
   });
   const loads: ReturnType<typeof held>[] = [];
-  const read = vi.spyOn(ProgramStory.prototype, "loadSave");
   try {
     await h.compile();
     const game = h.workerState.gameState.game! as CheckpointGame;
+    const read = vi.spyOn(game.vm, "loadSave");
     const loadCheckpoint = game.loadCheckpoint.bind(game);
     game.loadCheckpoint = (checkpoint: unknown) => {
       const json = game.checkpointJson(checkpoint)!;
       const loaded = throughSave ? game.load(json) : loadCheckpoint(checkpoint);
       expect(loaded).toBe(true);
-      expect(game.programStory.state.storySeed).toBe(seedOf(json));
+      expect(seedOfVm(game.vm)).toBe(seedOf(json));
       loads.push(held(game));
       return loaded;
     };
-    read.mockClear();
     for (const line of lines) {
       await h.select(line);
       await settle(20);
     }
     return { loads, savesRead: read.mock.calls.length };
   } finally {
-    read.mockRestore();
     h.dispose();
   }
 }
@@ -165,18 +186,52 @@ async function loadedBack(text: string, throughSave: boolean) {
     expect(game.restoreCheckpoint(0)).toBe(true);
     expect(held(game).heroHp).toBe(10);
     const json = game.checkpointJson(checkpoint)!;
-    const read = vi.spyOn(ProgramStory.prototype, "loadSave");
+    const read = vi.spyOn(game.vm, "loadSave");
     expect(
       throughSave ? game.load(json) : game.loadCheckpoint(checkpoint),
     ).toBe(true);
     const savesRead = read.mock.calls.length;
     read.mockRestore();
-    expect(game.programStory.state.storySeed).toBe(seedOf(json));
+    expect(seedOfVm(game.vm)).toBe(seedOf(json));
     return { state: held(game), savesRead };
   } finally {
     h.dispose();
   }
 }
+
+const countSaves = () => {
+  const saves = { written: 0, read: 0 };
+  const { create } = vmBackendUnderTest;
+  const counted = (vm: Vm): void => {
+    const toSave = vm.toSave.bind(vm);
+    vm.toSave = (...saving) => {
+      saves.written += 1;
+      return toSave(...saving);
+    };
+    const toSaveAt = vm.toSaveAt.bind(vm);
+    vm.toSaveAt = (...saving) => {
+      saves.written += 1;
+      return toSaveAt(...saving);
+    };
+    const loadSave = vm.loadSave.bind(vm);
+    vm.loadSave = (...loading) => {
+      saves.read += 1;
+      return loadSave(...loading);
+    };
+    const sibling = vm.sibling.bind(vm);
+    vm.sibling = (...making) => {
+      const created = sibling(...making);
+      counted(created.vm);
+      return created;
+    };
+  };
+  vi.spyOn(vmBackendUnderTest, "create").mockImplementation((...args) => {
+    const created = create(...args);
+    counted(created.vm);
+    return created;
+  });
+  return saves;
+};
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -184,8 +239,7 @@ afterEach(() => {
 
 describe("the route's checkpoint, handed to the display", () => {
   it("is neither written as a save nor read back from one", async () => {
-    const written = vi.spyOn(ProgramStory.prototype, "saveOfSnapshot");
-    const read = vi.spyOn(ProgramStory.prototype, "loadSave");
+    const saves = countSaves();
     const h = await createPlayerHarness({
       files: [{ uri: MAIN_URI, text: SOURCE }],
       startFrom: { file: MAIN_URI, line: lineOf("The last beat") },
@@ -199,10 +253,7 @@ describe("the route's checkpoint, handed to the display", () => {
       await h.select(lineOf("Trust is"));
       expect(h.overlay.textContent).toContain("Trust is 11.");
 
-      expect({
-        savesWritten: written.mock.calls.length,
-        savesRead: read.mock.calls.length,
-      }).toEqual({ savesWritten: 0, savesRead: 0 });
+      expect(saves).toEqual({ written: 0, read: 0 });
     } finally {
       h.dispose();
     }
@@ -253,13 +304,13 @@ describe("the route's checkpoint, handed to the display", () => {
         await h.select(lineOf("The last beat"));
         expect(held(game).heroHp).toBe(12);
         const json = game.checkpointJson(checkpoint)!;
-        const read = vi.spyOn(ProgramStory.prototype, "loadSave");
+        const read = vi.spyOn(game.vm, "loadSave");
         expect(
           throughSave ? game.load(json) : game.loadCheckpoint(checkpoint),
         ).toBe(true);
         const savesRead = read.mock.calls.length;
         read.mockRestore();
-        expect(game.programStory.state.storySeed).toBe(seedOf(json));
+        expect(seedOfVm(game.vm)).toBe(seedOf(json));
         return { state: held(game), savesRead };
       } finally {
         h.dispose();
@@ -325,8 +376,8 @@ end
       await settle(40);
       expect(h.overlay.textContent).toContain("The last beat, 7.");
       const game = h.workerState.gameState.game!;
-      const engine = game.programStory;
-      const read = vi.spyOn(ProgramStory.prototype, "loadSave");
+      const { program } = game;
+      const read = vi.spyOn(game.vm, "loadSave");
       const line = "    The last beat, {bag.n}.";
       await h.edit([
         {
@@ -337,18 +388,12 @@ end
       await h.compile();
       await settle(40);
       expect(h.overlay.textContent).toContain("The last beat, edited, 7.");
-      expect(game.programStory === engine).toBe(false);
-      const variables = game.programStory.variablesState;
-      const bag = variables.GetVariableWithName("bag") as unknown as {
-        value: Map<string, { value?: unknown }>;
-      };
-      const link = variables.GetVariableWithName("link") as unknown as {
-        value: Map<string, unknown>;
-      };
-      const contents = link.value.get("contents") as typeof bag;
-      expect(bag.value.get("n")?.value).toBe(7);
-      expect(contents.value.get("n")?.value).toBe(7);
-      expect(contents === bag).toBe(true);
+      expect(game.program === program).toBe(false);
+      const { vm } = game;
+      expect(tableIn(vm, "bag")).toEqual({ n: 7 });
+      const globals = vm.variables({ kind: "globals" })!;
+      const link = vm.entries(tableOf(globals, "link"))!.map(({ key, value }) => ({ name: String(key), value }));
+      expect(tableOf(link, "contents")).toBe(tableOf(globals, "bag"));
       expect(read.mock.calls.length).toBe(0);
     } finally {
       h.dispose();
@@ -382,7 +427,7 @@ end
       expect(json).toBeTruthy();
       expect(game.load(json!)).toBe(true);
       const save = game.save();
-      const read = vi.spyOn(ProgramStory.prototype, "loadSave");
+      const read = vi.spyOn(game.vm, "loadSave");
       expect(game.loadCheckpoint(checkpoint)).toBe(true);
       expect(read.mock.calls.length).toBe(1);
       expect(game.save()).toBe(save);

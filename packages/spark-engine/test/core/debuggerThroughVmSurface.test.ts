@@ -5,8 +5,9 @@ import ts from "typescript";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { Game } from "../../src/game/core/classes/Game";
+import type { Game } from "../../src/game/core/classes/Game";
 import { storyReachesIn } from "../harness/storyReaches";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -90,7 +91,7 @@ const gameOf = (text: string): Game => {
     seedBuiltinsIntoStory: true,
   });
   const program = compiler.compile({ textDocument: { uri: MAIN } }).program as SparkProgram;
-  return new Game({
+  return gameUnderTest({
     program,
     now: () => 0,
     setTimeout: (() => 0) as never,
@@ -116,13 +117,11 @@ const pausedGame = (text: string, line: number) => {
 };
 
 const unreachableStory = (game: Game): void => {
-  for (const member of ["story", "programStory"]) {
-    Object.defineProperty(game, member, {
-      get: () => {
-        throw new Error(`the debugger reached game.${member}`);
-      },
-    });
-  }
+  Object.defineProperty(game.vm, "story", {
+    get: () => {
+      throw new Error("the debugger reached the story inside the game's VM");
+    },
+  });
 };
 
 const shown = (variables: { name: string; value: string }[]) =>

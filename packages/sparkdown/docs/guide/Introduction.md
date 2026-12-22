@@ -13,7 +13,7 @@ end
 
 store hp = 0
 
-layout main {
+view main {
   column #child_gap=12 {
     text "Health: {hp}"
     row #child_gap=8 {
@@ -28,7 +28,7 @@ Here's what each piece does:
 
 - **The story** starts in the scene named `start`, and its lines run in order.
 - **State** lives in a `store` variable — here, `hp` starts at `0`.
-- **Layouts** hold a tree of UI. A layout named `main` shows automatically.
+- **Views** hold a tree of UI. A view named `main` shows automatically.
 - **Elements** (`text`, `button`) build the parts; **layout classes** (`row`, `column`) arrange them.
 - **Blocks** (`{ … }`) hold an element's children: the buttons sit in the `row`, and the `row` sits in the `column`.
 - **Props** (like `#child_gap=12`) fine-tune spacing, size, and style.
@@ -43,4 +43,4 @@ in the pages ahead.
 
 While you write, the Game Preview can show what an autocomplete suggestion would do before you accept it; see [Previewing Suggestions](./SuggestionPreview.md).
 
-Next up: [Basic Concepts](./Structure.md) — layouts, elements, blocks, classes, content, props, and events.
+Next up: [Basic Concepts](./Structure.md) — views, elements, blocks, classes, content, props, and events.

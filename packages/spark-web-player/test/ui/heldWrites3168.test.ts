@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { BatchElementsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
+import { BeginReconcileMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BeginReconcileMessage";
 import { CreateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/CreateElementMessage";
 import { UpdateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { WriteTextMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
@@ -31,6 +32,11 @@ const batch = (messages: unknown[], time?: number) =>
     ...(time != null ? { time } : {}),
   } as any);
 
+const clear = () => WriteTextMessage.type.request({ target: "dialogue", instructions: [], instant: true });
+
+const name = () =>
+  WriteTextMessage.type.request({ target: "dialogue", instructions: [{ text: "HANA" }] as any, instant: false });
+
 const makePage = () => {
   timeline.currentTime = 0;
   const overlay = document.createElement("div");
@@ -42,7 +48,7 @@ const makePage = () => {
     audioClock: new AudioClock(0, () => 0),
     emit: () => {},
   };
-  const ui = new UIManager(app);
+  let ui = new UIManager(app);
   MorphPlayback.for(overlay).configure({ requestFrame: () => 0, cancelFrame: () => {} });
   ui.onUpdate({ elapsedTime: 0 } as any);
   let elapsed = 0;
@@ -58,6 +64,10 @@ const makePage = () => {
     for (const animation of animations) {
       animation.update();
     }
+  };
+  const handOver = () => {
+    ui = new UIManager({ ...app });
+    ui.onUpdate({ elapsedTime: elapsed } as any);
   };
   const letters = () => Array.from(overlay.querySelectorAll(".dialogue .text .textletter"));
   const revealed = () =>
@@ -79,7 +89,7 @@ const makePage = () => {
     await ui.onReceiveRequest(message as any);
     await flushMicrotasks(20);
   };
-  return { ui, overlay, letters, revealed, frame, send, request, now: () => timeline.currentTime };
+  return { ui, handOver, overlay, letters, revealed, frame, send, request, now: () => timeline.currentTime };
 };
 
 import {
@@ -192,6 +202,114 @@ describe("a write identical to what an element shows, with the same flags (I-316
     await page.send(batch([line({ instant: true })]));
     expect(page.letters()).toEqual(before);
     expect(page.revealed()).toBe(TEXT.length);
+  });
+});
+
+describe("a game's first batch over the line another game's manager drew (I-3829)", () => {
+  const connect = (write: unknown, time?: number) =>
+    BatchElementsMessage.type.notification({ beat: ++beatNumber,
+      messages: [BeginReconcileMessage.type.notification({}), clear(), write],
+      ...(time != null ? { time } : {}),
+      sweep: true,
+    } as any);
+
+  test("types the same line from its first letter", async () => {
+    const page = makePage();
+    await page.send(batch([line({ instant: true })]));
+    expect(page.revealed()).toBe(TEXT.length);
+    page.handOver();
+    await page.send(connect(line({ instant: false }, page.now()), page.now()));
+    expect(page.letters()).toHaveLength(TEXT.length);
+    expect(page.revealed()).toBeLessThanOrEqual(1);
+    page.frame(450);
+    const midway = page.revealed();
+    expect(midway).toBeGreaterThan(1);
+    expect(midway).toBeLessThan(TEXT.length);
+    page.frame(1_000);
+    expect(page.revealed()).toBe(TEXT.length);
+  });
+
+  test("lays the same line out unrevealed when it is written held", async () => {
+    const page = makePage();
+    await page.send(batch([line({ instant: true })]));
+    page.handOver();
+    await page.send(connect(line({ instant: false, held: true })));
+    expect(page.letters()).toHaveLength(TEXT.length);
+    expect(page.revealed()).toBe(0);
+  });
+
+  test("keeps the letters of a line written at once", async () => {
+    const page = makePage();
+    await page.send(batch([line({ instant: true })]));
+    const before = page.letters();
+    page.handOver();
+    await page.send(connect(line({ instant: true })));
+    expect(page.letters()).toEqual(before);
+    expect(page.revealed()).toBe(TEXT.length);
+  });
+
+  test("keeps the letters of text with no delays, as a speaker's name has none", async () => {
+    const page = makePage();
+    await page.send(batch([name()]));
+    const before = page.letters();
+    expect(before.length).toBeGreaterThan(0);
+    page.handOver();
+    await page.send(connect(name(), page.now()));
+    expect(page.letters()).toEqual(before);
+  });
+});
+
+describe("a line with the same words as the line before it (I-3838)", () => {
+  const typed = async () => {
+    const page = makePage();
+    await page.send(batch([clear(), line({ instant: false }, page.now())], page.now()));
+    page.frame(2_000);
+    expect(page.revealed()).toBe(TEXT.length);
+    return page;
+  };
+
+  test("types out from its first letter", async () => {
+    const page = await typed();
+    await page.send(batch([clear(), line({ instant: false }, page.now())], page.now()));
+    expect(page.letters()).toHaveLength(TEXT.length);
+    expect(page.revealed()).toBeLessThanOrEqual(1);
+    page.frame(450);
+    const midway = page.revealed();
+    expect(midway).toBeGreaterThan(1);
+    expect(midway).toBeLessThan(TEXT.length);
+    page.frame(1_000);
+    expect(page.revealed()).toBe(TEXT.length);
+  });
+
+  test("lies unrevealed when it is written held, and types out when it is released", async () => {
+    const page = await typed();
+    await page.send(batch([clear(), line({ instant: false, held: true })]));
+    expect(page.letters()).toHaveLength(TEXT.length);
+    expect(page.revealed()).toBe(0);
+    const held = page.letters();
+    await page.send(batch([line({ instant: false }, page.now())], page.now()));
+    expect(page.letters()).toEqual(held);
+    page.frame(450);
+    const midway = page.revealed();
+    expect(midway).toBeGreaterThan(1);
+    expect(midway).toBeLessThan(TEXT.length);
+  });
+
+  test("keeps its letters when it is written at once", async () => {
+    const page = await typed();
+    const before = page.letters();
+    await page.send(batch([clear(), line({ instant: true })]));
+    expect(page.letters()).toEqual(before);
+    expect(page.revealed()).toBe(TEXT.length);
+  });
+
+  test("keeps the letters of an unchanged speaker name, which has no delays", async () => {
+    const page = makePage();
+    await page.send(batch([clear(), name()], page.now()));
+    const before = page.letters();
+    expect(before.length).toBeGreaterThan(0);
+    await page.send(batch([clear(), name()], page.now()));
+    expect(page.letters()).toEqual(before);
   });
 });
 

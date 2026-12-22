@@ -1,6 +1,5 @@
 import type { ProgramAddress } from "../../src/compiler/types/programAddress";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { createPackedStoryVm } from "../../src/ts-vm/storyVm/StoryVm";
 import type {
   Argument,
   Beat,
@@ -59,6 +58,7 @@ import type {
   StopRecord,
 } from "./caseFormat";
 import { canonicalParts } from "../../src/display/storyParts";
+import { createVmUnderTest } from "../vmUnderTest";
 import { fromPlain, fromPlainLiteral, toPlain, toPlainLiteral } from "./plainValues";
 import { visitKeysOf } from "./programAddresses";
 
@@ -102,7 +102,7 @@ export class CasePlayer {
   constructor(
     protected readonly _program: CaseSource,
     protected readonly _stored: Files = new Map(),
-    protected readonly _createVm: CreateVm = createPackedStoryVm,
+    protected readonly _createVm: CreateVm = createVmUnderTest,
   ) {}
 
   play(step: Step): StepRecord {

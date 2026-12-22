@@ -2,11 +2,13 @@ import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
-import { Game } from "../../src/game/core/classes/Game";
+import type { Game } from "../../src/game/core/classes/Game";
 import type { CastEntry } from "../../src/game/modules/ui/types/CastState";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import { clickToContinue, coordinator, finishThenPress, tick } from "./harness/reactiveDrivers";
 import { createHarness, flushMicrotasks, settle } from "./harness/uiTestHarness";
+import { beatText, globalOf, setGlobal } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "file:///local/main.sd";
 
@@ -48,7 +50,7 @@ function compile(source: string): SparkProgram {
 }
 
 function play(source: string) {
-  const game = new Game({
+  const game = gameUnderTest({
     now: () => 0,
     setTimeout: (() => 0) as never,
     resolve: (path: string) => path,
@@ -56,7 +58,7 @@ function play(source: string) {
     log: () => {},
     program: compile(source),
   } as never);
-  const text = () => (game.story.currentText ?? "").trim();
+  const text = () => beatText(game.vm).trim();
   const entries = () => game.module.ui.streams.entries("phone") as StreamEntry[];
   const tapTo = (shown: string) => {
     for (let i = 0; i < 16 && text() !== shown; i += 1) {
@@ -271,13 +273,13 @@ end
       .find((entry) => entry.speaker === "mia")
       ?.image?.["portrait"]?.findLast((event) => event.control === "show" && event.assets?.length)?.assets;
   const advanceTo = (game: Game, text: string) => {
-    for (let i = 0; i < 8 && (game.story.currentText ?? "").trim() !== text; i += 1) {
+    for (let i = 0; i < 8 && beatText(game.vm).trim() !== text; i += 1) {
       game.clickedToContinue();
     }
-    expect((game.story.currentText ?? "").trim()).toBe(text);
+    expect(beatText(game.vm).trim()).toBe(text);
   };
   const make = (templates: string[]) =>
-    new Game({
+    gameUnderTest({
       now: () => 0,
       setTimeout: (() => 0) as never,
       resolve: (path: string) => path,
@@ -378,7 +380,7 @@ end
       await flushMicrotasks(25);
     }
     expect(portrait()).toEqual(["mia@happy"]);
-    (h.game.story as any).variablesState.$("selected", "sam");
+    setGlobal(h.game.vm, "selected", "sam");
     ui.refreshLayouts();
     await flushMicrotasks(15);
     for (; beat; beat = h.nextBeat()) {
@@ -453,7 +455,7 @@ end
   const FALLBACK = "template.fallback { backdrop { image } }";
   const BOUND = "template.special #speaker={selected} { portrait { image } }";
   const game = (source: string) =>
-    new Game({
+    gameUnderTest({
       now: () => 0,
       setTimeout: (() => 0) as never,
       resolve: (path: string) => path,
@@ -462,10 +464,10 @@ end
       program: compile(source),
     } as never);
   const advance = (g: Game, line: string) => {
-    for (let i = 0; i < 12 && (g.story.currentText ?? "").trim() !== line; i += 1) {
+    for (let i = 0; i < 12 && beatText(g.vm).trim() !== line; i += 1) {
       g.clickedToContinue();
     }
-    expect((g.story.currentText ?? "").trim()).toBe(line);
+    expect(beatText(g.vm).trim()).toBe(line);
   };
   const miaPortrait = (g: Game) =>
     (g.module.ui.casts.entries("main") as CastEntry[])
@@ -482,7 +484,7 @@ end
     advance(saving, "Before saving.");
     expect(miaPortrait(saving)).toEqual(["mia@happy"]);
     advance(saving, "Ready to save.");
-    (saving.story as any).variablesState.$("selected", "sam");
+    setGlobal(saving.vm, "selected", "sam");
     saving.module.ui.refreshLayouts();
     const saved = saving.saveHere();
     expect(saved).not.toBeNull();
@@ -538,10 +540,10 @@ end
   };
   const savedAfterThree = async () => {
     const h = await resume(reorderable([ALPHA, BETA]));
-    for (let i = 0; i < 12 && (h.game.story.currentText ?? "").trim() !== "three"; i += 1) {
+    for (let i = 0; i < 12 && beatText(h.game.vm).trim() !== "three"; i += 1) {
       await clickToContinue(h);
     }
-    expect((h.game.story.currentText ?? "").trim()).toBe("three");
+    expect(beatText(h.game.vm).trim()).toBe("three");
     const saved = h.game.saveHere();
     expect(saved).not.toBeNull();
     return saved!.data;
@@ -571,7 +573,7 @@ scene start
   MIA: two
 end
 `);
-    for (let i = 0; i < 12 && (h.game.story.currentText ?? "").trim() !== "two"; i += 1) {
+    for (let i = 0; i < 12 && beatText(h.game.vm).trim() !== "two"; i += 1) {
       await clickToContinue(h);
     }
     expect(mountedTemplates(h)).toEqual(["alpha", "alpha"]);
@@ -597,7 +599,7 @@ scene start
   MIA: two
 end
 `);
-    for (let i = 0; i < 12 && (h.game.story.currentText ?? "").trim() !== "two"; i += 1) {
+    for (let i = 0; i < 12 && beatText(h.game.vm).trim() !== "two"; i += 1) {
       await clickToContinue(h);
     }
     expect(mountedTemplates(h)).toEqual(["alpha", "alpha"]);
@@ -867,7 +869,7 @@ end
       phone: mountedLayouts(h).includes("phone"),
       dialogue: mountedLayouts(h).includes("dialogue"),
       entries: phoneEntries(h),
-      roots: uiMessages(h).filter((m: any) => m?.method === "ui/create" && /^(layout)?phone$/.test(m.params?.name)).length,
+      roots: uiMessages(h).filter((m: any) => m?.method === "ui/create" && /^(view)?phone$/.test(m.params?.name)).length,
       frame: frameVisibility(h, "device") ?? null,
     }).toEqual({ phone: true, dialogue: false, entries: [["First line.", false]], roots: 1, frame: null });
   });
@@ -899,7 +901,7 @@ end
     }
     expect({
       phone: mountedLayouts(h).includes("phone"),
-      calls: (h.game.story as unknown as { variablesState: { $: (name: string) => unknown } }).variablesState.$("calls"),
+      calls: globalOf(h.game.vm, "calls"),
     }).toEqual({ phone: false, calls: 0 });
   });
 

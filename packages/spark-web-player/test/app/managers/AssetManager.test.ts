@@ -124,6 +124,25 @@ describe("AssetManager", () => {
     expect(cache.has("/file:/c.png?v=1")).toBe(false);
   });
 
+  it("keeps a prediction's nearest line over predict_cache_size and drops the lines after it", async () => {
+    const { manager, cache } = makeApp();
+    await manager.onInit();
+    manager.onReceiveNotification(
+      notification("assets/configure", { predictBytes: 1, loadBytes: 0 }) as any,
+    );
+    manager.onReceiveNotification(
+      notification("assets/prefetch", {
+        items: ["near", "later"].map((name) => ({ kind: "image", src: `/file:/${name}.png?v=1` })),
+        priority: 2,
+        replace: true,
+        lines: [0, 1],
+      }) as any,
+    );
+    await flush();
+    expect(cache.isResident("/file:/near.png?v=1")).toBe(true);
+    expect(cache.has("/file:/later.png?v=1")).toBe(false);
+  });
+
   it("reports progress back as notifications, once per pin per turn", async () => {
     const { manager, emitted } = makeApp();
     await manager.onInit();

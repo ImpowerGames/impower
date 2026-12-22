@@ -163,7 +163,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
     expect(treeOutcomes.map((o) => o.message)).toEqual(
       expect.arrayContaining([
         expect.stringContaining("`clear` here starts a second element named `clear`"),
-        expect.stringContaining("A line in a layout, component or screen is an element or a control block"),
+        expect.stringContaining("A line in a view, component or screen is an element or a control block"),
         "Expected '=' when parsing field, got ':'",
       ]),
     );

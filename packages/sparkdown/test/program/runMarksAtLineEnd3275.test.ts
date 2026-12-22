@@ -3,6 +3,7 @@ import { ConstValue, CALL_DISCARD, Op, RunKind, STRING_RUNS } from "../../src/pr
 import type { ProgramEmitter } from "../../src/program/ProgramEmitter";
 import { testStory, testVm } from "../engineUnderTest";
 import { handWrittenProgram } from "./programTrace";
+import { storyVmOf } from "../tsVmInternals";
 
 const gluedLine = (e: ProgramEmitter) => {
   e.emit(Op.LineStart);
@@ -74,7 +75,7 @@ describe("run marks written after a glued line (I-3275)", () => {
       );
       expect(vm.run().stop.kind).toBe("beat");
       const snapshot = vm.capture("keyframe");
-      expect(vm.programSnapshotOf(snapshot)!.positional.carried?.output.length).toBeGreaterThan(0);
+      expect(storyVmOf(vm).programSnapshotOf(snapshot)!.positional.carried?.output.length).toBeGreaterThan(0);
       return vm.snapshotsSize([snapshot])!;
     };
     expect(sizeCarrying("y".repeat(4000)) - sizeCarrying("y")).toBeGreaterThanOrEqual(2 * 3999);

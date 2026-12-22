@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const CHARACTERS = `define character.raffles {
   name = "RAFFLES"
@@ -24,7 +25,7 @@ end
 `;
 
 const LAYOUT = `define config.ui {
-  layouts_initial = { "main" }
+  views_initial = { "main" }
 }
 
 view main {
@@ -187,7 +188,7 @@ describe("a line written to a target named after an Object member is written (#2
   test.each(["constructor", "toString", "__proto__"])("@%s: is read and shown", async (name) => {
     const h = await start(`${CHARACTERS}
 define config.ui {
-  layouts_initial = { "main" }
+  views_initial = { "main" }
 }
 
 view main {
@@ -260,7 +261,7 @@ describe("a bound #variant or #speaker limits the element by its current value (
 store selected = "raffles"
 
 define config.ui {
-  layouts_initial = { "main" }
+  views_initial = { "main" }
 }
 
 view main {
@@ -283,7 +284,7 @@ end
     const second = h.nextBeat();
     await displayLive(h, first);
     const element = elementId(h, "dialogue", `data-${prop}`, "raffles");
-    (h.game.story as any).variablesState.$("selected", "bunny");
+    setGlobal(h.game.vm, "selected", "bunny");
     ui.refreshLayouts();
     await flushMicrotasks(10);
     await displayLive(h, second);

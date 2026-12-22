@@ -1,11 +1,12 @@
-import type { StoryVm } from "@impower/sparkdown/src/ts-vm/storyVm/StoryVm";
 import { describe, expect, it } from "vitest";
 import { buildChunksFixture } from "../../../../scripts/bench/preview-fixture.mjs";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { keyedStateOf } from "@impower/sparkdown/src/ts-vm/ProgramSnapshots";
-import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
 import { Game } from "../../src/game/core/classes/Game";
+import { beatText, globalOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
+import { storyVmOf } from "@impower/sparkdown/test/tsVmInternals";
 
 const MAIN = "file:///local/main.sd";
 
@@ -39,7 +40,7 @@ function createGame(
   program: SparkProgram,
   config: Record<string, unknown> = {},
 ) {
-  return new Game({
+  return gameUnderTest({
     now: () => 0,
     setTimeout: (handler: Function) => {
       handler();
@@ -93,6 +94,13 @@ function drive(game: Game, start = true) {
   return { flushed, at, finished };
 }
 
+const openALine = (game: Game) => {
+  expect(game.vm.start({ kind: "flow", name: "MAIN" }).ok).toBe(true);
+  expect(game.vm.run({ steps: 1 }).stop.kind).toBe("stepLimit");
+};
+
+const stateOf = ({ vm }: Game) => JSON.stringify([vm.standing(), vm.stack(), vm.saveValues(), vm.toSave("")]);
+
 const FIXTURE = buildChunksFixture({ scenes: 4, linesPerScene: 60, thenLines: 160 });
 const TEXTS = {
   [MAIN]: FIXTURE.files.get("main.sd")!,
@@ -108,12 +116,11 @@ describe("the checkpoints of a game on the program engine", () => {
     const game = createGame(program, { checkpointBaseInterval: 10 });
     const run = drive(game);
     expect(run.finished).toBe(true);
-    expect(game.story).toBeInstanceOf(ProgramStory);
     const store = game.checkpoints;
     expect(store.length).toBeGreaterThan(80);
     expect(store.stats.keyframes).toBe(Math.ceil(store.length / 10));
     for (let i = 0; i < store.length; i += 1) {
-      const snapshot = (game.vm as StoryVm).programSnapshotOf(store.snapshotAt(i)!.snapshot)!;
+      const snapshot = storyVmOf(game.vm).programSnapshotOf(store.snapshotAt(i)!.snapshot)!;
       expect(snapshot.keyframe === snapshot).toBe(i % 10 === 0);
     }
   });
@@ -125,7 +132,7 @@ describe("the checkpoints of a game on the program engine", () => {
     const store = game.checkpoints;
     const snapshots = Array.from(
       { length: store.length },
-      (_, i) => (game.vm as StoryVm).programSnapshotOf(store.snapshotAt(i)!.snapshot)!,
+      (_, i) => storyVmOf(game.vm).programSnapshotOf(store.snapshotAt(i)!.snapshot)!,
     );
     const sizes: number[] = [];
     snapshots.forEach((snapshot, i) => {
@@ -270,11 +277,8 @@ describe("the checkpoints of a game on the program engine", () => {
     inner.beats[0].counts = [null];
     malformed.story = JSON.stringify(inner);
     malformed.modules.core = { ...malformed.modules.core, marker: "from the refused save" };
-    const engine = game.story as unknown as ProgramStory;
-    engine.ChoosePathString("MAIN");
-    engine.ContinueAsync();
-    expect(engine.asyncContinueComplete).toBe(false);
-    const state = engine.state.toJson();
+    openALine(game);
+    const state = stateOf(game);
     const core = () => JSON.stringify((game as any)._modules.core?.state);
     const modules = core();
     let cancelled = 0;
@@ -288,8 +292,8 @@ describe("the checkpoints of a game on the program engine", () => {
       },
     };
     expect(game.load(JSON.stringify(malformed))).toBe(false);
-    expect(engine.asyncContinueComplete).toBe(false);
-    expect(engine.state.toJson()).toBe(state);
+    expect(game.vm.standing().status).toBe("paused");
+    expect(stateOf(game)).toBe(state);
     expect(core()).toBe(modules);
     expect(cancelled).toBe(0);
     expect((game as any)._pendingPreview).not.toBeNull();
@@ -300,10 +304,7 @@ describe("the checkpoints of a game on the program engine", () => {
     const game = createGame(program, { checkpointBaseInterval: 7 });
     drive(game);
     const valid = game.checkpoints.getJson(5)!;
-    const engine = game.story as unknown as ProgramStory;
-    engine.ChoosePathString("MAIN");
-    engine.ContinueAsync();
-    expect(engine.asyncContinueComplete).toBe(false);
+    openALine(game);
     const storyless = JSON.stringify({ ...JSON.parse(valid), story: "" });
     const unreadableRuntime = { ...JSON.parse(valid), runtime: "{not json" };
     const noModules = JSON.parse(valid);
@@ -324,7 +325,7 @@ describe("the checkpoints of a game on the program engine", () => {
         conditionsEncountered: {},
       }),
     };
-    const state = engine.state.toJson();
+    const state = stateOf(game);
     const core = () => JSON.stringify((game as any)._modules.core?.state);
     const modules = core();
     const runtime = () => (game as any)._runtimeState.toJSON();
@@ -350,14 +351,14 @@ describe("the checkpoints of a game on the program engine", () => {
       JSON.stringify(runtimeOfAnotherShape),
     ]) {
       expect(game.load(save)).toBe(false);
-      expect(engine.asyncContinueComplete).toBe(false);
-      expect(engine.state.toJson()).toBe(state);
+      expect(game.vm.standing().status).toBe("paused");
+      expect(stateOf(game)).toBe(state);
       expect(core()).toBe(modules);
       expect(runtime()).toBe(runtimeBefore);
       expect(cancelled).toBe(0);
     }
     expect(game.load(valid)).toBe(true);
-    expect(engine.asyncContinueComplete).toBe(true);
+    expect(game.vm.standing().status).toBe("ready");
     expect(cancelled).toBe(1);
   });
 
@@ -368,13 +369,10 @@ describe("the checkpoints of a game on the program engine", () => {
     });
     const run = drive(game);
     expect(run.finished).toBe(true);
-    const engine = game.story as unknown as ProgramStory;
-    engine.ChoosePathString("MAIN");
-    engine.ContinueAsync();
-    expect(engine.asyncContinueComplete).toBe(false);
+    openALine(game);
     expect(game.restoreCheckpoint(1)).toBe(true);
-    expect(engine.asyncContinueComplete).toBe(true);
-    expect(() => engine.currentText).not.toThrow();
+    expect(game.vm.standing().status).toBe("ready");
+    expect(() => beatText(game.vm)).not.toThrow();
   });
 
   it("restore in place after a compile for every statement it kept, translate one it emitted again, and report one it cannot place unplaced", () => {
@@ -414,12 +412,12 @@ describe("the checkpoints of a game on the program engine", () => {
     const below = edit(2, 7, "  Four.".length, "\n  Five.");
     game.updateProgram(below.program);
     expect(game.restoreCheckpoint(two)).toBe(true);
-    expect(game.story.variablesState.GetVariableWithName("seen")?.toString()).toBe("1");
+    expect(globalOf(game.vm, "seen")).toBe(1);
     const at = edit(3, 6, "  Three".length, " again");
     game.updateProgram(at.program);
     expect(game.checkpoints.getJson(two)).not.toBeNull();
     expect(game.restoreCheckpoint(two)).toBe(true);
-    expect(game.story.variablesState.GetVariableWithName("seen")?.toString()).toBe("1");
+    expect(globalOf(game.vm, "seen")).toBe(1);
     c.compiler.updateDocument({
       textDocument: { uri: MAIN, version: 4 },
       contentChanges: [
@@ -436,14 +434,11 @@ describe("the checkpoints of a game on the program engine", () => {
     game.updateProgram(gone.program);
     expect(game.checkpoints.getJson(two)).toBeNull();
     expect(game.checkpoints.at(two)).toBeNull();
-    const engine = game.story as unknown as ProgramStory;
-    engine.ChoosePathString("MAIN");
-    engine.ContinueAsync();
-    expect(engine.asyncContinueComplete).toBe(false);
-    const before = engine.state.toJson();
+    openALine(game);
+    const before = stateOf(game);
     expect(game.restoreCheckpoint(two)).toBe(false);
-    expect(engine.asyncContinueComplete).toBe(false);
-    expect(engine.state.toJson()).toBe(before);
+    expect(game.vm.standing().status).toBe("paused");
+    expect(stateOf(game)).toBe(before);
   });
 
   it("keep every checkpoint a chain across an edit needs while others fold, and load from that chain", () => {
@@ -485,7 +480,7 @@ describe("the checkpoints of a game on the program engine", () => {
     routeTo(edited, 13);
 
     const store = game.checkpoints;
-    const vm = game.vm as StoryVm;
+    const vm = storyVmOf(game.vm);
     const indices = Array.from({ length: store.length }, (_, i) => i);
     const ids = indices.map((i) => store.snapshotOf(i)!);
     const snapshots = ids.map((id) => vm.programSnapshotOf(id)!);
@@ -500,7 +495,7 @@ describe("the checkpoints of a game on the program engine", () => {
 
     const fresh = createGame(edited);
     expect(fresh.load(saved[crossing]!)).toBe(true);
-    const bag = (of: Game) => JSON.parse(JSON.stringify((of.story.variablesState as any).$("bag")));
+    const bag = (of: Game) => JSON.parse(JSON.stringify(globalOf(of.vm, "bag")));
     expect(game.loadCheckpoint(store.checkpointAt(crossing)!)).toBe(true);
     expect(bag(game)).toEqual(bag(fresh));
     expect(game.save()).toBe(fresh.save());

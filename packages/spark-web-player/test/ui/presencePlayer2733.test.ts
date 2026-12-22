@@ -2,6 +2,7 @@ import { Coordinator } from "@impower/spark-engine/src/game/core/classes/Coordin
 import { afterEach, describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
 import { FakeTransition, playBeat as play } from "./transitionFakes.fixture";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const PRESENCE = "data-presence";
 
@@ -26,7 +27,7 @@ const installTransitions = (win: any) => {
 };
 
 const FADING_BOX = `define config.ui {
-  layouts_initial = { }
+  views_initial = { }
 }
 
 define style.dialogue {
@@ -296,7 +297,7 @@ describe("the player plays an element's @initial, @show and @hide (#2733)", () =
 
   test("a click that shows the whole line removes a branch still leaving", async () => {
     const h = await playing(`define config.ui {
-  layouts_initial = { }
+  views_initial = { }
 }
 
 store shown = true
@@ -317,7 +318,7 @@ view main {
 }
 `);
     const badge = h.overlay.querySelector(".badge") as HTMLElement;
-    (h.game.story as any).variablesState.$("shown", false);
+    setGlobal(h.game.vm, "shown", false);
     const coordinator = new Coordinator(h.game, { end: 0, text: { dialogue: [{ text: "Hello." }] } } as any);
     for (let i = 0; i < 10; i += 1) {
       await flushMicrotasks(10);
@@ -352,7 +353,7 @@ view main {
 
   test("a picture replacing a leaving line clears the line and keeps the target", async () => {
     const h = await playing(`define config.ui {
-  layouts_initial = { }
+  views_initial = { }
 }
 
 define image.SPRITE {

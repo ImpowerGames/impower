@@ -7,11 +7,13 @@ import {
   flushMicrotasks,
   type UIHarness,
 } from "./harness/uiTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
+import { callInStory } from "../harness/gameUnderTest";
 
 const PRESENCE = "data-presence";
 
 const NO_BOX = `define config.ui {
-  layouts_initial = { }
+  views_initial = { }
 }
 `;
 
@@ -562,7 +564,7 @@ view main {
 `;
 
   const refresh = (h: UIHarness, shown: boolean) => {
-    (h.game.story as any).variablesState.$("shown", shown);
+    setGlobal(h.game.vm, "shown", shown);
     h.game.module.ui.setMotion(true);
     h.game.module.ui.refreshLayouts();
   };
@@ -591,13 +593,13 @@ view main {
     const h = harness(BRANCH);
     await h.ready;
     h.reset();
-    (h.game.story as any).variablesState.$("shown", true);
+    setGlobal(h.game.vm, "shown", true);
     h.game.module.ui.setMotion(false);
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(10);
     const [badge] = h.game.module.ui.findIds("badge");
     expect(presenceOf(h, badge!)).toBeUndefined();
-    (h.game.story as any).variablesState.$("shown", false);
+    setGlobal(h.game.vm, "shown", false);
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(10);
     expect(destroyed(h, badge!)).toHaveLength(1);
@@ -641,7 +643,7 @@ view main {
     await h.ready;
     const [first] = h.game.module.ui.findIds("item");
     h.reset();
-    (h.game.story as any).EvaluateFunction("grow", []);
+    callInStory(h.game, "grow");
     moving(h);
     await flushMicrotasks(10);
     const added = h.game.module.ui.findIds("item").filter((id) => id !== first);
@@ -649,7 +651,7 @@ view main {
     expect(motions(h)).toEqual([{ element: added[0], presence: "show" }]);
     await settle(h);
     h.reset();
-    (h.game.story as any).EvaluateFunction("shrink", []);
+    callInStory(h.game, "shrink");
     moving(h);
     await flushMicrotasks(10);
     expect(motions(h)).toEqual([{ element: added[0], presence: "hide" }]);
@@ -681,7 +683,7 @@ view main {
     await h.ready;
     const [calm] = h.game.module.ui.findIds("item");
     h.reset();
-    (h.game.story as any).variablesState.$("mood", "angry");
+    setGlobal(h.game.vm, "mood", "angry");
     moving(h);
     await flushMicrotasks(10);
     const [angry] = h.game.module.ui.findIds("item");

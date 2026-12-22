@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const story = (previous: string, next: string, hide = true, carry = 1) => `
 define character.RAFFLES {
@@ -118,7 +119,7 @@ for (const [name, input, next, text] of [
 ] as const) {
   test("a remount during the leave replays the swapped-in page's bubbles with the text each now shows, " + name, async () => {
     const h = await pending(story(before, input), next);
-    (h.game.story as any).variablesState.$("alternate", true);
+    setGlobal(h.game.vm, "alternate", true);
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(30);
     const replacement = bubbleIds(h, "alternate");
@@ -163,7 +164,7 @@ test("a reactive retirement started while the swap is realizing is finalized", a
     if ((args[0] as { swap?: boolean } | undefined)?.swap && !retired) {
       const bubble = page(h)[0].bubble;
       queueMicrotask(() => {
-        (h.game.story as any).variablesState.$("alternate", true);
+        setGlobal(h.game.vm, "alternate", true);
         h.game.module.ui.refreshLayouts();
         retired = bubble;
       });

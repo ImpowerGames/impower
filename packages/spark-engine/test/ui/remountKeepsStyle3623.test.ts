@@ -7,9 +7,10 @@ import {
   flushMicrotasks,
   type UIHarness,
 } from "./harness/uiTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `define config.ui {
-  layouts_initial = { main }
+  views_initial = { main }
 }
 
 store flag = true
@@ -58,7 +59,7 @@ const playing = (game: Game) => {
 };
 
 async function setFlag(h: UIHarness, value: boolean) {
-  (h.game.story as any).variablesState.$("flag", value);
+  setGlobal(h.game.vm, "flag", value);
   h.game.module.ui.refreshLayouts();
   await flushMicrotasks(20);
 }
@@ -113,7 +114,7 @@ describe("an element rebuilt by an if change in Play (#3623)", () => {
 });
 
 const ENTRY_IF_SOURCE = `define config.ui {
-  layouts_initial = { main }
+  views_initial = { main }
 }
 
 define character.RAFFLES {
@@ -147,7 +148,7 @@ end
 `;
 
 const STREAM_IF_SOURCE = `define config.ui {
-  layouts_initial = { main }
+  views_initial = { main }
 }
 
 define character.RAFFLES {

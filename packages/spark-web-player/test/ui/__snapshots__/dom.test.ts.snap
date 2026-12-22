@@ -516,7 +516,7 @@ exports[`dom render > dialogue line renders per-glyph text spans 1`] = `
   font-weight: 400;
   color: var(--theme-color-slate80);
 }
-spark-web-player #game .layouts {
+spark-web-player #game .views {
   isolation: isolate;
   font-size: 24px;
   & :where([data-ui-handler]) {
@@ -831,28 +831,28 @@ spark-web-player #game .stage {
 spark-web-player #game .screentextbox {
   z-index: -1;
 }
-spark-web-player #game .layoutdialogue {
+spark-web-player #game .viewdialogue {
   position: static;
 }
-spark-web-player #game .layoutaction {
+spark-web-player #game .viewaction {
   position: static;
 }
-spark-web-player #game .layouttitle {
+spark-web-player #game .viewtitle {
   position: static;
 }
-spark-web-player #game .layoutheading {
+spark-web-player #game .viewheading {
   position: static;
 }
-spark-web-player #game .layouttransitional {
+spark-web-player #game .viewtransitional {
   position: static;
 }
-spark-web-player #game .layoutchoices {
+spark-web-player #game .viewchoices {
   z-index: -1;
 }
-spark-web-player #game .layouttextbox {
+spark-web-player #game .viewtextbox {
   z-index: -1;
 }
-spark-web-player #game .layouttextstream {
+spark-web-player #game .viewtextstream {
   z-index: -1;
 }
 spark-web-player #game .backdrop {
@@ -2884,7 +2884,7 @@ spark-web-player #game .textstreamend {
                   "tag": "div",
                 },
               ],
-              "class": "layoutchoices",
+              "class": "viewchoices",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
@@ -2904,12 +2904,12 @@ spark-web-player #game .textstreamend {
                   "tag": "div",
                 },
               ],
-              "class": "layouttextstream",
+              "class": "viewtextstream",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
           ],
-          "class": "layouts",
+          "class": "views",
           "style": "position: absolute; inset: 0px; opacity: 1;",
           "tag": "div",
         },
@@ -3438,7 +3438,7 @@ exports[`dom render > image show renders background span + img 1`] = `
   font-weight: 400;
   color: var(--theme-color-slate80);
 }
-spark-web-player #game .layouts {
+spark-web-player #game .views {
   isolation: isolate;
   font-size: 24px;
   & :where([data-ui-handler]) {
@@ -3753,28 +3753,28 @@ spark-web-player #game .stage {
 spark-web-player #game .screentextbox {
   z-index: -1;
 }
-spark-web-player #game .layoutdialogue {
+spark-web-player #game .viewdialogue {
   position: static;
 }
-spark-web-player #game .layoutaction {
+spark-web-player #game .viewaction {
   position: static;
 }
-spark-web-player #game .layouttitle {
+spark-web-player #game .viewtitle {
   position: static;
 }
-spark-web-player #game .layoutheading {
+spark-web-player #game .viewheading {
   position: static;
 }
-spark-web-player #game .layouttransitional {
+spark-web-player #game .viewtransitional {
   position: static;
 }
-spark-web-player #game .layoutchoices {
+spark-web-player #game .viewchoices {
   z-index: -1;
 }
-spark-web-player #game .layouttextbox {
+spark-web-player #game .viewtextbox {
   z-index: -1;
 }
-spark-web-player #game .layouttextstream {
+spark-web-player #game .viewtextstream {
   z-index: -1;
 }
 spark-web-player #game .backdrop {
@@ -5772,7 +5772,7 @@ spark-web-player #game .textstreamend {
                   "tag": "div",
                 },
               ],
-              "class": "layoutchoices",
+              "class": "viewchoices",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
@@ -5792,12 +5792,12 @@ spark-web-player #game .textstreamend {
                   "tag": "div",
                 },
               ],
-              "class": "layouttextstream",
+              "class": "viewtextstream",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
           ],
-          "class": "layouts",
+          "class": "views",
           "style": "position: absolute; inset: 0px; opacity: 1;",
           "tag": "div",
         },
@@ -6326,7 +6326,7 @@ exports[`dom render > inline-styled dialogue (bold) sets font-weight on the styl
   font-weight: 400;
   color: var(--theme-color-slate80);
 }
-spark-web-player #game .layouts {
+spark-web-player #game .views {
   isolation: isolate;
   font-size: 24px;
   & :where([data-ui-handler]) {
@@ -6641,28 +6641,28 @@ spark-web-player #game .stage {
 spark-web-player #game .screentextbox {
   z-index: -1;
 }
-spark-web-player #game .layoutdialogue {
+spark-web-player #game .viewdialogue {
   position: static;
 }
-spark-web-player #game .layoutaction {
+spark-web-player #game .viewaction {
   position: static;
 }
-spark-web-player #game .layouttitle {
+spark-web-player #game .viewtitle {
   position: static;
 }
-spark-web-player #game .layoutheading {
+spark-web-player #game .viewheading {
   position: static;
 }
-spark-web-player #game .layouttransitional {
+spark-web-player #game .viewtransitional {
   position: static;
 }
-spark-web-player #game .layoutchoices {
+spark-web-player #game .viewchoices {
   z-index: -1;
 }
-spark-web-player #game .layouttextbox {
+spark-web-player #game .viewtextbox {
   z-index: -1;
 }
-spark-web-player #game .layouttextstream {
+spark-web-player #game .viewtextstream {
   z-index: -1;
 }
 spark-web-player #game .backdrop {
@@ -8778,7 +8778,7 @@ spark-web-player #game .textstreamend {
                   "tag": "div",
                 },
               ],
-              "class": "layoutchoices",
+              "class": "viewchoices",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
@@ -8798,12 +8798,12 @@ spark-web-player #game .textstreamend {
                   "tag": "div",
                 },
               ],
-              "class": "layouttextstream",
+              "class": "viewtextstream",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
           ],
-          "class": "layouts",
+          "class": "views",
           "style": "position: absolute; inset: 0px; opacity: 1;",
           "tag": "div",
         },
@@ -9332,7 +9332,7 @@ exports[`dom render > screen tree renders into overlay 1`] = `
   font-weight: 400;
   color: var(--theme-color-slate80);
 }
-spark-web-player #game .layouts {
+spark-web-player #game .views {
   isolation: isolate;
   font-size: 24px;
   & :where([data-ui-handler]) {
@@ -9647,28 +9647,28 @@ spark-web-player #game .stage {
 spark-web-player #game .screentextbox {
   z-index: -1;
 }
-spark-web-player #game .layoutdialogue {
+spark-web-player #game .viewdialogue {
   position: static;
 }
-spark-web-player #game .layoutaction {
+spark-web-player #game .viewaction {
   position: static;
 }
-spark-web-player #game .layouttitle {
+spark-web-player #game .viewtitle {
   position: static;
 }
-spark-web-player #game .layoutheading {
+spark-web-player #game .viewheading {
   position: static;
 }
-spark-web-player #game .layouttransitional {
+spark-web-player #game .viewtransitional {
   position: static;
 }
-spark-web-player #game .layoutchoices {
+spark-web-player #game .viewchoices {
   z-index: -1;
 }
-spark-web-player #game .layouttextbox {
+spark-web-player #game .viewtextbox {
   z-index: -1;
 }
-spark-web-player #game .layouttextstream {
+spark-web-player #game .viewtextstream {
   z-index: -1;
 }
 spark-web-player #game .backdrop {
@@ -11648,7 +11648,7 @@ spark-web-player #game .textstreamend {
                   "tag": "div",
                 },
               ],
-              "class": "layoutchoices",
+              "class": "viewchoices",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
@@ -11668,12 +11668,12 @@ spark-web-player #game .textstreamend {
                   "tag": "div",
                 },
               ],
-              "class": "layouttextstream",
+              "class": "viewtextstream",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
           ],
-          "class": "layouts",
+          "class": "views",
           "style": "position: absolute; inset: 0px; opacity: 0;",
           "tag": "div",
         },
@@ -12201,7 +12201,7 @@ exports[`dom render · choices + real click > a real DOM click on a choice clear
   font-weight: 400;
   color: var(--theme-color-slate80);
 }
-spark-web-player #game .layouts {
+spark-web-player #game .views {
   isolation: isolate;
   font-size: 24px;
   & :where([data-ui-handler]) {
@@ -12516,28 +12516,28 @@ spark-web-player #game .stage {
 spark-web-player #game .screentextbox {
   z-index: -1;
 }
-spark-web-player #game .layoutdialogue {
+spark-web-player #game .viewdialogue {
   position: static;
 }
-spark-web-player #game .layoutaction {
+spark-web-player #game .viewaction {
   position: static;
 }
-spark-web-player #game .layouttitle {
+spark-web-player #game .viewtitle {
   position: static;
 }
-spark-web-player #game .layoutheading {
+spark-web-player #game .viewheading {
   position: static;
 }
-spark-web-player #game .layouttransitional {
+spark-web-player #game .viewtransitional {
   position: static;
 }
-spark-web-player #game .layoutchoices {
+spark-web-player #game .viewchoices {
   z-index: -1;
 }
-spark-web-player #game .layouttextbox {
+spark-web-player #game .viewtextbox {
   z-index: -1;
 }
-spark-web-player #game .layouttextstream {
+spark-web-player #game .viewtextstream {
   z-index: -1;
 }
 spark-web-player #game .backdrop {
@@ -14423,7 +14423,7 @@ spark-web-player #game .textstreamend {
                   "tag": "div",
                 },
               ],
-              "class": "layouttextstream",
+              "class": "viewtextstream",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
@@ -14546,7 +14546,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutaction",
+                          "class": "viewaction",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -14581,7 +14581,7 @@ spark-web-player #game .textstreamend {
               "tag": "div",
             },
           ],
-          "class": "layouts",
+          "class": "views",
           "style": "position: absolute; inset: 0px; opacity: 1;",
           "tag": "div",
         },
@@ -15109,7 +15109,7 @@ exports[`dom render · choices + real click > choices render into overlay 1`] = 
   font-weight: 400;
   color: var(--theme-color-slate80);
 }
-spark-web-player #game .layouts {
+spark-web-player #game .views {
   isolation: isolate;
   font-size: 24px;
   & :where([data-ui-handler]) {
@@ -15424,28 +15424,28 @@ spark-web-player #game .stage {
 spark-web-player #game .screentextbox {
   z-index: -1;
 }
-spark-web-player #game .layoutdialogue {
+spark-web-player #game .viewdialogue {
   position: static;
 }
-spark-web-player #game .layoutaction {
+spark-web-player #game .viewaction {
   position: static;
 }
-spark-web-player #game .layouttitle {
+spark-web-player #game .viewtitle {
   position: static;
 }
-spark-web-player #game .layoutheading {
+spark-web-player #game .viewheading {
   position: static;
 }
-spark-web-player #game .layouttransitional {
+spark-web-player #game .viewtransitional {
   position: static;
 }
-spark-web-player #game .layoutchoices {
+spark-web-player #game .viewchoices {
   z-index: -1;
 }
-spark-web-player #game .layouttextbox {
+spark-web-player #game .viewtextbox {
   z-index: -1;
 }
-spark-web-player #game .layouttextstream {
+spark-web-player #game .viewtextstream {
   z-index: -1;
 }
 spark-web-player #game .backdrop {
@@ -17372,12 +17372,12 @@ spark-web-player #game .textstreamend {
                   "tag": "div",
                 },
               ],
-              "class": "layouttextstream",
+              "class": "viewtextstream",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
           ],
-          "class": "layouts",
+          "class": "views",
           "style": "position: absolute; inset: 0px; opacity: 1;",
           "tag": "div",
         },
@@ -17909,7 +17909,7 @@ exports[`dom render · image lifecycle > asset-bearing hide destroys its transie
   font-weight: 400;
   color: var(--theme-color-slate80);
 }
-spark-web-player #game .layouts {
+spark-web-player #game .views {
   isolation: isolate;
   font-size: 24px;
   & :where([data-ui-handler]) {
@@ -18224,28 +18224,28 @@ spark-web-player #game .stage {
 spark-web-player #game .screentextbox {
   z-index: -1;
 }
-spark-web-player #game .layoutdialogue {
+spark-web-player #game .viewdialogue {
   position: static;
 }
-spark-web-player #game .layoutaction {
+spark-web-player #game .viewaction {
   position: static;
 }
-spark-web-player #game .layouttitle {
+spark-web-player #game .viewtitle {
   position: static;
 }
-spark-web-player #game .layoutheading {
+spark-web-player #game .viewheading {
   position: static;
 }
-spark-web-player #game .layouttransitional {
+spark-web-player #game .viewtransitional {
   position: static;
 }
-spark-web-player #game .layoutchoices {
+spark-web-player #game .viewchoices {
   z-index: -1;
 }
-spark-web-player #game .layouttextbox {
+spark-web-player #game .viewtextbox {
   z-index: -1;
 }
-spark-web-player #game .layouttextstream {
+spark-web-player #game .viewtextstream {
   z-index: -1;
 }
 spark-web-player #game .backdrop {
@@ -20197,7 +20197,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutdialogue",
+                          "class": "viewdialogue",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -20222,7 +20222,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutaction",
+                          "class": "viewaction",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -20247,7 +20247,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layouttitle",
+                          "class": "viewtitle",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -20272,7 +20272,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutheading",
+                          "class": "viewheading",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -20297,7 +20297,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layouttransitional",
+                          "class": "viewtransitional",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -20483,7 +20483,7 @@ spark-web-player #game .textstreamend {
                   "tag": "div",
                 },
               ],
-              "class": "layoutchoices",
+              "class": "viewchoices",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
@@ -20503,12 +20503,12 @@ spark-web-player #game .textstreamend {
                   "tag": "div",
                 },
               ],
-              "class": "layouttextstream",
+              "class": "viewtextstream",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
           ],
-          "class": "layouts",
+          "class": "views",
           "style": "position: absolute; inset: 0px; opacity: 1;",
           "tag": "div",
         },
@@ -21040,7 +21040,7 @@ exports[`dom render · image lifecycle > crossfade: show BG then BG2 leaves only
   font-weight: 400;
   color: var(--theme-color-slate80);
 }
-spark-web-player #game .layouts {
+spark-web-player #game .views {
   isolation: isolate;
   font-size: 24px;
   & :where([data-ui-handler]) {
@@ -21355,28 +21355,28 @@ spark-web-player #game .stage {
 spark-web-player #game .screentextbox {
   z-index: -1;
 }
-spark-web-player #game .layoutdialogue {
+spark-web-player #game .viewdialogue {
   position: static;
 }
-spark-web-player #game .layoutaction {
+spark-web-player #game .viewaction {
   position: static;
 }
-spark-web-player #game .layouttitle {
+spark-web-player #game .viewtitle {
   position: static;
 }
-spark-web-player #game .layoutheading {
+spark-web-player #game .viewheading {
   position: static;
 }
-spark-web-player #game .layouttransitional {
+spark-web-player #game .viewtransitional {
   position: static;
 }
-spark-web-player #game .layoutchoices {
+spark-web-player #game .viewchoices {
   z-index: -1;
 }
-spark-web-player #game .layouttextbox {
+spark-web-player #game .viewtextbox {
   z-index: -1;
 }
-spark-web-player #game .layouttextstream {
+spark-web-player #game .viewtextstream {
   z-index: -1;
 }
 spark-web-player #game .backdrop {
@@ -23328,7 +23328,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutdialogue",
+                          "class": "viewdialogue",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -23353,7 +23353,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutaction",
+                          "class": "viewaction",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -23378,7 +23378,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layouttitle",
+                          "class": "viewtitle",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -23403,7 +23403,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutheading",
+                          "class": "viewheading",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -23428,7 +23428,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layouttransitional",
+                          "class": "viewtransitional",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -23614,7 +23614,7 @@ spark-web-player #game .textstreamend {
                   "tag": "div",
                 },
               ],
-              "class": "layoutchoices",
+              "class": "viewchoices",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
@@ -23634,12 +23634,12 @@ spark-web-player #game .textstreamend {
                   "tag": "div",
                 },
               ],
-              "class": "layouttextstream",
+              "class": "viewtextstream",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
           ],
-          "class": "layouts",
+          "class": "views",
           "style": "position: absolute; inset: 0px; opacity: 1;",
           "tag": "div",
         },
@@ -24171,7 +24171,7 @@ exports[`dom render · image lifecycle > image animate keeps the shown layer 1`]
   font-weight: 400;
   color: var(--theme-color-slate80);
 }
-spark-web-player #game .layouts {
+spark-web-player #game .views {
   isolation: isolate;
   font-size: 24px;
   & :where([data-ui-handler]) {
@@ -24486,28 +24486,28 @@ spark-web-player #game .stage {
 spark-web-player #game .screentextbox {
   z-index: -1;
 }
-spark-web-player #game .layoutdialogue {
+spark-web-player #game .viewdialogue {
   position: static;
 }
-spark-web-player #game .layoutaction {
+spark-web-player #game .viewaction {
   position: static;
 }
-spark-web-player #game .layouttitle {
+spark-web-player #game .viewtitle {
   position: static;
 }
-spark-web-player #game .layoutheading {
+spark-web-player #game .viewheading {
   position: static;
 }
-spark-web-player #game .layouttransitional {
+spark-web-player #game .viewtransitional {
   position: static;
 }
-spark-web-player #game .layoutchoices {
+spark-web-player #game .viewchoices {
   z-index: -1;
 }
-spark-web-player #game .layouttextbox {
+spark-web-player #game .viewtextbox {
   z-index: -1;
 }
-spark-web-player #game .layouttextstream {
+spark-web-player #game .viewtextstream {
   z-index: -1;
 }
 spark-web-player #game .backdrop {
@@ -26459,7 +26459,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutdialogue",
+                          "class": "viewdialogue",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -26484,7 +26484,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutaction",
+                          "class": "viewaction",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -26509,7 +26509,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layouttitle",
+                          "class": "viewtitle",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -26534,7 +26534,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutheading",
+                          "class": "viewheading",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -26559,7 +26559,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layouttransitional",
+                          "class": "viewtransitional",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -26745,7 +26745,7 @@ spark-web-player #game .textstreamend {
                   "tag": "div",
                 },
               ],
-              "class": "layoutchoices",
+              "class": "viewchoices",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
@@ -26765,12 +26765,12 @@ spark-web-player #game .textstreamend {
                   "tag": "div",
                 },
               ],
-              "class": "layouttextstream",
+              "class": "viewtextstream",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
           ],
-          "class": "layouts",
+          "class": "views",
           "style": "position: absolute; inset: 0px; opacity: 1;",
           "tag": "div",
         },
@@ -27302,7 +27302,7 @@ exports[`dom render · image lifecycle > image hide clears the backdrop layer 1`
   font-weight: 400;
   color: var(--theme-color-slate80);
 }
-spark-web-player #game .layouts {
+spark-web-player #game .views {
   isolation: isolate;
   font-size: 24px;
   & :where([data-ui-handler]) {
@@ -27617,28 +27617,28 @@ spark-web-player #game .stage {
 spark-web-player #game .screentextbox {
   z-index: -1;
 }
-spark-web-player #game .layoutdialogue {
+spark-web-player #game .viewdialogue {
   position: static;
 }
-spark-web-player #game .layoutaction {
+spark-web-player #game .viewaction {
   position: static;
 }
-spark-web-player #game .layouttitle {
+spark-web-player #game .viewtitle {
   position: static;
 }
-spark-web-player #game .layoutheading {
+spark-web-player #game .viewheading {
   position: static;
 }
-spark-web-player #game .layouttransitional {
+spark-web-player #game .viewtransitional {
   position: static;
 }
-spark-web-player #game .layoutchoices {
+spark-web-player #game .viewchoices {
   z-index: -1;
 }
-spark-web-player #game .layouttextbox {
+spark-web-player #game .viewtextbox {
   z-index: -1;
 }
-spark-web-player #game .layouttextstream {
+spark-web-player #game .viewtextstream {
   z-index: -1;
 }
 spark-web-player #game .backdrop {
@@ -29590,7 +29590,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutdialogue",
+                          "class": "viewdialogue",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -29615,7 +29615,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutaction",
+                          "class": "viewaction",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -29640,7 +29640,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layouttitle",
+                          "class": "viewtitle",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -29665,7 +29665,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutheading",
+                          "class": "viewheading",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -29690,7 +29690,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layouttransitional",
+                          "class": "viewtransitional",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -29876,7 +29876,7 @@ spark-web-player #game .textstreamend {
                   "tag": "div",
                 },
               ],
-              "class": "layoutchoices",
+              "class": "viewchoices",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
@@ -29896,12 +29896,12 @@ spark-web-player #game .textstreamend {
                   "tag": "div",
                 },
               ],
-              "class": "layouttextstream",
+              "class": "viewtextstream",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
           ],
-          "class": "layouts",
+          "class": "views",
           "style": "position: absolute; inset: 0px; opacity: 1;",
           "tag": "div",
         },
@@ -30433,7 +30433,7 @@ exports[`dom render · image lifecycle > layered images stack background-image o
   font-weight: 400;
   color: var(--theme-color-slate80);
 }
-spark-web-player #game .layouts {
+spark-web-player #game .views {
   isolation: isolate;
   font-size: 24px;
   & :where([data-ui-handler]) {
@@ -30748,28 +30748,28 @@ spark-web-player #game .stage {
 spark-web-player #game .screentextbox {
   z-index: -1;
 }
-spark-web-player #game .layoutdialogue {
+spark-web-player #game .viewdialogue {
   position: static;
 }
-spark-web-player #game .layoutaction {
+spark-web-player #game .viewaction {
   position: static;
 }
-spark-web-player #game .layouttitle {
+spark-web-player #game .viewtitle {
   position: static;
 }
-spark-web-player #game .layoutheading {
+spark-web-player #game .viewheading {
   position: static;
 }
-spark-web-player #game .layouttransitional {
+spark-web-player #game .viewtransitional {
   position: static;
 }
-spark-web-player #game .layoutchoices {
+spark-web-player #game .viewchoices {
   z-index: -1;
 }
-spark-web-player #game .layouttextbox {
+spark-web-player #game .viewtextbox {
   z-index: -1;
 }
-spark-web-player #game .layouttextstream {
+spark-web-player #game .viewtextstream {
   z-index: -1;
 }
 spark-web-player #game .backdrop {
@@ -32728,7 +32728,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutdialogue",
+                          "class": "viewdialogue",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -32753,7 +32753,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutaction",
+                          "class": "viewaction",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -32778,7 +32778,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layouttitle",
+                          "class": "viewtitle",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -32803,7 +32803,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layoutheading",
+                          "class": "viewheading",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -32828,7 +32828,7 @@ spark-web-player #game .textstreamend {
                               "tag": "div",
                             },
                           ],
-                          "class": "layouttransitional",
+                          "class": "viewtransitional",
                           "style": "display: flex; flex-direction: column;",
                           "tag": "div",
                         },
@@ -33014,7 +33014,7 @@ spark-web-player #game .textstreamend {
                   "tag": "div",
                 },
               ],
-              "class": "layoutchoices",
+              "class": "viewchoices",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
@@ -33034,12 +33034,12 @@ spark-web-player #game .textstreamend {
                   "tag": "div",
                 },
               ],
-              "class": "layouttextstream",
+              "class": "viewtextstream",
               "style": "position: absolute; inset: 0px; display: flex; flex-direction: column;",
               "tag": "div",
             },
           ],
-          "class": "layouts",
+          "class": "views",
           "style": "position: absolute; inset: 0px; opacity: 1;",
           "tag": "div",
         },

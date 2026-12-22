@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { buildDefinesContext } from "@impower/sparkdown/src/compiler/context";
 import { programDefinesOf } from "./compileProgram";
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 
 const BUILTINS_PRELUDE = readFileSync(
   new URL(
@@ -16,7 +17,7 @@ const PRELUDE_URI = "file:///__builtins__.sd";
 export const compilePrelude = (
   edit: (prelude: string) => string = (prelude) => prelude,
 ) => {
-  const compiler = new SparkdownCompiler();
+  const compiler = new SparkdownCompiler(vmBackendUnderTest);
   compiler.configure({
     useBuiltinsPrelude: false,
     definitions: { builtins: {} as any },

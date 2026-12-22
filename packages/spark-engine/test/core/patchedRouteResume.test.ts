@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";
+import { globalOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -42,7 +44,7 @@ function compileSrc(src: string) {
 }
 
 function newGame(program: unknown) {
-  return new Game({
+  return gameUnderTest({
     program: program as any,
     now: () => 0,
     setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {
@@ -69,7 +71,7 @@ describe("a route replayed from the previous route's checkpoints", () => {
     game.patchAndSimulateRoute(planTo(game, program, lineOf("I believe you.")));
     expect(game.simulation).toBe("success");
     expect(game.simulationFailure).toBeUndefined();
-    expect((game.story.variablesState as any).$("trust")).toBe(2);
+    expect(globalOf(game.vm, "trust")).toBe(2);
   });
 
   test("takes no loop pass the checkpoint has already taken", () => {
@@ -101,11 +103,11 @@ end
     const program = compileSrc(LOOP);
     const game = newGame(program);
     game.patchAndSimulateRoute(planTo(game, program, loopLine("Middle beat.")));
-    expect((game.story.variablesState as any).$("total")).toBe(15);
+    expect(globalOf(game.vm, "total")).toBe(15);
 
     game.patchAndSimulateRoute(planTo(game, program, loopLine("First result.")));
     expect(game.simulation).toBe("success");
-    expect((game.story.variablesState as any).$("total")).toBe(25);
+    expect(globalOf(game.vm, "total")).toBe(25);
   });
 
   test("keeps the pins the new route was planned with", () => {

@@ -3,7 +3,8 @@ import { listCases, readCase, readExemptions } from "./caseFiles";
 import { caseIdOf, type CorpusCase, type StepRecord } from "./caseFormat";
 import { CORPUS_ROOT } from "./corpusRoot";
 import { CaseMismatch, replayCase, replayExemptedCase } from "./replayCase";
-import { CASE_TIMEOUT_MS, REPLAY_SHARD_COUNT, replayFileIndices, shardAreas } from "./replayShards";
+import { CASE_TIMEOUT_MS, REPLAY_SHARD_COUNT, exemptionsFor, replayFileIndices, shardAreas } from "./replayShards";
+import { OVER_TYPESCRIPT_VM, TYPESCRIPT_VM } from "../vmUnderTest";
 
 const cases = listCases(CORPUS_ROOT);
 const exemptions = readExemptions(CORPUS_ROOT);
@@ -16,6 +17,11 @@ describe("the VM corpus replays through pack, load and the surface", () => {
   test("every exemption names a case of the corpus", () => {
     const known = new Set(cases.map(caseIdOf));
     expect([...exemptions.keys()].filter((id) => !known.has(id))).toEqual([]);
+  });
+
+  test("only the TypeScript VM's replay exempts the cases on the lists", () => {
+    expect(exemptionsFor(TYPESCRIPT_VM)).toEqual(exemptions);
+    expect(exemptionsFor("another").size).toBe(0);
   });
 
   test("one replay file exists for each shard", () => {
@@ -35,7 +41,7 @@ describe("the VM corpus replays through pack, load and the surface", () => {
   });
 });
 
-describe("an upstream Luau file the TypeScript VM fails", () => {
+describe.runIf(OVER_TYPESCRIPT_VM)("an upstream Luau file the TypeScript VM fails", () => {
   const [id, exemption] = [...exemptions].find(([key]) => key.startsWith("luau-upstream/")) ?? [];
 
   test("is exempted, and fails the runner at its exemption's step and field once its line is taken off the list", () => {

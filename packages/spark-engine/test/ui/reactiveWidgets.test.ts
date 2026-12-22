@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, type UIHarness } from "./harness/uiTestHarness";
+import { globalOf, setGlobal } from "@impower/sparkdown/test/vmReads";
+import { callInStory } from "../harness/gameUnderTest";
 
 const evalGlobal = (h: UIHarness, name: string): unknown =>
-  (h.game.story as any).variablesState.$(name);
+  globalOf(h.game.vm, name);
 
 const created = (h: UIHarness, type: string): any[] =>
   h.snapshotFiltered("ui/create").filter((m: any) => m.params?.type === type);
@@ -124,7 +126,7 @@ view form {
     );
     await h.ready;
     h.reset();
-    (h.game.story as any).variablesState.$("label", "Cherry");
+    setGlobal(h.game.vm, "label", "Cherry");
     (h.game.module.ui as any).refreshLayouts();
     const valueUpdate = h
       .snapshotFiltered("ui/update")
@@ -152,7 +154,7 @@ view form {
     expect(input?.params?.attributes?.placeholder).toBe("Hi World");
 
     h.reset();
-    (h.game.story as any).EvaluateFunction("rename", []);
+    callInStory(h.game, "rename");
     (h.game.module.ui as any).refreshLayouts();
     const update = h
       .snapshotFiltered("ui/update")
@@ -191,7 +193,7 @@ view form {
     );
     await h.ready;
     h.reset();
-    (h.game.story as any).variablesState.$("volume", 75);
+    setGlobal(h.game.vm, "volume", 75);
     (h.game.module.ui as any).refreshLayouts();
     const fill = h
       .snapshotFiltered("ui/update")

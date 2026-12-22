@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
 import { compileUI, createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { QUIET_HOST, globalOf, setGlobal } from "@impower/sparkdown/test/vmReads";
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
+import { type Vm } from "@impower/sparkdown/src/vm";
+import { type Game } from "../../src/game/core/classes/Game";
 
 const SOURCE = `store hp = 100
 
@@ -22,31 +25,40 @@ scene start
 end
 `;
 
-const variablesOf = (game: any) => game.story.variablesState;
+const tracksChanges = (vm: Vm): boolean => {
+  const held = vm.takeChanges();
+  const hp = globalOf(vm, "hp") as number;
+  setGlobal(vm, "hp", hp + 1);
+  const { globals } = vm.takeChanges();
+  setGlobal(vm, "hp", hp);
+  vm.takeChanges();
+  vm.restoreChanges(held);
+  return globals.includes("hp");
+};
 
-const depsEnabled = (game: any): boolean =>
-  variablesOf(game).reactiveDepsEnabled === true;
+const depsEnabled = (game: Game): boolean => tracksChanges(game.vm);
 
 const withoutLayouts = (program: any) => ({
   ...program,
   sparkle: { ...program.sparkle, layouts: undefined },
 });
 
-describe("reactive dependency tracking is a setting of the engine", () => {
-  test("an engine built with the option tracks on every state it makes", () => {
+describe("reactive dependency tracking is a setting of the VM", () => {
+  test("a VM told to track changes keeps tracking them after a reset", () => {
     const { program } = compileUI(SOURCE);
-    const story = new ProgramStory(program.chunks!, { reactiveDeps: true });
-    expect(story.variablesState.reactiveDepsEnabled).toBe(true);
-    story.ResetState();
-    expect(story.variablesState.reactiveDepsEnabled).toBe(true);
+    const { vm } = vmBackendUnderTest.create(program.chunks!, QUIET_HOST);
+    vm.trackChanges("on");
+    expect(tracksChanges(vm)).toBe(true);
+    vm.reset();
+    expect(tracksChanges(vm)).toBe(true);
   });
 
-  test("an engine built without the option does not track", () => {
+  test("a VM not told to track changes does not", () => {
     const { program } = compileUI(SOURCE);
-    const story = new ProgramStory(program.chunks!);
-    expect(story.variablesState.reactiveDepsEnabled).toBe(false);
-    story.ResetState();
-    expect(story.variablesState.reactiveDepsEnabled).toBe(false);
+    const { vm } = vmBackendUnderTest.create(program.chunks!, QUIET_HOST);
+    expect(tracksChanges(vm)).toBe(false);
+    vm.reset();
+    expect(tracksChanges(vm)).toBe(false);
   });
 
   test("layout mount finds it on", async () => {
@@ -58,23 +70,22 @@ describe("reactive dependency tracking is a setting of the engine", () => {
   test("rewindStory (the STOP then PLAY restart path) keeps it", async () => {
     const h = createHarness(SOURCE);
     await h.ready;
-    const before = variablesOf(h.game);
+    setGlobal(h.game.vm, "hp", 42);
     (h.game as any).rewindStory();
-    expect(variablesOf(h.game) === before).toBe(false);
+    expect(globalOf(h.game.vm, "hp")).toBe(100);
     expect(depsEnabled(h.game)).toBe(true);
   });
 
-  test("updateProgram (the live-edit recompile path) builds an engine with it on", async () => {
+  test("updateProgram (the live-edit recompile path) keeps it", async () => {
     const h = createHarness(SOURCE);
     await h.ready;
-    const before = h.game.story;
     const { program } = compileUI(SOURCE);
     (h.game as any).updateProgram(program);
-    expect(h.game.story === before).toBe(false);
+    expect(h.game.program).toBe(program);
     expect(depsEnabled(h.game)).toBe(true);
   });
 
-  test("updateProgram to a program without layouts builds an engine with it off", async () => {
+  test("updateProgram to a program without layouts turns it off", async () => {
     const h = createHarness(SOURCE);
     await h.ready;
     const { program } = compileUI(SOURCE);
@@ -90,9 +101,9 @@ describe("reactive dependency tracking is a setting of the engine", () => {
     const { program } = compileUI(SOURCE);
     (h.game as any).updateProgram(program);
     h.game.checkpoint();
-    variablesOf(h.game).$("hp", 42);
+    setGlobal(h.game.vm, "hp", 42);
     expect(h.game.restoreCheckpoint(h.game.checkpoints.length - 1)).toBe(true);
-    expect(variablesOf(h.game).$("hp")).toBe(100);
+    expect(globalOf(h.game.vm, "hp")).toBe(100);
     expect(depsEnabled(h.game)).toBe(true);
   });
 
@@ -101,10 +112,10 @@ describe("reactive dependency tracking is a setting of the engine", () => {
     await h.ready;
     const { program } = compileUI(SOURCE);
     (h.game as any).updateProgram(program);
-    const before = variablesOf(h.game);
+    setGlobal(h.game.vm, "hp", 42);
     await h.preview(16);
     expect(h.game.previewedAddress).toBeTruthy();
-    expect(variablesOf(h.game) === before).toBe(false);
+    expect(globalOf(h.game.vm, "hp")).toBe(100);
     expect(depsEnabled(h.game)).toBe(true);
   });
 

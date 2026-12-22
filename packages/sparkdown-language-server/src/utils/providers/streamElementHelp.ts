@@ -1,5 +1,4 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { STREAM_STACKS } from "@impower/sparkdown/src/compiler/lower";
 import {
   braceBodyOwner,
   sparkleElementKeyParts,
@@ -9,6 +8,7 @@ import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { configKindAt } from "@impower/sparkdown/src/compiler/syntax";
 import { configCursorAt, configDefineKeyAt } from "./configCursor";
+import { STREAM_PROP_VALUE_DOCS } from "./streamPropDocs";
 import { type Tree } from "@lezer/common";
 import {
   CompletionItemKind,
@@ -22,7 +22,7 @@ import {
 export const STREAM_ELEMENT = "stream";
 
 export const STREAM_ELEMENT_DESCRIPTION =
-  "Adds an entry for each line that goes to it, after the entries before. Each entry is a copy of one of the `template` elements written directly inside it, such as `template.bubble { dialogue { text } }`. A line goes to the stream when a template carries the line's kind as a class or holds an element named after it. The entries stay until `[[clear LAYOUT]]` or `[[close LAYOUT]]`, the newest is `@latest`, and the stream scrolls to keep it in view.";
+  "Adds an entry for each line that goes to it, after the entries before. Each entry is a copy of one of the `template` elements written directly inside it, such as `template.bubble { dialogue { text } }`. A line goes to the stream when a template carries the line's kind as a class or holds an element named after it. The entries stay until `[[clear VIEW]]` or `[[close VIEW]]`, the newest is `@latest`, and the stream scrolls to keep it in view. Its props set how it behaves: `#advance` and `#pause` pace its lines, `#replace` and `#carry` say which entries stay when a new run starts, `#stack` says where each line arrives, and `#clear` empties it when the story shows a line it has no template for.";
 
 export const CAST_ELEMENT = "cast";
 
@@ -40,7 +40,7 @@ export const AVATAR_ELEMENT_DESCRIPTION =
   "In a stream's `template`, shows the picture the entry's speaker names with `avatar` in their `define character.NAME { … }`, such as `template.dialogue.bubble { avatar { image }; text }`. An entry whose speaker has no `avatar`, or a line with no speaker, leaves it empty.";
 
 export const STREAM_BLOCK_DESCRIPTION = [
-  "`define stream.NAME { … }` sets the streams in the layout of that name.",
+  "`define stream.NAME { … }` sets the streams in the view of that name.",
   "",
   "- `advance`: `\"click\"` (the built-in value), where each line waits for a click, or `\"auto\"`, where each line follows the one before it.",
   "- `pause`: with `\"auto\"`, how long after a line finishes typing the next one starts. The built-in value is `\"0.4s\"`.",
@@ -73,19 +73,14 @@ export const STREAM_SETTING_DOCS: Readonly<Record<string, string>> = {
     "`\"top\"` or `\"bottom\"`. With `\"top\"`, the built-in value, lines fill the stream from its top. With `\"bottom\"`, each line arrives at the bottom of the stream and the entries before it move up, by their `layout` transition when they have one. A gathered run keeps the room for its lines that have not started above the shown entries, and a stream taller than its entries holds them at its bottom unless its own style aligns them. At a clear, the carried entries move once, to the place just above the new run's first line, which then arrives at the bottom without moving them; a line that continues a carried entry with another speaker or variant builds it anew there.",
 };
 
-const STACK_VALUE_DOCS: Readonly<Record<string, string>> = {
-  top: "Lines fill the stream from its top. The built-in value.",
-  bottom: "Each line arrives at the bottom of the stream and the entries before it move up.",
-};
-
 const STREAM_SETTING_VALUES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  stack: Object.fromEntries([...STREAM_STACKS].map((value) => [value, STACK_VALUE_DOCS[value] ?? ""])),
+  stack: STREAM_PROP_VALUE_DOCS.stack,
 };
 
 export const STREAM_ENTRY_STATE_DOCS: Readonly<Record<string, string>> = {
   latest: "`@latest` is true on the newest entry of a stream, and on the entry of whoever is speaking now in a cast.",
   carried:
-    "`@carried` is true on a stream entry that was kept through a clear, by the stream's `carry` setting. It is no longer `@latest` once a newer entry arrives.",
+    "`@carried` is true on a stream entry that was kept through a replace or `[[clear NAME]]`, by the stream's `#carry`. It is no longer `@latest` once a newer entry arrives.",
   speaker_repeated:
     "`@speaker_repeated` is true on a stream entry whose line has the same speaker as the entry just before it. An entry after a line with no speaker, or the first entry, is never `@speaker_repeated`.",
   typing:
@@ -176,7 +171,7 @@ export const getTemplatedElementHover = (
 
 export const streamBlockCompletion = (): CompletionItem => ({
   label: STREAM_ELEMENT,
-  insertText: `define ${STREAM_ELEMENT}.\${1:layout} {\n\tadvance = "\${2|auto,click|}"\n}`,
+  insertText: `define ${STREAM_ELEMENT}.\${1:view} {\n\tadvance = "\${2|auto,click|}"\n}`,
   insertTextFormat: InsertTextFormat.Snippet,
   kind: CompletionItemKind.Keyword,
   labelDetails: { description: "settings" },

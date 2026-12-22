@@ -9,6 +9,7 @@ import { SynthInspector } from "../src/synth/SynthInspector";
 import { SynthPreviewController, type SynthPreviewState } from "../src/synth/SynthPreviewController";
 import { createSynthDefinitionResolver } from "../src/synth/createSynthDefinitionResolver";
 import type { RenderSynthResult } from "../src/main/workers/messages/RenderSynthMessage";
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 
 const uri = "file:///main.sd";
 const range = { start: { line: 0, character: 0 }, end: { line: 6, character: 3 } };
@@ -176,7 +177,7 @@ describe("synth inspector while its definition is edited", () => {
 });
 
 describe("synth preview with an unresolved parent", () => {
-  const resolveSynth = createSynthDefinitionResolver();
+  const resolveSynth = createSynthDefinitionResolver(undefined, vmBackendUnderTest);
   const source = (parent: string) => `define synth.tone {
   shape = "sine"
   volume = 0.3

@@ -99,7 +99,7 @@ const hintFor = (target: string, read: ProjectReadView): string => {
     return ` A write target is one element name, not a path; write to \`${leaf}\`.`;
   }
   const match = read.get(ELEMENT_CLOSE_MATCH, target);
-  return match ? ` Did you mean \`${match}\`?` : ` Name a layout element after it, such as \`${target} { text }\`.`;
+  return match ? ` Did you mean \`${match}\`?` : ` Name a view element after it, such as \`${target} { text }\`.`;
 };
 
 const checkTextDirective = (
@@ -130,7 +130,7 @@ const checkTextDirective = (
           severity: DiagnosticSeverity.Warning,
           message: {
             kind: "markdown" as const,
-            value: `This writes to \`${fallback}\`, which the \`${lineTarget}\` layout does not hold, so it is written off screen. Escape with \`\\(\` for literal parentheses, or add \`${fallback}\` to the \`${lineTarget}\` layout.`,
+            value: `This writes to \`${fallback}\`, which the \`${lineTarget}\` view does not hold, so it is written off screen. Escape with \`\\(\` for literal parentheses, or add \`${fallback}\` to the \`${lineTarget}\` view.`,
           },
         },
       ];
@@ -149,7 +149,7 @@ const checkTextDirective = (
         severity: DiagnosticSeverity.Warning,
         message: {
           kind: "markdown" as const,
-          value: `No layout element is named \`${classified.baseTarget}\`, so this is read as a bare parenthetical.${hintFor(classified.baseTarget, read)}`,
+          value: `No view element is named \`${classified.baseTarget}\`, so this is read as a bare parenthetical.${hintFor(classified.baseTarget, read)}`,
         },
       },
     ];
@@ -211,7 +211,7 @@ export const WRITE_TARGETS: StatementValidator<NodeView, true> = {
         severity: DiagnosticSeverity.Warning,
         message: {
           kind: "markdown",
-          value: `No layout element is named \`${target}\`, so this line draws nothing.${hintFor(target, read)}`,
+          value: `No view element is named \`${target}\`, so this line draws nothing.${hintFor(target, read)}`,
         },
       },
     ];

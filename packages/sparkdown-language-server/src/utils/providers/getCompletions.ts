@@ -19,7 +19,7 @@ import { getProperty } from "@impower/sparkdown/src/compiler/syntax";
 import { layoutNames, showingNames } from "@impower/sparkdown/src/compiler/syntax";
 import { picturedCharacters } from "@impower/sparkdown/src/compiler/validators";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
-import { nodeNameSet } from "@impower/sparkdown/src/compiler/syntax";
+import { nodeNameSet, VIEW_STRUCT_TYPE } from "@impower/sparkdown/src/compiler/syntax";
 import { luauFileName } from "@impower/sparkdown/src/compiler/syntax";
 import { projectLuauFiles } from "@impower/sparkdown/src/compiler/workspace";
 import {
@@ -56,7 +56,6 @@ import {
   defineKindNode,
   defineWrittenKindNode,
   isConfigDefineKind,
-  OWN_KEYWORD_KINDS,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
 import { type ConfigDefineCursor, configCursorAt, textAfterCursor, valueSpacing, wordAfterCursor } from "./configCursor";
@@ -92,7 +91,7 @@ import {
   type DeclarationScopes,
 } from "../annotations/getDeclarationScopes";
 import { getParentSectionPath } from "../syntax/getParentSectionPath";
-import { addPropPlace, getAddValueCompletions } from "./addPropHelp";
+import { addPropPlace, getPropValueCompletions } from "./addPropHelp";
 import { getFromValueCompletions, layoutWords } from "./fromPropHelp";
 import { getLayoutPropCompletions } from "./clearPropHelp";
 import { getSynthFieldCompletions, insideDefineTable } from "./synthFieldHelp";
@@ -238,6 +237,8 @@ const STRUCTURAL_DEFINE_TYPE: Partial<Record<SparkdownNodeName, string>> = {
   LuauScreen: "screen",
   LuauComponent: "component",
 };
+
+const STRUCTURAL_DEFINE_TYPES: ReadonlySet<string> = new Set(Object.values(STRUCTURAL_DEFINE_TYPE));
 
 const STRUCT_KEYWORD_HEADER_NAMES = nodeNameSet([
   "LuauDefineNameAndInheritance",
@@ -881,7 +882,7 @@ const addStructTypeNameCompletions = (
 ) => {
   if (program?.context) {
     for (const type of Object.keys(program?.context).sort()) {
-      if (!type.startsWith("$") && type !== typeText) {
+      if (!type.startsWith("$") && type !== typeText && !STRUCTURAL_DEFINE_TYPES.has(type)) {
         const completion: CompletionItem = {
           label: type,
           labelDetails: { description: "type" },
@@ -901,7 +902,7 @@ const addDefineKindCompletions = (
   program: SparkProgram | undefined,
 ) => {
   for (const type of Object.keys(program?.context ?? {}).sort()) {
-    if (type.startsWith("$") || OWN_KEYWORD_KINDS.has(type) || completions.has(type)) continue;
+    if (type.startsWith("$") || STRUCTURAL_DEFINE_TYPES.has(type) || completions.has(type)) continue;
     completions.set(type, {
       label: type,
       labelDetails: { description: "kind" },
@@ -920,12 +921,13 @@ const addDefineParentCompletions = (
   program: SparkProgram | undefined,
   kind: string,
   excluded: readonly string[],
+  description = kind,
 ) => {
   for (const name of definedNamesOfKind(program, kind)) {
     if (excluded.includes(name) || completions.has(name)) continue;
     completions.set(name, {
       label: name,
-      labelDetails: { description: kind },
+      labelDetails: { description },
       kind: CompletionItemKind.TypeParameter,
     });
   }
@@ -1081,7 +1083,7 @@ const addShowingNameCompletions = (
   const layouts = layoutNames(program);
   const elements = [...showingNames(program)].filter((name) => !layouts.has(name));
   for (const [names, description] of [
-    [[...layouts], "layout"],
+    [[...layouts], "view"],
     [elements, "element"],
   ] as const) {
     for (const name of [...names].sort()) {
@@ -1429,7 +1431,7 @@ const addSparkleBodyCompletions = (
     completions.set("slot", {
       label: "slot",
       kind: CompletionItemKind.Keyword,
-      labelDetails: { description: "where the open layout goes" },
+      labelDetails: { description: "where the open view goes" },
     });
   } else {
     for (const item of templatedElementCompletions()) {
@@ -2415,15 +2417,15 @@ const completionsAt = (
     }
     return buildCompletions();
   }
-  const addValues = getAddValueCompletions(
+  const propValues = getPropValueCompletions(
     propPlace,
     propLineBefore,
     propLineAfter,
     documentCursorOffset,
     (from, to) => document.range(from, to),
   );
-  if (addValues.length > 0) {
-    for (const value of addValues) {
+  if (propValues.length > 0) {
+    for (const value of propValues) {
       completions.set(value.label, value);
     }
     return buildCompletions();
@@ -2753,7 +2755,7 @@ const completionsAt = (
             if (!completions.has(name)) {
               completions.set(name, {
                 label: name,
-                labelDetails: { description: type },
+                labelDetails: { description: type === "layout" ? "view" : type },
                 kind: CompletionItemKind.Constructor,
               });
             }
@@ -3085,11 +3087,15 @@ const completionsAt = (
     );
     if (isCursorAfterNodeText(parentNode)) {
       const type = parentNode ? getNodeText(parentNode) : "";
+      const structural = headerDefine ? null : getDefineContext(leftStack, read);
       if (headerKind) {
         const header = headerDefine ? defineHeader(headerDefine.node) : null;
         const ownName = header ? getDescendent("LuauDefineName", header) : null;
         const excluded = ownName ? [type, getNodeText(ownName).trim()] : [type];
         addDefineParentCompletions(completions, program, getNodeText(headerKind).trim(), excluded);
+      } else if (structural) {
+        const description = structural.type === VIEW_STRUCT_TYPE ? "view" : structural.type;
+        addDefineParentCompletions(completions, program, structural.type, [type, structural.name], description);
       } else {
         addStructTypeNameCompletions(completions, program, type);
       }

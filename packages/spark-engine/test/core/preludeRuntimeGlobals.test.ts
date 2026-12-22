@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { programContent } from "@impower/sparkdown/test/programListing";
-import { programDefinesOf, programStoryOf, requireChunks } from "../harness/compileProgram";
+import { programDefinesOf, requireChunks } from "../harness/compileProgram";
 import { compilePrelude } from "../harness/compilePrelude";
 import { buildDefinesContext } from "@impower/sparkdown/src/compiler/context";
 
@@ -11,12 +11,9 @@ describe("P5 prerequisite: the prelude's story carries builtin __def globals", (
     expect(result.program.chunks).toBeTruthy();
   });
 
-  test("instantiating the prelude story populates _globalVariables with defines", () => {
+  test("starting the prelude's story declares its defines", () => {
     const result = compilePrelude();
-    const story = programStoryOf(result.program, "prelude");
-    const globals = (story as any).state?.variablesState?._globalVariables;
-    expect(globals instanceof Map).toBe(true);
-    expect((globals as Map<string, unknown>).size).toBeGreaterThan(0);
+    expect(programDefinesOf(result.program, "prelude").length).toBeGreaterThan(0);
   });
 
   test("buildDefinesContext on the prelude story extracts builtin instances + props", () => {
@@ -26,7 +23,7 @@ describe("P5 prerequisite: the prelude's story carries builtin __def globals", (
     const ui = ctx["config"]?.["ui"] as any;
     expect(ui).toMatchObject({
       styles_element_name: "styles",
-      layouts_element_name: "layouts",
+      views_element_name: "views",
       $type: "config",
       $name: "ui",
     });

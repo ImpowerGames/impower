@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import { compileUI, createHarness, settle } from "./harness/uiTestHarness";
+import { beatText } from "@impower/sparkdown/test/vmReads";
 
 const story = (screen: string, layout: string) => `define character.BUNNY {
   name = "BUNNY"
@@ -28,11 +29,11 @@ async function play(source: string) {
   h.game.context.system.previewing = undefined;
   h.game.start();
   await settle(h);
-  for (let i = 0; i < 12 && (h.game.story.currentText ?? "").trim() !== "hello"; i += 1) {
+  for (let i = 0; i < 12 && beatText(h.game.vm).trim() !== "hello"; i += 1) {
     h.game.clickedToContinue();
     await settle(h);
   }
-  expect((h.game.story.currentText ?? "").trim()).toBe("hello");
+  expect(beatText(h.game.vm).trim()).toBe("hello");
   const ui = h.game.module.ui as any;
   const said = (entry: StreamEntry) => (entry.text["dialogue"] ?? []).map((event) => event.text).join("");
   return {
@@ -47,14 +48,14 @@ async function play(source: string) {
 const warnings = (source: string) =>
   Object.values((compileUI(source).program as any).diagnostics ?? {})
     .flat()
-    .filter((d: any) => String(d.message?.value ?? d.message).includes("belongs in a layout")) as any[];
+    .filter((d: any) => String(d.message?.value ?? d.message).includes("belongs in a view")) as any[];
 
 const messages = (source: string) => warnings(source).map((d) => String(d.message?.value ?? d.message));
 
 const STREAM_WARNING =
-  "A stream belongs in a layout. A screen's body is shared by its layouts, so a stream here shows no lines.";
+  "A stream belongs in a view. A screen's body is shared by its views, so a stream here shows no lines.";
 const CAST_WARNING =
-  "A cast belongs in a layout. A screen's body is shared by its layouts, so a cast here shows no pictures or names.";
+  "A cast belongs in a view. A screen's body is shared by its views, so a cast here shows no pictures or names.";
 
 describe("a stream written in a screen's body (#2900)", () => {
   test("a stream inside the layout makes an entry for the line, and no box opens beside it", async () => {
@@ -71,7 +72,7 @@ describe("a stream written in a screen's body (#2900)", () => {
     expect(h.shown("dialogue")).toBe("hello");
   });
 
-  test("the editor reports that a stream belongs in a layout, at the stream's name", () => {
+  test("the editor reports that a stream belongs in a view, at the stream's name", () => {
     const found = warnings(SCREEN_BODY);
     expect(messages(SCREEN_BODY)).toEqual([STREAM_WARNING]);
     const line = SCREEN_BODY.split("\n").findIndex((l) => l.includes("stream {"));

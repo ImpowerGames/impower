@@ -4,7 +4,7 @@ import { click, coordinator, firstBubble, release, startHeld, updateGame } from 
 import { wire } from "./harness/wireMessages";
 
 const PICTURES = `define config.ui {
-  layouts_initial = { "textbox" }
+  views_initial = { "textbox" }
 }
 
 define character.jo {

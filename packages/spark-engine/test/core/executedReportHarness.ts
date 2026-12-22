@@ -11,6 +11,7 @@ import {
   flushMicrotasks,
   MAIN_URI,
 } from "../ui/harness/uiTestHarness";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 export { MAIN_URI };
 
@@ -69,7 +70,7 @@ const routeCheckpoint = (s: Story, line: number): string => {
   const { program } = compileUI(s.source, {
     assets: s.assets,
   });
-  const sim: any = new Game({
+  const sim: any = gameUnderTest({
     program: program as any,
     now: () => 0,
     setTimeout: syncTimeout,
@@ -103,7 +104,7 @@ const recordReports = (game: Game) => {
     const locations = paths
       .map(locate)
       .filter((l): l is DocumentLocation => l != null);
-    const root = g.story.root;
+    const root = g.program.chunks;
     const ran = new Set(paths);
     const untaken = (uri: string, line: number) => {
       const entries: readonly number[] | undefined = root.optionEntriesOn(uri, line);

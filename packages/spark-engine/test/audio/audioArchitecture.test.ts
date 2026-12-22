@@ -26,14 +26,14 @@ const EXPECTED_COLLABORATOR_PATHS = [
 ];
 
 describe("AudioModule architecture and structural drift", () => {
-  it("keeps AudioModule.ts as a thin coordinator without direct SynthBuffer or parseTones imports", () => {
+  it("keeps AudioModule.ts as a thin coordinator without direct SynthBuffer, ToneSampleCache or parseTones imports", () => {
     const audioModulePath = path.join(AUDIO_ROOT, "classes/AudioModule.ts");
     const source = fs.readFileSync(audioModulePath, "utf8");
     const nonBlankLines = source
       .split(/\r?\n/)
       .filter((line) => line.trim().length > 0);
     expect(nonBlankLines.length).toBeLessThanOrEqual(260);
-    expect(source).not.toMatch(/SynthBuffer/);
+    expect(source).not.toMatch(/SynthBuffer|ToneSampleCache/);
     expect(source).not.toMatch(/utils\/parseTones/);
   });
 

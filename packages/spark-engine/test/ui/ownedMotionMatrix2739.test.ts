@@ -6,9 +6,10 @@ import {
   flushMicrotasks,
   type UIHarness,
 } from "./harness/uiTestHarness";
+import { beatText } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `define config.ui {
-  layouts_initial = { }
+  views_initial = { }
 }
 
 define image.SPRITE {
@@ -710,7 +711,7 @@ end
       }
       await flushMicrotasks(20);
     };
-    const text = () => (h.game.story.currentText ?? "").trim();
+    const text = () => beatText(h.game.vm).trim();
     h.game.start();
     await drive();
     for (let i = 0; i < 12 && text() !== "First words from the dialogue."; i += 1) {
@@ -764,7 +765,7 @@ end
 });
 
 const MENU = `define config.ui {
-  layouts_initial = { }
+  views_initial = { }
 }
 
 view main {
@@ -811,7 +812,7 @@ describe("what round 5 found, exercised (#2739)", () => {
       }
       await flushMicrotasks(30);
     };
-    const text = () => (h.game.story.currentText ?? "").trim();
+    const text = () => beatText(h.game.vm).trim();
     h.jumpToFlow("start");
     h.game.start();
     await drive();

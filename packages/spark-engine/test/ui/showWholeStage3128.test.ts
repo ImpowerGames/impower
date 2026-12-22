@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 type Harness = ReturnType<typeof createHarness>;
 
@@ -38,7 +39,7 @@ define image.sky {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  views_initial = { "textbox" }
 }
 
 screen textbox {
@@ -64,7 +65,7 @@ end
 `;
 
 const HELD = (props: string) => `define config.ui {
-  layouts_initial = { "textbox" }
+  views_initial = { "textbox" }
 }
 
 define character.ada {
@@ -353,7 +354,7 @@ describe("a click that shows a started line whole leaves its picture writes as t
       await update(h, 100);
       expect(coordinator(h)._finishedExecution).toBe(false);
       expect(writes("scripted").map((write) => write.params.instant)).toEqual([false]);
-      h.game.story.variablesState.$("extra", true);
+      setGlobal(h.game.vm, "extra", true);
       ui.refreshLayouts();
       await flushMicrotasks(30);
       const [kept, added] = ui.findIds("picture");
@@ -622,7 +623,7 @@ define image.new_picture {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  views_initial = { "textbox" }
 }
 
 screen textbox {
@@ -663,7 +664,7 @@ define image.hovered {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  views_initial = { "textbox" }
 }
 
 screen textbox {
@@ -705,7 +706,7 @@ define image.new_picture {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  views_initial = { "textbox" }
 }
 
 screen textbox {
@@ -748,7 +749,7 @@ define image.first_picture {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  views_initial = { "textbox" }
 }
 
 screen textbox {
@@ -798,7 +799,7 @@ define image.portrait_asset {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  views_initial = { "textbox" }
 }
 
 screen textbox {
@@ -826,7 +827,7 @@ define image.landscape {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  views_initial = { "textbox" }
 }
 
 screen textbox {

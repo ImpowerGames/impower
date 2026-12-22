@@ -17,9 +17,9 @@ describe("completion for a piece of interface written with `view` (I-3765)", () 
     expect(complete("scene start\n  v@0\nend\n").labels).toContain("view");
   });
 
-  test.each(["layout", "view"])("`#from` in a %s offers the words of the compiled piece", (keyword) => {
+  test("`#from` in a view offers the words of the compiled piece", () => {
     const source = (dock: string) =>
-      `${keyword} phone {\n${dock}  stream {\n    template.dialogue.bubble #from=@0 {\n      text\n    }\n  }\n}\n`;
+      `view phone {\n${dock}  stream {\n    template.dialogue.bubble #from=@0 {\n      text\n    }\n  }\n}\n`;
     const program = compileProject(source('  dock {\n    text "Hi"\n  }\n').replace("@0", "dock"));
     expect(complete(source(""), { program }).labels).toContain("dock");
   });
