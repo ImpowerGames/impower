@@ -61,7 +61,7 @@ export function collectChunkRecords(
   return chunkRecords;
 }
 
-function saveParent(
+export function saveParent(
   obj: ParsedObject,
   previewUndo?: (() => void)[],
 ): void {

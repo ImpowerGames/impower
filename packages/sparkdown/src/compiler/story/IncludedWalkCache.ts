@@ -1,5 +1,4 @@
 import type { Tree } from "@lezer/common";
-import type { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import type { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import type { StatementRecord } from "../../program/programFlows";
 import { BLOCK_WALK, FLOW_RUNS, type PassWorkCounter } from "../diagnostics/passWork";
@@ -7,6 +6,7 @@ import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator
 import type { SparkDiagnostic } from "../types/diagnosticTypes";
 import type { SparkProgram } from "../types/programTypes";
 import type { ChunkRecord, FlowRun } from "./FlowRunCache";
+import { saveParent } from "./parseStoryWeave";
 
 export interface WalkSource {
   readonly compilations: object;
@@ -154,15 +154,9 @@ export class IncludedWalkCache {
         kept.diagnostics.map((found) => ({ ...found })),
       );
     }
-    this.saveParents(kept.story.content, out.previewUndo);
+    for (const obj of kept.story.content) saveParent(obj, out.previewUndo);
     out.passWork.pass(BLOCK_WALK, "statements").reused += kept.records;
     out.passWork.pass(FLOW_RUNS, "flow runs").reused += kept.flowRuns.length;
     return kept.story;
-  }
-
-  protected saveParents(content: readonly ParsedObject[], previewUndo?: (() => void)[]): void {
-    if (!previewUndo) return;
-    const parents = content.map((obj) => obj.parent);
-    previewUndo.push(() => content.forEach((obj, i) => (obj.parent = parents[i]!)));
   }
 }

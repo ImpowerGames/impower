@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { type ProjectStep, projectSession, quiet } from "./incrementalOracleHarness";
-import { MAIN_URI, scriptFiles } from "./programHarness";
+import { CONFIG, type ProjectStep, projectSession, quiet, stable } from "./incrementalOracleHarness";
+import { MAIN_URI, programCompiler, scriptFiles } from "./programHarness";
 
 const SIDE = "inmemory:///scripts/side.sd";
 const DEFS = "inmemory:///scripts/defs.sd";
@@ -12,6 +12,8 @@ const EMPTY = "inmemory:///scripts/empty.sd";
 const SCENES = 6;
 const LINES = 20;
 const ONE_SCENE = 2 * LINES - 1;
+
+const KEYFRAMES = '  keyframes {\n    (from) { eyes { state = "open" } }\n    { offset = 1, eyes = { state = "closed" } }\n  }\n';
 
 const scenes = (name: string, count: number): string =>
   Array.from({ length: count }, (_, s) =>
@@ -57,6 +59,9 @@ const start = (texts: Record<string, string> = project()) => {
   };
   return {
     compileRoot: (uri: string) => quiet(() => void session.c.compile(uri)),
+    codesIn: (uri: string) => quiet(() => (session.c.compile().program.diagnostics?.[uri] ?? []).map((d) => d.code)),
+    context: () => quiet(() => stable(session.c.compile().program.context)),
+    coldContext: () => quiet(() => stable(programCompiler(session.texts, CONFIG).compile().program.context)),
     relower: () => vi.spyOn((session.c.compiler as any)._story, "relowerMemos"),
     remove(uri: string) {
       const [file] = scriptFiles({ [uri]: session.texts[uri]! });
@@ -113,6 +118,24 @@ describe("an incremental compile walks only the block records an edit can change
     const next = s.apply(mainLine(2, 5));
     expect(next.divergence).toBeUndefined();
     expect(Object.keys(next.walkedIn)).toEqual([MAIN_URI]);
+    const again = s.apply({ uri: SIDE, find: "Side 2 says line 3.", replace: "Side 2 tells line 3." });
+    expect(again.divergence).toBeUndefined();
+    expect(again.walkedIn[SIDE]).toBeLessThanOrEqual(ONE_SCENE);
+  });
+
+  it("keeps the definitions and the diagnostics of the scripts it reuses", () => {
+    const s = start({
+      ...project(),
+      [SIDE]: `${scenes("Side", 2)}\ndefine morph.blink {\n${KEYFRAMES}}\n`,
+    });
+    for (const line of [7, 8]) {
+      const { divergence, walkedIn } = s.apply(mainLine(3, line));
+      expect(divergence).toBeUndefined();
+      expect(Object.keys(walkedIn)).toEqual([MAIN_URI]);
+    }
+    expect(s.codesIn(SIDE)).toContain("keyframes-mixed");
+    expect(s.context()).toContain("Hero");
+    expect(s.context()).toBe(s.coldContext());
   });
 
   it("walks the neighbour of a header whose change gives its lines to another scene", () => {
