@@ -6,6 +6,9 @@ interface Sample {
   background: string;
   old: boolean;
   letters: number;
+  location: string;
+  caption: string;
+  name: string;
 }
 
 let game: any;
@@ -46,6 +49,9 @@ function sample(at: number, before: string): Sample {
     background: ["dawn", "dusk"].filter((name) => layers.some((layer) => layer.includes(name))).join("+"),
     old,
     letters: old ? 0 : shownText(".dialogue, .action").length,
+    location: shownText(".location"),
+    caption: shownText(".caption"),
+    name: shownText(".speakername"),
   };
 }
 

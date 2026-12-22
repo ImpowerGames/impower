@@ -13,11 +13,14 @@ interface Sample {
   background: string;
   old: boolean;
   letters: number;
+  location: string;
+  caption: string;
+  name: string;
 }
 
 const BEFORE = "Hello there.";
 
-const SOURCE = (line: string, arrival: string) => `define config.ui {
+const SOURCE = (line: string, arrival: string, written = "") => `define config.ui {
   views_initial = { }
 }
 
@@ -29,12 +32,25 @@ define image.dusk {
   src = "https://example.com/dusk.png"
 }
 
+view panel {
+  note { text "Panel" }
+}
+
+define style.note {
+  opacity = 1
+  transition = "opacity 0.6s linear"
+  (@initial) { opacity = 0 }
+}
+
 view main {
   backdrop {
     image
   }
   dialogue #clear { text }
   action #clear { text }
+  location { text }
+  caption { text }
+  speakername #clear { text }
 }
 
 define style.dialogue {
@@ -50,7 +66,7 @@ define style.action {
 
 scene start
   [[show backdrop dawn]]
-  SAM: ${BEFORE}
+  SAM: ${BEFORE}${written}
   ${line}
 end
 `;
@@ -83,7 +99,7 @@ afterAll(async () => {
   rmSync(outDir, { recursive: true, force: true });
 }, 60_000);
 
-async function advance(line: string, arrival: string, ms: number): Promise<Sample[]> {
+async function advance(line: string, arrival: string, ms: number, written = ""): Promise<Sample[]> {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
   try {
     const page = await context.newPage();
@@ -96,7 +112,7 @@ async function advance(line: string, arrival: string, ms: number): Promise<Sampl
         await probe.boot(source, css);
         return probe.advance(before, ms);
       },
-      [SOURCE(line, arrival), css, BEFORE, ms] as const,
+      [SOURCE(line, arrival, written), css, BEFORE, ms] as const,
     )) as Sample[];
   } finally {
     await context.close();
@@ -104,7 +120,7 @@ async function advance(line: string, arrival: string, ms: number): Promise<Sampl
 }
 
 const describeFrames = (frames: Sample[]) =>
-  frames.map((s, i) => `${i}: ${Math.round(s.at)} ms ${s.background} old=${s.old} letters=${s.letters}`).join("\n");
+  frames.map((s, i) => `${i}: ${Math.round(s.at)} ms ${s.background} old=${s.old} letters=${s.letters} location=${s.location} caption=${s.caption} name=${s.name}`).join("\n");
 
 describe("in Chromium, a background written at the start of a line (I-3797)", () => {
   test.each([
@@ -122,5 +138,32 @@ describe("in Chromium, a background written at the start of a line (I-3797)", ()
     const typed = frames.findIndex((sample) => sample.letters > 0);
     expect(typed, told).toBeGreaterThan(changed);
     expect(frames[typed]!.at - frames[changed]!.at, told).toBeGreaterThan(wordsAfter);
+  }, 120_000);
+
+  const first = (frames: Sample[], shown: (sample: Sample) => boolean) => frames.find(shown)?.at ?? Infinity;
+
+  test("text written elsewhere before a waiting picture shows when the line's motion ends, and text written after it with the words", async () => {
+    const line = "(write location Beach)\n  [[open panel]] [[show backdrop dusk over 2s wait]] (write caption Noon) The sky darkens.";
+    const frames = await advance(line, "0s", 2800, " (write location Home) (write caption Dawn)");
+    const told = describeFrames(frames);
+    expect(frames[0], told).toMatchObject({ location: "Home", caption: "Dawn" });
+    const location = first(frames, (sample) => sample.location === "Beach");
+    const caption = first(frames, (sample) => sample.caption === "Noon");
+    expect(location, told).toBeGreaterThan(550);
+    expect(location, told).toBeLessThan(1400);
+    expect(caption, told).toBeGreaterThan(1900);
+    expect(Math.abs(caption - first(frames, (sample) => sample.letters > 0)), told).toBeLessThan(200);
+  }, 120_000);
+
+  test("a speaker's name shows when the line's motion ends, and what the line writes over it after a waiting picture shows with the words", async () => {
+    const line = "MIA: [[open panel]] [[show backdrop dusk over 2s wait]] (write speakername Alice) The sky darkens.";
+    const frames = await advance(line, "0s", 2800);
+    const told = describeFrames(frames);
+    const name = first(frames, (sample) => sample.name === "MIA");
+    const over = first(frames, (sample) => sample.name === "Alice");
+    expect(name, told).toBeGreaterThan(550);
+    expect(name, told).toBeLessThan(1400);
+    expect(over, told).toBeGreaterThan(1900);
+    expect(Math.abs(over - first(frames, (sample) => sample.letters > 0)), told).toBeLessThan(200);
   }, 120_000);
 });

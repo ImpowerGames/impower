@@ -90,7 +90,7 @@ import {
   WriteImageMessage,
   type WriteImageParams,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
-import { WriteTextMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
+import { WriteTextMessage, type WriteTextParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
 import { MorphArtifactMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MorphArtifactMessage";
 import { MorphNeedMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MorphNeedMessage";
 import { MorphStillMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MorphStillMessage";
@@ -3545,7 +3545,7 @@ export default class UIManager extends Manager {
       if (
         write.held ||
         write.instructions.length === 0 ||
-        (decision !== "write" && decision !== "rebuild")
+        (decision !== "write" && decision !== "rebuild" && !this.releasesHeld(write))
       ) {
         continue;
       }
@@ -3559,6 +3559,10 @@ export default class UIManager extends Manager {
     }
     const wait = shown + (first ?? 0) * 1000 - now;
     return wait >= 1 ? wait : 0;
+  }
+
+  protected releasesHeld(write: WriteTextParams): boolean {
+    return !write.instant && this.writeTargets(write.target, write.elements).some((el) => (el as any).__sdHeldReveal);
   }
 
   protected measureLayouts(params: BatchElementsParams, ops: IMessage[]) {
