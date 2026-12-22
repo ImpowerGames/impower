@@ -189,6 +189,8 @@ export class CasePlayer {
         return { op: "trackChanges" };
       case "callTracked":
         return this.callTracked(step);
+      case "textTracked":
+        return this.textTracked(step);
       case "takeChanges":
         return this.takeChanges(step);
       case "restoreChanges":
@@ -320,6 +322,28 @@ export class CasePlayer {
     const failure = called.failure;
     return {
       op: "callTracked",
+      ok: false,
+      failure:
+        failure.kind === "raised"
+          ? { kind: "raised", reads: this.deps(failure.reads), ...this.callFields(failure) }
+          : failure,
+    };
+  }
+
+  protected textTracked(step: StepOf<"textTracked">): RecordOf<"textTracked"> {
+    const written = this.vm.textTracked(this.argument(step.value));
+    if (written.ok) {
+      return {
+        op: "textTracked",
+        ok: true,
+        text: written.text,
+        reads: this.deps(written.reads),
+        ...this.callFields(written),
+      };
+    }
+    const failure = written.failure;
+    return {
+      op: "textTracked",
       ok: false,
       failure:
         failure.kind === "raised"
