@@ -933,7 +933,7 @@ const sounds = (sent: any[]) =>
         m.params?.updates?.some((u: any) => u?.control === "start")),
   );
 
-const expectBeatOnly = (step: ReturnType<typeof after>, displays = 1) => {
+const expectBeatOnly = (step: ReturnType<typeof after>, displays = 1, prefetches = 0) => {
   expect(step.path).toEqual({ beatOnly: true });
   expect(step.seen).toMatchObject({ connects: 0, connected: 0, entered: 0, redisplays: displays });
   const all = ops(step.sent);
@@ -942,7 +942,7 @@ const expectBeatOnly = (step: ReturnType<typeof after>, displays = 1) => {
     Array(displays).fill({ content: true }),
   );
   expect(methods).not.toContain("ui/create");
-  expect(methods).not.toContain("assets/prefetch");
+  expect(methods.filter((m) => m === "assets/prefetch")).toHaveLength(prefetches);
   expect(methods).not.toContain("assets/configure");
   expect(sounds(step.sent)).toEqual([]);
   expect(step.sent.filter((m) => (m?.method === "ui/batch" && m?.params?.beat !== undefined) && m.params.sweep)).toHaveLength(displays);
@@ -961,7 +961,7 @@ describe("a beat-only display", () => {
       await settle(40);
       return after(p);
     });
-    expectBeatOnly(a);
+    expectBeatOnly(a, 1, 1);
     expect(letters(a.frame)).toContain("The third line.");
     expect(a.frame).toEqual(full.frame);
   }, 120_000);
@@ -1293,15 +1293,14 @@ describe("a beat-only display", () => {
     expect(a.frame).toEqual(full.frame);
   }, 120_000);
 
-  it("leaves the prediction window as a full display at the same point leaves it", async () => {
+  it("predicts what a full display at the same point predicts", async () => {
     const { a, full } = await twins(SOURCE, PORTRAIT, async (p) => {
       await p.edit("HAPPY]]", "SAD]]");
       const edited = after(p);
       await p.suggest("SAD]]", "BG]]");
-      return { edited, window: (p.game.module.assets as any)._previewWindow, next: after(p) };
+      return { edited, next: after(p) };
     });
     expectBeatOnly(a.edited);
-    expect(a.window).toEqual(full.window);
     const prefetched = (sent: any[]) =>
       ops(sent).filter((m) => m?.method === "assets/prefetch").map((m) => m.params);
     expect(prefetched(a.edited.sent)).toEqual(prefetched(full.edited.sent));

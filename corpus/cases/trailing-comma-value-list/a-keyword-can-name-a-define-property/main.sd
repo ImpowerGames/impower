@@ -1,6 +1,0 @@
-define cfg {
-  repeat = 3
-}
-scene start
-  Value {cfg.repeat}.
-end

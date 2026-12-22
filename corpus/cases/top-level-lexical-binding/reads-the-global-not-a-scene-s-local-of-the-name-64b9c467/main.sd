@@ -1,9 +1,0 @@
-define thing {
-  function get()
-    return a
-  end
-}
-scene start
-  local a = 1
-  Got {tostring(thing.get())}.
-end

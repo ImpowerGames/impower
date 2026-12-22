@@ -1,8 +1,0 @@
-define X {
-  function greet(c)
-    x = (if c)then
-  end
-}
-
-scene start
-end

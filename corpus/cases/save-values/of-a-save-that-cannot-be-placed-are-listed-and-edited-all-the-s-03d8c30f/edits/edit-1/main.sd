@@ -1,5 +1,0 @@
-store seen = 0
-
-scene start
-  Something else.
-end

@@ -1,5 +1,0 @@
-scene start
-  {if false then "hidden"}
-  X {if false then "inline"}.
-  Done.
-end

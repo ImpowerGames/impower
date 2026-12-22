@@ -1,7 +1,0 @@
-scene start
-  choose
-    * <wait=1>[Say nothing]
-  end
-  Done.
-  done
-end

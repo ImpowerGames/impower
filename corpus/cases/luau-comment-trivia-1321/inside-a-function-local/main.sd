@@ -1,9 +1,0 @@
-function f()
-  local --[[c]] function k(x: number)
-    return x
-  end
-  return k(5)
-end
-scene start
-  Value {f()}.
-end

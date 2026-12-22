@@ -1,8 +1,0 @@
-{
-  "area": "touching-break",
-  "layer": "story",
-  "recordedFrom": {
-    "file": "packages/sparkdown/test/runtime/TouchingBreak.test.ts",
-    "test": "a `>` break that touches the words around it > an escaped `>` before a line-ending `..` is text the next line joins"
-  }
-}

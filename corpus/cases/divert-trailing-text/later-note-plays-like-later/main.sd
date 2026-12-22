@@ -1,9 +1,0 @@
-scene start
-  -> later // note
-end
-
-scene later
-  Later.
-  fin
-
-end

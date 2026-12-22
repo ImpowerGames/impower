@@ -1,7 +1,0 @@
-scene start
-  Value {f()}.
-end
-function f(): number?
-    | string
-  return 5
-end

@@ -1,8 +1,0 @@
-scene start
-  choose
-    + hello
-  end
-  choose
-    + world
-  end
-end

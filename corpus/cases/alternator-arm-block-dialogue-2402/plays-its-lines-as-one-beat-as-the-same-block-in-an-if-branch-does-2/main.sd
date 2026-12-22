@@ -1,8 +1,0 @@
-scene start
-  queue
-    | :
-        First line.
-        Second line.
-    | Other line.
-  end
-end

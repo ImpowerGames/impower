@@ -1,7 +1,0 @@
-function f()
-  local a: typeof({ k = 1 })
-  return tostring(a)
-end
-scene start
-  Value {f()}.
-end

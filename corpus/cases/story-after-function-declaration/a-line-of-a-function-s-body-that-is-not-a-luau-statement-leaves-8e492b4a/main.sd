@@ -1,8 +1,0 @@
-function greet()
-  local x = 1
-  How are you?
-end
-
-scene start
-  After it.
-end

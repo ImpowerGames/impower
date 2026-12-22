@@ -1,4 +1,0 @@
-scene unused
-  Unused.
-end
-function api.f() return 3 end

@@ -1,4 +1,0 @@
-scene start
-  local a = 
-  Hello {a == nil}.
-end

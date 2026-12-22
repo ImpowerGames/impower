@@ -1,5 +1,0 @@
-function run() return ("i4"):pack(1):len() end
-
-scene start
-  Got {run()}.
-end

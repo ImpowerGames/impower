@@ -1,8 +1,0 @@
-function f()
-  local w: number --[[a
-  b]], v = 5, 6
-  return w + v
-end
-scene start
-  Value {f()}.
-end

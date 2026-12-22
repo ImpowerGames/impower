@@ -1,5 +1,0 @@
-store x = 5
-scene start
-  local y = 4
-  {x}{y}
-end

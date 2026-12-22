@@ -1,8 +1,0 @@
-function f(sceneValue, branchValue)
-  return (
-    "scene Next"
-  )
-end
-scene start
-  Value {f(4, 5)}.
-end

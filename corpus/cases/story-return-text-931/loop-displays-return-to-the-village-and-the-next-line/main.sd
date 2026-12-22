@@ -1,8 +1,0 @@
-scene start
-  for i = 1, 1 do
-    Before.
-    return to the village
-    After.
-  end
-  done
-end

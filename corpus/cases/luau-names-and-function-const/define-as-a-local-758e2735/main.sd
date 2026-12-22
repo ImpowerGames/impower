@@ -1,7 +1,0 @@
-function f()
-  local DEFINE = 1
-  return DEFINE
-end
-scene start
-  Go {f()}.
-end

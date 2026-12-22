@@ -357,6 +357,9 @@ export class GamePlayerController {
   _stopListeningToPlay?: () => void;
   _endingPlay?: WorkerPlay;
   _stopHearingHangs?: () => void;
+  _stopHearingSelections?: () => void;
+  private _selecting = 0;
+  private _selectingUi?: Application["ui"];
   _programAfterRestart?: { arrived: Promise<void>; arrive: () => void };
   _programAfterRestartWaitMs = PROGRAM_AFTER_RESTART_WAIT_MS;
   _startingPlay = false;
@@ -726,6 +729,9 @@ export class GamePlayerController {
     this._stopHearingHangs = workspace?.addWorkerHangListener?.(
       this.handleWorkerHang,
     );
+    this._stopHearingSelections = workspace?.addSelectionListener?.(
+      this.handleSelecting,
+    );
     this._mounted = true;
     this.publishGameState();
     window.addEventListener("contextmenu", this.handleContextMenu, true);
@@ -793,6 +799,11 @@ export class GamePlayerController {
     this._protocols.dispose();
     this._stopHearingHangs?.();
     this._stopHearingHangs = undefined;
+    this._stopHearingSelections?.();
+    this._stopHearingSelections = undefined;
+    this._selecting = 0;
+    this._selectingUi?.releaseDrawingAhead();
+    this._selectingUi = undefined;
     this.releaseGames()
       .then(() => getSharedAssetCache().releaseHandedOffPins())
       .catch(console.error);
@@ -1904,6 +1915,16 @@ export class GamePlayerController {
   protected handleSelectedCompilerDocument = async (
     message: SelectedCompilerDocumentMessage.Notification,
   ) => {
+    if (!message.params.userEvent) return this.followSelection(message);
+    this.handleSelecting(true);
+    try {
+      await this.followSelection(message);
+    } finally {
+      this.handleSelecting(false);
+    }
+  };
+
+  protected async followSelection(message: SelectedCompilerDocumentMessage.Notification) {
     const { textDocument, selectedRange, userEvent, docChanged, programOutdated } =
       message.params;
     if (userEvent) {
@@ -1970,7 +1991,7 @@ export class GamePlayerController {
         }
       }
     }
-  };
+  }
 
   protected handleRemovedCompilerFile = async (
     message: RemovedCompilerFileMessage.Notification,
@@ -3811,6 +3832,21 @@ export class GamePlayerController {
     }
   }
 
+  protected handleSelecting = (selecting: boolean) => {
+    if (selecting) {
+      this._selecting += 1;
+      if (!this._selectingUi && !this.playing) {
+        this._selectingUi = this._previewOutputApp?.ui;
+        this._selectingUi?.holdDrawingAhead();
+      }
+      return;
+    }
+    if (this._selecting === 0 || --this._selecting > 0) return;
+    const ui = this._selectingUi;
+    this._selectingUi = undefined;
+    ui?.releaseDrawingAhead();
+  };
+
   protected handleWorkerHang = (hang: WorkerHang) => {
     this._reports.release();
     if (!this._programAfterRestart) {
@@ -4353,6 +4389,7 @@ export class GamePlayerController {
       ended = () => resolve({ displayed: false });
     });
     this._displayWaiters.add(ended);
+    ui?.holdDrawingAhead();
     try {
       result = await Promise.race([
         link.request(DisplayPreviewMessage.type, {
@@ -4372,6 +4409,7 @@ export class GamePlayerController {
       result = { displayed: false };
     } finally {
       this._displayWaiters.delete(ended);
+      ui?.releaseDrawingAhead();
     }
     this._reports.releaseOnceShown(holding);
     if (result.displayed && result.path) {

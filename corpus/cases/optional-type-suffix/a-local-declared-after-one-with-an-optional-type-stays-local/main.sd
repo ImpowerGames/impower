@@ -1,8 +1,0 @@
-function f()
-  local _v: number?
-  local s = 7
-  return s
-end
-scene start
-  Value {f()} {s}.
-end

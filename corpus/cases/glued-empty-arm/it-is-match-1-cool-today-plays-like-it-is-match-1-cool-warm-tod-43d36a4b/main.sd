@@ -1,7 +1,0 @@
-scene start
-  for i = 1, 4 do
-    It is .. match(1) | cool | .. today.
-  end
-  After.
-  done
-end

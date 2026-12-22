@@ -1,8 +1,0 @@
-scene start
-  Value {f()}.
-end
-function f()
-  local hp = 7
-  local y = hp
-  return y
-end

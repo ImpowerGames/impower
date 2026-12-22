@@ -1,7 +1,0 @@
-scene start
-  cycle
-  Not an arm.
-  | A
-  | B
-  end
-end

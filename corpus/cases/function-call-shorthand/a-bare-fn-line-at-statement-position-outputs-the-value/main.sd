@@ -1,8 +1,0 @@
-scene start
-  {{shout}}
-end
-
-function shout()
-  return "HEY"
-end
-

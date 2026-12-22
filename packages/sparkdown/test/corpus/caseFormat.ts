@@ -17,12 +17,6 @@ import type {
 } from "../../src/vm";
 
 export const MAIN_FILE = "main.sd";
-export const MARKS_FILE = "case.json";
-export const STEPS_FILE = "steps.json";
-export const EXPECTED_FILE = "expected.jsonl";
-export const EDITS_FOLDER = "edits";
-export const SAVES_FOLDER = "saves";
-export const STORED_SAVE_EXTENSION = ".json";
 
 export const STORY_FIELDS: ReadonlySet<string> = new Set(["parts", "display", "values", "value"]);
 

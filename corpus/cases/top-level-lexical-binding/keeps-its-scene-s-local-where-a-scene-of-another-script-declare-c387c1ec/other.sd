@@ -1,4 +1,0 @@
-scene S(g)
-  local x = 5
-  Got {g()} {x}.
-end

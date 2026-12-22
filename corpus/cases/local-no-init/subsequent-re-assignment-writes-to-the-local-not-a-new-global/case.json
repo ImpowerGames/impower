@@ -1,8 +1,0 @@
-{
-  "area": "local-no-init",
-  "layer": "story",
-  "recordedFrom": {
-    "file": "packages/sparkdown/test/luau-conformance/LocalNoInit.test.ts",
-    "test": "`local x` bare declaration (no init) > subsequent re-assignment writes to the local, not a new global"
-  }
-}

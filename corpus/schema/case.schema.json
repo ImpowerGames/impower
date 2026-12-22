@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "case.schema.json",
-  "title": "The marks of a corpus case (case.json)",
+  "title": "The marks of a corpus case (the marks of its line in its area's file)",
   "type": "object",
   "required": ["area", "layer"],
   "additionalProperties": false,

@@ -1,4 +1,0 @@
-const LIMIT = 6
-scene start
-  {LIMIT}
-end

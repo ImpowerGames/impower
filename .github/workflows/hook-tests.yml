@@ -51,6 +51,11 @@ jobs:
         .vscode/settings.json
         vscode-sparkdown/package.json
         vscode-sparkdown/scripts/f5.mjs
+        packages/sparkdown-language-server/esbuild.js
+        packages/sparkdown-screenplay-pdf/esbuild.js
+        vscode-sparkdown/webviews/game-webview/esbuild.js
+        vscode-sparkdown/webviews/screenplay-webview/esbuild.js
+        vscode-sparkdown/webviews/inspector-webview/esbuild.js
         .vscode/tasks.json
         .github/scripts/**
         .github/ISSUE_TEMPLATE/**
@@ -115,6 +120,11 @@ jobs:
         package.json
         vscode-sparkdown/package.json
         vscode-sparkdown/scripts/f5.mjs
+        packages/sparkdown-language-server/esbuild.js
+        packages/sparkdown-screenplay-pdf/esbuild.js
+        vscode-sparkdown/webviews/game-webview/esbuild.js
+        vscode-sparkdown/webviews/screenplay-webview/esbuild.js
+        vscode-sparkdown/webviews/inspector-webview/esbuild.js
         .vscode/tasks.json
         .github/workflows/hook-tests.yml
         .github/workflows/changed-paths.yml
@@ -175,6 +185,11 @@ jobs:
             /package.json
             /vscode-sparkdown/package.json
             /vscode-sparkdown/scripts/f5.mjs
+            /packages/sparkdown-language-server/esbuild.js
+            /packages/sparkdown-screenplay-pdf/esbuild.js
+            /vscode-sparkdown/webviews/game-webview/esbuild.js
+            /vscode-sparkdown/webviews/screenplay-webview/esbuild.js
+            /vscode-sparkdown/webviews/inspector-webview/esbuild.js
             vitest.config.ts
             *.yaml
             *.yml
@@ -245,6 +260,11 @@ jobs:
             /package-lock.json
             /vscode-sparkdown/package.json
             /vscode-sparkdown/scripts/f5.mjs
+            /packages/sparkdown-language-server/esbuild.js
+            /packages/sparkdown-screenplay-pdf/esbuild.js
+            /vscode-sparkdown/webviews/game-webview/esbuild.js
+            /vscode-sparkdown/webviews/screenplay-webview/esbuild.js
+            /vscode-sparkdown/webviews/inspector-webview/esbuild.js
             /packages/codemirror-vscode-lsp-client/src/shortcutTable.ts
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4

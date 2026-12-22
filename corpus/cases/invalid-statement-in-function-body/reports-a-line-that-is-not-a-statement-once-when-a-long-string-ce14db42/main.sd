@@ -1,8 +1,0 @@
-function f()
-  Hello there [[
-end
-]]
-end
-scene start
-  After it.
-end

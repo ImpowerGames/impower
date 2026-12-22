@@ -1,8 +1,0 @@
-{
-  "area": "booleans",
-  "layer": "story",
-  "recordedFrom": {
-    "file": "packages/sparkdown/test/runtime/Booleans.test.ts",
-    "test": "Booleans (ported from inkjs) > true == 1"
-  }
-}

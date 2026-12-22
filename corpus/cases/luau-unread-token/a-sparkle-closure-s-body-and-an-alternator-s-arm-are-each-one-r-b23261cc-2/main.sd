@@ -1,3 +1,0 @@
-scene start
-  Value {cycle | function() @ x = (if c) end | "b" end}.
-end

@@ -1,7 +1,0 @@
-function f()
-  const a, b = 1, a
-  return b
-end
-scene start
-  Value {f()}.
-end

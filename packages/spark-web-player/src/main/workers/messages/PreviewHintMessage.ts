@@ -1,14 +1,10 @@
 import { MessageProtocolNotificationType } from "@impower/jsonrpc/src/common/classes/MessageProtocolNotificationType";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
-import type { AssetItem } from "@impower/spark-engine/src/game/modules/assets/types/AssetItem";
+import type { PreviewHintItems } from "../../utils/previewHint";
 
 export type PreviewHintMethod = typeof PreviewHintMessage.method;
 
-export interface PreviewHintParams {
-  cursor: AssetItem[];
-  near: AssetItem[];
-  rest: AssetItem[] | null;
-}
+export type PreviewHintParams = PreviewHintItems;
 
 export class PreviewHintMessage {
   static readonly method = "player/previewHint";

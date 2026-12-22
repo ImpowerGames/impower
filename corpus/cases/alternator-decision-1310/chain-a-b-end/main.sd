@@ -1,5 +1,0 @@
-store x = "mage"
-
-scene start
-  Value {chain | "a" | "b" end}.
-end

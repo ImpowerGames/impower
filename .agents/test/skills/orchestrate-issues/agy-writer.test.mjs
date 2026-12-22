@@ -58,7 +58,7 @@ try {
       issue,
       coordinator: COORDINATOR,
       harness: "claude",
-      coordinatorModel: "claude-opus-5-5",
+      coordinatorModel: "claude-opus-5-6",
       coordinatorEffort: "high",
       coordinatorMode,
       slug: "gemini-writer-test",
@@ -90,7 +90,7 @@ try {
   const entry12 = plan12.tickets.find((t) => t.number === 12);
   assert.deepEqual([entry12.action, entry12.route, entry12.model, entry12.effort], ["dispatch", "agy-cli", "gemini-4-neon", "medium"]);
   const rev12 = resolveReviewer({ writer: entry12.model, writerEffort: entry12.effort }, root, { setting: { platform: "win32" } });
-  assert.deepEqual([rev12.reviewer, rev12.reviewerEffort], ["claude-opus-5-5", "medium"]);
+  assert.deepEqual([rev12.reviewer, rev12.reviewerEffort], ["claude-opus-5-6", "medium"]);
 
   const planFile12 = write("plan-12.json", plan12);
   const wt12 = path.join(f12.dir, "wt-12");

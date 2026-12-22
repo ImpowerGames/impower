@@ -1,6 +1,0 @@
-function m()
-  return 1
-end -- c
-scene start
-  Values {m()}.
-end

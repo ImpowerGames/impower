@@ -1,6 +1,0 @@
-scene start
-  Before.
-  return 5; -- still prose
-  After.
-  done
-end

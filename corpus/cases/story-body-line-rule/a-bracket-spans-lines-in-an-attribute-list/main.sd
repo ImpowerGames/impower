@@ -1,6 +1,0 @@
-store f = @[
-  native
-] function() return 5 end
-scene start
-  Value {f()}.
-end

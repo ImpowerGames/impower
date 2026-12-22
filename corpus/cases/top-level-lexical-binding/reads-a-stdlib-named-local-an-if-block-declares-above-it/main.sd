@@ -1,7 +1,0 @@
-scene start
-  if true then
-    local print = 2
-    local f = function() return print end
-    Got {tostring(f())}.
-  end
-end

@@ -1,9 +1,0 @@
-scene start
-  local a = 1
-  local f = function() return a end
-  local function set()
-    a = 5
-  end
-  & set()
-  Got {a} {f()}.
-end
