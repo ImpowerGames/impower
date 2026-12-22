@@ -77,6 +77,7 @@ const createGame = (
         setMotion: () => {},
         startBeat: () => 1,
         beginBeat: () => undefined,
+        wordsTime: (time: number) => time,
         closeBeat: () => {},
         settleBeatPictures: () => {},
         line: () => {},

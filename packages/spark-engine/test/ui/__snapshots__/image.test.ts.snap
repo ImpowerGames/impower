@@ -127,6 +127,7 @@ exports[`image > animated (non-instant) show emits per-layer animate 1`] = `
           ],
         },
       ],
+      "startsWithLine": true,
       "target": "backdrop",
       "time": 20,
     },

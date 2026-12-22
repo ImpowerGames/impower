@@ -58,6 +58,9 @@ const PREVIOUS_KEYS = ["ArrowUp", "ArrowLeft"];
 
 const reportedUnshownText = new WeakSet<Game>();
 
+const endsAtOnce = (instructions: Instructions): boolean =>
+  Boolean(instructions.onward) && !instructions.end && !instructions.wordsAfter;
+
 const finishesPlay = (params: Event): boolean => {
   if (params.type === "pointerdown") {
     return params.button === 0;
@@ -678,15 +681,15 @@ export class Coordinator<G extends Game> {
     let finished = false;
     let beatTime: number | undefined;
     const totalDurationMS = (instructions.end ?? 0) * 1000;
-    const atOnce = Boolean(instructions.onward) && totalDurationMS === 0;
+    const atOnce = endsAtOnce(instructions);
     const start = (time?: number, sound = true) => {
       if (started) {
         return;
       }
       started = true;
-      this._beatStartedMS = time === beatTime ? 0 : this._elapsedMS;
       const now = game.context.system.now();
       const at = time ?? now + BEAT_LEAD_MS;
+      this._beatStartedMS = time === beatTime ? 0 : this._elapsedMS + Math.max(0, at - now - BEAT_LEAD_MS);
       if (sound) {
         game.module.audio.triggerAll(audioTriggerIds, at);
       }
@@ -714,7 +717,7 @@ export class Coordinator<G extends Game> {
       this._startedExecution = true;
       const time = game.context.system.now() + BEAT_LEAD_MS;
       beatTime = time;
-      const beat = game.module.ui.beginBeat(time, this._beatNumber);
+      const beat = game.module.ui.beginBeat(time, this._beatNumber, instructions.wordsAfter);
       if (assetTriggerId != null) {
         assets.trigger(assetTriggerId);
       }
@@ -734,7 +737,7 @@ export class Coordinator<G extends Game> {
           at === null ? start(undefined, false) : start(at),
         );
       } else {
-        start(time);
+        start(game.module.ui.wordsTime(time));
       }
       game.module.ui.afterCompose(() => assets.onBeatDisplayed());
       return true;

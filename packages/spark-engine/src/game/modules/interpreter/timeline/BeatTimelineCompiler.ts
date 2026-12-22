@@ -13,9 +13,10 @@ import { ownList } from "../../../core/utils/ownEntry";
 import type { InterpreterContextView } from "../context/InterpreterContextView";
 import { isWhitespace } from "../parse/storyLineTokens";
 import type { Chunk } from "../types/Chunk";
-import type { InstructionOptions } from "../types/InstructionOptions";
+import type { InstructionOptions, LineOpening } from "../types/InstructionOptions";
 import type { Phrase } from "../types/Phrase";
 import type { Typewriter } from "../types/Typewriter";
+import { orderLineStart } from "../utils/lineStart";
 import { stressPhrases } from "../utils/stressPhrases";
 
 const VOICING_CONTROLS: ReadonlySet<string> = new Set(["play", "start", "queue"]);
@@ -35,6 +36,8 @@ interface TimelineState {
   readonly speaker: string | undefined;
   readonly debug: boolean;
   voiced: boolean;
+  readonly opening: LineOpening;
+  hold: number;
   time: number;
 }
 
@@ -73,14 +76,19 @@ export class BeatTimelineCompiler {
             startsWrite = false;
           } else {
             this.emitTextAndSpeech(state, phraseTarget, chunk, typewriter, isUnvoiced);
+            if (this.isLineWord(chunk, options)) state.opening.over = true;
           }
         }
         if (chunk.tag) {
           this.emitDirectiveInstructions(state, phraseTarget, chunk, fadeDuration);
+          if (this.waitsPastOpening(chunk)) state.opening.over = true;
         }
         if (chunk.duration) {
           if (!isWrite) {
-            if (chunk.text == null) state.result.timed = true;
+            if (chunk.text == null) {
+              state.result.timed = true;
+              state.opening.over = true;
+            }
             if (!isUnvoiced) this.recordSyllableTone(state, phraseTarget, chunk);
           }
         }
@@ -90,6 +98,15 @@ export class BeatTimelineCompiler {
 
     this.emitTypewriterSynth(state);
     return state.result;
+  }
+
+  protected waitsPastOpening(chunk: Chunk): boolean {
+    return Boolean(chunk.clauses?.wait) && (chunk.tag !== "image" || chunk.control === "animate");
+  }
+
+  protected isLineWord(chunk: Chunk, options?: InstructionOptions): boolean {
+    const standingName = options?.cueShown || (options?.inCue && !chunk.duration);
+    return !chunk.shown && !chunk.inPrefix && !standingName && Boolean(chunk.text?.trim());
   }
 
   applyPunctuationAndProsody(allPhrases: Phrase[], options?: InstructionOptions): void {
@@ -116,11 +133,12 @@ export class BeatTimelineCompiler {
     state: TimelineState,
     chunk: Chunk,
     typewriter: Typewriter | undefined,
+    time = state.time,
   ): TextInstruction {
     const fadeDuration = typewriter?.fade_duration ?? 0;
     const letterPause = typewriter?.letter_pause ?? 0;
     const event: TextInstruction = { control: "show", text: chunk.text! };
-    if (state.time) event.after = state.time;
+    if (time) event.after = time;
     if (fadeDuration && !chunk.shown) event.over = fadeDuration;
     if (chunk.centered) {
       event.style ??= {};
@@ -148,7 +166,8 @@ export class BeatTimelineCompiler {
     replace: boolean,
   ): void {
     if (chunk.text == null) return;
-    const event = this.buildTextEvent(state, chunk, typewriter);
+    const event = this.buildTextEvent(state, chunk, typewriter, state.hold + state.time);
+    if (state.hold > 0) event.wordsAfter = state.hold;
     if (replace) event.replace = true;
     state.result.writes ??= {};
     ownList(state.result.writes, target);
@@ -188,7 +207,9 @@ export class BeatTimelineCompiler {
   ): void {
     if (chunk.tag === "text" && chunk.control === "erase") {
       const event: TextInstruction = { control: "erase", text: "" };
-      if (state.time) event.after = state.time;
+      const time = state.hold + state.time;
+      if (time) event.after = time;
+      if (state.hold > 0) event.wordsAfter = state.hold;
       state.result.writes ??= {};
       ownList(state.result.writes, target);
       state.result.writes[target]!.push(event);
@@ -227,6 +248,8 @@ export class BeatTimelineCompiler {
       };
     }
     state.result.end = state.time;
+    if (state.hold > 0) state.result.wordsAfter = state.hold;
+    orderLineStart(state.result);
     if (!state.result.imageOrder?.some((target) => this._contextView.hasCharacter(target))) {
       delete state.result.imageOrder;
     }
@@ -255,6 +278,8 @@ export class BeatTimelineCompiler {
       speaker: options?.spoken ? character : undefined,
       debug: this._contextView.isDebugging,
       voiced: false,
+      opening: options?.opening ?? { over: false },
+      hold: 0,
       time: options?.delay || 0,
     };
   }
@@ -331,17 +356,26 @@ export class BeatTimelineCompiler {
       control: (chunk.control || "show") as ImageInstruction["control"],
       assets: chunk.assets,
     };
-    this.placeInBeat(event, state.time, chunk.clauses?.after);
+    const startsWithLine = !state.opening.over && event.control !== "animate";
+    if (startsWithLine) event.startsWithLine = true;
+    const time = startsWithLine ? state.hold : state.time;
+    this.placeInBeat(event, time, chunk.clauses?.after);
     const usingValue = chunk.clauses?.using;
     if (typeof usingValue === "string" && usingValue) {
       event.using = usingValue;
     } else if (fadeDuration) {
       event.over = fadeDuration;
     }
-    if (chunk.with) event.with = this.timedEntries(chunk.with, state.time);
+    if (chunk.with) event.with = this.timedEntries(chunk.with, time);
     if (chunk.clauses) this.applyImageClauses(event, chunk.clauses);
     if (chunk.clauses?.wait) {
-      chunk.duration += this._contextView.pictureHold(chunk, event.over);
+      const hold = this._contextView.pictureHold(chunk, event.over);
+      if (startsWithLine && hold > 0) {
+        state.hold += hold;
+        state.result.timed = true;
+      } else {
+        chunk.duration += hold;
+      }
     }
     state.result.image ??= {};
     ownList(state.result.image, target);
@@ -394,8 +428,9 @@ export class BeatTimelineCompiler {
       name: layoutName,
     };
     if (screen) event.screen = screen;
-    this.placeInBeat(event, state.time, chunk.clauses?.after);
-    if (chunk.with) event.with = this.timedEntries(chunk.with, state.time);
+    const time = state.hold + state.time;
+    this.placeInBeat(event, time, chunk.clauses?.after);
+    if (chunk.with) event.with = this.timedEntries(chunk.with, time);
     const usingValue = chunk.clauses?.using;
     if (typeof usingValue === "string" && usingValue) event.using = usingValue;
     if (chunk.clauses) {

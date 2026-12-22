@@ -25,7 +25,8 @@ define transition.mixed {
 
 const ART: File ={ uri: "inmemory:///bg.png", type: "image", name: "bg", ext: "png", src: "/file:/proj/bg.png?v=1" };
 
-const held = (beat: any): number => (Object.values(beat.text ?? {}).flat()[0] as { after?: number } | undefined)?.after ?? 0;
+const held = (beat: any): number =>
+  (beat.wordsAfter ?? 0) + ((Object.values(beat.text ?? {}).flat()[0] as { after?: number } | undefined)?.after ?? 0);
 
 const wire = (messages: any[]): any[] =>
   messages.flatMap((m) =>
