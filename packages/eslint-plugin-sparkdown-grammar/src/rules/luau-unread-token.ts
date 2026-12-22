@@ -18,7 +18,7 @@ export const EXEMPT: readonly { names: RegExp; reason: string }[] = [
   },
   {
     names: /^Luau(?:Layout|Screen|Component)$|^LuauSparkle(?!HandlerClosure$)/,
-    reason: "a layout block (a layout, component or screen) or a part of one, whose lines are the entries its lowerer reads, not Luau statements",
+    reason: "an interface block (a view, component or screen) or a part of one, whose lines are the entries its lowerer reads, not Luau statements",
   },
   {
     names: /^Luau(?:InterpolatedStringExpression|DoubleQuotedStringInterpolation|FunctionCallShorthand|DoubleQuotedFunctionCallShorthand)$/,
