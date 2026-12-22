@@ -41,6 +41,8 @@ export class VmBindingRuntime {
 
   protected _reads?: ReactiveDeps;
 
+  protected _passesNil = false;
+
   protected _watch?: { reported: number; touched: boolean };
 
   constructor(protected readonly _port: VmBindingPort) {
@@ -69,6 +71,16 @@ export class VmBindingRuntime {
     }
   }
 
+  passingNil<T>(work: () => T): T {
+    const outer = this._passesNil;
+    this._passesNil = true;
+    try {
+      return work();
+    } finally {
+      this._passesNil = outer;
+    }
+  }
+
   evaluate(binding: Binding, env?: ReactiveEnv): unknown {
     const exprId = binding?.exprId;
     if (!exprId) {
@@ -81,7 +93,7 @@ export class VmBindingRuntime {
     const what = `Error evaluating \`${binding.source ?? exprId}\``;
     const params = binding.params ?? [];
     const unset = params.find((name) => env?.[name] == null);
-    if (unset !== undefined) {
+    if (unset !== undefined && !this._passesNil) {
       if (this._port.vm().hasFunction(exprId)) {
         this.fail(what, `\`${unset}\` has no value`);
       }

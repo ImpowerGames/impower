@@ -9,6 +9,7 @@ export interface StreamEntry {
   speaker?: string;
   shown?: Record<string, number>;
   carried?: true;
+  from?: string;
 }
 
 export interface StreamRestart {

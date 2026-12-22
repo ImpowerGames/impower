@@ -1,6 +1,7 @@
 import type { ElementNode, StreamNode } from "@impower/sparkdown/src/compiler/types";
-import { chooseTemplate, type ChooseTemplateOptions } from "@impower/sparkdown/src/compiler/syntax";
+import { chooseTemplate, templateSignature, type ChooseTemplateOptions } from "@impower/sparkdown/src/compiler/syntax";
 import type { Instructions } from "../../../core/types/Instructions";
+import type { Element } from "../classes/helpers/Element";
 import type { StreamAheadLine, StreamEntry, StreamState } from "../types/StreamState";
 import { isSpeakerTarget } from "../../../core/classes/presenters/InteractiveFictionPresenter";
 
@@ -39,6 +40,54 @@ export const numberEntries = (stream: StreamState): void => {
 
 export const lineEntry = (stream: StreamState): StreamEntry | undefined =>
   stream.after ?? stream.entries.slice(0, stream.entries.length - (stream.reserved ?? 0))[stream.current];
+
+export const streamEntry = (
+  node: StreamNode,
+  template: number,
+  { variant, speaker, extended }: Instructions,
+  text: StreamEntry["text"],
+): StreamEntry => {
+  const entry: StreamEntry = { template, templateKey: templateSignature(node.templates[template]!), text };
+  if (variant) {
+    entry.variant = variant;
+  }
+  if (speaker?.character) {
+    entry.speaker = speaker.character;
+  }
+  const shown = Object.fromEntries(
+    Object.entries(extended ?? {}).filter(([target, count]) => count > 0 && text[target]),
+  );
+  if (Object.keys(shown).length > 0) {
+    entry.shown = shown;
+  }
+  return entry;
+};
+
+export const knownAfter = (
+  stream: StreamState | undefined,
+  repeat: boolean,
+  key: string,
+  continues: (last: StreamEntry | undefined) => boolean,
+): boolean | undefined => {
+  if (!stream || (repeat && stream.key !== key)) {
+    return undefined;
+  }
+  const last = stream.after ?? stream.entries[stream.entries.length - (stream.reserved ?? 0) - 1];
+  return repeat || continues(last) ? stream.after !== undefined : undefined;
+};
+
+export const firstNamed = (root: Element, word: string, skip: ReadonlySet<Element>): Element | undefined => {
+  for (const child of root.children) {
+    if (skip.has(child)) {
+      continue;
+    }
+    const found = child.name.split(" ").includes(word) ? child : firstNamed(child, word, skip);
+    if (found) {
+      return found;
+    }
+  }
+  return undefined;
+};
 
 export const holdsWords = (events: readonly { text?: string }[] | undefined): boolean =>
   (events ?? []).some((event) => Boolean(event.text?.trim()));

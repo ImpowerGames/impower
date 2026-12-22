@@ -9,7 +9,7 @@ import {
   writtenStreamProp,
   type StreamSettings,
 } from "@impower/sparkdown/src/compiler/syntax";
-import type { PropValue, StreamNode } from "@impower/sparkdown/src/compiler/types";
+import type { StreamNode } from "@impower/sparkdown/src/compiler/types";
 import type { Game } from "../../../core/classes/Game";
 import {
   liveSettingLayouts,
@@ -20,9 +20,9 @@ import {
 } from "../../../core/classes/presenters/streamRuns";
 import type { LayoutInstruction } from "../../../core/types/Instruction";
 import type { Instructions } from "../../../core/types/Instructions";
-import type { ScriptLocation } from "../../../core/types/ScriptLocation";
 import type { StreamRunState } from "../types/StreamState";
-import { flowStart } from "./diagnosticsAtBinding";
+import { LiveEntryProps } from "./liveEntryProps";
+import { RefusedProps } from "./refusedProps";
 import { streamKey, type StreamAt } from "./streamTemplate";
 import type { ScopeEnv, TemplatedScopes } from "./templatedScopes";
 
@@ -71,9 +71,14 @@ const runAfter = (
 });
 
 export class LiveStreamSettings {
-  protected _refused = new Set<string>();
+  protected _refused: RefusedProps;
 
-  constructor(protected _reads: StreamSettingsReads) {}
+  readonly entryProps: LiveEntryProps;
+
+  constructor(protected _reads: StreamSettingsReads) {
+    this._refused = new RefusedProps(() => this._reads.game());
+    this.entryProps = new LiveEntryProps(_reads, this._refused);
+  }
 
   readingOf(node: StreamNode, at: StreamAt): StreamReading {
     const envOf = () => this._reads.envAt(node, at);
@@ -158,7 +163,7 @@ export class LiveStreamSettings {
   }
 
   forgetRefused(): void {
-    this._refused.clear();
+    this._refused.forget();
   }
 
   protected carryAtClear(
@@ -176,33 +181,7 @@ export class LiveStreamSettings {
 
   protected warnRefused(node: StreamNode, id: string, refused: readonly RefusedSetting[]): void {
     for (const { name, got } of refused) {
-      const key = JSON.stringify([id, name, got]);
-      if (!this._refused.has(key)) {
-        this._refused.add(key);
-        this.warnOnce(refusedStreamProp(name, got), this.locationOf(streamPropOf(node, name)));
-      }
+      this._refused.report(id, refusedStreamProp(name, got), streamPropOf(node, name));
     }
-  }
-
-  protected warnOnce(message: string, location: ScriptLocation | undefined): void {
-    const game = this._reads.game();
-    const at = JSON.stringify(game.getDocumentLocation(location));
-    const kept =
-      game.replaying &&
-      game.routeErrors.some((error) => error.message === message && JSON.stringify(error.location) === at);
-    if (!kept) {
-      game.warn(message, location);
-    }
-  }
-
-  protected locationOf(prop: PropValue | undefined): ScriptLocation | undefined {
-    const game = this._reads.game();
-    const binding =
-      prop?.kind === "binding"
-        ? prop.binding
-        : prop?.kind === "content"
-          ? prop.content.flatMap((part) => (part.kind === "binding" ? [part.binding] : []))[0]
-          : undefined;
-    return binding && game.scriptLocationOf(flowStart(game.program.chunks, binding.exprId));
   }
 }

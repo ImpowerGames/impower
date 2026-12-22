@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { addsAfter, viewStreams } from "../../src/compiler/syntax/viewStreams";
+import { addsAfter, templatesReadScope, viewStreams } from "../../src/compiler/syntax/viewStreams";
 
 function compile(source: string) {
   const uri = "file:///main.sd";
@@ -73,10 +73,35 @@ describe("the `#add` prop on a stream template (I-3171)", () => {
       "2:8: `#add` only applies to a `template` inside a stream.",
       `4:22: ${VALUE}`,
       `5:20: ${VALUE}`,
-      `7:19: ${VALUE}`,
       `8:18: ${VALUE}`,
       "11:19: `#add` only applies to a `template` inside a stream, so it has no effect on a cast's `template`.",
     ]);
+  });
+});
+
+describe("a live `#add` (I-3761)", () => {
+  test("gets no warning on a stream's template and the placement warning anywhere else", () => {
+    for (const value of ["{mode}", '"{mode}"']) {
+      const source = `store mode = "after"
+
+view phone {
+  strip #add=${value} { text }
+  stream {
+    template.dialogue #add=${value} { text }
+  }
+  cast {
+    template.actor #add=${value} { portrait { image } }
+  }
+}
+`;
+      expect(warnings(source), value).toEqual([
+        "4:8: `#add` only applies to a `template` inside a stream.",
+        "9:19: `#add` only applies to a `template` inside a stream, so it has no effect on a cast's `template`.",
+      ]);
+      const { sparkle } = compile(source).program;
+      expect(addsAfter(viewStreams(sparkle, "phone")[0]!.templates[0]), value).toBe(false);
+      expect(templatesReadScope(sparkle, "phone"), value).toBe(true);
+    }
   });
 });
 
