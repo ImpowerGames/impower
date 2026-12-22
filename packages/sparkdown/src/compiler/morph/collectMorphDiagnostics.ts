@@ -265,23 +265,27 @@ function buildEvaluatedMorphInputs(
   };
 }
 
+function withdrawnFromChangeMorph(morph: WrittenMorph, unread: boolean): WithdrawnDiagnostic[] {
+  const keyframes = morph.own.struct["keyframes"];
+  const source = keyframes && typeof keyframes === "object" ? morph.own.sources.get(keyframes) : undefined;
+  const at = ({ from, to }: SourceSpan, code: string) => ({ uri: morph.uri, from, to, code });
+  return [
+    ...(source?.mixed?.reported ? [at(source.mixed.span, KEYFRAMES_MIXED_CODE)] : []),
+    ...(unread ? [] : (source?.ignored ?? []).map((span) => at(span, IGNORED_LIST_FIELD_CODE))),
+  ];
+}
+
 function checkSingleMorph(state: MorphRunState, morph: WrittenMorph): void {
   const { withdrawn, memo, checked } = state.options;
   const ancestors = morph.name ? morphAncestorsThrough(contextMorphLookups(state.context, state.written, state.parents), morph.name) : [];
   const effective = effectiveMorph(state.base, ancestors, morph.own.struct, state.inherit);
-  const ownKeyframes = morph.own.struct["keyframes"];
-  const changeKeyframesSource =
-    ownKeyframes && typeof ownKeyframes === "object" && isChangeMorph(effective) ? morph.own.sources.get(ownKeyframes) : undefined;
-  const mixed = changeKeyframesSource?.mixed;
-  if (mixed?.reported) withdrawn?.push({ uri: morph.uri, from: mixed.span.from, to: mixed.span.to, code: KEYFRAMES_MIXED_CODE });
-  if (morph.unread || ancestors.some((layer) => layer.written && state.writtenBodies.get(layer.struct)?.unread)) {
+  const unread = morph.unread || ancestors.some((layer) => layer.written && state.writtenBodies.get(layer.struct)?.unread);
+  if (isChangeMorph(effective)) withdrawn?.push(...withdrawnFromChangeMorph(morph, unread));
+  if (unread) {
     state.unchecked.add(morph.name);
     if (morph.own.issues.length > 0) state.result.set(morph.uri, [...(state.result.get(morph.uri) ?? []), ...morph.own.issues]);
     checked?.(morph.uri, false);
     return;
-  }
-  for (const { from, to } of changeKeyframesSource?.ignored ?? []) {
-    withdrawn?.push({ uri: morph.uri, from, to, code: IGNORED_LIST_FIELD_CODE });
   }
   const input = buildEvaluatedMorphInputs(state, morph, ancestors, effective);
   const at = morph.node.from;
