@@ -10,6 +10,7 @@ import {
   flushMicrotasks,
   MAIN_URI,
 } from "../ui/harness/uiTestHarness";
+import { globalOf } from "@impower/sparkdown/test/vmReads";
 
 const asset = (type: string, name: string, ext: string): File => ({
   uri: `inmemory:///${name}.${ext}`,
@@ -68,13 +69,8 @@ const playing = (game: Game) => {
 };
 
 const loadingTable = (game: any): Record<string, unknown> => {
-  const table = game.story.variablesState.GetVariableWithName("game");
-  const loading = table?.value?.get("loading");
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of loading?.value ?? []) {
-    out[key] = value?.value;
-  }
-  return out;
+  const { loading } = globalOf(game.vm, "game") as { loading?: Record<string, unknown> };
+  return { ...loading };
 };
 
 describe("AssetModule", () => {
@@ -144,6 +140,8 @@ describe("AssetModule", () => {
       "/file:/proj/hat.png?v=1",
     ]);
     expect(itemKeys(prefetches[2])).toEqual(["/file:/proj/room2.png?v=1"]);
+    expect(prefetches.map((m) => m.params.lines)).toEqual([[0, 0], [1, 2], [2]]);
+    expect(prefetches.map((m) => m.params.more)).toEqual([true, true, undefined]);
     h.reset();
     const bunny = beats.find((b) => b.image?.includes("bunny"))!;
     (h.game.module.assets as any).predictFrom("A", bunny.address, true);

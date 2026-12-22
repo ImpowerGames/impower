@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
+import { type Value } from "@impower/sparkdown/src/vm";
 
-const setGlobal = (h: any, name: string, value: unknown): void => {
-  h.game.story.variablesState.$(name, value);
+const setInStory = (h: any, name: string, value: Value): void => {
+  setGlobal(h.game.vm, name, value);
 };
 const refresh = async (h: any): Promise<void> => {
   h.game.module.ui.refreshLayouts();
@@ -33,10 +35,10 @@ view s {
     await h.ready;
     await flushMicrotasks();
     expect(visibleText(h)).toBe("AC");
-    setGlobal(h, "show", true);
+    setInStory(h, "show", true);
     await refresh(h);
     expect(visibleText(h)).toBe("ABC");
-    setGlobal(h, "show", false);
+    setInStory(h, "show", false);
     await refresh(h);
     expect(visibleText(h)).toBe("AC");
   });
@@ -81,10 +83,10 @@ view s {
     await h.ready;
     await flushMicrotasks();
     expect(visibleText(h)).toBe("<OZ");
-    setGlobal(h, "inner", true);
+    setInStory(h, "inner", true);
     await refresh(h);
     expect(visibleText(h)).toBe("<OIZ");
-    setGlobal(h, "inner", false);
+    setInStory(h, "inner", false);
     await refresh(h);
     expect(visibleText(h)).toBe("<OZ");
   });
@@ -113,7 +115,7 @@ view s {
     await h.ready;
     await flushMicrotasks();
     expect(visibleText(h)).toBe("OZ");
-    setGlobal(h, "inner", true);
+    setInStory(h, "inner", true);
     await refresh(h);
     expect(visibleText(h)).toBe("OIZ");
   });
@@ -141,13 +143,13 @@ view s {
     await h.ready;
     await flushMicrotasks();
     expect(visibleText(h)).toBe("<AZ");
-    setGlobal(h, "mode", 2);
+    setInStory(h, "mode", 2);
     await refresh(h);
     expect(visibleText(h)).toBe("<BZ");
-    setGlobal(h, "mode", 1);
+    setInStory(h, "mode", 1);
     await refresh(h);
     expect(visibleText(h)).toBe("<AZ");
-    setGlobal(h, "inner", true);
+    setInStory(h, "inner", true);
     await refresh(h);
     expect(visibleText(h)).toBe("<AIZ");
   });

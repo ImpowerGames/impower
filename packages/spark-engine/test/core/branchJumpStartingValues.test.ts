@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { paramKey, visitsKey } from "@impower/sparkdown/src/program/startingValueLiterals";
 import { routeTo, shown } from "../harness/startingValuesGame";
+import { beatText, canRun } from "@impower/sparkdown/test/vmReads";
+import { type Diagnostic } from "@impower/sparkdown/src/vm";
 
 const SCRIPT = [
   "scene start",
@@ -70,9 +72,10 @@ const values = {
 
 const continued = (game: any): string => {
   const out: string[] = [];
-  game.story.onError = (m: string) => out.push("ERR " + m);
-  while (game.story.canContinue) {
-    out.push(game.story.Continue() ?? "");
+  while (canRun(game.vm)) {
+    const { diagnostics } = game.vm.run();
+    out.push(...diagnostics.map(({ message }: Diagnostic) => "ERR " + message));
+    out.push(beatText(game.vm));
   }
   return out.join("");
 };

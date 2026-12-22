@@ -6,6 +6,7 @@ import {
   settle,
   writtenText,
 } from "./playerHarness";
+import { globalOf } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `store trust = 0
 store clues = 0
@@ -46,7 +47,7 @@ const shown = (h: any) => {
       d.text,
     ]),
     failure: game.simulationFailure,
-    trust: game.story.variablesState["trust"],
+    trust: globalOf(game.vm, "trust"),
   };
 };
 

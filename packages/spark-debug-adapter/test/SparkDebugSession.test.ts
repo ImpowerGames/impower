@@ -1,5 +1,5 @@
 import type { Connection } from "@impower/spark-engine/src/game/core/classes/Connection";
-import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
+import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
 import { compileProgram } from "@impower/spark-engine/test/harness/compileProgram";
 import type { DebugProtocol } from "@vscode/debugprotocol";
 import { describe, expect, it } from "vitest";
@@ -203,7 +203,7 @@ describe("SparkDebugSession in a browser page", () => {
     ["a declaration line", 1, "A declaration runs before the story starts"],
     ["a line with no statement", 7, "No statement to stop at here."],
   ])("answers a breakpoint the engine refuses on %s with the engine's reason", async (_, line, reason) => {
-    const game = new Game({
+    const game = gameUnderTest({
       program: compileProgram(
         "define character.companion {\n  store trust = 0\n}\n\nscene start\n  Hello there.\nend\n",
       ),

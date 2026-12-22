@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import { RouteSearchLog } from "../../src/main/workers/RouteSearchLog";
 import { searchRouteFor } from "../../src/main/workers/searchRouteTo";
 import { createPlayerHarness, MAIN_URI, settle, writtenText } from "./playerHarness";
+import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const ONE = `scene start
   -> s(10)
@@ -71,9 +72,7 @@ const playFrom = async (source: string, line: number, values?: StartingValues) =
     const started = await h.controller.startGameAndApp();
     await settle(40);
     await h.tick(1000 / 60, 60);
-    const story = h.playing()?.programStory;
-    const save = story?.toSave();
-    const session = story?.state.ToJson();
+    const saved = h.playing()?.vm.toSave("");
     const outcome = {
       started,
       state: h.playing()?.state,
@@ -81,8 +80,7 @@ const playFrom = async (source: string, line: number, values?: StartingValues) =
         .filter((m) => m.method === "game/exited")
         .map((m) => m.params?.reason),
       text: writtenText(h.toRouter.slice(sentBefore)),
-      saved: typeof save === "string" || (save != null && typeof save === "object"),
-      session: typeof session === "string" ? session : undefined,
+      saved: saved?.ok ?? false,
     };
     await h.controller.destroyGameAndApp();
     return outcome;
@@ -115,7 +113,6 @@ describe("PLAY inside a scene a divert enters with arguments", () => {
     expect(outcome.state).toBe("running");
     expect(outcome.text).toContain(shown);
     expect(outcome.saved).toBe(true);
-    expect(outcome.session).toBeDefined();
   }, 120_000);
 
   it("from the divert in the start scene, runs with the divert's arguments", async () => {
@@ -131,7 +128,6 @@ describe("PLAY inside a scene a divert enters with arguments", () => {
     expect(outcome.state).toBe("running");
     expect(outcome.text).toContain("First nil.");
     expect(outcome.saved).toBe(true);
-    expect(outcome.session).toBeDefined();
   }, 120_000);
 });
 
@@ -174,7 +170,7 @@ const gameAt = (source: string, line: number) => {
     ],
   } as never);
   const { program } = compiler.compile({ textDocument: { uri: MAIN_URI } } as never);
-  const game = new Game({
+  const game = gameUnderTest({
     program,
     now: () => 0,
     setTimeout: ((fn: () => void) => {

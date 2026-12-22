@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { compileProgram } from "../../../harness/compileProgram";
-import { Game } from "../../../../src/game/core/classes/Game";
+import { beatText, madeByTheFactory } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../../../harness/gameUnderTest";
 
 const THREE_BEATS = [
   "scene start",
@@ -24,7 +25,7 @@ interface Recorded {
 const createGame = (
   overrides: { now?: () => number; executionStepLimit?: number } = {},
 ) => {
-  const game = new Game({
+  const game = gameUnderTest({
     program,
     now: overrides.now ?? (() => 0),
     executionStepLimit: overrides.executionStepLimit,
@@ -64,9 +65,9 @@ describe("Game flow on the program engine", () => {
     expect(program.chunks).toBeTruthy();
   });
 
-  it("runs on the program engine", () => {
+  it("runs on the VM the factory makes", () => {
     const { game } = createGame();
-    expect(game.programStory !== null).toBe(true);
+    expect(madeByTheFactory(game.vm)).toBe(true);
   });
 
   describe("starting", () => {
@@ -90,7 +91,7 @@ describe("Game flow on the program engine", () => {
     it("stops on the first beat rather than running the whole script", () => {
       const { game } = createGame();
       game.start();
-      expect(game.story.currentText).toBe("First beat.\n");
+      expect(beatText(game.vm)).toBe("First beat.\n");
     });
 
     it("checkpoints the opening beat", () => {
@@ -116,7 +117,7 @@ describe("Game flow on the program engine", () => {
       const { game } = createGame();
       game.start();
       game.clickedToContinue();
-      expect(game.story.currentText).toBe("Second beat.\n");
+      expect(beatText(game.vm)).toBe("Second beat.\n");
     });
 
     it("waits again on the next beat", () => {
@@ -145,11 +146,11 @@ describe("Game flow on the program engine", () => {
     it("walks the whole script one beat at a time", () => {
       const { game } = createGame();
       game.start();
-      const seen = [game.story.currentText];
+      const seen = [beatText(game.vm)];
       game.clickedToContinue();
-      seen.push(game.story.currentText);
+      seen.push(beatText(game.vm));
       game.clickedToContinue();
-      seen.push(game.story.currentText);
+      seen.push(beatText(game.vm));
       expect(seen).toEqual([
         "First beat.\n",
         "Second beat.\n",
@@ -186,13 +187,13 @@ describe("Game flow on the program engine", () => {
       expect(gameMethods()).not.toContain("game/finished");
 
       game.clickedToContinue();
-      expect(game.story.currentText).toBe("Third beat.\n");
+      expect(beatText(game.vm)).toBe("Third beat.\n");
       expect(gameMethods()).not.toContain("game/finished");
     });
 
     it("shows a single-beat script before reporting finished", () => {
       const oneBeat = compile("scene start\n  Only beat.\nend\n");
-      const game = new Game({
+      const game = gameUnderTest({
         program: oneBeat,
         now: () => 0,
         setTimeout: (handler: Function) => {
@@ -206,7 +207,7 @@ describe("Game flow on the program engine", () => {
       );
 
       game.start();
-      expect(game.story.currentText).toBe("Only beat.\n");
+      expect(beatText(game.vm)).toBe("Only beat.\n");
       expect(methods).not.toContain("game/finished");
 
       game.clickedToContinue();
@@ -240,7 +241,7 @@ describe("Game flow on the program engine", () => {
         done = game.step();
       }
       expect(done).toBe(true);
-      expect(game.story.currentText).toBe("Second beat.\n");
+      expect(beatText(game.vm)).toBe("Second beat.\n");
     });
 
     it("advances the story when driven to its next stop", () => {
@@ -250,17 +251,17 @@ describe("Game flow on the program engine", () => {
       while (!game.step() && guard < 50) {
         guard += 1;
       }
-      expect(game.story.currentText).toBe("Second beat.\n");
+      expect(beatText(game.vm)).toBe("Second beat.\n");
     });
 
     it("recovers from a partially stepped story", () => {
       const { game } = createGame();
       game.start();
       game.step();
-      expect(() => game.story.currentText).toThrow();
+      expect(() => beatText(game.vm)).toThrow();
 
       game.continue();
-      expect(game.story.currentText).toBe("Second beat.\n");
+      expect(beatText(game.vm)).toBe("Second beat.\n");
     });
 
     it("recovers when the player advances after a partial step", () => {
@@ -268,7 +269,7 @@ describe("Game flow on the program engine", () => {
       game.start();
       game.step();
       game.clickedToContinue();
-      expect(game.story.currentText).toBe("Second beat.\n");
+      expect(beatText(game.vm)).toBe("Second beat.\n");
     });
   });
 

@@ -1,5 +1,7 @@
+import { type PredictedBatch } from "@impower/spark-engine/src/game/modules/assets/pins/AssetPinCoordinator";
 import { resolvedAudioItems } from "@impower/spark-engine/src/game/modules/assets/resolve/AssetItemResolver";
 import { type AssetItem } from "@impower/spark-engine/src/game/modules/assets/types/AssetItem";
+import { itemsByLine } from "@impower/spark-engine/src/game/modules/assets/utils/itemsByLine";
 import {
   loads,
   shownIndex,
@@ -35,6 +37,7 @@ export interface PreviewPrediction {
   next: AssetItem[];
   scene: AssetItem[];
   successors: AssetItem[];
+  lines: { next: number[]; scene: number[]; successors: number[] };
 }
 
 export interface PreviewHintItems {
@@ -48,7 +51,12 @@ export interface PreviewHintPlan extends PreviewHintItems {
 
 export interface PreviewHintCache {
   hint(items: AssetItem[]): void;
-  predict(items: AssetItem[], priority: 1 | 2 | 3, replace: boolean): void;
+  predict(
+    items: AssetItem[],
+    priority: 1 | 2 | 3,
+    replace: boolean,
+    lines?: number[],
+  ): void;
 }
 
 export const predictDistanceOf = (program: SparkProgram): number => {
@@ -114,13 +122,22 @@ export function planPreviewHint(
     scene === undefined
       ? { next: [], scene: [], successors: [] }
       : predictedBeats(sceneAssets, scene, beat + 1, predictDistanceOf(program));
+  const [next, inScene, successors] = itemsByLine(
+    [ahead.next, ahead.scene, ahead.successors],
+    itemsOf,
+  );
   return {
     state: { uri, version: program.version, scene, beat, audio },
     cursor: itemsOf(together.length > 0 || !before ? together : [before]),
     predicted: {
-      next: itemsOf(ahead.next),
-      scene: itemsOf(ahead.scene),
-      successors: itemsOf(ahead.successors),
+      next: next!.items,
+      scene: inScene!.items,
+      successors: successors!.items,
+      lines: {
+        next: next!.lines,
+        scene: inScene!.lines,
+        successors: successors!.lines,
+      },
     },
   };
 }
@@ -186,14 +203,25 @@ export function planPreviewCompileHint(
   ];
 }
 
+export const predictedBatches = ({
+  next,
+  scene,
+  successors,
+  lines,
+}: PreviewPrediction): PredictedBatch[] => [
+  { items: next, priority: 1, lines: lines.next },
+  { items: scene, priority: 2, lines: lines.scene },
+  { items: successors, priority: 3, lines: lines.successors },
+];
+
 export function applyPreviewHint(
   cache: PreviewHintCache,
   { cursor, predicted }: PreviewHintItems,
 ): void {
   cache.hint(cursor);
   if (predicted) {
-    cache.predict(predicted.next, 1, true);
-    cache.predict(predicted.scene, 2, false);
-    cache.predict(predicted.successors, 3, false);
+    predictedBatches(predicted).forEach(({ items, priority, lines }, index) => {
+      cache.predict(items, priority, index === 0, lines);
+    });
   }
 }

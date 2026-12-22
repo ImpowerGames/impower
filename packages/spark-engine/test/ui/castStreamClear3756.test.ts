@@ -1,8 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { Game } from "../../src/game/core/classes/Game";
+import { beatText } from "@impower/sparkdown/test/vmReads";
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
+import type { Game } from "../../src/game/core/classes/Game";
 import type { CastEntry } from "../../src/game/modules/ui/types/CastState";
+import { gameUnderTest } from "../harness/gameUnderTest";
 import { coordinator, tick } from "./harness/reactiveDrivers";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
@@ -45,7 +48,7 @@ end
 `;
 
 function play(source: string) {
-  const compiler = new SparkdownCompiler();
+  const compiler = new SparkdownCompiler(vmBackendUnderTest);
   compiler.configure({
     files: [
       { uri: MAIN, type: "script", name: "main", ext: "sd", text: source, version: 1, languageId: "sparkdown" },
@@ -53,7 +56,7 @@ function play(source: string) {
     ] as never,
     seedBuiltinsIntoStory: true,
   });
-  const game = new Game({
+  const game = gameUnderTest({
     now: () => 0,
     setTimeout: (() => 0) as never,
     resolve: (path: string) => path,
@@ -61,7 +64,7 @@ function play(source: string) {
     log: () => {},
     program: compiler.compile({ textDocument: { uri: MAIN } }).program as SparkProgram,
   } as never);
-  const text = () => (game.story.currentText ?? "").trim();
+  const text = () => beatText(game.vm).trim();
   game.start();
   return {
     tapTo: (line: string) => {

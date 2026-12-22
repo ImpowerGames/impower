@@ -3,6 +3,7 @@ import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { Define } from "@impower/sparkdown/src/vm";
 import { describe, expect, test, vi } from "vitest";
 import { createSynthDefinitionResolver } from "../src/synth/createSynthDefinitionResolver";
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 
 const DEFINES: Define[] = [
   { type: null, name: "synth", within: [], levels: [{ volume: 0.5, shape: "sine" }] },
@@ -23,7 +24,7 @@ const playing = () => {
     context: { synth: { $default: { volume: 0.5, shape: "sine" } } },
     vm: { defines },
   } as unknown as Game;
-  return { program, defines, resolve: createSynthDefinitionResolver(() => game) };
+  return { program, defines, resolve: createSynthDefinitionResolver(() => game, vmBackendUnderTest) };
 };
 
 describe("the synth definition resolver over a playing game", () => {

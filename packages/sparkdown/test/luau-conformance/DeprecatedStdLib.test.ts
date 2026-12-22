@@ -42,7 +42,7 @@ function compileAndCollectDiagnostics(source: string): CapturedDiagnostic[] {
 
 describe("deprecated stdlib diagnostic", () => {
   test("`table.getn(t)` is flagged deprecated", () => {
-    const src = `external host_record(v)
+    const src = `function host_record(v) end
 & run()
 done
 
@@ -59,7 +59,7 @@ end
   });
 
   test("`math.pow(a, b)` is flagged deprecated (suggests `^`)", () => {
-    const src = `external host_record(v)
+    const src = `function host_record(v) end
 & run()
 done
 
@@ -76,7 +76,7 @@ end
   });
 
   test("`unpack(t)` global is flagged deprecated (suggests `table.unpack`)", () => {
-    const src = `external host_record(v)
+    const src = `function host_record(v) end
 & run()
 done
 
@@ -96,7 +96,7 @@ end
   });
 
   test("non-deprecated stdlib calls (`table.insert`, `math.sqrt`) emit no diagnostic", () => {
-    const src = `external host_record(v)
+    const src = `function host_record(v) end
 & run()
 done
 

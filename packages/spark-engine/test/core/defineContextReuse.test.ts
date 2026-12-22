@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { Game } from "../../src/game/core/classes/Game";
+import type { Game } from "../../src/game/core/classes/Game";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const URI = "file:///main.sd";
 
@@ -90,7 +91,7 @@ const compile = (compiler: SparkdownCompiler) =>
     .program as SparkProgram;
 
 const makeGame = (program: SparkProgram) =>
-  new Game({
+  gameUnderTest({
     program,
     previewFrom: { file: URI, line: 0 },
     now: () => 0,

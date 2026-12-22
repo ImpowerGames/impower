@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { VM_IN_PAGE } from "./harness/vmInPage";
 
 interface Moving {
   owner: string;
@@ -75,6 +76,7 @@ beforeAll(async () => {
   await build({
     entryPoints: [resolve(__dirname, "harness/settledPreviewPage.ts")],
     bundle: true,
+    define: VM_IN_PAGE,
     format: "iife",
     outfile: join(outDir, "page.js"),
     loader: { ".svg": "text", ".css": "text", ".html": "text", ".yaml": "text", ".sd": "text", ".luau": "text" },

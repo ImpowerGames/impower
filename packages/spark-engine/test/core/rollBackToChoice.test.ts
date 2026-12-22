@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { Game } from "../../src/game/core/classes/Game";
 import { HISTORY_REASONS } from "../../src/game/core/constants/HISTORY_REASONS";
+import { beatText, choiceTexts, choicesOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "file:///local/main.sd";
 
@@ -73,7 +74,7 @@ const LAST_MENU = [
 ].join("\n");
 
 function play(source = FIXTURE) {
-  const game = new Game({
+  const game = gameUnderTest({
     now: () => 0,
     setTimeout: (() => 0) as never,
     resolve: (path: string) => path,
@@ -87,8 +88,8 @@ function play(source = FIXTURE) {
       chosen.push(message.params);
     }
   });
-  const text = () => (game.story.currentText ?? "").trim();
-  const options = () => game.story.currentChoices.map((c) => c.text);
+  const text = () => beatText(game.vm).trim();
+  const options = () => choiceTexts(game.vm);
   const gold = () => game.getVarVariables().find((v) => v.name === "gold")?.value;
   const tapUntil = (done: () => boolean) => {
     for (let i = 0; i < 8 && !done(); i += 1) {
@@ -96,7 +97,7 @@ function play(source = FIXTURE) {
     }
     expect(done()).toBe(true);
   };
-  const atMenu = () => game.story.currentChoices.length > 0;
+  const atMenu = () => choicesOf(game.vm).length > 0;
   return { game, chosen, text, options, gold, tapUntil, atMenu };
 }
 
@@ -154,7 +155,7 @@ describe("rolling back to a named choice", () => {
       lines.push(`  Beat number ${i} on the long road.`);
     }
     lines.push("end", "");
-    const game = new Game({
+    const game = gameUnderTest({
       now: () => 0,
       setTimeout: (() => 0) as never,
       resolve: (path: string) => path,
@@ -170,7 +171,7 @@ describe("rolling back to a named choice", () => {
       }
     });
     game.start();
-    for (let i = 0; i < 8 && !game.story.currentChoices.length; i += 1) {
+    for (let i = 0; i < 8 && !choicesOf(game.vm).length; i += 1) {
       game.clickedToContinue();
     }
     game.chosePathToContinue(0);

@@ -58,6 +58,6 @@ During line scanning, `StoryLineParser` never reaches into `Game` or `AssetModul
    - `complexity`: `25`
    - `max-params`: `7`
 2. **Upward and pure-collaborator isolation** on `packages/spark-engine/src/game/modules/interpreter/{context,queue,parse,timeline}/**`:
-   - Forbids every static and dynamic import form (`importFormSyntax`) targeting `InterpreterModule`, `Game`, `Module`, `Connection`, `AssetModule`, sibling `*Module` classes, `SynthBuffer`, or `core/classes/messages/*`.
+   - Forbids every static and dynamic import form (`importFormSyntax`) targeting `InterpreterModule`, `Game`, `Module`, `Connection`, `AssetModule`, sibling `*Module` classes, `SynthBuffer`, `ToneSampleCache`, or `core/classes/messages/*`.
 3. **Coordinator facade reverse boundary** on `packages/spark-engine/src/game/modules/interpreter/classes/InterpreterModule.ts`:
    - Forbids direct imports of `@impower/sparkdown/src/display/*`, `readDirective`, or `readCue`, ensuring display tag scanning, directive parsing, and cue resolution stay inside the collaborators rather than regrowing in the facade.

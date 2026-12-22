@@ -5,6 +5,8 @@ import { Game } from "../../src/game/core/classes/Game";
 import { createHarness } from "./harness/uiTestHarness";
 import { requireChunks } from "../harness/compileProgram";
 import { partsOf } from "../harness/markedParts";
+import { canRun } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const DEFS = `define character.HERO {
   name = "HERO"
@@ -141,7 +143,7 @@ end
 describe("a route replay", () => {
   test("takes one checkpoint per beat, and none for a continue that brings nothing", () => {
     const program = compileSrc(SCENE);
-    const game = new Game({
+    const game = gameUnderTest({
       program: program as any,
       now: () => 0,
       setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {
@@ -177,23 +179,20 @@ describe("a route replay", () => {
       return checkpoint();
     };
     let empty = 0;
-    const story: any = game.story;
-    const continueAsync = story.ContinueAsync.bind(story);
-    story.ContinueAsync = () => {
-      continueAsync();
-      if (
-        story.asyncContinueComplete &&
-        !story.currentText &&
-        story.currentDisplayInstructions.length === 0 &&
-        story.currentChoices.length === 0
-      ) {
+    const run = game.vm.run.bind(game.vm);
+    game.vm.run = (options) => {
+      const result = run(options);
+      const { stop } = result;
+      const shows = stop.kind === "beat" ? stop.beat : stop.kind === "ended" ? stop.last : undefined;
+      if (shows === null || (shows && shows.parts.length === 0 && shows.display.length === 0)) {
         empty += 1;
       }
+      return result;
     };
 
     anyGame.simulateRoute(route);
 
-    expect(game.story.canContinue).toBe(false);
+    expect(canRun(game.vm)).toBe(false);
     expect(empty).toBeGreaterThan(0);
     expect(beats).toBeGreaterThan(3);
     expect(checkpoints).toBe(beats);
@@ -203,7 +202,7 @@ describe("a route replay", () => {
 describe("a game", () => {
   test("shows a line before a choose block alone, and its choices after a click", () => {
     const source = `${DEFS}\n-> start\n\nscene start\n  Pick a door.\n  choose\n    * Left\n      Gone left.\n    * Right\n      Gone right.\n  end\nend\n`;
-    const game = new Game({
+    const game = gameUnderTest({
       program: compileSrc(source) as any,
       now: () => 0,
       setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {

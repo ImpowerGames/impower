@@ -2,6 +2,7 @@ import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modul
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { describe, expect, it } from "vitest";
 import { createSynthDefinitionResolver } from "../src/synth/createSynthDefinitionResolver";
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 
 const uri = "file:///main.sd";
 const story = "scene start\n  A coin.\nend\n\n";
@@ -16,7 +17,7 @@ const check = (define: string) => {
   });
   const { program } = compiler.compile({ textDocument: { uri } });
   const problems = (program.diagnostics?.[uri] ?? []).map(({ message }) => typeof message === "string" ? message : message.value);
-  const inspector = compiler.inspectSynth({ uri, line: 4, sourceVersion: 1 }, [program], createSynthDefinitionResolver()).target?.diagnostic;
+  const inspector = compiler.inspectSynth({ uri, line: 4, sourceVersion: 1 }, [program], createSynthDefinitionResolver(undefined, vmBackendUnderTest)).target?.diagnostic;
   return { problems, inspector };
 };
 

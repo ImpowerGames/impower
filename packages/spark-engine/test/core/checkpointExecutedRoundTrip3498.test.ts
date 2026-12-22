@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { programSession } from "@impower/sparkdown/test/program/programHarness";
 import type { ProgramRoot, SequenceRow } from "@impower/sparkdown/src/program/ProgramRoot";
 import { addressOf, blockCount, chunkId, codeWords } from "@impower/sparkdown/src/program/ProgramChunk";
-import { Game } from "../../src/game/core/classes/Game";
+import type { Game } from "../../src/game/core/classes/Game";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const SOURCE = `-> start
 scene start
@@ -21,7 +22,7 @@ end
 `;
 
 const newGame = (program: unknown) =>
-  new Game({
+  gameUnderTest({
     program,
     now: () => 0,
     setTimeout: (fn: () => void) => {
@@ -65,7 +66,7 @@ describe("a checkpoint load keeps the executed-address answers (I-3498)", () => 
     const session = programSession(SOURCE, (compiler) => compiler.configure({ seedBuiltinsIntoStory: true }));
     const addresses = instructionAddresses(session.root);
     const game = newGame(session.program);
-    game.programStory.Continue();
+    game.vm.run();
     game.checkpoint();
     const taken = game.newestCheckpoint()!;
     const checkpoint = { ...taken, runtime: { ...taken.runtime, pe: [...addresses, 1e9] } };
@@ -78,7 +79,7 @@ describe("a checkpoint load keeps the executed-address answers (I-3498)", () => 
     const session = programSession(SOURCE, (compiler) => compiler.configure({ seedBuiltinsIntoStory: true }));
     const before = instructionAddresses(session.root);
     const game = newGame(session.program);
-    game.programStory.Continue();
+    game.vm.run();
     game.checkpoint();
     const taken = game.newestCheckpoint()!;
     session.edit("    Calm.", "    Calm and still.");

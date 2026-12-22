@@ -3,7 +3,7 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
-import { Game } from "../../src/game/core/classes/Game";
+import type { Game } from "../../src/game/core/classes/Game";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import {
@@ -12,6 +12,8 @@ import {
   flushMicrotasks,
   MAIN_URI,
 } from "./harness/uiTestHarness";
+import { beatText } from "@impower/sparkdown/test/vmReads";
+import { callInStory, gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "file:///local/main.sd";
 
@@ -60,7 +62,7 @@ function compile(source: string): SparkProgram {
 }
 
 function play(source = STORY) {
-  const game = new Game({
+  const game = gameUnderTest({
     now: () => 0,
     setTimeout: (() => 0) as never,
     resolve: (path: string) => path,
@@ -68,7 +70,7 @@ function play(source = STORY) {
     log: () => {},
     program: compile(source),
   } as never);
-  const text = () => (game.story.currentText ?? "").trim();
+  const text = () => beatText(game.vm).trim();
   const entries = () => game.module.ui.streams.entries("phone") as StreamEntry[];
   const tapTo = (shown: string) => {
     for (let i = 0; i < 12 && text() !== shown; i += 1) {
@@ -215,7 +217,7 @@ end
     expect(texts(h.messages)).toContain("inside 0");
 
     h.reset();
-    (h.game.story as any).EvaluateFunction("inc", []);
+    callInStory(h.game, "inc");
     (h.game.module.ui as any).refreshLayouts();
     const updated = texts(h.messages);
     expect(updated).toContain("outside 1");

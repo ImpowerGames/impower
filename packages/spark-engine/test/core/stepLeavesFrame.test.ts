@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { Game } from "../../src/game/core/classes/Game";
 import { compileUI, MAIN_URI } from "../ui/harness/uiTestHarness";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "file:///local/main.sd";
 
@@ -87,7 +87,7 @@ function compile(source: string): SparkProgram {
 
 function play(breakpoint: string, source = FIXTURE) {
   const lineOf = (text: string) => lineIn(source, text);
-  const game = new Game({
+  const game = gameUnderTest({
     now: () => 0,
     setTimeout: (() => 0) as never,
     resolve: (path: string) => path,
@@ -258,7 +258,7 @@ describe("a step stops at a passed beat that cannot be drawn settled", () => {
         },
       ],
     });
-    const game = new Game({
+    const game = gameUnderTest({
       program,
       now: () => 0,
       setTimeout: () => 0,

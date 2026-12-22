@@ -3,11 +3,12 @@ import { createHarness } from "./harness/uiTestHarness";
 
 describe("preview a UI-only reactive layout emits no ink flow error", () => {
   const previewClean = async (label: string, src: string) => {
-    const errs: string[] = [];
     const h = createHarness(src);
-    (h.game.story as any).onError = (m: string) => errs.push(m);
     await h.ready;
     await h.preview(0);
+    const errs = h.messages
+      .filter((m) => m.method === "game/runtimeError")
+      .map((m) => String(m.params.message));
     expect(errs, `${label} produced ink errors`).toEqual([]);
   };
 

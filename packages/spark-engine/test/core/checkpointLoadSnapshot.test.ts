@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { programSession } from "@impower/sparkdown/test/program/programHarness";
-import { Game } from "../../src/game/core/classes/Game";
+import type { Game } from "../../src/game/core/classes/Game";
+import { gameUnderTest } from "../harness/gameUnderTest";
+import { canRun } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `-> start
 scene start
@@ -16,7 +18,7 @@ end
 `;
 
 const newGame = (program: unknown) =>
-  new Game({
+  gameUnderTest({
     program,
     now: () => 0,
     setTimeout: (fn: () => void) => {
@@ -38,18 +40,17 @@ describe("a checkpoint loaded in place", () => {
     );
     const original = session.program;
     const game = newGame(original);
-    const story = game.programStory;
-    story.Continue();
+    game.vm.run();
     game.checkpoint();
     const checkpoint = game.newestCheckpoint()!;
     expect(checkpoint == null).toBe(false);
-    while (story.canContinue) story.Continue();
-    story.ChooseChoiceIndex(1);
-    story.Continue();
+    while (canRun(game.vm)) game.vm.run();
+    expect(game.vm.choose(1).ok).toBe(true);
+    game.vm.run();
 
     session.edit("    * [Apple]", "    * [Banana]\n      Ate banana.\n    * [Apple]");
     game.updateProgram(session.program);
-    game.programStory.ResetState();
+    game.vm.reset();
     game.updateProgram(original);
 
     const json = game.checkpointJson(checkpoint)!;

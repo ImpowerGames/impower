@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll } from "vitest";
+import { VM_IN_PAGE } from "./vmInPage";
 
 export const call = <T = unknown>(page: Page, name: string, ...args: unknown[]): Promise<T> =>
   page.evaluate(
@@ -22,6 +23,7 @@ export function streamStackBrowser() {
     await build({
       entryPoints: [resolve(__dirname, "streamStackPage.ts")],
       bundle: true,
+      define: VM_IN_PAGE,
       format: "iife",
       outfile: join(outDir, "page.js"),
       loader: { ".svg": "text", ".css": "text", ".html": "text", ".yaml": "text", ".sd": "text", ".luau": "text" },

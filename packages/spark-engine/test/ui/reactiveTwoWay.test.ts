@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, type UIHarness } from "./harness/uiTestHarness";
+import { globalOf, setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const evalGlobal = (h: UIHarness, name: string): unknown =>
-  (h.game.story as any).variablesState.$(name);
+  globalOf(h.game.vm, name);
 
 describe("two-way binding (input write-back)", () => {
   test("input renders as <input> with its bound value", async () => {
@@ -227,7 +228,7 @@ view form {
     );
     await h.ready;
     h.reset();
-    (h.game.story as any).variablesState.$("name", "Ganon");
+    setGlobal(h.game.vm, "name", "Ganon");
     (h.game.module.ui as any).refreshLayouts();
     const update = h
       .snapshotFiltered("ui/update")

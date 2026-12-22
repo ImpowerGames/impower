@@ -392,7 +392,7 @@ const INTERPRETER_COLLABORATOR_FILES = [
 ];
 
 const INTERPRETER_COLLABORATOR_SYNTAX = importFormSyntax(
-  "/(^|\\/)(InterpreterModule|Game|Module|Connection|AssetModule|AudioModule|UIModule|WorldModule|CoreModule|SynthBuffer)(\\.[cm]?[jt]s)?$|(^|\\/)core\\/classes\\/messages(\\/|$)/",
+  "/(^|\\/)(InterpreterModule|Game|Module|Connection|AssetModule|AudioModule|UIModule|WorldModule|CoreModule|SynthBuffer|ToneSampleCache)(\\.[cm]?[jt]s)?$|(^|\\/)core\\/classes\\/messages(\\/|$)/",
   "A pure collaborator under packages/spark-engine/src/game/modules/interpreter/{context,queue,parse,timeline} must stay isolated from live engine and transport classes: import neither InterpreterModule, Game, Module, Connection, AssetModule nor sibling Module/RPC message classes there.",
 );
 
@@ -496,8 +496,8 @@ const AUDIO_UPWARD_SYNTAX = importFormSyntax(
 );
 
 const AUDIO_PURE_SYNTAX = importFormSyntax(
-  "/^(node:)?timers([\\\\/].*)?$|(^|[\\\\/])(Connection|Module|Clock|SynthBuffer|AudioPlaybackTransport)(\\.[cm]?[jt]s)?$|(^|[\\\\/])transport([\\\\/]|$)|(^|[\\\\/])classes[\\\\/]messages([\\\\/]|$)|Message(\\.[cm]?[jt]s)?$/",
-  "Pure collaborators under packages/spark-engine/src/game/modules/audio/{catalog,plan} run without wire, timer, synthesis or transport side effects: import neither AudioPlaybackTransport, Connection, Module, Clock, timers, SynthBuffer nor message classes there.",
+  "/^(node:)?timers([\\\\/].*)?$|(^|[\\\\/])(Connection|Module|Clock|SynthBuffer|ToneSampleCache|AudioPlaybackTransport)(\\.[cm]?[jt]s)?$|(^|[\\\\/])transport([\\\\/]|$)|(^|[\\\\/])classes[\\\\/]messages([\\\\/]|$)|Message(\\.[cm]?[jt]s)?$/",
+  "Pure collaborators under packages/spark-engine/src/game/modules/audio/{catalog,plan} run without wire, timer, synthesis or transport side effects: import neither AudioPlaybackTransport, Connection, Module, Clock, timers, SynthBuffer, ToneSampleCache nor message classes there.",
 );
 
 const AUDIO_CATALOG_SYNTAX = importFormSyntax(
@@ -506,8 +506,8 @@ const AUDIO_CATALOG_SYNTAX = importFormSyntax(
 );
 
 const AUDIO_REVERSE_SYNTAX = importFormSyntax(
-  "/(^|[\\\\/])(SynthBuffer|parseTones|synthesizeSound)(\\.[cm]?[jt]s)?$/",
-  "AudioModule.ts is a thin coordinator: delegate tone parsing to AudioAssetCatalog and SynthBuffer synthesis to AudioPlaybackTransport instead of importing SynthBuffer, parseTones or synthesizeSound directly.",
+  "/(^|[\\\\/])(SynthBuffer|ToneSampleCache|parseTones|synthesizeSound)(\\.[cm]?[jt]s)?$/",
+  "AudioModule.ts is a thin coordinator: delegate tone parsing to AudioAssetCatalog and synthesis to AudioPlaybackTransport instead of importing SynthBuffer, ToneSampleCache, parseTones or synthesizeSound directly.",
 );
 
 const FORM_CONTROL_MESSAGE =

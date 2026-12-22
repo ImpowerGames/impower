@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { fixedHost, testVm } from "../engineUnderTest";
 import { programSession } from "../program/programHarness";
 import { rootOf, runToStop, script, vmOf } from "./storyVmHarness";
+import { vmBackendUnderTest } from "../vmUnderTest";
 
 const tableOf = (vm: ReturnType<typeof vmOf>["vm"], name: string): number => {
   const value = vm.variables({ kind: "globals" })!.find((variable) => variable.name === name)!.value;
@@ -46,7 +47,7 @@ describe("the story VM's surface at its boundaries over ProgramStory", () => {
     const { vm } = testVm(session.root);
     vm.run({ steps: 2 });
     const inside = vm.capture("keyframe");
-    vm.setProgramRoot(session.edit("  Line A.\n  Line B.\n", "  Other.\n"));
+    vmBackendUnderTest.update(vm, session.edit("  Line A.\n  Line B.\n", "  Other.\n"));
     expect(vm.restore(inside, "exact")).toEqual({
       ok: false,
       failure: { kind: "unplaced", flow: "side" },
@@ -202,7 +203,7 @@ describe("the story VM's surface at its boundaries over ProgramStory", () => {
       if (!saved.ok) throw new Error("no save");
       runToStop(vm);
       expect(titleOf(vm)).toBe("stern");
-      expect(vm.setProgramRoot(session.edit("After.", "After edited."))).toMatchObject({
+      expect(vmBackendUnderTest.update(vm, session.edit("After.", "After edited."))).toMatchObject({
         ok: true,
         declarations: "carried",
       });

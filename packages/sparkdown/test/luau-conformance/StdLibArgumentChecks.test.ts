@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { runConformanceSource, runConformanceSourceInternally } from "./conformanceTestHarness";
+import { OVER_TYPESCRIPT_VM } from "../vmUnderTest";
 
 const missing: [call: string, fn: string, args: string, message: string][] = [
   ["string.rep()", "string.rep", "", "missing argument #1 to 'rep' (string expected)"],
@@ -113,7 +114,7 @@ const invalidSparkdownMethods: [line: string, message: string][] = [
 ];
 
 describe("a method's numeric argument", () => {
-  test.for(invalid)("%s raises Luau's invalid argument", ([line, message], context) => {
+  test.runIf(OVER_TYPESCRIPT_VM).for(invalid)("%s raises Luau's invalid argument", ([line, message], context) => {
     const result = runConformanceSource(line, context);
     expect(result.returnedOK).toBe(false);
     expect(result.errorMessages.join("\n")).toContain(message);

@@ -1,5 +1,4 @@
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import type { StoryVm } from "../../src/ts-vm/storyVm/StoryVm";
 import type { DeclarationDiagnostic, Host, RunOptions, RunResult, Vm, VmOptions } from "../../src/vm";
 import { fixedHost, testVm } from "../engineUnderTest";
 import { compileScript } from "../program/programHarness";
@@ -8,7 +7,7 @@ import { plainText } from "../../src/display/storyParts";
 export const script = (...lines: string[]): string => `${lines.join("\n")}\n`;
 
 export interface CompiledVm {
-  readonly vm: StoryVm;
+  readonly vm: Vm;
   readonly root: ProgramRoot;
   readonly diagnostics: readonly DeclarationDiagnostic[];
 }

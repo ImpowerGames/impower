@@ -1,4 +1,3 @@
-import { Game } from "../../../../spark-engine/src/game/core/classes/Game";
 import { AssetCache } from "../../../src/app/assets/AssetCache";
 import { AudioClock } from "../../../src/app/AudioClock";
 import { Manager } from "../../../src/app/Manager";
@@ -6,6 +5,8 @@ import { MessageRouter } from "../../../src/app/MessageRouter";
 import AssetManager from "../../../src/app/managers/AssetManager";
 import UIManager from "../../../src/app/managers/UIManager";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 
 const MAIN_URI = "inmemory:///main.sd";
 
@@ -24,7 +25,7 @@ export const flush = async (rounds = 10) => {
 };
 
 function compile(source: string) {
-  const compiler = new SparkdownCompiler();
+  const compiler = new SparkdownCompiler(vmBackendUnderTest);
   compiler.configure({
     useBuiltinsPrelude: true,
     seedBuiltinsIntoStory: true,
@@ -74,7 +75,7 @@ export async function bootPlayer(
   document.body.innerHTML = `<style>${css}</style><spark-web-player><div id="game" style="${frameStyle}"><div id="game-ui" style="position: absolute; inset: 0;"></div></div></spark-web-player>`;
   const overlay = document.getElementById("game-ui") as HTMLElement;
   const pending: Function[] = [];
-  const game: any = new Game({
+  const game: any = gameUnderTest({
     program,
     previewFrom: { file: MAIN_URI, line: 0 },
     composeBeats: true,

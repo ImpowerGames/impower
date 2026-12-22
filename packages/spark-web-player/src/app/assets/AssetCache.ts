@@ -6,72 +6,20 @@ import {
 } from "../../../../spark-engine/src/game/modules/assets/types/AssetItem";
 import { type AssetsProgressParams } from "../../../../spark-engine/src/game/modules/assets/types/AssetsProgressParams";
 import { type LoadAssetsResult } from "../../../../spark-engine/src/game/modules/assets/types/LoadAssetsResult";
-import { type PaintedBox, type TrimmedLayer } from "../morph/layerTrim";
+import { type TrimmedLayer } from "../morph/layerTrim";
 import { type PictureFileTraits } from "../morph/pictureFileTraits";
+import {
+  type AssetCacheDeps,
+  type AssetCacheOptions,
+  type FontFaceLike,
+  type ImageTarget,
+  type LayerFile,
+  type ResidentPicture,
+  type WarmHandle,
+} from "./assetCacheTypes";
+import { fileOf, isLayer, PredictionList } from "./PredictionList";
 
-export interface ImageTarget {
-  src: string;
-  onload: ((this: any, ev: any) => any) | null;
-  onerror: ((this: any, ev: any) => any) | null;
-  naturalWidth?: number;
-  naturalHeight?: number;
-  decode?: () => Promise<void>;
-}
-
-export interface ResidentPicture extends PictureFileTraits {
-  image: ImageTarget | TrimmedLayer["image"];
-  width: number;
-  height: number;
-  box?: PaintedBox;
-}
-
-export interface LayerFile extends PictureFileTraits {
-  trimmed?: TrimmedLayer;
-}
-
-export interface FontFaceLike {
-  family: string;
-  load?: () => Promise<unknown>;
-}
-
-export interface FontDescriptors {
-  weight?: string;
-  style?: string;
-  stretch?: string;
-  display?: string;
-  unicodeRange?: string;
-}
-
-export interface WarmHandle {
-  remove(): void;
-}
-
-export interface AssetCacheDeps {
-  createImage: () => ImageTarget;
-  warmImage?: (src: string) => WarmHandle | undefined;
-  decodeAudio?: (params: LoadAudioPlayerParams) => Promise<AudioBuffer | null>;
-  fetchBytes?: (src: string) => Promise<{ bytes: ArrayBuffer; type: string }>;
-  inspectImage?: (src: string, trim: boolean) => Promise<LayerFile | undefined>;
-  createFontFace?: (
-    family: string,
-    source: ArrayBuffer,
-    descriptors: FontDescriptors,
-  ) => FontFaceLike;
-  fonts?: { add(face: FontFaceLike): unknown; delete(face: FontFaceLike): unknown };
-  createObjectURL?: (blob: Blob) => string;
-  revokeObjectURL?: (url: string) => void;
-  now?: () => number;
-}
-
-export interface AssetCacheOptions {
-  maxConcurrent?: number;
-  expressSlots?: number;
-  predictBytes?: number;
-  loadBytes?: number;
-  trimLayers?: boolean;
-  decodeTimeoutMs?: number;
-  loadTimeoutMs?: number;
-}
+export type * from "./assetCacheTypes";
 
 export const DEFAULT_DECODE_TIMEOUT_MS = 1500;
 export const DEFAULT_LOAD_TIMEOUT_MS = 60_000;
@@ -101,6 +49,7 @@ interface Entry {
   gatePins: Set<string>;
   bytes: number;
   lastUsed: number;
+  wantedAt: number;
   attempts: number;
   failedAt: number;
   givenUp: boolean;
@@ -124,12 +73,6 @@ interface Tracked {
   pin: string;
   keys: string[];
 }
-
-
-const fileOf = (item: AssetItem): string => {
-  const src = item.kind === "audio" ? (item.params.src ?? "") : item.src;
-  return src.split("?")[0] ?? "";
-};
 
 const isSvg = (item: AssetItem): boolean =>
   item.kind === "image" &&
@@ -155,6 +98,8 @@ export class AssetCache {
   protected _loading = new Set<Entry>();
 
   protected _hinted: Entry[] = [];
+
+  protected _prediction = new PredictionList();
 
   protected _pumping = false;
 
@@ -275,6 +220,7 @@ export class AssetCache {
   configure(options: { predictBytes?: number; loadBytes?: number; trimLayers?: boolean }): void {
     if (options.trimLayers != null && options.trimLayers !== this._trimLayers) {
       this._trimLayers = options.trimLayers;
+      this._prediction.forgetDroppedBytes();
       if (!this._trimLayers) {
         for (const entry of this._entries.values()) {
           this.untrim(entry);
@@ -286,7 +232,8 @@ export class AssetCache {
     }
     if (options.predictBytes != null && Number.isFinite(options.predictBytes)) {
       this._predictBytes = Math.max(0, options.predictBytes);
-      this.maybeEvict();
+      this.admitPredicted(this.maybeEvict());
+      this.pump();
     }
   }
 
@@ -456,7 +403,7 @@ export class AssetCache {
     const unawaited: string[] = [];
     const seen = new Set<string>();
     for (const item of items) {
-      const entry = this.ensure(item, priority);
+      const entry = this.want(item, priority);
       if (!entry || seen.has(entry.key)) {
         continue;
       }
@@ -557,7 +504,7 @@ export class AssetCache {
   prefetch(items: AssetItem[], priority: AssetPriority): void {
     this.tick();
     for (const item of items) {
-      const entry = this.ensure(item, priority);
+      const entry = this.want(item, priority);
       if (entry) {
         entry.noticed = true;
       }
@@ -565,8 +512,16 @@ export class AssetCache {
     this.pump();
   }
 
-  predict(items: AssetItem[], priority: 1 | 2 | 3, replace: boolean): void {
+  predict(
+    items: AssetItem[],
+    priority: 1 | 2 | 3,
+    replace: boolean,
+    lines?: readonly number[],
+    more = false,
+  ): void {
     this.tick();
+    const completes = this._prediction.incomplete && !more;
+    this._prediction.add(items, priority, replace, lines, more);
     const passed = replace
       ? [...this._entries.values()].filter((e) => e.predicted)
       : [];
@@ -574,9 +529,33 @@ export class AssetCache {
       e.predicted = false;
       e.express = false;
     }
-    for (const item of items) {
+    this.admitPredicted(completes ? this.maybeEvict() : undefined);
+    for (const e of passed) {
+      if (e.state === "queued" && e.priority === 1 && !e.express && e.pins.size === 0) {
+        this.demote(e);
+      } else {
+        this.discardUnwanted(e);
+      }
+    }
+    this.pump();
+  }
+
+  protected admitPredicted(derived?: ReadonlySet<string>): void {
+    const without = this.predictedWithoutRoom(derived);
+    for (const { key, item, priority } of this._prediction.items) {
+      const held = this._entries.get(key);
+      const withheld = without.has(key) && (!held || held.state === "queued");
+      if (withheld && held?.predicted) {
+        held.predicted = false;
+        held.express = false;
+        this.discardUnwanted(held);
+      }
+      const listedAsLayer = isLayer(item) && held && !isLayer(held.item);
+      if (withheld || (held?.predicted && !listedAsLayer)) {
+        continue;
+      }
       const entry = this.ensure(item, priority);
-      if (!entry || entry.predicted) {
+      if (!entry) {
         continue;
       }
       entry.predicted = true;
@@ -588,14 +567,20 @@ export class AssetCache {
         lane.splice(end < 0 ? lane.length : end, 0, entry);
       }
     }
-    for (const e of passed) {
-      if (e.state === "queued" && e.priority === 1 && !e.express && e.pins.size === 0) {
-        this.demote(e);
-      } else {
-        this.discardUnwanted(e);
-      }
-    }
-    this.pump();
+  }
+
+  protected predictedWithoutRoom(derived?: ReadonlySet<string>): Set<string> {
+    const withoutRoom = (shown?: ReadonlySet<string>) =>
+      this._prediction.withoutRoom(this._predictBytes, (key) => {
+        const entry = this._entries.get(key);
+        return entry && {
+          bytes: entry.state === "resident" ? entry.bytes : undefined,
+          pinned: entry.pins.size > 0,
+          shown: shown?.has(key) === true,
+        };
+      });
+    const without = withoutRoom(derived);
+    return derived || without.size === 0 ? without : withoutRoom(new Set(this._derivedPins()));
   }
 
   hint(items: AssetItem[]): void {
@@ -603,7 +588,7 @@ export class AssetCache {
     const passed = this._hinted;
     this._hinted = [];
     for (const item of items) {
-      const entry = this.ensure(item, 0);
+      const entry = this.want(item, 0);
       if (entry && !entry.givenUp) {
         this._hinted.push(entry);
       }
@@ -674,6 +659,7 @@ export class AssetCache {
       ) {
         continue;
       }
+      this._prediction.forget(e.key);
       if (e.state === "queued") {
         this.dequeue(e);
         this.remove(e);
@@ -695,6 +681,7 @@ export class AssetCache {
   clearFailures(): void {
     for (const e of [...this._entries.values()]) {
       if (e.state === "failed") {
+        this._prediction.forget(e.key);
         this.remove(e);
       }
     }
@@ -704,7 +691,8 @@ export class AssetCache {
     if (!src) {
       return;
     }
-    const file = src.split("?")[0];
+    const file = src.split("?")[0]!;
+    this._prediction.forgetFile(file);
     const shown = new Set(this._derivedPins());
     for (const e of [...this._entries.values()]) {
       if (e.file !== file) {
@@ -765,6 +753,7 @@ export class AssetCache {
   }
 
   dispose(): void {
+    this._prediction.clear();
     for (const e of [...this._entries.values()]) {
       if (e.state === "queued") {
         this.dequeue(e);
@@ -775,6 +764,14 @@ export class AssetCache {
       }
     }
     this._tracked.clear();
+  }
+
+  protected want(item: AssetItem, priority: AssetPriority): Entry | null {
+    const entry = this.ensure(item, priority);
+    if (entry) {
+      entry.wantedAt = this._tick;
+    }
+    return entry;
   }
 
   protected ensure(item: AssetItem, priority: AssetPriority): Entry | null {
@@ -788,6 +785,7 @@ export class AssetCache {
         this.dequeue(entry);
       }
       this.remove(entry);
+      this._prediction.replaceSource(key, item);
       for (const w of entry.waiters.splice(0)) {
         w();
       }
@@ -830,6 +828,7 @@ export class AssetCache {
       gatePins: new Set(),
       bytes: 0,
       lastUsed: this._tick,
+      wantedAt: 0,
       attempts: 0,
       failedAt: 0,
       givenUp: false,
@@ -1178,7 +1177,7 @@ export class AssetCache {
         for (const w of entry.waiters.splice(0)) {
           w();
         }
-        this.maybeEvict();
+        this.admitPredicted(this.maybeEvict());
       } else {
         entry.attempts++;
         this.releasePlatform(entry);
@@ -1449,9 +1448,9 @@ export class AssetCache {
     return blob.size;
   }
 
-  protected maybeEvict(): void {
-    if (this._predictBytes <= 0) {
-      return;
+  protected maybeEvict(): ReadonlySet<string> | undefined {
+    if (this._predictBytes <= 0 || this._prediction.incomplete) {
+      return undefined;
     }
     const resident = [...this._entries.values()].filter(
       (e) => e.state === "resident" && e.pins.size === 0,
@@ -1461,7 +1460,7 @@ export class AssetCache {
       poolBytes += e.bytes;
     }
     if (poolBytes <= this._predictBytes) {
-      return;
+      return undefined;
     }
     const derived = new Set(this._derivedPins());
     const pool = resident.filter((e) => !derived.has(e.key));
@@ -1470,17 +1469,17 @@ export class AssetCache {
       poolBytes += e.bytes;
     }
     if (poolBytes <= this._predictBytes) {
-      return;
+      return derived;
     }
-    const candidates = pool
-      .filter((e) => e.lastUsed !== this._tick)
-      .sort((a, b) => a.lastUsed - b.lastUsed);
-    for (const e of candidates) {
+    const without = this.predictedWithoutRoom(derived);
+    for (const e of this._prediction.dropOrder(pool, without, this._tick)) {
       if (poolBytes <= this._predictBytes) {
         break;
       }
       poolBytes -= e.bytes;
+      this._prediction.noteDropped(e.key, e.file, e.bytes);
       this.remove(e);
     }
+    return derived;
   }
 }

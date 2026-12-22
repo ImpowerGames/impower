@@ -36,6 +36,7 @@ import {
 } from "@impower/sparkdown/src/compiler/types";
 import type { SimulationError } from "@impower/sparkdown/src/route";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import type { ProgramVmBackend } from "@impower/sparkdown/src/program/ProgramVmBackend";
 import { installSparkdownWorker } from "@impower/sparkdown/src/worker/installSparkdownWorker";
 import { InspectDefinitionMessage } from "@impower/sparkdown/src/compiler/messages";
 import { EditDefinitionMessage } from "@impower/sparkdown/src/compiler/messages";
@@ -49,6 +50,7 @@ import { editedLines } from "../utils/editedLines";
 import {
   planPreviewCompileHint,
   planPreviewHint,
+  predictedBatches,
   type PreviewHintItems,
   type PreviewHintState,
 } from "../utils/previewHint";
@@ -111,14 +113,14 @@ type StartPoint = { file: string; line: number; address?: ProgramAddress };
 
 const PLAY_SAVES = { saveHistory: 1, savesSceneEntries: true };
 
-export function installPlayerWorker(connection: MessageConnection) {
+export function installPlayerWorker(connection: MessageConnection, vmBackend?: ProgramVmBackend) {
   const player = {
     putAtStartPoint,
     keptPrograms: (): string[] => [...displayable.keys()],
     lastDisplayPath: (): DisplayPath | undefined => lastPath,
   };
   let lastHint: PreviewHintState | undefined;
-  const resolveDefinition = createDefinitionResolver(() => gameState.game);
+  const resolveDefinition = createDefinitionResolver(() => gameState.game, vmBackend);
   connection.addEventListener("message", (e: MessageEvent) => {
     const message = e.data;
     if (InspectDefinitionMessage.isRequest(message)) {
@@ -199,10 +201,8 @@ export function installPlayerWorker(connection: MessageConnection) {
     }
   });
 
-  const compilerState = installSparkdownWorker(connection, {
-    summarize: true,
-  });
-  const gameState = installGameWorker(connection);
+  const compilerState = installSparkdownWorker(connection, { summarize: true, vmBackend });
+  const gameState = installGameWorker(connection, vmBackend);
   const compiler = compilerState.compiler;
 
   compiler.configure({
@@ -424,11 +424,7 @@ export function installPlayerWorker(connection: MessageConnection) {
     const cursorList = JSON.stringify(cursor);
     const replaces =
       predicted != null &&
-      (gameState.game?.module.assets.acceptHint([
-        { items: predicted.next, priority: 1 },
-        { items: predicted.scene, priority: 2 },
-        { items: predicted.successors, priority: 3 },
-      ]) ??
+      (gameState.game?.module.assets.acceptHint(predictedBatches(predicted)) ??
         true);
     if (cursorList === hintedCursor && !replaces) {
       return;

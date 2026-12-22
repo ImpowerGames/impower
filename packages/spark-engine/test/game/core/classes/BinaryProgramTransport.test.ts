@@ -1,6 +1,6 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { describe, expect, it } from "vitest";
-import { Game } from "../../../../src/game/core/classes/Game";
+import { gameUnderTest } from "../../../harness/gameUnderTest";
 
 const SOURCE = [
   "title: Transport",
@@ -41,7 +41,7 @@ const compile = (source: string) => {
 };
 
 const makeGame = (program: unknown) =>
-  new Game({
+  gameUnderTest({
     program,
     now: () => 0,
     setTimeout: (handler: Function) => {

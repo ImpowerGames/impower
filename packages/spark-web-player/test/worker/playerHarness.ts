@@ -31,6 +31,7 @@ import type {
   PreviewPoint,
   WorkerHang,
 } from "../../src/main/workers/WorkerDisplayWorkspace";
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 import { CompilerRestartedError } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
 import { WorkerGameLink } from "../../src/main/workers/WorkerGameLink";
 import {
@@ -259,7 +260,7 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
     });
     page.peer = worker;
     worker.peer = page;
-    const workerState = installPlayerWorker(worker);
+    const workerState = installPlayerWorker(worker, vmBackendUnderTest);
     if (options.manualClock) {
       workerState.gameState.systemConfiguration.now = () => clock.now;
       workerState.gameState.systemConfiguration.requestFrame = (callback) => {

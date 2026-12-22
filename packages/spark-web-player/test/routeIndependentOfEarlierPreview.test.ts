@@ -1,9 +1,11 @@
-import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
+import type { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, test } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
 import { searchRouteTo } from "../src/main/workers/searchRouteTo";
+import { globalOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -89,7 +91,7 @@ class Session {
 
   protected route(program: SparkProgram) {
     if (!this.game) {
-      this.game = new Game({ program, ...GAME_OPTIONS } as never);
+      this.game = gameUnderTest({ program, ...GAME_OPTIONS } as never);
       this.game.setRoutePins(this.pins);
     } else {
       this.game.updateProgram(program);
@@ -130,7 +132,7 @@ class Session {
     const game = this.game!;
     return {
       simulation: game.simulation,
-      trust: game.story.variablesState["trust"],
+      trust: globalOf(game.vm, "trust"),
       choices: game
         .previewRouteOf(game.plannedRoute!)
         .decisions.map((d) => [d.kind, d.text]),
