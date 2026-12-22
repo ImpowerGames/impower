@@ -121,6 +121,7 @@ vi.mock("@impower/impower-ui/components", async () => {
   return {
     cn,
     Button: element("button"),
+    announce: () => {},
     usePreviewStripFull: () => false,
     SplitPane: ({ start, end }: { start: unknown; end: unknown }) =>
       h("div", {}, start as never, end as never),
@@ -2343,6 +2344,8 @@ describe("PLAY pressed before the game player has connected", () => {
       LAUNCH_EVENTS.map((event) => [setup, event, EXPECTED[setup][event]] as const),
     );
 
+    const EFFECT_FLUSH_MS = 200;
+
     beforeEach(() => {
       vi.useFakeTimers();
       sent = [];
@@ -2353,6 +2356,8 @@ describe("PLAY pressed before the game player has connected", () => {
     afterEach(() => {
       window.removeEventListener(MessageProtocol.event, hear);
       statuses.statuses.value = NO_GAME_STATUSES;
+      render(null, container);
+      vi.advanceTimersByTime(EFFECT_FLUSH_MS);
     });
 
     it.each(cases)("%s, then %s", (setup, event, row) => {
