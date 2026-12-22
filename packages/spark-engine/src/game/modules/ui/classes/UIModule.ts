@@ -193,6 +193,7 @@ import { sameShownParts, shownText } from "@impower/sparkdown/src/display/storyP
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { EmptiedPictures } from "../utils/EmptiedPictures";
+import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
 import { getVarName } from "../utils/getVarName";
 import {
@@ -378,32 +379,6 @@ function bodyShape(
 
 const sameEntries = (a: ShownValues, b: ShownValues): boolean =>
   a.size === b.size && [...a].every(([name, value]) => b.has(name) && Object.is(value, b.get(name)));
-
-function sameValue(a: unknown, b: unknown): boolean {
-  if (a === b) {
-    return true;
-  }
-  if (typeof a !== "object" || typeof b !== "object" || !a || !b) {
-    return false;
-  }
-  if (Array.isArray(a)) {
-    return (
-      Array.isArray(b) &&
-      a.length === b.length &&
-      a.every((v, i) => sameValue(v, b[i]))
-    );
-  }
-  if (Array.isArray(b)) {
-    return false;
-  }
-  const x = a as Record<string, unknown>;
-  const y = b as Record<string, unknown>;
-  const keys = Object.keys(x);
-  return (
-    keys.length === Object.keys(y).length &&
-    keys.every((k) => k in y && sameValue(x[k], y[k]))
-  );
-}
 
 type ImagePick = string | ((layer: ImageLayer) => string | undefined);
 
@@ -686,16 +661,6 @@ const contentRecordsOf = (state: UIState): ContentRecords => {
   const { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, image } = state;
   return { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, image };
 };
-
-const changedKeys = (a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined): string[] =>
-  [...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])].filter(
-    (key) => !sameValue(ownEntry(a, key), ownEntry(b, key)),
-  );
-
-const changedEntries = (a: readonly string[] = [], b: readonly string[] = []): string[] => [
-  ...a.filter((entry) => !b.includes(entry)),
-  ...b.filter((entry) => !a.includes(entry)),
-];
 
 const READS_ONLY_GLOBALS = /^{?[\w\s.+\-*/%<>=~]+}?$/;
 

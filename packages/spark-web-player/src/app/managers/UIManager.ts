@@ -106,6 +106,7 @@ import { readCssPictureName } from "../../../../sparkle-style-transformer/src/ut
 import { parseImageSlice } from "../../../../sparkle-style-transformer/src/utils/imageSlice";
 import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import { answeredInBatch } from "../utils/answeredInBatch";
+import { leftoverPictures } from "../utils/leftoverPictures";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
 import type { StreamMessage } from "../../../../spark-engine/src/game/core/classes/Connection";
@@ -5968,23 +5969,6 @@ export default class UIManager extends Manager {
     ];
   }
 
-  protected holdsDrawnPicture(el: HTMLElement): boolean {
-    return this.pictureTargets(el).some(({ els }) =>
-      els.some((contentEl) =>
-        Array.from(contentEl.children).some((child) => !(child as any).__sdId || child.classList.contains("framed")),
-      ),
-    );
-  }
-
-  protected clearLeftoverPictures(instructions: WriteImageInstruction[], drawnBefore: HTMLElement[]): boolean {
-    if (instructions.length === 0 || instructions.some((i) => i.content)) {
-      return false;
-    }
-    const leftover = drawnBefore.filter((el) => this.holdsDrawnPicture(el));
-    leftover.forEach((el) => this.clearImageLayers(el));
-    return leftover.length > 0;
-  }
-
   protected keptPictures(
     instruction: WriteImageInstruction,
     contentTargets: { els: HTMLElement[]; property: string }[],
@@ -6036,7 +6020,10 @@ export default class UIManager extends Manager {
     const targetEls = this.writeTargets(target, elements);
     const drawnBefore = targetEls.filter((el) => this._staleImageTargets.delete(el));
     const sig = imageSignature(instructions);
-    const clearedLeftover = this.clearLeftoverPictures(instructions, drawnBefore);
+    const leftover = leftoverPictures(instructions, drawnBefore, (el) =>
+      this.pictureTargets(el).flatMap(({ els }) => els),
+    );
+    leftover.forEach((el) => this.clearImageLayers(el));
     const holding =
       this._clearing.size > 0 &&
       targetEls.some((el) =>
@@ -6045,7 +6032,7 @@ export default class UIManager extends Manager {
         ),
       );
     if (
-      (decision === "same" && !clearedLeftover) ||
+      (decision === "same" && leftover.length === 0) ||
       (decision == null &&
         !holding &&
         targetEls.length > 0 &&
