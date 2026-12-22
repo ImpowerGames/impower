@@ -33,6 +33,7 @@ let open: Harness[] = [];
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   for (const h of open.splice(0)) {
     h.dispose();
   }
@@ -133,6 +134,44 @@ describe("the picture a start is waiting for", () => {
     expect(values(changes)).toEqual(["play", null]);
     expect(changes[1]!.text).toContain("The first line.");
     expect(runButton(h).mode).toBe("stop");
+  }, 120_000);
+
+  it("stays until the frame that shows the first line has been painted", async () => {
+    const { h, changes } = await player();
+    const win = h.overlay.ownerDocument.defaultView as any;
+    Object.defineProperty(h.overlay.ownerDocument, "visibilityState", { value: "visible", configurable: true });
+    const frame = win.requestAnimationFrame;
+    const held: (() => void)[] = [];
+    let fired = false;
+    const spy = vi.fn((callback: () => void) => {
+      if (fired) {
+        held.push(callback);
+        return held.length;
+      }
+      return frame.call(win, callback);
+    });
+    win.requestAnimationFrame = spy;
+    vi.stubGlobal("requestAnimationFrame", spy);
+    const started = h.controller.run();
+    await until(() => !!h.controller._app?.ui && !!h.controller._appPlay, "the game was never built");
+    const marks = h.controller._app.ui._batchMarks;
+    const report = marks.onFired;
+    marks.onFired = () => {
+      fired = true;
+      report();
+    };
+    await until(() => fired, "the first line never fired");
+    await settle(20);
+    expect(h.overlay.textContent).toContain("The first line.");
+    expect(awaiting(h)).toBe("play");
+    fired = false;
+    for (const callback of held.splice(0)) {
+      callback();
+    }
+    await started;
+    await until(() => awaiting(h) === null, "the painted line never ended the wait");
+    expect(values(changes)).toEqual(["play", null]);
+    win.requestAnimationFrame = frame;
   }, 120_000);
 
   const restarts: [string, (h: Harness) => Promise<unknown>][] = [
