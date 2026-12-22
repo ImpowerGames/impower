@@ -776,13 +776,13 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     const stall = stallAfter(p, 1);
     await ui.openLayout("menu");
     await p.pump(2);
-    expect(ui._transientStyleImages.size).toBe(1);
+    expect(ui.stateStore.passing).toBe(1);
     ui.setMotion(false);
     stall.restore();
     await ui.closeLayout("menu", undefined, true);
     await p.pump(2);
     ui.pruneStyleImageRecords();
-    expect(ui._transientStyleImages.size).toBe(0);
+    expect(ui.stateStore.passing).toBe(0);
   });
 
   test("with motion off the element shows its settled picture at once", async () => {

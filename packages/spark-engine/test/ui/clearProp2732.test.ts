@@ -110,7 +110,7 @@ describe("#clear decides which elements empty after their line (I-2732)", () => 
     );
     expect(transient).not.toContain("backdrop");
     expect(
-      ui.markedPaths("action").filter((path: string) => path.startsWith("layout:textbox@")),
+      ui.catalog.markedPaths("action").filter((path: string) => path.startsWith("layout:textbox@")),
     ).toEqual([]);
   });
 

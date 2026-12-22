@@ -129,7 +129,7 @@ async function stage(placed: Placed, css = "") {
             pictures: [{ layer: 0, span: 1, name: look, vector: true, files: [{ src: `/${look}.svg`, name: `${look}.svg` }] }],
             morph: {
               plays: [{ layer: 0, ref: { morphs: ["blink"], key: look, image: look, selection: "{}", groups: ["eyes"] }, morph: "blink", owner: look, timing: loop, definition: "d" }],
-              epoch: module._morphEpoch,
+              epoch: module.morphs.epoch,
             },
             enterAnimations: [animation],
             previousHideAnimations: [{ ...INSTANT, $name: "hide" }],
@@ -192,7 +192,7 @@ async function textEdits({ placed, css }: { placed: Placed; css?: string }) {
   try {
     return await t.measured(async () => {
       for (const text of ["one", "one two", "one\ntwo", "one"]) {
-        t.module._morphEpoch += 1;
+        t.module.morphs.advance();
         await t.line(text);
       }
     });
@@ -243,7 +243,7 @@ async function epochs(direct: boolean) {
       if (step !== "none") await t.module[step]();
       const result = await t.measured(() => (direct ? t.ui.onReceiveRequest(t.show()) : t.line(`after ${step}`)));
       if (t.layerOf() !== layer) throw new Error(`${step} replaced the picture`);
-      seen.push({ step, epoch: t.module._morphEpoch, keys: t.layerOf()!.occurrenceKeys.map((key) => key.split("|").at(-1)!), same: occurrence() === before, writes: result.writes });
+      seen.push({ step, epoch: t.module.morphs.epoch, keys: t.layerOf()!.occurrenceKeys.map((key) => key.split("|").at(-1)!), same: occurrence() === before, writes: result.writes });
     }
     return seen;
   } finally {
@@ -268,7 +268,7 @@ async function repeatedAnimation() {
       );
     await animate();
     await animate();
-    return { same: occurrence() === before, epoch: t.module._morphEpoch, keys: t.layerOf()!.occurrenceKeys.map((key) => key.split("|").at(-1)!) };
+    return { same: occurrence() === before, epoch: t.module.morphs.epoch, keys: t.layerOf()!.occurrenceKeys.map((key) => key.split("|").at(-1)!) };
   } finally {
     t.dispose();
   }
