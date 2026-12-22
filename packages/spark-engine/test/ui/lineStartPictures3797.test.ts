@@ -5,13 +5,19 @@ import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTest
 
 const LEAD = 20;
 
+const PANEL_ARRIVES = `define style.note {
+  opacity = 1
+  (@initial) { opacity = 0 }
+}
+`;
+
 const ARRIVES = `define style.action {
   opacity = 1
   (@initial) { opacity = 0 }
 }
 `;
 
-const SOURCE = (body: string, arrives: boolean, defines: string, parenthetical: boolean) => `${defines}define config.ui {
+const SOURCE = (body: string, arrives: boolean, defines: string, notes: boolean) => `${defines}define config.ui {
   layouts_initial = { }
 }
 define image.dusk {
@@ -46,7 +52,7 @@ ${arrives ? ARRIVES : ""}view main {
   speakername #clear {
     text
   }
-${parenthetical ? "  parenthetical #clear {\n    text\n  }\n" : ""}  dialogue #clear {
+${notes ? "  parenthetical #clear {\n    text\n  }\n  location {\n    text\n  }\n  caption {\n    text\n  }\n" : ""}  dialogue #clear {
     text
   }
   action #clear {
@@ -54,7 +60,9 @@ ${parenthetical ? "  parenthetical #clear {\n    text\n  }\n" : ""}  dialogue #c
   }
 }
 view panel {
-  text "Panel"
+  note {
+    text "Panel"
+  }
 }
 define audio.ding {
   src = "https://example.com/ding.mp3"
@@ -89,15 +97,15 @@ const BEFORE_IN_THE_SAME_BOX = "  [[show backdrop mia]] [[show portrait dusk]]\n
 const TYPED_NAME = "define typewriter.speakername {\n  letter_pause = 0.05\n}\n";
 
 interface StoryOptions {
-  parenthetical?: boolean;
+  notes?: boolean;
   before?: string;
   still?: boolean;
   arrives?: boolean;
   defines?: string;
 }
 
-async function story(body: string, { before = BEFORE, still = false, arrives = true, defines = "", parenthetical = false }: StoryOptions = {}) {
-  const h = createHarness(SOURCE(before + body, arrives, defines, parenthetical), 0, {
+async function story(body: string, { before = BEFORE, still = false, arrives = true, defines = "", notes = false }: StoryOptions = {}) {
+  const h = createHarness(SOURCE(before + body, arrives, defines, notes), 0, {
     reactive: true,
     autoOpenAll: false,
     holdPresence: true,
@@ -241,6 +249,35 @@ describe("a picture written before a line's first word and first pause starts wi
   });
 
   test.each([
+    [400, 2000],
+    [3000, 3000],
+  ])("with a box that takes %i ms to arrive, a name that changes in place starts when the motion ends, and the words %i ms after the line", async (arrival, start) => {
+    const { h, clock, play, settle } = await story("  MIA: [[open panel]] [[show backdrop dawn over 2s wait]] Hello.", {
+      before: "  [[show backdrop mia]]\n  SAM: Before.\n\n",
+      defines: `${PANEL_ARRIVES}define typewriter.speakername {\n  letter_pause = 0\n  fade_duration = 0.5\n}\n`,
+    });
+    const { at } = await play();
+    expect(h.heldPresence().length).toBeGreaterThan(0);
+    await settle(arrival);
+    expect(words(h.messages, "speakername").at(-1)).toBe(clock.now + LEAD);
+    expect(words(h.messages, "dialogue").at(-1)).toBe(at + start);
+  });
+
+  test.each([
+    [400, 2000],
+    [3000, 3000],
+  ])("with a box that takes %i ms to arrive, text written elsewhere before a waiting picture starts when the motion ends, and one after it %i ms after the line", async (arrival, start) => {
+    const { h, clock, play, settle } = await story("  (write location Beach)\n  [[show backdrop dawn over 2s wait]] (write caption Noon) It is morning.", {
+      before: BEFORE.replace("MIA: Before.", "MIA: Before. (write location Home) (write caption Dawn)"),
+      notes: true,
+    });
+    const { at } = await play();
+    await settle(arrival);
+    expect(words(h.messages, "location").at(-1)).toBe(clock.now + LEAD);
+    expect(words(h.messages, "caption").at(-1)).toBe(at + start);
+  });
+
+  test.each([
     ["a picture after a word", "It grows. [[show backdrop dusk]]", ["dusk"]],
     ["a picture after a pause", "<wait=1>[[show backdrop dusk]] It grows.", ["dusk"]],
     ["an `[[animate]]` before the words", "[[animate backdrop with shake]] It grows.", ["animate"]],
@@ -285,7 +322,7 @@ describe("a picture written before a line's first word and first pause starts wi
     ["a name that types", "MIA: [[show backdrop dusk]] Look.", TYPED_NAME],
     ["an `open` that waits, before a picture in the parenthetical", "MIA [[open panel using fade over 2s wait]] ([[show backdrop dusk]]softly): Look."],
   ])("%s on the cue comes before the pictures written after it", async (_, text, defines = "") => {
-    const { play } = await story(`  ${text}`, { defines, parenthetical: true });
+    const { play } = await story(`  ${text}`, { defines, notes: true });
     const { beat } = await play();
     expect(beat.image!["backdrop"]).toHaveLength(1);
     expect(beat.image!["backdrop"]![0]!.startsWithLine).toBeUndefined();
