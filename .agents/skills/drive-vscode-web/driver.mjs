@@ -266,7 +266,7 @@ export function buildRule(extDir, packagesDir, io = fs, surface = "editor") {
     const webviewsDir = path.join(extDir, "webviews");
     const sharedWebviewInputs = list(webviewsDir).map((f) => path.join(webviewsDir, f)).filter((p) => io.statSync(p).isFile());
     groups.push({ artifact: path.join(extDir, PDF_WORKER), sources: shared, steps: [FULL_BUILD] });
-    for (const name of ["game", "screenplay", "screen", "inspector"]) {
+    for (const name of ["game", "screenplay", "inspector"]) {
       groups.push({ artifact: path.join(out, "webviews", `${name}-webview.js`), sources: [path.join(webviewsDir, `${name}-webview`), ...sharedWebviewInputs, ...shared], steps: [FULL_BUILD] });
     }
     for (const group of groups.filter(g => !g.copied)) {
