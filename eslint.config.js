@@ -511,7 +511,7 @@ const AUDIO_REVERSE_SYNTAX = importFormSyntax(
 );
 
 const GAME_COLLABORATOR_FILES = [
-  "packages/spark-engine/src/game/core/{program,route,saves,debug}/**",
+  "packages/spark-engine/src/game/core/{program,execution,route,saves,debug}/**",
 ];
 
 const GAME_PURE_FILES = [
@@ -521,7 +521,7 @@ const GAME_PURE_FILES = [
 
 const GAME_UPWARD_SYNTAX = importFormSyntax(
   "/(^|[\\\\/])Game(\\.[cm]?[jt]s)?$/",
-  "Collaborators under packages/spark-engine/src/game/core/{program,route,saves,debug} hold no reference back to the game that owns them: import Game nowhere there; take the Vm, the ProgramView or a narrow structural port instead.",
+  "Collaborators under packages/spark-engine/src/game/core/{program,execution,route,saves,debug} hold no reference back to the game that owns them: import Game nowhere there; take the Vm, the ProgramView or a narrow structural port instead.",
 );
 
 const GAME_PURE_SYNTAX = importFormSyntax(
