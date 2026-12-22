@@ -1184,11 +1184,12 @@ function gsubTableLookup(
 ): AbstractValue | null {
   let base: any = tbl;
   for (let depth = 0; depth < 32; depth++) {
-    readMetatable(story, base);
+    readTable(story, base);
     const direct = (base.value as Map<string, AbstractValue>)?.get(key);
     if (direct != null) return direct;
     const mt = base?.metatable;
     if (!(mt instanceof ObjectValue)) return null;
+    readTable(story, mt);
     const idx = (mt.value as Map<string, AbstractValue>)?.get("__index");
     if (idx == null || idx instanceof NullValue) return null;
     if (

@@ -1343,7 +1343,9 @@ export function callNativeFunction(
       fname,
       funcParams,
       () => drawStoryRandom(story.context, story.state),
-      (read) => readTable(story, read),
+      story.state.variablesState.readsRecorded
+        ? (read) => readTable(story, read)
+        : null,
     );
   }
   const result = func.Call(funcParams);

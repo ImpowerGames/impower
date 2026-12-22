@@ -212,6 +212,8 @@ const CONTENTS = lines(
   "function byIsfrozen(t) return table.isfrozen(t) end",
   "function byMetatable(t) return getmetatable(t) == nil end",
   "function byMethod(t) return t:len() end",
+  "function byUnion(t) return #({ 1 }):union(t) end",
+  "function bySortby(t) return #({ t }):sortby('1') end",
   "function byGsub(t) return (string.gsub('1', '%d', t)) end",
   "",
   "function byType(t) return type(t) end",
@@ -234,6 +236,8 @@ const CHAIN = lines(
   "  setmetatable(hero, meta)",
   "end",
   "function inherited(t) return t.hp end",
+  "function matched(t) return (string.gsub('hp', '%a+', t)) end",
+  "function matchedOwn(t) return (string.gsub('name', '%a+', t)) end",
   "function own(t) return t.name end",
   "function baseTable() return base end",
   "function metaTable() return meta end",
@@ -374,6 +378,7 @@ describe("reactive tracking", () => {
       "byIndex", "byMissingIndex", "byLength", "byRawlen", "byRawget", "byLoop", "byPairs", "byIpairs", "byNext",
       "byNextLoop", "byConcat", "byFind", "byUnpack", "byGlobalUnpack", "byClone", "byMove", "byMaxn", "byGetn",
       "byForeach", "byForeachi", "byIsfrozen", "byMetatable", "byMethod", "byGsub",
+      "byUnion", "bySortby",
     ];
     for (const name of readers) {
       expect(story.perform({ op: "callTracked", name, args: items, as: name.toLowerCase() }), name).toMatchObject({
@@ -407,10 +412,17 @@ describe("reactive tracking", () => {
       values: [{ kind: "value", value: 5 }],
       reads: { globals: [], tables: [base, meta, hero].sort(), otherTables: 0 },
     });
-    expect(story.perform({ op: "callTracked", name: "own", args, as: "own" })).toMatchObject({
+    expect(story.perform({ op: "callTracked", name: "matched", args, as: "matched" })).toMatchObject({
       ok: true,
-      reads: { globals: [], tables: [hero], otherTables: 0 },
+      values: [{ kind: "value", value: "5" }],
+      reads: { globals: [], tables: [base, meta, hero].sort(), otherTables: 0 },
     });
+    for (const name of ["own", "matchedOwn"]) {
+      expect(story.perform({ op: "callTracked", name, args, as: name.toLowerCase() }), name).toMatchObject({
+        ok: true,
+        reads: { globals: [], tables: [hero], otherTables: 0 },
+      });
+    }
   });
 
   test("the changed set lists a table however the script writes it, and not when it is only read", (context) => {
