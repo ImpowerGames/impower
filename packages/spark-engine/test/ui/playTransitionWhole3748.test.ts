@@ -43,8 +43,23 @@ scene start
 end
 `;
 
-const lineOf = (text: string) =>
-  STORY.split("\n").findIndex((line) => line.includes(text));
+const PICTURE_STORY = `define image.HERO {
+  src = "https://example.com/hero.png"
+}
+
+layout main {
+  portrait #clear { image }
+  action #clear { text }
+}
+
+scene start
+  [[show portrait HERO]]
+  After picture.
+end
+`;
+
+const lineOf = (source: string, text: string) =>
+  source.split("\n").findIndex((line) => line.includes(text));
 
 const uiBatches = (messages: any[]) =>
   messages
@@ -60,6 +75,9 @@ const looseUiOps = (messages: any[]) =>
 
 const opsOf = (batch: any) => flattenMessages(batch.messages);
 
+const reconciles = (batch: any) =>
+  opsOf(batch).some((m: any) => m.method === "ui/reconcile-begin");
+
 const writesText = (batch: any, text: string) =>
   opsOf(batch)
     .filter((m: any) => m.method === "ui/write-text")
@@ -70,13 +88,17 @@ const writesText = (batch: any, text: string) =>
         .includes(text),
     );
 
-const playConnect = async (simulation?: "success" | "fail") => {
-  const h = createHarness(STORY, lineOf("Hospitals are rackets"), {
+const connect = async (
+  options: { simulation?: "success" | "fail"; holdForFirstBeat?: boolean; source?: string } = {},
+) => {
+  const source = options.source ?? STORY;
+  const h = createHarness(source, 0, {
+    holdForFirstBeat: options.holdForFirstBeat ?? true,
     beforeConnect: (game: Game) => {
       game.context.system.composeBeats = true;
       game.context.system.previewing = undefined;
-      if (simulation) {
-        game.simulation = simulation;
+      if (options.simulation) {
+        game.simulation = options.simulation;
       }
     },
   });
@@ -85,9 +107,17 @@ const playConnect = async (simulation?: "success" | "fail") => {
   return h;
 };
 
+const expectWholeFirstBeat = (batch: any, text: string) => {
+  expect(batch).toBeTruthy();
+  expect(batch.sweep).toBe(true);
+  expect(batch.settled).toBe(true);
+  expect(reconciles(batch)).toBe(true);
+  expect(writesText(batch, text)).toBe(true);
+};
+
 describe("Play builds the screen in one frame (#3748)", () => {
-  test("the connect reconcile waits for the first beat and goes out with it in one swept batch", async () => {
-    const h = await playConnect("success");
+  test("the connect reconcile waits for the first beat and goes out with it, still, in one swept batch", async () => {
+    const h = await connect({ simulation: "success" });
     h.game.module.ui.sweepReconcile();
     await flushMicrotasks(10);
     expect(looseUiOps(h.messages)).toEqual([]);
@@ -97,31 +127,41 @@ describe("Play builds the screen in one frame (#3748)", () => {
     await settle(h);
 
     expect(looseUiOps(h.messages).filter((m: any) => m.method !== "ui/motion-ended")).toEqual([]);
-    const [first] = uiBatches(h.messages);
-    expect(first).toBeTruthy();
-    expect(first.sweep).toBe(true);
-    const ops = opsOf(first);
-    expect(ops.some((m: any) => m.method === "ui/reconcile-begin")).toBe(true);
-    expect(writesText(first, "Raffles sighs")).toBe(true);
+    expectWholeFirstBeat(uiBatches(h.messages)[0], "Raffles sighs");
   });
 
   test("a Play that cannot reach its line rewinds and still shows the connect and its first beat together", async () => {
-    const h = await playConnect("fail");
-    h.game.setStartFrom({ file: MAIN_URI, line: lineOf("Raffles sighs") });
+    const h = await connect({ simulation: "fail" });
+    h.game.setStartFrom({ file: MAIN_URI, line: lineOf(STORY, "Raffles sighs") });
     expect(uiBatches(h.messages)).toEqual([]);
 
     h.game.start();
     await settle(h);
 
-    const [first] = uiBatches(h.messages);
-    expect(first).toBeTruthy();
-    expect(first.sweep).toBe(true);
-    expect(opsOf(first).some((m: any) => m.method === "ui/reconcile-begin")).toBe(true);
-    expect(writesText(first, "Raffles sighs")).toBe(true);
+    expectWholeFirstBeat(uiBatches(h.messages)[0], "Raffles sighs");
+  });
+
+  test("a start that never simulated also shows the held connect with its first beat", async () => {
+    const h = await connect();
+    expect(uiBatches(h.messages)).toEqual([]);
+
+    h.game.start();
+    await settle(h);
+
+    expectWholeFirstBeat(uiBatches(h.messages)[0], "Raffles sighs");
+  });
+
+  test("a connect that does not hold for the first beat shows its reconcile at once", async () => {
+    const h = await connect({ simulation: "success", holdForFirstBeat: false });
+
+    const [shown] = uiBatches(h.messages);
+    expect(shown?.sweep).toBe(true);
+    expect(reconciles(shown)).toBe(true);
+    expect(writesText(shown, "Raffles sighs")).toBe(false);
   });
 
   test("a connect to a game already running shows its reconcile at once", async () => {
-    const h = await playConnect("success");
+    const h = await connect({ simulation: "success" });
     h.game.start();
     await settle(h);
     h.reset();
@@ -129,22 +169,41 @@ describe("Play builds the screen in one frame (#3748)", () => {
     await h.reconnect();
     await flushMicrotasks(10);
 
-    const [connect] = uiBatches(h.messages);
-    expect(connect?.sweep).toBe(true);
-    expect(opsOf(connect).some((m: any) => m.method === "ui/reconcile-begin")).toBe(true);
+    const [shown] = uiBatches(h.messages);
+    expect(shown?.sweep).toBe(true);
+    expect(reconciles(shown)).toBe(true);
   });
 
-  test("a start with no reached line shows the connect before its first beat, which keeps its motion", async () => {
-    const h = await playConnect();
-    expect(uiBatches(h.messages)).toEqual([]);
+  test("a start that pauses on a breakpoint before its first beat shows the held connect", async () => {
+    const h = await connect({ simulation: "success", source: PICTURE_STORY });
+    h.game.startDebugging();
+    h.game.setBreakpoints([{ file: MAIN_URI, line: lineOf(PICTURE_STORY, "After picture") }]);
 
     h.game.start();
-    await settle(h);
+    await flushMicrotasks(20);
 
-    const [connect, beat] = uiBatches(h.messages);
-    expect(connect?.sweep).toBe(true);
-    expect(opsOf(connect).some((m: any) => m.method === "ui/reconcile-begin")).toBe(true);
-    expect(beat).toBeTruthy();
-    expect(opsOf(beat).some((m: any) => m.method === "ui/reconcile-begin")).toBe(false);
+    expect(h.game.paused).toBe(true);
+    const [shown] = uiBatches(h.messages);
+    expect(shown?.sweep).toBe(true);
+    expect(reconciles(shown)).toBe(true);
+  });
+
+  test("a stream ending before the first beat shows the held connect once its screen is realized", async () => {
+    const h = await connect({ simulation: "success" });
+    const ui = h.game.module.ui as any;
+    let realize!: () => void;
+    ui.composeWait(new Promise<void>((resolve) => (realize = resolve)));
+    ui._state.streams = { "main:s": { ended: true, entries: [] } };
+
+    ui.streams.end();
+    await flushMicrotasks(10);
+    expect(uiBatches(h.messages)).toEqual([]);
+
+    realize();
+    await flushMicrotasks(10);
+    const [shown, ...more] = uiBatches(h.messages);
+    expect(more).toEqual([]);
+    expect(shown?.sweep).toBe(true);
+    expect(reconciles(shown)).toBe(true);
   });
 });

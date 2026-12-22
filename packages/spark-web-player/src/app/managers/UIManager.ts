@@ -3812,12 +3812,18 @@ export default class UIManager extends Manager {
 
   protected _settledChoices = new WeakSet<IMessage>();
 
-  protected showSettledHolder(write: RequestMessage<string, WriteImageParams>): void {
+  protected holderShownBySettledPicture(write: RequestMessage<string, WriteImageParams>): HTMLElement | undefined {
     const id = write.params.elements?.[0];
     const holder = id ? this.peekElement(id) : undefined;
-    if (holder && holder.style.display === "none") {
-      this.updateStyle(holder, { display: null });
+    if (!holder || holder.style.display !== "none") {
+      return undefined;
     }
+    const pictures = new Set(write.params.instructions.map((instruction) => instruction.content?.imageNames));
+    const drawn = Array.from(holder.children)
+      .filter((slot) => slot.classList.contains("image") || slot.classList.contains("mask"))
+      .flatMap((slot) => Array.from(slot.children))
+      .some((child) => child.classList.contains("instance") && pictures.has(child.getAttribute("image") ?? undefined));
+    return drawn ? undefined : holder;
   }
 
   protected applyBatchOps(params: BatchElementsParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): boolean {
@@ -3840,9 +3846,12 @@ export default class UIManager extends Manager {
       }
       const decision = plan.get(op);
       if (decision !== "skip") {
+        const holder = this._settledChoices.has(op)
+          ? this.holderShownBySettledPicture(op as RequestMessage<string, WriteImageParams>)
+          : undefined;
         this.applyBatchMessage(op, decision);
-        if (this._settledChoices.has(op)) {
-          this.showSettledHolder(op as RequestMessage<string, WriteImageParams>);
+        if (holder) {
+          this.updateStyle(holder, { display: null });
         }
       }
     }

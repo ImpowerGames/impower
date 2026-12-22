@@ -1751,17 +1751,25 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._sweptBeforePlay = true;
   }
 
-  finishConnect(epoch?: number): void {
+  async finishConnect(epoch?: number, holdForFirstBeat = false): Promise<void> {
     const c = this._compose;
     if ((epoch !== undefined && this.superseded(epoch)) || !c || c.kind !== "display") {
       return;
     }
     this.reconcileRoutedLayouts();
     c.standing = this.standingScreen();
+    this._sweptBeforePlay = true;
+    if (!holdForFirstBeat) {
+      await this.endCompose({ sweep: true });
+      return;
+    }
     c.sweep = true;
     c.heldForBeat = true;
-    this._sweptBeforePlay = true;
     this.keepStanding(c);
+  }
+
+  get holdingConnect(): boolean {
+    return this._compose?.heldForBeat === true;
   }
 
   showHeldConnect(): void {
@@ -3846,7 +3854,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const open = this._compose;
     if (open?.heldForBeat) {
-      return this.adoptHeld(open, kind, number);
+      if (kind === "beat") {
+        return this.adoptHeld(open, number);
+      }
+      this.showHeldConnect();
     }
     if (
       open &&
@@ -3884,12 +3895,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return true;
   }
 
-  protected adoptHeld(held: Composition, kind: "display" | "beat", number?: number): boolean {
+  protected adoptHeld(held: Composition, number?: number): boolean {
     this.flushUIBatch(false);
     held.heldForBeat = false;
-    held.kind = kind;
+    held.kind = "beat";
     const beat = this._beat;
-    if (kind === "beat" && beat && !beat.composition) {
+    if (beat && !beat.composition) {
       beat.composition = held;
       held.beat = beat;
     }
@@ -5155,7 +5166,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return (
       this._motion &&
       this.canMove() &&
-      (this._compose?.kind !== "display" || this._beatPlaying)
+      (this._compose?.kind !== "display" || this._compose.heldForBeat === true || this._beatPlaying)
     );
   }
 

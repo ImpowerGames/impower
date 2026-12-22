@@ -1059,7 +1059,7 @@ export function installPlayerWorker(connection: MessageConnection) {
         const channel = new BroadcastChannel(message.params.channel);
         running.channel = channel;
         const connected = await Promise.race([
-          game.connect(sendFromPlay(game, channel)).then(() => true),
+          game.connect(sendFromPlay(game, channel), { holdForFirstBeat: true }).then(() => true),
           stopped.then(() => false),
         ]);
         if (connected) {

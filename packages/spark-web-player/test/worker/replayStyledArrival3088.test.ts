@@ -285,7 +285,7 @@ describe("Replay beat plays a styled arrival (#3088)", () => {
     expect(player.overlay.querySelectorAll("[data-presence]")).toHaveLength(0);
   }, 120_000);
 
-  it("lets a layout the beat closes leave before the one it opens arrives, as Play From Here does", async () => {
+  it("lets a layout the beat closes leave before the one it opens arrives on Replay Beat, while Play From Here shows the beat whole (#3748)", async () => {
     const replayed = await stillAt(SWAPS, "Arrive.");
     const replayStarted = holdTransitions(replayed);
     await replay(replayed);
@@ -304,9 +304,8 @@ describe("Replay beat plays a styled arrival (#3088)", () => {
     const playStarted = holdTransitions(played);
     await played.controller.handleStartGame(StartGameMessage.type.request({}));
     await played.tick(100, 12);
-    expect(seen(playStarted)).toEqual(["hide Outgoing 1500ms"]);
-    endAll(playStarted);
-    await played.tick(100, 12);
-    expect(seen(playStarted)).toEqual(["hide Outgoing 1500ms", "show Styled 1500ms"]);
+    expect(seen(playStarted)).toEqual([]);
+    expect(played.overlay.textContent).toContain("Styled");
+    expect(played.overlay.textContent).not.toContain("Outgoing");
   }, 180_000);
 });

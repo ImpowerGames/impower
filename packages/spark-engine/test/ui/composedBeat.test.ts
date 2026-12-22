@@ -144,11 +144,8 @@ describe("a composed display (#1820)", () => {
     expect(typeof batch.time).toBe("number");
     for (const target of ["dialogue", "speakername"]) {
       const writes = writesOf(batch, target);
-      const written = writes.map((w: any) => w.instructions.length > 0);
-      expect(written.at(-1)).toBe(true);
-      expect(written.slice(0, -1).length).toBeGreaterThan(0);
-      expect(written.slice(0, -1).every((w: boolean) => !w)).toBe(true);
-      expect(typeof writes.at(-1).time).toBe("number");
+      expect(writes.map((w: any) => w.instructions.length > 0)).toEqual([false, true]);
+      expect(typeof writes[1].time).toBe("number");
     }
     expect(screenOps(h.messages)).toEqual([]);
   });
@@ -181,9 +178,6 @@ describe("a composed display (#1820)", () => {
 
     h.game.context.system.previewing = undefined;
     await h.reconnect();
-    await flushMicrotasks(20);
-    expect(batches(h.messages)).toEqual([]);
-    h.game.module.ui.showHeldConnect();
     await flushMicrotasks(20);
 
     expect(JSON.stringify(h.messages)).not.toContain("ABANDONED");

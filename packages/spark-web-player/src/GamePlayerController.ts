@@ -793,7 +793,9 @@ export class GamePlayerController {
     this._protocols.dispose();
     this._stopHearingHangs?.();
     this._stopHearingHangs = undefined;
-    this.releaseGames().catch(console.error);
+    this.releaseGames()
+      .then(() => getSharedAssetCache().releaseHandedOffPins())
+      .catch(console.error);
     window.removeEventListener("contextmenu", this.handleContextMenu);
     window.removeEventListener("dragstart", this.handleDragStart);
     window.removeEventListener("resize", this.handleResize);
