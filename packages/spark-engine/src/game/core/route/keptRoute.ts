@@ -33,6 +33,37 @@ export const followsKeptRoute = (
   );
 };
 
+export const findKeptStep = (
+  kept: { from: number; length: number; route: KeptRoute },
+  route: KeptRoute,
+  deeperThan: number,
+  checkpoints: {
+    takenAt(checkpoint: number): number;
+    canResume(checkpoint: number): boolean;
+  },
+): number | undefined => {
+  const { steps } = kept.route;
+  const end = kept.from + kept.length;
+  const last = Math.min(steps.length, route.steps.length) - 1;
+  for (let at = last; at > deeperThan; at -= 1) {
+    const { checkpoint, decision } = steps[at]!;
+    if (checkpoint == null || checkpoint >= end) {
+      continue;
+    }
+    if (checkpoint < kept.from) {
+      return undefined;
+    }
+    const taken = Math.max(decision + 1, checkpoints.takenAt(checkpoint));
+    if (
+      followsKeptRoute(kept.route, route, at, taken) &&
+      checkpoints.canResume(checkpoint)
+    ) {
+      return at;
+    }
+  }
+  return undefined;
+};
+
 export const sameChunksSince = (
   changes: SparkProgram["changes"],
   plannedChangeId: number | undefined,

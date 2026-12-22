@@ -12,7 +12,10 @@ import {
   type RoutePlan,
   type RouteResumePoint,
 } from "@impower/sparkdown/src/route";
+import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import type { SnapshotId, Vm } from "@impower/sparkdown/src/vm";
+import type { RouteResumption } from "../types/RouteResumption";
+import { validAddressPrefixLength } from "../utils/routeResume";
 
 export interface RoutePlacement {
   readonly vm: Pick<Vm, "canRestore" | "restore" | "standing">;
@@ -25,7 +28,7 @@ export interface RoutePlacement {
   leaveStanding(): void;
 }
 
-export interface FoundResumePoint {
+interface FoundResumePoint {
   stepIndex: number;
   checkpointIndex: number;
   point: RouteResumePoint;
@@ -114,7 +117,7 @@ const firstOfNewest = <T>(
   return undefined;
 };
 
-export const findResumePoint = (
+const findResumePoint = (
   placement: RoutePlacement,
   validSteps: number,
 ): FoundResumePoint | undefined =>
@@ -127,7 +130,7 @@ export const findResumePoint = (
     );
   });
 
-export const findReplayCheckpoint = (
+const findReplayCheckpoint = (
   placement: RoutePlacement,
   validSteps: number,
 ): number | undefined =>
@@ -135,7 +138,7 @@ export const findReplayCheckpoint = (
     placeCheckpoint(placement, index, cursor, validSteps) ? index : null,
   );
 
-export const stepsBeforeSearch = (
+const stepsBeforeSearch = (
   route: RoutePlan,
   to: ProgramAddress,
   pinned: PinnedOptions,
@@ -157,4 +160,61 @@ export const stepsBeforeSearch = (
   return route.fallback
     ? stepsBeforePinMet(route, pinned)
     : stepsBeforeDeparture(route, pinned);
+};
+
+export const resumptionOf = (
+  placement: RoutePlacement,
+  to: ProgramAddress,
+  pinned: PinnedOptions,
+  planned: { root: ProgramRoot | undefined; changeId: number | undefined },
+  current: {
+    root: ProgramRoot;
+    changes: NonNullable<SparkProgram["changes"]>;
+  },
+): RouteResumption => {
+  const { route } = placement;
+  const { root, changes } = current;
+  const replayedUpTo = (validSteps: number) => {
+    const replayCheckpointIndex = findReplayCheckpoint(placement, validSteps);
+    return replayCheckpointIndex != null ? { replayCheckpointIndex } : {};
+  };
+  if (planned.root === root && planned.changeId === changes.id) {
+    const validSteps = route.steps.length;
+    return { validSteps, ...replayedUpTo(validSteps), replayOnly: false };
+  }
+  const validSteps = validAddressPrefixLength(
+    route.steps,
+    planned.root,
+    root,
+    changes,
+    planned.changeId,
+  );
+  const replayOnly = route.to === to && validSteps === route.steps.length;
+  const searchSteps = replayOnly
+    ? validSteps
+    : Math.min(
+        validSteps,
+        stepsBeforeSearch(route, to, pinned, changes, planned.changeId),
+      );
+  const replayed =
+    !route.fallback && searchSteps < validSteps ? replayedUpTo(validSteps) : {};
+  const resume = findResumePoint(placement, searchSteps);
+  if (!resume) {
+    return { validSteps, ...replayed, replayOnly: false };
+  }
+  return {
+    validSteps,
+    stepIndex: resume.stepIndex,
+    resumeFrom: resume.point,
+    checkpointIndex: resume.checkpointIndex,
+    ...(route.fallback
+      ? {}
+      : {
+          replayCheckpointIndex: Math.max(
+            resume.checkpointIndex,
+            replayed.replayCheckpointIndex ?? -1,
+          ),
+        }),
+    replayOnly,
+  };
 };

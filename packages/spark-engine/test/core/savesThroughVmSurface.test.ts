@@ -14,6 +14,10 @@ const CORE = join(dirname(fileURLToPath(import.meta.url)), "../../src/game/core"
 
 const GAME = join(CORE, "classes/Game.ts");
 
+const SURFACE = join(CORE, "classes/GameSurface.ts");
+
+const HOSTS = join(CORE, "classes/gameCollaborators.ts");
+
 const SAVES = join(CORE, "saves/GameSaveStore.ts");
 
 const RUNNER = join(CORE, "execution/StoryRunner.ts");
@@ -23,6 +27,8 @@ const SAVE_VALUES = [join(CORE, "saves/SaveValueEditor.ts"), join(CORE, "saves/s
 const BREAKPOINTS = join(CORE, "debug/BreakpointRegistry.ts");
 
 const SPARKDOWN = "@impower/sparkdown/src/";
+
+const NAMES_STORY = /ProgramStory|programStory|[.]story[.]|ts-vm/;
 
 const SAVE_STORE = [
   "storyAt",
@@ -43,7 +49,6 @@ const SAVES_AND_STARTS = [
   "load",
   "loadCheckpoint",
   "restoreCheckpoint",
-  "saveHost",
   "saveHere",
   "saveRefusal",
   "saveValuesOf",
@@ -91,18 +96,20 @@ const sparkdownImports = (text: string): Map<string, string[]> => {
 describe("saves, save editing and starting values reach the story VM through its surface", () => {
   test("the game's saving, loading, save listing and editing, saved positions and starts reach no story", () => {
     expect(storyReachesIn(readFileSync(GAME, "utf8"), SAVES_AND_STARTS)).toEqual([]);
+    expect(storyReachesIn(readFileSync(SURFACE, "utf8"), SAVES_AND_STARTS)).toEqual([]);
+    expect(readFileSync(HOSTS, "utf8")).not.toMatch(NAMES_STORY);
     expect(storyReachesIn(readFileSync(SAVES, "utf8"), SAVE_STORE)).toEqual([]);
     expect(storyReachesIn(readFileSync(RUNNER, "utf8"), STORY_RUNNER)).toEqual([]);
   });
 
   test("the save value editor names no story", () => {
     for (const file of SAVE_VALUES) {
-      expect(readFileSync(file, "utf8")).not.toMatch(/ProgramStory|programStory|[.]story[.]|ts-vm/);
+      expect(readFileSync(file, "utf8")).not.toMatch(NAMES_STORY);
     }
   });
 
   test("the game imports nothing of the VM's save values, saved positions or start plans", () => {
-    for (const file of [GAME, SAVES, RUNNER]) {
+    for (const file of [GAME, SURFACE, HOSTS, SAVES, RUNNER]) {
       const imports = sparkdownImports(readFileSync(file, "utf8"));
       expect(imports.has("ts-vm/saveValues")).toBe(false);
       expect(imports.has("ts-vm/ProgramSave")).toBe(false);
@@ -111,7 +118,7 @@ describe("saves, save editing and starting values reach the story VM through its
   });
 
   test("the game follows data breakpoints and carries them across a load only through the surface's watches", () => {
-    for (const file of [GAME, SAVES, RUNNER, BREAKPOINTS]) {
+    for (const file of [GAME, SURFACE, HOSTS, SAVES, RUNNER, BREAKPOINTS]) {
       const text = readFileSync(file, "utf8");
       expect(
         ["cellsRead", "cellsWritten", "beatSnapshot", "writeWatch", "BindingOf", "BindingThrough"].filter(

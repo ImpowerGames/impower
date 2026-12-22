@@ -4,9 +4,7 @@ import {
 } from "@impower/sparkdown/src/compiler/types";
 import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
-import {
-  type StartSetting,
-} from "@impower/sparkdown/src/program/startingValueLiterals";
+import type { StartSetting } from "@impower/sparkdown/src/program/startingValueLiterals";
 import {
   lastSearchStats,
   pinnedOptionsOf,
@@ -36,18 +34,17 @@ import type { GameEnding } from "../types/GameEnding";
 import type { Instructions } from "../types/Instructions";
 import type { PreviewRoute, ScriptSource } from "../types/PreviewRoute";
 import type { RouteResumption } from "../types/RouteResumption";
-import { validAddressPrefixLength } from "../utils/routeResume";
-import { followsKeptRoute, sameChunksSince, type KeptRoute } from "./keptRoute";
+import {
+  findKeptStep,
+  followsKeptRoute,
+  sameChunksSince,
+  type KeptRoute,
+} from "./keptRoute";
 import { LevelZeroWorks } from "./LevelZeroWorks";
 import { planGameRoute, type RouteBudget } from "./planGameRoute";
 import { previewRouteOf } from "./PreviewRoutePresenter";
 import { endingAhead } from "./routeEnding";
-import {
-  findReplayCheckpoint,
-  findResumePoint,
-  stepsBeforeSearch,
-  type RoutePlacement,
-} from "./routeResumePoints";
+import { resumptionOf } from "./routeResumePoints";
 import { routeSearchFailure, searchErrorsIn } from "./routeSearchFailure";
 import { TargetWatch } from "./TargetWatch";
 
@@ -692,43 +689,34 @@ export class RoutePlanner {
     if (!kept || !this.keepsRouteCheckpoints(newRoute)) {
       return undefined;
     }
-    const steps = kept.route.steps;
-    const end = kept.from + kept.length;
-    for (
-      let i = Math.min(steps.length, newRoute.steps.length) - 1;
-      i > deeperThan;
-      i -= 1
-    ) {
-      const step = steps[i]!;
-      const checkpoint = step.checkpoint;
-      if (checkpoint == null || checkpoint >= end) {
-        continue;
-      }
-      if (checkpoint < kept.from) {
-        return undefined;
-      }
-      const taken = Math.max(
-        step.decision + 1,
+    const at = findKeptStep(kept, newRoute, deeperThan, {
+      takenAt: (checkpoint) =>
         checkpoints.keptMarkOf(checkpoint)?.meta?.taken ?? 0,
-      );
-      if (!followsKeptRoute(kept.route, newRoute, i, taken)) {
-        continue;
-      }
-      const snapshot = checkpoints.keptSnapshotOf(checkpoint);
-      if (snapshot === undefined || !this._vm.canSaveAt(snapshot)) {
-        continue;
-      }
-      if (!this.restoreKeptCheckpoints(kept.from, checkpoint)) {
-        return undefined;
-      }
-      const patchedSteps = steps.slice(0, i + 1).map((s) => ({ ...s }));
-      for (let j = i + 1; j < newRoute.steps.length; j += 1) {
-        patchedSteps.push(newRoute.steps[j]!);
-      }
-      this.simulateRoute({ ...newRoute, steps: patchedSteps }, i);
-      return this.newestCheckpoint();
+      canResume: (checkpoint) => {
+        const snapshot = checkpoints.keptSnapshotOf(checkpoint);
+        return snapshot !== undefined && this._vm.canSaveAt(snapshot);
+      },
+    });
+    const { steps } = kept.route;
+    const checkpoint = at === undefined ? undefined : steps[at]?.checkpoint;
+    if (
+      at === undefined ||
+      checkpoint == null ||
+      !this.restoreKeptCheckpoints(kept.from, checkpoint)
+    ) {
+      return undefined;
     }
-    return undefined;
+    this.simulateRoute(
+      {
+        ...newRoute,
+        steps: [
+          ...steps.slice(0, at + 1).map((step) => ({ ...step })),
+          ...newRoute.steps.slice(at + 1),
+        ],
+      },
+      at,
+    );
+    return this.newestCheckpoint();
   }
 
   protected restoreKeptCheckpoints(from: number, through: number): boolean {
@@ -827,72 +815,19 @@ export class RoutePlanner {
     ) {
       return { replayOnly: false };
     }
-    const placement: RoutePlacement = {
-      vm: this._vm,
-      route,
-      checkpoints: this._host.checkpoints,
-      cursorOf: (index) => this._routeCheckpoints.get(index)?.cursor,
-      leaveStanding: () => this._runner.discardOpenStoryLine(),
-    };
-    if (
-      this._plannedRouteRoot === this._view.root &&
-      this._plannedRouteChangeId === changes.id
-    ) {
-      const validSteps = route.steps.length;
-      const replayCheckpointIndex = findReplayCheckpoint(placement, validSteps);
-      return {
-        validSteps,
-        ...(replayCheckpointIndex != null ? { replayCheckpointIndex } : {}),
-        replayOnly: false,
-      };
-    }
-    const validSteps = validAddressPrefixLength(
-      route.steps,
-      this._plannedRouteRoot,
-      this._view.root,
-      changes,
-      this._plannedRouteChangeId,
+    return resumptionOf(
+      {
+        vm: this._vm,
+        route,
+        checkpoints: this._host.checkpoints,
+        cursorOf: (index) => this._routeCheckpoints.get(index)?.cursor,
+        leaveStanding: () => this._runner.discardOpenStoryLine(),
+      },
+      to,
+      this.pinnedOptions,
+      { root: this._plannedRouteRoot, changeId: this._plannedRouteChangeId },
+      { root: this._view.root, changes },
     );
-    const replayOnly = route.to === to && validSteps === route.steps.length;
-    const searchSteps = replayOnly
-      ? validSteps
-      : Math.min(
-          validSteps,
-          stepsBeforeSearch(
-            route,
-            to,
-            this.pinnedOptions,
-            changes,
-            this._plannedRouteChangeId,
-          ),
-        );
-    const replayCheckpointIndex =
-      !route.fallback && searchSteps < validSteps
-        ? findReplayCheckpoint(placement, validSteps)
-        : undefined;
-    const resume = findResumePoint(placement, searchSteps);
-    if (!resume) {
-      return {
-        validSteps,
-        ...(replayCheckpointIndex != null ? { replayCheckpointIndex } : {}),
-        replayOnly: false,
-      };
-    }
-    return {
-      validSteps,
-      stepIndex: resume.stepIndex,
-      resumeFrom: resume.point,
-      checkpointIndex: resume.checkpointIndex,
-      ...(route.fallback
-        ? {}
-        : {
-            replayCheckpointIndex: Math.max(
-              resume.checkpointIndex,
-              replayCheckpointIndex ?? -1,
-            ),
-          }),
-      replayOnly,
-    };
   }
 
   get levelZeroStore(): LevelZeroStore {

@@ -13,6 +13,10 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 
 const GAME = join(HERE, "../../src/game/core/classes/Game.ts");
 
+const SURFACE = join(HERE, "../../src/game/core/classes/GameSurface.ts");
+
+const HOSTS = join(HERE, "../../src/game/core/classes/gameCollaborators.ts");
+
 const BREAKPOINTS = join(HERE, "../../src/game/core/debug/BreakpointRegistry.ts");
 
 const INSPECTOR = join(HERE, "../../src/game/core/debug/DebugInspector.ts");
@@ -28,7 +32,6 @@ const DEBUGGER = [
   "setFunctionBreakpoints",
   "setDataBreakpoints",
   "step",
-  "debugHost",
   "getEvaluationContext",
   "getEvaluationValues",
   "getVarVariables",
@@ -246,13 +249,15 @@ describe("the debugger reaches the story VM through its surface", () => {
 
   test("the game's breakpoints, stepping, threads, frames and variables reach no story", () => {
     expect(storyReachesIn(readFileSync(GAME, "utf8"), DEBUGGER)).toEqual([]);
+    expect(storyReachesIn(readFileSync(SURFACE, "utf8"), DEBUGGER)).toEqual([]);
+    expect(readFileSync(HOSTS, "utf8")).not.toMatch(/ProgramStory|programStory|[.]story[.]|ts-vm/);
     expect(storyReachesIn(readFileSync(RUNNER, "utf8"), STORY_RUNNER)).toEqual([]);
     expect(storyReachesIn(readFileSync(INSPECTOR, "utf8"), DEBUG_INSPECTOR)).toEqual([]);
     expect(storyReachesIn(readFileSync(BREAKPOINTS, "utf8"), BREAKPOINT_REGISTRY)).toEqual([]);
   });
 
   test("the game imports no class of the VM's values, call stack or state", () => {
-    for (const file of [GAME, RUNNER, INSPECTOR, BREAKPOINTS]) {
+    for (const file of [GAME, SURFACE, HOSTS, RUNNER, INSPECTOR, BREAKPOINTS]) {
       expect(importedModules(readFileSync(file, "utf8")).filter((module) => VM_CLASS_MODULES.includes(module))).toEqual(
         [],
       );

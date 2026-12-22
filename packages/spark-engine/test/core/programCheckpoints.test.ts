@@ -258,14 +258,14 @@ describe("the checkpoints of a game on the program engine", () => {
         cancelled += 1;
       },
     });
-    (game as any)._pendingPreview = waiting();
+    (game as any)._preview._pendingPreview = waiting();
     expect(game.load(JSON.stringify(early))).toBe(false);
     expect(game.save()).toBe(before);
     expect(cancelled).toBe(0);
-    expect((game as any)._pendingPreview).not.toBeNull();
+    expect((game as any)._preview._pendingPreview).not.toBeNull();
     expect(game.load(store.getJson(5)!)).toBe(true);
     expect(cancelled).toBe(1);
-    expect((game as any)._pendingPreview).toBeNull();
+    expect((game as any)._preview._pendingPreview).toBeNull();
   });
 
   it("refuse a save malformed past its placement with a line in progress, which stays in progress", () => {
@@ -282,7 +282,7 @@ describe("the checkpoints of a game on the program engine", () => {
     const core = () => JSON.stringify((game as any)._modules.core?.state);
     const modules = core();
     let cancelled = 0;
-    (game as any)._pendingPreview = {
+    (game as any)._preview._pendingPreview = {
       path: "preview",
       generation: 0,
       promise: Promise.resolve(null),
@@ -296,7 +296,7 @@ describe("the checkpoints of a game on the program engine", () => {
     expect(stateOf(game)).toBe(state);
     expect(core()).toBe(modules);
     expect(cancelled).toBe(0);
-    expect((game as any)._pendingPreview).not.toBeNull();
+    expect((game as any)._preview._pendingPreview).not.toBeNull();
   });
 
   it("refuse a save with no story, or whose runtime record or module states cannot be read, changing nothing", () => {
@@ -331,7 +331,7 @@ describe("the checkpoints of a game on the program engine", () => {
     const runtime = () => (game as any)._runner._runtimeState.toJSON();
     const runtimeBefore = runtime();
     let cancelled = 0;
-    (game as any)._pendingPreview = {
+    (game as any)._preview._pendingPreview = {
       path: "preview",
       generation: 0,
       promise: Promise.resolve(null),

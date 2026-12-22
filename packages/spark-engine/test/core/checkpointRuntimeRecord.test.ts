@@ -168,7 +168,7 @@ describe("a checkpoint's runtime record", () => {
     const game = createGame(compile(), { checkpointBaseInterval: 100 });
     const live = play(game, 12, false);
     const executed = () =>
-      JSON.stringify((game as any).executedParams().executedLines);
+      JSON.stringify((game as any)._reporter.executedParams().executedLines);
     const restoredLive = (game as any)._runner._runtimeState;
     expect(game.restoreCheckpoint(5)).toBe(true);
     expect((game as any)._runner._runtimeState.toJSON()).toBe(live[5]);
