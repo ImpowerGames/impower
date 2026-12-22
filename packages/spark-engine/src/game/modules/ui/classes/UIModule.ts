@@ -11737,8 +11737,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         await this.applyChanges(target, state, true, undefined, undefined, false, [element], false, false, undefined, false);
       }
 
-      predict(assets: string[]): WriteImageInstruction["content"] | undefined {
-        return this.resolve([{ control: "show", assets }], true)[0]?.content;
+      predict(assets: string[], speaker?: string): WriteImageInstruction["content"] | undefined {
+        return this.resolve([{ control: "show", assets, speaker }], true)[0]?.content;
       }
 
       effectScale(event: ImageInstruction): number {
