@@ -125,4 +125,14 @@ describe("samples of beeps heard before (#3835)", () => {
     const samples = cache.render(synth, tones, 48000);
     expect(mismatches(samples, new SynthBuffer(synth, tones, 48000).soundBuffer)).toBe(0);
   });
+
+  it("stay kept after a beep too long to keep", () => {
+    const cache = new ToneSampleCache();
+    const synth = voice();
+    cache.render(synth, [{}], 48000);
+    cache.render(synth, [{ duration: 22, pitch: 200 }], 48000);
+    expect(synthesised()).toBe(2);
+    cache.render(synth, [{}], 48000);
+    expect(synthesised()).toBe(2);
+  });
 });

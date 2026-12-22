@@ -61,6 +61,9 @@ export class ToneSampleCache {
   }
 
   private hold(key: string, samples: Float64Array): void {
+    if (samples.length > MAX_HELD_SAMPLES) {
+      return;
+    }
     this._held.set(key, samples);
     this._heldSamples += samples.length;
     for (const [oldest, { length }] of this._held) {
