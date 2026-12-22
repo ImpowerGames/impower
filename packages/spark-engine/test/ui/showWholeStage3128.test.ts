@@ -63,7 +63,7 @@ scene start
 end
 `;
 
-const HELD = (advance: string) => `define config.ui {
+const HELD = (props: string) => `define config.ui {
   layouts_initial = { "textbox" }
 }
 
@@ -93,14 +93,10 @@ view dialogue in textbox {
 
 view phone in textbox {
   thread {
-    stream {
+    stream ${props} {
       template.dialogue.bubble #variant=receive { text }
     }
   }
-}
-
-define stream.phone {
-${advance}
 }
 
 define style.frame {
@@ -149,12 +145,12 @@ describe("a click that shows a started line whole leaves its picture writes as t
     expect(animates()).toHaveLength(1);
   });
 
-  for (const [path, advance] of [
-    ["a plain line", '  advance = "click"'],
-    ["a stream run", '  advance = "auto"'],
+  for (const [path, props] of [
+    ["a plain line", ""],
+    ["a stream run", "#advance=auto"],
   ] as const) {
     test(`a click on ${path} while its frame moves delivers the picture the line held`, async () => {
-      const h = createHarness(HELD(advance), 0, {
+      const h = createHarness(HELD(props), 0, {
         reactive: true,
         autoOpenAll: false,
         holdPresence: true,

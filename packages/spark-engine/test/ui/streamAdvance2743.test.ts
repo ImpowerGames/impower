@@ -11,7 +11,7 @@ import {
 } from "./harness/uiTestHarness";
 import { coordinator, finishThenPress, press, tick } from "./harness/reactiveDrivers";
 
-const DEFS = `define character.RAFFLES {
+const DEFS = (phone = "", note = "") => `define character.RAFFLES {
   name = "RAFFLES"
 }
 
@@ -29,27 +29,22 @@ define audio.beep {
 
 view phone {
   thread {
-    stream {
+    stream ${phone} {
       template.dialogue.bubble { text }
     }
   }
 }
 
 view note {
-  stream {
+  stream ${note} {
     template.note.memo { text }
   }
 }
 `;
 
-const AUTO = `define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
-}
-`;
+const AUTO = "#advance=auto #pause=0.6s";
 
-const THREAD = `${DEFS}
-${AUTO}
+const THREAD = (props = AUTO) => `${DEFS(props)}
 scene start
   [[open phone]]
   RAFFLES: one
@@ -124,7 +119,7 @@ async function waits(h: Harness, ms = 5000) {
 
 describe("a stream that advances by itself gathers its run before showing it (I-2743)", () => {
   test("three lines are gathered into one run, a `>` ends it, and a menu ends the next", async () => {
-    const h = await play(THREAD);
+    const h = await play(THREAD());
     expect(shown(h)).toBe("one");
     expect(queued(h)).toEqual(["two", "three"]);
     expect(entries(h)).toEqual(["one", "two", "three"]);
@@ -148,8 +143,8 @@ describe("a stream that advances by itself gathers its run before showing it (I-
     await waits(h);
   });
 
-  test("each line starts `pause` after the one before it finishes typing, and the last waits for a click", async () => {
-    const h = await play(THREAD);
+  test("each line starts `#pause` after the one before it finishes typing, and the last waits for a click", async () => {
+    const h = await play(THREAD());
     interface Seen {
       beat: object;
       startedAt: number;
@@ -188,7 +183,7 @@ describe("a stream that advances by itself gathers its run before showing it (I-
   });
 
   test("a click in the middle of a run shows every line up to its wait at once", async () => {
-    const h = await play(THREAD);
+    const h = await play(THREAD());
     await tick(h, 10);
     expect(shown(h)).toBe("one");
     expect(coordinator(h)._finishedExecution).toBe(false);
@@ -208,8 +203,7 @@ describe("a stream that advances by itself gathers its run before showing it (I-
   });
 
   test("a picture and a sound written on the second line happen when the second line starts", async () => {
-    const h = await play(`${DEFS}
-${AUTO}
+    const h = await play(`${DEFS(AUTO)}
 scene start
   [[open phone]]
   RAFFLES: one
@@ -251,7 +245,7 @@ end
 });
 
 describe("how far a stream's lines are gathered (I-2743)", () => {
-  const NOTE = `${DEFS}
+  const NOTE = (props = "") => `${DEFS("", props)}
 scene start
   @note: first
   @note: second >
@@ -261,7 +255,7 @@ end
 `;
 
   test("a stream in a layout that opened by itself is gathered to its close, across a `>`", async () => {
-    const h = await play(NOTE);
+    const h = await play(NOTE());
     expect(shown(h)).toBe("first");
     expect(entries(h, "note")).toEqual(["first", "second", "third"]);
     expect(reserved(h, "note")).toBe(2);
@@ -276,8 +270,8 @@ end
     expect(stream(h, "note")).toBeUndefined();
   });
 
-  test("with `advance = auto` in a layout that opened by itself, the run still waits at the `>`", async () => {
-    const h = await play(NOTE.replace("scene start", "define stream.note {\n  advance = \"auto\"\n}\n\nscene start"));
+  test("with `#advance=auto` in a layout that opened by itself, the run still waits at the `>`", async () => {
+    const h = await play(NOTE("#advance=auto"));
     expect(entries(h, "note")).toEqual(["first", "second", "third"]);
     await tickUntil(h, "second");
     expect(reserved(h, "note")).toBe(1);
@@ -288,13 +282,13 @@ end
   });
 
   test("a stream in a layout the author opened is gathered to the next wait", async () => {
-    const h = await play(THREAD);
+    const h = await play(THREAD());
     expect(entries(h)).toEqual(["one", "two", "three"]);
     expect(queued(h)).not.toContain("four");
   });
 
-  test("with `advance = click` in a layout the author opened, each line is a run of its own", async () => {
-    const h = await play(THREAD.replace(AUTO, ""));
+  test("with no `#advance` in a layout the author opened, each line is a run of its own", async () => {
+    const h = await play(THREAD(""));
     expect(shown(h)).toBe("one");
     expect(entries(h)).toEqual(["one"]);
     expect(queued(h)).toEqual([]);
@@ -304,7 +298,7 @@ end
 
 describe("each wait is one step for stepping back and for saves (I-2743)", () => {
   test("a step back from after a run returns to the wait before it", async () => {
-    const h = await play(THREAD);
+    const h = await play(THREAD());
     await tickUntil(h, "three");
     await finishThenPress(h);
     await tickUntil(h, "five");
@@ -317,7 +311,7 @@ describe("each wait is one step for stepping back and for saves (I-2743)", () =>
   });
 
   test("a step back while a run's lines are still advancing returns to the wait before the run", async () => {
-    const h = await play(THREAD);
+    const h = await play(THREAD());
     await tickUntil(h, "three");
     await finishThenPress(h);
     expect(shown(h)).toBe("four");
@@ -334,12 +328,12 @@ describe("each wait is one step for stepping back and for saves (I-2743)", () =>
   });
 
   test("a save taken at a wait loads with the lines shown up to it", async () => {
-    const h = await play(THREAD);
+    const h = await play(THREAD());
     await tickUntil(h, "three");
     const saved = h.game.saveHere();
     expect(saved).not.toBeNull();
 
-    const loaded = createHarness(THREAD, 0, { autoOpenAll: false });
+    const loaded = createHarness(THREAD(), 0, { autoOpenAll: false });
     await loaded.ready;
     loaded.game.context.system.previewing = undefined;
     expect(loaded.game.loadToResume(saved!.data)).toBe(true);
@@ -354,7 +348,7 @@ describe("each wait is one step for stepping back and for saves (I-2743)", () =>
   });
 
   test("a save taken at a `>` inside a layout that opened by itself loads with the rest still gathered", async () => {
-    const source = `${DEFS}
+    const source = `${DEFS()}
 scene start
   @note: first
   @note: second >
@@ -384,8 +378,8 @@ end
 
 describe("the preview of a line inside a run (I-2743)", () => {
   test("makes room for every gathered line and shows the lines up to the cursor's", async () => {
-    const line = THREAD.split("\n").findIndex((text) => text.includes("RAFFLES: two"));
-    const h = createHarness(THREAD, line, {
+    const line = THREAD().split("\n").findIndex((text) => text.includes("RAFFLES: two"));
+    const h = createHarness(THREAD(), line, {
       reactive: true,
       autoOpenAll: false,
       connect: false,
@@ -407,20 +401,20 @@ describe("the preview of a line inside a run (I-2743)", () => {
 describe("the game reads every pause the compiler accepts as written (I-2743)", () => {
   test("0.6s, 600ms, .5s, 2.5s, 1 and 0 are read as those numbers of seconds", async () => {
     const pauses: [string, number][] = [
-      ['"0.6s"', 0.6],
-      ['"600ms"', 0.6],
-      ['".5s"', 0.5],
-      ['"2.5s"', 2.5],
-      ['"1"', 1],
-      ['"0"', 0],
+      ["0.6s", 0.6],
+      ["600ms", 0.6],
+      [".5s", 0.5],
+      ["2.5s", 2.5],
+      ["1", 1],
+      ["0", 0],
     ];
-    const blocks = pauses
+    const layouts = pauses
       .map(
         ([pause], i) =>
-          `view log${i} {\n  stream {\n    template.dialogue { text }\n  }\n}\n\ndefine stream.log${i} {\n  advance = "auto"\n  pause = ${pause}\n}\n`,
+          `view log${i} {\n  stream #advance=auto #pause=${pause} {\n    template.dialogue { text }\n  }\n}\n`,
       )
       .join("\n");
-    const h = createHarness(`${DEFS}\n${blocks}\nscene start\n  RAFFLES: one\nend\n`, 0, {
+    const h = createHarness(`${DEFS()}\n${layouts}\nscene start\n  RAFFLES: one\nend\n`, 0, {
       autoOpenAll: false,
     });
     await h.ready;
@@ -433,7 +427,7 @@ describe("the game reads every pause the compiler accepts as written (I-2743)", 
 
 describe("a stream whose lines never reach a wait (I-2743)", () => {
   test("a layout that opened by itself and is written to in an endless loop gathers 100 lines at a time", async () => {
-    const h = await play(`${DEFS}
+    const h = await play(`${DEFS()}
 scene start
   @note: tick
   -> start
@@ -454,7 +448,7 @@ end
       { length: 101 },
       (_, i) => `  RAFFLES: line${i + 1}${i === 100 ? " >" : ""}`,
     ).join("\n");
-    const h = await play(`${DEFS}\n${AUTO}\nscene start\n  [[open phone]]\n${lines}\nend\n`);
+    const h = await play(`${DEFS(AUTO)}\nscene start\n  [[open phone]]\n${lines}\nend\n`);
     expect(shown(h)).toBe("line1");
     expect(entries(h)).toHaveLength(100);
     await tickUntil(h, "line2");
@@ -470,10 +464,10 @@ end
 
 describe("streams and sounds across a gathered run (I-2743)", () => {
   test("every stream in the layout makes room for the gathered lines", async () => {
-    const h = await play(`${DEFS.replace(
-      "view phone {\n  thread {\n    stream {\n      template.dialogue.bubble { text }\n    }\n  }\n}",
-      "view phone {\n  left {\n    stream { template.dialogue.bubble { text } }\n  }\n  right {\n    stream { template.dialogue.bubble { text } }\n  }\n}",
-    )}\n${AUTO}\nscene start\n  [[open phone]]\n  RAFFLES: one\n  RAFFLES: two\n  RAFFLES: three >\nend\n`);
+    const h = await play(`${DEFS(AUTO).replace(
+      `view phone {\n  thread {\n    stream ${AUTO} {\n      template.dialogue.bubble { text }\n    }\n  }\n}`,
+      `view phone {\n  left {\n    stream ${AUTO} { template.dialogue.bubble { text } }\n  }\n  right {\n    stream ${AUTO} { template.dialogue.bubble { text } }\n  }\n}`,
+    )}\nscene start\n  [[open phone]]\n  RAFFLES: one\n  RAFFLES: two\n  RAFFLES: three >\nend\n`);
     expect(shown(h)).toBe("one");
     const lengths = (h.game.module.ui as any)._state.streams;
     expect(Object.fromEntries(Object.entries(lengths).map(([key, state]: [string, any]) => [key, [state.entries.length, state.reserved]]))).toEqual({
@@ -482,8 +476,7 @@ describe("streams and sounds across a gathered run (I-2743)", () => {
     });
   });
 
-  const SOUNDS = `${DEFS}
-${AUTO}
+  const SOUNDS = `${DEFS(AUTO)}
 scene start
   [[open phone]]
   RAFFLES: one
@@ -529,12 +522,11 @@ end
     expect(loops(h)).toEqual([["music", ["audio.beep"]]]);
   });
 
-  const CHANGED = (change: string) => `${DEFS}
+  const CHANGED = (change: string) => `${DEFS(AUTO)}
 define audio.other {
   src = "https://example.com/other.wav"
 }
 
-${AUTO}
 scene start
   [[open phone]]
   RAFFLES: one

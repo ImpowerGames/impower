@@ -5,23 +5,20 @@ import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flattenMessages, flushMicrotasks } from "./harness/uiTestHarness";
 import { coordinator, press, tick, typed } from "./harness/reactiveDrivers";
 
-const DEFS = `define character.RAFFLES {
+const DEFS = (props: string) => `define character.RAFFLES {
   name = "RAFFLES"
 }
 
 view phone {
   thread {
-    stream {
+    stream ${props} {
       template.dialogue.bubble { text }
     }
   }
 }
 `;
 
-const block = (lines: string) => (lines ? `define stream.phone {\n${lines}\n}\n` : "");
-
-const RUN = (settings: string) => `${DEFS}
-${block(settings)}
+const RUN = (props: string) => `${DEFS(props)}
 scene start
   [[open phone]]
   RAFFLES: one
@@ -30,8 +27,7 @@ scene start
 end
 `;
 
-const TWO_RUNS = (settings: string) => `${DEFS}
-${block(settings)}
+const TWO_RUNS = (props: string) => `${DEFS(props)}
 scene start
   [[open phone]]
   RAFFLES: one
@@ -41,7 +37,7 @@ scene start
 end
 `;
 
-const AUTO = '  advance = "auto"\n  pause = "0.2s"';
+const AUTO = "#advance=auto #pause=0.2s";
 
 type Harness = ReturnType<typeof createHarness>;
 
@@ -136,9 +132,9 @@ async function tickUntil(h: Harness, line: string) {
   }
 }
 
-describe("a gathered run in a stream with `stack = bottom` (I-3167)", () => {
-  test("the game reads `stack`, with `top` where it is left out", async () => {
-    const h = createHarness(RUN(`${AUTO}\n  stack = "bottom"`), 0, { autoOpenAll: false });
+describe("a gathered run in a stream with `#stack=bottom` (I-3167)", () => {
+  test("the game reads `#stack`, with `top` where it is left out", async () => {
+    const h = createHarness(RUN(`${AUTO} #stack=bottom`), 0, { autoOpenAll: false });
     await h.ready;
     expect(settingsOf(h, "phone").stack).toBe("bottom");
     expect(settingsOf(h, "exchange").stack).toBe("top");
@@ -148,7 +144,7 @@ describe("a gathered run in a stream with `stack = bottom` (I-3167)", () => {
   });
 
   test("at each line's start the unstarted entries are placed before the shown ones, in line order in the document", async () => {
-    const h = await play(RUN(`${AUTO}\n  stack = "bottom"`));
+    const h = await play(RUN(`${AUTO} #stack=bottom`));
     expect(lastSent(h, mountOf(h).element.id, "attributes", "data-stream-stack")).toBe("bottom");
     expect(shown(h)).toBe("one");
     expect(inDocument(h).map((entry) => entry.text)).toEqual(["one", "two", "three"]);
@@ -165,7 +161,7 @@ describe("a gathered run in a stream with `stack = bottom` (I-3167)", () => {
   });
 
   test("a click during the run leaves every line shown, in line order, with nothing reserved", async () => {
-    const h = await play(RUN(`${AUTO}\n  stack = "bottom"`));
+    const h = await play(RUN(`${AUTO} #stack=bottom`));
     await tick(h, 10);
     expect(shown(h)).toBe("one");
     await press(h);
@@ -186,10 +182,10 @@ describe("a gathered run in a stream with `stack = bottom` (I-3167)", () => {
   });
 
   test.each([
-    ["`stack = top`", `${AUTO}\n  stack = "top"`],
-    ["no `stack`", AUTO],
-  ])("with %s the run keeps its entries in their own places and sends no placement", async (_, settings) => {
-    const h = await play(RUN(settings));
+    ["`#stack=top`", `${AUTO} #stack=top`],
+    ["no `#stack`", AUTO],
+  ])("with %s the run keeps its entries in their own places and sends no placement", async (_, props) => {
+    const h = await play(RUN(props));
     expect(placed(h)).toEqual(["one", "(two)", "(three)"]);
     await tickUntil(h, "two");
     expect(placed(h)).toEqual(["one", "two", "(three)"]);
@@ -200,9 +196,9 @@ describe("a gathered run in a stream with `stack = bottom` (I-3167)", () => {
   });
 });
 
-describe("a stream with `stack = bottom` that never clears (I-3167)", () => {
+describe("a stream with `#stack=bottom` that never clears (I-3167)", () => {
   test("the second run's reserved entries are placed above the first run's shown entries", async () => {
-    const h = await play(TWO_RUNS(`${AUTO}\n  stack = "bottom"`));
+    const h = await play(TWO_RUNS(`${AUTO} #stack=bottom`));
     await tickUntil(h, "two");
     expect(placed(h)).toEqual(["one", "two"]);
     await typed(h);

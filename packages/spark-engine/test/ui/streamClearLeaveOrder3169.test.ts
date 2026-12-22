@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
+const PROPS = "#advance=auto #pause=0.2s #stack=bottom #carry=1";
+
 const fixture = ({ double = false, departure = true, hide = true, continuation = false } = {}) => `
 define character.ADA {
   name = "Ada"
@@ -22,20 +24,13 @@ component incoming {
 }
 
 view phone {
-  stream { template.dialogue { incoming } }
-  ${double ? "stream { template.dialogue { incoming } }" : ""}
+  stream ${PROPS} { template.dialogue { incoming } }
+  ${double ? `stream ${PROPS} { template.dialogue { incoming } }` : ""}
 }
 
 define style.bubble {
   transition = "layout 0.38s"
   ${hide ? '(@hide) { opacity = 0, transition_duration = "0.22s" }' : ""}
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.2s"
-  stack = "bottom"
-  carry = 1
 }
 
 scene start
@@ -112,7 +107,7 @@ function complete(h: Harness, request: any) {
   h.game.connection.receive({ jsonrpc: "2.0", id: request.id, method: request.method, result: "" } as never);
 }
 
-describe("the order of a clear's leave in a stream with `stack = bottom` (I-3169)", () => {
+describe("the order of a clear's leave in a stream with `#stack=bottom` (I-3169)", () => {
 test.each([false, true])("two streams on the cleared layout swap together, and the next line waits for both hides (abandon=%s)", async (abandon) => {
   const h = await start(fixture({ double: true }));
   const [first] = roots(h);
