@@ -864,7 +864,7 @@ const FAILURES: Record<string, readonly string[]> = {
 };
 
 const INVENTORY: Record<string, readonly string[]> = {
-  "Members of `StoryEngine` used outside the VM": [
+  "Story members used outside the VM": [
     "root",
     "state",
     "variablesState",
@@ -916,7 +916,7 @@ const INVENTORY: Record<string, readonly string[]> = {
     "loadSave",
     "checkSave",
   ],
-  "Members used outside the VM that `StoryEngine` does not declare": [
+  "Further story members used outside the VM": [
     "ContinueMaximally",
     "ChooseStart",
     "resetSeed",
@@ -941,7 +941,7 @@ const INVENTORY: Record<string, readonly string[]> = {
     "declarations",
     "reactiveDeps",
   ],
-  "Members of `StoryEngine` with no caller outside the VM": [
+  "Story members with no caller outside the VM": [
     "ResetErrors",
     "currentText",
     "currentTags",

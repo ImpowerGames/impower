@@ -503,7 +503,7 @@ Within a session, when a root arrives, a checkpoint's address whose chunk the ne
 
 ### No configuration
 
-No configuration names an engine. Every compile fills the chunk store and `program.chunks` refers to the root, and every host runs it on `ProgramStory`. The fields that chose between engines while both existed (`SparkdownCompilerConfig.programChunks` and `emitCompiledProgram`, `GameConfiguration.programChunks`, #314's `binaryProgram`) are gone, with the compiled story (`program.compiled`), its binary form (`compiledBuffer`) and the path-location table (`program.pathLocations`), #705.
+No configuration names an engine. Every compile fills the chunk store and `program.chunks` refers to the root, and every host runs it on the VM that its `ProgramVmBackend` creates.
 
 ### A construct the writer cannot emit
 
@@ -523,34 +523,27 @@ The compiler owns the store and the game in the same worker reads a root by refe
 | `position(chunkId, near)` | the sequence that holds a chunk, from the chunk table, and the chunk's entry in it, searched for outward from `near` when one is given; nothing when this root does not hold the chunk |
 | `declarations(uri)` | a script's declaration sequence |
 | `flows(uri)` | a script's flows in the order of their first lines, which is where `addressAt` starts |
-| `addressAt`, `locationOf`, `savedForm`, `resolve` | section 8 |
+| `addressAt`, `locationOf` | section 8 |
 
-### The Story surface
+### The VM surface
 
-The engine presents what its callers used of the current engine's `Story`, under the same names (`StoryEngine`, which `ProgramStory` implements). Members that carried a path carry an address.
+The game, the route planner, the compiler and the workers run a program through one interface, `Vm` (`packages/sparkdown/src/vm`), which [vm-surface.md](vm-surface.md) specifies operation by operation. Plain data and numeric ids cross it, a position is an address, and no class of the engine is part of it. What each member of the engine became on it is that document's mapping.
 
-| Caller | Uses | Presented as |
-| --- | --- | --- |
-| `Game.ts` | `canContinue`, `ContinueAsync`, `asyncContinueComplete`, `CancelAsyncContinue`, `ResetState`, `currentText`, `currentTags`, `currentDisplayInstructions`, `currentChoices`, `ChooseChoiceIndex`, `variablesState`, `simulator`, the four hooks (`onError`, `onExecute`, `onMakeChoice`, `onEvaluateCondition`), `processEscapes`, `collapseWhitespace` | the same members |
-| `Game.ts` | `ChoosePathString` | the same, taking a qualified symbol name |
-| `Game.ts` | `state.currentPathString`, `state.previousPointer.path`, `onExecute(path)` | `currentAddress`, `previousAddress`, `onExecute(address)`, called only when set |
-| `Game.ts`, `CheckpointStore.ts` | `state.toJson`, `LoadJson`, `ToJsonWithoutCounts`, the count entry and delta readers | `capture`, `restore`, `toSave`, `loadSave` (section 7) |
-| `Game.ts` (debugger) | `state.callStack`, `state.callstackDepth`, the private globals and each frame's temporaries | a frames view: per frame its symbol, its address and its temporaries |
-| `Game.ts` | `listDefinitions` | deleted with the list type (#1752) |
-| `planRoute.ts` | `state.toJson`, `LoadJson`, `previousPointer`, `pauseBeforeEvaluatingConditions`, `pausedBeforeCondition`, `simulator`, `ChooseChoice`, a choice's `sourcePath`, `stateIsPristine`, `ResetErrors` | snapshots and addresses: the pause site and a choice's identity are addresses |
-| `RuntimeState.ts` | `currentChoices`; its recency sets of executed paths | the same; sets of addresses |
-| `InterpreterModule.ts` | `currentTags`, `currentDisplayInstructions` | the same |
-| `UIModule.ts` | `variablesState` with its reactive tracking, `HasFunction`, `EvaluateFunction`, `onError` | the same; a function is found by its symbol |
-| `buildContextFromStory.ts` | the globals and `GetVariableWithName` | unchanged, since `VariablesState` is |
-| `StdLib.ts` (204 uses) | `Error` (156), `AddError`, `errorMessageFormatter`, `CallLuauFunction`, `CallLuauFunctionProtected`, `turns`, `state.variablesState`, `state.storySeed`, `state.previousRandom`, `state.currentTurnIndex`, `state.generatedChoices`, `state.PushToOutputStream`, and `state.callStack` for `debug.traceback` and `debug.info` | the same; a frame's name comes from its symbol in place of a parsed path |
+| Caller | Runs the program through |
+| --- | --- |
+| `Game.ts`, with `storyPositions.ts` | the `Vm` its backend created: `run`, `choose`, `start`, snapshots, saves, save values, `defines`, and the debugger's `threads`, `frames`, `variables` and `setWatches` |
+| `UIModule.ts` | the game's `Vm`: `callTracked`, `textTracked`, `takeChanges` and the reads and writes of values and of tables by id |
+| `planRoute.ts` and the rest of `packages/sparkdown/src/route` | a `Vm` it is given: `setDecisions`, `run`, snapshots and `snapshotDigest` |
+| `ChunkStore.ts` | a `Vm` that runs the declarations, for their errors and `defines` |
+| `createDefinitionResolver.ts` | the game's `Vm`, or one it creates, for `defines` |
 
-External function bindings and variable observers are not presented, and neither are named flows (`SwitchFlow`), which nothing outside the engine's own test calls.
+A `Vm` is made and given its next program by a `ProgramVmBackend` (`packages/sparkdown/src/program/ProgramVmBackend.ts`), whose default, `STORY_VM_BACKEND`, is the adapter over `ProgramStory`. That file is the only product source outside `packages/sparkdown/src/ts-vm` that imports a module of that directory. `packages/sparkdown/test/vmBoundary.test.ts` holds the boundary: it reads every product source file and fails when another names such a module, in any form of import, or when the default backend exports anything but itself and its interface. Source lookups (`addressAt`, `locationOf` and the rest of the chunk store's table above) are asked of the program root and never of the VM.
 
 ### The names
 
-`BinaryProgramWriter` emits a statement's chunk and `BinaryProgramReader` iterates sequences and instructions in place, as the maintainer named them. They live under `packages/sparkdown/src/program/`, with `ProgramTable`; the engine that runs a program lives under `packages/sparkdown/src/ts-vm/`. The chunk's type is `ProgramChunk`, the name #314's type held until #705 deleted it. The root is `ProgramRoot`, the store `ChunkStore`, the engine `ProgramStory`, and the surface it implements `StoryEngine`.
+`BinaryProgramWriter` emits a statement's chunk and `BinaryProgramReader` iterates sequences and instructions in place, as the maintainer named them. They live under `packages/sparkdown/src/program/`, with `ProgramTable`; the engine that runs a program lives under `packages/sparkdown/src/ts-vm/`. The chunk's type is `ProgramChunk`, the name #314's type held until #705 deleted it. The root is `ProgramRoot`, the store `ChunkStore`, the engine `ProgramStory`, the surface the rest of the code runs it through `Vm`, and the adapter that implements `Vm` over the engine `StoryVm`.
 
-**Decision:** no configuration naming an engine; a construct the writer cannot emit is a compile error at its statement; a store read by reference behind an interface; and the `Story` surface with addresses where paths were.
+**Decision:** no configuration naming an engine; a construct the writer cannot emit is a compile error at its statement; a store read by reference behind an interface; and one `Vm` surface with addresses where paths were.
 
 **Reason:** the project is not tied to the current engine (#705): every program runs on the one engine, with no mixed state, and a construct it cannot run is the author's to change, at the line that holds it.
 

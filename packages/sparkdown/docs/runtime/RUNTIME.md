@@ -18,7 +18,9 @@ The program engine lives in `ts-vm/`, and the compile side that builds its progr
 | --- | --- |
 | [`ts-vm/ProgramStory.ts`](../../src/ts-vm/ProgramStory.ts) | The engine: `ContinueInternal`, `ContinueSingleStep`, `Step` and the `execute` switch over the opcodes, choices, calls, jumps and the declaration run |
 | [`ts-vm/ProgramStoryState.ts`](../../src/ts-vm/ProgramStoryState.ts) | The engine's mutable state: position, block stack, eval stack, output, the waiting line end, counts, choices |
-| [`ts-vm/StoryEngine.ts`](../../src/ts-vm/StoryEngine.ts) | The surface a game, the route planner and the standard library run a story through; `ProgramStory` is its one implementer |
+| [`vm/`](../../src/vm/index.ts) | The `Vm` surface, the only way code outside `ts-vm/` runs a story; [`docs/engine/vm-surface.md`](../../../../docs/engine/vm-surface.md) specifies it |
+| [`ts-vm/storyVm/StoryVm.ts`](../../src/ts-vm/storyVm/StoryVm.ts) | The adapter that implements `Vm` over `ProgramStory` |
+| [`program/ProgramVmBackend.ts`](../../src/program/ProgramVmBackend.ts) | Creates a `Vm` over a program root and gives it the next one; its default, `STORY_VM_BACKEND`, is the one import of `ts-vm/` from outside it |
 | [`program/ProgramInstructions.ts`](../../src/program/ProgramInstructions.ts) | The opcodes (`Op`), their flags and the instruction word's layout |
 | [`program/ProgramChunk.ts`](../../src/program/ProgramChunk.ts) | A chunk's header, tables and block rows, and the address helpers (`addressOf`, `chunkOfAddress`, `offsetOfAddress`) |
 | [`program/ProgramRoot.ts`](../../src/program/ProgramRoot.ts) | One version of the whole program: sequences, flows, symbol definitions, the declaration chunks (`initialization`), `addressAt` and `locationOf` |
@@ -49,7 +51,9 @@ The value layer the engine runs on lives in `ts-vm/` too:
 
 The layer still holds pieces of ink that no Sparkdown program reaches: the wire objects the engine never emits (`DivertTargetValue`, `Path`, and the control commands other than the output markers and `BeginScope`/`EndScope`). They are not part of the value model, and #1753 removes them. Ink's list type is gone (#1752): Sparkdown has no list syntax, and a call of one of ink's `LIST_*` builtins reports that the `LIST` type is not supported.
 
-The parsed objects that emit chunks are the classes under `inkjs/compiler/Parser/ParsedHierarchy/`, each with an `EmitProgram` method; `LOWERING.md` covers how the lowerer builds them. A game builds its engine in `packages/spark-engine/src/game/core/classes/Game.ts` (`new ProgramStory(chunks, ...)`, where `chunks` is the compile's `program.chunks`).
+The parsed objects that emit chunks are the classes under `inkjs/compiler/Parser/ParsedHierarchy/`, each with an `EmitProgram` method; `LOWERING.md` covers how the lowerer builds them. A game makes its VM in `packages/spark-engine/src/game/core/classes/Game.ts`, by its backend's `create(chunks, host, options)`, where `chunks` is the compile's `program.chunks`.
+
+No product source outside `ts-vm/` imports a module of that directory, apart from `program/ProgramVmBackend.ts`. `packages/sparkdown/test/vmBoundary.test.ts` fails when one does. The members of `ProgramStory` this guide names are the engine's own: the engine's code and the tests of its internals call them, and everything else calls `Vm`.
 
 ---
 
@@ -171,13 +175,13 @@ The continue stops when:
 - the output ends in a newline outside a capture (a line was written: `display` writes its table and then a newline),
 - the story can no longer continue (`canContinue` is false: a `Done` that stops the flow, an `End`, the end of content, or choices raised),
 - a `StoryException` is raised (it becomes an error that `onError` receives), or
-- `pauseBeforeEvaluatingConditions` is set and the next instruction is a decision (a `JumpIfFalse` or `Choice` with the decision flag, or a `JumpIfKeep` with `KEEP_DECISION`; a Luau expression's `JumpIfKeep` or `JumpIfFalse` is a decision only outside a function body, `ProgramRoot.inFunction`); `pausedBeforeCondition` names its address and `pausedConditionValue` the verdict the decision reaches unforced (its condition is already on the evaluation stack, read by Luau truthiness at a Luau expression). The route planner uses this together with `simulator`, which forces a decision's verdict.
+- `pauseBeforeEvaluatingConditions` is set and the next instruction is a decision (a `JumpIfFalse` or `Choice` with the decision flag, or a `JumpIfKeep` with `KEEP_DECISION`; a Luau expression's `JumpIfKeep` or `JumpIfFalse` is a decision only outside a function body, `ProgramRoot.inFunction`); `pausedBeforeCondition` names its address and `pausedConditionValue` the verdict the decision reaches unforced (its condition is already on the evaluation stack, read by Luau truthiness at a Luau expression). The adapter sets it for a run with `RunOptions.decisions`, which the route planner makes, together with `simulator`, which forces the verdicts `setDecisions` gave.
 
 What happens around the loop:
 
 - **Declarations.** `ResetState` builds a fresh `ProgramStoryState` over a call stack of the engine's own (`CallStack.ForProgram`) and a `VariablesState`, runs every declaration chunk in `root.initialization` (`runDeclarations`), and lands the position at the start of the scene named `start` (`startSymbol`), or leaves it null when the program has no such scene.
 - **Choices.** A `Choice` instruction pops its texts and condition and, unless the condition is false or a once-only choice was already visited, adds a `ProgramChoice` that holds a fork of the current thread and its entry offset (`raiseChoice`). The `Done` that ends a `choose` block's presentation carries the hold flag: it stops the flow only when a choice that chunk raised is waiting. `ChooseChoiceIndex` takes a choice, the story resumes at its entry in the thread it was raised in, and the next continue runs it. When every waiting choice is an invisible default, the engine takes the first one itself. [Section 4 of the design](../../../../docs/engine/binary-program.md#4-weaves-in-linear-code) shows a whole `choose` chunk.
-- **Calls.** `Call`, `CallVar` and `CallValue` push a call stack element with a program frame beside it (`ProgramStoryState.PushFrame`; `frameOf` reads it back) and move to the function's entry; `Return` pops it and resumes the caller after its call. A host calls a function through `EvaluateFunction`, and a builtin that takes a function (`table.sort`'s comparator, a metamethod, `pcall`) calls it through `CallLuauFunction` or `CallLuauFunctionProtected`, a metamethod by way of `CallMetamethod`; each steps the function to its return against an output of its own (§4). `CallMetamethod` counts no visit for the handler while `EvaluateFunction` or the `__tostring` of `textTracked` runs.
+- **Calls.** `Call`, `CallVar` and `CallValue` push a call stack element with a program frame beside it (`ProgramStoryState.PushFrame`; `frameOf` reads it back) and move to the function's entry; `Return` pops it and resumes the caller after its call. The adapter calls a function for its host (`call`, `callTracked`) through `EvaluateFunction`, and a builtin that takes a function (`table.sort`'s comparator, a metamethod, `pcall`) calls it through `CallLuauFunction` or `CallLuauFunctionProtected`, a metamethod by way of `CallMetamethod`; each steps the function to its return against an output of its own (§4). `CallMetamethod` counts no visit for the handler while `EvaluateFunction` or the `__tostring` of `textTracked` runs.
 - **Jumps.** `JumpSym` and `JumpVar` move to where a symbol is defined, rebuild the block stack and the frame's scopes for the target (`land`), and count the flows the jump enters ([section 5](../../../../docs/engine/binary-program.md#5-counts)). `ChoosePathString(name)` and `ChooseAddress(address)` do the same from outside.
 
 ### 3.1 Display tables
@@ -372,7 +376,7 @@ prints a flow's statements as in §2, with each block's body under it. `flowList
 {"op":"EnterBlock 0",...,"blocks":1}
 ```
 
-A step trace does not reset the output between lines as a continue does, so read it for the stack and the scopes rather than for line breaks. In a running game, `onExecute(address)` and `executedLog` see each instruction's address, and `root.locationOf(address)` turns one into its script and range. `debugFrames(threadIndex)` gives the call frames as the debugger shows them: `name` is readable (a function the compiler named shows as `<anonymous>`), and `scope` is the label the program holds, which keeps two anonymous functions apart.
+A step trace does not reset the output between lines as a continue does, so read it for the stack and the scopes rather than for line breaks. In a running game, the `executed` of a run's result holds each instruction's address, and `root.locationOf(address)` turns one into its script and range. The VM's `frames(thread)` gives the call frames as the debugger shows them: `name` is readable (a function the compiler named shows as `<anonymous>`), and `scope` is the label the program holds, which keeps two anonymous functions apart.
 
 ### 11.4 Common runtime symptoms
 

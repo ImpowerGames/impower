@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { dirname, join, posix, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 
 export const VM_FOLDER = "packages/sparkdown/src/ts-vm/";
@@ -334,7 +334,39 @@ export const tiesTo = (repo: string): ((path: string) => string[]) => {
   };
 };
 
-const STORY_MEMBERS: readonly string[] = ["story", "programStory", "hookDirectStoryRuns"];
+const IN_VM_FOLDER = /(^|\/)sparkdown\/src\/ts-vm(\/|$)/;
+
+export const vmModulesNamedIn = (repo: string, path: string): string[] => {
+  const text = readFileSync(join(repo, path), "utf8");
+  if (!text.includes("ts-vm") && !text.includes("/test/")) {
+    return [];
+  }
+  const file = parsed(path, text);
+  const named = new Set<string>();
+  const note = (specifier: string): void => {
+    const module = moduleNamed(repo, posix.normalize(specifier).replace(/^(?!\.|@)/, "./"), path);
+    const reached = module ?? specifier;
+    if (IN_VM_FOLDER.test(reached) || isTestSupport(reached)) {
+      named.add(reached);
+    }
+  };
+  file.referencedFiles.forEach(({ fileName }) => note(fileName));
+  const visit = (node: ts.Node): void => {
+    if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
+      note(node.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return [...named];
+};
+
+export const namesExportedBy = (repo: string, path: string): string[] => {
+  const { exports, passedOn } = readModule(repo, path);
+  return [...exports.keys(), ...passedOn.map((module) => `* from ${module}`)].sort();
+};
+
+const STORY_MEMBERS: readonly string[] = ["story"];
 
 const unwrapped = (node: ts.Expression): ts.Expression => {
   let inner = node;

@@ -117,13 +117,11 @@ const pausedGame = (text: string, line: number) => {
 };
 
 const unreachableStory = (game: Game): void => {
-  for (const member of ["story", "programStory"]) {
-    Object.defineProperty(game, member, {
-      get: () => {
-        throw new Error(`the debugger reached game.${member}`);
-      },
-    });
-  }
+  Object.defineProperty(game.vm, "story", {
+    get: () => {
+      throw new Error("the debugger reached the story inside the game's VM");
+    },
+  });
 };
 
 const shown = (variables: { name: string; value: string }[]) =>
