@@ -139,12 +139,6 @@ describe("value completion inside `define style.NAME { … }` inserts quoted val
     expect(accept(open, itemAt(open, "center")).text).toBe("define style.card {\n  text_align = 'center'\n}\n");
   });
 
-  it("`stack` in `define stream.NAME` offers its values, in quotes", () => {
-    expect(labels("define stream.phone {\n  stack = |\n}\n")).toEqual(expect.arrayContaining(["top", "bottom"]));
-    const source = "define stream.phone {\n  stack = |\n}\n";
-    expect(accept(source, itemAt(source, "bottom")).text).toBe('define stream.phone {\n  stack = "bottom"\n}\n');
-  });
-
   it("inside a nested block a value is inserted in quotes", () => {
     const source = "define style.card {\n  (@hovered) { text_align = | }\n}\n";
     const { text } = accept(source, itemAt(source, "center"));
@@ -293,7 +287,6 @@ describe("a field after `,` or `;` on a line completes as on a line of its own (
     ["style.card", 'opacity = "1"; te|', "text_align"],
     ["animation.pulse", "timing { duration = 0.8, it| }", "iterations"],
     ["framing.sofa", 'x = "60%", z|', "zoom"],
-    ["stream.phone", 'advance = "auto", st|', "stack"],
   ] as const) {
     it(`\`${line}\` in \`define ${kind}\``, () => {
       expect(labels(`define ${kind} {\n  ${line}\n}\n`)).toContain(expected);
@@ -521,11 +514,6 @@ describe("completion and hover at the edges of a define body (I-3303)", () => {
       expect(accept(closed, itemAt(closed, "from")).text).toBe(table("from = {  }"));
     });
   }
-
-  it("a stream setting has its hover under a bracket key, and none inside a string", async () => {
-    expect(await hoverAt('define stream.phone {\n  ["advance"] = "auto"\n}\n', "advance", 2)).not.toBe("");
-    expect(await hoverAt('define stream.phone {\n  note = "advance = auto"\n}\n', "advance", 2)).toBe("");
-  });
 
   it("a style `image` under a bracket key has its hover", async () => {
     expect(await hoverAt('define style.card {\n  ["image"] = "ui_box"\n}\n', "image", 2)).toBe(

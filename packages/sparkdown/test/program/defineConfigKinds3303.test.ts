@@ -110,19 +110,6 @@ const PAIRS: Pair[] = [
     lowered: { $type: "framing", $name: "sofa", x: "60%", y: "100%", zoom: 1.2 },
   },
   {
-    kind: "stream",
-    name: "phone",
-    define: [
-      "define stream.phone {",
-      '  advance = "auto"',
-      '  pause = "0.6s"',
-      "  carry = 1",
-      '  stack = "bottom"',
-      "}",
-    ],
-    lowered: { $type: "stream", $name: "phone", advance: "auto", pause: "0.6s", carry: 1, stack: "bottom" },
-  },
-  {
     kind: "morph",
     name: "blink",
     define: [
@@ -150,7 +137,7 @@ const PAIRS: Pair[] = [
   },
 ];
 
-describe("define KIND.NAME { … } declares each of the six config kinds", () => {
+describe("define KIND.NAME { … } declares each of the config kinds", () => {
   for (const pair of PAIRS) {
     it(`\`define ${pair.kind}.${pair.name} { … }\``, () => {
       const define = compiled(...pair.define);

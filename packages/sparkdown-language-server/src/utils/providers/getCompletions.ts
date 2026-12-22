@@ -115,10 +115,7 @@ import { viewDirectiveTargetNames } from "@impower/sparkdown/src/compiler/syntax
 import { VIEW_CONTROL_DESCRIPTIONS } from "./viewControlDescriptions";
 import { getStyleValueDescription } from "./styleValueDescriptions";
 import {
-  STREAM_ELEMENT,
   STREAM_ENTRY_STATE_DOCS,
-  streamBlockCompletion,
-  streamSettingValueCompletions,
   TEMPLATE_ELEMENT,
   templatedElementCompletions,
   templatedOwnerOf,
@@ -1677,9 +1674,6 @@ const addConfigValueCompletions = (
   const quoted = quote !== "none";
   const options = new Map<string, CompletionItem>();
   addStructPropertyValueCompletions(options, program, config, "", type, name, path, "", 0, context);
-  if (type === "stream") {
-    for (const item of streamSettingValueCompletions(path.slice(1), "")) options.set(String(item.label), item);
-  }
   for (const [label, item] of options) {
     const reference = item.kind === CompletionItemKind.Constructor ? item.labelDetails?.description : undefined;
     if (reference && type !== "style") {
@@ -3787,10 +3781,6 @@ const completionsAt = (
             contentNode,
             read,
           );
-          const typed = contentNode ? read(contentNode.from, contentNode.to).trim() : "";
-          if (STREAM_ELEMENT.startsWith(typed) && !completions.has(STREAM_ELEMENT)) {
-            completions.set(STREAM_ELEMENT, streamBlockCompletion());
-          }
         }
       }
       return buildCompletions();

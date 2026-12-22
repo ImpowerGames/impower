@@ -20,11 +20,10 @@ const KINDS = [
   { kind: "animation", body: (value: string) => `define animation.pulse { timing { duration = ${value} } }` },
   { kind: "theme", body: (value: string) => `define theme.dusk { scale = ${value} }` },
   { kind: "framing", body: (value: string) => `define framing.near { x = "60%", y = "100%", zoom = ${value} }` },
-  { kind: "stream", body: (value: string) => `define stream.main { carry = ${value} }` },
   { kind: "morph", body: (value: string) => `define morph.blink { timing { duration = ${value} } }` },
 ];
 
-describe("a value naming a variable in one of the six config kinds is checked as in any define (I-3304)", () => {
+describe("a value naming a variable in one of the config kinds is checked as in any define (I-3304)", () => {
   for (const { kind, body } of KINDS) {
     it(`in \`define ${kind}\`, a value naming nothing warns that the variable cannot be found`, () => {
       const found = diagnosticsOf(compiled(body("missing_value")));

@@ -2,6 +2,7 @@ import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/docum
 import { describe, expect, test } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
 import { accept, completeAt } from "./braceCompletionHarness";
+import { compileProject } from "./completionHarness";
 
 const PROPS = {
   advance:
@@ -58,6 +59,36 @@ const inOwner = (owner: string, head: string) => inView(`${owner} {\n      ${hea
 
 const labels = (source: string, trigger?: string) =>
   completeAt(source, undefined, trigger).map((item) => String(item.label));
+
+describe("`stream` as a define kind has no help of its own (I-3758)", () => {
+  const program = compileProject(`${inView("stream { template.dialogue { text } }")}\nscene start\n  Hello.\nend\n`);
+  const block = (kind: string, field: string) => `define ${kind}.phone {\n  ${field}\n}\n`;
+  const offered = (source: string) => completeAt(source, program).map((item) => String(item.label));
+
+  test.each(["|", "a|", "st|"])("no setting is offered at `%s` between its braces", (typed) => {
+    expect(offered(block("stream", typed)).filter((label) => NAMES.includes(label))).toEqual([]);
+  });
+
+  test.each(["advance", "stack", "clear"])("no value is offered after `%s =`", (setting) => {
+    const values = ["click", "auto", "never", "run", "top", "bottom"];
+    expect(offered(block("stream", `${setting} = |`)).filter((label) => values.includes(label))).toEqual([]);
+  });
+
+  test("it is offered neither after `define` nor at the top level", () => {
+    const kinds = offered("define |\n");
+    expect(kinds).toContain("theme");
+    expect(kinds).not.toContain("stream");
+    expect(offered("str|\n")).not.toContain("stream");
+  });
+
+  test("its name and its fields have the hover any unknown kind's have", async () => {
+    const source = (kind: string) => block(kind, 'advance = "auto"');
+    for (const needle of ["phone", "advance"]) {
+      expect(await hoverAt(source("stream"), needle)).toEqual(await hoverAt(source("ledger"), needle));
+    }
+    expect(await hoverAt(source("stream"), "stream")).toBeNull();
+  });
+});
 
 describe("a stream's props in the editor (I-3757)", () => {
   test.each([

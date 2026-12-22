@@ -140,7 +140,6 @@ describe("messages about a piece of interface call it a view (I-3770)", () => {
       "scene start\n  [[clear textstream using fade]]\n  Hi.\nend\n",
       "`using` names how a view arrives or leaves, and `clear` opens and closes none",
     ],
-    ["that `define stream` names", 'define stream.attic {\n  pause = "1s"\n}\n', "No view is named `attic`."],
     [
       "whose `#clear` is bound",
       "store wipes = true\n\nview hud {\n  hud #clear={wipes} {\n    text\n  }\n}\n",

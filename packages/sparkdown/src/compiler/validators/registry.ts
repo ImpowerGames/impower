@@ -28,7 +28,6 @@ import { ENTRY_TEMPLATES, VIEW_VARIANT_CLAIMS, VIEW_VARIANT_LIMITS, SPEAKER_NAME
 import { SHOWING_NAMES } from "./statement/showingNames";
 import { START_SCENE, SCENE_DECLARED } from "./statement/startScene";
 import { STORY_TAGS } from "./statement/storyTags";
-import { STREAM_VIEWS } from "./statement/streamViews";
 import { STYLE_IMAGE_HOLDERS } from "./statement/styleImageHolders";
 import { TYPEWRITER_EFFECTS } from "./statement/typewriterEffects";
 import { UNSEEN_HIDES } from "./statement/unseenHides";
@@ -99,7 +98,6 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   SHOWING_NAMES,
   START_SCENE,
   STORY_TAGS,
-  STREAM_VIEWS,
   STYLE_IMAGE_HOLDERS,
   TYPEWRITER_EFFECTS,
   UNSEEN_HIDES,

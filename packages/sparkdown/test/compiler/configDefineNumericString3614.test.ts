@@ -1,17 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { compileScript } from "../program/programHarness";
 
-const PHONE = `view phone {
-  thread {
-    stream {
-      template.dialogue.bubble { text }
-    }
-  }
-}
-`;
-
-const SCENE = "\nscene start\n  [[open phone]]\n  RAFFLES: slight problem\nend\n";
-
 function compile(text: string) {
   const { program } = compileScript(text);
   const messages = Object.values(program.diagnostics ?? {})
@@ -21,14 +10,13 @@ function compile(text: string) {
   return { program, messages };
 }
 
-const streamScript = (pause: string) =>
-  `define character.RAFFLES {\n  name = "RAFFLES"\n}\n\n${PHONE}\ndefine stream.phone {\n  advance = "auto"\n  pause = ${pause}\n}\n${SCENE}`;
-
 describe("a numeric string in a string-typed define property", () => {
-  test.each(['"0"', '"1"'])("define stream.phone { pause = %s } keeps pause a string", (pause) => {
-    const { program, messages } = compile(streamScript(pause));
+  test.each(['"0"', '"1"'])("define animation.pulse { timing { easing = %s } } keeps easing a string", (easing) => {
+    const { program, messages } = compile(
+      `define animation.pulse {\n  timing { easing = ${easing} }\n}\n\nscene start\n  The end.\nend\n`,
+    );
     expect(messages).toEqual([]);
-    expect((program.context as any)?.stream?.phone?.pause).toBe(JSON.parse(pause));
+    expect((program.context as any)?.animation?.pulse?.timing?.easing).toBe(JSON.parse(easing));
   });
 
   test("a number property still reads a quoted number as a number", () => {

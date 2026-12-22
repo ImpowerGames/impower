@@ -153,12 +153,6 @@ describe("the language server calls a piece of interface a view (I-3770)", { tim
       "age",
       "No view declares `parenthetical`",
     ],
-    [
-      "`define stream`",
-      "define stream.texts {\n}\n\nview texts {\n  text\n}\n",
-      "stream",
-      "sets the streams in the view of that name",
-    ],
   ])("hover on %s uses the word", async (_label, text, word, prose) => {
     expect(await hoverAt(text, word)).toContain(prose);
   });
