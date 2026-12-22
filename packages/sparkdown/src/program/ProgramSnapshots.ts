@@ -46,6 +46,7 @@ export class ProgramSnapshots {
     outputs: 0,
     wholeRestores: 0,
     restoredKeys: 0,
+    walked: 0,
   };
 
   protected _identities = new WeakMap<object, number>();
@@ -319,12 +320,20 @@ export const captureSnapshot = (
   stats.frames += positional.frames;
   stats.outputs += positional.output.length;
   const root = state.root;
+  const continued =
+    parent !== null && sameRun(parent, engine, root.generation);
   let snapshot: ProgramSnapshot;
   if (whole) {
     const globals = new Map<string, InkObject | undefined>(
       state.variablesState.globalEntries,
     );
-    const reached = reachedFrom(state, positional);
+    const reached = reachedFrom(
+      state.variablesState.globalEntries.values(),
+      positional,
+      liveContent,
+      liveClosedValue,
+    );
+    stats.walked += reached.tables.size + reached.cells.size;
     const tables = new Map<ObjectValue, TableCopy>();
     for (const table of reached.tables) {
       if (snapshots.pristineTable(table) || tracker.tables.has(table)) {
@@ -355,9 +364,7 @@ export const captureSnapshot = (
         unreached.cells.set(cell, kept ?? copyCell(cell));
       }
     }
-    const reachedSet = new WeakSet<object>();
-    reached.tables.forEach((table) => reachedSet.add(table));
-    reached.cells.forEach((cell) => reachedSet.add(cell));
+    const reachedSet = weakSetOf(reached);
     stats.keyframes += 1;
     stats.counts += state.visits.length;
     stats.globals += globals.size;
@@ -372,7 +379,7 @@ export const captureSnapshot = (
       reached: reachedSet,
       unreached,
       link:
-        parent && snapshots.bridgeable(parent)
+        parent && continued && snapshots.bridgeable(parent)
           ? snapshots.linkTo(parent, {
               counts: new Set(tracker.counts),
               globals: new Set(tracker.globals),
@@ -398,17 +405,28 @@ export const captureSnapshot = (
     snapshot = self;
     unbridgeBeyond(snapshot);
   } else {
-    const ids = Int32Array.from(tracker.counts);
-    const visits = new Uint32Array(ids.length);
-    const turns = new Int32Array(ids.length);
-    ids.forEach((id, i) => {
-      visits[i] = state.visits[id] ?? 0;
-      turns[i] = state.turns[id] ?? NEVER_VISITED;
-    });
     const live = state.variablesState.globalEntries;
-    const globals = new Map<string, InkObject | undefined>();
-    for (const name of tracker.globals) {
-      globals.set(name, live.get(name));
+    let ids: Int32Array | null = null;
+    let countVisits: Uint32Array | null = null;
+    let countTurns: Int32Array | null = null;
+    let globals: Map<string, InkObject | undefined>;
+    if (continued) {
+      const changed = Int32Array.from(tracker.counts);
+      const visits = new Uint32Array(changed.length);
+      const turns = new Int32Array(changed.length);
+      changed.forEach((id, i) => {
+        visits[i] = state.visits[id] ?? 0;
+        turns[i] = state.turns[id] ?? NEVER_VISITED;
+      });
+      ids = changed;
+      countVisits = visits;
+      countTurns = turns;
+      globals = new Map();
+      for (const name of tracker.globals) {
+        globals.set(name, live.get(name));
+      }
+    } else {
+      globals = new Map(live);
     }
     const tables = new Map<ObjectValue, TableCopy>();
     for (const table of tracker.tables) {
@@ -419,7 +437,7 @@ export const captureSnapshot = (
       cells.set(cell, copyCell(cell));
     }
     stats.deltas += 1;
-    stats.counts += ids.length;
+    stats.counts += ids ? ids.length : state.visits.length;
     stats.globals += globals.size;
     stats.tables += tables.size;
     stats.cells += cells.size;
@@ -437,11 +455,11 @@ export const captureSnapshot = (
       engine,
       declared: state.variablesState.Declared,
       positional,
-      visits: null,
-      turns: null,
+      visits: continued ? null : state.visits.slice(),
+      turns: continued ? null : state.turns.slice(),
       countIds: ids,
-      countVisits: visits,
-      countTurns: turns,
+      countVisits,
+      countTurns,
       globals,
       tables,
       cells,
@@ -451,10 +469,37 @@ export const captureSnapshot = (
   return snapshot;
 };
 
+interface Reached {
+  tables: Set<ObjectValue>;
+  cells: Set<VariablePointerValue>;
+}
+
+interface TableContent {
+  readonly entries: Iterable<unknown>;
+  readonly metatable: ObjectValue | null;
+}
+
+const liveContent = (table: ObjectValue): TableContent => ({
+  entries: table.value?.values() ?? [],
+  metatable: table.metatable,
+});
+
+const liveClosedValue = (cell: VariablePointerValue): unknown =>
+  cell.isClosed ? cell.closedValue : null;
+
+const weakSetOf = (reached: Reached): WeakSet<object> => {
+  const set = new WeakSet<object>();
+  reached.tables.forEach((table) => set.add(table));
+  reached.cells.forEach((cell) => set.add(cell));
+  return set;
+};
+
 const reachedFrom = (
-  state: ProgramStoryState,
+  globals: Iterable<unknown>,
   positional: PositionalCopy,
-): { tables: Set<ObjectValue>; cells: Set<VariablePointerValue> } => {
+  contentOf: (table: ObjectValue) => TableContent,
+  closedValueOf: (cell: VariablePointerValue) => unknown,
+): Reached => {
   const tables = new Set<ObjectValue>();
   const cells = new Set<VariablePointerValue>();
   const pending: unknown[] = [];
@@ -467,13 +512,13 @@ const reachedFrom = (
     } else if (value instanceof VariablePointerValue) {
       if (!cells.has(value)) {
         cells.add(value);
-        if (value.isClosed) visit(value.closedValue);
+        visit(closedValueOf(value));
       }
     } else if (value && Array.isArray((value as { values?: unknown }).values)) {
       for (const inner of (value as { values: unknown[] }).values) visit(inner);
     }
   };
-  for (const value of state.variablesState.globalEntries.values()) visit(value);
+  for (const value of globals) visit(value);
   positional.evaluationStack.forEach(visit);
   positional.output.forEach(visit);
   positional.carried?.output.forEach(visit);
@@ -489,14 +534,50 @@ const reachedFrom = (
   positional.threads.forEach(thread);
   for (const choice of positional.choices) thread(choice.thread);
   while (pending.length > 0) {
-    const table = pending.pop() as ObjectValue;
-    for (const value of table.value?.values() ?? []) visit(value);
-    visit(table.metatable);
+    const content = contentOf(pending.pop() as ObjectValue);
+    for (const value of content.entries) visit(value);
+    visit(content.metatable);
   }
   return { tables, cells };
 };
 
+const reachedAtSnapshot = new WeakMap<ProgramSnapshot, WeakSet<object>>();
+
+const reachedAt = (snapshot: ProgramSnapshot): WeakSet<object> => {
+  if (snapshot.reached) {
+    return snapshot.reached;
+  }
+  let reached = reachedAtSnapshot.get(snapshot);
+  if (!reached) {
+    const chain = viewChain(snapshot);
+    const snapshots = snapshot.snapshots;
+    reached = weakSetOf(
+      reachedFrom(
+        snapshot.globals.values(),
+        snapshot.positional,
+        (table) => {
+          const copy = tableIn(chain, table, snapshots);
+          return copy
+            ? { entries: copy.entries?.values() ?? [], metatable: copy.metatable }
+            : liveContent(table);
+        },
+        (cell) => {
+          const copy = cellIn(chain, cell, snapshots);
+          return copy ? (copy.closed ? copy.value : null) : liveClosedValue(cell);
+        },
+      ),
+    );
+    reachedAtSnapshot.set(snapshot, reached);
+  }
+  return reached;
+};
+
 export const NEVER_VISITED = -0x80000000;
+
+const sameRun = (snapshot: ProgramSnapshot, engine: object, generation: number): boolean =>
+  snapshot.engine === engine && snapshot.generation === generation;
+
+const holdsAllCountsAndGlobals = (snapshot: ProgramSnapshot): boolean => snapshot.visits !== null;
 
 export const chainOf = (snapshot: ProgramSnapshot): ProgramSnapshot[] => {
   const chain: ProgramSnapshot[] = [];
@@ -519,32 +600,35 @@ export interface KeyedState {
 
 export const keyedStateOf = (snapshot: ProgramSnapshot): KeyedState => {
   const chain = chainOf(snapshot);
-  const keyframe = chain[0]!;
-  let size = keyframe.visits!.length;
-  for (const delta of chain) {
-    delta.countIds?.forEach((id) => {
+  const from = chain.findLastIndex(holdsAllCountsAndGlobals);
+  const base = chain[from]!;
+  let size = base.visits!.length;
+  for (let i = from + 1; i < chain.length; i += 1) {
+    chain[i]!.countIds!.forEach((id) => {
       size = Math.max(size, id + 1);
     });
   }
   const visits = new Uint32Array(size);
-  visits.set(keyframe.visits!);
+  visits.set(base.visits!);
   const turns = new Int32Array(size).fill(NEVER_VISITED);
-  turns.set(keyframe.turns!);
+  turns.set(base.turns!);
   const globals = new Map<string, InkObject>();
   const tables = new Map<ObjectValue, TableCopy>();
   const cells = new Map<VariablePointerValue, CellCopy>();
-  for (const at of chain) {
-    at.countIds?.forEach((id, i) => {
-      visits[id] = at.countVisits![i]!;
-      turns[id] = at.countTurns![i]!;
-    });
-    for (const [name, value] of at.globals) {
-      if (value === undefined) globals.delete(name);
-      else globals.set(name, value);
+  chain.forEach((at, i) => {
+    if (i >= from) {
+      at.countIds?.forEach((id, j) => {
+        visits[id] = at.countVisits![j]!;
+        turns[id] = at.countTurns![j]!;
+      });
+      for (const [name, value] of at.globals) {
+        if (value === undefined) globals.delete(name);
+        else globals.set(name, value);
+      }
     }
     for (const [table, copy] of at.tables) tables.set(table, copy);
     for (const [cell, copy] of at.cells) cells.set(cell, copy);
-  }
+  });
   return { visits, turns, globals, tables, cells };
 };
 
@@ -609,11 +693,7 @@ export const restoreSnapshot = (
     state.turns = counts.turns;
   }
   state.installPositional(placed);
-  tracker.reset(
-    snapshot.engine === engine && snapshot.generation === root.generation
-      ? snapshot
-      : null,
-  );
+  tracker.reset(snapshot);
   return true;
 };
 
@@ -622,13 +702,15 @@ const viewChain = (snapshot: ProgramSnapshot): ProgramSnapshot[] =>
 
 const countIn = (chain: readonly ProgramSnapshot[], id: number): [number, number] => {
   for (const at of chain) {
-    const i = at.countIds ? at.countIds.indexOf(id) : -1;
+    if (holdsAllCountsAndGlobals(at)) {
+      return [at.visits![id] ?? 0, at.turns![id] ?? NEVER_VISITED];
+    }
+    const i = at.countIds!.indexOf(id);
     if (i >= 0) {
       return [at.countVisits![i]!, at.countTurns![i]!];
     }
   }
-  const keyframe = chain[chain.length - 1]!;
-  return [keyframe.visits![id] ?? 0, keyframe.turns![id] ?? NEVER_VISITED];
+  return [0, NEVER_VISITED];
 };
 
 const globalIn = (
@@ -636,7 +718,7 @@ const globalIn = (
   name: string,
 ): InkObject | undefined => {
   for (const at of chain) {
-    if (at.globals.has(name)) return at.globals.get(name);
+    if (holdsAllCountsAndGlobals(at) || at.globals.has(name)) return at.globals.get(name);
   }
   return undefined;
 };
@@ -735,8 +817,11 @@ const keysBetween = (tracker: SnapshotTracker, snapshot: ProgramSnapshot): Keys 
   return keys;
 };
 
-const stepBefore = (snapshot: ProgramSnapshot): ProgramSnapshot | null =>
-  snapshot.keyframe === snapshot ? (snapshot.link?.target.snapshot ?? null) : snapshot.parent;
+const stepBefore = (snapshot: ProgramSnapshot): ProgramSnapshot | null => {
+  const before =
+    snapshot.keyframe === snapshot ? (snapshot.link?.target.snapshot ?? null) : snapshot.parent;
+  return before && sameRun(before, snapshot.engine, snapshot.generation) ? before : null;
+};
 
 export interface BridgeTarget {
   snapshot: ProgramSnapshot | null;
@@ -833,9 +918,13 @@ const remapCounts = (
 export const programSnapshotDigest = (snapshot: ProgramSnapshot): string => {
   const out = new DigestStream();
   const keyframe = snapshot.keyframe;
+  const snapshots = snapshot.snapshots;
   const chain = viewChain(snapshot);
-  const values = new ValueHasher(snapshot.snapshots, keyframe.reached, chain);
-  out.add(`k${keyframe.id}`);
+  const base = chain.find(holdsAllCountsAndGlobals)!;
+  const atBase = viewChain(base);
+  const stable = reachedAt(base);
+  const values = new ValueHasher(snapshots, stable, chain);
+  out.add(base === keyframe ? `k${keyframe.id}` : `k${keyframe.id}b${base.id}`);
   const p = snapshot.positional;
   const position = (at: PositionCopy | null) =>
     out.add(at ? `${at.chunk}:${at.entry}:${at.offset}:${at.sequence}` : "-");
@@ -884,48 +973,48 @@ export const programSnapshotDigest = (snapshot: ProgramSnapshot): string => {
     position(choice.target);
     thread(choice.thread);
   }
-  const keys = keysOf(chainOf(snapshot).slice(1));
+  const ordered = chainOf(snapshot);
+  const keys = keysOf(ordered.slice(ordered.indexOf(base) + 1));
   for (const id of [...keys.counts].sort((a, b) => a - b)) {
     const [visits, turn] = countIn(chain, id);
     if (
-      visits !== (keyframe.visits![id] ?? 0) ||
-      turn !== (keyframe.turns![id] ?? NEVER_VISITED)
+      visits !== (base.visits![id] ?? 0) ||
+      turn !== (base.turns![id] ?? NEVER_VISITED)
     ) {
       out.add(`#${id}:${visits}:${turn}`);
     }
   }
+  const same = (a: InkObject | null | undefined, b: InkObject | null | undefined) =>
+    sameValue(a, b, snapshots, stable, chain);
   for (const name of [...keys.globals].sort()) {
     const now = globalIn(chain, name);
-    const then = keyframe.globals.get(name);
-    if (!sameValue(now, then, snapshot, chain)) {
+    const then = base.globals.get(name);
+    if (!same(now, then)) {
       out.add(`g${name}=${values.hash(now)}`);
     }
   }
-  const reached = keyframe.reached;
   const byIdentity = <T extends object>(objects: Iterable<T>): T[] =>
     [...objects]
-      .filter((obj) => reached?.has(obj))
-      .map((obj) => [snapshot.snapshots.identityOf(obj), obj] as const)
+      .filter((obj) => stable.has(obj))
+      .map((obj) => [snapshots.identityOf(obj), obj] as const)
       .sort((a, b) => a[0] - b[0])
       .map(([, obj]) => obj);
   for (const table of byIdentity(keys.tables)) {
-    const now = tableIn(chain, table, snapshot.snapshots);
-    const then = keyframe.tables.get(table) ?? snapshot.snapshots.pristineTable(table);
-    if (now && (!then || !sameTable(now, then, snapshot, chain))) {
-      out.add(`t${snapshot.snapshots.identityOf(table)}=${values.copy(now)}`);
+    const now = tableIn(chain, table, snapshots);
+    const then = tableIn(atBase, table, snapshots);
+    if (now && (!then || !sameTable(now, then, same))) {
+      out.add(`t${snapshots.identityOf(table)}=${values.copy(now)}`);
     }
   }
   for (const cell of byIdentity(keys.cells)) {
-    const now = cellIn(chain, cell, snapshot.snapshots);
-    const then = keyframe.cells.get(cell) ?? snapshot.snapshots.pristineCell(cell);
+    const now = cellIn(chain, cell, snapshots);
+    const then = cellIn(atBase, cell, snapshots);
     if (
       now &&
-      (!then ||
-        now.closed !== then.closed ||
-        !sameValue(now.value, then.value, snapshot, chain))
+      (!then || now.closed !== then.closed || !same(now.value, then.value))
     ) {
       out.add(
-        `c${snapshot.snapshots.identityOf(cell)}=${now.closed}:${values.hash(now.value)}`,
+        `c${snapshots.identityOf(cell)}=${now.closed}:${values.hash(now.value)}`,
       );
     }
   }
@@ -935,18 +1024,18 @@ export const programSnapshotDigest = (snapshot: ProgramSnapshot): string => {
 const sameValue = (
   a: InkObject | null | undefined,
   b: InkObject | null | undefined,
-  snapshot: ProgramSnapshot,
+  snapshots: ProgramSnapshots,
+  stable: WeakSet<object>,
   chain: readonly ProgramSnapshot[],
 ): boolean =>
   a === b ||
-  new ValueHasher(snapshot.snapshots, snapshot.keyframe.reached, chain).hash(a) ===
-    new ValueHasher(snapshot.snapshots, snapshot.keyframe.reached, chain).hash(b);
+  new ValueHasher(snapshots, stable, chain).hash(a) ===
+    new ValueHasher(snapshots, stable, chain).hash(b);
 
 const sameTable = (
   a: TableCopy,
   b: TableCopy,
-  snapshot: ProgramSnapshot,
-  chain: readonly ProgramSnapshot[],
+  same: (a: InkObject | null | undefined, b: InkObject | null | undefined) => boolean,
 ): boolean => {
   if (
     a.metatable !== b.metatable ||
@@ -963,7 +1052,7 @@ const sameTable = (
   const other = b.entries.entries();
   for (const [key, value] of a.entries) {
     const [otherKey, otherValue] = other.next().value!;
-    if (key !== otherKey || !sameValue(value, otherValue, snapshot, chain)) {
+    if (key !== otherKey || !same(value, otherValue)) {
       return false;
     }
   }
