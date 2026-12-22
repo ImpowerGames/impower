@@ -10546,7 +10546,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
-      protected async applyChanges(
+      async applyChanges(
         target: string,
         style: Record<string, string | null> | null,
         waiting = false,
@@ -10608,7 +10608,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
-      protected async applyChanges(
+      async applyChanges(
         target: string,
         attributes: Record<string, string | null> | null,
         within?: (element: Element) => boolean,
