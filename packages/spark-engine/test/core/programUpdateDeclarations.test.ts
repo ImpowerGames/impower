@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { createPackedStoryVm } from "@impower/sparkdown/src/ts-vm/storyVm/StoryVm";
 import { VariablesState } from "@impower/sparkdown/src/ts-vm/VariablesState";
 import { packedVmBackend } from "@impower/sparkdown/test/packedVmBackend";
-import { Game } from "../../src/game/core/classes/Game";
+import type { Game } from "../../src/game/core/classes/Game";
+import { canRun, globalOf, runLine } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
+import { storyOf } from "@impower/sparkdown/test/tsVmInternals";
+import { createVmUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 
 const URI = "file:///main.sd";
 
@@ -108,7 +111,7 @@ function session(initial: string) {
 const makeGame = (program: SparkProgram, options: object = {}) =>
   quiet(
     () =>
-      new Game({
+      gameUnderTest({
         program,
         now: () => 0,
         setTimeout: (fn: () => void) => {
@@ -125,10 +128,7 @@ const makeGame = (program: SparkProgram, options: object = {}) =>
 const context = (game: Game) => game.context as Record<string, any>;
 
 const globalsOf = (game: Game) => {
-  const variables = game.programStory.variablesState;
-  const value = (name: string): unknown =>
-    (variables.GetVariableWithName(name) as { valueObject?: unknown } | null)
-      ?.valueObject;
+  const value = (name: string) => globalOf(game.vm, name);
   return {
     base_speed: value("base_speed"),
     boosted: value("boosted"),
@@ -139,10 +139,11 @@ const globalsOf = (game: Game) => {
 function update(game: Game, program: SparkProgram) {
   const snapshot = vi.spyOn(VariablesState.prototype, "SnapshotDefaultGlobals");
   const builds = game.definesContextBuilds;
+  const declarations = game.declarationsRun;
   try {
     quiet(() => game.updateProgram(program));
     return {
-      declarations: game.programStory.declarationsRun,
+      declarations: game.declarationsRun - declarations,
       snapshots: snapshot.mock.calls.length,
       builds: game.definesContextBuilds - builds,
     };
@@ -164,7 +165,7 @@ describe("a game given a program that runs the same declarations (#1759)", () =>
     (_name, find, replace) => {
       const s = session(SOURCE);
       const game = makeGame(s.compile());
-      expect(game.programStory.declarationsRun).toBeGreaterThan(0);
+      expect(game.declarationsRun).toBeGreaterThan(0);
       const defines = context(game)["character"];
 
       const second = s.edit(find, replace);
@@ -202,7 +203,7 @@ describe("a game given a program that runs the same declarations (#1759)", () =>
 
   it("plays and updates over a backend that hands its VM packed bytes", () => {
     const s = session(SOURCE);
-    const game = makeGame(s.compile(), { vmBackend: packedVmBackend(createPackedStoryVm) });
+    const game = makeGame(s.compile(), { vmBackend: packedVmBackend(createVmUnderTest) });
     game.vm.setGlobal("base_speed", 8);
     expect(update(game, s.edit("Last line.", "The last line.")).declarations).toBe(0);
     expect(game.vm.global("base_speed")).toEqual({ ok: true, value: 8 });
@@ -226,12 +227,12 @@ describe("a game given a program that runs the same declarations (#1759)", () =>
   it("takes over the tables the declarations built, with their anchors, and hands the next reset a fresh run", () => {
     const s = session(SOURCE);
     const game = makeGame(s.compile());
-    const before = game.programStory;
+    const before = storyOf(game.vm);
     const anchors = before.variablesState.InitTableAnchors();
     const [name, table] = [...before.variablesState.Declared.roots][0]!;
 
     update(game, s.edit("Last line.", "The last line."));
-    const story = game.programStory;
+    const story = storyOf(game.vm);
     expect(story).not.toBe(before);
     expect(story.declarationsCarried).toBe(true);
     expect(story.variablesState.InitTableAnchors()).toBe(anchors);
@@ -250,14 +251,13 @@ describe("a game given a program that runs the same declarations (#1759)", () =>
   it("restores a checkpoint taken before the update, and saves what a game that ran the declarations saves", () => {
     const s = session(SOURCE);
     const game = makeGame(s.compile());
-    const story = game.programStory;
     quiet(() => {
-      story.Continue();
+      game.vm.run();
       game.checkpoint();
     });
     const checkpoint = game.checkpoints.length - 1;
     quiet(() => {
-      while (story.canContinue) story.Continue();
+      while (canRun(game.vm)) game.vm.run();
     });
     expect(globalsOf(game).base_speed).toBe(6);
 
@@ -267,7 +267,7 @@ describe("a game given a program that runs the same declarations (#1759)", () =>
     expect(quiet(() => game.restoreCheckpoint(checkpoint))).toBe(true);
     expect(globalsOf(game)).toEqual({ base_speed: 5, boosted: 2, LIMIT: 3 });
     quiet(() => {
-      while (game.programStory.canContinue) game.programStory.Continue();
+      while (canRun(game.vm)) game.vm.run();
     });
     expect(globalsOf(game).base_speed).toBe(6);
 
@@ -296,21 +296,16 @@ end
 `;
 
 const guideTitle = (game: Game) =>
-  (
-    game.programStory.variablesState.GetVariableWithName("guide") as {
-      value?: Map<string, { valueObject?: unknown }>;
-    } | null
-  )?.value?.get("title")?.valueObject;
+  (globalOf(game.vm, "guide") as { title?: unknown }).title;
 
 describe("a save loaded after an update that carried the declarations (#1759)", () => {
   it("rebuilds the properties a save does not hold, as a load after a fresh run does", () => {
     const s = session(GUIDE);
     const game = makeGame(s.compile());
-    const story = game.programStory;
-    quiet(() => story.Continue());
+    quiet(() => game.vm.run());
     const saved = quiet(() => game.save());
     quiet(() => {
-      while (story.canContinue) story.Continue();
+      while (canRun(game.vm)) game.vm.run();
     });
     expect(guideTitle(game)).toBe("stern");
 
@@ -320,8 +315,8 @@ describe("a save loaded after an update that carried the declarations (#1759)", 
     expect(guideTitle(game)).toBe("calm");
     const shown: string[] = [];
     quiet(() => {
-      while (game.programStory.canContinue) {
-        shown.push(game.programStory.Continue() ?? "");
+      while (canRun(game.vm)) {
+        shown.push(runLine(game.vm));
       }
     });
     expect(shown.join("")).toContain("Restored calm.");
@@ -345,22 +340,17 @@ scene start
 end
 `;
   const capOf = (game: Game) =>
-    (
-      game.programStory.variablesState.GetVariableWithName("LIMITS") as {
-        value?: Map<string, { valueObject?: unknown }>;
-      } | null
-    )?.value?.get("cap")?.valueObject;
+    (globalOf(game.vm, "LIMITS") as { cap?: unknown }).cap;
 
   it("carries the run while the story leaves the table as declared, reading nothing of it", () => {
     const s = session(limits("& visits = 1"));
     const game = makeGame(s.compile());
-    const story = game.programStory;
     quiet(() => {
-      while (story.canContinue) story.Continue();
+      while (canRun(game.vm)) game.vm.run();
       game.checkpoint();
     });
     const map = (
-      story.variablesState.GetVariableWithName("LIMITS") as unknown as {
+      storyOf(game.vm).variablesState.GetVariableWithName("LIMITS") as unknown as {
         value: Map<string, unknown>;
       }
     ).value as Map<string, unknown> & Record<PropertyKey, unknown>;
@@ -403,9 +393,8 @@ end
   it("runs the declarations once the story wrote in it, and a checkpoint restores the constant as compiled", () => {
     const s = session(limits("& LIMITS.cap = 9"));
     const game = makeGame(s.compile());
-    const story = game.programStory;
     quiet(() => {
-      while (story.canContinue) story.Continue();
+      while (canRun(game.vm)) game.vm.run();
       game.checkpoint();
     });
     expect(capOf(game)).toBe(9);
@@ -429,8 +418,7 @@ scene start
 end
 `);
     const game = makeGame(s.compile());
-    const story = game.programStory;
-    quiet(() => story.Continue());
+    quiet(() => game.vm.run());
     const save = JSON.parse(quiet(() => game.save()));
     const storySave = JSON.parse(save.story);
     for (const beat of storySave.beats) {
@@ -442,7 +430,7 @@ end
     quiet(() => game.load(JSON.stringify(save)));
     expect(capOf(game)).toBe(9);
     quiet(() => {
-      while (game.programStory.canContinue) game.programStory.Continue();
+      while (canRun(game.vm)) game.vm.run();
       game.checkpoint();
     });
 
@@ -501,8 +489,7 @@ describe("a game given a program that changes a declaration (#1759)", () => {
     expect(ran.declarations).toBeGreaterThan(0);
     expect(ran.snapshots).toBe(1);
     expect(ran.builds).toBe(1);
-    expect(game.programStory.declarationsCarried === true).toBe(false);
-    expect(game.programStory.stateIsPristine).toBe(true);
+    expect(game.vm.standing().untouched).toBe(true);
     check(game);
   });
 

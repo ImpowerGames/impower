@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Game } from "../../src/game/core/classes/Game";
 import { compileSrc, newGame, URI } from "../harness/startingValuesGame";
+import { beatText, choiceTexts } from "@impower/sparkdown/test/vmReads";
 
 const CHOOSE_FIRST = `scene start
   choose
@@ -76,7 +77,7 @@ function playFrom(src: string, line: number, resume: Resume): Game {
 }
 
 function shownChoices(game: Game): string[] {
-  return game.story.currentChoices.map((choice) => choice.text);
+  return choiceTexts(game.vm);
 }
 
 function shownText(game: Game, target: string): string {
@@ -87,7 +88,7 @@ function shownText(game: Game, target: string): string {
 function pressLeave(game: Game): string {
   expect(shownChoices(game)).toEqual(["Stay.", "Leave."]);
   expect(() => game.chosePathToContinue(1)).not.toThrow();
-  return (game.story.currentText ?? "").trim();
+  return beatText(game.vm).trim();
 }
 
 describe("a Play whose first beat is a menu takes the pressed option", () => {
@@ -114,7 +115,7 @@ describe("a Play whose first beat is a menu takes the pressed option", () => {
 
   test("a Play from dialogue before the menu still shows the dialogue first", () => {
     const game = playFrom(DIALOGUE_FIRST, 1, "json");
-    expect((game.story.currentText ?? "").trim()).toBe("Hello.");
+    expect(shownText(game, "action")).toBe("Hello.");
     expect(shownChoices(game)).toEqual([]);
   });
 });

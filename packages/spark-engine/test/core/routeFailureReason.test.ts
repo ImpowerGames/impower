@@ -11,6 +11,8 @@ import {
   TOP_LEVEL_START,
   type ProgramAddress,
 } from "@impower/sparkdown/src/compiler/types";
+import { runLine } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -38,7 +40,7 @@ function compileSrc(src: string) {
 }
 
 const newGame = (program: unknown) =>
-  new Game({
+  gameUnderTest({
     program: program as any,
     now: () => 0,
     setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {
@@ -225,7 +227,7 @@ describe("a search that broke does not claim to have looked everywhere", () => {
     const program = compileSrc(plainScene(10));
     const toPath = startAddressForLine(program, 8);
     const game: any = newGame(program);
-    game.story.ContinueAsync = () => {
+    game.vm.run = () => {
       throw new Error("simulated internal engine fault");
     };
     return { program, vm: game.vm, toPath };
@@ -329,7 +331,7 @@ describe("a game that simulates for itself records the same reason", () => {
     expect(game.setStartFrom({ file: URI, line: 5 })).toBeNull();
     expect(game.startAddress).toBe(TOP_LEVEL_START);
     game.jumpTo(game.startAddress);
-    expect(String(game.story.Continue() ?? "").trim()).toBe(
+    expect(String(runLine(game.vm)).trim()).toBe(
       "First beat of the scene.",
     );
   }, 120_000);

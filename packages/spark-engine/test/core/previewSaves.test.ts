@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { Game } from "../../src/game/core/classes/Game";
 import { GameSavedSceneEntryMessage } from "../../src/game/core/classes/messages/GameSavedSceneEntryMessage";
 import type { GameSave, SaveSource } from "../../src/game/core/types/GameSave";
 import { flowScopeOwners } from "@impower/sparkdown/src/ts-vm/ProgramStoryState";
@@ -13,11 +12,15 @@ import {
   recompile,
   URI,
 } from "../harness/startingValuesGame";
+import { choiceTexts, choicesOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
+import { storyOf } from "@impower/sparkdown/test/tsVmInternals";
+import { plainText } from "@impower/sparkdown/src/display/storyParts";
 
 afterEach(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 
 const playGame = (program: unknown, compiler?: any) => {
-  const game: any = new Game({
+  const game: any = gameUnderTest({
     program: program as any,
     saveHistory: 1,
     savesSceneEntries: true,
@@ -64,7 +67,7 @@ const shownText = (game: any): string =>
 
 const advanceTo = (game: any, text: string) => {
   for (let i = 0; i < 20 && !shownText(game).includes(text); i++) {
-    if (game.story.currentChoices.length > 0) {
+    if (choicesOf(game.vm).length > 0) {
       game.chosePathToContinue(0);
     } else {
       game.clickedToContinue();
@@ -74,8 +77,8 @@ const advanceTo = (game: any, text: string) => {
 };
 
 const choose = (game: any, text: string) => {
-  const index = game.story.currentChoices.findIndex((c: any) =>
-    c.text.includes(text),
+  const index = choicesOf(game.vm).findIndex((choice) =>
+    plainText(choice.parts).includes(text),
   );
   expect(index).toBeGreaterThanOrEqual(0);
   game.chosePathToContinue(index);
@@ -94,10 +97,10 @@ const engineLiteral = (value: unknown): string | undefined => {
 };
 
 const expectEngineParameters = (game: any, program: unknown, save: GameSave) => {
-  const root = game.story.root;
+  const root = game.program.chunks;
   const engine = playGame(program);
   expect(engine.loadToResume(save.data)).toBe(true);
-  const state = engine.story.state;
+  const state = storyOf(engine.vm).state as any;
   const elements = state.callStack.currentThread.callstack;
   const flowsAt = elements.map((_: unknown, i: number) => {
     const position = i === elements.length - 1 ? state.position : state.frameOf(elements[i + 1])?.returnTo;
@@ -154,12 +157,12 @@ describe("saves made while playing", () => {
     const other = resumed(program, save.data);
     expect(shownText(other)).toContain("Where were you at nine?");
     expect(other.sceneTracker.current).toBe("interrogation");
-    expect(other.story.currentChoices).toHaveLength(0);
+    expect(choicesOf(other.vm)).toHaveLength(0);
 
     game.clickedToContinue();
     other.clickedToContinue();
-    expect(other.story.currentChoices.map((c: any) => c.text)).toEqual(
-      game.story.currentChoices.map((c: any) => c.text),
+    expect(choiceTexts(other.vm)).toEqual(
+      choiceTexts(game.vm),
     );
   });
 
@@ -433,7 +436,7 @@ describe("saves made while playing", () => {
 
     const other = resumed(program, edited.data);
     other.clickedToContinue();
-    const variables = other.story.state.variablesState;
+    const variables = storyOf(other.vm).state.variablesState as any;
     expect(variables.GetGlobalVariableValue("bag").value.get("coins").value).toBe(5);
     expect(variables.GetVariableWithName("bag").value.get("coins").value).toBe(9);
   });

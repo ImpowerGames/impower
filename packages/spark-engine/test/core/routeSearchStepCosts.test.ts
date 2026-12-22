@@ -1,12 +1,15 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { planRoute } from "@impower/sparkdown/src/route";
-import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";
 import {
   TOP_LEVEL_START,
   type ProgramAddress,
 } from "@impower/sparkdown/src/compiler/types";
+import { gameUnderTest } from "../harness/gameUnderTest";
+import { type ProgramVmBackend } from "@impower/sparkdown/src/program/ProgramVmBackend";
+import { type Host } from "@impower/sparkdown/src/vm";
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -31,8 +34,9 @@ function compileSrc(src: string) {
   return requireChunks(result.program);
 }
 
-const newGame = (program: unknown) =>
-  new Game({
+const newGame = (program: unknown, options: object = {}) =>
+  gameUnderTest({
+    ...options,
     program: program as any,
     now: () => 0,
     setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {
@@ -64,17 +68,28 @@ describe("a route search pays no per-step cost", () => {
     const program = compileSrc(longScene(beats));
     const toPath = targetPathForLine(program, beats + 2);
     expect(toPath).not.toBe(TOP_LEVEL_START);
-    const game = newGame(program);
-
-    const host = (game.story as any).context.host;
-    const original = { ...host };
     let reads = 0;
-    for (const name of ["unixTime", "clock", "localOffset"] as const) {
-      host[name] = (...args: unknown[]) => {
-        reads += 1;
-        return original[name](...args);
+    const counted = (host: Host): Host => {
+      const reading =
+        <Arguments extends unknown[]>(read: (...args: Arguments) => number) =>
+        (...args: Arguments) => {
+          reads += 1;
+          return read(...args);
+        };
+      return {
+        ...host,
+        unixTime: reading(host.unixTime),
+        clock: reading(host.clock),
+        localOffset: reading(host.localOffset),
       };
-    }
+    };
+    const game = newGame(program, {
+      vmBackend: {
+        ...vmBackendUnderTest,
+        create: (root, host, options) => vmBackendUnderTest.create(root, counted(host), options),
+      } satisfies ProgramVmBackend,
+    });
+    reads = 0;
     const originalGetTime = Date.prototype.getTime;
     Date.prototype.getTime = function (this: Date) {
       reads += 1;
@@ -89,7 +104,6 @@ describe("a route search pays no per-step cost", () => {
       return { reads, steps: route!.steps.length };
     } finally {
       Date.prototype.getTime = originalGetTime;
-      Object.assign(host, original);
     }
   };
 
@@ -106,17 +120,18 @@ describe("a route search pays no per-step cost", () => {
     expect(long.reads).toBe(1);
   }, 240_000);
 
-  test("an asynchronous continue advances a step, an ordinary one a whole line", () => {
-    const program = compileSrc(SCENE);
-    const story = newGame(program).story as any;
+  test("a run of one step advances a step, a run without a limit a whole line", () => {
+    const { vm } = newGame(compileSrc(SCENE));
 
-    story.ContinueAsync();
-    expect(story.asyncContinueComplete).toBe(false);
-    story.CancelAsyncContinue();
-    expect(story.asyncContinueComplete).toBe(true);
+    const step = vm.run({ steps: 1 });
+    expect(step.steps).toBe(1);
+    expect(step.standing.status).toBe("paused");
+    vm.reset();
+    expect(vm.standing().status).toBe("ready");
 
-    const text = story.Continue();
-    expect(typeof text).toBe("string");
-    expect(story.asyncContinueComplete).toBe(true);
+    const line = vm.run();
+    expect(line.stop.kind).toBe("beat");
+    expect(line.steps).toBeGreaterThan(1);
+    expect(line.standing.status).toBe("ready");
   }, 120_000);
 });

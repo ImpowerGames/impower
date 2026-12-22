@@ -5,6 +5,8 @@ import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
 import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";
+import { canRun, runLine } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "inmemory:///main.sd";
 const OTHER = "inmemory:///other.sd";
@@ -26,7 +28,7 @@ const compile = (scripts: Record<string, string>) => {
 };
 
 const newGame = (program: unknown) =>
-  new Game({
+  gameUnderTest({
     program: program as any,
     now: () => 0,
     setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {
@@ -72,8 +74,8 @@ describe("the top-level start is the first address of start (I-1752)", () => {
     expect(locator.sceneAt(first)).toBe("start");
     const game: any = newGame(program);
     game.jumpTo(TOP_LEVEL_START);
-    expect(game.story.currentAddress).toBe(first);
-    expect(String(game.story.Continue() ?? "").trim()).toBe("Start beat.");
+    expect(game.vm.standing().at).toBe(first);
+    expect(String(runLine(game.vm)).trim()).toBe("Start beat.");
   }, 120_000);
 
   test("a route to a line of start starts at start", () => {
@@ -84,13 +86,13 @@ describe("the top-level start is the first address of start (I-1752)", () => {
     const route = Game.planRoute(game.vm, (program as any).chunks, START_FLOW_NAME, to);
     expect(route?.from).toBe("start");
     game.jumpToFlow(route!.from);
-    expect(String(game.story.Continue() ?? "").trim()).toBe("Start beat.");
+    expect(String(runLine(game.vm)).trim()).toBe("Start beat.");
   }, 120_000);
 
   test("a jump to it stands nowhere when no scene is named start", () => {
     const program = compile({ [MAIN]: "scene intro\n  Intro beat.\n  done\nend\n" });
     const game: any = newGame(program);
     game.jumpTo(TOP_LEVEL_START);
-    expect(game.story.canContinue).toBe(false);
+    expect(canRun(game.vm)).toBe(false);
   }, 120_000);
 });

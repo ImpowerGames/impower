@@ -6,6 +6,7 @@ import { paramKey } from "@impower/sparkdown/src/program/startingValueLiterals";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
 import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { URI, routeTo, shown } from "../harness/startingValuesGame";
+import { canRun, choicesOf } from "@impower/sparkdown/test/vmReads";
 
 const PARAMETER_SCENE = [
   "scene start",
@@ -104,8 +105,8 @@ describe("a tunnel's return with nothing to return to, in a route from a branch'
     const { errors, text } = run(game, () => game.jumpToFlow(game.plannedRoute.from));
     expect(text).toContain("Visit nil nil.");
     expect(errors).toEqual([]);
-    expect(game.story.canContinue).toBe(false);
-    expect(game.story.currentChoices).toEqual([]);
+    expect(canRun(game.vm)).toBe(false);
+    expect(choicesOf(game.vm)).toEqual([]);
   });
 
   test("is the route's last entry", () => {
@@ -175,7 +176,7 @@ describe("a tunnel's return with nothing to return to, in a route from a scene's
     const { errors, text } = run(game, () => game.jumpToFlow("s"));
     expect(text).toContain("Before.");
     expect(errors).toEqual([]);
-    expect(game.story.canContinue).toBe(false);
+    expect(canRun(game.vm)).toBe(false);
   });
 
   test("ends the run when a jump starts it inside the scene", () => {

@@ -7,6 +7,8 @@ import {
 import { Game } from "../../src/game/core/classes/Game";
 import { createHarness } from "../ui/harness/uiTestHarness";
 import { requireChunks } from "../harness/compileProgram";
+import { beatText, canRun, globalOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -38,7 +40,7 @@ const runtimeErrors = (messages: any[]) =>
 
 const shownText = (game: Game) => {
   try {
-    return String(game.story.currentText ?? "").trim();
+    return String(beatText(game.vm)).trim();
   } catch {
     return "<continue left unfinished>";
   }
@@ -63,7 +65,7 @@ const playSecondBeat = async (source: string) => {
     threw,
     errors: runtimeErrors(h.messages),
     text: shownText(h.game),
-    canContinue: h.game.story.canContinue,
+    canContinue: canRun(h.game.vm),
   };
 };
 
@@ -161,13 +163,13 @@ end
 
   test("count against a route search's step budget", () => {
     const program = compileProgram(LOOPING_CALLBACK);
-    const locator: any = new Game({ program: program as any } as any);
+    const locator: any = gameUnderTest({ program: program as any } as any);
     locator.setStartFrom({
       file: URI,
       line: LOOPING_CALLBACK.split("\n").indexOf("  B"),
     });
     const route = planRoute(
-      new Game({ program: program as any } as any).vm,
+      gameUnderTest({ program: program as any } as any).vm,
       program.chunks!,
       "start",
       locator.startAddress!,
@@ -179,7 +181,7 @@ end
 
   const replayToB = (source: string, limit: number) => {
     const program = compileProgram(source);
-    const game = new Game({
+    const game = gameUnderTest({
       program: program as any,
       executionStepLimit: limit,
       now: () => 0,
@@ -229,8 +231,7 @@ end
     expect(errors).toEqual([
       "Execution exceeded 5000 steps: possible infinite loop",
     ]);
-    const t = game.story.variablesState.GetVariableWithName("t") as any;
-    expect((t.value as Map<unknown, unknown>).size).toBeLessThan(5000);
+    expect((globalOf(game.vm, "t") as readonly number[]).length).toBeLessThan(5000);
   });
 
   test.each([
@@ -254,12 +255,12 @@ end
       expect(runtimeErrors(h.messages)).toEqual([
         "Execution exceeded 5000 steps: possible infinite loop",
       ]);
-      expect(h.game.story.canContinue).toBe(false);
+      expect(canRun(h.game.vm)).toBe(false);
 
       h.reset();
       drive(h.game);
       expect(runtimeErrors(h.messages)).toEqual([]);
-      expect(h.game.story.canContinue).toBe(false);
+      expect(canRun(h.game.vm)).toBe(false);
     },
   );
 
@@ -293,13 +294,13 @@ end
 
   test("are stopped by a route search's step budget while they run", () => {
     const program = compileProgram(GROWING_FOREACH);
-    const locator: any = new Game({ program: program as any } as any);
+    const locator: any = gameUnderTest({ program: program as any } as any);
     locator.setStartFrom({
       file: URI,
       line: GROWING_FOREACH.split("\n").indexOf("  B"),
     });
     const route = planRoute(
-      new Game({ program: program as any } as any).vm,
+      gameUnderTest({ program: program as any } as any).vm,
       program.chunks!,
       "start",
       locator.startAddress!,
@@ -332,7 +333,7 @@ end
   test("finds the route to the line after the sort", () => {
     const program = compileProgram(SOURCE);
     const newGame = () =>
-      new Game({
+      gameUnderTest({
         program: program as any,
         now: () => 0,
         setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {

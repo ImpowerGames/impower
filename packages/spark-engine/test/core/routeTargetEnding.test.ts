@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -29,7 +30,7 @@ const compile = (text: string) => {
 
 const routeTo = (text: string, line: number) => {
   const program = compile(text);
-  const game = new Game({
+  const game = gameUnderTest({
     program: program as any,
     setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {
       fn(...a);
@@ -117,7 +118,7 @@ describe("the route search's answer to how the run from a line ends", () => {
     const program = compile(
       "scene start\n  & local x = 1\n  fin\nend\n\nscene other\n  & local y = 2\n  fin\nend\n",
     );
-    const game = new Game({
+    const game = gameUnderTest({
       program: program as any,
       setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {
         fn(...a);

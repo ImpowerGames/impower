@@ -3,6 +3,7 @@ import { EventMessage } from "../../src/game/core/classes/messages/EventMessage"
 import { ErrorType } from "../../src/game/core/enums/ErrorType";
 import { UIModule } from "../../src/game/modules/ui/classes/UIModule";
 import { createHarness, flushMicrotasks } from "../ui/harness/uiTestHarness";
+import { beatText, choicesOf, globalOf } from "@impower/sparkdown/test/vmReads";
 
 const play = async (source: string) => {
   const h = createHarness(source, 0, {
@@ -33,10 +34,8 @@ const finished = (messages: any[]) =>
 const indicatorHidden = (game: any) =>
   (game.module.ui as any)._state?.style?.continuemark?.display === "none";
 
-const endingActive = (game: any): unknown => {
-  const table = game.story.variablesState.GetVariableWithName("game");
-  return table?.value?.get("ending")?.value?.get("active")?.value;
-};
+const endingActive = (game: any): unknown =>
+  (globalOf(game.vm, "game") as { ending?: { active?: unknown } }).ending?.active;
 
 const mounted = (game: any) => (game.module.ui as any)._mountedLayouts as Map<
   string,
@@ -184,7 +183,6 @@ describe("a story that ends", () => {
     await flushMicrotasks(20);
     route.game.module.ui.refreshLayouts();
     expect(route.game.ending?.kind).toBe("fin");
-    expect(route.game.story.ending).toBe("fin");
     const save = route.game.save();
     expect(JSON.parse(save).ending).toBe("fin");
     const h = createHarness(source, 0, {
@@ -311,11 +309,11 @@ describe("a story that ends", () => {
         "",
       ].join("\n"),
     );
-    const texts: string[] = [h.game.story.currentText ?? ""];
+    const texts: string[] = [beatText(h.game.vm)];
     for (let i = 0; i < 2; i++) {
       h.game.clickedToContinue();
       expect(h.game.ending).toBeNull();
-      texts.push(h.game.story.currentText ?? "");
+      texts.push(beatText(h.game.vm));
     }
     expect(texts.map((t) => t.trim())).toEqual(["Before.", "In side.", "After."]);
     expect(finished(h.messages)).toEqual([]);
@@ -337,7 +335,7 @@ describe("a story that ends", () => {
         "",
       ].join("\n"),
     );
-    expect(h.game.story.currentChoices.length).toBe(1);
+    expect(choicesOf(h.game.vm).length).toBe(1);
     expect(h.game.ending).toBeNull();
     expect(finished(h.messages)).toEqual([]);
     expect(indicatorHidden(h.game)).toBe(false);

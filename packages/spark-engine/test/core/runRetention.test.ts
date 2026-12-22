@@ -1,8 +1,10 @@
-import type { StoryVm } from "@impower/sparkdown/src/ts-vm/storyVm/StoryVm";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { Game } from "../../src/game/core/classes/Game";
+import type { Game } from "../../src/game/core/classes/Game";
+import { beatText, globalOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
+import { storyVmOf } from "@impower/sparkdown/test/tsVmInternals";
 
 const MAIN = "file:///local/main.sd";
 
@@ -37,7 +39,7 @@ function longRun(beats: number): SparkProgram {
 }
 
 function playAll(program: SparkProgram, checkpointByteBudget?: number) {
-  const game = new Game({
+  const game = gameUnderTest({
     now: () => 0,
     setTimeout: (() => 0) as never,
     resolve: (path: string) => path,
@@ -46,7 +48,7 @@ function playAll(program: SparkProgram, checkpointByteBudget?: number) {
     program,
     ...(checkpointByteBudget !== undefined ? { checkpointByteBudget } : {}),
   } as never);
-  const text = () => (game.story.currentText ?? "").trim();
+  const text = () => beatText(game.vm).trim();
   game.start();
   for (let i = 1; i < BEATS; i += 1) {
     game.clickedToContinue();
@@ -123,7 +125,7 @@ function compileSource(text: string): SparkProgram {
 }
 
 function startGame(program: SparkProgram, options: Record<string, unknown>) {
-  const game = new Game({
+  const game = gameUnderTest({
     now: () => 0,
     setTimeout: (() => 0) as never,
     resolve: (path: string) => path,
@@ -137,7 +139,7 @@ function startGame(program: SparkProgram, options: Record<string, unknown>) {
 }
 
 const programSnapshotOf = (game: Game, entry: { snapshot: number }): unknown =>
-  (game.vm as StoryVm).programSnapshotOf(entry.snapshot);
+  storyVmOf(game.vm).programSnapshotOf(entry.snapshot);
 
 const liveSnapshots = (game: Game): unknown[] =>
   ((game.checkpoints as any)._entries as any[])
@@ -213,7 +215,7 @@ describe("the store's count and its folding", () => {
     for (let i = 1; i < beats; i += 1) {
       game.clickedToContinue();
     }
-    expect((game.story.currentText ?? "").trim()).toBe(`Beat ${beats - 1}.`);
+    expect(beatText(game.vm).trim()).toBe(`Beat ${beats - 1}.`);
     const strings = new Set<string>();
     for (const snapshot of reachableSnapshots(liveSnapshots(game))) {
       for (const value of snapshot.globals.values()) {
@@ -276,7 +278,7 @@ describe("the count of tables a checkpoint holds", () => {
     for (let i = 1; i < beats; i += 1) {
       game.clickedToContinue();
     }
-    expect((game.story.currentText ?? "").trim()).toBe(`Beat ${beats - 1}.`);
+    expect(beatText(game.vm).trim()).toBe(`Beat ${beats - 1}.`);
     const keys = new Set<string>();
     for (const snapshot of reachableSnapshots(liveSnapshots(game))) {
       for (const copy of snapshot.tables.values()) {
@@ -327,12 +329,11 @@ describe("the count of what checkpoints hold beyond the globals", () => {
       "end",
     ].join("\n");
     const game = tightGame(source);
-    for (let i = 0; i < 100 && (game.story.currentText ?? "").trim() !== "Beat 29."; i += 1) {
+    for (let i = 0; i < 100 && beatText(game.vm).trim() !== "Beat 29."; i += 1) {
       game.clickedToContinue();
     }
-    expect((game.story.currentText ?? "").trim()).toBe("Beat 29.");
-    const live = (game.story.state.variablesState as any).globalEntries.get("payload");
-    expect(live.value.size).toBe(1);
+    expect(beatText(game.vm).trim()).toBe("Beat 29.");
+    expect(Object.keys(globalOf(game.vm, "payload") as object)).toHaveLength(1);
     const keys = new Set<string>();
     for (const snapshot of reachableSnapshots(liveSnapshots(game))) {
       for (const copy of snapshot.tables.values()) {
@@ -371,7 +372,7 @@ describe("the count of what checkpoints hold beyond the globals", () => {
     for (let i = 1; i < 30; i += 1) {
       game.clickedToContinue();
     }
-    expect((game.story.currentText ?? "").trim()).toBe("Beat 29.");
+    expect(beatText(game.vm).trim()).toBe("Beat 29.");
     const strings = new Set<string>();
     for (const snapshot of reachableSnapshots(liveSnapshots(game))) {
       for (const thread of snapshot.positional.threads) {
@@ -432,7 +433,7 @@ describe("the count of values that change after their checkpoint", () => {
     for (let i = 0; i < 21; i += 1) {
       game.clickedToContinue();
     }
-    expect((game.story.currentText ?? "").trim()).toBe("Beat 19.");
+    expect(beatText(game.vm).trim()).toBe("Beat 19.");
     expect(game.checkpoints.stats.folded).toBeGreaterThan(0);
     const held = new Set<string>();
     for (const snapshot of liveSnapshots(game) as any[]) {
@@ -473,7 +474,7 @@ describe("the count of values that change after their checkpoint", () => {
     for (let i = 0; i < 22; i += 1) {
       game.clickedToContinue();
     }
-    expect((game.story.currentText ?? "").trim()).toBe("Beat 19.");
+    expect(beatText(game.vm).trim()).toBe("Beat 19.");
     expect(game.checkpoints.stats.folded).toBeGreaterThan(0);
     game.checkpoints.truncate(0);
     expect(game.checkpoints.bytes).toBe(0);
@@ -501,7 +502,7 @@ describe("the count of a table changed between measurements", () => {
       for (let i = 0; i < interval; i += 1) {
         game.clickedToContinue();
       }
-      expect((game.story.currentText ?? "").trim()).toBe("After.");
+      expect(beatText(game.vm).trim()).toBe("After.");
       const held = new Set<string>();
       for (const snapshot of liveSnapshots(game) as any[]) {
         for (const value of snapshot.globals.values()) {
@@ -535,9 +536,9 @@ describe("the count of a large table", () => {
       "end",
     ].join("\n");
     const game = startGame(compileSource(source), {});
-    expect((game.story.currentText ?? "").trim()).toBe("First.");
+    expect(beatText(game.vm).trim()).toBe("First.");
     game.clickedToContinue();
-    expect((game.story.currentText ?? "").trim()).toBe("Second.");
+    expect(beatText(game.vm).trim()).toBe("Second.");
     expect(game.ending).toBeNull();
     expect(game.checkpoints.bytes).toBeGreaterThan(150_000 * 32);
   });
@@ -558,18 +559,16 @@ describe("the count of a table's original contents", () => {
       checkpointBaseInterval: 1,
       checkpointByteBudget: 2_000_000,
     });
-    expect((game.story.currentText ?? "").trim()).toBe("Begin.");
+    expect(beatText(game.vm).trim()).toBe("Begin.");
     game.clickedToContinue();
-    expect((game.story.currentText ?? "").trim()).toBe("After.");
-    const globals = (game.story.state.variablesState as any).globalEntries;
-    expect(globals.get("payload").value.size).toBe(0);
+    expect(beatText(game.vm).trim()).toBe("After.");
+    expect(Object.keys(globalOf(game.vm, "payload") as object)).toHaveLength(0);
     const counted = game.checkpoints.bytes;
     expect(
       counted,
       `the store counts ${counted} bytes while the table's original contents keep ${size * 2}`,
     ).toBeGreaterThanOrEqual(size * 2);
     expect((await game.rollBack("beat")).moved).toBe(true);
-    const restored = (game.story.state.variablesState as any).globalEntries.get("payload");
-    expect(restored.value.get("text").value.length).toBe(size);
+    expect((globalOf(game.vm, "payload") as { text: string }).text.length).toBe(size);
   });
 });

@@ -7,6 +7,8 @@ import type {
 } from "../../src/game/core/types/PreviewRoute";
 import { expandLineRanges } from "../../src/game/core/utils/executedLineRanges";
 import { requireChunks } from "../harness/compileProgram";
+import { globalOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 const LIB_URI = "inmemory:///lib.sd";
@@ -36,7 +38,7 @@ function preview(
     ],
   } as never);
   const program = requireChunks(compiler.compile({ textDocument: { uri: URI } }).program);
-  const game: any = new Game({
+  const game: any = gameUnderTest({
     program: program as any,
     now: () => 0,
     setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {
@@ -119,7 +121,7 @@ describe("the lines a route ran only because a branch was forced", () => {
       ],
       14,
     );
-    expect(game.story.variablesState["count"]).toBe(1);
+    expect(globalOf(game.vm, "count")).toBe(1);
     const forced = forcedIn(route);
     expect(forced).toEqual(expect.arrayContaining([5, 13, 14]));
     expect(forced).not.toContain(12);
@@ -153,7 +155,7 @@ describe("the lines a route ran only because a branch was forced", () => {
       ],
       11,
     );
-    expect(game.story.variablesState["count"]).toBe(11);
+    expect(globalOf(game.vm, "count")).toBe(11);
     const forced = forcedIn(route);
     expect(forced).toEqual(expect.arrayContaining([10, 11, 20]));
     for (const line of [4, 9, 16]) {
@@ -179,7 +181,7 @@ describe("the lines a route ran only because a branch was forced", () => {
         [LIB_URI]: ["function helper()", "  return 7", "end", ""],
       },
     );
-    expect(game.story.variablesState["count"]).toBe(7);
+    expect(globalOf(game.vm, "count")).toBe(7);
     expect(forcedIn(route)).toEqual(expect.arrayContaining([5, 6]));
     expect(forcedIn(route)).not.toContain(4);
     expect(forcedIn(route, LIB_URI)).toContain(2);

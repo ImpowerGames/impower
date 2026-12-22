@@ -5,8 +5,9 @@ import {
   planRoute,
   planRouteFallback,
 } from "@impower/sparkdown/src/route";
-import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";
+import { globalOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -32,7 +33,7 @@ function compileSrc(src: string) {
 }
 
 const newGame = (program: unknown) =>
-  new Game({
+  gameUnderTest({
     program: program as any,
     now: () => 0,
     setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {
@@ -96,7 +97,7 @@ describe("a Luau ternary in story scope is a decision the route search forces", 
     );
     expect(game.simulation).toBe("success");
     expect(searches).toEqual([{ from: "start", endReason: "found", found: true }]);
-    expect(game.story.variablesState["location"]).toBe("the hallway");
+    expect(globalOf(game.vm, "location")).toBe("the hallway");
   }, 120_000);
 
   test("an and-or expression that picks the branch is forced from the scene's top", () => {
@@ -106,7 +107,7 @@ describe("a Luau ternary in story scope is a decision the route search forces", 
     );
     expect(game.simulation).toBe("success");
     expect(searches).toEqual([{ from: "start", endReason: "found", found: true }]);
-    expect(game.story.variablesState["location"]).toBe("the hallway");
+    expect(globalOf(game.vm, "location")).toBe("the hallway");
   }, 120_000);
 
   test("an elseif arm of the expression is forced", () => {
@@ -134,7 +135,7 @@ describe("a Luau ternary in story scope is a decision the route search forces", 
     const { game, searches } = previewLine(lines, "Bunny reads");
     expect(game.simulation).toBe("success");
     expect(searches).toEqual([{ from: "start", endReason: "found", found: true }]);
-    expect(game.story.variablesState["location"]).toBe("the hallway");
+    expect(globalOf(game.vm, "location")).toBe("the hallway");
   }, 120_000);
 
   test("a script that routes naturally still routes from the scene's top", () => {
@@ -144,7 +145,7 @@ describe("a Luau ternary in story scope is a decision the route search forces", 
     );
     expect(game.simulation).toBe("success");
     expect(searches).toEqual([{ from: "start", endReason: "found", found: true }]);
-    expect(game.story.variablesState["location"]).toBe("the hallway");
+    expect(globalOf(game.vm, "location")).toBe("the hallway");
   }, 120_000);
 });
 
@@ -207,7 +208,7 @@ describe("a Luau ternary inside a function takes the value the function computes
     test(`${name} inside a function is not forced`, () => {
       const { game, searches } = previewLine(functionScript(expression!), "Raffles waits");
       expect(searches[0]).toEqual({ from: "start", endReason: "exhausted", found: false });
-      expect(game.story.variablesState["location"]).toBe("");
+      expect(globalOf(game.vm, "location")).toBe("");
     }, 120_000);
   }
 });

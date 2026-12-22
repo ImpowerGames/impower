@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, MAIN_URI } from "../ui/harness/uiTestHarness";
+import { globalOf } from "@impower/sparkdown/test/vmReads";
 
 const writtenText = (harness: any): string =>
   harness
@@ -35,7 +36,7 @@ describe("logic line resolution (#824)", () => {
     });
     game.start();
     game.continue();
-    expect(game.story.variablesState["x"]).toBe(1);
+    expect(globalOf(game.vm, "x")).toBe(1);
   });
 
   test("a preview of a logic line shows the beat it leads to, with its effect", async () => {

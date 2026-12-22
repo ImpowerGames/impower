@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { PROGRESS_STEPS } from "@impower/sparkdown/src/ts-vm/VmContext";
-import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
 import { Game } from "../../src/game/core/classes/Game";
 import { createHarness, MAIN_URI } from "../ui/harness/uiTestHarness";
+import { stepsRunSoFar } from "@impower/sparkdown/test/vmReads";
+
+const PROGRESS_STEPS = 1_024;
 
 const STEP_LIMIT = PROGRESS_STEPS * 16;
 
@@ -62,20 +63,19 @@ const playWatched = async (source: string, line: number) => {
   game.setStartFrom({ file: MAIN_URI, line }, "first");
   game.start();
   heard.length = 0;
-  game.story.stepCount = 1;
+  const before = stepsRunSoFar();
   game.continue();
   return {
     game,
     heard,
     errors: runtimeErrors(h.messages),
-    steps: game.story.stepCount - 1,
+    steps: stepsRunSoFar() - before,
   };
 };
 
 describe("the execution watch (#679)", () => {
   test("hears a Luau loop inside one function call, on the loop's lines", async () => {
     const { game, heard, errors } = await playWatched(LUAU_LOOP, 10);
-    expect(game.story).toBeInstanceOf(ProgramStory);
     expect(errors.join("\n")).toContain("possible infinite loop");
     expect(heard.length).toBeGreaterThanOrEqual(LEAST_CALLS);
     expect(heard.every((h) => h.game === game)).toBe(true);
@@ -94,11 +94,10 @@ describe("the execution watch (#679)", () => {
   }, 120_000);
 
   test("is not called by a beat that ends", async () => {
-    const { game, heard, errors, steps } = await playWatched(
+    const { heard, errors, steps } = await playWatched(
       "scene start\n  BOB:\n    One.\n\n  BOB:\n    Two.\nend\n",
       1,
     );
-    expect(game.story).toBeInstanceOf(ProgramStory);
     expect(errors).toEqual([]);
     expect(steps).toBeGreaterThan(0);
     expect(steps).toBeLessThan(PROGRESS_STEPS);

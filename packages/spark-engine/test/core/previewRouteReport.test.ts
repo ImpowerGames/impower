@@ -1,12 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
-import { Game } from "../../src/game/core/classes/Game";
 import type {
   PreviewRoute,
   ScriptSource,
 } from "../../src/game/core/types/PreviewRoute";
 import { expandLineRanges } from "../../src/game/core/utils/executedLineRanges";
 import { requireChunks } from "../harness/compileProgram";
+import { globalOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -32,7 +33,7 @@ function compileSrc(src: string) {
 }
 
 const newGame = (program: unknown) =>
-  new Game({
+  gameUnderTest({
     program: program as any,
     now: () => 0,
     setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {
@@ -57,7 +58,7 @@ function preview(
   };
   return {
     route: game.previewRouteOf(game.plannedRoute, source),
-    count: counted ? game.story.variablesState[counted] : undefined,
+    count: counted ? globalOf(game.vm, counted) : undefined,
   };
 }
 

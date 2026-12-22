@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { compileProgram } from "../harness/compileProgram";
-import { Game } from "../../src/game/core/classes/Game";
+import { gameUnderTest } from "../harness/gameUnderTest";
+import { storyOf } from "@impower/sparkdown/test/tsVmInternals";
 
 const SRC = `function spin()
   local n = 0
@@ -22,7 +23,7 @@ end
 const program = compileProgram(SRC, { seedBuiltinsIntoStory: true });
 
 const runToCeiling = (limit: number) => {
-  const game = new Game({
+  const game = gameUnderTest({
     program,
     now: () => 0,
     executionStepLimit: limit,
@@ -44,7 +45,7 @@ const runToCeiling = (limit: number) => {
         return Reflect.get(target, key, receiver);
       },
     });
-  const state = game.story.state as any;
+  const state = storyOf(game.vm).state as any;
   let stream = wrap(state.outputStream);
   Object.defineProperty(state, "outputStream", {
     configurable: true,

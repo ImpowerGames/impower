@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { Game } from "../../src/game/core/classes/Game";
+import { choicesOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "file:///local/main.sd";
 
@@ -43,7 +44,7 @@ function compile(source: string): SparkProgram {
 }
 
 function play(source = FIXTURE) {
-  const game = new Game({
+  const game = gameUnderTest({
     now: () => 0,
     setTimeout: (() => 0) as never,
     resolve: (path: string) => path,
@@ -55,7 +56,7 @@ function play(source = FIXTURE) {
   game.connection.outgoing.addListener("*", (message: any) => {
     if (message.method === "game/chosePathToContinue") chosen.push(message.params);
   });
-  const atMenu = () => game.story.currentChoices.length > 0;
+  const atMenu = () => choicesOf(game.vm).length > 0;
   const tapUntil = (done: () => boolean) => {
     for (let i = 0; i < 8 && !done(); i += 1) game.clickedToContinue();
     expect(done()).toBe(true);

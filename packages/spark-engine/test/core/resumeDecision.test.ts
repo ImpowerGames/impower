@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { Game } from "../../src/game/core/classes/Game";
 import { compileProgram } from "../harness/compileProgram";
+import { beatText } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "inmemory:///main.sd";
 
@@ -16,7 +17,7 @@ const THREE_BEATS = [
 let program: ReturnType<typeof compileProgram>;
 
 const createGame = () => {
-  const game = new Game({
+  const game = gameUnderTest({
     program,
     now: () => 0,
     setTimeout: (handler: Function) => {
@@ -28,7 +29,7 @@ const createGame = () => {
   game.connection.outgoing.addListener("*", (message) => {
     methods.push((message as unknown as { method: string }).method);
   });
-  const shown = () => game.story.currentText;
+  const shown = () => beatText(game.vm);
   return { game, methods, shown };
 };
 
@@ -136,7 +137,7 @@ describe("deciding whether Resume advances the story", () => {
 
   it("stops being held when a loop presents a new beat at the stop's address", () => {
     const loop = compileProgram("scene start\n  Again.\n  -> start\nend\n");
-    const game = new Game({
+    const game = gameUnderTest({
       program: loop,
       now: () => 0,
       setTimeout: (handler: Function) => {
@@ -147,12 +148,12 @@ describe("deciding whether Resume advances the story", () => {
     game.start();
     game.step("over");
     expect(game.awaitingResume).toBe(true);
-    const address = game.programStory.previousAddress;
+    const address = game.vm.standing().previous;
     game.clickedToContinue();
-    for (let i = 0; i < 20 && game.programStory.previousAddress !== address; i += 1) {
+    for (let i = 0; i < 20 && game.vm.standing().previous !== address; i += 1) {
       game.step();
     }
-    expect(game.programStory.previousAddress).toBe(address);
+    expect(game.vm.standing().previous).toBe(address);
     expect(game.awaitingResume).toBe(false);
   });
 
@@ -161,10 +162,10 @@ describe("deciding whether Resume advances the story", () => {
     game.start();
     game.clickedToContinue();
     game.step("over");
-    const snapshot = game.programStory.capture();
+    const snapshot = game.vm.capture("keyframe");
     game.jumpToFlow("start");
     expect(game.awaitingResume).toBe(false);
-    expect(game.programStory.restore(snapshot)).toBe(true);
+    expect(game.vm.restore(snapshot).ok).toBe(true);
     expect(game.awaitingResume).toBe(true);
   });
 
@@ -191,7 +192,7 @@ describe("deciding whether Resume advances the story", () => {
     game.step("over");
     game.pause();
     const execute = vi
-      .spyOn(game.story, "ContinueAsync")
+      .spyOn(game.vm, "run")
       .mockImplementationOnce(() => {
         throw new Error("refused");
       });
@@ -212,7 +213,7 @@ describe("deciding whether Resume advances the story", () => {
     game.step("over");
     game.pause();
     const execute = vi
-      .spyOn(game.story, "ContinueAsync")
+      .spyOn(game.vm, "run")
       .mockImplementationOnce(() => {
         throw new Error("refused");
       });
