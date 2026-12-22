@@ -26,6 +26,7 @@ export interface Chunk {
   with?: WithInstruction[];
 
   shown?: boolean;
+  inPrefix?: true;
   voicedSyllable?: boolean;
   punctuatedSyllable?: boolean;
   timingContinues?: boolean;

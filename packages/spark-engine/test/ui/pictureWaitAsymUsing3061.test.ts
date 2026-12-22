@@ -30,7 +30,7 @@ async function heldUntil(line: string): Promise<number> {
   h.jumpToFlow("start");
   h.nextBeat();
   const beat = h.nextBeat()!;
-  return beat.end;
+  return (beat.wordsAfter ?? 0) + beat.end;
 }
 
 describe("wait on a picture line with an asymmetric using transition", () => {

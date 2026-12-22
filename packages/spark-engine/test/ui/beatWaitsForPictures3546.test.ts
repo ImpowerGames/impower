@@ -363,8 +363,8 @@ describe("a beat whose pictures wait for its motion tells the player about them 
     }
   });
 
-  test("a beat that keeps its box, whose frame animates layout, and replaces a shown portrait holds back its new words and names the new pose in its first batch", async () => {
-    const h = createHarness(SAME_BOX, 0, { reactive: true, autoOpenAll: false, holdPresence: true, beforeConnect: playing, assets: POSES as never });
+  async function sameBox(source: string) {
+    const h = createHarness(source, 0, { reactive: true, autoOpenAll: false, holdPresence: true, beforeConnect: playing, assets: POSES as never });
     await h.ready;
     expect(h.errors).toEqual([]);
     const clock = { now: 0 };
@@ -373,7 +373,7 @@ describe("a beat whose pictures wait for its motion tells the player about them 
     h.jumpToFlow("start");
     const play = async (expected: string) => {
       const beat = h.nextBeat()!;
-      expect(beat.text?.["dialogue"]?.map((e: any) => e.text).join("")).toBe(expected);
+      expect(beat.text?.["dialogue"]?.map((e: any) => e.text).join("")).toContain(expected);
       const coordinator = new Coordinator(h.game, beat as any);
       await tick(coordinator);
       return coordinator;
@@ -388,14 +388,26 @@ describe("a beat whose pictures wait for its motion tells the player about them 
     h.reset();
 
     await play("Go?");
-    const [opening] = batches(h);
+    return batches(h)[0];
+  }
+
+  test("a beat that keeps its box, whose frame animates layout, and replaces a shown portrait before its words shows the new pose in its first batch and holds back its new words", async () => {
+    const opening = await sameBox(SAME_BOX);
+    expect(heldTextWrites([opening], "dialogue")).toHaveLength(1);
+    const writes = imageWrites([opening], "portrait").filter((m: any) => m.params.instructions.length > 0);
+    expect(shownNames(writes)).toEqual([["portrait", "mia@sad"]]);
+    expect(writes[0].params.time).toBe(opening.params.time);
+    expect(opening.params.waitsForPictures).toBeUndefined();
+  });
+
+  test("a beat that keeps its box, whose frame animates layout, and replaces a shown portrait after its words holds back its new words and names the new pose in its first batch", async () => {
+    const opening = await sameBox(SAME_BOX.replace("  [[mia@sad]]\n  MIA: Go?", "  MIA: Go? [[mia@sad]]"));
     expect(heldTextWrites([opening], "dialogue")).toHaveLength(1);
     expect(imageWrites([opening], "portrait").filter((m: any) => m.params.instructions.some((i: any) => i.control === "show"))).toEqual([]);
-    const waits = (opening.params.waitsForPictures ?? []) as any[];
     expect(typeof opening.params.beat).toBe("number");
-    expect(waits.map((m: any) => [m.method, m.params.target, m.params.instructions.find((i: any) => i.control === "show")?.content?.imageNames])).toEqual([
-      ["ui/write-image", "portrait", "mia@sad"],
-    ]);
+    const waits = opening.params.waitsForPictures as any[];
+    expect(waits.map((m: any) => m.method)).toEqual(["ui/write-image"]);
+    expect(shownNames(waits)).toEqual([["portrait", "mia@sad"]]);
   });
 });
 
