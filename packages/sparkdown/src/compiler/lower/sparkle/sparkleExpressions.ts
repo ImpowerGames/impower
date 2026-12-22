@@ -7,6 +7,7 @@ import { ErrorType } from "../../types/Error";
 import { firstDescendant } from "../../syntax/cstTraversal";
 import { documentTag } from "../../syntax/parser";
 import { isExplicitRuleName, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
+import { STREAM_CHECKED_PROPS } from "../../syntax/streamProps";
 import { locateProp } from "../../syntax/styleSyntax";
 import { closureReadingErrors } from "../../typecheck/bridge/closureReading";
 import type { SparkRange } from "../../types/programTypes";
@@ -419,12 +420,16 @@ function readProps(lineNode: SyntaxNode, ctx: LowerContext): Record<string, Prop
     const nameNode = firstDescendant(attr, PROP_NAME);
     const name = nameNode ? ctx.read(nameNode.from, nameNode.to).trim() : "";
     if (!name) continue;
-    const value = readProp(attr, ctx);
+    const value = readProp(attr, ctx) ?? (STREAM_CHECKED_PROPS.has(name) ? emptyValue(attr) : undefined);
     if (value) {
       props[name] = locateProp(value, bindingSpan(attr.from, attr.to, ctx));
     }
   }
   return props;
+}
+
+function emptyValue(attr: SyntaxNode): PropValue | undefined {
+  return attr.name === "LuauSparklePropAttribute" ? { kind: "literal", value: "" } : undefined;
 }
 
 function readProp(attr: SyntaxNode, ctx: LowerContext): PropValue | undefined {

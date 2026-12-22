@@ -73,14 +73,10 @@ layout exchange in textbox {
     speakername.exchangename #variant=left { stroke; text }
     speakername.exchangename #variant=right { stroke; text }
   }
-  stream.exchangelines {
+  stream.exchangelines #advance=auto {
     template.dialogue.exchangeline #variant=left { stroke; text }
     template.dialogue.exchangeline #variant=right { stroke; text }
   }
-}
-
-define stream.exchange {
-  advance = "auto"
 }
 ```
 
@@ -90,7 +86,7 @@ To show each speaker's name above every line they say instead of in one row, put
 
 ```sparkdown
 layout exchange in textbox {
-  stream.exchangelines {
+  stream.exchangelines #advance=auto {
     template.exchangeline #variant=left {
       speakername { stroke; text }
       dialogue { stroke; text }

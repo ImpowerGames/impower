@@ -520,7 +520,7 @@ export class Game<T extends M = {}> {
 
   protected _resumeShown?: Instructions | null;
 
-  protected _resumeStill = false;
+  protected _firstBeatStill = false;
 
   protected _resumeRequeued = false;
 
@@ -1695,7 +1695,10 @@ export class Game<T extends M = {}> {
       scene !== null ? this.formKeyedStoryValues() : undefined;
   }
 
-  async connect(send: (message: Message, transfer?: ArrayBuffer[]) => void) {
+  async connect(
+    send: (message: Message, transfer?: ArrayBuffer[]) => void,
+    options: { holdForFirstBeat?: boolean } = {},
+  ) {
     this.cancelPreview();
     this._shownChoices = [];
     this.beginChangesSince();
@@ -1721,7 +1724,10 @@ export class Game<T extends M = {}> {
     }
     this.module.ui.markRestored();
     if (previewing == null || previewing === false) {
-      await this.module.ui.finishConnect(epoch);
+      await this.module.ui.finishConnect(
+        epoch,
+        options.holdForFirstBeat === true && this._state !== "running",
+      );
     }
   }
 
@@ -2909,41 +2915,54 @@ export class Game<T extends M = {}> {
     this.showStartingDisplayMode();
     const resumed = this._resumeShown;
     this._resumeShown = undefined;
-    if (resumed !== undefined) {
-      this._resumeStill = true;
-      this.observeStanding();
-      this.noteSceneEntry(null);
-      if (resumed && !resumed.choices?.length) {
-        this.module.interpreter.requeue(resumed);
-        this._resumeRequeued = true;
-      }
-      this.continue(true);
-      this._resumeStill = false;
-      this.endResumedEnding();
-    } else if (this._simulation === "success") {
-      this.observeStanding();
-      this.saveFirstScene();
-      this.continue(true);
-    } else if (this._simulation === "fail") {
-      this.module.interpreter.clearQueuedBeats();
-      this.rewindStory();
-      this.clearChoices("leave choices");
-      if (this._startAddress != null) {
-        this.jumpTo(this._startAddress, true);
-      }
-      this.observeScene(this._startAddress);
-      this.saveFirstScene();
-      this.continue();
-    } else {
-      if (save) {
-        this.load(save);
+    const held = this.module.ui.holdingConnect;
+    let started = false;
+    try {
+      if (resumed !== undefined) {
+        this._firstBeatStill = true;
         this.observeStanding();
-      } else if (this._startAddress != null) {
-        this.jumpTo(this._startAddress);
+        this.noteSceneEntry(null);
+        if (resumed && !resumed.choices?.length) {
+          this.module.interpreter.requeue(resumed);
+          this._resumeRequeued = true;
+        }
+        this.continue(true);
+        this._firstBeatStill = false;
+        this.endResumedEnding();
+      } else if (this._simulation === "success") {
+        this.observeStanding();
+        this.saveFirstScene();
+        this._firstBeatStill = held;
+        this.continue(true);
+      } else if (this._simulation === "fail") {
+        this.module.interpreter.clearQueuedBeats();
+        this.rewindStory();
+        this.clearChoices("leave choices");
+        if (this._startAddress != null) {
+          this.jumpTo(this._startAddress, true);
+        }
         this.observeScene(this._startAddress);
+        this.saveFirstScene();
+        this._firstBeatStill = held;
+        this.continue();
+      } else {
+        if (save) {
+          this.load(save);
+          this.observeStanding();
+        } else if (this._startAddress != null) {
+          this.jumpTo(this._startAddress);
+          this.observeScene(this._startAddress);
+        }
+        this.saveFirstScene();
+        this._firstBeatStill = held;
+        this.continue();
       }
-      this.saveFirstScene();
-      this.continue();
+      started = true;
+    } finally {
+      this._firstBeatStill = false;
+      if (!started || !this._coordinator || this.paused) {
+        this.module.ui.showHeldConnect();
+      }
     }
     if (this._clock) {
       this._clock.add((time) => this.update(time));
@@ -4460,14 +4479,14 @@ export class Game<T extends M = {}> {
       this._coordinator = new Coordinator(this, instructions, {
         settled: drawing === "settled" ? "presented" : undefined,
         held: drawing === "held",
-        still: this._resumeStill,
+        still: this._firstBeatStill,
         imageRecordsBefore: this._resumeImageRecords,
         styleImageRecordsAfter: this._resumeStyleImageRecords,
         ...(drawing === "whole"
           ? { whole: true, audio: this._finishingRun?.audio ?? {} }
           : {}),
       });
-      this._resumeStill = false;
+      this._firstBeatStill = false;
       this._resumeRequeued = false;
       this._resumeImageRecords = undefined;
       this._resumeStyleImageRecords = undefined;

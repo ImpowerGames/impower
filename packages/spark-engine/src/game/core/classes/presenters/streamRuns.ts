@@ -1,29 +1,28 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
-import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
+import {
+  layoutStreams,
+  streamSettingOf,
+  writtenStreamProp,
+  type StreamPropName,
+  type StreamSettings,
+} from "@impower/sparkdown/src/compiler/syntax";
+import type { ElementNode, StreamNode } from "@impower/sparkdown/src/compiler/types";
 import type { LayoutInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
-import { getTimeValue } from "../../utils/getTimeValue";
 import type { Game } from "../Game";
-import { writesWords } from "../../../modules/ui/utils/streamTemplate";
+import { streamKey, writesWords, type StreamAt } from "../../../modules/ui/utils/streamTemplate";
 import { layoutEvents, routeLine } from "./textLayouts";
 
-export interface StreamSettings {
-  advance: "click" | "auto";
-  pause: number;
-  clear: "never" | "run";
-  carry: number;
-  stack: "top" | "bottom";
-}
-
 export interface StreamGathering {
-  layout: string;
+  node: StreamNode;
+  at: StreamAt;
   opened: boolean;
-  gathers: boolean;
   settings: StreamSettings;
 }
 
 export interface StreamLane {
   gathering: StreamGathering;
+  takes: boolean;
   ahead: Instructions[];
   follows: boolean;
   ends: boolean;
@@ -33,8 +32,6 @@ export interface StreamRun {
   lanes: Map<string, StreamLane>;
   open: boolean;
 }
-
-const BUILT_IN_PAUSE = 0.4;
 
 const RUN_LINE_LIMIT = 100;
 
@@ -55,54 +52,87 @@ function holdsStreams(game: Game): boolean {
   return holds;
 }
 
-export function streamSettings(game: Game, layout: string): StreamSettings {
-  const streams = (game.context as Record<string, any> | undefined)?.["stream"];
-  const own =
-    streams && Object.hasOwn(streams, layout) ? streams[layout] : streams?.["$default"];
-  const pause = getTimeValue(own?.pause);
-  const carry = own?.carry;
+export function streamSettings(game: Game, node: ElementNode, { layout }: StreamAt): StreamSettings {
+  const blocks = (game.context as Record<string, any> | undefined)?.["stream"];
+  const block =
+    blocks && Object.hasOwn(blocks, layout) ? blocks[layout] : blocks?.["$default"];
+  const setting = <K extends StreamPropName>(name: K, blockValue: unknown) =>
+    streamSettingOf(name, writtenStreamProp(node, name) ?? blockValue);
   return {
-    advance: own?.advance === "auto" ? "auto" : "click",
-    pause: pause !== undefined && pause >= 0 ? pause : BUILT_IN_PAUSE,
-    clear: own?.clear === "run" ? "run" : "never",
-    carry: typeof carry === "number" && Number.isInteger(carry) && carry > 0 ? carry : 0,
-    stack: own?.stack === "bottom" ? "bottom" : "top",
+    advance: setting("advance", block?.advance),
+    pause: setting("pause", block?.pause),
+    replace: setting("replace", block?.clear),
+    carry: setting("carry", block?.carry),
+    stack: setting("stack", block?.stack),
   };
 }
+
+const showsWords = (game: Game, routed: Instructions): boolean =>
+  writesWords(routed.text, game.context?.config?.["interpreter"]?.fallbacks?.text_cue);
+
+const takesLine = (game: Game, { node, at }: Pick<StreamGathering, "node" | "at">, routed: Instructions): boolean =>
+  game.module.ui.streams.templateFor(node, routed, at) >= 0;
 
 function gatheringsOf(
   game: Game,
   routed: Instructions,
   events: LayoutInstruction[],
-): StreamGathering[] {
+): Map<string, StreamGathering[]> {
+  const gatherings = new Map<string, StreamGathering[]>();
+  if (!showsWords(game, routed)) {
+    return gatherings;
+  }
   const ui = game.module.ui;
-  const sparkle = game.program?.sparkle;
   const opened = ui.autoLayoutsAfter(events);
-  const cueParenTarget = game.context?.config?.["interpreter"]?.fallbacks?.text_cue;
-  return ui.openedLayoutsAfter(events).flatMap((layout) => {
-    if (
-      !writesWords(routed.text, cueParenTarget) ||
-      !layoutStreams(sparkle, layout).some((node, index) => ui.streams.templateFor(node, routed, { layout, index }) >= 0)
-    ) {
-      return [];
+  for (const layout of ui.openedLayoutsAfter(events)) {
+    const streams = layoutStreams(game.program?.sparkle, layout).map((node, index) => ({
+      node,
+      at: { layout, index },
+    }));
+    if (streams.some((stream) => takesLine(game, stream, routed))) {
+      gatherings.set(
+        layout,
+        streams.map(({ node, at }) => ({
+          node,
+          at,
+          opened: opened.includes(layout),
+          settings: streamSettings(game, node, at),
+        })),
+      );
     }
-    const settings = streamSettings(game, layout);
-    const own = opened.includes(layout);
-    return [{ layout, opened: own, gathers: own || settings.advance === "auto", settings }];
-  });
+  }
+  return gatherings;
 }
+
+const anyWaits = (taking: readonly StreamGathering[]): boolean =>
+  taking.some(({ settings }) => settings.advance === "click");
 
 const pending = (beat: Instructions): boolean =>
   !beat.text && !beat.load && !beat.cutscene && !(beat.choices?.length ?? 0);
 
-const endsRun = (beat: Instructions, gathering: StreamGathering): boolean =>
+const waitsAtLimit = (
+  taking: readonly StreamGathering[],
+  positionOf: (gathering: StreamGathering) => number | undefined,
+): boolean =>
+  taking.some((gathering) => {
+    const position = positionOf(gathering);
+    return (
+      gathering.settings.advance === "click" &&
+      position !== undefined &&
+      position % RUN_LINE_LIMIT === 0
+    );
+  });
+
+const endsRun = (
+  beat: Instructions,
+  { opened, settings }: StreamGathering,
+  taking: readonly StreamGathering[],
+  limited: boolean,
+): boolean =>
   Boolean(beat.hold) ||
   (beat.choices?.length ?? 0) > 0 ||
-  (!beat.onward &&
-    (!gathering.gathers ||
-      (gathering.settings.clear === "run"
-        ? gathering.settings.advance === "click" || Boolean(beat.waits)
-        : !gathering.opened && Boolean(beat.waits))));
+  ((!opened || settings.replace === "run") &&
+    (limited || (!beat.onward && (Boolean(beat.waits) || anyWaits(taking)))));
 
 const restarts = (own: LayoutInstruction[], layout: string): boolean =>
   own.some(
@@ -124,16 +154,24 @@ export function streamRun(
   const routedFirst = routeLine(game, first);
   let events = layoutEvents(routedFirst);
   const positions = new Map<string, number>();
-  for (const gathering of gatheringsOf(game, routedFirst, events)) {
-    const position = restarts(events, gathering.layout)
-      ? 1
-      : Math.max(game.module.ui.streams.runLines(gathering.layout) + (firstCounted ? 0 : 1), 1);
-    const ends =
-      endsRun(first, gathering) ||
-      (gathering.settings.advance === "click" && position % RUN_LINE_LIMIT === 0);
-    lanes.set(gathering.layout, { gathering, ahead: [], follows: false, ends });
-    if (!ends) {
-      positions.set(gathering.layout, position);
+  const gatherings = gatheringsOf(game, routedFirst, events);
+  for (const [layout, streams] of gatherings) {
+    const taking = streams.filter((stream) => takesLine(game, stream, routedFirst));
+    const reached = streams.map(({ at }) =>
+      restarts(events, layout)
+        ? 1
+        : Math.max(game.module.ui.streams.runLines(layout, at.index) + (firstCounted ? 0 : 1), 1),
+    );
+    const limited = waitsAtLimit(taking, ({ at }) => reached[at.index]);
+    for (const [index, gathering] of streams.entries()) {
+      const key = streamKey(layout, index);
+      const position = reached[index]!;
+      const ends =
+        endsRun(first, gathering, taking, limited) || (limited && position % RUN_LINE_LIMIT === 0);
+      lanes.set(key, { gathering, takes: taking.includes(gathering), ahead: [], follows: false, ends });
+      if (!ends) {
+        positions.set(key, position);
+      }
     }
   }
   for (const [index, beat] of rest.entries()) {
@@ -146,27 +184,38 @@ export function streamRun(
     const routed = routeLine(game, beat, events);
     const own = layoutEvents(routed);
     const after = [...events, ...own];
-    const receiving = new Set(
-      gatheringsOf(game, routed, after)
-        .map((gathering) => gathering.layout)
-        .filter((layout) => !restarts(own, layout)),
-    );
-    for (const [layout, position] of [...positions]) {
-      const lane = lanes.get(layout)!;
-      if (!receiving.has(layout)) {
-        positions.delete(layout);
-        continue;
-      }
-      lane.follows = true;
-      if (position % RUN_LINE_LIMIT === 0) {
-        positions.delete(layout);
-        continue;
-      }
-      lane.ahead.push(routed);
-      if (endsRun(beat, lane.gathering) || (position + 1) % RUN_LINE_LIMIT === 0) {
-        positions.delete(layout);
-      } else {
-        positions.set(layout, position + 1);
+    const open = showsWords(game, routed) ? game.module.ui.openedLayoutsAfter(after) : [];
+    for (const [layout, streams] of gatherings) {
+      const taking =
+        open.includes(layout) && !restarts(own, layout)
+          ? streams.filter((stream) => takesLine(game, stream, routed))
+          : [];
+      const limited = waitsAtLimit(taking, ({ at }) => {
+        const position = positions.get(streamKey(layout, at.index));
+        return position === undefined ? undefined : position + 1;
+      });
+      for (const gathering of streams) {
+        const key = streamKey(layout, gathering.at.index);
+        const position = positions.get(key);
+        if (position === undefined) {
+          continue;
+        }
+        if (taking.length === 0) {
+          positions.delete(key);
+          continue;
+        }
+        const lane = lanes.get(key)!;
+        lane.follows = true;
+        if (position % RUN_LINE_LIMIT === 0) {
+          positions.delete(key);
+          continue;
+        }
+        lane.ahead.push(routed);
+        if (endsRun(beat, gathering, taking, limited) || (position + 1) % RUN_LINE_LIMIT === 0) {
+          positions.delete(key);
+        } else {
+          positions.set(key, position + 1);
+        }
       }
     }
     events = after;
@@ -178,7 +227,7 @@ const advancesBy = (lanes: readonly StreamLane[], beat: Instructions): boolean =
   lanes.length > 0 &&
   lanes.every(
     (lane) =>
-      lane.gathering.settings.advance === "auto" && !lane.ends && lane.follows,
+      (!lane.takes || lane.gathering.settings.advance === "auto") && !lane.ends && lane.follows,
   ) &&
   !beat.waits &&
   !beat.hold &&
@@ -205,7 +254,9 @@ export function markRun(
     return {
       ...plain,
       auto: true,
-      pause: plain.onward ? 0 : Math.max(...lanes.map((lane) => lane.gathering.settings.pause)),
+      pause: plain.onward
+        ? 0
+        : Math.max(...lanes.filter((lane) => lane.takes).map((lane) => lane.gathering.settings.pause)),
       ...(lanes.some((lane) => lane.ahead.length === 0) ? { gatherEnds: true as const } : {}),
     };
   }
@@ -215,7 +266,14 @@ export function markRun(
     !(plain.choices?.length ?? 0) &&
     !lanes.some((lane) => lane.ends)
   ) {
-    return { ...plain, auto: true, pause: 0 };
+    return {
+      ...plain,
+      auto: true,
+      pause: 0,
+      ...(lanes.some((lane) => lane.follows && lane.ahead.length === 0)
+        ? { gatherEnds: true as const }
+        : {}),
+    };
   }
   return beat.auto === undefined && beat.pause === undefined && beat.gatherEnds === undefined
     ? beat
