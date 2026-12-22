@@ -19,6 +19,8 @@
         "global",
         "setGlobal",
         "toSave",
+        "toSaveAt",
+        "canSaveAt",
         "loadSave",
         "capture",
         "captureBeat",
@@ -62,6 +64,8 @@
     { "if": { "properties": { "op": { "const": "global" } } }, "then": { "$ref": "#/$defs/global" } },
     { "if": { "properties": { "op": { "const": "setGlobal" } } }, "then": { "$ref": "#/$defs/setGlobal" } },
     { "if": { "properties": { "op": { "const": "toSave" } } }, "then": { "$ref": "#/$defs/toSave" } },
+    { "if": { "properties": { "op": { "const": "toSaveAt" } } }, "then": { "$ref": "#/$defs/toSaveAt" } },
+    { "if": { "properties": { "op": { "const": "canSaveAt" } } }, "then": { "$ref": "#/$defs/canSaveAt" } },
     { "if": { "properties": { "op": { "const": "loadSave" } } }, "then": { "$ref": "#/$defs/loadSave" } },
     { "if": { "properties": { "op": { "enum": ["capture", "captureBeat"] } } }, "then": { "$ref": "#/$defs/capture" } },
     { "if": { "properties": { "op": { "const": "restore" } } }, "then": { "$ref": "#/$defs/restore" } },
@@ -887,6 +891,25 @@
           }
         }
       ]
+    },
+    "toSaveAt": {
+      "oneOf": [
+        { "$ref": "#/$defs/done" },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "additionalProperties": false,
+              "properties": { "kind": { "enum": ["staleSnapshot", "unrestorable"] } }
+            }
+          }
+        }
+      ]
+    },
+    "canSaveAt": {
+      "required": ["savable"],
+      "additionalProperties": false,
+      "properties": { "op": true, "savable": { "type": "boolean" } }
     },
     "loadSave": {
       "oneOf": [
