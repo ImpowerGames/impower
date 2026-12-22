@@ -20,6 +20,14 @@ export interface TemplateCaller {
   stack: readonly string[];
 }
 
+export type LayoutTreeStep =
+  | { kind: "branch"; node: IfNode | MatchNode; branch: number }
+  | { kind: "loop"; node: ForNode; empty: boolean }
+  | { kind: "call"; node: ElementNode; component: ComponentNode }
+  | { kind: "slot" };
+
+export type LayoutTreePath = readonly LayoutTreeStep[];
+
 type Sparkle = SparkProgram["sparkle"];
 
 export interface LayoutTreeTemplate {
@@ -34,6 +42,7 @@ export interface LayoutTreeElement {
   node: ElementNode;
   screen: boolean;
   cast: boolean;
+  path: LayoutTreePath;
   template?: LayoutTreeTemplate;
   slots?: TemplateCaller;
 }
@@ -54,7 +63,18 @@ interface Where {
   template: LayoutTreeTemplate | undefined;
   slots: Caller | undefined;
   stack: readonly string[];
+  path: LayoutTreePath;
 }
+
+const enter = (where: Where, step: LayoutTreeStep): Where => ({ ...where, path: [...where.path, step] });
+
+const enterBody = (where: Where, node: IfNode | MatchNode | ForNode, index: number, last: number): Where =>
+  enter(
+    where,
+    node.kind === "for"
+      ? { kind: "loop", node, empty: index === last }
+      : { kind: "branch", node, branch: index === last ? -1 : index },
+  );
 
 export function controlFlowBodies(node: IfNode | MatchNode | ForNode): (readonly BodyNode[] | undefined)[] {
   switch (node.kind) {
@@ -100,6 +120,7 @@ export function foldLayoutTree(
       node,
       screen: where.screen,
       cast: where.cast,
+      path: where.path,
       ...(where.template ? { template: where.template } : {}),
       ...(where.slots ? { slots: where.slots } : {}),
     });
@@ -110,13 +131,15 @@ export function foldLayoutTree(
     lists: (readonly BodyNode[] | undefined)[],
     where: Where,
   ): boolean => {
+    const last = lists.length - 1;
+    const bodyAt = (index: number): boolean => list(lists[index], enterBody(where, node, index, last));
     const chosen = branch?.(node);
     if (chosen !== undefined) {
-      return list(lists[chosen < 0 ? lists.length - 1 : chosen], where);
+      return bodyAt(chosen < 0 ? last : chosen);
     }
     return regions === "every"
-      ? lists.every((nodes) => list(nodes, where))
-      : lists.some((nodes) => list(nodes, where));
+      ? lists.every((_nodes, index) => bodyAt(index))
+      : lists.some((_nodes, index) => bodyAt(index));
   };
   const body = (node: BodyNode, where: Where): boolean => {
     switch (node.kind) {
@@ -138,7 +161,7 @@ export function foldLayoutTree(
     if (!caller || !placed) {
       return false;
     }
-    return list(placed, { ...where, slots: caller.slots, stack: caller.stack });
+    return list(placed, { ...enter(where, { kind: "slot" }), slots: caller.slots, stack: caller.stack });
   };
   const element = (node: ElementNode, where: Where): boolean => {
     if (isTemplated(node)) {
@@ -161,7 +184,7 @@ export function foldLayoutTree(
       return false;
     }
     return list(component.children, {
-      ...where,
+      ...enter(where, { kind: "call", node, component }),
       slots: { fills: fillsOf(node), slots: where.slots, stack: where.stack },
       stack: [...where.stack, node.tag],
     });
@@ -172,6 +195,7 @@ export function foldLayoutTree(
     template: undefined,
     slots: undefined,
     stack: [],
+    path: [],
   });
   if (list(layout.children, top(false))) {
     return true;

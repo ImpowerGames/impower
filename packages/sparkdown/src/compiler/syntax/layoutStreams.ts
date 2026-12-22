@@ -1,7 +1,7 @@
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ComponentNode, ElementNode, StreamNode } from "../types/sparkleTypes";
 import { hashText } from "../../morph/hash";
-import { controlFlowBodies, fillsOf, isCast, isStream, isTemplated, walkLayoutTree, type TemplateCaller } from "./layoutTree";
+import { controlFlowBodies, fillsOf, isCast, isStream, isTemplated, walkLayoutTree, type LayoutTreePath, type TemplateCaller } from "./layoutTree";
 
 export type TemplateLabel = "variant" | "speaker";
 
@@ -255,6 +255,58 @@ export function layoutStreamCallers(
   layoutTemplated(sparkle, layoutName, isStream, callers);
   byLayout.set(layoutName, callers);
   return callers;
+}
+
+export interface TemplatedPaths {
+  owners: ReadonlyMap<ElementNode, readonly LayoutTreePath[]>;
+  regions: ReadonlyMap<object, readonly LayoutTreePath[]>;
+}
+
+const pathsBySparkle = new WeakMap<object, Map<string, TemplatedPaths>>();
+
+const samePath = (a: LayoutTreePath, b: LayoutTreePath): boolean =>
+  a.length === b.length && a.every((step, index) => step === b[index]);
+
+function findTemplatedPaths(sparkle: SparkProgram["sparkle"] | undefined, layoutName: string): TemplatedPaths {
+  const owners = new Map<ElementNode, LayoutTreePath[]>();
+  const regions = new Map<object, LayoutTreePath[]>();
+  walkLayoutTree(sparkle, layoutName, ({ node, template, screen, path }) => {
+    if (template || screen || !isTemplated(node)) {
+      return;
+    }
+    owners.set(node, [...(owners.get(node) ?? []), path]);
+    path.forEach((step, index) => {
+      if (step.kind !== "branch" && step.kind !== "loop") {
+        return;
+      }
+      const before = path.slice(0, index);
+      const known = regions.get(step.node) ?? [];
+      if (!known.some((other) => samePath(other, before))) {
+        regions.set(step.node, [...known, before]);
+      }
+    });
+  });
+  return { owners, regions };
+}
+
+export function templatedPaths(
+  sparkle: SparkProgram["sparkle"] | undefined,
+  layoutName: string,
+): TemplatedPaths {
+  if (!sparkle) {
+    return findTemplatedPaths(sparkle, layoutName);
+  }
+  let byLayout = pathsBySparkle.get(sparkle);
+  if (!byLayout) {
+    byLayout = new Map();
+    pathsBySparkle.set(sparkle, byLayout);
+  }
+  let paths = byLayout.get(layoutName);
+  if (!paths) {
+    paths = findTemplatedPaths(sparkle, layoutName);
+    byLayout.set(layoutName, paths);
+  }
+  return paths;
 }
 
 function layoutTemplated(
