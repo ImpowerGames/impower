@@ -17,9 +17,8 @@ define audio.beep {
   src = "https://example.com/beep.wav"
 }
 view phone {
-  thread { stream { template.dialogue { text } } }
+  thread { stream #advance=auto #pause=0.6s { template.dialogue { text } } }
 }
-define stream.phone { advance = "auto", pause = "0.6s" }
 scene start
   [[open phone]]
   RAFFLES: one

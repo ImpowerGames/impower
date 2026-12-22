@@ -56,14 +56,10 @@ view dialogue in textbox {
 
 view handset in textbox {
   thread {
-    stream {
+    stream #advance=auto {
       template.dialogue.bubble #variant=message { text }
     }
   }
-}
-
-define stream.handset {
-  advance = "auto"
 }
 
 scene start

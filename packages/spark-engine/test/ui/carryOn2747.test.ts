@@ -4,7 +4,7 @@ import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import { createHarness, flattenMessages, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { coordinator, press, tick, typed } from "./harness/reactiveDrivers";
 
-const DEFS = `define character.RAFFLES {
+const DEFS = (props = "") => `define character.RAFFLES {
   name = "RAFFLES"
 }
 
@@ -30,7 +30,7 @@ view main {
 
 view phone {
   thread {
-    stream {
+    stream ${props} {
       template.dialogue.bubble { text }
     }
   }
@@ -43,14 +43,10 @@ view note {
 }
 `;
 
-const AUTO = `define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
-}
-`;
+const AUTO = "#advance=auto #pause=0.6s";
 
-const story = (body: string, settings = "") =>
-  `${DEFS}\n${settings}\nscene start\n${body}\nend\n`;
+const story = (body: string, props = "") =>
+  `${DEFS(props)}\nscene start\n${body}\nend\n`;
 
 type Harness = ReturnType<typeof createHarness>;
 
@@ -224,7 +220,7 @@ describe("`>>` beside a `..` (I-2747)", () => {
 });
 
 describe("`>>` in a stream (I-2747)", () => {
-  test("in a stream that advances by itself, the next line follows at once with no `pause`, and the run is gathered through it", async () => {
+  test("in a stream that advances by itself, the next line follows at once with no `#pause`, and the run is gathered through it", async () => {
     const h = await play(
       story(
         "  [[open phone]]\n  RAFFLES: one >>\n  RAFFLES: two\n  RAFFLES: three >\n  BUNNY: four",

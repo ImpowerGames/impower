@@ -57,12 +57,11 @@ const actor = `define character.RAFFLES {
   name = "RAFFLES"
 }
 `;
-const layout = (name: string, templates = "template.dialogue { text }") => `view ${name} {
-  thread { stream { ${templates} } }
+const auto = (pause: string) => `#advance=auto #pause=${pause}`;
+const AUTO = auto("0.6s");
+const layout = (name: string, props = "", templates = "template.dialogue { text }") => `view ${name} {
+  thread { stream ${props} { ${templates} } }
 }
-`;
-const settings = (name: string, pause = "0.6s", advance = "auto") =>
-  `define stream.${name} { advance = "${advance}", pause = "${pause}" }
 `;
 const lines = (from: number, to: number, last = "") =>
   Array.from({ length: to - from + 1 }, (_, i) =>
@@ -70,7 +69,7 @@ const lines = (from: number, to: number, last = "") =>
 
 describe("lanes of one run that differ in their settings and lifetimes (I-2743)", () => {
   test("a layout set to advance and one set to wait: every line waits, and only the advancing layout reserves", async () => {
-    const h = await start(`${actor}${layout("phone")}${layout("log")}${settings("phone")}
+    const h = await start(`${actor}${layout("phone", AUTO)}${layout("log")}
 scene start
   [[open phone]]
   [[open log]]
@@ -87,7 +86,7 @@ end
   });
 
   test("two advancing layouts with different pauses take the longer pause", async () => {
-    const h = await start(`${actor}${layout("phone")}${layout("log")}${settings("phone")}${settings("log", "1.2s")}
+    const h = await start(`${actor}${layout("phone", AUTO)}${layout("log", auto("1.2s"))}
 scene start
   [[open phone]]
   [[open log]]
@@ -104,7 +103,7 @@ end
   });
 
   test("one layout reaching its hundredth line before the other: the line goes on with no click and only that layout gathers a new part", async () => {
-    const h = await start(`${actor}${layout("phone")}${layout("log")}${settings("phone")}${settings("log")}
+    const h = await start(`${actor}${layout("phone", AUTO)}${layout("log", AUTO)}
 scene start
   [[open phone]]
 ${lines(1, 97)}
@@ -124,7 +123,7 @@ end
   });
 
   test("one layout cleared and another closed in the middle of a run", async () => {
-    const h = await start(`${actor}${layout("phone")}${layout("log")}${settings("phone")}${settings("log")}
+    const h = await start(`${actor}${layout("phone", AUTO)}${layout("log", AUTO)}
 scene start
   [[open phone]]
   [[open log]]
@@ -149,7 +148,7 @@ end
   });
 
   test("a layout that opened by itself beside one the script opened", async () => {
-    const h = await start(`${actor}${layout("note", "template.note { text }; template.dialogue { text }")}${layout("phone")}${settings("phone")}${settings("note", "1s")}
+    const h = await start(`${actor}${layout("note", auto("1s"), "template.note { text }; template.dialogue { text }")}${layout("phone", AUTO)}
 scene start
   [[open phone]]
   @note: one
@@ -169,7 +168,7 @@ end
   });
 
   test("three layouts at once", async () => {
-    const h = await start(`${actor}${layout("phone")}${layout("log")}${layout("chat")}${settings("phone")}${settings("log")}${settings("chat", "1s")}
+    const h = await start(`${actor}${layout("phone", AUTO)}${layout("log", AUTO)}${layout("chat", auto("1s"))}
 scene start
   [[open phone]]
   [[open log]]
@@ -190,7 +189,7 @@ end
   });
 });
 
-const MIXED = `${actor}${layout("note", "template.note { text }; template.dialogue { text }")}${layout("phone")}${settings("phone")}${settings("note")}
+const MIXED = `${actor}${layout("note", AUTO, "template.note { text }; template.dialogue { text }")}${layout("phone", AUTO)}
 scene start
   [[open phone]]
   @note: one
@@ -256,8 +255,8 @@ describe("two lanes in the middle of a run through save, step back and preview (
 });
 
 describe("layouts and streams named after Object.prototype properties (I-2743)", () => {
-  test.each(["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__"])("a layout named %s keeps its own settings and run", async (name) => {
-    const h = await start(`${actor}${layout(name)}${settings(name)}
+  test.each(["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__"])("a stream in a layout named %s keeps its own settings and run", async (name) => {
+    const h = await start(`${actor}${layout(name, AUTO)}
 scene start
   [[open ${name}]]
   RAFFLES: one
@@ -273,7 +272,7 @@ end
   });
 
   test.each(["constructor", "toString", "__proto__"])("a click layout named %s beside an advancing one waits at every line", async (name) => {
-    const h = await start(`${actor}${layout(name)}${layout("phone")}${settings("phone")}
+    const h = await start(`${actor}${layout(name)}${layout("phone", AUTO)}
 scene start
   [[open phone]]
   [[open ${name}]]
@@ -285,8 +284,7 @@ end
   });
 
   test.each(["constructor", "toString", "__proto__"])("a layout named %s that opens by itself gathers its run", async (name) => {
-    const h = await start(`${layout(name, `template.note.${name} { text }`)}define stream.${name} { advance = "auto", pause = "0.8s" }
-scene start
+    const h = await start(`${layout(name, auto("0.8s"), `template.note.${name} { text }`)}scene start
   @${name}: one
   @${name}: two >
   The end.
@@ -299,7 +297,7 @@ end
   });
 });
 
-const CAPPED = (second: string) => `${actor}${layout("phone")}${layout(second)}${settings("phone")}${settings(second)}
+const CAPPED = (second: string) => `${actor}${layout("phone", AUTO)}${layout(second, AUTO)}
 scene start
   [[open phone]]
 ${lines(1, 97)}
@@ -337,7 +335,7 @@ describe("a save at the wait after a lane's hundredth line (I-2743)", () => {
 
   test("loads still waiting there with one layout", async () => {
     const loaded = await saveAndLoad(
-      `${actor}${layout("phone")}${settings("phone")}
+      `${actor}${layout("phone", AUTO)}
 scene start
   [[open phone]]
 ${lines(1, 105, " >")}
