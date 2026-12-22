@@ -4462,6 +4462,28 @@ switch (cmd) {
     });
     break;
   }
+  case "line-timing": {
+    const { lineTiming } = await import("./line-timing.mjs");
+    await lineTiming(rest, {
+      importPlaywright,
+      resolveChromiumExecutablePath,
+      chromiumChoiceLine,
+      withEditor,
+      openEditorPage,
+      reloadEditorPage,
+      waitForApp,
+      seedProject,
+      switchScreen,
+      scriptEditorPresent,
+      settleEditor,
+      waitForGame,
+      waitForProgram,
+      clickLine,
+      log,
+      die,
+    });
+    break;
+  }
   default:
     log(
       [
@@ -4481,6 +4503,7 @@ switch (cmd) {
         "  timing input|metronome [options]  time input and audio against the running game, in a browser profile of its own",
         "  diagnostics [options] time a typed edit to the language server's diagnostics for that file, in a browser profile of its own",
         "  pacing [options]      play the pacing fixture's lines and report stalls, dropped frames and graphics work for each, in a browser profile of its own",
+        "  line-timing [options] play lines and report how long after each click each part of the line shows, and what jumps, in a browser profile of its own",
         "  audit --out <dir> [--doc <file>] [options]  measure contrast, targets, keyboard, motion, forced colors and copy on every route",
         "",
         "verify options:",
@@ -4540,6 +4563,7 @@ switch (cmd) {
         "timing: see references/performance.md; `timing --help` lists its options.",
         "diagnostics: see references/performance.md; `diagnostics --help` lists its options.",
         "pacing: see references/pacing.md; `pacing --help` lists its options.",
+        "line-timing: see references/line-timing.md; `line-timing --help` lists its options.",
         "audit: see references/audit.md; `audit` without --out lists its options.",
       ].join("\n"),
     );
