@@ -20,7 +20,7 @@ import { readMorphReplay } from "@impower/sparkdown/src/compiler/morph";
 import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import { buildMorphMotion } from "@impower/sparkdown/src/morph/motion";
 import { createMorphHost, inlineMorphSource, type MorphHost } from "@impower/sparkdown/src/morph/hosts";
-import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
+import { MORPH_CACHE_DEFAULTS, MorphBakeService } from "@impower/sparkdown/src/morph/service";
 import {
   MorphArtifactMessage,
   type MorphArtifactParams,
@@ -417,11 +417,6 @@ interface ShownPicture {
   pick?: ImagePick;
 }
 
-
-interface MorphBaking {
-  controller: AbortController;
-  shown: boolean;
-}
 
 interface Retirement {
   name?: string;
@@ -2239,13 +2234,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onDestroy(): void {
-    this.dropMorphBakes(() => true);
+    this._morphsShown.clear();
+    this._morphsAhead = [];
+    this.bakeMorphs();
   }
 
   override async onConnected() {
     this._morphSent.clear();
     this._morphWritten.clear();
-    this._morphsAhead = [];
     this.discardCompose();
     this._showingSent = undefined;
     this._lineSent = undefined;
@@ -6035,7 +6031,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _morphAnswered = new Set<string>();
 
-  protected _morphBakes = new Map<string, MorphBaking>();
+  protected _morphBakes = new Map<string, AbortController>();
+
+  protected _morphsShown = new Map<string, MorphRef>();
 
   protected _morphsAhead: MorphRef[] = [];
 
@@ -6050,81 +6048,56 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return refs;
   }
 
-  protected dropMorphBakes(drops: (bake: MorphBaking, key: string) => boolean) {
-    for (const [key, bake] of [...this._morphBakes]) {
-      if (drops(bake, key)) {
-        this._morphBakes.delete(key);
-        bake.controller.abort();
-      }
-    }
-  }
-
   protected bakeShownMorphs(instructions: WriteImageInstruction[]) {
     for (const ref of this.bakedHere(instructions.map((instruction) => instruction.content))) {
-      const baking = this._morphBakes.get(ref.key);
-      if (baking) {
-        baking.shown = true;
-      } else if (!this._morphSent.has(ref.key)) {
-        this.bakeMorph(ref, true);
-      } else {
-        continue;
+      if (!this._morphSent.has(ref.key)) {
+        this._morphsShown.delete(ref.key);
+        this._morphsShown.set(ref.key, ref);
       }
-      this.dropMorphBakes((bake) => !bake.shown);
     }
+    this.bakeMorphs();
   }
 
   forecastMorphs(contents: WriteImageInstruction["content"][]) {
     this._morphsAhead = this.bakedHere(contents);
-    const listed = new Set(this._morphsAhead.map((ref) => ref.key));
-    if (this._morphBakes.size > 0) {
-      const styled = Object.values(this._state.styleImage ?? {}).map(({ shows }) => this.image.shownIn(shows ?? [])?.assets);
-      const contents = [
-        ...this.image.showing().map((shown) => shown.content),
-        ...styled.map((assets) => assets && this.image.predict(assets)),
-      ];
-      const onScreen = new Set(this.bakedHere(contents).map((ref) => ref.key));
-      for (const [key, bake] of this._morphBakes) {
-        bake.shown = onScreen.has(key);
-      }
-    }
-    const waits = this.bakesShownMorph();
-    this.dropMorphBakes((bake, key) => !bake.shown && (waits || !listed.has(key)));
-    this.bakeMorphsAhead();
-  }
-
-  protected bakesShownMorph(): boolean {
-    return [...this._morphBakes.values()].some((bake) => bake.shown);
-  }
-
-  protected bakeMorphsAhead() {
-    if (this.bakesShownMorph()) {
-      return;
-    }
-    for (const ref of this._morphsAhead) {
-      if (!this._morphBakes.has(ref.key) && !this._morphAnswered.has(ref.key)) {
-        this.bakeMorph(ref, false);
-      }
-    }
+    this.bakeMorphs();
   }
 
   protected needMorph(key: string) {
     const ref = this._morphWritten.get(key);
-    if (!ref || this._morphBakes.has(key)) {
+    if (!ref || this._morphsShown.has(key)) {
       return;
     }
-    if (!this._morphsAhead.some((ahead) => ahead.key === key)) {
+    if (this._morphAnswered.has(key)) {
+      this._morphsShown.set(key, ref);
+    } else if (!this._morphsAhead.some((ahead) => ahead.key === key)) {
       this._morphsAhead.unshift(ref);
     }
-    if (this._morphAnswered.delete(key)) {
-      this.bakeMorph(ref, false);
-    } else {
-      this.bakeMorphsAhead();
+    this.bakeMorphs();
+  }
+
+  protected bakeMorphs() {
+    const wanted =
+      this._morphsShown.size > 0
+        ? [...this._morphsShown.values()].reverse()
+        : this._morphsAhead.filter((ref) => !this._morphAnswered.has(ref.key));
+    for (const [key, bake] of this._morphBakes) {
+      if (!wanted.some((ref) => ref.key === key)) {
+        this._morphBakes.delete(key);
+        bake.abort();
+      }
+    }
+    for (const ref of wanted) {
+      const free = this._morphAnswered.has(ref.key) || this._morphBakes.size < MORPH_CACHE_DEFAULTS.maxConcurrentBakes;
+      if (free && !this._morphBakes.has(ref.key)) {
+        this.bakeMorph(ref);
+      }
     }
   }
 
-  protected bakeMorph(ref: MorphRef, shown: boolean) {
-    const bake: MorphBaking = { controller: new AbortController(), shown };
-    const { signal } = bake.controller;
+  protected bakeMorph(ref: MorphRef) {
+    const bake = new AbortController();
+    const { signal } = bake;
     this._morphBakes.set(ref.key, bake);
     this._morphHost ??= createMorphHost({
       service: new MorphBakeService(),
@@ -6136,10 +6109,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return;
       }
       this._morphBakes.delete(ref.key);
+      this._morphsShown.delete(ref.key);
       this._morphSent.add(ref.key);
       this._morphAnswered.add(ref.key);
       void this._game.connection.emit(MorphArtifactMessage.type.notification(params));
-      this.bakeMorphsAhead();
+      this.bakeMorphs();
     };
     this._morphHost.resolve(ref, { signal }).then(
       (handle) => {
@@ -12386,7 +12360,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       styleInstructions(element: Element, picture: string, before: ImageState[], instant: boolean): WriteImageInstruction[] {
-        return this.resolve([{ control: "show", assets: [picture], speaker: "" }], instant, this.viewAfter(before), element.name, false);
+        const instructions = this.draft([{ control: "show", assets: [picture], speaker: "" }], instant, this.viewAfter(before), element.name, false);
+        $.bakedHere(instructions.map((instruction) => instruction.content));
+        return instructions;
       }
 
       async writeStyle(

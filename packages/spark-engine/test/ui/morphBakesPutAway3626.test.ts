@@ -1,7 +1,8 @@
 import { createMorphHost, inlineMorphSource } from "@impower/sparkdown/src/morph/hosts";
 import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
-import { blinkScript, talkingPortrait } from "@impower/sparkdown/test/morph/fixtures";
+import { blinkScript, talkingPortrait, talkScript } from "@impower/sparkdown/test/morph/fixtures";
 import { describe, expect, test } from "vitest";
+import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { createHarness, flattenMessages } from "./harness/uiTestHarness";
 
 const LOOKS = Array.from({ length: 8 }, (_, i) => `look${i}`);
@@ -38,6 +39,48 @@ define style.box {
 }
 
 ${SOURCE}`;
+
+const SPEECH = `  timing {
+    trigger = "speech"
+  }
+`;
+
+const OWNED = `define character.look0 {
+  name = "OWNER"
+}
+
+${talkScript(SPEECH)}
+
+${STYLED}`;
+
+const CAST = `layout main {
+  stage {
+    cast {
+      template.actor {
+        portrait { image }
+      }
+    }
+  }
+}
+
+${SOURCE}`;
+
+const CHANGE = `define morph.bend {
+  method = "match"
+  timing {
+    trigger = "change"
+    duration = 0.5
+  }
+}
+
+scene start
+  Line start.
+  [[show portrait look0:mouth.open]]
+  Line open.
+  [[show portrait look0:mouth.closed]]
+  Line closed.
+end
+`;
 
 const lineOf = (text: string, source = SOURCE) => source.split("\n").findIndex((line) => line.trim() === text);
 
@@ -120,8 +163,20 @@ describe("the bakes of draw-ahead pictures that were put away (#3626)", () => {
     const t = await setup();
     await t.move("Line start.");
     await t.move("Line 7.");
-    expect(await t.move("Line 0.")).toEqual(["abort look7", "start look0"]);
-    expect(await t.finish("look0")).toEqual(["finish look0", "start look1", "start look2"]);
+    expect(await t.move("Line 0.")).toEqual(["start look0"]);
+    expect(await t.finish("look0")).toEqual(["finish look0"]);
+    expect(await t.finish("look7")).toEqual(["finish look7", "start look1", "start look2"]);
+  });
+
+  test("the picture shown last bakes next, before those of places the cursor left", async () => {
+    const t = await setup();
+    expect(await t.move("Line 5.")).toEqual(["start look5"]);
+    expect(await t.move("Line 3.")).toEqual(["start look3"]);
+    expect(await t.move("Line 1.")).toEqual([]);
+    expect(await t.move("Line 7.")).toEqual([]);
+    expect(await t.finish("look5")).toEqual(["finish look5", "start look7"]);
+    expect(await t.move("Line 1.")).toEqual([]);
+    expect(await t.finish("look3")).toEqual(["finish look3", "start look1"]);
   });
 
   test("a put-away picture bakes when the page asks for it, behind the shown beat's", async () => {
@@ -134,6 +189,19 @@ describe("the bakes of draw-ahead pictures that were put away (#3626)", () => {
     expect(await t.finish("look7")).toEqual(["finish look7", "start look1"]);
     expect(await t.finish("look1")).toEqual(["finish look1"]);
     expect(t.answered()).toEqual([t.keys.get("look7"), t.keys.get("look1")]);
+  });
+
+  test("a picture the page lost is answered again at once, while other bakes hold every slot", async () => {
+    const t = await setup();
+    await t.move("Line 7.");
+    await t.finish("look7");
+    await t.move("Line 5.");
+    await t.move("Line 3.");
+    const need = () =>
+      t.h.game.connection.receive({ jsonrpc: "2.0", method: "morph/need", params: { key: t.keys.get("look7") } } as any);
+    expect(await t.after(need)).toEqual([]);
+    expect([...t.running.keys()]).toEqual(["look5", "look3"]);
+    expect(t.answered()).toEqual([t.keys.get("look7"), t.keys.get("look7")]);
   });
 
   test("connecting again answers no draw-ahead picture twice and stops no bake still listed", async () => {
@@ -160,16 +228,79 @@ describe("the bakes of draw-ahead pictures that were put away (#3626)", () => {
     expect([...t.running.keys()]).toEqual(["look7"]);
   });
 
-  test("settling a line stops no bake of the picture an element's style shows", async () => {
-    const t = await setup(STYLED);
-    await t.move("Line 7.");
-    const settle = () => (t.h.game.module.assets as any).onBeatSettled();
-    const [box] = (t.h.game.module.ui as any).styleImageElements();
-    const report = () =>
-      t.h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: box.id, image: "look0" } } as any);
-    expect(await t.after(report)).toEqual(["start look0"]);
-    expect(await t.after(settle)).toEqual([]);
-    expect([...t.running.keys()]).toEqual(["look7", "look0"]);
+  describe("while the game plays, settling a line", () => {
+    async function played(source: string) {
+      const t = await setup(source);
+      t.h.game.context.system.previewing = undefined;
+      t.h.jumpToFlow("start");
+      const step = async () => {
+        const events: string[] = [];
+        const coordinator = new Coordinator(t.h.game, t.h.nextBeat()! as any);
+        for (let i = 0; i < 10; i += 1) {
+          events.push(...(await t.after(() => (coordinator as any)._onTick?.(100))));
+        }
+        return events;
+      };
+      return { ...t, step, settle: () => (t.h.game.module.assets as any).onBeatSettled() };
+    }
+
+    test("stops no bake of the pictures a cast's entries show", async () => {
+      const t = await played(CAST);
+      expect(await t.step()).toEqual(["start look0", "start look1"]);
+      expect(await t.step()).toEqual(["abort look1"]);
+      expect(await t.step()).toEqual(["start look1"]);
+      expect(await t.after(t.settle)).toEqual([]);
+      expect([...t.running.keys()]).toEqual(["look0", "look1"]);
+    });
+
+    test("stops no bake of the morph that plays a change of picture", async () => {
+      const t = await played(CHANGE);
+      expect(await t.step()).toEqual([]);
+      expect(await t.step()).toEqual([]);
+      expect(await t.step()).toEqual(["start look0"]);
+      expect(await t.after(t.settle)).toEqual([]);
+      expect(await t.after(t.settle)).toEqual([]);
+      expect([...t.running.keys()]).toEqual(["look0"]);
+    });
+  });
+
+  describe("when an element's style names a picture", () => {
+    async function styled(source = STYLED) {
+      const t = await setup(source);
+      const ui = t.h.game.module.ui as any;
+      await t.move("Line 7.");
+      const receive = (message: object) => () => t.h.game.connection.receive({ jsonrpc: "2.0", ...message } as any);
+      return {
+        ...t,
+        ui,
+        settle: () => (t.h.game.module.assets as any).onBeatSettled(),
+        report: receive({ method: "ui/style-image", params: { element: ui.styleImageElements()[0].id, image: "look0" } }),
+        need: (key: string) => receive({ method: "morph/need", params: { key } }),
+      };
+    }
+
+    test.each([
+      ["", STYLED],
+      [" and it is a character's own", OWNED],
+    ])("settling a line stops no bake of it while it shows%s", async (_, source) => {
+      const t = await styled(source);
+      expect(await t.after(t.report)).toEqual(["start look0"]);
+      expect(await t.after(t.settle)).toEqual([]);
+      expect([...t.running.keys()]).toEqual(["look7", "look0"]);
+    });
+
+    test("offering it to the page bakes nothing until the page asks", async () => {
+      const t = await styled();
+      let writes: any[] = [];
+      const offer = () => {
+        writes = t.ui.candidateStylePictures(t.ui.styleImageElements(), true);
+      };
+      expect(await t.after(offer)).toEqual([]);
+      const key = writes[0].params.instructions[0].content.morph.plays[0].ref.key;
+      expect(await t.after(t.need(key))).toEqual([]);
+      expect(await t.finish("look7")).toEqual(["finish look7", "start look0"]);
+      expect(t.keys.get("look0")).toBe(key);
+    });
   });
 
   describe("a beat shown from a restored checkpoint", () => {
@@ -183,16 +314,16 @@ describe("the bakes of draw-ahead pictures that were put away (#3626)", () => {
       return saves;
     };
 
-    test("bakes its own picture and not the restored one it replaces", async () => {
+    test("bakes its own picture beside the restored one it replaces", async () => {
       const [checkpoint] = await checkpoints("Line 5.");
       const t = await setup(BACKDROPS);
       t.h.game.load(checkpoint!);
       await t.reconnect();
       await t.move("Line 6.");
-      expect([...t.running.keys()]).toEqual(["look6"]);
+      expect([...t.running.keys()]).toEqual(["look5", "look6"]);
     });
 
-    test("bakes only its own picture after displays that were given up before their beat", async () => {
+    test("bakes its own picture next after displays that were given up before their beat", async () => {
       const saves = await checkpoints("Line 0.", "Line 1.", "Line 2.");
       const t = await setup(BACKDROPS);
       const send = (t.h.game.connection as any)._send;
@@ -202,7 +333,9 @@ describe("the bakes of draw-ahead pictures that were put away (#3626)", () => {
         await turns();
       }
       await t.move("Line 6.");
-      expect([...t.running.keys()]).toEqual(["look6"]);
+      expect([...t.running.keys()]).toEqual(["look0", "look1"]);
+      expect(await t.finish("look0")).toEqual(["finish look0", "start look6"]);
+      expect(await t.finish("look1")).toEqual(["finish look1", "start look2"]);
     });
   });
 
@@ -216,7 +349,7 @@ describe("the bakes of draw-ahead pictures that were put away (#3626)", () => {
     };
     expect(await t.after(settleTwice)).toEqual([]);
     expect([...t.running.keys()]).toEqual(["look7"]);
-    expect(await t.move("Line 6.")).toEqual(["abort look7", "start look6"]);
+    expect(await t.move("Line 6.")).toEqual(["start look6"]);
   });
 
   describe("a picture on screen is never left waiting", () => {
@@ -226,7 +359,6 @@ describe("the bakes of draw-ahead pictures that were put away (#3626)", () => {
       const ui = game.module.ui as any;
       const morphKeys = (content: any): string[] => (content?.morph?.plays ?? []).map((play: any) => play.ref.key);
       const onScreen = (): string[] => ui.image.showing().flatMap((shown: any) => morphKeys(shown.content));
-      const mounted = new Set<string>();
       let read = 0;
       const need = (key: string) =>
         game.connection.receive({ jsonrpc: "2.0", method: "morph/need", params: { key } } as any);
@@ -239,14 +371,9 @@ describe("the bakes of draw-ahead pictures that were put away (#3626)", () => {
             const answered = new Set(t.answered());
             if (message?.method === "ui/write-image") {
               for (const key of message.params.instructions.flatMap((i: any) => morphKeys(i.content))) {
-                mounted.add(key);
                 if (!answered.has(key)) need(key);
                 changed = true;
               }
-            }
-            if (message?.method === "assets/draw") {
-              for (const key of mounted) if (!answered.has(key)) need(key);
-              changed = true;
             }
           }
           await turns();
@@ -325,7 +452,8 @@ describe("the bakes of draw-ahead pictures that were put away (#3626)", () => {
 
   test("ending the game stops its bakes", async () => {
     const t = await setup();
-    await t.move("Line start.");
-    expect(await t.after(() => t.h.game.destroy())).toEqual(["abort look0", "abort look1"]);
+    await t.move("Line 5.");
+    await t.move("Line 3.");
+    expect(await t.after(() => t.h.game.destroy())).toEqual(["abort look5", "abort look3"]);
   });
 });
