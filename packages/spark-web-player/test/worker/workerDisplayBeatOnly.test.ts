@@ -839,10 +839,11 @@ function watch(game: any, refuse: boolean) {
   };
 }
 
-async function player(text: string, line: number, refuse = false) {
+async function player(text: string, line: number, refuse = false, manualClock = false) {
   const h = await createPlayerHarness({
     files: [{ uri: MAIN_URI, text }],
     startFrom: { file: MAIN_URI, line },
+    manualClock,
   });
   harnesses.push(h);
   await h.compile();
@@ -903,9 +904,10 @@ async function twins<T>(
   text: string,
   line: number,
   steps: (p: Player, refused: boolean) => Promise<T>,
+  manualClock = false,
 ): Promise<{ a: T; full: T }> {
   const take = async (refuse: boolean) => {
-    const p = await player(text, line, refuse);
+    const p = await player(text, line, refuse, manualClock);
     try {
       return await steps(p, refuse);
     } finally {
@@ -942,6 +944,17 @@ const after = (p: Player) => {
   };
   p.watched.reset();
   return step;
+};
+
+const tickUntilContinueMark = async (p: Player, presence: string | null) => {
+  const mark = () => {
+    const el = p.h.overlay.querySelector(".continuemark");
+    return el ? el.getAttribute("data-presence") : "absent";
+  };
+  for (let frame = 0; frame < 600 && mark() !== presence; frame++) {
+    await p.h.tick();
+  }
+  expect(mark()).toBe(presence);
 };
 
 const letters = (node: any): string =>
@@ -1315,16 +1328,24 @@ describe("a beat-only display", () => {
   }, 120_000);
 
   it("starts PLAY over a beat-only display as it starts it over a full one", async () => {
-    const { a, full } = await twins(SOURCE, SECOND, async (p) => {
-      await p.edit("The second line.", "The second line, edited.");
-      const shown = after(p);
-      await p.h.controller.startGameAndApp();
-      await settle(80);
-      const playing = after(p);
-      return { shown, playing };
-    });
+    const { a, full } = await twins(
+      SOURCE,
+      SECOND,
+      async (p) => {
+        await p.edit("The second line.", "The second line, edited.");
+        const shown = after(p);
+        await p.h.controller.startGameAndApp();
+        await tickUntilContinueMark(p, "initial");
+        const typing = after(p);
+        await tickUntilContinueMark(p, null);
+        return { shown, typing, typed: after(p) };
+      },
+      true,
+    );
     expectBeatOnly(a.shown);
-    expect(a.playing.frame).toEqual(full.playing.frame);
+    expect(letters(a.typed.frame)).toContain("The second line, edited.");
+    expect(a.typing.frame).toEqual(full.typing.frame);
+    expect(a.typed.frame).toEqual(full.typed.frame);
   }, 120_000);
 
   it("keeps the pictures the standing screen shows resident across a display with a new portrait", async () => {
