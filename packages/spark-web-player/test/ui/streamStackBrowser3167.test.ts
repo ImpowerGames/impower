@@ -37,16 +37,10 @@ const PHONE = `define character.RAFFLES {
 
 view phone {
   thread {
-    stream.messages {
+    stream.messages #advance=auto #pause=0.6s #stack=bottom {
       template.dialogue.bubble { text }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
-  stack = "bottom"
 }
 
 define style.messages {
@@ -74,13 +68,9 @@ const LOG = (align: string) => `define character.RAFFLES {
 }
 
 view log {
-  stream.lines #height=300px {
+  stream.lines #stack=bottom #height=300px {
     template.dialogue.line { text }
   }
-}
-
-define stream.log {
-  stack = "bottom"
 }
 
 define style.lines {
@@ -106,7 +96,7 @@ const entry = (sample: Sample, text: string) => sample.entries.find((e) => e.tex
 
 const shownEntries = (sample: Sample) => sample.entries.filter((e) => e.visibility === "visible");
 
-describe("in Chromium, a gathered run in a stream with `stack = bottom` (I-3167)", () => {
+describe("in Chromium, a gathered run in a stream with `#stack=bottom` (I-3167)", () => {
   let page: Page;
   let first: Sample;
   let runs: Line[];
@@ -295,16 +285,10 @@ component swap {
 
 view phone {
   thread {
-    stream {
+    stream #advance=auto #pause=0.6s${stack === "bottom" ? " #stack=bottom" : ""} {
       template.bubble { swap { dialogue { text } } }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
-  stack = "${stack}"
 }
 
 scene start
@@ -449,18 +433,12 @@ component later {
 
 view phone {
   thread {
-    stream.messages {
+    stream.messages #advance=auto #pause=0.6s${stack === "bottom" ? " #stack=bottom" : ""} {
       template #variant=alternate { swap }
       template.dialogue.steady { text }
       ${kind === "two" ? "template #variant=late { later }" : ""}
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
-  stack = "${stack}"
 }
 
 scene start
@@ -533,7 +511,7 @@ const OLDEST_THEN_RUN = (stack: "top" | "bottom") =>
 const CARRIED_SWAP = SWAPPED("bottom")
   .replace("box.first { slot }", "dialogue.first { text }")
   .replace("box.second { slot }", 'box.second { text "placeholder" }')
-  .replace('  stack = "bottom"', '  clear = "run"\n  carry = 1\n  stack = "bottom"')
+  .replace("#stack=bottom", "#replace=run #carry=1 #stack=bottom")
   .replace("RAFFLES: doors locked", "RAFFLES: doors locked >")
   .replace("RAFFLES: any ideas", "RAFFLES: any ideas\n  RAFFLES: maybe\n  RAFFLES: later >");
 
@@ -686,16 +664,10 @@ const OPACITY_ONLY = (stack: "top" | "bottom") => `define character.RAFFLES {
 
 view phone {
   thread {
-    stream {
+    stream #advance=auto #pause=0.6s${stack === "bottom" ? " #stack=bottom" : ""} {
       template.dialogue.bubble { text }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
-  stack = "${stack}"
 }
 
 define style.bubble {
@@ -733,16 +705,10 @@ component message {
 
 view phone {
   thread {
-    stream {
+    stream #advance=auto #pause=0.6s #stack=bottom {
       template.steady { message { text } }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
-  stack = "bottom"
 }
 
 define style.steady {
@@ -786,18 +752,12 @@ component empty {
 
 view phone {
   thread {
-    stream {
+    stream #advance=auto #pause=0.6s #stack=bottom {
       template #variant=alternate { swap { text } }
       template #variant=quiet { empty { text } }
       template.dialogue.steady { text }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
-  stack = "bottom"
 }
 
 scene start
@@ -915,16 +875,10 @@ component message {
 
 view phone {
   thread {
-    stream {
+    stream #advance=auto #pause=0.6s #stack=bottom {
       template.steady { message { text } }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
-  stack = "bottom"
 }
 
 define style.steady {
@@ -996,7 +950,7 @@ describe("in Chromium, successive replacements inside an arriving entry (I-3167)
 });
 
 describe("in Chromium, a fixed-height stream that is not gathered (I-3167)", () => {
-  test("holds its entries at its bottom edge with `stack = bottom`", async () => {
+  test("holds its entries at its bottom edge with `#stack=bottom`", async () => {
     const page = await open(LOG(""));
     try {
       const one = await call<Sample>(page, "finish");

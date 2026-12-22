@@ -1,3 +1,4 @@
+import { LoadAssetsMessage } from "@impower/spark-engine/src/game/modules/assets/classes/messages/LoadAssetsMessage";
 import { assetItemKey } from "@impower/spark-engine/src/game/modules/assets/types/AssetItem";
 import { WriteImageMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -153,7 +154,7 @@ describe("AssetManager derived pins", () => {
     expect(cache.getVideoUrl(wave)).toBe("blob:page/1");
   });
 
-  it("withdraws its providers and forgets failures on dispose, leaving a successor's alone", async () => {
+  it("leaves what it last displayed pinned on dispose, stops reading its overlay, and leaves a successor's providers alone", async () => {
     const { manager, cache, overlay } = makeApp();
     await manager.onInit();
     const img = document.createElement("img");
@@ -162,7 +163,14 @@ describe("AssetManager derived pins", () => {
     overlay.appendChild(img);
     expect([...(cache as any)._derivedPins()]).toContain("/file:/hero.png?v=1");
     manager.onDispose();
-    expect([...(cache as any)._derivedPins()]).toEqual([]);
+    const late = document.createElement("img");
+    late.className = "object";
+    late.setAttribute("src", "/file:/late.png?v=1");
+    overlay.appendChild(late);
+    expect([...(cache as any)._derivedPins()].sort()).toEqual([
+      "/file:/hero.png?v=1",
+      "audio.theme",
+    ]);
     expect((cache as any)._deps.decodeAudio).toBeUndefined();
     const next = makeApp();
     (next.app as any).assetCache = cache;
@@ -234,6 +242,139 @@ describe("AssetManager derived pins", () => {
       expect(cache.isResident(unusedKey)).toBe(false);
     } finally {
       manager.onDispose();
+      overlay.remove();
+    }
+  });
+
+  it("keeps a disposed app's rendered fonts loaded until its successor takes over the overlay (#3748)", async () => {
+    const overlay = document.createElement("div");
+    document.body.appendChild(overlay);
+    const loadedFaces = new Set<any>();
+    const cache = new AssetCache({
+      createImage: () => new FakeImage(),
+      fetchBytes: async () => ({ bytes: new ArrayBuffer(100), type: "font/ttf" }),
+      createFontFace: (family) => ({ family, load: async () => undefined }),
+      fonts: loadedFaces,
+    });
+    cache.configure({ predictBytes: 150, loadBytes: 0 });
+    const makeAppOn = () =>
+      ({
+        overlay,
+        audio: { playingKeys: () => [], decodeAudioBuffer: async () => null },
+        assetCache: cache,
+        emit: () => {},
+      }) as any;
+    const playing = new AssetManager(makeAppOn());
+    await playing.onInit();
+    const font = {
+      kind: "font" as const,
+      src: "/file:/chelsea.ttf?v=1",
+      family: "chelsea_market",
+    };
+    const key = assetItemKey(font);
+    let successor: AssetManager | undefined;
+    try {
+      await playing.onReceiveRequest(
+        LoadAssetsMessage.type.request({
+          items: [font],
+          priority: 1,
+          pin: "layout:dialogue",
+        }),
+      );
+      const speaker = document.createElement("div");
+      speaker.className = "speakername";
+      speaker.style.fontFamily = '"chelsea_market", sans-serif';
+      speaker.textContent = "RAFFLES";
+      overlay.appendChild(speaker);
+
+      playing.onDispose();
+      expect(cache.pinsOf(key)).toEqual([]);
+
+      cache.prefetch(
+        [{ kind: "font", src: "/file:/extra1.ttf?v=1", family: "extra_one" }],
+        2,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      cache.prefetch(
+        [{ kind: "font", src: "/file:/extra2.ttf?v=1", family: "extra_two" }],
+        2,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(cache.isResident(key)).toBe(true);
+      expect([...loadedFaces].map((f) => f.family)).toContain("chelsea_market");
+
+      successor = new AssetManager(makeAppOn());
+      await successor.onInit();
+      speaker.remove();
+      cache.prefetch(
+        [{ kind: "font", src: "/file:/extra3.ttf?v=1", family: "extra_three" }],
+        2,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(cache.isResident(key)).toBe(false);
+      expect([...loadedFaces].map((f) => f.family)).not.toContain("chelsea_market");
+    } finally {
+      successor?.onDispose();
+      overlay.remove();
+    }
+  });
+
+  it("lets a disposed app's rendered fonts go once its handed-off pins are released with no successor (#3748)", async () => {
+    const overlay = document.createElement("div");
+    document.body.appendChild(overlay);
+    const loadedFaces = new Set<any>();
+    const cache = new AssetCache({
+      createImage: () => new FakeImage(),
+      fetchBytes: async () => ({ bytes: new ArrayBuffer(100), type: "font/ttf" }),
+      createFontFace: (family) => ({ family, load: async () => undefined }),
+      fonts: loadedFaces,
+    });
+    cache.configure({ predictBytes: 150, loadBytes: 0 });
+    const playing = new AssetManager({
+      overlay,
+      audio: { playingKeys: () => ["audio.theme"], decodeAudioBuffer: async () => null },
+      assetCache: cache,
+      emit: () => {},
+    } as any);
+    await playing.onInit();
+    const font = {
+      kind: "font" as const,
+      src: "/file:/chelsea.ttf?v=1",
+      family: "chelsea_market",
+    };
+    const key = assetItemKey(font);
+    try {
+      await playing.onReceiveRequest(
+        LoadAssetsMessage.type.request({
+          items: [font],
+          priority: 1,
+          pin: "layout:dialogue",
+        }),
+      );
+      const speaker = document.createElement("div");
+      speaker.className = "speakername";
+      speaker.style.fontFamily = '"chelsea_market", sans-serif';
+      speaker.textContent = "RAFFLES";
+      overlay.appendChild(speaker);
+
+      playing.onDispose();
+      cache.releaseHandedOffPins();
+      cache.prefetch(
+        [{ kind: "font", src: "/file:/extra1.ttf?v=1", family: "extra_one" }],
+        2,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      cache.prefetch(
+        [{ kind: "font", src: "/file:/extra2.ttf?v=1", family: "extra_two" }],
+        2,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(cache.isResident(key)).toBe(false);
+      expect([...loadedFaces].map((f) => f.family)).not.toContain("chelsea_market");
+    } finally {
       overlay.remove();
     }
   });

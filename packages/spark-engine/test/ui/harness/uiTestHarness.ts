@@ -136,6 +136,7 @@ export function createHarness(
     loadCheckpoint?: string;
     beforeConnect?: (game: Game) => void;
     connect?: boolean;
+    holdForFirstBeat?: boolean;
     holdAssets?: boolean;
     holdPresence?: boolean;
     holdLayout?: boolean;
@@ -274,7 +275,7 @@ export function createHarness(
   let connected: Promise<void> | null = null;
   const ensureConnected = () => {
     if (!connected) {
-      connected = game.connect(respond);
+      connected = game.connect(respond, { holdForFirstBeat: opts?.holdForFirstBeat });
     }
     return connected;
   };
@@ -296,7 +297,7 @@ export function createHarness(
       return game.preview(MAIN_URI, line);
     },
     reconnect() {
-      return game.connect(respond);
+      return game.connect(respond, { holdForFirstBeat: opts?.holdForFirstBeat });
     },
     jumpTo(address: ProgramAddress) {
       game.jumpTo(address);

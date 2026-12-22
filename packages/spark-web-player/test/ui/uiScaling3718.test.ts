@@ -23,10 +23,14 @@ interface Reading {
   rootFontSize: string;
 }
 
+type ScaleStyles = Pick<Reading, "width" | "height" | "transform" | "transformOrigin">;
+
 interface ProbeResult {
   initial: Reading;
   resized: Reading | null;
-  afterDispose: { width: string; height: string; transform: string };
+  beforeDispose: ScaleStyles;
+  afterDispose: ScaleStyles;
+  afterNext: ScaleStyles | null;
 }
 
 let outDir: string;
@@ -62,6 +66,7 @@ const measure = (options: {
   height: number;
   theme: SetThemeParams;
   resizeTo?: { width: number; height: number };
+  nextTheme?: SetThemeParams;
 }) =>
   page.evaluate(
     (opts) =>
@@ -116,7 +121,7 @@ describe("#game-ui scales uniformly from config.ui.reference_resolution (#3718)"
     ];
 
     for (const c of cases) {
-      const { initial, afterDispose } = await measure({ width: W, height: H, theme: c.theme });
+      const { initial } = await measure({ width: W, height: H, theme: c.theme });
       expect(initial.rootFontSize, c.name).toBe("");
       expect(initial.rect.width, c.name).toBeCloseTo(W, 1);
       expect(initial.rect.height, c.name).toBeCloseTo(H, 1);
@@ -130,7 +135,37 @@ describe("#game-ui scales uniformly from config.ui.reference_resolution (#3718)"
         expect(parseFloat(initial.height), c.name).toBeCloseTo(H / c.expectedScale, 2);
         expect(initial.transformOrigin, c.name).toMatch(/^0(px)? 0(px)?$/);
       }
-      expect(afterDispose).toEqual({ width: "", height: "", transform: "" });
+    }
+  });
+
+  test("the picture keeps its scale after its manager is disposed, until the next manager applies its own (#3828)", async () => {
+    const scaled: SetThemeParams = {
+      breakpoints: BREAKPOINTS,
+      variables: [],
+      scale_with_screen_size: true,
+      reference_resolution: REF,
+      screen_match_mode: "match",
+      match: 1,
+    };
+    const unscaledStyles = { width: "", height: "", transform: "", transformOrigin: "" };
+    const nexts: { name: string; nextTheme: SetThemeParams; scale: number }[] = [
+      { name: "same scaling", nextTheme: scaled, scale: 360 / 1080 },
+      { name: "different scaling", nextTheme: { ...scaled, reference_resolution: { width: 1280, height: 720 } }, scale: 0.5 },
+      { name: "scaling off", nextTheme: { ...scaled, scale_with_screen_size: false }, scale: 1 },
+      { name: "pane at the reference size", nextTheme: { ...scaled, reference_resolution: { width: 640, height: 360 } }, scale: 1 },
+    ];
+
+    for (const { name, nextTheme, scale } of nexts) {
+      const { beforeDispose, afterDispose, afterNext } = await measure({ width: 640, height: 360, theme: scaled, nextTheme });
+      expect(scaleOf(beforeDispose.transform), name).toBeCloseTo(360 / 1080, 6);
+      expect(afterDispose, name).toEqual(beforeDispose);
+      if (scale === 1) {
+        expect(afterNext, name).toEqual(unscaledStyles);
+      } else {
+        expect(scaleOf(afterNext!.transform), name).toBeCloseTo(scale, 6);
+        expect(parseFloat(afterNext!.width), name).toBeCloseTo(640 / scale, 2);
+        expect(parseFloat(afterNext!.height), name).toBeCloseTo(360 / scale, 2);
+      }
     }
   });
 

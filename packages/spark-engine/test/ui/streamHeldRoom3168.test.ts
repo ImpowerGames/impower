@@ -3,9 +3,9 @@ import { EventMessage } from "../../src/game/core/classes/messages/EventMessage"
 import { createHarness, flattenMessages, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { callInStory } from "../harness/gameUnderTest";
 
-const LAYOUT = `view phone {
+const LAYOUT = (props = "") => `view phone {
   handset {
-    stream.thread {
+    stream.thread ${props} {
       template.dialogue.bubble.incoming #variant=receive { text }
       template.dialogue.bubble.outgoing #variant=send { text }
     }
@@ -27,16 +27,11 @@ define style.draft {
 }
 `;
 
-const AUTO = `define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
-}
-`;
+const AUTO = "#advance=auto #pause=0.6s";
 
 const REPLY = "Anything you can do about it? Because I would rather not wait out here all night.";
 
-const EXAMPLE = `${LAYOUT}
-${AUTO}
+const EXAMPLE = `${LAYOUT(AUTO)}
 scene start
   [[open phone]]
   MIA [receive]: slight problem
@@ -45,8 +40,7 @@ scene start
 end
 `;
 
-const TWO_REPLIES = `${LAYOUT}
-${AUTO}
+const TWO_REPLIES = `${LAYOUT(AUTO)}
 scene start
   [[open phone]]
   SAM [send]: first reply
@@ -55,7 +49,7 @@ scene start
 end
 `;
 
-const CLICKED = `${LAYOUT}
+const CLICKED = `${LAYOUT()}
 scene start
   [[open phone]]
   MIA [receive]: slight problem
@@ -85,9 +79,7 @@ ${EXAMPLE.replace(
       }`,
 )}`;
 
-const PROTO = EXAMPLE.replace("view phone {", "view __proto__ {")
-  .replace("define stream.phone {", "define stream.__proto__ {")
-  .replace("[[open phone]]", "[[open __proto__]]");
+const PROTO = EXAMPLE.replace("view phone {", "view __proto__ {").replace("[[open phone]]", "[[open __proto__]]");
 
 const SWAPPED = `store expanded = true
 
@@ -523,7 +515,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     expect(h.game.load(saved!.data)).toBe(true);
     const from = wire(h).length;
     const connect = h.game.connect;
-    h.game.connect = h.game.redisplay.bind(h.game);
+    h.game.connect = (send) => h.game.redisplay(send);
     try {
       await h.reconnect();
       h.game.module.ui.sweepReconcile();

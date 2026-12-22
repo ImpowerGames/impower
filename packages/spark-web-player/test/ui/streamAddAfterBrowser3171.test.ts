@@ -32,7 +32,7 @@ define character.SAM {
 
 view phone {
   handset {
-    stream.thread {
+    stream.thread #advance=auto #pause=0.6s #replace=run #stack=bottom {
       template.dialogue.bubble.incoming #variant=receive { text }
       template.dialogue.bubble.outgoing #variant=send #add=after { text }
     }
@@ -43,13 +43,6 @@ view phone {
       }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
-  clear = "run"
-  stack = "bottom"
 }
 
 define style.thread {

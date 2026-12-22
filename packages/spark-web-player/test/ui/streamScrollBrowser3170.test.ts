@@ -35,7 +35,7 @@ const lines = (from: number, to: number) =>
     (_, i) => `  RAFFLES: ${message(from + i)}${from + i === to ? " >" : ""}`,
   ).join("\n");
 
-const STREAM = `stream.messages {
+const stream = (settings: string) => `stream.messages ${settings} {
       template.dialogue.bubble { text }
     }`;
 
@@ -54,7 +54,9 @@ const thread = ({
   still = false,
   stack = "bottom" as "bottom" | "top",
   runs = [6, 10, 13],
-} = {}) => `define character.RAFFLES {
+} = {}) => {
+  const settings = `#advance=auto #pause=0.6s${carry ? ` #replace=run #carry=${carry}` : ""}${stack === "bottom" ? " #stack=bottom" : ""}`;
+  return `define character.RAFFLES {
   name = "RAFFLES"
 }
 
@@ -62,18 +64,12 @@ view phone {
 ${
   wrapped || shared || heading || footer
     ? `  thread #height=${height}px {${heading ? `\n    heading "Chat"` : ""}
-    ${STREAM}${shared ? `\n    ${STREAM}` : ""}${footer ? `\n    notes "Read receipts"` : ""}
+    ${stream(settings)}${shared ? `\n    ${stream(settings)}` : ""}${footer ? `\n    notes "Read receipts"` : ""}
   }`
-    : `  stream.thread.messages #height=${height}px {
+    : `  stream.thread.messages ${settings} #height=${height}px {
     template.dialogue.bubble { text }
   }`
 }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
-  stack = "${stack}"${carry ? `\n  clear = "run"\n  carry = ${carry}` : ""}
 }
 
 define style.thread {
@@ -116,6 +112,7 @@ scene start
 ${runs.map((to, i) => lines(i === 0 ? 1 : runs[i - 1]! + 1, to)).join("\n")}
 end
 `;
+};
 
 const browser = streamStackBrowser();
 
@@ -184,7 +181,7 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
   }, 120_000);
 
   describe.each(SCROLLERS)("when $name scrolls", ({ wrapped }) => {
-    test("is at its end after each line of a run lands, in a `clear = never` thread with an earlier run on screen", async () => {
+    test("is at its end after each line of a run lands, in a thread without `#replace` with an earlier run on screen", async () => {
       const page = await open({ wrapped });
       try {
         for (const n of [2, 3, 4, 5, 6]) {

@@ -64,7 +64,7 @@ Here `RAFFLES [receive]:` makes an incoming bubble, `BUNNY [send]:` an outgoing 
 
 A line of a kind with no template adds nothing to the stream. Each line adds one entry after the last, and types into its entry as it would into a box: the speaker's name goes to a `speakername` inside the entry, the line to a `text` directly inside the element that takes it, and a click finishes the typing. A template built from a component names the kind once, on the element directly around the `text`, as in `template.bubble { framed { dialogue { text } } }`: the template takes dialogue lines because of the `dialogue` inside it, and each line shows in that `dialogue`, inside `framed` ([A layout for each kind of text](./Screens.md#a-layout-for-each-kind-of-text)). Each line waits for a click before the next one, as a line in a box does, unless the stream advances by itself (see [A stream that advances by itself](#a-stream-that-advances-by-itself)).
 
-Whatever a line writes into its entry stays there as long as the entry does. Entries stay until `[[clear phone]]` or `[[close phone]]`. After a clear, the line the clear is on becomes the first entry, after any entries the stream's `#carry` keeps (see [Replacing at each run](#replacing-at-each-run)); after a close, the layout opens empty the next time. `clear` works on any layout that holds a stream, and on `textstream` (see [Screens & Navigation](./Screens.md)). On a layout with no stream, the editor warns "`card` has no stream to clear." and the game ignores it.
+Whatever a line writes into its entry stays there as long as the entry does. Entries stay until `[[clear phone]]` or `[[close phone]]`, unless the stream's own `#replace` or `#clear` takes them away sooner (see [Replacing at each run](#replacing-at-each-run) and [`#clear` on a stream](#clear-on-a-stream)). After a clear, the line the clear is on becomes the first entry, after any entries the stream's `#carry` keeps (see [Replacing at each run](#replacing-at-each-run)); after a close, the layout opens empty the next time. `clear` works on any layout that holds a stream, and on `textstream` (see [Screens & Navigation](./Screens.md)). On a layout with no stream, the editor warns "`card` has no stream to clear." and the game ignores it.
 
 An entry appears and leaves as any element does (see [Appearing and leaving](./StyleProps.md#appearing-and-leaving)): a new entry arrives from its `@initial` look, and a clear plays each entry's `@hide` before removing it. A line that extends the line before it adds to that entry, which stays on screen.
 
@@ -133,8 +133,9 @@ end
 | `#replace` | `run` | the stream adds to what it holds | Each new run replaces the entries of the runs before it. |
 | `#carry` | a count | `0` | How many of the newest entries stay through a replace and through `[[clear NAME]]`. |
 | `#stack` | `top`, `bottom` | `top` | With `bottom`, each line arrives at the bottom of the stream and the entries before it move up. |
+| `#clear` | written with no value | the stream keeps its entries | The stream empties when the story shows a line it has no template for. |
 
-The props belong to the stream they are written on, so two streams in one layout can differ. On any other element the editor warns "`#advance` only applies to a `stream`.", and a value a prop does not take gets a warning that says what it takes.
+The props belong to the stream they are written on, so two streams in one layout can differ. `#clear` works on [every element](./Structure.md#clear-content-that-lasts-one-line). The rest work only on a stream, and on any other element the editor warns "`#advance` only applies to a `stream`." A value a prop does not take gets a warning that says what it takes.
 
 A stream that advances by itself starts each line `#pause` after the one before it finishes typing. It waits for a click at the last line before the story leaves the layout's streams, where the next line goes elsewhere, a menu comes up or the story ends, and at any line that ends with `>`, the mark that already means "wait for a click". A click before a wait shows every line up to that wait at once. A line that ends with `>>` is followed at once by the next one, with no `#pause` (see [Carrying on without a click](./JoiningLines.md#133-carrying-on-without-a-click)).
 
@@ -209,6 +210,49 @@ The stream's box changes size once as the page turns. It keeps the leaving page'
 - A `#carry` larger than the number of entries keeps all of them.
 
 The preview on a line, a step back and a loaded save show the entries the game would have at that line: the carried ones and the run's lines up to it.
+
+### `#clear` on a stream
+
+With `#clear`, a stream's entries do not outlast the lines that wrote them. The stream empties when the story shows a line it has no template for:
+
+```sparkdown
+view phone {
+  stream.thread #advance=auto #clear {
+    template.dialogue.bubble { text }
+  }
+}
+
+scene start
+  [[open phone]]
+  MIA: slight problem
+  MIA: doors locked
+  The street is empty.
+  MIA: still here?
+end
+```
+
+The thread shows both of Mia's messages, is empty while the narration shows in its own view, and then holds "still here?" alone. Without `#clear` the two messages stay up over the narration, and "still here?" is added under them.
+
+This is the rule `#clear` has on any element (see [`#clear`: content that lasts one line](./Structure.md#clear-content-that-lasts-one-line)), applied to the stream's entries:
+
+- A line the stream has a template for never empties it. That includes a line whose template carries `#add=after`, before its entry joins (see [Adding an entry when its line ends](#adding-an-entry-when-its-line-ends)).
+- A beat with no words, such as a wait or a picture shown by itself, empties it, unless an `#add=after` entry joins at that beat.
+- A beat that carries on in the same box after a `>` break, and a picture shown while that box waits, leave the entries alone. So does a directive that only opens, closes or clears a view.
+- A menu shown by itself leaves the entries alone, unless its choices are in the stream's own view.
+- Every entry leaves by its `@hide`, and the stream's box changes size once, as at a `[[clear NAME]]`. `#carry` keeps none of them.
+- In a view with more than one stream, a line only one of them takes empties the others that are marked `#clear`.
+- A picture or name a cast shows with `#clear` leaves with the entry of its line.
+
+`#clear` and `#replace=run` are independent. `#replace=run` decides what a new run does to the entries of the runs before it, and `#clear` decides what a line that goes elsewhere does to them:
+
+| | A line the stream takes | A line that goes elsewhere |
+| --- | --- | --- |
+| neither | added | kept |
+| `#replace=run` | added; a new run's first line removes the earlier runs' entries first | kept |
+| `#clear` | added | emptied |
+| `#replace=run #clear` | added; a new run's first line removes the earlier runs' entries first | emptied |
+
+The preview on a line, a step back and a loaded save show the stream empty where `#clear` emptied it. `#clear` on an element inside a stream's template does nothing, and the editor warns on it: an entry keeps what its line wrote for as long as the entry stays.
 
 ### Stacking from the bottom
 
@@ -309,7 +353,7 @@ The join comes before whatever takes the stream away. When the next beat closes 
 
 A reply written with a second wait, `SAM [send]: Got it. > >`, as in the example, waits twice: after the first click the reply is a bubble on a fresh page, the strip is empty and the arrow waits in it, and the second click moves on. The part between the two `>` is a beat with no words, and two rules make that ending clean:
 
-- A beat with no words adds no entry to a stream, for any template, with or without `#add=after`. It still ends the line before it.
+- A beat with no words adds no entry to a stream, for any template, with or without `#add=after`. It still ends the line before it. A stream marked `#clear` empties at such a beat, except when the line it ends joins the stream there: here the reply's bubble is added at the first click, so a `#clear` thread would keep its entries through the second wait.
 - An element marked `#clear` counts as empty during a beat that writes no words to it, so it leaves by its `@hide` as it does when `#clear` empties it. The rule drawn inside the draft therefore fades out at that click as it does at any send.
 
 The preview on a line, a step back and a loaded save show an `#add=after` entry for every line that has ended by that point, settled, and none for the line shown. A click during a run leaves every entry that would have joined by the run's end in place.
@@ -524,7 +568,7 @@ With this style a single speaker stands at one spot, the two speakers of an exch
 An entry is on screen while it has content, and [`#clear`](./Structure.md#clear-content-that-lasts-one-line) on its picture says how long that is:
 
 - Without `#clear`, the picture stays until the script hides it. This suits a game that keeps several characters on screen.
-- With `#clear`, the picture lasts as long as the line that showed it is on screen: one line in a dialogue box, and as long as that line's entry stays in a stream, which keeps both speakers of an exchange up.
+- With `#clear`, the picture lasts as long as the line that showed it is on screen: one line in a dialogue box, and as long as that line's entry stays in a stream, which keeps both speakers of an exchange up. It leaves when `[[clear NAME]]`, or a `#replace` or `#clear` on the stream, removes that entry.
 - If the next line shows a picture of the same character, the picture is replaced, not emptied, so the entry stays and only its `#variant` changes.
 
 An emptied entry stays, unseen, until another character's entry arrives or the script hides it. The character's framing and pose outlast both the emptied entry and its removal by another character's arrival, so when Mia returns after Sam's lines with a picture that writes no `at` and no `with`, her new entry is at the side and in the pose she last held. Only hiding her or the layer ends it. With the two-level template above, a speaker who returns after a line of narration appears in place at once, as any picture does when it is shown, and a different speaker slides in, because the new entry's `@initial` plays. A property named in an `@initial` block moves only when the element's transition names it, as `translate` is named here. A one-level template, `cast { template.portrait #clear { image } }`, suits a game where every appearance should slide.

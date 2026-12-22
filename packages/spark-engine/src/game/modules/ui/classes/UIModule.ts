@@ -33,12 +33,13 @@ import { linePick } from "@impower/sparkdown/src/compiler/syntax";
 import { default_morph } from "../constructors/default_morph";
 import { pageKey } from "../../../core/utils/pageKey";
 import { streamSettings, type StreamRun } from "../../../core/classes/presenters/streamRuns";
+import { endsLinesIn } from "../../../core/classes/presenters/textLayouts";
 import {
   finalBeatWritePhase,
   splitBeatWritePhases,
 } from "../../../core/classes/presenters/beatWrites";
 import { isLayeredImage, isPictureFile, isVectorFile } from "../utils/imageFiles";
-import { holdsWords, lineLabelled, streamAt, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
+import { holdsWords, lineEntry, lineLabelled, streamAt, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 import {
   BOOLEAN_ATTRIBUTES,
@@ -49,6 +50,7 @@ import {
   HELD_ROOM_ATTRIBUTE,
   isAttributeProp,
   isReservedAttribute,
+  marksClear,
   PRESENCE_ATTRIBUTE,
   STREAM_FROM_ATTRIBUTE,
   STREAM_ORIGIN_ATTRIBUTE,
@@ -192,6 +194,8 @@ import { collectLayerNames } from "@impower/sparkdown/src/compiler/validators";
 import { sameShownParts, shownText } from "@impower/sparkdown/src/display/storyParts";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { bodyChildLists } from "../utils/bodyChildren";
+import { EmptiedPictures } from "../utils/EmptiedPictures";
+import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
 import { getVarName } from "../utils/getVarName";
 import {
@@ -338,11 +342,6 @@ function pictureFileName(file: { src: string; uri?: string; name?: string }): st
   }
 }
 
-function marksClear(node: ElementNode): boolean {
-  const clear = node.props["clear"];
-  return clear?.kind === "literal" && clear.value === true;
-}
-
 function nodeShape(
   node: BodyNode,
   components: Readonly<Record<string, ComponentNode | undefined>>,
@@ -377,32 +376,6 @@ function bodyShape(
 
 const sameEntries = (a: ShownValues, b: ShownValues): boolean =>
   a.size === b.size && [...a].every(([name, value]) => b.has(name) && Object.is(value, b.get(name)));
-
-function sameValue(a: unknown, b: unknown): boolean {
-  if (a === b) {
-    return true;
-  }
-  if (typeof a !== "object" || typeof b !== "object" || !a || !b) {
-    return false;
-  }
-  if (Array.isArray(a)) {
-    return (
-      Array.isArray(b) &&
-      a.length === b.length &&
-      a.every((v, i) => sameValue(v, b[i]))
-    );
-  }
-  if (Array.isArray(b)) {
-    return false;
-  }
-  const x = a as Record<string, unknown>;
-  const y = b as Record<string, unknown>;
-  const keys = Object.keys(x);
-  return (
-    keys.length === Object.keys(y).length &&
-    keys.every((k) => k in y && sameValue(x[k], y[k]))
-  );
-}
 
 type ImagePick = string | ((layer: ImageLayer) => string | undefined);
 
@@ -548,6 +521,7 @@ interface Composition {
   afterSent: (() => void)[];
   expected: (string | number)[];
   ending?: boolean;
+  heldForBeat?: boolean;
   time?: number;
   sweep?: boolean;
   swap?: boolean;
@@ -684,16 +658,6 @@ const contentRecordsOf = (state: UIState): ContentRecords => {
   const { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, image } = state;
   return { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, image };
 };
-
-const changedKeys = (a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined): string[] =>
-  [...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])].filter(
-    (key) => !sameValue(ownEntry(a, key), ownEntry(b, key)),
-  );
-
-const changedEntries = (a: readonly string[] = [], b: readonly string[] = []): string[] => [
-  ...a.filter((entry) => !b.includes(entry)),
-  ...b.filter((entry) => !a.includes(entry)),
-];
 
 const READS_ONLY_GLOBALS = /^{?[\w\s.+\-*/%<>=~]+}?$/;
 
@@ -1279,6 +1243,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _overwritten: Record<ContentKind, WeakSet<Element>> = { text: new WeakSet(), image: new WeakSet() };
 
+  protected _emptiedPictures = new EmptiedPictures();
+
   protected _lineWatched: ReadonlySet<string> = new Set();
 
   protected _lineSent?: string;
@@ -1745,18 +1711,40 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._sweptBeforePlay = true;
   }
 
-  async finishConnect(epoch?: number): Promise<void> {
-    if (
-      (epoch !== undefined && this.superseded(epoch)) ||
-      !this._compose ||
-      this._compose.kind !== "display"
-    ) {
+  async finishConnect(epoch?: number, holdForFirstBeat = false): Promise<void> {
+    const c = this._compose;
+    if ((epoch !== undefined && this.superseded(epoch)) || !c || c.kind !== "display") {
       return;
     }
     this.reconcileRoutedLayouts();
-    this._compose.standing = this.standingScreen();
+    c.standing = this.standingScreen();
     this._sweptBeforePlay = true;
-    await this.endCompose({ sweep: true });
+    if (!holdForFirstBeat) {
+      await this.endCompose({ sweep: true });
+      return;
+    }
+    c.sweep = true;
+    c.heldForBeat = true;
+    this.keepStanding(c);
+  }
+
+  get holdingConnect(): boolean {
+    return this._compose?.heldForBeat === true;
+  }
+
+  showHeldConnect(): void {
+    const c = this._compose;
+    if (c?.heldForBeat) {
+      c.heldForBeat = false;
+      void this.endCompose({ sweep: true });
+    }
+  }
+
+  protected keepStanding(c: Composition): void {
+    if (c.standing) {
+      this._standing = c.standing;
+      this._standingOps = this._uiOps;
+    }
   }
 
   sweepReconcile() {
@@ -1901,9 +1889,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     }
     const changed = this.changedContent(shown);
+    const ownEmptied = this._emptiedPictures.notRedrawn(
+      this.getOrCreateRootLayoutElement(),
+      this._ownPaths.image,
+      this._state,
+      (el) => this.elementPath(el),
+      (target) => this.textElements(target),
+    );
     const checked = {
       text: new Set([...changed.text, ...ownHeld.text]),
-      image: new Set([...changed.image, ...ownHeld.image]),
+      image: new Set([...changed.image, ...ownHeld.image, ...ownEmptied]),
     };
     if (checked.text.size === 0 && checked.image.size === 0) {
       return true;
@@ -1926,10 +1921,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const own = this._ownPaths[kind].has(path);
         const restores =
           kind === "text" ? texts.has(el) : (own ? pictured : imaged).has(el) && !cleared.has(path);
+        const settled = this._clearMarked.has(el) || restores || emptied[kind].has(el);
         if (own) {
-          return !ownHeld[kind].has(el) || (!this._clearMarked.has(el) && restores);
+          const pictureGone = kind === "image" && ownEmptied.has(el) && !settled;
+          return !pictureGone && (!ownHeld[kind].has(el) || (!this._clearMarked.has(el) && restores));
         }
-        return this._clearMarked.has(el) || restores || emptied[kind].has(el);
+        return settled;
       }),
     );
   }
@@ -3791,6 +3788,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return false;
     }
     const open = this._compose;
+    if (open?.heldForBeat) {
+      if (kind === "beat") {
+        return this.adoptHeld(open, number);
+      }
+      this.showHeldConnect();
+    }
     if (
       open &&
       ((open.kind === "display" && !(open.ending && this._beatPlaying)) ||
@@ -3824,6 +3827,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.sendCompose(open, false);
     }
     this._compose = next;
+    return true;
+  }
+
+  protected adoptHeld(held: Composition, number?: number): boolean {
+    this.flushUIBatch(false);
+    held.heldForBeat = false;
+    held.kind = "beat";
+    const beat = this._beat;
+    if (beat && !beat.composition) {
+      beat.composition = held;
+      held.beat = beat;
+    }
+    held.number = number ?? held.beat?.number ?? this.startBeat();
+    this.keepStanding(held);
+    held.standing = undefined;
     return true;
   }
 
@@ -3865,9 +3883,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     c.ending = true;
+    c.heldForBeat = false;
     c.settled = this.endsTransitions();
     c.time = options.time;
-    c.sweep = options.sweep;
+    c.sweep = options.sweep || c.sweep;
     c.swap = options.swap;
     c.after = options.after;
     await this.realized(c);
@@ -5082,7 +5101,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return (
       this._motion &&
       this.canMove() &&
-      (this._compose?.kind !== "display" || this._beatPlaying)
+      (this._compose?.kind !== "display" || this._compose.heldForBeat === true || this._beatPlaying)
     );
   }
 
@@ -12010,6 +12029,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (!sequence && $.knownEmpty("image", targetEls)) {
           return;
         }
+        if (!sequence) {
+          $._emptiedPictures.add(targetEls);
+        }
         const moving = !instant && $.moving();
         const arriving: Element[] = [];
         const timed = (e: ImageInstruction) => $.timedPicture(e);
@@ -12851,13 +12873,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             const joins = pending !== undefined && !this.continuesEntry(node, line, pending, at);
             const adds =
               joins || (line !== undefined && !addsAfter(this.resolvedTemplate(node, line, at)));
-            return { node, id, at, line, adds };
+            return { node, id, at, line, joins, adds };
           });
           const adds = lines.some((stream) => stream.adds);
           const entered = lines.some((stream) => stream.line !== undefined);
           const repeated =
             Boolean(instructions.hold) || lines.some(({ id }) => states[id]?.beat === beat);
-          for (const { node, id, at, line } of lines) {
+          for (const { node, id, at, line, joins } of lines) {
             const lane = run?.lanes.get(id);
             const stream = states[id] ?? { entries: [], current: 0 };
             const repeat = stream.beat === beat || Boolean(instructions.hold);
@@ -12866,8 +12888,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             const turns =
               settings.replace === "run" &&
               (!previous || Boolean(previous.ends) || Boolean(previous.unturned) || !entered);
-            const clears = restarted || (turns && adds);
-            const carry = clears ? settings.carry : undefined;
+            const empties =
+              settings.clear && !repeated && !line && !joins &&
+              stream.entries.length > (stream.reserved ?? 0) && endsLinesIn($._game, instructions, layout);
+            const clears = restarted || (turns && adds) || empties;
+            const carry = empties ? 0 : clears ? settings.carry : undefined;
             const kept = repeated ? ownEntry($._state.streamAhead, id) : lane?.ahead.map(aheadLine);
             if (kept && kept.length > 0) {
               aheads.set(id, kept);
@@ -14666,12 +14691,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected linesShowing(opened: readonly string[]): CastLine[] {
-        const lines: CastLine[] = Object.entries($._state.streams ?? {}).flatMap(
-          ([key, stream]) =>
-            stream.entries.length > stream.current
-              ? [{ key, index: stream.current, entry: stream.entries[stream.current]!.id }]
-              : [],
-        );
+        const lines: CastLine[] = Object.entries($._state.streams ?? {})
+          .map(([key, stream]) => ({ key, index: stream.current, entry: lineEntry(stream)?.id }))
+          .filter((line) => line.entry !== undefined);
         const page = $._state.page;
         if (page && opened.includes(PAGE_SCROLLER)) {
           page.entries.forEach((entry, index) => {
@@ -14707,7 +14729,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             return false;
           }
           return line.entry !== undefined
-            ? stream.entries.some((entry) => entry.id === line.entry)
+            ? stream.after?.id === line.entry || stream.entries.some((entry) => entry.id === line.entry)
             : (stream.cleared ?? 0) === line.cleared && stream.entries.length > line.index;
         });
       }

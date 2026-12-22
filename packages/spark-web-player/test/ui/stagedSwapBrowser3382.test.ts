@@ -26,18 +26,13 @@ define character.SAM {
 
 view phone {
   handset {
-    stream.thread {
+    stream.thread #advance=auto #pause=0.2s #replace=run {
       template.dialogue.bubble.incoming #variant=receive { text }
       template.dialogue.bubble.outgoing #variant=send #add=after { text }
     }
   }
 }
 
-define stream.phone {
-  advance = "auto"
-  pause = "0.2s"
-  clear = "run"
-}
 ${before}
 define style.bubble {
   padding = "4px"
@@ -94,7 +89,7 @@ const shownAfter = async (page: Page) => {
   return settled.entries.filter((entry) => entry.visibility === "visible").map((entry) => entry.text);
 };
 
-describe("in Chromium, a send in a `clear = run` stream (I-3382)", () => {
+describe("in Chromium, a send in a `#replace=run` stream (I-3382)", () => {
   test("writes the next page into the stream hidden while the leaving bubbles fade, then shows it", async () => {
     page = await open(PHONE(""));
     await call(page, "until", "reply");
