@@ -220,6 +220,13 @@ export default class PresencePlayer {
     };
   }
 
+  replay(element: HTMLElement): Promise<void> {
+    const settle = this.enterInitial([element]);
+    element.setAttribute(PRESENCE_ATTRIBUTE, "initial");
+    settle();
+    return this.play(element, "show");
+  }
+
   change(element: Element, presence: string | null): () => void {
     this._before.delete(element);
     if (presence === "initial") {

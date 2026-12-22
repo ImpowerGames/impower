@@ -114,6 +114,16 @@ async function interrupt(selector: string, ms: number, target: string, picture: 
   return [...before, ...(await record(selector, ms * 3))];
 }
 
+async function settles(target: string, sequence: unknown[], ms: number): Promise<boolean> {
+  await rest();
+  let settled = false;
+  void game.module.ui.image.write(target, sequence).then(() => {
+    settled = true;
+  });
+  await record(`.${target}`, ms);
+  return settled;
+}
+
 async function preview(line: number, selector: string): Promise<Look[]> {
   await game.preview(MAIN_URI, line);
   await flush(30);
@@ -154,4 +164,5 @@ async function loadSave(source: string, css: string, selector: string): Promise<
   stepBack,
   loadSave,
   looks,
+  settles,
 };

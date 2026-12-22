@@ -6137,7 +6137,7 @@ export default class UIManager extends Manager {
           }
           if (animation.releases) {
             const begins = (startTime ?? 0) <= this.preciseNow(this.documentNow()) + PREPARED_FRAME_MS;
-            playLayerShow(targetEl, animation, effects, player, targetPlayers, begins, (own) => this.dropSettledAnimation(own));
+            playLayerShow(targetEl, animation, effects, player, targetPlayers, begins, { settle: (own) => this.dropSettledAnimation(own), arrive: (el) => void this._presence.replay(el) });
             continue;
           }
           const created = effects.flatMap((e) => player.add(e));

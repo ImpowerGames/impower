@@ -97,6 +97,12 @@ function installWAAPIStub(win: any) {
       getKeyframes() {
         return Array.isArray(this.keyframes) ? this.keyframes : [];
       }
+      setKeyframes(keyframes: unknown) {
+        this.keyframes = keyframes;
+      }
+      getTiming() {
+        return this.options ?? {};
+      }
     };
   }
   if (!win.document.timeline) {

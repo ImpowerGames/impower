@@ -6,6 +6,7 @@ import type { PresenceLooks } from "../../../core/utils/presenceStyleBlocks";
 import type { LineAnimation } from "../classes/messages/WriteImageMessage";
 import type { Animation } from "../types/Animation";
 import type { Ease } from "../types/Ease";
+import { playsForward } from "./playsForward";
 
 export interface AnimationContext {
   animation?: Record<string, Animation>;
@@ -115,15 +116,6 @@ const endpointFrames = (
     last: lastOffset < 1 ? null : frames.at(-1)!,
   };
 };
-
-const playsForward = (direction: string, iteration: number): boolean =>
-  direction === "reverse"
-    ? false
-    : direction === "alternate"
-      ? iteration % 2 === 0
-      : direction === "alternate-reverse"
-        ? iteration % 2 === 1
-        : true;
 
 const endsAwayFromStart = (animation: Animation, iterations: number): boolean => {
   const frames: Record<string, unknown>[] = animation.keyframes ?? [];

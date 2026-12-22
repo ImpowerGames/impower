@@ -49,6 +49,11 @@ define animation.glow {
   timing { duration = 0 }
 }
 
+define animation.blink {
+  keyframes { { opacity = "0.2" }, { opacity = "1" } }
+  timing { duration = 0.3, iterations = "infinite" }
+}
+
 define animation.pop {
   keyframes { { opacity = "0" }, { opacity = "1" } }
   timing { duration = 0.8, easing = "linear" }
@@ -340,6 +345,7 @@ describe("in Chromium, an element that shows pictures takes its opacity from its
     ["[[show portrait]]", 0],
     ["[[show portrait over 0.2s]]", 3],
     ["[[show portrait after 0.3s over 0.2s]]", 3],
+    ["[[show portrait after 0.3s over 0.02s]]", 0],
   ])("`%s` brings a hidden portrait styled at 0.6 back to 0.6, with no jump", async (show, frames) => {
     const source = story(LAYER, FAINT, [
       "RAFFLES: [[show portrait raffles]] Follow me.",
@@ -354,18 +360,65 @@ describe("in Chromium, an element that shows pictures takes its opacity from its
     expect(drawn.at(-1), tell(shows!)).toBeCloseTo(0.6, 5);
   }, 120_000);
 
-  test("a portrait hidden and shown again by one line fades back in from nothing", async () => {
-    const source = story(LAYER, FAINT, [
+  test.each([
+    "[[show portrait after 0.3s]] Quietly.",
+    "[[show portrait bunny after 0.3s]] Quietly.",
+    "They come back quietly. [[show portrait bunny]]",
+  ])("a hidden portrait fades in by its style when its show starts later in the line: `%s`", async (line) => {
+    const source = story(LAYER, FADES, [
+      "RAFFLES: [[show portrait raffles]] Follow me.",
+      "[[hide portrait]] They slip out.",
+      line,
+    ]);
+    const [, shows] = await played(source, 2, 2000);
+    const drawn = shows!.map(({ looks }) => looks[0]!.drawn);
+    expect(drawn[0], tell(shows!)).toBe(0);
+    expect(drawn.filter((opacity) => opacity > 0.02 && opacity < 0.98).length, tell(shows!)).toBeGreaterThan(5);
+    expectRises(drawn, tell(shows!));
+    expect(drawn.at(-1), tell(shows!)).toBe(1);
+  }, 120_000);
+
+  test("a show that plays back and forth ends on the portrait's own opacity, with no jump", async () => {
+    const styles = `${FAINT}
+
+define animation.show {
+  keyframes { { opacity = "0" }, { opacity = "1" } }
+  timing { duration = 0.2, iterations = 3, direction = "alternate", easing = "linear" }
+}`;
+    const source = story(LAYER, styles, [
+      "RAFFLES: [[show portrait raffles]] Follow me.",
+      "[[hide portrait]] They slip out.",
+      "[[show portrait]] Quietly.",
+    ]);
+    const [, shows] = await played(source, 2, 1200);
+    const drawn = showing(shows!, "raffles").map((look) => look.drawn);
+    expect(Math.max(...drawn), tell(shows!)).toBeLessThan(0.601);
+    expect(partly(showing(shows!, "raffles")).length, tell(shows!)).toBeGreaterThan(5);
+    expect(drawn.at(-1), tell(shows!)).toBeCloseTo(0.6, 5);
+  }, 120_000);
+
+  test("a write that covers an endless animation with its own show settles", async () => {
+    const source = story(LAYER, "", ["RAFFLES: [[show portrait raffles]] Follow me.", "They leave."]);
+    const blinks = { control: "animate", with: [{ name: "blink" }] };
+    const shows = { control: "show", assets: ["bunny"] };
+    expect(await open(source, true, (page) => call<boolean>(page, "settles", "portrait", [blinks, shows], 1000))).toBe(true);
+  }, 120_000);
+
+  test.each([
+    ["0.6", FAINT, 0.6],
+    ["1 with fades", FADES, 1],
+  ])("a portrait styled at %s that one line hides and shows again fades back in from nothing", async (_, styles, settled) => {
+    const source = story(LAYER, styles, [
       "RAFFLES: [[show portrait raffles]] Follow me.",
       "[[hide portrait]] [[show portrait over 0.2s]] They blink.",
     ]);
     const [shows] = await played(source, 1, 800);
     const all = showing(shows!, "raffles").map((look) => look.drawn);
-    const drawn = all.slice(all.findIndex((opacity) => opacity < 0.59));
-    expect(drawn[0], tell(shows!)).toBeLessThan(0.3);
-    expect(drawn.filter((opacity) => opacity > 0 && opacity < 0.6).length, tell(shows!)).toBeGreaterThan(2);
+    const drawn = all.slice(all.findIndex((opacity) => opacity < settled - 0.01));
+    expect(drawn[0], tell(shows!)).toBeLessThan(settled / 2);
+    expect(drawn.filter((opacity) => opacity > 0 && opacity < settled).length, tell(shows!)).toBeGreaterThan(2);
     expectRises(drawn, tell(shows!));
-    expect(drawn.at(-1), tell(shows!)).toBeCloseTo(0.6, 5);
+    expect(drawn.at(-1), tell(shows!)).toBeCloseTo(settled, 5);
   }, 120_000);
 
   test("a second picture shown while the portrait's `@initial` animation plays leaves that animation playing", async () => {
