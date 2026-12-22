@@ -11,6 +11,8 @@ export const REPLAY_SHARD_COUNT = 16;
 
 export const CASE_TIMEOUT_MS = 300_000;
 
+export const AREA_SETTING = "SPARKDOWN_CORPUS_AREA";
+
 const REPLAY_FILE = /^corpusReplay(\d+)\.test\.ts$/;
 
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -49,7 +51,8 @@ export const replayShardOf = (fileUrl: string): void => {
   }
   const cases = listCases(CORPUS_ROOT);
   const exemptions = readExemptions(CORPUS_ROOT);
-  const areas = new Set(shardAreas(cases, REPLAY_SHARD_COUNT)[index - 1]);
+  const named = process.env[AREA_SETTING];
+  const areas = new Set(named ? [named] : shardAreas(cases, REPLAY_SHARD_COUNT)[index - 1]);
   const read = new Map<string, Map<string, CorpusCase>>();
   const readCase = (ref: CaseRef): CorpusCase => {
     if (!read.has(ref.area)) {

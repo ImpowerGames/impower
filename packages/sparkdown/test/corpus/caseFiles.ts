@@ -15,8 +15,9 @@ import {
   type Step,
   type StepRecord,
   type UnrecordedTest,
+  type VmTie,
 } from "./caseFormat";
-import { checkedExemption, checkedMarks, checkedRecord, checkedSteps, checkedUnrecorded } from "./caseSchema";
+import { checkedExemption, checkedMarks, checkedRecord, checkedSteps, checkedUnrecorded, checkedVmTie } from "./caseSchema";
 import { checkCorpusText, parseCorpusJson, readCorpusText } from "./corpusText";
 
 const CASES_FOLDER = "cases";
@@ -24,6 +25,7 @@ const AREA_EXTENSION = ".jsonl";
 const EXEMPTIONS_FOLDER = "exemptions";
 const EXEMPTIONS_EXTENSION = ".jsonl";
 const UNRECORDED_FILE = "unrecorded.jsonl";
+const VM_TIES_FILE = "vm-ties.jsonl";
 
 const CASE_LINE_START = '{"case":';
 
@@ -950,5 +952,18 @@ export const readUnrecorded = (corpusRoot: string): UnrecordedTest[] => {
     }
     seen.add(key);
     return entry;
+  });
+};
+
+export const readVmTies = (corpusRoot: string): VmTie[] => {
+  let last = "";
+  return linesOf(readCorpusText(join(corpusRoot, VM_TIES_FILE), VM_TIES_FILE), VM_TIES_FILE).map((line, index) => {
+    const where = `${VM_TIES_FILE} line ${index + 1}`;
+    const tie = checkedVmTie(parseCorpusJson(line, where), where);
+    if (tie.file <= last) {
+      throw new Error(`${where} lists ${tie.file} after ${last}, and each file is listed once, in order.`);
+    }
+    last = tie.file;
+    return tie;
   });
 };
