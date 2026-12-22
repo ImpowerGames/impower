@@ -503,6 +503,7 @@ describe("docs/engine/assets-architecture.md and ESLint boundaries", () => {
           },
           endLoading: () => Promise.resolve(),
           stylePictures: () => [],
+          forecastMorphs: () => {},
           getFraming: () => undefined,
           image: {
             shown: () => undefined,

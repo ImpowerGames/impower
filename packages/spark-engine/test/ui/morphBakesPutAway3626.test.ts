@@ -28,8 +28,8 @@ const turns = async () => {
   for (let i = 0; i < 100; i += 1) await new Promise((resolve) => setImmediate(resolve));
 };
 
-async function setup() {
-  const h = createHarness(SOURCE, lineOf("Line start."), { assets: ASSETS });
+async function setup(target = "portrait") {
+  const h = createHarness(SOURCE.replaceAll("show portrait", `show ${target}`), lineOf("Line start."), { assets: ASSETS });
   const ui = h.game.module.ui as any;
   const events: string[] = [];
   const keys = new Map<string, string>();
@@ -144,6 +144,110 @@ describe("the bakes of draw-ahead pictures that were put away (#3626)", () => {
     };
     expect(await t.after(settleTwice)).toEqual([]);
     expect([...t.running.keys()]).toEqual(["look7"]);
+  });
+
+  describe("a picture on screen is never left waiting", () => {
+    async function page(target?: string) {
+      const t = await setup(target);
+      const { game } = t.h;
+      const ui = game.module.ui as any;
+      const morphKeys = (content: any): string[] => (content?.morph?.plays ?? []).map((play: any) => play.ref.key);
+      const onScreen = (): string[] => ui.image.showing().flatMap((shown: any) => morphKeys(shown.content));
+      const mounted = new Set<string>();
+      let read = 0;
+      const need = (key: string) =>
+        game.connection.receive({ jsonrpc: "2.0", method: "morph/need", params: { key } } as any);
+      const follow = async () => {
+        for (let changed = true; changed; ) {
+          changed = false;
+          const messages = flattenMessages(t.h.messages);
+          for (; read < messages.length; read += 1) {
+            const message = messages[read] as any;
+            const answered = new Set(t.answered());
+            if (message?.method === "ui/write-image") {
+              for (const key of message.params.instructions.flatMap((i: any) => morphKeys(i.content))) {
+                mounted.add(key);
+                if (!answered.has(key)) need(key);
+                changed = true;
+              }
+            }
+            if (message?.method === "assets/draw") {
+              for (const key of mounted) if (!answered.has(key)) need(key);
+              changed = true;
+            }
+          }
+          await turns();
+        }
+      };
+      const finishAll = async () => {
+        await follow();
+        while (t.running.size > 0) {
+          await t.finish([...t.running.keys()][0]!);
+          await follow();
+        }
+        expect(onScreen()).not.toEqual([]);
+        return onScreen().filter((key) => !t.answered().includes(key));
+      };
+      const settle = async () => {
+        (game.module.assets as any).onBeatSettled();
+        await follow();
+      };
+      const move = async (text: string) => {
+        await t.move(text);
+        await follow();
+        expect(onScreen()).not.toEqual([]);
+      };
+      const reconnect = async () => {
+        game.load(game.save());
+        await t.reconnect();
+        await follow();
+      };
+      return { ...t, game, move, settle, finishAll, reconnect };
+    }
+
+    test("on the last line of a scene, settled more than once", async () => {
+      const t = await page();
+      await t.move("Line 7.");
+      await t.settle();
+      await t.settle();
+      expect(await t.finishAll()).toEqual([]);
+    });
+
+    test("when the list of pictures ahead is empty", async () => {
+      const t = await page();
+      await t.move("Line 3.");
+      (t.game.program as any).sceneAssets = {};
+      await t.settle();
+      await t.settle();
+      expect(await t.finishAll()).toEqual([]);
+    });
+
+    test("when the preview turns into play", async () => {
+      const t = await page();
+      await t.move("Line 3.");
+      await t.settle();
+      t.game.context.system.previewing = undefined;
+      await t.settle();
+      await t.settle();
+      expect(await t.finishAll()).toEqual([]);
+    });
+
+    test("after connecting again with no beat settled since", async () => {
+      const t = await page("backdrop");
+      await t.move("Line 3.");
+      await t.reconnect();
+      expect(await t.finishAll()).toEqual([]);
+    });
+
+    test("after connecting again while playing, with beats settled since", async () => {
+      const t = await page("backdrop");
+      await t.move("Line 3.");
+      t.game.context.system.previewing = undefined;
+      await t.reconnect();
+      await t.settle();
+      await t.settle();
+      expect(await t.finishAll()).toEqual([]);
+    });
   });
 
   test("ending the game stops its bakes", async () => {
