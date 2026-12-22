@@ -143,7 +143,8 @@ import {
   menuLeavesWithItsLayout,
   openInitialLayouts,
 } from "./presenters/textLayouts";
-import { markRun, streamRun } from "./presenters/streamRuns";
+import { isOnLineAfter, isScreenLine } from "./presenters/screenLine";
+import { gathersAhead, linesGathered, markRun } from "./presenters/streamRuns";
 import { GameAutoAdvancedToContinueMessage } from "./messages/GameAutoAdvancedToContinueMessage";
 import { GameAwaitingInteractionMessage } from "./messages/GameAwaitingInteractionMessage";
 import { GameChosePathToContinueMessage } from "./messages/GameChosePathToContinueMessage";
@@ -323,6 +324,8 @@ export class Game<T extends M = {}> {
   }
 
   protected _holdingFlush = false;
+
+  protected _linesBeforeTarget = 0;
 
   protected _held: { instructions: Instructions | null } | null = null;
 
@@ -1959,11 +1962,7 @@ export class Game<T extends M = {}> {
   }
 
   protected reachTargetStoppedByEngine(): void {
-    if (
-      this._simulation !== "simulating" ||
-      this._startAddress == null ||
-      !this._runtimeState.pathsExecutedThisFrame.has(this._startAddress)
-    ) {
+    if (!this.simulatedToTarget()) {
       return;
     }
     this._vm.end();
@@ -2030,6 +2029,7 @@ export class Game<T extends M = {}> {
     }
 
     this._simulation = "simulating";
+    this._linesBeforeTarget = 0;
 
     this._executingAddress = null;
     this._executingLocation = null;
@@ -2931,18 +2931,12 @@ export class Game<T extends M = {}> {
       }
 
       const status = this._vm.standing().status;
-      if (status !== "paused") {
-        if (
-          this._simulation === "simulating" &&
-          this._startAddress != null &&
-          this._runtimeState.pathsExecutedThisFrame.has(this._startAddress)
-        ) {
-          this.showSimulatedScreenLine();
-          this.endTargetWatch();
-          this.checkpoint();
-          this._simulation = "success";
-          return true;
-        }
+      const atTarget = this.stopAtTarget(status, traversal);
+      if (atTarget === "reached") {
+        return true;
+      }
+      if (atTarget === "showed") {
+        continue;
       }
 
       if (
@@ -3052,10 +3046,9 @@ export class Game<T extends M = {}> {
             shown.choices.map((choice) => choice.parts),
             shown.parts,
             location,
-            this._simulation === "simulating" &&
-              this._startAddress != null &&
-              this._runtimeState.pathsExecutedThisFrame.has(this._startAddress),
+            this.simulatedToTarget(),
           );
+          this.module.ui.streamSettings.noteClears(this.module.interpreter.queuedBeats);
           if (screenLine) {
             this.placeSimulatedScreenLine(screenLine);
           }
@@ -3232,46 +3225,56 @@ export class Game<T extends M = {}> {
   }
 
   protected readsAhead(traversal: "in" | "out" | "over" | "continue"): boolean {
-    if (traversal !== "continue" || this._simulation === "simulating") {
-      return false;
+    const { status } = this._vm.standing();
+    return traversal === "continue" && gathersAhead(this, status, this._simulation, this._saves.resumeRequeued);
+  }
+
+  protected stopAtTarget(
+    status: Standing["status"],
+    traversal: "in" | "out" | "over" | "continue",
+  ): "reached" | "showed" | null {
+    if (!this.simulatedToTarget()) {
+      this._linesBeforeTarget = this._simulation === "simulating" ? linesGathered(this) : 0;
+      return null;
     }
-    return streamRun(this, this.module.interpreter.queuedBeats, this._saves.resumeRequeued).open;
+    if (status === "paused") {
+      return null;
+    }
+    if (this._linesBeforeTarget === 0) {
+      this.showSimulatedScreenLine();
+      this.endTargetWatch();
+      this.checkpoint();
+      this._simulation = "success";
+      return "reached";
+    }
+    this.endTargetWatch();
+    if (Game.runs(status) && this.readsAhead(traversal)) {
+      return null;
+    }
+    this._linesBeforeTarget -= 1;
+    this.showBeat(this.flushBeat() ?? null, "playing");
+    return "showed";
+  }
+
+  protected simulatedToTarget(): boolean {
+    return (
+      this._simulation === "simulating" &&
+      this._startAddress != null &&
+      this._runtimeState.pathsExecutedThisFrame.has(this._startAddress)
+    );
   }
 
   protected simulationCarriesScreenLine(): boolean {
-    if (this._simulation !== "simulating") {
-      return false;
-    }
-    const queued = this.module.interpreter.queuedBeats;
-    const beat = queued[0];
-    return (
-      queued.length === 1 &&
-      beat?.layout != null &&
-      !beat.text &&
-      !beat.load?.length &&
-      !beat.cutscene?.length &&
-      !beat.choices?.length
-    );
+    return this._simulation === "simulating" && isScreenLine(this.module.interpreter.queuedBeats);
   }
 
   protected _simulatedScreenLine: Instructions | null = null;
 
   protected placeSimulatedScreenLine(screenLine: Instructions): void {
     const interpreter = this.module.interpreter;
-    const queued = interpreter.queuedBeats;
-    const beat = queued[0];
-    const above = screenLine.source;
-    const below = beat?.source;
+    const beat = interpreter.queuedBeats[0];
     const joined =
-      beat?.text &&
-      !beat.load?.length &&
-      !beat.cutscene?.length &&
-      above != null &&
-      below != null &&
-      above[0] === below[0] &&
-      above[3] + 1 === below[1] &&
-      this._startAddress != null &&
-      this._runtimeState.pathsExecutedThisFrame.has(this._startAddress)
+      isOnLineAfter(screenLine, beat) && this.simulatedToTarget()
         ? interpreter.joinLayoutBefore(beat, screenLine)
         : undefined;
     if (joined) {
