@@ -1128,11 +1128,11 @@ describe("a click that compares the content records (I-3632)", () => {
     expect(elementIn(shown[0]!.frame, "0")).not.toHaveProperty("style");
   }, 240_000);
 
-  it("builds the screen again on a click after an edit took off a menu whose choice holds a labelled child", async () => {
+  it("keeps the screen on a click after an edit that took off a menu and showed its choice's labelled child again", async () => {
     const beats = ["if open then", "Action before."];
     const shown = await walksAlike(LABELLED_CHOICE, beats, editing(LABELLED_CHOICE, "if open then", "if not open then"));
     expect(LABELLED_CHOICE).toContain("Option A");
-    expect(pathsOf(shown)).not.toEqual(["beat"]);
+    expect(pathsOf(shown)).toEqual(["beat"]);
   }, 240_000);
 
   it("keeps the screen on a click after an edit that took a line's picture off an element and showed its own again", async () => {

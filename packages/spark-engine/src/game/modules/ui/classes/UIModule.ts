@@ -195,7 +195,7 @@ import { sameShownParts, shownText } from "@impower/sparkdown/src/display/storyP
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { EmptiedPictures } from "../utils/EmptiedPictures";
-import { losesOwnContent } from "../utils/losesOwnContent";
+import { losesOwnContent, replacedPictures } from "../utils/losesOwnContent";
 import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
 import { getVarName } from "../utils/getVarName";
@@ -1869,22 +1869,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return changed;
   }
 
-  protected heldContent(shown: ContentRecords): Record<ContentKind, Set<Element>> {
-    return this.reachedElements({
-      text: [...Object.keys(shown.text ?? {}), ...Object.keys(shown.lineText ?? {})],
-      image: Object.keys(shown.image ?? {}),
-    });
-  }
-
-  losesOwnContent(held = this.heldContent(contentRecordsOf(this._state))): boolean {
-    const root = this.getOrCreateRootLayoutElement();
-    return losesOwnContent(root, this._ownPaths, this._overwritten, held, (el) => this.elementPath(el));
+  losesOwnContent(held?: Record<ContentKind, Set<Element>>): boolean {
+    return losesOwnContent(
+      this.getOrCreateRootLayoutElement(),
+      this._overwritten,
+      held ?? { text: this.heldTextElements(), image: replacedPictures(this._state.image, (name) => this.textElements(name)) },
+      (kind: ContentKind, el) =>
+        this._ownPaths[kind].has(this.elementPath(el) ?? "") ||
+        (!this.isSlotElement(el) && !this._clearMarked.has(el)),
+    );
   }
 
   protected restoresContent(shown: ContentRecords): boolean {
     const ownOf = (elements: Set<Element>, kind: ContentKind) =>
       new Set([...elements].filter((el) => this._ownPaths[kind].has(this.elementPath(el) ?? "")));
-    const held = this.heldContent(shown);
+    const held = this.reachedElements({
+      text: [...Object.keys(shown.text ?? {}), ...Object.keys(shown.lineText ?? {})],
+      image: Object.keys(shown.image ?? {}),
+    });
     const ownHeld = { text: ownOf(held.text, "text"), image: ownOf(held.image, "image") };
     if (this.losesOwnContent(held)) {
       return false;

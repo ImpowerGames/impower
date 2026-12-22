@@ -1,15 +1,25 @@
+import type { ImageState } from "../types/ImageState";
 import type { Element } from "../classes/helpers/Element";
+
+export function replacedPictures(
+  image: Record<string, ImageState[]> = {},
+  elementsOf: (target: string) => Element[],
+): Set<Element> {
+  const replaced = Object.keys(image).filter((target) =>
+    image[target]?.some((event) => event.control === "hide" || event.assets?.length),
+  );
+  return new Set(replaced.flatMap(elementsOf));
+}
 
 export function losesOwnContent<Kind extends string>(
   root: Element,
-  own: Record<Kind, ReadonlySet<string>>,
   overwritten: Record<Kind, WeakSet<Element>>,
   held: Record<Kind, ReadonlySet<Element>>,
-  pathOf: (el: Element) => string | undefined,
+  needsRebuild: (kind: Kind, el: Element) => boolean,
 ): boolean {
-  const kinds = (Object.keys(own) as Kind[]).filter((kind) => own[kind].size > 0);
+  const kinds = Object.keys(overwritten) as Kind[];
   const loses = (el: Element): boolean =>
-    kinds.some((kind) => overwritten[kind].has(el) && !held[kind].has(el) && own[kind].has(pathOf(el) ?? "")) ||
+    kinds.some((kind) => overwritten[kind].has(el) && !held[kind].has(el) && needsRebuild(kind, el)) ||
     el.children.some(loses);
-  return kinds.length > 0 && loses(root);
+  return loses(root);
 }

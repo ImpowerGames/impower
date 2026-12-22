@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { atRest, createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
-const worded = (mark: string) => `layout main {
+const worded = (action: string) => `layout main {
   textbox {
     speakername { text }
     dialogue { text }
-    action${mark} { text "Then" }
+    ${action}
   }
 }
 
@@ -17,14 +17,14 @@ scene start
 end
 `;
 
-const MENU = `layout main {
+const menu = (second: string) => `layout main {
   textbox {
     dialogue { text }
     action { text }
   }
   choices {
     choice.0 { text "First" }
-    choice.1 { text "Second" }
+    ${second}
   }
 }
 
@@ -40,7 +40,7 @@ scene start
 end
 `;
 
-const PICTURED = `define image.BOX {
+const pictured = (otherwise: string) => `define image.BOX {
   src = "https://example.com/box.png"
 }
 
@@ -63,6 +63,8 @@ scene start
   Before.
   if flag then
     [[show illustration HAPPY]]
+  else
+    ${otherwise}
   end
   Later.
 end
@@ -164,15 +166,19 @@ const SPEAK = { find: "  Narrated words.", replace: "  HERO: Narrated words." };
 const NARRATE = { find: SPEAK.replace, replace: SPEAK.find };
 
 describe("an edit that stops a beat writing an element with words of its own (I-3810)", () => {
-  it.each(["", " #clear"])("shows the words of action%s again each time the beat stops writing it", async (mark) => {
-    const shown = await editsAlike(worded(mark), "Narrated words.", [SPEAK, NARRATE, SPEAK]);
-    expect(words(shown, "action")).toEqual(["Then", "Narrated words.", "Then"]);
+  it.each([
+    { action: 'action { text "Then" }', narrated: "Narrated words." },
+    { action: 'action #clear { text "Then" }', narrated: "Narrated words." },
+    { action: 'action { label { text "Then" } }', narrated: "Then" },
+  ])("shows $action as a full display does each time the beat stops writing it", async ({ action, narrated }) => {
+    const shown = await editsAlike(worded(action), "Narrated words.", [SPEAK, NARRATE, SPEAK]);
+    expect(words(shown, "action")).toEqual(["Then", narrated, "Then"]);
     expect(paths(shown)).toEqual([LOST, BEAT, LOST]);
     expect(shown.map(({ wentBare }) => wentBare)).toEqual([false, false, false]);
   }, 240_000);
 
   it("repaints only the beat while the beat still writes the element", async () => {
-    const shown = await editsAlike(worded(""), "Narrated words.", [
+    const shown = await editsAlike(worded('action { text "Then" }'), "Narrated words.", [
       { find: "Narrated words.", replace: "Narrated wordss." },
       { find: "Narrated wordss.", replace: "Narrated wordsss." },
     ]);
@@ -180,17 +186,36 @@ describe("an edit that stops a beat writing an element with words of its own (I-
     expect(paths(shown)).toEqual([BEAT, BEAT]);
   }, 240_000);
 
-  it("shows a choice's own words again when an edit removes the choice that wrote over them", async () => {
-    const shown = await editsAlike(MENU, "Which way?", [
+  it.each([
+    'choice.1 { text "Second" }',
+    'choice.1 { label { text "Second" } }',
+  ])("shows the words of %s again when an edit removes the choice that wrote over them", async (second) => {
+    const shown = await editsAlike(menu(second), "Which way?", [
       { find: "    * Go right\n      Went right.\n", replace: "" },
     ]);
     expect(words(shown, "choices")).toEqual(["Go leftSecond"]);
     expect(paths(shown)).toEqual([LOST]);
   }, 240_000);
 
-  it("shows an element's own picture again when an edit stops the line showing another", async () => {
-    const shown = await editsAlike(PICTURED, "if flag then", [{ find: "if flag then", replace: "if not flag then" }]);
+  it.each([
+    "Nothing else.",
+    "[[animate illustration with shake]]",
+    "[[show illustration]]",
+  ])("shows an element's own picture again when an edit puts %s in place of the line's picture", async (otherwise) => {
+    const shown = await editsAlike(pictured(otherwise), "if flag then", [{ find: "if flag then", replace: "if not flag then" }]);
     expect(pictures(shown, "illustration")).toEqual(["box"]);
     expect(paths(shown)).toEqual([LOST]);
+  }, 240_000);
+
+  it("repaints only the beat when an edit hides the element, and shows its own picture once nothing hides it", async () => {
+    const edits = [
+      { find: "if flag then", replace: "if not flag then" },
+      { find: "[[hide illustration]]", replace: "Nothing else." },
+    ];
+    const shown = await editing(pictured("[[hide illustration]]"), "if flag then", edits, false);
+    const full = await editing(pictured("[[hide illustration]]"), "if flag then", edits, true);
+    expect(paths(shown)).toEqual([BEAT, LOST]);
+    expect(pictures(shown, "illustration")[1]).toBe("box");
+    expect(shown[1]!.frame).toEqual(full[1]!.frame);
   }, 240_000);
 });
