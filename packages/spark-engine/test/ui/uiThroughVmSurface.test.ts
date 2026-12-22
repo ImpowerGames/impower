@@ -85,9 +85,17 @@ const runtimeErrors = (h: UIHarness): string[] =>
     .filter((m: any) => m.method === "game/runtimeError")
     .map((m: any) => String(m.params?.message));
 
-describe("the UI module, the interpreter module and the defines context reach the story VM through its surface", () => {
+describe("the UI modules, the interpreter module and the defines context reach the story VM through its surface", () => {
   test.each([
     "modules/ui/classes/UIModule.ts",
+    "modules/ui/state/UIStateStore.ts",
+    "modules/ui/inspect/LayoutCatalog.ts",
+    "modules/ui/media/PictureResolver.ts",
+    "modules/ui/media/MorphCoordinator.ts",
+    "modules/ui/reactive/VmBindingRuntime.ts",
+    "modules/ui/reactive/ScopeRefArena.ts",
+    "modules/ui/reactive/RegionLifetimes.ts",
+    "modules/ui/reactive/storyValues.ts",
     "modules/interpreter/classes/InterpreterModule.ts",
     "../../../sparkdown/src/compiler/context/buildContextFromStory.ts",
     "core/utils/describeShownBeat.ts",

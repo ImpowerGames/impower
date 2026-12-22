@@ -1,0 +1,486 @@
+import { describe, expect, test } from "vitest";
+import { callInStory } from "../harness/gameUnderTest";
+import { watchHeldRefs } from "../harness/heldRefs";
+import { compileUI, createHarness, flattenMessages, flushMicrotasks, settle, type UIHarness } from "./harness/uiTestHarness";
+
+const STORES = `store hero = {name = "Ada"}
+store items = { {name = "sword"}, {name = "shield"} }
+store groups = { {name = "front", items = items}, {name = "back", items = items} }
+store open = true
+
+function show()
+  open = true
+end
+
+function hide()
+  open = false
+end
+
+function empty_items()
+  items = {}
+end
+
+function other_items()
+  items = { {name = "bow"}, {name = "axe"}, {name = "rope"} }
+end
+
+function other_hero()
+  hero = {name = "Eve"}
+end
+
+function empty_groups()
+  groups = {}
+end
+
+component card(who) {
+  text "card: {who.name}"
+}
+
+component panel(who) {
+  if open then
+    text "panel: {who.name}"
+    slot
+  end
+}
+`;
+
+const START = `
+scene start
+  hello
+end
+`;
+
+const shownTexts = (h: UIHarness): string[] => {
+  const root = (h.game.module.ui as any)._root;
+  const live = new Set<string>();
+  const visit = (el: any) => {
+    live.add(el.id);
+    el.children.forEach(visit);
+  };
+  visit(root);
+  const texts = new Map<string, string>();
+  for (const message of flattenMessages(h.messages)) {
+    const text = message.params?.content?.text;
+    if (typeof text === "string" && live.has(message.params.element)) {
+      texts.set(message.params.element, text);
+    }
+  }
+  return [...texts.values()].filter((text) => !["", "■", "▼"].includes(text));
+};
+
+const runtimeErrors = (h: UIHarness): string[] =>
+  h.messages
+    .filter((m: any) => m.method === "game/runtimeError")
+    .map((m: any) => String(m.params?.message));
+
+async function connected(source: string, opts: Parameters<typeof createHarness>[2] = {}) {
+  const h = createHarness(STORES + source + START, 0, { reactive: true, connect: false, ...opts });
+  expect(h.errors).toEqual([]);
+  const refs = watchHeldRefs(h.game.vm);
+  await h.reconnect();
+  await settle(h);
+  const ui = h.game.module.ui as any;
+  const run = async (name: string) => {
+    callInStory(h.game, name);
+    ui.refreshLayouts();
+    await flushMicrotasks(10);
+  };
+  return { h, refs, ui, run };
+}
+
+describe("a closed scope releases the values it holds at once", () => {
+  test.each([
+    ["a component", "card(hero)", 1],
+    ["a loop", `for it in items do\n      text "{it.name}"\n    end`, 2],
+    ["a component inside an element", "box { card(hero) }", 1],
+    ["a loop inside an element", `box {\n      for it in items do\n        text "{it.name}"\n      end\n    }`, 2],
+    ["a loop inside a component's words", `panel(hero) {\n      for it in items do\n        text "{it.name}"\n      end\n    }`, 3],
+  ])("%s in a branch that closes", async (_name, body, holds) => {
+    const { h, refs, run } = await connected(`view main {
+  text "always"
+  if open then
+    ${body}
+  end
+}
+`);
+    expect(refs.count()).toBe(holds);
+    const texts = shownTexts(h);
+    await run("hide");
+    expect(refs.count()).toBe(0);
+    expect(shownTexts(h)).toEqual(["always"]);
+    await run("show");
+    expect(refs.count()).toBe(holds);
+    expect(shownTexts(h).sort()).toEqual(texts.sort());
+    expect(refs.refused()).toBe(0);
+    expect(runtimeErrors(h)).toEqual([]);
+  });
+
+  test("a loop written between a component's braces, when the component's own condition hides it", async () => {
+    const { h, refs, run } = await connected(`view main {
+  panel(hero) {
+    for it in items do
+      text "{it.name}"
+    end
+  }
+}
+`);
+    expect(refs.count()).toBe(3);
+    await run("hide");
+    expect(refs.count()).toBe(1);
+    expect(shownTexts(h)).toEqual([]);
+    await run("other_items");
+    expect(refs.count()).toBe(1);
+    expect(shownTexts(h)).toEqual([]);
+    await run("show");
+    expect(refs.count()).toBe(4);
+    expect(shownTexts(h).sort()).toEqual(["axe", "bow", "panel: Ada", "rope"]);
+    expect(refs.refused()).toBe(0);
+  });
+
+  test("the loop and the component inside each row of a loop", async () => {
+    const { refs, run } = await connected(`view main {
+  for group in groups do
+    text "{group.name}"
+    for it in group.items do
+      box { card(it) }
+    end
+  end
+}
+`);
+    expect(refs.count()).toBe(10);
+    await run("empty_groups");
+    expect(refs.count()).toBe(0);
+    expect(refs.refused()).toBe(0);
+  });
+
+  test("the words a loop shows while it is empty", async () => {
+    const { refs, run } = await connected(`view main {
+  for it in items do
+    text "{it.name}"
+  else
+    card(hero)
+  end
+}
+`);
+    expect(refs.count()).toBe(2);
+    await run("empty_items");
+    expect(refs.count()).toBe(1);
+    await run("other_items");
+    expect(refs.count()).toBe(3);
+    expect(refs.refused()).toBe(0);
+  });
+});
+
+const FILLED = `view main {
+  panel(hero) {
+    text "bound: {hero.name}"
+    if #items > 2 then
+      text "many"
+      card(items[1])
+    end
+    card(hero)
+    for it in items do
+      text "{it.name}"
+    end
+  }
+}
+`;
+
+const FEW = ["bound: Ada", "card: Ada", "panel: Ada", "shield", "sword"];
+
+const MANY = ["axe", "bound: Eve", "bow", "card: Eve", "card: bow", "many", "panel: Eve", "rope"];
+
+describe("everything written between a component's braces stops while its slot is closed", () => {
+  test("a binding, a branch, a component and a loop return as the story is then", async () => {
+    const { h, refs, run } = await connected(FILLED);
+    expect(shownTexts(h).sort()).toEqual(FEW);
+    expect(refs.count()).toBe(4);
+    for (let i = 0; i < 2; i += 1) {
+      await run("hide");
+      expect(shownTexts(h)).toEqual([]);
+      expect(refs.count()).toBe(1);
+      await run("other_items");
+      await run("other_hero");
+      expect(shownTexts(h)).toEqual([]);
+      expect(refs.count()).toBe(1);
+      await run("show");
+      expect(shownTexts(h).sort()).toEqual(MANY);
+      expect(refs.count()).toBe(6);
+    }
+    await run("empty_items");
+    expect(shownTexts(h).sort()).toEqual(["bound: Eve", "card: Eve", "panel: Eve"]);
+    expect(refs.count()).toBe(2);
+    expect(refs.refused()).toBe(0);
+    expect(runtimeErrors(h)).toEqual([]);
+  });
+
+  test("a slot shown again before its old words have left has one live copy of them", async () => {
+    const { h, refs, ui, run } = await connected(FILLED, { holdPresence: true });
+    h.releasePresence();
+    await flushMicrotasks(10);
+    ui.moving = () => true;
+    ui.styled = () => true;
+    await run("hide");
+    expect(refs.count()).toBe(4);
+    await run("other_items");
+    await run("show");
+    expect(refs.count()).toBe(4 + 5);
+    await run("other_hero");
+    h.releasePresence();
+    await flushMicrotasks(10);
+    expect(shownTexts(h).sort()).toEqual(MANY);
+    expect(refs.count()).toBe(6);
+    await run("empty_items");
+    h.releasePresence();
+    await flushMicrotasks(10);
+    expect(shownTexts(h).sort()).toEqual(["bound: Eve", "card: Eve", "panel: Eve"]);
+    expect(refs.refused()).toBe(0);
+  });
+
+  test("a save made while the slot is closed loads closed, and opens on the list it saved", async () => {
+    const { h, refs, run } = await connected(FILLED);
+    await run("hide");
+    await run("other_items");
+    await run("other_hero");
+    const saved = h.game.save();
+    await run("empty_items");
+    await run("show");
+    expect(h.game.load(saved)).toBe(true);
+    await h.reconnect();
+    await settle(h);
+    expect(shownTexts(h)).toEqual([]);
+    expect(refs.count()).toBe(1);
+    await run("show");
+    expect(shownTexts(h).sort()).toEqual(MANY);
+    expect(refs.count()).toBe(6);
+    expect(refs.refused()).toBe(0);
+    expect(runtimeErrors(h)).toEqual([]);
+  });
+});
+
+const MENU = `view main {
+  text "main"
+}
+screen room {
+  card(hero)
+  slot
+}
+view menu in room {
+  card(hero)
+  for it in items do
+    text "{it.name}"
+  end
+}
+view other in room {
+  box { card(hero) }
+}
+`;
+
+describe("a layout releases the values it holds when it goes", () => {
+  test.each([["instantly", true], ["in its own time", false]])("a layout that closes %s", async (_name, instant) => {
+    const { refs, ui } = await connected(MENU, { autoOpenAll: false });
+    expect(refs.count()).toBe(0);
+    await ui.openLayout("menu", undefined, true);
+    expect(refs.count()).toBe(4);
+    await ui.openLayout("other", undefined, true);
+    expect(refs.count()).toBe(5);
+    await ui.closeLayout("menu", undefined, instant);
+    expect(refs.count()).toBe(2);
+    await ui.closeLayout("other", undefined, instant);
+    expect(refs.count()).toBe(0);
+    await ui.openLayout("menu", undefined, true);
+    expect(refs.count()).toBe(4);
+    expect(refs.refused()).toBe(0);
+  });
+
+  test("a layout that leaves with a transition holds its values until its elements go", async () => {
+    const { h, refs, ui } = await connected(MENU, { autoOpenAll: false, holdPresence: true });
+    await ui.openLayout("menu", undefined, true);
+    h.releasePresence();
+    await flushMicrotasks(10);
+    ui.moving = () => true;
+    ui.styled = () => true;
+    const closing = ui.closeLayout("menu", [{ using: "fade" }], false);
+    await flushMicrotasks(10);
+    if (h.heldPresence().length > 0) {
+      expect(refs.count()).toBe(4);
+    }
+    h.releasePresence();
+    await flushMicrotasks(10);
+    await closing;
+    expect(refs.count()).toBe(0);
+  });
+
+  test("a loop that leaves with a transition stops growing and holds its rows until they go", async () => {
+    const { h, refs, ui, run } = await connected(`view main {
+  panel(hero) {
+    for it in items do
+      text "{it.name}"
+    end
+  }
+}
+`, { holdPresence: true });
+    h.releasePresence();
+    await flushMicrotasks(10);
+    ui.moving = () => true;
+    ui.styled = () => true;
+    await run("hide");
+    expect(refs.count()).toBe(3);
+    await run("other_items");
+    expect(refs.count()).toBe(3);
+    h.releasePresence();
+    await flushMicrotasks(10);
+    expect(refs.count()).toBe(1);
+    expect(refs.refused()).toBe(0);
+  });
+});
+
+const SHOWN = `view main {
+  card(hero)
+  for it in items do
+    box { card(it) }
+  end
+}
+`;
+
+describe("a rebuilt screen holds what the first one held", () => {
+  test("after it connects again", async () => {
+    const { h, refs } = await connected(SHOWN);
+    expect(refs.count()).toBe(5);
+    for (let i = 0; i < 3; i += 1) {
+      await h.reconnect();
+      await settle(h);
+      expect(refs.count()).toBe(5);
+    }
+    expect(refs.refused()).toBe(0);
+  });
+
+  test("after a reset", async () => {
+    const { h, refs, ui } = await connected(SHOWN);
+    h.game.reset();
+    expect(refs.count()).toBe(0);
+    ui.refreshLayouts();
+    expect(refs.count()).toBe(0);
+    await h.reconnect();
+    await settle(h);
+    expect(refs.count()).toBe(5);
+    expect(refs.refused()).toBe(0);
+    expect(shownTexts(h).sort()).toEqual(["card: Ada", "card: shield", "card: sword"]);
+  });
+
+  test("after a save is loaded", async () => {
+    const { h, refs, ui, run } = await connected(SHOWN);
+    const saved = h.game.save();
+    await run("empty_items");
+    expect(refs.count()).toBe(1);
+    expect(h.game.load(saved)).toBe(true);
+    ui._refreshAll = true;
+    ui.refreshLayouts();
+    await flushMicrotasks(10);
+    expect(refs.count()).toBe(5);
+    await h.reconnect();
+    await settle(h);
+    expect(refs.count()).toBe(5);
+    expect(refs.refused()).toBe(0);
+  });
+
+  test.each([
+    ["whose stores stay as they are", ""],
+    ["whose stores change", "store extra = 1\n"],
+  ])("after an edit %s", async (_name, extra) => {
+    const { h, ui } = await connected(SHOWN);
+    const { program, errors } = compileUI(extra + STORES + SHOWN.replace("card(hero)", 'text "edited"\n  card(hero)') + START);
+    expect(errors).toEqual([]);
+    h.game.updateProgram(program as never);
+    const refs = watchHeldRefs(h.game.vm);
+    await h.reconnect();
+    await settle(h);
+    expect(refs.count()).toBe(5);
+    for (let i = 0; i < 2; i += 1) {
+      await h.reconnect();
+      await settle(h);
+      expect(refs.count()).toBe(5);
+    }
+    expect(refs.refused()).toBe(0);
+    expect(ui._mountedLayouts.has("main")).toBe(true);
+  });
+
+  test("after the values of layouts opened during a replay are dropped", async () => {
+    const { refs, ui } = await connected(SHOWN);
+    ui.onReplay();
+    const layout = ui._game.program.sparkle.layouts.main;
+    ui.constructLayoutFromAst(layout);
+    expect(refs.count()).toBe(10);
+    ui.onReplayEnd();
+    expect(refs.count()).toBe(5);
+    ui._refreshAll = true;
+    ui.refreshLayouts();
+    expect(refs.count()).toBe(5);
+    expect(refs.refused()).toBe(0);
+  });
+
+  test("a destroyed game holds nothing", async () => {
+    const { h, refs } = await connected(SHOWN);
+    h.game.destroy();
+    expect(refs.count()).toBe(0);
+  });
+});
+
+const LINES = `define character.MIA {
+  name = "MIA"
+}
+
+define character.SAM {
+  name = "SAM"
+}
+
+view main {
+  stream {
+    template.bubble {
+      text
+      card(hero)
+    }
+  }
+  cast {
+    template.actor {
+      card(hero)
+    }
+  }
+}
+`;
+
+describe("the entries of a stream and the characters of a cast release what they hold", () => {
+  test("a stream's entries as they go", async () => {
+    const { refs, ui } = await connected(LINES);
+    const streams = ui.streams;
+    const [key] = [...streams._mounted.keys()] as string[];
+    const entry = (id: number) => ({ id, template: 0, text: {} });
+    ui._state.streams = { [key!]: { entries: [entry(1), entry(2)], current: 2 } };
+    streams.restore();
+    expect(refs.count()).toBe(2);
+    ui._state.streams[key!].entries = [entry(1)];
+    ui._state.streams[key!].current = 1;
+    streams.restore();
+    expect(refs.count()).toBe(1);
+    ui._state.streams[key!] = { entries: [], current: 0, cleared: 1 };
+    streams.restore();
+    expect(refs.count()).toBe(0);
+    expect(refs.refused()).toBe(0);
+  });
+
+  test("a cast's characters as they go", async () => {
+    const { refs, ui } = await connected(LINES);
+    const casts = ui.casts;
+    const [key] = [...casts._mounted.keys()] as string[];
+    ui._state.casts = { [key!]: { entries: [{ id: 1, speaker: "MIA" }, { id: 2, speaker: "SAM" }] } };
+    casts.restore();
+    expect(refs.count()).toBe(2);
+    ui._state.casts[key!].entries = [{ id: 2, speaker: "SAM" }];
+    casts.restore();
+    expect(refs.count()).toBe(1);
+    ui._state.casts[key!].entries = [];
+    casts.restore();
+    expect(refs.count()).toBe(0);
+    expect(refs.refused()).toBe(0);
+  });
+});

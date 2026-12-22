@@ -29,7 +29,7 @@ function findFirstBinding(sparkle: any): any {
   return undefined;
 }
 
-describe("UIModule.evalBinding (Phase 3 I0)", () => {
+describe("VmBindingRuntime.evaluate", () => {
   test("evaluates a hoisted {expr} binding to its live value", async () => {
     const h = createHarness(`store hp = 100
 view hud {
@@ -39,7 +39,7 @@ view hud {
     await h.ready;
     const binding = findFirstBinding((h.game.program as any).sparkle);
     expect(binding?.exprId).toMatch(/^__binding\$\w+__layout_hud_\d+$/);
-    const value = (h.game.module.ui as any).evalBinding(binding);
+    const value = (h.game.module.ui as any).bindings.evaluate(binding);
     expect(value).toBe(100);
   });
 
@@ -48,7 +48,7 @@ view hud {
   text "static"
 }
 `);
-    const value = (h.game.module.ui as any).evalBinding({
+    const value = (h.game.module.ui as any).bindings.evaluate({
       exprId: "__binding$999999",
       source: "",
       span: { line: 0, from: 0, to: 0 },

@@ -94,12 +94,8 @@ import {
 import { foldLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
 import type {
   Argument,
-  CallRecord,
-  Deps,
   Ending as StoryEnding,
-  TableId,
   ValueMap,
-  ValueRef,
 } from "@impower/sparkdown/src/vm";
 import type { Game } from "../../../core/classes/Game";
 import type { BeatSpeech, Instructions } from "../../../core/types/Instructions";
@@ -168,7 +164,7 @@ import builtinBreakpoints from "../builtinBreakpoints.json";
 import { getImageOwner } from "@impower/sparkdown/src/compiler/syntax";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { collectLayerNames } from "@impower/sparkdown/src/compiler/validators";
-import { sameShownParts, shownText } from "@impower/sparkdown/src/display/storyParts";
+import { shownText } from "@impower/sparkdown/src/display/storyParts";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { EmptiedPictures } from "../utils/EmptiedPictures";
@@ -183,6 +179,19 @@ import {
   type RichTextSegment,
 } from "../utils/parseRichText";
 import { callBase, CONTENT_TAGS, LayoutCatalog, MANAGED_LAYOUTS } from "../inspect/LayoutCatalog";
+import { RegionLifetimes, type LivedRegion } from "../reactive/RegionLifetimes";
+import {
+  depsOf,
+  isStoryRef,
+  isStoryTextRef,
+  noDeps,
+  refKey,
+  sameResult,
+  type ReactiveDeps,
+  type ReactiveEnv,
+  type StoryTextRef,
+} from "../reactive/storyValues";
+import { VmBindingRuntime } from "../reactive/VmBindingRuntime";
 import { MorphCoordinator } from "../media/MorphCoordinator";
 import { PictureResolver, type ImagePick } from "../media/PictureResolver";
 import { ThemeSettings } from "../media/ThemeSettings";
@@ -513,60 +522,9 @@ const ELEMENT_SUBJECT_TREE: StyleSubjectTree<Element> = {
   },
 };
 
-const READS_ONLY_GLOBALS = /^{?[\w\s.+\-*/%<>=~]+}?$/;
-
-const STRING_LITERALS = /"[^"\\\n]*"|'[^'\\\n]*'/g;
-
 const PAGE_COLUMN = "textstreamcolumn";
 
 const PAGE_SCROLLER = "textstream";
-
-type ReactiveEnv = Record<string, unknown>;
-
-type ReactiveDeps = { globals: Set<string>; tables: Set<TableId> };
-
-type StoryRef = Extract<ValueRef, { kind: "table" | "function" }>;
-
-type StoryTextRef = Extract<ValueRef, { kind: "text" }>;
-
-const isStoryTextRef = (value: unknown): value is StoryTextRef =>
-  typeof value === "object" && value !== null && (value as ValueRef).kind === "text";
-
-const noDeps = (): ReactiveDeps => ({ globals: new Set(), tables: new Set() });
-
-const depsOf = (deps: Deps): ReactiveDeps => ({
-  globals: new Set(deps.globals),
-  tables: new Set(deps.tables),
-});
-
-const isStoryRef = (value: unknown): value is StoryRef =>
-  typeof value === "object" &&
-  value !== null &&
-  ((value as ValueRef).kind === "table" || (value as ValueRef).kind === "function");
-
-const refKey = (ref: StoryRef): bigint =>
-  ref.kind === "table" ? BigInt(ref.table) * 2n : BigInt(ref.function) * 2n + 1n;
-
-const sameResult = (a: unknown, b: unknown): boolean =>
-  isStoryRef(a) && isStoryRef(b)
-    ? refKey(a) === refKey(b)
-    : isStoryTextRef(a) && isStoryTextRef(b)
-      ? sameShownParts(a.text, b.text)
-      : a === b;
-
-const resultOf = (ref: ValueRef | undefined): unknown =>
-  ref === undefined ? null : ref.kind === "value" ? ref.value : ref;
-
-const argumentOf = (value: unknown): Argument =>
-  typeof value === "object" && value !== null
-    ? (value as Argument)
-    : {
-        kind: "value",
-        value:
-          typeof value === "boolean" || typeof value === "number" || typeof value === "string"
-            ? value
-            : null,
-      };
 
 interface ReactiveText {
   element: Element;
@@ -604,9 +562,8 @@ interface ReactiveStyle {
 type ReactiveItem = { el: Element } | { region: ReactiveRegion };
 type ReactiveGroup = ReactiveItem[];
 
-interface CondRegion {
+interface CondRegion extends LivedRegion<Element> {
   kind: "cond";
-  parent: Element;
   node: IfNode | MatchNode;
   active: number;
   scope: ReactiveScope;
@@ -622,9 +579,8 @@ interface ForIteration {
   content: ReactiveGroup;
 }
 
-interface ForRegion {
+interface ForRegion extends LivedRegion<Element> {
   kind: "for";
-  parent: Element;
   node: ForNode;
   iterations: ForIteration[];
   siblings: ReactiveGroup;
@@ -636,9 +592,8 @@ interface ForRegion {
   owner?: ReactiveRegion;
 }
 
-interface ComponentRegion {
+interface ComponentRegion extends LivedRegion<Element> {
   kind: "component";
-  parent: Element;
   node: ElementNode;
   comp: ComponentNode;
   scope: ReactiveScope;
@@ -647,9 +602,8 @@ interface ComponentRegion {
   owner?: ReactiveRegion;
 }
 
-interface SlotRegion {
+interface SlotRegion extends LivedRegion<Element> {
   kind: "slot";
-  parent: Element;
   content: ReactiveGroup;
   siblings: ReactiveGroup;
   owner?: ReactiveRegion;
@@ -687,10 +641,20 @@ interface ReactiveScope {
   sliderFills: ReactiveSliderFill[];
   streams: MountedStream[];
   casts: MountedCast[];
+  swept?: number;
   slots?: SlotMap;
   base?: string;
   labels?: EntryLabels;
 }
+
+const isLive = (region: ReactiveRegion): boolean => !region.ended;
+
+const keepOnly = <T>(items: T[], keeps: (item: T) => boolean): void => {
+  const kept = items.filter(keeps);
+  if (kept.length < items.length) {
+    items.splice(0, items.length, ...kept);
+  }
+};
 
 interface EntryLabels {
   parent: Element;
@@ -956,6 +920,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _screenEdits = 0;
 
+  protected _destructions = 0;
+
+  protected readonly _destroyed = new WeakSet<Element>();
+
   protected _displayTargetsChanged = false;
 
   protected _displayTargetMarks = new WeakMap<Element, string | null>();
@@ -1006,6 +974,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     warn: (message) => this._game.log(message, "warning"),
   });
 
+  protected readonly bindings = new VmBindingRuntime({
+    vm: () => this._game.vm,
+    tree: () => this._building ?? this._tree,
+    building: () => this._building,
+    noteCall: (record) => this._game.noteCall(record),
+    diagnosticsAt: (record, binding) => diagnosticsAtBinding(record, this._game.program.chunks, binding),
+    report: (message) => this._game.reportDiagnostics([{ severity: "error", message, address: null }]),
+    reported: () => this._game.runtimeErrorsReported,
+  });
+
+  protected readonly regions = new RegionLifetimes<Element, ReactiveRegion>((region) => this.releaseRegion(region));
+
   readonly catalog = new LayoutCatalog({
     sparkle: () => this._game.program?.sparkle,
     context: () => this.context,
@@ -1028,138 +1008,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.streams.started();
   }
 
-  protected _reads?: ReactiveDeps;
-
-  protected tracked<T>(work: () => T): { value: T; deps: ReactiveDeps } {
-    const outer = this._reads;
-    const deps = noDeps();
-    this._reads = deps;
-    try {
-      return { value: work(), deps };
-    } finally {
-      this._reads = outer;
-      if (outer) {
-        deps.globals.forEach((name) => outer.globals.add(name));
-        deps.tables.forEach((table) => outer.tables.add(table));
-      }
-    }
-  }
-
-  protected evalBinding(binding: Binding, env?: ReactiveEnv): unknown {
-    const exprId = binding?.exprId;
-    if (!exprId) {
-      return undefined;
-    }
-    const tree = this._building ?? this._tree;
-    if (tree && !READS_ONLY_GLOBALS.test((binding.source ?? "(").replace(STRING_LITERALS, "0"))) {
-      tree.computed = true;
-    }
-    const what = `Error evaluating \`${binding.source ?? exprId}\``;
-    const params = binding.params ?? [];
-    const unset = params.find((name) => env?.[name] == null);
-    if (unset !== undefined) {
-      if (this._game.vm.hasFunction(exprId)) {
-        this.noteFailedBinding();
-        this.reportRuntimeError(what, `\`${unset}\` has no value`);
-      }
-      return undefined;
-    }
-    const args = params.map((name) => argumentOf(env?.[name]));
-    let called: ReturnType<Game["vm"]["callTracked"]>;
-    try {
-      called = this._game.vm.callTracked(exprId, args);
-    } catch (e) {
-      this.noteFailedBinding();
-      this.reportRuntimeError(what, e);
-      return undefined;
-    }
-    if (called.ok) {
-      this.noteReads(called.reads);
-      this.noteCall(called);
-      return resultOf(called.values[0]);
-    }
-    const failure = called.failure;
-    if (failure.kind === "unknownFunction") {
-      return undefined;
-    }
-    this.noteFailedBinding();
-    if (failure.kind === "raised") {
-      this.noteReads(failure.reads);
-      this.noteCall(failure);
-    } else if (failure.kind === "paused") {
-      this.reportRuntimeError(what, "the story is paused inside a line");
-    } else {
-      this.reportRuntimeError(what, `argument ${failure.index + 1} is no longer held by the story`);
-    }
-    return undefined;
-  }
-
-  protected noteReads(reads: Deps): void {
-    const tree = this._building ?? this._tree;
-    if (tree) {
-      reads.globals.forEach((name) => tree.globals.add(name));
-      tree.computed ||= reads.tables.length > 0;
-    }
-    const into = this._reads;
-    if (into) {
-      reads.globals.forEach((name) => into.globals.add(name));
-      reads.tables.forEach((table) => into.tables.add(table));
-    }
-  }
-
-  protected noteCall(record: CallRecord): void {
-    const watch = this._buildWatch;
-    if (watch && (record.draws > 0 || record.ambientReads > 0 || record.diagnostics.length > 0)) {
-      watch.touched = true;
-    }
-    this._game.noteCall(record);
-  }
-
-  protected noteFailedBinding(): void {
-    if (this._building) {
-      this._building.writes = true;
-    }
-  }
-
-  protected reportRuntimeError(what: string, e: unknown): void {
-    const detail = e instanceof Error ? e.message : String(e);
-    this._game.reportDiagnostics([
-      { severity: "error", message: `${what}: ${detail}`, address: null },
-    ]);
-  }
-
-  protected readonly _envRefs = new WeakMap<ReactiveEnv, Map<string, StoryRef>>();
-
-  protected readonly _envRefsReleased = new FinalizationRegistry<Map<string, StoryRef>>(
-    (refs) => {
-      for (const ref of refs.values()) {
-        this._game.vm?.releaseRef(ref);
-      }
-    },
-  );
-
-  protected bindEnv(env: ReactiveEnv, name: string, value: unknown): void {
-    let refs = this._envRefs.get(env);
-    const before = refs?.get(name);
-    if (before && isStoryRef(value) && refKey(before) === refKey(value)) {
-      env[name] = value;
-      return;
-    }
-    if (before) {
-      refs!.delete(name);
-      this._game.vm.releaseRef(before);
-    }
-    if (isStoryRef(value) && this._game.vm.holdRef(value)) {
-      if (!refs) {
-        refs = new Map();
-        this._envRefs.set(env, refs);
-        this._envRefsReleased.register(env, refs, env);
-      }
-      refs.set(name, value);
-    }
-    env[name] = value;
-  }
-
   protected get breakpoints(): Record<string, number> {
     return this.context.config?.ui?.breakpoints ?? builtinBreakpoints;
   }
@@ -1169,6 +1017,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onReset() {
+    this.bindings.refs.releaseAll();
     this._carriedStylePictures = undefined;
     this._carriedStyleConditions = undefined;
     this.stateStore.forgetPassing();
@@ -1196,6 +1045,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.casts.loaded();
   }
 
+  override onDestroy() {
+    this.bindings.refs.releaseAll();
+  }
+
   protected _returnMounts?: () => void;
 
   override onReplay(): void {
@@ -1215,6 +1068,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._mountedLayouts = new Map();
     this._mountedScreens = new Map();
     return () => {
+      for (const { element } of [...this._mountedLayouts.values(), ...this._mountedScreens.values()]) {
+        this.endRegionsWithin(element);
+      }
       this._mountedLayouts = layouts;
       this._mountedScreens = screens;
       returnStreams();
@@ -1515,7 +1371,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const values = new Map<string, string | number | boolean | null>();
     for (const name of tree.globals) {
-      const read = this._game.vm.global(name);
+      const read = this.bindings.global(name);
       if (!read.ok || (typeof read.value === "object" && read.value !== null)) {
         return undefined;
       }
@@ -1812,7 +1668,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const room of this._heldRoom.values()) {
       room.signature = "";
     }
-    this._game.vm.takeChanges();
+    this.bindings.takeChanges();
     this._contents = new WeakMap();
     await this.clearUnsaved(transient, emptySlots);
   }
@@ -1873,45 +1729,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._restoredEdits = this._screenEdits;
   }
 
-  protected _buildWatch?: { reported: number; touched: boolean };
-
-  protected watchBuild() {
-    const vm = this._game.vm;
-    vm.takeChanges();
-    vm.trackWrites("off");
-    vm.trackWrites("on");
-    this._buildWatch = {
-      reported: this._game.runtimeErrorsReported,
-      touched: false,
-    };
-  }
-
-  protected noteBuildWrites(changes: Deps) {
-    const building = this._building;
-    const watch = this._buildWatch;
-    this._buildWatch = undefined;
-    const vm = this._game.vm;
-    const writes = vm.takeWriteSummary();
-    vm.trackWrites("off");
-    if (!building) {
-      return;
+  protected noteBuildWrites() {
+    const { calls, writes } = this.bindings.endWatch();
+    if (this._building && calls) {
+      this._building.calls = true;
     }
-    if (!watch || writes.calls > 0) {
-      building.calls = true;
-    }
-    if (
-      !watch ||
-      watch.touched ||
-      changes.globals.length > 0 ||
-      changes.tables.length > 0 ||
-      writes.globals.length > 0 ||
-      writes.tables.length > 0 ||
-      writes.captures > 0 ||
-      writes.visits.length > 0 ||
-      writes.random ||
-      this._game.runtimeErrorsReported !== watch.reported
-    ) {
-      building.writes = true;
+    if (this._building && writes) {
+      this._building.writes = true;
     }
   }
 
@@ -1955,6 +1779,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const epoch = this._game.connection.epoch;
     const themeVariables = this.pictures.themeVariables();
     this.loadTheme(themeVariables);
+    if (this._root) {
+      this.endRegionsWithin(this._root);
+    }
     this._root = undefined;
     this.page.forget();
     this.streams.forget();
@@ -2012,18 +1839,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               }
             }
             if (this._building) {
-              this.watchBuild();
+              this.bindings.watch();
             }
             this.hideUnwrittenTargets(this.constructLayoutFromAst(layout));
             if (this._building) {
-              this.noteBuildWrites(this._game.vm.takeChanges());
+              this.noteBuildWrites();
             }
             remounted = true;
           }
         }
       }
       if (remounted) {
-        this._game.vm.takeChanges();
+        this.bindings.takeChanges();
         this.reveal();
       }
     }
@@ -3515,7 +3342,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   composeWait(work: Promise<unknown>): void {
     const settled = work.then(
       () => undefined,
-      (e) => this.reportRuntimeError("Could not change the screen for this beat", e),
+      (e) => this.bindings.reportError("Could not change the screen for this beat", e),
     );
     const c = this._compose;
     if (!c) {
@@ -4094,12 +3921,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     };
     collect(element);
+    this._destructions += 1;
     for (const el of destroyed) {
-      const done = this._onDestroyed.get(el);
-      if (done) {
-        this._onDestroyed.delete(el);
-        done();
-      }
+      this._destroyed.add(el);
+      this.regions.ownerGone(el);
     }
     if (this._exits.size > 0) {
       this.dropExits((el) => destroyed.has(el));
@@ -5652,7 +5477,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     if (this._building) {
-      this.watchBuild();
+      this.bindings.watch();
     }
     const targetAllLayouts = !structNames || structNames.length === 0;
     const validLayoutNames = !targetAllLayouts
@@ -5666,9 +5491,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
     }
-    const residue = this._game.vm.takeChanges();
     if (this._building) {
-      this.noteBuildWrites(residue);
+      this.noteBuildWrites();
+    } else {
+      this.bindings.takeChanges();
     }
   }
 
@@ -5716,6 +5542,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     };
     group.push({ region: fallback });
     scope.regions.push(fallback);
+    this.regions.place(fallback);
     frame.hosts.add(fallback);
     frame.fallback = fallback;
     this.hideUnwrittenTargets(element);
@@ -5754,7 +5581,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected screenSlot(frame: ScreenFrame): SlotRegion | undefined {
     const find = (scope: ReactiveScope): SlotRegion | undefined => {
-      for (const region of scope.regions) {
+      for (const region of scope.regions.filter(isLive)) {
         let found: SlotRegion | undefined;
         if (region.kind === "slot") {
           found =
@@ -6104,7 +5931,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const propEntries = renderedProps(node);
     if (propEntries.length > 0) {
       for (const [prop, propValue] of propEntries) {
-        const { value: resolved, deps } = this.tracked(() =>
+        const { value: resolved, deps } = this.bindings.tracked(() =>
           this.resolveShown(propValue, scope.env),
         );
         if (prop === "variant" || prop === "speaker") {
@@ -6207,7 +6034,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         controlProps[prop] = propValue;
         continue;
       }
-      const { value: resolved, deps } = this.tracked(() =>
+      const { value: resolved, deps } = this.bindings.tracked(() =>
         this.resolveShown(propValue, scope.env),
       );
       const val = resolved == null ? null : String(resolved);
@@ -6266,7 +6093,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const reactiveStyles: Omit<ReactiveStyle, "element">[] = [];
     for (const [prop, propValue] of renderedProps(node)) {
       const boolean = BOOLEAN_ATTRIBUTES.has(prop);
-      const { value: resolved, deps } = this.tracked(() =>
+      const { value: resolved, deps } = this.bindings.tracked(() =>
         this.resolveShown(propValue, scope.env),
       );
       if (!isAttributeProp(prop)) {
@@ -6320,7 +6147,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!value) return;
     const minP: PropValue = min ?? { kind: "literal", value: 0 };
     const maxP: PropValue = max ?? { kind: "literal", value: 100 };
-    const { value: pct, deps } = this.tracked(() =>
+    const { value: pct, deps } = this.bindings.tracked(() =>
       this.computeFillPercentage(value, minP, maxP, scope.env),
     );
     this.updateElement(el, { style: { "--_fill-percentage": pct } });
@@ -6369,7 +6196,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const reactiveStyles: Omit<ReactiveStyle, "element">[] = [];
     const reactive: Omit<ReactiveAttr, "element">[] = [];
     for (const [prop, propValue] of renderedProps(node)) {
-      const { value: resolved, deps } = this.tracked(() =>
+      const { value: resolved, deps } = this.bindings.tracked(() =>
         this.resolveShown(propValue, scope.env),
       );
       if (!isAttributeProp(prop)) {
@@ -6423,7 +6250,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const reactiveStyles: Omit<ReactiveStyle, "element">[] = [];
     let selected: { propValue?: PropValue; last: string | null; deps: ReactiveDeps } | null = null;
     for (const [prop, propValue] of renderedProps(node)) {
-      const { value: resolved, deps } = this.tracked(() =>
+      const { value: resolved, deps } = this.bindings.tracked(() =>
         this.resolveShown(propValue, scope.env),
       );
       if (!isAttributeProp(prop)) {
@@ -6506,7 +6333,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         continue;
       }
       const boolean = BOOLEAN_ATTRIBUTES.has(prop);
-      const { value: resolved, deps } = this.tracked(() =>
+      const { value: resolved, deps } = this.bindings.tracked(() =>
         this.resolveShown(propValue, scope.env),
       );
       const attrVal = this.propToAttr(resolved, boolean);
@@ -6526,7 +6353,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             ? { kind: "content", content: node.content }
             : undefined;
       if (propValue) {
-        const { value: resolved, deps } = this.tracked(() =>
+        const { value: resolved, deps } = this.bindings.tracked(() =>
           this.resolveShown(propValue, scope.env),
         );
         const attrVal = this.propToAttr(resolved, false);
@@ -6560,7 +6387,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (propValue.kind === "content") {
       return this.resolveContent(propValue.content, env);
     }
-    return this.evalBinding(propValue.binding, env);
+    return this.bindings.evaluate(propValue.binding, env);
   }
 
   protected isReactiveProp(propValue: PropValue): boolean {
@@ -6590,9 +6417,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const callback = (event: Event): void => {
       const eventTable = this.buildEventTable(event);
       if (handler.kind === "ref") {
-        this.runHandlerFunction(handler.name, eventTable);
+        this.bindings.runHandler(handler.name, eventTable);
       } else {
-        this.evalBinding(handler.binding, {
+        this.bindings.evaluate(handler.binding, {
           ...scope.env,
           event: { kind: "value", value: eventTable } satisfies Argument,
         });
@@ -6610,27 +6437,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         once: false,
       }),
     );
-  }
-
-  protected runHandlerFunction(name: string, event: ValueMap): void {
-    const what = `Error running handler \`${name}\``;
-    let called: ReturnType<Game["vm"]["callTracked"]>;
-    try {
-      called = this._game.vm.callTracked(name, [{ kind: "value", value: event }]);
-    } catch (e) {
-      this.reportRuntimeError(what, e);
-      return;
-    }
-    if (called.ok) {
-      this.noteCall(called);
-      return;
-    }
-    const failure = called.failure;
-    if (failure.kind === "raised") {
-      this.noteCall(failure);
-    } else if (failure.kind === "paused") {
-      this.reportRuntimeError(what, "the story is paused inside a line");
-    }
   }
 
   protected buildEventTable(event: Event | undefined): ValueMap {
@@ -6713,7 +6519,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     content: ContentPart[],
     env: ReactiveEnv,
   ): { text: string; segments: RichTextSegment[]; deps: ReactiveDeps } {
-    const { value, deps } = this.tracked(() => this.resolveContentSegments(content, env));
+    const { value, deps } = this.bindings.tracked(() => this.resolveContentSegments(content, env));
     return { ...value, deps };
   }
 
@@ -6729,7 +6535,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         writer.write(part.text);
         continue;
       }
-      const value = this.evalBinding(part.binding, env);
+      const value = this.bindings.evaluate(part.binding, env);
       if (isStoryTextRef(value)) {
         writer.insert(storyTextSegments(value.text));
         key.push({ text: value.text });
@@ -6774,12 +6580,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       content: [],
     };
     scope.regions.push(region);
+    this.regions.place(region);
     this.activateBranch(region, before);
     return region;
   }
 
   protected activateBranch(region: CondRegion, before: Element | null): void {
-    const { value: selected, deps } = this.tracked(() =>
+    const { value: selected, deps } = this.bindings.tracked(() =>
       this.selectBranch(region.node, region.scope.env),
     );
     region.deps = deps;
@@ -6797,15 +6604,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected selectBranch(node: IfNode | MatchNode, env: ReactiveEnv): number {
     if (node.kind === "if") {
       for (let i = 0; i < node.branches.length; i += 1) {
-        if (this.isTruthy(this.evalBinding(node.branches[i]!.condition, env))) {
+        if (this.isTruthy(this.bindings.evaluate(node.branches[i]!.condition, env))) {
           return i;
         }
       }
       return -1;
     }
-    const value = this.evalBinding(node.expr, env);
+    const value = this.bindings.evaluate(node.expr, env);
     for (let i = 0; i < node.cases.length; i += 1) {
-      if (sameResult(this.evalBinding(node.cases[i]!.value, env), value)) {
+      if (sameResult(this.bindings.evaluate(node.cases[i]!.value, env), value)) {
         return i;
       }
     }
@@ -6841,6 +6648,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ...(scope.labels ? { labels: scope.labels } : {}),
     };
     scope.regions.push(region);
+    this.regions.place(region);
     this.populateFor(region, scope.env, before);
     return region;
   }
@@ -6855,22 +6663,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.mountForElse(region, parentEnv, before);
       return;
     }
-    const release = this.holdEntries(entries);
-    try {
+    this.bindings.refs.whileHolding(entries.flat(), () => {
       for (const [entryKey, value] of entries) {
         region.iterations.push(
           this.mountIteration(region, parentEnv, entryKey, value, before),
         );
       }
-    } finally {
-      release();
-    }
-  }
-
-  protected holdEntries(entries: [unknown, unknown][]): () => void {
-    const vm = this._game.vm;
-    const held = entries.flat().filter(isStoryRef).filter((ref) => vm.holdRef(ref));
-    return () => held.forEach((ref) => vm.releaseRef(ref));
+    });
   }
 
   protected mountForElse(
@@ -6946,6 +6745,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       siblings: [],
     };
     callerScope.regions.push(region);
+    this.regions.place(region);
     region.content = this.mountChildren(
       parent,
       comp.children,
@@ -6965,7 +6765,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const params = comp.params ?? [];
     for (let i = 0; i < params.length; i += 1) {
       const arg = node.params?.[i];
-      this.bindEnv(env, params[i]!, arg ? this.resolveProp(arg, callerEnv) : undefined);
+      this.bindings.bind(env, params[i]!, arg ? this.resolveProp(arg, callerEnv) : undefined);
     }
   }
 
@@ -7001,6 +6801,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       siblings: [],
     };
     scope.regions.push(region);
+    this.regions.place(region);
     const slot = scope.slots?.get(node.name ?? "");
     slot?.host?.(region);
     if (slot) {
@@ -7035,10 +6836,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     value: unknown,
   ): void {
     if (bindings.length === 1) {
-      this.bindEnv(env, bindings[0]!, value);
+      this.bindings.bind(env, bindings[0]!, value);
     } else if (bindings.length >= 2) {
-      this.bindEnv(env, bindings[0]!, key);
-      this.bindEnv(env, bindings[1]!, value);
+      this.bindings.bind(env, bindings[0]!, key);
+      this.bindings.bind(env, bindings[1]!, value);
     }
   }
 
@@ -7050,7 +6851,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return this.numericEntries(node.numeric, env);
     }
     if (node.each) {
-      return this.iterableEntries(this.evalBinding(node.each, env));
+      return this.bindings.entries(this.bindings.evaluate(node.each, env));
     }
     return [];
   }
@@ -7059,9 +6860,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     numeric: NonNullable<ForNode["numeric"]>,
     env: ReactiveEnv,
   ): [unknown, unknown][] {
-    const from = Number(this.evalBinding(numeric.from, env));
-    const to = Number(this.evalBinding(numeric.to, env));
-    const step = numeric.step ? Number(this.evalBinding(numeric.step, env)) : 1;
+    const from = Number(this.bindings.evaluate(numeric.from, env));
+    const to = Number(this.bindings.evaluate(numeric.to, env));
+    const step = numeric.step ? Number(this.bindings.evaluate(numeric.step, env)) : 1;
     const entries: [unknown, unknown][] = [];
     if (
       !Number.isFinite(from) ||
@@ -7082,15 +6883,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     }
     return entries;
-  }
-
-  protected iterableEntries(collection: unknown): [unknown, unknown][] {
-    if (!isStoryRef(collection) || collection.kind !== "table") {
-      return [];
-    }
-    return (this._game.vm.entries(collection.table) ?? []).map(
-      ({ key, value }) => [String(key), resultOf(value)],
-    );
   }
 
   protected anchorFor(region: ReactiveRegion): Element | null {
@@ -7195,7 +6987,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (part.kind === "literal") {
         text += part.text;
       } else {
-        const value = this.evalBinding(part.binding, env);
+        const value = this.bindings.evaluate(part.binding, env);
         text += this.textOf(value, part.binding);
       }
     }
@@ -7212,35 +7004,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (isStoryTextRef(value)) {
       return shownText(value.text);
     }
-    if (typeof value !== "number" && !isStoryRef(value)) {
-      return String(value);
-    }
-    let written: ReturnType<Game["vm"]["textTracked"]>;
-    try {
-      written = this._game.vm.textTracked(
-        typeof value === "number" ? { kind: "value", value } : value,
-      );
-    } catch (e) {
-      this.noteFailedBinding();
-      this.reportRuntimeError("Error writing a value as text", e);
-      return "";
-    }
-    if (written.ok) {
-      this.noteReads(written.reads);
-      this.noteCall(written);
-      return written.text;
-    }
-    this.noteFailedBinding();
-    const failure = written.failure;
-    if (failure.kind === "raised") {
-      this.noteReads(failure.reads);
-      this.noteCall(diagnosticsAtBinding(failure, this._game.program.chunks, binding));
-    } else if (failure.kind === "paused") {
-      this.reportRuntimeError("Error writing a value as text", "the story is paused inside a line");
-    } else {
-      this.reportRuntimeError("Error writing a value as text", "the value is no longer held by the story");
-    }
-    return "";
+    return typeof value === "number" || isStoryRef(value)
+      ? this.bindings.writtenText(value, binding)
+      : String(value);
   }
 
   refreshLayouts(): void {
@@ -7250,7 +7016,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (this._game.context?.system?.simulating) {
       return;
     }
-    const changes = depsOf(this._game.vm.takeChanges());
+    const changes = depsOf(this.bindings.takeChanges());
     this._refreshing = true;
     try {
       for (const [screen, frame] of this._mountedScreens) {
@@ -7268,7 +7034,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.flushUIBatch();
   }
 
+  protected sweepScope(scope: ReactiveScope): void {
+    if (scope.swept === this._destructions) {
+      return;
+    }
+    scope.swept = this._destructions;
+    const { texts, attrs, styles, sliderFills, streams, casts } = scope;
+    for (const entries of [texts, attrs, styles, sliderFills, streams, casts]) {
+      keepOnly(entries as { element: Element }[], ({ element }) => !this._destroyed.has(element));
+    }
+    keepOnly(scope.regions, isLive);
+  }
+
   protected refreshScope(scope: ReactiveScope, changes: ReactiveDeps): void {
+    this.sweepScope(scope);
     const envScope = this.scopeHasEnv(scope);
     for (const entry of scope.texts) {
       if (envScope || this.depsChanged(entry.deps, changes)) {
@@ -7285,7 +7064,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     for (const entry of scope.attrs) {
       if (envScope || this.depsChanged(entry.deps, changes)) {
-        const { value: resolved, deps } = this.tracked(() =>
+        const { value: resolved, deps } = this.bindings.tracked(() =>
           this.resolveShown(entry.propValue, scope.env),
         );
         entry.deps = deps;
@@ -7301,7 +7080,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     for (const entry of scope.styles) {
       if (envScope || this.depsChanged(entry.deps, changes)) {
-        const { value: resolved, deps } = this.tracked(() =>
+        const { value: resolved, deps } = this.bindings.tracked(() =>
           this.resolveShown(entry.propValue, scope.env),
         );
         entry.deps = deps;
@@ -7316,7 +7095,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     for (const entry of scope.sliderFills) {
       if (envScope || this.depsChanged(entry.deps, changes)) {
-        const { value: pct, deps } = this.tracked(() =>
+        const { value: pct, deps } = this.bindings.tracked(() =>
           this.computeFillPercentage(
             entry.value,
             entry.min,
@@ -7348,6 +7127,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     }
     for (const region of scope.regions) {
+      if (region.ended) {
+        continue;
+      }
       if (region.kind === "for") {
         this.refreshForRegion(region, scope.env, changes);
       } else if (region.kind === "component") {
@@ -7374,7 +7156,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     envScope: boolean,
   ): void {
     if (envScope || this.depsChanged(region.deps, changes)) {
-      const { value: next, deps } = this.tracked(() =>
+      const { value: next, deps } = this.bindings.tracked(() =>
         this.selectBranch(region.node, region.scope.env),
       );
       region.deps = deps;
@@ -7434,8 +7216,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
 
     const next: ForIteration[] = [];
-    const release = this.holdEntries(entries);
-    try {
+    this.bindings.refs.whileHolding(entries.flat(), () => {
       for (const [entryKey, value] of entries) {
         const key = this.keyForEntry(region.node, entryKey, value);
         const q = oldByKey.get(key);
@@ -7464,9 +7245,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           next.push(iteration);
         }
       }
-    } finally {
-      release();
-    }
+    });
 
     for (const q of oldByKey.values()) {
       for (const it of q) {
@@ -7511,48 +7290,64 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected destroyIteration(it: ForIteration): void {
-    const retiring = this.removeGroup(it.content);
-    if (retiring.length === 0) {
-      this.releaseEnv(it.scope.env);
-      return;
-    }
-    let left = retiring.length;
-    const destroyed = () => {
-      left -= 1;
-      if (left === 0) {
-        this.releaseEnv(it.scope.env);
+    this.removeGroup(it.content, false, () => this.bindings.refs.releaseScope(it.scope.env));
+  }
+
+  protected releaseRegion(region: ReactiveRegion): void {
+    if (region.kind === "component") {
+      this.bindings.refs.releaseScope(region.scope.env);
+    } else if (region.kind === "for") {
+      for (const { scope } of region.iterations) {
+        this.bindings.refs.releaseScope(scope.env);
       }
-    };
-    for (const el of retiring) {
-      this._onDestroyed.set(el, destroyed);
     }
   }
 
-  protected readonly _onDestroyed = new WeakMap<Element, () => void>();
+  protected regionsIn(group: ReactiveGroup): ReactiveRegion[] {
+    return group.flatMap((it) => {
+      if ("el" in it) {
+        return [];
+      }
+      const { region } = it;
+      const groups =
+        region.kind === "for"
+          ? [...region.iterations.map(({ content }) => content), region.elseContent ?? []]
+          : [region.content];
+      return [region, ...groups.flatMap((content) => this.regionsIn(content))];
+    });
+  }
 
-  protected releaseEnv(env: ReactiveEnv): void {
-    const refs = this._envRefs.get(env);
-    if (!refs) {
-      return;
+  protected destroyGroup(group: ReactiveGroup): void {
+    for (const root of this.collectNodes(group)) {
+      this.destroyElement(root);
     }
-    this._envRefs.delete(env);
-    this._envRefsReleased.unregister(env);
-    for (const ref of refs.values()) {
-      this._game.vm.releaseRef(ref);
+    this.regions.end(this.regionsIn(group));
+  }
+
+  protected endRegionsWithin(root: Element): void {
+    this.regions.ownerGone(root);
+    for (const child of root.children) {
+      this.endRegionsWithin(child);
     }
   }
 
-  protected removeGroup(group: ReactiveGroup, swaps = false): Element[] {
+  protected removeGroup(group: ReactiveGroup, swaps = false, gone: () => void = () => {}): Element[] {
     const roots = this.collectNodes(group);
-    const retiring = this.moving() && this.styled("hide", roots);
-    for (const el of roots) {
-      if (retiring) {
-        this.retireElement(el, undefined, undefined, [], swaps);
-      } else {
-        this.destroyElement(el);
-      }
+    if (!this.moving() || !this.styled("hide", roots)) {
+      this.destroyGroup(group);
+      gone();
+      return [];
     }
-    return retiring ? roots : [];
+    const regions = this.regionsIn(group);
+    regions.forEach((region) => this.regions.stop(region));
+    this.regions.onceGone(roots, () => {
+      this.regions.end(regions);
+      gone();
+    });
+    for (const el of roots) {
+      this.retireElement(el, undefined, undefined, [], swaps);
+    }
+    return roots;
   }
 
   protected arriveGroup(group: ReactiveGroup): void {
@@ -7721,7 +7516,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const screen = mounted.screen ? this._mountedScreens.get(mounted.screen) : undefined;
     const chosen = new Set<number>();
     const visit = (scope: ReactiveScope): void => {
-      for (const region of scope.regions) {
+      for (const region of scope.regions.filter(isLive)) {
         if (region.kind === "cond") {
           if (region.node === node) {
             chosen.add(region.active);
@@ -7800,11 +7595,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         continue;
       }
       const framed = layout.screen ? this._mountedScreens.get(layout.screen) : undefined;
-      const vm = this._game.vm;
-      const pending = vm.takeChanges();
-      const element = this.constructLayoutFromAst(layout);
-      vm.takeChanges();
-      vm.restoreChanges(pending);
+      const element = this.bindings.withoutChanges(() => this.constructLayoutFromAst(layout));
       this.hideUnwrittenTargets(element);
       const frame = layout.screen ? this._mountedScreens.get(layout.screen) : undefined;
       const hidden = frame && frame !== framed ? frame.element : element;
@@ -7934,11 +7725,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this.updateElementUncounted(premount.hidden, { style: { visibility: null } });
         this.hideUnwrittenTargets(element);
       } else {
-        const vm = this._game.vm;
-        const pending = vm.takeChanges();
-        element = this.constructLayoutFromAst(layout);
-        vm.takeChanges();
-        vm.restoreChanges(pending);
+        element = this.bindings.withoutChanges(() => this.constructLayoutFromAst(layout));
         this.hideUnwrittenTargets(element);
       }
       this.notifyMounted(name);
@@ -8207,6 +7994,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     if (this.superseded(r.epoch) && r.root !== this._root) {
       this._retiring.delete(r);
+      this.endRegionsWithin(r.element);
     } else {
       this.flushUIBatch();
       this._retiring.delete(r);
@@ -8323,12 +8111,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     name: "loading" | "ending",
     fields: Record<string, boolean | string | number | undefined>,
   ): void {
-    const vm = this._game.vm;
-    if (!vm) {
-      return;
-    }
     for (const [key, value] of Object.entries(fields)) {
-      if (value !== undefined && !vm.setHostField(["game", name, key], value).ok) {
+      if (value !== undefined && !this.bindings.setHostField(["game", name, key], value)) {
         return;
       }
     }
@@ -8343,7 +8127,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       transition ? [{ using: transition }] : undefined,
       Boolean(this.context.system.previewing) || !this.context.system.transitions,
     ).catch((e) => {
-      this.reportRuntimeError("Could not open the ending view", e);
+      this.bindings.reportError("Could not open the ending view", e);
     });
   }
 
@@ -8373,7 +8157,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         resolved ? [{ using: resolved }] : undefined,
         !this.context.system.transitions,
       ).catch((e) => {
-        this.reportRuntimeError("Could not open the loading view", e);
+        this.bindings.reportError("Could not open the loading view", e);
       });
     }
   }
@@ -12022,9 +11806,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
         } else {
           for (let i = mount.entries.length - 1; i >= kept; i -= 1) {
-            for (const root of $.collectNodes(mount.entries[i]!.group)) {
-              $.destroyElement(root);
-            }
+            $.destroyGroup(mount.entries[i]!.group);
           }
         }
         mount.entries.length = kept;
@@ -12207,9 +11989,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return { kept: views.length, shown: 0, waits, continues: extended };
         }
         if (grows) {
-          for (const root of $.collectNodes(views[extended]!.group)) {
-            $.destroyElement(root);
-          }
+          $.destroyGroup(views[extended]!.group);
           return { kept: extended, shown: extended + 1, waits };
         }
         return { kept: views.length, shown: 0, waits };
@@ -12510,9 +12290,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         for (const mount of (this._mounted.get(key) ?? []).filter((m) => $.attached(m.element))) {
           for (let i = mount.entries.length - 1; i >= 0; i -= 1) {
             if (!kept.has(Number(mount.rendered[i]?.split(":", 2)[1]))) {
-              for (const root of $.collectNodes(mount.entries[i]!.group)) {
-                $.destroyElement(root);
-              }
+              $.destroyGroup(mount.entries[i]!.group);
               mount.entries.splice(i, 1);
               mount.rendered.splice(i, 1);
             }
