@@ -197,6 +197,7 @@ describe("ProgramMaterializer and unidirectional SparkdownCompiler pipeline (#37
       story: assembly.story,
       compileThrew: assembly.compileThrew,
       contextContributions: assembly.contextContributions,
+      definitionLayers: assembly.definitionLayers,
       structDefinitions: assembly.state.structDefinitions,
       flowAssetAccum: assembly.flowAssetAccum,
       capturedFlowUris: assembly.capturedSceneAssets?.flows,

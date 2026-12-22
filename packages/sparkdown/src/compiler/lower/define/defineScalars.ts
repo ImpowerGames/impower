@@ -39,6 +39,7 @@ import {
 } from "../../typecheck/luau/Ast";
 import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
 import { containerValueNodes, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
+import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { PartsExpression, pieceObjects, staticStoryParts } from "../display/partObjects";
 import { pathNames } from "../expression/lowerExpression";
@@ -307,7 +308,10 @@ export function contextValueToExpression(value: unknown): Expression {
   return new ObjectExpression([]);
 }
 
+export const OPEN_MARK: SparkdownNodeName = "LuauDefineOpenMark";
+
 export const VALUE_ENDS = nodeNameSet([
+  OPEN_MARK,
   "LuauDefineBlock",
   "LuauCommaSeparator",
   "LuauSemicolonSeparator",

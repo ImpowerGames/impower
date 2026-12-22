@@ -40,6 +40,7 @@ import {
 } from "../define/defineProperties";
 import {
   BLOCK_SEPARATORS,
+  OPEN_MARK,
   type DefineProperty,
   coerceScalarLiteral,
   expressionToContextValue,
@@ -85,6 +86,11 @@ function collectDefineMembers(
   while (child) {
     if (BLOCK_SEPARATORS.has(child.name)) {
       openLine = null;
+    } else if (child.name === OPEN_MARK) {
+      if (openLine === ctx.lineNumber(child.from)) reportUnseparated(child, ctx);
+      openLine = ctx.lineNumber(child.to);
+      child = child.nextSibling;
+      continue;
     } else if (child.name === "LuauPropertyDefinition") {
       if (body && openLine === ctx.lineNumber(child.from)) reportUnseparated(child, ctx);
       const valuesOf = propertyValuesOf(child, ctx);

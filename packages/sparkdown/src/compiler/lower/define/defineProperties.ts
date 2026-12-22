@@ -35,6 +35,7 @@ import {
   type DefineProperty,
   type DefineValue,
   type PropertyValues,
+  OPEN_MARK,
   VALUE_ENDS,
   constantBracketKey,
   fieldEndLine,
@@ -276,6 +277,9 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
   while (child) {
     if (BLOCK_SEPARATORS.has(child.name)) {
       openLine = null;
+    } else if (child.name === OPEN_MARK) {
+      startEntry(child);
+      openLine = ctx.lineNumber(child.to);
     } else if (child.name === "LuauPropertyDefinition") {
       startEntry(child);
       const valuesOf = propertyValuesOf(child, ctx);

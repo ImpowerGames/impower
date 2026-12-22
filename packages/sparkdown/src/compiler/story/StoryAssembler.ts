@@ -26,6 +26,7 @@ import { StatementMemoRetry, type StatementMemoEntry, type StatementMemoHost } f
 import { hasLuauExtension } from "../syntax/parser";
 import { debugFileName } from "../syntax/serialization";
 import type { SparkdownCompilerConfig, SparkdownCompilerState } from "../types/configTypes";
+import type { DefinitionLayerByName } from "../types/definitionTypes";
 import type { DeferredStoryDiagnostic, DiagnosticOrigin } from "../types/diagnosticTypes";
 import type { File, SceneAssetCapture, SparkProgram } from "../types/programTypes";
 import { DefineScopeRecord, type DefineScopeStats } from "./DefineScopeRecord";
@@ -78,6 +79,7 @@ export interface StoryAssembleResult {
   readonly thrown: unknown;
   readonly changeHazard: boolean;
   readonly contextContributions: readonly Record<string, any>[];
+  readonly definitionLayers: readonly DefinitionLayerByName[];
   readonly deferredDiagnostics: readonly DeferredStoryDiagnostic[];
   readonly unsupported?: UnsupportedConstructSite;
   readonly declarationWarnings: readonly DeclarationWarning[];
@@ -101,6 +103,7 @@ interface AttemptContext {
   readonly memoCandidates: Map<ParsedObject, MemoCandidate>;
   readonly nextFlowRuns: Map<object, FlowRun>;
   readonly contextContributions: Record<string, any>[];
+  readonly definitionLayers: DefinitionLayerByName[];
   readonly censusEntries: string[];
   readonly flowReuseDisabled: boolean;
   readonly attempt: number;
@@ -220,6 +223,7 @@ export class StoryAssembler {
     return {
       ...result,
       contextContributions: result.contextContributions ?? [],
+      definitionLayers: result.definitionLayers ?? [],
       deferredDiagnostics,
     };
   }
@@ -302,6 +306,7 @@ export class StoryAssembler {
       memoCandidates: new Map(),
       nextFlowRuns: new Map(),
       contextContributions: [],
+      definitionLayers: [],
       censusEntries: [],
       flowReuseDisabled,
       attempt,
@@ -673,6 +678,7 @@ export class StoryAssembler {
       thrown,
       changeHazard: ctx.changeHazard,
       contextContributions: ctx.contextContributions,
+      definitionLayers: ctx.definitionLayers,
       deferredDiagnostics: [],
       unsupported: ctx.unsupported,
       declarationWarnings: ctx.declarationWarnings,
@@ -740,6 +746,7 @@ export class StoryAssembler {
       memoCandidates: ctx.memoCandidates,
       nextFlowRuns: ctx.nextFlowRuns,
       contextContributions: ctx.contextContributions,
+      definitionLayers: ctx.definitionLayers,
       reuseSkipBlocks: new Set<object>(),
       runsByFlow: new Map<ParsedObject, FlowRun>(),
       flowRunsWork: ctx.passWork.pass(FLOW_RUNS, "flow runs"),

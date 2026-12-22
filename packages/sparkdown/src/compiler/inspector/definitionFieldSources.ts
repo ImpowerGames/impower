@@ -166,6 +166,7 @@ function listBlockValue(document: DiagnosticDocument, block: SyntaxNode, content
 }
 
 const BLOCK_TRIVIA = new Set([
+  "LuauDefineOpenMark",
   "Newline",
   "ExtraWhitespace",
   "Whitespace",

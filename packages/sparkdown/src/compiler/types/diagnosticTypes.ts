@@ -11,6 +11,8 @@ export const DUPLICATE_NAME_CODE = "duplicate-name";
 export const UNRESOLVED_VARIABLE_CODE = "unresolved-variable";
 export const UNRESOLVED_PATH_CODE = "unresolved-path";
 export const KEYFRAMES_MIXED_CODE = "keyframes-mixed";
+export const UNKNOWN_PROPERTY_CODE = "unknown-property";
+export const REDUNDANT_DECLARE_CODE = "redundant-declare";
 
 export const TOP_LEVEL_STATEMENT_CODE = "top-level-statement";
 export const DECLARATION_PLACEMENT_CODE = "declaration-placement";
@@ -24,6 +26,16 @@ export const PLACEMENT_CODES: ReadonlySet<string> = new Set([TOP_LEVEL_STATEMENT
 export const START_SCENE_CODES: ReadonlySet<string> = new Set([NO_START_SCENE_CODE, START_SCENE_PARAMETERS_CODE]);
 
 export const PROJECT_DECIDED_CODES: ReadonlySet<string> = new Set([UNRESOLVED_VARIABLE_CODE, KEYFRAMES_MIXED_CODE]);
+
+export interface UnknownPropertyData {
+  unknownProperty: { name: string; suggestion?: string };
+  expect: string;
+}
+
+export interface RedundantDeclareData {
+  redundantDeclare: { name: string };
+  expect: string;
+}
 
 export interface UnresolvedNameData {
   unresolved: string;
@@ -54,6 +66,7 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "morph-channel",
   "references",
   "define-kinds",
+  "definition-properties",
   "picture-defines",
   "picture-references",
   "picture-vocabulary",

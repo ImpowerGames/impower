@@ -303,8 +303,8 @@ export function readsDefineProperty(property: SyntaxNodeLike): boolean {
 const PROPERTY_OPERATORS: ReadonlySet<string> = new Set(["LuauAssignmentOperator", "LuauPropertyColonOperation_begin"]);
 
 const READ_ELSEWHERE = nodeNameSet([
-  "LuauBracketKeyAssignment", "LuauDefineParenKeyAssignment", "LuauDefineBlockAssignment", "LuauDefineKeywordKey", "LuauAccessModifier",
-  "LuauHyphenatedKeyAssignment",
+  "LuauBracketKeyAssignment", "LuauDefineParenKeyAssignment", "LuauDefineBlockAssignment", "LuauDefineKeywordKey", "LuauDeclareModifier",
+  "LuauAccessModifier", "LuauHyphenatedKeyAssignment",
 ]);
 
 const PROPERTY_VALUE_TRIVIA = nodeNameSet([

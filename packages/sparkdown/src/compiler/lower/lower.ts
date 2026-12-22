@@ -16,6 +16,7 @@ import {
 import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../types/documentTypes";
 import type { LowerContext } from "./context";
 import { readConfigDefine } from "./define/configDefineReading";
+import { definitionLayerOf } from "./define/definitionShape";
 import { DISPLAY_LINE_TYPES } from "./display/displayCalls";
 import {
   lowerAudioLine,
@@ -184,9 +185,11 @@ const emptyBlock: NodeLowerer = () => ({});
 
 const lowerDefineNode: NodeLowerer = (nodeRef, ctx) => {
   const reading = readConfigDefine(nodeRef.node, (from, to) => ctx.read(from, to));
-  return reading
+  const block = reading
     ? lowerConfigDefine(nodeRef, reading.kind, ctx, reading)
     : lowerLuauDefine(nodeRef, ctx);
+  const definitionLayers = definitionLayerOf(nodeRef.node, ctx, reading ?? undefined);
+  return definitionLayers ? { ...block, definitionLayers } : block;
 };
 
 const NODE_LOWERERS: Readonly<Partial<Record<SparkdownNodeName, NodeLowerer>>> = {

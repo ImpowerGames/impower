@@ -205,6 +205,7 @@ export class SparkdownCompiler {
       story: assembly.story,
       compileThrew: assembly.compileThrew,
       contextContributions: assembly.contextContributions,
+      definitionLayers: assembly.definitionLayers,
       structDefinitions: assembly.state.structDefinitions,
       flowAssetAccum: assembly.flowAssetAccum,
       capturedFlowUris: assembly.capturedSceneAssets?.flows,
