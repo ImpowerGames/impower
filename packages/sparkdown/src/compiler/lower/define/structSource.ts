@@ -96,14 +96,13 @@ export function reportIgnoredFields(
   ctx: LowerContext,
   sink: InkDiagnostic[] | undefined,
 ): void {
-  const positions =
-    containerKey === KEYFRAMES_KEY ? headers.filter((h) => h.offset !== null) : [];
-  if (!hasArrayItems && positions.length === 0) return;
-  const reportsPositions = hasArrayItems && positions.length < headers.length;
+  const isPosition = (h: HeaderEntry) => containerKey === KEYFRAMES_KEY && h.offset !== null;
+  if (!hasArrayItems && !headers.some(isPosition)) return;
+  const reportsPositions = hasArrayItems && !headers.every(isPosition);
   const fields = [
     ...headers
-      .filter((h) => reportsPositions || !positions.includes(h))
-      .map((h) => ({ name: positions.includes(h) ? `(${h.key})` : h.key, span: h.keyNode })),
+      .filter((h) => reportsPositions || !isPosition(h))
+      .map((h) => ({ name: isPosition(h) ? `(${h.key})` : h.key, span: h.keyNode })),
     ...loose.map((entry) => ({ name: entry.key, span: entry.keySpan })),
   ];
   if (fields.length === 0) return;
