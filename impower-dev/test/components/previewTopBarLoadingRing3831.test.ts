@@ -232,6 +232,8 @@ describe("the ring around the preview's Play button", () => {
     await press();
     await reply(true);
     await act(() => win.syncGameEnded(true));
+    await wait(1000);
+    const timers = vi.getTimerCount();
     await act(() => win.replayGame());
     await wait(LAUNCH_LIMIT_MS - 1);
     expect(read()).toEqual(STOPPABLE);
@@ -240,6 +242,9 @@ describe("the ring around the preview's Play button", () => {
     expect(playAgain()!.disabled).toBe(false);
     await act(() => win.replayGame());
     expect(restarts).toBe(2);
+    await act(() => win.syncGameEnded(false));
+    await wait(1000);
+    expect(vi.getTimerCount()).toBe(timers);
   });
 
   it("goes when the player is lost while the preview is on its way", async () => {

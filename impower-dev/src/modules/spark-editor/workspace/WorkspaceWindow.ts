@@ -836,8 +836,7 @@ export default class WorkspaceWindow {
     this._disposers = [];
     clearTimeout(this._launchLimit);
     this._launchLimit = undefined;
-    clearTimeout(this._replayLimit);
-    this._replayLimit = undefined;
+    this.clearReplayLimit();
     clearTimeout(this._stopWhenCollapsed);
     this._stopWhenCollapsed = undefined;
     this.debug.end();
@@ -934,6 +933,9 @@ export default class WorkspaceWindow {
     const updated = launchGameState(game, from, next);
     if (updated !== game) {
       this.updateGame(updated);
+    }
+    if (!updated.loading) {
+      this.clearReplayLimit();
     }
     for (const effect of next.effects) {
       this.runLaunchEffect(effect);
@@ -2146,6 +2148,7 @@ export default class WorkspaceWindow {
     if (!inPlay(game) || (!game.ended && !game.loading)) {
       return;
     }
+    this.clearReplayLimit();
     this.update({
       ...this.store,
       preview: {
@@ -2158,6 +2161,11 @@ export default class WorkspaceWindow {
     });
   }
 
+  protected clearReplayLimit() {
+    clearTimeout(this._replayLimit);
+    this._replayLimit = undefined;
+  }
+
   replayGame() {
     const game = this.store.preview.modes.game;
     if (
@@ -2168,13 +2176,9 @@ export default class WorkspaceWindow {
     ) {
       return;
     }
-    clearTimeout(this._replayLimit);
     this._replayLimit = setTimeout(() => {
-      this._replayLimit = undefined;
-      if (this.store.preview.modes.game.loading) {
-        this.syncAwaitedPicture(null);
-        this.launch("ended");
-      }
+      this.syncAwaitedPicture(null);
+      this.launch("ended");
     }, LAUNCH_LIMIT_MS);
     this.update({
       ...this.store,

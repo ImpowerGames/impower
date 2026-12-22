@@ -167,7 +167,7 @@ export function settledText(read, text) {
   let last = null;
   return async () => {
     const state = await read();
-    const shown = state?.visible && (!state.playing || state.beatFinished) && state.text?.includes(text) ? state.text : null;
+    const shown = state?.visible && !state.loading && (!state.playing || state.beatFinished) && state.text?.includes(text) ? state.text : null;
     const steady = shown !== null && shown === last;
     last = shown;
     return steady ? state : null;
@@ -390,7 +390,7 @@ export async function desktop(args) {
       await command(page, "Impower Driver: Stop After Ending", "impower.driver.endingStop");
       report.ending.stop = await wait(() => readJson(path.join(evidence, "ending-stop-report.json")), "Stop verification timed out");
       report.failed.push(...report.ending.stop.failed);
-      report.ending.stopped = await wait(async () => { const s = await readPreview(); return s && !s.playing && !s.ending ? s : null; }, "Stop never returned the preview to editing");
+      report.ending.stopped = await wait(async () => { const s = await readPreview(); return s && !s.playing && !s.loading && !s.ending ? s : null; }, "Stop never returned the preview to editing");
       await page.screenshot({ path: path.join(evidence, "ending-stopped.png") });
     }
     if (spec.debug) {
