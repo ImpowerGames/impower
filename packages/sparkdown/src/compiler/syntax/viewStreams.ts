@@ -1,6 +1,7 @@
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ComponentNode, ElementNode, StreamNode } from "../types/sparkleTypes";
 import { hashText } from "../../morph/hash";
+import { liveStreamProps } from "./streamProps";
 import { controlFlowBodies, fillsOf, isCast, isStream, isTemplated, walkViewTree, type ViewTreePath, type TemplateCaller } from "./viewTree";
 
 export type TemplateLabel = "variant" | "speaker";
@@ -217,12 +218,16 @@ export function templatesReadScope(
   sparkle: SparkProgram["sparkle"] | undefined,
   viewName: string,
 ): boolean {
-  return [...viewStreams(sparkle, viewName), ...viewCasts(sparkle, viewName)].some((node) =>
-    node.templates.some((template) =>
-      (["variant", "speaker"] as const).some(
-        (key) => Object.hasOwn(template.props ?? {}, key) && template.props[key]!.kind !== "literal",
+  const streams = viewStreams(sparkle, viewName);
+  return (
+    streams.some((node) => liveStreamProps(node).length > 0) ||
+    [...streams, ...viewCasts(sparkle, viewName)].some((node) =>
+      node.templates.some((template) =>
+        (["variant", "speaker"] as const).some(
+          (key) => Object.hasOwn(template.props ?? {}, key) && template.props[key]!.kind !== "literal",
+        ),
       ),
-    ),
+    )
   );
 }
 
