@@ -376,7 +376,7 @@ Each line of `unrecorded.jsonl` is one object, which `schema/unrecorded.schema.j
 
 The tests build their VMs and games over one factory, `packages/sparkdown/test/vmUnderTest.ts`. `SPARKDOWN_VM_UNDER_TEST` names the VM it makes; `typescript`, the adapter over the TypeScript VM, is the default and the only one. A test of a story reads it through the surface, with the readers of `packages/sparkdown/test/vmReads.ts`, so it runs on whichever VM the factory makes.
 
-`vm-ties.jsonl` lists every test file, a test's support included, that still reaches a module of `packages/sparkdown/src/ts-vm/`, by its own import or through a helper it uses. Each line is one object, which `schema/vm-tie.schema.json` checks, and the lines are in the order of their files:
+`vm-ties.jsonl` lists every test file, a test's support included, that still reaches a module of `packages/sparkdown/src/ts-vm/`, by its own import or through a helper it uses, or that binds a JavaScript function its script calls, which only the TypeScript VM runs. Each line is one object, which `schema/vm-tie.schema.json` checks, and the lines are in the order of their files:
 
 | Field | Holds |
 | --- | --- |
@@ -386,7 +386,7 @@ The tests build their VMs and games over one factory, `packages/sparkdown/test/v
 
 For a file of a covered folder, `unrecorded.jsonl` also gives the fate of each test that has no case.
 
-`packages/sparkdown/test/vmTies.test.ts` reads the imports of every test file under `packages/` and fails when a tied file has no line, when a line names a file that is not tied, when a test outside `packages/sparkdown/test/` reads the story inside a game, and when anything but `packages/spark-engine/test/harness/gameUnderTest.ts` makes a game.
+`packages/sparkdown/test/vmTies.test.ts` reads every test file under `packages/` and fails when a tied file has no line, when a line names a file that is not tied, when a test outside `packages/sparkdown/test/` reads the story inside a game, and when anything but `packages/spark-engine/test/harness/gameUnderTest.ts` makes a game.
 
 ## Cases of the Luau layer
 
@@ -416,7 +416,7 @@ What the TypeScript tools do not prove:
 
 ## The TypeScript runner
 
-The replay files `packages/sparkdown/test/corpus/corpusReplay01.test.ts` to `corpusReplay16.test.ts` replay every case, an exempted one as [Exemptions](#exemptions) says. Each file replays the areas of one shard: `replayShards.ts` deals the areas, largest first, to the shard with the fewest cases so far, so a new area joins a shard without editing a list. A case is compiled from its project, its program packed and loaded back from its bytes, and its steps run on the adapter over the current VM, so every case also proves the packed form. `corpusRunner.test.ts` replays no case: it checks that every exemption names a case, that each shard has its file and that every area belongs to exactly one shard, and it tests the exemption failure modes. Run the checks and one shard locally; `run` takes at most eight files, and the Test Suite workflow replays every shard on the pushed head:
+The replay files `packages/sparkdown/test/corpus/corpusReplay01.test.ts` to `corpusReplay16.test.ts` replay every case, an exempted one as [Exemptions](#exemptions) says. Each file replays the areas of one shard: `replayShards.ts` deals the areas, largest first, to the shard with the fewest cases so far, so a new area joins a shard without editing a list. A case is compiled from its project, its program packed and loaded back from its bytes, and its steps run on the VM that `SPARKDOWN_VM_UNDER_TEST` names, so every case also proves the packed form. `corpusRunner.test.ts` replays no case: it checks that every exemption names a case, that each shard has its file and that every area belongs to exactly one shard, and it tests the exemption failure modes. Run the checks and one shard locally; `run` takes at most eight files, and the Test Suite workflow replays every shard on the pushed head:
 
 ```sh
 node scripts/test-suite.mjs run packages/sparkdown test/corpus/corpusRunner.test.ts test/corpus/corpusReplay01.test.ts

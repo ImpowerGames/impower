@@ -13,11 +13,22 @@ export const EITHER_STORY_READERS: readonly string[] = [
   "packages/sparkdown/test/runtime/runtimeRecordingHarness.ts",
 ];
 
+const EXTERNAL_BINDER = "BindExternalFunction";
+
 const WHOLE = "*";
 
 const VM_BACKENDS: readonly Imported[] = [
   { module: "packages/sparkdown/src/program/ProgramVmBackend.ts", name: "STORY_VM_BACKEND" },
 ];
+
+const TIED_ONLY_BY_EXTERNALS: readonly Imported[] = [
+  { module: "packages/sparkdown/test/engineUnderTest.ts", name: "testCompiler" },
+  { module: "packages/sparkdown/test/corpus/CorpusStory.ts", name: WHOLE },
+  { module: "packages/sparkdown/test/corpus/recordedStory.ts", name: WHOLE },
+];
+
+const names = (listed: readonly Imported[], { module, name }: Imported): boolean =>
+  listed.some((one) => one.module === module && (one.name === WHOLE || name === WHOLE || one.name === name));
 
 const PACKAGES: readonly [name: string, folder: string][] = [
   ["@impower/sparkdown/", "packages/sparkdown/"],
@@ -39,6 +50,8 @@ interface TestModule {
   readonly imports: ReadonlyMap<string, Imported>;
   readonly runs: readonly string[];
   readonly loads: readonly string[];
+  readonly effects: ReadonlySet<string>;
+  readonly bindsExternals: boolean;
   readonly declarations: ReadonlyMap<string, Declaration>;
   readonly exports: ReadonlyMap<string, string | Imported>;
   readonly passedOn: readonly string[];
@@ -111,6 +124,7 @@ const readModule = (repo: string, path: string): TestModule => {
   const declarations = new Map<string, Declaration>();
   const exports = new Map<string, string | Imported>();
   const passedOn: string[] = [];
+  const statements: ts.Statement[] = [];
   const moduleAt = (specifier: ts.Expression): string | null =>
     ts.isStringLiteralLike(specifier) ? moduleNamed(repo, specifier.text, path) : null;
   const loadsIn = (node: ts.Node): string[] => {
@@ -189,14 +203,29 @@ const readModule = (repo: string, path: string): TestModule => {
       exports.set("default", "default");
       continue;
     }
-    for (const [name, node] of declaredBy(statement)) {
+    const declared = declaredBy(statement);
+    if (declared.length === 0) {
+      statements.push(statement);
+    }
+    for (const [name, node] of declared) {
       declare(name, node);
       if (hasModifier(statement, ts.SyntaxKind.ExportKeyword)) {
         exports.set(hasModifier(statement, ts.SyntaxKind.DefaultKeyword) ? "default" : name, name);
       }
     }
   }
-  return { imports, runs, loads: loadsIn(file), declarations, exports, passedOn };
+  const effects = new Set<string>();
+  for (const statement of statements) {
+    const used = identifiersIn(statement);
+    const touched = [...used].filter((name) => declarations.has(name));
+    touched.forEach((name) => declare(name, statement));
+    if (touched.length === 0) {
+      runs.push(...loadsIn(statement));
+      used.forEach((name) => effects.add(name));
+    }
+  }
+  const bindsExternals = identifiersIn(file).has(EXTERNAL_BINDER);
+  return { imports, runs, loads: loadsIn(file), effects, bindsExternals, declarations, exports, passedOn };
 };
 
 const isTestSupport = (module: string): boolean => /^packages\/[^/]+\/test\/.+\.tsx?$/.test(module);
@@ -216,10 +245,16 @@ export const tiesTo = (repo: string): ((path: string) => string[]) => {
     if (module.startsWith(VM_FOLDER) || `${module}/` === VM_FOLDER) {
       return true;
     }
-    if (VM_BACKENDS.some((backend) => backend.module === module && (backend.name === name || name === WHOLE))) {
+    if (names(VM_BACKENDS, { module, name })) {
       return true;
     }
-    if (module === VM_FACTORY || EITHER_STORY_READERS.includes(module) || !isTestSupport(module) || !existsSync(join(repo, module))) {
+    if (
+      module === VM_FACTORY ||
+      EITHER_STORY_READERS.includes(module) ||
+      (name !== WHOLE && names(TIED_ONLY_BY_EXTERNALS, { module, name })) ||
+      !isTestSupport(module) ||
+      !existsSync(join(repo, module))
+    ) {
       return false;
     }
     const key = `${module}#${name}`;
@@ -228,10 +263,24 @@ export const tiesTo = (repo: string): ((path: string) => string[]) => {
       return answer;
     }
     known.set(key, false);
-    const { exports, passedOn, declarations, imports, runs, loads } = moduleOf(module);
+    const { exports, passedOn, declarations, imports, runs, loads, effects } = moduleOf(module);
     const loadTied = (loaded: readonly string[]): boolean => loaded.some((path) => isTied({ module: path, name: WHOLE }));
+    const reaches = (used: Iterable<string>): boolean => {
+      const reached = new Set(used);
+      for (const name of reached) {
+        const imported = imports.get(name);
+        const declared = declarations.get(name);
+        if (name === EXTERNAL_BINDER || (imported && isTied(imported)) || (declared && loadTied(declared.loads))) {
+          return true;
+        }
+        for (const next of declared?.uses ?? []) {
+          reached.add(next);
+        }
+      }
+      return false;
+    };
     let tied = false;
-    if (loadTied(runs)) {
+    if (loadTied(runs) || reaches(effects)) {
       tied = true;
     } else if (name === WHOLE) {
       tied =
@@ -245,29 +294,14 @@ export const tiesTo = (repo: string): ((path: string) => string[]) => {
       } else if (typeof exported !== "string") {
         tied = isTied(exported);
       } else {
-        const reached = new Set([exported]);
-        for (const reachedName of reached) {
-          const imported = imports.get(reachedName);
-          if (imported && isTied(imported)) {
-            tied = true;
-            break;
-          }
-          const declared = declarations.get(reachedName);
-          if (declared && loadTied(declared.loads)) {
-            tied = true;
-            break;
-          }
-          for (const next of declared?.uses ?? []) {
-            reached.add(next);
-          }
-        }
+        tied = reaches([exported]);
       }
     }
     known.set(key, tied);
     return tied;
   };
   return (path) => {
-    const { imports, runs, loads, exports, passedOn } = moduleOf(path);
+    const { imports, runs, loads, bindsExternals, exports, passedOn } = moduleOf(path);
     const reached: Imported[] = [
       ...imports.values(),
       ...[...runs, ...loads].map((module) => ({ module, name: WHOLE })),
@@ -283,6 +317,7 @@ export const tiesTo = (repo: string): ((path: string) => string[]) => {
           })
           .map(({ module, name }) => `${name} from ${module}`),
       ),
+      ...(bindsExternals ? [EXTERNAL_BINDER] : []),
     ];
   };
 };

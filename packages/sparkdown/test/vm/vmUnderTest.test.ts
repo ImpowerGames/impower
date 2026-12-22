@@ -13,9 +13,10 @@ import {
   savedValueOf,
   seedOf,
   setGlobal,
+  stepsRunSoFar,
 } from "../vmReads";
 import { DEFAULT_VM, VM_SETTING, createVmUnderTest, vmBackendUnderTest, vmNamed } from "../vmUnderTest";
-import { packProgram } from "../../src/program/packProgram";
+import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
 import { rootOf, script } from "./storyVmHarness";
 
 const STORY = script(
@@ -91,6 +92,52 @@ describe("reading a VM through the surface", () => {
     expect(beatText(vm)).toBe(shown);
     expect(storyOf(vm).currentText).toBe(shown);
     expect(vm.standing()).toEqual(standing);
+  });
+
+  test("gives the beat until the story runs on, or is moved from it", () => {
+    const root = rootOf(STORY);
+    const { vm } = testVm(root);
+    const first = vm.toSave("");
+    const start = () => vm.start({ kind: "flow", name: "start" });
+    const readAfter = (move: () => unknown): string => {
+      move();
+      return beatText(vm);
+    };
+    const run = () => vm.run();
+    expect(readAfter(start)).toBe("");
+    expect(readAfter(run)).toBe("First.\n");
+    expect(readAfter(() => setGlobal(vm, "gold", 4))).toBe("First.\n");
+    expect(readAfter(run)).toBe("Second 4.\n");
+    expect(readAfter(run)).toBe("");
+    expect(readAfter(() => vm.choose(0))).toBe("");
+    expect(readAfter(run)).toBe("Went left.\n");
+    const edited = packProgramUpdate(rootOf(STORY.replace("Last.", "Final.")), root);
+    const moves = [
+      start,
+      () => vm.reset(),
+      () => vm.end(),
+      () => first.ok && vm.loadSaveValues(first.save),
+      () => vm.setProgram(edited),
+    ];
+    for (const move of moves) {
+      start();
+      expect(readAfter(run)).toBe("First.\n");
+      expect(readAfter(move)).toBe("");
+    }
+  });
+
+  test("counts no steps for a beat or a menu it replays", () => {
+    const vm = started();
+    runLine(vm);
+    expect(vm.restore(vm.capture("keyframe")).ok).toBe(true);
+    const beat = stepsRunSoFar();
+    expect(beatText(vm)).toBe("First.\n");
+    expect(stepsRunSoFar()).toBe(beat);
+    runLines(vm);
+    expect(vm.restore(vm.capture("keyframe")).ok).toBe(true);
+    const menu = stepsRunSoFar();
+    expect(choiceTexts(vm)).toEqual(["Left.", "Right."]);
+    expect(stepsRunSoFar()).toBe(menu);
   });
 
   test("replays the beat a choice led to", () => {

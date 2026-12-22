@@ -63,6 +63,14 @@ const note = (vm: Vm, host: Host): void => {
     shownBy.set(vm, NO_BEAT);
     return declared;
   };
+  const setProgram = vm.setProgram.bind(vm);
+  vm.setProgram = (update) => {
+    const set = setProgram(update);
+    if (set.ok) {
+      shownBy.set(vm, NO_BEAT);
+    }
+    return set;
+  };
   const end = vm.end.bind(vm);
   vm.end = () => {
     end();
@@ -201,8 +209,14 @@ const replayedBeat = (vm: Vm): ShownBeat => {
   );
 };
 
-const replayed = (vm: Vm): ShownBeat =>
-  vm.standing().status === "choosing" ? replayedMenu(vm) : replayedBeat(vm);
+const replayed = (vm: Vm): ShownBeat => {
+  const before = steps;
+  try {
+    return vm.standing().status === "choosing" ? replayedMenu(vm) : replayedBeat(vm);
+  } finally {
+    steps = before;
+  }
+};
 
 const shownIn = (vm: Vm): ShownBeat => {
   const shown = shownBy.get(vm);

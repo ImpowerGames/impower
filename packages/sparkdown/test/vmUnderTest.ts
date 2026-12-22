@@ -14,7 +14,9 @@ const VMS: Readonly<Record<string, VmChoice>> = {
   typescript: { createVm: createPackedStoryVm, backend: STORY_VM_BACKEND },
 };
 
-export const DEFAULT_VM = "typescript";
+export const TYPESCRIPT_VM = "typescript";
+
+export const DEFAULT_VM = TYPESCRIPT_VM;
 
 export const vmNamed = (name: string): VmChoice => {
   const choice = Object.hasOwn(VMS, name) ? VMS[name] : undefined;
@@ -26,7 +28,9 @@ export const vmNamed = (name: string): VmChoice => {
   return choice;
 };
 
-const chosen = vmNamed(process.env["SPARKDOWN_VM_UNDER_TEST"] || DEFAULT_VM);
+export const VM_UNDER_TEST = process.env["SPARKDOWN_VM_UNDER_TEST"] || DEFAULT_VM;
+
+const chosen = vmNamed(VM_UNDER_TEST);
 
 export const createVmUnderTest: CreateVm = chosen.createVm;
 

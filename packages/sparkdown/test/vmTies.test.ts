@@ -97,6 +97,36 @@ describe("what ties a test file to the TypeScript VM", () => {
     ]);
   });
 
+  test("a helper whose module changes the VM as it loads, for what shares the names that statement uses", () => {
+    const tied = tiedIn({
+      ...story,
+      "packages/a/test/registers.ts": 'import { Story } from "@impower/sparkdown/src/ts-vm/Story";\nconst NAME = "added";\nif (NAME) {\n  Object.assign(Story, { NAME });\n}\nexport const calling = () => NAME;\nexport const plain = () => 1;\n',
+      "packages/a/test/changes.ts": 'import { Story } from "@impower/sparkdown/src/ts-vm/Story";\nObject.assign(Story, { added: 1 });\nexport const changed = () => 1;\n',
+      "packages/a/test/calls.test.ts": 'import { calling } from "./registers";\ncalling();\n',
+      "packages/a/test/plain.test.ts": 'import { plain } from "./registers";\nplain();\n',
+      "packages/a/test/changed.test.ts": 'import { changed } from "./changes";\nchanged();\n',
+      "packages/a/test/loads.test.ts": 'import "./changes";\n',
+    });
+    expect(Object.keys(tied).filter((path) => path.endsWith(".test.ts")).sort()).toEqual([
+      "packages/a/test/calls.test.ts",
+      "packages/a/test/changed.test.ts",
+      "packages/a/test/loads.test.ts",
+    ]);
+  });
+
+  test("a JavaScript function bound to a script, in the test or in a helper", () => {
+    const tied = tiedIn({
+      "packages/a/test/helper.ts": 'export const bound = (story: any) => story.BindExternalFunction("f", () => 1);\n',
+      "packages/a/test/binds.test.ts": 'story.BindExternalFunction("f", () => 1);\n',
+      "packages/a/test/helped.test.ts": 'import { bound } from "./helper";\nbound(story);\n',
+    });
+    expect(tied).toEqual({
+      "packages/a/test/helper.ts": ["BindExternalFunction"],
+      "packages/a/test/binds.test.ts": ["BindExternalFunction"],
+      "packages/a/test/helped.test.ts": ["bound from packages/a/test/helper.ts"],
+    });
+  });
+
   test("an import of the VM's backend, which src passes on, and not of its type", () => {
     const tied = tiedIn({
       ...story,
