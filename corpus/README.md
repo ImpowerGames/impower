@@ -20,7 +20,7 @@ An area groups cases about one subject, and a case's name says what it shows. Bo
 
 Every area's file, every exemption list, `unrecorded.jsonl` and every JSON file under `build/` is UTF-8 text with no byte order mark, whose lines are separated by line feeds alone, with no carriage return anywhere. Each area's file, each exemption list and `unrecorded.jsonl` hold one JSON object on each line, have no blank line, and end their last line with a line feed. The `.bin` files under `build/` are bytes.
 
-The format's own JSON files are the areas' files, the exemption lists, `unrecorded.jsonl`, the positions files and the `update-<n>.json` files. In them, no object writes the same key twice, and every string and key holds well-formed text, with no lone UTF-16 surrogate written as an escape. A reader takes every number as the IEEE double nearest to its numeral, and checks a field that must be a whole number against that double, so a numeral too long for a double reads as its rounded value.
+The format's own JSON files are the areas' files, the exemption lists, `unrecorded.jsonl` and the positions files. In them, no object writes the same key twice, and every string and key holds well-formed text, with no lone UTF-16 surrogate written as an escape. A reader takes every number as the IEEE double nearest to its numeral, and checks a field that must be a whole number against that double, so a numeral too long for a double reads as its rounded value.
 
 ## A case
 

@@ -38,10 +38,10 @@ const created = (bytes: Uint8Array): Vm => {
 
 const texts = (vm: Vm): string[] => runToStop(vm).texts;
 
-const withLibraryCall = (root: ProgramRoot, name: number): ProgramRoot => {
+const withLibraryCall = (root: ProgramRoot, name: number, op: number = Op.CallStd): ProgramRoot => {
   for (const chunk of rootChunks(root)) {
     for (let offset = 0; offset < codeWords(chunk); offset += 2) {
-      if (opOf(chunk[HEADER_WORDS + offset]!) === Op.CallStd) {
+      if (opOf(chunk[HEADER_WORDS + offset]!) === op) {
         chunk[HEADER_WORDS + offset + 1] = name;
         return root;
       }
@@ -50,10 +50,10 @@ const withLibraryCall = (root: ProgramRoot, name: number): ProgramRoot => {
   throw new Error("The program calls no library function.");
 };
 
-const withUnknownLibraryCall = (root: ProgramRoot): ProgramRoot => {
+const withUnknownLibraryCall = (root: ProgramRoot, op?: number): ProgramRoot => {
   const name = root.table.strings.indexOf("Again ");
   expect(name).toBeGreaterThanOrEqual(0);
-  return withLibraryCall(root, name);
+  return withLibraryCall(root, name, op);
 };
 
 describe("the story VM's packed lifecycle", () => {
@@ -80,6 +80,14 @@ describe("the story VM's packed lifecycle", () => {
     expect(createVm(packProgram(root), fixedHost())).toEqual({
       ok: false,
       failure: { kind: "unknownFunction", name: "Again ", message: expect.any(String) },
+    });
+  });
+
+  test("refuses a program that names an operator the VM does not have", () => {
+    const session = programSession(script("store count = 1", "scene start", "  {count + 1}", "  Again {1}.", "end"));
+    expect(createVm(packProgram(withUnknownLibraryCall(session.root, Op.Native)), fixedHost())).toMatchObject({
+      ok: false,
+      failure: { kind: "unknownFunction", name: "Again " },
     });
   });
 
@@ -249,15 +257,25 @@ describe("the story VM's packed lifecycle", () => {
     expect(vm.global("count")).toEqual({ ok: true, value: 1 });
   });
 
-  test("refuses an update that names a library function the VM does not have", () => {
-    const session = programSession(script("scene start", "  Hi.", "  Again {1}.", "end"));
+  test("refuses an update that names a library function the VM does not have, and still plays and updates", () => {
+    const text = script("scene start", "  Hi.", "  Again {1}.", "end");
+    const session = programSession(text);
+    const other = programSession(text);
     const before = session.root;
+    expect([...packProgram(other.root)]).toEqual([...packProgram(before)]);
     const vm = created(packProgram(before));
     const after = withUnknownLibraryCall(session.edit("  Hi.", "  {print(1)}"));
     expect(vm.setProgram(packProgramUpdate(after, before))).toMatchObject({
       ok: false,
       failure: { kind: "unknownFunction", name: "Again " },
     });
+    expect(texts(vm)).toEqual(["Hi.", "Again 1."]);
+    vm.reset();
+    const base = other.root;
+    const next = other.edit("  Hi.", "  Hello {2}.");
+    expect(vm.setProgram(packProgramUpdate(next, base))).toMatchObject({ ok: true });
+    vm.reset();
+    expect(texts(vm)).toEqual(["Hello 2.", "Again 1."]);
   });
 
   test("counts the random draws and ambient reads its runs made", () => {
