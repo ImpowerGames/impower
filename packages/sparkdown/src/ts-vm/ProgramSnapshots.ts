@@ -243,7 +243,6 @@ export interface ProgramSnapshot {
   readonly tables: ReadonlyMap<ObjectValue, TableCopy>;
   readonly cells: ReadonlyMap<VariablePointerValue, CellCopy>;
   beat?: { flags: number; readonly decisions: number[] };
-  reachedFlags?: number;
   afterChoice?: { readonly menu: ProgramSnapshot; readonly address: number };
 }
 

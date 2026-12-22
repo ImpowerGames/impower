@@ -7,17 +7,13 @@ const SOURCE = `define character.raffles {
 
 view phone {
   thread {
-    stream {
+    stream #advance=auto {
       template.dialogue.bubble #opacity=1 {
         text
         continuemark { text "▼" }
       }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
 }
 
 scene start

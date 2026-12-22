@@ -211,9 +211,9 @@ end
     expect(parenColonTree.match(/\bInlineDialogue\b/g)).toHaveLength(2);
   });
 
-  test("guide chapter 'Writing Text to the Screen' is listed, linked from Screens.md, and all examples compile cleanly", () => {
+  test("guide chapter 'Writing Text to the Screen' is listed, linked from Views.md, and all examples compile cleanly", () => {
     const readme = readFileSync(resolve(GUIDE, "README.md"), "utf8");
-    const screens = readFileSync(resolve(GUIDE, "Screens.md"), "utf8");
+    const views = readFileSync(resolve(GUIDE, "Views.md"), "utf8");
     const chapter = readFileSync(resolve(GUIDE, "WritingText.md"), "utf8");
 
     expect(chapter).toContain("# 25. Writing Text to the Screen");
@@ -222,7 +222,7 @@ end
     expect(chapter).toContain("#clear");
     expect(chapter).toContain('"{');
     expect(readme).toContain("[Writing Text to the Screen](./WritingText.md)");
-    expect(screens).toContain("./WritingText.md");
+    expect(views).toContain("./WritingText.md");
 
     const blocks = sparkdownBlocks(chapter);
     expect(blocks.length).toBeGreaterThanOrEqual(4);

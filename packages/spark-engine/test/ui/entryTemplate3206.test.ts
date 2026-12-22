@@ -936,16 +936,9 @@ end
   ] as const)("a save on a cleared run's continued line resumes as one carried entry after the templates %s", async (_, after) => {
     const story = (templates: string[]) => `${CHARACTERS}
 view phone {
-  stream {
+  stream #advance=auto #pause=0.2s #stack=bottom #carry=1 {
 ${templates.join("\n")}
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.2s"
-  stack = "bottom"
-  carry = 1
 }
 
 scene start

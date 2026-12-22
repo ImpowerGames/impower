@@ -3,7 +3,7 @@ import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { coordinator, press, tick } from "./harness/reactiveDrivers";
 
-const source = (settings: string, outgoing: string, lines: string) => `define character.MIA {
+const source = (props: string, outgoing: string, lines: string) => `define character.MIA {
   name = "MIA"
 }
 
@@ -13,7 +13,7 @@ define character.SAM {
 
 view phone {
   handset {
-    stream.thread {
+    stream.thread #advance=auto #pause=0.2s ${props} {
       template.dialogue.bubble.incoming #variant=receive { text }
       template.dialogue.bubble.outgoing #variant=send ${outgoing} { text }
     }
@@ -35,12 +35,6 @@ define style.bubble {
   transition_duration = "0.38s"
   (@initial) { opacity = 0, translate = "0 12px" }
   (@hide) { opacity = 0, transition_duration = "0.22s" }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.2s"
-${settings}
 }
 
 scene start
@@ -149,9 +143,9 @@ async function settleHeld(h: Harness) {
   }
 }
 
-describe("a send into a `clear = run` stream sends the next page to the player before the old one starts to leave (I-3356)", () => {
+describe("a send into a `#replace=run` stream sends the next page to the player before the old one starts to leave (I-3356)", () => {
   test("the swap goes out with the click, while the leaving entries' @hide is unanswered: it removes the old page, brings the reply from the draft and holds the next line's text", async () => {
-    const h = await startHeld(source('  clear = "run"', "#add=after #from=draft", LINES), "reply");
+    const h = await startHeld(source("#replace=run", "#add=after #from=draft", LINES), "reply");
     const leaving = [...rootIdsOf(h, "one"), ...rootIdsOf(h, "two")];
     expect(leaving).toHaveLength(2);
     await pressHeld(h);
@@ -176,8 +170,8 @@ describe("a send into a `clear = run` stream sends the next page to the player b
     expect(writesOf(live, "three").length).toBeGreaterThan(0);
   });
 
-  test("with `carry = 1` the swap removes only the entries that leave and keeps the carried one in place", async () => {
-    const h = await startHeld(source('  clear = "run"\n  carry = 1', "#add=after #from=draft", LINES), "reply");
+  test("with `#carry=1` the swap removes only the entries that leave and keeps the carried one in place", async () => {
+    const h = await startHeld(source("#replace=run #carry=1", "#add=after #from=draft", LINES), "reply");
     const gone = rootIdsOf(h, "one");
     const carried = rootIdsOf(h, "two");
     await pressHeld(h);
@@ -191,7 +185,7 @@ describe("a send into a `clear = run` stream sends the next page to the player b
   });
 
   test("an `#add=after` reply without `#from` shows in the swap, with the box's move", async () => {
-    const h = await startHeld(source('  clear = "run"', "#add=after", LINES), "reply");
+    const h = await startHeld(source("#replace=run", "#add=after", LINES), "reply");
     await pressHeld(h);
     const swap = swaps(h);
     expect(swap).toHaveLength(1);
@@ -203,7 +197,7 @@ describe("a send into a `clear = run` stream sends the next page to the player b
   });
 
   test("a click during the leave ends it in the player, does not advance or finish the line, and the next line then types out", async () => {
-    const h = await startHeld(source('  clear = "run"', "#add=after #from=draft", LINES), "reply");
+    const h = await startHeld(source("#replace=run", "#add=after #from=draft", LINES), "reply");
     await pressHeld(h);
     expect(shown(h)).toBe("three");
     await pressHeld(h);
@@ -220,7 +214,7 @@ describe("a send into a `clear = run` stream sends the next page to the player b
 
   test("when nothing moves after a swapped leave, the next line's text is retimed to start after the leave rather than at the click", async () => {
     const h = await startHeld(
-      source('  clear = "run"', "#add=after", LINES).replace('(@initial) { opacity = 0, translate = "0 12px" }', ""),
+      source("#replace=run", "#add=after", LINES).replace('(@initial) { opacity = 0, translate = "0 12px" }', ""),
       "reply",
     );
     let clock = 10_000;
@@ -238,7 +232,7 @@ describe("a send into a `clear = run` stream sends the next page to the player b
   });
 
   test("a click before the swap is on its way to the player sends the end of the leave after the swap", async () => {
-    const h = await startHeld(source('  clear = "run"', "#add=after #from=draft", LINES), "reply");
+    const h = await startHeld(source("#replace=run", "#add=after #from=draft", LINES), "reply");
     const endCompose = ui(h).endCompose.bind(ui(h));
     ui(h).endCompose = (...args: unknown[]) => {
       if ((args[0] as { swap?: boolean } | undefined)?.swap) {
@@ -269,7 +263,7 @@ describe("a send into a `clear = run` stream sends the next page to the player b
   });
 
   test("settling the line while the swap's leave plays ends the leave in the player, once", async () => {
-    const h = await startHeld(source('  clear = "run"', "#add=after #from=draft", LINES), "reply");
+    const h = await startHeld(source("#replace=run", "#add=after #from=draft", LINES), "reply");
     await pressHeld(h);
     expect(swaps(h)).toHaveLength(1);
     ui(h).setMotion(false);
@@ -281,7 +275,7 @@ describe("a send into a `clear = run` stream sends the next page to the player b
 
   test("a stream that clears on the line a styled layout closes keeps the order where removals follow the exit, so the layout keeps its assets through its @hide", async () => {
     const script = source(
-      '  clear = "run"',
+      "#replace=run",
       "#add=after",
       "[[open note]]\nMIA [receive]: one\nMIA [receive]: two\nSAM [send]: reply >\n[[close note]] MIA [receive]: three >",
     ).replace(
@@ -296,7 +290,7 @@ describe("a send into a `clear = run` stream sends the next page to the player b
     expect(entries(h)).toEqual(["reply", "three"]);
   });
 
-  test("with `clear = never` a send only empties the draft's `#clear`, removes no entries and sends no swap", async () => {
+  test("with no `#replace` a send only empties the draft's `#clear`, removes no entries and sends no swap", async () => {
     const h = await startHeld(source("", "#add=after #from=draft", LINES), "reply");
     await pressHeld(h);
     await settleHeld(h);

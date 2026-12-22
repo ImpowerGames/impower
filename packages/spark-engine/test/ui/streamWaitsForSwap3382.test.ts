@@ -3,7 +3,7 @@ import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness } from "./harness/uiTestHarness";
 import { coordinator, press, tick } from "./harness/reactiveDrivers";
 
-const source = (settings: string, outgoing: string, lines: string) => `define character.MIA {
+const source = (props: string, outgoing: string, lines: string) => `define character.MIA {
   name = "MIA"
 }
 
@@ -13,7 +13,7 @@ define character.SAM {
 
 view phone {
   handset {
-    stream.thread {
+    stream.thread #advance=auto #pause=0.2s ${props} {
       template.dialogue.bubble.incoming #variant=receive { text }
       template.dialogue.bubble.outgoing #variant=send ${outgoing} { text }
     }
@@ -35,12 +35,6 @@ define style.bubble {
   transition_duration = "0.38s"
   (@initial) { opacity = 0, translate = "0 12px" }
   (@hide) { opacity = 0, transition_duration = "0.22s" }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.2s"
-${settings}
 }
 
 scene start
@@ -112,8 +106,8 @@ async function atSend(script: string) {
 }
 
 describe("the beat whose leave ends in a swap tells the player to wait for the swap (I-3382)", () => {
-  test("at a send in a `clear = run` stream, the click's beat carries the leaving entries' @hide and `waitsForSwap`, and the swap that follows does not", async () => {
-    const h = await atSend(source('  clear = "run"', "#add=after #from=draft", LINES));
+  test("at a send in a `#replace=run` stream, the click's beat carries the leaving entries' @hide and `waitsForSwap`, and the swap that follows does not", async () => {
+    const h = await atSend(source("#replace=run", "#add=after #from=draft", LINES));
     const sentBatches = batches(h);
     const waiting = sentBatches.filter((m) => m.params.waitsForSwap === true);
     expect(waiting).toHaveLength(1);
@@ -124,7 +118,7 @@ describe("the beat whose leave ends in a swap tells the player to wait for the s
     expect(hidesIn(waiting[0]).length).toBeGreaterThan(0);
   });
 
-  test("with `clear = never` a send sends no swap and no beat waits for one", async () => {
+  test("with no `#replace` a send sends no swap and no beat waits for one", async () => {
     const h = await atSend(source("", "#add=after #from=draft", LINES));
     expect(batches(h).some((m) => m.params.swap === true)).toBe(false);
     expect(batches(h).some((m) => m.params.waitsForSwap === true)).toBe(false);

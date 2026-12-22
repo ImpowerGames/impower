@@ -22,22 +22,22 @@ screen textbox {
   }
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   speakername #clear { text }
   page {
     dialogue #clear { text }
   }
 }
 
-layout action in textbox {
+view action in textbox {
   action #clear { text }
 }
 
-layout display in textbox {
+view display in textbox {
   display #clear { text }
 }
 
-layout phone in textbox {
+view phone in textbox {
   thread {
     stream #advance=auto {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -46,7 +46,7 @@ layout phone in textbox {
   }
 }
 
-layout hud {
+view hud {
   menu_button {
     image
     label { text "Menu" }

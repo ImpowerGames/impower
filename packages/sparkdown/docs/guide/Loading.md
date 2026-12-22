@@ -10,7 +10,7 @@ Once a line has finished typing and no move or transition is running, the player
 
 In the editor's preview, the line under the cursor waits for its own images before it shows, and for the sounds heard there while beat audio is on. The lines after it then load as they would if the story were played from that line. Their sounds load only while beat audio is on, and videos do not load. Moving the cursor to another line starts over from that line, and whatever was still waiting to load only for the old one is dropped.
 
-Fonts load per layout. A font is loaded when a layout whose styles use it mounts, and released when that layout closes. The fonts `main` uses load at connect.
+Fonts load per view. A font is loaded when a view whose styles use it mounts, and released when that view closes. The fonts `main` uses load at connect.
 
 ```sparkdown
 define config.assets {
@@ -33,9 +33,9 @@ define config.assets {
 | `load_distance` | Beats of a scene a `load` waits for. `0` means the whole scene. |
 | `load_cache_size` | Megabytes `load` may keep pinned across the loaded scenes still on the callstack. A scene beyond it keeps what fits, in flow order, and streams the rest as it is reached. `0` means no cap: a `load` keeps its whole scene. |
 | `trim_layers` | Whether each layer file of a layered picture is cut to the box of its painted pixels as it loads, and counted at that size against `predict_cache_size` and `load_cache_size`. Pictures look the same either way; `false` only stops the cutting. Single images, SVG files and masks are never cut. |
-| `beat_timeout` | Seconds a line may wait for its pictures and sounds, which load together, and for its [pictures to be drawn](./Portraits.md#how-pictures-are-drawn-before-a-line-shows), before displaying anyway, while the game plays and in the stopped preview. In the stopped preview, a line waits for sounds only while beat audio is on: the looping sounds heard there, and the line's own sounds when the beat is played. A file that failed to load, or that a line already waited this long for, holds up no later line; its picture shows with the next line that asks for it after it arrives. A checkpoint restore and a layout mount wait for their assets under the same limit. A saved looping sound still loading when a restore stops waiting starts once it loads, if the game still holds it. `0` means never time out. |
+| `beat_timeout` | Seconds a line may wait for its pictures and sounds, which load together, and for its [pictures to be drawn](./Portraits.md#how-pictures-are-drawn-before-a-line-shows), before displaying anyway, while the game plays and in the stopped preview. In the stopped preview, a line waits for sounds only while beat audio is on: the looping sounds heard there, and the line's own sounds when the beat is played. A file that failed to load, or that a line already waited this long for, holds up no later line; its picture shows with the next line that asks for it after it arrives. A checkpoint restore and a view mount wait for their assets under the same limit. A saved looping sound still loading when a restore stops waiting starts once it loads, if the game still holds it. `0` means never time out. |
 | `load_timeout` | Seconds a `load` may wait before giving up and continuing. `0` means never give up. |
-| `loading_min` | Seconds the `loading` layout stays up once a `load` opened it. |
+| `loading_min` | Seconds the `loading` view stays up once a `load` opened it. |
 | `loading_transition` | Transition used to open and close `loading` when `load` names no transition with `using`. |
 
 Override any key with `define config.assets { … }`; the keys you leave out keep their defaults.
@@ -51,7 +51,7 @@ scene Chapter1
 end
 ```
 
-`-> load Chapter2` opens the `loading` layout, loads every asset `Chapter2` references (and a world named `Chapter2`, if one is defined), waits for at least `loading_min` seconds, closes the layout, and diverts. Leaving `Chapter1` this way releases the assets `Chapter1` had loaded, except anything `Chapter2` also uses or anything still on screen or playing.
+`-> load Chapter2` opens the `loading` view, loads every asset `Chapter2` references (and a world named `Chapter2`, if one is defined), waits for at least `loading_min` seconds, closes the view, and diverts. Leaving `Chapter1` this way releases the assets `Chapter1` had loaded, except anything `Chapter2` also uses or anything still on screen or playing.
 
 The same keyword works on a tunnel and on a thread:
 
@@ -79,7 +79,7 @@ The directive loads each named scene or world in turn behind the loading screen.
 
 ## 9.4 Restyling or replacing the loading screen
 
-The loading screen is the built-in `loading` layout. Restyle it the way you restyle any layout:
+The loading screen is the built-in `loading` view. Restyle it the way you restyle any view:
 
 ```sparkdown
 define style.loadingbackdrop {
@@ -94,7 +94,7 @@ define style.loadingfill {
 Or replace it entirely:
 
 ```sparkdown
-layout loading {
+view loading {
   column {
     text "Loading {game.loading.name}… {game.loading.percent}%"
     loadingbar {
@@ -104,7 +104,7 @@ layout loading {
 }
 ```
 
-While a load runs, the engine keeps the `game.loading` table up to date, and any binding in your layout can read it: `game.loading.percent` is a whole number from 0 to 100, `game.loading.progress` the same value from 0 to 1, `game.loading.loaded` and `game.loading.total` the counts behind it, `game.loading.name` the scene or world being loaded, and `game.loading.active` whether a load is running. The built-in bar is nothing more than `loadingfill #transform="scaleX({game.loading.progress})"`, so a replaced layout can scale, show, or hide anything the same way. None of it is saved into checkpoints.
+While a load runs, the engine keeps the `game.loading` table up to date, and any binding in your view can read it: `game.loading.percent` is a whole number from 0 to 100, `game.loading.progress` the same value from 0 to 1, `game.loading.loaded` and `game.loading.total` the counts behind it, `game.loading.name` the scene or world being loaded, and `game.loading.active` whether a load is running. The built-in bar is nothing more than `loadingfill #transform="scaleX({game.loading.progress})"`, so a replaced view can scale, show, or hide anything the same way. None of it is saved into checkpoints.
 
 ## 9.5 Video
 

@@ -92,7 +92,7 @@ import {
   type DeclarationScopes,
 } from "../annotations/getDeclarationScopes";
 import { getParentSectionPath } from "../syntax/getParentSectionPath";
-import { addPropPlace, getAddValueCompletions } from "./addPropHelp";
+import { addPropPlace, getPropValueCompletions } from "./addPropHelp";
 import { getFromValueCompletions, layoutWords } from "./fromPropHelp";
 import { getLayoutPropCompletions } from "./clearPropHelp";
 import { getSynthFieldCompletions, insideDefineTable } from "./synthFieldHelp";
@@ -2415,15 +2415,15 @@ const completionsAt = (
     }
     return buildCompletions();
   }
-  const addValues = getAddValueCompletions(
+  const propValues = getPropValueCompletions(
     propPlace,
     propLineBefore,
     propLineAfter,
     documentCursorOffset,
     (from, to) => document.range(from, to),
   );
-  if (addValues.length > 0) {
-    for (const value of addValues) {
+  if (propValues.length > 0) {
+    for (const value of propValues) {
       completions.set(value.label, value);
     }
     return buildCompletions();

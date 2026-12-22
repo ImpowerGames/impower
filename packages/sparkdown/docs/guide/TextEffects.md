@@ -213,7 +213,7 @@ Naming an effect that is not defined is reported as an error on the typewriter p
 | `rainbow` | looping | cycles `color` through red, yellow, green, cyan, blue and magenta | `2` s, `linear`, `stagger_delay = 0.06` |
 | `pop` | one-time | scales from `0` to `1.2` and settles at `1` while fading in | `0.2` s, `ease-out`, `fill = "both"`, `stagger_delay = 0` |
 
-The built-in `animation` definitions named `wavy` and `shaky` remain separate and continue to animate pictures and layouts with `with` ([8.1 Using animations](./AnimationTheme.md#81-using-animations)).
+The built-in `animation` definitions named `wavy` and `shaky` remain separate and continue to animate pictures and views with `with` ([8.1 Using animations](./AnimationTheme.md#81-using-animations)).
 
 ## 26.7 Preview, pause and replay
 

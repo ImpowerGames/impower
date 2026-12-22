@@ -40,7 +40,7 @@ export interface PicturePreviewPort {
   stylePictures(): readonly { target: string; picture: string }[];
   getFraming(name: string | undefined): { readonly zoom?: number } | undefined;
   effectScale(event: ImageInstruction): number;
-  predictPicture(assets: string[]): DrawAheadPicture["content"] | undefined;
+  predictPicture(assets: string[], speaker?: string): DrawAheadPicture["content"] | undefined;
 }
 
 export interface PrefetchBatch {
@@ -146,6 +146,7 @@ export class SceneAssetPredictor {
       runs.push({
         target,
         assets: [picture],
+        speaker: "",
         distance: 1,
         scope: [],
         framings: [],
@@ -239,7 +240,7 @@ export class SceneAssetPredictor {
       if (run.distance <= 0) {
         continue;
       }
-      const content = this.drawContent(run.assets);
+      const content = this.drawContent(run.assets, run.speaker);
       if (!content) {
         continue;
       }
@@ -251,7 +252,7 @@ export class SceneAssetPredictor {
         1,
         ...run.effects.map((write) => this.effectScale(write, run.assets)),
       );
-      const key = `${run.target}\n${run.assets.join("+")}`;
+      const key = `${run.target}\n${run.assets.join("+")}\n${run.speaker}`;
       const known = merged.get(key);
       if (known) {
         known.distance = Math.min(known.distance, run.distance);
@@ -404,15 +405,15 @@ export class SceneAssetPredictor {
     return scale;
   }
 
-  drawContent(assets: string[]): DrawAheadPicture["content"] | undefined {
+  drawContent(assets: string[], speaker?: string): DrawAheadPicture["content"] | undefined {
     const context = this._port.context;
     if (this._drawContent?.context !== context) {
       this._drawContent = { context, byNames: new Map() };
     }
-    const key = assets.join("+");
+    const key = `${assets.join("+")}\n${speaker}`;
     let content = this._drawContent.byNames.get(key);
     if (content === undefined) {
-      const made = this._port.predictPicture(assets);
+      const made = this._port.predictPicture(assets, speaker);
       content =
         made && !made.video && (made.pictures?.length || made.morph)
           ? made

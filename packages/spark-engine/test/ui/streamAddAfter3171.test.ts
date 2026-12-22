@@ -6,7 +6,7 @@ import { coordinator, finishThenPress, press, tick, typed } from "./harness/reac
 
 const DRAFT_HIDE = "define style.draft {\n  (@hide) { opacity = 0 }\n}";
 
-const DEFS = (bubble = "", draftStyle = DRAFT_HIDE) => `define character.MIA {
+const DEFS = (props: string, bubble = "", draftStyle = DRAFT_HIDE) => `define character.MIA {
   name = "MIA"
 }
 
@@ -16,7 +16,7 @@ define character.SAM {
 
 view phone {
   handset {
-    stream.thread {
+    stream.thread ${props} {
       template.dialogue.bubble.incoming #variant=receive { text }
       template.dialogue.bubble.outgoing #variant=send #add=after { text }
     }
@@ -33,9 +33,7 @@ ${draftStyle}
 ${bubble}
 `;
 
-const block = (lines: string) => `define stream.phone {\n${lines}\n}\n`;
-
-const AUTO = '  advance = "auto"\n  pause = "0.2s"';
+const AUTO = "#advance=auto #pause=0.2s";
 
 type Harness = ReturnType<typeof createHarness>;
 
@@ -143,8 +141,8 @@ async function tickUntil(h: Harness, line: string) {
   }
 }
 
-const script = (settings: string, lines: string, bubble = "", draftStyle?: string) =>
-  `${DEFS(bubble, draftStyle)}\n${block(settings)}\nscene start\n  [[open phone]]\n${lines
+const script = (props: string, lines: string, bubble = "", draftStyle?: string) =>
+  `${DEFS(props, bubble, draftStyle)}\nscene start\n  [[open phone]]\n${lines
     .trim()
     .split("\n")
     .map((line) => `  ${line.trim()}`)
@@ -182,8 +180,8 @@ describe("a stream template with `#add=after` (I-3171)", () => {
     expect(entry.shown).toBeUndefined();
   });
 
-  test("with `clear = run` the entry is the new page's first entry with no `carry`, and leaves at the clear after that", async () => {
-    const h = await play(script(`${AUTO}\n  clear = "run"`, REPLY));
+  test("with `#replace=run` the entry is the new page's first entry with no `#carry`, and leaves at the clear after that", async () => {
+    const h = await play(script(`${AUTO} #replace=run`, REPLY));
     await tickUntil(h, "Anything you can do about it?");
     await finishThenPress(h);
     await tickUntil(h, "maybe");
@@ -200,8 +198,8 @@ describe("a stream template with `#add=after` (I-3171)", () => {
     expect(entries(h)).toEqual(["later"]);
   });
 
-  test("with `carry = 1` the entry is kept through the next clear and is `@carried`", async () => {
-    const h = await play(script(`${AUTO}\n  clear = "run"\n  carry = 1`, REPLY));
+  test("with `#carry=1` the entry is kept through the next clear and is `@carried`", async () => {
+    const h = await play(script(`${AUTO} #replace=run #carry=1`, REPLY));
     await tickUntil(h, "Anything you can do about it?");
     await finishThenPress(h);
     await tickUntil(h, "maybe");
@@ -222,10 +220,13 @@ describe("a stream template with `#add=after` (I-3171)", () => {
     expect(roots.every((root: any) => lastSent(h, root.id, "attributes", "data-carried") === "")).toBe(true);
   });
 
-  test.each(["top", "bottom"])(
-    "with `clear = never` and `stack = %s` the entry joins after the entries already shown and before the next line's entry",
-    async (stack) => {
-      const h = await play(script(`${AUTO}\n  stack = "${stack}"`, REPLY));
+  test.each([
+    ["no `#stack`", AUTO],
+    ["`#stack=bottom`", `${AUTO} #stack=bottom`],
+  ])(
+    "with no `#replace` and %s the entry joins after the entries already shown and before the next line's entry",
+    async (_, props) => {
+      const h = await play(script(props, REPLY));
       await tickUntil(h, "Anything you can do about it?");
       await finishThenPress(h);
       await tickUntil(h, "maybe");
@@ -281,7 +282,7 @@ MIA [receive]: three
   });
 
   test("`> >`: the first click adds the reply's entry, adds none for the beat with no words, empties the draft and waits; the second click moves on", async () => {
-    const h = await play(script(`${AUTO}\n  clear = "run"`, REPLY));
+    const h = await play(script(`${AUTO} #replace=run`, REPLY));
     await tickUntil(h, "Anything you can do about it?");
     await finishThenPress(h);
     await tickUntil(h, "Got it.");
@@ -405,7 +406,7 @@ MIA [receive]: three
 });
 
 describe("a checkpoint, a step back and the preview with `#add=after` entries (I-3171)", () => {
-  const SOURCE = script(`${AUTO}\n  clear = "run"`, REPLY);
+  const SOURCE = script(`${AUTO} #replace=run`, REPLY);
 
   test("a save taken on the line after a reply loads with the reply's entry", async () => {
     const h = await play(SOURCE);
@@ -582,7 +583,7 @@ describe("the order of an `#add=after` entry's arrival with a renderer that repo
   test("at a clear the swap sent at the click carries the carried entries' move and the entry's arrival, held in the player behind the leaving entries' motion, then the next line starts", async () => {
     const h = await startHeld(
       script(
-        `${AUTO}\n  clear = "run"\n  carry = 1`,
+        `${AUTO} #replace=run #carry=1`,
         `
 MIA [receive]: one
 MIA [receive]: two
@@ -614,7 +615,7 @@ MIA [receive]: three >
     expect(entries(h)).toEqual(["two", "reply", "three"]);
   });
 
-  test("with `clear = never` the entry arrives before the next line's entry and the next line starts after both", async () => {
+  test("with no `#replace` the entry arrives before the next line's entry and the next line starts after both", async () => {
     const h = await startHeld(
       script(
         AUTO,
@@ -711,8 +712,8 @@ describe("`#add=after` state across repeats, clears, settles and the story's end
     expect(started(h)).toEqual(["first", "on my way", "three"]);
   });
 
-  test("with `clear = run` a click that finishes a continued line keeps the stream's place", async () => {
-    const h = await play(script(`${AUTO}\n  clear = "run"`, CONTINUED));
+  test("with `#replace=run` a click that finishes a continued line keeps the stream's place", async () => {
+    const h = await play(script(`${AUTO} #replace=run`, CONTINUED));
     await finishThenPress(h);
     await tickUntil(h, "on my");
     await finishThenPress(h);
@@ -787,7 +788,7 @@ MIA [receive]: four >
   test("a click while the old page leaves ends the leave in the player and keeps the line, with the joined entry in place", async () => {
     const h = await startHeld(
       script(
-        `${AUTO}\n  clear = "run"\n  carry = 1`,
+        `${AUTO} #replace=run #carry=1`,
         `
 MIA [receive]: one
 MIA [receive]: two
@@ -811,7 +812,7 @@ MIA [receive]: three >
   test("restoring the text of the beat with no words leaves the `#clear` draft hidden", async () => {
     const h = await play(
       script(
-        `${AUTO}\n  clear = "run"`,
+        `${AUTO} #replace=run`,
         `
 MIA [receive]: one
 SAM [send]: Got it. > >
@@ -871,10 +872,10 @@ end
     expect(ids.every((id) => lastSent(h, id, "style", "display") === "none")).toBe(true);
   });
 
-  test("with `clear = run` the page stays while an `#add=after` line that starts a run is on screen", async () => {
+  test("with `#replace=run` the page stays while an `#add=after` line that starts a run is on screen", async () => {
     const h = await play(
       script(
-        `${AUTO}\n  clear = "run"`,
+        `${AUTO} #replace=run`,
         `
 MIA [receive]: doors locked >
 SAM [send]: Anything you can do about it? >
@@ -891,10 +892,10 @@ MIA [receive]: maybe
     expect(started(h)).toEqual(["Anything you can do about it?", "maybe"]);
   });
 
-  test("with `clear = run` the page stays through a continued `#add=after` line", async () => {
+  test("with `#replace=run` the page stays through a continued `#add=after` line", async () => {
     const h = await play(
       script(
-        `${AUTO}\n  clear = "run"`,
+        `${AUTO} #replace=run`,
         `
 MIA [receive]: one
 SAM [send]: on my .. >
@@ -934,11 +935,11 @@ SAM [send]: Got it. >
   });
 });
 
-describe("`#add=after` with a page that has not turned and the story's end under `clear = run` (I-3171)", () => {
-  test("with `clear = run` a run that starts on an `#add=after` line holds no room on the old page", async () => {
+describe("`#add=after` with a page that has not turned and the story's end under `#replace=run` (I-3171)", () => {
+  test("with `#replace=run` a run that starts on an `#add=after` line holds no room on the old page", async () => {
     const h = await play(
       script(
-        `${AUTO}\n  clear = "run"`,
+        `${AUTO} #replace=run`,
         `
 MIA [receive]: doors locked >
 SAM [send]: Anything?
@@ -957,12 +958,12 @@ MIA [receive]: later >
   });
 
   test.each([
-    ["no `carry`", "", ["slight problem", "doors locked", "Got it."], []],
-    ["`carry = 1`", "\n  carry = 1", ["slight problem", "doors locked", "Got it."], []],
-  ] as const)("with `clear = run` and %s the story's end joins the entry after the shown page (I-3326)", async (_, carry, expected, kept) => {
+    ["no `#carry`", "", ["slight problem", "doors locked", "Got it."], []],
+    ["`#carry=1`", " #carry=1", ["slight problem", "doors locked", "Got it."], []],
+  ] as const)("with `#replace=run` and %s the story's end joins the entry after the shown page (I-3326)", async (_, carry, expected, kept) => {
     const h = await play(
       script(
-        `${AUTO}\n  clear = "run"${carry}`,
+        `${AUTO} #replace=run${carry}`,
         `
 MIA [receive]: slight problem
 MIA [receive]: doors locked
@@ -982,14 +983,14 @@ SAM [send]: Got it. >
 
 });
 
-describe("a reply with no `>` under `clear = run` (I-3171)", () => {
+describe("a reply with no `>` under `#replace=run` (I-3171)", () => {
   test.each([
     ["a close", "[[close phone]]\nSam puts the phone away."],
     ["the story's end", ""],
-  ])("with `clear = run` a reply with no `>` that joins at %s joins the shown page (I-3326)", async (_, after) => {
+  ])("with `#replace=run` a reply with no `>` that joins at %s joins the shown page (I-3326)", async (_, after) => {
     const h = await play(
       script(
-        `${AUTO}\n  clear = "run"`,
+        `${AUTO} #replace=run`,
         `
 MIA [receive]: one
 SAM [send]: Got it.
@@ -1011,10 +1012,10 @@ ${after}
     ).toEqual(["one", "Got it."]);
   });
 
-  test("with `clear = run` a reply with no `>` that joins at narration joins a fresh page", async () => {
+  test("with `#replace=run` a reply with no `>` that joins at narration joins a fresh page", async () => {
     const h = await play(
       script(
-        `${AUTO}\n  clear = "run"`,
+        `${AUTO} #replace=run`,
         `
 MIA [receive]: one
 SAM [send]: Got it.
@@ -1075,14 +1076,9 @@ MIA [receive]: three
 
   test("a beat with no words is not part of a stream's run, so the line before it waits for a click", async () => {
     const source = `view phone {
-  stream.thread {
+  stream.thread ${AUTO} {
     template.action.note { text }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.2s"
 }
 
 scene start
@@ -1127,10 +1123,10 @@ describe("a close and the story's end join the entry at once (I-3171)", () => {
       (id) => lastSent(h, id, "style", "display") === "none" && lastSent(h, id, "attributes", "text") === null,
     );
 
-  test("with `clear = run` a close keeps the page and shows the entry complete after it before the layout's exit, with no motion of their own (I-3326)", async () => {
+  test("with `#replace=run` a close keeps the page and shows the entry complete after it before the layout's exit, with no motion of their own (I-3326)", async () => {
     const h = await startHeld(
       script(
-        `${AUTO}\n  clear = "run"\n  carry = 1`,
+        `${AUTO} #replace=run #carry=1`,
         `
 MIA [receive]: one
 MIA [receive]: two
@@ -1167,7 +1163,7 @@ Sam puts the phone away.
     expect(exit).toBeGreaterThan(written);
   });
 
-  test("with `clear = never` a close adds the entry after the shown ones at once", async () => {
+  test("with no `#replace` a close adds the entry after the shown ones at once", async () => {
     const h = await startHeld(
       script(
         AUTO,
@@ -1187,10 +1183,10 @@ Sam puts the phone away.
     expect(bubblePresence(h)).toEqual([]);
   });
 
-  test("with `clear = run` and `carry = 1` the story's end keeps the page and joins the entry at once as the latest (I-3326)", async () => {
+  test("with `#replace=run` and `#carry=1` the story's end keeps the page and joins the entry at once as the latest (I-3326)", async () => {
     const h = await startHeld(
       script(
-        `${AUTO}\n  clear = "run"\n  carry = 1`,
+        `${AUTO} #replace=run #carry=1`,
         `
 MIA [receive]: one
 MIA [receive]: two
@@ -1267,11 +1263,11 @@ define character.SAM {
 
 view phone {
   handset {
-    stream.primary {
+    stream.primary ${AUTO} {
       template.dialogue.bubble.incoming #variant=receive { text }
       template.dialogue.bubble.outgoing #variant=send #add=after { text }
     }
-    stream.secondary {
+    stream.secondary ${AUTO} {
       template.dialogue.bubble.incoming #variant=receive { text }
       template.dialogue.bubble.outgoing #variant=send #add=after { text }
     }
@@ -1286,10 +1282,6 @@ view phone {
 
 ${DRAFT_HIDE}
 ${PHONE_HIDE}
-define stream.phone {
-${AUTO}
-}
-
 scene start
   [[open phone]]
   MIA [receive]: one
@@ -1315,11 +1307,11 @@ describe("the instant join across a save, a restore, an uncomposed close and oth
   const drafted = (h: Harness, id: string) => lastSent(h, id, "style", "display");
 
   test.each([
-    ["`clear = never`", "", ["one", "two", "Got it."], []],
-    ["`clear = run` and `carry = 1`", '\n  clear = "run"\n  carry = 1', ["one", "two", "Got it."], []],
-  ] as const)("with %s a save taken at the story's end loads with the reply joined once and the draft empty", async (_, settings, expected, kept) => {
+    ["no `#replace`", "", ["one", "two", "Got it."], []],
+    ["`#replace=run` and `#carry=1`", " #replace=run #carry=1", ["one", "two", "Got it."], []],
+  ] as const)("with %s a save taken at the story's end loads with the reply joined once and the draft empty", async (_, props, expected, kept) => {
     const source = script(
-      `${AUTO}${settings}`,
+      `${AUTO}${props}`,
       `
 MIA [receive]: one
 MIA [receive]: two
@@ -1402,6 +1394,7 @@ Sam puts the phone away.
 
   test("an uncomposed close with a `using` exit keeps the joined thread while the exit plays", async () => {
     const source = `${DEFS(
+      AUTO,
       `define animation.fade {
   keyframes {
     {
@@ -1417,10 +1410,6 @@ Sam puts the phone away.
 }
 `,
     )}
-define stream.phone {
-${AUTO}
-}
-
 scene start
   [[open phone]]
   MIA [receive]: one
@@ -1460,7 +1449,7 @@ define image.avatar {
 view phone {
   handset {
     banner #clear { image }
-    stream.thread {
+    stream.thread ${AUTO} {
       template.dialogue.bubble.incoming #variant=receive { text }
       template.dialogue.bubble.outgoing #variant=send #add=after { text }
     }
@@ -1475,10 +1464,6 @@ view phone {
 
 ${DRAFT_HIDE}
 ${MOVING}
-define stream.phone {
-${AUTO}
-}
-
 scene start
   [[open phone]]
   MIA [receive]: one
@@ -1546,7 +1531,7 @@ view phone {
     header {
       dialogue.last_received #variant=receive { text }
     }
-    stream.thread {
+    stream.thread ${AUTO} {
       template.dialogue.bubble.incoming #variant=receive { text }
       template.dialogue.bubble.outgoing #variant=send #add=after { text }
     }
@@ -1561,10 +1546,6 @@ view phone {
 
 ${DRAFT_HIDE}
 ${MOVING}
-define stream.phone {
-${AUTO}
-}
-
 scene start
   [[open phone]]
   MIA [receive]: one
@@ -1607,7 +1588,7 @@ SAM [send]: next >
   test("at the story's end the joined bubble is created and written in one beat's batch", async () => {
     const h = await startHeld(
       script(
-        `${AUTO}\n  clear = "run"`,
+        `${AUTO} #replace=run`,
         `
 MIA [receive]: one
 SAM [send]: Got it. >
@@ -1654,7 +1635,7 @@ define image.avatar {
 
 view phone {
   handset {
-    stream.thread {
+    stream.thread ${AUTO} {
       template.dialogue.bubble.incoming #variant=receive { text }
       template.dialogue.bubble.outgoing #variant=send #add=after { text }
     }
@@ -1677,10 +1658,6 @@ define style.draft {
   (@hide) { opacity = 0 }
 }
 ${PHONE_HIDE}
-define stream.phone {
-${AUTO}
-}
-
 scene start
   [[open phone]]
   MIA [receive]: one
@@ -1714,14 +1691,14 @@ describe("the story's end across a step back, a reconnect and the preview (I-317
   };
 
   test.each([
-    ["`clear = never`", "", ["one", "two", "Got it."], []],
-    ["`clear = run` and `carry = 1`", '\n  clear = "run"\n  carry = 1', ["one", "two", "Got it."], []],
+    ["no `#replace`", "", ["one", "two", "Got it."], []],
+    ["`#replace=run` and `#carry=1`", " #replace=run #carry=1", ["one", "two", "Got it."], []],
   ] as const)(
     "with %s a step back from the story's end shows the reply pending again, and moving on ends with it joined once",
-    async (_, settings, ended, kept) => {
+    async (_, props, ended, kept) => {
       const h = await play(
         script(
-          `${AUTO}${settings}`,
+          `${AUTO}${props}`,
           `
 MIA [receive]: one
 MIA [receive]: two >
@@ -1790,7 +1767,7 @@ SAM [send]: Got it. >
 
   test("the preview on the story's last line shows the reply in the draft and not yet in the thread", async () => {
     const source = script(
-      `${AUTO}\n  clear = "run"\n  carry = 1`,
+      `${AUTO} #replace=run #carry=1`,
       `
 MIA [receive]: one
 MIA [receive]: two
@@ -1827,7 +1804,7 @@ describe("the story's end on a preview of its ending, and beside the ending layo
     ["done", "out"],
   ] as const)("the preview on a `%s` line after a reply joins the reply and empties the draft", async (word, kind) => {
     const source = script(
-      `${AUTO}\n  clear = "run"\n  carry = 1`,
+      `${AUTO} #replace=run #carry=1`,
       `
 MIA [receive]: one
 MIA [receive]: two

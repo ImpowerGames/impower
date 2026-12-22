@@ -3,7 +3,7 @@ import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { coordinator, finishThenPress, press, tick, typed } from "./harness/reactiveDrivers";
 
-const story = (count: number, settings: string) => {
+const story = (count: number, props: string) => {
   const lines = Array.from(
     { length: count },
     (_, i) => `  RAFFLES: l${i + 1}${i === count - 1 ? " >" : ""}`,
@@ -14,16 +14,10 @@ const story = (count: number, settings: string) => {
 
 view phone {
   thread {
-    stream {
+    stream #advance=auto #pause=0 ${props} {
       template.dialogue.bubble { text }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0"
-${settings}
 }
 
 scene start
@@ -97,10 +91,10 @@ async function walk(h: Harness, last: string): Promise<{ seen: Seen[]; clicks: s
 
 describe("a stream that advances by itself past its 100th line (I-3259)", () => {
   test.each([
-    ['stack = "bottom"', "a bottom-stacking thread"],
+    ["#stack=bottom", "a bottom-stacking thread"],
     ["", "a top-stacking thread"],
-  ])("%s: lines 101 to 110 follow line 100 with no click (%s)", async (settings) => {
-    const h = await play(story(110, settings));
+  ])("%s: lines 101 to 110 follow line 100 with no click (%s)", async (props) => {
+    const h = await play(story(110, props));
     const { seen, clicks } = await walk(h, "l110");
     expect(clicks).toEqual([]);
     expect(seen.map((s) => s.line)).toEqual(
@@ -116,15 +110,10 @@ describe("a stream that advances by itself past its 100th line (I-3259)", () => 
 
 view phone {
   thread {
-    stream {
+    stream #advance=auto #pause=0.6s {
       template.dialogue.bubble { text }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
 }
 
 scene start
@@ -163,15 +152,10 @@ end
 
 view phone {
   thread {
-    stream {
+    stream #advance=auto #pause=5s {
       template.dialogue.bubble { text }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "5s"
 }
 
 scene start
@@ -194,7 +178,7 @@ end
 });
 
 describe("a stream that waits for a click at its 100th line (I-3259)", () => {
-  test("with `clear = run`, the line after the 100th-line wait starts a fresh page", async () => {
+  test("with `#replace=run`, the line after the 100th-line wait starts a fresh page", async () => {
     const lines = Array.from({ length: 101 }, (_, i) =>
       i < 100 ? `  RAFFLES: <speed=0>l${i + 1} >>` : "  RAFFLES: l101",
     ).join("\n");
@@ -204,16 +188,10 @@ describe("a stream that waits for a click at its 100th line (I-3259)", () => {
 
 view phone {
   thread {
-    stream {
+    stream #replace=run #carry=1 {
       template.dialogue.bubble { text }
     }
   }
-}
-
-define stream.phone {
-  advance = "click"
-  clear = "run"
-  carry = 1
 }
 
 scene start

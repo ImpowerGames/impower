@@ -24,14 +24,10 @@ view dialogue in textbox {
 
 view phone in textbox {
   thread {
-    stream {
+    stream #advance=auto {
       template.dialogue.bubble #variant=receive { text }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
 }
 
 define style.frame {

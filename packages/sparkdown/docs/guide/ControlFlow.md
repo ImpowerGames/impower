@@ -16,7 +16,7 @@ Show one branch depending on a condition:
 ```sparkdown
 store player = { dead = false, hp = 8 }
 
-layout hud {
+view hud {
   if player.dead then
     text "GAME OVER"
   elseif player.hp < 10 then
@@ -39,7 +39,7 @@ layout hud {
 Render one copy of a block per item:
 
 ```sparkdown
-layout bag {
+view bag {
   for key, item in player.inventory do
     row #child_gap=16 {
       text "{item.name}"
@@ -108,7 +108,7 @@ cleanly than a chain of `elseif`s:
 ```sparkdown
 store player = { class = "knight" }
 
-layout badge {
+view badge {
   match player.class do
     case "knight"
       text "⚔ Knight"
@@ -132,7 +132,7 @@ Control-flow blocks nest freely inside each other and inside elements:
 ```sparkdown
 store party = { { name = "Ana", hp = 10 }, { name = "Bo", hp = 0 } }
 
-layout roster {
+view roster {
   column #child_gap=8 {
     for member in party do
       row #child_gap=8 {

@@ -34,6 +34,7 @@ import {
 } from "./streamElementHelp";
 import { getAlternatorKeywordHover } from "./alternatorKeywordHelp";
 import { getAddPropHover } from "./addPropHelp";
+import { getStreamPropHover } from "./streamPropHelp";
 import { getFromPropHover } from "./fromPropHelp";
 import { getClearPropHover } from "./clearPropHelp";
 import { getCustomPropertyHover } from "./customPropertyHelp";
@@ -503,6 +504,10 @@ export const getHover = async (
     const clearPropHover = getClearPropHover(document, tree, position);
     if (clearPropHover) {
       return clearPropHover;
+    }
+    const streamPropHover = getStreamPropHover(document, tree, position);
+    if (streamPropHover) {
+      return streamPropHover;
     }
     const addPropHover = getAddPropHover(document, tree, position);
     if (addPropHover) {
