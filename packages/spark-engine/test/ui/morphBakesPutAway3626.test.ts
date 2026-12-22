@@ -22,14 +22,16 @@ ${LOOKS.map((name, i) => `  HERO:\n    [[show portrait ${name}]]\n    Line ${i}.
 end
 `;
 
+const BACKDROPS = SOURCE.replace(/show portrait look(\d)/g, (_, i) => `show backdrop look${i}`);
+
 const lineOf = (text: string) => SOURCE.split("\n").findIndex((line) => line.trim() === text);
 
 const turns = async () => {
   for (let i = 0; i < 100; i += 1) await new Promise((resolve) => setImmediate(resolve));
 };
 
-async function setup(target = "portrait") {
-  const h = createHarness(SOURCE.replaceAll("show portrait", `show ${target}`), lineOf("Line start."), { assets: ASSETS });
+async function setup(source = SOURCE) {
+  const h = createHarness(source, lineOf("Line start."), { assets: ASSETS });
   const ui = h.game.module.ui as any;
   const events: string[] = [];
   const keys = new Map<string, string>();
@@ -134,6 +136,49 @@ describe("the bakes of draw-ahead pictures that were put away (#3626)", () => {
     expect(t.answered().slice(answered)).toEqual([t.keys.get("look0")]);
   });
 
+  test("settling the same line again stops no bake of the picture on screen", async () => {
+    const t = await setup();
+    await t.move("Line 7.");
+    const settle = () => (t.h.game.module.assets as any).onBeatSettled();
+    expect(await t.after(settle)).toEqual([]);
+    expect(await t.after(settle)).toEqual([]);
+    expect([...t.running.keys()]).toEqual(["look7"]);
+  });
+
+  describe("a beat shown from a restored checkpoint", () => {
+    const checkpoints = async (...lines: string[]) => {
+      const t = await setup(BACKDROPS);
+      const saves: string[] = [];
+      for (const line of lines) {
+        await t.move(line);
+        saves.push(t.h.game.save());
+      }
+      return saves;
+    };
+
+    test("bakes its own picture and not the restored one it replaces", async () => {
+      const [checkpoint] = await checkpoints("Line 5.");
+      const t = await setup(BACKDROPS);
+      t.h.game.load(checkpoint!);
+      await t.reconnect();
+      await t.move("Line 6.");
+      expect([...t.running.keys()]).toEqual(["look6"]);
+    });
+
+    test("bakes only its own picture after displays that were given up before their beat", async () => {
+      const saves = await checkpoints("Line 0.", "Line 1.", "Line 2.");
+      const t = await setup(BACKDROPS);
+      const send = (t.h.game.connection as any)._send;
+      for (const save of saves) {
+        t.h.game.load(save);
+        await t.h.game.redisplay(send, true);
+        await turns();
+      }
+      await t.move("Line 6.");
+      expect([...t.running.keys()]).toEqual(["look6"]);
+    });
+  });
+
   test("while the game plays, a shown picture's bake goes on through later beats", async () => {
     const t = await setup();
     await t.move("Line 7.");
@@ -144,11 +189,12 @@ describe("the bakes of draw-ahead pictures that were put away (#3626)", () => {
     };
     expect(await t.after(settleTwice)).toEqual([]);
     expect([...t.running.keys()]).toEqual(["look7"]);
+    expect(await t.move("Line 6.")).toEqual(["abort look7", "start look6"]);
   });
 
   describe("a picture on screen is never left waiting", () => {
-    async function page(target?: string) {
-      const t = await setup(target);
+    async function page(source?: string) {
+      const t = await setup(source);
       const { game } = t.h;
       const ui = game.module.ui as any;
       const morphKeys = (content: any): string[] => (content?.morph?.plays ?? []).map((play: any) => play.ref.key);
@@ -233,14 +279,14 @@ describe("the bakes of draw-ahead pictures that were put away (#3626)", () => {
     });
 
     test("after connecting again with no beat settled since", async () => {
-      const t = await page("backdrop");
+      const t = await page(BACKDROPS);
       await t.move("Line 3.");
       await t.reconnect();
       expect(await t.finishAll()).toEqual([]);
     });
 
     test("after connecting again while playing, with beats settled since", async () => {
-      const t = await page("backdrop");
+      const t = await page(BACKDROPS);
       await t.move("Line 3.");
       t.game.context.system.previewing = undefined;
       await t.reconnect();

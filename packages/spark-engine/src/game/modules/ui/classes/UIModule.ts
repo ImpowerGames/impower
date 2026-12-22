@@ -421,7 +421,6 @@ interface ShownPicture {
 interface MorphBaking {
   controller: AbortController;
   shown: boolean;
-  settled: boolean;
 }
 
 interface Retirement {
@@ -2244,9 +2243,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override async onConnected() {
-    for (const bake of this._morphBakes.values()) {
-      bake.shown = false;
-    }
     this._morphSent.clear();
     this._morphWritten.clear();
     this._morphsAhead = [];
@@ -6068,7 +6064,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const baking = this._morphBakes.get(ref.key);
       if (baking) {
         baking.shown = true;
-        baking.settled = false;
       } else if (!this._morphSent.has(ref.key)) {
         this.bakeMorph(ref, true);
       } else {
@@ -6081,10 +6076,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   forecastMorphs(contents: WriteImageInstruction["content"][]) {
     this._morphsAhead = this.bakedHere(contents);
     const listed = new Set(this._morphsAhead.map((ref) => ref.key));
-    const previewing = Boolean(this.context.system.previewing);
-    for (const bake of this._morphBakes.values()) {
-      bake.shown &&= !(previewing && bake.settled);
-      bake.settled = true;
+    if (this._morphBakes.size > 0) {
+      const onScreen = new Set(this.bakedHere(this.image.showing().map((shown) => shown.content)).map((ref) => ref.key));
+      for (const [key, bake] of this._morphBakes) {
+        bake.shown = onScreen.has(key);
+      }
     }
     const waits = this.bakesShownMorph();
     this.dropMorphBakes((bake, key) => !bake.shown && (waits || !listed.has(key)));
@@ -6122,7 +6118,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected bakeMorph(ref: MorphRef, shown: boolean) {
-    const bake: MorphBaking = { controller: new AbortController(), shown, settled: false };
+    const bake: MorphBaking = { controller: new AbortController(), shown };
     const { signal } = bake.controller;
     this._morphBakes.set(ref.key, bake);
     this._morphHost ??= createMorphHost({
