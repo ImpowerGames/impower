@@ -8,7 +8,7 @@ import { isSource, SCRIPT_FILE, SKIP_DIRS, sourceFiles } from "./migrate-clear-p
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const NAME = "rename-interface-keywords";
-const PASSES = { piece: /\blayout\b/, surround: /\bscreen\b/ };
+const PASSES = { piece: "layout", surround: "screen" };
 const FILES = {
   skip: new Set([...SKIP_DIRS, "dist", "out", ".tmp", NAME]),
   accepts: (name) => isSource(name) || name.endsWith(".jsonl"),
@@ -43,7 +43,7 @@ export async function renameInterfaceKeywords(targets, pass, { check = false, lo
   const files = new Set(targets.flatMap((target) => sourceFiles(path.resolve(target), [], FILES)));
   for (const file of [...files].sort()) {
     const source = fs.readFileSync(file, "utf8");
-    if (!PASSES[pass].test(source)) continue;
+    if (!source.includes(PASSES[pass])) continue;
     const relative = path.relative(process.cwd(), file).split(path.sep).join("/");
     let result;
     try {

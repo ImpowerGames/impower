@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
@@ -84,6 +84,22 @@ describe("scripts/rename-interface-keywords.mjs", { timeout: 120_000 }, () => {
     for (const place of ["embedded.ts:37", "embedded.ts:39", "nested/guide.md:24"]) {
       expect(result.stdout).toContain(`${place}\n`);
     }
+  });
+
+  test.each([
+    ["piece", "layout", "view"],
+    ["surround", "screen", "layout"],
+  ])("the %s pass reads a file whose only keyword follows an escaped line break", (pass, from, to) => {
+    const dir = copyOf("piece/nested");
+    const text = (keyword: string) => JSON.stringify(`store a = 1\n${keyword} hud {\n  text "Hi"\n}\n`);
+    const files = [
+      [join(dir, "case.jsonl"), (keyword: string) => `{"text":${text(keyword)}}\n`],
+      [join(dir, "one.ts"), (keyword: string) => `export const one = ${text(keyword)};\n`],
+    ] as const;
+    for (const [file, source] of files) writeFileSync(file, source(from));
+    const result = run("--pass", pass, ...files.map(([file]) => file));
+    expect(result.stdout).toContain("2 files renamed");
+    for (const [file, source] of files) expect(readFileSync(file, "utf8")).toBe(source(to));
   });
 
   test("a second run of a pass renames nothing", () => {
