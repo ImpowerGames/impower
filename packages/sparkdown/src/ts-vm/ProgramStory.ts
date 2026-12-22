@@ -152,7 +152,6 @@ import {
   type ProgramChunk,
 } from "../program/ProgramChunk";
 import { sameDeclarationCode } from "../program/declarationCode";
-import type { DebugFrame, StoryEngine, StoryErrorHandler } from "./StoryEngine";
 import {
   cleanParts,
   deepFreeze,
@@ -359,7 +358,23 @@ export interface CarriedDeclarations {
 
 export type StoryEnding = "fin" | "out" | "error";
 
-export class ProgramStory implements StoryEngine {
+export type StoryErrorHandler = (
+  message: string,
+  type: ErrorType,
+  source?: unknown,
+  raised?: RaisedError | null,
+) => void;
+
+export interface DebugFrame {
+  readonly type: PushPopType;
+  readonly symbol: number;
+  readonly name: string;
+  readonly scope: string;
+  readonly address: number;
+  readonly element: CallStack.Element;
+}
+
+export class ProgramStory {
   collapseWhitespace = true;
   processEscapes = true;
 
