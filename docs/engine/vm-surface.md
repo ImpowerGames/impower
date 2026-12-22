@@ -657,6 +657,15 @@ Runs a function as `call` does, with two differences. Tables and functions cross
 - **Returns:** `values`, each a `ValueRef`; `reads`, the names of the globals and the ids of the tables the call read, empty while change tracking is off; `diagnostics`, `conditions`, `draws` and `ambientReads`, as `call`. A reference to a scene or label returned as a value of its own comes back as text, as `call` gives it.
 - **Fails:** `unknownFunction`, `paused` and `raised`, each as `call` fails with it; and `staleArgument`, with the `index` of the first argument whose id is stale. Nothing has run then. A `raised` failure carries `reads` as well, what the call read before the error, so a caller evaluates the binding again when one of them changes.
 
+`reads.globals` follows what each read resolves to while the script runs, so every global whose assignment could change the result is listed:
+
+- A name that resolves to a parameter, a local, a loop variable or a captured local lists nothing, whether or not a global has the same name. The rule is applied to each read, not to the name: a function that reads the global `hp` and then declares a local `hp` lists `hp` for the first read only, and `local hp = hp` lists it.
+- Any other name lists itself, a name no global has yet included, since a later assignment can make that global. A function's or a library's name used as a value is such a name, and so is the name a call finds its function through when that name is a variable.
+- A path lists its first name when that is a global: `bag.coins` lists `bag`. When a global holds the whole path as its own name, the path is listed as that name.
+- A read through `_G`, as `_G.hp`, `_G[key]` or `rawget(_G, key)`, lists the global it names and not `_G`, whatever local has that name.
+- A call of a library function the VM looks for in a global of the library's name first, as `math.floor` in `math`, lists that name.
+- An assignment lists nothing by itself.
+
 A caller that evaluates several bindings for one element makes one tracked call for each and joins their reads.
 
 #### `textTracked(value)`
