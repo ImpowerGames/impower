@@ -933,6 +933,7 @@ interface StreamEntryView {
 
 interface Presented {
   time?: number;
+  cueTime?: number;
   lag?: number;
   complete: boolean;
   held?: true;
@@ -4655,6 +4656,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return time != null && time === clock?.time && !this.isCueText(target) ? time + clock.hold : time;
   }
 
+  protected resumeTime(presented: { time?: number; cueTime?: number; lag?: number }, fresh: boolean, target = ""): number | undefined {
+    const cue = this.isCueText(target) ? presented.cueTime : undefined;
+    const time = cue ?? this.wordsTime(presented.time, target);
+    return fresh ? time : this.replayTime({ time, lag: presented.lag });
+  }
+
   protected isCueText(target = ""): boolean {
     return isSpeakerTarget(target, this.context?.config?.["interpreter"]?.fallbacks?.text_cue);
   }
@@ -4663,7 +4670,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (time !== beat.time) {
       this.text.retime(beat.time + beat.hold, time);
       this.text.retime(beat.time, time - beat.hold, line);
-      this.streams.retime(beat.time, time);
+      this.streams.retime(beat.time, time, line);
       this.page.retime(beat.time, time);
     }
     this.endBeat(beat, time);
@@ -12586,7 +12593,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return;
         }
         const instant = presented?.instant ?? true;
-        const time = fresh ? presented?.time : presented && $.replayTime(presented);
+        const time = presented && $.resumeTime(presented, fresh);
         const column = $.findElements(PAGE_COLUMN)[0];
         if (!column) {
           this.forget();
@@ -12723,7 +12730,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           buttons.forEach((button, index) => {
             const option = entry.options?.[index];
             if (option) {
-              void $.text.writeElements(button.id, [button], option, instant, $.wordsTime(time));
+              void $.text.writeElements(button.id, [button], option, instant, time);
             }
           });
           return;
@@ -12736,7 +12743,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           [el],
           entry.text,
           instant,
-          $.wordsTime(time),
+          time,
           instant ? 0 : (entry.shown ?? 0),
         );
       }
@@ -12776,7 +12783,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._typing.clear();
       }
 
-      protected _presented?: { instant: boolean; time?: number; lag?: number };
+      protected _presented?: Omit<Presented, "complete"> & { instant: boolean };
 
       protected _beat?: StreamAheadLine;
 
@@ -14079,10 +14086,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
-      retime(from: number, to: number): void {
+      retime(from: number, to: number, cueTime = to): void {
         for (const reveal of [...this._reveals.values(), this._presented]) {
           if (reveal?.time === from) {
             reveal.time = to;
+            reveal.cueTime = cueTime;
             reveal.lag = $._game.settledStoryLag();
           }
         }
@@ -14218,7 +14226,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             elements,
             events,
             instant,
-            $.wordsTime(fresh ? reveal.time : $.replayTime(reveal), target),
+            $.resumeTime(reveal, fresh, target),
             instant ? 0 : (entry.shown?.[target] ?? 0),
             false,
             reveal.held === true,

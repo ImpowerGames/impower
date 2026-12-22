@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { Game } from "../../src/game/core/classes/Game";
+import { callInStory } from "../harness/gameUnderTest";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
 const LEAD = 20;
@@ -95,6 +96,27 @@ const BEFORE = "  [[show backdrop mia]] [[show portrait dusk]]\n  MIA: Before.\n
 const BEFORE_IN_THE_SAME_BOX = "  [[show backdrop mia]] [[show portrait dusk]]\n  Before.\n\n";
 
 const TYPED_NAME = "define typewriter.speakername {\n  letter_pause = 0.05\n}\n";
+
+const THREAD = `store expanded = true
+
+function toggle()
+  expanded = not expanded
+end
+
+view phone {
+  stream.thread {
+    template.dialogue.bubble {
+      if expanded then
+        speakername.first { text }
+        text.first
+      else
+        speakername.second { text }
+        text.second
+      end
+    }
+  }
+}
+`;
 
 interface StoryOptions {
   notes?: boolean;
@@ -275,6 +297,26 @@ describe("a picture written before a line's first word and first pause starts wi
     await settle(arrival);
     expect(words(h.messages, "location").at(-1)).toBe(clock.now + LEAD);
     expect(words(h.messages, "caption").at(-1)).toBe(at + start);
+  });
+
+  test("a thread's message drawn again while a waiting picture holds the words keeps its name's start and its words' start", async () => {
+    const { h, clock, play, settle } = await story("  MIA: [[open panel]] [[show backdrop dawn over 2s wait]] Hello.", {
+      before: "  [[show backdrop mia]]\n  SAM: [[open phone]] Before.\n\n",
+      defines: `${PANEL_ARRIVES}${THREAD}`,
+    });
+    const { at } = await play();
+    await settle(400);
+    const named = clock.now + LEAD;
+    clock.now += 100;
+    const from = h.messages.length;
+    callInStory(h.game, "toggle");
+    h.game.module.ui.refreshLayouts();
+    await flushMicrotasks(30);
+    const again = wire(h.messages.slice(from))
+      .filter((m: any) => m?.method === "ui/write-text" && m.params.instructions.length > 0)
+      .map((m: any) => ({ text: m.params.instructions.map((i: any) => i.text).join(""), time: m.params.time }));
+    expect(again).toContainEqual({ text: "MIA", time: named });
+    expect(again).toContainEqual({ text: "Hello.", time: at + 2000 });
   });
 
   test.each([
