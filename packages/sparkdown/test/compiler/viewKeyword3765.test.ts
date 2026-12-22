@@ -79,6 +79,20 @@ describe("a piece of interface written with `view` (I-3765)", () => {
     );
   });
 
+  test("ends an unfinished list on the line before it as `layout` does", () => {
+    const messages = (spelling: Spelling) =>
+      reported(
+        written(
+          'store a = 1\nstore b = 1\nfunction f()\n  a, b = 1,\n  PIECE hud {\n    text "Hi"\n  }\nend\n\nscene start\n  {f()}\nend\n',
+          spelling,
+        ),
+      ).map((line) => line.replace(/^\d+ \{.*?\}\} /, ""));
+    expect(messages("layout")).toContain("Expected identifier when parsing expression, got 'layout'");
+    expect(messages("view")).toEqual(
+      messages("layout").map((message) => message.replace("got 'layout'", "got 'view'")),
+    );
+  });
+
   test.each([
     ["a kind", (kind: string) => `define ${kind}.box {\n  color = 1\n}\n`],
     ["an `as` parent", (kind: string) => `define character.X as ${kind} {\n  name = "X"\n}\n`],

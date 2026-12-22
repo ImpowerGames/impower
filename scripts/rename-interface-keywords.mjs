@@ -8,7 +8,7 @@ import { isSource, SCRIPT_FILE, SKIP_DIRS, sourceFiles } from "./migrate-clear-p
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const NAME = "rename-interface-keywords";
-const PASSES = { piece: "layout", surround: "screen" };
+const READS = { piece: ["layout"], surround: ["screen", "layout"] };
 const FILES = {
   skip: new Set([...SKIP_DIRS, "dist", "out", ".tmp", NAME]),
   accepts: (name) => isSource(name) || name.endsWith(".jsonl"),
@@ -43,7 +43,7 @@ export async function renameInterfaceKeywords(targets, pass, { check = false, lo
   const files = new Set(targets.flatMap((target) => sourceFiles(path.resolve(target), [], FILES)));
   for (const file of [...files].sort()) {
     const source = fs.readFileSync(file, "utf8");
-    if (!source.includes(PASSES[pass])) continue;
+    if (!READS[pass].some((word) => source.includes(word))) continue;
     const relative = path.relative(process.cwd(), file).split(path.sep).join("/");
     let result;
     try {
@@ -54,16 +54,19 @@ export async function renameInterfaceKeywords(targets, pass, { check = false, lo
     }
     unread.push(...result.unread.map((line) => `${relative}:${line}`));
     if (result.renamed > 0) {
-      changed.push({ relative, renamed: result.renamed });
-      if (!check) fs.writeFileSync(file, result.text);
+      changed.push({ file, relative, renamed: result.renamed, text: result.text });
     }
   }
+  const written = !check && failed.length === 0;
+  if (written) {
+    for (const { file, text } of changed) fs.writeFileSync(file, text);
+  }
   for (const { relative, renamed } of changed) {
-    log(`${check ? "would rename" : "renamed"} ${renamed} declaration${renamed === 1 ? "" : "s"} in ${relative}`);
+    log(`${written ? "renamed" : "would rename"} ${renamed} declaration${renamed === 1 ? "" : "s"} in ${relative}`);
   }
   for (const place of unread) log(`left for a person to read: ${place}`);
   for (const line of failed) log(`error: ${line}`);
-  return { changed, unread, failed };
+  return { changed, unread, failed, written };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -72,14 +75,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const passAt = args.indexOf("--pass");
   const pass = passAt >= 0 ? args[passAt + 1] : undefined;
   const targets = args.filter((arg, i) => arg !== "--check" && (passAt < 0 || (i !== passAt && i !== passAt + 1)));
-  if (!Object.hasOwn(PASSES, pass ?? "") || targets.length === 0 || targets.some((target) => !fs.existsSync(target))) {
+  if (!Object.hasOwn(READS, pass ?? "") || targets.length === 0 || targets.some((target) => !fs.existsSync(target))) {
     console.error(usage());
     process.exit(2);
   }
-  const { changed, unread, failed } = await renameInterfaceKeywords(targets, pass, { check });
+  const { changed, unread, failed, written } = await renameInterfaceKeywords(targets, pass, { check });
   const count = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
   console.log(
-    `${count(changed.length, "file")} ${check ? "to rename" : "renamed"}, ${count(unread.length, "place")} left to read, ${count(failed.length, "error")}`,
+    `${count(changed.length, "file")} ${written ? "renamed" : "to rename"}, ${count(unread.length, "place")} left to read, ${count(failed.length, "error")}`,
   );
   process.exit(failed.length > 0 || (check && changed.length > 0) ? 1 : 0);
 }

@@ -120,9 +120,25 @@ describe("scripts/rename-interface-keywords.mjs", { timeout: 120_000 }, () => {
     const before = read(dir);
     const result = run("--pass", "surround", dir);
     expect(result.status).toBe(1);
-    expect(result.stdout).toContain("0 files renamed, 0 places left to read, 4 errors");
+    expect(result.stdout).toContain("0 files to rename, 0 places left to read, 4 errors");
     expect(result.stdout).toContain("interface.sd: line 10 declares a piece with `layout`; run the piece pass first");
     expect(read(dir)).toEqual(before);
+  });
+
+  test.each([
+    ["holds no surround", 'layout hud {\n  text "Hi"\n}\n', "line 1"],
+    ["also holds a surround", 'screen dialog {\n  slot\n}\n\nlayout hud {\n  text "Hi"\n}\n', "line 5"],
+  ])("the surround pass writes no file when a later one declares a piece with `layout` and %s", (_label, piece, line) => {
+    const dir = mkdtempSync(join(tmpdir(), "rename-interface-keywords-test-"));
+    scratch.push(dir);
+    const surround = "screen menu {\n  slot\n}\n";
+    writeFileSync(join(dir, "a.sd"), surround);
+    writeFileSync(join(dir, "b.sd"), piece);
+    const result = run("--pass", "surround", dir);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain(`b.sd: ${line} declares a piece with \`layout\`; run the piece pass first`);
+    expect(result.stdout).toContain("1 file to rename, 0 places left to read, 1 error\n");
+    expect(read(dir)).toEqual({ "a.sd": surround, "b.sd": piece });
   });
 
   test("its own fixtures are left alone when a directory above them is given", () => {

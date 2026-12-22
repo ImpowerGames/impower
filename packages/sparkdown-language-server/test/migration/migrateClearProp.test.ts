@@ -305,8 +305,8 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     expect(migrated.migrated).toBe(2);
   });
 
-  test("marks an element in a script literal that holds only a component, by a shared name", () => {
-    const script = "export const CARD = `component card {\n  frame {\n    title { title_background }\n  }\n}\n`;\n";
+  test.each(["component", "view"])("marks an element in a script literal that holds only a %s, by a shared name", (keyword) => {
+    const script = `export const CARD = \`${keyword} card {\n  frame {\n    title { title_background }\n  }\n}\n\`;\n`;
     expect(migrateScriptClearProp(script, ts, "card.ts", new Set(["title"]))).toEqual({
       text: script.replace("title {", "title #clear {"),
       migrated: 1,
