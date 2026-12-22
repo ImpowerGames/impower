@@ -7,6 +7,7 @@ export interface PictureRun {
   target: string;
   assets: string[];
   speaker?: string;
+  morph?: string;
   distance: number;
   scope: Scope;
   framings: string[];
@@ -86,7 +87,7 @@ function recordFramingsAndEffects(
 
 export function pictureRuns(
   beats: readonly PredictedBeat[],
-  shown: (target: string) => { assets: string[]; at?: string } | undefined,
+  shown: (target: string) => { assets: string[]; at?: string; morph?: string } | undefined,
   fallback: string | undefined,
 ): PictureRun[] {
   const runs: PictureRun[] = [];
@@ -102,6 +103,7 @@ export function pictureRuns(
       const run: PictureRun = {
         target,
         assets: current.assets,
+        morph: current.morph,
         distance: 0,
         scope: [],
         framings: current.at ? [current.at] : [],
@@ -127,13 +129,16 @@ export function pictureRuns(
       let touched = standing.filter((run) => reachable(run.scope, scope));
       if (write.image?.length) {
         const image = write.image;
-        const kept = touched.find((run) => same(run.assets, image));
+        const kept = touched.find(
+          (run) => run.morph === write.morph && same(run.assets, image),
+        );
         if (kept) {
           touched = [kept];
         } else {
           const run: PictureRun = {
             target,
             assets: image,
+            morph: write.morph,
             distance,
             scope,
             framings: [],

@@ -83,6 +83,7 @@ export interface SceneImageWrite {
   to?: string;
   with?: string[];
   using?: string;
+  morph?: string;
 }
 
 export interface SceneBeat {

@@ -1,4 +1,5 @@
 import type { DrawAheadPicture } from "@impower/spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
+import { morphPlaysKey } from "../../../../spark-engine/src/game/modules/assets/utils/morphPlaysKey";
 import type { MorphArtifact } from "../../../../sparkdown/src/morph/types";
 import type { MorphLayer, MorphPlayback, PoseTexts } from "../morph/MorphPlayback";
 
@@ -29,7 +30,7 @@ const BUSY_RETRY_MS = 100;
 
 const reachKey = (target: string, background: string) => `${target}\n${background}`;
 
-const drawnKey = (picture: DrawAheadPicture) => `${reachKey(picture.target, picture.content.background)}\n${picture.zoom}\n${picture.scale}`;
+const drawnKey = (picture: DrawAheadPicture) => `${reachKey(picture.target, picture.content.background)}\n${morphPlaysKey(picture.content)}\n${picture.zoom}\n${picture.scale}`;
 
 const moving = (animation: Animation): boolean => {
   if (animation.playState !== "running") return false;
@@ -53,9 +54,14 @@ export class DrawAhead {
 
   constructor(protected host: DrawAheadHost) {}
 
-  receive(pictures: DrawAheadPicture[]) {
+  receive(received: DrawAheadPicture[]) {
     this.halt();
-    this.reaches = new Map(pictures.map((picture) => [reachKey(picture.target, picture.content.background), { zoom: picture.zoom, scale: picture.scale }]));
+    this.reaches = new Map();
+    for (const { target, content, zoom, scale } of received) {
+      const known = this.reachOf(target, content.background);
+      this.reaches.set(reachKey(target, content.background), { zoom: Math.max(zoom, known?.zoom ?? 1), scale: Math.max(scale, known?.scale ?? 1) });
+    }
+    const pictures = received.map((picture) => ({ ...picture, ...this.reachOf(picture.target, picture.content.background) }));
     const listed = new Map(pictures.map((picture) => [drawnKey(picture), picture]));
     for (const key of [...this.drawn.keys()]) if (!listed.has(key)) this.drawn.delete(key);
     if (this.unfinished && !listed.has(this.unfinished.key)) this.unfinished = undefined;
