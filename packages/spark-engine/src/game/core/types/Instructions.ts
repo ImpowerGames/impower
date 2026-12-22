@@ -31,7 +31,8 @@ export interface BeatSpeech {
 
 export interface SurroundingReads {
   branches: (number | null)[];
-  labels: (string | null)[][];
+  labels: (string | null | false)[][];
+  params: Record<string, string | number | boolean>[];
 }
 
 export interface Instructions {

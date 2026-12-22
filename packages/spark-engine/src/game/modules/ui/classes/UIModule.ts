@@ -2507,6 +2507,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     tracking: () => Boolean(this._building ?? this._reads),
     resolve: (prop, env) => this.resolveProp(prop, env),
     quietly: (read) => this._quiet.read(read),
+    tracked: (read) => this.tracked(read),
+    vm: () => this._game.vm,
     bindParams: (component, call, caller, env) => this.applyComponentParams(component, call, caller, env),
     selectBranch: (node, env) => this.selectBranch(node, env),
     forEntries: (node, env) => this.forEntries(node, env),
@@ -7723,15 +7725,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const handler = ev.handler;
     const callback = (event: Event): void => {
       const eventTable = this.buildEventTable(event);
-      if (handler.kind === "ref") {
-        this.runHandlerFunction(handler.name, eventTable);
-      } else {
-        this.evalBinding(handler.binding, {
-          ...scope.env,
-          event: { kind: "value", value: eventTable } satisfies Argument,
-        });
-      }
-      this.scopes.forgetAhead();
+      this.scopes.across(() => {
+        if (handler.kind === "ref") {
+          this.runHandlerFunction(handler.name, eventTable);
+        } else {
+          const value = { kind: "value", value: eventTable } satisfies Argument;
+          this.evalBinding(handler.binding, { ...scope.env, event: value });
+        }
+      });
       this.refreshLayouts();
     };
     this._events[ev.event] ??= {};

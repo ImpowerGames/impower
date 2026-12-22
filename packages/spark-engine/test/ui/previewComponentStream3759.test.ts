@@ -34,6 +34,11 @@ store person = { side = "receive" }
 store hides = false
 store shows = true
 store other = "SAM"
+store presses = 0
+
+function press()
+  presses += 1
+end
 
 function switch_side()
   side = "send"
@@ -442,6 +447,83 @@ MIA [${variant}]: three
     );
     const h = await playTo(source, "one");
     expect(Boolean(coordinator(h)?._instructions?.auto)).toBe(goesOn);
+  });
+
+  test.each([
+    ["changes nothing around it", "press", ["one", "two", "three"]],
+    ["changes the argument", "switch_side", ["one", "two", "three"]],
+  ])("lines already read ahead keep what they read when a button %s", async (_name, handler, expected) => {
+    const lines =
+      handler === "press"
+        ? `
+MIA [receive]: one
+side = "send"
+MIA [send]: two
+side = "other"
+MIA [other]: three
+`
+        : `
+MIA [receive]: one
+shows = false
+MIA [send]: two
+shows = true
+MIA [send]: three
+`;
+    const source = script(
+      `${THREAD}${view(`if shows then
+    thread(side)
+  else
+    thread(side)
+  end
+  button "Press" @click=${handler}`, "dialogue")}`,
+      lines,
+      "",
+    );
+    const h = await playTo(source, "one");
+    for (let i = 0; i < 12; i += 1) {
+      await tick(h, 100);
+    }
+    h.emitEvent("click", h.observedElementIds()[0]!);
+    const saved = h.game.save();
+    const finish = async () => {
+      for (const words of ["two", "three"]) {
+        await finishThenPress(h);
+        for (let i = 0; i < 5; i += 1) {
+          await tick(h, 0);
+        }
+        expect(shown(h)).toBe(words);
+      }
+      expect(errorsShown(h)).toEqual([]);
+      expect(held(h, "dialogue")).toEqual(expected);
+    };
+    await finish();
+    expect(h.game.load(saved)).toBe(true);
+    await h.game.restore();
+    await finish();
+  });
+
+  test("a label that raised an error on a waiting line is reported when play resumes from a save", async () => {
+    const source = script(
+      `${thread("{pick(which)}")}${view("thread(side)", "dialogue")}`,
+      `
+MIA [receive]: one
+side = "send"
+MIA [send]: two
+side = "receive"
+MIA [receive]: three
+`,
+      "",
+    );
+    const saved = (await playTo(source, "one")).game.save();
+    const h = createHarness(source, 0, { autoOpenAll: false });
+    await h.ready;
+    h.game.context.system.previewing = undefined;
+    expect(h.game.loadToResume(saved)).toBe(true);
+    h.game.start();
+    for (let i = 0; i < 5; i += 1) {
+      await tick(h, 0);
+    }
+    expect(errorsShown(h).some((message) => message.includes("no such side"))).toBe(true);
   });
 
   test("a line already read ahead goes by what a button changes before it starts", async () => {
