@@ -337,6 +337,49 @@ MIA [send]: three
     }
   });
 
+  test.each([
+    ["`view dialogue`", script(`${THREAD}${view("thread(side)", "dialogue")}`, RECEIVED, ""), "dialogue", ["one", "two", "three"]],
+    [
+      "`view dialogue` whose label is a story variable",
+      script(`${thread("{side}")}${view("thread(side)", "dialogue")}`, RECEIVED, ""),
+      "dialogue",
+      ["one", "two", "three"],
+    ],
+    [
+      "`view dialogue`, with the argument changed after its first line",
+      script(
+        `${THREAD}${view("thread(side)", "dialogue")}`,
+        `
+MIA [receive]: one
+side = "send"
+MIA [send]: two
+MIA [send]: three
+`,
+        "",
+      ),
+      "dialogue",
+      ["one", "two", "three"],
+    ],
+    [
+      "`view dialogue`, with the argument changed before its first line",
+      script(
+        `${THREAD}${view("thread(side)", "dialogue")}`,
+        `
+side = "send"
+MIA [send]: one
+MIA [send]: two
+MIA [send]: three
+`,
+        "",
+      ),
+      "dialogue",
+      ["one", "two", "three"],
+    ],
+  ])("%s, opened by the line itself, holds it", async (_name, source, name, expected) => {
+    expect(await played(source, "three", name)).toEqual(expected);
+    expect(await previewed(source, ["three"], name)).toEqual(expected);
+  });
+
   test("an argument that raises an error reports it once, in play and in the preview", async () => {
     const source = script(`${THREAD}${view("thread(pick(side))")}`, SWITCHED);
     for (const h of [await playTo(source, "two"), await previewLines(source, ["four"])]) {

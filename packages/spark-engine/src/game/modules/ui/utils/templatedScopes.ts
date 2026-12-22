@@ -19,7 +19,9 @@ export type ScopeEnv = Record<string, unknown>;
 
 export interface ScopeReads {
   sparkle(): SparkProgram["sparkle"] | undefined;
-  moved(layout: string, opening: boolean): boolean;
+  moved(layout: string): boolean;
+  paused(): boolean;
+  resolve(prop: PropValue, env: ScopeEnv): unknown;
   quietly<T>(read: () => T): { value: T; failed: boolean };
   bindParams(component: ComponentNode, call: ElementNode, caller: ScopeEnv, env: ScopeEnv): void;
   selectBranch(node: IfNode | MatchNode, env: ScopeEnv): number;
@@ -56,17 +58,19 @@ export class QuietReads {
   }
 }
 
+const NO_PARAMS: ScopeEnv = Object.freeze({});
+
 const hasValues = (env: ScopeEnv): ScopeEnv =>
   Object.fromEntries(Object.entries(env).filter(([, value]) => value != null));
 
 export class TemplatedScopes {
-  protected _opening = new Set<string>();
-
   protected _moved = new Map<string, boolean>();
 
-  protected _envs = new Map<string, Map<StreamNode, { env?: ScopeEnv; failed: boolean }>>();
+  protected _envs = new Map<string, Map<StreamNode, { env: ScopeEnv; unmounted: ScopeEnv; failed: boolean }>>();
 
   protected _branches = new Map<string, Map<object, { chosen?: number; failed: boolean }>>();
+
+  protected _labels = new Map<ElementNode, { key: TemplateLabel; env: ScopeEnv; value: string }[]>();
 
   protected _bound: ScopeEnv[] = [];
 
@@ -79,12 +83,44 @@ export class TemplatedScopes {
     }
     const read = this.kept(this._envs, layout, node, () => {
       const { value, failed } = this._reads.quietly(() => this.showingEnv(layout, node));
-      return { env: value, failed };
+      const env = value ?? NO_PARAMS;
+      return { env, unmounted: hasValues(env), failed };
     });
     if (read.failed) {
       return mounted ?? {};
     }
-    return mounted ? (read.env ?? {}) : hasValues(read.env ?? {});
+    return mounted ? read.env : read.unmounted;
+  }
+
+  labelOf(template: ElementNode, key: TemplateLabel, envOf: () => ScopeEnv): string | undefined {
+    const prop = Object.hasOwn(template.props ?? {}, key) ? template.props[key] : undefined;
+    if (!prop) {
+      return undefined;
+    }
+    if (prop.kind === "literal") {
+      return prop.value == null || prop.value === "" ? undefined : String(prop.value);
+    }
+    const bindings =
+      prop.kind === "binding"
+        ? [prop.binding]
+        : prop.content.flatMap((part) => (part.kind === "binding" ? [part.binding] : []));
+    const names = bindings.flatMap((binding: Binding) => binding.params ?? []);
+    const env = names.length > 0 ? envOf() : NO_PARAMS;
+    if (!names.every((name) => name in env)) {
+      return undefined;
+    }
+    const labels = this._labels.get(template) ?? [];
+    const known = labels.find((label) => label.key === key && label.env === env);
+    if (known && this._reads.paused()) {
+      return known.value;
+    }
+    const resolved = this._reads.resolve(prop, env);
+    if (resolved == null || resolved === "") {
+      return undefined;
+    }
+    const value = String(resolved);
+    this._labels.set(template, [...labels.filter((label) => label !== known), { key, env, value }]);
+    return value;
   }
 
   branchOf(
@@ -104,17 +140,21 @@ export class TemplatedScopes {
     return read.failed ? mounted() : read.chosen;
   }
 
-  beginBeat(opening: readonly string[]): void {
-    this._opening = new Set(opening);
-    this.release();
+  mounted(layout: string): void {
+    if (!this._moved.has(layout)) {
+      this._moved.set(layout, false);
+    }
   }
 
-  mounted(layout: string): void {
-    this._moved.set(layout, false);
+  ran(waiting: boolean): void {
+    if (!waiting) {
+      this.release();
+    }
   }
 
   release(): void {
     this._moved.clear();
+    this._labels.clear();
     this._envs.clear();
     this._branches.clear();
     this._bound.splice(0).forEach((env) => this._reads.releaseEnv(env));
@@ -123,7 +163,7 @@ export class TemplatedScopes {
   protected moved(layout: string): boolean {
     let moved = this._moved.get(layout);
     if (moved === undefined) {
-      moved = this._reads.moved(layout, this._opening.has(layout));
+      moved = this._reads.moved(layout);
       this._moved.set(layout, moved);
     }
     return moved;
@@ -228,40 +268,4 @@ export class TemplatedScopes {
       release();
     }
   }
-}
-
-const readable = (bindings: readonly Binding[], envOf: () => ScopeEnv): ScopeEnv | undefined => {
-  const names = bindings.flatMap((binding) => binding.params ?? []);
-  if (names.length === 0) {
-    return {};
-  }
-  const env = envOf();
-  return names.every((name) => name in env) ? env : undefined;
-};
-
-export function readTemplateLabel(
-  template: ElementNode,
-  key: TemplateLabel,
-  envOf: () => ScopeEnv,
-  resolve: (prop: PropValue, env: ScopeEnv) => unknown,
-): string | undefined {
-  const prop = Object.hasOwn(template.props ?? {}, key) ? template.props[key] : undefined;
-  if (!prop) {
-    return undefined;
-  }
-  let value: unknown;
-  if (prop.kind === "literal") {
-    value = prop.value;
-  } else {
-    const bindings =
-      prop.kind === "binding"
-        ? [prop.binding]
-        : prop.content.flatMap((part) => (part.kind === "binding" ? [part.binding] : []));
-    const env = readable(bindings, envOf);
-    if (!env) {
-      return undefined;
-    }
-    value = resolve(prop, env);
-  }
-  return value == null || value === "" ? undefined : String(value);
 }

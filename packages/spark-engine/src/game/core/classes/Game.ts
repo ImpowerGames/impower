@@ -4308,7 +4308,7 @@ export class Game<T extends M = {}> {
   }
 
   protected noteRun(run: RunResult, overran: boolean): void {
-    this.module.ui.scopes.release();
+    this.module.ui.scopes.ran(this.module.interpreter.nextBeat !== undefined);
     for (const condition of run.conditions) {
       this._runtimeState.recordCondition(condition.value);
     }

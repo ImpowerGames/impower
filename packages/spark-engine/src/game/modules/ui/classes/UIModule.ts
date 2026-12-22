@@ -40,7 +40,7 @@ import {
 } from "../../../core/classes/presenters/beatWrites";
 import { isLayeredImage, isPictureFile, isVectorFile } from "../utils/imageFiles";
 import { holdsWords, lineEntry, lineLabelled, streamAt, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
-import { QuietReads, readTemplateLabel, TemplatedScopes } from "../utils/templatedScopes";
+import { QuietReads, TemplatedScopes } from "../utils/templatedScopes";
 import { mountedBranch } from "../utils/mountedBranch";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 import {
@@ -1468,7 +1468,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._mountedLayouts = new Map();
     this._mountedScreens = new Map();
     this._premounts = new Map();
-    this.scopes.beginBeat([]);
+    this.scopes.release();
     this._morphEpoch += 1;
     this._clearedPictures = undefined;
     this._clearedStyleShows = undefined;
@@ -1490,7 +1490,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected _returnMounts?: () => void;
 
   override onReplay(): void {
-    this.scopes.beginBeat([]);
+    this.scopes.release();
     this._returnMounts = this.setMountsAside();
   }
 
@@ -2494,14 +2494,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected templateLabel(template: ElementNode, key: TemplateLabel, envOf: () => ReactiveEnv): string | undefined {
-    return readTemplateLabel(template, key, envOf, (prop, env) => this.resolveProp(prop, env));
+    return this.scopes.labelOf(template, key, envOf);
   }
 
   protected _quiet = new QuietReads();
 
   readonly scopes = new TemplatedScopes({
     sparkle: () => this._game.program?.sparkle,
-    moved: (layout, opening) => this.scopeMoved(layout, opening),
+    moved: (layout) => this.scopeMoved(layout),
+    paused: () => this._game.vm.standing().status === "paused",
+    resolve: (prop, env) => this.resolveProp(prop, env),
     quietly: (read) => this._quiet.read(read),
     bindParams: (component, call, caller, env) => this.applyComponentParams(component, call, caller, env),
     selectBranch: (node, env) => this.selectBranch(node, env),
@@ -2515,12 +2517,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return mounts?.find((mount) => this.attached(mount.element));
   }
 
-  protected scopeMoved(layout: string, opening: boolean): boolean {
-    if (this._game.replaying) {
-      return opening || this.openedLayoutsAfter([]).includes(layout);
-    }
-    if (!this._mountedLayouts.has(layout)) {
-      return opening;
+  protected scopeMoved(layout: string): boolean {
+    if (this._game.replaying || !this._mountedLayouts.has(layout)) {
+      return true;
     }
     const previewing = this.context?.system?.previewing;
     if (this._refreshAll || (previewing != null && previewing !== false)) {
@@ -9129,13 +9128,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   layoutClaimsLine(layoutName: string, element: string, line: LineLabels): boolean {
+    const closed = !this._mountedLayouts.has(layoutName) && !this.openedLayoutsAfter([]).includes(layoutName);
     return claimsVariantLine(
       this._game.program?.sparkle,
       layoutName,
       element,
       line,
-      (node) => this.scopes.branchOf(layoutName, node, () => this.mountedBranch(layoutName, node)),
-      (template, key) => this.templateLabel(template, key, () => this.streams.envOf(layoutName, template)),
+      (node) => (closed ? undefined : this.scopes.branchOf(layoutName, node, () => this.mountedBranch(layoutName, node))),
+      (template, key) => this.templateLabel(template, key, () => (closed ? {} : this.streams.envOf(layoutName, template))),
     );
   }
 
@@ -9204,13 +9204,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   premountOpened(events: readonly LayoutInstruction[]): void {
     const sparkle = this._game.program?.sparkle;
-    const opening = (event: LayoutInstruction) => event.control === LayoutVerb.open || event.control === LayoutVerb.navigate;
-    this.scopes.beginBeat(events.filter(opening).map((event) => event.name));
     if (!this._reactive || !sparkle?.layouts || this._game.replaying) {
       return;
     }
     for (const event of events) {
-      const opens = opening(event);
+      const opens = event.control === LayoutVerb.open || event.control === LayoutVerb.navigate;
       const layout = opens ? sparkle.layouts[event.name] : undefined;
       if (!layout || this._mountedLayouts.has(event.name) || !templatesReadScope(sparkle, event.name)) {
         continue;
