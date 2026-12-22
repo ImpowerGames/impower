@@ -265,6 +265,7 @@ const sourceOf = (file: string): string => readFileSync(join(CORE, file), "utf8"
 describe("play, choices, endings and checkpoints reach the story VM through its surface", () => {
   test.each([
     "classes/CheckpointStore.ts",
+    "classes/Game.ts",
     "classes/RuntimeState.ts",
     "utils/storyPositions.ts",
   ])("%s imports no module of the VM's internals", (file) => {
@@ -275,17 +276,13 @@ describe("play, choices, endings and checkpoints reach the story VM through its 
     expect(existsSync(join(CORE, "utils/imageParts.ts"))).toBe(false);
   });
 
-  test("the game imports none of the VM's snapshots, positions or step limit", () => {
-    expect(
-      internalsImportedBy(sourceOf("classes/Game.ts")).filter((module) =>
-        [
-          "ts-vm/ProgramSnapshots",
-          "ts-vm/ProgramStoryState",
-          "ts-vm/StoryException",
-          "program/StepLimitExceeded",
-        ].includes(module),
-      ),
-    ).toEqual([]);
+  test("a game exposes its VM and no story", () => {
+    const game = created(compiled(SPIN));
+    try {
+      expect(["vm", "story", "programStory", "hookDirectStoryRuns"].filter((member) => member in game)).toEqual(["vm"]);
+    } finally {
+      game.destroy();
+    }
   });
 });
 

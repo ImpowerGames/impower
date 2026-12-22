@@ -171,27 +171,25 @@ describe("what ties a test file to the TypeScript VM", () => {
 test("a read of a game's story is found however it is written, and the story of a save is not one", () => {
   const text = [
     "game.story.currentText;",
-    "(game as any).programStory;",
+    "(game.vm as any).story;",
     'game["story"];',
-    "game.hookDirectStoryRuns();",
     "const save = JSON.parse(text);",
     "save.story;",
     "JSON.parse(text).story;",
     "const { story } = game;",
-    "const { programStory: held } = game;",
+    "const { story: held } = game.vm;",
     "const { story: written } = JSON.parse(text);",
     "() => { const save = game; save.story; };",
     "(save) => save.story;",
   ].join("\n");
   expect(storyReadsIn("a.test.ts", text)).toEqual([
     "line 1: game.story",
-    "line 2: (game as any).programStory",
+    "line 2: (game.vm as any).story",
     'line 3: game["story"]',
-    "line 4: game.hookDirectStoryRuns",
-    "line 8: story",
-    "line 9: programStory: held",
+    "line 7: story",
+    "line 8: story: held",
+    "line 10: save.story",
     "line 11: save.story",
-    "line 12: save.story",
   ]);
 });
 

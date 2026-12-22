@@ -4,19 +4,16 @@ import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/Noti
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { ResponseError } from "@impower/jsonrpc/src/common/types/ResponseError";
 import {
-  ErrorType as InkErrorType,
   TOP_LEVEL_START,
   type ProgramAddress,
   type ProgramLocator,
 } from "@impower/sparkdown/src/compiler/types";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import {
   STORY_VM_BACKEND,
   type ProgramVmBackend,
 } from "@impower/sparkdown/src/program/ProgramVmBackend";
-import { StoryVm } from "@impower/sparkdown/src/ts-vm/storyVm/StoryVm";
 import type {
   CallRecord,
   Choice,
@@ -412,10 +409,6 @@ export class Game<T extends M = {}> {
 
   get vm(): Vm {
     return this._vm;
-  }
-
-  get story(): ProgramStory {
-    return (this._vm as StoryVm).story;
   }
 
   protected _storyEnded: StoryEnding | null = null;
@@ -853,10 +846,6 @@ export class Game<T extends M = {}> {
   protected _saveHistory = 16;
   protected _rewindBeats = 128;
 
-  get programStory(): ProgramStory {
-    return this.story;
-  }
-
   protected get root(): ProgramRoot {
     return this._program.chunks!;
   }
@@ -1044,9 +1033,6 @@ export class Game<T extends M = {}> {
     this._storyEndedAt = null;
     this.noteChangedFlows(before, program);
     this._positions = storyPositions(this._vm, chunks);
-    if (this._vm instanceof StoryVm) {
-      this.hookDirectStoryRuns(this.story);
-    }
     this.reportDiagnostics(declared);
     this.resolveBreakpoints();
     if (this._moduleNames && this._moduleNames.length > 0) {
@@ -1324,20 +1310,6 @@ export class Game<T extends M = {}> {
       localOffset: (unixTime) =>
         -new Date(unixTime * 1000).getTimezoneOffset() * 60,
       progress: (at) => progress?.(this, at),
-    };
-  }
-
-  protected hookDirectStoryRuns(story: ProgramStory): void {
-    story.onEvaluateCondition = (value) => {
-      this._runtimeState.recordCondition(value);
-    };
-    story.onError = (message, type, _source, raised) => {
-      this.Error(
-        raised?.message ?? message,
-        type === InkErrorType.Warning ? ErrorType.Warning : ErrorType.Error,
-        this.scriptLocationOf(raised?.address ?? this._positions.previous()) ??
-          this._executingLocation,
-      );
     };
   }
 
