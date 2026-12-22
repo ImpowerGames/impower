@@ -93,6 +93,33 @@ describe("#from names the element a stream entry starts level with (#3197)", () 
     },
   );
 
+  test("a live value gets no warning on a stream's template and the placement warning anywhere else (I-3761)", () => {
+    for (const value of ["{origin}", '"{origin}"']) {
+      expect(
+        diagnostics(`store origin = "nowhere"
+
+view phone {
+  strip #from=${value} { text }
+  stream {
+    template.dialogue #from=${value} { text }
+  }
+  cast {
+    template.actor #from=${value} { portrait { image } }
+  }
+}
+
+scene start
+  MIA: hello
+end
+`),
+        value,
+      ).toEqual([
+        "4: `#from` only applies to a `template` inside a stream.",
+        "9: `#from` only applies to a `template` inside a stream, so it has no effect on a cast's `template`.",
+      ]);
+    }
+  });
+
   test("the guide's examples compile with no diagnostics", () => {
     const guide = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../docs/guide/Streams.md"), "utf8");
     const section = guide.slice(
@@ -100,7 +127,7 @@ describe("#from names the element a stream entry starts level with (#3197)", () 
       guide.indexOf("## A cast keeps one entry per character"),
     );
     const blocks = [...section.matchAll(/^```sparkdown\n([\s\S]*?)^```$/gm)].map((m) => m[1]!);
-    expect(blocks).toHaveLength(2);
+    expect(blocks).toHaveLength(3);
     const characters = 'define character.MIA {\n  name = "MIA"\n}\n\ndefine character.SAM {\n  name = "SAM"\n}\n\n';
     for (const block of blocks) {
       const scene = block.includes("scene start") ? "" : "\nscene start\n  SAM [send]: hello\nend\n";
