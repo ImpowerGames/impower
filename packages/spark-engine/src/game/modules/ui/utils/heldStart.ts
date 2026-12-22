@@ -36,7 +36,7 @@ export const placeWritten = (written: WrittenRecord, played: PlayedTimes): void 
   written.current = startWritten(written.current, played);
 };
 
-export const startHeld = (params: HeldParams | undefined, planned: PlannedTimes, played: PlayedTimes): void => {
+const startParams = (params: HeldParams | undefined, planned: PlannedTimes, played: PlayedTimes): void => {
   if (typeof params?.time !== "number") {
     return;
   }
@@ -47,5 +47,11 @@ export const startHeld = (params: HeldParams | undefined, planned: PlannedTimes,
   params.time = played.line;
   if (params.instructions) {
     params.instructions = startWritten(params.instructions, played);
+  }
+};
+
+export const startHeld = (messages: readonly object[], planned: PlannedTimes, played: PlayedTimes): void => {
+  for (const message of messages) {
+    startParams((message as { params?: HeldParams }).params, planned, played);
   }
 };

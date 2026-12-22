@@ -19,7 +19,7 @@ const ARRIVES = `define style.action {
 `;
 
 const SOURCE = (body: string, arrives: boolean, defines: string, notes: boolean) => `${defines}define config.ui {
-  layouts_initial = { }
+  views_initial = { }
 }
 define image.dusk {
   src = "https://example.com/dusk.png"

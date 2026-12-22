@@ -5013,10 +5013,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       : beat.time;
     const planned = this.replayTime(beat)!;
     const words = beat.hold > 0 ? Math.max(time, planned + beat.hold) : time;
-    for (const message of beat.held) {
-      const params = (message as RequestMessage<string, { time?: unknown }>).params;
-      startHeld(params, beat, { time: planned, line: time, words });
-    }
+    startHeld(beat.held, beat, { time: planned, line: time, words });
     this.startWords(beat, words, beat.hold > 0 ? time : words);
     if (beat.held.length > 0) {
       this.emitBatch({ messages: beat.held, time }, beat.number);
