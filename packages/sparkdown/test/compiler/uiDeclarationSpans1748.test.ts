@@ -93,7 +93,7 @@ describe("the spans the compiler records for top-level UI declarations", () => {
     ["a morph", "define morph.blink {", 3],
     ["an animation", "define animation.pulse {", 5],
     ["a screen", "screen menu {", 1],
-    ["a layout", "view main {", 2],
+    ["a view", "view main {", 2],
     ["a component", "component divider_line {", 2],
   ] as const)("records %s from its header through its last line", (_name, header, length) => {
     const first = lineOf(header);

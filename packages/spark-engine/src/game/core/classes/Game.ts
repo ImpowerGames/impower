@@ -820,7 +820,7 @@ export class Game<T extends M = {}> {
         this._saveValueEditor.carryListedStores(before);
       }
     }
-    this._vm.trackChanges(program.sparkle?.layouts ? "on" : "off");
+    this._vm.trackChanges(program.sparkle?.views ? "on" : "off");
     this._storyEnded = null;
     this._storyEndedAt = null;
     this.noteChangedFlows(before, program);

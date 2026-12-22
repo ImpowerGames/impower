@@ -92,7 +92,7 @@ describe("a screen's body holds elements and a slot", () => {
         },
       ],
     });
-    expect(program.sparkle?.layouts?.["title"]?.screen).toBe("menu");
+    expect(program.sparkle?.views?.["title"]?.screen).toBe("menu");
   });
 
   test("a screen with an empty body compiles as before", () => {

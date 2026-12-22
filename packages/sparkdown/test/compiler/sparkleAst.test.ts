@@ -3,8 +3,8 @@ import { compileSource } from "./compileSnapshot";
 
 function screenAst(source: string): any {
   const entries = compileSource(source);
-  const screen = entries.find((e) => e.block?.sparkle?.layouts);
-  return screen?.block?.sparkle?.layouts;
+  const screen = entries.find((e) => e.block?.sparkle?.views);
+  return screen?.block?.sparkle?.views;
 }
 
 function componentAst(source: string): any {
@@ -62,7 +62,7 @@ describe("reactive sparkle AST", () => {
 `);
     expect(ast).toEqual({
       main: {
-        kind: "layout",
+        kind: "view",
         name: "main",
         children: [
           {

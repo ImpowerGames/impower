@@ -226,8 +226,8 @@ export class AssetItemResolver {
       if (beat.image) {
         images.push(...beat.image);
       }
-      if (beat.layouts) {
-        layouts.push(...beat.layouts);
+      if (beat.views) {
+        layouts.push(...beat.views);
       }
       if (beat.audio) {
         audios.push(...beat.audio);

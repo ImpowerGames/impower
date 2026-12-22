@@ -1,5 +1,5 @@
 import GRAMMAR_DEFINITION from "../../../../language/sparkdown.language-grammar.json";
-import { LAYOUT_VERBS, LayoutVerb } from "../../../../language/sparkdown.layout-verbs";
+import { VIEW_VERBS, ViewVerb } from "../../../../language/sparkdown.view-verbs";
 import { formatList } from "../../diagnostics/messageFormatting";
 import { ancestorMatching, hasAncestorNamed } from "../../syntax/cstTraversal";
 import {
@@ -33,7 +33,7 @@ const MOVIE_CONTROL_KEYWORDS: string[] = GRAMMAR_DEFINITION.variables.MOVIE_CONT
 
 const BRACKET_CONTROL_KEYWORDS = [
   ...IMAGE_CONTROL_KEYWORDS,
-  ...LAYOUT_VERBS,
+  ...VIEW_VERBS,
   ...LOAD_CONTROL_KEYWORDS,
   ...MOVIE_CONTROL_KEYWORDS,
 ];
@@ -97,7 +97,7 @@ function cutsceneIssues(outcomes: Outcome[], directive: SourceDirective): void {
 function controlIssues(outcomes: Outcome[], directive: SourceDirective): void {
   const { bracket, kind, control } = directive;
   if (!control) return;
-  const navigate = kind === "layout" && control.text === LayoutVerb.navigate;
+  const navigate = kind === "view" && control.text === ViewVerb.navigate;
   if (bracket === "image" && !BRACKET_CONTROL_KEYWORDS.includes(control.text)) {
     outcomes.push(
       validationDiagnostic(
@@ -184,10 +184,10 @@ function usingClauseIssues(outcomes: Outcome[], directive: SourceDirective): voi
     return;
   }
   const oneUsing =
-    directive.kind === "layout"
-      ? control === LayoutVerb.navigate
+    directive.kind === "view"
+      ? control === ViewVerb.navigate
         ? "navigate main to inventory using fade with shake"
-        : `${control ?? LayoutVerb.open} inventory using fade with shake`
+        : `${control ?? ViewVerb.open} inventory using fade with shake`
       : "show portrait hero using fade with shake";
   for (const word of usings.slice(1)) {
     outcomes.push(validationDiagnostic(`A line takes one \`using\`\n> e.g. \`[[${oneUsing}]]\``, word.from, word.to, DiagnosticSeverity.Error));
@@ -239,7 +239,7 @@ function expectedClauseValueMessage(
       ? `\`${keyword}\` should be followed by the name of a framing\n> e.g. \`${keyword} left\`, \`${keyword} sofa\``
       : undefined;
   }
-  const navigate = directive.kind === "layout" && directive.control?.text === LayoutVerb.navigate;
+  const navigate = directive.kind === "view" && directive.control?.text === ViewVerb.navigate;
   if (keyword === "to" && !navigate && (valueKind !== "number" || Number(valueText) < 0)) {
     return "`to` should be followed by a number greater than 0\n> e.g. `to 0`, `to 0.5`, `to 1`";
   }

@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { compileSource } from "./compileSnapshot";
 
-function layoutAst(source: string): any {
+function viewAst(source: string): any {
   const entries = compileSource(source);
-  return entries.find((e) => e.block?.sparkle?.layouts)?.block?.sparkle?.layouts;
+  return entries.find((e) => e.block?.sparkle?.views)?.block?.sparkle?.views;
 }
 
 function diagnosticsFor(source: string): string[] {
@@ -22,8 +22,8 @@ function diagnosticsFor(source: string): string[] {
 }
 
 describe("the stream element (#2738)", () => {
-  test("a layout with a stream and two templates compiles to a stream node holding both templates", () => {
-    const ast = layoutAst(`view phone {
+  test("a view with a stream and two templates compiles to a stream node holding both templates", () => {
+    const ast = viewAst(`view phone {
   thread {
     stream {
       template.dialogue.bubble { text }
@@ -71,7 +71,7 @@ describe("the stream element (#2738)", () => {
 
 describe("a stream keeps the settings written on it (#2738)", () => {
   test("its classes and inline props compile onto the stream node", () => {
-    const ast = layoutAst(`view phone {
+    const ast = viewAst(`view phone {
   stream.feed #height=44px #overflow=scroll #gap=8px {
     template.dialogue.bubble { text }
   }
@@ -108,13 +108,13 @@ describe("a stream says what it ignores (#2738)", () => {
       "A stream makes its entries from the `template` elements written directly inside it, so this `for` is ignored.",
       "A stream makes its entries from the `template` elements written directly inside it, so this `stream` is ignored.",
     ]);
-    const stream = layoutAst(source).phone.children[0];
+    const stream = viewAst(source).phone.children[0];
     expect(stream.templates.map((child: any) => [child.tag, child.classes])).toEqual([["template", ["dialogue"]]]);
   });
 });
 
-describe("clear names a layout with a stream (#2738)", () => {
-  const LAYOUTS = `view phone {
+describe("clear names a view with a stream (#2738)", () => {
+  const VIEWS = `view phone {
   stream {
     template.dialogue { text }
   }
@@ -124,14 +124,14 @@ view card {
   dialogue { text }
 }
 `;
-  const inStart = (line: string) => `${LAYOUTS}\nscene start\n  ${line}\nend\n`;
+  const inStart = (line: string) => `${VIEWS}\nscene start\n  ${line}\nend\n`;
 
-  test("clearing a layout that holds a stream, or the textstream page, is quiet", () => {
+  test("clearing a view that holds a stream, or the textstream page, is quiet", () => {
     expect(diagnosticsFor(inStart("[[clear phone]]"))).toEqual([]);
     expect(diagnosticsFor(inStart("[[clear textstream]]"))).toEqual([]);
   });
 
-  test("clearing a layout with no stream warns that it has none", () => {
+  test("clearing a view with no stream warns that it has none", () => {
     expect(diagnosticsFor(inStart("[[clear card]]"))).toEqual([
       "`card` has no stream to clear.",
     ]);

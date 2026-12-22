@@ -1,3 +1,4 @@
+import { inNextTask } from "../../utils/inNextTask";
 import { getImageThing } from "@impower/sparkdown/src/compiler/syntax";
 import {
   formatImageSlice,
@@ -1875,19 +1876,6 @@ export class MorphGroup {
     if (version !== this.version) return;
     for (const layer of members) layer.commit();
   }
-}
-
-function inNextTask(view: (Window & typeof globalThis) | null, run: () => void) {
-  if (!view?.MessageChannel) {
-    setTimeout(run, 0);
-    return;
-  }
-  const { port1, port2 } = new view.MessageChannel();
-  port1.onmessage = () => {
-    port1.close();
-    run();
-  };
-  port2.postMessage(null);
 }
 
 async function decodeImage(doc: Document, url: string): Promise<HTMLImageElement | undefined> {

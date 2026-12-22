@@ -114,7 +114,7 @@ describe("a program view's scene map", () => {
     beats,
     image: [],
     audio: [],
-    layouts: [],
+    views: [],
     loads: [],
     successors: [],
     calls: [],
@@ -181,7 +181,7 @@ describe("a program view's context channels", () => {
     const context = contextOf();
     view.syncContextChannels(context as never, counted, false);
     expect(context["character"]).toBeDefined();
-    expect(context["layout"]).toBe(program.layouts);
+    expect(context["view"]).toBe(program.views);
     expect(context["style"]).toBeDefined();
     const style = context["style"];
     view.syncContextChannels(context as never, counted, true);

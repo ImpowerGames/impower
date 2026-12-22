@@ -124,12 +124,12 @@ hero: Hi.
 }
 `);
     const screenName = find(refs, "title_screen", "define_variable_name");
-    expect(screenName?.symbolIds).toContain("layout.title_screen");
+    expect(screenName?.symbolIds).toContain("view.title_screen");
 
     const backdrop = find(refs, "backdrop", "property");
     expect(backdrop?.symbolIds).toContain("layer.backdrop");
     expect(backdrop?.symbolIds).toContain(
-      "layout.title_screen.stage.backdrop",
+      "view.title_screen.stage.backdrop",
     );
     expect(backdrop?.interdependentIds).toContain("style.backdrop");
   });

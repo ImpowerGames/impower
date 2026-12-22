@@ -22,7 +22,7 @@ function findFirstBinding(sparkle: any): any {
     }
     return undefined;
   };
-  for (const screen of Object.values(sparkle?.layouts ?? {})) {
+  for (const screen of Object.values(sparkle?.views ?? {})) {
     const f = walk((screen as any).children);
     if (f) return f;
   }
@@ -38,7 +38,7 @@ view hud {
 `);
     await h.ready;
     const binding = findFirstBinding((h.game.program as any).sparkle);
-    expect(binding?.exprId).toMatch(/^__binding\$\w+__layout_hud_\d+$/);
+    expect(binding?.exprId).toMatch(/^__binding\$\w+__view_hud_\d+$/);
     const value = (h.game.module.ui as any).evalBinding(binding);
     expect(value).toBe(100);
   });

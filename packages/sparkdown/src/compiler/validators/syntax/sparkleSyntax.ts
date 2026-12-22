@@ -44,8 +44,8 @@ const VALID_STYLE_PROPS = new Set<string>(VALID_STYLE_PROPS_DATA.props);
 const TREE_LINE_FORM =
   "A line in a view, component or screen is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`).";
 
-const TREE_DECLARATIONS: ReadonlySet<string> = nodeNameSet(["LuauLayout", "LuauComponent", "LuauScreen"]);
-const LAYOUT_NAMES: ReadonlySet<string> = nodeNameSet(["LuauLayout"]);
+const TREE_DECLARATIONS: ReadonlySet<string> = nodeNameSet(["LuauView", "LuauComponent", "LuauScreen"]);
+const VIEW_NAMES: ReadonlySet<string> = nodeNameSet(["LuauView"]);
 const TREE_LINE_OPERATOR: ReadonlySet<string> = nodeNameSet(["LuauSparkleBlockAssignOperator"]);
 const TREE_LINE_NAME: ReadonlySet<string> = nodeNameSet(["LuauSparkleBlockAssignName"]);
 const INVALID_STRUCT_BLOCK_TOKENS: ReadonlySet<string> = nodeNameSet(["LuauStructBlockItemMark"]);
@@ -259,7 +259,7 @@ export const SPARKLE_TREE_SYNTAX: LocalSyntaxRule = {
     if (node.name === "LuauSparkleElementName") {
       if (node.text() !== "clear") return [];
       const before = elementBeforeOnLine(node);
-      if (!before || !hasAncestorNamed(node, LAYOUT_NAMES)) return [];
+      if (!before || !hasAncestorNamed(node, VIEW_NAMES)) return [];
       const name = before.text();
       return [
         validationDiagnostic(

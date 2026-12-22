@@ -80,7 +80,7 @@ export const KINDS: Record<string, string[]> = {
   LuauFunctionTypeDeclaration: ["  type function tf()", "  end"],
   LuauGotoStatement: ["  goto here"],
   LuauLabel: ["  ::here::"],
-  LuauLayout: ["  view box {", "  }"],
+  LuauView: ["  view box {", "  }"],
   LuauScreen: ["  screen main {", "  }"],
   LuauShebang: ["#!luau"],
   LuauSparkdownChooseBlock: ["  choose", "    * [Go.]", "      They go.", "  end"],

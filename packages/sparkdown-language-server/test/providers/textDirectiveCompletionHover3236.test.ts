@@ -71,7 +71,7 @@ describe("text directive completion (I-3236)", { timeout: 60_000 }, () => {
     ["unclosed (erase ", "(erase @1"],
     ["partial target in (erase da)", "(erase da@1)"],
     ["mid-sentence (write ", "Welcome to (write @1"],
-  ])("offers every declared element once with its layout for %s", (_label, line) => {
+  ])("offers every declared element once with its view for %s", (_label, line) => {
     const at = completeLine(line);
     expect(at.labels).toEqual(expect.arrayContaining(["location", "day", "badge_box", "status"]));
     expect(at.labels.filter((label) => label === "location")).toHaveLength(1);
@@ -127,7 +127,7 @@ end
     expect(eraseHover?.value.toLowerCase()).toContain("typewriter");
   });
 
-  it("names the declaring layout when hovering a text directive target", async () => {
+  it("names the declaring view when hovering a text directive target", async () => {
     const text = `view hud {
   location { text }
   day { text }
@@ -147,7 +147,7 @@ end
     expect(dayHover?.value).toContain("hud");
   });
 
-  it("explains a bare (text) when no layout declares the fallback element", async () => {
+  it("explains a bare (text) when no view declares the fallback element", async () => {
     const text = `scene start
   (Not that she would care.)
 end
@@ -158,7 +158,7 @@ end
     expect(hover?.value).toContain("typed where written");
   });
 
-  it("explains a bare (text) when a layout declares the fallback element", async () => {
+  it("explains a bare (text) when a view declares the fallback element", async () => {
     const text = `view hud {
   parenthetical #clear { text }
 }
@@ -255,7 +255,7 @@ end
     expect(bareHover?.value).not.toContain("parenthetical");
   });
 
-  it("follows a customized fallbacks.text to its declaring layout", async () => {
+  it("follows a customized fallbacks.text to its declaring view", async () => {
     const text = `define config.interpreter {
   fallbacks = { text = "speakerparen" }
 }

@@ -10,7 +10,7 @@ import { compileProject, complete } from "./completionHarness";
 
 const URI = "file:///proj/main.sd";
 
-const LAYOUT = `view phone {
+const VIEW = `view phone {
   thread {
     stream {
       template.dialogue.bubble { text }
@@ -19,7 +19,7 @@ const LAYOUT = `view phone {
 }
 `;
 
-const BLOCK = `${LAYOUT}
+const BLOCK = `${VIEW}
 define stream.phone {
   advance = "auto"
   pause = "0.6s"
@@ -59,21 +59,21 @@ const hoverAt = async (text: string, needle: string, shift = 1) => {
 
 describe("editor help for the stream block (I-2743)", () => {
   it("offers the stream keyword at the top level with its settings snippet", () => {
-    const item = complete(`${LAYOUT}\nstr@0\n`, { program }).items.find((i) => i.label === "stream");
+    const item = complete(`${VIEW}\nstr@0\n`, { program }).items.find((i) => i.label === "stream");
     expect(item).toBeDefined();
     expect((item!.documentation as { value: string }).value).toBe(STREAM_BLOCK_DESCRIPTION);
     expect(item!.insertText).toBe('define stream.${1:view} {\n\tadvance = "${2|auto,click|}"\n}');
   });
 
-  it("still offers the stream element inside a layout body", () => {
+  it("still offers the stream element inside a view body", () => {
     const item = complete("view log {\n  str@0\n}\n", { program }).items.find((i) => i.label === "stream");
     expect((item!.documentation as { value: string }).value).toBe(STREAM_ELEMENT_DESCRIPTION);
   });
 
   it("completes the two settings inside a stream block", () => {
     const labels = (source: string) => complete(source, { program }).labels;
-    expect(labels(`${LAYOUT}\ndefine stream.phone {\n  ad@0\n}\n`)).toContain("advance");
-    expect(labels(`${LAYOUT}\ndefine stream.phone {\n  advance = "auto"\n  pa@0\n}\n`)).toContain("pause");
+    expect(labels(`${VIEW}\ndefine stream.phone {\n  ad@0\n}\n`)).toContain("advance");
+    expect(labels(`${VIEW}\ndefine stream.phone {\n  advance = "auto"\n  pa@0\n}\n`)).toContain("pause");
   });
 
   it("describes the keyword on hover", async () => {
@@ -84,7 +84,7 @@ describe("editor help for the stream block (I-2743)", () => {
   });
 
   it("describes the kind on hover in `define stream.NAME { … }`", async () => {
-    const define = `${LAYOUT}\ndefine stream.phone {\n  advance = "auto"\n}\n`;
+    const define = `${VIEW}\ndefine stream.phone {\n  advance = "auto"\n}\n`;
     expect(await hoverAt(define, "stream.phone")).toEqual({
       value: STREAM_BLOCK_DESCRIPTION,
       marked: "stream",
@@ -106,7 +106,7 @@ describe("editor help for the stream block (I-2743)", () => {
     });
   });
 
-  it("warns on a stream block that names no layout", () => {
+  it("warns on a stream block that names no view", () => {
     const warnings = (program.diagnostics?.[URI] ?? []).map((d) =>
       typeof d.message === "string" ? d.message : d.message.value,
     );

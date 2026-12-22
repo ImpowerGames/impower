@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { LAYOUT_VERBS } from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import { VIEW_VERBS } from "@impower/sparkdown/language/sparkdown.view-verbs";
 import type { LayoutInstruction } from "../../src/game/core/types/Instruction";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
@@ -31,7 +31,7 @@ const directiveFor = (verb: string) =>
   verb === "navigate" ? `[[${verb} menu to hud]]` : `[[${verb} hud]]`;
 
 describe("every layout verb the grammar defines reaches the engine", () => {
-  test.each(LAYOUT_VERBS)("`[[%s ...]]` becomes a layout instruction with that control", async (verb) => {
+  test.each(VIEW_VERBS)("`[[%s ...]]` becomes a layout instruction with that control", async (verb) => {
     const h = createHarness(
       SOURCE.replace("  Hello.", `  ${directiveFor(verb)}\n  Hello.`),
       0,
@@ -79,7 +79,7 @@ describe("layout verbs the engine does not handle", () => {
     expect(ui._mountedLayouts.has("hud")).toBe(true);
   });
 
-  test.each(LAYOUT_VERBS)("`%s` is handled, not reported as unknown", async (verb) => {
+  test.each(VIEW_VERBS)("`%s` is handled, not reported as unknown", async (verb) => {
     const h = createHarness(SOURCE, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     const ui: any = h.game.module.ui;

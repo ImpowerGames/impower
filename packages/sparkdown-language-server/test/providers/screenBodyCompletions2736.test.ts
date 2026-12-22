@@ -90,7 +90,7 @@ end
     expect(labels).toContain("caption");
   });
 
-  test("an element a layout holds is offered as a write target", () => {
+  test("an element a view holds is offered as a write target", () => {
     const project = `view home {
   caption { text }
 }

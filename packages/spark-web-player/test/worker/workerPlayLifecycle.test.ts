@@ -2,7 +2,7 @@ import { StepGameMessage } from "@impower/spark-engine/src/game/core/classes/mes
 import { ErrorType } from "@impower/spark-engine/src/game/core/enums/ErrorType";
 import { PauseGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/PauseGameMessage";
 import { UnpauseGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/UnpauseGameMessage";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ConnectPlayMessage } from "../../src/main/workers/messages/ConnectPlayMessage";
 import { DisplayPreviewMessage } from "../../src/main/workers/messages/DisplayPreviewMessage";
 import { PlayMessage } from "../../src/main/workers/messages/PlayMessage";
@@ -778,7 +778,11 @@ describe("the PLAY button pressed while the audio context resumes", () => {
         await h.compile();
         await h.select(AFTER);
         const resumed = gate();
-        h.controller.ensureAudioContext = () => resumed.opened;
+        const ensureAudioContext = h.controller.ensureAudioContext;
+        h.controller.ensureAudioContext = () => {
+          h.controller.ensureAudioContext = ensureAudioContext;
+          return resumed.opened;
+        };
         const clicked = h.controller.run();
         await settle(10);
         if (ending === "STOP") {
@@ -786,6 +790,9 @@ describe("the PLAY button pressed while the audio context resumes", () => {
         } else {
           h.controller.dispose();
         }
+        await vi.waitFor(() =>
+          expect(h.controller.getGameState().awaitingPicture).toBe(null),
+        );
         h.toEditor.length = 0;
         resumed.open();
         await clicked;

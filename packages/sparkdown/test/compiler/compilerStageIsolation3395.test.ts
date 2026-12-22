@@ -282,7 +282,7 @@ describe("SparkdownCompiler stage isolation and transactional preview (#3395)", 
       }
       return undefined;
     };
-    const spanBefore = findBindingSpan(first.sparkle?.layouts?.["hud"]);
+    const spanBefore = findBindingSpan(first.sparkle?.views?.["hud"]);
     expect(spanBefore).toBeDefined();
 
     const { contentChanges } = changeOf(
@@ -297,7 +297,7 @@ describe("SparkdownCompiler stage isolation and transactional preview (#3395)", 
         contentChanges,
       } as never),
     );
-    const spanPreview = findBindingSpan(preview.program?.sparkle?.layouts?.["hud"]);
+    const spanPreview = findBindingSpan(preview.program?.sparkle?.views?.["hud"]);
     expect(spanPreview.line).toBe(spanBefore.line + 2);
 
     let emitted: SparkProgram | undefined;
@@ -309,8 +309,8 @@ describe("SparkdownCompiler stage isolation and transactional preview (#3395)", 
 
     expect(second === first).toBe(true);
     expect(emitted === first).toBe(true);
-    expect(findBindingSpan(first.sparkle?.layouts?.["hud"])).toEqual(spanBefore);
-    expect(findBindingSpan(second.sparkle?.layouts?.["hud"])).toEqual(spanBefore);
+    expect(findBindingSpan(first.sparkle?.views?.["hud"])).toEqual(spanBefore);
+    expect(findBindingSpan(second.sparkle?.views?.["hud"])).toEqual(spanBefore);
   });
 
   it("rolls back chunk debugMetadata and stamp offsets after a line-shifting previewCompile", () => {

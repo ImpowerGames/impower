@@ -65,7 +65,7 @@ type ReportOutcome = (
   data?: Partial<CloseMatchData & MissingAssetData>,
 ) => void;
 
-const layoutElementName = (selector: SparkSelector | undefined) => {
+const viewElementName = (selector: SparkSelector | undefined) => {
   if (selector?.displayType !== "layer" || !selector.name) {
     return undefined;
   }
@@ -310,7 +310,7 @@ function checkSelectors(
     reportAmbiguousAlias(reference, selector, aliasOwners, report);
     return;
   }
-  const layer = layoutElementName(selector);
+  const layer = viewElementName(selector);
   if (layer !== undefined && read.get(LAYER_NAME, layer)) {
     if (reference.castTarget && read.get(PICTURED_CHARACTER, selector!.name!)) {
       report(

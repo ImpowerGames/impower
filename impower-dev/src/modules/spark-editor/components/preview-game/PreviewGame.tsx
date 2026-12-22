@@ -455,7 +455,9 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
               beat,
               shownBeatDescription,
               startRefusal,
+              awaitingPicture,
             } = message.params;
+            Workspace.window.syncAwaitedPicture(awaitingPicture ?? null);
             Workspace.window.syncGamePaused(paused);
             Workspace.window.syncShownBeatDescription(shownBeatDescription ?? null);
             Workspace.window.syncStartRefusal(startRefusal ?? null);

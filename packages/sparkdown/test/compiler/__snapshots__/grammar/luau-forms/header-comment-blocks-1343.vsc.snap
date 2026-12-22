@@ -38,8 +38,8 @@ text.source.sparkdown [0..189]
  │       └─ punctuation.definition.template-expression.end.sd [51..52]: "}"
  ├─ Newline [52..53]: "\n"
  ├─ Newline [53..54]: "\n"
- ├─ meta.layout.luau [54..77]
- │   ├─ keyword.control.layout.luau [54..58]: "view"
+ ├─ meta.view.luau [54..77]
+ │   ├─ keyword.control.view.luau [54..58]: "view"
  │   ├─ punctuation.whitespace.optional.sd [58..59]: " "
  │   ├─ comment.block.luau [59..72]
  │   │   ├─ comment.luau [59..62]: "--["
@@ -58,7 +58,7 @@ text.source.sparkdown [0..189]
  │       ├─ punctuation.whitespace.sd [75..76]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [76..77]: "{"
  ├─ Newline [77..78]: "\n"
- ├─ meta.layout.luau [78..89]
+ ├─ meta.view.luau [78..89]
  │   └─ meta.embedded.block.luau [78..89]
  │       ├─ punctuation.whitespace.sd [78..80]: "  "
  │       ├─ keyword.other.component.builtin.name.sd [80..84]: "text"
@@ -69,7 +69,7 @@ text.source.sparkdown [0..189]
  │           ├─ markup.raw.whitespace.sd [87..88]: "i"
  │           └─ punctuation.definition.string.end.sd [88..89]: "\""
  ├─ Newline [89..90]: "\n"
- ├─ meta.layout.luau [90..91]
+ ├─ meta.view.luau [90..91]
  │   └─ meta.embedded.block.luau [90..91]
  │       └─ punctuation.definition.template-expression.end.sd [90..91]: "}"
  ├─ Newline [91..92]: "\n"

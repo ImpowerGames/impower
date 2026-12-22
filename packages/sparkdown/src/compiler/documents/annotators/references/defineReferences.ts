@@ -27,7 +27,7 @@ type RefRange = Range<SparkdownAnnotation<Reference>>;
 export const DEFINE_ASSET_TYPES = ["image", "layeredimage", "filteredimage"];
 
 export const STRUCTURAL_TYPE_BY_NODE: Partial<Record<SparkdownNodeName, string>> = {
-  LuauLayout: "layout",
+  LuauView: "view",
   LuauScreen: "screen",
   LuauComponent: "component",
 };
@@ -252,12 +252,12 @@ function structKeyReference(
     declaration: "property",
     symbolIds: [
       `${state.defineType}.${state.defineName}.${path.join(".")}`,
-      ...(state.defineType === "layout" ? classWords.map((w) => `layer.${w}`) : []),
+      ...(state.defineType === "view" ? classWords.map((w) => `layer.${w}`) : []),
     ],
     interdependentIds:
       state.defineType === "style"
         ? classWords.map((w) => `layer.${w}`)
-        : state.defineType === "layout"
+        : state.defineType === "view"
           ? classWords.map((w) => `style.${w}`)
           : [],
     kind: "write",

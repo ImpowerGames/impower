@@ -1,13 +1,13 @@
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { describe, expect, it } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
-import { LAYOUT_CONTROL_DESCRIPTIONS } from "../../src/utils/providers/layoutControlDescriptions";
+import { VIEW_CONTROL_DESCRIPTIONS } from "../../src/utils/providers/viewControlDescriptions";
 import { STREAM_ELEMENT_DESCRIPTION } from "../../src/utils/providers/streamElementHelp";
 import { compileProject, complete } from "./completionHarness";
 
 const URI = "file:///proj/main.sd";
 
-const LAYOUTS = `view phone {
+const VIEWS = `view phone {
   thread {
     stream {
       template.dialogue.bubble { text }
@@ -20,7 +20,7 @@ view card {
 }
 `;
 
-const program = compileProject(`${LAYOUTS}
+const program = compileProject(`${VIEWS}
 scene start
   [[clear card]]
   [[clear phone]]
@@ -52,7 +52,7 @@ const hoverAt = async (text: string, needle: string) => {
 };
 
 describe("editor help for the stream element (#2738)", () => {
-  it("offers stream as an element in a layout body and in an element's body", () => {
+  it("offers stream as an element in a view body and in an element's body", () => {
     for (const source of [
       "view log {\n  str@0\n}\n",
       "view log {\n  frame {\n    str@0\n  }\n}\n",
@@ -63,20 +63,20 @@ describe("editor help for the stream element (#2738)", () => {
     }
   });
 
-  it("describes stream on hover inside a layout", async () => {
-    const hover = await hoverAt(LAYOUTS, "stream {");
+  it("describes stream on hover inside a view", async () => {
+    const hover = await hoverAt(VIEWS, "stream {");
     expect(hover).toEqual({ value: STREAM_ELEMENT_DESCRIPTION, marked: "stream" });
   });
 
-  it("does not describe a word stream outside a layout body", async () => {
+  it("does not describe a word stream outside a view body", async () => {
     expect(await hoverAt("scene start\n  The stream runs.\nend\n", "stream")).toBeNull();
   });
 
-  it("says that clear works on a layout's stream", () => {
-    expect(LAYOUT_CONTROL_DESCRIPTIONS.clear).toContain("every entry from the view's streams");
+  it("says that clear works on a view's stream", () => {
+    expect(VIEW_CONTROL_DESCRIPTIONS.clear).toContain("every entry from the view's streams");
   });
 
-  it("warns when clear names a layout with no stream, and is quiet for one with a stream", () => {
+  it("warns when clear names a view with no stream, and is quiet for one with a stream", () => {
     expect(messages.filter((m) => m.includes("clear"))).toEqual([
       "`card` has no stream to clear.",
     ]);

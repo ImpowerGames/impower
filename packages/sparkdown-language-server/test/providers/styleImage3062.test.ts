@@ -75,7 +75,7 @@ describe("editor help for a style's `image` (#3062)", () => {
     expect(labels(`${HEAD}define style.box {\n  ima@0\n}\n`)).toContain("image");
   });
 
-  test("offers `image` among an element's inline props in a layout and a screen", () => {
+  test("offers `image` among an element's inline props in a view and a screen", () => {
     expect(labels(`view main {\n  box #ima@0 { image }\n}\n`, "#")).toEqual(["image", "image_slice"]);
     expect(labels(`screen textbox {\n  box #ima@0 { image }\n}\n`, "#")).toEqual(["image", "image_slice"]);
   });

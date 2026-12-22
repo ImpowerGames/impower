@@ -18,7 +18,7 @@ const FILLED: readonly (keyof SparkProgram)[] = [
   "labelLocations",
   "storeTypes",
   "context",
-  "layouts",
+  "views",
   "screens",
   "components",
   "styles",
@@ -190,7 +190,7 @@ const SEQUENCES: Record<string, Step[]> = {
     { compile: [{ uri: DEFINITIONS, find: 'define style.nod {\n  unless = "eyes.closed"\n}\n\n', by: "" }] },
     { compile: [{ uri: DEFINITIONS, find: 'define morph.wince as blink {\n  unless = "mouth.teeth"\n}\n', by: "" }] },
   ],
-  "a layout opened by an edit and closed by the next": [
+  "a view opened by an edit and closed by the next": [
     { compile: [{ uri: DEFINITIONS, find: "define style.status {", by: "view extra {\n  note { text }\n}\n\ndefine style.status {" }] },
     { compile: [{ uri: DEFINITIONS, find: "view extra {\n", by: "" }] },
   ],

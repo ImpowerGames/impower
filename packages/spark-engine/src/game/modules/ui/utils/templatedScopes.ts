@@ -1,6 +1,6 @@
 import {
   templatedPaths,
-  type LayoutTreePath,
+  type ViewTreePath,
   type TemplateLabel,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type {
@@ -501,7 +501,7 @@ export class TemplatedScopes {
     return value;
   }
 
-  protected pathsTo(layout: string, node: StreamNode): readonly LayoutTreePath[] {
+  protected pathsTo(layout: string, node: StreamNode): readonly ViewTreePath[] {
     return templatedPaths(this._reads.sparkle(), layout).owners.get(node) ?? [];
   }
 
@@ -515,7 +515,7 @@ export class TemplatedScopes {
   }
 
   protected showingBranch(
-    paths: readonly LayoutTreePath[],
+    paths: readonly ViewTreePath[],
     node: IfNode | MatchNode | ForNode,
   ): number | undefined {
     const chosen = new Set<number>();
@@ -538,7 +538,7 @@ export class TemplatedScopes {
     return env;
   }
 
-  protected *frames(path: LayoutTreePath, index = 0, frame: Frame = { env: {} }): Generator<Frame> {
+  protected *frames(path: ViewTreePath, index = 0, frame: Frame = { env: {} }): Generator<Frame> {
     const step = path[index];
     if (!step) {
       yield frame;
@@ -560,7 +560,7 @@ export class TemplatedScopes {
   }
 
   protected *iterations(
-    path: LayoutTreePath,
+    path: ViewTreePath,
     index: number,
     frame: Frame,
     { node, empty }: { node: ForNode; empty: boolean },

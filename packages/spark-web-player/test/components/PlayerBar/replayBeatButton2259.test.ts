@@ -24,7 +24,7 @@ const controllerBar = vi.hoisted(() => ({
 vi.mock("../../../src/GamePlayerController", () => ({
   GamePlayerController: class {
     subscribeBar(listener: (state: PlayerBarState, view: object) => void) {
-      listener(controllerBar.state!, { routeShown: false, snapping: false, starting: false });
+      listener(controllerBar.state!, { routeShown: false, snapping: false });
       return () => {};
     }
     setup() {}
@@ -136,7 +136,7 @@ describe("the player bar's Replay beat control", () => {
   });
 
   it("is disabled while the game is starting", () => {
-    const bar = mount({ state: gameState(), starting: true });
+    const bar = mount({ state: gameState({ awaitingPicture: "play" }) });
     expect(bar.button()!.title).toBe("The game is starting.");
     expect(bar.button()!.getAttribute("aria-disabled")).toBe("true");
   });

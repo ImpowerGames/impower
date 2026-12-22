@@ -40,7 +40,7 @@ const depsEnabled = (game: Game): boolean => tracksChanges(game.vm);
 
 const withoutLayouts = (program: any) => ({
   ...program,
-  sparkle: { ...program.sparkle, layouts: undefined },
+  sparkle: { ...program.sparkle, views: undefined },
 });
 
 describe("reactive dependency tracking is a setting of the VM", () => {

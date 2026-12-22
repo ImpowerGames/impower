@@ -54,7 +54,14 @@ import { GameEncounteredRuntimeErrorMessage } from "@impower/spark-engine/src/ga
 import { GameToggledConsoleMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameToggledConsoleMessage";
 import { RuntimeDiagnosticsMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/RuntimeDiagnosticsMessage";
 import type { SimulationError } from "@impower/sparkdown/src/route";
+import { AwaitedPicture, type AwaitedPictureKind } from "./utils/AwaitedPicture";
 import { HeldReports } from "./utils/HeldReports";
+import type { PreviewUpdateOptions } from "./utils/PreviewUpdateOptions";
+import { reportUnlessRestarted } from "./utils/reportUnlessRestarted";
+import {
+  restoreWorkerDebugger,
+  type GamePlayerOptions,
+} from "./utils/restoreWorkerDebugger";
 import { RuntimeDiagnosticsRun } from "./utils/RuntimeDiagnosticsRun";
 import {
   GameExecutedMessage,
@@ -109,7 +116,6 @@ import { SetSimulatedColorSchemeMessage } from "@impower/spark-engine/src/game/c
 import { ColorSchemeHost } from "./app/ColorSchemeHost";
 import {
   SetStartingDisplayModeMessage,
-  type StartingDisplayMode,
 } from "@impower/spark-engine/src/game/core/classes/messages/SetStartingDisplayModeMessage";
 import { RestartGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/RestartGameMessage";
 import { SetGameBreakpointsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameBreakpointsMessage";
@@ -130,10 +136,7 @@ import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/mess
 import { SelectedCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/messages";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { MorphArtifact, MorphRef } from "@impower/sparkdown/src/morph/types";
-import {
-  CompilerRestartedError,
-  SparkdownWorkspace,
-} from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
+import { SparkdownWorkspace } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
 import { Application, type GameEndpoint } from "./app/Application";
 import { MorphPlayback } from "./app/morph/MorphPlayback";
 import { markPlayStarted } from "./app/utils/AudioStartMarks";
@@ -279,12 +282,6 @@ export function whenControllerListening(): Promise<void> {
   return controllerListening;
 }
 
-const reportUnlessRestarted = (e: unknown) => {
-  if (!(e instanceof CompilerRestartedError)) {
-    console.error(e);
-  }
-};
-
 
 interface PlayOutcome {
   started: boolean;
@@ -326,7 +323,6 @@ type PreviewOutputIntent =
 export interface PlayerBarView {
   routeShown: boolean;
   snapping: boolean;
-  starting: boolean;
   runRefusal?: string;
   workspace?: string;
   previewAudio?: { beat: boolean; inspector: boolean };
@@ -363,6 +359,7 @@ export class GamePlayerController {
   _programAfterRestart?: { arrived: Promise<void>; arrive: () => void };
   _programAfterRestartWaitMs = PROGRAM_AFTER_RESTART_WAIT_MS;
   _startingPlay = false;
+  protected _awaited = new AwaitedPicture<Application>(() => this.publishGameState());
   _app?: Application;
   _debugging = false;
   _program?: SparkProgram;
@@ -514,17 +511,7 @@ export class GamePlayerController {
   _completionProgramSet = new WeakSet<SparkProgram>();
   _canonicalInvalid = false;
 
-  _options?: {
-    workspace?: string;
-    startFrom?: { file: string; line: number } | null;
-    breakpoints?: { file: string; line: number }[];
-    routePins?: RoutePin[];
-    functionBreakpoints?: { name: string }[];
-    dataBreakpoints?: { dataId: string }[];
-    debugging?: boolean;
-    startingValues?: StartingValues;
-    startingDisplayMode?: StartingDisplayMode;
-  };
+  _options?: GamePlayerOptions;
 
   private _resolveLoadingInitialProgram!: () => void;
   private _loadingInitialProgram?: Promise<void> = new Promise<void>(
@@ -559,7 +546,6 @@ export class GamePlayerController {
   protected _barView: PlayerBarView = {
     routeShown: false,
     snapping: false,
-    starting: false,
   };
   protected _barListeners = new Set<
     (state: PlayerBarState, view: PlayerBarView) => void
@@ -626,6 +612,7 @@ export class GamePlayerController {
           if (state) this._inspectors.shown(type);
           options.onInspectorPreview?.(this._inspectorPreview ?? null);
           const showing = this._inspectorPreview?.type;
+          if (showing) this._awaited.endKind("preview");
           if (this._inspectorShowing !== showing) {
             this._inspectorShowing = showing;
             sendProtocolMessage(ShowingDefinitionInspector.notification({ type: showing ?? null }), this.host);
@@ -795,6 +782,7 @@ export class GamePlayerController {
     this._displayedBeatDescription = null;
     this._selectionVersion++;
     this._launchState = null;
+    this._awaited.clear();
     this.publishGameState();
     this._protocols.dispose();
     this._stopHearingHangs?.();
@@ -932,6 +920,7 @@ export class GamePlayerController {
         refusal: this._beatRefusal,
       },
       startRefusal: this.startRefusal(),
+      awaitingPicture: this._awaited.kind,
     };
   }
 
@@ -1640,15 +1629,28 @@ export class GamePlayerController {
     void this.ensureAudioContext().catch(reportUnlessRestarted);
   };
 
+  protected awaitPicture(kind: AwaitedPictureKind): number | undefined {
+    if (this._disposed) {
+      return undefined;
+    }
+    return this._awaited.begin(kind, this._app);
+  }
+
+  protected endUndrawnPicture(kind: AwaitedPictureKind) {
+    if (!this._app?.ui?.batchWaiting) {
+      this._awaited.endKind(kind);
+    }
+  }
+
   run = async () => {
-    if (this._barView.starting) {
+    if (this._awaited.kind === "play" || this._disposed) {
       return;
     }
-    this.updateBarView({ starting: true });
+    const press = this.awaitPicture("play");
     try {
       await this.runOrRestart();
     } finally {
-      this.updateBarView({ starting: false });
+      this._awaited.end(press);
     }
   };
 
@@ -1673,16 +1675,19 @@ export class GamePlayerController {
   }
 
   restart = async () => {
-    if (this._barView.starting) {
+    if (this._awaited.kind === "play" || this._disposed) {
       return;
     }
-    this.updateBarView({ starting: true });
+    const press = this.awaitPicture("play");
+    const stops = this._stops;
     try {
       markPlayStarted();
       await this.ensureAudioContext();
-      await this.restartPlay(true);
+      if (stops === this._stops) {
+        await this.restartPlay(true);
+      }
     } finally {
-      this.updateBarView({ starting: false });
+      this._awaited.end(press);
     }
   };
 
@@ -3355,6 +3360,22 @@ export class GamePlayerController {
     if (this._disposed) {
       return { started: false };
     }
+    const press = this.awaitPicture("play");
+    let outcome: PlayOutcome | undefined;
+    try {
+      outcome = await this.startAwaitedPlay(restarted, startFrom);
+      return outcome;
+    } finally {
+      if (!outcome?.started) {
+        this._awaited.end(press);
+      }
+    }
+  }
+
+  protected async startAwaitedPlay(
+    restarted?: boolean,
+    startFrom?: { file: string; line: number },
+  ): Promise<PlayOutcome> {
     if (this._playRefusal) {
       return {
         started: false,
@@ -3419,8 +3440,14 @@ export class GamePlayerController {
   }
 
   protected async showPreviewAfterRefusal() {
+    this.awaitPicture("preview");
+    await this.drawStartLine();
+  }
+
+  protected async drawStartLine() {
     const startFrom = this._options?.startFrom;
     if (this.playing || !this._mounted || !this._program || !startFrom) {
+      this._awaited.endKind("preview");
       return;
     }
     await this.updatePreview(this._program, startFrom.file, startFrom.line);
@@ -3758,6 +3785,7 @@ export class GamePlayerController {
       at?: DocumentLocation | null;
     },
   ) {
+    this.awaitPicture("preview");
     this._stops += 1;
     const plays = this._plays;
     const stoppedRun = this._workerPlay?.run;
@@ -3811,6 +3839,7 @@ export class GamePlayerController {
       if (showedDefinition === true || (typeof showedDefinition === "object" && showedDefinition.showing)) {
         this._pendingInspectorCaret = undefined;
         this.showInspectedPosition(caret);
+        this._awaited.endKind("preview");
       }
       if (typeof showedDefinition === "object") {
         this._pendingInspectorCaret = undefined;
@@ -3836,6 +3865,10 @@ export class GamePlayerController {
           selected.range.start.line,
         );
       }
+    } else if (options?.select === false) {
+      this._awaited.endKind("preview");
+    } else {
+      await this.drawStartLine();
     }
   }
 
@@ -3900,6 +3933,15 @@ export class GamePlayerController {
   }
 
   protected async restartPlay(fromRunStart = false): Promise<PlayOutcome> {
+    const press = this.awaitPicture("play");
+    try {
+      return await this.restartAwaitedPlay(fromRunStart);
+    } finally {
+      this._awaited.end(press);
+    }
+  }
+
+  protected async restartAwaitedPlay(fromRunStart: boolean): Promise<PlayOutcome> {
     const stops = this._stops;
     const plays = this._plays;
     const startFrom = fromRunStart ? this._workerPlay?.startFrom : undefined;
@@ -3982,6 +4024,13 @@ export class GamePlayerController {
     await this.ensureAudioContext();
     profile("start", "app/create");
     const app = this.createApp(game, previewing);
+    if (app.ui) {
+      app.ui._batchMarks.onFired = () => {
+        if (this._app === app) {
+          this._awaited.shown(previewing ? "preview" : "play", app);
+        }
+      };
+    }
     if (previewing) {
       if (document.visibilityState === "hidden") {
         app.audio?.pausePlayers();
@@ -4292,14 +4341,30 @@ export class GamePlayerController {
     program: SparkProgram,
     file: string,
     line: number,
-    options?: {
-      speculative?: boolean;
-      current?: () => boolean;
-      playId?: number;
-      landing?: { pending: boolean; id: number };
-      onAccepted?: () => void;
-    },
+    options?: PreviewUpdateOptions,
   ): Promise<boolean> => {
+    const drawing = this.drawPreview(program, file, line, options);
+    const update = this._previewUpdates;
+    const detaches = this._workerDetaches;
+    try {
+      return await drawing;
+    } finally {
+      if (
+        update === this._previewUpdates &&
+        detaches === this._workerDetaches &&
+        !(this._app && this._appPlay)
+      ) {
+        this.endUndrawnPicture("preview");
+      }
+    }
+  };
+
+  protected async drawPreview(
+    program: SparkProgram,
+    file: string,
+    line: number,
+    options?: PreviewUpdateOptions,
+  ): Promise<boolean> {
     const link = workspace?.gameLink;
     if (!link || this._startingPlay || this._workerPlay || this._disposed) {
       return false;
@@ -4362,7 +4427,7 @@ export class GamePlayerController {
       }
     }
     if (this._workerAppFresh) {
-      this.restoreWorkerDebugger(link);
+      restoreWorkerDebugger(link, this._playAudio, this._options);
     }
     if (intent !== this._previewOutputIntent) return false;
     const displayedApp = this._previewOutputApp;
@@ -4467,65 +4532,5 @@ export class GamePlayerController {
     }
     if (!accepted && replay != null) ui?.cancelPreviewReplay(replay);
     return true;
-  };
-
-  protected restoreWorkerDebugger(link: WorkerGameLink) {
-    const options = this._options;
-    const sent: Promise<unknown>[] = [
-      link.request(SetPreviewAudioMessage.type, { enabled: this._playAudio }),
-    ];
-    if (options?.startingValues) {
-      sent.push(
-        link.request(SetGameStartingValuesMessage.type, {
-          values: options.startingValues,
-        }),
-      );
-    }
-    if (options?.startingDisplayMode) {
-      sent.push(
-        link.request(SetStartingDisplayModeMessage.type, {
-          mode: options.startingDisplayMode,
-        }),
-      );
-    }
-    if (options?.breakpoints) {
-      sent.push(
-        link.request(SetGameBreakpointsMessage.type, {
-          breakpoints: options.breakpoints,
-        }),
-      );
-    }
-    if (options?.routePins?.length) {
-      sent.push(
-        link.request(SetRoutePinsMessage.type, { pins: options.routePins }),
-      );
-    }
-    if (options?.functionBreakpoints) {
-      sent.push(
-        link.request(SetGameFunctionBreakpointsMessage.type, {
-          functionBreakpoints: options.functionBreakpoints,
-        }),
-      );
-    }
-    if (options?.dataBreakpoints) {
-      sent.push(
-        link.request(SetGameDataBreakpointsMessage.type, {
-          dataBreakpoints: options.dataBreakpoints,
-        }),
-      );
-    }
-    if (options?.debugging !== undefined) {
-      sent.push(
-        link.request(
-          options.debugging
-            ? EnableGameDebugMessage.type
-            : DisableGameDebugMessage.type,
-          {},
-        ),
-      );
-    }
-    for (const request of sent) {
-      request.catch((e) => reportUnlessRestarted(e));
-    }
   }
 }

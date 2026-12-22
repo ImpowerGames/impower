@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   BRACE_CHAPTERS,
   guideExamples,
-  isLayoutFragment,
+  isViewFragment,
   unwrapFragment,
   wrapFragment,
 } from "@impower/sparkdown/test/compiler/guideExamples";
@@ -18,7 +18,7 @@ describe("formatting the Sparkle guide's examples", () => {
   });
 
   test.each(CASES)("%s is unchanged by formatting", (_, code) => {
-    if (isLayoutFragment(code)) {
+    if (isViewFragment(code)) {
       expect(unwrapFragment(formatSource(wrapFragment(code)))).toBe(code);
     } else {
       expect(formatSource(code)).toBe(code);

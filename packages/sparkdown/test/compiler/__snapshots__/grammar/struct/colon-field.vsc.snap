@@ -1,20 +1,20 @@
 text.source.sparkdown [0..124]
- ├─ meta.layout.luau [0..8]
- │   ├─ keyword.control.layout.luau [0..4]: "view"
+ ├─ meta.view.luau [0..8]
+ │   ├─ keyword.control.view.luau [0..4]: "view"
  │   ├─ punctuation.whitespace.optional.sd [4..5]: " "
  │   └─ meta.embedded.block.luau [5..8]
  │       ├─ entity.name.type.define.luau [5..6]: "l"
  │       ├─ punctuation.whitespace.sd [6..7]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [7..8]: "{"
  ├─ Newline [8..9]: "\n"
- ├─ meta.layout.luau [9..19]
+ ├─ meta.view.luau [9..19]
  │   └─ meta.embedded.block.luau [9..19]
  │       ├─ punctuation.whitespace.sd [9..11]: "  "
  │       ├─ entity.name.type.class.view.sd [11..17]: "column"
  │       ├─ punctuation.whitespace.sd [17..18]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [18..19]: "{"
  ├─ Newline [19..20]: "\n"
- ├─ meta.layout.luau [20..36]
+ ├─ meta.view.luau [20..36]
  │   ├─ meta.embedded.block.luau [20..31]
  │   │   ├─ punctuation.whitespace.optional.sd [20..24]: "    "
  │   │   ├─ invalid.illegal.sparkle-block-assign.sd [24..29]: "image"
@@ -22,12 +22,12 @@ text.source.sparkdown [0..124]
  │   │   └─ punctuation.whitespace.sd [30..31]: " "
  │   └─ meta.embedded.block.luau [31..36]: "black"
  ├─ Newline [36..37]: "\n"
- ├─ meta.layout.luau [37..40]
+ ├─ meta.view.luau [37..40]
  │   └─ meta.embedded.block.luau [37..40]
  │       ├─ punctuation.whitespace.sd [37..39]: "  "
  │       └─ punctuation.definition.template-expression.end.sd [39..40]: "}"
  ├─ Newline [40..41]: "\n"
- ├─ meta.layout.luau [41..42]
+ ├─ meta.view.luau [41..42]
  │   └─ meta.embedded.block.luau [41..42]
  │       └─ punctuation.definition.template-expression.end.sd [41..42]: "}"
  ├─ Newline [42..43]: "\n"
