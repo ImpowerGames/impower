@@ -127,14 +127,14 @@ describe("alternator keyword hover", () => {
   });
 
   it("reads an option's start across a blank line, CRLF line ends and tabs", async () => {
-    const views = [
+    const layouts = [
       "scene start\n  cycle\n  |\n\n    \\queue\n  | Out.\n  end\nend",
       "scene start\r\n  cycle\r\n  |\r\n    \\queue\r\n  | Out.\r\n  end\r\nend",
       "scene start\r\n  cycle\r\n  |\r\n\r\n    \\queue\r\n  | Out.\r\n  end\r\nend",
       "cycle |\t\\queue\t| Out. end",
       "scene start\n\tcycle\n\t|\n\t\t\\queue\n\t| Out.\n\tend\nend",
     ];
-    for (const text of views) {
+    for (const text of layouts) {
       const hover = await hoverAt(text, at(text.replace(/\r\n/g, "\n"), "queue"));
       expect(hover?.value, JSON.stringify(text)).toContain("keeps it a word");
       expect(hover?.marked).toBe("\\queue");
