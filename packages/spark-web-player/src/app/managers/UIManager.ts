@@ -30,6 +30,7 @@ import type { AnimationTiming } from "../../../../spark-engine/src/game/modules/
 import type { TextEffect } from "@impower/sparkdown/src/compiler/types";
 import { whenUnseen } from "../../../../spark-dom/src/utils/whenUnseen";
 import { BatchMarks } from "../utils/BatchMarks";
+import { noteUpdatedStyle, showsUpdatedStyle, undoUpdatedStyle } from "../utils/updatedStyle";
 import { BatchPage, findTargets } from "./BatchPage";
 import {
   STREAM_FROM_ATTRIBUTE,
@@ -4491,7 +4492,10 @@ export default class UIManager extends Manager {
       }
     } else if ((existing as any).__sdUpdatedContent && params.content) {
       touched.push([existing, true]);
-    } else if (updatedOnly(existing, params.attributes).length > 0) {
+    } else if (
+      updatedOnly(existing, params.attributes).length > 0 ||
+      showsUpdatedStyle(existing, params.style, (el, style) => this.updateStyle(el, style))
+    ) {
       touched.push([existing.parentElement, false, existing]);
     }
     if (parent && existing.parentElement !== parent) {
@@ -4628,6 +4632,7 @@ export default class UIManager extends Manager {
         }
       }
       delete (el as any).__sdUpdatedAttrs;
+      undoUpdatedStyle(el, params.style, (target, style) => this.updateStyle(target, style));
       const sig = createSignature(this._themeKey, params);
       const changed = !reused || (el as any).__sdCreate !== sig;
       if (changed) {
@@ -4784,6 +4789,7 @@ export default class UIManager extends Manager {
             );
           }
         }
+        noteUpdatedStyle(element, params.style);
         this.updateStyle(element, params.style);
         this.syncSlicedPictures();
         settled?.();

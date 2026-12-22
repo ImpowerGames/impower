@@ -72,6 +72,7 @@ export interface ProgramFlows {
   unsupported?: UnsupportedConstructSite;
   unsupportedCounts: Record<string, number>;
   functions: number;
+  walked: number;
 }
 
 export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
@@ -81,8 +82,13 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
     declarations: [],
     unsupportedCounts: {},
     functions: 0,
+    walked: 0,
   };
+  let walk: WalkedContent | undefined;
   const fail = (construct: string, uri: string, line: number) => {
+    if (walk) {
+      walk.failed = true;
+    }
     out.unsupported ??= { construct, uri, line };
     out.unsupportedCounts[construct] = (out.unsupportedCounts[construct] ?? 0) + 1;
   };
@@ -90,6 +96,33 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
   const closes = new Map<FlowSource, number>();
   const functionFlows: FlowSource[] = [];
   const writes: DeclarationSource[] = [];
+
+  const flowStatementsOf = (
+    content: readonly ParsedObject[],
+    uri: string,
+    flowLine: number,
+  ): StatementSource[] => {
+    const walked = walkedContents.get(content);
+    if (walked && walked.uri === uri && walked.holds(input)) {
+      for (const [statement, writeUri] of walked.writes) {
+        write(statement, writeUri);
+      }
+      return walked.statements.slice();
+    }
+    walk = new WalkedContent(uri);
+    try {
+      const statements = statementsOf(content, uri, flowLine);
+      if (walk.failed) {
+        walkedContents.delete(content);
+      } else {
+        walk.statements = statements.slice();
+        walkedContents.set(content, walk);
+      }
+      return statements;
+    } finally {
+      walk = undefined;
+    }
+  };
 
   const statementsOf = (
     content: readonly ParsedObject[],
@@ -99,6 +132,7 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
   ): StatementSource[] => {
     const statements: StatementSource[] = [];
     let block: object | undefined;
+    let placed: ParsedObject | undefined;
     let objects: ParsedObject[] = [];
     const close = () => {
       if (!block) {
@@ -112,6 +146,8 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
         fail("a statement of another script", record.uri, record.line);
       } else {
         const statement = topLevelStatement(block, objects, record);
+        out.walked += 1;
+        walk?.pieces.push({ block, placed: placed!, record, line: record.line });
         if (found) {
           found(statement);
         } else {
@@ -137,6 +173,7 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
         if (owner !== block) {
           close();
           block = owner;
+          placed = obj;
         }
         if (obj instanceof Weave && obj.isChooseBlock && obj.assembledFrom) {
           objects.push(obj.assembledFrom);
@@ -158,7 +195,15 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
     }
   };
   const write = (statement: StatementSource, uri: string) => {
-    writes.push({ ...statement, block: writeKey(statement.block), uri, globals: [] });
+    walk?.writes.push([statement, uri]);
+    const kept = keptWrites.get(statement);
+    if (kept?.uri === uri) {
+      writes.push(kept);
+      return;
+    }
+    const source = { ...statement, block: writeKey(statement.block), uri, globals: [] };
+    keptWrites.set(statement, source);
+    writes.push(source);
   };
 
   const visitFunction = (flow: FlowBase, header: object | undefined) => {
@@ -227,7 +272,7 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
       return;
     }
     headerLines.push({ uri: record.uri, line: record.line });
-    const statements = statementsOf(
+    const statements = flowStatementsOf(
       flow._weave?.content ?? [],
       record.uri,
       record.line,
@@ -350,6 +395,9 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
       current.source.lineEnd = record.lineEnd;
     }
   }
+  out.declarations.forEach((declaration, i) => {
+    out.declarations[i] = keptDeclaration(declaration);
+  });
   const globalFunctions = new Set<ParsedObject>();
   for (const declaration of out.declarations) {
     for (const body of declaration.bodies ?? []) {
@@ -374,6 +422,68 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
   }
   out.declarations.push(...withoutBodiesOf(writes, globalFunctions));
   return out;
+};
+
+interface WalkedPiece {
+  readonly block: object;
+  readonly placed: ParsedObject;
+  readonly record: StatementRecord;
+  readonly line: number;
+}
+
+class WalkedContent {
+  failed = false;
+  statements: readonly StatementSource[] = [];
+  readonly pieces: WalkedPiece[] = [];
+  readonly writes: [statement: StatementSource, uri: string][] = [];
+
+  constructor(readonly uri: string) {}
+
+  holds(input: Pick<ProgramFlowsInput, "blockOf" | "record">): boolean {
+    for (const piece of this.pieces) {
+      if (
+        input.blockOf(piece.placed) !== piece.block ||
+        input.record(piece.block) !== piece.record ||
+        piece.record.line !== piece.line
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }
+}
+
+const walkedContents = new WeakMap<readonly ParsedObject[], WalkedContent>();
+
+const keptWrites = new WeakMap<StatementSource, DeclarationSource>();
+
+const keptDeclarations = new WeakMap<object, DeclarationSource>();
+
+const keptDeclaration = (declaration: DeclarationSource): DeclarationSource => {
+  if (declaration.bodies) {
+    return declaration;
+  }
+  const kept = keptDeclarations.get(declaration.block);
+  if (
+    kept &&
+    kept.uri === declaration.uri &&
+    kept.firstLine === declaration.firstLine &&
+    kept.range === declaration.range &&
+    kept.source === declaration.source &&
+    kept.reads === declaration.reads &&
+    kept.globals.length === declaration.globals.length &&
+    kept.globals.every(
+      (global, i) =>
+        global.name === declaration.globals[i]!.name &&
+        global.assignment === declaration.globals[i]!.assignment,
+    ) &&
+    kept.objects.length === declaration.objects.length &&
+    kept.objects.every((obj, i) => obj === declaration.objects[i])
+  ) {
+    return kept;
+  }
+  keptDeclarations.set(declaration.block, declaration);
+  return declaration;
 };
 
 const withoutBodiesOf = <T extends StatementSource>(
@@ -710,7 +820,7 @@ const statementOfRecord = (
       source: record.source,
       fingerprint: record.fingerprint,
       syntax: record.syntax,
-      reads: shape ? readsKey(shape.reads) : record.reads,
+      reads: shape ? readsKeyOf(shape) : record.reads,
       fingerprintOf: record.fingerprintOf,
     };
   }
@@ -760,7 +870,7 @@ const statementOf = (
       )),
     syntax: () =>
       (syntax ??= `${shape.node}\u0000${record.columnAt?.(shape.from) ?? 0}\u0000${ownSource()}`),
-    reads: readsKey(shape.reads),
+    reads: readsKeyOf(shape),
     fingerprintOf: record.fingerprintOf,
     bodies,
     lineEnd: record.lineEnd,
@@ -796,7 +906,7 @@ const nestedStatement = (
       fingerprint: () => (fingerprint ??= record.fingerprintOf!(shape.from, shape.to)),
       syntax: () =>
         (syntax ??= `${shape.node}\u0000${record.columnAt!(shape.from)}\u0000${sourceOf()}`),
-      reads: readsKey(shape.reads),
+      reads: readsKeyOf(shape),
       fingerprintOf: record.fingerprintOf,
     };
   }
@@ -828,7 +938,7 @@ const nestedStatement = (
     fingerprint: () => (fingerprint ??= record.fingerprintOf!(shape.from, shape.to)),
     syntax: () =>
       (syntax ??= `${shape.node}\u0000${record.columnAt!(shape.from)}\u0000${sourceOf()}`),
-    reads: readsKey(shape.reads),
+    reads: readsKeyOf(shape),
     fingerprintOf: record.fingerprintOf,
   };
 };
@@ -933,6 +1043,44 @@ export const readsKey = (reads: StatementReads): string => {
 };
 
 const readsKeys = new WeakMap<StatementReads, string>();
+
+const memoReads = new WeakMap<object, StatementReads>();
+
+const readsKeyOf = (shape: StatementShape): string => {
+  const reads = shape.reads;
+  const memo = shape.memo;
+  if (!memo || readsKeys.has(reads)) {
+    return readsKey(reads);
+  }
+  const held = memoReads.get(memo);
+  memoReads.set(memo, reads);
+  if (held && sameReads(held, reads)) {
+    const key = readsKey(held);
+    readsKeys.set(reads, key);
+    return key;
+  }
+  return readsKey(reads);
+};
+
+const sameReads = (a: StatementReads, b: StatementReads): boolean =>
+  a.context === b.context &&
+  a.recorded === b.recorded &&
+  sameEntries(a.callable, b.callable) &&
+  sameEntries(a.defineType, b.defineType) &&
+  a.other.length === b.other.length &&
+  a.other.every((read, i) => read === b.other[i]);
+
+const sameEntries = (a: ReadonlyMap<string, boolean>, b: ReadonlyMap<string, boolean>): boolean => {
+  if (a.size !== b.size) {
+    return false;
+  }
+  for (const [name, value] of a) {
+    if (b.get(name) !== value) {
+      return false;
+    }
+  }
+  return true;
+};
 
 export const bodyStatements = (body: BodyShape): StatementShape[] =>
   body.statements.filter(

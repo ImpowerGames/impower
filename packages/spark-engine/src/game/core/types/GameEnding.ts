@@ -1,7 +1,7 @@
-import type { StoryEnding } from "@impower/sparkdown/src/program/ProgramStory";
+import type { Ending } from "@impower/sparkdown/src/vm";
 import type { DocumentLocation } from "./DocumentLocation";
 
-export type GameEndingKind = StoryEnding;
+export type GameEndingKind = Ending;
 
 export interface GameEnding {
   kind: GameEndingKind;

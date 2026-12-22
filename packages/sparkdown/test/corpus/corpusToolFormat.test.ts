@@ -52,6 +52,10 @@ describe("the schema of the debug, search, write tracking and reactive steps", (
         { op: "takeWriteSummary" },
         { op: "trackChanges", tracking: "off" },
         { op: "callTracked", name: "f", args: [{ kind: "value", value: 1 }, { kind: "table", table: "globals-1" }], as: "f" },
+        { op: "textTracked", value: { kind: "value", value: null } },
+        { op: "textTracked", value: { kind: "text", text: [{ kind: "text", text: "Ada" }] } },
+        { op: "textTracked", value: { kind: "table", table: "globals-1" } },
+        { op: "textTracked", value: { kind: "function", function: "globals-2" } },
         { op: "takeChanges", as: "c" },
         { op: "restoreChanges", changes: "c" },
       ],
@@ -66,6 +70,8 @@ describe("the schema of the debug, search, write tracking and reactive steps", (
     ).toThrow(/is not the steps/);
     expect(() => checkedSteps([{ op: "createVm" }, { op: "trackWrites", tracking: "paused" }], "steps")).toThrow(/is not the steps/);
     expect(() => checkedSteps([{ op: "createVm" }, { op: "frames" }], "steps")).toThrow(/is not the steps/);
+    expect(() => checkedSteps([{ op: "createVm" }, { op: "textTracked" }], "steps")).toThrow(/is not the steps/);
+    expect(() => checkedSteps([{ op: "createVm" }, { op: "textTracked", value: { kind: "table", table: 7 } }], "steps")).toThrow(/is not the steps/);
   });
 
   test("accepts each of their records, and refuses a thread's id or a digest's value", () => {
@@ -85,6 +91,10 @@ describe("the schema of the debug, search, write tracking and reactive steps", (
       { op: "callTracked", ok: true, values: [{ kind: "function", function: "f-1" }], reads: NO_READS, diagnostics: [], conditions: [], draws: 0, ambientReads: 0 },
       { op: "callTracked", ok: false, failure: { kind: "staleArgument", index: 0 } },
       { op: "callTracked", ok: false, failure: { kind: "raised", reads: NO_READS, diagnostics: [], conditions: [], draws: 0, ambientReads: 0 } },
+      { op: "textTracked", ok: true, text: "table: 0x00000001", reads: NO_READS, diagnostics: [], conditions: [], draws: 0, ambientReads: 0 },
+      { op: "textTracked", ok: false, failure: { kind: "paused" } },
+      { op: "textTracked", ok: false, failure: { kind: "staleArgument", index: 0 } },
+      { op: "textTracked", ok: false, failure: { kind: "raised", reads: NO_READS, diagnostics: [], conditions: [], draws: 0, ambientReads: 0 } },
       { op: "takeChanges", ...NO_READS },
     ]) {
       checkedRecord(record, "record");
@@ -92,6 +102,12 @@ describe("the schema of the debug, search, write tracking and reactive steps", (
     expect(() => checkedRecord({ op: "threads", threads: [{ id: 2, current: true }] }, "record")).toThrow(/is not an expected record/);
     expect(() => checkedRecord({ op: "snapshotDigest", digest: "8f3a:91" }, "record")).toThrow(/is not an expected record/);
     expect(() => checkedRecord({ op: "takeChanges", globals: [], tables: [7], otherTables: 0 }, "record")).toThrow(/is not an expected record/);
+    expect(() => checkedRecord({ op: "textTracked", ok: true, text: "Ada", diagnostics: [], conditions: [], draws: 0, ambientReads: 0 }, "record")).toThrow(
+      /is not an expected record/,
+    );
+    expect(() => checkedRecord({ op: "textTracked", ok: false, failure: { kind: "staleArgument", index: 1 } }, "record")).toThrow(
+      /is not an expected record/,
+    );
     checkedRecord({ op: "decisionCursors", taken: 1, conditions: [], choices: [{ site: "start", taken: 1 }] }, "record");
     expect(() => checkedRecord({ op: "decisionCursors", taken: 1, conditions: [{ site: "start", taken: 1 }], choices: [] }, "record")).toThrow(
       /is not an expected record/,
@@ -213,6 +229,37 @@ describe("reading a case with debug, search and reactive steps", () => {
     expect(parseCase(REF, filesOf(steps, [CREATED, called([], 1)])).steps).toHaveLength(2);
     expect(() => parseCase(REF, filesOf(steps, [CREATED, called(["purse-1"], 0)]))).toThrow(
       "Record 2 of debugger/a-case lists the table purse-1, and no earlier record gave a table that name.",
+    );
+  });
+
+  test("refuses a tracked text of a table or a function no earlier record named, and reads out of order", () => {
+    const got = { op: "callTracked", name: "get", args: [], as: "get" };
+    const gave = {
+      op: "callTracked",
+      ok: true,
+      values: [{ kind: "table", table: "get-1" }, { kind: "function", function: "get-2" }],
+      reads: NO_READS,
+      diagnostics: [],
+      conditions: [],
+      draws: 0,
+      ambientReads: 0,
+    };
+    const written = (reads: object = NO_READS) => ({ op: "textTracked", ok: true, text: "Ada", reads, diagnostics: [], conditions: [], draws: 0, ambientReads: 0 });
+    const read = (value: object, record: object = written()) =>
+      parseCase(REF, filesOf([{ op: "createVm" }, got, { op: "textTracked", value }], [CREATED, gave, record]));
+    expect(read({ kind: "table", table: "get-1" }, written({ globals: ["bag", "gold"], tables: ["get-1"], otherTables: 0 })).steps).toHaveLength(3);
+    expect(read({ kind: "function", function: "get-2" }).steps).toHaveLength(3);
+    expect(() => read({ kind: "table", table: "get-3" })).toThrow(
+      "Step 3 of debugger/a-case passes the table get-3, and no earlier record gave a table that name.",
+    );
+    expect(() => read({ kind: "function", function: "get-1" })).toThrow(
+      "Step 3 of debugger/a-case passes the function get-1, and no earlier record gave a function that name.",
+    );
+    expect(() => read({ kind: "table", table: "get-1" }, written({ globals: [], tables: ["get-3"], otherTables: 0 }))).toThrow(
+      "Record 3 of debugger/a-case lists the table get-3, and no earlier record gave a table that name.",
+    );
+    expect(() => read({ kind: "table", table: "get-1" }, written({ globals: ["gold", "bag"], tables: [], otherTables: 0 }))).toThrow(
+      "Record 3 of debugger/a-case lists the global bag after gold, and a record lists them once each in UTF-16 code unit order.",
     );
   });
 

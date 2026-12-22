@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -58,7 +58,12 @@ describe("an edit that changes code a declaration runs", () => {
     writeCase(corpusRoot, rerun);
     packCorpus(corpusRoot, buildRoot);
     const folder = join(buildRoot, "packing", "rerun");
-    expect(JSON.parse(readFileSync(join(folder, "update-3.json"), "utf8"))).toEqual({ initializersChanged: true });
+    expect(readdirSync(folder).sort()).toEqual([
+      "program.bin",
+      "program.positions.json",
+      "update-3.bin",
+      "update-3.positions.json",
+    ]);
     replayCase(readCase(corpusRoot, rerun), new BuiltProgram(folder, new Set(before.keys())));
   });
 });

@@ -43,6 +43,7 @@
         "takeWriteSummary",
         "trackChanges",
         "callTracked",
+        "textTracked",
         "takeChanges",
         "restoreChanges"
       ]
@@ -80,6 +81,7 @@
     { "if": { "properties": { "op": { "const": "snapshotDigest" } } }, "then": { "$ref": "#/$defs/snapshotDigest" } },
     { "if": { "properties": { "op": { "const": "takeWriteSummary" } } }, "then": { "$ref": "#/$defs/takeWriteSummary" } },
     { "if": { "properties": { "op": { "const": "callTracked" } } }, "then": { "$ref": "#/$defs/callTracked" } },
+    { "if": { "properties": { "op": { "const": "textTracked" } } }, "then": { "$ref": "#/$defs/textTracked" } },
     { "if": { "properties": { "op": { "const": "takeChanges" } } }, "then": { "$ref": "#/$defs/takeChanges" } }
   ],
   "$defs": {
@@ -285,6 +287,48 @@
                   "required": ["index"],
                   "additionalProperties": false,
                   "properties": { "kind": { "const": "staleArgument" }, "index": { "$ref": "#/$defs/whole" } }
+                },
+                {
+                  "$ref": "#/$defs/callFields",
+                  "required": ["reads"],
+                  "unevaluatedProperties": false,
+                  "properties": {
+                    "kind": { "const": "raised" },
+                    "reads": { "type": "object", "$ref": "#/$defs/deps", "unevaluatedProperties": false }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "textTracked": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/callFields",
+          "required": ["ok", "text", "reads"],
+          "unevaluatedProperties": false,
+          "properties": {
+            "op": true,
+            "ok": { "const": true },
+            "text": { "type": "string" },
+            "reads": { "type": "object", "$ref": "#/$defs/deps", "unevaluatedProperties": false }
+          }
+        },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": { "kind": { "const": "paused" } }
+                },
+                {
+                  "required": ["index"],
+                  "additionalProperties": false,
+                  "properties": { "kind": { "const": "staleArgument" }, "index": { "const": 0 } }
                 },
                 {
                   "$ref": "#/$defs/callFields",

@@ -145,6 +145,11 @@ export type ReseedFailure =
   | { readonly kind: "touched" }
   | { readonly kind: "drawn" };
 
+export interface VmCounts {
+  readonly draws: number;
+  readonly ambientReads: number;
+}
+
 export interface VmRunning {
   reset(seed?: number): Declared;
   reseed(seed: number): Done | Failed<ReseedFailure>;
@@ -159,4 +164,5 @@ export interface VmRunning {
   call(name: string, args: readonly Value[]): Called | Failed<CallFailure>;
   standing(): Standing;
   stack(): readonly ProgramAddress[];
+  counts(): VmCounts;
 }

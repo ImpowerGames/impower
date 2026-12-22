@@ -8,8 +8,8 @@ import { RUN_QUERY, RUN_WRAPPER_SUFFIX, runWrapperName } from "../../src/compile
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { positionAt } from "../textPositions";
 import { MAIN_FILE, TOP_LEVEL_POSITION, type Files, type Position } from "./caseFormat";
-import { initializersKept } from "../../src/program/initializersKept";
-import type { CaseSource, UpdateFacts } from "./CasePlayer";
+import type { PackedProgram, ProgramUpdate } from "../../src/vm";
+import type { CaseSource } from "./CasePlayer";
 import { addressesOf, firstAddresses } from "./programAddresses";
 
 const PROJECT_URI = "inmemory:///";
@@ -62,7 +62,7 @@ export class CaseProgram implements CaseSource {
   protected _program: SparkProgram;
   protected _compiled: ProgramRoot;
   protected _loaded: ProgramRoot;
-  protected _packed: Uint8Array;
+  protected _packed: PackedProgram | ProgramUpdate;
   protected _firstAddresses: { readonly root: ProgramRoot; readonly first: Map<Position, ProgramAddress> } | null = null;
 
   constructor(
@@ -102,11 +102,11 @@ export class CaseProgram implements CaseSource {
     return this._loaded;
   }
 
-  get packed(): Uint8Array {
+  get packed(): PackedProgram | ProgramUpdate {
     return this._packed;
   }
 
-  update(_step: number, edit: string): UpdateFacts {
+  update(_step: number, edit: string): ProgramUpdate {
     const files = this._edits.get(edit);
     if (!files) {
       throw new Error(`The case holds no edit named ${edit}.`);
@@ -114,7 +114,7 @@ export class CaseProgram implements CaseSource {
     return this.edit(files);
   }
 
-  protected edit(files: Files): UpdateFacts {
+  protected edit(files: Files): ProgramUpdate {
     for (const [path, text] of byPath(files)) {
       const before = this._texts.get(path);
       if (before === undefined) {
@@ -132,12 +132,11 @@ export class CaseProgram implements CaseSource {
       this._texts.set(path, text);
     }
     const previous = this._compiled;
-    const before = this._program;
     this._program = this.compile();
     this._compiled = rootOf(this._program);
     this._packed = packProgramUpdate(this._compiled, previous);
     this._loaded = loadProgramUpdate(this._loaded, this._packed);
-    return { initializersChanged: !initializersKept(before, this._program) };
+    return this._packed;
   }
 
   positionOf(address: ProgramAddress): Position {

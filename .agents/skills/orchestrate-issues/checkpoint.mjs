@@ -9,7 +9,7 @@ import { jobRootOf } from "../../scripts/review-job-root.mjs";
 import { writerEfforts } from "../../scripts/reviewer-defaults.mjs";
 import { readRepos } from "../../repos.mjs";
 import { statusMarker } from "../../scripts/checkpoint-blocks.mjs";
-import { RECORD_VERSION, BEFORE_RENAME, PERMISSION_MODES, applyInvocation, applyCoordinatorMode, authorityFor, carriedRun, checkCoordinatorId, mergingFor, orchestrationTitle, readRecord, updateRecord, recoverLock, pointerFile, resolveWriterModel, readWriterDefaults, defaultConcurrency, ownerStatus, prRef, qualifyPrs, repositoriesOf, sameRepository, startRepositories } from "./issue-run.mjs";
+import { RECORD_VERSION, BEFORE_RENAME, PERMISSION_MODES, applyInvocation, applyCoordinatorMode, authorityFor, carriedRun, checkCoordinatorId, mergingFor, orchestrationTitle, readRecord, updateRecord, recoverLock, pointerFile, resolveWriterModel, readWriterDefaults, defaultConcurrency, ownerStatus, prRef, qualifyPrs, release, repositoriesOf, sameRepository, startRepositories } from "./issue-run.mjs";
 
 export const CHECKPOINT_VERSION = 2;
 export const stateBranch = (issue) => `orchestrate-state/issue-${issue}`;
@@ -208,12 +208,18 @@ export function displayUrl(url) {
 
 export const redactCredentials = (text) => String(text).replace(/([a-z][a-z0-9+.-]*:\/\/)[^@\s/]*@/gi, "$1");
 
+function releasedAtHandoff(record, ticket, host) {
+  if (!record.handoff || ticket.owner || ticket.pending) return null;
+  const owner = ticket.history?.at(-1)?.owner;
+  return owner?.observedAtHandoff?.handoffSince === record.handoff.since && (owner.handle?.host ?? host) === host ? owner : null;
+}
+
 export function inventoryWork(record, { host = os.hostname(), remote, snapshots = {}, prs = {}, previousWork = {} } = {}) {
   const locations = new Map();
   for (const [number, ticket] of Object.entries(record.tickets)) {
-    const held = ticket.owner ?? ticket.pending;
-    if (!held?.worktree || (ticket.owner?.handle?.host ?? ticket.pending?.host ?? host) !== host) continue;
-    locations.set(locationKey(host, held.worktree), { ticket: Number(number), worktree: held.worktree, branch: held.branch, held: true });
+    const held = ticket.owner ?? ticket.pending, holder = held ?? releasedAtHandoff(record, ticket, host);
+    if (!holder?.worktree || (ticket.owner?.handle?.host ?? ticket.pending?.host ?? host) !== host) continue;
+    locations.set(locationKey(host, holder.worktree), { ticket: Number(number), worktree: holder.worktree, branch: holder.branch, held: Boolean(held) });
   }
   for (const [key, before] of Object.entries(previousWork)) {
     if (before.host !== host) continue;
@@ -238,7 +244,7 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
   };
   const now = new Date().toISOString();
   for (const [key, { ticket: number, worktree, branch, held, before }] of locations) {
-    const ticket = record.tickets[number] ?? {};
+    const ticket = record.tickets[number] ?? {}, writer = ticket.owner ?? releasedAtHandoff(record, ticket, host);
     const snap = snapshots[number] && !snapshots[number].clean ? snapshots[number] : null;
     const entry = { ticket: number, host, worktree, branch: branch ?? before?.branch ?? snap?.branch ?? null, observedAt: now, held };
     if (worktree && fs.existsSync(worktree)) {
@@ -259,7 +265,7 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
       const last = before ? (before.lastObserved ?? { at: before.observedAt, head: before.head, dirty: before.dirty, unpushed: before.unpushed }) : null;
       if (last && [last.dirty, last.unpushed].some((v) => v !== undefined)) entry.lastObserved = last;
     }
-    const pr = prs[number] ?? ticket.owner?.adopted?.pr ?? ticket.owner?.continues?.pr ?? ticket.results?.at(-1)?.report?.pr ?? before?.pr ?? null;
+    const pr = prs[number] ?? writer?.adopted?.pr ?? writer?.continues?.pr ?? ticket.results?.at(-1)?.report?.pr ?? before?.pr ?? null;
     if (Number.isSafeInteger(pr)) { entry.pr = pr; entry.reviewJobs = reviewJobs(record.checkout, pr); }
     const s = workState(entry);
     if (!held && !s.dirty && !s.unpushed && !s.unknown && !entry.handoffLock && !entry.error) continue;
@@ -715,7 +721,7 @@ function savedOrReported(run) {
 
 export function prepareHandoff(file, { coordinator, expectRevision, step, observations = {}, host = os.hostname(), github }) {
   if (step === "stop") {
-    const { record } = updateRecord(file, { expectRevision, coordinator }, (r) => { r.handoff = { state: "preparing", since: new Date().toISOString(), by: coordinator }; r.log.push({ time: r.handoff.since, event: "handoff-stop" }); });
+    const { record } = updateRecord(file, { expectRevision, coordinator }, (r) => { const time = new Date().toISOString(); r.handoff = { state: "preparing", since: r.handoff?.since ?? time, by: coordinator }; r.log.push({ time, event: "handoff-stop" }); });
     return { revision: record.revision, checkpoint: savedOrReported(() => publish(file, { coordinator, kind: "handoff", transition: "the handoff stopped new dispatch", host, github })) };
   }
   if (step !== "publish") throw new Error("--step must be stop or publish");
@@ -723,24 +729,33 @@ export function prepareHandoff(file, { coordinator, expectRevision, step, observ
   if (current.handoff?.state !== "preparing" && current.handoff?.state !== "ready") throw new Error("Run prepare-handoff --step stop first, then ask each writer to reach a safe boundary");
   const snapshots = {}, refused = [];
   for (const [n, t] of Object.entries(current.tickets)) {
-    const held = t.owner ?? t.pending;
+    const held = t.owner ?? t.pending ?? releasedAtHandoff(current, t, host);
     if (!held?.worktree || (t.owner?.handle?.host ?? t.pending?.host ?? host) !== host || !fs.existsSync(held.worktree)) continue;
     try { snapshots[n] = snapshotWorktree(held.worktree, { ticket: Number(n), branch: held.branch, ...(current.checkpoints ? remotesOf(current) : { remote: DEFAULT_REMOTE }), host }); }
     catch (error) { refused.push({ ticket: Number(n), reason: error.message }); }
   }
+  const released = [];
   const { record } = updateRecord(file, { expectRevision, coordinator }, (r) => {
     const uncertain = [];
     for (const [n, t] of Object.entries(r.tickets)) {
-      if (t.owner) { const s = ownerStatus(t.owner, observations, { host }); t.owner.observedAtHandoff = { status: s.status, reason: s.reason, host, time: new Date().toISOString() }; if (s.status !== "exited") uncertain.push({ ticket: Number(n), status: s.status, reason: s.reason }); }
+      if (t.owner) {
+        const s = ownerStatus(t.owner, observations, { host });
+        t.owner.observedAtHandoff = { status: s.status, reason: s.reason, host, time: new Date().toISOString(), handoffSince: r.handoff.since };
+        if (s.status !== "exited") uncertain.push({ ticket: Number(n), status: s.status, reason: s.reason });
+        else {
+          try { release(r, { ticket: Number(n), observations, evidence: "observed at the planned handoff", host }); released.push(Number(n)); }
+          catch (error) { uncertain.push({ ticket: Number(n), status: "not released", reason: error.message }); }
+        }
+      }
       if (t.pending) uncertain.push({ ticket: Number(n), status: "pending", reason: `${t.pending.operation} ${t.pending.launchId} has no recorded outcome` });
     }
     for (const x of refused) uncertain.push({ ticket: x.ticket, status: "not snapshotted", reason: x.reason });
     for (const [n, s] of Object.entries(snapshots)) if (!s.clean) (r.snapshots ??= {})[n] = s;
     r.handoff = { ...r.handoff, state: "ready", published: new Date().toISOString(), uncertain };
-    r.log.push({ time: r.handoff.published, event: "handoff-publish", snapshots: Object.keys(snapshots).length, uncertain: uncertain.length });
+    r.log.push({ time: r.handoff.published, event: "handoff-publish", snapshots: Object.keys(snapshots).length, released, uncertain: uncertain.length });
   });
   const checkpoint = savedOrReported(() => publish(file, { coordinator, kind: "handoff", transition: "the planned handoff", snapshots, host, github }));
-  return { revision: record.revision, checkpoint, snapshots, uncertain: record.handoff.uncertain };
+  return { revision: record.revision, checkpoint, snapshots, released, uncertain: record.handoff.uncertain };
 }
 
 export function retrieve({ repository, tickets = repository, issue, checkout, remote = DEFAULT_REMOTE, ticket, worktree }) {
