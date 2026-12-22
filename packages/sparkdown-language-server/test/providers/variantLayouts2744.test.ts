@@ -71,7 +71,7 @@ const hoverAt = async (text: string, needle: string) => {
 describe("two layouts that limit one kind to one variant (I-2744)", { timeout: 60000 }, () => {
   it("warns on each of the author's props, naming both layouts", () => {
     const message =
-      "`left` dialogue lines could open `exchange` or `duel`. Limit only one layout's elements to a variant.";
+      "`left` dialogue lines could open `exchange` or `duel`. Limit only one view's elements to a variant.";
     expect(warningsIn(`${DUEL}${SCENE}`)).toEqual([
       { marked: "#variant=left", message },
       {
@@ -99,7 +99,7 @@ ${SCENE}`),
       {
         marked: "#variant=receive",
         message:
-          "`receive` dialogue lines could open `phone` or `radio`. Limit only one layout's elements to a variant.",
+          "`receive` dialogue lines could open `phone` or `radio`. Limit only one view's elements to a variant.",
       },
     ]);
   });
@@ -123,7 +123,7 @@ ${SCENE}`),
       {
         marked: "#variant=receive",
         message:
-          "`receive` dialogue lines could open `phone` or `radio`. Limit only one layout's elements to a variant.",
+          "`receive` dialogue lines could open `phone` or `radio`. Limit only one view's elements to a variant.",
       },
     ]);
   });
@@ -169,12 +169,12 @@ ${SCENE}`),
       {
         marked: "#variant=receive",
         message:
-          "`receive` dialogue lines could open `phone` or `radio`. Limit only one layout's elements to a variant.",
+          "`receive` dialogue lines could open `phone` or `radio`. Limit only one view's elements to a variant.",
       },
       {
         marked: "#variant=receive",
         message:
-          "`receive` dialogue lines could open `phone` or `radio`. Limit only one layout's elements to a variant.",
+          "`receive` dialogue lines could open `phone` or `radio`. Limit only one view's elements to a variant.",
       },
     ]);
   });

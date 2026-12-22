@@ -61,7 +61,7 @@ export function lowerLuauUI(
   ctx: LowerContext,
   uiType: "layout" | "component",
 ): CompiledBlock {
-  ctx.diagnostics?.push(...validateBlockStructure(nodeRef.node, ctx, uiType));
+  ctx.diagnostics?.push(...validateBlockStructure(nodeRef.node, ctx));
   const nameNode = getDescendent("LuauDefineName", nodeRef.node);
   if (!nameNode) return { content: [] };
   const name = ctx.read(nameNode.from, nameNode.to).trim();
@@ -156,7 +156,7 @@ export function lowerLuauScreen(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
 ): CompiledBlock {
-  ctx.diagnostics?.push(...validateBlockStructure(nodeRef.node, ctx, "screen"));
+  ctx.diagnostics?.push(...validateBlockStructure(nodeRef.node, ctx));
   const nameNode = getDescendent("LuauDefineName", nodeRef.node);
   if (!nameNode) return { content: [] };
   const name = ctx.read(nameNode.from, nameNode.to).trim();

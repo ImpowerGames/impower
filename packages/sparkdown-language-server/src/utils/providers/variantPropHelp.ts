@@ -34,7 +34,7 @@ export const variantPropDocumentation = (
       : `\`#variant=${variant}\` limits this element to lines labelled \`${variant}\` in their cue's brackets, as \`BUNNY [${variant}]:\` is labelled \`${variant}\`.`,
     ...(kinds.length > 0 && layout
       ? [
-          `\`${layout}\` opens by itself for a \`${variant}\` line written to ${listed(kinds)}, as \`BUNNY [${variant}]:\` writes to \`dialogue\`, unless a layout you opened already holds that line, and closes at the first line that belongs in a different layout.`,
+          `\`${layout}\` opens by itself for a \`${variant}\` line written to ${listed(kinds)}, as \`BUNNY [${variant}]:\` writes to \`dialogue\`, unless a view you opened already holds that line, and closes at the first line that belongs in a different view.`,
         ]
       : []),
     `[Variants](${VARIANTS_GUIDE})`,

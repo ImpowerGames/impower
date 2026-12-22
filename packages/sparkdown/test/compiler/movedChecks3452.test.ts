@@ -257,7 +257,7 @@ describe("finding the function or branch a builtin's name declares in a long scr
 describe("a stream whose layout is not declared (#3452)", () => {
   const STREAM = ["define stream.phone {", "  advance = \"auto\"", "}"];
   const unnamed = (...text: string[]) =>
-    reportsIn(project({ [MAIN]: lines(...text, ...START) }).compile(), MAIN).filter(({ message }) => message === "No layout is named `phone`.");
+    reportsIn(project({ [MAIN]: lines(...text, ...START) }).compile(), MAIN).filter(({ message }) => message === "No view is named `phone`.");
 
   test("is reported at its name", () => {
     expect(unnamed(...STREAM).map(({ at }) => at)).toEqual(["0:14"]);
@@ -281,7 +281,7 @@ describe("the statements a change to the layouts evaluates (#3452)", () => {
 
   test("after an element is renamed are the ones that asked about its old or its new name", () => {
     const { compiler, compile, edit } = project({ [MAIN]: STORY, [OTHER]: LAYOUT });
-    const missing = (program: SparkProgram) => reportsIn(program, MAIN).filter(({ message }) => message.includes("No layout element")).map(({ at }) => at);
+    const missing = (program: SparkProgram) => reportsIn(program, MAIN).filter(({ message }) => message.includes("No view element")).map(({ at }) => at);
     const before = missing(compile());
     const after = missing(edit(OTHER, "text clock", "text dial"));
     expect([before, after]).toEqual([["10:3"], ["6:3"]]);

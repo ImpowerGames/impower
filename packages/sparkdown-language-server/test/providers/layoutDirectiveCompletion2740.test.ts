@@ -34,7 +34,7 @@ describe("completion after a layout directive offers what the directive may name
     expect(labels).toEqual(expect.arrayContaining(["hud", "pause", "dialogue", "action", "textbox", "menu"]));
     expect(labels).not.toContain("backdrop");
     expect(labels).not.toContain("portrait");
-    expect(detail("hud")).toBe("layout");
+    expect(detail("hud")).toBe("view");
     expect(detail("textbox")).toBe("screen");
   });
 

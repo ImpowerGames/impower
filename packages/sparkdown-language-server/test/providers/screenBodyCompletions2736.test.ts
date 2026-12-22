@@ -65,7 +65,7 @@ describe("hover on screen", () => {
     const text = "screen menu {\n  panel { slot }\n}\n";
     const hover = await hoverAt(text, 2);
     expect(hover?.marked).toBe("screen");
-    expect(hover?.value).toContain("stay on screen while any of its layouts is open");
+    expect(hover?.value).toContain("stay on screen while any of its views is open");
     expect(hover?.value).toContain("`slot`");
   });
 });

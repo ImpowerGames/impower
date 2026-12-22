@@ -9,7 +9,7 @@ import {
 import { beatText } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `define config.ui {
-  layouts_initial = { }
+  views_initial = { }
 }
 
 define image.SPRITE {
@@ -765,7 +765,7 @@ end
 });
 
 const MENU = `define config.ui {
-  layouts_initial = { }
+  views_initial = { }
 }
 
 view main {

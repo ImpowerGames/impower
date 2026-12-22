@@ -184,7 +184,7 @@ describe("a brace body opened in the wrong place", () => {
     const source = `view panel\n{\n  box {\n  }\n}\n\ndefine style.after {\n  corner = "4px"\n}\n${SCENE}`;
     const errs = errors(source);
     expect(errs.map((e) => [e.startLine, e.message])).toEqual([
-      [1, "A layout's `{` goes at the end of its header line: `layout NAME [in SCREEN] [as PARENT] {`."],
+      [1, "A view's `{` goes at the end of its header line: `view NAME [in SCREEN] [as PARENT] {`."],
     ]);
     const context = compile(source).program.context as any;
     expect(context?.layout?.panel).toBeDefined();
@@ -196,7 +196,7 @@ describe("a brace body opened in the wrong place", () => {
       e.message.includes("cannot be read past"),
     );
     expect(errs).toHaveLength(1);
-    expect(errs[0]!.message).toContain("`layout NAME [in SCREEN] [as PARENT] {`");
+    expect(errs[0]!.message).toContain("`view NAME [in SCREEN] [as PARENT] {`");
   });
 });
 
@@ -209,7 +209,7 @@ describe("an unclosed brace body", () => {
   test("is an error on its header line that says where the block runs to", () => {
     const sparkle = missing(`view list {\n  row {\n    text "a"\n  }\n${SCENE}`);
     expect(sparkle.map((e) => [e.startLine, e.endLine, e.endCharacter, e.message])).toEqual([
-      [0, 0, "view list {".length, MESSAGE("layout")],
+      [0, 0, "view list {".length, MESSAGE("view")],
     ]);
   });
 
@@ -225,7 +225,7 @@ describe("an unclosed brace body", () => {
       SCENE,
     ].join("\n");
     const { program, diags } = compile(source);
-    expect(messages(diags)).toEqual([`1 0 ${MESSAGE("layout")}`]);
+    expect(messages(diags)).toEqual([`1 0 ${MESSAGE("view")}`]);
     expect((program.context as any)?.layout?.after).toBeUndefined();
   });
 

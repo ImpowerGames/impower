@@ -143,6 +143,69 @@ describe("scripts/rename-interface-keywords.mjs", { timeout: 120_000 }, () => {
     expect(read(dir)).toEqual({ "a.sd": surround, "b.sd": piece });
   });
 
+  test.each([
+    ["piece", "layout", "view"],
+    ["surround", "screen", "layout"],
+  ])("the %s pass renames a declaration after a scene and leaves the scene's own lines", (pass, from, to) => {
+    const source = (keyword: string) =>
+      [
+        "scene start",
+        `  ${from} the room as it was.`,
+        `  ${from} the {room} again.`,
+        "  branch later",
+        `    ${from} the room as it was.`,
+        "  end",
+        `  ${from} hud {`,
+        '    text "Hi"',
+        "  }",
+        "end",
+        "",
+        `${keyword} hud {`,
+        '  text "Hi"',
+        "}",
+        "",
+      ].join("\n");
+    const dir = mkdtempSync(join(tmpdir(), "rename-interface-keywords-test-"));
+    scratch.push(dir);
+    const files = [
+      [join(dir, "main.sd"), source],
+      [join(dir, "main.ts"), (keyword: string) => "export const story = `" + source(keyword) + "`;\n"],
+    ] as const;
+    for (const [file, text] of files) writeFileSync(file, text(from));
+    const result = run("--pass", pass, dir);
+    expect(result.stdout).toContain("2 files renamed, 4 places left to read, 0 errors");
+    for (const place of ["main.sd:3", "main.sd:7", "main.ts:3", "main.ts:7"]) {
+      expect(result.stdout).toContain(`${place}\n`);
+    }
+    for (const [file, text] of files) expect(readFileSync(file, "utf8")).toBe(text(to));
+  });
+
+  test.each([
+    ["piece", "layout"],
+    ["surround", "screen"],
+  ] as const)("the %s pass leaves lines of text in a sample with no scene", (pass, from) => {
+    const lines = `${from} the room as it was.\n${from} the {room} again.\n`;
+    for (const result of [
+      renameSparkdown(lines, pass),
+      renameMarkdown(`\`\`\`sparkdown\n${lines}\`\`\`\n`, pass),
+      renameScript(`export const lines = \`${lines}\`;\n`, ts, pass),
+    ]) {
+      expect(result.renamed).toBe(0);
+      expect(result.unread).toHaveLength(1);
+    }
+  });
+
+  test("the surround pass reads a scene's line that starts with `layout` as text", () => {
+    const dir = mkdtempSync(join(tmpdir(), "rename-interface-keywords-test-"));
+    scratch.push(dir);
+    const source = (keyword: string) =>
+      `${keyword} menu {\n  slot\n}\n\nscene start\n  layout the room as it was.\nend\n`;
+    writeFileSync(join(dir, "main.sd"), source("screen"));
+    const result = run("--pass", "surround", dir);
+    expect(result.status, result.stdout).toBe(0);
+    expect(read(dir)).toEqual({ "main.sd": source("layout") });
+  });
+
   test("its own fixtures are left alone when a directory above them is given", () => {
     const result = run("--check", "--pass", "piece", join(ROOT, "scripts"));
     expect(result.stdout).not.toContain("rename-interface-keywords/fixtures");
