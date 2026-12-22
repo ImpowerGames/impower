@@ -19,6 +19,7 @@ const TALKING = lineOf("Hello there, how are you today?");
 type Harness = Awaited<ReturnType<typeof createPlayerHarness>>;
 
 let harness: Harness | undefined;
+let playedFrom = 0;
 
 afterEach(() => {
   harness?.dispose();
@@ -38,12 +39,16 @@ async function playTalkingLine(audio: StandInAudio, frames = 60) {
   await h.compile();
   await h.select(TALKING);
   await settle(40);
+  playedFrom = h.toPage.length;
   expect(await h.controller.startGameAndApp()).toBe(true);
   await settle(40);
   await h.tick(1000 / 60, frames);
   await settle(20);
   return h;
 }
+
+const playedBatches = (h: Harness) =>
+  h.toPage.slice(playedFrom).filter((m) => m.method === "ui/batch" && m.params?.beat !== undefined);
 
 const synthLoads = (h: Harness) =>
   h.toPage.filter((m) => m.method === "audio/load" && m.params?.synth && m.params?.tones);
@@ -189,13 +194,14 @@ end
     const h = await playTalkingLine(audio);
 
     expect(synthLoads(h).length).toBeGreaterThan(0);
-    expect(h.overlay.textContent ?? "").not.toContain("Hello there");
+    expect(playedBatches(h)).toEqual([]);
     expect(audio.sources.some((s) => s.key.startsWith("synth."))).toBe(false);
 
     release();
     await settle(20);
     await h.tick(1000 / 60, 120);
     await settle(20);
+    expect(playedBatches(h).length).toBeGreaterThan(0);
     expect(h.overlay.textContent ?? "").toContain("Hello there");
     expect(audio.sources.some((s) => s.key.startsWith("synth."))).toBe(true);
   }, 120_000);

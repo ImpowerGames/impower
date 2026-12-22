@@ -176,7 +176,7 @@ describe("a connect restores each target's text in place of what it shows (#1813
     }
   }, 120_000);
 
-  it("sweeps the preview's text once PLAY has connected, before its first beat (#1222)", async () => {
+  it("keeps the preview's text up once PLAY has connected, until its first beat (#3748)", async () => {
     const line = lineOf(TEXT, "HERO:");
     const h = await open(TEXT, line);
     try {
@@ -190,11 +190,10 @@ describe("a connect restores each target's text in place of what it shows (#1813
         }
         return request(type, params);
       };
+      const preview = h.snapshotDOM();
       const played = h.controller.startGameAndApp();
       await settle(60);
-      const dom = h.snapshotDOM() as Node;
-      expect(lettersIn(dom, "dialogue")).toBe("");
-      expect(saysIn(dom, "dialogue")).toBe(true);
+      expect(h.snapshotDOM()).toEqual(preview);
       release();
       expect(await played).toBe(true);
       await h.controller.destroyGameAndApp();
