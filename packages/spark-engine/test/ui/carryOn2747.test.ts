@@ -45,8 +45,8 @@ view note {
 
 const AUTO = "#advance=auto #pause=0.6s";
 
-const story = (body: string, props = "") =>
-  `${DEFS(props)}\nscene start\n${body}\nend\n`;
+const story = (body: string, props = "", definitions = "") =>
+  `${DEFS(props)}${definitions}\nscene start\n${body}\nend\n`;
 
 type Harness = ReturnType<typeof createHarness>;
 
@@ -170,6 +170,7 @@ describe("a line that ends with `>>` carries on without a click (I-2747)", () =>
       const h = await play(
         story(
           `  ((play sound beep))${mark}\n  Wait here.\n  Next line.`,
+          "",
           'define audio.beep {\n  src = "https://example.com/beep.wav"\n}\n',
         ),
       );
