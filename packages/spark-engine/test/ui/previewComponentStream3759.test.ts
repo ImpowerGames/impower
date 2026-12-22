@@ -1,0 +1,330 @@
+import { describe, expect, test } from "vitest";
+import type { CastEntry } from "../../src/game/modules/ui/types/CastState";
+import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
+import { coordinator, finishThenPress, tick } from "./harness/reactiveDrivers";
+import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+
+type Harness = ReturnType<typeof createHarness>;
+
+const RECEIVED = `
+MIA [receive]: one
+MIA [receive]: two
+MIA [receive]: three
+`;
+
+const stream = (label: string) => `stream.lines {
+    template.dialogue.bubble #variant=${label} { text }
+  }`;
+
+const thread = (label: string) => `component thread(which) {
+  ${stream(label)}
+}
+`;
+
+const THREAD = thread("{which}");
+
+const script = (views: string, lines = RECEIVED, opening = "[[open phone]]\n") => `define character.MIA {
+  name = "MIA"
+}
+
+store side = "receive"
+store sides = {"receive", "send"}
+store only = {"receive"}
+store person = { side = "receive" }
+store hides = false
+store shows = true
+store other = "SAM"
+
+function pick(name)
+  if name == "send" then
+    error("no such side")
+  end
+  return name
+end
+
+${views}
+
+scene start
+${`${opening}${lines.trim()}`
+  .split("\n")
+  .map((line) => `  ${line.trim()}`)
+  .join("\n")}
+end
+`;
+
+const view = (body: string, name = "phone") => `view ${name} {
+  ${body}
+}`;
+
+const textOf = (entry: StreamEntry): string =>
+  (entry.text["dialogue"] ?? []).map((event) => event.text).join("");
+
+const held = (h: Harness, name: string): string[] =>
+  (h.game.module.ui.streams.entries(name) as StreamEntry[]).map(textOf);
+
+const castTemplates = (h: Harness): number[] =>
+  (h.game.module.ui.casts.entries("main") as CastEntry[]).map((entry) => entry.template ?? -1);
+
+const errorsShown = (h: Harness): string[] =>
+  h.messages.filter((message) => message.method === "game/runtimeError").map((message) => message.params.message);
+
+const shown = (h: Harness): string =>
+  (coordinator(h)?._instructions?.text?.dialogue ?? []).map((event: { text?: string }) => event.text).join("");
+
+async function previewLines(source: string, lines: readonly string[]): Promise<Harness> {
+  const rows = lines.map((words) => source.split("\n").findIndex((row) => row.endsWith(`: ${words}`)));
+  const h = createHarness(source, rows[0], { reactive: true, autoOpenAll: false, connect: false });
+  expect(h.errors).toEqual([]);
+  for (const [index, line] of rows.entries()) {
+    h.game.setStartFrom({ file: MAIN_URI, line });
+    h.game.simulate();
+    if (index === 0) {
+      await h.reconnect();
+      await flushMicrotasks(10);
+    }
+    await h.preview(line);
+    await flushMicrotasks(30);
+  }
+  return h;
+}
+
+async function previewed(source: string, lines: readonly string[] = ["three"], name = "phone"): Promise<string[]> {
+  const h = await previewLines(source, lines);
+  expect(h.game.simulation).toBe("success");
+  expect(errorsShown(h)).toEqual([]);
+  return held(h, name);
+}
+
+async function playTo(source: string, words: string): Promise<Harness> {
+  const h = createHarness(source, 0, { autoOpenAll: false });
+  await h.ready;
+  expect(h.errors).toEqual([]);
+  h.game.context.system.previewing = undefined;
+  h.game.start();
+  await flushMicrotasks(10);
+  for (let beat = 0; beat < 10 && shown(h) !== words; beat += 1) {
+    if (shown(h)) {
+      await finishThenPress(h);
+    }
+    for (let i = 0; i < 5; i += 1) {
+      await tick(h, 0);
+    }
+  }
+  expect(shown(h)).toBe(words);
+  return h;
+}
+
+async function played(source: string, words = "three", name = "phone"): Promise<string[]> {
+  const h = await playTo(source, words);
+  expect(errorsShown(h)).toEqual([]);
+  return held(h, name);
+}
+
+describe("the preview of a stream inside a component that takes a parameter (I-3759)", () => {
+  test.each([
+    ["a written `#variant`", `${thread("receive")}${view('thread("receive")')}`],
+    ["a story variable", `${thread("{side}")}${view('thread("receive")')}`],
+    ["the component's parameter", `${THREAD}${view('thread("receive")')}`],
+    ["a parameter given a story variable", `${THREAD}${view("thread(side)")}`],
+    ["a parameter given a table", `${thread("{which.side}")}${view("thread(person)")}`],
+    [
+      "a parameter passed through a second component",
+      `${THREAD}component handset(kind) {
+  thread(kind)
+}
+${view('handset("receive")')}`,
+    ],
+    [
+      "a loop's value",
+      `${THREAD}${view(`for each in sides do
+    thread(each)
+  end`)}`,
+    ],
+    [
+      "the branch of a condition that is showing",
+      `${THREAD}${view(`if side == "send" then
+    thread("send")
+  else
+    thread("receive")
+  end`)}`,
+    ],
+    [
+      "a slot filled where the component's parameter is in reach",
+      `component frame(title) {
+  box { slot }
+}
+component thread(which) {
+  frame("send") {
+    ${stream("{which}")}
+  }
+}
+${view('thread("receive")')}`,
+    ],
+  ])("with %s, the third line holds the entries play holds there", async (_name, views) => {
+    const source = script(views);
+    expect(await played(source)).toEqual(["one", "two", "three"]);
+    expect(await previewed(source)).toEqual(["one", "two", "three"]);
+  });
+
+  test("a cast inside one shows the character in the template play shows", async () => {
+    const source = script(
+      `component stage(name) {
+  cast {
+    template.other { portrait { image } }
+    template.mine #speaker={name} { portrait { image } }
+  }
+}
+${view(
+  `stage(other)
+  stream { template.dialogue { text } }`,
+  "main",
+)}`,
+      `
+other = "MIA"
+[[MIA]]
+MIA: one
+MIA: two
+`,
+      "",
+    );
+    expect(castTemplates(await playTo(source, "two"))).toEqual([1]);
+    expect(castTemplates(await previewLines(source, ["two"]))).toEqual([1]);
+  });
+});
+
+const SWITCHED = `
+MIA [receive]: one
+side = "send"
+MIA [receive]: two
+MIA [send]: three
+MIA [send]: four
+`;
+
+const sending = (condition: string) => `${THREAD}${view(`if ${condition} then
+    thread("send")
+  end`)}`;
+
+describe("a line right after a value around a stream changes reads the new value (I-3759)", () => {
+  const cases: [string, string, string, string[]][] = [
+    ["an argument", script(`${THREAD}${view("thread(side)")}`, SWITCHED), "four", ["one", "three", "four"]],
+    [
+      "an argument, with the changed side's line first",
+      script(
+        `${THREAD}${view("thread(side)")}`,
+        `
+MIA [receive]: one
+side = "send"
+MIA [send]: two
+MIA [send]: three
+`,
+      ),
+      "three",
+      ["one", "two", "three"],
+    ],
+    [
+      "a loop's value",
+      script(
+        `${THREAD}${view(`for each in only do
+    thread(each)
+  end`)}`,
+        SWITCHED.replace('side = "send"', 'only = {"send"}'),
+      ),
+      "four",
+      ["one", "three", "four"],
+    ],
+    [
+      "a condition that turns true",
+      script(
+        sending("hides"),
+        `
+MIA [send]: one
+hides = true
+MIA [send]: two
+MIA [send]: three
+`,
+      ),
+      "three",
+      ["two", "three"],
+    ],
+    [
+      "a condition that turns false",
+      script(
+        sending("shows"),
+        `
+MIA [send]: one
+shows = false
+MIA [send]: two
+`,
+      ),
+      "two",
+      ["one"],
+    ],
+    [
+      "a condition that turns false and then true",
+      script(
+        sending("shows"),
+        `
+MIA [send]: one
+shows = false
+MIA [send]: two
+shows = true
+MIA [send]: three
+`,
+      ),
+      "three",
+      ["one", "three"],
+    ],
+    [
+      "a condition that swaps the call",
+      script(
+        `${THREAD}${view(`if shows then
+    thread("receive")
+  else
+    thread("send")
+  end`)}`,
+        SWITCHED.replace('side = "send"', "shows = false"),
+      ),
+      "four",
+      ["one", "three", "four"],
+    ],
+  ];
+
+  test.each(cases)("%s, in play", async (_name, source, last, expected) => {
+    expect(await played(source, last)).toEqual(expected);
+  });
+
+  test.each(cases)("%s, in the preview", async (_name, source, last, expected) => {
+    expect(await previewed(source, [last])).toEqual(expected);
+  });
+
+  test.each([
+    ["two", ["one"]],
+    ["one", ["one"]],
+  ])("clicking back from the last line to %s holds what play holds there", async (words, expected) => {
+    const source = script(`${THREAD}${view("thread(side)")}`, SWITCHED);
+    expect(await played(source, words)).toEqual(expected);
+    expect(await previewed(source, ["four", "three", words])).toEqual(expected);
+  });
+
+  test("a stream in `view main` reads an argument that changed before the first line", async () => {
+    const source = script(
+      `${THREAD}${view("thread(side)", "main")}`,
+      `
+side = "send"
+MIA [receive]: one
+MIA [send]: two
+MIA [send]: three
+`,
+      "",
+    );
+    expect(await played(source, "three", "main")).toEqual(["two", "three"]);
+    expect(await previewed(source, ["three"], "main")).toEqual(["two", "three"]);
+  });
+
+  test("an argument that raises an error reports it once", async () => {
+    const source = script(`${THREAD}${view("thread(pick(side))")}`, SWITCHED);
+    const h = await playTo(source, "two");
+    expect(errorsShown(h)).toHaveLength(1);
+    expect(errorsShown(h)[0]).toContain("no such side");
+  });
+});
