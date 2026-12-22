@@ -22,6 +22,11 @@ const finite = (animation: Animation) =>
 const playStates = (animations: Animation[]) =>
   new Map(animations.map((animation) => [animation, animation.playState] as const));
 
+const carriedAnimations = new WeakSet<Animation>();
+
+export const drivenByStyle = (animation: Animation): boolean =>
+  styleDriven(animation) || carriedAnimations.has(animation);
+
 const carry = (
   animation: Animation,
   time: CSSNumberish | null,
@@ -39,6 +44,7 @@ const carry = (
     ...(effect.pseudoElement ? { pseudoElement: effect.pseudoElement } : {}),
   } as KeyframeAnimationOptions);
   carried.currentTime = time ?? 0;
+  carriedAnimations.add(carried);
   return [carried];
 };
 

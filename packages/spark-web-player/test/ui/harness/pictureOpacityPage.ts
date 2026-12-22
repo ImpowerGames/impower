@@ -1,0 +1,157 @@
+import { EventMessage } from "../../../../spark-engine/src/game/core/classes/messages/EventMessage";
+import { bootPlayer, flush } from "./playerBoot";
+
+const MAIN_URI = "inmemory:///main.sd";
+
+export interface Look {
+  opacity: number;
+  before: number;
+  transform: string;
+  translate: string;
+  left: number;
+  pictures: string[];
+  drawn: number;
+  presence: string | null;
+  speaker: string | null;
+}
+
+export interface Frame {
+  at: number;
+  looks: Look[];
+}
+
+let game: any;
+let ui: any;
+const coordinator = () => game?._coordinator;
+
+const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
+
+function look(el: HTMLElement): Look {
+  const style = getComputedStyle(el);
+  const spans = Array.from(el.querySelectorAll<HTMLElement>(".image > .instance"));
+  const drawnOf = (span: HTMLElement) => {
+    let product = 1;
+    for (let node: HTMLElement | null = span; node && node.id !== "game-ui"; node = node.parentElement) {
+      const own = getComputedStyle(node);
+      product *= own.display === "none" ? 0 : Number(own.opacity);
+    }
+    return product;
+  };
+  return {
+    opacity: Number(style.opacity),
+    before: Number(getComputedStyle(el, "::before").opacity),
+    transform: style.transform,
+    translate: style.translate,
+    left: el.getBoundingClientRect().left,
+    pictures: spans.map((span) => {
+      const own = getComputedStyle(span).backgroundImage;
+      const inner = Array.from(span.querySelectorAll<HTMLElement>("*")).map(
+        (child) => `${getComputedStyle(child).backgroundImage} ${child.getAttribute("src") ?? ""}`,
+      );
+      return [own, ...inner].join(" ").match(/example\.com\/(\w+)/)?.[1] ?? "?";
+    }),
+    drawn: Math.max(0, ...spans.map(drawnOf)),
+    presence: el.getAttribute("data-presence"),
+    speaker: el.closest("[data-speaker]")?.getAttribute("data-speaker") ?? null,
+  };
+}
+
+const looks = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(`#game-ui ${selector}`)).map(look);
+
+async function boot(source: string, css: string, play: boolean) {
+  ({ game, ui } = await bootPlayer(
+    source,
+    css,
+    "position: relative; width: 640px; height: 480px;",
+    undefined,
+    () => performance.now(),
+    play,
+  ));
+}
+
+async function step(deltaMS: number) {
+  coordinator()?.onUpdate({ deltaMS });
+  await flush();
+  return frame();
+}
+
+async function rest(frames = 30) {
+  for (let i = 0; i < 500 && !coordinator()?._finishedExecution; i += 1) {
+    await step(16);
+  }
+  for (let i = 0; i < frames; i += 1) {
+    await step(16);
+  }
+}
+
+const click = () =>
+  coordinator().onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
+
+async function record(selector: string, ms: number): Promise<Frame[]> {
+  const start = performance.now();
+  const frames: Frame[] = [];
+  let previous = start;
+  while (performance.now() - start < ms) {
+    const now = await step(Math.max(1, performance.now() - previous));
+    previous = now;
+    frames.push({ at: now - start, looks: looks(selector) });
+  }
+  return frames;
+}
+
+async function advance(selector: string, ms: number): Promise<Frame[]> {
+  await rest();
+  const before = { at: 0, looks: looks(selector) };
+  click();
+  return [before, ...(await record(selector, ms))];
+}
+
+async function interrupt(selector: string, ms: number, target: string, picture: string): Promise<Frame[]> {
+  const before = await advance(selector, ms);
+  void game.module.ui.image.write(target, [{ control: "show", assets: [picture] }]);
+  await flush(30);
+  return [...before, ...(await record(selector, ms * 3))];
+}
+
+async function preview(line: number, selector: string): Promise<Look[]> {
+  await game.preview(MAIN_URI, line);
+  await flush(30);
+  for (let i = 0; i < 30; i += 1) {
+    coordinator()?.onUpdate({ deltaMS: 16 });
+    await flush();
+    ui.flushPendingBatch();
+    await frame();
+  }
+  return looks(selector);
+}
+
+async function stepBack(selector: string): Promise<Look[]> {
+  await rest();
+  await Promise.all([game.rollBack("beat"), rest()]);
+  return looks(selector);
+}
+
+async function loadSave(source: string, css: string, selector: string): Promise<Look[]> {
+  await rest();
+  const saved = game.saveHere();
+  await boot(source, css, false);
+  game.context.system.previewing = undefined;
+  if (!game.loadToResume(saved.data)) {
+    throw new Error("the save did not load");
+  }
+  game.start();
+  await flush(30);
+  await rest();
+  return looks(selector);
+}
+
+(window as unknown as { pictureProbe: unknown }).pictureProbe = {
+  boot,
+  rest,
+  advance,
+  interrupt,
+  preview,
+  stepBack,
+  loadSave,
+  looks,
+};

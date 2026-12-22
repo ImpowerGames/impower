@@ -106,6 +106,7 @@ import { readCssPictureName } from "../../../../sparkle-style-transformer/src/ut
 import { parseImageSlice } from "../../../../sparkle-style-transformer/src/utils/imageSlice";
 import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import { answeredInBatch } from "../utils/answeredInBatch";
+import { playLayerShow } from "../utils/playLayerShow";
 import { leftoverPictures } from "../utils/leftoverPictures";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
@@ -121,6 +122,8 @@ import { DrawAhead } from "./DrawAhead";
 import { getEventData } from "../utils/getEventData";
 import { typesLetters, type WriteParams } from "../utils/typesLetters";
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
+
+type ContentTarget = { els: HTMLElement[]; property: string };
 
 type WriteDecision =
   | "skip"
@@ -5962,7 +5965,7 @@ export default class UIManager extends Manager {
     this._clearing.clear();
   }
 
-  protected pictureTargets(targetEl: HTMLElement): { els: HTMLElement[]; property: string }[] {
+  protected pictureTargets(targetEl: HTMLElement): [ContentTarget, ContentTarget] {
     return [
       { els: this.getContentElements(targetEl, "image"), property: "background_image" },
       { els: this.getContentElements(targetEl, "mask"), property: "mask_image" },
@@ -5971,7 +5974,7 @@ export default class UIManager extends Manager {
 
   protected keptPictures(
     instruction: WriteImageInstruction,
-    contentTargets: { els: HTMLElement[]; property: string }[],
+    contentTargets: ContentTarget[],
   ): Map<HTMLElement, HTMLElement> | undefined {
     const content = instruction.content;
     if (
@@ -6093,8 +6096,8 @@ export default class UIManager extends Manager {
     const applyStyle = this.applyStyle.bind(this);
 
     for (const targetEl of targetEls) {
-      const imageEls = this.getContentElements(targetEl, "image");
-      const maskEls = this.getContentElements(targetEl, "mask");
+      const contentTargets = this.pictureTargets(targetEl);
+      const [{ els: imageEls }, { els: maskEls }] = contentTargets;
       if (instructions.length === 0) {
         for (const contentEl of [...imageEls, ...maskEls]) {
           if (decision == null && !reportsExit && this.holdClear(contentEl)) {
@@ -6110,10 +6113,6 @@ export default class UIManager extends Manager {
         }
         continue;
       }
-      const contentTargets: { els: HTMLElement[]; property: string }[] = [
-        { els: imageEls, property: "background_image" },
-        { els: maskEls, property: "mask_image" },
-      ];
       for (const instruction of instructions) {
         const after = new AnimationPlayer(this._theme, this._hold);
         targetPlayers.push(after);
@@ -6135,6 +6134,11 @@ export default class UIManager extends Manager {
           const effects: ImageEffect[] = [];
           for (const el of els) {
             this.addAnimationEffects(effects, el, [animation]);
+          }
+          if (animation.releases) {
+            const begins = (startTime ?? 0) <= this.preciseNow(this.documentNow()) + PREPARED_FRAME_MS;
+            playLayerShow(targetEl, animation, effects, player, targetPlayers, begins, (own) => this.dropSettledAnimation(own));
+            continue;
           }
           const created = effects.flatMap((e) => player.add(e));
           if (player === after) {

@@ -1,0 +1,421 @@
+// @vitest-environment node
+import { build } from "esbuild";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { chromium, type Browser, type Page } from "playwright";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import type { Frame, Look } from "./harness/pictureOpacityPage";
+import { VM_IN_PAGE } from "./harness/vmInPage";
+
+const FADES = `define style.portrait {
+  opacity = 1
+  transition = "opacity 0.6s linear"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+}`;
+
+const FAINT = `define style.portrait {
+  opacity = 0.6
+}`;
+
+const CAST = "cast { template.actor { portrait #clear { image } } }";
+
+const LAYER = "portrait { image }";
+
+const ANIMATIONS = `define animation.squash {
+  keyframes { { transform = "scale(0.5)" } }
+  timing { duration = 0 }
+}
+
+define animation.fadein {
+  keyframes { { opacity = "0" }, { opacity = "1" } }
+  timing { duration = 0.05 }
+}
+
+define animation.dim {
+  keyframes { { opacity = "0.5" } }
+  timing { duration = 0 }
+}
+
+define animation.dimslide {
+  keyframes { { opacity = "0.3", transform = "translateX(20px)" } }
+  timing { duration = 0 }
+}
+
+define animation.glow {
+  keyframes { { opacity = "0.2", composite = "add" } }
+  timing { duration = 0 }
+}
+
+define animation.pop {
+  keyframes { { opacity = "0" }, { opacity = "1" } }
+  timing { duration = 0.8, easing = "linear" }
+}`;
+
+const story = (view: string, styles: string, lines: string[]) => `define config.ui {
+  views_initial = { }
+}
+
+define image.raffles {
+  src = "https://example.com/raffles.png"
+}
+
+define image.bunny {
+  src = "https://example.com/bunny.png"
+}
+
+${ANIMATIONS}
+
+view main {
+  ${view}
+  dialogue #clear { text }
+  action #clear { text }
+  speakername #clear { text }
+}
+
+${styles}
+
+scene start
+${lines.map((line) => `  ${line}`).join("\n")}
+end
+`;
+
+let outDir: string;
+let browser: Browser;
+let css: string;
+
+beforeAll(async () => {
+  outDir = mkdtempSync(join(tmpdir(), "picture-opacity-"));
+  await build({
+    entryPoints: [resolve(__dirname, "harness/pictureOpacityPage.ts")],
+    bundle: true,
+    define: VM_IN_PAGE,
+    format: "iife",
+    outfile: join(outDir, "page.js"),
+    loader: { ".svg": "text", ".css": "text", ".html": "text", ".yaml": "text", ".sd": "text", ".luau": "text" },
+    logLevel: "silent",
+  });
+  writeFileSync(
+    join(outDir, "page.html"),
+    `<!doctype html><meta charset="utf-8"><body style="margin:0"><script src="page.js"></script></body>`,
+  );
+  css = readFileSync(resolve(__dirname, "../../src/spark-web-player.css"), "utf8");
+  browser = await chromium.launch();
+}, 180_000);
+
+afterAll(async () => {
+  await browser?.close();
+  rmSync(outDir, { recursive: true, force: true });
+}, 60_000);
+
+const call = <T>(page: Page, name: string, ...args: unknown[]): Promise<T> =>
+  page.evaluate(({ name, args }) => (window as any).pictureProbe[name](...args), { name, args }) as Promise<T>;
+
+async function open<T>(source: string, play: boolean, run: (page: Page) => Promise<T>): Promise<T> {
+  const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
+  try {
+    const page = await context.newPage();
+    page.on("pageerror", (error) => console.error(error.message));
+    await page.goto(pathToFileURL(join(outDir, "page.html")).href);
+    await page.waitForFunction(() => "pictureProbe" in window);
+    await call(page, "boot", source, css, play);
+    return await run(page);
+  } finally {
+    await context.close();
+  }
+}
+
+async function played(source: string, clicks: number, ms: number, selector = ".portrait"): Promise<Frame[][]> {
+  return open(source, true, async (page) => {
+    const lines: Frame[][] = [];
+    for (let i = 0; i < clicks; i += 1) {
+      lines.push(await call<Frame[]>(page, "advance", selector, ms));
+    }
+    return lines;
+  });
+}
+
+const tell = (frames: Frame[]) =>
+  frames
+    .map(
+      ({ at, looks }) =>
+        `${Math.round(at)} ms ${looks.map((l) => `${l.speaker ?? ""}[${l.pictures}] ${l.opacity} drawn=${l.drawn} before=${l.before} ${l.transform} ${l.translate}`).join(" | ")}`,
+    )
+    .join("\n");
+
+const showing = (frames: Frame[], picture: string): Look[] =>
+  frames.flatMap(({ looks }) => looks.filter(({ pictures }) => pictures.includes(picture)));
+
+const partly = (looks: Look[]) => looks.filter(({ drawn }) => drawn > 0.02 && drawn < 0.98);
+
+const expectRises = (values: number[], told: string) => {
+  for (let i = 1; i < values.length; i += 1) {
+    expect(values[i], told).toBeGreaterThanOrEqual(values[i - 1]! - 0.001);
+  }
+};
+
+describe("in Chromium, an element that shows pictures takes its opacity from its own styles (I-2871)", () => {
+  test("a new speaker's portrait, and one who returns after narration, fade in, and each fades out as it leaves", async () => {
+    const source = story(CAST, FADES, [
+      "RAFFLES: [[show portrait raffles]] Follow me.",
+      "BUNNY: [[show portrait bunny]] Where to?",
+      "They slip out of the window.",
+      "BUNNY: [[show portrait bunny]] Wait.",
+    ]);
+    const [arrives, narration, returns] = await played(source, 3, 1600);
+    for (const [frames, picture] of [[arrives, "bunny"], [returns, "bunny"]] as const) {
+      const looks = showing(frames!, picture);
+      expect(partly(looks).length, tell(frames!)).toBeGreaterThan(2);
+      expectRises(looks.map(({ drawn }) => drawn), tell(frames!));
+      expect(looks.at(-1)!.drawn, tell(frames!)).toBe(1);
+    }
+    for (const [frames, picture] of [[arrives, "raffles"], [narration, "bunny"]] as const) {
+      const looks = showing(frames!, picture);
+      expect(partly(looks).length, tell(frames!)).toBeGreaterThan(2);
+      expectRises(looks.map(({ drawn }) => 1 - drawn), tell(frames!));
+      expect(showing(frames!.slice(-1), picture), tell(frames!)).toEqual([]);
+    }
+  }, 120_000);
+
+  test("a returning portrait keeps the author's finished transform while it fades in", async () => {
+    const source = story(CAST, FADES, [
+      "RAFFLES: [[show portrait raffles]] [[animate portrait with squash]] Follow me.",
+      "They slip out.",
+      "RAFFLES: [[show portrait raffles]] Now.",
+    ]);
+    const [, returns] = await played(source, 2, 1300);
+    const looks = showing(returns!, "raffles");
+    expect(partly(looks).length, tell(returns!)).toBeGreaterThan(2);
+    expect(new Set(looks.map(({ transform }) => transform)), tell(returns!)).toEqual(new Set(["matrix(0.5, 0, 0, 0.5, 0, 0)"]));
+    expect(looks.at(-1)!.drawn, tell(returns!)).toBe(1);
+  }, 120_000);
+
+  test("a finished timed fade-in stays in, and the portrait still fades in when it returns", async () => {
+    const source = story(CAST, FADES, [
+      "RAFFLES: [[show portrait raffles]] Follow me.",
+      "RAFFLES: [[show portrait raffles]] [[animate portrait with fadein]] Come on.",
+      "They slip out.",
+      "RAFFLES: [[show portrait raffles]] Now.",
+    ]);
+    const [fadedIn, , returns] = await played(source, 3, 1300);
+    expect(fadedIn!.at(-1)!.looks[0], tell(fadedIn!)).toMatchObject({ drawn: 1, pictures: ["raffles"] });
+    const looks = showing(returns!, "raffles");
+    expect(partly(looks).length, tell(returns!)).toBeGreaterThan(2);
+    expect(looks.at(-1)!.drawn, tell(returns!)).toBe(1);
+  }, 120_000);
+
+  test("a dimmed text box stays dimmed when it arrives again", async () => {
+    const styles = `define style.dialogue {
+  opacity = 1
+  transition = "opacity 0.3s linear"
+  (@initial) { opacity = 0 }
+}`;
+    const source = story(LAYER, styles, [
+      "RAFFLES: [[show portrait raffles]] Follow me.",
+      "RAFFLES: [[animate dialogue with dim]] Come on.",
+      "They slip out.",
+      "RAFFLES: [[show portrait bunny]] Now.",
+    ]);
+    const [dimmed, narration, returns] = await played(source, 3, 700, ".dialogue");
+    expect(dimmed!.at(-1)!.looks[0]!.opacity, tell(dimmed!)).toBe(0.5);
+    for (const frames of [narration!, returns!]) {
+      expect(new Set(frames.flatMap(({ looks }) => looks.map(({ opacity }) => opacity))), tell(frames)).toEqual(new Set([0.5]));
+    }
+  }, 120_000);
+
+  test("a fade on the portrait's `@before` plays once as the portrait returns", async () => {
+    const styles = `define style.portrait {
+  (@before) {
+    content = "''"
+    opacity = 1
+    transition = "opacity 0.6s linear"
+  }
+  (@initial @before) { opacity = 0 }
+}`;
+    const source = story(CAST, styles, [
+      "RAFFLES: [[show portrait raffles]] Follow me.",
+      "They slip out.",
+      "RAFFLES: [[show portrait raffles]] Now.",
+    ]);
+    const [, returns] = await played(source, 2, 1300);
+    const values = showing(returns!, "raffles").map(({ before }) => before);
+    expect(values.filter((value) => value > 0.02 && value < 0.98).length, tell(returns!)).toBeGreaterThan(2);
+    expectRises(values, tell(returns!));
+    expect(values.at(-1), tell(returns!)).toBe(1);
+  }, 120_000);
+
+  test("a portrait moving from 0 to 100 px keeps moving while it shows new pictures", async () => {
+    const styles = `define style.portrait {
+  translate = "0px 0"
+  transition = "translate 1s linear"
+  (@showing(action)) { translate = "100px 0" }
+}`;
+    const source = story(LAYER, styles, [
+      "RAFFLES: [[show portrait raffles]] Follow me.",
+      "[[show portrait bunny]] They slip out. [[show portrait raffles]] Quietly.",
+    ]);
+    const [frames] = await played(source, 1, 1700);
+    const moved = frames!.map(({ looks }) => Number.parseFloat(looks[0]!.translate));
+    const replaced = frames!.findLastIndex(({ looks }) => looks[0]!.pictures.includes("bunny"));
+    expect(replaced, tell(frames!)).toBeGreaterThan(0);
+    expect(moved[replaced], tell(frames!)).toBeGreaterThan(5);
+    expect(moved[replaced], tell(frames!)).toBeLessThan(95);
+    expectRises(moved, tell(frames!));
+    expect(moved.filter((x) => x > 1 && x < 99).length, tell(frames!)).toBeGreaterThan(4);
+    expect(moved.at(-1), tell(frames!)).toBe(100);
+  }, 120_000);
+
+  test("keyframes with `composite: add` add to the style's opacity, and the next picture is back at it", async () => {
+    const source = story(LAYER, FAINT, [
+      "RAFFLES: [[show portrait raffles]] Follow me.",
+      "[[animate portrait with glow]] They slip out.",
+      "[[show portrait bunny]] Quietly.",
+    ]);
+    const [glows, next] = await played(source, 2, 400);
+    expect(glows![0]!.looks[0]!.drawn, tell(glows!)).toBeCloseTo(0.6, 5);
+    expect(glows!.at(-1)!.looks[0]!.drawn, tell(glows!)).toBeCloseTo(0.8, 5);
+    expect(next!.at(-1)!.looks[0], tell(next!)).toMatchObject({ pictures: ["bunny"] });
+    expect(next!.at(-1)!.looks[0]!.drawn, tell(next!)).toBeCloseTo(0.6, 5);
+  }, 120_000);
+
+  test("a show takes the opacity from an animation that also moves the portrait, and leaves the move", async () => {
+    const source = story(LAYER, "", [
+      "RAFFLES: [[show portrait raffles]] Follow me.",
+      "[[animate portrait with dimslide]] They slip out.",
+      "[[show portrait bunny]] Quietly.",
+    ]);
+    const [dims, next] = await played(source, 2, 400);
+    const moved = "matrix(1, 0, 0, 1, 20, 0)";
+    expect(dims!.at(-1)!.looks[0], tell(dims!)).toMatchObject({ drawn: 0.3, transform: moved });
+    expect(next!.at(-1)!.looks[0], tell(next!)).toMatchObject({ drawn: 1, transform: moved, pictures: ["bunny"] });
+  }, 120_000);
+
+  test("`[[hide portrait]]` stays hidden through the next lines, and the next show brings the portrait back", async () => {
+    const source = story(LAYER, "", [
+      "RAFFLES: [[show portrait raffles]] Follow me.",
+      "[[hide portrait]] They slip out.",
+      "Nobody sees.",
+      "[[show portrait bunny]] Quietly.",
+    ]);
+    const [hides, next, shows] = await played(source, 3, 400);
+    expect(hides!.at(-1)!.looks[0]!.drawn, tell(hides!)).toBe(0);
+    expect(new Set(next!.map(({ looks }) => looks[0]!.drawn)), tell(next!)).toEqual(new Set([0]));
+    expect(shows!.at(-1)!.looks[0], tell(shows!)).toMatchObject({ drawn: 1, pictures: ["bunny"] });
+  }, 120_000);
+
+  test("a show written with `after` leaves the portrait hidden until its picture appears", async () => {
+    const source = story(LAYER, "", [
+      "RAFFLES: [[show portrait raffles]] Follow me.",
+      "[[hide portrait]] They slip out.",
+      "[[show portrait bunny after 0.4s]] Quietly.",
+    ]);
+    const [, frames] = await played(source, 2, 1000);
+    expect(showing(frames!, "raffles").every(({ drawn }) => drawn === 0), tell(frames!)).toBe(true);
+    expect(frames!.at(-1)!.looks[0], tell(frames!)).toMatchObject({ drawn: 1, pictures: ["bunny"] });
+  }, 120_000);
+
+  test.each(["[[show portrait]]", "[[show portrait over 0.1s]]"])(
+    "`%s` brings a hidden portrait back and leaves its later `@hide` to fade it out",
+    async (show) => {
+      const source = story(LAYER, FADES, [
+        "RAFFLES: [[show portrait raffles]] Follow me.",
+        "[[hide portrait]] They slip out.",
+        `${show} Quietly.`,
+        "[[hide portrait]] Gone.",
+      ]);
+      const [, shows, hides] = await played(source, 3, 1300);
+      expect(shows![0]!.looks[0]!.drawn, tell(shows!)).toBe(0);
+      expect(partly(showing(shows!, "raffles")).length, tell(shows!)).toBeGreaterThan(0);
+      expect(shows!.at(-1)!.looks[0]!.drawn, tell(shows!)).toBe(1);
+      expect(partly(showing(hides!, "raffles")).length, tell(hides!)).toBeGreaterThan(2);
+      expect(hides!.at(-1)!.looks[0]!.drawn, tell(hides!)).toBe(0);
+    },
+    120_000,
+  );
+
+  test("a second picture shown while the portrait's `@initial` animation plays leaves that animation playing", async () => {
+    const styles = `define style.portrait {
+  (@initial) { animation = "pop" }
+}`;
+    const source = story(LAYER, styles, ["They slip out.", "[[show portrait raffles]] Quietly now."]);
+    const frames = await open(source, true, (page) =>
+      call<Frame[]>(page, "interrupt", ".portrait", 400, "portrait", "bunny"),
+    );
+    const looks = showing(frames, "bunny");
+    expect(partly(looks).length, tell(frames)).toBeGreaterThan(2);
+    expectRises(looks.map(({ drawn }) => drawn), tell(frames));
+    expect(looks.at(-1)!.drawn, tell(frames)).toBe(1);
+  }, 120_000);
+
+  test("an author's own `define animation.show` plays on the picture itself", async () => {
+    const styles = `define animation.show {
+  keyframes { { opacity = "0" }, { opacity = "0.8" } }
+  timing { duration = 0.6, easing = "linear" }
+}`;
+    const source = story(LAYER, styles, ["RAFFLES: [[show portrait raffles]] Follow me.", "[[show portrait bunny]] Quietly."]);
+    const [frames] = await played(source, 1, 1200);
+    const looks = showing(frames!, "bunny");
+    expect(new Set(looks.map(({ opacity }) => opacity)), tell(frames!)).toEqual(new Set([1]));
+    expect(partly(looks).length, tell(frames!)).toBeGreaterThan(2);
+    expect(looks.at(-1)!.drawn, tell(frames!)).toBeCloseTo(0.8, 5);
+  }, 120_000);
+});
+
+describe("in Chromium, a preview, a step back and a loaded save show a portrait at its settled look (I-2871)", () => {
+  const LINES: [line: string, picture: string | undefined, of: number][] = [
+    ["RAFFLES: [[show portrait raffles]] Follow me.", "raffles", 1],
+    ["[[hide portrait]] They slip out.", undefined, 0],
+    ["[[show portrait bunny]] Quietly.", "bunny", 1],
+    ["[[hide portrait]] Gone.", undefined, 0],
+    ["[[show portrait raffles]] Back again.", "raffles", 1],
+  ];
+
+  describe.each([
+    ["with fades", FADES, 1],
+    ["at 0.6", FAINT, 0.6],
+  ])("styled %s", (_, styles, settled) => {
+    const source = story(LAYER, styles, LINES.map(([line]) => line));
+    const lineOf = (text: string) => source.split("\n").findIndex((line) => line.includes(text));
+
+    const expectSettled = (looks: Look[], [line, picture, of]: (typeof LINES)[number], how: string) => {
+      const told = `${how} ${line}: ${JSON.stringify(looks)}`;
+      expect(Math.max(0, ...looks.map(({ drawn }) => drawn)), told).toBeCloseTo(settled * of, 5);
+      if (picture) {
+        expect(looks[0]!.pictures, told).toEqual([picture]);
+      }
+      expect(looks.every(({ presence }) => presence == null), told).toBe(true);
+    };
+
+    test("in the preview, on lines clicked in any order", async () => {
+      await open(source, false, async (page) => {
+        for (const line of [...LINES, ...[...LINES].reverse(), LINES[2]!, LINES[1]!, LINES[4]!]) {
+          expectSettled(await call<Look[]>(page, "preview", lineOf(line[0]), ".portrait"), line, "preview");
+        }
+      });
+    }, 180_000);
+
+    test("after a step back", async () => {
+      await open(source, true, async (page) => {
+        for (let i = 1; i < LINES.length; i += 1) {
+          await call(page, "advance", ".portrait", 900);
+        }
+        for (const line of [...LINES].reverse().slice(1)) {
+          expectSettled(await call<Look[]>(page, "stepBack", ".portrait"), line, "step back");
+        }
+      });
+    }, 180_000);
+
+    test("after a save loads", async () => {
+      for (const at of [0, 1, 2]) {
+        await open(source, true, async (page) => {
+          for (let i = 0; i < at; i += 1) {
+            await call(page, "advance", ".portrait", 900);
+          }
+          expectSettled(await call<Look[]>(page, "loadSave", source, css, ".portrait"), LINES[at]!, "loaded save");
+        });
+      }
+    }, 180_000);
+  });
+});

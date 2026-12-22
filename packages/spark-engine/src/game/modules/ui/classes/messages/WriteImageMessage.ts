@@ -22,7 +22,7 @@ export interface PictureTravel {
   timing: { delay: string; duration: string; easing: string };
 }
 
-export type LineAnimation = Animation & { arm?: string };
+export type LineAnimation = Animation & { arm?: string; releases?: "opacity" };
 
 export interface WriteImageInstruction {
   control: "show" | "hide" | "animate";

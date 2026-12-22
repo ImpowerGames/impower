@@ -238,6 +238,25 @@ const transitionParts = (
     return animation ? [{ ...animation, arm: k }] : [];
   });
 
+const releaseAtShow = (
+  context: AnimationContext | undefined,
+  e: ImageInstruction,
+  instant: boolean,
+): LineAnimation[] => {
+  const show = animationDefinition(context, { name: "show", after: e.after, ...beatOffset(e), over: 0 }, instant);
+  return show
+    ? [
+        {
+          ...show,
+          $name: "release_opacity",
+          keyframes: [],
+          timing: { delay: show.timing.delay, duration: "0s", iterations: 1, easing: "linear", fill: "none", direction: "normal" },
+          releases: "opacity",
+        },
+      ]
+    : [];
+};
+
 export const pictureLineAnimations = (
   context: AnimationContext | undefined,
   e: ImageInstruction,
@@ -257,14 +276,7 @@ export const pictureLineAnimations = (
   const assets = e.assets;
   const pictured = Boolean(assets && assets.length > 0);
   if (revealLayer && e.control === "show" && pictured) {
-    const reveal = animationDefinition(
-      context,
-      { name: "show", after: e.after, ...beatOffset(e), over: 0, ...(e.ease !== undefined ? { ease: e.ease } : {}) },
-      instant,
-    );
-    if (reveal) {
-      result.targetAnimations.push(reveal);
-    }
+    result.targetAnimations.push(...releaseAtShow(context, e, instant));
   }
   const written = withEntries(e);
   const entries = written.filter((entry) => !entry.kept);
@@ -309,6 +321,8 @@ export const pictureLineAnimations = (
       return end > 0 ? { ...animation, timing: { ...animation.timing, delay: `${end}s` } } : animation;
     });
   };
+  const layerArrival = (): LineAnimation[] =>
+    definitions(ownMotion("on_show")).map((animation) => (revealLayer ? { ...animation, releases: "opacity" } : animation));
   const leaving = (): Animation[] => [...leavingOwnMotion(PICTURE_ELEMENT_NAME), ...withs()];
   if (pictured) {
     if (e.control === "show") {
@@ -323,7 +337,7 @@ export const pictureLineAnimations = (
     result.targetAnimations.push(...usingArms);
   } else if (e.control === "hide" || e.control === "show") {
     result.targetAnimations.push(
-      ...(e.control === "hide" ? leavingOwnMotion(layerElementName ?? "") : definitions(ownMotion("on_show"))),
+      ...(e.control === "hide" ? leavingOwnMotion(layerElementName ?? "") : layerArrival()),
       ...usingArms,
       ...withs(),
     );
