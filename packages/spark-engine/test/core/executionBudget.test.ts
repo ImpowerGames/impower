@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -36,7 +37,7 @@ function longScene(beats: number): string {
 }
 
 const newGame = (program: unknown, executionStepLimit?: number) =>
-  new Game({
+  gameUnderTest({
     program: program as any,
     now: () => performance.now(),
     ...(executionStepLimit ? { executionStepLimit } : {}),
@@ -96,7 +97,7 @@ describe("no clock governs execution", () => {
     const beats = 400;
     const program = compileSrc(longScene(beats));
     let calls = 0;
-    const game = new Game({
+    const game = gameUnderTest({
       program: program as any,
       now: () => (calls++ < 2 ? 0 : 60 * 60 * 1000),
       setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {

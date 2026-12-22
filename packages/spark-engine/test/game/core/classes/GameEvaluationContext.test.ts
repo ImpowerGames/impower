@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compileProgram } from "../../../harness/compileProgram";
-import { Game } from "../../../../src/game/core/classes/Game";
+import { gameUnderTest } from "../../../harness/gameUnderTest";
 
 describe("a game's evaluation context", () => {
   const program = compileProgram(
@@ -19,7 +19,7 @@ describe("a game's evaluation context", () => {
   );
 
   it("holds numbers, strings and divert targets, and survives a clone", () => {
-    const game = new Game({
+    const game = gameUnderTest({
       program,
       now: () => 0,
       setTimeout: (handler: Function) => {

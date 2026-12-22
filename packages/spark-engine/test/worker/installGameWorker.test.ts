@@ -1,3 +1,4 @@
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { CreateGameMessage } from "../../src/game/core/classes/messages/CreateGameMessage";
 import { EnableGameDebugMessage } from "../../src/game/core/classes/messages/EnableGameDebugMessage";
@@ -35,7 +36,7 @@ describe("a game the worker creates", () => {
       },
       sendNotification() {},
       postMessage() {},
-    } as any);
+    } as any, vmBackendUnderTest);
     const send = async (message: unknown) => {
       for (const listener of listeners) {
         listener({ data: message } as MessageEvent);
@@ -100,7 +101,7 @@ describe("a request for a game's temporaries", () => {
       },
       sendNotification() {},
       postMessage() {},
-    } as any);
+    } as any, vmBackendUnderTest);
     const ask = async (message: unknown) => {
       for (const listener of listeners) {
         listener({ data: message } as MessageEvent);
@@ -161,7 +162,7 @@ describe("a request for the Lists scope", () => {
       },
       sendNotification() {},
       postMessage() {},
-    } as any);
+    } as any, vmBackendUnderTest);
     const ask = async (message: unknown) => {
       for (const listener of listeners) {
         listener({ data: message } as MessageEvent);
@@ -198,7 +199,7 @@ describe("the configuration a worker gives its game", () => {
     vi.stubGlobal("self", global);
     const { systemConfiguration } = installGameWorker({
       addEventListener() {},
-    } as any);
+    } as any, vmBackendUnderTest);
     let ran = 0;
 
     expect(systemConfiguration.setTimeout!(() => ran++, 5)).toBe(1);
@@ -233,7 +234,7 @@ describe("when the games a worker holds tick", () => {
       addEventListener: (_: string, listener: (e: MessageEvent) => void) => {
         listeners.push(listener);
       },
-    } as any);
+    } as any, vmBackendUnderTest);
     const pageFramed = () => {
       for (const listener of listeners) {
         listener({
@@ -315,7 +316,7 @@ describe("when the page answers or tells a game something (#2814)", () => {
         typeof result === "function" ? await result() : result,
       sendNotification() {},
       postMessage() {},
-    } as any);
+    } as any, vmBackendUnderTest);
     const deliver = (message: unknown) => {
       for (const listener of listeners) {
         listener({ data: message } as MessageEvent);

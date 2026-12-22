@@ -9,18 +9,19 @@ The operations are those of the VM's surface, which `docs/engine/vm-surface.md` 
 ```
 corpus/
   README.md
-  schema/                      the JSON Schema of the marks, the steps, a record, an exemption and a line of unrecorded.jsonl, and value.schema.json, the values they share
+  schema/                      the JSON Schema of the marks, the steps, a record, an exemption, a line of unrecorded.jsonl and a line of vm-ties.jsonl, and value.schema.json, the values they share
   cases/<area>.jsonl           the cases of one area
   exemptions/<area>.jsonl      the cases of an area that the TypeScript VM does not pass
   unrecorded.jsonl             the tests of the covered folders that have no case, and why
+  vm-ties.jsonl                the test files tied to the TypeScript VM, and what becomes of each
   build/                       packed programs, written by the pack step and not checked in
 ```
 
 An area groups cases about one subject, and a case's name says what it shows. Both are lowercase words and numbers joined by hyphens. A case is named everywhere by `<area>/<name>`. `cases/` holds one plain file for each area, named by the area followed by `.jsonl`, and nothing else: a reader refuses a folder, a link or junction, or any other file there, and the harness refuses to write through a link.
 
-Every area's file, every exemption list, `unrecorded.jsonl` and every JSON file under `build/` is UTF-8 text with no byte order mark, whose lines are separated by line feeds alone, with no carriage return anywhere. Each area's file, each exemption list and `unrecorded.jsonl` hold one JSON object on each line, have no blank line, and end their last line with a line feed. The `.bin` files under `build/` are bytes.
+Every area's file, every exemption list, `unrecorded.jsonl`, `vm-ties.jsonl` and every JSON file under `build/` is UTF-8 text with no byte order mark, whose lines are separated by line feeds alone, with no carriage return anywhere. Each area's file, each exemption list, `unrecorded.jsonl` and `vm-ties.jsonl` hold one JSON object on each line, have no blank line, and end their last line with a line feed. The `.bin` files under `build/` are bytes.
 
-The format's own JSON files are the areas' files, the exemption lists, `unrecorded.jsonl` and the positions files. In them, no object writes the same key twice, and every string and key holds well-formed text, with no lone UTF-16 surrogate written as an escape. A reader takes every number as the IEEE double nearest to its numeral, and checks a field that must be a whole number against that double, so a numeral too long for a double reads as its rounded value.
+The format's own JSON files are the areas' files, the exemption lists, `unrecorded.jsonl`, `vm-ties.jsonl` and the positions files. In them, no object writes the same key twice, and every string and key holds well-formed text, with no lone UTF-16 surrogate written as an escape. A reader takes every number as the IEEE double nearest to its numeral, and checks a field that must be a whole number against that double, so a numeral too long for a double reads as its rounded value.
 
 ## A case
 
@@ -289,6 +290,40 @@ Where the TypeScript VM differs from what a case expects, the case is on the exe
 
 A case is listed at most once, and only a case the corpus holds is listed. Every other VM runs the cases on the list like any other. The TypeScript runner replays them as well and requires each to differ first at the step and field its line names: a case that now matches every record fails as a stale exemption, so the line comes off the list once the difference is fixed, and a case that first differs anywhere else fails too.
 
+## Adding a case
+
+A case is added by writing a test and recording it. The records are never typed.
+
+1. Choose the area. It is named after the test file, so a case joins an area when its test joins that area's test file, and a new test file makes a new area. No list names the areas, so a new one needs no other edit.
+2. Write the test in one of these folders of `packages/sparkdown/test/`, and pass the test's vitest context to the harness:
+
+   | The case shows | Folder | Harness |
+   | --- | --- | --- |
+   | what a story plays | `runtime/` | `makeRuntimeStoryFromSource(source, context)` |
+   | what an operation of the surface returns, such as a save, a snapshot, an edit or the debugger | `memory/` | `memoryStory(source, context)`, then `perform(step)` |
+   | what a Luau snippet prints or raises | `luau-conformance/` | `runConformanceSource(source, context)` |
+
+   Assert what the case is about in the test as well, so a reader of a failure sees it.
+3. Record it. The harness writes only the tests that have no case, so the area's other cases stay as they are:
+
+   ```sh
+   SPARKDOWN_CORPUS_RECORD=1 node scripts/test-suite.mjs run packages/sparkdown test/luau-conformance/MathRounding.test.ts --wait 600
+   ```
+
+   In PowerShell, set `$env:SPARKDOWN_CORPUS_RECORD = "1"` before the command and remove it afterwards. The run prints why it did not record a test; the cases it wrote are new lines in the diff.
+4. Read the new lines of `cases/<area>.jsonl`. A recording holds whatever the VM returned, so check that the records say what the story should do.
+5. Check the [marks](#marks). The harness writes `area`, `layer` and `recordedFrom`.
+   - The layer comes from the harness: `runConformanceSource` records the `"luau"` layer and the other two record `"story"`. A snippet that Luau's own compiler cannot read passes `"story"` as the third argument of `runConformanceSource`.
+   - The tolerance is added by hand. When a record holds a result that two correct VMs can round differently, such as that of `math.sin`, write `"tolerance":"one-ulp"` after `"layer"` on the case's first line.
+6. Add an [exemption](#exemptions) only where the TypeScript VM differs from Luau, and file the ticket for the difference first. Record with `SPARKDOWN_CORPUS_LUAU_TICKET=I-<number>` set beside `SPARKDOWN_CORPUS_RECORD`, and the harness writes the case with Luau's text and adds its line to `exemptions/<area>.jsonl`. For a case that is already recorded, add the line by hand: the replay's failure names the step and the field that differ first, which are the line's `step` and `field`.
+7. Replay it. Run the test file again without the recording variable. For a file of a [covered folder](#tests-with-no-case), that run also checks that each of its tests has its case or its line in `unrecorded.jsonl`. Then run the runner's checks and replay the area. With `SPARKDOWN_CORPUS_AREA` set to an area, a replay file replays that area in place of its shard:
+
+   ```sh
+   SPARKDOWN_CORPUS_AREA=math-rounding node scripts/test-suite.mjs run packages/sparkdown test/corpus/corpusRunner.test.ts test/corpus/corpusReplay01.test.ts --wait 600
+   ```
+
+To change what a case expects, delete its lines and record it again.
+
 ## Recording a case
 
 Expected records are recorded from tests and never typed. A test that drives its story through the recording harness (`packages/sparkdown/test/runtime/runtimeRecordingHarness.ts`) plays it through the surface. It passes the harness its own vitest test context, as in `makeRuntimeStoryFromFile(feature, name, context)`, `makeRuntimeStoryFromDirectory(feature, name, context)` and `makeRuntimeStoryFromSource(source, context)`. A program or compiler test does the same through the runtime harness's `makeRuntimeStoryFromSource` or through `recordedScript(source, context)` in `packages/sparkdown/test/program/programHarness.ts`, whose source is a string or a map from file URI to text. A test that runs once for each of a list of cases is written with `test.for`, whose callback takes the context after the case. In recording mode the harness writes the steps the test made and the records the surface returned:
@@ -337,6 +372,22 @@ Each line of `unrecorded.jsonl` is one object, which `schema/unrecorded.schema.j
 | `reason` | what keeps the test from a case: the VM internals it reads, what the format cannot carry, or that it checks the compiler |
 | `fate` | what becomes of the test |
 
+## Tests tied to the TypeScript VM
+
+The tests build their VMs and games over one factory, `packages/sparkdown/test/vmUnderTest.ts`. `SPARKDOWN_VM_UNDER_TEST` names the VM it makes; `typescript`, the adapter over the TypeScript VM, is the default and the only one. A test of a story reads it through the surface, with the readers of `packages/sparkdown/test/vmReads.ts`, so it runs on whichever VM the factory makes.
+
+`vm-ties.jsonl` lists every test file, a test's support included, that still reaches a module of `packages/sparkdown/src/ts-vm/`, by its own import or through a helper it uses, that binds a JavaScript function its script calls, or declares one as `external` in a script it gives the tests' own compiler, which only the TypeScript VM runs, or that has tests it runs only over the TypeScript VM, by `OVER_TYPESCRIPT_VM` of the factory. A test that expects what only the TypeScript VM gives, such as a difference from Luau, is one of those. Each line is one object, which `schema/vm-tie.schema.json` checks, and the lines are in the order of their files:
+
+| Field | Holds |
+| --- | --- |
+| `file` | the file's path in the repository |
+| `fate` | what becomes of the file when the TypeScript VM is deleted: `"deleted"`, when it goes with that VM; `"rewritten"`, when some or all of its tests stay and play through the surface; or `"compile-side"`, when it checks the compiler and stays, playing its programs through the surface |
+| `reason` | what ties the file to that VM, and what takes the tie's place |
+
+For a file of a covered folder, `unrecorded.jsonl` also gives the fate of each test that has no case.
+
+`packages/sparkdown/test/vmTies.test.ts` reads every test file under `packages/` and fails when a tied file has no line, when a line names a file that is not tied, when a test outside `packages/sparkdown/test/` reads the story inside a game, and when anything but `packages/spark-engine/test/harness/gameUnderTest.ts` makes a game.
+
 ## Cases of the Luau layer
 
 A case of the `"luau"` layer states what Luau does, so its records come from the official Luau compiler and VM and not from the TypeScript VM. That VM is built to WebAssembly from the pinned upstream Luau checkout, with the build and its pin described in `packages/sparkdown/test/luau-conformance/upstream/VENDORING.md`, and `packages/sparkdown/test/luau-conformance/officialLuauVm.ts` loads it after checking each built file against the hash its build recorded.
@@ -365,7 +416,7 @@ What the TypeScript tools do not prove:
 
 ## The TypeScript runner
 
-The replay files `packages/sparkdown/test/corpus/corpusReplay01.test.ts` to `corpusReplay16.test.ts` replay every case, an exempted one as [Exemptions](#exemptions) says. Each file replays the areas of one shard: `replayShards.ts` deals the areas, largest first, to the shard with the fewest cases so far, so a new area joins a shard without editing a list. A case is compiled from its project, its program packed and loaded back from its bytes, and its steps run on the adapter over the current VM, so every case also proves the packed form. `corpusRunner.test.ts` replays no case: it checks that every exemption names a case, that each shard has its file and that every area belongs to exactly one shard, and it tests the exemption failure modes. Run the checks and one shard locally; `run` takes at most eight files, and the Test Suite workflow replays every shard on the pushed head:
+The replay files `packages/sparkdown/test/corpus/corpusReplay01.test.ts` to `corpusReplay16.test.ts` replay every case, an exempted one as [Exemptions](#exemptions) says. Each file replays the areas of one shard: `replayShards.ts` deals the areas, largest first, to the shard with the fewest cases so far, so a new area joins a shard without editing a list. A case is compiled from its project, its program packed and loaded back from its bytes, and its steps run on the VM that `SPARKDOWN_VM_UNDER_TEST` names, so every case also proves the packed form. `corpusRunner.test.ts` replays no case: it checks that every exemption names a case, that each shard has its file and that every area belongs to exactly one shard, and it tests the exemption failure modes. Run the checks and one shard locally; `run` takes at most eight files, and the Test Suite workflow replays every shard on the pushed head:
 
 ```sh
 node scripts/test-suite.mjs run packages/sparkdown test/corpus/corpusRunner.test.ts test/corpus/corpusReplay01.test.ts

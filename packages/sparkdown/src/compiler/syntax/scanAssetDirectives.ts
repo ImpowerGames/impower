@@ -70,6 +70,10 @@ const carriedImageWrite = (directive: CompiledDirective): SceneImageWrite => {
   if (typeof to === "string" && to) {
     write.to = to;
   }
+  const morph = directive.clauses["morph"];
+  if (typeof morph === "string" && morph) {
+    write.morph = morph;
+  }
   return write;
 };
 

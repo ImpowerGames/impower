@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { createHarness, flattenMessages, flushMicrotasks } from "./harness/uiTestHarness";
+import { choicesOf } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `define image.sky {
   src = "https://example.com/sky.png"
@@ -417,11 +418,11 @@ end
     await settle();
     expect(ui.state.text?.action?.map((s: any) => s.text).join("")).toBe("Before.");
     const saved = stampsNow();
-    for (let i = 0; i < 8 && h.game.story.currentChoices.length === 0; i += 1) {
+    for (let i = 0; i < 8 && choicesOf(h.game.vm).length === 0; i += 1) {
       h.game.clickedToContinue();
       await settle();
     }
-    expect(h.game.story.currentChoices.length).toBeGreaterThan(0);
+    expect(choicesOf(h.game.vm).length).toBeGreaterThan(0);
     const back = await h.game.rollBack("beat");
     expect(back.moved).toBe(true);
     expect(stampsNow()).toEqual(saved);

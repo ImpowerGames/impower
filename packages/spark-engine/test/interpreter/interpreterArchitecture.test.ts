@@ -78,7 +78,7 @@ describe("InterpreterModule architecture and doc drift guard", () => {
       expect(
         imports.filter(
           (spec) =>
-            /(^|\/)(InterpreterModule|Game|Module|Connection|AssetModule|AudioModule|UIModule|WorldModule|CoreModule|SynthBuffer)(\.[cm]?[jt]s)?$/.test(
+            /(^|\/)(InterpreterModule|Game|Module|Connection|AssetModule|AudioModule|UIModule|WorldModule|CoreModule|SynthBuffer|ToneSampleCache)(\.[cm]?[jt]s)?$/.test(
               spec,
             ) ||
             spec.includes("core/classes/messages") ||

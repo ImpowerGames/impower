@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { Game } from "../../src/game/core/classes/Game";
 import { GameExecutedMessage } from "../../src/game/core/classes/messages/GameExecutedMessage";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
 
@@ -223,7 +223,7 @@ describe("the game's execution report on the program engine", () => {
     const startFrom = { file: MAIN, line: TEXT.split("\n").indexOf("    Come in.") };
     const { program } = compile(startFrom);
     expect(program.chunks).toBeDefined();
-    const game = new Game({
+    const game = gameUnderTest({
       now: () => 0,
       setTimeout: (handler: Function) => {
         handler();

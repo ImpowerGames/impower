@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 type Harness = ReturnType<typeof createHarness>;
 
@@ -353,7 +354,7 @@ describe("a click that shows a started line whole leaves its picture writes as t
       await update(h, 100);
       expect(coordinator(h)._finishedExecution).toBe(false);
       expect(writes("scripted").map((write) => write.params.instant)).toEqual([false]);
-      h.game.story.variablesState.$("extra", true);
+      setGlobal(h.game.vm, "extra", true);
       ui.refreshLayouts();
       await flushMicrotasks(30);
       const [kept, added] = ui.findIds("picture");

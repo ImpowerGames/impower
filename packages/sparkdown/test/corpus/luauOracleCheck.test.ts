@@ -11,6 +11,7 @@ import { CaseProgram } from "./CaseProgram";
 import { checkAgainstLuau, plainLuauOf } from "./luauOracleCheck";
 import { CaseRecorder, recordedStory } from "./recordedStory";
 import { replayCase, replayExemptedCase } from "./replayCase";
+import { OVER_TYPESCRIPT_VM } from "../vmUnderTest";
 
 let vm: LuauVm;
 
@@ -62,7 +63,7 @@ describe("checking a plain-Luau case against the official Luau VM", () => {
     });
   });
 
-  test("restates a printed line as Luau prints it and names the first field that differs", () => {
+  test.runIf(OVER_TYPESCRIPT_VM)("restates a printed line as Luau prints it and names the first field that differs", () => {
     const recorded = played('print("one")\nprint("b", 2, nil)');
     const verdict = checkAgainstLuau(recorded, vm);
     expect(verdict.kind).toBe("differs");
@@ -89,7 +90,7 @@ describe("checking a plain-Luau case against the official Luau VM", () => {
     replayExemptedCase(restated, { case: "snippet", step: 4, field: "stop.beat.display[0].text[0].text", reason: "r", ticket: "I-1" });
   });
 
-  test("restates a printed line holding a backslash: the beat's parts read its escape, its display table keeps it", () => {
+  test.runIf(OVER_TYPESCRIPT_VM)("restates a printed line holding a backslash: the beat's parts read its escape, its display table keeps it", () => {
     const verdict = checkAgainstLuau(played('print("a\\\\b", 1)'), vm);
     expect(verdict).toMatchObject({ kind: "differs", luau: { lines: ["a\\b\t1"] }, vm: { lines: ["a\\b 1"] } });
     if (verdict.kind !== "differs") return;
@@ -109,6 +110,9 @@ describe("checking a plain-Luau case against the official Luau VM", () => {
       kind: "agrees",
       luau: { lines: ["a\nb", "c"], completed: true, error: null },
     });
+  });
+
+  test.runIf(OVER_TYPESCRIPT_VM)("restates a printed line holding a line feed", () => {
     const verdict = checkAgainstLuau(played('print("a\\nb", 1)'), vm);
     expect(verdict).toMatchObject({ kind: "differs", luau: { lines: ["a\nb\t1"] }, vm: { lines: ["a\nb 1"] } });
     if (verdict.kind !== "differs") return;
@@ -117,7 +121,7 @@ describe("checking a plain-Luau case against the official Luau VM", () => {
     });
   });
 
-  test("restates an error message as Luau raises it", () => {
+  test.runIf(OVER_TYPESCRIPT_VM)("restates an error message as Luau raises it", () => {
     const recorded = played("utf8.char('x')");
     const verdict = checkAgainstLuau(recorded, vm);
     expect(verdict).toMatchObject({
@@ -160,7 +164,7 @@ describe("checking a plain-Luau case against the official Luau VM", () => {
     });
   });
 
-  test("refuses to restate a case whose VM stops where Luau runs on", () => {
+  test.runIf(OVER_TYPESCRIPT_VM)("refuses to restate a case whose VM stops where Luau runs on", () => {
     expect(checkAgainstLuau(played('assert(#"é" == 2)\nprint("after")'), vm)).toMatchObject({
       kind: "unrestatable",
       reason: "Luau runs the snippet to its end, and the VM does not",
@@ -172,7 +176,7 @@ describe("checking a plain-Luau case against the official Luau VM", () => {
   });
 });
 
-describe("recording a plain-Luau case", () => {
+describe.runIf(OVER_TYPESCRIPT_VM)("recording a plain-Luau case", () => {
   const corpusRoot = mkdtempSync(join(tmpdir(), "corpus-oracle-"));
   const withTicket = new CaseRecorder(corpusRoot);
   const withoutTicket = new CaseRecorder(corpusRoot);
@@ -265,7 +269,7 @@ describe("recording a plain-Luau case", () => {
   });
 });
 
-describe("recording several plain-Luau cases that differ from Luau", () => {
+describe.runIf(OVER_TYPESCRIPT_VM)("recording several plain-Luau cases that differ from Luau", () => {
   const corpusRoot = mkdtempSync(join(tmpdir(), "corpus-oracle-several-"));
   const first = new CaseRecorder(corpusRoot);
   const again = new CaseRecorder(corpusRoot);

@@ -4,6 +4,7 @@ import { lastSearchStats } from "@impower/sparkdown/src/route";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
 import { searchRouteTo } from "../src/main/workers/searchRouteTo";
+import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const URI = "file:///local/main.sd";
 
@@ -35,7 +36,7 @@ const compile = (compiler: SparkdownCompiler) =>
   compiler.compile({ textDocument: { uri: URI } } as never);
 
 const newGame = (program: any) =>
-  new Game({
+  gameUnderTest({
     program,
     now: () => 0,
     setTimeout: ((fn: Function) => {

@@ -12,6 +12,7 @@ import {
   TOP_LEVEL_START,
   type ProgramAddress,
 } from "@impower/sparkdown/src/compiler/types";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -39,7 +40,7 @@ function compileSrc(src: string) {
 }
 
 const newGame = (program: unknown) =>
-  new Game({
+  gameUnderTest({
     program: program as any,
     now: () => 0,
     setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {

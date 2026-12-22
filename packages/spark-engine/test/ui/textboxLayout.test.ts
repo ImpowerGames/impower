@@ -9,6 +9,7 @@ import {
   MAIN_URI,
   type UIHarness,
 } from "./harness/uiTestHarness";
+import { choiceTexts } from "@impower/sparkdown/test/vmReads";
 
 const UNSHOWN = "No open layout shows this text. Open textbox or textstream.";
 
@@ -927,7 +928,7 @@ end
   test("a menu with the textbox screen closed still opens choices, which stands outside the screen", async () => {
     const source = `${NO_INITIAL_LAYOUTS}\nscene start\n  choose\n    * [Stay.]\n      Stayed.\n    * [Leave.]\n      Left.\n  end\nend\n`;
     const { h, unshown } = await previewAt(source, 5);
-    expect(h.game.story.currentChoices.map((c) => c.text)).toEqual([
+    expect(choiceTexts(h.game.vm)).toEqual([
       "Stay.",
       "Leave.",
     ]);
@@ -955,7 +956,7 @@ scene start
 end
 `;
     const { h, unshown } = await previewAt(source, lineOf(source, "  choose"));
-    expect(h.game.story.currentChoices.map((c) => c.text)).toEqual([
+    expect(choiceTexts(h.game.vm)).toEqual([
       "Stay.",
       "Leave.",
     ]);

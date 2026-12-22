@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { runConformanceSource } from "./conformanceTestHarness";
+import { OVER_TYPESCRIPT_VM } from "../vmUnderTest";
 
 describe("collectgarbage / gcinfo no-op", () => {
-  test("collectgarbage() returns 0 and doesn't error", (context) => {
+  test.runIf(OVER_TYPESCRIPT_VM)("collectgarbage() returns 0 and doesn't error", (context) => {
     const r = runConformanceSource(
       `collectgarbage()\nassert(collectgarbage("count") == 0)`, context,
     );
@@ -12,7 +13,7 @@ describe("collectgarbage / gcinfo no-op", () => {
     expect(r.returnedOK).toBe(true);
   });
 
-  test("gcinfo() returns 0 and doesn't error", (context) => {
+  test.runIf(OVER_TYPESCRIPT_VM)("gcinfo() returns 0 and doesn't error", (context) => {
     const r = runConformanceSource(
       `assert(gcinfo() == 0)`, context,
     );

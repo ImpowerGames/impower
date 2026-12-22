@@ -1,8 +1,10 @@
-import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
+import type { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { describe, expect, test } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
 import { searchRouteTo } from "../src/main/workers/searchRouteTo";
+import { globalOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -29,7 +31,7 @@ function compile(text: string) {
 }
 
 function gameOf(program: unknown) {
-  return new Game({
+  return gameUnderTest({
     program,
     now: () => 0,
     setTimeout: ((fn: Function) => {
@@ -65,8 +67,8 @@ function resumedAndFresh(text: string, first: string, second: string) {
   searchRouteTo(fresh, target(fresh, text, second), new RouteSearchLog(), {});
   expect(fresh.simulation).toBe("success");
   return {
-    resumed: kept.story.variablesState["total"] as number,
-    fresh: fresh.story.variablesState["total"] as number,
+    resumed: globalOf(kept.vm, "total") as number,
+    fresh: globalOf(fresh.vm, "total") as number,
   };
 }
 

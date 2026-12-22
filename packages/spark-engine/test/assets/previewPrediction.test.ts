@@ -15,6 +15,7 @@ import {
   flushMicrotasks,
   MAIN_URI,
 } from "../ui/harness/uiTestHarness";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const asset = (type: string, name: string, ext: string): File => ({
   uri: `inmemory:///${name}.${ext}`,
@@ -246,7 +247,7 @@ const checkpointFor = (story: string, line: number): string | null => {
   const { program } = compileUI(story, {
     assets: ASSETS,
   });
-  const sim: any = new Game({
+  const sim: any = gameUnderTest({
     program: program as any,
     now: () => 0,
     setTimeout: syncTimeout,

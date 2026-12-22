@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { Game } from "../../src/game/core/classes/Game";
 import { compileProgram, requireChunks } from "../harness/compileProgram";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
 const plan = (source: string, line: number) => {
   const program = requireChunks(compileProgram(source), "fin route fixture");
-  const game = new Game({ program: program as any, now: () => 0 } as any);
+  const game = gameUnderTest({ program: program as any, now: () => 0 } as any);
   const fin = programLocator(program as any).addressAt(URI, line)!;
   return {
     fin,

@@ -1,8 +1,8 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
-import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import { describe, expect, test } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
 import { searchRouteTo } from "../src/main/workers/searchRouteTo";
+import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -28,7 +28,7 @@ function routeToLeft() {
     ],
   } as never);
   const program = compiler.compile({ textDocument: { uri: URI } }).program;
-  const game = new Game({
+  const game = gameUnderTest({
     program,
     now: () => 0,
     setTimeout: ((fn: Function) => {

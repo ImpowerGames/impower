@@ -6,10 +6,13 @@ import { listCases, readArea, readExemptions, type CaseRef } from "./caseFiles";
 import { caseIdOf, type CorpusCase } from "./caseFormat";
 import { CORPUS_ROOT } from "./corpusRoot";
 import { replayCase, replayExemptedCase } from "./replayCase";
+import { TYPESCRIPT_VM, VM_UNDER_TEST } from "../vmUnderTest";
 
 export const REPLAY_SHARD_COUNT = 16;
 
 export const CASE_TIMEOUT_MS = 300_000;
+
+export const AREA_SETTING = "SPARKDOWN_CORPUS_AREA";
 
 const REPLAY_FILE = /^corpusReplay(\d+)\.test\.ts$/;
 
@@ -41,6 +44,9 @@ export const replayFileIndices = (): number[] =>
     .filter((index): index is number => index !== null)
     .sort((a, b) => a - b);
 
+export const exemptionsFor = (vm: string): ReturnType<typeof readExemptions> =>
+  vm === TYPESCRIPT_VM ? readExemptions(CORPUS_ROOT) : new Map();
+
 export const replayShardOf = (fileUrl: string): void => {
   const fileName = basename(fileURLToPath(fileUrl));
   const index = replayFileIndex(fileName);
@@ -48,8 +54,12 @@ export const replayShardOf = (fileUrl: string): void => {
     throw new Error(`${fileName} names no replay shard from 1 to ${REPLAY_SHARD_COUNT}.`);
   }
   const cases = listCases(CORPUS_ROOT);
-  const exemptions = readExemptions(CORPUS_ROOT);
-  const areas = new Set(shardAreas(cases, REPLAY_SHARD_COUNT)[index - 1]);
+  const exemptions = exemptionsFor(VM_UNDER_TEST);
+  const named = process.env[AREA_SETTING];
+  if (named && !cases.some(({ area }) => area === named)) {
+    throw new Error(`${AREA_SETTING} names no corpus area "${named}"; the areas are ${[...new Set(cases.map(({ area }) => area))].join(", ")}.`);
+  }
+  const areas = new Set(named ? [named] : shardAreas(cases, REPLAY_SHARD_COUNT)[index - 1]);
   const read = new Map<string, Map<string, CorpusCase>>();
   const readCase = (ref: CaseRef): CorpusCase => {
     if (!read.has(ref.area)) {

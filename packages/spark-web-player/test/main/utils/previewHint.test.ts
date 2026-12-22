@@ -1,4 +1,3 @@
-import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import {
   assetItemKey,
   type AssetItem,
@@ -16,6 +15,7 @@ import {
   type PreviewHintCache,
   type PreviewHintState,
 } from "../../../src/main/utils/previewHint";
+import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const URI = "file://proj/main.sd";
 
@@ -152,7 +152,7 @@ describe("planPreviewCompileHint (#3499)", () => {
     expect(JSON.stringify(canonical.context!["filteredimage"])).toBe(context);
     const edited = compile(scene(after), 2, files);
     const names = edited.sceneAssets!["A"]!.beats.flatMap((b) => b.image ?? []);
-    const game = new Game({ program: edited } as any);
+    const game = gameUnderTest({ program: edited } as any);
     return {
       hint,
       engine: game.module.assets.resolveImageItems(names),
@@ -253,7 +253,7 @@ end
 
 ${STORY}`;
       const configured = compile(story);
-      const game = new Game({ program: configured } as any);
+      const game = gameUnderTest({ program: configured } as any);
       const { _predictor: predictor } = game.module.assets as any;
       for (let line = 5; line < story.split("\n").length - 2; line++) {
         if (!story.split("\n")[line]!.startsWith("  Line")) {
@@ -266,12 +266,12 @@ ${STORY}`;
         }
         const theirs = predictor
           .predictFrom(scene, address, false, { audio: false, video: false })
-          .map((batch: any) => [batch.priority, keys(batch.items)]);
+          .map((batch: any) => [batch.priority, keys(batch.items), batch.lines]);
         const { predicted } = planPreviewHint(configured, URI, line, undefined, false)!;
         const ours = [
-          [1, keys(predicted!.next)],
-          [2, keys(predicted!.scene)],
-          [3, keys(predicted!.successors)],
+          [1, keys(predicted!.next), predicted!.lines.next],
+          [2, keys(predicted!.scene), predicted!.lines.scene],
+          [3, keys(predicted!.successors), predicted!.lines.successors],
         ].filter(([, items]) => (items as string[]).length > 0);
         expect({ distance, line, ours }).toEqual({ distance, line, ours: theirs });
       }
@@ -291,7 +291,7 @@ end
 `;
     const files = [sound("chime"), sound("theme")];
     const noisy = compile(story, 1, files);
-    const game = new Game({ program: noisy } as any);
+    const game = gameUnderTest({ program: noisy } as any);
     const line = story.split("\n").indexOf("  Line one.");
     const on = planPreviewHint(noisy, URI, line, undefined, true)!;
     const chime = game.module.assets.resolveAudioItems(["chime"]);
@@ -307,7 +307,7 @@ end
   });
 
   it("asks for the same pictures the engine resolves for the same names", () => {
-    const game = new Game({ program } as any);
+    const game = gameUnderTest({ program } as any);
     const names = program.sceneAssets!["A"]!.beats.flatMap((b) => b.image ?? []);
     for (const name of names) {
       const theirs = game.module.ui.getImageSrcsByName(name) ?? [];
@@ -330,7 +330,7 @@ scene A
 end
 `;
     const filtered = compile(story, 1, [svg("hall")]);
-    const game = new Game({ program: filtered } as any);
+    const game = gameUnderTest({ program: filtered } as any);
     const theirs = game.module.ui.getImageSrcsByName("hall:glow");
     expect(theirs).toHaveLength(1);
     expect(theirs![0]).toMatch(/^\/file:\/proj\/hall\.svg\?v=1&attributes=/);
@@ -362,7 +362,7 @@ scene A
 end
 `;
     const program = compile(story, 1, [ava, ...layers("bea", "png"), ...layers("cal", "svg")]);
-    const game = new Game({ program } as any);
+    const game = gameUnderTest({ program } as any);
     const gate = (...names: string[]) => game.module.assets.resolveImageItems(names);
     const hint = planPreviewHint(program, URI, story.split("\n").indexOf("  Line one."), undefined, false)!;
     expect(hint.cursor).toEqual(gate("ava"));
@@ -419,7 +419,7 @@ end
     const inB = plan(18, plan(3)!.state)!;
     expect(inB.state.scene).toBe("B");
     expect(srcs(inB.cursor)).toEqual([src("room2")]);
-    expect(inB.predicted).toEqual({ next: [], scene: [], successors: [] });
+    expect(inB.predicted).toEqual({ next: [], scene: [], successors: [], lines: { next: [], scene: [], successors: [] } });
   });
 
   it("asks again after a recompile", () => {
@@ -435,7 +435,7 @@ end
     const nowhere = planPreviewHint(program, URI, 999, plan(3)!.state, false)!;
     expect(nowhere.state.scene).toBeUndefined();
     expect(nowhere.cursor).toEqual([]);
-    expect(nowhere.predicted).toEqual({ next: [], scene: [], successors: [] });
+    expect(nowhere.predicted).toEqual({ next: [], scene: [], successors: [], lines: { next: [], scene: [], successors: [] } });
   });
 });
 
@@ -457,8 +457,8 @@ describe("applyPreviewHint", () => {
     const calls: string[] = [];
     const cache: PreviewHintCache = {
       hint: (items) => calls.push(`hint:${items.length}`),
-      predict: (items, priority, replace) =>
-        calls.push(`${replace ? "replace" : "add"}:${items.length}@${priority}`),
+      predict: (items, priority, replace, lines) =>
+        calls.push(`${replace ? "replace" : "add"}:${items.length}@${priority}#${lines}`),
     };
     return { calls, cache };
   };
@@ -468,9 +468,14 @@ describe("applyPreviewHint", () => {
     const { calls, cache } = fake();
     applyPreviewHint(cache, {
       cursor: [item(1)],
-      predicted: { next: [item(1)], scene: [item(2)], successors: [item(3)] },
+      predicted: {
+        next: [item(1)],
+        scene: [item(2)],
+        successors: [item(3)],
+        lines: { next: [0], scene: [1], successors: [2] },
+      },
     });
-    expect(calls).toEqual(["hint:1", "replace:1@1", "add:1@2", "add:1@3"]);
+    expect(calls).toEqual(["hint:1", "replace:1@1#0", "add:1@2#1", "add:1@3#2"]);
   });
 
   it("replaces the last hint and leaves the prediction alone for a suggestion's hint", () => {

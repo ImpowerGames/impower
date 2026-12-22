@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 import type { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { createHarness, flushMicrotasks, MAIN_URI, type UIHarness } from "./harness/uiTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
+import { callInStory } from "../harness/gameUnderTest";
 
 const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
 <g data-name="shape.dialogue default"><path data-name="rim" d="M0,0 L100,0 L100,100 L0,100Z" fill="#000"/></g>
@@ -888,10 +890,10 @@ describe("a style's `image` beside script pictures, clears and loops, through a 
       const [box] = idsOf(h, "box");
       ids.add(box!);
       await report(h, pass % 2 ? "raised" : "resting", box);
-      (h.game.story as any).variablesState.$("shown", false);
+      setGlobal(h.game.vm, "shown", false);
       h.game.module.ui.refreshLayouts();
       await flushMicrotasks(10);
-      (h.game.story as any).variablesState.$("shown", true);
+      setGlobal(h.game.vm, "shown", true);
       h.game.module.ui.refreshLayouts();
       await flushMicrotasks(10);
     }
@@ -1152,7 +1154,7 @@ end
     const firstIds = createdIds(play, "box");
     expect(firstIds).toHaveLength(2);
     for (const showing of [false, true]) {
-      play.game.story.variablesState.$("shown", showing);
+      setGlobal(play.game.vm, "shown", showing);
       play.game.module.ui.refreshLayouts();
       await flushMicrotasks(25);
     }
@@ -1511,7 +1513,7 @@ end
     const [box] = play.game.module.ui.findIds("box");
     expect(box).toBeDefined();
     play.reset();
-    play.game.story.variablesState.$("occupied", true);
+    setGlobal(play.game.vm, "occupied", true);
     play.game.module.ui.refreshLayouts();
     await flushMicrotasks(25);
     expect(play.game.module.ui.findIds("lead")).toHaveLength(1);
@@ -1549,7 +1551,7 @@ end
     await sampleOn(play, box!, "raised");
     expect(named(play, "box")).toContain("raised");
     play.reset();
-    play.game.story.variablesState.$("occupied", false);
+    setGlobal(play.game.vm, "occupied", false);
     play.game.module.ui.refreshLayouts();
     await flushMicrotasks(25);
     expect(play.game.module.ui.findIds("lead")).toEqual([]);
@@ -1696,7 +1698,7 @@ end
     await sampleOn(play, box, "raised");
     expect(written(play, "box")).toContain("raised");
     play.reset();
-    play.game.story.EvaluateFunction("reverse", []);
+    callInStory(play.game, "reverse");
     play.game.module.ui.refreshLayouts();
     await flushMicrotasks(30);
     expect(play.game.module.ui.findIds("box")).toEqual([box]);

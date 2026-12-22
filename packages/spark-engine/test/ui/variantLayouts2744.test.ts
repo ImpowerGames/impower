@@ -4,6 +4,7 @@ import type { Instructions } from "../../src/game/core/types/Instructions";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { coordinator, press, tick, typed } from "./harness/reactiveDrivers";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const DEFS = `define character.raffles {
   name = "RAFFLES"
@@ -420,7 +421,7 @@ end
     expect(roots[0].attributes).toMatchObject({ "data-variant": "receive", "data-speaker": "bunny" });
     expect(created(h, "dialogue bubble original")).toHaveLength(1);
     expect(created(h, "dialogue bubble changed")).toEqual([]);
-    (h.game.story as any).variablesState.$("alt", true);
+    setGlobal(h.game.vm, "alt", true);
     ui(h).refreshLayouts();
     await settle(h);
     expect(created(h, "dialogue bubble changed")).toHaveLength(1);

@@ -3,6 +3,8 @@ import type { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { Game } from "../../src/game/core/classes/Game";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
+import { callInStory } from "../harness/gameUnderTest";
 
 const SOURCE = `define image.SPRITE {
   src = "https://example.com/hero.png"
@@ -387,7 +389,7 @@ define style.frame {
     await hideOutsideALine(h, "face");
     expect(claimed(h)).toHaveLength(2);
     expect(marked(h)).toEqual(["face"]);
-    (h.game.story as any).EvaluateFunction("shrink", []);
+    callInStory(h.game, "shrink");
     ui.refreshLayouts();
     await flushMicrotasks(20);
     expect(ui.findIds("face")).toHaveLength(1);
@@ -498,7 +500,7 @@ define style.frame {
     expect(ui.findIds("face")).toHaveLength(1);
     await hideOutsideALine(h, "face");
     expect(marked(h)).toEqual(["face"]);
-    (h.game.story as any).variablesState.$("left", false);
+    setGlobal(h.game.vm, "left", false);
     ui.refreshLayouts();
     await flushMicrotasks(20);
     expect(claims(h)).toBe(0);

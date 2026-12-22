@@ -1,6 +1,7 @@
 import { SetRoutePinsMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetRoutePinsMessage";
 import { describe, expect, it } from "vitest";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
+import { globalOf } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `store trust = 0
 
@@ -28,7 +29,7 @@ const shown = (h: any) => {
       d.kind,
       d.text,
     ]),
-    trust: game.story.variablesState["trust"],
+    trust: globalOf(game.vm, "trust"),
   };
 };
 

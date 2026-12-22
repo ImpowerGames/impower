@@ -155,11 +155,11 @@ export default class AssetManager extends Manager {
         trimLayers: msg.params.trimLayers,
       });
     } else if (PrefetchAssetsMessage.type.isNotification(msg)) {
-      const { items, priority, replace } = msg.params;
+      const { items, priority, replace, lines, more } = msg.params;
       if (replace === undefined) {
         this.cache.prefetch(items, priority);
       } else {
-        this.cache.predict(items, priority, replace);
+        this.cache.predict(items, priority, replace, lines, more);
       }
     } else if (GiveUpAssetsMessage.type.isNotification(msg)) {
       this.cache.giveUp(msg.params.pin);

@@ -3,6 +3,7 @@ import type { Argument, ValueRef } from "../../src/vm";
 import { testCompiler, testVm } from "../engineUnderTest";
 import { programSession } from "../program/programHarness";
 import { runToStop, script, vmOf } from "./storyVmHarness";
+import { vmBackendUnderTest } from "../vmUnderTest";
 
 const STORY = script(
   "store score = 0",
@@ -395,7 +396,8 @@ describe("the story VM's debug operations over ProgramStory", () => {
       mark: "-> side.mark",
     });
     const snapshot = vm.capture("keyframe");
-    vm.setProgramRoot(
+    vmBackendUnderTest.update(
+      vm,
       session.edit(
         initial,
         script(
@@ -443,7 +445,7 @@ describe("the story VM's debug operations over ProgramStory", () => {
     vm.run();
     expect(vm.call("getWhere", [])).toMatchObject({ ok: true, values: ["-> side"] });
     const snapshot = vm.capture("keyframe");
-    vm.setProgramRoot(session.edit(initial, script(...kept)));
+    vmBackendUnderTest.update(vm, session.edit(initial, script(...kept)));
     expect(vm.restore(snapshot).ok).toBe(true);
     const asFunction = { ok: true, values: [{ kind: "function", function: expect.any(Number) }] };
     expect(vm.call("getFn", [])).toMatchObject({ ok: true, values: [null] });
@@ -484,7 +486,7 @@ describe("the story VM's debug operations over ProgramStory", () => {
     compiler.updateFile({
       file: main(script("store g = nil", "store c = nil", "scene start", "  Beat 1.", "  Beat 2.", "end"), 2),
     } as never);
-    vm.setProgramRoot(compiler.compile({ textDocument: { uri: "file:///C:/proj/main.sd" } }).program.chunks!);
+    vmBackendUnderTest.update(vm, compiler.compile({ textDocument: { uri: "file:///C:/proj/main.sd" } }).program.chunks!);
     expect(vm.restore(snapshot).ok).toBe(true);
     expect(functionNamesOf(vm, ["g", "c"])).toEqual({ g: null, c: null });
   });

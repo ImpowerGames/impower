@@ -4,6 +4,7 @@ import {
   flushMicrotasks,
   MAIN_URI,
 } from "./harness/uiTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `store hp = 100
 view main {
@@ -98,7 +99,7 @@ describe("screen lifecycle ([[open/close SCREEN]])", () => {
     expect(ui._mountedLayouts.has("hud")).toBe(false);
 
     h.reset();
-    (h.game.story as any).variablesState.$("hp", 7);
+    setGlobal(h.game.vm, "hp", 7);
     ui.refreshLayouts();
     const hudUpdate = h
       .snapshotFiltered("ui/update")

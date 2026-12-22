@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { fixedHost, testVm } from "../engineUnderTest";
 import { programSession } from "../program/programHarness";
 import { rootOf, runToStop, script, vmOf } from "./storyVmHarness";
+import { vmBackendUnderTest } from "../vmUnderTest";
 
 const STORY = script(
   "store count = 1",
@@ -59,7 +60,7 @@ describe("the story VM's program operations over ProgramStory", () => {
     const session = programSession(STORY);
     const { vm } = testVm(session.root);
     vm.setGlobal("count", 9);
-    expect(vm.setProgramRoot(session.edit("Again {count}.", "Then {count}."))).toEqual({
+    expect(vmBackendUnderTest.update(vm, session.edit("Again {count}.", "Then {count}."))).toEqual({
       ok: true,
       declarations: "carried",
       diagnostics: [],
@@ -69,7 +70,7 @@ describe("the story VM's program operations over ProgramStory", () => {
     expect(vm.global("count")).toEqual({ ok: true, value: 9 });
     expect(runToStop(vm).texts).toEqual(["Count 9.", "Then 10."]);
 
-    expect(vm.setProgramRoot(session.edit("store count = 1", "store count = 4"))).toMatchObject({
+    expect(vmBackendUnderTest.update(vm, session.edit("store count = 1", "store count = 4"))).toMatchObject({
       ok: true,
       declarations: "rerun",
     });
@@ -163,7 +164,7 @@ describe("the story VM's program operations over ProgramStory", () => {
     const { vm } = testVm(session.root);
     expect(vm.global("boosted")).toEqual({ ok: true, value: 2 });
     const edited = session.edit("return 2", "return 7");
-    expect(vm.setProgramRoot(edited)).toMatchObject({
+    expect(vmBackendUnderTest.update(vm, edited)).toMatchObject({
       ok: true,
       declarations: "rerun",
     });
@@ -195,7 +196,7 @@ describe("the story VM's program operations over ProgramStory", () => {
     expect(vm.reset(1).conditions).toEqual([{ site, value: false }]);
     expect(vm.global("flag")).toEqual({ ok: true, value: 0 });
 
-    expect(vm.setProgramRoot(session.edit("store other = 1", "store other = 2"))).toEqual({
+    expect(vmBackendUnderTest.update(vm, session.edit("store other = 1", "store other = 2"))).toEqual({
       ok: true,
       declarations: "rerun",
       diagnostics: [],
@@ -204,14 +205,14 @@ describe("the story VM's program operations over ProgramStory", () => {
     expect(vm.global("flag")).toEqual({ ok: true, value: 1 });
 
     vm.setDecisions([{ kind: "condition", site, value: false }]);
-    expect(vm.setProgramRoot(session.edit("store other = 2", "store other = 3"))).toMatchObject({
+    expect(vmBackendUnderTest.update(vm, session.edit("store other = 2", "store other = 3"))).toMatchObject({
       declarations: "rerun",
       conditions: [{ site, value: false }],
     });
     expect(vm.global("flag")).toEqual({ ok: true, value: 0 });
     expect(vm.decisionCursors().taken).toBe(1);
 
-    expect(vm.setProgramRoot(session.edit("  Flag {flag}.", "  Flagged {flag}."))).toEqual({
+    expect(vmBackendUnderTest.update(vm, session.edit("  Flag {flag}.", "  Flagged {flag}."))).toEqual({
       ok: true,
       declarations: "carried",
       diagnostics: [],

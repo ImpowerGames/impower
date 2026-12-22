@@ -2,10 +2,10 @@ import v8 from "node:v8";
 import { runInNewContext } from "node:vm";
 import { describe, expect, test } from "vitest";
 import { MAX_BRIDGED_KEYFRAMES } from "../../src/ts-vm/ProgramSnapshots";
-import type { StoryVm } from "../../src/ts-vm/storyVm/StoryVm";
 import type { ObjectValue } from "../../src/ts-vm/Value";
-import type { ValueRef } from "../../src/vm";
+import type { ValueRef, Vm } from "../../src/vm";
 import { script, vmOf } from "./storyVmHarness";
+import { storyOf } from "../tsVmInternals";
 
 const STORY = script('store listed = { name = "Ada" }', "scene start", "  First.", "  Second.", "  Third.", "end");
 
@@ -20,7 +20,7 @@ const nextJobAndCollect = async () => {
   gc();
 };
 
-const heldAndUnreached = (vm: StoryVm): Table => {
+const heldAndUnreached = (vm: Vm): Table => {
   vm.run();
   const listed = vm.variables({ kind: "globals" })?.find(({ name }) => name === "listed")?.value as Table;
   expect(vm.holdRef(listed)).toBe(true);
@@ -29,7 +29,7 @@ const heldAndUnreached = (vm: StoryVm): Table => {
   return listed;
 };
 
-const nameIn = (vm: StoryVm, table: Table) => vm.entries(table.table);
+const nameIn = (vm: Vm, table: Table) => vm.entries(table.table);
 
 const GRACE = [{ key: "name", value: { kind: "value", value: "Grace" } }];
 
@@ -43,9 +43,9 @@ describe("a host-held table the restored snapshot does not reach", () => {
       vm.releaseSnapshot(vm.capture("keyframe"));
     }
     await nextJobAndCollect();
-    const before = vm.story.snapshots.stats.wholeRestores;
+    const before = storyOf(vm).snapshots.stats.wholeRestores;
     expect(vm.restore(fork)).toEqual({ ok: true });
-    expect(vm.story.snapshots.stats.wholeRestores - before).toBe(1);
+    expect(storyOf(vm).snapshots.stats.wholeRestores - before).toBe(1);
     expect(nameIn(vm, listed)).toEqual(GRACE);
   });
 
@@ -57,9 +57,9 @@ describe("a host-held table the restored snapshot does not reach", () => {
     for (let i = 0; i <= MAX_BRIDGED_KEYFRAMES; i += 1) {
       vm.capture("keyframe");
     }
-    const before = vm.story.snapshots.stats.wholeRestores;
+    const before = storyOf(vm).snapshots.stats.wholeRestores;
     expect(vm.restore(fork)).toEqual({ ok: true });
-    expect(vm.story.snapshots.stats.wholeRestores - before).toBe(1);
+    expect(storyOf(vm).snapshots.stats.wholeRestores - before).toBe(1);
     expect(nameIn(vm, listed)).toEqual(GRACE);
   });
 
@@ -70,9 +70,9 @@ describe("a host-held table the restored snapshot does not reach", () => {
     expect(vm.setEntry(listed.table, "name", "Hopper")).toEqual({ ok: true });
     vm.capture("delta");
     vm.capture("keyframe");
-    const before = vm.story.snapshots.stats.wholeRestores;
+    const before = storyOf(vm).snapshots.stats.wholeRestores;
     expect(vm.restore(fork)).toEqual({ ok: true });
-    expect(vm.story.snapshots.stats.wholeRestores - before).toBe(0);
+    expect(storyOf(vm).snapshots.stats.wholeRestores - before).toBe(0);
     expect(nameIn(vm, listed)).toEqual(GRACE);
   });
 
@@ -86,9 +86,9 @@ describe("a host-held table the restored snapshot does not reach", () => {
       for (let i = 0; i <= (whole ? MAX_BRIDGED_KEYFRAMES : 0); i += 1) {
         vm.capture("keyframe");
       }
-      const before = vm.story.snapshots.stats.wholeRestores;
+      const before = storyOf(vm).snapshots.stats.wholeRestores;
       expect(vm.restore(delta)).toEqual({ ok: true });
-      expect(vm.story.snapshots.stats.wholeRestores - before).toBe(whole ? 1 : 0);
+      expect(storyOf(vm).snapshots.stats.wholeRestores - before).toBe(whole ? 1 : 0);
       return nameIn(vm, listed);
     };
     expect(run(true)).toEqual(GRACE);
@@ -98,14 +98,14 @@ describe("a host-held table the restored snapshot does not reach", () => {
   test("shares one copy between keyframes captured while it is not written", () => {
     const { vm } = vmOf(STORY);
     vm.run();
-    const table = vm.story.state.variablesState.globalEntries.get("listed") as ObjectValue;
+    const table = storyOf(vm).state.variablesState.globalEntries.get("listed") as ObjectValue;
     const listed = heldAndUnreached(vm);
-    const first = vm.story.capture(true);
-    vm.story.capture(false);
-    const second = vm.story.capture(true);
+    const first = storyOf(vm).capture(true);
+    storyOf(vm).capture(false);
+    const second = storyOf(vm).capture(true);
     expect(second.unreached!.tables.get(table)).toBe(first.unreached!.tables.get(table));
     expect(vm.setEntry(listed.table, "name", "Hopper")).toEqual({ ok: true });
-    const third = vm.story.capture(true);
+    const third = storyOf(vm).capture(true);
     expect(third.unreached!.tables.get(table)).not.toBe(first.unreached!.tables.get(table));
   });
 });
@@ -133,7 +133,7 @@ const CLOSURES = script(
 type Fn = Extract<ValueRef, { kind: "function" }>;
 
 describe("a closed cell that only host-held closures reach", () => {
-  const held = (vm: StoryVm) => {
+  const held = (vm: Vm) => {
     vm.run();
     const globals = vm.variables({ kind: "globals" }) ?? [];
     const [bump, peek] = ["bump", "peek"].map((name) => globals.find((v) => v.name === name)?.value as Fn);
@@ -157,9 +157,9 @@ describe("a closed cell that only host-held closures reach", () => {
       for (let i = 0; i <= (whole ? MAX_BRIDGED_KEYFRAMES : 0); i += 1) {
         vm.capture("keyframe");
       }
-      const before = vm.story.snapshots.stats.wholeRestores;
+      const before = storyOf(vm).snapshots.stats.wholeRestores;
       expect(vm.restore(fork)).toEqual({ ok: true });
-      expect(vm.story.snapshots.stats.wholeRestores - before).toBe(whole ? 1 : 0);
+      expect(storyOf(vm).snapshots.stats.wholeRestores - before).toBe(whole ? 1 : 0);
       return cell.peek();
     };
     expect(run(true)).toMatchObject({ ok: true, values: [{ kind: "value", value: 2 }] });

@@ -7,6 +7,7 @@ import {
   flushMicrotasks,
   type UIHarness,
 } from "./harness/uiTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `define config.ui {
   layouts_initial = { main }
@@ -58,7 +59,7 @@ const playing = (game: Game) => {
 };
 
 async function setFlag(h: UIHarness, value: boolean) {
-  (h.game.story as any).variablesState.$("flag", value);
+  setGlobal(h.game.vm, "flag", value);
   h.game.module.ui.refreshLayouts();
   await flushMicrotasks(20);
 }

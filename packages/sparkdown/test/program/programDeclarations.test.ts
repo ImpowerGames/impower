@@ -3,12 +3,12 @@ import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { describeInstruction } from "../../src/program/BinaryProgramWriter";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
-import type { StoryVm } from "../../src/ts-vm/storyVm/StoryVm";
 import type { Vm } from "../../src/vm";
 import { chunkId } from "../../src/program/ProgramChunk";
 import { compileScript, MAIN_URI, programCompiler, programSession, storyBeats } from "./programHarness";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { storyOf } from "../tsVmInternals";
 
 function posAt(text: string, offset: number) {
   let line = 0;
@@ -500,7 +500,7 @@ const quietly = <T>(run: () => T): T => {
   }
 };
 
-const rootHeldBy = (vm: Vm | undefined): ProgramRoot => (vm as StoryVm).story.root;
+const rootHeldBy = (vm: Vm | undefined): ProgramRoot => storyOf(vm!).root;
 
 const coldReports = (text: string) => reportsOf(quietly(() => compileScript(text)).program);
 

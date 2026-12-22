@@ -6,6 +6,7 @@ import { CheckpointStore } from "../../src/game/core/classes/CheckpointStore";
 import { Game } from "../../src/game/core/classes/Game";
 import { RuntimeState } from "../../src/game/core/classes/RuntimeState";
 import { requireChunks } from "../harness/compileProgram";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 v8.setFlagsFromString("--expose-gc");
 const gc = vm.runInNewContext("gc") as () => void;
@@ -48,7 +49,7 @@ function compileScene(beats: number) {
 
 function retainedBySimulation(beats: number) {
   const program = compileScene(beats);
-  const game = new Game({
+  const game = gameUnderTest({
     program: program as any,
     setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {
       fn(...a);

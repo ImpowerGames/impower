@@ -23,9 +23,10 @@ import { synthParameterPlot } from "../src/synth/synthParameterPlot";
 import { createPlayerHarness, MAIN_URI, settle } from "./worker/playerHarness";
 import { createStandInAudio } from "./worker/standInAudio";
 import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 
 const point = (line: number) => ({ uri: "file:///main.sd", line });
-const resolveSynth = createSynthDefinitionResolver();
+const resolveSynth = createSynthDefinitionResolver(undefined, vmBackendUnderTest);
 const target = (line: number, name: string) => ({
   ...point(line),
   name,
