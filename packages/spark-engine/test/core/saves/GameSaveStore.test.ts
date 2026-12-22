@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { RestorePoint, StoredCheckpoint } from "../../../src/game/core/classes/CheckpointStore";
 import { RuntimeState } from "../../../src/game/core/classes/RuntimeState";
 import { BreakpointRegistry } from "../../../src/game/core/debug/BreakpointRegistry";
@@ -246,6 +246,50 @@ describe("a checkpoint", () => {
       "load interpreter",
       "restoreStory null start",
     ]);
+  });
+
+  describe("loaded as a save", () => {
+    const stored = () => {
+      const game = storeOf();
+      game.vm.run();
+      const checkpoint: StoredCheckpoint = {
+        snapshot: game.vm.captureBeat("keyframe"),
+        body: game.store.buildSave(true, false),
+        runtime: { pe: [], ce: [], cde: [{ selected: true }] },
+      };
+      const json = game.store.buildSave(false);
+      game.setGold(4);
+      game.states["ui"] = { text: {} };
+      return { ...game, checkpoint, json };
+    };
+    const refuseSnapshots = (vm: ReturnType<typeof stored>["vm"]) =>
+      vi.spyOn(vm, "loadSnapshot").mockReturnValue({ ok: false } as ReturnType<typeof vm.loadSnapshot>);
+
+    test("puts back its snapshot, its modules and what ran", () => {
+      const { store, host, states, checkpoint, gold } = stored();
+      expect(store.loadCheckpoint(checkpoint)).toBe(true);
+      expect(gold()).toEqual({ ok: true, value: 1 });
+      expect(states["ui"]).toEqual({ text: { line: "shown" }, image: {} });
+      expect(host.runtimeState.conditionsEncountered).toEqual([{ selected: true }]);
+    });
+
+    test("loads from its written form when the VM no longer takes its snapshot", () => {
+      const { store, vm, states, checkpoints, checkpoint, json, gold } = stored();
+      checkpoints.json = json;
+      refuseSnapshots(vm);
+      expect(store.loadCheckpoint(checkpoint)).toBe(true);
+      expect(gold()).toEqual({ ok: true, value: 1 });
+      expect(states["ui"]).toEqual({ text: { line: "shown" }, image: {} });
+    });
+
+    test("is refused, changing nothing, when it has no written form either", () => {
+      const { store, vm, states, calls, checkpoint, gold } = stored();
+      refuseSnapshots(vm);
+      expect(store.loadCheckpoint(checkpoint)).toBe(false);
+      expect(gold()).toEqual({ ok: true, value: 4 });
+      expect(states["ui"]).toEqual({ text: {} });
+      expect(calls).toEqual([]);
+    });
   });
 
   test("that is gone or asked for by a negative index leaves the game as it is", () => {
