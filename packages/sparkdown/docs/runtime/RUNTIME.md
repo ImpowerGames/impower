@@ -49,7 +49,7 @@ The value layer the engine runs on lives in `ts-vm/` too:
 | [`ts-vm/ControlCommand.ts`](../../src/ts-vm/ControlCommand.ts) | The markers the engine writes into its output (`BeginString`, `BeginTag`, `EndTag`) |
 | [`ts-vm/outputWhitespace.ts`](../../src/ts-vm/outputWhitespace.ts) | How output text is cleaned (`cleanOutputWhitespace`) |
 
-The layer still holds pieces of ink that no Sparkdown program reaches: the wire objects the engine never emits (`DivertTargetValue`, `Path`, and the control commands other than the output markers and `BeginScope`/`EndScope`). They are not part of the value model, and #1753 removes them. Ink's list type is gone (#1752): Sparkdown has no list syntax, and a call of one of ink's `LIST_*` builtins reports that the `LIST` type is not supported.
+Ink's list type is gone (#1752): Sparkdown has no list syntax, and a call of one of ink's `LIST_*` builtins reports that the `LIST` type is not supported.
 
 The parsed objects that emit chunks are the classes under `inkjs/compiler/Parser/ParsedHierarchy/`, each with an `EmitProgram` method; `LOWERING.md` covers how the lowerer builds them. A game makes its VM in `packages/spark-engine/src/game/core/classes/Game.ts`, by its backend's `create(chunks, host, options)`, where `chunks` is the compile's `program.chunks`.
 
@@ -359,15 +359,15 @@ const reader = new BinaryProgramReader(root);
 console.log(reader.listing(root.flowNamed("start")!).join("\n"));
 ```
 
-prints a flow's statements as in §2, with each block's body under it. `flowListings` and `programListing` (`tests/programListing.ts`) give every flow's instructions, and the declarations', as lists of strings a test can search. If the listing is wrong, the bug is in lowering or emitting; if it is right and the run is wrong, it is in the engine or the value layer. A compile that holds a construct the writer has no emit path for makes no program (`program.chunks` is absent) and reports the construct at its statement's line (`compiler/story/unsupportedConstructMessage.ts`).
+prints a flow's statements as in §2, with each block's body under it. `flowListings` and `programListing` (`test/programListing.ts`) give every flow's instructions, and the declarations', as lists of strings a test can search. If the listing is wrong, the bug is in lowering or emitting; if it is right and the run is wrong, it is in the engine or the value layer. A compile that holds a construct the writer has no emit path for makes no program (`program.chunks` is absent) and reports the construct at its statement's line (`compiler/story/unsupportedConstructMessage.ts`).
 
 ### 11.2 Running a story in a test
 
-`compileScript` and `storyBeats` / `storyRun` (`tests/program/programHarness.ts`) compile a script and run it from its start: each beat's text, tags and display tables, the errors with their type, and the menus with the choice taken at each. `testCompiler` and `testStory` (`tests/engineUnderTest.ts`) serve the ink fixtures ported as tests, which declare `external` functions: a test-only adapter rewrites each `external` line into a Sparkdown function that calls a test builtin, and `TestProgramStory.BindExternalFunction` supplies the JavaScript behind it. The engine itself has no external functions, and a compile outside the tests reports an `external` declaration as an error. Run test files only through `node scripts/test-suite.mjs run packages/sparkdown <test-file> --wait <seconds>`, from the repository root.
+`compileScript` and `storyBeats` / `storyRun` (`test/program/programHarness.ts`) compile a script and run it from its start: each beat's text, tags and display tables, the errors with their type, and the menus with the choice taken at each. `testCompiler` and `testStory` (`test/engineUnderTest.ts`) serve the ink fixtures ported as tests, which declare `external` functions: a test-only adapter rewrites each `external` line into a Sparkdown function that calls a test builtin, and `TestProgramStory.BindExternalFunction` supplies the JavaScript behind it. The engine itself has no external functions, and a compile outside the tests reports an `external` declaration as an error. Run test files only through `node scripts/test-suite.mjs run packages/sparkdown <test-file> --wait <seconds>`, from the repository root.
 
 ### 11.3 Tracing instructions
 
-`traceSteps(story)` (`tests/program/programTrace.ts`) runs a story one instruction at a time and returns, for each, the instruction as text with the eval stack, the output, the scopes and the block depth it left:
+`traceSteps(story)` (`test/program/programTrace.ts`) runs a story one instruction at a time and returns, for each, the instruction as text with the eval stack, the output, the scopes and the block depth it left:
 
 ```
 {"op":"GetVar gold","stack":["\"target\"","\"action\"","\"text\"","3"],...}
@@ -427,4 +427,4 @@ If a runtime behaviour does not match ink's, check DIVERGENCES.md before treatin
 - `ts-vm/NativeFunctionCall.ts`: operator implementations.
 - `ts-vm/Value.ts`: the value classes.
 - `ts-vm/StdLib.ts`: the builtins, `display` among them.
-- `tests/program/programHarness.ts` and `tests/program/programTrace.ts`: compiling, running and tracing a script in a test.
+- `test/program/programHarness.ts` and `test/program/programTrace.ts`: compiling, running and tracing a script in a test.
