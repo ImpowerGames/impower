@@ -106,6 +106,7 @@ import { readCssPictureName } from "../../../../sparkle-style-transformer/src/ut
 import { parseImageSlice } from "../../../../sparkle-style-transformer/src/utils/imageSlice";
 import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import { answeredInBatch } from "../utils/answeredInBatch";
+import { leftoverPictures } from "../utils/leftoverPictures";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
 import type { StreamMessage } from "../../../../spark-engine/src/game/core/classes/Connection";
@@ -919,8 +920,6 @@ export default class UIManager extends Manager {
 
   protected _staleIds = new Set<string>();
 
-  protected _passRedraws = false;
-
   protected _staleImageTargets = new Set<HTMLElement>();
 
   protected _staleTextTargets = new Set<HTMLElement>();
@@ -969,7 +968,6 @@ export default class UIManager extends Manager {
     this._staleIds.clear();
     this._staleImageTargets.clear();
     this._staleTextTargets.clear();
-    this._passRedraws = !content;
     if (!content) {
       this._placeCursor.clear();
     }
@@ -6022,6 +6020,10 @@ export default class UIManager extends Manager {
     const targetEls = this.writeTargets(target, elements);
     const drawnBefore = targetEls.filter((el) => this._staleImageTargets.delete(el));
     const sig = imageSignature(instructions);
+    const leftover = leftoverPictures(instructions, drawnBefore, (el) =>
+      this.pictureTargets(el).flatMap(({ els }) => els),
+    );
+    leftover.forEach((el) => this.clearImageLayers(el));
     const holding =
       this._clearing.size > 0 &&
       targetEls.some((el) =>
@@ -6030,7 +6032,7 @@ export default class UIManager extends Manager {
         ),
       );
     if (
-      decision === "same" ||
+      (decision === "same" && leftover.length === 0) ||
       (decision == null &&
         !holding &&
         targetEls.length > 0 &&
@@ -6073,11 +6075,6 @@ export default class UIManager extends Manager {
         }
       }
       return;
-    }
-    if (this._passRedraws && instructions.length > 0 && instructions.every((i) => !i.content)) {
-      for (const el of drawnBefore) {
-        this.clearImageLayers(el);
-      }
     }
     for (const el of targetEls) {
       (el as any).__sdImg = sig;
