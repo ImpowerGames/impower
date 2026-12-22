@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { callInStory } from "../harness/gameUnderTest";
 import { watchHeldRefs } from "../harness/heldRefs";
 import { coordinator, finishThenPress, tick } from "./harness/reactiveDrivers";
-import { compileUI, createHarness, flattenMessages, flushMicrotasks, settle, type UIHarness } from "./harness/uiTestHarness";
+import { compileUI, createHarness, flattenMessages, flushMicrotasks, MAIN_URI, settle, type UIHarness } from "./harness/uiTestHarness";
 
 const STORES = `store hero = {name = "Ada"}
 store items = { {name = "sword"}, {name = "shield"} }
@@ -329,17 +329,20 @@ describe("a layout releases the values it holds when it goes", () => {
   });
 
   test("a layout that leaves with a transition holds its values until its elements go", async () => {
-    const { h, refs, ui } = await connected(MENU, { autoOpenAll: false, holdPresence: true });
+    const { h, refs, ui } = await connected(`define style.menu {
+  (@hide) { opacity = 0 }
+}
+
+${MENU}`, { autoOpenAll: false, holdPresence: true });
     await ui.openLayout("menu", undefined, true);
     h.releasePresence();
     await flushMicrotasks(10);
+    expect(refs.count()).toBe(4);
     ui.moving = () => true;
-    ui.styled = () => true;
-    const closing = ui.closeLayout("menu", [{ using: "fade" }], false);
+    const closing = ui.closeLayout("menu", undefined, false);
     await flushMicrotasks(10);
-    if (h.heldPresence().length > 0) {
-      expect(refs.count()).toBe(4);
-    }
+    expect(h.heldPresence().length).toBe(1);
+    expect(refs.count()).toBe(4);
     h.releasePresence();
     await flushMicrotasks(10);
     await closing;
@@ -421,14 +424,26 @@ describe("a rebuilt screen holds what the first one held", () => {
   });
 
   test.each([
-    ["whose stores stay as they are", ""],
-    ["whose stores change", "store extra = 1\n"],
-  ])("after an edit %s", async (_name, extra) => {
-    const { h, ui } = await connected(SHOWN);
-    const { program, errors } = compileUI(extra + STORES + SHOWN.replace("card(hero)", 'text "edited"\n  card(hero)') + START);
-    expect(errors).toEqual([]);
+    ["to a scene, which keeps the stores", "  hello", "  world\n", true],
+    ["to a view, which declares the stores again", "  card(hero)", '  text "edited"\n', false],
+    ["that adds a store", "store hero", "store extra = 1\n", false],
+  ])("after an edit %s", async (_name, at, added, carried) => {
+    const { h, refs, ui } = await connected(SHOWN);
+    expect(refs.count()).toBe(5);
+    const source = STORES + SHOWN + START;
+    const { program, compiler } = compileUI(source);
     h.game.updateProgram(program as never);
-    const refs = watchHeldRefs(h.game.vm);
+    await h.reconnect();
+    await settle(h);
+    expect(refs.count()).toBe(5);
+    const line = source.split("\n").findIndex((words) => words.startsWith(at));
+    const start = { line, character: 0 };
+    compiler.updateDocument({
+      textDocument: { uri: MAIN_URI, version: 2 },
+      contentChanges: [{ range: { start, end: start }, text: added }],
+    });
+    h.game.updateProgram(compiler.compile({ textDocument: { uri: MAIN_URI } }).program as never);
+    expect((h.game as any)._declarationsCarried).toBe(carried);
     await h.reconnect();
     await settle(h);
     expect(refs.count()).toBe(5);
@@ -437,6 +452,8 @@ describe("a rebuilt screen holds what the first one held", () => {
       await settle(h);
       expect(refs.count()).toBe(5);
     }
+    expect(ui.bindings.refs.held).toBe(5);
+    expect(shownTexts(h).includes("edited")).toBe(added.includes("edited"));
     expect(refs.refused()).toBe(0);
     expect(ui._mountedLayouts.has("main")).toBe(true);
   });
