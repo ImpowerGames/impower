@@ -105,6 +105,8 @@ import {
   stylePictureTypingInDefine,
 } from "./styleImageHelp";
 import { getMorphCompletions } from "./getMorphCompletions";
+import { addDeclaredPropertyCompletions, isNamingNewProperty } from "./declaredPropertyHelp";
+import { getTypeDescription, isStructContainer, structPropertyCompletion } from "./structPropertyCompletion";
 import {
   ALTERNATOR_KEYWORDS,
   alternatorKeywordDocumentation,
@@ -1271,25 +1273,6 @@ const addRunCompletions = (
   }
 };
 
-const getTypeDescription = (v: unknown): string | undefined => {
-  if (
-    v &&
-    typeof v === "object" &&
-    "$type" in v &&
-    v.$type &&
-    typeof v.$type === "string"
-  ) {
-    return v.$type;
-  }
-  if (v && typeof v === "object" && Array.isArray(v)) {
-    return "[]";
-  }
-  if (typeof v === "object") {
-    return "{}";
-  }
-  return "<" + typeof v + ">";
-};
-
 const getTypeKind = (v: unknown): CompletionItemKind | undefined => {
   if (
     v &&
@@ -1347,38 +1330,19 @@ const addStructPropertyNameContextCompletions = (
         const description = getTypeDescription(optionValue);
         if (propName && Number.isNaN(Number(propName))) {
           if (!propName.startsWith("$") && !exclude?.includes(propName)) {
-            const isArray = Array.isArray(optionValue);
-            const isMap =
-              optionValue &&
-              typeof optionValue === "object" &&
-              !("$type" in optionValue) &&
-              !("$name" in optionValue);
-            if (modifier !== "optional" || isArray || isMap) {
+            const holdsFields = isStructContainer(optionValue);
+            if (modifier !== "optional" || holdsFields) {
               const container =
-                isArray ||
-                isMap ||
+                holdsFields ||
                 modifier === "schema" ||
                 modifier === "random" ||
                 modifier === "description";
-              const restOfEntry = /^[^;}]*/.exec(textAfterCursor)![0].trim();
-              const braced = container && !restOfEntry;
-              const insertSuffix = restOfEntry
-                ? ""
-                : braced
-                  ? " { $0 }"
-                  : valueAssignmentSeparator;
-              const completion: CompletionItem = {
-                label: propName,
-                insertText: propName + insertSuffix,
-                kind: CompletionItemKind.Property,
-                insertTextMode: InsertTextMode.asIs,
-                command: braced
-                  ? undefined
-                  : Command.create("suggest", "editor.action.triggerSuggest"),
-              };
-              if (braced) {
-                completion.insertTextFormat = InsertTextFormat.Snippet;
-              }
+              const completion = structPropertyCompletion(
+                propName,
+                container,
+                textAfterCursor,
+                valueAssignmentSeparator,
+              );
               if (includeTypeAsDetail) {
                 completion.labelDetails = { description };
               }
@@ -3254,6 +3218,9 @@ const completionsAt = (
         return buildCompletions();
       }
     }
+    if (keying && isNamingNewProperty(propLineBefore)) {
+      return buildCompletions();
+    }
     if (
       keying &&
       (!configDefine || bodyCursor) &&
@@ -3277,6 +3244,15 @@ const completionsAt = (
         lineText,
         position,
         [],
+      );
+      addDeclaredPropertyCompletions(
+        completions,
+        program,
+        config,
+        braceDefine,
+        blockPath,
+        lineText.slice(position.character),
+        bodyCursor?.container.form !== "table",
       );
       const image = bodyCursor && braceDefine.type === "style" ? completions.get("image") : undefined;
       if (image) {

@@ -187,7 +187,7 @@ sparkdown [0..124]
  │   │       │   │   ├─ LuauPropertyDefinition_begin [97..101]
  │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c1 [97..99]
  │   │       │   │   │   │   └─ OptionalWhitespace [97..99]: "  "
- │   │       │   │   │   └─ LuauPropertyDefinition_begin_c5 [99..101]
+ │   │       │   │   │   └─ LuauPropertyDefinition_begin_c7 [99..101]
  │   │       │   │   │       └─ LuauDefineKeywordKey [99..101]: "if"
  │   │       │   │   ├─ LuauPropertyDefinition_content [101..105]
  │   │       │   │   │   └─ LuauPropertyColonOperation [101..105]

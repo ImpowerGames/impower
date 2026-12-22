@@ -2,6 +2,7 @@ export { collectLayerNames } from "./collectLayerNames";
 export { finishedProgramView } from "./programView";
 export { getExpectedSelectorTypes } from "./getExpectedSelectorTypes";
 export {
+  isRecursiveType,
   knownDefinitionProperties,
   knownProperty,
   suggestedProperty,
