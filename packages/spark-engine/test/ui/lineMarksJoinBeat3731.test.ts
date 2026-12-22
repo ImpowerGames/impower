@@ -15,11 +15,11 @@ define config.ui {
   layouts_initial = { "textbox" }
 }
 
-layout textbox {
+view textbox {
   frame {}
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   speakerinfo {
     pip.pip_bunny {
       stroke "♥"
@@ -37,7 +37,7 @@ layout dialogue in textbox {
   }
 }
 
-layout action in textbox {
+view action in textbox {
   page {
     action #clear {
       text
@@ -92,11 +92,11 @@ define config.ui {
   layouts_initial = { "textbox" }
 }
 
-layout textbox {
+view textbox {
   frame {}
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   speakerinfo {
     pip.pip_bunny {
       stroke "♥"
@@ -114,7 +114,7 @@ layout dialogue in textbox {
   }
 }
 
-layout action in textbox {
+view action in textbox {
   page {
     action #clear {
       text

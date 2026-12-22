@@ -8,7 +8,7 @@ function hit()
   hp = hp - 10
 end
 
-layout main {
+view main {
   column {
     text "HP: {hp}"
     button "Hit" @click=hit

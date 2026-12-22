@@ -12,7 +12,7 @@ define character.BUNNY {
   name = "BUNNY"
 }
 
-layout main {
+view main {
   textbox {
     speakerinfo {
       speakername #clear {
@@ -28,7 +28,7 @@ layout main {
   }
 }
 
-layout phone {
+view phone {
   thread {
     stream {
       template.dialogue.bubble { text }
@@ -36,7 +36,7 @@ layout phone {
   }
 }
 
-layout note {
+view note {
   stream {
     template.note.memo { text }
   }

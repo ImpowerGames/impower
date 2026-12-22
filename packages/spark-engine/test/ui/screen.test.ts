@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const SCREEN = `layout main {
+const SCREEN = `view main {
   stage {
     backdrop #clear {
       image

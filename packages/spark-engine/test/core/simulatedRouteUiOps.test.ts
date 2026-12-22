@@ -242,7 +242,7 @@ end
   });
 
   test("a connected game sends nothing for a route that closes and reopens a layout", async () => {
-    const source = `layout hud {
+    const source = `view hud {
   text "HUD"
 }
 
@@ -275,7 +275,7 @@ end
   });
 
   test("a connected game sends nothing for a route through an animated layout", async () => {
-    const source = `layout hud {
+    const source = `view hud {
   text "HUD"
 }
 

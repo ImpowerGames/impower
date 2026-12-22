@@ -21,7 +21,7 @@ define style.portrait {
   }
 }
 
-layout main {
+view main {
   stage {
     portrait #clear {
       image
@@ -130,7 +130,7 @@ define style.portrait {
   }
 }
 
-layout main {
+view main {
   stage {
     portrait #clear {
       image

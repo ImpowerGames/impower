@@ -13,7 +13,7 @@ const LAYOUT = `define character.HERO {
   name = "HERO"
 }
 
-layout main {
+view main {
   textbox {
     speakerinfo {
       speakername #clear {
@@ -51,7 +51,7 @@ const hudStory = (directives: string) => `define style.hud {
   font_family = "Fancy"
 }
 
-layout hud {
+view hud {
   stats #clear {
     text
   }

@@ -17,7 +17,7 @@ define config.ui {
 }
 `;
 
-const HOLDER = `layout holder {
+const HOLDER = `view holder {
   emblem { image }
   bare { image }
   note { text }
@@ -199,7 +199,7 @@ end
     });
   }
 
-  const BOARD = `layout board {
+  const BOARD = `view board {
   bare { image }
   note { text }
 }
@@ -270,7 +270,7 @@ end
     ["by a hide", "[[open board]] [[open holder]] [[hide emblem#1]]", "[[close holder]]"],
   ]) {
     test(`draws its style's picture where a line wrote ${how}`, async () => {
-      const source = `layout board {
+      const source = `view board {
   emblem { image }
 }
 ${HOLDER}
@@ -306,7 +306,7 @@ end
   });
 
   test("keeps a picture shown by number beside an element an `if` holds", async () => {
-    const source = `layout board {
+    const source = `view board {
   if true then
     bare { image }
   end
@@ -335,9 +335,9 @@ end
   badge { image }
   slot
 }
-layout a in box { note { text } }
-layout b in box { word { text } }
-layout other { word { text } }
+view a in box { note { text } }
+view b in box { word { text } }
+view other { word { text } }
 
 scene start
   [[open a]] [[show badge SEAL]] First.
@@ -360,7 +360,7 @@ end
   badge { image }
   slot
 }
-layout a in box { note { text } }
+view a in box { note { text } }
 
 scene start
   [[open a]] [[show badge SEAL]] First.
@@ -388,7 +388,7 @@ end
   });
 
   test("leaves a picture and text of the same name in a layout that stays open", async () => {
-    const source = `layout board {
+    const source = `view board {
   bare { image }
   note { text }
 }
@@ -423,7 +423,7 @@ end
   });
 
   test("draws nothing for a number past the elements the line leaves open", async () => {
-    const source = `layout board {
+    const source = `view board {
   bare { image }
 }
 ${HOLDER}
@@ -446,7 +446,7 @@ end
   });
 
   test("stays empty in a fresh preview when a line after its reopening hides it by number", async () => {
-    const source = `layout board {
+    const source = `view board {
   emblem { image }
 }
 ${HOLDER}
@@ -480,10 +480,10 @@ end
   });
 
   test("draws nothing by number into an opening layout whose elements an `if` holds", async () => {
-    const source = `layout board {
+    const source = `view board {
   bare { image }
 }
-layout holder {
+view holder {
   if true then
     bare { image }
   end
@@ -506,12 +506,12 @@ end
 define character.ADA {
   name = "ADA"
 }
-layout dialogue {
+view dialogue {
   bare { image }
   dialogue #clear { text }
 }
-layout board { bare { image } }
-layout holder { bare { image } }
+view board { bare { image } }
+view holder { bare { image } }
 scene start
   [[open board]] [[show bare SEAL]] ADA: First.
   [[close dialogue]] [[open holder]] ADA: Second.
@@ -546,7 +546,7 @@ end
   test("is empty again when the reader steps back from a line that filled it", async () => {
     const h = createHarness(
       `${DEFS}
-layout board { bare { image } }
+view board { bare { image } }
 ${HOLDER}
 scene start
   [[open board]] [[open holder]] [[show bare SEAL]] First.
@@ -607,8 +607,8 @@ end
   badge { image }
   slot
 }
-layout dialogue in box { dialogue #clear { text } }
-layout action in box { action #clear { text } }
+view dialogue in box { dialogue #clear { text } }
+view action in box { action #clear { text } }
 
 scene start
   HERO: First.

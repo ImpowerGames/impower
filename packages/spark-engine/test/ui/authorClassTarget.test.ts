@@ -5,7 +5,7 @@ import {
   flushMicrotasks,
 } from "./harness/uiTestHarness";
 
-const inventory = (element: string) => `layout inventory {
+const inventory = (element: string) => `view inventory {
   column.panel #child_gap=8 {
     ${element}
     text "Rope"
@@ -107,7 +107,7 @@ describe("an author's element whose class names a builtin target", () => {
 
   test("`text.title` in a layout that replaces `main` is not written by the story's title", async () => {
     const { h, hidden, writes, idsNamed, created } = await run(
-      `layout main {
+      `view main {
   column.panel {
     text.title "Inventory"
     text "Rope"
@@ -141,7 +141,7 @@ describe("a layout named after a builtin target", () => {
     "portrait",
   ]) {
     test(`\`layout ${target}\` is not hidden when it opens`, async () => {
-      const { hiddenIds, parentOf, created } = await run(`layout ${target} {
+      const { hiddenIds, parentOf, created } = await run(`view ${target} {
   column {
     text "My Game"
   }
@@ -161,7 +161,7 @@ end
   test("`layout title in menu` is not hidden when navigated to", async () => {
     const { hiddenIds, parentOf, created } = await run(`screen menu {}
 
-layout title in menu {
+view title in menu {
   column {
     text "My Game"
   }
@@ -184,7 +184,7 @@ end
   }
 }
 
-layout title in menu {
+view title in menu {
   column {
     text "My Game"
   }
@@ -207,7 +207,7 @@ end
   }
 }
 
-layout home in heading {
+view home in heading {
   row {
     text "My Game"
   }
@@ -227,7 +227,7 @@ end
 describe("a target no element is named after", () => {
   test("takes a container carrying its class as its slot in a layout that replaces `main`", async () => {
     const { h, writes, idsNamed, created } = await run(
-      `layout main {
+      `view main {
   column.panel {
     row.title { text "Inventory" }
     text "Rope"
@@ -259,7 +259,7 @@ end
 
   test("still reveals an author's `text.continuemark` in a layout that replaces `main`", async () => {
     const { hidden, idsNamed, created, h } = await run(
-      `layout main {
+      `view main {
   column.panel {
     text "Rope"
     text.continuemark "Next"
@@ -291,7 +291,7 @@ end
 
   test("reaches the layer with its classes and not a label with them, and the write names it", async () => {
     const { h, hidden, writes, idsNamed, created } = await run(
-      `layout hud {
+      `view hud {
   box.avatar #clear { image }
   text.avatar "Label"
 }

@@ -12,7 +12,7 @@ const story = (count: number, settings: string) => {
   name = "RAFFLES"
 }
 
-layout phone {
+view phone {
   thread {
     stream {
       template.dialogue.bubble { text }
@@ -114,7 +114,7 @@ describe("a stream that advances by itself past its 100th line (I-3259)", () => 
   name = "RAFFLES"
 }
 
-layout phone {
+view phone {
   thread {
     stream {
       template.dialogue.bubble { text }
@@ -161,7 +161,7 @@ end
   name = "RAFFLES"
 }
 
-layout phone {
+view phone {
   thread {
     stream {
       template.dialogue.bubble { text }
@@ -202,7 +202,7 @@ describe("a stream that waits for a click at its 100th line (I-3259)", () => {
   name = "RAFFLES"
 }
 
-layout phone {
+view phone {
   thread {
     stream {
       template.dialogue.bubble { text }

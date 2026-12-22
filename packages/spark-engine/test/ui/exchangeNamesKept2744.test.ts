@@ -27,7 +27,7 @@ const lineOf = (text: string) => SOURCE.split("\n").indexOf(`    ${text}`);
 
 const DUEL = SOURCE.replaceAll("[left]", "[west]").replaceAll("[right]", "[east]").replace(
   "scene start",
-  `layout duel in textbox {
+  `view duel in textbox {
   speakername.duel_name #variant=west { text }
   speakername.duel_name #variant=east { text }
   stream {
@@ -188,7 +188,7 @@ define character.bunny {
   name = "BUNNY"
 }
 
-layout main {
+view main {
   box {
     dialogue.raffles_box #speaker=raffles { text }
     dialogue.bunny_box #speaker=bunny { text }

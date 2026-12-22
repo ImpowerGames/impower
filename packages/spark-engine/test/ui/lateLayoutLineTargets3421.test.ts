@@ -28,7 +28,7 @@ define character.SAM {
   name = "SAM"
 }
 
-layout phone {
+view phone {
   handset {
     stream.thread {
       template.dialogue.bubble #variant=receive { text }
@@ -39,7 +39,7 @@ ${phone}
   }
 }
 
-layout notification {
+view notification {
   notification_slab {
     speakername.sender_name #variant=notify #clear { text }
     dialogue.message #variant=notify #clear { text }
@@ -68,15 +68,15 @@ const joining = (late: string, line: string) => `define character.SAM {
   name = "SAM"
 }
 
-layout box {
+view box {
   dialogue.near #clear { text }
 }
 
-layout other {
+view other {
   dialogue.kept #clear { text }
 }
 
-layout aside {
+view aside {
   ${late}
 }
 

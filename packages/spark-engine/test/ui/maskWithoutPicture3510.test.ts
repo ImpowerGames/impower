@@ -21,7 +21,7 @@ define character.sam {
   name = "SAM"
 }
 
-layout main {
+view main {
   stage {
     portrait #clear {
       mask.shadow

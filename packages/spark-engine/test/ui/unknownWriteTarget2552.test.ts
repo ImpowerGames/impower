@@ -6,7 +6,7 @@ const script = (element: string) => `define config.ui {
   layouts_initial = { "textbox", "hud" }
 }
 
-layout hud {
+view hud {
   ${element}
 }
 
