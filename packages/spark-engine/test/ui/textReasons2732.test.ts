@@ -225,7 +225,7 @@ type Site = {
 
 const SITES: Site[] = [
   {
-    site: "initLayout's #clear targets",
+    site: "the catalog's #clear targets",
     clear: true,
     selected: async (h, kind) => {
       const ui: any = h.game.module.ui;

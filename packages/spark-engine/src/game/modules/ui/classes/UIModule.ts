@@ -87,7 +87,6 @@ import type {
   PropValue,
   SlotNode,
   LayoutNode,
-  ScreenNode,
   StreamNode,
   TextEffect,
 } from "@impower/sparkdown/src/compiler/types";
@@ -98,7 +97,6 @@ import {
   fromWord,
   isCast,
   isStream,
-  isTemplated,
   layoutCasts,
   layoutStreamCallers,
   layoutStreams,
@@ -108,7 +106,6 @@ import {
   type TemplateLabel,
 } from "@impower/sparkdown/src/compiler/syntax";
 import {
-  holdsElement,
   holdsLine,
   claimsVariantLine,
   limitsLine,
@@ -192,14 +189,6 @@ import type { CastEntry, CastLine, CastState } from "../types/CastState";
 import type { TextState } from "../types/TextState";
 import type { UIBuiltins } from "../types/UIBuiltins";
 import builtinBreakpoints from "../builtinBreakpoints.json";
-import {
-  identName,
-  parseComponentValues,
-  significant,
-  splitAt,
-  tokenOf,
-  TokenType,
-} from "../../../../../../sparkle-style-transformer/src/utils/cssSyntax";
 import { escapeCssIdentifier } from "../../../../../../sparkle-style-transformer/src/utils/themeVariableName";
 import { getImageOwner } from "@impower/sparkdown/src/compiler/syntax";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
@@ -218,6 +207,7 @@ import {
   storyTextSegments,
   type RichTextSegment,
 } from "../utils/parseRichText";
+import { callBase, CONTENT_TAGS, LayoutCatalog, MANAGED_LAYOUTS } from "../inspect/LayoutCatalog";
 import { Element } from "./helpers/Element";
 import {
   AnimateElementsMessage,
@@ -353,38 +343,6 @@ function pictureFileName(file: { src: string; uri?: string; name?: string }): st
   } catch {
     return leaf || name;
   }
-}
-
-function nodeShape(
-  node: BodyNode,
-  components: Readonly<Record<string, ComponentNode | undefined>>,
-  calls: readonly string[],
-): unknown {
-  if (node.kind === "element" && isTemplated(node)) {
-    return [node.kind, node.tag, node.classes];
-  }
-  const head = node.kind === "element" ? [node.tag, node.classes, marksClear(node)] : ["name" in node ? (node.name ?? null) : null];
-  const lists = bodyChildLists(node).map(([suffix, children]) => [
-    suffix,
-    (children ?? []).map((child) => nodeShape(child, components, calls)),
-  ]);
-  const comp = node.kind === "element" ? components[node.tag] : undefined;
-  const body =
-    comp && !calls.includes(comp.name)
-      ? comp.children.map((child) => nodeShape(child, components, [...calls, comp.name]))
-      : null;
-  return [node.kind, ...head, lists, body];
-}
-
-function callBase(base: string, path: string, component: string): string {
-  return `${base}${path}>${component}`;
-}
-
-function bodyShape(
-  nodes: readonly BodyNode[] | undefined,
-  components: Readonly<Record<string, ComponentNode | undefined>>,
-): string {
-  return JSON.stringify((nodes ?? []).map((node) => nodeShape(node, components, [])));
 }
 
 const sameEntries = (a: ShownValues, b: ShownValues): boolean =>
@@ -761,13 +719,6 @@ type SlotMap = Map<
   }
 >;
 
-interface ElementPlace {
-  name?: string;
-  path?: string;
-  certain: boolean;
-  children: ElementPlace[];
-}
-
 interface ScreenFrame {
   element: Element;
   scope: ReactiveScope;
@@ -775,43 +726,7 @@ interface ScreenFrame {
   fallback?: SlotRegion;
 }
 
-const CONTENT_TAGS: ReadonlySet<string> = new Set(["text", "stroke", "image", "mask"]);
-
 const holdsContent = (el: Element): boolean => el.name.split(" ").some((c) => CONTENT_TAGS.has(c));
-
-const isEmptyContent = (node: BodyNode): boolean =>
-  node.kind === "element" &&
-  CONTENT_TAGS.has(node.tag) &&
-  !node.content?.length &&
-  !node.params?.length &&
-  !node.children.length &&
-  Object.keys(node.props).length === 0;
-
-const CONTENT_OF: Record<ContentKind, readonly string[]> = { text: ["text", "stroke"], image: ["image", "mask"] };
-
-const ownsContent = (
-  kind: ContentKind,
-  nodes: readonly BodyNode[] | undefined,
-  components: Record<string, ComponentNode>,
-): boolean =>
-  (nodes ?? []).some((node) => {
-    if (node.kind === "slot") {
-      return true;
-    }
-    if (node.kind !== "element") {
-      return bodyChildLists(node).some(([, children]) => ownsContent(kind, children, components));
-    }
-    if (components[node.tag]) {
-      return true;
-    }
-    return (
-      [node.tag, ...node.classes].some((name) => CONTENT_OF[kind].includes(name)) &&
-      (!!node.content?.length || !!node.params?.length || node.children.length > 0)
-    );
-  });
-
-const isStruct = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const renderedProps = (node: ElementNode) =>
   Object.entries(node.props).filter(([prop]) => !ENGINE_PROPS.has(prop));
@@ -971,40 +886,6 @@ const IMPLICIT_LABEL_TAGS: Record<string, { type: string; name: string }> = {
 
 const CUTSCENE_MUSIC_FADE = 0.5;
 
-const keysByWord = (keys: Iterable<string>): Map<string, string[]> => {
-  const index = new Map<string, string[]>();
-  for (const key of keys) {
-    for (const word of new Set(key.split(" "))) {
-      let list = index.get(word);
-      if (!list) {
-        list = [];
-        index.set(word, list);
-      }
-      list.push(key);
-    }
-  }
-  return index;
-};
-
-const keysCovering = (index: ReadonlyMap<string, readonly string[]>, target: string): string[] => {
-  const words = target.split(" ");
-  let fewest: readonly string[] | undefined;
-  for (const word of words) {
-    const keys = index.get(word) ?? [];
-    if (!fewest || keys.length < fewest.length) {
-      fewest = keys;
-    }
-  }
-  return (fewest ?? []).filter(
-    (key) => key === target || words.every((w) => key.split(" ").includes(w)),
-  );
-};
-
-const SHOWING_CONDITION =
-  /@showing\(\s*([_\p{L}][\p{L}\p{N}_-]*(?:@[\p{L}\p{N}_][\p{L}\p{N}_-]*)*)\s*\)/gu;
-
-const LINE_CONDITION = /@(variant|speaker)\(/gu;
-
 export const UNKNOWN_COLOR_SCHEME_MESSAGE =
   "ui.color_scheme must be system, light or dark. Using system.";
 
@@ -1111,29 +992,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     Record<string, Record<string, (event: Event) => void>>
   > = {};
 
-  protected _clearOnContinue: Set<string> = new Set();
-
   protected _keptThroughConnect: string[] = [];
 
-  protected _contentSlots: Set<string> = new Set();
-
-  protected _slotPaths: Set<string> = new Set();
-
-  protected _ownPaths: Record<ContentKind, Set<string>> = { text: new Set(), image: new Set() };
-
-  protected _clearPaths: Map<string, string[]> = new Map();
-
-  protected _unmarkedKeys: Set<string> = new Set();
-
-  protected _nodePaths = new WeakMap<object, string>();
-
   protected _elementPaths = new WeakMap<Element, string>();
-
-  protected _roots: Map<string, string> = new Map();
-
-  protected _showingStyles?: unknown;
-
-  protected _showingWatched: ReadonlySet<string> = new Set();
 
   protected _showingSent?: Map<string, number>;
 
@@ -1144,8 +1005,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected _overwritten: Record<ContentKind, WeakSet<Element>> = { text: new WeakSet(), image: new WeakSet() };
 
   protected _emptiedPictures = new EmptiedPictures();
-
-  protected _lineWatched: ReadonlySet<string> = new Set();
 
   protected _lineSent?: string;
 
@@ -1189,13 +1048,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _sweptBeforePlay = false;
 
+  readonly catalog = new LayoutCatalog({
+    sparkle: () => this._game.program?.sparkle,
+    context: () => this.context,
+  });
+
   constructor(game: Game) {
     super(game);
-    this.initLayouts();
+    this.catalog.rebuild();
   }
 
   override onProgramUpdate(): void {
-    this.initLayouts();
+    this.catalog.rebuild();
   }
 
   override onStart(): void {
@@ -1770,19 +1634,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected restoresContent(shown: ContentRecords): boolean {
     const ownOf = (elements: Set<Element>, kind: ContentKind) =>
-      new Set([...elements].filter((el) => this._ownPaths[kind].has(this.elementPath(el) ?? "")));
+      new Set([...elements].filter((el) => this.catalog.ownPaths[kind].has(this.elementPath(el) ?? "")));
     const held = this.reachedElements({
       text: [...Object.keys(shown.text ?? {}), ...Object.keys(shown.lineText ?? {})],
       image: Object.keys(shown.image ?? {}),
     });
     const ownHeld = { text: ownOf(held.text, "text"), image: ownOf(held.image, "image") };
-    if (this._ownPaths.text.size > 0 || this._ownPaths.image.size > 0) {
+    if (this.catalog.ownPaths.text.size > 0 || this.catalog.ownPaths.image.size > 0) {
       const lost = (el: Element): boolean =>
         (Object.keys(ownHeld) as ContentKind[]).some(
           (kind) =>
             this._overwritten[kind].has(el) &&
             !ownHeld[kind].has(el) &&
-            this._ownPaths[kind].has(this.elementPath(el) ?? ""),
+            this.catalog.ownPaths[kind].has(this.elementPath(el) ?? ""),
         ) || el.children.some(lost);
       if (lost(this.getOrCreateRootLayoutElement())) {
         return false;
@@ -1791,7 +1655,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const changed = this.changedContent(shown);
     const ownEmptied = this._emptiedPictures.notRedrawn(
       this.getOrCreateRootLayoutElement(),
-      this._ownPaths.image,
+      this.catalog.ownPaths.image,
       this._state,
       (el) => this.elementPath(el),
       (target) => this.textElements(target),
@@ -1804,21 +1668,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return true;
     }
     const saved = this.savedElements();
-    const unsaved = [...this._contentSlots].filter((target) => !this.holdsSaved(target, saved));
+    const unsaved = [...this.catalog.contentSlots].filter((target) => !this.holdsSaved(target, saved));
     const texts = this.heldTextElements();
     const pictured = this.imagedElements(true);
     const imaged = this.imagedElements(false);
     const emptied: Record<ContentKind, Set<Element>> = {
       text: new Set(unsaved.flatMap((target) => this.clearReach(target, "unmarked"))),
       image: new Set(
-        unsaved.filter((target) => !this._clearOnContinue.has(target)).flatMap((target) => this.textElements(target)),
+        unsaved.filter((target) => !this.catalog.transientTargets.has(target)).flatMap((target) => this.textElements(target)),
       ),
     };
     const cleared = new Set(this._state.pictureCleared ?? []);
     return (["text", "image"] as const).every((kind) =>
       [...checked[kind]].every((el) => {
         const path = this.elementPath(el) ?? "";
-        const own = this._ownPaths[kind].has(path);
+        const own = this.catalog.ownPaths[kind].has(path);
         const restores =
           kind === "text" ? texts.has(el) : (own ? pictured : imaged).has(el) && !cleared.has(path);
         const settled = this._clearMarked.has(el) || restores || emptied[kind].has(el);
@@ -1970,7 +1834,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const transient = this.getTransientTargets();
     const c = this._compose;
     const saved = this.savedElements();
-    const emptySlots = [...this._contentSlots].filter((target) => !this.holdsSaved(target, saved));
+    const emptySlots = [...this.catalog.contentSlots].filter((target) => !this.holdsSaved(target, saved));
     if (c) {
       const cleared = [...transient, ...emptySlots].flatMap((target) => this.textElements(target));
       const without = (kind: ContentKind) =>
@@ -1999,7 +1863,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.text.change("unwritten slot", emptySlots),
       this.clearTransientPictures(transient),
       this.image.clearAll(
-        emptySlots.filter((target) => !this._clearOnContinue.has(target) && this.textElements(target).length > 0),
+        emptySlots.filter((target) => !this.catalog.transientTargets.has(target) && this.textElements(target).length > 0),
       ),
     ]);
   }
@@ -2162,7 +2026,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       (target) => !kept.includes(target),
     );
     const saved = this.savedElements();
-    const emptySlots = [...this._contentSlots].filter(
+    const emptySlots = [...this.catalog.contentSlots].filter(
       (target) => !this.holdsSaved(target, saved),
     );
     await this.clearUnsaved(transientTargets, emptySlots);
@@ -2264,38 +2128,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const messages = this._uiBatch;
     this._uiBatch = [];
     this.emit(this.directBatch(messages));
-  }
-
-  protected showingWatched(): ReadonlySet<string> {
-    const styles = this.context?.style;
-    if (styles !== this._showingStyles) {
-      this._showingStyles = styles;
-      const watched = new Set<string>();
-      const lineWatched = new Set<string>();
-      const scan = (value: unknown) => {
-        if (!value || typeof value !== "object") {
-          return;
-        }
-        for (const [key, inner] of Object.entries(value)) {
-          for (const match of key.matchAll(SHOWING_CONDITION)) {
-            watched.add(match[1]!);
-          }
-          for (const match of key.matchAll(LINE_CONDITION)) {
-            lineWatched.add(match[1]!);
-          }
-          scan(inner);
-        }
-      };
-      scan(styles);
-      this._showingWatched = watched;
-      this._lineWatched = lineWatched;
-    }
-    return this._showingWatched;
-  }
-
-  protected lineWatched(): ReadonlySet<string> {
-    this.showingWatched();
-    return this._lineWatched;
   }
 
   line(instructions: Instructions): void {
@@ -2480,7 +2312,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (this._game.replaying || this.context?.system?.simulating) {
       return;
     }
-    const watched = this.lineWatched();
+    const watched = this.catalog.lineWatched();
     if (watched.size === 0 && this._lineSent === undefined) {
       return;
     }
@@ -3433,7 +3265,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected showingClaims(settled = false): Map<string, number> {
-    const watched = this.showingWatched();
+    const watched = this.catalog.showingWatched();
     const claims = new Map<string, number>();
     const claim = (names: Iterable<string>) => {
       for (const name of new Set(names)) {
@@ -3561,7 +3393,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     const sent = this._showingSent;
-    if (this.showingWatched().size === 0 && !sent?.size) {
+    if (this.catalog.showingWatched().size === 0 && !sent?.size) {
       return;
     }
     const claims = this.showingClaims();
@@ -5554,7 +5386,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const path = this.elementPath(targetEl) ?? "";
         const hidden = { style: { display: "none" } };
         this.noteHidden(targetEl, true);
-        if (!this.isSlotElement(targetEl) || this._ownPaths.text.has(path) || this._ownPaths.image.has(path)) {
+        if (!this.isSlotElement(targetEl) || this.catalog.ownPaths.text.has(path) || this.catalog.ownPaths.image.has(path)) {
           this.updateElement(targetEl, hidden);
         } else {
           this.updateElementUncounted(targetEl, hidden);
@@ -5706,155 +5538,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ...(written?.timing ?? {}),
       replay: readMorphReplay(written?.replay),
     } as MorphTiming;
-  }
-
-  getFontNamesForLayout(layoutName: string): string[] {
-    const fonts = this.context?.font;
-    if (!fonts) {
-      return [];
-    }
-    const fontNames = Object.keys(fonts).filter((n) => !n.startsWith("$"));
-    if (fontNames.length === 0) {
-      return [];
-    }
-    const layout = this._game.program?.sparkle?.layouts?.[layoutName];
-    const components = this._game.program?.sparkle?.components ?? {};
-    const classes = new Set<string>([
-      "layouts",
-      "main",
-      layoutName,
-      this.layoutRootName(layoutName),
-    ]);
-    const propValues: [string, string][] = [];
-    const expanded = new Set<string>();
-    const visit = (nodes: unknown[] | undefined) => {
-      for (const node of nodes ?? []) {
-        if (!node || typeof node !== "object") {
-          continue;
-        }
-        const n = node as Record<string, any>;
-        if (typeof n["tag"] === "string") {
-          classes.add(n["tag"]);
-          const body = components[n["tag"]];
-          if (body && !expanded.has(n["tag"])) {
-            expanded.add(n["tag"]);
-            visit(body.children);
-          }
-        }
-        if (typeof n["name"] === "string") {
-          classes.add(n["name"]);
-        }
-        for (const cls of n["classes"] ?? []) {
-          if (typeof cls === "string") {
-            classes.add(cls);
-          }
-        }
-        for (const [key, prop] of Object.entries(n["props"] ?? {})) {
-          const value = (prop as Record<string, unknown>)?.["value"];
-          if (typeof value === "string") {
-            propValues.push([key, value]);
-          }
-        }
-        visit(n["children"]);
-        visit(n["templates"]);
-        visit(n["else"]);
-        for (const branch of n["branches"] ?? []) {
-          visit(branch?.children);
-        }
-        for (const c of n["cases"] ?? []) {
-          visit(c?.children);
-        }
-      }
-    };
-    visit(layout?.children);
-    const screen = layout?.screen
-      ? this._game.program?.sparkle?.screens?.[layout.screen]
-      : undefined;
-    if (screen?.children?.length) {
-      classes.add(this.screenRootName(screen));
-      visit(screen.children);
-    }
-    const byFamily = new Map<string, string[]>();
-    for (const fontName of fontNames) {
-      const family = fonts[fontName]?.font_family;
-      if (typeof family === "string" && family) {
-        const list = byFamily.get(family) ?? [];
-        list.push(fontName);
-        byFamily.set(family, list);
-      }
-    }
-    const referenced = new Set<string>();
-    const scan = (value: unknown, depth: number, key: string) => {
-      if (depth > 8 || value == null) {
-        return;
-      }
-      if (typeof value === "string") {
-        const fontKey = key.includes("font");
-        if (fontKey && fonts[value] && !value.startsWith("$")) {
-          referenced.add(value);
-          return;
-        }
-        const named = fontKey ? byFamily.get(value) : undefined;
-        if (named) {
-          for (const fontName of named) {
-            referenced.add(fontName);
-          }
-          return;
-        }
-        if (fontKey && value.includes(",")) {
-          for (const part of splitAt(parseComponentValues(value), TokenType.Comma)) {
-            const nodes = significant(part);
-            const only = nodes.length === 1 ? tokenOf(nodes[0]!) : undefined;
-            const idents = nodes.map(identName);
-            const family =
-              only?.[0] === TokenType.String
-                ? (only[4] as { value: string }).value
-                : nodes.length > 0 && idents.every((name) => name !== undefined)
-                  ? idents.join(" ")
-                  : part.map(String).join("").trim();
-            if (fonts[family] && !family.startsWith("$")) {
-              referenced.add(family);
-            }
-            for (const fontName of byFamily.get(family) ?? []) {
-              referenced.add(fontName);
-            }
-          }
-        }
-        for (const fontName of fontNames) {
-          if (value.includes(`--font-${fontName}`)) {
-            referenced.add(fontName);
-          }
-        }
-        return;
-      }
-      if (typeof value !== "object") {
-        return;
-      }
-      const v = value as Record<string, unknown>;
-      if (v["$type"] === "font" && typeof v["$name"] === "string") {
-        referenced.add(v["$name"]);
-        return;
-      }
-      for (const [innerKey, inner] of Object.entries(v)) {
-        scan(inner, depth + 1, Array.isArray(v) ? key : innerKey);
-      }
-    };
-    const styles = this.context?.style ?? {};
-    for (const cls of classes) {
-      const style = (styles as Record<string, unknown>)[cls];
-      if (style) {
-        scan(style, 0, "");
-      }
-    }
-    for (const [key, value] of propValues) {
-      scan(value, 0, key);
-    }
-    for (const fontName of [...referenced]) {
-      for (const sibling of byFamily.get(fonts[fontName]?.font_family ?? "") ?? []) {
-        referenced.add(sibling);
-      }
-    }
-    return [...referenced];
   }
 
   protected _morphEpoch = 0;
@@ -6363,14 +6046,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected getLayoutElement(uiName: string): Element | undefined {
     const rootLayoutElement = this.getOrCreateRootLayoutElement();
-    return rootLayoutElement.findChild(this.layoutRootName(uiName));
-  }
-
-  protected layoutRootName(layoutName: string): string {
-    return this._clearOnContinue.has(layoutName) ||
-      this.layoutHolds(layoutName, [layoutName])
-      ? `layout${layoutName}`
-      : layoutName;
+    return rootLayoutElement.findChild(this.catalog.layoutRootName(uiName));
   }
 
   protected textEffectsFor(
@@ -6531,7 +6207,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const parent = this.getOrCreateRootLayoutElement();
     const uiEl = this.createElement(parent, {
       type: "div",
-      name: this.layoutRootName(structName),
+      name: this.catalog.layoutRootName(structName),
       style: {
         position: "absolute",
         inset: "0",
@@ -6612,7 +6288,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _screenHolds: Map<string, number> = new Map();
 
-  static readonly MANAGED_LAYOUTS = new Set(["main", "loading", "ending"]);
+  static readonly MANAGED_LAYOUTS = MANAGED_LAYOUTS;
 
   constructLayoutsFromAst(...structNames: string[]): void {
     this._mountedLayouts = new Map();
@@ -6654,7 +6330,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const element = this.createElement(this.getOrCreateRootLayoutElement(), {
       type: "div",
-      name: this.screenRootName(screen),
+      name: this.catalog.screenRootName(screen),
       style: {
         position: "absolute",
         inset: "0",
@@ -6662,7 +6338,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         flex_direction: "column",
       },
     });
-    const scope = this.makeScope({}, { base: this._roots.get(`screen:${screen.name}`) });
+    const scope = this.makeScope({}, { base: this.catalog.rootOf(`screen:${screen.name}`) });
     const frame: ScreenFrame = { element, scope, hosts: new WeakSet() };
     scope.slots = new Map([
       [
@@ -6691,13 +6367,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     frame.fallback = fallback;
     this.hideUnwrittenTargets(element);
     return frame;
-  }
-
-  protected screenRootName(screen: ScreenNode): string {
-    return this._clearOnContinue.has(screen.name) ||
-      this.treeHolds(screen.children, new Set([screen.name]))
-      ? `screen${screen.name}`
-      : screen.name;
   }
 
   protected screenHeld(screen: string, except?: string): boolean {
@@ -6839,7 +6508,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       parent,
       {
         type: "div",
-        name: this.layoutRootName(layout.name),
+        name: this.catalog.layoutRootName(layout.name),
         style: frame
           ? slot === frame.fallback
             ? { display: "flex", flex_direction: "column", flex_grow: "1" }
@@ -6854,7 +6523,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       slot ? this.anchorFor(slot) : null,
     );
     slot?.content.push({ el: uiEl });
-    const scope = this.makeScope({}, { base: this._roots.get(`layout:${layout.name}`) });
+    const scope = this.makeScope({}, { base: this.catalog.rootOf(`layout:${layout.name}`) });
     this._presenceRoots.set(uiEl, { layout: layout.name });
     this._mountedLayouts.set(layout.name, {
       element: uiEl,
@@ -7908,7 +7577,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const env: ReactiveEnv = {};
     this.applyComponentParams(comp, node, callerScope.env, env);
-    const call = this._nodePaths.get(node);
+    const call = this.catalog.nodePath(node);
     const scope = this.makeScope(env, {
       slots: this.buildSlotMap(node, callerScope),
       base: callerScope.base !== undefined && call !== undefined ? callBase(callerScope.base, call, comp.name) : undefined,
@@ -8595,172 +8264,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
 
-  initLayouts(): void {
-    this._contentSlots = new Set();
-    for (const structName of Object.keys(this.context?.layout || {})) {
-      if (structName && !structName.startsWith("$")) {
-        const layout = this.context.layout?.[structName];
-        if (layout) {
-          this.initLayout(layout);
-        }
-      }
-    }
-    const screens = (this.context as Record<string, any>)?.["screen"] ?? {};
-    for (const [name, screen] of Object.entries(screens)) {
-      if (name && !name.startsWith("$") && screen) {
-        this.initLayout(screen as Record<string, any>);
-      }
-    }
-    this._clearOnContinue = new Set();
-    this._clearPaths = new Map();
-    this._unmarkedKeys = new Set();
-    this._markedPathsOf = new Map();
-    this._fullyMarkedOf = new Map();
-    this._clearKeysByWord = undefined;
-    this._unmarkedKeysByWord = undefined;
-    this._allMarkedPaths = undefined;
-    this._slotPaths = new Set();
-    this._ownPaths = { text: new Set(), image: new Set() };
-    this._roots = new Map();
-    const sparkle = this._game.program?.sparkle;
-    const components = sparkle?.components ?? {};
-    this._placesOf = new Map();
-    this._placeTrees = undefined;
-    const collect = (kind: string, name: string, nodes: readonly BodyNode[] | undefined) => {
-      const root = `${kind}:${name}@${hashText(bodyShape(nodes, components))}`;
-      this._roots.set(`${kind}:${name}`, root);
-      this.collectMarks(nodes, root, "", []);
-    };
-    for (const [name, layout] of Object.entries(sparkle?.layouts ?? {})) {
-      if (layout) {
-        collect("layout", name, layout.children);
-      }
-    }
-    for (const [name, screen] of Object.entries(sparkle?.screens ?? {})) {
-      if (screen) {
-        collect("screen", name, screen.children);
-      }
-    }
-  }
-
-  protected collectMarks(
-    nodes: readonly BodyNode[] | undefined,
-    base: string,
-    path: string,
-    calls: readonly string[],
-  ): void {
-    const components = this._game.program?.sparkle?.components ?? {};
-    (nodes ?? []).forEach((node, index) => {
-      const here = `${path}/${index}`;
-      if (node.kind === "element") {
-        if (isTemplated(node)) {
-          return;
-        }
-        this._nodePaths.set(node, here);
-        const comp = components[node.tag];
-        if (comp) {
-          if (!calls.includes(comp.name)) {
-            this.collectMarks(
-              comp.children,
-              callBase(base, here, comp.name),
-              "",
-              [...calls, comp.name],
-            );
-          }
-        } else {
-          const name = [node.tag, ...node.classes].join(" ");
-          if (node.children.some(isEmptyContent)) {
-            this._slotPaths.add(`${base}${here}`);
-          }
-          for (const kind of ["text", "image"] as const) {
-            if (ownsContent(kind, node.children, components)) {
-              this._ownPaths[kind].add(`${base}${here}`);
-            }
-          }
-          if (marksClear(node)) {
-            this._clearOnContinue.add(name);
-            this._clearPaths.set(name, [...(this._clearPaths.get(name) ?? []), `${base}${here}`]);
-          } else if (!limitsLine(node)) {
-            this._unmarkedKeys.add(name);
-          }
-        }
-      }
-      for (const [suffix, children] of bodyChildLists(node)) {
-        this.collectMarks(children, base, `${here}${suffix}`, calls);
-      }
-    });
-  }
-
-  protected elementPlaces(
-    nodes: readonly BodyNode[] | undefined,
-    base: string | undefined,
-    path: string,
-    calls: readonly string[],
-    certain: boolean,
-  ): ElementPlace[] {
-    const components = this._game.program?.sparkle?.components ?? {};
-    return (nodes ?? []).flatMap((node, index): ElementPlace[] => {
-      const here = `${path}/${index}`;
-      const inside = (known: boolean) =>
-        bodyChildLists(node).flatMap(([suffix, children]) =>
-          this.elementPlaces(children, base, `${here}${suffix}`, calls, known),
-        );
-      if (node.kind === "slot") {
-        return calls.length === 0 ? [{ certain, children: [] }] : [];
-      }
-      if (node.kind !== "element") {
-        return inside(false);
-      }
-      if (isTemplated(node)) {
-        return this.elementPlaces(node.templates, undefined, "", calls, false);
-      }
-      const comp = components[node.tag];
-      if (comp) {
-        const fills = inside(false);
-        return calls.includes(comp.name)
-          ? fills
-          : [
-              ...this.elementPlaces(
-                comp.children,
-                base === undefined ? undefined : callBase(base, here, comp.name),
-                "",
-                [...calls, comp.name],
-                certain && fills.length === 0,
-              ),
-              ...fills,
-            ];
-      }
-      return [
-        {
-          name: [node.tag, ...node.classes].join(" "),
-          ...(base === undefined ? {} : { path: `${base}${here}` }),
-          certain,
-          children: inside(certain),
-        },
-      ];
-    });
-  }
-
-  initLayout(layout: Record<string, unknown>): void {
-    for (const [key, value] of Object.entries(layout)) {
-      if (key.startsWith("$") || !isStruct(value) || ["stream", "cast"].includes(key.split(" ")[0]!)) {
-        continue;
-      }
-      if (
-        Object.entries(value).some(
-          ([child, content]) =>
-            !child.startsWith("$") &&
-            child.split(" ").some((word) => CONTENT_TAGS.has(word)) &&
-            isStruct(content) &&
-            Object.keys(content).every((k) => k.startsWith("$")),
-        )
-      ) {
-        this._contentSlots.add(key);
-      }
-      this.initLayout(value);
-    }
-  }
-
   loadTheme(variables: Record<string, string>): void {
     const breakpoints = this.context?.config?.ui?.breakpoints;
     const scale_with_screen_size = this.scaleWithScreenSizeSetting();
@@ -8926,38 +8429,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  protected treeHolds(children: unknown, wanted: Set<string>): boolean {
-    const components = this._game.program?.sparkle?.components ?? {};
-    const expanded = new Set<string>();
-    const visit = (value: unknown): boolean => {
-      if (Array.isArray(value)) {
-        return value.some(visit);
-      }
-      if (!value || typeof value !== "object") {
-        return false;
-      }
-      const node = value as Record<string, any>;
-      if (node["kind"] === "element") {
-        const names = [node["tag"], node["name"], ...(node["classes"] ?? [])];
-        if (names.some((n) => typeof n === "string" && wanted.has(n))) {
-          return true;
-        }
-        const tag = node["tag"];
-        const body = typeof tag === "string" ? components[tag] : undefined;
-        if (body && !expanded.has(tag)) {
-          expanded.add(tag);
-          if (visit(body.children)) {
-            return true;
-          }
-        }
-      }
-      return Object.values(node).some(
-        (v) => v !== null && typeof v === "object" && visit(v),
-      );
-    };
-    return visit(children);
-  }
-
   layoutHoldsLine(layoutName: string, element: string, line: LineLabels): boolean {
     const sparkle = this._game.program?.sparkle;
     return sparkle?.layouts
@@ -9021,25 +8492,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       visit(screen.scope);
     }
     return chosen.size === 1 ? [...chosen][0] : undefined;
-  }
-
-  layoutHolds(
-    layoutName: string,
-    elements: readonly string[],
-    outsideCasts = false,
-  ): boolean {
-    const wanted = new Set(elements);
-    const sparkle = this._game.program?.sparkle;
-    if (sparkle?.layouts) {
-      return holdsElement(sparkle, layoutName, wanted, outsideCasts);
-    }
-    const layout = this.context.layout?.[layoutName];
-    if (!layout) {
-      return false;
-    }
-    return Object.keys(getAllProperties(layout)).some((path) =>
-      path.split(/[.\s]/).some((part) => wanted.has(part)),
-    );
   }
 
   protected resolveLayoutAnimation(
@@ -10082,7 +9534,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const gone: string[] = [];
     const emptied: string[] = [];
     for (const target of targets) {
-      const places = [...this.contentPlaces(target)];
+      const places = [...this.catalog.contentPlaces(target)];
       const covers = (roots: ReadonlySet<string>) => places.some(([root]) => roots.has(root));
       const held = target.includes("#") ? this.indexedPlace(target, beat.before) : undefined;
       if (held !== undefined) {
@@ -10108,7 +9560,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     const simulating = this.context?.system?.simulating;
-    const leaving = [...changed].flatMap((root) => this._roots.get(root) ?? []);
+    const leaving = [...changed].flatMap((root) => this.catalog.rootOf(root) ?? []);
     for (const [id, record] of Object.entries(records)) {
       const at = record.at;
       if (at === undefined || !leaving.some((root) => at.startsWith(`${root}/`))) {
@@ -10551,7 +10003,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   getTransientTargets() {
-    return Array.from(this._clearOnContinue.values());
+    return [...this.catalog.transientTargets];
+  }
+
+  getFontNamesForLayout(layoutName: string): string[] {
+    return this.catalog.fontNames(layoutName);
+  }
+
+  layoutHolds(layoutName: string, elements: readonly string[], outsideCasts = false): boolean {
+    return this.catalog.layoutHolds(layoutName, elements, outsideCasts);
+  }
+
+  protected indexedPlace(
+    target: string,
+    layouts: readonly OpenLayout[] = this._layoutsAfterBeat ?? this._state.layout ?? [],
+  ): string | null | undefined {
+    return this.catalog.indexedPlace(target, layouts);
   }
 
   savedTargets(): string[] {
@@ -10597,7 +10064,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected notePath(el: Element, node: ElementNode, scope: ReactiveScope): Element {
-    const path = this._nodePaths.get(node);
+    const path = this.catalog.nodePath(node);
     if (path !== undefined && scope.base !== undefined) {
       this._elementPaths.set(el, `${scope.base}${path}`);
     }
@@ -10606,151 +10073,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   isSlotElement(el: Element): boolean {
     const path = this.elementPath(el);
-    return path === undefined || this._slotPaths.has(path);
-  }
-
-  protected _markedPathsOf = new Map<string, readonly string[]>();
-
-  protected _fullyMarkedOf = new Map<string, boolean>();
-
-  protected _allMarkedPaths: ReadonlySet<string> | undefined;
-
-  protected _clearKeysByWord: Map<string, string[]> | undefined;
-
-  protected _unmarkedKeysByWord: Map<string, string[]> | undefined;
-
-  protected _placeTrees: ReadonlyMap<string, readonly ElementPlace[]> | undefined;
-
-  protected _placesOf = new Map<string, ReadonlyMap<string, readonly string[]>>();
-
-  protected placeTrees(): ReadonlyMap<string, readonly ElementPlace[]> {
-    if (!this._placeTrees) {
-      const sparkle = this._game.program?.sparkle;
-      const trees = new Map<string, readonly ElementPlace[]>();
-      const add = (kind: string, name: string, rootName: string, nodes: readonly BodyNode[] | undefined) => {
-        const root = this._roots.get(`${kind}:${name}`);
-        trees.set(`${kind}:${name}`, [
-          { name: rootName, certain: true, children: this.elementPlaces(nodes, root, "", [], true) },
-        ]);
-      };
-      for (const [name, layout] of Object.entries(sparkle?.layouts ?? {})) {
-        if (layout && (name === "main" || !UIModule.MANAGED_LAYOUTS.has(name))) {
-          add("layout", name, this.layoutRootName(name), layout.children);
-        }
-      }
-      for (const [name, screen] of Object.entries(sparkle?.screens ?? {})) {
-        if (screen) {
-          add("screen", name, this.screenRootName(screen), screen.children);
-        }
-      }
-      this._placeTrees = trees;
-    }
-    return this._placeTrees;
-  }
-
-  protected placesNamed(name: string, places: readonly ElementPlace[], found: ElementPlace[] = []): ElementPlace[] {
-    const words = name.split(" ");
-    found.push(...places.filter((place) => words.every((word) => place.name?.split(" ").includes(word))));
-    for (const place of places) {
-      this.placesNamed(name, place.children, found);
-    }
-    return found;
-  }
-
-  protected contentPlaces(target: string): ReadonlyMap<string, readonly string[]> {
-    const name = target.split("#")[0]!;
-    let places = this._placesOf.get(name);
-    if (!places) {
-      const found = new Map<string, readonly string[]>();
-      for (const [root, tree] of this.placeTrees()) {
-        const named = this.placesNamed(name, tree);
-        if (named.length > 0) {
-          found.set(
-            root,
-            named.flatMap(({ path }) => path ?? []),
-          );
-        }
-      }
-      places = found;
-      this._placesOf.set(name, places);
-    }
-    return places;
-  }
-
-  protected openPlaces(layouts: readonly OpenLayout[]): ElementPlace[] {
-    const trees = this.placeTrees();
-    const roots = new Map<string, ElementPlace[]>([["layout:main", []]]);
-    for (const { name, screen } of layouts) {
-      const tree = trees.get(`layout:${name}`) ?? [];
-      const framed = screen && this._game.program?.sparkle?.screens?.[screen]?.children?.length;
-      if (framed) {
-        const hosted = roots.get(`screen:${screen}`) ?? [];
-        hosted.push(...tree);
-        roots.set(`screen:${screen}`, hosted);
-      } else {
-        roots.set(`layout:${name}`, []);
-      }
-    }
-    return [...roots].flatMap(([root, hosted]) => {
-      const tree = trees.get(root) ?? [];
-      if (hosted.length === 0) {
-        return tree;
-      }
-      let placed = false;
-      const fill = (places: readonly ElementPlace[]): ElementPlace[] =>
-        places.flatMap((place) => {
-          if (place.name !== undefined) {
-            return [{ ...place, children: fill(place.children) }];
-          }
-          if (placed) {
-            return [];
-          }
-          placed = true;
-          return hosted.map((layout) => (place.certain ? layout : { ...layout, certain: false }));
-        });
-      const filled = fill(tree);
-      return placed ? filled : filled.map((frame) => ({ ...frame, children: [...frame.children, ...hosted] }));
-    });
-  }
-
-  protected indexedPlace(
-    target: string,
-    layouts: readonly OpenLayout[] = this._layoutsAfterBeat ?? this._state.layout ?? [],
-  ): string | null | undefined {
-    const [name, index] = target.split("#") as [string, string];
-    const matches = this.placesNamed(name, this.openPlaces(layouts));
-    if (!matches.every(({ certain }) => certain)) {
-      return undefined;
-    }
-    const named = matches.filter((place) => place.name === name);
-    const pool =
-      named.length > 0
-        ? named
-        : matches.filter((place) => !place.name?.split(" ").some((word) => CONTENT_TAGS.has(word)));
-    const place = pool[Number(index)];
-    return place ? place.path : null;
-  }
-
-  protected markedPaths(target: string): readonly string[] {
-    let paths = this._markedPathsOf.get(target);
-    if (!paths) {
-      this._clearKeysByWord ??= keysByWord(this._clearPaths.keys());
-      paths = keysCovering(this._clearKeysByWord, target).flatMap(
-        (key) => this._clearPaths.get(key)!,
-      );
-      this._markedPathsOf.set(target, paths);
-    }
-    return paths;
-  }
-
-  protected fullyMarked(target: string): boolean {
-    let fully = this._fullyMarkedOf.get(target);
-    if (fully === undefined) {
-      this._unmarkedKeysByWord ??= keysByWord(this._unmarkedKeys);
-      fully = keysCovering(this._unmarkedKeysByWord, target).length === 0;
-      this._fullyMarkedOf.set(target, fully);
-    }
-    return fully;
+    return path === undefined || this.catalog.isSlotPath(path);
   }
 
   protected clearReach(target: string, reach: TextReasonRule["reach"]): Element[] {
@@ -10764,10 +10087,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           !this.limited(el) || this._clearMarked.has(el) || this.admits(el, this._state.line),
       );
     }
-    const marked = (this._allMarkedPaths ??= new Set([...this._clearPaths.values()].flat()));
     return elements.filter(
       (el) =>
-        marked.has(this.elementPath(el) ?? "") === (reach === "marked") &&
+        this.catalog.isMarked(this.elementPath(el) ?? "") === (reach === "marked") &&
         (reach === "marked" || this.isSlotElement(el)),
     );
   }
@@ -10861,7 +10183,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return false;
     };
     const saved = this.savedElements();
-    for (const target of this._contentSlots) {
+    for (const target of this.catalog.contentSlots) {
       if (this.holdsSaved(target, saved)) {
         continue;
       }
@@ -11039,7 +10361,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             const elements = rendering ? $.clearReach(target, rule.reach) : [];
             if (
               rule.deletesSavedText &&
-              (rule.reach === "name" || rule.reach === "line" || rule.reach === "saved" || $.fullyMarked(target))
+              (rule.reach === "name" || rule.reach === "line" || rule.reach === "saved" || $.catalog.fullyMarked(target))
             ) {
               delete $._state.text?.[target];
               delete $._state.writtenTexts?.[target];
@@ -11054,7 +10376,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               this.#presented.delete(target);
             }
             if (rule.recordsStamp) {
-              this.#mark("textCleared", rule.reach === "path" ? [target] : $.markedPaths(target));
+              this.#mark("textCleared", rule.reach === "path" ? [target] : $.catalog.markedPaths(target));
             }
             if (rendering) {
               await this.writeElements(target, elements, null, true);
@@ -11670,12 +10992,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             const reached = rendering || keeping ? $.clearReach(target, "marked") : [];
             const kept = new Set(keeping ? reached.filter((element) => $.showsOwnStylePicture(element)) : []);
             const elements = rendering ? reached.filter((element) => !kept.has(element)) : [];
-            if ($.fullyMarked(target)) {
+            if ($.catalog.fullyMarked(target)) {
               delete $._state.image?.[target];
               $.forgetStyleImageShows(target, kept);
             } else {
               const keptPaths = new Set([...kept].map((element) => $.elementPath(element)));
-              const paths = $.markedPaths(target).filter((path) => !keptPaths.has(path));
+              const paths = $.catalog.markedPaths(target).filter((path) => !keptPaths.has(path));
               if (paths.length > 0) {
                 $._state.pictureCleared = [
                   ...new Set([...($._state.pictureCleared ?? []), ...paths]),
@@ -12116,9 +11438,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const numbered = target.includes("#") ? $.indexedPlace(target) : undefined;
           const refilled = new Set(
             !replaces
-              ? $.markedPaths(target)
+              ? $.catalog.markedPaths(target)
               : !target.includes("#")
-                ? [...$.contentPlaces(target).values()].flat()
+                ? [...$.catalog.contentPlaces(target).values()].flat()
                 : numbered === undefined && !$.context?.system?.simulating
                   ? $.textElements(target).map((el) => $.elementPath(el))
                   : [numbered],

@@ -107,20 +107,20 @@ describe("every node kind of the layout tree is walked the same way (I-2732)", (
         all.push(...markers);
       }
       program.sparkle.layouts.probe = { kind: "layout", name: "probe", children: nodes };
-      ui.initLayouts();
+      ui.catalog.rebuild();
       return all;
     };
     const markers = install(null);
     expect(markers.length).toBeGreaterThan(kinds.length);
     for (const name of markers) {
-      expect(ui._clearPaths.get(name), name).toHaveLength(1);
+      expect(ui.catalog._clearPaths.get(name), name).toHaveLength(1);
     }
     const roots = new Set<string>();
     for (const name of markers) {
       install(name);
-      expect(ui._clearPaths.get(name), name).toHaveLength(1);
-      expect(markers.filter((other) => other !== name && ui._clearPaths.has(other)), name).toEqual([]);
-      roots.add(ui._roots.get("layout:probe"));
+      expect(ui.catalog._clearPaths.get(name), name).toHaveLength(1);
+      expect(markers.filter((other) => other !== name && ui.catalog._clearPaths.has(other)), name).toEqual([]);
+      roots.add(ui.catalog._roots.get("layout:probe"));
     }
     expect(roots.size).toBe(markers.length);
   });
@@ -152,7 +152,7 @@ describe("every route that mounts an element from a node gives it the node's pat
     expect(h.errors).toEqual([]);
     const ui: any = h.game.module.ui;
     const names = [...tags.map((tag) => `probe_${tag}`), "probe_box", ...(routed.includes("option") ? ["probe_option"] : [])];
-    const marked = new Set([...ui._clearPaths.values()].flat());
+    const marked = new Set([...ui.catalog._clearPaths.values()].flat());
     for (const name of names) {
       const elements: any[] = ui.textElements(name);
       expect(elements.length, name).toBeGreaterThan(0);

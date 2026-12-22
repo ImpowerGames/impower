@@ -363,7 +363,7 @@ ${SCENE}`;
     const h = createHarness(PREFIX + layout(""));
     await h.ready;
     const ui: any = h.game.module.ui;
-    const ownMarks = () => ui.markedPaths("title").filter((path: string) => path.startsWith("layout:textbox@"));
+    const ownMarks = () => ui.catalog.markedPaths("title").filter((path: string) => path.startsWith("layout:textbox@"));
     expect(ownMarks()).toEqual([]);
     const { program, errors } = compileUI(PREFIX + layout(" #clear"));
     expect(errors).toEqual([]);
