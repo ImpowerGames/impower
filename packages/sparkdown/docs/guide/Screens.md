@@ -208,15 +208,11 @@ layout display in textbox {
 
 layout phone in textbox {
   thread {
-    stream {
+    stream #advance=auto {
       template.dialogue.bubble.incoming #variant=receive { text }
       template.dialogue.bubble.outgoing #variant=send { text }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
 }
 
 define style.frame {

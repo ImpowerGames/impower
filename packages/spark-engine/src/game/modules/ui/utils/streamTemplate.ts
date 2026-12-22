@@ -3,9 +3,14 @@ import { chooseTemplate, type ChooseTemplateOptions } from "@impower/sparkdown/s
 import type { Instructions } from "../../../core/types/Instructions";
 import { isSpeakerTarget } from "../../../core/classes/presenters/InteractiveFictionPresenter";
 
+export interface StreamAt {
+  layout: string;
+  index: number;
+}
+
 export const streamKey = (layout: string, index: number) => `${layout}/${index}`;
 
-export const streamAt = (key: string): { layout: string; index: number } => {
+export const streamAt = (key: string): StreamAt => {
   const split = key.lastIndexOf("/");
   return { layout: key.slice(0, split), index: Number(key.slice(split + 1)) };
 };

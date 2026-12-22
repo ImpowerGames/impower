@@ -153,21 +153,17 @@ The mark is two `>` at the end of a line. A tag, a `//` comment or block comment
 
 ### In a stream
 
-In a stream that advances by itself (see [A stream that advances by itself](./Streams.md#a-stream-that-advances-by-itself)), a line that ends with `>>` is followed at once by the next one, with no `pause`. A `>>` does not end a run: the stream's lines are gathered through it to the next wait, and that holds in a stream that waits for a click too.
+In a stream that advances by itself (see [A stream that advances by itself](./Streams.md#a-stream-that-advances-by-itself)), a line that ends with `>>` is followed at once by the next one, with no `#pause`. A `>>` does not end a run: the stream's lines are gathered through it to the next wait, and that holds in a stream that waits for a click too.
 
 A line that takes no time to type, such as a line at `<speed=0>`, finishes the moment it shows, so lines written at `<speed=0>` and ending with `>>` all show at once. Messages that are already in a thread when it opens are written that way:
 
 ```sparkdown
 layout phone {
   thread {
-    stream {
+    stream #advance=auto {
       template.dialogue.bubble { text }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
 }
 
 scene Thread

@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { streamPropsOf } from "./streamPropsOf";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GUIDE = resolve(HERE, "../../docs/guide");
@@ -93,9 +94,7 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
   test("every example in the chapter compiles with no diagnostics against the sample's art", () => {
     const blocks = sparkdownBlocks(TEXT_BOXES);
     expect(blocks).toHaveLength(19);
-    const alone = blocks.filter((block) => !block.startsWith("define stream.phone {"));
-    expect(alone).toHaveLength(18);
-    for (const block of alone) {
+    for (const block of blocks) {
       expect(diagnosticsOf(compile(`${CHARACTERS}\n${withStory(block)}`)), block).toEqual([]);
     }
   });
@@ -106,10 +105,12 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
     expect(diagnosticsOf(exchange)).toEqual([]);
     expect(exchange.context?.["style"]?.["names"]).toMatchObject({ display: "flex", "flex_direction": "row", "justify_content": "space-between" });
     const [threadLayout, dots, bubble, typewriters, threadStory] = sparkdownBlocks(section("22.9 A message thread, step by step"));
-    const [streamBlock] = sparkdownBlocks(section("22.7 Streams"));
+    const [streamExample] = sparkdownBlocks(section("22.7 Streams"));
     const [receive] = sparkdownBlocks(section("22.6 Variants and speakers"));
-    const thread = compile(`${CHARACTERS}\n${receive}\n${threadLayout}\n${streamBlock}\n${dots}\n${bubble}\n${typewriters}\n${threadStory}`);
+    const thread = compile(`${CHARACTERS}\n${receive}\n${threadLayout}\n${dots}\n${bubble}\n${typewriters}\n${threadStory}`);
     expect(diagnosticsOf(thread)).toEqual([]);
+    expect(streamPropsOf(thread, "phone")).toEqual(streamPropsOf(compile(withStory(streamExample!)), "phone"));
+    expect(streamPropsOf(exchange, "exchange")).toEqual({ advance: "auto" });
     expect(thread.context?.["typewriter"]?.["receive"]?.["letter_pause"]).toBe(0);
     expect(thread.context?.["typewriter"]?.["earlier"]?.["letter_pause"]).toBe(0);
   });
@@ -165,8 +166,8 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
       "@latest": { "> portrait": { filter: "none" } },
     });
     expect(style["portrait"]).toMatchObject({ "@initial": { opacity: "0" }, "@hide": { opacity: "0" } });
-    expect(program.context?.["stream"]?.["phone"]).toMatchObject({ advance: "auto", pause: "0.6s", clear: "run", carry: 1 });
-    expect(program.context?.["stream"]?.["exchange"]).toMatchObject({ advance: "auto" });
+    expect(streamPropsOf(program, "phone")).toEqual({ advance: "auto", pause: "0.6s", replace: "run", carry: 1 });
+    expect(streamPropsOf(program, "exchange")).toEqual({ advance: "auto" });
   });
 
   test("the sample's story writes the cues each behaviour needs", () => {

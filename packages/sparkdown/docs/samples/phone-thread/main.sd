@@ -19,7 +19,7 @@ layout phone {
       }
       header_rule
     }
-    stream.thread {
+    stream.thread #advance=auto #pause=0.4s #replace=run #stack=bottom {
       template.dialogue.bubble.incoming #variant=receive {
         dots "• • •"
         text
@@ -34,13 +34,6 @@ layout phone {
       continuemark "►"
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.4s"
-  clear = "run"
-  stack = "bottom"
 }
 
 define style.phone {
