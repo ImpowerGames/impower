@@ -2748,13 +2748,13 @@ export class Game<T extends M = {}> {
     for (const [target, keys] of stage.style) {
       const unset = unsetKeys(keys, now.style?.[target]);
       if (unset) {
-        cleared.push(ui.style.update(target, unset));
+        cleared.push(ui.style.applyChanges(target, unset));
       }
     }
     for (const [target, keys] of stage.attributes) {
       const unset = unsetKeys(keys, now.attributes?.[target]);
       if (unset) {
-        cleared.push(ui.attributes.update(target, unset));
+        cleared.push(ui.attributes.applyChanges(target, unset));
       }
     }
     for (const name of stage.layout) {
