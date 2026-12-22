@@ -4,18 +4,19 @@ import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/Noti
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { ResponseError } from "@impower/jsonrpc/src/common/types/ResponseError";
 import {
+  ErrorType as InkErrorType,
   TOP_LEVEL_START,
   type ProgramAddress,
   type ProgramLocator,
 } from "@impower/sparkdown/src/compiler/types";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
+import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import {
   STORY_VM_BACKEND,
   type ProgramVmBackend,
 } from "@impower/sparkdown/src/program/ProgramVmBackend";
-import { StoryVm } from "@impower/sparkdown/src/program/storyVm/StoryVm";
+import { StoryVm } from "@impower/sparkdown/src/ts-vm/storyVm/StoryVm";
 import type {
   CallRecord,
   Choice,
@@ -99,7 +100,6 @@ import {
 } from "@impower/sparkdown/src/program/saveValueSet";
 import { uuid } from "@impower/sparkdown/src/compiler/syntax";
 import { rootLocator } from "@impower/sparkdown/src/compiler/workspace";
-import { ErrorType as InkErrorType } from "@impower/sparkdown/src/runtime/Error";
 import { DEFAULT_MODULES } from "../../modules/DEFAULT_MODULES";
 import { loadingBeats } from "../../modules/assets/utils/loadingBeats";
 import { beatIndexIn } from "../../modules/assets/utils/predictedBeats";
@@ -169,6 +169,7 @@ import {
 } from "../utils/routeResume";
 import {
   noteRewrittenChunks,
+  routeExtends,
   sameRouteToBeat,
   type RewrittenSince,
 } from "../utils/routeToBeat";
@@ -318,6 +319,19 @@ const drawsSettled = (beat: Instructions): boolean =>
   Object.entries(beat.audio ?? {}).every(
     ([target, events]) => target === "typewriter" || events.length === 0,
   );
+
+interface ChangesSince {
+  program: SparkProgram;
+  beat?: { uri: string; line: number };
+  scene?: string | null;
+  route?: RoutePlan;
+  targetWrote?: boolean;
+  targetVisits?: string;
+  unrepeatable?: boolean;
+  scenes: Set<string>;
+  rewritten: RewrittenSince;
+  unmeasured: boolean;
+}
 
 interface BeatPlay<G extends Game> {
   id: number;
@@ -487,18 +501,7 @@ export class Game<T extends M = {}> {
 
   protected _declarationsCarried = false;
 
-  protected _changesSince?: {
-    program: SparkProgram;
-    beat?: { uri: string; line: number };
-    scene?: string | null;
-    route?: RoutePlan;
-    targetWrote?: boolean;
-    targetVisits?: string;
-    unrepeatable?: boolean;
-    scenes: Set<string>;
-    rewritten: RewrittenSince;
-    unmeasured: boolean;
-  };
+  protected _changesSince?: ChangesSince;
 
   protected _routeTargetWrote?: boolean;
   protected _routeTargetVisits?: string;
@@ -1740,7 +1743,7 @@ export class Game<T extends M = {}> {
     }
     const shown = this.module.ui.standing?.pictures ?? [];
     await Promise.all([
-      this.module.ui.onRedisplay(moved),
+      this.module.ui.onRedisplay(),
       this.module.assets.onRedisplay(shown),
     ]);
     if (this._connection.epoch !== epoch) {
@@ -1779,15 +1782,28 @@ export class Game<T extends M = {}> {
       return "checkpoint";
     }
     if (
-      since.unrepeatable !== false ||
-      this._routeUnrepeatable !== false ||
-      since.targetWrote !== false ||
-      this._routeTargetWrote !== false ||
+      !this.replaysWithoutWrites(since) ||
       since.targetVisits === undefined ||
       since.targetVisits !== this._routeTargetVisits
     ) {
       return "checkpoint";
     }
+    return this.editRefusal(since, cursor);
+  }
+
+  protected replaysWithoutWrites(since: ChangesSince): boolean {
+    return (
+      since.unrepeatable === false &&
+      this._routeUnrepeatable === false &&
+      since.targetWrote === false &&
+      this._routeTargetWrote === false
+    );
+  }
+
+  protected editRefusal(
+    since: ChangesSince,
+    cursor: ProgramAddress | null | undefined,
+  ): string | null {
     const cursorScene = this.sceneOf(cursor) ?? "";
     if (
       since.unmeasured ||
@@ -1806,12 +1822,23 @@ export class Game<T extends M = {}> {
     const since = this._changesSince;
     return (
       since !== undefined &&
-      since.program === this._program &&
-      this.module.ui.standing?.program === this._program &&
+      this.module.ui.standing?.program === since.program &&
       since.beat !== undefined &&
       cursor != null &&
       since.scene === this.sceneOf(cursor) &&
+      (since.program === this._program || this.editExtendsRoute(since, cursor)) &&
       this.module.ui.standsForLoadedState()
+    );
+  }
+
+  protected editExtendsRoute(since: ChangesSince, cursor: ProgramAddress): boolean {
+    const route = this.routeOfProgram();
+    return (
+      since.route !== undefined &&
+      route !== undefined &&
+      routeExtends(since.route, route, since.rewritten) &&
+      this.replaysWithoutWrites(since) &&
+      this.editRefusal(since, cursor) === null
     );
   }
 

@@ -1,0 +1,7 @@
+# The TypeScript story VM
+
+The binary program's engine (`ProgramStory.ts`), its state, snapshots and saves (`ProgramStoryState.ts`, `ProgramSnapshots.ts`, `ProgramSave.ts`), the adapter that implements the VM surface of `../vm/` over it (`storyVm/`), and the value layer it runs on: the value model and its operators (`Value.ts`, `NativeFunctionCall.ts`, `MethodDispatch.ts`), the standard library (`StdLib.ts`, `executeLuaPattern.ts`, `PluralRules.ts`), the evaluation helpers the engine calls (`evaluation.ts`), the variables and the call stack a story's state holds (`VariablesState.ts`, `CallStack.ts`), saves and their JSON (`JsonSerialisation.ts`, `SimpleJson.ts`), the markers a story writes into its output (`ControlCommand.ts`), the errors a story raises, and `StoryEngine`, the surface a game and the standard library call a story through.
+
+These files began as the [inkjs](https://github.com/y-lohse/inkjs/) runtime and keep its MIT license (`LICENSE`); `../inkjs/README.md` lists what Sparkdown changed.
+
+Outside this directory only the default backend factory, `../program/ProgramVmBackend.ts`, and the game's `Game.story` import it. The definitions the compiler shares with the VM live on the compile side: the standard library's signatures, constants, native function names and pattern translator in `../program/stdlib/`, positions in `../compiler/diagnostics/`, error types and assertions in `../compiler/types/`, and the binary program in `../program/`. This directory imports them, never the other way round.

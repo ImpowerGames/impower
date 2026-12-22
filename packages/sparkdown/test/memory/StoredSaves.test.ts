@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
-import { SAVE_FORMAT } from "../../src/program/ProgramSave";
+import { SAVE_FORMAT } from "../../src/ts-vm/ProgramSave";
 import { lines, memoryStory, playOn } from "./memoryRecordingHarness";
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "..", "program", "fixtures");

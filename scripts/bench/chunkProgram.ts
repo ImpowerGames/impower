@@ -1,5 +1,5 @@
-import { NativeFunctionCall } from "../../packages/sparkdown/src/runtime/NativeFunctionCall";
-import { IntValue, StringValue } from "../../packages/sparkdown/src/runtime/Value";
+import { NativeFunctionCall } from "../../packages/sparkdown/src/ts-vm/NativeFunctionCall";
+import { IntValue, StringValue } from "../../packages/sparkdown/src/ts-vm/Value";
 
 export const enum Op {
   Text = 1,

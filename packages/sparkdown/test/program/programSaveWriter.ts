@@ -1,4 +1,4 @@
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { programSession } from "./programHarness";
 import { LOOP_TUNNEL_SCRIPT, SAVE_MARKER } from "./programSaveScripts";
 import { SAVE_SCENARIOS, SCENARIO_MARKER } from "./programSaveScenarios";

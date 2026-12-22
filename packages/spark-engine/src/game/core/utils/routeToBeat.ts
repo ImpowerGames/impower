@@ -30,6 +30,23 @@ export const noteRewrittenChunks = (
   }
 };
 
+const sameSteps = (
+  a: RoutePlan["steps"],
+  b: RoutePlan["steps"],
+  count: number,
+  rewritten: RewrittenSince,
+): boolean => {
+  for (let i = 0; i < count; i += 1) {
+    if (
+      a[i]!.decision !== b[i]!.decision ||
+      !sameInstruction(a[i]!.address, b[i]!.address, rewritten)
+    ) {
+      return false;
+    }
+  }
+  return true;
+};
+
 const sameInstruction = (
   was: ProgramAddress,
   now: ProgramAddress,
@@ -48,6 +65,22 @@ const sameInstruction = (
   );
 };
 
+export const routeExtends = (
+  before: Pick<RoutePlan, "from" | "steps">,
+  route: Pick<RoutePlan, "from" | "steps">,
+  rewritten: RewrittenSince,
+): boolean => {
+  const a = before.steps;
+  const b = route.steps;
+  const shared = Math.min(a.length, b.length);
+  return (
+    before.from === route.from &&
+    a.length !== b.length &&
+    shared > 0 &&
+    sameSteps(a, b, shared, rewritten)
+  );
+};
+
 export const sameRouteToBeat = (
   before: Pick<RoutePlan, "from" | "steps">,
   route: Pick<RoutePlan, "from" | "steps">,
@@ -55,16 +88,10 @@ export const sameRouteToBeat = (
 ): boolean => {
   const a = before.steps;
   const b = route.steps;
-  if (before.from !== route.from || a.length !== b.length || b.length === 0) {
-    return false;
-  }
-  for (let i = 0; i < b.length - 1; i += 1) {
-    if (
-      a[i]!.decision !== b[i]!.decision ||
-      !sameInstruction(a[i]!.address, b[i]!.address, rewritten)
-    ) {
-      return false;
-    }
-  }
-  return true;
+  return (
+    before.from === route.from &&
+    a.length === b.length &&
+    b.length > 0 &&
+    sameSteps(a, b, b.length - 1, rewritten)
+  );
 };

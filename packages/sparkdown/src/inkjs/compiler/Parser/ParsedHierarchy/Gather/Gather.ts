@@ -1,4 +1,4 @@
-import type { INamedContent } from "../../../../../runtime/INamedContent";
+import type { INamedContent } from "../../../../../compiler/types/INamedContent";
 import type { IWeavePoint } from "../IWeavePoint";
 import { ParsedObject } from "../Object";
 import { Story } from "../Story";

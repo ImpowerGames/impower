@@ -10,7 +10,7 @@ define image.picture {
   src = "https://example.com/picture.png"
 }
 
-layout main {
+view main {
   illustration { image }
   speakername #clear { text }
   dialogue #clear { text }

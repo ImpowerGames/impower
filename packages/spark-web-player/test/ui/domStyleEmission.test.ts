@@ -25,7 +25,7 @@ describe("style emission", () => {
     content = "New"
   }
 }
-layout main {
+view main {
   box.thumbed
 }
 `);
@@ -45,7 +45,7 @@ layout main {
     content = "attr(data-label)"
   }
 }
-layout main {
+view main {
   box.k
 }
 `);
@@ -58,7 +58,7 @@ layout main {
   accent_color = "sky60"
   caret_color = "amber60"
 }
-layout main {
+view main {
   box.tinted
 }
 `);
@@ -69,7 +69,7 @@ layout main {
 
   test("dialog is hidden until `open`, then becomes a centred scrim", async () => {
     const out = await css(`store shown = false
-layout main {
+view main {
   modal #open={shown} {
     article {
       text "hi"
@@ -86,7 +86,7 @@ layout main {
 
   test("@busy lowers to an attribute selector with a spinner", async () => {
     const out = await css(`store busy = true
-layout main {
+view main {
   button "Wait" #aria_busy={busy}
 }
 `);
@@ -127,7 +127,7 @@ layout main {
     direction = "normal"
   }
 }
-layout main {
+view main {
   text "x"
 }
 `);
@@ -161,7 +161,7 @@ layout main {
     direction = "normal"
   }
 }
-layout main {
+view main {
   text "x"
 }
 `);
@@ -173,7 +173,7 @@ layout main {
   });
 
   test("tooltip emits a bubble, a caret, and a hover/focus reveal", async () => {
-    const out = await css(`layout main {
+    const out = await css(`view main {
   text "Abbr." #tooltip="Abbreviation"
 }
 `);
@@ -197,7 +197,7 @@ layout main {
     letter_spacing = "0.123rem"
   }
 }
-layout main {
+view main {
   box.probe {
     text "x"
   }
@@ -209,7 +209,7 @@ layout main {
   });
 
   test("`#tooltip` is written and selected as `data-tooltip`", async () => {
-    const out = await css(`layout main {
+    const out = await css(`view main {
   text "Abbr." #tooltip="Abbreviation"
 }
 `);
@@ -220,7 +220,7 @@ layout main {
   });
 
   test("`list` is bare, `orderedlist` is numbered, `#list-mark` overrides", async () => {
-    const src = `layout main {
+    const src = `view main {
   list {
     item "a"
   }
@@ -266,7 +266,7 @@ layout main {
 
   test("controls carry no margin of their own, and take one when asked", async () => {
     const h = createDOMHarness(
-      `layout main {
+      `view main {
   row {
     input #placeholder="a"
     dropdown {
@@ -300,7 +300,7 @@ layout main {
   });
 
   test("`> child` selectors compose article sections and joined groups", async () => {
-    const out = await css(`layout main {
+    const out = await css(`view main {
   article {
     header "H"
     text "b"
@@ -327,7 +327,7 @@ layout main {
 
   test("the builtin switch has a real thumb that moves when checked", async () => {
     const out = await css(`store on = true
-layout main {
+view main {
   switch #checked={on}
 }
 `);
@@ -345,7 +345,7 @@ layout main {
   border_color = "oklch(70% 0.1 200)"
   background_color = "slate30"
 }
-layout main {
+view main {
   box.linky
 }
 `);
@@ -382,7 +382,7 @@ layout main {
   stroke = "#ff0000"
   stroke_width = 2
 }
-layout main {
+view main {
   box.shaped
 }
 `);
@@ -398,7 +398,7 @@ layout main {
   stroke_width = "calc(1px * 2 * 3)"
   margin = "calc(1px * 2) 4"
 }
-layout main {
+view main {
   box.shaped
 }
 `);

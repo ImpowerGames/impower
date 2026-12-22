@@ -3,7 +3,7 @@ import { dirname, join, normalize, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, test } from "vitest";
-import { ControlCommand } from "../src/runtime/ControlCommand";
+import { ControlCommand } from "../src/ts-vm/ControlCommand";
 import { scanOf, sourcesUnder } from "./repositoryScan";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -13,7 +13,7 @@ const NAMES = /\b(DivertTargetValue)\b/g;
 
 const SAVED_TEXT = /"DivertTargetValue\("/g;
 
-const PATH_MODULE = "packages/sparkdown/src/runtime/Path";
+const PATH_MODULE = "packages/sparkdown/src/ts-vm/Path";
 
 const specifiersOf = (text: string): string[] =>
   ts.preProcessFile(text, true, true).importedFiles.map((f) => f.fileName);
@@ -51,7 +51,7 @@ test("no file under packages/*/src names the divert-target value class or import
   expect(whatRemains(REPO)).toEqual([]);
 });
 
-test("the control commands are the five the program engine and the lowerers make", () => {
+test("the control commands are the five the story VM reads and writes", () => {
   const members = Object.keys(ControlCommand.CommandType).filter((key) => Number.isNaN(Number(key)));
   expect(members).toEqual(["BeginString", "BeginTag", "EndTag", "BeginScope", "EndScope", "TOTAL_VALUES"]);
 });
@@ -63,17 +63,17 @@ describe("the scan the check is held to", () => {
   test("finds the name in an import, in code and in a comment, and an import of Path from any package", () => {
     expect(
       withRepo({
-        "packages/sparkdown/src/runtime/A.ts": `import { DivertTargetValue } from "./Value";\nimport { Path } from "./Path";\n`,
-        "packages/sparkdown/src/program/B.ts": `// a DivertTargetValue\nconst p = await import("../runtime/Path");\n`,
-        "packages/spark-engine/src/C.ts": `import type { Path } from "@impower/sparkdown/src/runtime/Path";\nconst n = "DivertTargetValue";\n`,
+        "packages/sparkdown/src/ts-vm/A.ts": `import { DivertTargetValue } from "./Value";\nimport { Path } from "./Path";\n`,
+        "packages/sparkdown/src/program/B.ts": `// a DivertTargetValue\nconst p = await import("../ts-vm/Path");\n`,
+        "packages/spark-engine/src/C.ts": `import type { Path } from "@impower/sparkdown/src/ts-vm/Path";\nconst n = "DivertTargetValue";\n`,
       }),
     ).toEqual([
-      "packages/spark-engine/src/C.ts -> packages/sparkdown/src/runtime/Path",
+      "packages/spark-engine/src/C.ts -> packages/sparkdown/src/ts-vm/Path",
       "packages/spark-engine/src/C.ts names DivertTargetValue",
-      "packages/sparkdown/src/program/B.ts -> packages/sparkdown/src/runtime/Path",
+      "packages/sparkdown/src/program/B.ts -> packages/sparkdown/src/ts-vm/Path",
       "packages/sparkdown/src/program/B.ts names DivertTargetValue",
-      "packages/sparkdown/src/runtime/A.ts -> packages/sparkdown/src/runtime/Path",
-      "packages/sparkdown/src/runtime/A.ts names DivertTargetValue",
+      "packages/sparkdown/src/ts-vm/A.ts -> packages/sparkdown/src/ts-vm/Path",
+      "packages/sparkdown/src/ts-vm/A.ts names DivertTargetValue",
     ]);
   });
 

@@ -16,7 +16,7 @@ const originalNode = globalThis.Node;
 describe("domTestHarness globalThis cleanup", () => {
   test("createDOMHarness runs without manual cleanup", async () => {
     const h = createDOMHarness(
-      `layout main {
+      `view main {
   text "hi"
 }
 `,
@@ -75,7 +75,7 @@ describe("domTestHarness globalThis cleanup", () => {
 
   test("createDOMHarness.dispose restores globals immediately", async () => {
     const h = createDOMHarness(
-      `layout main {
+      `view main {
   text "hi"
 }
 `,

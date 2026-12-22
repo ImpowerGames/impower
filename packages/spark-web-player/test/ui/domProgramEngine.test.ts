@@ -1,9 +1,9 @@
-import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
+import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
 const SOURCE = `store count = 0
-layout main {
+view main {
   column {
     text "Count {count}"
     button "Add" @click=add

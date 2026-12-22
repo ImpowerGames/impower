@@ -36,7 +36,7 @@ const script = (box: string) =>
     `  src = "https://example.com/sky.png"`,
     "}",
     "",
-    "layout main {",
+    "view main {",
     "  stage {",
     "    backdrop { image }",
     "  }",

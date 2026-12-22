@@ -4,15 +4,15 @@ import {
   lastSearchStats,
   planRoute,
 } from "../../src/route";
-import { MultiValue, ObjectValue, StringValue } from "../../src/runtime/Value";
+import { MultiValue, ObjectValue, StringValue } from "../../src/ts-vm/Value";
 import {
   MAX_BRIDGED_KEYFRAMES,
   MAX_DELTA_DEPTH,
   ProgramSnapshots,
   programSnapshotDigest,
-} from "../../src/program/ProgramSnapshots";
+} from "../../src/ts-vm/ProgramSnapshots";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { countIdOf } from "../../src/program/ProgramSymbols";
 import { chunkId } from "../../src/program/ProgramChunk";
 import { testVm } from "../engineUnderTest";

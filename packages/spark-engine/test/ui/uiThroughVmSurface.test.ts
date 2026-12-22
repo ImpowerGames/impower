@@ -12,7 +12,7 @@ const SPARKDOWN = "@impower/sparkdown/src/";
 
 const SPARKDOWN_SRC = join(GAME, "../../../sparkdown/src");
 
-const VM_MODULES = [/^program\//, /^runtime\//];
+const VM_MODULES = [/^program\//, /^ts-vm\//];
 
 const sparkdownModule = (spec: string, file: string): string | null => {
   if (spec.startsWith(SPARKDOWN)) return spec.slice(SPARKDOWN.length);
@@ -100,23 +100,23 @@ describe("the UI module, the interpreter module and the defines context reach th
 describe("the scan the check is held to", () => {
   test("names an import of the program or the runtime, and passes the surface and the compiler", () => {
     const text = [
-      'import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";',
-      'import { stripStyleCodes } from "@impower/sparkdown/src/runtime/displayStyle";',
+      'import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";',
+      'import { stripStyleCodes } from "@impower/sparkdown/src/ts-vm/displayStyle";',
       'import type { Vm } from "@impower/sparkdown/src/vm";',
       'import { linePick } from "@impower/sparkdown/src/compiler/syntax";',
     ].join("\n");
-    expect(vmModulesImportedBy(text, join(GAME, "core/utils/example.ts"))).toEqual(["program/ProgramStory", "runtime/displayStyle"]);
+    expect(vmModulesImportedBy(text, join(GAME, "core/utils/example.ts"))).toEqual(["ts-vm/ProgramStory", "ts-vm/displayStyle"]);
   });
 
   test("resolves a relative import from a file inside sparkdown, and ignores one that stays in the engine", () => {
     const text = [
-      'import { ProgramStory } from "../../program/ProgramStory";',
-      'import { stripStyleCodes } from "../../runtime/displayStyle";',
+      'import { ProgramStory } from "../../ts-vm/ProgramStory";',
+      'import { stripStyleCodes } from "../../ts-vm/displayStyle";',
       'import type { Define } from "../../vm";',
       'import { MORPH_OWN_FIELDS } from "../morph/morphSchema";',
     ].join("\n");
     expect(vmModulesImportedBy(text, join(SPARKDOWN_SRC, "compiler/context/example.ts")))
-      .toEqual(["program/ProgramStory", "runtime/displayStyle"]);
+      .toEqual(["ts-vm/ProgramStory", "ts-vm/displayStyle"]);
     expect(vmModulesImportedBy('import { Game } from "../../program/Game";', join(GAME, "core/utils/example.ts")))
       .toEqual([]);
   });
@@ -129,7 +129,7 @@ describe("tables a layout keeps cross the surface by id", () => {
 component card(who) {
   text "name: {who.name}"
 }
-layout main {
+view main {
   card(hero)
 }
 `,
@@ -146,7 +146,7 @@ layout main {
       `component detail_card(detail) {
   text "detail: {detail or 'fallback'}"
 }
-layout main {
+view main {
   detail_card()
 }
 `,
@@ -166,7 +166,7 @@ layout main {
 component card(who) {
   text "name: {who.name}"
 }
-layout main {
+view main {
   card(hero)
   button "Rename" @click={ hero.name = "Grace" }
 }
@@ -186,7 +186,7 @@ layout main {
     const h = createHarness(
       `store items = { {name = "sword"}, {name = "shield"} }
 store picked = "none"
-layout main {
+view main {
   text "picked: {picked}"
   for it in items do
     button "{it.name}" @click={ picked = it.name }
@@ -206,7 +206,7 @@ layout main {
   });
 
   test("a layout holds the items of a list it shows", async () => {
-    const source = `layout main {
+    const source = `view main {
   for it in { {name = "sword"}, {name = "shield"} } do
     text "{it.name}"
   end
@@ -242,7 +242,7 @@ layout main {
   });
 
   test("a row hidden with a transition keeps its items held until its elements go", async () => {
-    const source = `layout main {
+    const source = `view main {
   for it in { {name = "sword"}, {name = "shield"} } do
     text "{it.name}"
   end
@@ -294,7 +294,7 @@ function hit()
   end
   return node
 end
-layout main {
+view main {
   text "count: {count}"
   button "Hit" @click=hit
 }
@@ -313,7 +313,7 @@ layout main {
   });
 
   test("a list's items stay good while the loop mounts each of them", async () => {
-    const source = `layout main {
+    const source = `view main {
   for it in { {name = "sword"}, {name = "shield"} } do
     text "row: {it.name}"
   end
@@ -339,7 +339,7 @@ layout main {
   test("a loop's key over a list reaches its bindings as the text of its index", async () => {
     const h = createHarness(
       `store items = { "apple" }
-layout main {
+view main {
   for key, item in items do
     if key == "1" then
       text "first: {item}"
@@ -359,7 +359,7 @@ layout main {
   test("an event handler reads the event's fields", async () => {
     const h = createHarness(
       `store said = "nothing"
-layout main {
+view main {
   text "said: {said}"
   button "Say" @click={ said = event.type }
 }
@@ -378,7 +378,7 @@ layout main {
   test("a binding that raises an error reports it once", async () => {
     const h = createHarness(
       `store hero = nil
-layout main {
+view main {
   text "name: {hero.name}"
 }
 `,

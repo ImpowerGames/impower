@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { compileScript, errorsOf, storyRun } from "./programHarness";
 
 vi.mock(

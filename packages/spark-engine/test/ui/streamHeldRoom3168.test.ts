@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flattenMessages, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 
-const LAYOUT = `layout phone {
+const LAYOUT = `view phone {
   handset {
     stream.thread {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -84,7 +84,7 @@ ${EXAMPLE.replace(
       }`,
 )}`;
 
-const PROTO = EXAMPLE.replace("layout phone {", "layout __proto__ {")
+const PROTO = EXAMPLE.replace("view phone {", "view __proto__ {")
   .replace("define stream.phone {", "define stream.__proto__ {")
   .replace("[[open phone]]", "[[open __proto__]]");
 
@@ -158,7 +158,7 @@ end
 ${EXAMPLE.replace("dialogue.draft #variant=send #clear {", "dialogue.draft #variant={side} #clear {")}`;
 
 const SCREENED = EXAMPLE.replace(
-  `layout phone {
+  `view phone {
   handset {`,
   `screen handset_screen {
   slot
@@ -170,7 +170,7 @@ const SCREENED = EXAMPLE.replace(
   }
 }
 
-layout phone in handset_screen {
+view phone in handset_screen {
   handset {`,
 ).replace(
   `    compose {
@@ -206,7 +206,7 @@ end
 
 const DUEL = EXCHANGE.replaceAll("[left]", "[west]").replaceAll("[right]", "[east]").replace(
   "scene start",
-  `layout duel in textbox {
+  `view duel in textbox {
   speakername.duel_name #variant=west { text }
   speakername.duel_name #variant=east { text }
   stream {

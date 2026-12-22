@@ -14,7 +14,7 @@ import { StringExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { luauStringText } from "../../../program/luauBytes";
-import { setStructField } from "../../../runtime/StructDefinition";
+import { setStructField } from "../../../program/StructDefinition";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { isDefineMember } from "../../syntax/defineSyntax";
 import { luauEscapedBytes, processLuauEscapes, stripQuotes } from "../../syntax/literals";

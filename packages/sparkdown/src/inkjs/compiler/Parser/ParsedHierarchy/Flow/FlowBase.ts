@@ -5,7 +5,7 @@ import { Divert } from "../Divert/Divert";
 import { DivertTarget } from "../Divert/DivertTarget";
 import { FlowLevel } from "./FlowLevel";
 import { Gather } from "../Gather/Gather";
-import type { INamedContent } from "../../../../../runtime/INamedContent";
+import type { INamedContent } from "../../../../../compiler/types/INamedContent";
 // import { Knot } from '../Knot';
 import { ParsedObject } from "../Object";
 import { ReturnType } from "../ReturnType";
@@ -16,9 +16,8 @@ import { VariableAssignment } from "../Variable/VariableAssignment";
 import { Weave } from "../Weave";
 import { ClosestFlowBase } from "./ClosestFlowBase";
 import { Identifier } from "../Identifier";
-import { asOrNull } from "../../../../../runtime/TypeAssertion";
-import { DebugMetadata } from "../../../../../runtime/DebugMetadata";
-import { ControlCommand as RuntimeControlCommand } from "../../../../../runtime/ControlCommand";
+import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
+import { DebugMetadata } from "../../../../../compiler/diagnostics/DebugMetadata";
 import { Wrap } from "../Wrap";
 import { Conditional } from "../Conditional/Conditional";
 import { RecordingMap, recordRead, resolutionTap } from "../ResolutionTap";
@@ -276,14 +275,9 @@ function* openObjects(
   for (let i = end - 1; i >= 0; i--) {
     const obj = content[i]!;
     if (obj instanceof Wrap) {
-      const command = asOrNull(obj.wrapped, RuntimeControlCommand)
-        ?.commandType;
-      if (command === RuntimeControlCommand.CommandType.EndScope) {
+      if (obj.marker.kind === "endScope") {
         closedScopes++;
-      } else if (
-        command === RuntimeControlCommand.CommandType.BeginScope &&
-        closedScopes > 0
-      ) {
+      } else if (obj.marker.kind === "beginScope" && closedScopes > 0) {
         closedScopes--;
       }
     } else if (

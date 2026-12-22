@@ -33,7 +33,7 @@ define character.BUNNY {
   name = "BUNNY"
 }
 
-layout phone {
+view phone {
   handset {
     stream.thread {
       template.dialogue.bubble { text }
@@ -179,7 +179,7 @@ define character.ADA {
   name = "ADA"
 }
 
-layout phone {
+view phone {
   handset {
     stream.thread {
       template.dialogue.bubble { text }

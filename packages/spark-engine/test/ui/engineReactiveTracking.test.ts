@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
+import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
 import { compileUI, createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const SOURCE = `store hp = 100
@@ -8,7 +8,7 @@ function hit()
   hp = hp - 10
 end
 
-layout main {
+view main {
   column {
     text "HP: {hp}"
     button "Hit" @click=hit

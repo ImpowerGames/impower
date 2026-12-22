@@ -8,7 +8,7 @@ import {
   tapResolution,
 } from "./ResolutionTap";
 import { ConstantDeclaration } from "./Declaration/ConstantDeclaration";
-import type { DiagnosticDetail, ErrorHandler } from "../../../../runtime/Error";
+import type { DiagnosticDetail, ErrorHandler } from "../../../../compiler/types/Error";
 import { ErrorType } from "../ErrorType";
 import { ExternalDeclaration } from "./Declaration/ExternalDeclaration";
 import { FlowBase } from "./Flow/FlowBase";
@@ -19,15 +19,15 @@ import { StructDefinition } from "./Struct/StructDefinition";
 import { ParsedObject } from "./Object";
 import { SymbolType } from "./SymbolType";
 import { Text } from "./Text";
-import { StructDefinition as RuntimeStructDefinition } from "../../../../runtime/StructDefinition";
+import { StructDefinition as RuntimeStructDefinition } from "../../../../program/StructDefinition";
 import { Identifier } from "./Identifier";
-import { asOrNull } from "../../../../runtime/TypeAssertion";
+import { asOrNull } from "../../../../compiler/types/TypeAssertion";
 import { ClosestFlowBase } from "./Flow/ClosestFlowBase";
 import { FunctionCall } from "./FunctionCall";
 import { Path } from "./Path";
 import { StorePropertyAssignment } from "./Variable/StorePropertyAssignment";
 import { VariableAssignment } from "./Variable/VariableAssignment";
-import { DebugMetadata } from "../../../../runtime/DebugMetadata";
+import { DebugMetadata } from "../../../../compiler/diagnostics/DebugMetadata";
 import { Stitch } from "./Stitch";
 import { RESERVED } from "../../../../compiler/typecheck/bridge/LuauUnitNodes";
 import { ClosureExpression } from "./Expression/ClosureExpression";

@@ -46,7 +46,7 @@ define animation.framefade {
     easing = "linear"
   }
 }
-layout main {
+view main {
   stage {
     portrait.framed { image }
   }

@@ -19,8 +19,8 @@ import { Weave } from "../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import type { StatementRecord } from "../../program/programFlows";
 import type { MemoCandidate } from "../../program/ProgramResolver";
 import { parsedChildren } from "../lower/weave/parsedChildren";
-import { DebugMetadata } from "../../runtime/DebugMetadata";
-import type { SourceMetadata } from "../../runtime/Error";
+import { DebugMetadata } from "../diagnostics/DebugMetadata";
+import type { SourceMetadata } from "../types/Error";
 import {
   firstLineRange,
   isDecidedByProject,

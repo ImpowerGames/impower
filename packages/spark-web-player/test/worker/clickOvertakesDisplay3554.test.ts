@@ -15,7 +15,7 @@ define image.SPRITE_B {
   src = "https://example.com/b.png"
 }
 
-layout main {
+view main {
   stage {
     portrait #clear {
       image

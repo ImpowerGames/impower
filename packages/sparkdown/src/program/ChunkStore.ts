@@ -7,7 +7,7 @@ import {
   partOfBody,
   type BodyShape,
 } from "../compiler/lower/memo/statementShape";
-import type { DebugMetadata } from "../runtime/DebugMetadata";
+import type { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
 import { Choice } from "../inkjs/compiler/Parser/ParsedHierarchy/Choice";
 import { Divert } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { DivertTarget } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/DivertTarget";
@@ -45,8 +45,8 @@ import { StatementFailure, UnsupportedConstruct } from "./ProgramEmitter";
 import { STORY_VM_BACKEND, type ProgramVmBackend } from "./ProgramVmBackend";
 import { exportsLabel, sameDeclarationCode } from "./declarationCode";
 import type { DeclarationDiagnostic, Define, Diagnostic, Host, Vm } from "../vm";
-import { processHost } from "../runtime/processHost";
-import { StepLimitExceeded } from "../runtime/StoryException";
+import { processHost } from "./processHost";
+import { StepLimitExceeded } from "./StepLimitExceeded";
 import { declaresGlobal } from "./declaresGlobal";
 import {
   ChunkTable,

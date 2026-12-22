@@ -1,9 +1,9 @@
 import v8 from "node:v8";
 import { runInNewContext } from "node:vm";
 import { describe, expect, test } from "vitest";
-import { MAX_BRIDGED_KEYFRAMES } from "../../src/program/ProgramSnapshots";
-import type { StoryVm } from "../../src/program/storyVm/StoryVm";
-import type { ObjectValue } from "../../src/runtime/Value";
+import { MAX_BRIDGED_KEYFRAMES } from "../../src/ts-vm/ProgramSnapshots";
+import type { StoryVm } from "../../src/ts-vm/storyVm/StoryVm";
+import type { ObjectValue } from "../../src/ts-vm/Value";
 import type { ValueRef } from "../../src/vm";
 import { script, vmOf } from "./storyVmHarness";
 

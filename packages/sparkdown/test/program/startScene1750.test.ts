@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { errorsOf, programCompiler, recordedScript, storyRun, type RecordingContext } from "./programHarness";
 
 const ROOT = "file://proj/";

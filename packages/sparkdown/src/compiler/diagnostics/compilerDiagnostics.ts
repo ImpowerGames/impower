@@ -1,4 +1,4 @@
-import type { SourceMetadata } from "../../runtime/Error";
+import type { SourceMetadata } from "../types/Error";
 import { type DiagnosticOrigin, DiagnosticSeverity, type MarkupContent, type Range, type SparkDiagnostic } from "../types/diagnosticTypes";
 import { LANGUAGE_NAME, type DiagnosticDocument } from "../types/documentTypes";
 import type { SparkProgram } from "../types/programTypes";

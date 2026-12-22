@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { shuffleDraws } from "../../src/runtime/evaluation";
+import { shuffleDraws } from "../../src/ts-vm/evaluation";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { OP_NAMES, Op } from "../../src/program/ProgramInstructions";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
@@ -8,7 +8,7 @@ import {
   countIdOf,
   isAnonymousSymbol,
 } from "../../src/program/ProgramSymbols";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import {
   HEADER_WORDS,
   blockCount,

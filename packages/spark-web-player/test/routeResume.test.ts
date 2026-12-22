@@ -1,7 +1,7 @@
 import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
-import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
+import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
 import { SymbolKind } from "@impower/sparkdown/src/program/ProgramSymbols";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import {

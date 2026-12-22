@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { loweredOutsideRebuilt } from "./memoLowering";
 import { describeRoot, MAIN_URI, programCompiler, programSession, storyBeats } from "./programHarness";
 

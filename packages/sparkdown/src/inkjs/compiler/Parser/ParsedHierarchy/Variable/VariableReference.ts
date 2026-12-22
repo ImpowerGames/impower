@@ -4,12 +4,12 @@ import { ParsedObject } from "../Object";
 import { Path } from "../Path";
 import { Story } from "../Story";
 import { Identifier } from "../Identifier";
-import { asOrNull, filterUndef } from "../../../../../runtime/TypeAssertion";
+import { asOrNull, filterUndef } from "../../../../../compiler/types/TypeAssertion";
 import {
   isStdLibConstantName,
   isStdLibFunctionName,
   isStdLibNamespaceName,
-} from "../../../../../runtime/StdLibSignatures";
+} from "../../../../../program/stdlib/StdLibSignatures";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op } from "../../../../../program/ProgramInstructions";
 import { UNRESOLVED_PATH_CODE, UNRESOLVED_VARIABLE_CODE } from "../../../../../compiler/types/diagnosticTypes";

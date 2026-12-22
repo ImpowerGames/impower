@@ -20,7 +20,7 @@ const SOURCE = `define character.HERO {
   name = "HERO"
 }
 
-layout main {
+view main {
   box { image }
   tray { image }
   label #image=ui_box:shape.action { image }
@@ -129,11 +129,11 @@ describe("the player reports a style's `image` (#3062)", () => {
       return [...(h.ui as any)._imageHolders].map((holder: HTMLElement) => holder.classList[0]).sort();
     };
     expect(await watched(SOURCE)).toEqual(["box", "label", "plain", "tray"]);
-    expect(await watched(`layout main {\n  box { image }\n  other { image }\n}\n\ndefine style.box {\n  opacity = 0.5\n}\n\nscene start\n  Hello.\nend\n`)).toEqual([]);
+    expect(await watched(`view main {\n  box { image }\n  other { image }\n}\n\ndefine style.box {\n  opacity = 0.5\n}\n\nscene start\n  Hello.\nend\n`)).toEqual([]);
   });
 
   test("starts reading a standing holder once an update marks it", async () => {
-    const h = createDOMHarness(`layout main {\n  other { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
+    const h = createDOMHarness(`view main {\n  other { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
     await h.ready;
     await flushMicrotasks(10);
     const ui = h.ui as any;
@@ -151,7 +151,7 @@ describe("the player reports a style's `image` (#3062)", () => {
   });
 
   test("a standing holder an update marks reports its picture, and reports it again when marked anew", async () => {
-    const h = createDOMHarness(`layout main {\n  badge { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
+    const h = createDOMHarness(`view main {\n  badge { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
     await h.ready;
     await flushMicrotasks(10);
     const ui = h.ui as any;
@@ -185,7 +185,7 @@ describe("the player reports a style's `image` (#3062)", () => {
   });
 
   test("stops reading a reused holder once a reconcile removes its mark", async () => {
-    const h = createDOMHarness(`layout main {\n  box #image=ui_box { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
+    const h = createDOMHarness(`view main {\n  box #image=ui_box { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
     await h.ready;
     await flushMicrotasks(10);
     const ui = h.ui as any;

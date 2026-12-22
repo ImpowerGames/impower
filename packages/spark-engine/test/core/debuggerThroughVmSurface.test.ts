@@ -51,12 +51,12 @@ const DEBUGGER = [
 ];
 
 const VM_CLASS_MODULES = [
-  "runtime/Value",
-  "runtime/Object",
-  "runtime/PushPop",
-  "runtime/CallStack",
-  "runtime/VariablesState",
-  "program/ProgramStoryState",
+  "ts-vm/Value",
+  "ts-vm/Object",
+  "ts-vm/PushPop",
+  "ts-vm/CallStack",
+  "ts-vm/VariablesState",
+  "ts-vm/ProgramStoryState",
 ];
 
 const importedModules = (text: string): string[] =>
@@ -232,6 +232,6 @@ describe("the debugger reaches the story VM through its surface", () => {
   });
 
   test("the compiler leaves the progress of the stories it runs to the surface", () => {
-    expect(importedModules(readFileSync(COMPILER, "utf8"))).not.toContain("../../runtime/ExecutionWatch");
+    expect(importedModules(readFileSync(COMPILER, "utf8"))).not.toContain("../../ts-vm/ExecutionWatch");
   });
 });

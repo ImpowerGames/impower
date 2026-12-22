@@ -580,7 +580,6 @@ export interface StandingScreen {
   program: Game["program"];
   contentOnly: boolean;
   pictures: string[];
-  holding: { text: string[]; image: string[] };
   movable?: { values: ShownValues; state: ScreenState; content: ContentRecords };
 }
 
@@ -1793,10 +1792,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const movable = this.movableScreen(tree);
     return {
       ...(movable ? { movable } : {}),
-      holding: {
-        text: Object.keys(this._state.text ?? {}),
-        image: Object.keys(this._state.image ?? {}),
-      },
       build: tree.build,
       program: this._game.program,
       contentOnly:
@@ -2067,8 +2062,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return null;
   }
 
-  async onRedisplay(moved = false) {
-    const standing = this._standing;
+  async onRedisplay() {
     this.discardCompose();
     this.setMotion(false);
     this._presentation += 1;
@@ -2081,14 +2075,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this._reconcileLayouts = true;
     const transient = this.getTransientTargets();
-    const holding = standing?.holding ?? { text: transient, image: transient };
     const c = this._compose;
-    const saved = moved ? this.savedElements() : undefined;
-    const emptySlots = saved
-      ? [...this._contentSlots].filter((target) => !this.holdsSaved(target, saved))
-      : [];
-    const heldText = this.savedElements({ text: holding.text, image: [] });
-    if (c && moved) {
+    const saved = this.savedElements();
+    const emptySlots = [...this._contentSlots].filter((target) => !this.holdsSaved(target, saved));
+    if (c) {
       const cleared = [...transient, ...emptySlots].flatMap((target) => this.textElements(target));
       const without = (kind: ContentKind) =>
         new Set(
@@ -2098,19 +2088,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }),
         );
       c.empty = { text: without("text"), image: without("image") };
-    } else if (c && standing) {
-      const held = this.savedElements(holding);
-      const emptyOf = (holds: (target: string) => boolean) =>
-        new Set(
-          transient
-            .filter((t) => !holds(t))
-            .flatMap((t) => this.textElements(t))
-            .filter((el) => !held.has(el)),
-        );
-      c.empty = {
-        text: emptyOf((t) => this.holdsSaved(t, heldText)),
-        image: emptyOf((t) => holding.image.includes(t)),
-      };
     }
     this.flushUIBatch();
     this._sweptBeforePlay = false;
@@ -2119,20 +2096,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       room.signature = "";
     }
     this._game.vm.takeChanges();
-    if (moved) {
-      this._contents = new WeakMap();
-      await this.clearUnsaved(transient, emptySlots);
-      return;
-    }
-    await Promise.all([
-      this.text.change(
-        "redisplay",
-        transient.filter((t) => this.holdsSaved(t, heldText)),
-      ),
-      this.clearTransientPictures(
-        transient.filter((t) => holding.image.includes(t)),
-      ),
-    ]);
+    this._contents = new WeakMap();
+    await this.clearUnsaved(transient, emptySlots);
   }
 
   protected async clearUnsaved(transient: string[], emptySlots: string[]): Promise<void> {
@@ -10959,16 +10924,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return new Set([...this.textRestorePlan().values()].flat());
   }
 
-  protected savedElements(
-    names: { text: readonly string[]; image: readonly string[] } = {
-      text: Object.keys(this._state.text ?? {}),
-      image: Object.keys(this._state.image ?? {}),
-    },
-  ): Set<Element> {
+  protected savedElements(): Set<Element> {
     const plan = this.textRestorePlan();
     return new Set([
-      ...names.text.flatMap((target) => plan.get(target) ?? []),
-      ...names.image.flatMap((target) => this.textElements(target)),
+      ...Object.keys(this._state.text ?? {}).flatMap((target) => plan.get(target) ?? []),
+      ...Object.keys(this._state.image ?? {}).flatMap((target) => this.textElements(target)),
       ...(this._state.styleImage ? this.styleImageElements().filter((el) => this.stylePinned(el)) : []),
     ]);
   }

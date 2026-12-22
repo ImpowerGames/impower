@@ -3,7 +3,7 @@ import type {
   AddressQuery,
   SourceLocation,
 } from "../compiler/types/programAddress";
-import type { StructDefinitionTable } from "../runtime/StructDefinition";
+import type { StructDefinitionTable } from "./StructDefinition";
 import {
   START_FLOW_NAME,
   SymbolKind,

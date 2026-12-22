@@ -1,5 +1,5 @@
-import type { DebugMetadata } from "../../../../runtime/DebugMetadata";
-import type { DiagnosticDetail } from "../../../../runtime/Error";
+import type { DebugMetadata } from "../../../../compiler/diagnostics/DebugMetadata";
+import type { DiagnosticDetail } from "../../../../compiler/types/Error";
 import type { ParsedObject } from "./Object";
 
 /**

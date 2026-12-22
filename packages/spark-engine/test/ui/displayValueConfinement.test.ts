@@ -80,15 +80,15 @@ const KNOWN_PRODUCER_SITES: Record<string, { sites: number; carries: string[] }>
     sites: 1,
     carries: [`${NO_VALUE}the runtime's route, Op.Out, which confines a value written outside a capture`],
   },
-  "program/ProgramStory.ts": {
+  "ts-vm/ProgramStory.ts": {
     sites: 12,
     carries: [`${NO_VALUE}script text, run marks, newlines, tags, captures and Op.Out, the runtime's route`],
   },
-  "program/ProgramStoryState.ts": {
+  "ts-vm/ProgramStoryState.ts": {
     sites: 1,
     carries: [`${NO_VALUE}PushToOutputStream itself`],
   },
-  "runtime/StdLib.ts": {
+  "ts-vm/StdLib.ts": {
     sites: 8,
     carries: [
       "print()",
@@ -96,7 +96,7 @@ const KNOWN_PRODUCER_SITES: Record<string, { sites: number; carries: string[] }>
       "a script's own display() table",
     ],
   },
-  "runtime/evaluation.ts": {
+  "ts-vm/evaluation.ts": {
     sites: 2,
     carries: [`${NO_VALUE}tags kept across a function's output or a captured run list`],
   },

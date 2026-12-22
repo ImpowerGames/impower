@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import type { RecordingContext } from "../corpus/recordedStory";
 import { compileScript, errorsOf, programSession, recordedScript, storyBeats } from "../program/programHarness";
 import type { PlayedStory } from "../program/storyRun";

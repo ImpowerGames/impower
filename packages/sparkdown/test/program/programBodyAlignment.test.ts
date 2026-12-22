@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import {
   B_SEQUENCE,
   blockCount,

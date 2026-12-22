@@ -9,7 +9,7 @@ define image.BG {
   src = "https://example.com/bg.png"
 }
 
-layout main {
+view main {
   stage {
     backdrop #clear {
       image
@@ -86,7 +86,7 @@ define image.SHADOW {
   src = "https://example.com/shadow.png"
 }
 
-layout main {
+view main {
   stage {
     backdrop #clear {
       image
@@ -156,7 +156,7 @@ describe("dom render · image lifecycle", () => {
   });
 });
 
-const CHOICE_SCREEN = `layout main {
+const CHOICE_SCREEN = `view main {
   dialogue #clear {
     text
   }

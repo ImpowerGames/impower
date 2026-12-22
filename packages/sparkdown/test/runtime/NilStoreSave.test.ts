@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testStory } from "../engineUnderTest";
-import { NullValue } from "../../src/runtime/Value";
-import { VariablesState } from "../../src/runtime/VariablesState";
+import { NullValue } from "../../src/ts-vm/Value";
+import { VariablesState } from "../../src/ts-vm/VariablesState";
 import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 import * as internal from "./runtimeTestHarness";
 

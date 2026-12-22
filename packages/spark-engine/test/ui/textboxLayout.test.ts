@@ -21,7 +21,7 @@ const OWN_MAIN = `define character.HERO {
   name = "HERO"
 }
 
-layout main {
+view main {
   textbox {
     speakerinfo {
       speakername #clear {
@@ -351,7 +351,7 @@ end
   src = "https://example.com/red.png"
 }
 
-layout main {
+view main {
   action #clear {
     text
   }
@@ -360,7 +360,7 @@ layout main {
   }
 }
 
-layout panel {
+view panel {
   action #clear {
     text
   }
@@ -445,7 +445,7 @@ end
     ],
   ])("%s delivers the beat's line to the mounted element", async (_name, first, layout) => {
     const h = createHarness(
-      `layout panel {
+      `view panel {
   action #clear {
     text
   }
@@ -484,7 +484,7 @@ end
 
   test("replacing one of two elements with a target's name delivers the line to the replacement", async () => {
     const h = createHarness(
-      `layout main {
+      `view main {
   action #clear {
     text
   }
@@ -539,7 +539,7 @@ end
     const h = createHarness(
       `${FANCY_TEXTBOX}
 ${ACTION_FIRST}
-layout panel {
+view panel {
   action #clear {
     text
   }
@@ -584,7 +584,7 @@ end
 
   test("redelivery does not record an untouched target's line a second time", async () => {
     const h = createHarness(
-      `layout main {
+      `view main {
   banner {
     text "Score: "
   }
@@ -618,7 +618,7 @@ end
     const h = createHarness(
       `${FANCY_TEXTBOX}
 ${ACTION_FIRST}
-layout panel {
+view panel {
   label {
     text "Menu"
   }
@@ -699,13 +699,13 @@ end
 screen menu {
 }
 
-layout page in menu {
+view page in menu {
   action #clear {
     text
   }
 }
 
-layout panel in menu {
+view panel in menu {
   label {
     text "Menu"
   }
@@ -830,7 +830,7 @@ end
   layouts_initial = { "textbox", "inventory" }
 }
 
-layout inventory {
+view inventory {
   title {
     text "Inventory"
   }
@@ -851,7 +851,7 @@ end
 }
 
 ${OWN_MAIN}
-layout inventory {
+view inventory {
   title {
     text "Inventory"
   }
@@ -903,7 +903,7 @@ end
   src = "https://example.com/bg.png"
 }
 
-layout hud {
+view hud {
   stats {
     text "HP"
   }
@@ -938,7 +938,7 @@ end
 
   test("a choice with no layout that can show it waits for a pick and the play log says so", async () => {
     const source = `${NO_INITIAL_LAYOUTS}
-layout choices in textbox {
+view choices in textbox {
   choices {
     choice.0 #clear { text }
     choice.1 #clear { text }

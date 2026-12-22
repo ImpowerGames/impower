@@ -9,10 +9,10 @@ import { script, vmOf } from "./storyVmHarness";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
 
-const VM_DIRECTORIES = ["packages/sparkdown/src/runtime", "packages/sparkdown/src/program"];
+const VM_DIRECTORIES = ["packages/sparkdown/src/ts-vm", "packages/sparkdown/src/program"];
 
 const OUTSIDE_THE_VM = new Set([
-  "packages/sparkdown/src/runtime/processHost.ts",
+  "packages/sparkdown/src/program/processHost.ts",
   "packages/sparkdown/src/program/ProgramResolver.ts",
 ]);
 
@@ -66,11 +66,11 @@ describe("the VM reaches its environment only through its host", () => {
     const found = scanOf(
       "vm-host-scan-",
       {
-        "packages/sparkdown/src/runtime/a.ts": "console.log(1);\nconst t = Date.now();\n",
+        "packages/sparkdown/src/ts-vm/a.ts": "console.log(1);\nconst t = Date.now();\n",
         "packages/sparkdown/src/program/b.ts": "const c = performance.now();\nconst r = Math.random();\n",
         "packages/sparkdown/src/program/c.ts": "const t = new Date(0);\nconst f = story.console;\n",
-        "packages/sparkdown/src/runtime/processHost.ts": "console.log(Date.now(), Math.random());\n",
-        "packages/sparkdown/src/runtime/d.ts": "const o = { performance: 1 };\nconst n = o.performance;\n",
+        "packages/sparkdown/src/program/processHost.ts": "console.log(Date.now(), Math.random());\n",
+        "packages/sparkdown/src/ts-vm/d.ts": "const o = { performance: 1 };\nconst n = o.performance;\n",
       },
       environmentReads,
     );
@@ -78,14 +78,14 @@ describe("the VM reaches its environment only through its host", () => {
       "packages/sparkdown/src/program/b.ts:1 performance",
       "packages/sparkdown/src/program/b.ts:2 Math.random",
       "packages/sparkdown/src/program/c.ts:1 Date",
-      "packages/sparkdown/src/runtime/a.ts:1 console",
-      "packages/sparkdown/src/runtime/a.ts:2 Date",
+      "packages/sparkdown/src/ts-vm/a.ts:1 console",
+      "packages/sparkdown/src/ts-vm/a.ts:2 Date",
     ]);
   });
 
   test("the module-level counters and the execution hook are no longer exported from the runtime", async () => {
     const exported = new Set<string>();
-    for (const file of sourcesUnder(join(REPO, "packages/sparkdown/src/runtime"))) {
+    for (const file of sourcesUnder(join(REPO, "packages/sparkdown/src/ts-vm"))) {
       const module = (await import(/* @vite-ignore */ file)) as Record<string, unknown>;
       Object.keys(module).forEach((name) => exported.add(name));
     }

@@ -9,9 +9,8 @@ import {
   loopOf,
   type LoopShape,
 } from "../compiler/lower/memo/statementShape";
-import type { DebugMetadata } from "../runtime/DebugMetadata";
+import type { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
 import { Choice } from "../inkjs/compiler/Parser/ParsedHierarchy/Choice";
-import { ControlCommand } from "../runtime/ControlCommand";
 import { Conditional } from "../inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
 import type { ConditionalSingleBranch } from "../inkjs/compiler/Parser/ParsedHierarchy/Conditional/ConditionalSingleBranch";
 import { Divert } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
@@ -1530,18 +1529,11 @@ export const emitTargets = (
   }
 };
 
-const isScope = (obj: ParsedObject, type: number): boolean =>
-  obj instanceof Wrap &&
-  (obj as unknown as { _objToWrap: unknown })._objToWrap instanceof
-    ControlCommand &&
-  ((obj as unknown as { _objToWrap: ControlCommand })._objToWrap
-    .commandType as number) === type;
-
 const isBeginScope = (obj: ParsedObject): boolean =>
-  isScope(obj, ControlCommand.CommandType.BeginScope);
+  obj instanceof Wrap && obj.marker.kind === "beginScope";
 
 const isEndScope = (obj: ParsedObject): boolean =>
-  isScope(obj, ControlCommand.CommandType.EndScope);
+  obj instanceof Wrap && obj.marker.kind === "endScope";
 
 const isDivert = (obj: ParsedObject): boolean => obj instanceof Divert;
 

@@ -9,7 +9,7 @@ define image.DUSK {
   src = "https://example.com/dusk.png"
 }
 
-layout main {
+view main {
   backdrop { image "BG" }
   textbox { dialogue { text } }
 }
@@ -103,11 +103,11 @@ function set_mood(v)
   return ""
 end
 
-layout extra {
+view extra {
   note { text "Extra" }
 }
 
-layout main {
+view main {
   stage {
     backdrop {
       image "BG"

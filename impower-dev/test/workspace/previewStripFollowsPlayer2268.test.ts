@@ -207,7 +207,7 @@ describe("the strip follows the picture where the syntax says otherwise", () => 
 
   test("a beat that is only a write line is labelled WRITE with its target and value as the words", async () => {
     const { described, picture, strip } = await previewAt(
-      'define config.ui {\n  layouts_initial = { "textbox", "hud" }\n}\n\nlayout hud {\n  clock {\n    text\n  }\n}\n\nscene start\n  Rain falls.\n  @clock: 12:00\n  The door opens.\nend\n',
+      'define config.ui {\n  layouts_initial = { "textbox", "hud" }\n}\n\nview hud {\n  clock {\n    text\n  }\n}\n\nscene start\n  Rain falls.\n  @clock: 12:00\n  The door opens.\nend\n',
       12,
     );
     expect(picture).toContain("12:00");

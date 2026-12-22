@@ -4,7 +4,7 @@ import { Gather } from "./Gather/Gather";
 import type { IWeavePoint } from "./IWeavePoint";
 import { ParsedObject } from "./Object";
 import { Story } from "./Story";
-import { asOrNull } from "../../../../runtime/TypeAssertion";
+import { asOrNull } from "../../../../compiler/types/TypeAssertion";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import { RecordingMap } from "./ResolutionTap";
 

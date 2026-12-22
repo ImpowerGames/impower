@@ -1,5 +1,5 @@
-import type { InkObject } from "../../packages/sparkdown/src/runtime/Object";
-import { NullValue, ObjectValue, StringValue, type AbstractValue } from "../../packages/sparkdown/src/runtime/Value";
+import type { InkObject } from "../../packages/sparkdown/src/ts-vm/Object";
+import { NullValue, ObjectValue, StringValue, type AbstractValue } from "../../packages/sparkdown/src/ts-vm/Value";
 import { B_RESUME, B_SEQUENCE, BLOCK_ROW, CHOICE_HAS_CHOICE_ONLY_CONTENT, CHOICE_HAS_START_CONTENT, FLAG_DISCARD, H_BLOCKS, H_CODE_WORDS, H_ID, HEADER, Op, position, type ProgramRoot, type Sequence } from "./chunkProgram";
 
 export interface ChunkLine {

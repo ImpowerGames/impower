@@ -582,6 +582,18 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
       } as any);
       return version;
     },
+    async moveCaret(line: number) {
+      selected = { file: MAIN_URI, line };
+      await controller.handleSelectedCompilerDocument({
+        params: {
+          textDocument: { uri: MAIN_URI },
+          selectedRange: { start: { line, character: 0 }, end: { line, character: 0 } },
+          docChanged: true,
+          programOutdated: true,
+          userEvent: true,
+        },
+      });
+    },
     version: () => versions.get(MAIN_URI)!,
     async selectWithoutWaiting(line: number): Promise<{ previewed: Promise<void> }> {
       selected = { file: MAIN_URI, line };

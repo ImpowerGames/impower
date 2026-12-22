@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { HEADER_WORDS, codeWords } from "../../src/program/ProgramChunk";
 import {
   DONE_HOLD,
@@ -10,7 +10,7 @@ import {
   opOf,
   operandInLayout,
 } from "../../src/program/ProgramInstructions";
-import { layoutOf } from "../../src/program/ProgramSave";
+import { layoutOf } from "../../src/ts-vm/ProgramSave";
 import { MAIN_URI, compileScript, programSession } from "./programHarness";
 
 const quiet = <T>(run: () => T): T => {

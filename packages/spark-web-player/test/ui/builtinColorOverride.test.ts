@@ -40,7 +40,7 @@ function diagnose(src: string): string[] {
 function source(defines: string): string {
   return [
     defines,
-    "layout main {",
+    "view main {",
     "  column {",
     '    text "hello"',
     "  }",

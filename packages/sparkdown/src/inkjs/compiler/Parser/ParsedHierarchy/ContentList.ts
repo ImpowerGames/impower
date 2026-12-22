@@ -1,6 +1,6 @@
 import { ParsedObject } from "./Object";
 import { Text } from "./Text";
-import { asOrNull } from "../../../../runtime/TypeAssertion";
+import { asOrNull } from "../../../../compiler/types/TypeAssertion";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 
 export class ContentList extends ParsedObject {

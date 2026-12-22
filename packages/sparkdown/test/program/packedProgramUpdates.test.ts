@@ -3,7 +3,7 @@ import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
 import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
 import type { PackedUpdate } from "../../src/program/packedProgram";
 import { decodePacked, encodePacked, isPackedProgram } from "../../src/program/packedProgramCodec";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { exportCount, exportSymbol } from "../../src/program/ProgramChunk";
 import { ProgramRoot, type ProgramRootParts } from "../../src/program/ProgramRoot";
 import { SymbolKind } from "../../src/program/ProgramSymbols";

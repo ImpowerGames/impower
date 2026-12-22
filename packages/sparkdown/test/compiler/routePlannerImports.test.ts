@@ -11,7 +11,7 @@ const PLANNER = readdirSync(join(SRC, "route"))
   .sort()
   .map((name) => `route/${name}`);
 
-const VM_INTERNALS = /^(program|runtime)\//;
+const VM_INTERNALS = /^(program|ts-vm)\//;
 
 const PROGRAM_ROOT = "program/ProgramRoot";
 
@@ -77,11 +77,11 @@ describe("the route planner reaches the story VM only through its surface", () =
     expect(vmImportsOf(file, 'import { ProgramRoot } from "../program/ProgramRoot";')).toEqual([
       `${file} -> program/ProgramRoot`,
     ]);
-    expect(vmImportsOf(file, 'import type { ProgramSnapshot } from "../program/ProgramSnapshots";')).toEqual([
-      `${file} -> program/ProgramSnapshots`,
+    expect(vmImportsOf(file, 'import type { ProgramSnapshot } from "../ts-vm/ProgramSnapshots";')).toEqual([
+      `${file} -> ts-vm/ProgramSnapshots`,
     ]);
-    expect(vmImportsOf(file, 'import { type Simulator } from "../runtime/Simulator";')).toEqual([
-      `${file} -> runtime/Simulator`,
+    expect(vmImportsOf(file, 'import { type Simulator } from "../ts-vm/Simulator";')).toEqual([
+      `${file} -> ts-vm/Simulator`,
     ]);
     expect(vmImportsOf(file, 'import type { Vm } from "../vm";')).toEqual([]);
   });
