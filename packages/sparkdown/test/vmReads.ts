@@ -28,11 +28,14 @@ const shownAfter = ({ stop }: RunResult, before: Shown): Shown => {
   }
 };
 
+let steps = 0;
+
 const note = (vm: Vm): void => {
   shownBy.set(vm, NO_BEAT);
   const run = vm.run.bind(vm);
   vm.run = (options) => {
     const result = run(options);
+    steps += result.steps;
     shownBy.set(vm, shownAfter(result, shownBy.get(vm)!));
     return result;
   };
@@ -87,6 +90,12 @@ const note = (vm: Vm): void => {
     }
     return loaded;
   };
+  const sibling = vm.sibling.bind(vm);
+  vm.sibling = (host, options) => {
+    const created = sibling(host, options);
+    note(created.vm);
+    return created;
+  };
 };
 
 export const notingBeats = (backend: ProgramVmBackend): ProgramVmBackend => ({
@@ -102,9 +111,11 @@ export const notingBeats = (backend: ProgramVmBackend): ProgramVmBackend => ({
   },
 });
 
+export const stepsRunSoFar = (): number => steps;
+
 export const madeByTheFactory = (vm: Vm): boolean => shownBy.has(vm);
 
-const REPLAY_HOST: Host = {
+export const QUIET_HOST: Host = {
   log: () => {},
   unixTime: () => 0,
   clock: () => 0,
@@ -113,32 +124,38 @@ const REPLAY_HOST: Host = {
 };
 
 const replayedBeat = (vm: Vm): Beat => {
-  const { status, at, restsAfter } = vm.standing();
+  const { status, at } = vm.standing();
   if (status === "choosing") {
     const { stop } = vm.run();
     return stop.kind === "choices" && stop.caption ? stop.caption : NO_BEAT.beat;
-  }
-  if (restsAfter === null) {
-    return NO_BEAT.beat;
   }
   const saved = vm.toSave("");
   if (!saved.ok) {
     throw new Error(`The story's beat cannot be replayed: ${saved.failure.kind}.`);
   }
-  const { vm: copy } = vm.sibling(REPLAY_HOST);
+  const { vm: copy } = vm.sibling(QUIET_HOST);
   const loaded = copy.loadSave(saved.save);
   if (!loaded.ok) {
     throw new Error(`The story's beat cannot be replayed: ${loaded.failure.message}`);
   }
-  const began = copy.history().at(-2);
-  if (!began || !copy.restore(began.snapshot).ok) {
-    throw new Error("The story's beat cannot be replayed: its history does not hold the point the beat began from.");
+  const [began, ended] = [undefined, ...copy.history()].slice(-2);
+  if (!ended?.waited) {
+    return NO_BEAT.beat;
   }
-  const shown = shownAfter(copy.run(), NO_BEAT);
-  if (shown.kind !== "beat" || copy.standing().at !== at) {
-    throw new Error("The story's beat cannot be replayed: the replay does not end where the story stands.");
+  if (!began) {
+    const seed = seedOf(copy);
+    copy.reset(typeof seed === "number" ? seed : undefined);
+  } else if (!copy.restore(began.snapshot).ok) {
+    throw new Error("The story's beat cannot be replayed: the point it began from cannot be restored.");
   }
-  return shown.beat;
+  const values = JSON.stringify(vm.saveValues());
+  while (canRun(copy)) {
+    const shown = shownAfter(copy.run(), NO_BEAT);
+    if (shown.kind === "beat" && copy.standing().at === at && JSON.stringify(copy.saveValues()) === values) {
+      return shown.beat;
+    }
+  }
+  throw new Error("The story's beat cannot be replayed: no beat after the point before it ends where the story stands.");
 };
 
 export const beatOf = (vm: Vm): Beat => {
