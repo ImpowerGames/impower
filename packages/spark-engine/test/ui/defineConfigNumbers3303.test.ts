@@ -57,14 +57,6 @@ const CASES: Case[] = [
     expected: 1.2,
   },
   {
-    kind: "stream",
-    name: "main",
-    path: ["carry"],
-    number: "define stream.main { carry = 1 }",
-    quoted: 'define stream.main { carry = "1" }',
-    expected: 1,
-  },
-  {
     kind: "morph",
     name: "blink",
     path: ["timing", "duration"],

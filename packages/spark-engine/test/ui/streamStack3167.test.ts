@@ -42,7 +42,7 @@ const AUTO = "#advance=auto #pause=0.2s";
 type Harness = ReturnType<typeof createHarness>;
 
 const settingsOf = (h: Harness, layout: string) =>
-  streamSettings(h.game, viewStreams(h.game.program?.sparkle, layout)[0]!, { layout, index: 0 });
+  streamSettings(viewStreams(h.game.program?.sparkle, layout)[0]!);
 
 const lineText = (beat: Instructions | undefined): string =>
   (beat?.text?.["dialogue"] ?? []).map((event) => event.text).join("");

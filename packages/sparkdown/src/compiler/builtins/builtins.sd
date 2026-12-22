@@ -4592,14 +4592,6 @@ define morph {
   timing = { trigger = "appear", delay = 0, duration = 0.25, easing = "ease-out", frame_rate = 60, iterations = 1, direction = "normal" }
 }
 
-define stream {
-  advance = "click"
-  pause = "0.4s"
-  clear = "never"
-  carry = 0
-  stack = "top"
-}
-
 define transition {
   on_hide = animation.hide
   on_show = animation.show

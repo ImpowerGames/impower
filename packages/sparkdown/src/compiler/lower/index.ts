@@ -30,4 +30,3 @@ export {
   readStructBodyEntries,
   type StructEntry,
 } from "./sparkle/sparkleStructBody";
-export { STREAM_STACKS } from "./validation/validateConfigDefineBody";

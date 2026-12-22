@@ -28,7 +28,6 @@ import { isViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
 import { VIEW_CONTROL_DESCRIPTIONS } from "./viewControlDescriptions";
 import { getStyleValueDescription } from "./styleValueDescriptions";
 import {
-  getStreamBlockHover,
   getStreamEntryStateHover,
   getTemplatedElementHover,
 } from "./streamElementHelp";
@@ -528,10 +527,6 @@ export const getHover = async (
     const streamHover = getTemplatedElementHover(document, tree, position);
     if (streamHover) {
       return streamHover;
-    }
-    const streamBlockHover = getStreamBlockHover(document, tree, position);
-    if (streamBlockHover) {
-      return streamBlockHover;
     }
     const screenKeywordHover = getScreenKeywordHover(document, tree, position);
     if (screenKeywordHover) {

@@ -11,7 +11,7 @@ const extensionGrammar = JSON.parse(
   ),
 );
 
-const CONFIG_KINDS = ["style", "animation", "theme", "framing", "morph", "stream", "texteffect"] as const;
+const CONFIG_KINDS = ["style", "animation", "theme", "framing", "morph", "texteffect"] as const;
 
 const AMOUNT = "constant.numeric.amount.sd";
 const UNIT = "constant.numeric.unit.sd";
