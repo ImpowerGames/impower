@@ -1469,7 +1469,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._mountedLayouts = new Map();
     this._mountedScreens = new Map();
     this._premounts = new Map();
-    this.scopes.release();
+    this.scopes.reset();
     this._morphEpoch += 1;
     this._clearedPictures = undefined;
     this._clearedStyleShows = undefined;
@@ -1485,8 +1485,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.page.loaded();
     this.streams.loaded();
     this.casts.loaded();
-    this.scopes.release();
-    this._refreshAll = true;
+    this.scopes.loaded();
   }
 
   protected _returnMounts?: () => void;

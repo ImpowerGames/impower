@@ -66,6 +66,9 @@ const textOf = (entry: StreamEntry): string =>
 const held = (h: Harness, name: string): string[] =>
   (h.game.module.ui.streams.entries(name) as StreamEntry[]).map(textOf);
 
+const templatesOf = (h: Harness, name: string): number[] =>
+  (h.game.module.ui.streams.entries(name) as StreamEntry[]).map((entry) => entry.template ?? -1);
+
 const castTemplates = (h: Harness): number[] =>
   (h.game.module.ui.casts.entries("main") as CastEntry[]).map((entry) => entry.template ?? -1);
 
@@ -466,14 +469,48 @@ MIA [send]: three
     expect(held(h, "dialogue")).toEqual(["one", "two", "three"]);
   });
 
-  test("loading a save reads the argument as it was saved", async () => {
+  test.each([
+    ["a story variable", "{side}", 'side = ""', 'side = "receive"', [1, 0, 0]],
+    ["the component's parameter", "{which}", 'side = ""', 'side = "receive"', [1, 0, 0]],
+    ["a story variable that stays empty", "{side}", 'side = ""', 'other = "BO"', [1, 1, 1]],
+    ["a parameter that stays empty", "{which}", 'side = ""', 'other = "BO"', [1, 1, 1]],
+    ["a parameter with no value yet", "{which}", "side = nil", 'side = "receive"', [1, 0, 0]],
+  ])("a label with no text, from %s, leaves a line to the next template", async (_name, label, before, change, expected) => {
     const source = script(
-      `${THREAD}${view("thread(side)")}`,
+      `${thread(label).replace("{ text }", "{ text }\n    template.dialogue.plain { text }")}${view("thread(side)", "dialogue")}`,
+      `
+${before}
+MIA [receive]: one
+${change}
+MIA [receive]: two
+MIA [receive]: three
+`,
+      "",
+    );
+    for (const h of [await playTo(source, "three"), await previewLines(source, ["three"])]) {
+      expect(errorsShown(h)).toEqual([]);
+      expect(templatesOf(h, "dialogue")).toEqual(expected);
+    }
+  });
+
+  test.each([
+    ["the argument", "thread(side)", 'side = "send"', "send"],
+    [
+      "the condition",
+      `if shows then
+    thread("receive")
+  end`,
+      "shows = false",
+      "receive",
+    ],
+  ])("loading a save reads %s as it was saved", async (_name, body, change, variant) => {
+    const source = script(
+      `${THREAD}${view(body)}`,
       `
 MIA [receive]: one
 MIA [receive]: two
-side = "send"
-MIA [send]: three
+${change}
+MIA [${variant}]: three
 `,
     );
     const h = await playTo(source, "one");
@@ -486,7 +523,7 @@ MIA [send]: three
     };
     await next();
     await next();
-    expect(held(h, "phone")).toEqual(["one", "two", "three"]);
+    expect(shown(h)).toBe("three");
     expect(h.game.load(saved)).toBe(true);
     await h.game.restore();
     await next();

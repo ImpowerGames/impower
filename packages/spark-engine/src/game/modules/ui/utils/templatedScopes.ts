@@ -65,7 +65,7 @@ interface LineReads {
   moved: Map<string, boolean>;
   envs: Map<string, Map<StreamNode, { env: ScopeEnv; failed: boolean }>>;
   branches: Map<string, Map<object, { chosen?: number; failed: boolean }>>;
-  labels: Map<ElementNode, { key: TemplateLabel; env: ScopeEnv; value: string }[]>;
+  labels: Map<ElementNode, { key: TemplateLabel; env: ScopeEnv; value?: string }[]>;
   bound: ScopeEnv[];
 }
 
@@ -93,6 +93,8 @@ export class TemplatedScopes {
   protected _ahead = new Set<LineReads>();
 
   protected _lines = new WeakMap<object, LineReads>();
+
+  protected _loaded = false;
 
   constructor(protected _reads: ScopeReads) {}
 
@@ -143,6 +145,16 @@ export class TemplatedScopes {
     this._shown = noReads();
   }
 
+  loaded(): void {
+    this.release();
+    this._loaded = true;
+  }
+
+  reset(): void {
+    this.release();
+    this._loaded = false;
+  }
+
   envOf(layout: string, node: StreamNode, mounted: ScopeEnv | undefined): ScopeEnv {
     const loops = this.pathsTo(layout, node).some((path) => path.some((step) => step.kind === "loop"));
     if (!this.moved(layout) && !(mounted && loops)) {
@@ -181,7 +193,7 @@ export class TemplatedScopes {
     const resolved = this._reads.resolve(prop, env);
     const value = resolved == null || resolved === "" ? undefined : String(resolved);
     const others = labels.filter((label) => label !== known);
-    this.now.labels.set(template, value === undefined ? others : [...others, { key, env, value }]);
+    this.now.labels.set(template, [...others, { key, env, value }]);
     return value;
   }
 
@@ -235,7 +247,14 @@ export class TemplatedScopes {
     owners.forEach((_paths, node) => {
       const owner = node as StreamNode;
       const envOf = () => this.envOf(layout, owner, undefined);
-      owner.templates.forEach((template) => LABELS.forEach((key) => this.labelOf(template, key, envOf)));
+      owner.templates.forEach((template) =>
+        LABELS.forEach((key) => {
+          const known = this.now.labels.get(template) ?? [];
+          if (this._reads.quietly(() => this.labelOf(template, key, envOf)).failed) {
+            this.now.labels.set(template, known);
+          }
+        }),
+      );
     });
   }
 
@@ -247,7 +266,7 @@ export class TemplatedScopes {
     const { moved } = this.now;
     let known = moved.get(layout);
     if (known === undefined) {
-      known = this._reads.moved(layout);
+      known = this._loaded || this._reads.moved(layout);
       moved.set(layout, known);
     }
     return known;
