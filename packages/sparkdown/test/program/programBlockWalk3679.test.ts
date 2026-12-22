@@ -5,6 +5,9 @@ import { MAIN_URI, scriptFiles } from "./programHarness";
 const SIDE = "inmemory:///scripts/side.sd";
 const DEFS = "inmemory:///scripts/defs.sd";
 const HELPER = "inmemory:///helper.luau";
+const HUD = "inmemory:///scripts/hud.sd";
+const RUNNER = "inmemory:///scripts/runner.sd";
+const EMPTY = "inmemory:///scripts/empty.sd";
 
 const SCENES = 6;
 const LINES = 20;
@@ -219,6 +222,24 @@ describe("an incremental compile walks only the block records an edit can change
     expect(again.divergence).toBeUndefined();
     expect(Object.keys(again.walkedIn).sort()).toEqual([MAIN_URI, DEFS, SIDE].sort());
     expect(Object.keys(s.apply(mainLine(1, 4)).walkedIn)).toEqual([MAIN_URI]);
+  });
+
+  it("walks a script holding a layout or a run statement on every compile, and an empty script on none", () => {
+    const s = start({
+      ...project(),
+      [HUD]: 'layout hud {\n  text "{gold}"\n}\n',
+      [RUNNER]: 'scene Runs\n  run "helper"\n  It ran.\nend\n',
+      [EMPTY]: "",
+    });
+    const walkedScripts = (walkedIn: Record<string, number>) =>
+      Object.keys(walkedIn).filter((uri) => !uri.startsWith(HELPER)).sort();
+    for (const step of [mainLine(3, 7, true), mainLine(3, 7), mainLine(4, 2)]) {
+      const { divergence, walkedIn } = s.apply(step);
+      expect(divergence).toBeUndefined();
+      expect(walkedScripts(walkedIn)).toEqual([MAIN_URI, HUD, RUNNER].sort());
+    }
+    const changed = s.apply({ uri: HUD, find: "{gold}", replace: "{gold} coins" });
+    expect(changed.divergence).toBeUndefined();
   });
 
   it("walks the story of a run statement again only when its file changes", () => {
