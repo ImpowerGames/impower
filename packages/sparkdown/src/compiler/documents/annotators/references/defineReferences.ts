@@ -26,6 +26,8 @@ type RefRange = Range<SparkdownAnnotation<Reference>>;
 
 export const DEFINE_ASSET_TYPES = ["image", "layeredimage", "filteredimage"];
 
+export const DEFINE_MEMBER_KINDS = ["color", "framing", "ease", "animation"];
+
 export const STRUCTURAL_TYPE_BY_NODE: Partial<Record<SparkdownNodeName, string>> = {
   LuauView: "view",
   LuauScreen: "screen",

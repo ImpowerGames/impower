@@ -12,7 +12,7 @@ import { isExplicitRuleName, isLuauName, nodeNameSet } from "../../../syntax/rul
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import { SparkdownAnnotation } from "../../SparkdownAnnotation";
 import type { Reference } from "../ReferenceAnnotator";
-import { DEFINE_ASSET_TYPES } from "./defineReferences";
+import { DEFINE_ASSET_TYPES, DEFINE_MEMBER_KINDS } from "./defineReferences";
 
 type ReadText = (from: number, to: number) => string;
 type RefRange = Range<SparkdownAnnotation<Reference>>;
@@ -20,6 +20,7 @@ type RefRange = Range<SparkdownAnnotation<Reference>>;
 const PROPERTY_NAME = nodeNameSet(["LuauPropertyName"]);
 const VARIABLE = nodeNameSet(["LuauVariable"]);
 const STRING_INDEX = nodeNameSet(["LuauDoubleQuotedString", "LuauSingleQuotedString"]);
+const LIST_SEPARATOR = nodeNameSet(["LuauCommaSeparator", "LuauSemicolonSeparator", "Newline"]);
 const FUNCTION_DECL_NAME = nodeNameSet(["LuauFunctionDeclarationName"]);
 
 function significantBefore(node: SyntaxNode): SyntaxNode | null {
@@ -58,6 +59,34 @@ function isPropertyValueNode(path: SyntaxNode): boolean {
   return !significantAfter(value);
 }
 
+function isListEntry(value: SyntaxNode): boolean {
+  return [significantBefore(value), significantAfter(value)].every(
+    (beside) => !beside || LIST_SEPARATOR.has(beside.name),
+  );
+}
+
+function isDefineValueNode(path: SyntaxNode): boolean {
+  let value: SyntaxNode = path;
+  for (;;) {
+    if (isPropertyValueNode(value)) return true;
+    const content = value.parent;
+    if (content?.name === "LuauDefineBlock_content") return isListEntry(value);
+    if (content?.name === "LuauParenthetical_content") {
+      if (significantBefore(value) || significantAfter(value)) return false;
+      value = content.parent!;
+    } else if (content?.name === "LuauTable_content") {
+      if (!isListEntry(value)) return false;
+      value = content.parent!;
+    } else if (content?.name === "LuauAssignmentOperation_content") {
+      const table = content.parent?.parent;
+      if (table?.name !== "LuauTable_content" || significantAfter(value)) return false;
+      value = table.parent!;
+    } else {
+      return false;
+    }
+  }
+}
+
 function accessPartsOf(path: SyntaxNode): SyntaxNode[] | null {
   const content = findChildByName(path, "LuauAccessPath_content");
   const parts: SyntaxNode[] = [];
@@ -71,7 +100,10 @@ function accessPartsOf(path: SyntaxNode): SyntaxNode[] | null {
 function definePropertyReference(
   path: SyntaxNode | null | undefined,
 ): { variable: SyntaxNode; property: SyntaxNode | null } | null {
-  if (path?.name !== "LuauAccessPath" || !isPropertyValueNode(path)) return null;
+  return path?.name === "LuauAccessPath" && isPropertyValueNode(path) ? variableAndProperty(path) : null;
+}
+
+function variableAndProperty(path: SyntaxNode): { variable: SyntaxNode; property: SyntaxNode | null } | null {
   const parts = accessPartsOf(path);
   if (!parts) return null;
   const variable = parts[0]!.firstChild;
@@ -280,11 +312,27 @@ function collectPropertyAssetReference(nodeRef: SparkdownSyntaxNodeRef, read: Re
   ];
 }
 
+function collectDefineMemberReference(nodeRef: SparkdownSyntaxNodeRef, read: ReadText): RefRange[] | undefined {
+  const path = nodeRef.node.parent?.parent?.parent?.parent?.parent;
+  if (path?.name !== "LuauAccessPath") return undefined;
+  const parts = variableAndProperty(path);
+  if (!parts?.property) return undefined;
+  const kind = read(parts.variable.from, parts.variable.to);
+  if (!DEFINE_MEMBER_KINDS.includes(kind) || !isDefineValueNode(path)) return undefined;
+  return [
+    SparkdownAnnotation.mark<Reference>({
+      member: { kind, name: read(nodeRef.from, nodeRef.to) },
+    }).range(nodeRef.from, nodeRef.to),
+  ];
+}
+
 export function collectLuauExpressionReferences(nodeRef: SparkdownSyntaxNodeRef, read: ReadText): RefRange[] | undefined {
   if (nodeRef.name === "LuauVariableName") return collectVariableNameReferences(nodeRef, read);
   if (nodeRef.name === "LuauNewKindName" || nodeRef.name === "LuauNewClassName") {
     return collectNewExpressionReference(nodeRef, read);
   }
-  if (nodeRef.name === "LuauPropertyName") return collectPropertyAssetReference(nodeRef, read);
+  if (nodeRef.name === "LuauPropertyName") {
+    return collectPropertyAssetReference(nodeRef, read) ?? collectDefineMemberReference(nodeRef, read);
+  }
   return undefined;
 }
