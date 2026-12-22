@@ -1,8 +1,8 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
-import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import { describe, expect, test } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
 import { searchRouteFor } from "../src/main/workers/searchRouteTo";
+import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const URI = "file:///local/main.sd";
 
@@ -21,7 +21,7 @@ end
 `;
 
 const newGame = (program: any) =>
-  new Game({
+  gameUnderTest({
     program,
     now: () => 0,
     setTimeout: ((fn: Function) => {

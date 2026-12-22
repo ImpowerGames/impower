@@ -3,6 +3,7 @@ import type { Clock } from "../../../spark-engine/src/game/core/classes/Clock";
 import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordinator";
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
+import { callInStory } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const STORY = `define character.RAFFLES {
   name = "RAFFLES"
@@ -214,7 +215,7 @@ end
     const texts = () => entries().map((el) => el.querySelector(".text")?.textContent ?? "");
     expect(texts()).toEqual(["first message", "second message"]);
     const before = entries();
-    (h.game.story as any).EvaluateFunction("toggle", []);
+    callInStory(h.game, "toggle");
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(30);
     expect(entries()).toEqual(before);
@@ -377,7 +378,7 @@ describe("a reactive change while an entry is typing (#2738)", () => {
     }
     const before = visible();
 
-    (h.game.story as any).EvaluateFunction("toggle", []);
+    callInStory(h.game, "toggle");
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(40);
     expect(h.overlay.querySelectorAll(".phone .second")).toHaveLength(2);

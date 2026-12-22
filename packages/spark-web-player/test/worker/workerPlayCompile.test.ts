@@ -82,7 +82,7 @@ const run = async (compileAt?: number) => {
       await h.tick(1000 / 60, 60);
     }
     expect(h.workerState.gameState.running).toBe(running);
-    expect(running.story).not.toBe(h.workerState.gameState.game!.story);
+    expect(running.vm).not.toBe(h.workerState.gameState.game!.vm);
     const sent = h.toRouter.slice(sentBefore).map(comparable);
     await h.controller.destroyGameAndApp();
     return { sent, compiled, text: writtenText(sent) };

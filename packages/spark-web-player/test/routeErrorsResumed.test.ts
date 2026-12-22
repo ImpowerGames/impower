@@ -1,8 +1,9 @@
-import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
+import type { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { describe, expect, test } from "vitest";
 import { RouteSearchLog, type RouteSearchReportTarget } from "../src/main/workers/RouteSearchLog";
 import { searchRouteTo } from "../src/main/workers/searchRouteTo";
+import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -46,7 +47,7 @@ describe("route errors", () => {
     compiler.addEventListener("compiler/didCompile", (params) => {
       const { program } = params;
       if (!game) {
-        game = new Game({
+        game = gameUnderTest({
           program,
           now: () => 0,
           setTimeout: ((fn: Function) => {

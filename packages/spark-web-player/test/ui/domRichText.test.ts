@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
+import { callInStory } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const firstText = (h: any): any =>
   [...h.overlay.querySelectorAll(".text")].find(
@@ -155,7 +156,7 @@ layout main {
     expect(before.some((x) => x[1].includes("font-weight: 700"))).toBe(false);
     const ui: any = (h.game as any).module.ui;
 
-    (h.game as any).story.EvaluateFunction("plain", []);
+    callInStory((h.game as any), "plain");
     ui.refreshLayouts();
     await flushMicrotasks(20);
 
@@ -163,7 +164,7 @@ layout main {
     expect(middle.map((x) => x[0])).toEqual(["x plain"]);
     expect(middle.some((x) => x[1].includes("font-weight: 700"))).toBe(false);
 
-    (h.game as any).story.EvaluateFunction("tagged", []);
+    callInStory((h.game as any), "tagged");
     ui.refreshLayouts();
     await flushMicrotasks(20);
 
@@ -225,7 +226,7 @@ describe("a bound story-text value renders its look as runs (I-3276)", () => {
       ].join("\n"),
     );
     expect(runs(h).map((x) => x[0])).toEqual(["x ", "bold"]);
-    (h.game as any).story.EvaluateFunction("swap", []);
+    callInStory((h.game as any), "swap");
     (h.game as any).module.ui.refreshLayouts();
     await flushMicrotasks(20);
     const after = runs(h);

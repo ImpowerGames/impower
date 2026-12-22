@@ -1,8 +1,10 @@
-import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
+import type { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { describe, expect, test } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
 import { searchRouteTo } from "../src/main/workers/searchRouteTo";
+import { globalOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -29,7 +31,7 @@ function compile(text: string) {
 }
 
 function gameOf(program: unknown) {
-  return new Game({
+  return gameUnderTest({
     program,
     now: () => 0,
     setTimeout: ((fn: Function) => {
@@ -73,7 +75,7 @@ describe("a forced branch", () => {
     const inside = target(kept, TEXT, "Another inside beat.");
     searchRouteTo(kept, inside, new RouteSearchLog(), {});
     expect(kept.simulation).toBe("success");
-    expect(kept.story.variablesState["total"]).toBe(7);
+    expect(globalOf(kept.vm, "total")).toBe(7);
 
     const updated = compiler.compile({ textDocument: { uri: URI } }).program;
     kept.updateProgram(updated);
@@ -90,8 +92,8 @@ describe("a forced branch", () => {
     expect(fresh.simulation).toBe("success");
 
     expect({
-      resumed: kept.story.variablesState["total"],
-      fresh: fresh.story.variablesState["total"],
+      resumed: globalOf(kept.vm, "total"),
+      fresh: globalOf(fresh.vm, "total"),
     }).toEqual({ resumed: 0, fresh: 0 });
   }, 120_000);
 });

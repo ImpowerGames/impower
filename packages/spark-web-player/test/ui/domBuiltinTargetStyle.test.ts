@@ -4,6 +4,7 @@ import {
   flushMicrotasks,
   type DOMHarness,
 } from "./domTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const TARGETS = [
   "backdrop",
@@ -231,7 +232,7 @@ layout main {
         (el) => el.className === "title",
       );
     const toggle = async (value: boolean) => {
-      (h.game.story.variablesState as any).$("named", value);
+      setGlobal(h.game.vm, "named", value);
       (h.game.module.ui as any).refreshLayouts();
       await flushMicrotasks(10);
     };

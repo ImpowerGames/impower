@@ -1,6 +1,6 @@
-import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import { describe, expect, test } from "vitest";
 import { compile, createDOMHarness, flushMicrotasks } from "./domTestHarness";
+import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const MAIN_URI = "inmemory:///main.sd";
 
@@ -29,7 +29,7 @@ const TARGET_LINE = SOURCE.split("\n").findIndex((l) =>
 );
 
 function routeCheckpoint(): string {
-  const game = new Game({
+  const game = gameUnderTest({
     program: compile(SOURCE) as any,
     now: () => 0,
     setTimeout: ((fn: Function, _ms?: number, ...args: any[]) => {

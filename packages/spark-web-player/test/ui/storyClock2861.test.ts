@@ -4,6 +4,7 @@ import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordin
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
 import { BEAT_LEAD_MS } from "../../../spark-engine/src/game/core/utils/sharedClock";
 import { advanceTo, timeline, useTimedAnimations } from "./timedAnimation";
+import { callInStory } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const SOURCE = `define character.RAFFLES {
   name = "RAFFLES"
@@ -95,7 +96,7 @@ const visible = (h: DOMHarness) =>
   }).length;
 
 async function toggle(h: DOMHarness) {
-  h.game.story.EvaluateFunction("toggle", []);
+  callInStory(h.game, "toggle");
   h.game.module.ui.refreshLayouts();
   await flushMicrotasks(40);
 }
@@ -474,7 +475,7 @@ end
       await flushMicrotasks(40);
       await ui.applyLayoutInstructions([{ control: "open", name: fixture.name }], true);
     } else {
-      h.game.story.EvaluateFunction("toggle", []);
+      callInStory(h.game, "toggle");
       ui.refreshLayouts();
     }
     await flushMicrotasks(40);

@@ -1,6 +1,6 @@
-import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
+import { globalOf, madeByTheFactory } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `store count = 0
 layout main {
@@ -20,17 +20,17 @@ end
 `;
 
 describe("a layout on the program engine", () => {
-  test("runs a clicked button's handler through EvaluateFunction and re-evaluates the binding it changed", async () => {
+  test("runs a clicked button's handler through a tracked call and re-evaluates the binding it changed", async () => {
     const h = createDOMHarness(SOURCE, 0);
     await h.ready;
     await flushMicrotasks(10);
-    const story = h.game.story as any;
-    expect(story).toBeInstanceOf(ProgramStory);
+    const { vm } = h.game;
+    expect(madeByTheFactory(vm)).toBe(true);
     const evaluated: string[] = [];
-    const evaluate = story.EvaluateFunction.bind(story);
-    story.EvaluateFunction = (name: string, ...rest: unknown[]) => {
+    const callTracked = vm.callTracked.bind(vm);
+    vm.callTracked = (name, args) => {
       evaluated.push(name);
-      return evaluate(name, ...rest);
+      return callTracked(name, args);
     };
     const text = () => h.overlay.querySelector(".main .text")?.textContent;
     const buttons = [
@@ -59,6 +59,6 @@ describe("a layout on the program engine", () => {
     await flushMicrotasks(10);
     expect(evaluated.some((name) => name.startsWith("__binding$"))).toBe(true);
     expect(text()).toBe("Count 6");
-    expect(story.variablesState.$("count")).toBe(6);
+    expect(globalOf(vm, "count")).toBe(6);
   });
 });

@@ -9,6 +9,7 @@ import {
 import { schema_style } from "../../../spark-engine/src/game/modules/ui/constructors/schema_style";
 import { CSS_ALIASES } from "../../../sparkle-style-transformer/src/constants/CSS_ALIASES";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const BREAKPOINTS = { sm: 640 };
 
@@ -77,7 +78,7 @@ layout form {
     expect(option.hasAttribute("data-ui-handler")).toBe(false);
     expect(option.getAttribute("label")).toBe("E");
     const game = h.game as any;
-    game.story.variablesState.$("role", "second");
+    setGlobal(game.vm, "role", "second");
     game.module.ui.refreshLayouts();
     await flushMicrotasks();
     expect(read()).toEqual(selectors.map((selector) => ({ selector, role: "second", label: "second", underscored: [] })));

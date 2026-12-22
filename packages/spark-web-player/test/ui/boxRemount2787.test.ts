@@ -6,6 +6,7 @@ import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHar
 import { BEAT_LEAD_MS } from "../../../spark-engine/src/game/core/utils/sharedClock";
 import { AudioClock } from "../../src/app/AudioClock";
 import { advanceTo, timeline, useTimedAnimations } from "./timedAnimation";
+import { callInStory } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const source = (body: string) => `define character.RAFFLES {
   name = "RAFFLES"
@@ -52,7 +53,7 @@ const texts = (h: DOMHarness) =>
   );
 
 async function toggle(h: DOMHarness) {
-  h.game.story.EvaluateFunction("toggle", []);
+  callInStory(h.game, "toggle");
   h.game.module.ui.refreshLayouts();
   await flushMicrotasks(40);
 }
@@ -193,7 +194,7 @@ describe("a box's text across a remount of its content (#2787)", () => {
     h.jumpTo("start");
     await next(h);
     expect(texts(h)).toEqual(["first=slight problem"]);
-    h.game.story.EvaluateFunction("grow", []);
+    callInStory(h.game, "grow");
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(40);
     expect(texts(h)).toEqual(["first=slight problem", "first=slight problem"]);
@@ -246,7 +247,7 @@ describe("a box's text across a remount of its content (#2787)", () => {
       if (composed) {
         expect(h.game.module.ui.beginCompose()).toBe(true);
       }
-      h.game.story.EvaluateFunction("toggle", []);
+      callInStory(h.game, "toggle");
       h.game.module.ui.refreshLayouts();
       if (composed) {
         void h.game.module.ui.endCompose({});
@@ -304,7 +305,7 @@ describe("a box marked #clear stays cleared across a remount of its element (#27
   }
 
   async function refresh(h: DOMHarness, fn: string) {
-    h.game.story.EvaluateFunction(fn, []);
+    callInStory(h.game, fn);
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(40);
   }
@@ -551,7 +552,7 @@ describe("a typing line's resume position in the cases round 3 left open (#2787)
     expect(texts(h)).toEqual(["first=AB"]);
     (h.game.context.system as any).composeBeats = true;
     expect(ui.beginCompose()).toBe(true);
-    h.game.story.EvaluateFunction("toggle", []);
+    callInStory(h.game, "toggle");
     ui.refreshLayouts();
     void ui.endCompose({});
     await flushMicrotasks(40);

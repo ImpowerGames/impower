@@ -3,6 +3,7 @@ import { SetRoutePinsMessage } from "@impower/spark-editor-protocol/src/protocol
 import { describe, expect, it } from "vitest";
 import { LAST_RUN_CHANGED } from "../../src/route/routeView";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
+import { choiceTexts, choicesOf, globalOf } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `store trust = 0
 
@@ -99,19 +100,17 @@ const shown = (h: any) => {
       d.kind,
       d.text,
     ]),
-    trust: game.story.variablesState["trust"],
+    trust: globalOf(game.vm, "trust"),
   };
 };
 
 const choose = async (h: any, text: string) => {
   const game = h.playing();
-  for (let i = 0; i < 50 && game.story.currentChoices.length === 0; i++) {
+  for (let i = 0; i < 50 && choicesOf(game.vm).length === 0; i++) {
     game.clickedToContinue();
     await h.tick(1000 / 60, 2);
   }
-  const index = game.story.currentChoices.findIndex(
-    (c: { text: string }) => c.text === text,
-  );
+  const index = choiceTexts(game.vm).indexOf(text);
   expect(index, text).toBeGreaterThanOrEqual(0);
   game.chosePathToContinue(index);
   await h.tick(1000 / 60, 2);

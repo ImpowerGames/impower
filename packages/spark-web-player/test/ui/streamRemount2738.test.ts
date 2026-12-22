@@ -4,6 +4,7 @@ import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordin
 import { EventMessage } from "../../../spark-engine/src/game/core/classes/messages/EventMessage";
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
 import { advanceTo, timeline, useTimedAnimations } from "./timedAnimation";
+import { callInStory } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const source = (
   body: string,
@@ -58,7 +59,7 @@ const texts = (h: DOMHarness) =>
   entries(h).map((el) => el.querySelector(".text")?.textContent ?? "");
 
 async function toggle(h: DOMHarness) {
-  h.game.story.EvaluateFunction("toggle", []);
+  callInStory(h.game, "toggle");
   h.game.module.ui.refreshLayouts();
   await flushMicrotasks(40);
 }
@@ -215,7 +216,7 @@ describe("stream entries across remounts (#2738)", () => {
     h.jumpTo("start");
     await next(h);
     await next(h);
-    h.game.story.EvaluateFunction("grow", []);
+    callInStory(h.game, "grow");
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(40);
     expect(

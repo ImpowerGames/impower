@@ -3,7 +3,7 @@ import { JSDOM, VirtualConsole } from "jsdom";
 import { onTestFinished } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { writeBeatText } from "@impower/spark-engine/src/game/core/classes/Coordinator";
-import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
+import type { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import type { Instructions } from "@impower/spark-engine/src/game/core/types/Instructions";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import { cloneMessage } from "@impower/spark-engine/test/harness/cloneMessage";
@@ -22,6 +22,7 @@ import {
   pushDOMGlobals,
   type DOMHarnessGlobalName,
 } from "./domGlobalsRegistry";
+import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const MAIN_URI = "inmemory:///main.sd";
 
@@ -247,7 +248,7 @@ export function createDOMHarness(
   const pendingTimers: Array<{ fn: Function; args: any[] }> = [];
 
   const makeGame = (prog: any) => {
-    const g = new Game({
+    const g = gameUnderTest({
       program: prog,
       previewFrom: { file: MAIN_URI, line: startLine },
       composeBeats: opts?.compose,

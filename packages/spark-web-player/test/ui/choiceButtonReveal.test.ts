@@ -1,5 +1,4 @@
 import { Coordinator } from "@impower/spark-engine/src/game/core/classes/Coordinator";
-import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import type { TextInstruction } from "@impower/spark-engine/src/game/core/types/Instruction";
 import type { Instructions } from "@impower/spark-engine/src/game/core/types/Instructions";
 import { BEAT_LEAD_MS } from "@impower/spark-engine/src/game/core/utils/sharedClock";
@@ -10,6 +9,7 @@ import {
   flushMicrotasks,
   type DOMHarness,
 } from "./domTestHarness";
+import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const MAIN_URI = "inmemory:///main.sd";
 
@@ -244,7 +244,7 @@ describe("a choice button", () => {
   });
 
   test("shows with its label at once from a save the page loads and displays", async () => {
-    const route = new Game({
+    const route = gameUnderTest({
       program: compile(SOURCE) as any,
       now: () => 0,
       setTimeout: ((fn: Function, _ms?: number, ...args: any[]) => {
