@@ -92,6 +92,9 @@ export const fromNamesNothing = (view: string, word: string) =>
 export const refusedAdd = (got: string | number | boolean): string =>
   `\`#add\` got \`${got}\`. It should be \`after\`, where the entry is added when its line ends. This entry is added when its line starts.`;
 
+export const refusedClear = (got: string): string =>
+  `\`#clear\` got \`${got}\`. It should be \`true\` or \`false\`. This element keeps its content.`;
+
 export const refusedFrom = (got: string | number | boolean, view: string, word: string | undefined): string => {
   const reason =
     word === undefined

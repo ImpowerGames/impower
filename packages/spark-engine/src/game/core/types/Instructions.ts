@@ -35,6 +35,12 @@ export interface SurroundingReads {
   params: Record<string, string | number | boolean>[];
 }
 
+export interface ClearReading {
+  on: string[];
+  off: string[];
+  got?: string[];
+}
+
 export interface Instructions {
   kind?: BeatKind;
   speaker?: BeatSpeaker;
@@ -68,6 +74,7 @@ export interface Instructions {
    *  ran may have advanced on its own. */
   hold?: boolean;
   around?: Record<string, SurroundingReads>;
+  clears?: Record<string, ClearReading | null>;
   /** Present on a beat that carries on in the box the beat before it left
    *  (`A .. >` then `.. B`): for each text target, how many of its leading events that
    *  box already shows. They are written at once, and only the rest is

@@ -3048,7 +3048,7 @@ export class Game<T extends M = {}> {
             location,
             this.simulatedToTarget(),
           );
-          this.module.ui.streamSettings.noteClears(this.module.interpreter.queuedBeats);
+          this.module.ui.noteQueued(this.module.interpreter.queuedBeats);
           if (screenLine) {
             this.placeSimulatedScreenLine(screenLine);
           }

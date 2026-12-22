@@ -68,10 +68,14 @@ export function streamSettingOf<K extends StreamPropName>(name: K, value: unknow
   return builtIn === undefined ? (undefined as StreamSettings[K]) : streamSettingOf(name, builtIn);
 }
 
-export const marksClear = (node: ElementNode): boolean => {
+export type ClearMark = boolean | "live";
+
+export const clearMarkOf = (node: ElementNode): ClearMark => {
   const clear = Object.hasOwn(node.props ?? {}, "clear") ? node.props["clear"] : undefined;
-  return clear?.kind === "literal" && clear.value === true;
+  return clear !== undefined && clear.kind !== "literal" ? "live" : clear?.value === true;
 };
+
+export const marksClear = (node: ElementNode): boolean => clearMarkOf(node) === true;
 
 export const streamPropOf = (node: ElementNode, name: StreamPropName | EntryPropName): PropValue | undefined =>
   Object.hasOwn(node.props ?? {}, name) ? node.props[name] : undefined;

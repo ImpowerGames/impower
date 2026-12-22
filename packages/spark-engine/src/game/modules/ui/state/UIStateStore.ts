@@ -12,6 +12,7 @@ export interface LineLabels {
 
 export interface LineText extends LineLabels {
   text: TextState[];
+  emptied?: string[];
 }
 
 export interface OpenLayout {

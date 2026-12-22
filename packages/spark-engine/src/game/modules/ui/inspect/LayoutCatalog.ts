@@ -3,7 +3,7 @@ import {
   holdsElement,
   isTemplated,
   limitsLine,
-  marksClear,
+  clearMarkOf,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { BodyNode, ComponentNode, ScreenNode, SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { getAllProperties } from "../../../core/utils/getAllProperties";
@@ -24,7 +24,7 @@ export interface LayoutCatalogPort {
 
 export const MANAGED_LAYOUTS: ReadonlySet<string> = new Set(["main", "loading", "ending"]);
 
-type ContentKind = "text" | "image";
+export type ContentKind = "text" | "image";
 
 interface ElementPlace {
   name?: string;
@@ -77,7 +77,7 @@ function nodeShape(
   if (node.kind === "element" && isTemplated(node)) {
     return [node.kind, node.tag, node.classes];
   }
-  const head = node.kind === "element" ? [node.tag, node.classes, marksClear(node)] : ["name" in node ? (node.name ?? null) : null];
+  const head = node.kind === "element" ? [node.tag, node.classes, clearMarkOf(node)] : ["name" in node ? (node.name ?? null) : null];
   const lists = bodyChildLists(node).map(([suffix, children]) => [
     suffix,
     (children ?? []).map((child) => nodeShape(child, components, calls)),
@@ -139,6 +139,8 @@ export class LayoutCatalog {
   protected _contentSlots = new Set<string>();
 
   protected _clearOnContinue = new Set<string>();
+
+  protected _mayClear = new Set<string>();
 
   protected _slotPaths = new Set<string>();
 
@@ -228,6 +230,7 @@ export class LayoutCatalog {
       }
     }
     this._clearOnContinue = new Set();
+    this._mayClear = new Set();
     this._clearPaths = new Map();
     this._unmarkedKeys = new Set();
     this._markedPathsOf = new Map();
@@ -293,10 +296,14 @@ export class LayoutCatalog {
               this._ownPaths[kind].add(`${base}${here}`);
             }
           }
-          if (marksClear(node)) {
+          const mark = clearMarkOf(node);
+          if (mark) {
+            this._mayClear.add(name);
+          }
+          if (mark === true) {
             this._clearOnContinue.add(name);
             this._clearPaths.set(name, [...(this._clearPaths.get(name) ?? []), `${base}${here}`]);
-          } else if (!limitsLine(node)) {
+          } else if (mark === false && !limitsLine(node)) {
             this._unmarkedKeys.add(name);
           }
         }
@@ -410,14 +417,14 @@ export class LayoutCatalog {
   }
 
   layoutRootName(layoutName: string): string {
-    return this._clearOnContinue.has(layoutName) ||
+    return this._mayClear.has(layoutName) ||
       this.layoutHolds(layoutName, [layoutName])
       ? `view${layoutName}`
       : layoutName;
   }
 
   screenRootName(screen: ScreenNode): string {
-    return this._clearOnContinue.has(screen.name) ||
+    return this._mayClear.has(screen.name) ||
       this.treeHolds(screen.children, new Set([screen.name]))
       ? `screen${screen.name}`
       : screen.name;
