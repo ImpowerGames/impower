@@ -258,7 +258,7 @@ export class SceneAssetPredictor {
         1,
         ...run.effects.map((write) => this.effectScale(write, run.assets)),
       );
-      const key = `${run.target}\n${run.assets.join("+")}\n${morphPlaysKey(content)}`;
+      const key = `${run.target}\n${run.assets.join("+")}\n${content.background}\n${morphPlaysKey(content)}`;
       const known = merged.get(key);
       if (known) {
         known.distance = Math.min(known.distance, run.distance);

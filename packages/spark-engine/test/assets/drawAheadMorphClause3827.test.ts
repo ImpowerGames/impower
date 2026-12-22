@@ -12,6 +12,13 @@ const ASSETS = [
     data: talkingPortrait(),
     src: "/file:/proj/mia.svg?v=1",
   },
+  {
+    uri: "inmemory:///lids.png",
+    type: "image",
+    name: "lids",
+    ext: "png",
+    src: "/file:/proj/lids.png?v=1",
+  },
 ] as File[];
 
 const talk = (name: string, chosen: boolean, duration: number) => `define morph.${name} {
@@ -49,6 +56,34 @@ define framing.close {
   zoom = 1.5
 }
 
+define layeredimage.kit {
+  assets = {
+    ["base"] = mia,
+    ["lids.on"] = lids,
+  }
+}
+
+define morph.lids_blink {
+  blend = "cut"
+  keyframes {
+    (0%) {
+      lids {
+        state = "off"
+      }
+    }
+    (50%) {
+      lids {
+        state = "on"
+      }
+    }
+    (100%) {
+      lids {
+        state = "off"
+      }
+    }
+  }
+}
+
 ${blinkScript()}
 ${talk("talk", true, 0.16)}
 ${talk("mumble", false, 0.4)}
@@ -66,7 +101,10 @@ end
 `;
 
 const plays = (content: any): string[][] =>
-  (content?.morph?.plays ?? []).map((play: any) => [play.morph, play.ref.key]);
+  (content?.morph?.plays ?? []).flatMap((play: any) => [
+    [play.morph, play.ref.key],
+    ...(play.picture?.files ?? []).flatMap((file: any) => plays({ morph: file })),
+  ]);
 
 const batched = (messages: any[]) =>
   messages.flatMap((m) => (m?.method === "ui/batch" ? m.params.messages : [m]));
@@ -115,6 +153,8 @@ describe("a picture with a morph clause is drawn ahead with the plays it is writ
     ["adds a clause", "mia", "mia morph none"],
     ["drops the clause", "mia morph none", "mia"],
     ["names another morph", "mia morph none", "mia morph mumble"],
+    ["stops a layer's own speech morph in a picture that has a morph of its own", "kit", "kit morph none"],
+    ["names another morph for a layer of such a picture", "kit", "kit morph mumble"],
   ])("the picture on screen shown again by a line that %s", async (_, first, second) => {
     const { show, ahead } = await start(first, second);
     const now = await show("Line one.");
@@ -123,6 +163,18 @@ describe("a picture with a morph clause is drawn ahead with the plays it is writ
     expect(next).not.toEqual(now);
     expect(listed).toHaveLength(2);
     expect(listed).toEqual(expect.arrayContaining([now, next]));
+  });
+
+  test("two later lines that differ only in the morphs of a picture's layers are both listed", async () => {
+    const { show, ahead } = await start("kit", "kit morph mumble");
+    const listed = ahead().map((p) => p.plays);
+    const one = await show("Line one.");
+    const two = await show("Line two.");
+    expect([one, two].map((lines) => lines.map(([morph]) => morph))).toEqual([
+      ["lids_blink", "blink", "talk"],
+      ["lids_blink", "blink", "mumble"],
+    ]);
+    expect(listed).toEqual([one, two]);
   });
 
   test("the picture on screen shown again with the same clause is one picture", async () => {

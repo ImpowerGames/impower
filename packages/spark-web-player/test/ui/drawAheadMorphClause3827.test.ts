@@ -7,13 +7,13 @@ const DRAW_MS = 20;
 
 const BACKGROUND = `url("/mia.svg")`;
 
-const picture = (key: string, distance: number, zoom = 1, scale = 1): DrawAheadPicture =>
+const picture = (key: string, distance: number, zoom = 1, scale = 1, files?: { plays: { ref: { key: string } }[] }[]): DrawAheadPicture =>
   ({
     target: "portrait",
     distance,
     zoom,
     scale,
-    content: { background: BACKGROUND, imageNames: "mia", morph: { plays: [{ layer: 0, ref: { key } }], epoch: 0 } },
+    content: { background: BACKGROUND, imageNames: "mia", morph: { plays: [{ layer: 0, ref: { key }, ...(files ? { picture: { span: 1, files } } : {}) }], epoch: 0 } },
   }) as unknown as DrawAheadPicture;
 
 let created: DrawAhead | undefined;
@@ -63,6 +63,14 @@ describe("drawing one picture ahead with and without a morph clause (I-3827)", (
     ahead.receive([picture("speech", 1), picture("none", 2)]);
     await vi.advanceTimersByTimeAsync(DRAW_MS * 6);
     expect(mounted.map(({ key }) => key)).toEqual(["speech", "none"]);
+  });
+
+  test("draws each set of morphs of a picture's layers when the picture's own morph is the same", async () => {
+    const { ahead, mounted } = setup();
+    const layer = (key: string) => [{ plays: [{ ref: { key } }] }];
+    ahead.receive([picture("lids", 1, 1, 1, layer("speech")), picture("lids", 2, 1, 1, layer("none"))]);
+    await vi.advanceTimersByTimeAsync(DRAW_MS * 6);
+    expect(mounted.map(({ key }) => key)).toEqual(["lids", "lids"]);
   });
 
   test("draws both at the largest reach either is listed with, which is the reach the picture is shown at", async () => {
