@@ -109,6 +109,31 @@ describe("messages about a piece of interface call it a view (I-3770)", () => {
       "define style.box {\n  (@showing(attic)) {\n    opacity = 1\n  }\n}\n",
       "No view or element is named `attic`.",
     ],
+    [
+      "that a line writes to and none holds",
+      "scene start\n  @attic: Hello.\nend\n",
+      "No view element is named `attic`, so this line draws nothing.",
+    ],
+    [
+      "that `(write …)` names and none holds",
+      "scene start\n  (write this down.)\nend\n",
+      "No view element is named `this`, so this is read as a bare parenthetical.",
+    ],
+    [
+      "that could hold the name `(write …)` uses",
+      "scene start\n  (write this down.)\nend\n",
+      " Name a view element after it, such as `this { text }`.",
+    ],
+    [
+      "that lacks the element of a bare parenthetical",
+      'define config.interpreter {\n  fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }\n}\n\nscene start\n  A young man (age 18) looks up.\nend\n',
+      "which the `action` view does not hold, so it is written off screen.",
+    ],
+    [
+      "to add the element of a bare parenthetical to",
+      'define config.interpreter {\n  fallbacks = { layer = "portrait", channel = "sound", text = "speakerparen" }\n}\n\nscene start\n  A young man (age 18) looks up.\nend\n',
+      "or add `speakerparen` to the `action` view.",
+    ],
   ])("one %s", (_label, source, message) => {
     expect(messages(source)).toContainEqual(expect.stringContaining(message));
     expect(messages(source).join("\n")).not.toMatch(/\blayouts?\b/i);

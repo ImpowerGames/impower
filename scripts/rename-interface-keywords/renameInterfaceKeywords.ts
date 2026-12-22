@@ -1,6 +1,6 @@
 import { type SyntaxNode } from "@lezer/common";
 import type ts from "typescript";
-import { createSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
+import { createSparkdownParser, topLevelStatements } from "@impower/sparkdown/src/compiler/syntax";
 import { applyEdits, descendants, rewriteFences, type Edit } from "../migrate-clear-prop/migrateClearProp";
 
 export type RenamePass = "piece" | "surround";
@@ -34,11 +34,15 @@ function declarationsRead(text: string, pass: RenamePass): string {
 function keywordsOf(text: string, pass: RenamePass, bodyOnly: boolean): number[] {
   const { node, keyword, from } = PASSES[pass];
   if (!new RegExp(`\\b${from}\\s`).test(text)) return [];
-  return descendants(parser.parse(declarationsRead(text, pass)).topNode, keyword)
+  const top = parser.parse(declarationsRead(text, pass)).topNode;
+  const statements: SyntaxNode[] = [];
+  for (let child = top.firstChild; child; child = child.nextSibling) statements.push(child);
+  const declarations = topLevelStatements(statements, (start, end) => text.slice(start, end));
+  return descendants(top, keyword)
     .filter((found) => text.startsWith(from, found.from))
     .filter((found) => {
       const declaration = enclosing(found, node);
-      return declaration && (!bodyOnly || descendants(declaration, "LuauSparkleBraceBody").length > 0);
+      return declaration && declarations.has(declaration.from) && (!bodyOnly || descendants(declaration, "LuauSparkleBraceBody").length > 0);
     })
     .map((found) => found.from);
 }
