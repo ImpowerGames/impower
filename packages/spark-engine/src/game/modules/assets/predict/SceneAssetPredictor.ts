@@ -11,6 +11,7 @@ import { type ImageInstruction } from "../../../core/types/Instruction";
 import type { DrawAheadPicture } from "../classes/messages/DrawAheadMessage";
 import { type AssetItemResolver, type PredictedMedia } from "../resolve/AssetItemResolver";
 import { type AssetItem } from "../types/AssetItem";
+import { itemsByLine } from "../utils/itemsByLine";
 import {
   loads,
   showsText,
@@ -46,6 +47,7 @@ export interface PicturePreviewPort {
 export interface PrefetchBatch {
   priority: 1 | 2 | 3;
   items: AssetItem[];
+  lines: number[];
 }
 
 export class SceneAssetPredictor {
@@ -72,18 +74,6 @@ export class SceneAssetPredictor {
 
   resetProgramCache(): void {
     this._beatIndex = undefined;
-  }
-
-  protected toPrefetchBatch(
-    beats: readonly SceneBeat[],
-    priority: 1 | 2 | 3,
-    media: PredictedMedia,
-  ): PrefetchBatch | null {
-    if (beats.length === 0) {
-      return null;
-    }
-    const items = this._resolver.itemsForBeats(beats, media);
-    return items.length > 0 ? { priority, items } : null;
   }
 
   beatIndexFor(
@@ -124,11 +114,12 @@ export class SceneAssetPredictor {
       this.beatIndexFor(flow, address) + (inclusive ? 0 : 1),
       this._resolver.config.predict_distance,
     );
-    return [
-      this.toPrefetchBatch(next, 1, media),
-      this.toPrefetchBatch(scene, 2, media),
-      this.toPrefetchBatch(successors, 3, media),
-    ].filter((batch) => batch !== null);
+    const priorities = [1, 2, 3] as const;
+    return itemsByLine([next, scene, successors], (beats) =>
+      this._resolver.itemsForBeats(beats, media),
+    )
+      .map((batch, index) => ({ priority: priorities[index]!, ...batch }))
+      .filter(({ items }) => items.length > 0);
   }
 
   drawAheadPictures(

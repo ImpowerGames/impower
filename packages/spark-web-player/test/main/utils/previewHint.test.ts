@@ -266,12 +266,12 @@ ${STORY}`;
         }
         const theirs = predictor
           .predictFrom(scene, address, false, { audio: false, video: false })
-          .map((batch: any) => [batch.priority, keys(batch.items)]);
+          .map((batch: any) => [batch.priority, keys(batch.items), batch.lines]);
         const { predicted } = planPreviewHint(configured, URI, line, undefined, false)!;
         const ours = [
-          [1, keys(predicted!.next)],
-          [2, keys(predicted!.scene)],
-          [3, keys(predicted!.successors)],
+          [1, keys(predicted!.next), predicted!.lines.next],
+          [2, keys(predicted!.scene), predicted!.lines.scene],
+          [3, keys(predicted!.successors), predicted!.lines.successors],
         ].filter(([, items]) => (items as string[]).length > 0);
         expect({ distance, line, ours }).toEqual({ distance, line, ours: theirs });
       }
@@ -419,7 +419,7 @@ end
     const inB = plan(18, plan(3)!.state)!;
     expect(inB.state.scene).toBe("B");
     expect(srcs(inB.cursor)).toEqual([src("room2")]);
-    expect(inB.predicted).toEqual({ next: [], scene: [], successors: [] });
+    expect(inB.predicted).toEqual({ next: [], scene: [], successors: [], lines: { next: [], scene: [], successors: [] } });
   });
 
   it("asks again after a recompile", () => {
@@ -435,7 +435,7 @@ end
     const nowhere = planPreviewHint(program, URI, 999, plan(3)!.state, false)!;
     expect(nowhere.state.scene).toBeUndefined();
     expect(nowhere.cursor).toEqual([]);
-    expect(nowhere.predicted).toEqual({ next: [], scene: [], successors: [] });
+    expect(nowhere.predicted).toEqual({ next: [], scene: [], successors: [], lines: { next: [], scene: [], successors: [] } });
   });
 });
 
@@ -457,8 +457,8 @@ describe("applyPreviewHint", () => {
     const calls: string[] = [];
     const cache: PreviewHintCache = {
       hint: (items) => calls.push(`hint:${items.length}`),
-      predict: (items, priority, replace) =>
-        calls.push(`${replace ? "replace" : "add"}:${items.length}@${priority}`),
+      predict: (items, priority, replace, lines) =>
+        calls.push(`${replace ? "replace" : "add"}:${items.length}@${priority}#${lines}`),
     };
     return { calls, cache };
   };
@@ -468,9 +468,14 @@ describe("applyPreviewHint", () => {
     const { calls, cache } = fake();
     applyPreviewHint(cache, {
       cursor: [item(1)],
-      predicted: { next: [item(1)], scene: [item(2)], successors: [item(3)] },
+      predicted: {
+        next: [item(1)],
+        scene: [item(2)],
+        successors: [item(3)],
+        lines: { next: [0], scene: [1], successors: [2] },
+      },
     });
-    expect(calls).toEqual(["hint:1", "replace:1@1", "add:1@2", "add:1@3"]);
+    expect(calls).toEqual(["hint:1", "replace:1@1#0", "add:1@2#1", "add:1@3#2"]);
   });
 
   it("replaces the last hint and leaves the prediction alone for a suggestion's hint", () => {

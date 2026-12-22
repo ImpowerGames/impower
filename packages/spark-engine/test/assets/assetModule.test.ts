@@ -144,6 +144,7 @@ describe("AssetModule", () => {
       "/file:/proj/hat.png?v=1",
     ]);
     expect(itemKeys(prefetches[2])).toEqual(["/file:/proj/room2.png?v=1"]);
+    expect(prefetches.map((m) => m.params.lines)).toEqual([[0, 0], [1, 2], [2]]);
     h.reset();
     const bunny = beats.find((b) => b.image?.includes("bunny"))!;
     (h.game.module.assets as any).predictFrom("A", bunny.address, true);

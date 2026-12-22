@@ -49,6 +49,7 @@ import { editedLines } from "../utils/editedLines";
 import {
   planPreviewCompileHint,
   planPreviewHint,
+  predictedBatches,
   type PreviewHintItems,
   type PreviewHintState,
 } from "../utils/previewHint";
@@ -424,11 +425,7 @@ export function installPlayerWorker(connection: MessageConnection) {
     const cursorList = JSON.stringify(cursor);
     const replaces =
       predicted != null &&
-      (gameState.game?.module.assets.acceptHint([
-        { items: predicted.next, priority: 1 },
-        { items: predicted.scene, priority: 2 },
-        { items: predicted.successors, priority: 3 },
-      ]) ??
+      (gameState.game?.module.assets.acceptHint(predictedBatches(predicted)) ??
         true);
     if (cursorList === hintedCursor && !replaces) {
       return;
