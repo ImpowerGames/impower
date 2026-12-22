@@ -104,6 +104,28 @@ describe("a cast's `#clear` picture beside a stream marked `#clear` (I-3756)", (
     expect(h.pictures()).toEqual({ mia: ["mia@happy"], sam: ["sam@calm"] });
   });
 
+  test.each([
+    { head: "stream", last: ["sam@calm"] },
+    { head: "stream #clear", last: [] },
+  ])("shown with an `#add=after` line of a `$head`, stays once that line's entry joins", ({ head, last }) => {
+    const h = play(
+      story(
+        `  ${head} { template.dialogue.line #add=after { text } }`,
+        `  [[sam@calm]]
+  SAM: One.
+  MIA: Two.
+  The room is quiet.
+  The clock ticks.`,
+      ),
+    );
+    for (const line of ["One.", "Two.", "The room is quiet."]) {
+      h.tapTo(line);
+      expect(h.pictures()).toEqual({ sam: ["sam@calm"] });
+    }
+    h.tapTo("The clock ticks.");
+    expect(h.pictures()).toEqual({ sam: last });
+  });
+
   test("shown with one stream's line of a gathered run, leaves when that stream empties and not with the other stream's next line", async () => {
     const h = createHarness(
       story(

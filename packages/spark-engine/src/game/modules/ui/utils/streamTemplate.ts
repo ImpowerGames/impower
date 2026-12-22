@@ -16,11 +16,8 @@ export const streamAt = (key: string): StreamAt => {
   return { layout: key.slice(0, split), index: Number(key.slice(split + 1)) };
 };
 
-export const lineEntry = (stream: StreamState): StreamEntry | undefined => {
-  const entry = stream.entries[stream.current];
-  const started = stream.entries.length - (stream.reserved ?? 0) > stream.current;
-  return entry && (started || entry.id === stream.after?.id) ? entry : undefined;
-};
+export const lineEntry = (stream: StreamState): StreamEntry | undefined =>
+  stream.after ?? stream.entries.slice(0, stream.entries.length - (stream.reserved ?? 0))[stream.current];
 
 export const holdsWords = (events: readonly { text?: string }[] | undefined): boolean =>
   (events ?? []).some((event) => Boolean(event.text?.trim()));

@@ -14707,7 +14707,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             return false;
           }
           return line.entry !== undefined
-            ? stream.entries.some((entry) => entry.id === line.entry)
+            ? stream.after?.id === line.entry || stream.entries.some((entry) => entry.id === line.entry)
             : (stream.cleared ?? 0) === line.cleared && stream.entries.length > line.index;
         });
       }
