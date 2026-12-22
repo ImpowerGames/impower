@@ -35,18 +35,10 @@ define character.BUNNY {
 
 view phone {
   handset {
-    stream.thread {
+    stream.thread #advance=auto #pause=0.6s #replace=run #carry=1${stack === "bottom" ? " #stack=bottom" : ""} {
       template.dialogue.bubble { text }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
-  clear = "run"
-  carry = 1
-  stack = "${stack}"
 }
 
 define style.thread {
@@ -91,7 +83,7 @@ const monotonic = (heights: number[]) => {
   return steps.every((step) => step > -0.6) || steps.every((step) => step < 0.6);
 };
 
-describe.each(["bottom", "top"])("in Chromium, a clear in a stream that fits its box with `stack = %s` (I-3169)", (stack) => {
+describe.each(["bottom", "top"])("in Chromium, a clear in a stream that fits its box with stack %s (I-3169)", (stack) => {
   let page: Page;
   let clear: Across;
 
@@ -181,17 +173,10 @@ define character.ADA {
 
 view phone {
   handset {
-    stream.thread {
+    stream.thread #advance=auto #pause=0.6s #carry=1 #stack=bottom {
       template.dialogue.bubble { text }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
-  carry = 1
-  stack = "bottom"
 }
 
 define style.handset {
