@@ -42,7 +42,7 @@ export type SaveAtFailure =
   | { readonly kind: "staleSnapshot" }
   | { readonly kind: "unrestorable" };
 
-export type SaveHistory = "beat" | "history";
+export type SaveHistory = "beat" | "history" | "reached";
 
 export interface Saved extends Done {
   readonly save: string;
