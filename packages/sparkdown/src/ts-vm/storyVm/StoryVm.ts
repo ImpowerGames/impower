@@ -1532,7 +1532,7 @@ export class StoryVm implements Vm {
     try {
       counted = this.script(() => {
         try {
-          work();
+          story.betweenInstructions(work);
         } catch (error) {
           thrown = error;
         }

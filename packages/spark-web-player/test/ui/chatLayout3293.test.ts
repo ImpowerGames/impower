@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import type { Clock } from "../../../spark-engine/src/game/core/classes/Clock";
 import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordinator";
 import { streamSettings } from "../../../spark-engine/src/game/core/classes/presenters/streamRuns";
@@ -39,6 +40,9 @@ scene start
   end
 end
 `;
+
+const chatSettings = (h: DOMHarness) =>
+  streamSettings(h.game, layoutStreams(h.game.program?.sparkle, "chat")[0]!, { layout: "chat", index: 0 });
 
 const textsAt = (h: DOMHarness, selector: string) =>
   [...h.overlay.querySelectorAll<HTMLElement>(selector)].map((el) => el.textContent ?? "");
@@ -115,11 +119,30 @@ describe("the built-in chat layout (I-3293)", () => {
     ]);
   });
 
-  test("a story's `stream chat` block keeps the thread advancing by itself and stacking from the bottom", async () => {
-    const { h } = await play(3, `define stream.chat {\n  pause = "0.2s"\n}\n\n${STORY}`);
+  test("the thread's props make it advance by itself and stack from the bottom", async () => {
+    const { h } = await play(3);
     const thread = h.overlay.querySelector<HTMLElement>(".chatthread");
     expect(thread?.getAttribute("data-stream-stack"), h.overlay.innerHTML).toBe("bottom");
-    expect(streamSettings(h.game, "chat")).toMatchObject({ advance: "auto", stack: "bottom", pause: 0.2 });
+    expect(chatSettings(h)).toEqual({ advance: "auto", pause: 0.4, replace: undefined, carry: 0, stack: "bottom" });
+  });
+
+  test("a story's own `layout chat` sets the thread's pacing", async () => {
+    const { h } = await play(
+      3,
+      `view chat {
+  chatwindow {
+    stream.chatthread #advance=auto #pause=0.2s #stack=bottom {
+      template.dialogue.chatmessage { text }
+      template.action.chatnote { text }
+    }
+  }
+}
+
+${STORY}`,
+    );
+    const thread = h.overlay.querySelector<HTMLElement>(".chatthread");
+    expect(thread?.getAttribute("data-stream-stack"), h.overlay.innerHTML).toBe("bottom");
+    expect(chatSettings(h)).toMatchObject({ advance: "auto", stack: "bottom", pause: 0.2 });
   });
 
   test("a message is @speaker_repeated only when the entry before it has the same speaker", async () => {
