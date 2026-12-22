@@ -140,4 +140,4 @@ define character.mia {
 }
 ```
 
-A literal also styles a layout's `text {x}`, and a stored literal is kept in a save.
+A literal also styles a view's `text {x}`, and a stored literal is kept in a save.

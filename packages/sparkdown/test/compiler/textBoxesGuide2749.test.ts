@@ -65,7 +65,7 @@ const SECTIONS = [
   "22.2 How an element appears and leaves",
   "22.3 Reacting to what is showing",
   "22.4 Changes of place and size",
-  "22.5 A layout for each kind of text",
+  "22.5 A view for each kind of text",
   "22.6 Variants and speakers",
   "22.7 Streams",
   "22.8 An exchange, step by step",
