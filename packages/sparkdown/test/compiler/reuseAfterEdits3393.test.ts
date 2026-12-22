@@ -87,7 +87,7 @@ describe("project results reused across edits keep their inputs whole (#3393)", 
     const session = openProject(
       [
         "scene main",
-        "  Hello.",
+        "  Hello again.",
         "end",
         "",
         "view a {",
