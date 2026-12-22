@@ -1,4 +1,5 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { isOwnKeywordDeclaration, OWN_KEYWORD_KINDS, ownKeywordNode } from "./defineSyntax";
 import { findOwnDeclarationName } from "./luauTreeHelpers";
 import { EXPLICIT, FLOWS, TOP_LEVEL_STATEMENT_MESSAGE, childEndingWith, findWithin, scopeOf, VARIABLE_DEFINITION_NAMES, ownAssignmentOperation } from "./declarations";
 import { isExplicitRuleName } from "./ruleNames";
@@ -11,7 +12,7 @@ export const STORE_INSIDE_FLOW_MESSAGE =
   "store declaration must be at the top level; assign it here with & name = value instead";
 
 export const hoistedInsideFlowMessage = (keyword: string): string =>
-  DEFINE_KEYWORDS.has(keyword)
+  keyword === "define" || OWN_KEYWORD_KINDS.has(keyword)
     ? `${keyword} must be at the top level`
     : `${keyword} declaration must be at the top level`;
 
@@ -39,13 +40,16 @@ export interface MisplacedDeclaration {
   assignment?: string;
 }
 
-const DEFINES = new Map<string, string>([
-  ["LuauDefine", "define"],
-  ["LuauView", "view"],
-  ["LuauScreen", "screen"],
-  ["LuauComponent", "component"],
-]);
-const DEFINE_KEYWORDS = new Set(DEFINES.values());
+const isDefine = (name: string): boolean => name === "LuauDefine" || isOwnKeywordDeclaration(name);
+
+const defineKeyword = (
+  node: SyntaxNodeLike,
+  read: (from: number, to: number) => string,
+): string | undefined => {
+  if (node.name === "LuauDefine") return "define";
+  const keyword = ownKeywordNode(node);
+  return keyword && read(keyword.from, keyword.to);
+};
 
 const TYPES = nodeNameSet([
   "LuauDataTypeDeclaration",
@@ -97,7 +101,7 @@ function scanTopLevelMisplaced(
   }
   if (
     FUNCTIONS.has(node.name) ||
-    DEFINES.has(node.name) ||
+    isDefine(node.name) ||
     TYPES.has(node.name) ||
     EXTERNALS.has(node.name)
   ) {
@@ -133,7 +137,7 @@ function scanFlowMisplaced(
     return;
   }
   const keyword =
-    DEFINES.get(node.name) ??
+    defineKeyword(node, read) ??
     (TYPES.has(node.name)
       ? "type"
       : EXTERNALS.has(node.name)
