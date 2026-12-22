@@ -198,7 +198,7 @@ import { EmptiedPictures } from "../utils/EmptiedPictures";
 import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
 import { getVarName } from "../utils/getVarName";
-import { startHeld } from "../utils/heldStart";
+import { placeWritten, startHeld } from "../utils/heldStart";
 import { nextPictureView, pictureHide, pictureParts, type PictureView } from "../utils/pictureSequence";
 import { isSpeakerTarget } from "../../../core/classes/presenters/InteractiveFictionPresenter";
 import {
@@ -4669,7 +4669,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected startWords(beat: BeatWait, time: number, line = time - beat.hold): void {
     if (time !== beat.time) {
       this.text.retime(beat.time + beat.hold, time);
-      this.text.retime(beat.time, time - beat.hold, line);
+      this.text.retime(beat.time, line, (written, isName) => placeWritten(written, beat.hold, { line, words: time }, isName));
       this.streams.retime(beat.time, time, line);
       this.page.retime(beat.time, time);
     }
@@ -11252,10 +11252,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         });
       }
 
-      retime(from: number, to: number, cueTo = to) {
+      retime(from: number, to: number, place?: (written: PresentedText, isName: boolean) => void) {
         for (const [target, presented] of this.#presented) {
           if (presented.time === from) {
-            presented.time = $.isCueText(target) ? cueTo : to;
+            presented.time = to;
+            place?.(presented, $.isCueText(target));
             presented.lag = $._game.settledStoryLag();
           }
         }

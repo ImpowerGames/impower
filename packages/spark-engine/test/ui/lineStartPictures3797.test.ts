@@ -299,6 +299,29 @@ describe("a picture written before a line's first word and first pause starts wi
     expect(words(h.messages, "caption").at(-1)).toBe(at + start);
   });
 
+  test.each([
+    [400, 2000],
+    [3000, 3000],
+  ])("with a box that takes %i ms to arrive, text written elsewhere and drawn again keeps its start before and after a waiting picture's %i ms", async (arrival, start) => {
+    const { h, clock, play, settle } = await story("  (write location Beach)\n  [[show backdrop dawn over 2s wait]] (write caption Noon) It is morning.", {
+      before: BEFORE.replace("MIA: Before.", "MIA: Before. (write location Home) (write caption Dawn)"),
+      notes: true,
+    });
+    const { at } = await play();
+    await settle(arrival);
+    const line = clock.now + LEAD;
+    clock.now += 100;
+    const ui = h.game.module.ui;
+    const from = h.messages.length;
+    await Promise.all(["location", "caption"].map((target) => ui.text.restore(target)));
+    await flushMicrotasks();
+    const starts = wire(h.messages.slice(from))
+      .filter((m: any) => m?.method === "ui/write-text")
+      .flatMap((m: any) => m.params.instructions.map((i: any) => ({ text: i.text, at: Math.round(m.params.time + (i.after ?? 0) * 1000) })));
+    expect(starts).toContainEqual({ text: expect.stringMatching(/^B/), at: line });
+    expect(starts).toContainEqual({ text: expect.stringMatching(/^N/), at: at + start });
+  });
+
   test("a thread's message drawn again while a waiting picture holds the words keeps its name's start and its words' start", async () => {
     const { h, clock, play, settle } = await story("  MIA: [[open panel]] [[show backdrop dawn over 2s wait]] Hello.", {
       before: "  [[show backdrop mia]]\n  SAM: [[open phone]] Before.\n\n",
@@ -307,14 +330,18 @@ describe("a picture written before a line's first word and first pause starts wi
     const { at } = await play();
     await settle(400);
     const named = clock.now + LEAD;
+    const drawn = (messages: unknown[]) => wire(messages)
+      .filter((m: any) => m?.method === "ui/write-text" && m.params.instructions.length > 0)
+      .map((m: any) => ({ text: m.params.instructions.map((i: any) => i.text).join(""), time: m.params.time }));
+    const first = drawn(h.messages);
+    expect(first).toContainEqual({ text: "MIA", time: named });
+    expect(first).toContainEqual({ text: "Hello.", time: at + 2000 });
     clock.now += 100;
     const from = h.messages.length;
     callInStory(h.game, "toggle");
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(30);
-    const again = wire(h.messages.slice(from))
-      .filter((m: any) => m?.method === "ui/write-text" && m.params.instructions.length > 0)
-      .map((m: any) => ({ text: m.params.instructions.map((i: any) => i.text).join(""), time: m.params.time }));
+    const again = drawn(h.messages.slice(from));
     expect(again).toContainEqual({ text: "MIA", time: named });
     expect(again).toContainEqual({ text: "Hello.", time: at + 2000 });
   });
