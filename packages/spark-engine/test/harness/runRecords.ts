@@ -1,5 +1,6 @@
 import type { ProgramVmBackend } from "@impower/sparkdown/src/program/ProgramVmBackend";
 import type { RunOptions, RunResult, Vm } from "@impower/sparkdown/src/vm";
+import { programSession } from "@impower/sparkdown/test/program/programHarness";
 import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 import { compileProgram, requireChunks } from "./compileProgram";
 import { gameUnderTest } from "./gameUnderTest";
@@ -88,9 +89,14 @@ const watchedBackend = (
   update: (vm, root) => vmBackendUnderTest.update(vm, root),
 });
 
-const programs = new Map<string, ReturnType<typeof compileProgram>>();
+type Compiled = ReturnType<typeof compileProgram>;
 
-const programOf = (source: string) => {
+const programs = new Map<string, Compiled>();
+
+const programOf = (source: string | Compiled): Compiled => {
+  if (typeof source !== "string") {
+    return source;
+  }
   const known = programs.get(source);
   if (known) {
     return known;
@@ -147,7 +153,7 @@ const stateOf = (game: RecordedGame) => ({
   save: game.save(),
 });
 
-export const recordGame = (source: string, options: PlayOptions = {}): Played => {
+export const recordGame = (source: string | Compiled, options: PlayOptions = {}): Played => {
   const runs: RunOptions[] = [];
   const results: RunResult[] = [];
   const game = gameUnderTest({
@@ -207,6 +213,37 @@ export const playThrough = (
     if (game.vm.standing().status === "choosing") {
       game.chosePathToContinue(picks[menus] ?? 0);
       menus += 1;
+    } else {
+      game.continue();
+    }
+    note(`turn ${turn}`);
+  }
+};
+
+export const withAnotherScene = (source: string): [before: Compiled, after: Compiled] => {
+  const session = programSession(source, (compiler) =>
+    compiler.configure({ seedBuiltinsIntoStory: true }),
+  );
+  const before = requireChunks(session.program);
+  session.edit(source, `${source}\nscene another\n  Another.\nend\n`);
+  return [before, requireChunks(session.program)];
+};
+
+export const playAcrossEdits = (
+  { game, note }: Played,
+  programs: readonly Compiled[],
+  { turns = 12 }: { turns?: number } = {},
+): void => {
+  game.start();
+  note("started");
+  for (let turn = 0; turn < turns && !game.ending; turn += 1) {
+    const saved = game.save();
+    game.updateProgram(programs[(turn + 1) % programs.length]!);
+    if (!game.load(saved)) {
+      throw new Error(`The save of turn ${turn} did not load.`);
+    }
+    if (game.vm.standing().status === "choosing") {
+      game.chosePathToContinue(0);
     } else {
       game.continue();
     }

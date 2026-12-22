@@ -5,9 +5,11 @@ import {
   MAIN_URI,
   firstDifference,
   lineOf,
+  playAcrossEdits,
   playThrough,
   reachLine,
   recordGame,
+  withAnotherScene,
   type PlayOptions,
   type Played,
   type RecordedGame,
@@ -28,6 +30,7 @@ import {
   RECURSIVE_WARNING,
   REPEATED_WARNING,
   SCENES,
+  SHOWN_IN_FUNCTIONS,
   STREAM_ENTRIES,
   STREAM_HURRIES,
   STREAM_SLOWS,
@@ -37,7 +40,7 @@ import {
 } from "../../harness/runScripts";
 
 const playedBothWays = (
-  source: string,
+  source: Parameters<typeof recordGame>[0],
   drive: (played: Played) => void,
   options: PlayOptions = {},
 ): { batched: Played; single: Played } => {
@@ -93,6 +96,7 @@ const PLAYS: Record<string, string> = {
   RECURSIVE_WARNING,
   REPEATED_WARNING,
   SCENES,
+  SHOWN_IN_FUNCTIONS,
   STREAM_ENTRIES,
   STREAM_HURRIES,
   STREAM_SLOWS,
@@ -275,6 +279,41 @@ describe("a scene entered inside a beat", () => {
   ])("is announced after its first instruction in %s", (_, source, scenes) => {
     const { batched } = inBothWays(source, playThrough);
     expect(entered(batched)).toEqual(scenes);
+  });
+
+  it.each(Object.entries(PLAYS))(
+    "is announced at the same instruction when %s is edited and loaded between its beats",
+    (_, source) => {
+      const programs = withAnotherScene(source);
+      const { batched } = inBothWays(
+        programs[0],
+        (played) => playAcrossEdits(played, programs),
+        { executionStepLimit: 5_000 },
+      );
+      expect(entered(batched).length).toBeGreaterThan(1);
+    },
+  );
+
+  it("is the scene a function returns to, after an edit and a save made at that function's last beat", () => {
+    const programs = withAnotherScene(SHOWN_IN_FUNCTIONS);
+    const { batched } = inBothWays(programs[0], (played) =>
+      playAcrossEdits(played, programs),
+    );
+    expect(
+      batched.records.flatMap((record: any) =>
+        record.entered ? [[record.entered.scene, record.entered.previous]] : [],
+      ),
+    ).toEqual([
+      ["start", null],
+      ["start", null],
+      ["start", null],
+      ["start", null],
+      ["start", null],
+      ["later", "start"],
+      ["later", null],
+      ["last", "later"],
+      ["last", null],
+    ]);
   });
 });
 

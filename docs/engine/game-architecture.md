@@ -160,7 +160,12 @@ Each collaborator that needs the game takes one interface, declared in its own f
 `eslint.config.js` enforces these in every import form. `test/eslint.config.test.mjs` verifies each one, and `packages/spark-engine/test/core/gameArchitecture.test.ts` holds this document to the source.
 
 1. **Size limits** (`docs/size-limits.md`, `I-3461`): `max-lines: 900`, `max-lines-per-function: 100`, `complexity: 25`, `max-params: 7`. `Game.ts` and the files above have no entry in `scripts/size-limits-baseline.json`.
-2. **Upward boundary** on `packages/spark-engine/src/game/core/{program,execution,route,saves,preview,debug}/**`: no file imports `Game`.
+2. **Upward boundary** on `packages/spark-engine/src/game/core/{program,execution,route,saves,preview,debug}/**`: no file imports `Game`, `GameSurface` or `gameCollaborators`.
 3. **Pure files**: `PreviewRoutePresenter.ts` and `SaveValueEditor.ts` import neither `Connection`, a module class nor a message class.
-4. **Reverse boundary** on `Game.ts` and `GameSurface.ts`: neither imports `planRoute`, `planRouteFallback`, `routeResume`, `listedSaveValues`, `startingValueListing`, `programBreakpoints` or `storyPositions`.
-5. **The VM's internals**: only `packages/sparkdown/src/program/ProgramVmBackend.ts` names the VM's implementation. No file of the game imports `packages/sparkdown/src/ts-vm`.
+4. **Reverse boundary** on `Game.ts`, `GameSurface.ts`, `gameCollaborators.ts` and `gameContext.ts`: none of them imports `planRoute`, `planRouteFallback`, `routeResume`, `listedSaveValues`, `startingValueListing`, `programBreakpoints` or `storyPositions`.
+5. **The VM's internals** on `packages/spark-engine/src/game/core/**`: no file imports `packages/sparkdown/src/ts-vm`.
+
+Tests hold two more, which ESLint does not check:
+
+- Only `packages/sparkdown/src/program/ProgramVmBackend.ts` names the VM's implementation (`packages/sparkdown/test/vmBoundary.test.ts`).
+- No file under `packages/spark-engine/src/game/core` imports `packages/sparkdown/src/program/StepLimitExceeded.ts`, and none reaches the story behind the surface (`packages/spark-engine/test/core/playThroughVmSurface.test.ts`, `debuggerThroughVmSurface.test.ts` and `savesThroughVmSurface.test.ts` beside it).

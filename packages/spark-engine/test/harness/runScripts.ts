@@ -637,3 +637,41 @@ scene start
   [[close phone]]
 end
 `;
+
+export const SHOWN_IN_FUNCTIONS = `store x = 0
+
+function say(line)
+  display({ text = line })
+end
+
+function outer(line)
+  x = x + 1
+  say(line)
+end
+
+function counted(line)
+  say(line)
+  x = x + 1
+  return x
+end
+
+scene start
+  & say("One.")
+  & x = x + 1
+  & outer("Two.")
+  & x = x + 1
+  & x = counted("Three.") + 10
+  & outer("Four.")
+  -> later
+end
+
+scene later
+  & say("Five.")
+  & x = x + 1
+  -> last
+end
+
+scene last
+  Last {x}.
+end
+`;

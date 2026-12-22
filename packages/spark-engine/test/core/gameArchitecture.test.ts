@@ -187,7 +187,7 @@ describe("the game and its collaborators", () => {
       const imports = importsOf(file);
       expect(imports.filter((spec) => /(^|\/)ts-vm(\/|$)/.test(spec)), file).toEqual([]);
       if (!file.startsWith("classes/")) {
-        expect(imports.filter((spec) => /(^|\/)(Game|GameSurface|gameCollaborators)$/.test(spec)), file).toEqual([]);
+        expect(imports.filter((spec) => /(^|\/)(Game|GameSurface|gameCollaborators)(\.[cm]?[jt]s)?$/.test(spec)), file).toEqual([]);
       }
     }
   });
@@ -253,7 +253,9 @@ describe("docs/engine/game-architecture.md", () => {
     const boundary = `${CORE_REL}/{${FOLDERS.join(",")}}/**`;
     expect(DOC).toContain(boundary);
     expect(config).toContain(boundary);
-    expect(config).toContain(`${CORE_REL}/classes/{Game,GameSurface}.ts`);
+    expect(config).toContain(`${CORE_REL}/classes/{Game,GameSurface,gameCollaborators,gameContext}.ts`);
+    expect(DOC).toContain(`${CORE_REL}/**`);
+    expect(config).toContain(`"${CORE_REL}/**"`);
     expect(DOC).toMatch(/max-lines: 900.*max-lines-per-function: 100.*complexity: 25.*max-params: 7/);
     expect(DOC).not.toMatch(/(^|[^A-Za-z0-9_/`])#\d+\b/);
     expect(DOC).toMatch(/\bI-3465\b/);

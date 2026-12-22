@@ -49,22 +49,20 @@ export class SceneObserver {
     }
     const { positions } = this._host;
     const next = positions.next();
-    const addresses = positions
-      .resumes()
-      .filter((address) => this.isElsewhere(this._view.sceneOf(address)));
-    if (
-      next !== undefined &&
-      (!this._view.sceneMapSettled ||
-        this.isElsewhere(this._view.sceneOf(next)))
-    ) {
-      addresses.push(next);
-    }
+    const places = next === undefined ? positions.resumes() : [...positions.resumes(), next];
+    const addresses = places.filter((address) =>
+      this.announces(this._view.sceneOf(address)),
+    );
     for (const [scene, entries] of this.arrivalsByScene()) {
-      if (this.isElsewhere(scene)) {
+      if (this.announces(scene)) {
         addresses.push(...entries);
       }
     }
     return addresses;
+  }
+
+  protected announces(scene: string | null): boolean {
+    return !this._view.sceneMapSettled || this.isElsewhere(scene);
   }
 
   protected arrivalsByScene(): ReadonlyMap<string, ReadonlySet<ProgramAddress>> {

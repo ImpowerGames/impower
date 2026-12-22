@@ -2369,13 +2369,45 @@ const GAME_COLLABORATORS = [
 
 const GAME_PURE_COLLABORATORS = ["route/PreviewRoutePresenter.ts", "saves/SaveValueEditor.ts"];
 
-test("game collaborators cannot import Game in any import form", async () => {
+test("no file of the game's core can import the VM's implementation in any import form", async () => {
+  for (const name of [
+    "classes/Game.ts",
+    "classes/GameSurface.ts",
+    "classes/gameCollaborators.ts",
+    "classes/gameContext.ts",
+    "classes/RuntimeState.ts",
+    "classes/messages/probe.ts",
+    "utils/instructionPlaces.ts",
+    "types/probe.ts",
+    ...GAME_COLLABORATORS,
+  ]) {
+    const file = `${GAME_CORE}/${name}`;
+    for (const spec of [
+      "@impower/sparkdown/src/ts-vm",
+      "@impower/sparkdown/src/ts-vm/ProgramStory",
+      "../../../../../sparkdown/src/ts-vm/storyVm/StoryVm.ts",
+    ]) {
+      for (const code of IMPORT_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file} (${spec}): ${messages.join("; ")}`);
+        assert.match(messages[0], /^no-restricted-syntax: Files under .*game\/core reach the story through the VM's surface/);
+      }
+    }
+    await assertRefused(file, PROBE, "no-restricted-syntax");
+  }
+});
+
+test("game collaborators cannot import the game or the files it is wired from in any import form", async () => {
   for (const name of GAME_COLLABORATORS) {
     const file = `${GAME_CORE}/${name}`;
     for (const spec of [
       "../classes/Game",
       "../classes/Game.ts",
       "@impower/spark-engine/src/game/core/classes/Game",
+      "../classes/GameSurface",
+      "../classes/GameSurface.ts",
+      "../classes/gameCollaborators",
+      "../classes/gameCollaborators.ts",
     ]) {
       for (const code of [
         ...IMPORT_FORMS(spec),
@@ -2422,10 +2454,10 @@ test("the preview route presenter and the save value editor cannot import Connec
   }
 });
 
-const GAME_COORDINATORS = ["Game", "GameSurface"].map((name) => `${GAME_CORE}/classes/${name}.ts`);
+const GAME_COORDINATORS = ["Game", "GameSurface", "gameCollaborators", "gameContext"].map((name) => `${GAME_CORE}/classes/${name}.ts`);
 
-test("Game cannot import the route, save value, breakpoint and position helpers its collaborators own", async () => {
-  const message = /^no-restricted-syntax: Game\.ts and GameSurface\.ts coordinate the collaborators/;
+test("the game and the files it is wired from cannot import the route, save value, breakpoint and position helpers its collaborators own", async () => {
+  const message = /^no-restricted-syntax: Game\.ts, GameSurface\.ts, gameCollaborators\.ts and gameContext\.ts coordinate the collaborators/;
   for (const file of GAME_COORDINATORS) {
     for (const spec of [
       "../route/routeResumePoints",
@@ -2471,7 +2503,7 @@ test("Game cannot import the route, save value, breakpoint and position helpers 
 });
 
 test("Game and the files it is wired from pass the size limits without a baseline entry", async () => {
-  const files = ["Game", "GameSurface", "gameCollaborators", "gameContext"].map((name) => `${GAME_CORE}/classes/${name}.ts`);
+  const files = GAME_COORDINATORS;
   const results = await eslint().lintFiles(files);
   assert.equal(results.length, files.length);
   assert.deepEqual(
