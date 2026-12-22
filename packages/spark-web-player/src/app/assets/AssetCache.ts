@@ -179,6 +179,7 @@ export class AssetCache {
   protected _loadTimeoutMs: number;
 
   protected _derivedPins: () => Iterable<string> = () => [];
+  protected _handedOffPins?: () => Iterable<string>;
 
   protected _tracked = new Map<string, Tracked[]>();
 
@@ -317,10 +318,20 @@ export class AssetCache {
     this.discardUnwanted(entry);
   }
 
-  clearDerivedPins(provider: () => Iterable<string>): void {
+  handOffDerivedPins(provider: () => Iterable<string>): void {
     if (this._derivedPins === provider) {
+      const shown = [...provider()];
+      const handedOff = () => shown;
+      this._handedOffPins = handedOff;
+      this._derivedPins = handedOff;
+    }
+  }
+
+  releaseHandedOffPins(): void {
+    if (this._handedOffPins && this._derivedPins === this._handedOffPins) {
       this._derivedPins = () => [];
     }
+    this._handedOffPins = undefined;
   }
 
   clearAudioDecoder(
@@ -333,6 +344,7 @@ export class AssetCache {
 
   setDerivedPins(provider: () => Iterable<string>): void {
     this._derivedPins = provider;
+    this._handedOffPins = undefined;
   }
 
   onProgress(listener: (p: AssetsProgressParams) => void): () => void {
