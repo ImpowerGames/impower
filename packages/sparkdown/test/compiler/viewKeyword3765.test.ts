@@ -98,6 +98,13 @@ describe("a compiled program names a piece of interface a view (I-3771)", () => 
   ])("%s may be named with the word `view`", (_label, source) => {
     expect(reported({ [MAIN_URI]: lines(...source) })).toEqual([]);
   });
+
+  test("a type annotation may name `view`, as it may name `screen` and `component`, and `layout` is no type", () => {
+    const types = (type: string) =>
+      messages(lines(...HUD, `function f(target: ${type})`, "  return target", "end", "", "scene start", "  {f(1)}", "end"));
+    expect(["view", "screen", "component"].flatMap(types)).toEqual([]);
+    expect(types("layout")).toEqual(["Unknown type 'layout'"]);
+  });
 });
 
 describe("messages about a piece of interface call it a view (I-3770)", () => {

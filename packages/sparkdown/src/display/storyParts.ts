@@ -93,6 +93,20 @@ export function canonicalParts(values: readonly unknown[]): StoryPart[] | undefi
   return parts;
 }
 
+const withoutUnknownDirectives = (values: readonly unknown[]): unknown[] =>
+  values.flatMap((value) => {
+    const directive = isRecord(value) && value["kind"] === "directive" ? value["directive"] : undefined;
+    if (!isRecord(directive) || typeof directive["kind"] !== "string") return [value];
+    if (!DIRECTIVE_KINDS.has(directive["kind"])) return [];
+    const text = directive["text"];
+    return Array.isArray(text)
+      ? [{ kind: "directive", directive: { ...directive, text: withoutUnknownDirectives(text) } }]
+      : [value];
+  });
+
+export const savedStoryText = (values: readonly unknown[]): StoryPart[] | undefined =>
+  canonicalParts(withoutUnknownDirectives(values));
+
 function canonicalPart(value: unknown): StoryPart | undefined {
   if (!isRecord(value)) return undefined;
   const kind = value["kind"];
