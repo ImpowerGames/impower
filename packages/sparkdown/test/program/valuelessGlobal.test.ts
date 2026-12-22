@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Identifier } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { Story } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Story";
 import { VariableAssignment } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { compileScript, errorsOf } from "./programHarness";
 
 afterEach(() => {

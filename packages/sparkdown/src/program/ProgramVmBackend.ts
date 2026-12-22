@@ -1,6 +1,6 @@
 import type { Host, ProgramSet, Vm, VmCreated, VmOptions } from "../vm";
 import type { ProgramRoot } from "./ProgramRoot";
-import { StoryVm, createStoryVm } from "./storyVm/StoryVm";
+import { StoryVm, createStoryVm } from "../ts-vm/storyVm/StoryVm";
 
 export interface ProgramVmBackend {
   create(root: ProgramRoot, host: Host, options?: VmOptions): VmCreated;

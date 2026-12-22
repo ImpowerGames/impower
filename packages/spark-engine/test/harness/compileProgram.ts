@@ -1,7 +1,7 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
-import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
+import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
-import { createStoryVm } from "@impower/sparkdown/src/program/storyVm/StoryVm";
+import { createStoryVm } from "@impower/sparkdown/src/ts-vm/storyVm/StoryVm";
 import type { Define } from "@impower/sparkdown/src/vm";
 
 export const compileProgram = (

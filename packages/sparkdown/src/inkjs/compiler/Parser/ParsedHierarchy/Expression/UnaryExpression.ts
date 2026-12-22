@@ -1,6 +1,6 @@
 import { Expression } from "./Expression";
 import { NumberExpression } from "./NumberExpression";
-import { asOrNull } from "../../../../../runtime/TypeAssertion";
+import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op } from "../../../../../program/ProgramInstructions";
 

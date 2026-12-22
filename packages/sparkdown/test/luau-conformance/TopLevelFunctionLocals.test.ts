@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import type { RecordingContext } from "../corpus/recordedStory";
 import { compileScript, errorsOf, programSession, recordedScript, storyBeats } from "../program/programHarness";

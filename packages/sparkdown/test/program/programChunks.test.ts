@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { BinaryProgramWriter } from "../../src/program/BinaryProgramWriter";
 import { Op } from "../../src/program/ProgramInstructions";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import {
   H_FINGERPRINT,
   H_LAYOUT_HASH,

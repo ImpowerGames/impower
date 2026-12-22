@@ -14,7 +14,7 @@ import {
   flagsOf,
 } from "../../src/program/ProgramInstructions";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import {
   BLOCK_LOOP,
   BLOCK_PASS_SCOPE,

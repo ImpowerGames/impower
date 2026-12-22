@@ -1,16 +1,16 @@
 import { SparkdownCompiler } from "../src/compiler/SparkdownCompiler";
 import type { SparkdownCompilerConfig } from "../src/compiler/types/configTypes";
-import { STDLIB, type StdLibEntry } from "../src/runtime/StdLib";
+import { STDLIB, type StdLibEntry } from "../src/ts-vm/StdLib";
 import {
   STDLIB_SIGNATURES,
   VARIADIC_ARITY,
   type StdLibSignature,
-} from "../src/runtime/StdLibSignatures";
+} from "../src/program/stdlib/StdLibSignatures";
 import { loadProgram } from "../src/program/loadProgram";
 import { packProgram } from "../src/program/packProgram";
 import type { ProgramRoot } from "../src/program/ProgramRoot";
-import { ProgramStory } from "../src/program/ProgramStory";
-import { createStoryVm, type StoryVmCreated } from "../src/program/storyVm/StoryVm";
+import { ProgramStory } from "../src/ts-vm/ProgramStory";
+import { createStoryVm, type StoryVmCreated } from "../src/ts-vm/storyVm/StoryVm";
 import type { Host, VmOptions } from "../src/vm";
 import { CORPUS_HOST } from "./corpus/CasePlayer";
 

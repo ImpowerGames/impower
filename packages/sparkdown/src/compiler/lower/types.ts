@@ -1,5 +1,5 @@
 import type { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import type { SourceMetadata } from "../../runtime/Error";
+import type { SourceMetadata } from "../types/Error";
 import type { InkDiagnostic } from "../types/diagnosticTypes";
 import type { LoweringRead } from "./context";
 import type { StatementMemoHost } from "./memo/memoTypes";

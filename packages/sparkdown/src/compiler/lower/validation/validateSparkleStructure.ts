@@ -1,6 +1,6 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
-import { ErrorType } from "../../../runtime/Error";
+import { ErrorType } from "../../types/Error";
 import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { lineTextSpan } from "../../syntax/luauTreeHelpers";

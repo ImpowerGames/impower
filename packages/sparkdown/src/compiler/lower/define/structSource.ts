@@ -1,4 +1,4 @@
-import { ErrorType } from "../../../runtime/Error";
+import { ErrorType } from "../../types/Error";
 import { normalizeKeyframes } from "../../syntax/contextEntries";
 import { KEYFRAMES_MIXED_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";

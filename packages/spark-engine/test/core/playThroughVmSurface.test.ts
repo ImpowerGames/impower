@@ -246,10 +246,8 @@ describe("a game played through the story VM's surface", () => {
 const SPARKDOWN = "@impower/sparkdown/src/";
 
 const VM_INTERNALS = [
-  /^program\/ProgramStory$/,
-  /^program\/ProgramStoryState$/,
-  /^program\/ProgramSnapshots$/,
-  /^runtime\//,
+  /^ts-vm\//,
+  /^program\/StepLimitExceeded$/,
 ];
 
 const internalsImportedBy = (text: string): string[] =>
@@ -279,9 +277,10 @@ describe("play, choices, endings and checkpoints reach the story VM through its 
     expect(
       internalsImportedBy(sourceOf("classes/Game.ts")).filter((module) =>
         [
-          "program/ProgramSnapshots",
-          "program/ProgramStoryState",
-          "runtime/StoryException",
+          "ts-vm/ProgramSnapshots",
+          "ts-vm/ProgramStoryState",
+          "ts-vm/StoryException",
+          "program/StepLimitExceeded",
         ].includes(module),
       ),
     ).toEqual([]);
@@ -291,16 +290,16 @@ describe("play, choices, endings and checkpoints reach the story VM through its 
 describe("the scan the check is held to", () => {
   test("names an import of the story, its state, its snapshots or the runtime, and passes the surface", () => {
     const text = [
-      'import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";',
-      'import type { ProgramSnapshot } from "@impower/sparkdown/src/program/ProgramSnapshots";',
-      'import { NullValue } from "@impower/sparkdown/src/runtime/Value";',
+      'import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";',
+      'import type { ProgramSnapshot } from "@impower/sparkdown/src/ts-vm/ProgramSnapshots";',
+      'import { NullValue } from "@impower/sparkdown/src/ts-vm/Value";',
       'import type { Vm } from "@impower/sparkdown/src/vm";',
       'import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";',
     ].join("\n");
     expect(internalsImportedBy(text)).toEqual([
-      "program/ProgramStory",
-      "program/ProgramSnapshots",
-      "runtime/Value",
+      "ts-vm/ProgramStory",
+      "ts-vm/ProgramSnapshots",
+      "ts-vm/Value",
     ]);
   });
 });

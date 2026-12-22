@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import type { SparkdownCompilerConfig } from "../../src/compiler/types/configTypes";
 import { errorsOf, programCompiler, storyRun } from "./programHarness";
 

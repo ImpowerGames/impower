@@ -1,5 +1,5 @@
 import { Expression } from "./Expression";
-import { NativeFunctionCall } from "../../../../../runtime/NativeFunctionCall";
+import { NativeOperator } from "../../../../../program/stdlib/nativeFunctions";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { KEEP_DECISION, KEEP_OR, Op } from "../../../../../program/ProgramInstructions";
 
@@ -69,11 +69,11 @@ export class BinaryExpression extends Expression {
       return "%";
     }
     if (opName === "^") {
-      return NativeFunctionCall.Pow;
+      return NativeOperator.Pow;
     }
     if (opName === "~=") {
       // Luau not-equal — the runtime registers the C-style `!=` form.
-      return NativeFunctionCall.NotEquals;
+      return NativeOperator.NotEquals;
     }
 
     return opName;

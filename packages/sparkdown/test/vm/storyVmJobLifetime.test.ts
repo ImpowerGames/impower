@@ -1,9 +1,9 @@
 import v8 from "node:v8";
 import { runInNewContext } from "node:vm";
 import { describe, expect, test } from "vitest";
-import { ProgramStory } from "../../src/program/ProgramStory";
-import type { StoryVm } from "../../src/program/storyVm/StoryVm";
-import { ObjectValue } from "../../src/runtime/Value";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
+import type { StoryVm } from "../../src/ts-vm/storyVm/StoryVm";
+import { ObjectValue } from "../../src/ts-vm/Value";
 import { fixedHost, testVm } from "../engineUnderTest";
 import { rootOf, runToStop, script } from "./storyVmHarness";
 

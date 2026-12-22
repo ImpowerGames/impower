@@ -1,5 +1,4 @@
 import { STORY_TEXT_KEY, deepFreeze, storyTextOf, type StoryPart, type StoryText } from "../display/storyParts";
-import { PartsValue } from "../runtime/PartsValue";
 import { isLiteralTable, type Literal, type LiteralTable } from "./startingValueLiterals";
 
 type Json = null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json };
@@ -26,9 +25,9 @@ const jsonOfLiteral = (literal: Literal): Json => {
 export const storyTextLiteral = (parts: StoryText): LiteralTable =>
   literalOfJson({ [STORY_TEXT_KEY]: parts as unknown as Json }) as LiteralTable;
 
-export const storyTextOfLiteral = (literal: LiteralTable): PartsValue | undefined => {
+export const storyTextOfLiteral = (literal: LiteralTable): StoryText | undefined => {
   const [entry, ...rest] = literal.entries;
   if (!entry || rest.length > 0 || !("key" in entry) || entry.key !== STORY_TEXT_KEY) return undefined;
   const parts = storyTextOf(jsonOfLiteral(literal));
-  return parts ? new PartsValue(deepFreeze<StoryPart[]>([...parts])) : undefined;
+  return parts ? deepFreeze<StoryPart[]>([...parts]) : undefined;
 };

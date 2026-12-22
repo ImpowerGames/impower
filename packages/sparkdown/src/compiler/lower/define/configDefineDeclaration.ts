@@ -11,7 +11,7 @@ import type { CompiledBlock, InkDiagnostic } from "../types";
 import type { LowerContext } from "../context";
 import { wrapInWeave } from "../weave/blockWrappers";
 import { isBuiltInTagName } from "../../../display/storyTags";
-import { ErrorType } from "../../../runtime/Error";
+import { ErrorType } from "../../types/Error";
 import { buildDebugMetadata, makeSource } from "../weave/debugMetadata";
 import {
   contextValueToExpression,

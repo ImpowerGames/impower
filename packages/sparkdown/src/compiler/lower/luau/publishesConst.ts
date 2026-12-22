@@ -1,5 +1,5 @@
 import type { SyntaxNode } from "@lezer/common";
-import { ErrorType } from "../../../runtime/Error";
+import { ErrorType } from "../../types/Error";
 import {
   AstExprCall,
   AstExprError,

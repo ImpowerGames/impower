@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { makeRuntimeStoryFromSource, type CorpusStory } from "../runtime/runtimeRecordingHarness";
-import { ObjectValue } from "../../src/runtime/Value";
-import { PartMark } from "../../src/runtime/PartsValue";
+import { ObjectValue } from "../../src/ts-vm/Value";
+import { PartMark } from "../../src/ts-vm/PartsValue";
 import { plainText, type StoryPart } from "../../src/display/storyParts";
 import { styleSegments } from "./styleSegments";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";

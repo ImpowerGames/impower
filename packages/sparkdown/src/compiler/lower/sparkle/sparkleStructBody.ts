@@ -1,5 +1,5 @@
 import { type SyntaxNode } from "@lezer/common";
-import { setStructField } from "../../../runtime/StructDefinition";
+import { setStructField } from "../../../program/StructDefinition";
 import { firstDescendant } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LowerContext } from "../context";

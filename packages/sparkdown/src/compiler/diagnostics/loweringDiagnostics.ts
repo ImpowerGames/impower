@@ -1,5 +1,5 @@
 import type { RangeSet } from "@codemirror/state";
-import { ErrorType } from "../../runtime/Error";
+import { ErrorType } from "../types/Error";
 import {
   DiagnosticSeverity,
   FAST_TIER_ORIGIN,

@@ -5,7 +5,7 @@ import { loadProgram, loadProgramUpdate } from "../../packages/sparkdown/src/pro
 import { packProgram, packProgramUpdate } from "../../packages/sparkdown/src/program/packProgram";
 import { decodePacked } from "../../packages/sparkdown/src/program/packedProgramCodec";
 import type { ProgramRoot } from "../../packages/sparkdown/src/program/ProgramRoot";
-import { ProgramStory } from "../../packages/sparkdown/src/program/ProgramStory";
+import { ProgramStory } from "../../packages/sparkdown/src/ts-vm/ProgramStory";
 import { sameDerivedParts } from "../../packages/sparkdown/test/program/derivedParts";
 import { storyRun } from "../../packages/sparkdown/test/program/storyRun";
 import { MAIN_URI, committedReplacements, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats, tokenReplacements } from "./benchProject";

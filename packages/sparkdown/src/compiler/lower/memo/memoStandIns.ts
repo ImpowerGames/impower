@@ -35,8 +35,7 @@ import { MultiVariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHi
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import { Wrap } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Wrap";
-import { ControlCommand as RuntimeControlCommand } from "../../../runtime/ControlCommand";
-import { DebugMetadata } from "../../../runtime/DebugMetadata";
+import { DebugMetadata } from "../../diagnostics/DebugMetadata";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
@@ -300,8 +299,8 @@ export const holdersInto = (
   }
   const own = statement.ownDebugMetadata;
   if (owner.scoped) {
-    items.push({ key: keyAt(from, 0, ctx), obj: new Wrap(RuntimeControlCommand.BeginScope()) });
-    items.push({ key: keyAt(to, 3, ctx), obj: new Wrap(RuntimeControlCommand.EndScope()) });
+    items.push({ key: keyAt(from, 0, ctx), obj: new Wrap({ kind: "beginScope" }) });
+    items.push({ key: keyAt(to, 3, ctx), obj: new Wrap({ kind: "endScope" }) });
   }
   for (const holder of owner.holders) {
     const { before, shift, after } = holder.name;

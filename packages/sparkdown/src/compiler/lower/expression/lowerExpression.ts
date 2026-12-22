@@ -27,13 +27,14 @@ import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Ident
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
-import { ErrorType } from "../../../runtime/Error";
-import { lookupStdLibConstant, METHOD_PREFIX } from "../../../runtime/StdLib";
+import { ErrorType } from "../../types/Error";
+import { lookupStdLibConstant } from "../../../program/stdlib/stdLibConstants";
 import { makeSource } from "../weave/debugMetadata";
 import {
+  METHOD_PREFIX,
   isBuiltinMethod,
   lookupGlobalStdLibBuiltin,
-} from "../../../runtime/StdLibSignatures";
+} from "../../../program/stdlib/StdLibSignatures";
 import {
   AstExpr,
   AstExprBinary,

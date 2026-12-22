@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import type { CorpusStory } from "../corpus/CorpusStory";
 import { loweredOutsideRebuilt } from "./memoLowering";
 import { blockCount, chunkId } from "../../src/program/ProgramChunk";

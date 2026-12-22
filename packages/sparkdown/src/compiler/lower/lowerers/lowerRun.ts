@@ -1,7 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { RunCall } from "../../../inkjs/compiler/Parser/ParsedHierarchy/RunCall";
-import type { SourceMetadata } from "../../../runtime/Error";
+import type { SourceMetadata } from "../../types/Error";
 import type { CompiledBlock, RunOperand } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { closeQuoteMessage, quotePathMessage } from "../../diagnostics/compilerDiagnostics";

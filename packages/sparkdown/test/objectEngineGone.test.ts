@@ -10,8 +10,8 @@ const PACKAGES = "@impower/";
 
 const DELETED = [
   /^packages\/sparkdown\/src\/inkjs\/engine(\/|$)/,
-  /^packages\/sparkdown\/src\/runtime\/Pointer$/,
-  /^packages\/sparkdown\/src\/runtime\/StoryActivation$/,
+  /^packages\/sparkdown\/src\/ts-vm\/Pointer$/,
+  /^packages\/sparkdown\/src\/ts-vm\/StoryActivation$/,
 ];
 
 const GENERATION = /\b(GenerateRuntimeObject|GenerateIntoContainer)\b/;
@@ -63,23 +63,23 @@ describe("the scan the check is held to", () => {
   test("finds a relative import, an export from and a dynamic import", () => {
     expect(
       withRepo({
-        "packages/sparkdown/src/program/A.ts": `import { X } from "../inkjs/engine/Story";\nexport { Y } from "../inkjs/engine/Container";\nconst z = await import("../runtime/Pointer");\n`,
+        "packages/sparkdown/src/program/A.ts": `import { X } from "../inkjs/engine/Story";\nexport { Y } from "../inkjs/engine/Container";\nconst z = await import("../ts-vm/Pointer");\n`,
       }),
     ).toEqual([
       "packages/sparkdown/src/program/A.ts -> packages/sparkdown/src/inkjs/engine/Container",
       "packages/sparkdown/src/program/A.ts -> packages/sparkdown/src/inkjs/engine/Story",
-      "packages/sparkdown/src/program/A.ts -> packages/sparkdown/src/runtime/Pointer",
+      "packages/sparkdown/src/program/A.ts -> packages/sparkdown/src/ts-vm/Pointer",
     ]);
   });
 
   test("finds an import with a comment where the specifier stands, and a side-effect import", () => {
     expect(
       withRepo({
-        "packages/sparkdown/src/A.ts": `import /* hierarchy */ "./inkjs/engine/Container";\nimport { Y } from /* y */ "./runtime/StoryActivation";\n`,
+        "packages/sparkdown/src/A.ts": `import /* hierarchy */ "./inkjs/engine/Container";\nimport { Y } from /* y */ "./ts-vm/StoryActivation";\n`,
       }),
     ).toEqual([
       "packages/sparkdown/src/A.ts -> packages/sparkdown/src/inkjs/engine/Container",
-      "packages/sparkdown/src/A.ts -> packages/sparkdown/src/runtime/StoryActivation",
+      "packages/sparkdown/src/A.ts -> packages/sparkdown/src/ts-vm/StoryActivation",
     ]);
   });
 
@@ -108,7 +108,7 @@ describe("the scan the check is held to", () => {
   test("passes over the value layer, other modules and other packages", () => {
     expect(
       withRepo({
-        "packages/sparkdown/src/program/A.ts": `import { B } from "../runtime/Value";\nimport { C } from "@impower/sparkdown/src/runtime/CallStack";\nimport { expect } from "vitest";\n`,
+        "packages/sparkdown/src/program/A.ts": `import { B } from "../ts-vm/Value";\nimport { C } from "@impower/sparkdown/src/ts-vm/CallStack";\nimport { expect } from "vitest";\n`,
       }),
     ).toEqual([]);
   });

@@ -1,4 +1,4 @@
-import { DebugMetadata } from "../../../../runtime/DebugMetadata";
+import { DebugMetadata } from "../../../../compiler/diagnostics/DebugMetadata";
 import { currentCompileEpoch } from "./CompileEpoch";
 
 export class Identifier {

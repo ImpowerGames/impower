@@ -1,4 +1,4 @@
-import { setStructField } from "../../../../../runtime/StructDefinition";
+import { setStructField } from "../../../../../program/StructDefinition";
 import { storyTextData } from "../../../../../display/storyParts";
 import { PartsExpression, staticStoryParts } from "../../../../../compiler/lower/display/partObjects";
 import { ClosureExpression } from "../Expression/ClosureExpression";

@@ -1,5 +1,5 @@
 import type { RangeValue } from "@codemirror/state";
-import type { ErrorType, SourceMetadata } from "../../runtime/Error";
+import type { ErrorType, SourceMetadata } from "./Error";
 
 export const LOWERING_CODE = "lowering";
 export const VALIDATION_CODE = "validation";

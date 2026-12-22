@@ -1,7 +1,7 @@
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import { DebugMetadata } from "../../../runtime/DebugMetadata";
-import type { SourceMetadata } from "../../../runtime/Error";
+import { DebugMetadata } from "../../diagnostics/DebugMetadata";
+import type { SourceMetadata } from "../../types/Error";
 import type { LowerContext } from "../context";
 
 export function buildDebugMetadata(

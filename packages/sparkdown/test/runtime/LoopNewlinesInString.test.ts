@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { makeRuntimeStoryFromSource, runToEnd } from "./runtimeTestHarness";
-import { ControlCommand } from "../../src/runtime/ControlCommand";
-import { StringValue } from "../../src/runtime/Value";
+import { ControlCommand } from "../../src/ts-vm/ControlCommand";
+import { StringValue } from "../../src/ts-vm/Value";
 
 const run = (source: string) => {
   const ctx = makeRuntimeStoryFromSource(source);

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
-import { shuffleDraws } from "../../src/runtime/evaluation";
+import { shuffleDraws } from "../../src/ts-vm/evaluation";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import {
   CHOICE_ONCE,
@@ -10,7 +10,7 @@ import {
   OP_NAMES,
 } from "../../src/program/ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "../../src/program/ProgramRoot";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import type { CorpusStory } from "../corpus/CorpusStory";
 import { SymbolKind, isAnonymousSymbol } from "../../src/program/ProgramSymbols";
 import {
