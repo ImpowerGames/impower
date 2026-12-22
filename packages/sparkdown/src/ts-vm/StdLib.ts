@@ -2843,7 +2843,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       (coerceNumber(k) !== null ? String(coerceNumber(k)) : null);
     if (key === null) return null;
     if (map.has(GLOBALS_PROXY_TAG)) {
-      return story.state.variablesState.GetGlobalVariableValue(key) ?? null;
+      return story.state.variablesState.ReadGlobalByName(key) ?? null;
     }
     return map.get(key) ?? null;
   },

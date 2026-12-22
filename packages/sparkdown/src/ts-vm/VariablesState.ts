@@ -322,6 +322,9 @@ export class VariablesState extends VariablesStateAccessor<
     scopeIndex: number = -1,
     cell: VariablePointerValue | null = null,
   ): InkObject | null {
+    if (this._reactiveReadGlobals !== null) {
+      this.recordReactiveVariableRead(name, contextIndex, scopeIndex, cell);
+    }
     let varValue = this.GetRawVariableWithName(
       name,
       contextIndex,
@@ -350,6 +353,11 @@ export class VariablesState extends VariablesStateAccessor<
       if (dflt.exists) return dflt.result;
     }
     return null;
+  }
+
+  public ReadGlobalByName(name: string): InkObject | null {
+    this._reactiveReadGlobals?.add(name);
+    return this.GetGlobalVariableValue(name);
   }
 
   public GlobalVariableExistsWithName(name: string) {
@@ -890,9 +898,22 @@ export class VariablesState extends VariablesStateAccessor<
     }
   }
 
-  public recordReactiveGlobalRead(name: string): void {
-    if (this._reactiveReadGlobals && name) {
-      this._reactiveReadGlobals.add(name);
+  private recordReactiveVariableRead(
+    name: string | null,
+    contextIndex: number,
+    scopeIndex: number,
+    cell: VariablePointerValue | null,
+  ): void {
+    if (!name || contextIndex > 0) return;
+    if (name.includes(".") && !this.GlobalVariableExistsWithName(name)) return;
+    const local = this._callStack.GetTemporaryVariableWithName(
+      name,
+      contextIndex,
+      scopeIndex,
+      cell,
+    );
+    if (local === null) {
+      this._reactiveReadGlobals?.add(name);
     }
   }
 
