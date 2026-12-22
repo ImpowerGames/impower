@@ -46,6 +46,7 @@ export interface GameState {
   compiling?: boolean;
   playRefusal?: string;
   startRefusal?: string;
+  awaitingPicture?: "play" | "preview";
   beatPlaying?: boolean;
   beatRefusal?: string;
 }

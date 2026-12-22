@@ -942,6 +942,7 @@ export default class WorkspaceWindow {
         clearTimeout(this._launchLimit);
         this._launchLimit = setTimeout(() => {
           this._launchLimit = undefined;
+          this.syncAwaitedPicture(null);
           this.launch("limit");
         }, LAUNCH_LIMIT_MS);
         return;
@@ -985,6 +986,7 @@ export default class WorkspaceWindow {
 
   disconnectPlayer() {
     this._playerConnected = false;
+    this.syncAwaitedPicture(null);
     this.launch("lost");
   }
 
@@ -2297,6 +2299,14 @@ export default class WorkspaceWindow {
   syncStartRefusal(refusal: string | null) {
     this._playerStartRefusal = refusal;
     this.applyStartRefusal();
+  }
+
+  syncAwaitedPicture(picture: "play" | "preview" | null) {
+    const game = this.store.preview.modes.game;
+    const awaitingPicture = picture ?? undefined;
+    if (game.awaitingPicture !== awaitingPicture) {
+      this.updateGame({ ...game, awaitingPicture });
+    }
   }
 
   syncHeldStart(start: { file: string; line: number } | null) {

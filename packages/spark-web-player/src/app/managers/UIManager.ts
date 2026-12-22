@@ -870,7 +870,7 @@ export default class UIManager extends Manager {
 
   protected _swapWait?: { batch: Waiting; timer: ReturnType<typeof setTimeout> | undefined; expired: boolean };
 
-  protected _batchMarks = new BatchMarks();
+  readonly _batchMarks = new BatchMarks();
 
   protected _drawTimeout = 8;
 

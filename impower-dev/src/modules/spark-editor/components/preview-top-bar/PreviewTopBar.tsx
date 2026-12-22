@@ -48,6 +48,8 @@ import { SavesMenuButton } from "../preview-saves";
 import workspaceShortcuts from "../../workspace/shortcuts/WorkspaceShortcuts";
 import { useRef } from "preact/hooks";
 import { ControlButton } from "./ControlButton";
+import { LoadingRing } from "./LoadingRing";
+import { useStartAnnouncements } from "./useStartAnnouncements";
 import { REPLAY_BEAT } from "@impower/spark-web-player/src/components/PlayerBar/replayBeat";
 import {
   skipRefusal,
@@ -425,6 +427,8 @@ export default function PreviewTopBar(props: PreviewTopBarProps) {
   const playing = running && !ended;
   const pausable = playing && !game?.paused;
   const loading = !!game?.loading;
+  const awaitsPicture = !!game?.starting || loading || !!game?.awaitingPicture;
+  useStartAnnouncements(!!game?.starting, running);
   const refusal = live ? undefined : game?.playRefusal;
   const pressRefusal = live ? undefined : (refusal ?? game?.startRefusal);
   const session = workspace.debugSession.value;
@@ -474,22 +478,25 @@ export default function PreviewTopBar(props: PreviewTopBarProps) {
       </div>
       <div class="flex items-center justify-center gap-1 @max-[420px]:gap-0">
         <SkipButton direction={-1} reason={skipRefusal(game, session, -1)} />
-        <Button
-          variant="primary"
-          size="icon"
-          aria-label={live ? "Stop" : "Play From Here"}
-          title={pressRefusal ?? (live ? "Stop" : "Play From Here")}
-          aria-disabled={pressRefusal || loading ? true : undefined}
-          onClick={
-            pressRefusal || loading
-              ? undefined
-              : () => void withWindow((window) => window.toggleGameRunning())
-          }
-          raised
-          class="rounded-full border-0 aria-disabled:cursor-default aria-disabled:opacity-40 [&_svg]:size-6"
-        >
-          {live ? <StopIcon /> : <PlayIcon />}
-        </Button>
+        <span class="relative inline-flex shrink-0">
+          <Button
+            variant="primary"
+            size="icon"
+            aria-label={live ? "Stop" : "Play From Here"}
+            title={pressRefusal ?? (live ? "Stop" : "Play From Here")}
+            aria-disabled={pressRefusal ? true : undefined}
+            onClick={
+              pressRefusal
+                ? undefined
+                : () => void withWindow((window) => window.toggleGameRunning())
+            }
+            raised
+            class="rounded-full border-0 aria-disabled:cursor-default aria-disabled:opacity-40 [&_svg]:size-6"
+          >
+            {live ? <StopIcon /> : <PlayIcon />}
+          </Button>
+          {awaitsPicture ? <LoadingRing /> : null}
+        </span>
         <SkipButton direction={1} reason={skipRefusal(game, session, 1)} />
       </div>
       <div class="flex items-center gap-1 justify-self-end @max-[420px]:gap-0">

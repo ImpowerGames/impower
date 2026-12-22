@@ -11,7 +11,7 @@ export async function debugWorkbench(page, { expression, result, screenshot }) {
     const run = page.frameLocator("iframe.webview").frameLocator("#active-frame").locator("#run-button");
     if ((await run.textContent()) === "Run") {
       await run.click();
-      await run.filter({ hasText: /^Stop$/ }).waitFor({ timeout: 30000 });
+      await run.and(page.frameLocator("iframe.webview").frameLocator("#active-frame").locator(":not([data-loading])")).filter({ hasText: /^Stop$/ }).waitFor({ timeout: 30000 });
     }
     await page.locator(".debug-toolbar").waitFor({ timeout: 60000 });
     if (await page.locator(".debug-toolbar .codicon-debug-continue").isVisible()) {
