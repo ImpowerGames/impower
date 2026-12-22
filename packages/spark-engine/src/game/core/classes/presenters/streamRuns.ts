@@ -110,8 +110,18 @@ const anyWaits = (taking: readonly StreamGathering[]): boolean =>
 const pending = (beat: Instructions): boolean =>
   !beat.text && !beat.load && !beat.cutscene && !(beat.choices?.length ?? 0);
 
-const waitsAtLimit = (taking: readonly StreamGathering[], positions: readonly number[]): boolean =>
-  anyWaits(taking) && positions.some((position) => position % RUN_LINE_LIMIT === 0);
+const waitsAtLimit = (
+  taking: readonly StreamGathering[],
+  positionOf: (gathering: StreamGathering) => number | undefined,
+): boolean =>
+  taking.some((gathering) => {
+    const position = positionOf(gathering);
+    return (
+      gathering.settings.advance === "click" &&
+      position !== undefined &&
+      position % RUN_LINE_LIMIT === 0
+    );
+  });
 
 const endsRun = (
   beat: Instructions,
@@ -152,7 +162,7 @@ export function streamRun(
         ? 1
         : Math.max(game.module.ui.streams.runLines(layout, at.index) + (firstCounted ? 0 : 1), 1),
     );
-    const limited = waitsAtLimit(taking, reached);
+    const limited = waitsAtLimit(taking, ({ at }) => reached[at.index]);
     for (const [index, gathering] of streams.entries()) {
       const key = streamKey(layout, index);
       const position = reached[index]!;
@@ -180,13 +190,10 @@ export function streamRun(
         open.includes(layout) && !restarts(own, layout)
           ? streams.filter((stream) => takesLine(game, stream, routed))
           : [];
-      const limited = waitsAtLimit(
-        taking,
-        streams.flatMap(({ at }) => {
-          const position = positions.get(streamKey(layout, at.index));
-          return position === undefined ? [] : [position + 1];
-        }),
-      );
+      const limited = waitsAtLimit(taking, ({ at }) => {
+        const position = positions.get(streamKey(layout, at.index));
+        return position === undefined ? undefined : position + 1;
+      });
       for (const gathering of streams) {
         const key = streamKey(layout, gathering.at.index);
         const position = positions.get(key);
@@ -259,7 +266,14 @@ export function markRun(
     !(plain.choices?.length ?? 0) &&
     !lanes.some((lane) => lane.ends)
   ) {
-    return { ...plain, auto: true, pause: 0 };
+    return {
+      ...plain,
+      auto: true,
+      pause: 0,
+      ...(lanes.some((lane) => lane.follows && lane.ahead.length === 0)
+        ? { gatherEnds: true as const }
+        : {}),
+    };
   }
   return beat.auto === undefined && beat.pause === undefined && beat.gatherEnds === undefined
     ? beat

@@ -496,6 +496,53 @@ end
     expect(entries(h, 0)).toEqual(["l101"]);
   });
 
+  const clickBesideAuto = `layout phone {
+  stream #advance=click #replace=run {
+    template.phone { text }
+    template.dialogue { text }
+  }
+  stream #advance=auto {
+    template.action { text }
+  }
+}
+`;
+
+  test.each([
+    ["both streams take", phone("#advance=click #replace=run", "#advance=auto")],
+    ["only the stream that waits for a click takes", clickBesideAuto],
+  ])("a line %s goes on through `>>` at the hundredth line of the stream that advances by itself", async (_, layout) => {
+    const h = await play(
+      selfOpened(
+        `${layout}\n${NOTE}`,
+        `@phone: <speed=0>l1 >>\n${numbered(2, 49, " >>")}\nRAFFLES: <speed=0>l50 >\n${numbered(51, 100, " >>")}\nRAFFLES: l101 >\n@note: end`,
+      ),
+    );
+    await followsTo(h, "l50");
+    await clickTo(h, "l101");
+    expect(entries(h, 0)).toHaveLength(51);
+    expect(pacing(h)).toEqual({ auto: false });
+    expect((h.game.module.ui as any)._state.streamRuns).toEqual({
+      "phone/0": { lines: 51, ends: true },
+      "phone/1": { lines: 101 },
+    });
+  });
+
+  test("a click stops at the end of a gathered part on a line that goes on through `>>`", async () => {
+    const h = await play(
+      selfOpened(
+        `${clickBesideAuto}\n${NOTE}`,
+        `@phone: <speed=0>l1 >>\n${numbered(2, 49, " >>")}\nRAFFLES: <speed=0>l50 >\nact51\n${numbered(52, 99, " >>")}\nRAFFLES: l100 >>\nRAFFLES: l101 >>\nRAFFLES: l102 >\n@note: end`,
+      ),
+    );
+    await followsTo(h, "l50");
+    await clickTo(h, "act51");
+    await finishThenPress(h);
+    expect(shown(h)).toBe("l100");
+    expect(positions(h)).toEqual([50, 100]);
+    await followsTo(h, "l102");
+    expect(entries(h, 0)).toHaveLength(51);
+  });
+
   test("the lines read ahead in a save from before streams kept their own runs hold no room in any layout", async () => {
     const source = story(
       `${phone("#advance=auto")}
