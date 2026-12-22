@@ -1135,7 +1135,7 @@ describe("a one-shot still sounding when a roll leaves its beat", () => {
     ).toHaveLength(1);
     h.game.continue();
     await tick();
-    expect(Boolean((h.game as any)._run.current.shown.extended)).toBe(true);
+    expect(Boolean((h.game as any)._runHistory.run.current.shown.extended)).toBe(true);
     expect(releases.length).toBeGreaterThan(0);
     expect(updates().filter((u: any) => u.control === "start" && u.key === "audio.other")).toEqual([]);
     const from = h.messages.length;

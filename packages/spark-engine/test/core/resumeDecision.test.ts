@@ -99,7 +99,7 @@ describe("deciding whether Resume advances the story", () => {
     expect(game.stop).toBeNull();
     game.step("over");
     expect(game.stop?.reason).toBe("step");
-    expect(game.stop?.beat).toBe((game as any)._run.current);
+    expect(game.stop?.beat).toBe((game as any)._runHistory.run.current);
     game.pause();
     expect(game.stop?.reason).toBe("step");
     game.resume();
@@ -110,10 +110,10 @@ describe("deciding whether Resume advances the story", () => {
     const { game } = createGame();
     game.start();
     game.step("over");
-    const beat = (game as any)._run.current;
+    const beat = (game as any)._runHistory.run.current;
     expect(game.awaitingResume).toBe(true);
     game.step();
-    expect((game as any)._run.current).toBe(beat);
+    expect((game as any)._runHistory.run.current).toBe(beat);
     expect(game.awaitingResume).toBe(false);
   });
 

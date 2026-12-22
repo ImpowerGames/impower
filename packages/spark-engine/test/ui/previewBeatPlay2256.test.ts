@@ -354,7 +354,7 @@ end
 
 describe("the preview's checkpoint after a played beat (#2256)", () => {
   const latestCheckpoint = (h: UIHarness) => {
-    const store = (h.game as any)._checkpoints;
+    const store = (h.game as any).checkpoints;
     return { count: store.length, json: JSON.parse(store.at(store.length - 1)) };
   };
 

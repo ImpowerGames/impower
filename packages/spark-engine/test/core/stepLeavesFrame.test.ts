@@ -133,7 +133,7 @@ function play(breakpoint: string, source = FIXTURE) {
       .join("")
       .trim();
   const shownBeats = () =>
-    (internal._run.beats as { shown: any }[]).map((beat) =>
+    (internal._runHistory.run.beats as { shown: any }[]).map((beat) =>
       Object.values(beat.shown?.text ?? {})
         .flat()
         .map((t: any) => t.text)

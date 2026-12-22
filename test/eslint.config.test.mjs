@@ -2354,9 +2354,13 @@ const GAME_COLLABORATORS = [
   "program/probe.ts",
   "route/PreviewRoutePresenter.ts",
   "route/nested/probe.ts",
+  "execution/RunHistoryController.ts",
+  "execution/nested/probe.ts",
   "saves/SaveValueEditor.ts",
+  "saves/GameSaveStore.ts",
   "saves/probe.ts",
   "debug/BreakpointRegistry.ts",
+  "debug/DebugInspector.ts",
 ];
 
 const GAME_PURE_COLLABORATORS = ["route/PreviewRoutePresenter.ts", "saves/SaveValueEditor.ts"];
@@ -2375,7 +2379,7 @@ test("game collaborators cannot import Game in any import form", async () => {
       ]) {
         const messages = await lint(file, code);
         assert.equal(messages.length, 1, `${file} (${spec}): ${messages.join("; ")}`);
-        assert.match(messages[0], /^no-restricted-syntax: .*core\/\{program,route,saves,debug\}/);
+        assert.match(messages[0], /^no-restricted-syntax: .*core\/\{program,execution,route,saves,debug\}/);
       }
     }
     await assertRefused(file, PROBE, "no-restricted-syntax");
@@ -2415,14 +2419,14 @@ test("the preview route presenter and the save value editor cannot import Connec
 });
 
 test("the game's collaborators hold to their boundaries and need no size limits baseline entry", async () => {
-  const results = await eslint().lintFiles([`${GAME_CORE}/{program,route,saves,debug}/**/*.ts`]);
+  const results = await eslint().lintFiles([`${GAME_CORE}/{program,execution,route,saves,debug}/**/*.ts`]);
   const violations = results.flatMap((result) =>
     result.messages.map((m) => `${path.relative(ROOT, result.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`),
   );
-  assert.ok(results.length >= 6, `only ${results.length} game collaborator files linted`);
+  assert.ok(results.length >= 9, `only ${results.length} game collaborator files linted`);
   assert.deepEqual(violations, []);
   const listed = Object.keys(readBaseline()).filter((file) =>
-    ["program", "route", "saves", "debug"].some((folder) => file.startsWith(`${GAME_CORE}/${folder}/`)),
+    ["program", "execution", "route", "saves", "debug"].some((folder) => file.startsWith(`${GAME_CORE}/${folder}/`)),
   );
   assert.deepEqual(listed, []);
 });

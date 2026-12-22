@@ -246,7 +246,7 @@ describe("the store's count and its folding", () => {
     const budget = Math.floor(game.checkpoints.bytes * 0.75);
     const folded = game.checkpoints.fold(
       budget,
-      (game as any)._run.first.checkpoint,
+      (game as any)._runHistory.run.first.checkpoint,
     );
     expect(folded.length).toBeGreaterThan(0);
     const live = new Set(liveSnapshots(game));
@@ -402,7 +402,7 @@ describe("the count of the run record", () => {
     const source = ["scene start", `  ${line} One.`, `  ${line} Two.`, "end"].join("\n");
     const game = startGame(compileSource(source), {});
     game.clickedToContinue();
-    const beats = (game as any)._run.beats as { checkpoint: number; shown: unknown }[];
+    const beats = (game as any)._runHistory.run.beats as { checkpoint: number; shown: unknown }[];
     expect(beats).toHaveLength(2);
     const entries = (game.checkpoints as any)._entries as { bytes: number }[];
     for (const beat of beats) {
