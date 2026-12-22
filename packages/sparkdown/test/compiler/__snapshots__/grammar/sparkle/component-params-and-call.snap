@@ -258,22 +258,22 @@ sparkdown [0..328]
  │       └─ LuauComponent_end_c1 169
  ├─ Newline [169..170]: "\n"
  ├─ Newline [170..171]: "\n"
- ├─ LuauLayout [171..327]
- │   ├─ LuauLayout_begin [171..176]
- │   │   ├─ LuauLayout_begin_c1 171
+ ├─ LuauView [171..327]
+ │   ├─ LuauView_begin [171..176]
+ │   │   ├─ LuauView_begin_c1 171
  │   │   │   └─ OptionalWhitespace 171
- │   │   ├─ LuauLayout_begin_c2 [171..175]
- │   │   │   └─ LuauLayoutKeyword [171..175]: "view"
- │   │   └─ LuauLayout_begin_c3 [175..176]
- │   │       └─ LuauLayout_begin_c3 [175..176]
+ │   │   ├─ LuauView_begin_c2 [171..175]
+ │   │   │   └─ LuauViewKeyword [171..175]: "view"
+ │   │   └─ LuauView_begin_c3 [175..176]
+ │   │       └─ LuauView_begin_c3 [175..176]
  │   │           └─ OptionalWhitespace [175..176]: " "
- │   ├─ LuauLayout_content [176..327]
- │   │   ├─ LuauLayoutNameAndInheritance [176..182]
- │   │   │   ├─ LuauLayoutNameAndInheritance_begin [176..181]
- │   │   │   │   └─ LuauLayoutNameAndInheritance_begin_c1 [176..181]
+ │   ├─ LuauView_content [176..327]
+ │   │   ├─ LuauViewNameAndInheritance [176..182]
+ │   │   │   ├─ LuauViewNameAndInheritance_begin [176..181]
+ │   │   │   │   └─ LuauViewNameAndInheritance_begin_c1 [176..181]
  │   │   │   │       └─ LuauDefineName [176..181]: "sheet"
- │   │   │   └─ LuauLayoutNameAndInheritance_end [181..182]
- │   │   │       └─ LuauLayoutNameAndInheritance_end_c1 [181..182]
+ │   │   │   └─ LuauViewNameAndInheritance_end [181..182]
+ │   │   │       └─ LuauViewNameAndInheritance_end_c1 [181..182]
  │   │   │           └─ Whitespace [181..182]: " "
  │   │   └─ LuauSparkleBraceBody [182..327]
  │   │       ├─ LuauSparkleBraceBody_begin [182..183]
@@ -476,6 +476,6 @@ sparkdown [0..328]
  │   │       └─ LuauSparkleBraceBody_end [326..327]
  │   │           └─ LuauSparkleBraceBody_end_c1 [326..327]
  │   │               └─ LuauStructBlockClose [326..327]: "}"
- │   └─ LuauLayout_end 327
- │       └─ LuauLayout_end_c1 327
+ │   └─ LuauView_end 327
+ │       └─ LuauView_end_c1 327
  └─ Newline [327..328]: "\n"

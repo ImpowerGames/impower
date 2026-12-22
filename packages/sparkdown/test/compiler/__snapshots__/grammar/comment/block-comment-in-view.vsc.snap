@@ -1,0 +1,26 @@
+text.source.sparkdown [0..31]
+ ├─ meta.view.luau [0..11]
+ │   ├─ keyword.control.view.luau [0..4]: "view"
+ │   ├─ punctuation.whitespace.optional.sd [4..5]: " "
+ │   └─ meta.embedded.block.luau [5..11]
+ │       ├─ entity.name.type.define.luau [5..9]: "Main"
+ │       ├─ punctuation.whitespace.sd [9..10]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [10..11]: "{"
+ ├─ Newline [11..12]: "\n"
+ ├─ meta.view.luau [12..19]
+ │   └─ meta.embedded.block.luau [12..19]
+ │       ├─ punctuation.whitespace.sd [12..14]: "  "
+ │       └─ invalid.illegal.sparkle-block-entry.sd [14..19]: "/*x*/"
+ ├─ Newline [19..20]: "\n"
+ ├─ meta.view.luau [20..28]
+ │   └─ meta.embedded.block.luau [20..28]
+ │       ├─ punctuation.whitespace.sd [20..22]: "  "
+ │       ├─ entity.name.type.class.view.sd [22..25]: "box"
+ │       ├─ punctuation.whitespace.sd [25..26]: " "
+ │       ├─ punctuation.definition.template-expression.begin.sd [26..27]: "{"
+ │       └─ punctuation.definition.template-expression.end.sd [27..28]: "}"
+ ├─ Newline [28..29]: "\n"
+ ├─ meta.view.luau [29..30]
+ │   └─ meta.embedded.block.luau [29..30]
+ │       └─ punctuation.definition.template-expression.end.sd [29..30]: "}"
+ └─ Newline [30..31]: "\n"

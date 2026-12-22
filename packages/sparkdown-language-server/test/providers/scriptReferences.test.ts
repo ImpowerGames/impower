@@ -186,7 +186,7 @@ describe("provider · script references read access paths and bindings from the 
   test.each([
     ["a read in a local's value list", "function f()\n  local a, b = 1, settings\n  return settings.score\nend\n"],
     [
-      "a read in a layout loop's else",
+      "a read in a view loop's else",
       'view inventory {\n  for settings in bag do\n    text "{settings.score}"\n  else\n    text "{settings.score}"\n  end\n}\n',
     ],
   ])("%s counts as a use of the define's script", (_, helpers) => {
@@ -252,7 +252,7 @@ describe("provider · script references read access paths and bindings from the 
     ["a choose-preamble local read after the choose", "scene s\n  choose\n    local settings = {score = 1}\n    * Go\n  end\n  {settings.score}\nend\n"],
     ["a then-clause local read after the choose", "scene s\n  choose\n    * Go\n  then\n    local settings = {score = 1}\n  end\n  {settings.score}\nend\n"],
     [
-      "a layout for loop's variable",
+      "a view for loop's variable",
       'view inventory {\n  column {\n    for settings in bag do\n      row {\n        image #src={settings.icon}\n      }\n    end\n  }\n}\n',
     ],
   ])("%s named like a define is the script's own, not a use of the define", (_, helpers) => {

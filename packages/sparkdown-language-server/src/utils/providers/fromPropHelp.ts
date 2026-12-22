@@ -23,9 +23,9 @@ const ELEMENT_HEAD = /^\s*([\w.-]+)/;
 
 const BODY_HEAD = /^\s*(view|screen|component)\s+([\w-]+)/;
 
-const BODY_KINDS = { view: "layouts", screen: "screens", component: "components" } as const;
+const BODY_KINDS = { view: "views", screen: "screens", component: "components" } as const;
 
-export const layoutWords = (
+export const viewWords = (
   sparkle: SparkProgram["sparkle"] | undefined,
   stack: readonly { name: string; from: number; to: number }[],
   read: (from: number, to: number) => string,

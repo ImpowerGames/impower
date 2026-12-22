@@ -33,7 +33,7 @@ export type BodyNode =
   | FillNode;
 
 export type SparkleNode =
-  | LayoutNode
+  | ViewNode
   | ScreenNode
   | ComponentNode
   | StyleNode
@@ -41,8 +41,8 @@ export type SparkleNode =
   | ThemeNode
   | BodyNode;
 
-export interface LayoutNode {
-  kind: "layout";
+export interface ViewNode {
+  kind: "view";
   name: string;
   extends?: string;
   screen?: string;

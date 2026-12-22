@@ -13,7 +13,7 @@ import { PartObject, pieceObjects } from "./partObjects";
 export type LoweredCue = StoryCue & { nameObjects?: ParsedObject[] };
 
 type SourceReader = Pick<LowerContext, "read"> &
-  Pick<Partial<LowerContext>, "layoutElementNames" | "textFallback">;
+  Pick<Partial<LowerContext>, "viewElementNames" | "textFallback">;
 
 function piecesToParts(pieces: readonly PartPiece[]): StoryPart[] {
   return joinParts(

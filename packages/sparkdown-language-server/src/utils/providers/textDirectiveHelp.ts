@@ -124,14 +124,14 @@ const addOwner = (
   }
 };
 
-const declaredElementLayouts = (
+const declaredElementViews = (
   program: SparkProgram | undefined,
 ): Map<string, ElementOwner[]> => {
   const map = new Map<string, ElementOwner[]>();
   const sparkle = program?.sparkle;
   if (sparkle) {
-    const groups: readonly (readonly ["layouts" | "screens" | "components", ElementOwner["kind"]])[] = [
-      ["layouts", "view"],
+    const groups: readonly (readonly ["views" | "screens" | "components", ElementOwner["kind"]])[] = [
+      ["views", "view"],
       ["screens", "screen"],
       ["components", "component"],
     ];
@@ -145,11 +145,11 @@ const declaredElementLayouts = (
       }
     }
   }
-  for (const [layoutName, entry] of Object.entries(program?.context?.["layout"] ?? {})) {
-    if (layoutName.startsWith("$")) continue;
+  for (const [viewName, entry] of Object.entries(program?.context?.["view"] ?? {})) {
+    if (viewName.startsWith("$")) continue;
     for (const name of structElementNames(entry).named) {
       if (name.startsWith("$")) continue;
-      addOwner(map, name, { kind: "view", name: layoutName });
+      addOwner(map, name, { kind: "view", name: viewName });
     }
   }
   return map;
@@ -164,7 +164,7 @@ const formatOwnersMarkdown = (owners: readonly ElementOwner[]): string =>
 const buildElementCompletions = (program: SparkProgram | undefined): CompletionItem[] => {
   const authorItems: CompletionItem[] = [];
   const builtinItems: CompletionItem[] = [];
-  for (const [name, owners] of declaredElementLayouts(program)) {
+  for (const [name, owners] of declaredElementViews(program)) {
     const isAuthor = owners.some((owner) => !isBuiltinOwner(owner));
     const description = formatOwnersPlain(owners);
     const item: CompletionItem = {
@@ -362,7 +362,7 @@ const resolveHoverAtSide = (
   if (directive) {
     const parts = readTextDirectiveNode(directive, read);
     if (!parts) return null;
-    const elements = declaredElementLayouts(program);
+    const elements = declaredElementViews(program);
     const classified = classifyTextDirective(directive, read, (name) => elements.has(name));
     if (!classified) return null;
     if (classified.kind !== "bare" && classified.kind !== "undeclared") {
@@ -418,7 +418,7 @@ const resolveHoverAtSide = (
       const to = cueParen.from + close + 1;
       if (offset >= from && offset <= to) {
         const target = fallbackNameOf(program, "text_cue", "speakerparen");
-        const owners = declaredElementLayouts(program).get(target);
+        const owners = declaredElementViews(program).get(target);
         return {
           contents: {
             kind: MarkupKind.Markdown,

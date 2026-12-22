@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { compileSource } from "./compileSnapshot";
 
-type StructType = "style" | "animation" | "theme" | "morph" | "layout";
+type StructType = "style" | "animation" | "theme" | "morph" | "view";
 
 function structOf(source: string, type: StructType, name: string): any {
   const entry = compileSource(source).find(

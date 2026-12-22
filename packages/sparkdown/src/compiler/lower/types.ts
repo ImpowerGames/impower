@@ -24,7 +24,7 @@ export interface CompiledBlock {
     [type: string]: { [name: string]: any };
   };
   sparkle?: {
-    layouts?: { [name: string]: any };
+    views?: { [name: string]: any };
     screens?: { [name: string]: any };
     components?: { [name: string]: any };
   };
@@ -33,7 +33,7 @@ export interface CompiledBlock {
   hoistedKnots?: ParsedObject[];
   globalCallableReads?: Map<string, boolean>;
   defineTypeReads?: Map<string, boolean>;
-  layoutElementReads?: Map<string, boolean>;
+  viewElementReads?: Map<string, boolean>;
   textFallbackRead?: string;
   node?: string;
   reads?: RecordedRead[];
@@ -59,8 +59,8 @@ export interface CompilationConfig {
   recordLoweringReads?: boolean;
   statementMemo?: StatementMemoHost;
   builtinTypeNames?: Pick<ReadonlySet<string>, "has">;
-  layoutElementNames?: Pick<ReadonlySet<string>, "has">;
-  layoutElementNamesFor?: (uri: string) => Pick<ReadonlySet<string>, "has"> | undefined;
+  viewElementNames?: Pick<ReadonlySet<string>, "has">;
+  viewElementNamesFor?: (uri: string) => Pick<ReadonlySet<string>, "has"> | undefined;
   textFallback?: string;
   textFallbackFor?: (uri: string) => string | undefined;
   builtinDefault?: (type: string) => unknown;

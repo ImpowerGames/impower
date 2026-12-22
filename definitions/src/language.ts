@@ -709,35 +709,35 @@ const buildLuauFileGrammarJson = async (outGrammarPath: string) => {
   await fs.promises.writeFile(outJsonPath, JSON.stringify(grammar, null, 2));
 };
 
-const LAYOUT_VERBS_MODULE_NAME = "sparkdown.layout-verbs";
+const VIEW_VERBS_MODULE_NAME = "sparkdown.view-verbs";
 
-const buildLayoutVerbsModule = async (outGrammarPath: string) => {
+const buildViewVerbsModule = async (outGrammarPath: string) => {
   const parsed = await readGrammarSource();
-  const verbs: unknown = parsed.variables?.LAYOUT_CONTROL_KEYWORDS;
+  const verbs: unknown = parsed.variables?.VIEW_CONTROL_KEYWORDS;
   if (
     !Array.isArray(verbs) ||
     verbs.length === 0 ||
     !verbs.every((verb) => typeof verb === "string" && /^[a-z]+$/.test(verb))
   ) {
     throw new Error(
-      `Grammar build: the grammar's \`variables.LAYOUT_CONTROL_KEYWORDS\` must be a non-empty list of lowercase words (got ${JSON.stringify(verbs)})`,
+      `Grammar build: the grammar's \`variables.VIEW_CONTROL_KEYWORDS\` must be a non-empty list of lowercase words (got ${JSON.stringify(verbs)})`,
     );
   }
   const outModulePath = path.join(
     path.dirname(outGrammarPath),
-    `${LAYOUT_VERBS_MODULE_NAME}.ts`,
+    `${VIEW_VERBS_MODULE_NAME}.ts`,
   );
   const source = [
-    `export const LAYOUT_VERBS = [${verbs.map((verb) => JSON.stringify(verb)).join(", ")}] as const;`,
+    `export const VIEW_VERBS = [${verbs.map((verb) => JSON.stringify(verb)).join(", ")}] as const;`,
     ``,
-    `export type LayoutVerb = (typeof LAYOUT_VERBS)[number];`,
+    `export type ViewVerb = (typeof VIEW_VERBS)[number];`,
     ``,
-    `export const LayoutVerb = {`,
+    `export const ViewVerb = {`,
     ...verbs.map((verb) => `  ${verb}: ${JSON.stringify(verb)},`),
-    `} as const satisfies { [V in LayoutVerb]: V };`,
+    `} as const satisfies { [V in ViewVerb]: V };`,
     ``,
-    `export const isLayoutVerb = (value: string): value is LayoutVerb =>`,
-    `  (LAYOUT_VERBS as readonly string[]).includes(value);`,
+    `export const isViewVerb = (value: string): value is ViewVerb =>`,
+    `  (VIEW_VERBS as readonly string[]).includes(value);`,
     ``,
   ].join("\n");
   await fs.promises.writeFile(outModulePath, source);
@@ -804,7 +804,7 @@ const build = async () => {
     OUT_GRAMMAR_PATHS.map((outPath) => buildLuauFileGrammarJson(outPath)),
   );
   await Promise.all(
-    OUT_GRAMMAR_PATHS.map((outPath) => buildLayoutVerbsModule(outPath)),
+    OUT_GRAMMAR_PATHS.map((outPath) => buildViewVerbsModule(outPath)),
   );
   await Promise.all(
     OUT_GRAMMAR_PATHS.map((outPath) => buildClauseWordsModule(outPath)),

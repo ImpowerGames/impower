@@ -12,7 +12,7 @@ export interface RenameResult {
 }
 
 const PASSES = {
-  piece: { node: "LuauLayout", keyword: "LuauLayoutKeyword", from: "layout", to: "view" },
+  piece: { node: "LuauView", keyword: "LuauViewKeyword", from: "layout", to: "view" },
   surround: { node: "LuauScreen", keyword: "LuauScreenKeyword", from: "screen", to: "layout" },
 } as const;
 

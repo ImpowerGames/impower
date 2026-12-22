@@ -1,13 +1,13 @@
 text.source.sparkdown [0..42]
- ├─ meta.layout.luau [0..10]
- │   ├─ keyword.control.layout.luau [0..4]: "view"
+ ├─ meta.view.luau [0..10]
+ │   ├─ keyword.control.view.luau [0..4]: "view"
  │   ├─ punctuation.whitespace.optional.sd [4..5]: " "
  │   └─ meta.embedded.block.luau [5..10]
  │       ├─ entity.name.type.define.luau [5..8]: "hud"
  │       ├─ punctuation.whitespace.sd [8..9]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [9..10]: "{"
  ├─ Newline [10..11]: "\n"
- ├─ meta.layout.luau [11..39]
+ ├─ meta.view.luau [11..39]
  │   └─ meta.embedded.block.luau [11..39]
  │       ├─ punctuation.whitespace.sd [11..13]: "  "
  │       ├─ keyword.other.component.builtin.name.sd [13..17]: "text"
@@ -33,7 +33,7 @@ text.source.sparkdown [0..42]
  │           │   └─ punctuation.definition.template-expression.end.sd [37..38]: "}"
  │           └─ punctuation.definition.string.end.sd [38..39]: "\""
  ├─ Newline [39..40]: "\n"
- ├─ meta.layout.luau [40..41]
+ ├─ meta.view.luau [40..41]
  │   └─ meta.embedded.block.luau [40..41]
  │       └─ punctuation.definition.template-expression.end.sd [40..41]: "}"
  └─ Newline [41..42]: "\n"

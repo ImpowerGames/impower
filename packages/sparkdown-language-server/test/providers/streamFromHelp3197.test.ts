@@ -56,13 +56,13 @@ describe("`#from` in the editor (I-3197)", () => {
   );
 
   test.each([
-    ["an element in a layout", "view phone {\n  strip #|\n}\n"],
+    ["an element in a view", "view phone {\n  strip #|\n}\n"],
     ["a template inside a cast", "view main {\n  cast {\n    template.actor #| { portrait { image } }\n  }\n}\n"],
   ])("`from` is not offered on %s", (_, source) => {
     expect(labels(source, "#")).not.toContain("from");
   });
 
-  test("the names and classes written in the layout are offered after `#from=`", () => {
+  test("the names and classes written in the view are offered after `#from=`", () => {
     const source = phone("template.dialogue.bubble.outgoing #from=| { text }");
     const found = completeAt(source, compiled(source)).map((i) => i.label);
     expect(found).toEqual(expect.arrayContaining(["handset", "stream", "thread", "dialogue", "bubble", "incoming", "compose", "draft"]));
@@ -84,7 +84,7 @@ describe("`#from` in the editor (I-3197)", () => {
     expect(found).toEqual(expect.arrayContaining(["dialogue", "draft"]));
   }, 60_000);
 
-  test("with no compiled program the names written in the layout's text are offered", () => {
+  test("with no compiled program the names written in the view's text are offered", () => {
     const found = labels(phone("template.dialogue.bubble.outgoing #from=| { text }"));
     expect(found).toEqual(expect.arrayContaining(["handset", "stream", "thread", "dialogue", "bubble", "incoming", "compose", "draft"]));
     expect(found).not.toContain("outgoing");

@@ -59,9 +59,9 @@ export function guideExamples(chapter: string): GuideExample[] {
 }
 
 const TOP_LEVEL =
-  /^(view|layout|component|style|animation|theme|screen|store|scene|function|define|morph|framing|stream(?=[ \t]+[A-Za-z_]))\b/m;
+  /^(view|component|style|animation|theme|screen|store|scene|function|define|morph|framing|stream(?=[ \t]+[A-Za-z_]))\b/m;
 
-export function isLayoutFragment(code: string): boolean {
+export function isViewFragment(code: string): boolean {
   if (TOP_LEVEL.test(code)) return false;
   return !/^(\[\[|->|<-|---)/m.test(code);
 }
@@ -93,5 +93,5 @@ export function unwrapFragment(wrapped: string): string | undefined {
 }
 
 export function asScript(code: string): string {
-  return isLayoutFragment(code) ? wrapFragment(code) : code;
+  return isViewFragment(code) ? wrapFragment(code) : code;
 }

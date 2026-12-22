@@ -1,13 +1,13 @@
 text.source.sparkdown [0..98]
- ├─ meta.layout.luau [0..11]
- │   ├─ keyword.control.layout.luau [0..4]: "view"
+ ├─ meta.view.luau [0..11]
+ │   ├─ keyword.control.view.luau [0..4]: "view"
  │   ├─ punctuation.whitespace.optional.sd [4..5]: " "
  │   └─ meta.embedded.block.luau [5..11]
  │       ├─ entity.name.type.define.luau [5..9]: "main"
  │       ├─ punctuation.whitespace.sd [9..10]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [10..11]: "{"
  ├─ Newline [11..12]: "\n"
- ├─ meta.layout.luau [12..95]
+ ├─ meta.view.luau [12..95]
  │   └─ meta.embedded.block.luau [12..95]
  │       ├─ punctuation.whitespace.sd [12..14]: "  "
  │       ├─ keyword.other.component.builtin.name.sd [14..20]: "button"
@@ -42,7 +42,7 @@ text.source.sparkdown [0..98]
  │       ├─ keyword.operator.assignment.sd [92..93]: "="
  │       └─ keyword.control.divert.path.sd [93..95]: "go"
  ├─ Newline [95..96]: "\n"
- ├─ meta.layout.luau [96..97]
+ ├─ meta.view.luau [96..97]
  │   └─ meta.embedded.block.luau [96..97]
  │       └─ punctuation.definition.template-expression.end.sd [96..97]: "}"
  └─ Newline [97..98]: "\n"

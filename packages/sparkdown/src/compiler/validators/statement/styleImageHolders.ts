@@ -1,7 +1,7 @@
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { readStylePictureProps } from "../../documents/stylePictureProp";
 import type { NodeView, Outcome, StatementValidator } from "../contracts";
-import { SUBJECT_HOLDS_IMAGE } from "../tables/layoutTrees";
+import { SUBJECT_HOLDS_IMAGE } from "../tables/viewTrees";
 import { statementReader } from "../viewReader";
 
 export const STYLE_IMAGE_HOLDER_CODE = "style-image-holder";

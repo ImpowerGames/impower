@@ -153,8 +153,8 @@ const CORRUPTIONS: { label: string; lineMatch: RegExp; mutate: (l: string) => st
 ];
 
 const BRACE_CORRUPTIONS: typeof CORRUPTIONS = [
-  { label: "line in a layout block (extra indent)", lineMatch: /text\.title "Inventory"/, mutate: (l) => "          " + l.trim() },
-  { label: "one-line layout block (tight)", lineMatch: /row \{ text "a"/, mutate: (l) => l.replace("{ ", "{").replace("; ", ";").replace(" }", "}") },
+  { label: "line in a view block (extra indent)", lineMatch: /text\.title "Inventory"/, mutate: (l) => "          " + l.trim() },
+  { label: "one-line view block (tight)", lineMatch: /row \{ text "a"/, mutate: (l) => l.replace("{ ", "{").replace("; ", ";").replace(" }", "}") },
   { label: "continuation line (under-indent)", lineMatch: /^\s*\.primary$/, mutate: (l) => l.trim() },
   { label: "multi-line closure body (under-indent)", lineMatch: /tally\(1, 2\)/, mutate: (l) => l.trim() },
   { label: "keyframe block (tight)", lineMatch: /\(from\) \{ opacity/, mutate: (l) => l.replace(" { ", "{").replace(" }", "}") },

@@ -328,7 +328,7 @@ describe("an include line", () => {
 });
 
 describe("declaration order", () => {
-  it("reports a layout declared in two scripts, naming both", () => {
+  it("reports a view declared in two scripts, naming both", () => {
     const UI = `${ROOT}scripts/ui.sd`;
     const program = compileProject({
       [MAIN]: lines("view hud {", '  text "Main"', "}", "scene start", "  Main.", "end"),
@@ -353,10 +353,10 @@ describe("declaration order", () => {
       expect(message).toContain("main.sd");
       expect(message).toContain("scripts/ui.sd");
     }
-    expect(JSON.stringify(program.sparkle?.layouts?.["hud"])).toContain("Main");
-    expect(JSON.stringify(program.sparkle?.layouts?.["hud"])).not.toContain("UI");
-    expect(JSON.stringify(program.context?.["layout"]?.["hud"])).toContain("Main");
-    expect(JSON.stringify(program.context?.["layout"]?.["hud"])).not.toContain("UI");
+    expect(JSON.stringify(program.sparkle?.views?.["hud"])).toContain("Main");
+    expect(JSON.stringify(program.sparkle?.views?.["hud"])).not.toContain("UI");
+    expect(JSON.stringify(program.context?.["view"]?.["hud"])).toContain("Main");
+    expect(JSON.stringify(program.context?.["view"]?.["hud"])).not.toContain("UI");
   });
 
   it("reports a component declared in two scripts, and keeps the first in both its definitions", () => {
@@ -375,7 +375,7 @@ describe("declaration order", () => {
     expect(JSON.stringify(program.context?.["component"]?.["badge"])).not.toContain("UI");
   });
 
-  it("keeps a layout declared twice in one script as the later declaration, with no report", () => {
+  it("keeps a view declared twice in one script as the later declaration, with no report", () => {
     const program = compileProject({
       [MAIN]: lines(
         "view hud {",
@@ -465,7 +465,7 @@ describe("declaration order", () => {
     });
     expect(errorsOf(program)).toEqual([]);
     expect(
-      Object.keys(program.sparkle?.layouts ?? {}).filter((name) =>
+      Object.keys(program.sparkle?.views ?? {}).filter((name) =>
         ["zeta", "alpha", "beta"].includes(name),
       ),
     ).toEqual(["zeta", "alpha", "beta"]);

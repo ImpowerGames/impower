@@ -93,6 +93,20 @@ export function canonicalParts(values: readonly unknown[]): StoryPart[] | undefi
   return parts;
 }
 
+const withoutUnknownDirectives = (values: readonly unknown[]): unknown[] =>
+  values.flatMap((value) => {
+    const directive = isRecord(value) && value["kind"] === "directive" ? value["directive"] : undefined;
+    if (!isRecord(directive) || typeof directive["kind"] !== "string") return [value];
+    if (!DIRECTIVE_KINDS.has(directive["kind"])) return [];
+    const text = directive["text"];
+    return Array.isArray(text)
+      ? [{ kind: "directive", directive: { ...directive, text: withoutUnknownDirectives(text) } }]
+      : [value];
+  });
+
+export const savedStoryText = (values: readonly unknown[]): StoryPart[] | undefined =>
+  canonicalParts(withoutUnknownDirectives(values));
+
 function canonicalPart(value: unknown): StoryPart | undefined {
   if (!isRecord(value)) return undefined;
   const kind = value["kind"];
@@ -401,7 +415,7 @@ const recordOf = (value: unknown): Record<string, unknown> | undefined =>
 
 const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
-const DIRECTIVE_KINDS: ReadonlySet<unknown> = new Set(["image", "layout", "load", "cutscene", "audio", "text"]);
+const DIRECTIVE_KINDS: ReadonlySet<unknown> = new Set(["image", "view", "load", "cutscene", "audio", "text"]);
 
 export function canonicalTag(value: unknown): CompiledTag | undefined {
   if (!isRecord(value) || typeof value["name"] !== "string") return undefined;
@@ -565,7 +579,7 @@ export function compileDirective(reading: DirectiveReading): CompiledDirective {
   const withs = owners.withs.flatMap((entry): CompiledWith[] =>
     entry.name ? [{ name: entry.name.text, clauses: clauseValues(entry.clauses) }] : [],
   );
-  const navigates = kind === "layout" && reading.destination !== undefined;
+  const navigates = kind === "view" && reading.destination !== undefined;
   return {
     kind,
     ...(reading.control ? { control: reading.control.text } : {}),
