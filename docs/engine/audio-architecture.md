@@ -38,7 +38,7 @@ The standalone DSP synthesis kernel `packages/spark-engine/src/game/modules/audi
 
 ### `AudioAssetCatalog`
 
-`AudioAssetCatalog` implements `AudioCatalogPort` over a read-only `() => Partial<AudioBuiltins> | undefined` callback with zero RPC, timer, `SynthBuffer`, `Connection`, or `Module` dependencies:
+`AudioAssetCatalog` implements `AudioCatalogPort` over a read-only `() => Partial<AudioBuiltins> | undefined` callback with zero RPC, timer, `SynthBuffer`, `ToneSampleCache`, `Connection`, or `Module` dependencies:
 
 - Resolves bare names across `audio`, `layeredaudio`, and `synth` tables using `getContextEntry` so prototype property names (`constructor`, `toString`, `__proto__`) never shadow authored assets.
 - Expands `layeredaudio` asset lists and propagates layer-level `cues` and `syncedTo` identifiers onto child entries that do not define their own cues.
@@ -47,7 +47,7 @@ The standalone DSP synthesis kernel `packages/spark-engine/src/game/modules/audi
 
 ### `AudioChannelPlanner`
 
-`AudioChannelPlanner` owns the checkpoint-serializable `AudioState` (`channels`) and deterministic channel playback maps without timers, JSON-RPC messages, or `SynthBuffer`:
+`AudioChannelPlanner` owns the checkpoint-serializable `AudioState` (`channels`) and deterministic channel playback maps without timers, JSON-RPC messages, `SynthBuffer`, or `ToneSampleCache`:
 
 - `plan(channel, sequence, included)` advances the per-channel `_plans` counter, expands `queue` (emitting an `await` update before `start`) and `play` (emitting `stop` updates for active keys when channel or `$default` `play_behavior` is `"replace"`), resolves asset parameters through `AudioCatalogPort`, and updates `_channelsCurrentlyPlaying` and `AudioState.channels[channel].looping`.
 - `channelPlanState`, `channelPlanMark`, `channelPlanMarkIs`, and `restoreChannelPlanState` capture and roll back a channel's active map and serialized `ChannelState` when a carried stream beat drops failed carried loads before any newer plan mutates that channel.
@@ -76,7 +76,7 @@ The standalone DSP synthesis kernel `packages/spark-engine/src/game/modules/audi
 2. **Upward coordinator isolation** on `packages/spark-engine/src/game/modules/audio/{catalog,plan,transport}/**`:
    - Forbids importing `AudioModule`, sibling `*Module` classes (`InterpreterModule`, `AssetModule`, `UIModule`, `WorldModule`, `CoreModule`, `DEFAULT_MODULES`), `Coordinator`, or `Game`.
 3. **Pure-reducer isolation** on `packages/spark-engine/src/game/modules/audio/{catalog,plan}/**` (plus leaf DAG isolation on `packages/spark-engine/src/game/modules/audio/catalog/**`):
-   - Forbids `{catalog,plan}/**` from importing `AudioPlaybackTransport` (`transport/**`), `Connection`, `Module`, `Clock`, Node `timers` (`timers`, `node:timers`), `SynthBuffer`, or request/notification message classes (`classes/messages/*`, `*Message`).
+   - Forbids `{catalog,plan}/**` from importing `AudioPlaybackTransport` (`transport/**`), `Connection`, `Module`, `Clock`, Node `timers` (`timers`, `node:timers`), `SynthBuffer`, `ToneSampleCache`, or request/notification message classes (`classes/messages/*`, `*Message`).
    - Forbids `catalog/**` from importing `AudioChannelPlanner` (`plan/**`), enforcing the one-way collaborator DAG (`AudioPlaybackTransport -> AudioChannelPlanner -> AudioAssetCatalog`).
 4. **Reverse coordinator boundary** on `packages/spark-engine/src/game/modules/audio/classes/AudioModule.ts`:
-   - Forbids direct imports of `SynthBuffer`, `parseTones`, or `synthesizeSound`, keeping tone parsing in `AudioAssetCatalog` and PCM buffer synthesis in `AudioPlaybackTransport`.
+   - Forbids direct imports of `SynthBuffer`, `ToneSampleCache`, `parseTones`, or `synthesizeSound`, keeping tone parsing in `AudioAssetCatalog` and PCM buffer synthesis in `AudioPlaybackTransport`.
