@@ -40,11 +40,9 @@ import {
   BOOLEAN_ATTRIBUTES,
   DISPLAY_TARGET_ATTRIBUTE,
   DISPLAY_TARGETS,
-  ENGINE_PROPS,
   HANDLER_ATTRIBUTE,
   HELD_ROOM_ATTRIBUTE,
   isAttributeProp,
-  isReservedAttribute,
   marksClear,
   PRESENCE_ATTRIBUTE,
   STREAM_FROM_ATTRIBUTE,
@@ -53,20 +51,14 @@ import {
   STREAM_STACK_ATTRIBUTE,
   STYLE_IMAGE_ATTRIBUTE,
   toDataAttributeName,
-  WIDGET_CONTROL_ATTRIBUTE,
 } from "@impower/sparkdown/src/compiler/syntax";
-import { hyphenateName } from "../../../../../../sparkle-style-transformer/src/utils/hyphenateName";
 import type {
-  Binding,
   BodyNode,
   ComponentNode,
-  ContentPart,
   ElementNode,
-  EventBinding,
   ForNode,
   IfNode,
   MatchNode,
-  PropValue,
   SlotNode,
   ViewNode,
   StreamNode,
@@ -96,9 +88,7 @@ import {
 } from "@impower/sparkdown/src/compiler/syntax";
 import { foldViewTree } from "@impower/sparkdown/src/compiler/syntax";
 import type {
-  Argument,
   Ending as StoryEnding,
-  ValueMap,
 } from "@impower/sparkdown/src/vm";
 import type { Game } from "../../../core/classes/Game";
 import type { BeatSpeech, Instructions } from "../../../core/types/Instructions";
@@ -167,7 +157,6 @@ import builtinBreakpoints from "../builtinBreakpoints.json";
 import { getImageOwner } from "@impower/sparkdown/src/compiler/syntax";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { collectLayerNames } from "@impower/sparkdown/src/compiler/validators";
-import { shownText } from "@impower/sparkdown/src/display/storyParts";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { EmptiedPictures } from "../utils/EmptiedPictures";
@@ -181,23 +170,30 @@ import { nextPictureView, pictureHide, pictureParts, type PictureView } from "..
 import { isSpeakerTarget } from "../../../core/classes/presenters/InteractiveFictionPresenter";
 import {
   isPlainRichText,
-  richTextWriter,
   sameClasses,
-  storyTextSegments,
   type RichTextSegment,
 } from "../utils/parseRichText";
 import { callBase, CONTENT_TAGS, LayoutCatalog, MANAGED_LAYOUTS } from "../inspect/LayoutCatalog";
+import { isReactiveProp, isTruthy, PropResolver } from "../reactive/PropResolver";
 import { RegionLifetimes, type LivedRegion } from "../reactive/RegionLifetimes";
+import {
+  ELEMENT_TAGS,
+  IMPLICIT_LABEL_TAGS,
+  INPUT_WIDGETS,
+  renderedProps,
+  SparkleDomRenderer,
+  type ElementScope,
+  type ReactiveAttr,
+  type ReactiveStyle,
+} from "../reactive/SparkleDomRenderer";
 import {
   depsOf,
   isStoryRef,
-  isStoryTextRef,
   noDeps,
   refKey,
   sameResult,
   type ReactiveDeps,
   type ReactiveEnv,
-  type StoryTextRef,
 } from "../reactive/storyValues";
 import { VmBindingRuntime } from "../reactive/VmBindingRuntime";
 import { MorphCoordinator } from "../media/MorphCoordinator";
@@ -507,39 +503,6 @@ const PAGE_COLUMN = "textstreamcolumn";
 
 const PAGE_SCROLLER = "textstream";
 
-interface ReactiveText {
-  element: Element;
-  content: ContentPart[];
-  last: string;
-  deps: ReactiveDeps;
-}
-
-interface ReactiveAttr {
-  element: Element;
-  prop: string;
-  propValue: PropValue;
-  boolean: boolean;
-  last: string | null;
-  deps: ReactiveDeps;
-}
-
-interface ReactiveSliderFill {
-  element: Element;
-  value: PropValue;
-  min: PropValue;
-  max: PropValue;
-  last: string;
-  deps: ReactiveDeps;
-}
-
-interface ReactiveStyle {
-  element: Element;
-  prop: string;
-  propValue: PropValue;
-  last: string | null;
-  deps: ReactiveDeps;
-}
-
 type ReactiveItem = { el: Element } | { region: ReactiveRegion };
 type ReactiveGroup = ReactiveItem[];
 
@@ -610,16 +573,8 @@ interface ScreenFrame {
 
 const holdsContent = (el: Element): boolean => el.name.split(" ").some((c) => CONTENT_TAGS.has(c));
 
-const renderedProps = (node: ElementNode) =>
-  Object.entries(node.props).filter(([prop]) => !ENGINE_PROPS.has(prop));
-
-interface ReactiveScope {
-  env: ReactiveEnv;
-  texts: ReactiveText[];
+interface ReactiveScope extends ElementScope {
   regions: ReactiveRegion[];
-  attrs: ReactiveAttr[];
-  styles: ReactiveStyle[];
-  sliderFills: ReactiveSliderFill[];
   streams: MountedStream[];
   casts: MountedCast[];
   swept?: number;
@@ -696,69 +651,6 @@ interface MountedStream {
   awaitingLeave?: boolean;
   growing?: { index: number; shown: StreamEntry; reused: boolean };
 }
-
-export const INPUT_WIDGETS: Record<
-  string,
-  { inputType: string; attributes?: Record<string, string> }
-> = {
-  input: { inputType: "text" },
-  slider: { inputType: "range" },
-  checkbox: { inputType: "checkbox" },
-  radio: { inputType: "radio" },
-  switch: { inputType: "checkbox", attributes: { role: "switch" } },
-};
-
-const ELEMENT_TAGS: Record<string, string> = {
-  link: "a",
-  button: "button",
-  label: "label",
-  span: "span",
-  divider: "hr",
-  list: "ul",
-  orderedlist: "ol",
-  item: "li",
-  table: "table",
-  tablehead: "thead",
-  tablebody: "tbody",
-  tablefoot: "tfoot",
-  tablerow: "tr",
-  head: "th",
-  cell: "td",
-  strong: "strong",
-  emphasis: "em",
-  quote: "blockquote",
-  citation: "cite",
-  h1: "h1",
-  h2: "h2",
-  h3: "h3",
-  h4: "h4",
-  h5: "h5",
-  h6: "h6",
-  code: "code",
-  kbd: "kbd",
-  preformatted: "pre",
-  paragraph: "p",
-  small: "small",
-  sub: "sub",
-  sup: "sup",
-  figure: "figure",
-  caption: "figcaption",
-  picture: "img",
-  article: "article",
-  section: "section",
-  header: "header",
-  footer: "footer",
-  form: "form",
-  fieldset: "fieldset",
-  legend: "legend",
-  foldout: "details",
-  modal: "dialog",
-  progress: "progress",
-};
-
-const IMPLICIT_LABEL_TAGS: Record<string, { type: string; name: string }> = {
-  foldout: { type: "summary", name: "foldoutlabel" },
-};
 
 
 const CUTSCENE_MUSIC_FADE = 0.5;
@@ -950,6 +842,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     diagnosticsAt: (record, binding) => diagnosticsAtBinding(record, this._game.program.chunks, binding),
     report: (message) => this._game.reportDiagnostics([{ severity: "error", message, address: null }]),
     reported: () => this._game.runtimeErrorsReported,
+  });
+
+  protected readonly props = new PropResolver(this.bindings);
+
+  protected readonly dom = new SparkleDomRenderer<ReactiveScope>(this.bindings, this.props, {
+    createElement: (parent, state, before) => this.createElement(parent, state, before),
+    updateElement: (element, state) => this.updateElement(element, state),
+    createImage: (parent, images, property) => this.createImage(parent, images, property),
+    mountChildren: (parent, children, scope) => this.mountChildren(parent, children, scope, null),
+    listen: (element, event, respond) => this.listen(element, event as keyof EventMap, respond),
   });
 
   protected readonly regions = new RegionLifetimes<Element, ReactiveRegion>((region) => this.releaseRegion(region));
@@ -1976,8 +1878,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     moved: (layout) => this.scopeMoved(layout),
     waiting: () => this._game.module.interpreter.queuedBeats,
     tracking: () => Boolean(this._building) || this.bindings.tracking,
-    resolve: (prop, env) => this.bindings.passingNil(() => this.resolveProp(prop, env)),
-    text: (value) => this.textOf(value),
+    resolve: (prop, env) => this.bindings.passingNil(() => this.props.resolveProp(prop, env)),
+    text: (value) => this.props.textOf(value),
     quietly: (read) => this.bindings.quietly(read),
     tracked: (read) => this.bindings.tracked(read),
     vm: () => this.bindings,
@@ -5929,16 +5831,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const name = [node.tag, ...node.classes].join(" ");
     const widget = INPUT_WIDGETS[node.tag];
     if (widget) {
-      return this.mountInputWidget(parent, node, scope, name, widget, before);
+      return this.dom.mountInputWidget(parent, node, scope, name, widget, before);
     }
     if (node.tag === "dropdown") {
-      return this.mountDropdown(parent, node, scope, name, before);
+      return this.dom.mountDropdown(parent, node, scope, name, before);
     }
     if (node.tag === "textarea") {
-      return this.mountTextarea(parent, node, scope, name, before);
+      return this.dom.mountTextarea(parent, node, scope, name, before);
     }
     if (node.tag === "option") {
-      return this.mountOption(parent, node, scope, name, before);
+      return this.dom.mountOption(parent, node, scope, name, before);
     }
     const style: Record<string, string | null> = {};
     const attributes: Record<string, string | null> = {};
@@ -5949,17 +5851,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (propEntries.length > 0) {
       for (const [prop, propValue] of propEntries) {
         const { value: resolved, deps } = this.bindings.tracked(() =>
-          this.resolveShown(propValue, scope.env),
+          this.props.resolveShown(propValue, scope.env),
         );
         if (prop === "variant" || prop === "speaker") {
           labels[prop] = resolved;
         }
         if (isAttributeProp(prop)) {
           const boolean = BOOLEAN_ATTRIBUTES.has(prop);
-          const attrVal = this.propToAttr(resolved, boolean);
+          const attrVal = this.props.propToAttr(resolved, boolean);
           const attr = toDataAttributeName(prop);
           attributes[attr] = attrVal;
-          if (this.isReactiveProp(propValue)) {
+          if (isReactiveProp(propValue)) {
             reactiveAttrs.push({
               prop: attr,
               propValue,
@@ -5972,7 +5874,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         const val = resolved == null ? null : String(resolved);
         style[prop] = val;
-        if (this.isReactiveProp(propValue)) {
+        if (isReactiveProp(propValue)) {
           reactiveStyles.push({ prop, propValue, last: val, deps });
         }
       }
@@ -6017,496 +5919,33 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         name: implicitLabel.name,
         type: implicitLabel.type,
       });
-      this.mountTextContent(labelEl, node.content, scope);
+      this.dom.mountTextContent(labelEl, node.content, scope);
     } else if (node.tag === "image") {
-      this.mountImageContent(el, node.content, "background_image", scope.env);
+      this.dom.mountImageContent(el, node.content, "background_image", scope.env);
     } else if (node.tag === "mask") {
-      this.mountImageContent(el, node.content, "mask_image", scope.env);
+      this.dom.mountImageContent(el, node.content, "mask_image", scope.env);
     } else {
-      this.mountTextContent(el, node.content, scope);
+      this.dom.mountTextContent(el, node.content, scope);
     }
-    for (const ev of node.events) {
-      this.mountEvent(el, ev, scope);
-    }
+    this.dom.mountEvents(el, node.events, scope);
     this.mountChildren(el, node.children, scope, null);
     return el;
   }
 
-  protected mountInputWidget(
-    parent: Element,
-    node: ElementNode,
-    scope: ReactiveScope,
-    name: string,
-    widget: { inputType: string; attributes?: Record<string, string> },
-    before: Element | null,
-  ): Element {
-    if (!node.content || node.content.length === 0) {
-      return this.mountInputControl(parent, node, scope, name, widget, before);
-    }
-    const style: Record<string, string | null> = {};
-    const reactiveStyles: Omit<ReactiveStyle, "element">[] = [];
-    const controlProps: ElementNode["props"] = {};
-    for (const [prop, propValue] of renderedProps(node)) {
-      if (isAttributeProp(prop)) {
-        controlProps[prop] = propValue;
-        continue;
-      }
-      const { value: resolved, deps } = this.bindings.tracked(() =>
-        this.resolveShown(propValue, scope.env),
-      );
-      const val = resolved == null ? null : String(resolved);
-      style[prop] = val;
-      if (this.isReactiveProp(propValue)) {
-        reactiveStyles.push({ prop, propValue, last: val, deps });
-      }
-    }
-    const toggle = widget.inputType === "checkbox" || widget.inputType === "radio";
-    const label = this.createElement(
-      parent,
-      {
-        type: "label",
-        name,
-        ...(Object.keys(style).length > 0 ? { style } : {}),
-      },
-      before,
-    );
-    for (const r of reactiveStyles) {
-      scope.styles.push({ element: label, ...r });
-    }
-    if (!toggle) {
-      this.mountTextContent(label, node.content, scope);
-    }
-    this.mountInputControl(
-      label,
-      { ...node, props: controlProps },
-      scope,
-      "control",
-      widget,
-      null,
-      true,
-    );
-    if (toggle) {
-      this.mountTextContent(label, node.content, scope);
-    }
-    return label;
-  }
-
-  protected mountInputControl(
-    parent: Element,
-    node: ElementNode,
-    scope: ReactiveScope,
-    name: string,
-    widget: { inputType: string; attributes?: Record<string, string> },
-    before: Element | null,
-    labelled = false,
-  ): Element {
-    const attributes: Record<string, string | null> = {
-      type: widget.inputType,
-      ...widget.attributes,
-      ...(labelled ? { [WIDGET_CONTROL_ATTRIBUTE]: "" } : {}),
+  protected listen(el: Element, event: keyof EventMap, respond: (event: Event) => void): void {
+    this._events[event] ??= {};
+    this._events[event]![el.id] = (received: Event): void => {
+      this.scopes.across(() => respond(received));
+      this.refreshLayouts();
     };
-    const reactive: Omit<ReactiveAttr, "element">[] = [];
-    const style: Record<string, string | null> = {};
-    const reactiveStyles: Omit<ReactiveStyle, "element">[] = [];
-    for (const [prop, propValue] of renderedProps(node)) {
-      const boolean = BOOLEAN_ATTRIBUTES.has(prop);
-      const { value: resolved, deps } = this.bindings.tracked(() =>
-        this.resolveShown(propValue, scope.env),
-      );
-      if (!isAttributeProp(prop)) {
-        const val = resolved == null ? null : String(resolved);
-        style[prop] = val;
-        if (this.isReactiveProp(propValue)) {
-          reactiveStyles.push({ prop, propValue, last: val, deps });
-        }
-        continue;
-      }
-      const attrVal = this.propToAttr(resolved, boolean);
-      const attribute = toDataAttributeName(prop);
-      attributes[attribute] = attrVal;
-      if (this.isReactiveProp(propValue)) {
-        reactive.push({ prop: attribute, propValue, boolean, last: attrVal, deps });
-      }
-    }
-    const el = this.createElement(
-      parent,
-      {
-        type: "input",
-        name,
-        attributes,
-        ...(Object.keys(style).length > 0 ? { style } : {}),
-      },
-      before,
+    this.markHandler(el);
+    this.enqueueUI(
+      ObserveElementMessage.type.notification({ element: el.id, event, stopPropagation: true, once: false }),
     );
-    for (const r of reactiveStyles) {
-      scope.styles.push({ element: el, ...r });
-    }
-    for (const r of reactive) {
-      scope.attrs.push({ element: el, ...r });
-    }
-    if (widget.inputType === "range") {
-      this.mountSliderFill(el, node, scope);
-    }
-    for (const ev of node.events) {
-      this.mountEvent(el, ev, scope);
-    }
-    return el;
-  }
-
-  protected mountSliderFill(
-    el: Element,
-    node: ElementNode,
-    scope: ReactiveScope,
-  ): void {
-    const value = node.props["value"];
-    const min = node.props["min"];
-    const max = node.props["max"];
-    if (!value) return;
-    const minP: PropValue = min ?? { kind: "literal", value: 0 };
-    const maxP: PropValue = max ?? { kind: "literal", value: 100 };
-    const { value: pct, deps } = this.bindings.tracked(() =>
-      this.computeFillPercentage(value, minP, maxP, scope.env),
-    );
-    this.updateElement(el, { style: { "--_fill-percentage": pct } });
-    if (
-      value.kind === "binding" ||
-      minP.kind === "binding" ||
-      maxP.kind === "binding"
-    ) {
-      scope.sliderFills.push({
-        element: el,
-        value,
-        min: minP,
-        max: maxP,
-        last: pct,
-        deps,
-      });
-    }
-  }
-
-  protected computeFillPercentage(
-    value: PropValue,
-    min: PropValue,
-    max: PropValue,
-    env: ReactiveEnv,
-  ): string {
-    const num = (p: PropValue): number => {
-      const n = Number(this.resolveProp(p, env));
-      return Number.isNaN(n) ? 0 : n;
-    };
-    const v = num(value);
-    const lo = num(min);
-    const hi = num(max);
-    const pct = hi === lo ? 0 : ((v - lo) / (hi - lo)) * 100;
-    return `${Math.max(0, Math.min(100, pct))}%`;
-  }
-
-  protected mountTextarea(
-    parent: Element,
-    node: ElementNode,
-    scope: ReactiveScope,
-    name: string,
-    before: Element | null,
-  ): Element {
-    const attributes: Record<string, string | null> = {};
-    const style: Record<string, string | null> = {};
-    const reactiveStyles: Omit<ReactiveStyle, "element">[] = [];
-    const reactive: Omit<ReactiveAttr, "element">[] = [];
-    for (const [prop, propValue] of renderedProps(node)) {
-      const { value: resolved, deps } = this.bindings.tracked(() =>
-        this.resolveShown(propValue, scope.env),
-      );
-      if (!isAttributeProp(prop)) {
-        const val = resolved == null ? null : String(resolved);
-        style[prop] = val;
-        if (this.isReactiveProp(propValue)) {
-          reactiveStyles.push({ prop, propValue, last: val, deps });
-        }
-        continue;
-      }
-      const boolean = BOOLEAN_ATTRIBUTES.has(prop);
-      const attrVal = this.propToAttr(resolved, boolean);
-      const attribute = toDataAttributeName(prop);
-      attributes[attribute] = attrVal;
-      if (this.isReactiveProp(propValue)) {
-        reactive.push({ prop: attribute, propValue, boolean, last: attrVal, deps });
-      }
-    }
-    const el = this.createElement(
-      parent,
-      {
-        type: "textarea",
-        name,
-        attributes,
-        ...(Object.keys(style).length > 0 ? { style } : {}),
-      },
-      before,
-    );
-    for (const r of reactive) {
-      scope.attrs.push({ element: el, ...r });
-    }
-    for (const r of reactiveStyles) {
-      scope.styles.push({ element: el, ...r });
-    }
-    for (const ev of node.events) {
-      this.mountEvent(el, ev, scope);
-    }
-    return el;
-  }
-
-  protected mountDropdown(
-    parent: Element,
-    node: ElementNode,
-    scope: ReactiveScope,
-    name: string,
-    before: Element | null,
-  ): Element {
-    const attributes: Record<string, string | null> = {};
-    const reactive: Omit<ReactiveAttr, "element">[] = [];
-    const style: Record<string, string | null> = {};
-    const reactiveStyles: Omit<ReactiveStyle, "element">[] = [];
-    let selected: { propValue?: PropValue; last: string | null; deps: ReactiveDeps } | null = null;
-    for (const [prop, propValue] of renderedProps(node)) {
-      const { value: resolved, deps } = this.bindings.tracked(() =>
-        this.resolveShown(propValue, scope.env),
-      );
-      if (!isAttributeProp(prop)) {
-        const val = resolved == null ? null : String(resolved);
-        style[prop] = val;
-        if (this.isReactiveProp(propValue)) {
-          reactiveStyles.push({ prop, propValue, last: val, deps });
-        }
-        continue;
-      }
-      const attrVal = this.propToAttr(resolved, BOOLEAN_ATTRIBUTES.has(prop));
-      if (prop === "value") {
-        selected = {
-          ...(this.isReactiveProp(propValue) ? { propValue } : {}),
-          last: attrVal,
-          deps,
-        };
-        continue;
-      }
-      const attribute = toDataAttributeName(prop);
-      attributes[attribute] = attrVal;
-      if (this.isReactiveProp(propValue)) {
-        reactive.push({
-          prop: attribute,
-          propValue,
-          boolean: BOOLEAN_ATTRIBUTES.has(prop),
-          last: attrVal,
-          deps,
-        });
-      }
-    }
-    const el = this.createElement(
-      parent,
-      {
-        type: "select",
-        name,
-        attributes,
-        ...(Object.keys(style).length > 0 ? { style } : {}),
-      },
-      before,
-    );
-    for (const r of reactiveStyles) {
-      scope.styles.push({ element: el, ...r });
-    }
-    this.mountChildren(el, node.children, scope, null);
-    if (selected) {
-      this.updateElement(el, { attributes: { value: selected.last } });
-      if (selected.propValue) {
-        scope.attrs.push({
-          element: el,
-          prop: "value",
-          propValue: selected.propValue,
-          boolean: false,
-          last: selected.last,
-          deps: selected.deps,
-        });
-      }
-    }
-    for (const r of reactive) {
-      scope.attrs.push({ element: el, ...r });
-    }
-    for (const ev of node.events) {
-      this.mountEvent(el, ev, scope);
-    }
-    return el;
-  }
-
-  protected mountOption(
-    parent: Element,
-    node: ElementNode,
-    scope: ReactiveScope,
-    name: string,
-    before: Element | null,
-  ): Element {
-    const attributes: Record<string, string | null> = {};
-    const reactive: Omit<ReactiveAttr, "element">[] = [];
-    let hasValue = false;
-    for (const [prop, propValue] of renderedProps(node)) {
-      if (isReservedAttribute(prop)) {
-        continue;
-      }
-      const boolean = BOOLEAN_ATTRIBUTES.has(prop);
-      const { value: resolved, deps } = this.bindings.tracked(() =>
-        this.resolveShown(propValue, scope.env),
-      );
-      const attrVal = this.propToAttr(resolved, boolean);
-      const attribute = hyphenateName(prop);
-      attributes[attribute] = attrVal;
-      if (prop === "value") hasValue = true;
-      if (this.isReactiveProp(propValue)) {
-        reactive.push({ prop: attribute, propValue, boolean, last: attrVal, deps });
-      }
-    }
-    if (!hasValue && node.content) {
-      const only = node.content.length === 1 ? node.content[0] : undefined;
-      const propValue: PropValue | undefined =
-        only && only.kind === "binding"
-          ? { kind: "binding", binding: only.binding }
-          : this.contentHasBinding(node.content)
-            ? { kind: "content", content: node.content }
-            : undefined;
-      if (propValue) {
-        const { value: resolved, deps } = this.bindings.tracked(() =>
-          this.resolveShown(propValue, scope.env),
-        );
-        const attrVal = this.propToAttr(resolved, false);
-        attributes["value"] = attrVal;
-        reactive.push({ prop: "value", propValue, boolean: false, last: attrVal, deps });
-      } else {
-        attributes["value"] = this.resolveContent(node.content, scope.env);
-      }
-    }
-    const el = this.createElement(parent, { type: "option", name, attributes }, before);
-    this.mountTextContent(el, node.content, scope);
-    for (const r of reactive) {
-      scope.attrs.push({ element: el, ...r });
-    }
-    for (const ev of node.events) {
-      this.mountEvent(el, ev, scope);
-    }
-    return el;
-  }
-
-  protected resolveShown(propValue: PropValue, env: ReactiveEnv): unknown {
-    const value = this.resolveProp(propValue, env);
-    const binding = propValue.kind === "binding" ? propValue.binding : undefined;
-    return isStoryRef(value) ? this.textOf(value, binding) : value;
-  }
-
-  protected resolveProp(propValue: PropValue, env: ReactiveEnv): unknown {
-    if (propValue.kind === "literal") {
-      return propValue.value;
-    }
-    if (propValue.kind === "content") {
-      return this.resolveContent(propValue.content, env);
-    }
-    return this.bindings.evaluate(propValue.binding, env);
-  }
-
-  protected isReactiveProp(propValue: PropValue): boolean {
-    return propValue.kind === "binding" || propValue.kind === "content";
-  }
-
-  protected propToAttr(resolved: unknown, boolean: boolean): string | null {
-    if (boolean) {
-      return this.isTruthy(resolved) ? "" : null;
-    }
-    if (resolved == null) {
-      return null;
-    }
-    return typeof resolved === "number" ? this.textOf(resolved) : String(resolved);
   }
 
   protected markHandler(el: Element): void {
     this.updateElementUncounted(el, { attributes: { [HANDLER_ATTRIBUTE]: "" } });
-  }
-
-  protected mountEvent(
-    el: Element,
-    ev: EventBinding,
-    scope: ReactiveScope,
-  ): void {
-    const handler = ev.handler;
-    const callback = (event: Event): void => {
-      const eventTable = this.buildEventTable(event);
-      this.scopes.across(() => {
-        if (handler.kind === "ref") {
-          this.bindings.runHandler(handler.name, eventTable);
-        } else {
-          const value = { kind: "value", value: eventTable } satisfies Argument;
-          this.bindings.evaluate(handler.binding, { ...scope.env, event: value });
-        }
-      });
-      this.refreshLayouts();
-    };
-    this._events[ev.event] ??= {};
-    this._events[ev.event]![el.id] = callback;
-    this.markHandler(el);
-    this.enqueueUI(
-      ObserveElementMessage.type.notification({
-        element: el.id,
-        event: ev.event as keyof EventMap,
-        stopPropagation: true,
-        once: false,
-      }),
-    );
-  }
-
-  protected buildEventTable(event: Event | undefined): ValueMap {
-    const payload = (event ?? {}) as {
-      value?: unknown;
-      checked?: unknown;
-      key?: unknown;
-      type?: unknown;
-    };
-    const table: Record<string, boolean | number | string> = {};
-    if (payload.value != null) {
-      table["value"] =
-        typeof payload.value === "number" || typeof payload.value === "boolean"
-          ? payload.value
-          : String(payload.value);
-    }
-    if (payload.checked != null) {
-      table["checked"] = Boolean(payload.checked);
-    }
-    if (payload.key != null) {
-      table["key"] = String(payload.key);
-    }
-    if (payload.type != null) {
-      table["type"] = String(payload.type);
-    }
-    return table;
-  }
-
-  protected mountTextContent(
-    parent: Element,
-    content: ContentPart[] | undefined,
-    scope: ReactiveScope,
-  ): void {
-    if (!content || content.length === 0) {
-      return;
-    }
-    const { text, segments: runs, deps } = this.resolveContentTracked(content, scope.env);
-    const span = this.createElement(
-      parent,
-      isPlainRichText(runs)
-        ? {
-            type: "span",
-            content: { text: runs[0]?.text ?? "" },
-            style: { display: "inline" },
-          }
-        : { type: "span", style: { display: "inline" } },
-    );
-    if (!isPlainRichText(runs)) {
-      this.mountRichTextSegments(span, runs);
-    }
-    if (this.contentHasBinding(content)) {
-      scope.texts.push({ element: span, content, last: text, deps });
-    }
   }
 
   protected renderRichText(el: Element, runs: RichTextSegment[]): void {
@@ -6518,66 +5957,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     this.updateElement(el, { content: { text: "" } });
-    this.mountRichTextSegments(el, runs);
-  }
-
-  protected mountRichTextSegments(parent: Element, runs: RichTextSegment[]): void {
-    for (const run of runs) {
-      this.createElement(parent, {
-        type: run.tag ?? "span",
-        ...(run.classes?.length ? { name: run.classes.join(" ") } : {}),
-        content: { text: run.text },
-        style: { display: "inline", ...(run.style ?? {}) },
-      });
-    }
-  }
-
-  protected resolveContentTracked(
-    content: ContentPart[],
-    env: ReactiveEnv,
-  ): { text: string; segments: RichTextSegment[]; deps: ReactiveDeps } {
-    const { value, deps } = this.bindings.tracked(() => this.resolveContentSegments(content, env));
-    return { ...value, deps };
-  }
-
-  protected resolveContentSegments(
-    content: ContentPart[],
-    env: ReactiveEnv,
-  ): { text: string; segments: RichTextSegment[] } {
-    const key: (string | { readonly text: StoryTextRef["text"] })[] = [];
-    const writer = richTextWriter();
-    for (const part of content) {
-      if (part.kind === "literal") {
-        key.push(part.text);
-        writer.write(part.text);
-        continue;
-      }
-      const value = this.bindings.evaluate(part.binding, env);
-      if (isStoryTextRef(value)) {
-        writer.insert(storyTextSegments(value.text));
-        key.push({ text: value.text });
-      } else {
-        const text = this.textOf(value, part.binding);
-        key.push(text);
-        if (text) {
-          writer.insert([{ text }]);
-        }
-      }
-    }
-    return { text: JSON.stringify(key), segments: writer.finish() };
-  }
-
-  protected mountImageContent(
-    parent: Element,
-    content: ContentPart[] | undefined,
-    property: string,
-    env: ReactiveEnv,
-  ): void {
-    const value =
-      content && content.length > 0
-        ? this.resolveContent(content, env)
-        : undefined;
-    this.createImage(parent, [value], property);
+    this.dom.mountRichTextSegments(el, runs);
   }
 
   protected mountCondRegion(
@@ -6621,7 +6001,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected selectBranch(node: IfNode | MatchNode, env: ReactiveEnv): number {
     if (node.kind === "if") {
       for (let i = 0; i < node.branches.length; i += 1) {
-        if (this.isTruthy(this.bindings.evaluate(node.branches[i]!.condition, env))) {
+        if (isTruthy(this.bindings.evaluate(node.branches[i]!.condition, env))) {
           return i;
         }
       }
@@ -6782,7 +6162,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const params = comp.params ?? [];
     for (let i = 0; i < params.length; i += 1) {
       const arg = node.params?.[i];
-      this.bindings.bind(env, params[i]!, arg ? this.resolveProp(arg, callerEnv) : undefined);
+      this.bindings.bind(env, params[i]!, arg ? this.props.resolveProp(arg, callerEnv) : undefined);
     }
   }
 
@@ -6990,42 +6370,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return out;
   }
 
-  protected isTruthy(value: unknown): boolean {
-    return value != null && value !== false;
-  }
-
-  protected contentHasBinding(content: ContentPart[]): boolean {
-    return content.some((p) => p.kind === "binding");
-  }
-
-  protected resolveContent(content: ContentPart[], env: ReactiveEnv): string {
-    let text = "";
-    for (const part of content) {
-      if (part.kind === "literal") {
-        text += part.text;
-      } else {
-        const value = this.bindings.evaluate(part.binding, env);
-        text += this.textOf(value, part.binding);
-      }
-    }
-    return text;
-  }
-
-  protected textOf(value: unknown, binding?: Binding): string {
-    if (value === undefined) {
-      return "";
-    }
-    if (value === null) {
-      return "nil";
-    }
-    if (isStoryTextRef(value)) {
-      return shownText(value.text);
-    }
-    return typeof value === "number" || isStoryRef(value)
-      ? this.bindings.writtenText(value, binding)
-      : String(value);
-  }
-
   refreshLayouts(): void {
     if (!this._reactive) {
       return;
@@ -7068,7 +6412,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const envScope = this.scopeHasEnv(scope);
     for (const entry of scope.texts) {
       if (envScope || this.depsChanged(entry.deps, changes)) {
-        const { text, segments, deps } = this.resolveContentTracked(
+        const { text, segments, deps } = this.props.resolveContentTracked(
           entry.content,
           scope.env,
         );
@@ -7082,10 +6426,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const entry of scope.attrs) {
       if (envScope || this.depsChanged(entry.deps, changes)) {
         const { value: resolved, deps } = this.bindings.tracked(() =>
-          this.resolveShown(entry.propValue, scope.env),
+          this.props.resolveShown(entry.propValue, scope.env),
         );
         entry.deps = deps;
-        const next = this.propToAttr(resolved, entry.boolean);
+        const next = this.props.propToAttr(resolved, entry.boolean);
         if (this._refreshAll || next !== entry.last) {
           entry.last = next;
           this.relimit(entry.element, entry.prop, next);
@@ -7098,7 +6442,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const entry of scope.styles) {
       if (envScope || this.depsChanged(entry.deps, changes)) {
         const { value: resolved, deps } = this.bindings.tracked(() =>
-          this.resolveShown(entry.propValue, scope.env),
+          this.props.resolveShown(entry.propValue, scope.env),
         );
         entry.deps = deps;
         const next = resolved == null ? null : String(resolved);
@@ -7113,7 +6457,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const entry of scope.sliderFills) {
       if (envScope || this.depsChanged(entry.deps, changes)) {
         const { value: pct, deps } = this.bindings.tracked(() =>
-          this.computeFillPercentage(
+          this.dom.computeFillPercentage(
             entry.value,
             entry.min,
             entry.max,

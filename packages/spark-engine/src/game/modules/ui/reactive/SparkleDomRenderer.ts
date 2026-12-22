@@ -1,0 +1,449 @@
+import {
+  BOOLEAN_ATTRIBUTES,
+  ENGINE_PROPS,
+  isAttributeProp,
+  isReservedAttribute,
+  toDataAttributeName,
+  WIDGET_CONTROL_ATTRIBUTE,
+} from "@impower/sparkdown/src/compiler/syntax";
+import type {
+  BodyNode,
+  ContentPart,
+  ElementNode,
+  EventBinding,
+  PropValue,
+} from "@impower/sparkdown/src/compiler/types";
+import type { Argument, ValueMap } from "@impower/sparkdown/src/vm";
+import { hyphenateName } from "../../../../../../sparkle-style-transformer/src/utils/hyphenateName";
+import type { Event } from "../../../core/types/Event";
+import type { Element } from "../classes/helpers/Element";
+import type { ElementState } from "../types/ElementState";
+import { isPlainRichText, type RichTextSegment } from "../utils/parseRichText";
+import { contentHasBinding, isReactiveProp, type PropResolver } from "./PropResolver";
+import type { ReactiveDeps, ReactiveEnv } from "./storyValues";
+import type { VmBindingRuntime } from "./VmBindingRuntime";
+
+export interface ReactiveText {
+  element: Element;
+  content: ContentPart[];
+  last: string;
+  deps: ReactiveDeps;
+}
+
+export interface ReactiveAttr {
+  element: Element;
+  prop: string;
+  propValue: PropValue;
+  boolean: boolean;
+  last: string | null;
+  deps: ReactiveDeps;
+}
+
+export interface ReactiveSliderFill {
+  element: Element;
+  value: PropValue;
+  min: PropValue;
+  max: PropValue;
+  last: string;
+  deps: ReactiveDeps;
+}
+
+export interface ReactiveStyle {
+  element: Element;
+  prop: string;
+  propValue: PropValue;
+  last: string | null;
+  deps: ReactiveDeps;
+}
+
+export interface ElementScope {
+  env: ReactiveEnv;
+  texts: ReactiveText[];
+  attrs: ReactiveAttr[];
+  styles: ReactiveStyle[];
+  sliderFills: ReactiveSliderFill[];
+}
+
+export interface SparkleDomHost<Scope extends ElementScope> {
+  createElement(parent: Element, state: ElementState, before?: Element | null): Element;
+  updateElement(element: Element, state: ElementState): void;
+  createImage(parent: Element, images: unknown[], property: string): void;
+  mountChildren(parent: Element, children: BodyNode[], scope: Scope): void;
+  listen(element: Element, event: string, respond: (event: Event) => void): void;
+}
+
+export interface InputWidget {
+  inputType: string;
+  attributes?: Record<string, string>;
+}
+
+export const INPUT_WIDGETS: Record<string, InputWidget> = {
+  input: { inputType: "text" },
+  slider: { inputType: "range" },
+  checkbox: { inputType: "checkbox" },
+  radio: { inputType: "radio" },
+  switch: { inputType: "checkbox", attributes: { role: "switch" } },
+};
+
+export const ELEMENT_TAGS: Record<string, string> = {
+  link: "a",
+  button: "button",
+  label: "label",
+  span: "span",
+  divider: "hr",
+  list: "ul",
+  orderedlist: "ol",
+  item: "li",
+  table: "table",
+  tablehead: "thead",
+  tablebody: "tbody",
+  tablefoot: "tfoot",
+  tablerow: "tr",
+  head: "th",
+  cell: "td",
+  strong: "strong",
+  emphasis: "em",
+  quote: "blockquote",
+  citation: "cite",
+  h1: "h1",
+  h2: "h2",
+  h3: "h3",
+  h4: "h4",
+  h5: "h5",
+  h6: "h6",
+  code: "code",
+  kbd: "kbd",
+  preformatted: "pre",
+  paragraph: "p",
+  small: "small",
+  sub: "sub",
+  sup: "sup",
+  figure: "figure",
+  caption: "figcaption",
+  picture: "img",
+  article: "article",
+  section: "section",
+  header: "header",
+  footer: "footer",
+  form: "form",
+  fieldset: "fieldset",
+  legend: "legend",
+  foldout: "details",
+  modal: "dialog",
+  progress: "progress",
+};
+
+export const IMPLICIT_LABEL_TAGS: Record<string, { type: string; name: string }> = {
+  foldout: { type: "summary", name: "foldoutlabel" },
+};
+
+type PropEntry = [prop: string, propValue: PropValue];
+
+interface ElementProps {
+  style: Record<string, string | null>;
+  attributes: Record<string, string | null>;
+  styles: Omit<ReactiveStyle, "element">[];
+  attrs: Omit<ReactiveAttr, "element">[];
+}
+
+export const renderedProps = (node: ElementNode): PropEntry[] =>
+  Object.entries(node.props).filter(([prop]) => !ENGINE_PROPS.has(prop));
+
+const attributeNameOf = (prop: string): string | undefined =>
+  isAttributeProp(prop) ? toDataAttributeName(prop) : undefined;
+
+const styleState = (style: ElementProps["style"]): ElementState =>
+  Object.keys(style).length > 0 ? { style } : {};
+
+const optionValueOf = (content: ContentPart[]): PropValue => {
+  const only = content.length === 1 ? content[0] : undefined;
+  if (only?.kind === "binding") {
+    return { kind: "binding", binding: only.binding };
+  }
+  return contentHasBinding(content)
+    ? { kind: "content", content }
+    : { kind: "literal", value: content.map((part) => (part.kind === "literal" ? part.text : "")).join("") };
+};
+
+const eventTableOf = (event: Event | undefined): ValueMap => {
+  const payload = (event ?? {}) as {
+    value?: unknown;
+    checked?: unknown;
+    key?: unknown;
+    type?: unknown;
+  };
+  const table: Record<string, boolean | number | string> = {};
+  if (payload.value != null) {
+    table["value"] =
+      typeof payload.value === "number" || typeof payload.value === "boolean"
+        ? payload.value
+        : String(payload.value);
+  }
+  if (payload.checked != null) {
+    table["checked"] = Boolean(payload.checked);
+  }
+  if (payload.key != null) {
+    table["key"] = String(payload.key);
+  }
+  if (payload.type != null) {
+    table["type"] = String(payload.type);
+  }
+  return table;
+};
+
+export class SparkleDomRenderer<Scope extends ElementScope> {
+  constructor(
+    protected readonly _bindings: VmBindingRuntime,
+    protected readonly _props: PropResolver,
+    protected readonly _host: SparkleDomHost<Scope>,
+  ) {}
+
+  mountInputWidget(
+    parent: Element,
+    node: ElementNode,
+    scope: Scope,
+    name: string,
+    widget: InputWidget,
+    before: Element | null,
+  ): Element {
+    if (!node.content || node.content.length === 0) {
+      return this.mountInputControl(parent, node, scope, name, widget, before);
+    }
+    const entries = renderedProps(node);
+    const labelProps = this.evaluateElementProps(
+      entries.filter(([prop]) => !isAttributeProp(prop)),
+      scope.env,
+    );
+    const controlProps = Object.fromEntries(entries.filter(([prop]) => isAttributeProp(prop)));
+    const toggle = widget.inputType === "checkbox" || widget.inputType === "radio";
+    const label = this._host.createElement(parent, { type: "label", name, ...styleState(labelProps.style) }, before);
+    this.bindProps(label, labelProps, scope);
+    if (!toggle) {
+      this.mountTextContent(label, node.content, scope);
+    }
+    this.mountInputControl(label, { ...node, props: controlProps }, scope, "control", widget, null, true);
+    if (toggle) {
+      this.mountTextContent(label, node.content, scope);
+    }
+    return label;
+  }
+
+  mountTextarea(
+    parent: Element,
+    node: ElementNode,
+    scope: Scope,
+    name: string,
+    before: Element | null,
+  ): Element {
+    const props = this.evaluateElementProps(renderedProps(node), scope.env);
+    const el = this._host.createElement(
+      parent,
+      { type: "textarea", name, attributes: props.attributes, ...styleState(props.style) },
+      before,
+    );
+    this.bindProps(el, props, scope);
+    this.mountEvents(el, node.events, scope);
+    return el;
+  }
+
+  mountDropdown(
+    parent: Element,
+    node: ElementNode,
+    scope: Scope,
+    name: string,
+    before: Element | null,
+  ): Element {
+    const { style, styles, attributes, attrs } = this.evaluateElementProps(renderedProps(node), scope.env);
+    const { value: selected, ...others } = attributes;
+    const el = this._host.createElement(
+      parent,
+      { type: "select", name, attributes: others, ...styleState(style) },
+      before,
+    );
+    this.bindStyles(el, styles, scope);
+    this._host.mountChildren(el, node.children, scope);
+    if (selected !== undefined) {
+      this._host.updateElement(el, { attributes: { value: selected } });
+    }
+    this.bindAttrs(el, attrs.filter(({ prop }) => prop === "value"), scope);
+    this.bindAttrs(el, attrs.filter(({ prop }) => prop !== "value"), scope);
+    this.mountEvents(el, node.events, scope);
+    return el;
+  }
+
+  mountOption(
+    parent: Element,
+    node: ElementNode,
+    scope: Scope,
+    name: string,
+    before: Element | null,
+  ): Element {
+    const entries = renderedProps(node).filter(([prop]) => !isReservedAttribute(prop));
+    if (node.content && !entries.some(([prop]) => prop === "value")) {
+      entries.push(["value", optionValueOf(node.content)]);
+    }
+    const props = this.evaluateElementProps(entries, scope.env, hyphenateName);
+    const el = this._host.createElement(parent, { type: "option", name, attributes: props.attributes }, before);
+    this.mountTextContent(el, node.content, scope);
+    this.bindProps(el, props, scope);
+    this.mountEvents(el, node.events, scope);
+    return el;
+  }
+
+  mountEvents(el: Element, events: EventBinding[], scope: Scope): void {
+    for (const ev of events) {
+      this.mountEvent(el, ev, scope);
+    }
+  }
+
+  mountTextContent(parent: Element, content: ContentPart[] | undefined, scope: Scope): void {
+    if (!content || content.length === 0) {
+      return;
+    }
+    const { text, segments: runs, deps } = this._props.resolveContentTracked(content, scope.env);
+    const plain = isPlainRichText(runs);
+    const span = this._host.createElement(parent, {
+      type: "span",
+      ...(plain ? { content: { text: runs[0]?.text ?? "" } } : {}),
+      style: { display: "inline" },
+    });
+    if (!plain) {
+      this.mountRichTextSegments(span, runs);
+    }
+    if (contentHasBinding(content)) {
+      scope.texts.push({ element: span, content, last: text, deps });
+    }
+  }
+
+  mountRichTextSegments(parent: Element, runs: RichTextSegment[]): void {
+    for (const run of runs) {
+      this._host.createElement(parent, {
+        type: run.tag ?? "span",
+        ...(run.classes?.length ? { name: run.classes.join(" ") } : {}),
+        content: { text: run.text },
+        style: { display: "inline", ...(run.style ?? {}) },
+      });
+    }
+  }
+
+  mountImageContent(
+    parent: Element,
+    content: ContentPart[] | undefined,
+    property: string,
+    env: ReactiveEnv,
+  ): void {
+    const value = content && content.length > 0 ? this._props.resolveContent(content, env) : undefined;
+    this._host.createImage(parent, [value], property);
+  }
+
+  computeFillPercentage(value: PropValue, min: PropValue, max: PropValue, env: ReactiveEnv): string {
+    const num = (p: PropValue): number => {
+      const n = Number(this._props.resolveProp(p, env));
+      return Number.isNaN(n) ? 0 : n;
+    };
+    const v = num(value);
+    const lo = num(min);
+    const hi = num(max);
+    const pct = hi === lo ? 0 : ((v - lo) / (hi - lo)) * 100;
+    return `${Math.max(0, Math.min(100, pct))}%`;
+  }
+
+  protected evaluateElementProps(
+    entries: PropEntry[],
+    env: ReactiveEnv,
+    attributeOf: (prop: string) => string | undefined = attributeNameOf,
+  ): ElementProps {
+    const props: ElementProps = { style: {}, attributes: {}, styles: [], attrs: [] };
+    for (const [prop, propValue] of entries) {
+      const { value: resolved, deps } = this._bindings.tracked(() => this._props.resolveShown(propValue, env));
+      const reactive = isReactiveProp(propValue);
+      const attribute = attributeOf(prop);
+      if (attribute === undefined) {
+        const last = resolved == null ? null : String(resolved);
+        props.style[prop] = last;
+        if (reactive) {
+          props.styles.push({ prop, propValue, last, deps });
+        }
+        continue;
+      }
+      const boolean = BOOLEAN_ATTRIBUTES.has(prop);
+      const last = this._props.propToAttr(resolved, boolean);
+      props.attributes[attribute] = last;
+      if (reactive) {
+        props.attrs.push({ prop: attribute, propValue, boolean, last, deps });
+      }
+    }
+    return props;
+  }
+
+  protected bindProps(element: Element, { styles, attrs }: ElementProps, scope: Scope): void {
+    this.bindStyles(element, styles, scope);
+    this.bindAttrs(element, attrs, scope);
+  }
+
+  protected bindStyles(element: Element, styles: ElementProps["styles"], scope: Scope): void {
+    for (const style of styles) {
+      scope.styles.push({ element, ...style });
+    }
+  }
+
+  protected bindAttrs(element: Element, attrs: ElementProps["attrs"], scope: Scope): void {
+    for (const attr of attrs) {
+      scope.attrs.push({ element, ...attr });
+    }
+  }
+
+  protected mountInputControl(
+    parent: Element,
+    node: ElementNode,
+    scope: Scope,
+    name: string,
+    widget: InputWidget,
+    before: Element | null,
+    labelled = false,
+  ): Element {
+    const props = this.evaluateElementProps(renderedProps(node), scope.env);
+    const attributes = {
+      type: widget.inputType,
+      ...widget.attributes,
+      ...(labelled ? { [WIDGET_CONTROL_ATTRIBUTE]: "" } : {}),
+      ...props.attributes,
+    };
+    const el = this._host.createElement(
+      parent,
+      { type: "input", name, attributes, ...styleState(props.style) },
+      before,
+    );
+    this.bindProps(el, props, scope);
+    if (widget.inputType === "range") {
+      this.mountSliderFill(el, node, scope);
+    }
+    this.mountEvents(el, node.events, scope);
+    return el;
+  }
+
+  protected mountSliderFill(el: Element, node: ElementNode, scope: Scope): void {
+    const value = node.props["value"];
+    if (!value) return;
+    const min: PropValue = node.props["min"] ?? { kind: "literal", value: 0 };
+    const max: PropValue = node.props["max"] ?? { kind: "literal", value: 100 };
+    const { value: pct, deps } = this._bindings.tracked(() => this.computeFillPercentage(value, min, max, scope.env));
+    this._host.updateElement(el, { style: { "--_fill-percentage": pct } });
+    if (value.kind === "binding" || min.kind === "binding" || max.kind === "binding") {
+      scope.sliderFills.push({ element: el, value, min, max, last: pct, deps });
+    }
+  }
+
+  protected mountEvent(el: Element, ev: EventBinding, scope: Scope): void {
+    const handler = ev.handler;
+    this._host.listen(el, ev.event, (event) => {
+      const eventTable = eventTableOf(event);
+      if (handler.kind === "ref") {
+        this._bindings.runHandler(handler.name, eventTable);
+      } else {
+        const value = { kind: "value", value: eventTable } satisfies Argument;
+        this._bindings.evaluate(handler.binding, { ...scope.env, event: value });
+      }
+    });
+  }
+}

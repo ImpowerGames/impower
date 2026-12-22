@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, test } from "vitest";
-import { INPUT_WIDGETS } from "../../src/game/modules/ui/classes/UIModule";
+import { INPUT_WIDGETS } from "../../src/game/modules/ui/reactive/SparkleDomRenderer";
 import { BODY_CHILDREN, bodyChildLists } from "../../src/game/modules/ui/utils/bodyChildren";
 import { createHarness } from "./harness/uiTestHarness";
 
@@ -136,7 +136,7 @@ describe("every route that mounts an element from a node gives it the node's pat
     expect(source.match(/this\.createNodeElement\(/g)).toHaveLength(1);
     expect(source).toContain("return this.notePath(this.createNodeElement(parent, node, scope, before), node, scope);");
     for (const route of ["mountInputWidget", "mountDropdown", "mountTextarea", "mountOption"]) {
-      expect(source.match(new RegExp(`this\\.${route}\\(`, "g")), route).toHaveLength(1);
+      expect(source.match(new RegExp(`this\\.dom\\.${route}\\(`, "g")), route).toHaveLength(1);
     }
   });
 
