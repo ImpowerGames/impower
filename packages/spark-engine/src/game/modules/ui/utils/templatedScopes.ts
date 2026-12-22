@@ -71,6 +71,8 @@ interface LineReads {
   branches: Map<string, Map<object, { chosen?: number; failed: boolean }>>;
   labels: Map<ElementNode, { key: TemplateLabel; env: ScopeEnv; value?: string }[]>;
   bound: ScopeEnv[];
+  decided: Map<object, { branch: number; replaced: boolean }>;
+  throughReplaced: boolean;
 }
 
 const noReads = (): LineReads => ({
@@ -80,6 +82,8 @@ const noReads = (): LineReads => ({
   branches: new Map(),
   labels: new Map(),
   bound: [],
+  decided: new Map(),
+  throughReplaced: false,
 });
 
 const NO_PARAMS: ScopeEnv = Object.freeze({});
@@ -110,6 +114,17 @@ const scalarsOf = (env: ScopeEnv): SurroundingReads["params"][number] =>
     Object.entries(env).flatMap(([name, value]) =>
       typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? [[name, value]] : [],
     ),
+  );
+
+const decidedBranches = (
+  nodes: readonly (IfNode | MatchNode | ForNode)[],
+  { branches }: SurroundingReads,
+): LineReads["decided"] =>
+  new Map(
+    nodes.flatMap((node, index) => {
+      const branch = branches[index];
+      return branch == null ? [] : [[node, { branch, replaced: false }] as const];
+    }),
   );
 
 const hasValues = (env: ScopeEnv): ScopeEnv =>
@@ -351,14 +366,24 @@ export class TemplatedScopes {
     }
     const { nodes, live } = found;
     const params = [...around.params];
+    const decided = decidedBranches(nodes, around);
     const branches = nodes.map((node, index) => {
-      const read = this.readAfter(layout, changed, () => this.branchOf(layout, node, () => undefined));
-      return read.touched ? (read.value ?? null) : around.branches[index]!;
+      const read = this.readAfter(layout, changed, decided, () => this.branchOf(layout, node, () => undefined));
+      if (!read.touched) {
+        return around.branches[index]!;
+      }
+      const branch = read.value ?? null;
+      if (branch === null) {
+        decided.delete(node);
+      } else {
+        decided.set(node, { branch, replaced: branch !== around.branches[index] });
+      }
+      return branch;
     });
     const labels = live.map(({ node, labels: of }, owner) =>
       of.map(({ template, key }, index) => {
         const envOf = () => this.envOf(layout, node, undefined);
-        const read = this.readAfter(layout, changed, () => ({
+        const read = this.readAfter(layout, changed, decided, () => ({
           label: this.labelOf(template, key, envOf),
           params: scalarsOf(envOf()),
         }));
@@ -375,16 +400,18 @@ export class TemplatedScopes {
   protected readAfter<T>(
     layout: string,
     changed: Deps,
+    decided: LineReads["decided"],
     read: () => T,
   ): { value: T; failed: boolean; touched: boolean } {
     const outer = this._now;
-    const reads = noReads();
+    const reads = { ...noReads(), decided };
     reads.moved.set(layout, true);
     this._now = reads;
     try {
       const { value: tracked, failed } = this._reads.quietly(() => this._reads.tracked(read));
       const { value, deps } = tracked;
       const touched =
+        reads.throughReplaced ||
         changed.globals.some((name) => deps.globals.has(name)) || changed.tables.some((table) => deps.tables.has(table));
       return { value, failed, touched };
     } finally {
@@ -401,6 +428,7 @@ export class TemplatedScopes {
     const { nodes, live } = found;
     reads.read = true;
     reads.moved.set(layout, true);
+    decidedBranches(nodes, around).forEach((chosen, node) => reads.decided.set(node, chosen));
     reads.branches.set(
       layout,
       new Map(nodes.map((node, index) => [node, { chosen: around.branches[index] ?? undefined, failed: false }])),
@@ -408,7 +436,9 @@ export class TemplatedScopes {
     const envs = new Map<StreamNode, { env: ScopeEnv; failed: boolean }>();
     reads.envs.set(layout, envs);
     live.forEach(({ node, labels }, owner) => {
-      const params = around.params[owner] ?? {};
+      const names = labels.flatMap((label, index) => (around.labels[owner]![index] === false ? label.names : []));
+      const kept = around.params[owner] ?? {};
+      const params = names.every((name) => name in kept) ? kept : { ...this.paramsNow(reads, layout, node), ...kept };
       const env = Object.fromEntries(labels.flatMap(({ names }) => names.map((name) => [name, params[name]])));
       envs.set(node, { env, failed: false });
       labels.forEach(({ template, key, names }, index) => {
@@ -419,6 +449,25 @@ export class TemplatedScopes {
         }
       });
     });
+  }
+
+  protected paramsNow(reads: LineReads, layout: string, node: StreamNode): ScopeEnv {
+    const outer = this._now;
+    this._now = reads;
+    try {
+      return this._reads.quietly(() => this.showingEnv(layout, node)).value ?? NO_PARAMS;
+    } finally {
+      this._now = outer;
+    }
+  }
+
+  protected branchAt(node: IfNode | MatchNode, env: ScopeEnv): number {
+    const chosen = this.now.decided.get(node);
+    if (!chosen) {
+      return this._reads.selectBranch(node, env);
+    }
+    this.now.throughReplaced ||= chosen.replaced;
+    return chosen.branch;
   }
 
   protected drop(reads: LineReads): void {
@@ -502,7 +551,7 @@ export class TemplatedScopes {
         yield* this.frames(path, index + 1, frame.caller);
       }
     } else if (step.kind === "branch") {
-      if (this._reads.selectBranch(step.node, frame.env) === step.branch) {
+      if (this.branchAt(step.node, frame.env) === step.branch) {
         yield* this.frames(path, index + 1, frame);
       }
     } else {

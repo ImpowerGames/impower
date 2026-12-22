@@ -502,6 +502,67 @@ MIA [send]: three
     await finish();
   });
 
+  test.each([
+    ["shows = false", "receive", "shows = true", "receive", ["one", "two", "three"]],
+    ["shows = true", "send", "shows = false", "receive", ["one", "two", "three"]],
+  ])("a button changes a waiting line only where its own branch reads the value, with `%s`", async (first, two, second, three, expected) => {
+    const source = script(
+      `${THREAD}${view(`if shows then
+    thread(side)
+  else
+    thread("receive")
+  end
+  button "Switch" @click=switch_side`, "dialogue")}`,
+      `
+${first === "shows = true" ? "shows = false" : ""}
+MIA [receive]: one
+${first}
+MIA [${two}]: two
+${second}
+MIA [${second === "shows = true" ? "send" : three}]: three
+`.replace(/\n\n/g, "\n"),
+      "",
+    );
+    const h = await playTo(source, "one");
+    for (let i = 0; i < 12; i += 1) {
+      await tick(h, 100);
+    }
+    h.emitEvent("click", h.observedElementIds()[0]!);
+    for (const words of ["two", "three"]) {
+      await finishThenPress(h);
+      for (let i = 0; i < 5; i += 1) {
+        await tick(h, 0);
+      }
+      expect(shown(h)).toBe(words);
+    }
+    expect(errorsShown(h)).toEqual([]);
+    expect(held(h, "dialogue")).toEqual(expected);
+  });
+
+  test("a label that raised an error on a table reports nothing else when play resumes from a save", async () => {
+    const source = script(
+      `${thread("{pick(which.side)}")}${view("thread(person)", "dialogue")}`,
+      `
+MIA [receive]: one
+person.side = "send"
+MIA [send]: two
+person.side = "receive"
+MIA [receive]: three
+`,
+      "",
+    );
+    const saved = (await playTo(source, "one")).game.save();
+    const h = createHarness(source, 0, { autoOpenAll: false });
+    await h.ready;
+    h.game.context.system.previewing = undefined;
+    expect(h.game.loadToResume(saved)).toBe(true);
+    h.game.start();
+    for (let i = 0; i < 5; i += 1) {
+      await tick(h, 0);
+    }
+    expect(errorsShown(h).filter((message) => !message.includes("no such side"))).toEqual([]);
+  });
+
   test("a label that raised an error on a waiting line is reported when play resumes from a save", async () => {
     const source = script(
       `${thread("{pick(which)}")}${view("thread(side)", "dialogue")}`,
