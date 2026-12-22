@@ -51,6 +51,7 @@ interface CollectedLoadPlan {
 export interface PredictedBatch {
   items: AssetItem[];
   priority: 1 | 2 | 3;
+  lines?: number[];
 }
 
 export class AssetPinCoordinator {
@@ -145,7 +146,7 @@ export class AssetPinCoordinator {
   protected listed(
     batches: readonly PredictedBatch[],
   ): PredictedBatch[] {
-    return [
+    const listed: PredictedBatch[] = [
       ...batches,
       ...this._shownLoads.flatMap((name) => {
         const entry = this._host.sceneAssets?.[name];
@@ -153,9 +154,10 @@ export class AssetPinCoordinator {
           ? [{ items: this.sceneLoadItems(entry), priority: 2 as const }]
           : [];
       }),
-    ]
+    ];
+    return listed
       .filter(({ items }) => items.length > 0)
-      .map(({ items, priority }) => ({ items, priority }));
+      .map(({ items, priority, lines }) => ({ items, priority, lines }));
   }
 
   hasPredicted(batches: readonly PredictedBatch[]): boolean {
@@ -172,12 +174,14 @@ export class AssetPinCoordinator {
     if (predicted.length === 0) {
       predicted.push({ items: [], priority: 2 });
     }
-    predicted.forEach(({ items, priority }, index) => {
+    predicted.forEach(({ items, priority, lines }, index) => {
       void this._host.emit(
         PrefetchAssetsMessage.type.notification({
           items,
           priority,
           replace: index === 0,
+          ...(lines ? { lines } : {}),
+          ...(index < predicted.length - 1 ? { more: true } : {}),
         }),
       );
     });
