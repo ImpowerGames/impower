@@ -32,7 +32,7 @@ import {
   finalBeatWritePhase,
   splitBeatWritePhases,
 } from "../../../core/classes/presenters/beatWrites";
-import { aheadLine, holdsWords, lineEntry, lineLabelled, numberEntries, streamAt, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
+import { aheadLine, firstNamed, holdsWords, knownAfter, lineEntry, lineLabelled, numberEntries, streamAt, streamEntry, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
 import { TemplatedScopes } from "../utils/templatedScopes";
 import { mountedBranch } from "../utils/mountedBranch";
 import { LaterArrivals } from "../utils/laterArrivals";
@@ -87,6 +87,7 @@ import {
   viewStreams,
   templateSignature,
   templatesReadScope,
+  type EntryPropOf,
   type TemplateCaller,
 } from "@impower/sparkdown/src/compiler/syntax";
 import {
@@ -1962,7 +1963,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     moved: (layout) => this.scopeMoved(layout),
     waiting: () => this._game.module.interpreter.queuedBeats,
     tracking: () => Boolean(this._building) || this.bindings.tracking,
-    resolve: (prop, env) => this.resolveProp(prop, env),
+    resolve: (prop, env) => this.bindings.passingNil(() => this.resolveProp(prop, env)),
     text: (value) => this.textOf(value),
     quietly: (read) => this.bindings.quietly(read),
     tracked: (read) => this.bindings.tracked(read),
@@ -11086,15 +11087,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             const line = this.entryFor(node, instructions, at);
             const pending = ending.get(id);
             const joins = pending !== undefined && !this.continuesEntry(node, line, pending, at);
-            const adds =
-              joins || (line !== undefined && !addsAfter(this.resolvedTemplate(node, line, at)));
-            return { node, id, at, line, joins, adds };
+            const { entryProps } = $.streamSettings;
+            const after = entryProps.startsAfter({
+              template: line && this.resolvedTemplate(node, line, at),
+              propOf: entryProps.propsAt(node, at, run?.lanes.get(id)?.gathering.reads ?? instructions),
+              known: knownAfter(states[id], states[id]?.beat === beat || Boolean(instructions.hold), key, (last) =>
+                this.continuesEntry(node, line, last, at),
+              ),
+            });
+            return { node, id, at, line, joins, adds: joins || (line !== undefined && !after), after };
           });
           const adds = lines.some((stream) => stream.adds);
           const entered = lines.some((stream) => stream.line !== undefined);
           const repeated =
             Boolean(instructions.hold) || lines.some(({ id }) => states[id]?.beat === beat);
-          for (const { node, id, at, line, joins } of lines) {
+          for (const { node, id, at, line, joins, after } of lines) {
             const lane = run?.lanes.get(id);
             const stream = states[id] ?? { entries: [], current: 0 };
             const repeat = stream.beat === beat || Boolean(instructions.hold);
@@ -11139,7 +11146,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                     const entry = this.entryFor(node, next, at);
                     return entry &&
                       !entry.shown &&
-                      (!endsAfter(position, entry) || !addsAfter(this.resolvedTemplate(node, entry, at)))
+                      (!endsAfter(position, entry) || !this.addsAfterAt(node, entry, at, lane.aheadReads[position]))
                       ? [entry]
                       : [];
                   })
@@ -11153,6 +11160,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 carry,
                 closed,
                 holdsOwn: reserves && !endsAfter(-1, line),
+                after,
+                propOf: $.streamSettings.entryProps.propsAt(node, at, instructions),
               },
               ahead,
               at,
@@ -11169,7 +11178,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         this._closing.clear();
         for (const [id, stream] of before) {
-          if ((!live[id] || live[id].restart?.closed) && this.joinPending(stream, streamAt(id))) {
+          if ((!live[id] || live[id].restart?.closed) && this.joinPending(stream, streamAt(id), instructions)) {
             this._closing.set(id, stream);
           }
         }
@@ -11210,7 +11219,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         stream: StreamState,
         node: StreamNode,
         instructions: Instructions,
-        options: { repeat: boolean; carry?: number; closed: boolean; holdsOwn: boolean },
+        options: { repeat: boolean; carry?: number; closed: boolean; holdsOwn: boolean; after: boolean; propOf: EntryPropOf },
         ahead: StreamEntry[],
         at: StreamAt,
       ): void {
@@ -11228,7 +11237,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const ended = options.repeat ? stream.joined : stream.after;
         const carriedOn = !options.repeat && continues(ended) ? ended : undefined;
         const joining = carriedOn ? undefined : ended;
-        const after = line !== undefined && addsAfter(this.resolvedTemplate(node, line, at));
+        const { after, repeat } = options;
+        const arriving = (entry: StreamEntry) =>
+          $.streamSettings.entryProps.arriving(entry, this.resolvedTemplate(node, entry, at), at, options.propOf);
         const extendsLast = (entries: readonly StreamEntry[]): boolean =>
           !after && !ended && continues(entries[entries.length - 1]);
         const restart: StreamRestart | undefined = options.repeat
@@ -11256,7 +11267,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               .slice(before.length - restart.carried)
               .map((kept): StreamEntry => ({ ...kept, carried: true }))
           : before;
-        const joined = restart?.closed ? undefined : joining;
+        const joined = restart?.closed || !joining ? undefined : repeat ? joining : arriving(joining);
         let next = stream.next ?? 0;
         const id =
           extended?.id ??
@@ -11270,11 +11281,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (line && !options.repeat && !extended && !carriedOn) {
           next = id + 1;
         }
-        const entry: StreamEntry | undefined = line && {
+        const added = extended ?? (repeat && !after ? stream.entries[stream.current] : undefined);
+        const own: StreamEntry | undefined = line && {
           ...line,
           id,
           ...(extended && (restart || extended.carried) ? { carried: true as const } : {}),
+          ...(added?.from ? { from: added.from } : {}),
         };
+        const entry = own && !after && !added ? arriving(own) : own;
         const reserved = options.repeat
           ? ahead
           : [
@@ -11325,6 +11339,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         } else {
           delete stream.absorbed;
         }
+      }
+
+      protected addsAfterAt(node: StreamNode, entry: StreamEntry, at: StreamAt, reads: Instructions | undefined): boolean {
+        return addsAfter(this.resolvedTemplate(node, entry, at), $.streamSettings.entryProps.propsAt(node, at, reads));
       }
 
       protected continuesEntry(
@@ -11405,22 +11423,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (template < 0) {
           return undefined;
         }
-        const entry: StreamEntry = { template, templateKey: templateSignature(node.templates[template]!), text };
-        if (instructions.variant) {
-          entry.variant = instructions.variant;
-        }
-        if (instructions.speaker?.character) {
-          entry.speaker = instructions.speaker.character;
-        }
-        const shown = Object.fromEntries(
-          Object.entries(instructions.extended ?? {}).filter(
-            ([target, count]) => count > 0 && text[target],
-          ),
-        );
-        if (Object.keys(shown).length > 0) {
-          entry.shown = shown;
-        }
-        return entry;
+        return streamEntry(node, template, instructions, text);
       }
 
       mounted(stream: MountedStream): void {
@@ -11929,7 +11932,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected signatureOf(stream: StreamState | undefined, entry: StreamEntry): string {
-        const { carried: _carried, ...shown } = entry;
+        const { carried: _carried, from: _from, ...shown } = entry;
         return `${stream?.cleared ?? 0}:${shown.id}:${JSON.stringify(shown)}`;
       }
 
@@ -12173,30 +12176,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected originOf(mount: MountedStream, entry: StreamEntry, own: ReadonlySet<Element>): Element | undefined {
-        const word = fromWord(this.resolvedTemplate(mount.node, entry, mount.at));
+        const word = entry.from ?? fromWord(this.resolvedTemplate(mount.node, entry, mount.at));
         const root = $._mountedLayouts.get(mount.at.layout)?.element;
-        if (!word || !root) {
-          return undefined;
-        }
-        const find = (el: Element): Element | undefined => {
-          for (const child of el.children) {
-            if (own.has(child)) {
-              continue;
-            }
-            if (child.name.split(" ").includes(word)) {
-              return child;
-            }
-            const found = find(child);
-            if (found) {
-              return found;
-            }
-          }
-          return undefined;
-        };
-        return find(root);
+        return word && root ? firstNamed(root, word, own) : undefined;
       }
 
-      protected joinPending(stream: StreamState, at: StreamAt): boolean {
+      protected joinPending(stream: StreamState, at: StreamAt, reads?: Instructions): boolean {
         const node = viewStreams($._game.program?.sparkle, at.layout)[at.index];
         if (!stream.after || !node) {
           return false;
@@ -12205,7 +12190,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           stream,
           node,
           {} as Instructions,
-          { repeat: false, closed: false, holdsOwn: false },
+          {
+            repeat: false,
+            closed: false,
+            holdsOwn: false,
+            after: false,
+            propOf: $.streamSettings.entryProps.propsAt(node, at, reads),
+          },
           [],
           at,
         );

@@ -394,6 +394,8 @@ A reply written with a second wait, `SAM [send]: Got it. > >`, as in the example
 
 The preview on a line, a step back and a loaded save show an `#add=after` entry for every line that has ended by that point, settled, and none for the line shown. A click during a run leaves every entry that would have joined by the run's end in place.
 
+`#add` takes a live value written with `{ }`, as in `#add={reply_timing}`. It is read when the entry's line starts: the entry is added when that line ends if the value is `after`, and when the line starts if it is nil or empty text. The lines of a run are read when the run's first line shows, as a stream's own settings are (see [Live values](#live-values)). A value that is not `after` is reported while the game runs, as a warning in the Problems panel, and that entry is added when its line starts.
+
 `#add` takes one value, `after`; without it the entry is added when its line starts. `#add` on an element that is not a stream's template, or on a cast's template, gets a warning that says where it applies, and any other value gets "`#add` should be `after`, where the entry is added when its line ends; without `#add` it is added when its line starts".
 
 #### A visible backlog
@@ -509,6 +511,23 @@ define style.said {
 ```
 
 The preview on a line, a step back and a loaded save show the entry at its own place with no move, and a click during a run leaves it at its own place.
+
+`#from` takes a live value written with `{ }`, as in `#from={reply_origin}`. It is read when the entry is added, and nil or empty text gives the entry no element to start from. A value that names no element in the view is reported while the game runs, as a warning in the Problems panel, and that entry arrives as any entry does:
+
+```sparkdown
+store reply_timing = "after"
+store reply_origin = "draft"
+
+view phone {
+  stream.thread #advance=auto {
+    template.dialogue.bubble.incoming #variant=receive { text }
+    template.dialogue.bubble.outgoing #variant=send #add={reply_timing} #from={reply_origin} { text }
+  }
+  compose {
+    dialogue.draft #variant=send #clear { text }
+  }
+}
+```
 
 `#from` on an element that is not a stream's template, or on a cast's template, gets a warning that says where it applies. `#from` with no value, or with a word that no element written in the same view carries, gets a warning such as "No element in `phone` has the name or class `drft`."
 

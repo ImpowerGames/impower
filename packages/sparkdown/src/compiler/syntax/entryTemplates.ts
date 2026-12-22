@@ -89,6 +89,17 @@ export const onlyOnStream = (key: string) => `\`#${key}\` only applies to a \`st
 export const fromNamesNothing = (view: string, word: string) =>
   `No element in \`${view}\` has the name or class \`${word}\`.`;
 
+export const refusedAdd = (got: string | number | boolean): string =>
+  `\`#add\` got \`${got}\`. It should be \`after\`, where the entry is added when its line ends. This entry is added when its line starts.`;
+
+export const refusedFrom = (got: string | number | boolean, view: string, word: string | undefined): string => {
+  const reason =
+    word === undefined
+      ? "It names the element the entry starts level with, by its name or one of its classes."
+      : fromNamesNothing(view, word);
+  return `\`#from\` got \`${got}\`. ${reason} This entry arrives as any entry does.`;
+};
+
 export const writtenWords = (
   nodes: readonly BodyNode[] | undefined,
   skip: (node: ElementNode, template: boolean) => boolean,
@@ -196,12 +207,12 @@ export function entryTemplateWarnings(root: TemplateRoot, project?: TemplateProj
       }
     } else if (owner === "stream") {
       const add = Object.hasOwn(node.props ?? {}, "add") ? node.props["add"] : undefined;
-      if (add && !addsAfter(node)) {
+      if (add?.kind === "literal" && !addsAfter(node)) {
         warnings.push({ at: add, code: "template-prop", message: ADD_VALUE });
       }
       const from = Object.hasOwn(node.props ?? {}, "from") ? node.props["from"] : undefined;
       const word = fromWord(node);
-      if (from && !word) {
+      if (from?.kind === "literal" && !word) {
         warnings.push({ at: from, code: "template-prop", message: FROM_VALUE });
       } else if (from && word && !writtenWords(root.children, (seen) => seen === node).has(word)) {
         warnings.push({ at: from, code: "template-prop", message: fromNamesNothing(root.name, word) });

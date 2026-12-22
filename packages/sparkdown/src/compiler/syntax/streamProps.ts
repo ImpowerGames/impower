@@ -30,6 +30,8 @@ export const STREAM_PROP_NAMES = Object.keys(STREAM_PROPS) as StreamPropName[];
 
 export const STREAM_TEMPLATE_PROPS = ["add", "from"] as const;
 
+export type EntryPropName = (typeof STREAM_TEMPLATE_PROPS)[number];
+
 export const STREAM_CHECKED_PROPS: ReadonlySet<string> = new Set([...STREAM_PROP_NAMES, ...STREAM_TEMPLATE_PROPS, "clear"]);
 
 export type StreamPropReading<K extends StreamPropName> =
@@ -71,16 +73,22 @@ export const marksClear = (node: ElementNode): boolean => {
   return clear?.kind === "literal" && clear.value === true;
 };
 
-export const streamPropOf = (node: ElementNode, name: StreamPropName): PropValue | undefined =>
+export const streamPropOf = (node: ElementNode, name: StreamPropName | EntryPropName): PropValue | undefined =>
   Object.hasOwn(node.props ?? {}, name) ? node.props[name] : undefined;
 
 export const writtenStreamProp = (
   node: ElementNode,
-  name: StreamPropName,
+  name: StreamPropName | EntryPropName,
 ): string | number | boolean | undefined => {
   const prop = streamPropOf(node, name);
   return prop?.kind === "literal" ? prop.value : undefined;
 };
 
+const isLive = (node: ElementNode, name: StreamPropName | EntryPropName): boolean =>
+  (streamPropOf(node, name)?.kind ?? "literal") !== "literal";
+
 export const liveStreamProps = (node: ElementNode): StreamPropName[] =>
-  STREAM_PROP_NAMES.filter((name) => (streamPropOf(node, name)?.kind ?? "literal") !== "literal");
+  STREAM_PROP_NAMES.filter((name) => isLive(node, name));
+
+export const liveEntryProps = (template: ElementNode): EntryPropName[] =>
+  STREAM_TEMPLATE_PROPS.filter((name) => isLive(template, name));

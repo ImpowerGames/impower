@@ -1,7 +1,7 @@
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ComponentNode, ElementNode, StreamNode } from "../types/sparkleTypes";
 import { hashText } from "../../morph/hash";
-import { liveStreamProps } from "./streamProps";
+import { liveEntryProps, liveStreamProps, writtenStreamProp, type EntryPropName } from "./streamProps";
 import { controlFlowBodies, fillsOf, isCast, isStream, isTemplated, walkViewTree, type ViewTreePath, type TemplateCaller } from "./viewTree";
 
 export type TemplateLabel = "variant" | "speaker";
@@ -112,17 +112,21 @@ export const writtenTemplateLabel: TemplateLabelOf = (template, key) => {
 
 export const ADD_AFTER = "after";
 
-export const addsAfter = (template: ElementNode | undefined): boolean => {
-  const prop = template && Object.hasOwn(template.props ?? {}, "add") ? template.props["add"] : undefined;
-  return prop?.kind === "literal" && prop.value === ADD_AFTER;
+export type EntryPropOf = (template: ElementNode, name: EntryPropName) => string | number | boolean | undefined;
+
+export const addsAfter = (template: ElementNode | undefined, propOf: EntryPropOf = writtenStreamProp): boolean =>
+  template !== undefined && propOf(template, "add") === ADD_AFTER;
+
+export const fromWord = (
+  template: ElementNode | undefined,
+  propOf: EntryPropOf = writtenStreamProp,
+): string | undefined => {
+  const word = template && propOf(template, "from");
+  return typeof word === "string" && /^[\w-]+$/.test(word) ? word : undefined;
 };
 
-export const fromWord = (template: ElementNode | undefined): string | undefined => {
-  const prop = template && Object.hasOwn(template.props ?? {}, "from") ? template.props["from"] : undefined;
-  return prop?.kind === "literal" && typeof prop.value === "string" && /^[\w-]+$/.test(prop.value)
-    ? prop.value
-    : undefined;
-};
+export const readsLiveProps = (node: StreamNode): boolean =>
+  liveStreamProps(node).length > 0 || node.templates.some((template) => liveEntryProps(template).length > 0);
 
 const limits = (template: ElementNode, key: TemplateLabel): boolean =>
   Object.hasOwn(template.props ?? {}, key);
@@ -220,7 +224,7 @@ export function templatesReadScope(
 ): boolean {
   const streams = viewStreams(sparkle, viewName);
   return (
-    streams.some((node) => liveStreamProps(node).length > 0) ||
+    streams.some(readsLiveProps) ||
     [...streams, ...viewCasts(sparkle, viewName)].some((node) =>
       node.templates.some((template) =>
         (["variant", "speaker"] as const).some(
@@ -313,6 +317,48 @@ export function templatedPaths(
   }
   return paths;
 }
+
+type ViewWords = Map<string, Set<ElementNode | undefined>>;
+
+const wordsBySparkle = new WeakMap<object, Map<string, ViewWords>>();
+
+function findViewWords(sparkle: SparkProgram["sparkle"] | undefined, viewName: string): ViewWords {
+  const words: ViewWords = new Map();
+  walkViewTree(sparkle, viewName, ({ node, template, screen }) => {
+    if (screen) {
+      return;
+    }
+    const names = template?.choice === node ? (node.classes ?? []) : [node.tag, ...(node.classes ?? [])];
+    for (const name of names) {
+      words.set(name, (words.get(name) ?? new Set()).add(template?.choice));
+    }
+  });
+  return words;
+}
+
+function viewWords(sparkle: SparkProgram["sparkle"] | undefined, viewName: string): ViewWords {
+  if (!sparkle) {
+    return new Map();
+  }
+  let byView = wordsBySparkle.get(sparkle);
+  if (!byView) {
+    byView = new Map();
+    wordsBySparkle.set(sparkle, byView);
+  }
+  let words = byView.get(viewName);
+  if (!words) {
+    words = findViewWords(sparkle, viewName);
+    byView.set(viewName, words);
+  }
+  return words;
+}
+
+export const viewNamesElement = (
+  sparkle: SparkProgram["sparkle"] | undefined,
+  viewName: string,
+  word: string,
+  template: ElementNode,
+): boolean => [...(viewWords(sparkle, viewName).get(word) ?? [])].some((owner) => owner !== template);
 
 function viewTemplated(
   sparkle: SparkProgram["sparkle"] | undefined,
