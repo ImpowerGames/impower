@@ -670,32 +670,62 @@ describe("PlayerBar Run button", () => {
     expect(onStop).toHaveBeenCalledTimes(1);
   });
 
-  it("stays Run and disabled while a start is pending", () => {
-    const onRun = vi.fn();
-    const $ = mount({
-      state: initialPlayerBarState,
-      controls: { run: true },
-      starting: true,
-      onRun,
-    });
-    expect(read($)).toMatchObject({ name: "Run", disabled: "true" });
-    act(() => $("#run-button")!.click());
-    expect(onRun).not.toHaveBeenCalled();
+  const ring = ($: ReturnType<typeof mount>) => {
+    const button = $("#run-button")!;
+    return {
+      loading: button.hasAttribute("data-loading"),
+      rings: button.querySelectorAll('.loading-ring[aria-hidden="true"]').length,
+    };
+  };
+
+  it("reads Stop under a ring from the press of Run, and a press cancels the start", () => {
+    for (const run of [null, 1]) {
+      const onRun = vi.fn();
+      const onStop = vi.fn();
+      const $ = mount({
+        state: runState({ awaitingPicture: "play", run }),
+        controls: { run: true },
+        runRefusal: "The program has errors.",
+        onRun,
+        onStop,
+      });
+      expect(read($)).toMatchObject({ name: "Stop", disabled: null, title: "Stop" });
+      expect(ring($)).toEqual({ loading: true, rings: 1 });
+      act(() => $("#run-button")!.click());
+      expect([onRun.mock.calls.length, onStop.mock.calls.length]).toEqual([0, 1]);
+    }
   });
 
-  it("stays Run and disabled while a pending start has already allocated its run", () => {
+  it("reads Run under a ring from the press of Stop, and a press starts again", () => {
     const onRun = vi.fn();
-    const onStop = vi.fn();
     const $ = mount({
-      state: runState({ launchState: "play", run: 1 }),
+      state: runState({ awaitingPicture: "preview", launchState: "play", run: 1 }),
       controls: { run: true },
-      starting: true,
       onRun,
-      onStop,
     });
-    expect(read($)).toMatchObject({ name: "Run", disabled: "true" });
+    expect(read($)).toMatchObject({ name: "Run", disabled: null });
+    expect(ring($)).toEqual({ loading: true, rings: 1 });
     act(() => $("#run-button")!.click());
-    expect([onRun.mock.calls.length, onStop.mock.calls.length]).toEqual([0, 0]);
+    expect(onRun).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps Restart greyed out while the game starts", () => {
+    const $ = mount({
+      state: runState({ awaitingPicture: "play", launchState: "ended", run: 1 }),
+      controls: { run: true },
+    });
+    const restart = $("#restart-button")!;
+    expect([restart.getAttribute("aria-disabled"), restart.title]).toEqual([
+      "true",
+      "The game is starting.",
+    ]);
+  });
+
+  it("has no ring while no picture is awaited", () => {
+    for (const state of [initialPlayerBarState, runState({ launchState: "play", run: 1 })]) {
+      const $ = mount({ state, controls: { run: true } });
+      expect(ring($)).toEqual({ loading: false, rings: 0 });
+    }
   });
 
   it("keeps Space and Enter on its controls from the game's window key handlers", () => {

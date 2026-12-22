@@ -59,7 +59,7 @@ export default function SparkWebPlayer({
     view: PlayerBarView;
   }>({
     state: initialPlayerBarState,
-    view: { routeShown: false, snapping: false, starting: false },
+    view: { routeShown: false, snapping: false },
   });
 
   useEffect(() => {
@@ -163,7 +163,6 @@ export default function SparkWebPlayer({
           routeButtonRef={routeButtonRef}
           savesButtonRef={savesButtonRef}
           runRefusal={bar.view.runRefusal}
-          starting={bar.view.starting}
           previewAudio={bar.view.previewAudio}
           onPreviewAudio={(source, enabled) => controllerRef.current?.changePreviewAudio(source, enabled)}
           replayShortcut={replayShortcut || undefined}

@@ -28,6 +28,8 @@ const markAt = (perf: Performance, name: string): number =>
   perf.mark(name)?.startTime ?? perf.now();
 
 export class BatchMarks {
+  onFired?: () => void;
+
   protected _count = 0;
 
   protected _batches = new WeakMap<BatchElementsParams, BatchEntries>();
@@ -61,6 +63,7 @@ export class BatchMarks {
   }
 
   fired(params: BatchElementsParams): void {
+    this.onFired?.();
     const entries = this._batches.get(params);
     const perf = timeline();
     if (!entries || !perf) {
