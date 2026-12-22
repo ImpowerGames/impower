@@ -26,6 +26,9 @@ const delayLineStart = (instructions: Instructions, seconds: number): void => {
   mapLists(instructions.writes, (event) => ({ ...event, after: (event.after ?? 0) + seconds }));
 };
 
+export const layoutWaits = (instructions: Instructions | undefined): boolean =>
+  Object.values(instructions?.layout ?? {}).some((events) => events.some((event) => event.wait));
+
 export const joinWordHolds = (into: Instructions, first: Instructions, second: Instructions): void => {
   const hold = first.wordsAfter ?? 0;
   if (hold > 0) {

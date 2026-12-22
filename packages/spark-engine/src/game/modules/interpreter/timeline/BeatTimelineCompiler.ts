@@ -81,6 +81,7 @@ export class BeatTimelineCompiler {
         }
         if (chunk.tag) {
           this.emitDirectiveInstructions(state, phraseTarget, chunk, fadeDuration);
+          if (this.waitsPastOpening(chunk)) state.opening = false;
         }
         if (chunk.duration) {
           if (!isWrite) {
@@ -97,6 +98,10 @@ export class BeatTimelineCompiler {
 
     this.emitTypewriterSynth(state);
     return state.result;
+  }
+
+  protected waitsPastOpening(chunk: Chunk): boolean {
+    return Boolean(chunk.clauses?.wait) && (chunk.tag !== "image" || chunk.control === "animate");
   }
 
   protected isLineWord(chunk: Chunk, options?: InstructionOptions): boolean {
@@ -271,7 +276,7 @@ export class BeatTimelineCompiler {
       speaker: options?.spoken ? character : undefined,
       debug: this._contextView.isDebugging,
       voiced: false,
-      opening: !options?.delay && !options?.followsWords,
+      opening: !options?.delay && !options?.followsOpening,
       hold: 0,
       time: options?.delay || 0,
     };

@@ -53,6 +53,12 @@ ${arrives ? ARRIVES : ""}view main {
     text
   }
 }
+view panel {
+  text "Panel"
+}
+define audio.ding {
+  src = "https://example.com/ding.mp3"
+}
 scene start
 ${body}
 end
@@ -242,6 +248,31 @@ describe("a picture written before a line's first word and first pause starts wi
     expect(pictures(h.messages, "backdrop")).toEqual([]);
     await settle(400);
     expect(pictures(h.messages, "backdrop")).toEqual([{ time: clock.now + LEAD, shows }]);
+  });
+
+  test.each([
+    ["an `open`", "[[open panel using fade over 2s wait]] [[show backdrop dusk]] You look inside."],
+    ["an `open` on a row with no words", "[[open panel using fade over 2s wait]] [[show backdrop dusk]]"],
+    ["a sound", "[[play ding wait]] [[show backdrop dusk]] It rings."],
+    ["an `[[animate]]`", "[[animate portrait with shake wait]] [[show backdrop dusk]] It shakes."],
+  ])("a picture after %s that says to wait is held until the line's motion has ended", async (_, text) => {
+    const { h, clock, play, settle } = await story(`  ${text}`);
+    const { beat } = await play();
+    const [picture] = beat.image!["backdrop"]!;
+    expect(picture!.startsWithLine).toBeUndefined();
+    expect(pictures(h.messages, "backdrop")).toEqual([]);
+    await settle(2000);
+    expect(pictures(h.messages, "backdrop")).toEqual([{ time: clock.now + LEAD, shows: ["dusk"] }]);
+  });
+
+  test.each([
+    ["on the cue", "MIA [[open panel using fade over 2s wait]]: [[show backdrop dusk]] Look.", undefined],
+    ["after the picture", "[[show backdrop dusk]] [[open panel using fade over 2s wait]] You look inside.", true],
+    ["with no `wait`", "[[open panel using fade over 2s]] [[show backdrop dusk]] You look inside.", true],
+  ])("an `open` %s leaves the picture's start as the row reads", async (_, text, startsWithLine) => {
+    const { play } = await story(`  ${text}`);
+    const { beat } = await play();
+    expect(beat.image!["backdrop"]![0]!.startsWithLine).toBe(startsWithLine);
   });
 
   test("a picture before the words and one after them on the same element are sent apart, each at its own time", async () => {

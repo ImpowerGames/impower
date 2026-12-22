@@ -23,7 +23,7 @@ import {
   type BoxPair,
 } from "../parse/storyLineTokens";
 import type { BeatTimelineCompiler } from "../timeline/BeatTimelineCompiler";
-import { joinWordHolds, orderLineStart } from "../utils/lineStart";
+import { joinWordHolds, layoutWaits, orderLineStart } from "../utils/lineStart";
 import type { InstructionOptions } from "../types/InstructionOptions";
 
 export type { BoxPair };
@@ -629,6 +629,9 @@ export class BeatQueueStore {
           cueOptions,
         );
       }
+      if (layoutWaits(characterNameInstructions) || layoutWaits(characterParentheticalInstructions)) {
+        cueOptions.followsOpening = true;
+      }
     }
     return { cueOptions, characterNameInstructions, characterParentheticalInstructions };
   }
@@ -862,7 +865,7 @@ export class BeatQueueStore {
       const choiceInstructions = this.parseInstructions(choices[i]!, `choice ${i}`, {
         ...cueOptions,
         delay: lastTextbox.end,
-        followsWords: Boolean(lastTextbox.text),
+        followsOpening: Boolean(lastTextbox.text),
         choice: true,
       });
       this.merge(lastTextbox, choiceInstructions);
