@@ -16,7 +16,7 @@ const script = (template: string) => `define character.RAFFLES {
   name = "RAFFLES"
 }
 
-layout phone {
+view phone {
   stream.thread.messages #height=240px {
     ${template}
   }

@@ -16,7 +16,7 @@ describe("single-quoted element content", () => {
   test("renders, and keeps the double quotes it contains", async () => {
     const h = await render(
       [
-        "layout main {",
+        "view main {",
         "  column {",
         `    text '"Maecenas vehicula metus tellus."'`,
         "  }",
@@ -30,7 +30,7 @@ describe("single-quoted element content", () => {
 
   test.skip("is literal — braces survive (runtime display parse still eats them)", async () => {
     const h = await render(
-      ["layout main {", "  column {", `    text '{x {y} z}'`, "  }", "}"].join(
+      ["view main {", "  column {", `    text '{x {y} z}'`, "  }", "}"].join(
         "\n",
       ),
     );
@@ -41,7 +41,7 @@ describe("single-quoted element content", () => {
     const h = await render(
       [
         "store who = \"world\"",
-        "layout main {",
+        "view main {",
         "  column {",
         '    text "hello {who}"',
         "  }",

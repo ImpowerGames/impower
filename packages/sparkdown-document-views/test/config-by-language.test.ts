@@ -177,7 +177,7 @@ const VSCODE_HEADER_ENTER: [header: string, close: string, indent: string, inden
   ["function f(callback: () -> ())", "end", "", true],
   ["define character.Hero as Actor {", "}", "", true],
   ["function f(a: number): number", "end", "", false],
-  ["layout sheet {", "}", "", true],
+  ["view sheet {", "}", "", true],
   ["define style.list {", "}", "", true],
   ["component card(title) {", "}", "", true],
   ["screen hud {", "}", "", true],

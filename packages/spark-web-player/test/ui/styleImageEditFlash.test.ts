@@ -15,7 +15,7 @@ const source = (text: string, clear = false) => `define character.hero {
   name = "HERO"
 }
 
-layout card {
+view card {
   box${clear ? " #clear" : ""} {
     image
   }
@@ -175,7 +175,7 @@ const JUMPS = `define character.hero {
   name = "HERO"
 }
 
-layout card {
+view card {
   box {
     image
   }
@@ -222,7 +222,7 @@ const AFTER_LINE_PICTURE = (third: string, fourth: string) => `define character.
   name = "HERO"
 }
 
-layout card {
+view card {
   box #clear {
     image
   }
@@ -380,7 +380,7 @@ const HIDDEN = (lines: string) => `define character.hero {
   name = "HERO"
 }
 
-layout card {
+view card {
   box {
     image
   }
@@ -490,7 +490,7 @@ test("boxes of a layout opened after a line picture was shown while it was close
   name = "HERO"
 }
 
-layout card {
+view card {
   box #clear {
     image
   }
@@ -525,7 +525,7 @@ const PARTIAL_EXTENDED = (tail: string) => `define character.hero {
   name = "HERO"
 }
 
-layout main {
+view main {
   box #clear {
     image
   }
@@ -572,7 +572,7 @@ test("the line after a previewed extended beat still empties a #clear box's line
   name = "HERO"
 }
 
-layout main {
+view main {
   box #clear {
     image
   }

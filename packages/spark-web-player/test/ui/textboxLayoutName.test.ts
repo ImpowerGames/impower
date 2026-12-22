@@ -25,7 +25,7 @@ async function opened(source: string, name: string): Promise<DOMHarness> {
   return h;
 }
 
-const HUD = `layout hud {
+const HUD = `view hud {
   hud {
     text "HP"
   }
@@ -80,7 +80,7 @@ describe("a layout and an element with the same name", () => {
 
   test("a layout with no self-named element keeps its name on its root", async () => {
     const h = await opened(
-      `layout panel {
+      `view panel {
   box {
     text "Rope"
   }
