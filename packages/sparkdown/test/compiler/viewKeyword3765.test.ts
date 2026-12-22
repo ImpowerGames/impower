@@ -60,7 +60,7 @@ describe("a piece of interface is declared with `view` alone (I-3765, I-3770)", 
 
   test("a line of prose, a store and a prop may use the word `layout`", () => {
     const source =
-      'store layout_name = "a"\n\ndefine style.box {\n  transition_property = "layout"\n}\n\nscene start\n  layout the room as it was.\nend\n';
+      'store layout = "a"\n\ndefine style.box {\n  transition_property = "layout"\n}\n\nscene start\n  layout the room as it was.\nend\n';
     expect(reported({ [MAIN_URI]: source })).toEqual([]);
   });
 });

@@ -75,6 +75,23 @@ describe("the language server calls a piece of interface a view (I-3770)", { tim
   });
 
   it.each([
+    ["a view", 'view hud as d@0 {\n  text "Hi"\n}', { settings: "view", aside: "view", dialogue: "view" }, ["hud", "menu", "card"]],
+    ["a view in a screen", 'view hud in menu as s@0 {\n  text "Hi"\n}', { settings: "view" }, ["hud", "menu", "card"]],
+    ["a component", 'component chip as c@0 {\n  text "Hi"\n}', { card: "component" }, ["chip", "settings", "menu"]],
+  ])("offers what %s can extend after `as`, and no type", (_label, declaration, offered, refused) => {
+    const items = completed(`${declaration}\n\ncomponent card {\n  text "Hi"\n}\n\n${STORY}`);
+    const details = new Map(items.map((item) => [item.label, item.labelDetails?.description]));
+    for (const [name, detail] of Object.entries(offered)) expect(details.get(name), name).toBe(detail);
+    for (const name of [...refused, "layout", "screen", "component", "style"]) expect([...details.keys()]).not.toContain(name);
+  });
+
+  it("offers neither block's word after the `as` of a define with no kind", () => {
+    const labels = completed(`define foo as s@0 {\n}\n\n${STORY}`).map(({ label }) => label);
+    expect(labels).toContain("style");
+    for (const word of ["layout", "screen", "component", "view"]) expect(labels).not.toContain(word);
+  });
+
+  it.each([
     ["the verbs after `[[`", STORY.replace("[[open settings]]", "[[@0]]")],
     ["an element of a view", STORY.replace("  aside #clear", "  @0\n  aside #clear")],
     ["an element of a screen", STORY.replace("  slot", "  @0\n  slot")],

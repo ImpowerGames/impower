@@ -19,7 +19,7 @@ import { getProperty } from "@impower/sparkdown/src/compiler/syntax";
 import { layoutNames, showingNames } from "@impower/sparkdown/src/compiler/syntax";
 import { picturedCharacters } from "@impower/sparkdown/src/compiler/validators";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
-import { nodeNameSet } from "@impower/sparkdown/src/compiler/syntax";
+import { nodeNameSet, VIEW_STRUCT_TYPE } from "@impower/sparkdown/src/compiler/syntax";
 import { luauFileName } from "@impower/sparkdown/src/compiler/syntax";
 import { projectLuauFiles } from "@impower/sparkdown/src/compiler/workspace";
 import {
@@ -882,7 +882,7 @@ const addStructTypeNameCompletions = (
 ) => {
   if (program?.context) {
     for (const type of Object.keys(program?.context).sort()) {
-      if (!type.startsWith("$") && type !== typeText) {
+      if (!type.startsWith("$") && type !== typeText && !STRUCTURAL_DEFINE_TYPES.has(type)) {
         const completion: CompletionItem = {
           label: type,
           labelDetails: { description: "type" },
@@ -921,12 +921,13 @@ const addDefineParentCompletions = (
   program: SparkProgram | undefined,
   kind: string,
   excluded: readonly string[],
+  description = kind,
 ) => {
   for (const name of definedNamesOfKind(program, kind)) {
     if (excluded.includes(name) || completions.has(name)) continue;
     completions.set(name, {
       label: name,
-      labelDetails: { description: kind },
+      labelDetails: { description },
       kind: CompletionItemKind.TypeParameter,
     });
   }
@@ -3086,11 +3087,15 @@ const completionsAt = (
     );
     if (isCursorAfterNodeText(parentNode)) {
       const type = parentNode ? getNodeText(parentNode) : "";
+      const structural = headerDefine ? null : getDefineContext(leftStack, read);
       if (headerKind) {
         const header = headerDefine ? defineHeader(headerDefine.node) : null;
         const ownName = header ? getDescendent("LuauDefineName", header) : null;
         const excluded = ownName ? [type, getNodeText(ownName).trim()] : [type];
         addDefineParentCompletions(completions, program, getNodeText(headerKind).trim(), excluded);
+      } else if (structural) {
+        const description = structural.type === VIEW_STRUCT_TYPE ? "view" : structural.type;
+        addDefineParentCompletions(completions, program, structural.type, [type, structural.name], description);
       } else {
         addStructTypeNameCompletions(completions, program, type);
       }
