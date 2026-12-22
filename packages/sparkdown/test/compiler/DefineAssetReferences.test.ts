@@ -225,6 +225,27 @@ describe("asset references in define bodies", () => {
     ]);
   });
 
+  it("checks a value whatever its key looks like", () => {
+    const program = compile(
+      [
+        "First beat.",
+        "define style.card {",
+        "  (image) = backdrop",
+        "  in = image.missing",
+        "  (mask) = filteredimage.missing",
+        "  shade =",
+        "    image.missing",
+        "}",
+      ],
+      [asset("backdrop.png")],
+    );
+    expect(missing(program).map((w) => [w.line, w.message])).toEqual([
+      [3, "Cannot find image named `missing`"],
+      [4, "Cannot find filteredimage named `missing`"],
+      [6, "Cannot find image named `missing`"],
+    ]);
+  });
+
   it("follows edits to the asset and to the reference across compiles", () => {
     let text = [
       "First beat.",

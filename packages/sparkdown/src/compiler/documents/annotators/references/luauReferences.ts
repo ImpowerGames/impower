@@ -8,6 +8,7 @@ import {
   isWhitespaceOrComment as isTrivia,
   parameterOwnerName,
 } from "../../../syntax/declarations";
+import { isDefineMemberContent } from "../../../syntax/defineSyntax";
 import { isExplicitRuleName, isLuauName, nodeNameSet } from "../../../syntax/ruleNames";
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import { SparkdownAnnotation } from "../../SparkdownAnnotation";
@@ -46,6 +47,23 @@ function lineContinuationAfter(node: SyntaxNode): SyntaxNode | null {
   return null;
 }
 
+function assignmentOfValue(value: SyntaxNode): SyntaxNode | null {
+  if (value.parent?.name !== "LuauAssignmentOperation_content") return null;
+  if (significantBefore(value)?.name !== "LuauAssignmentOperator" || significantAfter(value)) return null;
+  return value.parent.parent;
+}
+
+function isNextLineValue(value: SyntaxNode): boolean {
+  const before = significantBefore(value);
+  const lineBreak = before && getDescendent("LuauAssignmentLineBreak", before);
+  return !!lineBreak && lineBreak.to === before.to;
+}
+
+function endsEntry(value: SyntaxNode): boolean {
+  const after = significantAfter(value);
+  return !after || LIST_SEPARATOR.has(after.name);
+}
+
 function isPropertyValueNode(path: SyntaxNode): boolean {
   let value: SyntaxNode = path;
   while (value.parent?.name === "LuauParenthetical_content") {
@@ -54,15 +72,17 @@ function isPropertyValueNode(path: SyntaxNode): boolean {
     }
     value = value.parent.parent!;
   }
-  if (value.parent?.name !== "LuauAssignmentOperation_content") return false;
-  if (value.parent.parent?.parent?.parent?.parent?.parent?.name !== "LuauPropertyDefinition") return false;
-  return !significantAfter(value);
+  if (isDefineMemberContent(value.parent) || value.parent?.name === "LuauDefineBlock_content") {
+    return isNextLineValue(value) && endsEntry(value);
+  }
+  const holder = assignmentOfValue(value)?.parent;
+  const property = holder?.name === "LuauVariableAssignment_content" ? holder.parent?.parent : holder;
+  return property?.name === "LuauPropertyDefinition_content";
 }
 
 function isListEntry(value: SyntaxNode): boolean {
-  return [significantBefore(value), significantAfter(value)].every(
-    (beside) => !beside || LIST_SEPARATOR.has(beside.name),
-  );
+  const before = significantBefore(value);
+  return endsEntry(value) && (!before || LIST_SEPARATOR.has(before.name) || isNextLineValue(value));
 }
 
 function isDefineValueNode(path: SyntaxNode): boolean {
@@ -77,12 +97,10 @@ function isDefineValueNode(path: SyntaxNode): boolean {
     } else if (content?.name === "LuauTable_content") {
       if (!isListEntry(value)) return false;
       value = content.parent!;
-    } else if (content?.name === "LuauAssignmentOperation_content") {
-      const table = content.parent?.parent;
-      if (table?.name !== "LuauTable_content" || significantAfter(value)) return false;
-      value = table.parent!;
     } else {
-      return false;
+      const table = assignmentOfValue(value)?.parent;
+      if (table?.name !== "LuauTable_content") return false;
+      value = table.parent!;
     }
   }
 }

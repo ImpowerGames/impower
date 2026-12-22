@@ -117,6 +117,67 @@ define animation.glow as show { }
     ]);
   });
 
+  it("checks a value whatever its key looks like", () => {
+    expect(
+      messages(`define style.card {
+  in = ease.gone1
+  repeat = animation.gone2
+  (text_color) = color.gone3
+  hover {
+    not = color.gone4
+    (border_color) = color.gone5
+  }
+  table = { in = framing.gone6, ["key"] = color.gone7 }
+}
+`),
+    ).toEqual([
+      "Cannot find ease named `gone1`",
+      "Cannot find animation named `gone2`",
+      "Cannot find color named `gone3`",
+      "Cannot find color named `gone4`",
+      "Cannot find color named `gone5`",
+      "Cannot find framing named `gone6`",
+      "Cannot find color named `gone7`",
+    ]);
+  });
+
+  it("checks a value on the line after its key", () => {
+    expect(
+      messages(`define style.card {
+  text_color =
+    color.gone1
+  (border_color) = -- note
+    (color.gone2)
+  hover {
+    easing =
+      ease.gone3
+  }
+  table = {
+    x =
+      color.gone4,
+    y = 1
+  }
+}
+`),
+    ).toEqual([
+      "Cannot find color named `gone1`",
+      "Cannot find color named `gone2`",
+      "Cannot find ease named `gone3`",
+      "Cannot find color named `gone4`",
+    ]);
+  });
+
+  it("leaves a name that is one side of an expression to the expression's own error", () => {
+    expect(
+      missing(`define style.card {
+  first = color.gone or 1
+  second = 1 or color.gone
+  table = { x = color.gone or 1, y = 1 or color.gone }
+}
+`),
+    ).toEqual([]);
+  });
+
   it("leaves a name written as text and a local of the same name alone", () => {
     expect(
       missing(`define style.card {
@@ -184,6 +245,9 @@ define helper {
     ]);
     expect(edit(uri, "{ animation.shown }", "{ animation.shown or 1 }")).toEqual([]);
     expect(edit(uri, " or 1", "")).toEqual(["Cannot find animation named `shown`"]);
+    expect(edit(uri, "{ animation.shown }", "1\n    animation.shown")).toEqual([]);
+    expect(edit(uri, "animation = 1", "animation =")).toEqual(["Cannot find animation named `shown`"]);
+    expect(edit(uri, "animation =", "animation = 1")).toEqual([]);
   });
 
   it.each([
