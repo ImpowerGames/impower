@@ -522,7 +522,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     expect(h.game.load(saved!.data)).toBe(true);
     const from = wire(h).length;
     const connect = h.game.connect;
-    h.game.connect = h.game.redisplay.bind(h.game);
+    h.game.connect = (send) => h.game.redisplay(send);
     try {
       await h.reconnect();
       h.game.module.ui.sweepReconcile();

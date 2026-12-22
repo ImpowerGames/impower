@@ -3119,7 +3119,11 @@ export default class UIManager extends Manager {
         }
       }
     }
-    return this.chooseSettledPictures(page, settled, settledHidden);
+    const chosen = this.chooseSettledPictures(page, settled, settledHidden);
+    for (const write of chosen) {
+      this._settledChoices.add(write);
+    }
+    return chosen;
   }
 
   protected hiddenWithin(el: Element | null, root: Element, view: Window): boolean {
@@ -3807,6 +3811,16 @@ export default class UIManager extends Manager {
 
   protected _batchOps: readonly IMessage[] = [];
 
+  protected _settledChoices = new WeakSet<IMessage>();
+
+  protected showSettledHolder(write: RequestMessage<string, WriteImageParams>): void {
+    const id = write.params.elements?.[0];
+    const holder = id ? this.peekElement(id) : undefined;
+    if (holder && holder.style.display === "none") {
+      this.updateStyle(holder, { display: null });
+    }
+  }
+
   protected applyBatchOps(params: BatchElementsParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): boolean {
     this._batchOps = ops;
     try {
@@ -3828,6 +3842,9 @@ export default class UIManager extends Manager {
       const decision = plan.get(op);
       if (decision !== "skip") {
         this.applyBatchMessage(op, decision);
+        if (this._settledChoices.has(op)) {
+          this.showSettledHolder(op as RequestMessage<string, WriteImageParams>);
+        }
       }
     }
     if (revealed) {
