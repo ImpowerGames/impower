@@ -1,4 +1,4 @@
-import type { StoryEnding } from "@impower/sparkdown/src/program/ProgramStory";
+import type { Ending } from "@impower/sparkdown/src/vm";
 import type { TextInstruction } from "../../../core/types/Instruction";
 
 export const PAGE_ENTRY_KINDS = [
@@ -21,7 +21,7 @@ export interface PageEntry {
   text?: TextInstruction[];
   shown?: number;
   options?: TextInstruction[][];
-  ending?: StoryEnding;
+  ending?: Ending;
 }
 
 export interface PageRecord {
@@ -36,5 +36,5 @@ export interface PageState {
   absorbed?: PageEntry[];
   shown?: number;
   beat?: number;
-  ending?: StoryEnding;
+  ending?: Ending;
 }

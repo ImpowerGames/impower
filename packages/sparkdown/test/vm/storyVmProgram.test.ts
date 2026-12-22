@@ -77,12 +77,6 @@ describe("the story VM's program operations over ProgramStory", () => {
     expect(vm.global("count")).toEqual({ ok: true, value: 4 });
   });
 
-  test("declines a packed update, since programs are handed to it by reference", () => {
-    const { vm } = vmOf(STORY);
-    expect(vm.setProgram(new Uint8Array())).toMatchObject({ ok: false, failure: { kind: "malformed" } });
-    expect(vm.global("count")).toEqual({ ok: true, value: 1 });
-  });
-
   test("seeds a story from the host's clock when no seed is given", () => {
     const at = (unixTime: number) =>
       testVm(rootOf(STORY), {}, fixedHost({ unixTime: () => unixTime })).vm.saveValues().values.find(
@@ -154,7 +148,7 @@ describe("the story VM's program operations over ProgramStory", () => {
     expect(thrown.length).toBeGreaterThan(0);
   });
 
-  test("runs the declarations again when the compile says the code they run changed, though the two roots match", () => {
+  test("runs the declarations again when only a function they call changed, though every declaration matches", () => {
     const session = programSession(
       script(
         "function boost()",
@@ -169,7 +163,7 @@ describe("the story VM's program operations over ProgramStory", () => {
     const { vm } = testVm(session.root);
     expect(vm.global("boosted")).toEqual({ ok: true, value: 2 });
     const edited = session.edit("return 2", "return 7");
-    expect(vm.setProgramRoot(edited, { initializersChanged: true })).toMatchObject({
+    expect(vm.setProgramRoot(edited)).toMatchObject({
       ok: true,
       declarations: "rerun",
     });

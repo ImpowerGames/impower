@@ -154,10 +154,10 @@ A declaration diagnostic is a `Diagnostic` with two more fields: `declaration`, 
 
 Replaces the program with its next version. `update` is the packed update that turns the program the VM holds into the new one.
 
-- **Does:** leaves the story as `reset` leaves it, with one difference. When the declarations carry, every global keeps the value it has and the declarations do not run. The VM decides whether they carry and says which happened in its answer. They carry when the update changes no declaration and no constant and nothing else stands in the way, and what else can is for [the corpus](#what-the-corpus-settles).
+- **Does:** leaves the story as `reset` leaves it, with one difference. When the declarations carry, every global keeps the value it has and the declarations do not run. The VM decides whether they carry and says which happened in its answer. They carry when the update changes no declaration, no constant and no code inside a function, since a declaration may call any function, and nothing else stands in the way; what else can is for [the corpus](#what-the-corpus-settles).
 - **Keeps:** the snapshots and the beat history. A position in either that the new program no longer holds as it was is placed by its saved form when it is restored. What else of a snapshot, a record or a count survives into the new program is for the corpus.
 - **Returns:** `declarations`, `"carried"` or `"rerun"`, and `diagnostics` and `conditions`, as `createVm`, from the declarations when they ran again.
-- **Fails:** `malformed` and `unknownFunction`, as `createVm`; `wrongBase`, when the update was not made from the program this VM holds.
+- **Fails:** `malformed` and `unknownFunction`, as `createVm`; `wrongBase`, when the update was not made from the program this VM holds. The VM then holds the program and the story it held before.
 
 #### `sibling(host, options?)`
 
@@ -283,7 +283,7 @@ Whether `name` is the qualified name of a function or scene that `call` can run.
 
 #### `call(name, args)`
 
-Runs the function or scene `name` to its return, on top of whatever the story is doing, and returns what it returned. Each argument is copied in. Text and display tables the call writes are discarded, and the story's own line and position are as they were. A call runs to its end: it takes no limit, and the host's `progress` is how a caller notices one that runs long. The function called counts no visit, and neither does a metamethod that runs during the call, whether an operator, an index or a library function triggers it; a metamethod that a run triggers counts one.
+Runs the function or scene `name` to its return, on top of whatever the story is doing, and returns what it returned. Each argument is copied in. Text and display tables the call writes are discarded, and the story's own line and position are as they were. A call runs to its end: it takes no limit, and the host's `progress` is how a caller notices one that runs long. The function called counts no visit, and neither does a metamethod that runs during the call, whether an operator, an index or a library function triggers it; a metamethod that a run triggers counts one. Any other script function that the function calls, itself or through a library function that is given one, as `table.sort` is given a comparator, counts its visit as in a run.
 
 - **Returns:** `values`, a copy of every value returned; `diagnostics`, the warnings raised; `conditions`, `draws` and `ambientReads`, as for a run. A reference to a scene or label returned as a value of its own comes back as text, `-> ` followed by its qualified name, where one inside a returned table is left out as the copy rules say. A function value that names nothing the program defines, as one a save or an update carried after its function was removed, is no such reference: it is a function, and comes back as one.
 - **Fails:** `unknownFunction`; `paused`, when the story is inside a line; `raised`, with `diagnostics`, the warnings and last the error, and with `conditions`, `draws` and `ambientReads`, what the call did before the error.
@@ -305,6 +305,17 @@ Where the story stands.
 #### `stack()`
 
 The address at which each frame of each thread resumes, thread by thread and outermost frame first, followed by `standing().at` when there is one. The engine uses it to name the scenes a story is inside.
+
+#### `counts()`
+
+What the VM has counted since it was constructed.
+
+| Field | Holds |
+| --- | --- |
+| `draws` | how many times the script drew from the story's random generator |
+| `ambientReads` | how many times the script read something the story does not hold, as a run's `ambientReads` counts it |
+
+The counts cover everything the script ran on this VM: the declarations, runs, calls and tracked reads. They only grow: `reset`, `setProgram`, a restore and a load keep them, and a sibling counts its own. A caller that reads them before and after a stretch of operations learns whether anything in between could answer differently when it runs again.
 
 ## Values operations
 
@@ -650,7 +661,7 @@ A caller that evaluates several bindings for one element makes one tracked call 
 
 #### `textTracked(value)`
 
-Writes a value as text the way the story writes an interpolated `{value}`, which is the way Luau's `tostring` writes it: `nil`, `true` or `false`, a number in Luau's form, a string as itself, a function as `function: ` and its name, a table with a `__tostring` metamethod as the string or number the metamethod returns, and any other table as its identity, such as `table: 0x00000001`. `value` is an `Argument`, so a table or function a tracked call returned passes by id. A `__tostring` metamethod runs as script, inside the operation, and its reads are tracked as a tracked call's are, so a layout that shows a table writes it again when something its metamethod read changes. A scalar is written without running the script: it reads nothing and never fails.
+Writes a value as text the way the story writes an interpolated `{value}`, which is the way Luau's `tostring` writes it: `nil`, `true` or `false`, a number in Luau's form, a string as itself, a function as `function: ` and its name, a table with a `__tostring` metamethod as the string or number the metamethod returns, and any other table as its identity. An identity is `table: 0x` and a number in lowercase hexadecimal, padded with zeros to eight digits. The VM numbers a table when it first writes that table's identity, whether for the script or for `textTracked`, from 1 in the order it does so, and the table keeps its number, so the first is `table: 0x00000001` in every VM. `value` is an `Argument`, so a table or function a tracked call returned passes by id. A `__tostring` metamethod runs as script, inside the operation, and its reads are tracked as a tracked call's are, so a layout that shows a table writes it again when something its metamethod read changes. A scalar is written without running the script: it reads nothing and never fails.
 
 - **Returns:** `text`; `reads`, `diagnostics`, `conditions`, `draws` and `ambientReads`, as `callTracked`. The identity of a table is not counted as an ambient read, so a layout that shows a table keeps its beat-only display; a later display may keep an identity that a rebuilt story would number differently. Running `__tostring` counts no visit, and neither does a metamethod that `__tostring` triggers, as in a tracked call.
 - **Fails:** `paused`, as `call` fails with it, for a table or a function; `staleArgument`, with `index` 0, when the value's id is stale, and nothing has run then; and `raised`, with `reads`, when the metamethod raises or returns neither a string nor a number, which raises `'__tostring' must return a string`.
@@ -707,11 +718,13 @@ for (;;) {
 
 ## The adapter over the current VM
 
-`packages/sparkdown/src/program/storyVm` implements `Vm` over `ProgramStory` until I-3032 replaces it. The adapter takes its program by reference: `createStoryVm(root, host, options)` constructs a VM over a `ProgramRoot`, and `setProgramRoot(root, compiled?)` replaces the program and answers as `setProgram` does. `compiled.initializersChanged` is the compile's word that the code the declarations run changed, a top-level function they call included, and makes the declarations run again where comparing the two roots cannot tell. `setProgram` declines every packed update as `malformed`, and the adapter exports no `createVm`. A caller that holds a packed program or update loads it with `loadProgram` or `loadProgramUpdate` and hands the adapter the root it returns, which is how the corpus runner plays packed programs (`corpus/README.md`).
+`packages/sparkdown/src/program/storyVm` implements `Vm` over `ProgramStory` until I-3032 replaces it. `createPackedStoryVm` is its `CreateVm`: it loads the packed program into a `ProgramRoot` and checks that every library function its instructions name exists, and `setProgram` does the same with an update. The corpus runner plays every case through these two (`corpus/README.md`). To decide whether the declarations carry, the adapter compares the two roots: their generations, their declarations, their constants' names and the code of every function, statement by statement in order.
+
+The adapter also takes its program by reference: `createStoryVm(root, host, options)` constructs a VM over a `ProgramRoot`, and `setProgramRoot(root)` replaces the program, decides and answers as `setProgram` does. The game, the compiler's declaration run and the definition resolver reach these two only through a `ProgramVmBackend` (`packages/sparkdown/src/program/ProgramVmBackend.ts`), which creates a `Vm` from a root and applies the next root to it. Each takes the backend as an optional argument, and the adapter's is the default.
 
 The game's saves, debugger and interface still drive the story itself until I-3017 to I-3019 move them onto this surface; the route planner and the game's route replay reach the VM only through `Vm`. For them the adapter lends `story`, the `ProgramStory` it holds, and `programSnapshotOf(snapshot)`, the `ProgramSnapshot` behind a snapshot id; neither is part of `Vm`. While a `Vm` operation runs, the adapter sets aside an `onError` handler such a caller left on the story, so the operation's result carries the script's errors, and outside its operations the story hands its errors to that handler.
 
-Each adapter VM holds a `VmContext` (`runtime/VmContext.ts`): its host, its counts of draws and ambient reads, and the identities that `tostring` prints for a table and that a table takes as a key. Every `ProgramStory` the VM builds, a replaced program's included, shares it, so the script's `log`, its clock, its local-time reads, `progress` and the seed that construction, `reset` and a replaced program take from `unixTime` all reach that host, and a table's printed identity counts from the VM's first table. A `ProgramStory` built without a context, as the benches build one, gets the process host of `runtime/processHost.ts`, the one file in the VM's directories that reads the machine; `test/vm/vmHost.test.ts` scans for any other.
+Each adapter VM holds a `VmContext` (`runtime/VmContext.ts`): its host, its counts of draws and ambient reads, and the identities that `tostring` prints for a table and that a table takes as a key. Every `ProgramStory` the VM builds, a replaced program's included, shares it, so the script's `log`, its clock, its local-time reads, `progress` and the seed that construction, `reset` and a replaced program take from `unixTime` all reach that host, and the numbers of printed identities go on from the last one the VM gave. A `ProgramStory` built without a context, as the benches build one, gets the process host of `runtime/processHost.ts`, the one file in the VM's directories that reads the machine; `test/vm/vmHost.test.ts` scans for any other.
 
 A snapshot captured while the story is `paused` restores into the same line, so the next run goes on with that line instead of beginning another.
 
@@ -847,7 +860,7 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 
 ### The by-reference program stays outside the interface
 
-**Decision:** the surface takes the packed program and the packed update. Until I-3032 switches VMs the editor hands the adapter its program root by reference, as I-3011 decides, through functions the adapter offers beside this interface and that go when the adapter does.
+**Decision:** the surface takes the packed program and the packed update. Until I-3032 switches VMs the editor hands the adapter its program root by reference, as I-3011 decides, through a `ProgramVmBackend` whose functions the adapter offers beside this interface and that go when the adapter does.
 
 **Reason:** a reference to a compile-side object is not plain data and cannot cross to the Rust VM.
 
@@ -1137,8 +1150,8 @@ None is on the surface, as I-3011 settles.
 
 | Name | Goes to |
 | --- | --- |
-| `ambientReads` | `ambientReads` of a run and a call. |
-| `storyDraws` | `draws` of a run and a call. |
+| `ambientReads` | `ambientReads` of a run and a call, and `counts` for everything the VM ran. |
+| `storyDraws` | `draws` of a run and a call, and `counts` for everything the VM ran. |
 | `executionWatch.listener` | `Host.progress`. |
 | `programSnapshotDigest` | `snapshotDigest`. |
 | `applyStartValues` | The preset of `start`. |

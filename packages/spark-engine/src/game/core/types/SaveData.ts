@@ -1,4 +1,4 @@
-import type { StoryEnding } from "@impower/sparkdown/src/program/ProgramStory";
+import type { Ending } from "@impower/sparkdown/src/vm";
 import type { DocumentLocation } from "./DocumentLocation";
 import type { Instructions } from "./Instructions";
 
@@ -11,6 +11,6 @@ export interface SaveData {
   shown?: Instructions;
   beat?: string;
   watchedCells?: { dataId: string; savedAs: number; lineage: number }[];
-  ending?: StoryEnding;
+  ending?: Ending;
   endingError?: { message: string; location: DocumentLocation };
 }
