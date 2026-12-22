@@ -105,6 +105,65 @@ describe("the language server calls a piece of interface a view (I-3770)", { tim
   });
 
   it.each([
+    ["open", "Shows the view on screen"],
+    ["close", "Takes the view off screen"],
+    ["navigate", "Switches the screen to the view after `to`, closing the other views open in that screen."],
+    ["clear", "Removes every entry from the view's streams"],
+  ])("completion describes `%s` by what it does to a view", (verb, prose) => {
+    const items = completed(STORY.replace("[[open settings]]", "[[@0]]"));
+    expect(wordsOf(items.find(({ label }) => label === verb)!)).toContain(prose);
+  });
+
+  it("completion of `slot` in a screen says where the open view goes", () => {
+    const items = completed(STORY.replace("  slot", "  s@0"));
+    expect(wordsOf(items.find(({ label }) => label === "slot")!)).toContain("where the open view goes");
+  });
+
+  it.each([
+    ["a view named after a kind of text", "view heading {\n  text\n}\n", "heading", "goes to every open view that does"],
+    ["when such a view closes", "view heading {\n  text\n}\n", "heading", "when the next line belongs in a different view"],
+    ["the choices view", "view choices {\n  choice\n}\n", "choices", "stays in its own view"],
+    [
+      "`[data-variant=…]`",
+      "define style.box {\n  ([data-variant=send]) { opacity = 1 }\n}\n",
+      "data-variant",
+      "In a view, `#variant=send` limits an element",
+    ],
+    [
+      "`[data-speaker=…]`",
+      "define style.box {\n  ([data-speaker=BUN]) { opacity = 1 }\n}\n",
+      "data-speaker",
+      "In a view, `#speaker=BUN` limits an element",
+    ],
+    [
+      "`(write …)`",
+      STORY.replace("@aside: Hello.", "(write aside Hello.)"),
+      "write",
+      "into the view element named `TARGET`",
+    ],
+    [
+      "`(erase …)`",
+      STORY.replace("@aside: Hello.", "(erase aside)"),
+      "erase",
+      "empties the view element named `TARGET`",
+    ],
+    [
+      "a bare parenthetical",
+      "scene start\n  A man (age 18) looks up.\nend\n",
+      "age",
+      "No view declares `parenthetical`",
+    ],
+    [
+      "`define stream`",
+      "define stream.texts {\n}\n\nview texts {\n  text\n}\n",
+      "stream",
+      "sets the streams in the view of that name",
+    ],
+  ])("hover on %s uses the word", async (_label, text, word, prose) => {
+    expect(await hoverAt(text, word)).toContain(prose);
+  });
+
+  it.each([
     ["screen", "`view settings in menu { … }` puts a view in the `menu` screen"],
     ["open", "Shows the view on screen"],
     ["aside", "goes to every open view that does"],

@@ -31,6 +31,13 @@ function declarationsRead(text: string, pass: RenamePass): string {
   return pass === "piece" ? text.replace(new RegExp(`\\b${from}(?=\\s)`, "g"), to.padEnd(from.length)) : text;
 }
 
+function hasBody(text: string, declaration: SyntaxNode, bodyOnly: boolean): boolean {
+  const after = text.slice(declaration.to);
+  return descendants(declaration, "LuauSparkleBraceBody").length > 0
+    ? /^[ \t]*(?:\r?\n|$|\/\/|--)/.test(after)
+    : !bodyOnly && /^\s*\{/.test(after);
+}
+
 function keywordsOf(text: string, pass: RenamePass, bodyOnly: boolean): number[] {
   const { node, keyword, from } = PASSES[pass];
   if (!new RegExp(`\\b${from}\\s`).test(text)) return [];
@@ -42,7 +49,7 @@ function keywordsOf(text: string, pass: RenamePass, bodyOnly: boolean): number[]
     .filter((found) => text.startsWith(from, found.from))
     .filter((found) => {
       const declaration = enclosing(found, node);
-      return declaration && declarations.has(declaration.from) && (!bodyOnly || descendants(declaration, "LuauSparkleBraceBody").length > 0);
+      return declaration && declarations.has(declaration.from) && hasBody(text, declaration, bodyOnly);
     })
     .map((found) => found.from);
 }

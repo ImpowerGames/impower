@@ -180,6 +180,21 @@ describe("scripts/rename-interface-keywords.mjs", { timeout: 120_000 }, () => {
     for (const [file, text] of files) expect(readFileSync(file, "utf8")).toBe(text(to));
   });
 
+  test.each([
+    ["piece", "layout"],
+    ["surround", "screen"],
+  ] as const)("the %s pass leaves lines of text in a sample with no scene", (pass, from) => {
+    const lines = `${from} the room as it was.\n${from} the {room} again.\n`;
+    for (const result of [
+      renameSparkdown(lines, pass),
+      renameMarkdown(`\`\`\`sparkdown\n${lines}\`\`\`\n`, pass),
+      renameScript(`export const lines = \`${lines}\`;\n`, ts, pass),
+    ]) {
+      expect(result.renamed).toBe(0);
+      expect(result.unread).toHaveLength(1);
+    }
+  });
+
   test("the surround pass reads a scene's line that starts with `layout` as text", () => {
     const dir = mkdtempSync(join(tmpdir(), "rename-interface-keywords-test-"));
     scratch.push(dir);
