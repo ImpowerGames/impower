@@ -71,7 +71,7 @@ const previewLastBeat = (program: unknown, beats: number, limit?: number) => {
   return {
     route,
     errors,
-    simulation: anyGame._simulation as string | undefined,
+    simulation: anyGame.simulation as string | undefined,
     advancesUsed:
       (anyGame._runner._executionStepLimit as number) -
       (anyGame._runner._executionStepsRemaining as number),
@@ -124,7 +124,7 @@ describe("no clock governs execution", () => {
     expect(route).toBeTruthy();
     game.patchAndSimulateRoute(route!);
 
-    expect(anyGame._simulation).toBe("success");
+    expect(anyGame.simulation).toBe("success");
     expect(errors).toEqual([]);
   }, 300_000);
 });

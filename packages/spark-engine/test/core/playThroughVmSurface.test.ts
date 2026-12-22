@@ -275,6 +275,7 @@ describe("play, choices, endings and checkpoints reach the story VM through its 
     "execution/StoryRunner.ts",
     "program/ProgramView.ts",
     "route/PreviewRoutePresenter.ts",
+    "route/RoutePlanner.ts",
     "saves/GameSaveStore.ts",
     "saves/SaveValueEditor.ts",
     "utils/storyPositions.ts",
@@ -421,7 +422,7 @@ describe("what the game hears of its story outside the VM's runs", () => {
     expect(route).not.toBeNull();
     game.patchAndSimulateRoute(route!);
     expect(game.simulation).toBe("success");
-    expect(game._routeUnrepeatable).toBe(true);
+    expect(game._planner._routeUnrepeatable).toBe(true);
   });
 
   test("keeps the condition a store's initializer evaluates in the record of a route it replays", () => {

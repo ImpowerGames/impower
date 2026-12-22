@@ -3,7 +3,6 @@ import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/Noti
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { ResponseError } from "@impower/jsonrpc/src/common/types/ResponseError";
 import {
-  TOP_LEVEL_START,
   type ProgramAddress,
   type ProgramLocator,
 } from "@impower/sparkdown/src/compiler/types";
@@ -17,39 +16,16 @@ import type {
   CallRecord,
   Diagnostic,
   Host,
-  SnapshotId,
   Vm,
-  VmCounts,
 } from "@impower/sparkdown/src/vm";
-import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
-import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
 import {
-  lastSearchStats,
-  pinnedOptionsOf,
-  planRoute,
-  routeChargeAt,
-  routeVerdicts,
-  runAhead,
-  showsBeatAhead,
-  stepsBeforeDeparture,
-  stepsBeforePinMet,
-  stepsBeforeTargetDecision,
   type LevelZeroStore,
-  type LevelZeroWork,
   type PinnedOptions,
-  type RouteOverride,
   type RoutePin,
   type RoutePlan,
-  type RouteStep,
-  type RouteResumePoint,
-  type RouteStart,
-  type RunAhead,
-  type RunAheadOptions,
-  type SearchOptions,
   type SimulationError,
 } from "@impower/sparkdown/src/route";
 import {
-  startSettingKey,
   type StartSetting,
   type StartingValueListing,
   type StartingValueSet,
@@ -73,11 +49,18 @@ import {
 } from "../execution/StoryRunner";
 import { ProgramView, documentLocationIn } from "../program/ProgramView";
 import {
-  previewRouteOf,
   routeMenus,
   runMeetings,
   runMenus,
 } from "../route/PreviewRoutePresenter";
+import type { KeptRoute } from "../route/keptRoute";
+import type { RouteBudget } from "../route/planGameRoute";
+import {
+  RoutePlanner,
+  type ExpectedStep,
+  type PlannerHost,
+  type RouteCheckpointMark,
+} from "../route/RoutePlanner";
 import { GameSaveStore, type SaveHost } from "../saves/GameSaveStore";
 import { SaveValueEditor } from "../saves/SaveValueEditor";
 import { ErrorType } from "../enums/ErrorType";
@@ -112,16 +95,11 @@ import type { Thread } from "../types/Thread";
 import type { Variable, VariablePresentationHint } from "../types/Variable";
 import { lineRanges } from "../utils/executedLineRanges";
 import {
-  levelZeroHolds,
-  validAddressPrefixLength,
-} from "../utils/routeResume";
-import {
   noteRewrittenChunks,
   routeExtends,
   sameRouteToBeat,
   type RewrittenSince,
 } from "../utils/routeToBeat";
-import { storyPositions } from "../utils/storyPositions";
 import type { CheckpointHost, StoredCheckpoint } from "./CheckpointStore";
 import { Clock } from "./Clock";
 import { Connection } from "./Connection";
@@ -150,62 +128,11 @@ import { GameSteppedMessage } from "./messages/GameSteppedMessage";
 import { Module } from "./Module";
 import { RuntimeState } from "./RuntimeState";
 
-interface RouteError {
-  at: number;
-  error: SimulationError;
-}
-
-interface RouteCheckpointMark {
-  cursor: number | undefined;
-  shown: Instructions | undefined;
-  taken: number | undefined;
-  errors: RouteError[];
-}
-
-interface KeptRoute {
-  steps: RouteStep[];
-  decisions: readonly RouteOverride[];
-}
-
-const sameDecision = (a: RouteOverride, b: RouteOverride): boolean =>
-  a.kind === b.kind && a.site === b.site && a.value === b.value;
-
-const followsKeptRoute = (
-  kept: KeptRoute,
-  route: { steps: readonly RouteStep[]; decisions: readonly RouteOverride[] },
-  at: number,
-  taken: number,
-): boolean => {
-  const step = kept.steps[at];
-  const other = route.steps[at];
-  return (
-    step != null &&
-    other != null &&
-    step.seq === other.seq &&
-    step.address === other.address &&
-    kept.decisions.length >= taken &&
-    route.decisions.length >= taken &&
-    kept.decisions
-      .slice(0, taken)
-      .every((d, j) => sameDecision(d, route.decisions[j]!))
-  );
-};
-
-
-
-
-
 export type DefaultModuleConstructors = typeof DEFAULT_MODULES;
 
 export type GameModules = InstanceMap<DefaultModuleConstructors>;
 
 export type M = { [name: string]: Module };
-
-export interface RouteStarts {
-  startPlans?: (from: string) => StartSetting | undefined;
-}
-
-
 
 interface StoryCreation {
   saveHistory: number;
@@ -329,11 +256,6 @@ export class Game<T extends M = {}> {
 
   protected _changesSince?: ChangesSince;
 
-  protected _routeTargetWrote?: boolean;
-  protected _routeTargetVisits?: string;
-  protected _routeUnrepeatable?: boolean;
-  protected _targetWatch?: { lost: boolean };
-
   protected _shownBeatOnScreen?: Instructions;
 
   protected _runtimeErrorsReported = 0;
@@ -372,16 +294,9 @@ export class Game<T extends M = {}> {
       this.ending ?? (this._state === "running" ? null : this._previewEnding)
     );
   }
-
-  protected _startFrom?: {
-    file: string;
-    line: number;
-  };
   get startFrom() {
-    return this._startFrom;
+    return this._planner.startFrom;
   }
-
-  protected _startBeat: "first" | "last" = "first";
 
   protected _previewFrom?: {
     file: string;
@@ -401,58 +316,41 @@ export class Game<T extends M = {}> {
   get previewedAddress() {
     return this._previewedAddress;
   }
+  protected _planner!: RoutePlanner;
 
-  protected _simulateFlow?: string | null;
   get simulateFlow() {
-    return this._simulateFlow;
+    return this._planner.simulateFlow;
   }
   set simulateFlow(value) {
-    this._simulateFlow = value;
-    this._runner.tunnelsFrom(value);
+    this._planner.simulateFlow = value;
   }
-
-  protected _startAddress?: ProgramAddress | null;
   get startAddress() {
-    return this._startAddress;
+    return this._planner.startAddress;
   }
 
   protected _breakpoints!: BreakpointRegistry;
-
-  protected _simulation?: "none" | "simulating" | "success" | "fail";
   get simulation() {
-    return this._simulation;
+    return this._planner.simulation;
   }
   set simulation(value) {
-    this._simulation = value;
+    this._planner.simulation = value;
   }
-
-  protected _replaying = false;
   get replaying() {
-    return this._replaying;
+    return this._planner.replaying;
   }
-
-  protected _routeErrors: RouteError[] = [];
-
-  protected _searchErrors?: SimulationError[];
 
   get routeErrors(): SimulationError[] {
-    return this._searchErrors ?? this._routeErrors.map((e) => e.error);
+    return this._planner.routeErrors;
   }
 
   searchErrors(): SimulationError[] {
-    return lastSearchStats.errors.map(({ message, address }) => ({
-      message,
-      type: ErrorType.Error,
-      location: this.getDocumentLocation(this.scriptLocationOf(address)),
-    }));
+    return this._planner.searchErrors();
   }
-
-  protected _simulationFailure?: SimulationFailure;
   get simulationFailure() {
-    return this._simulationFailure;
+    return this._planner.simulationFailure;
   }
   set simulationFailure(value) {
-    this._simulationFailure = value;
+    this._planner.simulationFailure = value;
   }
 
   reportsExecutedLines = true;
@@ -494,87 +392,33 @@ export class Game<T extends M = {}> {
   protected _pausedAt?: number;
 
   protected _pausedFor = 0;
-
-  protected _plannedRoute: RoutePlan | null = null;
   get plannedRoute(): RoutePlan | null {
-    return this._plannedRoute;
+    return this._planner.plannedRoute;
   }
-
-  protected _previewRoute?: PreviewRoute;
   get previewRoute(): PreviewRoute | undefined {
-    return this._previewRoute;
+    return this._planner.previewRoute;
   }
   set previewRoute(value: PreviewRoute | undefined) {
-    this._previewRoute = value;
+    this._planner.previewRoute = value;
   }
-
-  protected _routePins: readonly RoutePin[] = [];
-  protected _pinnedOptions?: {
-    root: ProgramRoot;
-    pins: readonly RoutePin[];
-    value: PinnedOptions;
-  };
 
   get routePins(): readonly RoutePin[] {
-    return this._routePins;
+    return this._planner.routePins;
   }
   setRoutePins(pins: readonly RoutePin[]) {
-    this._routePins = pins;
+    this._planner.routePins = pins;
   }
 
   get pinnedOptions(): PinnedOptions {
-    const root = this.root;
-    const held = this._pinnedOptions;
-    if (held && held.root === root && held.pins === this._routePins) {
-      return held.value;
-    }
-    const value = pinnedOptionsOf(this._routePins, (uri, line) =>
-      root.optionAt(uri, line),
-    );
-    this._pinnedOptions = { root, pins: this._routePins, value };
-    return value;
+    return this._planner.pinnedOptions;
   }
-
-  protected _plannedRouteChangeId?: number;
-
-  protected _plannedRouteRoot?: ProgramRoot;
-
-  protected _plannedRouteStepCursor: number = 0;
-
-  protected _levelZeroWorks = new Map<string, LevelZeroWork>();
-
-  protected _levelZeroRoot?: ProgramRoot;
-
-  protected _levelZeroChangeId?: number;
 
   protected _saveValueEditor!: SaveValueEditor;
-
-  protected _plannedRouteStart?: string;
-
-  protected _plannedRouteDisplayMode?: StartingDisplayMode;
-
-  protected _plannedRouteStepMap: Map<string, number> | null = null;
-
-  protected _checkpointStepCursors: (number | undefined)[] = [];
-
-  protected _shownBeat?: Instructions;
-
-  protected _checkpointShownBeats: (Instructions | undefined)[] = [];
-
-  protected _checkpointDecisionsTaken: (number | undefined)[] = [];
-
-  protected _routeDecisionsFrom: number | null = null;
-
-  protected _routeCursorAddress: ProgramAddress | null = null;
-
-  protected _routeTargetShows?: boolean;
-  protected _routeTargetEnding: GameEnding | null = null;
-  protected _routeTargetTunnelEnds = false;
   get routeTargetShows() {
-    return this._routeTargetShows;
+    return this._planner.routeTargetShows;
   }
   get routeTargetEnding(): GameEnding | null {
-    return this._routeTargetEnding;
+    return this._planner.routeTargetEnding;
   }
 
   protected _runHistory!: RunHistoryController<RouteCheckpointMark, KeptRoute>;
@@ -734,7 +578,7 @@ export class Game<T extends M = {}> {
       const set = this._vmBackend.update(this._vm, chunks);
       declared = set.diagnostics;
       this._runner.forgetSeed();
-      this.loseTargetWatch();
+      this._planner.loseTargetWatch();
       this._declarationsCarried = set.declarations === "carried";
       if (set.declarations === "rerun") {
         this._declarationsRun += 1;
@@ -798,6 +642,12 @@ export class Game<T extends M = {}> {
       this.runnerHost(),
       { stepLimit: created.executionStepLimit },
     );
+    this._planner = new RoutePlanner(
+      this._vm,
+      this._programView,
+      this._runner,
+      this.plannerHost(),
+    );
     this._declarationsRun += 1;
   }
 
@@ -805,7 +655,7 @@ export class Game<T extends M = {}> {
     const game = this;
     return {
       get observes() {
-        return !game._destroyed && game._simulation !== "simulating";
+        return !game._destroyed && !game._planner.simulating;
       },
       get positions() {
         return game._runner.positions;
@@ -838,16 +688,16 @@ export class Game<T extends M = {}> {
         return game._state === "running";
       },
       get simulating() {
-        return game._simulation === "simulating";
+        return game._planner.simulating;
       },
       get replaying() {
-        return game._replaying;
+        return game._planner.replaying;
       },
       get holdingFlush() {
         return game._holdingFlush;
       },
       get reachedTarget() {
-        return game.reachedTarget;
+        return game._planner.reachedTarget;
       },
       get endedAs() {
         return game._runner.endedAs;
@@ -868,11 +718,11 @@ export class Game<T extends M = {}> {
         (this._coordinator = new Coordinator(this, instructions, options)),
       dropCoordinator: () => this.dropCoordinator(),
       noteShown: (instructions) => {
-        if (this._simulation !== "simulating") {
+        if (!this._planner.simulating) {
           this._runHistory.noteShownChoices(instructions);
           this._shownBeatOnScreen = instructions;
         } else {
-          this._shownBeat = instructions;
+          this._planner.noteShown(instructions);
         }
       },
       hold: (instructions) => {
@@ -883,7 +733,7 @@ export class Game<T extends M = {}> {
       endingLocation: () =>
         this.getLastExecutedDocumentLocation() ??
         this.documentLocationOf(this._runner.positions.previous()) ??
-        this.documentLocationOf(this._startAddress),
+        this.documentLocationOf(this._planner.startAddress),
       checkpoint: () => this.checkpoint(),
       pause: () => this.pause(),
       notifyAwaitingInteraction: (choices) =>
@@ -898,19 +748,19 @@ export class Game<T extends M = {}> {
     const game = this;
     return {
       get simulating() {
-        return game._simulation === "simulating";
+        return game._planner.simulating;
       },
       get replaying() {
-        return game._replaying;
+        return game._planner.replaying;
       },
       get holdingFlush() {
         return game._holdingFlush;
       },
       get recordsExecuted() {
-        return game._routeDecisionsFrom !== null;
+        return game._planner.recordsExecuted;
       },
       get reachedTarget() {
-        return game.reachedTarget;
+        return game._planner.reachedTarget;
       },
       get interpreter() {
         return game.module.interpreter;
@@ -929,13 +779,13 @@ export class Game<T extends M = {}> {
         this.dropCoordinator();
       },
       releaseAbandonedGates: () => this.module.assets.releaseAbandonedGates(),
-      storyReset: () => this.loseTargetWatch(),
-      passed: (address) => this.advanceRouteCursor(address),
+      storyReset: () => this._planner.loseTargetWatch(),
+      passed: (address) => this._planner.passed(address),
       arriveAtTarget: () => this.arriveAtTarget(),
-      stoppedByEngine: () => this.reachTargetStoppedByEngine(),
+      stoppedByEngine: () => this._planner.stoppedByEngine(),
       choiceTaken: (menu, index) => {
         this.module.ui.page.choose(index);
-        if (this._simulation !== "simulating") {
+        if (!this._planner.simulating) {
           this._runHistory.notePlayedMenu({
             sources: menu.map((choice) => String(choice.address)),
             taken: String(menu[index]?.address),
@@ -949,21 +799,52 @@ export class Game<T extends M = {}> {
     };
   }
 
-  protected get reachedTarget(): boolean {
-    return (
-      this._startAddress != null &&
-      this.runtimeState.pathsExecutedThisFrame.has(this._startAddress)
-    );
+  protected plannerHost(): PlannerHost {
+    const game = this;
+    return {
+      get interpreter() {
+        return game.module.interpreter;
+      },
+      get checkpoints() {
+        return game.checkpoints;
+      },
+      get system() {
+        return game._context.system;
+      },
+      get startingDisplayMode() {
+        return game.startingDisplayMode;
+      },
+      get startPlans() {
+        return game.startPlans;
+      },
+      startPlanKey: (from) => this._saveValueEditor.startPlanKey(from),
+      resetModules: () => {
+        for (const k of this._moduleNames) {
+          this._modules[k]?.load({});
+        }
+      },
+      replayStarted: () => {
+        for (const k of this._moduleNames) {
+          this._modules[k]?.onReplay();
+        }
+      },
+      replayEnded: () => {
+        for (const k of this._moduleNames) {
+          this._modules[k]?.onReplayEnd();
+        }
+      },
+      restoreCheckpoint: (index) => this.restoreCheckpoint(index),
+      checkpoint: () => this.checkpoint(),
+      play: () => this.continue(true),
+    };
   }
 
   protected arriveAtTarget(): boolean {
-    if (this._simulation !== "simulating" || !this.reachedTarget) {
+    if (!this._planner.simulating || !this._planner.reachedTarget) {
       return false;
     }
     this._beats.showSimulatedScreenLine();
-    this.endTargetWatch();
-    this.checkpoint();
-    this._simulation = "success";
+    this._planner.reachTarget();
     return true;
   }
 
@@ -994,7 +875,7 @@ export class Game<T extends M = {}> {
       snapshotsSize: (snapshots) => this._vm.snapshotsSize(snapshots),
       saveWithoutStory: () => this._saves.buildSave(true, false),
       saveOf: (snapshot) => {
-        const routed = this._plannedRoute !== null && this._state !== "running";
+        const routed = this._planner.plannedRoute !== null && this._state !== "running";
         return this._saves.storyAt(snapshot, routed ? "reached" : "beat");
       },
       durableExecuted: (executed) => this._saves.durableExecuted(executed),
@@ -1076,7 +957,7 @@ export class Game<T extends M = {}> {
           : null;
       },
       get simulatedFrom() {
-        return game._simulation !== "none" ? game._simulateFlow : undefined;
+        return game._planner.simulation !== "none" ? game._planner.simulateFlow : undefined;
       },
       get ending() {
         return game.ending?.kind ?? game._runner.endedAs;
@@ -1112,7 +993,7 @@ export class Game<T extends M = {}> {
       restoreStory: (ended, simulatedFrom) => {
         this._runner.restoreEnding(ended);
         if (simulatedFrom) {
-          this._simulation = "success";
+          this._planner.simulation = "success";
           this.simulateFlow = simulatedFrom;
         } else {
           this._runner.tunnelsFrom(null);
@@ -1129,55 +1010,14 @@ export class Game<T extends M = {}> {
       beat:
         typeof previewing === "number" ? this.beatStart(previewing) : undefined,
       scene: typeof previewing === "number" ? this.sceneOf(previewing) : undefined,
-      route: this.routeOfProgram(),
-      targetWrote: this._routeTargetWrote,
-      targetVisits: this._routeTargetVisits,
-      unrepeatable: this._routeUnrepeatable,
+      route: this._planner.routeOfProgram(),
+      targetWrote: this._planner.routeTargetWrote,
+      targetVisits: this._planner.routeTargetVisits,
+      unrepeatable: this._planner.routeUnrepeatable,
       scenes: new Set(),
       rewritten: new Map(),
       unmeasured: false,
     };
-  }
-
-  protected watchTargetWrites(): void {
-    if (this._targetWatch) {
-      return;
-    }
-    this._targetWatch = { lost: false };
-    this._vm.trackWrites("off");
-    this._vm.trackWrites("on");
-  }
-
-  protected loseTargetWatch(): void {
-    if (this._targetWatch) {
-      this._targetWatch.lost = true;
-    }
-  }
-
-  protected endTargetWatch(): void {
-    const watch = this._targetWatch;
-    if (!watch) {
-      return;
-    }
-    this._targetWatch = undefined;
-    const summary = this._vm.takeWriteSummary();
-    this._vm.trackWrites("off");
-    this._routeTargetVisits = watch.lost ? undefined : summary.visits.join(",");
-    this._routeTargetWrote = watch.lost
-      ? undefined
-      : summary.globals.length > 0 ||
-        summary.tables.length > 0 ||
-        summary.captures > 0 ||
-        summary.random;
-  }
-
-  protected routeOfProgram(): RoutePlan | undefined {
-    const route = this._plannedRoute;
-    return route &&
-      this._plannedRouteRoot === this.root &&
-      this._simulation === "success"
-      ? route
-      : undefined;
   }
 
   protected beatStart(
@@ -1256,51 +1096,13 @@ export class Game<T extends M = {}> {
   }
 
   simulate() {
-    this._simulation = "simulating";
-    this._simulationFailure = undefined;
-    if (this._startAddress != null) {
-      const to = this._startAddress;
-      const budget = {
-        callerResetsStory: true,
-        startPlans: this.startPlans,
-        pins: this.pinnedOptions,
-      };
-      let route = null;
-      for (const from of this.routeStartsOf(to)) {
-        route = this.searchRoute(from, to, budget);
-        if (route || lastSearchStats.endReason !== "exhausted") {
-          break;
-        }
-      }
-      if (route) {
-        this.simulateRoute(route, 0);
-      } else {
-        this._simulation = "fail";
-        this.simulateFlow = this.jumpStartOf(to);
-        this._simulationFailure = this.describeFailedRouteSearch(to);
-        this._searchErrors = this.searchErrors();
-      }
-    } else {
-      this._simulation = "fail";
-      this._simulationFailure = this.describeFailedRouteSearch(
-        this._startAddress,
-      );
-    }
+    this._planner.simulate();
   }
 
   describeFailedRouteSearch(
     to: ProgramAddress | null | undefined,
   ): SimulationFailure {
-    if (to == null || this._programView.locationOf(to) === undefined) {
-      return "unroutable";
-    }
-    if (lastSearchStats.endReason === "exhausted") {
-      return "exhausted";
-    }
-    if (lastSearchStats.endReason === "errored") {
-      return "errored";
-    }
-    return "timeout";
+    return this._planner.describeFailedRouteSearch(to);
   }
 
   supports(name: string): boolean {
@@ -1440,7 +1242,7 @@ export class Game<T extends M = {}> {
     }
     const since = this._changesSince;
     const beat = cursor != null ? this.beatStart(cursor) : undefined;
-    const route = this.routeOfProgram();
+    const route = this._planner.routeOfProgram();
     if (
       !since ||
       since.program !== ui.standing?.program ||
@@ -1457,7 +1259,7 @@ export class Game<T extends M = {}> {
     if (
       !this.replaysWithoutWrites(since) ||
       since.targetVisits === undefined ||
-      since.targetVisits !== this._routeTargetVisits
+      since.targetVisits !== this._planner.routeTargetVisits
     ) {
       return "checkpoint";
     }
@@ -1467,9 +1269,9 @@ export class Game<T extends M = {}> {
   protected replaysWithoutWrites(since: ChangesSince): boolean {
     return (
       since.unrepeatable === false &&
-      this._routeUnrepeatable === false &&
+      this._planner.routeUnrepeatable === false &&
       since.targetWrote === false &&
-      this._routeTargetWrote === false
+      this._planner.routeTargetWrote === false
     );
   }
 
@@ -1505,7 +1307,7 @@ export class Game<T extends M = {}> {
   }
 
   protected editExtendsRoute(since: ChangesSince, cursor: ProgramAddress): boolean {
-    const route = this.routeOfProgram();
+    const route = this._planner.routeOfProgram();
     return (
       since.route !== undefined &&
       route !== undefined &&
@@ -1519,18 +1321,7 @@ export class Game<T extends M = {}> {
     startFrom: { file: string; line: number; address?: ProgramAddress },
     beat: "first" | "last" = "first",
   ) {
-    this._startFrom = startFrom;
-    this._startBeat = beat;
-    this._startAddress =
-      startFrom.address ??
-      this.locator.addressAt(startFrom.file, startFrom.line, { beat }) ??
-      TOP_LEVEL_START;
-    const trueLocation = this._programView.locationOf(this._startAddress);
-    if (trueLocation) {
-      this._startFrom = { file: trueLocation.uri, line: trueLocation.startLine };
-      return this._startFrom;
-    }
-    return null;
+    return this._planner.setStartFrom(startFrom, beat);
   }
 
   possibleBreakpointLines(search: {
@@ -1557,744 +1348,38 @@ export class Game<T extends M = {}> {
     root: ProgramRoot,
     from: string,
     to: ProgramAddress,
-    budget?: Pick<
-      SearchOptions,
-      | "maxSteps"
-      | "maxNodes"
-      | "searchTimeout"
-      | "callerResetsStory"
-      | "resumeFrom"
-      | "levelZeroStore"
-      | "pins"
-      | "callDepthLimit"
-    > & RouteStarts,
+    budget?: RouteBudget,
   ) {
-    const { startPlans, ...rest } = budget ?? {};
-    const plan = startPlans?.(from);
-    return planRoute(vm, root, from, to, {
-      ...rest,
-      ...(plan ? { start: Game.routeStart(root, from, plan) } : {}),
-      stayWithinKnot: true,
-    });
-  }
-
-  protected static routeStart(
-    root: ProgramRoot,
-    from: string,
-    plan: StartSetting,
-  ): RouteStart {
-    return {
-      key: startSettingKey(plan),
-      enter: (vm) => {
-        if (from === START_FLOW_NAME && !plan.args?.length && !vm.reseed(plan.seed).ok) {
-          vm.reset(plan.seed);
-        }
-        if (storyPositions(vm, root).startFlow(from, plan.args, plan)) {
-          throw new Error(`Path not found: '${from}'`);
-        }
-      },
-    };
+    return RoutePlanner.planRoute(vm, root, from, to, budget);
   }
 
   searchRoute(
     from: string,
     to: ProgramAddress,
-    budget?: Parameters<typeof Game.planRoute>[4],
+    budget?: RouteBudget,
   ): RoutePlan | null {
-    return Game.planRoute(this._vm, this.root, from, to, {
-      callDepthLimit: this._runner.callDepthLimit,
-      ...budget,
-    });
+    return this._planner.searchRoute(from, to, budget);
   }
 
-  protected countedSince(counted: VmCounts): boolean {
-    const now = this._vm.counts();
-    return now.draws !== counted.draws || now.ambientReads !== counted.ambientReads;
-  }
-
-  getCheckpoint(
-    seq: string,
-    expected?: {
-      address?: ProgramAddress;
-      index?: number;
-      maxCheckpoint?: number;
-    },
-  ) {
-    const index = this.stepCheckpoint(seq, expected);
+  getCheckpoint(seq: string, expected?: ExpectedStep) {
+    const index = this._planner.stepCheckpoint(seq, expected);
     return index === null ? null : this.checkpoints.getJson(index);
   }
 
-  protected stepCheckpoint(
-    seq: string,
-    expected?: {
-      address?: ProgramAddress;
-      index?: number;
-      maxCheckpoint?: number;
-    },
-  ): number | null {
-    if (this._plannedRoute) {
-      const steps = this._plannedRoute.steps;
-      let stepIndex: number | undefined;
-      if (expected?.index != null) {
-        stepIndex =
-          steps[expected.index]?.seq === seq ? expected.index : undefined;
-      } else {
-        if (!this._plannedRouteStepMap) {
-          this._plannedRouteStepMap = new Map();
-          for (let i = 0; i < steps.length; i++) {
-            this._plannedRouteStepMap.set(steps[i]!.seq, i);
-          }
-        }
-        stepIndex = this._plannedRouteStepMap.get(seq);
-      }
-      if (stepIndex != null) {
-        const step = this._plannedRoute.steps[stepIndex];
-        if (step) {
-          if (expected?.address != null && step.address !== expected.address) {
-            return null;
-          }
-          if (step.checkpoint != null) {
-            if (
-              expected?.maxCheckpoint != null &&
-              step.checkpoint > expected.maxCheckpoint
-            ) {
-              return null;
-            }
-            const snapshot = this.checkpoints.snapshotOf(step.checkpoint);
-            return snapshot !== undefined && this._vm.canSaveAt(snapshot)
-              ? step.checkpoint
-              : null;
-          }
-        }
-      }
-    }
-    return null;
-  }
-
-  protected simulateRoute(
-    route: RoutePlan,
-    fromStep = 0,
-    fromCheckpointOverride?: number,
-  ): void {
-    this._simulationFailure = undefined;
-    this._searchErrors = undefined;
-    const startStep = route.steps[fromStep];
-    const fromCheckpoint = fromCheckpointOverride ?? startStep?.checkpoint ?? -1;
-    const fromDecision =
-      this._checkpointDecisionsTaken[fromCheckpoint] ?? startStep?.decision ?? 0;
-    this.putCheckpointsAside(route, fromCheckpoint + 1);
-    this._checkpointStepCursors.length = fromCheckpoint + 1;
-    this._checkpointShownBeats.length = fromCheckpoint + 1;
-    this._checkpointDecisionsTaken.length = fromCheckpoint + 1;
-    this._routeTargetShows = undefined;
-    this._routeTargetEnding = null;
-    this._routeTargetTunnelEnds = false;
-    this._runner.forgetTunnelEnd();
-    this._routeErrors = this._routeErrors.filter(
-      (e) => e.at <= fromCheckpoint,
-    );
-    this._plannedRoute = route;
-    this._plannedRouteChangeId = this.program.changes?.id;
-    this._plannedRouteRoot = this.root;
-    this._plannedRouteStart = this._saveValueEditor.startPlanKey(route.from);
-    this._plannedRouteDisplayMode = this.startingDisplayMode;
-    this.simulateFlow = route.from;
-    this._startAddress = route.to;
-    this._routeDecisionsFrom = fromDecision;
-    this._plannedRouteStepMap = null;
-    this._plannedRouteStepCursor = fromStep;
-    this._routeTargetWrote = undefined;
-    this._routeTargetVisits = undefined;
-    this._routeUnrepeatable = undefined;
-    const counted = this._vm.counts();
-
-    const previewing = this._context.system.previewing;
-    this._context.system.previewing = undefined;
-    let unrepeatable: boolean | undefined;
-    try {
-      this._replaying = true;
-      this._context.system.simulating = route.from;
-      for (const k of this._moduleNames) {
-        this._modules[k]?.onReplay();
-      }
-      this.replayRoute(route, fromCheckpoint);
-      unrepeatable = this.countedSince(counted);
-      this.noteRouteTarget();
-    } finally {
-      if (this._simulation === "simulating") {
-        this._simulation = "fail";
-        this._simulationFailure = "diverged";
-      }
-      if (this._targetWatch) {
-        this.endTargetWatch();
-        this._routeTargetWrote = undefined;
-        this._routeTargetVisits = undefined;
-      }
-      this._routeUnrepeatable =
-        unrepeatable ??
-        this.countedSince(counted);
-      this._replaying = false;
-      this._context.system.simulating = undefined;
-      this._context.system.previewing = previewing;
-      for (const k of this._moduleNames) {
-        this._modules[k]?.onReplayEnd();
-      }
-    }
-  }
-
-  protected keepsRouteCheckpoints(route: RoutePlan): boolean {
-    const planned = this._plannedRoute;
-    const changes = this.program.changes;
-    const chunks = changes?.chunks;
-    return (
-      planned != null &&
-      changes != null &&
-      this._plannedRouteRoot === this.root &&
-      (this._plannedRouteChangeId === changes.id ||
-        (this._plannedRouteChangeId != null &&
-          changes.since === this._plannedRouteChangeId &&
-          chunks != null &&
-          !chunks.initializers &&
-          chunks.dropped.length === 0 &&
-          chunks.emitted.length === 0 &&
-          chunks.rewritten.length === 0 &&
-          chunks.moved.length === 0)) &&
-      (planned.pins ?? "") === (route.pins ?? "") &&
-      this.plannedRouteStartsAs(route.from)
-    );
-  }
-
-  protected putCheckpointsAside(route: RoutePlan, count: number): void {
-    const planned = this._plannedRoute;
-    if (!planned || !this.keepsRouteCheckpoints(route)) {
-      this.checkpoints.dropKept();
-      this.checkpoints.truncate(count);
-      return;
-    }
-    const kept = this.checkpoints.kept;
-    if (kept && this.checkpoints.length > Math.max(count, kept.from)) {
-      const deepest = planned.steps.findLastIndex(
-        (step) => step.checkpoint != null,
-      );
-      if (
-        deepest >= 0 &&
-        !followsKeptRoute(
-          kept.route,
-          planned,
-          deepest,
-          Math.max(
-            planned.steps[deepest]!.decision + 1,
-            this._checkpointDecisionsTaken[planned.steps[deepest]!.checkpoint!] ??
-              0,
-          ),
-        )
-      ) {
-        this.checkpoints.dropKept();
-      }
-    }
-    const errors = new Map<number, RouteError[]>();
-    for (const e of this._routeErrors) {
-      if (e.at >= count) {
-        const at = errors.get(e.at);
-        if (at) {
-          at.push(e);
-        } else {
-          errors.set(e.at, [e]);
-        }
-      }
-    }
-    this.checkpoints.keep(
-      count,
-      () => ({
-        steps: planned.steps.map((step) => ({ ...step })),
-        decisions: planned.decisions,
-      }),
-      (index) => ({
-        cursor: this._checkpointStepCursors[index],
-        shown: this._checkpointShownBeats[index],
-        taken: this._checkpointDecisionsTaken[index],
-        errors: errors.get(index) ?? [],
-      }),
-    );
-  }
-
-  protected replayKeptRoute(
-    newRoute: RoutePlan,
-    deeperThan: number,
-  ): StoredCheckpoint | null | undefined {
-    const kept = this.checkpoints.kept;
-    if (!kept || !this.keepsRouteCheckpoints(newRoute)) {
-      return undefined;
-    }
-    const steps = kept.route.steps;
-    const end = kept.from + kept.length;
-    for (
-      let i = Math.min(steps.length, newRoute.steps.length) - 1;
-      i > deeperThan;
-      i -= 1
-    ) {
-      const step = steps[i]!;
-      const checkpoint = step.checkpoint;
-      if (checkpoint == null || checkpoint >= end) {
-        continue;
-      }
-      if (checkpoint < kept.from) {
-        return undefined;
-      }
-      const taken = Math.max(
-        step.decision + 1,
-        this.checkpoints.keptMarkOf(checkpoint)?.taken ?? 0,
-      );
-      if (!followsKeptRoute(kept.route, newRoute, i, taken)) {
-        continue;
-      }
-      const snapshot = this.checkpoints.keptSnapshotOf(checkpoint);
-      if (snapshot === undefined || !this._vm.canSaveAt(snapshot)) {
-        continue;
-      }
-      const from = kept.from;
-      const marks = this.checkpoints.restoreKept(checkpoint);
-      if (!marks) {
-        return undefined;
-      }
-      this._checkpointStepCursors.length = from;
-      this._checkpointShownBeats.length = from;
-      this._checkpointDecisionsTaken.length = from;
-      const errors = this._routeErrors.filter((e) => e.at < from);
-      for (const mark of marks) {
-        this._checkpointStepCursors.push(mark.cursor);
-        this._checkpointShownBeats.push(mark.shown);
-        this._checkpointDecisionsTaken.push(mark.taken);
-        errors.push(...mark.errors);
-      }
-      this._routeErrors = errors;
-      const patchedSteps = steps.slice(0, i + 1).map((s) => ({ ...s }));
-      for (let j = i + 1; j < newRoute.steps.length; j += 1) {
-        patchedSteps.push(newRoute.steps[j]!);
-      }
-      this.simulateRoute({ ...newRoute, steps: patchedSteps }, i);
-      return this.newestCheckpoint();
-    }
-    return undefined;
-  }
-
-  protected noteRouteTarget(): void {
-    if (this._simulation !== "success") {
-      return;
-    }
-    const ended = this._runner.tunnelEndedAt;
-    this._routeTargetTunnelEnds =
-      ended !== null &&
-      this._startAddress != null &&
-      chunkOfAddress(ended) === chunkOfAddress(this._startAddress);
-    this._routeTargetEnding = null;
-    if (this.module.interpreter.hasQueuedBeats) {
-      this._routeTargetShows = true;
-      return;
-    }
-    const last = this.checkpoints.length - 1;
-    const ending = this._runner.endedAs;
-    const ahead: RunAhead =
-      ending === "error"
-        ? { kind: "error", message: null, at: null }
-        : ending
-          ? { kind: ending, at: this._runner.storyEndedAt }
-          : runAhead(this._vm, {
-              ...this.aheadOptions(),
-              callDepthLimit: this._runner.callDepthLimit,
-            });
-    const shows = ahead.kind === "beat";
-    this._routeTargetEnding = this.endingAhead(ahead);
-    this.restoreCheckpoint(last);
-    if (shows || !this._shownBeat) {
-      this._routeTargetShows = shows;
-      return;
-    }
-    this.module.interpreter.requeue({ ...this._shownBeat, hold: true });
-    const cursor = this._checkpointStepCursors[last];
-    const decisionsTaken = this._checkpointDecisionsTaken[last];
-    this.checkpoints.truncate(last);
-    this.checkpoint();
-    this._checkpointStepCursors[last] = cursor;
-    this._checkpointShownBeats[last] = this._shownBeat;
-    this._checkpointDecisionsTaken[last] = decisionsTaken;
-    this._routeTargetShows = true;
-  }
-
-  protected reachTargetStoppedByEngine(): void {
-    if (this._simulation !== "simulating" || !this.reachedTarget) {
-      return;
-    }
-    this._runner.endInError();
-    this.endTargetWatch();
-    this.checkpoint();
-    this._simulation = "success";
-  }
-
-  protected endingAhead(ahead: RunAhead): GameEnding | null {
-    if (ahead.kind === "beat" || ahead.kind === "unknown") {
-      return null;
-    }
-    const at = ahead.at != null ? this.scriptLocationOf(ahead.at) : undefined;
-    const location = at
-      ? this.getDocumentLocation(at)
-      : this.getLastExecutedDocumentLocation();
-    if (ahead.kind === "error") {
-      const raised =
-        ahead.message === null
-          ? this._routeErrors.findLast((e) => e.error.type === ErrorType.Error)
-              ?.error
-          : undefined;
-      const message = ahead.message ?? raised?.message;
-      const where = raised?.location ?? location;
-      return message != null && where
-        ? { kind: "error", location: where, error: { message, location: where } }
-        : { kind: "error", location: where };
-    }
-    return { kind: ahead.kind, location };
-  }
-
   jumpShowsBeat(address: ProgramAddress): boolean {
-    this.jumpTo(address, true);
-    return showsBeatAhead(this._vm, this.aheadOptions());
-  }
-
-  protected aheadOptions(): RunAheadOptions {
-    return { tunnelAtBase: this._runner.tunnelAtBase };
-  }
-
-  protected replayRoute(route: RoutePlan, startCheckpoint: number) {
-    const resumed =
-      startCheckpoint >= 0 && this.restoreCheckpoint(startCheckpoint);
-    this._shownBeat = resumed
-      ? this._checkpointShownBeats[startCheckpoint]
-      : undefined;
-    if (!resumed && startCheckpoint >= 0) {
-      this.checkpoints.truncate(0);
-      this._checkpointStepCursors.length = 0;
-      this._checkpointShownBeats.length = 0;
-      this._checkpointDecisionsTaken.length = 0;
-      this._plannedRouteStepCursor = 0;
-      this._routeErrors = [];
-      this._routeDecisionsFrom = 0;
-    }
-    if (!resumed) {
-      for (const k of this._moduleNames) {
-        this._modules[k]?.load({});
-      }
-      this._runner.runtimeState = new RuntimeState();
-      this.jumpToFlow(route.from);
-    }
-
-    this._simulation = "simulating";
-
-    this._runner.beginReplay();
-    this._routeCursorAddress = null;
-
-    if (this._plannedRouteStepCursor >= route.steps.length - 1) {
-      this.watchTargetWrites();
-    }
-    this._routeDecisionsFrom ??= 0;
-    this._vm.setDecisions(routeVerdicts(route.decisions, this._routeDecisionsFrom));
-    try {
-      this.continue(true);
-    } finally {
-      this._vm.setDecisions([]);
-      this._routeDecisionsFrom = null;
-      this._runner.forgetExecuted();
-    }
-  }
-
-  protected plannedRouteStartsAs(from: string): boolean {
-    return (
-      this._plannedRoute?.from === from &&
-      this._saveValueEditor.startPlanKey(from) === this._plannedRouteStart &&
-      this.startingDisplayMode === this._plannedRouteDisplayMode
-    );
+    return this._planner.jumpShowsBeat(address);
   }
 
   routeResumption(from: string, to: ProgramAddress): RouteResumption {
-    const route = this._plannedRoute;
-    if (!route || !this.plannedRouteStartsAs(from)) {
-      return { replayOnly: false };
-    }
-    if ((route.pins ?? "") !== this.pinnedOptions.key) {
-      return { replayOnly: false };
-    }
-    if (!this.program.changes) {
-      return { replayOnly: false };
-    }
-    if (
-      this._plannedRouteRoot === this.root &&
-      this._plannedRouteChangeId === this.program.changes.id
-    ) {
-      const validSteps = route.steps.length;
-      const replayCheckpointIndex = this.findReplayCheckpoint(validSteps);
-      return {
-        validSteps,
-        ...(replayCheckpointIndex != null ? { replayCheckpointIndex } : {}),
-        replayOnly: false,
-      };
-    }
-    const validSteps = validAddressPrefixLength(
-      route.steps,
-      this._plannedRouteRoot,
-      this.root,
-      this.program.changes,
-      this._plannedRouteChangeId,
-    );
-    const replayOnly = route.to === to && validSteps === route.steps.length;
-    const pinned = this.pinnedOptions;
-    const chunks = this.program.changes.chunks;
-    const sameLine =
-      route.to === to ||
-      (chunks != null &&
-        this.program.changes.since === this._plannedRouteChangeId &&
-        chunks.dropped.length === 1 &&
-        chunks.emitted.length === 1 &&
-        chunks.dropped[0] === chunkOfAddress(route.to) &&
-        chunks.emitted[0] === chunkOfAddress(to));
-    const searchSteps = replayOnly
-      ? validSteps
-      : Math.min(
-          validSteps,
-          !sameLine
-            ? stepsBeforeTargetDecision(route, pinned)
-            : route.fallback
-              ? stepsBeforePinMet(route, pinned)
-              : stepsBeforeDeparture(route, pinned),
-        );
-    if (route.fallback) {
-      const resume = this.findResumePoint(searchSteps);
-      if (!resume) {
-        return { validSteps, replayOnly: false };
-      }
-      return {
-        validSteps,
-        stepIndex: resume.stepIndex,
-        resumeFrom: resume.point,
-        checkpointIndex: resume.checkpointIndex,
-        replayOnly,
-      };
-    }
-    const replayCheckpointIndex =
-      searchSteps < validSteps
-        ? this.findReplayCheckpoint(validSteps)
-        : undefined;
-    const resume = this.findResumePoint(searchSteps);
-    if (!resume) {
-      return {
-        validSteps,
-        ...(replayCheckpointIndex != null ? { replayCheckpointIndex } : {}),
-        replayOnly: false,
-      };
-    }
-    return {
-      validSteps,
-      stepIndex: resume.stepIndex,
-      resumeFrom: resume.point,
-      checkpointIndex: resume.checkpointIndex,
-      replayCheckpointIndex: Math.max(
-        resume.checkpointIndex,
-        replayCheckpointIndex ?? -1,
-      ),
-      replayOnly,
-    };
+    return this._planner.routeResumption(from, to);
   }
 
-  protected static readonly LEVEL_ZERO_WORKS = 2;
-
   get levelZeroStore(): LevelZeroStore {
-    return {
-      find: (key) => this.heldLevelZeroWorks().get(key),
-      keep: (work) => {
-        const works = this.heldLevelZeroWorks();
-        const replaced = works.get(work.key);
-        if (replaced && replaced !== work) {
-          this.releaseLevelZeroWork(replaced);
-        }
-        works.delete(work.key);
-        works.set(work.key, work);
-        for (const [key, evicted] of works) {
-          if (works.size <= Game.LEVEL_ZERO_WORKS) {
-            break;
-          }
-          works.delete(key);
-          this.releaseLevelZeroWork(evicted);
-        }
-      },
-    };
+    return this._planner.levelZeroStore;
   }
 
   searchesFromLevelZeroWork(from: string, to: ProgramAddress): boolean {
-    const chunk = chunkOfAddress(to);
-    const pins = this.pinnedOptions.key;
-    for (const work of this.heldLevelZeroWorks().values()) {
-      if (work.from === from && work.pins === pins && !work.chunks.has(chunk)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  protected heldLevelZeroWorks(): Map<string, LevelZeroWork> {
-    const root = this.root;
-    const changeId = this.program.changes?.id;
-    if (this._levelZeroRoot !== root || this._levelZeroChangeId !== changeId) {
-      const before = this._levelZeroRoot;
-      for (const [key, work] of this._levelZeroWorks) {
-        if (
-          !before ||
-          !levelZeroHolds(
-            work,
-            before,
-            root,
-            this.program.changes,
-            this._levelZeroChangeId,
-          )
-        ) {
-          this._levelZeroWorks.delete(key);
-          this.releaseLevelZeroWork(work);
-        }
-      }
-      this._levelZeroRoot = root;
-      this._levelZeroChangeId = changeId;
-    }
-    return this._levelZeroWorks;
-  }
-
-  protected releaseLevelZeroWork(work: LevelZeroWork): void {
-    for (const snapshot of work.snapshots) {
-      this._vm.releaseSnapshot(snapshot);
-    }
-  }
-
-  protected static readonly RESUME_CANDIDATES = 8;
-
-  protected findResumePoint(validSteps: number): {
-    stepIndex: number;
-    checkpointIndex: number;
-    point: RouteResumePoint;
-  } | null {
-    const route = this._plannedRoute;
-    if (!route || validSteps < 1) {
-      return null;
-    }
-    let tried = 0;
-    for (let i = this.checkpoints.length - 1; i >= 0; i -= 1) {
-      const cursor = this._checkpointStepCursors[i];
-      if (cursor == null || cursor < 1 || cursor > validSteps) {
-        continue;
-      }
-      if (tried >= Game.RESUME_CANDIDATES) {
-        return null;
-      }
-      tried += 1;
-      const point = this.readResumePoint(i, cursor, validSteps);
-      if (point) {
-        return { stepIndex: point.steps.length, checkpointIndex: i, point };
-      }
-    }
-    return null;
-  }
-
-  protected findReplayCheckpoint(validSteps: number): number | undefined {
-    if (!this._plannedRoute || validSteps < 1) {
-      return undefined;
-    }
-    let tried = 0;
-    for (let i = this.checkpoints.length - 1; i >= 0; i -= 1) {
-      const cursor = this._checkpointStepCursors[i];
-      if (cursor == null || cursor < 1 || cursor > validSteps) {
-        continue;
-      }
-      if (tried >= Game.RESUME_CANDIDATES) {
-        return undefined;
-      }
-      tried += 1;
-      if (this.placeCheckpoint(i, cursor, validSteps)) {
-        return i;
-      }
-    }
-    return undefined;
-  }
-
-  protected readResumePoint(
-    checkpointIndex: number,
-    cursor: number,
-    validSteps: number,
-  ): RouteResumePoint | null {
-    const route = this._plannedRoute;
-    const placed = this.placeCheckpoint(checkpointIndex, cursor, validSteps);
-    if (!route || !placed) {
-      return null;
-    }
-    const { snapshot: state, at } = placed;
-    const charge = route.fallback ? undefined : routeChargeAt(route, at);
-    if (!route.fallback && !charge) {
-      return null;
-    }
-    const taken = (route.steps[at - 1]?.decision ?? -1) + 1;
-    const decisions = route.decisions.slice(0, taken);
-    let conditions = 0;
-    let choices = 0;
-    for (const decision of decisions) {
-      if (decision.kind === "condition") {
-        conditions += 1;
-      } else {
-        choices += 1;
-      }
-    }
-    return {
-      state,
-      steps: route.steps.slice(0, at),
-      decisions,
-      conditions: route.conditions.slice(0, conditions),
-      choices: route.choices.slice(0, choices),
-      ...(charge ? { charge } : {}),
-    };
-  }
-
-  protected placeCheckpoint(
-    checkpointIndex: number,
-    cursor: number,
-    validSteps: number,
-  ): { snapshot: SnapshotId; at: number } | null {
-    const route = this._plannedRoute;
-    const snapshot = this.checkpoints.snapshotOf(checkpointIndex);
-    if (
-      !route ||
-      snapshot === undefined ||
-      !this._vm.canRestore(snapshot, "exact")
-    ) {
-      return null;
-    }
-    this._runner.discardOpenStoryLine();
-    if (!this._vm.restore(snapshot, "exact").ok) {
-      return null;
-    }
-    const standing = this._vm.standing();
-    const standingOn = standing.previous;
-    if (standingOn === null) {
-      return null;
-    }
-    let at = -1;
-    for (let i = cursor - 1; i < validSteps; i += 1) {
-      if (route.steps[i]!.address === standingOn) {
-        at = i;
-        break;
-      }
-    }
-    if (at < 0) {
-      return null;
-    }
-    const restsAfterStanding =
-      standing.restsAfter !== null &&
-      chunkOfAddress(standing.restsAfter) === chunkOfAddress(standingOn);
-    if (at + 1 >= validSteps && !restsAfterStanding) {
-      return null;
-    }
-    return { snapshot, at };
+    return this._planner.searchesFromLevelZeroWork(from, to);
   }
 
   resumePlannedRoute(stepIndex: number, checkpointIndex: number): string | null {
@@ -2307,17 +1392,7 @@ export class Game<T extends M = {}> {
     stepIndex: number,
     checkpointIndex: number,
   ): StoredCheckpoint | null {
-    const route = this._plannedRoute;
-    if (!route || !route.steps[stepIndex]) {
-      return null;
-    }
-    const steps = route.steps.map((step, i) =>
-      i < stepIndex
-        ? step
-        : { seq: step.seq, address: step.address, decision: step.decision },
-    );
-    this.simulateRoute({ ...route, steps }, stepIndex, checkpointIndex);
-    return this.newestCheckpoint();
+    return this._planner.replayPlannedRoute(stepIndex, checkpointIndex);
   }
 
   patchAndSimulateRoute(
@@ -2331,53 +1406,7 @@ export class Game<T extends M = {}> {
     newRoute: RoutePlan,
     limits?: { steps: number; checkpoint: number },
   ): StoredCheckpoint | null {
-    if (!this._plannedRoute || !this.plannedRouteStartsAs(newRoute.from)) {
-      this._runner.runtimeState = new RuntimeState();
-      this.simulateRoute(newRoute);
-      return this.newestCheckpoint();
-    }
-
-    const considered =
-      limits == null
-        ? newRoute.steps.length
-        : Math.max(0, Math.min(limits.steps, newRoute.steps.length));
-    let valid = considered;
-    let lastValidOldRouteCheckpoint: number | null = null;
-    while (valid > 0) {
-      const step = newRoute.steps[valid - 1]!;
-      lastValidOldRouteCheckpoint = this.stepCheckpoint(step.seq || "", {
-        address: step.address,
-        index: valid - 1,
-        maxCheckpoint: limits?.checkpoint,
-      });
-      if (lastValidOldRouteCheckpoint !== null) {
-        break;
-      }
-      valid -= 1;
-    }
-
-    if (limits?.steps !== 0) {
-      const resumed = this.replayKeptRoute(newRoute, valid - 1);
-      if (resumed !== undefined) {
-        return resumed;
-      }
-    }
-
-    if (lastValidOldRouteCheckpoint === null) {
-      this._runner.runtimeState = new RuntimeState();
-      this.simulateRoute(newRoute);
-      return this.newestCheckpoint();
-    }
-
-    const patchedSteps = this._plannedRoute.steps.slice(0, valid);
-    for (let i = valid; i < newRoute.steps.length; i += 1) {
-      patchedSteps.push(newRoute.steps[i]!);
-    }
-    const patchedRoute: RoutePlan = { ...newRoute, steps: patchedSteps };
-
-    const fromStep = valid - 1;
-    this.simulateRoute(patchedRoute, fromStep);
-    return this.newestCheckpoint();
+    return this._planner.replayPatchedRoute(newRoute, limits);
   }
 
   start(save: string = ""): void {
@@ -2408,23 +1437,23 @@ export class Game<T extends M = {}> {
         this.continue(true);
         this._beats.endResumedEnding();
       } else {
-        const simulated = this._simulation === "success";
+        const simulated = this._planner.simulation === "success";
         if (simulated) {
           this._scenes.observeStanding();
-        } else if (this._simulation === "fail") {
+        } else if (this._planner.simulation === "fail") {
           this.module.interpreter.clearQueuedBeats();
           this._runner.rewindStory();
           this.clearChoices("leave choices");
-          if (this._startAddress != null) {
-            this.jumpTo(this._startAddress, true);
+          if (this._planner.startAddress != null) {
+            this.jumpTo(this._planner.startAddress, true);
           }
-          this.observeScene(this._startAddress);
+          this.observeScene(this._planner.startAddress);
         } else if (save) {
           this.load(save);
           this._scenes.observeStanding();
-        } else if (this._startAddress != null) {
-          this.jumpTo(this._startAddress);
-          this.observeScene(this._startAddress);
+        } else if (this._planner.startAddress != null) {
+          this.jumpTo(this._planner.startAddress);
+          this.observeScene(this._planner.startAddress);
         }
         this._saves.noteFirstScene();
         this._beats.firstBeatStill = held;
@@ -2543,31 +1572,12 @@ export class Game<T extends M = {}> {
 
   checkpoint(): void {
     this.checkpoints.capture();
-    this._checkpointStepCursors.length = this.checkpoints.length;
-    this._checkpointShownBeats.length = this.checkpoints.length;
-    this._checkpointDecisionsTaken.length = this.checkpoints.length;
-    if (this.checkpoints.length > 0) {
-      const simulating = this._simulation === "simulating";
-      this._checkpointStepCursors[this.checkpoints.length - 1] = simulating
-        ? this._plannedRouteStepCursor
-        : undefined;
-      this._checkpointShownBeats[this.checkpoints.length - 1] = simulating
-        ? this._shownBeat
-        : undefined;
-      this._checkpointDecisionsTaken[this.checkpoints.length - 1] =
-        simulating && this._routeDecisionsFrom !== null
-          ? Math.max(this._routeDecisionsFrom, 0) +
-            this._vm.decisionCursors().taken
-          : undefined;
-    }
+    this._planner.noteCheckpoint();
   }
 
   protected forkRun(): void {
     if (this._runHistory.forkRun()) {
-      const kept = this.checkpoints.length;
-      this._checkpointStepCursors.length = kept;
-      this._checkpointShownBeats.length = kept;
-      this._checkpointDecisionsTaken.length = kept;
+      this._planner.forgetCheckpointsFrom(this.checkpoints.length);
     }
   }
 
@@ -2628,10 +1638,7 @@ export class Game<T extends M = {}> {
   }
 
   newestCheckpoint(): StoredCheckpoint | null {
-    const checkpoint = this.checkpoints.checkpointAt(-1);
-    return checkpoint && this._vm.canSaveAt(checkpoint.snapshot)
-      ? checkpoint
-      : null;
+    return this._planner.newestCheckpoint();
   }
 
   checkpointJson(checkpoint: StoredCheckpoint | null): string | null {
@@ -2689,26 +1696,6 @@ export class Game<T extends M = {}> {
 
   step(traversal: Traversal = "continue"): boolean {
     return this._runner.step(traversal);
-  }
-
-  protected advanceRouteCursor(address: ProgramAddress): void {
-    const route = this._plannedRoute;
-    if (!route || address === this._routeCursorAddress) {
-      return;
-    }
-    this._routeCursorAddress = address;
-    const step = route.steps[this._plannedRouteStepCursor];
-    if (step?.address !== address) {
-      return;
-    }
-    const latestCheckpoint = this.checkpoints.length - 1;
-    if (latestCheckpoint >= 0) {
-      step.checkpoint = latestCheckpoint;
-    }
-    this._plannedRouteStepCursor++;
-    if (this._plannedRouteStepCursor === route.steps.length - 1) {
-      this.watchTargetWrites();
-    }
   }
 
   noteCall(record: CallRecord): void {
@@ -2929,16 +1916,16 @@ export class Game<T extends M = {}> {
         };
       }
     }
-    const failed = this._simulation === "fail";
+    const failed = this._planner.simulation === "fail";
     return {
-      simulateFlow: this._simulateFlow,
+      simulateFlow: this._planner.simulateFlow,
       simulateLocation:
-        failed && this._simulateFlow != null
-          ? (this.flowDocumentLocationOf(this._simulateFlow) ?? undefined)
+        failed && this._planner.simulateFlow != null
+          ? (this.flowDocumentLocationOf(this._planner.simulateFlow) ?? undefined)
           : undefined,
       startLocation:
-        failed && this._startAddress != null
-          ? (this.documentLocationOf(this._startAddress) ?? undefined)
+        failed && this._planner.startAddress != null
+          ? (this.documentLocationOf(this._planner.startAddress) ?? undefined)
           : undefined,
       executedLines,
       firstLocation: first ? this.getDocumentLocation(first) : undefined,
@@ -2948,22 +1935,16 @@ export class Game<T extends M = {}> {
       choices: [...this._runner.runtimeState.choicesEncountered],
       state: this._state,
       restarted: this._restarted,
-      simulation: this._simulation,
+      simulation: this._planner.simulation,
       simulationFailure:
-        this._simulation === "fail" ? this._simulationFailure : undefined,
-      route: this._previewRoute,
+        this._planner.simulation === "fail" ? this._planner.simulationFailure : undefined,
+      route: this._planner.previewRoute,
       history: this.history,
     };
   }
 
   previewRouteOf(route: RoutePlan, source?: ScriptSource): PreviewRoute {
-    return previewRouteOf(
-      this._programView,
-      route,
-      this.pinnedOptions,
-      route.to === this._plannedRoute?.to && this._routeTargetTunnelEnds,
-      source,
-    );
+    return this._planner.previewRouteOf(route, source);
   }
 
   static routeMenus(route: RoutePlan): RunMenu[] {
@@ -3097,11 +2078,8 @@ export class Game<T extends M = {}> {
       this._runtimeErrorsReported += 1;
     }
     const documentLocation = this.getDocumentLocation(location);
-    if (this._replaying) {
-      this._routeErrors.push({
-        at: this.checkpoints.length,
-        error: { message, type, location: documentLocation },
-      });
+    if (this._planner.replaying) {
+      this._planner.noteError(message, type, documentLocation);
       return;
     }
     this.connection.emit(
@@ -3139,12 +2117,12 @@ export class Game<T extends M = {}> {
   }
 
   protected runPreview(previewAddress: ProgramAddress) {
-    if (this._simulation === "success") {
+    if (this._planner.simulation === "success") {
       this.continue(true);
       return;
     }
     this.module.interpreter.clearQueuedBeats();
-    this._startAddress = previewAddress;
+    this._planner.startAddress = previewAddress;
     this.jumpTo(previewAddress, true);
     this.continue();
   }
@@ -3256,13 +2234,9 @@ export class Game<T extends M = {}> {
     }
     this.reset();
     this._runner.runtimeState = new RuntimeState();
-    this._startAddress = null;
+    this._planner.forgetRoute();
     this._previewFrom = undefined;
     this._previewAddress = undefined;
-    this._simulation = undefined;
-    this._simulationFailure = undefined;
-    this.simulateFlow = undefined;
-    this._previewRoute = undefined;
     this._previewEnding = null;
     if (this._state === "initial") {
       this._state = "previewing";

@@ -81,7 +81,7 @@ ${RECURSE}`,
       4,
     );
     expect(game.simulation).toBe("fail");
-    expect(game._simulationFailure).toBe("exhausted");
+    expect(game.simulationFailure).toBe("exhausted");
     expect(lastSearchStats.endReason).toBe("exhausted");
     expect(lastSearchStats.stepsUsed).toBeLessThan(1_000);
   }, 120_000);
