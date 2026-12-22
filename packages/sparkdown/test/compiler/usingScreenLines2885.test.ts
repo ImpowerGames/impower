@@ -6,7 +6,7 @@ const URI = "file://proj/main.sd";
 
 const LAYOUTS = `screen main {
 }
-layout inventory in main {
+view inventory in main {
   text "Bag"
 }
 `;

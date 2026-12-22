@@ -50,7 +50,7 @@ const DECLARATIONS = [
   {
     keyword: "layout",
     name: "form",
-    lines: ["layout form {", '  text "G: {g}"', '  button "Go" @click={ g = 1 }', "}"],
+    lines: ["view form {", '  text "G: {g}"', '  button "Go" @click={ g = 1 }', "}"],
   },
   { keyword: "component", name: "card", lines: ["component card {", "  box {", "  }", "}"] },
   { keyword: "style", name: "fancy", lines: ["define style.fancy {", '  color = "red"', "}"], offset: 7 },

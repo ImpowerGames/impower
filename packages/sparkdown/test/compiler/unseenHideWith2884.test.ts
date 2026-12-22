@@ -92,7 +92,7 @@ describe("a `with` on a `hide` line that cannot be seen is warned about (I-2884)
 
   test("a `with` that fades the layer under an extra class of its element is seen, as the renderers resolve that class to the layer", () => {
     const framed =
-      'layout main {\n  stage {\n    portrait.framed { image }\n  }\n}\n\ndefine animation.framefade {\n  target = layer.framed\n  keyframes {\n    {\n      opacity = "0"\n    }\n  }\n  timing {\n    duration = "1s"\n  }\n}\n\n';
+      'view main {\n  stage {\n    portrait.framed { image }\n  }\n}\n\ndefine animation.framefade {\n  target = layer.framed\n  keyframes {\n    {\n      opacity = "0"\n    }\n  }\n  timing {\n    duration = "1s"\n  }\n}\n\n';
     expect(unseen("[[hide portrait with framefade]]", framed)).toEqual([]);
     expect(unseen("[[hide backdrop with framefade]]", framed)).toEqual([`with framefade: ${UNSEEN}`]);
   });

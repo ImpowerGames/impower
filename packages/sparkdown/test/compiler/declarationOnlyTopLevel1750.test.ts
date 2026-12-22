@@ -168,7 +168,7 @@ describe("a declaration at the top level", () => {
         "define style.S {",
         "  color = 1",
         "}",
-        "layout L {",
+        "view L {",
         "}",
         "screen Sc {",
         "}",

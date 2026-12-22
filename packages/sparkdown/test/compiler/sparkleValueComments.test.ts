@@ -55,7 +55,7 @@ describe("Sparkle struct/style value trailing comments", () => {
   test("a `://` URL in a prop value is not mistaken for a block header", () => {
     const layouts = (
       compile(
-        `layout main {\n` +
+        `view main {\n` +
           `  link "Docs" #href="https://example.com/a/b?x=1"\n` +
           `}\n`,
       ) as any
@@ -68,7 +68,7 @@ describe("Sparkle struct/style value trailing comments", () => {
   test("a protocol-relative `//` URL survives too", () => {
     const layouts = (
       compile(
-        `layout main {\n` +
+        `view main {\n` +
           `  image #src="//cdn.example.com/x.png"\n` +
           `}\n`,
       ) as any
@@ -81,7 +81,7 @@ describe("Sparkle struct/style value trailing comments", () => {
   test("a block header still accepts `//` and `--` trailing comments", () => {
     const layouts = (
       compile(
-        `layout main {\n` +
+        `view main {\n` +
           `  column #child_gap=8 { // spaced comment\n` +
           `    text "a"\n` +
           `  }\n` +

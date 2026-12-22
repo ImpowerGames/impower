@@ -40,9 +40,9 @@ const MISSING_CLOSE = "missing its closing `}`";
 const UNREADABLE = "cannot be read past";
 
 const FORMS = [
-  { keyword: "layout", name: "main", header: "layout main", body: "  box {\n  }" },
-  { keyword: "screen", name: "menu", header: "screen menu", body: "" },
-  { keyword: "component", name: "card", header: "component card(t)", body: "  box {\n  }" },
+  { kind: "layout", keyword: "view", name: "main", header: "view main", body: "  box {\n  }" },
+  { kind: "screen", keyword: "screen", name: "menu", header: "screen menu", body: "" },
+  { kind: "component", keyword: "component", name: "card", header: "component card(t)", body: "  box {\n  }" },
 ] as const;
 
 const article = (word: string) => (/^[aeiou]/.test(word) ? "an" : "a");
@@ -52,7 +52,7 @@ const lines = (...parts: string[]) =>
 
 describe("a block without its `}`", () => {
   for (const form of FORMS) {
-    test(`an unclosed ${form.keyword} is an error on its header and still compiles`, () => {
+    test(`an unclosed ${form.kind} is an error on its header and still compiles`, () => {
       const header = `${form.header} {`;
       const source = lines(header, form.body, "", "store trust = 5", "", "Trust is {trust}.", "");
       const { program, diags } = compile(source);
@@ -60,7 +60,7 @@ describe("a block without its `}`", () => {
         (d) => d.severity === 1 && d.message.includes(MISSING_CLOSE),
       );
       expect(missing).toHaveLength(1);
-      expect(missing[0]!.message).toContain(`this ${form.keyword}`);
+      expect(missing[0]!.message).toContain(`this ${form.kind}`);
       expect(missing[0]).toMatchObject({
         startLine: 0,
         startCharacter: 0,
@@ -68,13 +68,13 @@ describe("a block without its `}`", () => {
         endCharacter: header.length,
       });
       expect(
-        (program.context as any)?.[form.keyword]?.[form.name],
+        (program.context as any)?.[form.kind]?.[form.name],
       ).toBeDefined();
     });
   }
 
   test("an unclosed layout that runs into a scene is an error", () => {
-    const source = "layout main {\n  box {\n  }\n\n-> s\nscene s\nHi.\nend\n";
+    const source = "view main {\n  box {\n  }\n\n-> s\nscene s\nHi.\nend\n";
     const missing = errors(source).filter((e) => e.message.includes(MISSING_CLOSE));
     expect(missing).toHaveLength(1);
     expect(missing[0]!.startLine).toBe(0);
@@ -82,7 +82,7 @@ describe("a block without its `}`", () => {
 
   test("a layout whose body stops at an `else` is an error on its header", () => {
     const source = [
-      "layout inventory {",
+      "view inventory {",
       "  column {",
       "    for item in bag do",
       "      row {",
@@ -110,7 +110,7 @@ describe("a block without its `}`", () => {
       startLine: 0,
       startCharacter: 0,
       endLine: 0,
-      endCharacter: "layout inventory {".length,
+      endCharacter: "view inventory {".length,
     });
   });
 });
@@ -122,7 +122,7 @@ describe("text a block header cannot read", () => {
       ["a word before `{`", `${form.header} junk {`, form.header],
       ["a name that starts with a digit", `${form.keyword} 2x {`, form.keyword],
     ] as const) {
-      test(`${label} on ${article(form.keyword)} ${form.keyword} is an error on the readable header`, () => {
+      test(`${label} on ${article(form.kind)} ${form.kind} is an error on the readable header`, () => {
         const source = lines(header, form.body, "}", "", "scene start", "  Hi.", "end", "");
         const unreadable = errors(source).filter((e) =>
           e.message.includes(UNREADABLE),
@@ -155,12 +155,12 @@ describe("valid blocks report nothing new", () => {
     "a style with a nested block":
       "define style.s {\n  (&.a) {\n    color = \"red\"\n  }\n}\nscene start\n  Hi.\nend\n",
     "a layout in a screen":
-      "screen hud {\n}\nlayout main as base in hud {\n  box {\n  }\n}\nlayout base {\n}\nscene start\n  Hi.\nend\n",
+      "screen hud {\n}\nview main as base in hud {\n  box {\n  }\n}\nview base {\n}\nscene start\n  Hi.\nend\n",
   };
   for (const form of FORMS) {
-    cases[`a one-line ${form.keyword}`] = `${form.header} {}\nscene start\n  Hi.\nend\n`;
-    cases[`a body-less ${form.keyword}`] = `${form.header} {\n}\nscene start\n  Hi.\nend\n`;
-    cases[`a multi-line ${form.keyword}`] = lines(
+    cases[`a one-line ${form.kind}`] = `${form.header} {}\nscene start\n  Hi.\nend\n`;
+    cases[`a body-less ${form.kind}`] = `${form.header} {\n}\nscene start\n  Hi.\nend\n`;
+    cases[`a multi-line ${form.kind}`] = lines(
       `${form.header} {`,
       form.body || "  -- nothing yet",
       "}",
@@ -246,7 +246,7 @@ describe("block diagnostics across incremental edits", () => {
   test("match a cold compile as a layout's `}` is deleted and added", () => {
     const seen = run(
       [
-        "layout main {",
+        "view main {",
         "  box {",
         "  }",
         "}",
@@ -262,8 +262,8 @@ describe("block diagnostics across incremental edits", () => {
         ["  }\n}\n", "  }\n"],
         ["Trust is", "Now trust is"],
         ["  }\n", "  }\n}\n"],
-        ["layout main {", "layout main junk {"],
-        ["layout main junk {", "layout main {"],
+        ["view main {", "view main junk {"],
+        ["view main junk {", "view main {"],
       ],
     );
     expect(seen.some((m) => m.includes(MISSING_CLOSE))).toBe(true);

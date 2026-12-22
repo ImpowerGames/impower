@@ -28,7 +28,7 @@ const diagnose = (source: string): string[] => {
 };
 
 const unrecognized = (prop: string) =>
-  diagnose(`layout hud {\n  column #${prop}=1 {\n    text "Score"\n  }\n}\n`).filter((m) =>
+  diagnose(`view hud {\n  column #${prop}=1 {\n    text "Score"\n  }\n}\n`).filter((m) =>
     m.includes("Unrecognized prop"),
   );
 

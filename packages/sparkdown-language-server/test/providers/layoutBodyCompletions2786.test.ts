@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { compileProject, labelsAt } from "./completionHarness";
 
-const PROJECT = `layout home {
+const PROJECT = `view home {
   home_page { text "Home" }
 }
 
@@ -16,7 +16,7 @@ end
 const program = compileProject(PROJECT);
 
 describe("completion in a compiled project's layout and component bodies", () => {
-  test.each(["layout", "component"])(
+  test.each(["view", "component"])(
     "a %s body offers elements and components at the root and inside blocks",
     (keyword) => {
       for (const body of [
@@ -35,7 +35,7 @@ describe("completion in a compiled project's layout and component bodies", () =>
     },
   );
 
-  test.each(["layout", "component"])("a %s body offers no slot", (keyword) => {
+  test.each(["view", "component"])("a %s body offers no slot", (keyword) => {
     const labels = labelsAt(`${PROJECT}\n${keyword} hud {\n  sl@0\n}\n`, {
       program,
     });
@@ -44,7 +44,7 @@ describe("completion in a compiled project's layout and component bodies", () =>
   });
 
   test("an element's property value offers no elements", () => {
-    const labels = labelsAt(`${PROJECT}\nlayout hud {\n  row #gap=@0\n}\n`, {
+    const labels = labelsAt(`${PROJECT}\nview hud {\n  row #gap=@0\n}\n`, {
       program,
     });
     expect(labels).not.toContain("home_page");

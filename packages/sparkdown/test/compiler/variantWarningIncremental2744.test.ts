@@ -11,13 +11,13 @@ component frame {
   box { slot }
 }
 
-layout phone {
+view phone {
   frame {
     dialogue #variant=receive { text }
   }
 }
 
-layout radio {
+view radio {
   dialogue #variant=receive {
     text
   }

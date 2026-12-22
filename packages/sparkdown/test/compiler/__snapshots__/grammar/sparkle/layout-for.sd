@@ -1,4 +1,4 @@
-layout bag {
+view bag {
   for item in inventory do
     row {
       text "{item.name}"

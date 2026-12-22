@@ -15,7 +15,7 @@ function componentAst(source: string): any {
 
 describe("reactive sparkle AST", () => {
   test("numeric `for i = from, to` lowers to a ForNode.numeric (no `each`)", () => {
-    const ast = screenAst(`layout main {
+    const ast = screenAst(`view main {
   for i = 1, 3 do
     text "n={i}"
   end
@@ -32,7 +32,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("numeric `for i = from, to, step` captures the step bound", () => {
-    const ast = screenAst(`layout main {
+    const ast = screenAst(`view main {
   for i = 0, 10, 2 do
     text "n={i}"
   end
@@ -45,7 +45,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("screen body lowers to a typed element tree (read from grammar tokens)", () => {
-    const ast = screenAst(`layout main {
+    const ast = screenAst(`view main {
   stage {
     backdrop {
       image "black"
@@ -140,7 +140,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("interpolated content lowers to ordered literal + binding parts", () => {
-    const ast = screenAst(`layout hud {
+    const ast = screenAst(`view hud {
   text "HP: {hp} / {max_hp}"
 }
 `);
@@ -172,7 +172,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("adjacency content `tag \"...\"` lowers to an element with content", () => {
-    const ast = screenAst(`layout main {
+    const ast = screenAst(`view main {
   stage {
     image "black"
     text "HP: {hp}"
@@ -199,7 +199,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("`@event=handler` lowers to EventBindings (ref + call)", () => {
-    const ast = screenAst(`layout hud {
+    const ast = screenAst(`view hud {
   row {
     button "Use" @click=use_item
     button "Hit" @click=take_damage(10)
@@ -229,7 +229,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("`@event={ ... }` lowers to a closure EventBinding (statements, not a table)", () => {
-    const ast = screenAst(`layout form {
+    const ast = screenAst(`view form {
   field @input={ name = event.value }
   button "Reset" @click={ score = 0; combo = 0 }
 }
@@ -257,7 +257,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("`#prop=value` lowers to literal + binding PropValues (header/marker/adjacency)", () => {
-    const ast = screenAst(`layout panel {
+    const ast = screenAst(`view panel {
   column #gap=16 {
     image #src="icon.png"
     text "hi" #opacity=0.5 #color={team_color}
@@ -285,7 +285,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("class + adjacency content + trailing attribute coexist on one line", () => {
-    const ast = screenAst(`layout main {
+    const ast = screenAst(`view main {
   stage {
     button.primary "Use" @click=use_item
     label.big "HP: {hp}" #color={team_color}
@@ -313,7 +313,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("if/elseif/else lowers to an IfNode (branches + else, grammar children)", () => {
-    const ast = screenAst(`layout hud {
+    const ast = screenAst(`view hud {
   stage {
     if player.dead then
       text "GAME OVER"
@@ -343,7 +343,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("`if` with no else omits the else branch", () => {
-    const ast = screenAst(`layout hud {
+    const ast = screenAst(`view hud {
   if ready then
     text "Go"
   end
@@ -359,7 +359,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("for...in...do...else lowers to a ForNode (bindings + each + else)", () => {
-    const ast = screenAst(`layout bag {
+    const ast = screenAst(`view bag {
   for item in inventory do
     text "{item.name}"
   else
@@ -380,7 +380,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("for with two bindings (`k, v`) and no else", () => {
-    const ast = screenAst(`layout t {
+    const ast = screenAst(`view t {
   for k, v in scores do
     text "{k}"
   end
@@ -399,7 +399,7 @@ describe("reactive sparkle AST", () => {
     ["function-typed", "for k: (number, string) -> nil, v in scores do", ["k", "v"]],
     ["numeric", "for i: number = 1, 3 do", ["i"]],
   ])("a %s for's annotated bindings are their names", (_kind, header, bindings) => {
-    const ast = screenAst(`layout t {
+    const ast = screenAst(`view t {
   ${header}
     text "{${bindings[0]}}"
   end
@@ -409,7 +409,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("match/case/else lowers to a MatchNode (expr + case arms + else)", () => {
-    const ast = screenAst(`layout sheet {
+    const ast = screenAst(`view sheet {
   match player.class do
   case "knight"
     text "Knight"
@@ -449,7 +449,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("fill lowers to FillNode with a name + children", () => {
-    const ast = screenAst(`layout s {
+    const ast = screenAst(`view s {
   fill.footer {
     button "Sort"
   }
@@ -475,7 +475,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("fill still lowers when the NAME collides with a builtin tag", () => {
-    const ast = screenAst(`layout s {
+    const ast = screenAst(`view s {
   fill.header {
     button "Sort"
   }
@@ -488,7 +488,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("literal `\\{`/`\\}` brace escapes unescape, no binding emitted", () => {
-    const ast = screenAst(`layout hud {
+    const ast = screenAst(`view hud {
   text "literal \\{braces\\} kept"
 }
 `);
@@ -498,7 +498,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("`{{fn}}` call shorthand in content lowers to a binding calling fn", () => {
-    const ast = screenAst(`layout hud {
+    const ast = screenAst(`view hud {
   text "Cry: {{shout}}!"
 }
 `);
@@ -510,7 +510,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("`{{fn(args)}}` call shorthand in a prop value lowers to a binding", () => {
-    const ast = screenAst(`layout hud {
+    const ast = screenAst(`view hud {
   text #label={{format_hp(hp, max_hp)}}
 }
 `);
@@ -520,7 +520,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("`as PARENT` carries inheritance onto the screen node", () => {
-    const ast = screenAst(`layout pause as main {
+    const ast = screenAst(`view pause as main {
   text
 }
 `);
@@ -549,7 +549,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("component call site lowers to an element with positional arg Bindings", () => {
-    const ast = screenAst(`layout sheet {
+    const ast = screenAst(`view sheet {
   card("Inventory") {
     text "10 / 20 slots"
     fill.footer {
@@ -581,7 +581,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("an interpolated quoted-string arg lowers to a `content` PropValue", () => {
-    const ast = screenAst(`layout sheet {
+    const ast = screenAst(`view sheet {
   card("Score is {score}!")
   card("Inventory")
 }
@@ -605,7 +605,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("an interpolated #prop value lowers to a `content` PropValue", () => {
-    const ast = screenAst(`layout hud {
+    const ast = screenAst(`view hud {
   text "x" #label="HP: {hp}"
 }
 `);
@@ -621,7 +621,7 @@ describe("reactive sparkle AST", () => {
   });
 
   test("a plain #prop value (no interpolation) stays a literal", () => {
-    const ast = screenAst(`layout hud {
+    const ast = screenAst(`view hud {
   text "x" #color="red"
 }
 `);

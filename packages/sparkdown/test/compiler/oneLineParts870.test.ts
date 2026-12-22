@@ -4,8 +4,8 @@ import { compileSource } from "./compileSnapshot";
 const PRELUDE = "store score = 0\nfunction go()\n  score = 1\nend\n";
 
 const BODIES = {
-  multiline: (line: string) => `layout hud {\n  ${line}\n}\n`,
-  "one-line": (line: string) => `layout hud { ${line} }\n`,
+  multiline: (line: string) => `view hud {\n  ${line}\n}\n`,
+  "one-line": (line: string) => `view hud { ${line} }\n`,
 };
 
 const hud = (body: (line: string) => string, line: string) =>

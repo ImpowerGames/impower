@@ -1,4 +1,4 @@
-layout wrapped {
+view wrapped {
   button
     .fancy
     .large

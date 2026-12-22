@@ -1,4 +1,4 @@
-layout inventory {
+view inventory {
   column.panel {
     if busy then
       text "busy"

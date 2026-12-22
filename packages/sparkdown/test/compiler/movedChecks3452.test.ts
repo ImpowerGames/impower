@@ -269,7 +269,7 @@ describe("a stream whose layout is not declared (#3452)", () => {
 });
 
 describe("the statements a change to the layouts evaluates (#3452)", () => {
-  const LAYOUT = lines("layout tray {", "  text clock", "  text gauge", "}");
+  const LAYOUT = lines("view tray {", "  text clock", "  text gauge", "}");
   const scene = (name: string, ...body: string[]) => ["", `scene ${name}`, ...body.map((line) => `  ${line}`), "end"];
   const STORY = lines(
     ...scene("start", "Hi."),

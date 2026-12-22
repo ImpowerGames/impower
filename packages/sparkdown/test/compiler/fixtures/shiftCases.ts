@@ -70,7 +70,7 @@ export const SHIFT_CASES: ShiftCase[] = [
         "  First line.",
         "end",
         "",
-        "layout la {",
+        "view la {",
         '  text "{a}"',
         "}",
       ),

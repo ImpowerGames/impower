@@ -34,7 +34,7 @@ async function collectVscodeBuiltinTokens(source: string): Promise<string[]> {
 describe("builtin UI element, color, framing, easing and animation names", () => {
   test("tokenizes renamed builtin UI elements in both TextMate engines", async () => {
     const source = [
-      "layout roster {",
+      "view roster {",
       "  foldout \"More\" {",
       "    orderedlist {",
       "      item \"First\"",
@@ -65,7 +65,7 @@ describe("builtin UI element, color, framing, easing and animation names", () =>
     const legacyFoot = ["table", "footer"].join("_");
     const legacyRow = ["table", "row"].join("_");
     const source = [
-      "layout legacy {",
+      "view legacy {",
       `  ${legacyList} { item "First" }`,
       "  table {",
       `    ${legacyHead} { ${legacyRow} { head "Name" } }`,
@@ -94,7 +94,7 @@ describe("builtin UI element, color, framing, easing and animation names", () =>
         "  border_color = \"slate80\"",
         "  animation = \"progresssweep 1s inoutcubic\"",
         "}",
-        "layout main {",
+        "view main {",
         "  foldout \"More\" {",
         "    block.panel \"Hello\"",
         "  }",
@@ -145,7 +145,7 @@ describe("builtin UI element, color, framing, easing and animation names", () =>
     const legacyFoldoutLabel = ["foldout", "label"].join("_");
     const validLayer = compileScript(
       [
-        "layout main {",
+        "view main {",
         '  foldout "More" {}',
         "}",
         "scene start",
@@ -161,7 +161,7 @@ describe("builtin UI element, color, framing, easing and animation names", () =>
 
     const invalidLayer = compileScript(
       [
-        "layout main {",
+        "view main {",
         '  foldout "More" {}',
         "}",
         "scene start",

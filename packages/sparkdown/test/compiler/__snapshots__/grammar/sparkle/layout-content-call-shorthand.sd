@@ -1,4 +1,4 @@
-layout hud {
+view hud {
   stage {
     text "Cry: {{shout}} now"
     label "Sum: {{ fmt(hp, max_hp) }}"

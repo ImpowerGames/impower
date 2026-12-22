@@ -7,7 +7,7 @@ import {
 } from "../../src/utils/providers/streamElementHelp";
 import { compileProject, complete } from "./completionHarness";
 
-const LAYOUT = `layout phone {
+const LAYOUT = `view phone {
   thread {
     stream {
       template.dialogue.bubble { text }

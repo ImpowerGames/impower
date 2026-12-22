@@ -108,7 +108,7 @@ describe("the phone thread sample and its guide section (#3172)", () => {
   test("every example in the section compiles with no diagnostics", () => {
     const blocks = sparkdownBlocks(SECTION);
     expect(blocks).toHaveLength(10);
-    const layout = blocks.find((block) => block.startsWith("layout phone {"))!;
+    const layout = blocks.find((block) => block.startsWith("view phone {"))!;
     for (const block of blocks) {
       const own = block.startsWith("define stream.phone {") ? `${layout}\n${block}` : block;
       const script = `${CHARACTERS}\n${withStory(own)}`;

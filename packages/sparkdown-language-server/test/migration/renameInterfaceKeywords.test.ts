@@ -17,6 +17,8 @@ const FIXTURES = join(ROOT, "scripts/rename-interface-keywords/fixtures");
 
 const FILES = ["cases.jsonl", "embedded.ts", "interface.sd", "nested/guide.md"];
 
+const PIECE = ["layout", 'hud {\n  text "Hi"\n}\n'].join(" ");
+
 const scratch: string[] = [];
 
 afterEach(() => {
@@ -126,8 +128,8 @@ describe("scripts/rename-interface-keywords.mjs", { timeout: 120_000 }, () => {
   });
 
   test.each([
-    ["holds no surround", 'layout hud {\n  text "Hi"\n}\n', "line 1"],
-    ["also holds a surround", 'screen dialog {\n  slot\n}\n\nlayout hud {\n  text "Hi"\n}\n', "line 5"],
+    ["holds no surround", PIECE, "line 1"],
+    ["also holds a surround", `screen dialog {\n  slot\n}\n\n${PIECE}`, "line 5"],
   ])("the surround pass writes no file when a later one declares a piece with `layout` and %s", (_label, piece, line) => {
     const dir = mkdtempSync(join(tmpdir(), "rename-interface-keywords-test-"));
     scratch.push(dir);
