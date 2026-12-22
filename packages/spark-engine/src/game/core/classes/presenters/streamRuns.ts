@@ -270,7 +270,7 @@ const restarts = (own: LayoutInstruction[], layout: string): boolean =>
       (event.control === ViewVerb.clear || event.control === ViewVerb.close),
   );
 
-function layoutsRead(game: Game, { own, after }: RunLine): string[] {
+function layoutsRead(game: GameStage, { own, after }: RunLine): string[] {
   const opened = game.module.ui.openedLayoutsAfter(after);
   const closed = own.filter((event) => event.control === ViewVerb.close).map((event) => event.name);
   const { live } = layoutsWithStreams(game);

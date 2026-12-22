@@ -592,3 +592,48 @@ end
 export const STREAM_SLOWS = streamChanges("auto", "click");
 
 export const STREAM_HURRIES = streamChanges("click", "auto");
+
+export const STREAM_ENTRIES = `store timing = "after"
+store origin = "draft"
+store seen = 0
+
+function late()
+  timing = "after"
+  origin = "status"
+  seen = seen + 1
+  return seen
+end
+
+view phone {
+  stream.thread #advance=auto {
+    template.dialogue.bubble #add={timing} #from={origin} { text }
+  }
+  compose {
+    dialogue.draft { text }
+  }
+  status.bar { image }
+}
+
+scene start
+  [[open phone]]
+  MIA: One {seen}.
+  MIA: Two {seen}.
+  & timing = nil
+  & origin = "nowhere"
+  MIA: Three {seen}.
+  MIA: Four {late()}.
+  & origin = nil
+  MIA: Five {seen}.
+  choose
+    * [Again]
+      & timing = nil
+      MIA: Six {late()} then {seen}.
+    * [Close]
+      [[close phone]]
+      MIA: Seven {seen}.
+  end
+  & origin = "draft"
+  MIA: Eight {seen}.
+  [[close phone]]
+end
+`;
