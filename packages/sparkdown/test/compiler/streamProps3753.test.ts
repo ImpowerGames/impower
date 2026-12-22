@@ -115,6 +115,26 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
     expect(warnings(layout(prop))).toEqual([`2 ${prop} | ${VALUES[name]}`]);
   });
 
+  test.each(NAMES)("`#%s=` with nothing after the `=` gets the warning that lists its values", (name) => {
+    const heads = [
+      `stream #${name}=`,
+      `stream #${name}= `,
+      `stream #${name} =`,
+      `stream #${name}=; strip { text }`,
+      `stream { template.dialogue { text } }; stream #${name}=`,
+      `stream #gap=4 #${name}=`,
+      `thread { stream #${name}= }`,
+    ];
+    for (const head of heads) {
+      const found = warnings(`layout phone {\n  ${head}\n}\n`);
+      expect(found, head).toHaveLength(1);
+      expect(found[0], head).toContain(`| ${VALUES[name]}`);
+    }
+    expect(warnings(`layout phone {\n  thread #${name}=\n}\n`)).toEqual([
+      `2 #${name}= | \`#${name}\` only applies to a \`stream\`.`,
+    ]);
+  });
+
   test("each prop on an element that is not a stream gets the warning that names the stream", () => {
     const props = "#advance=auto #pause=0.6s #replace=run #carry=1 #stack=bottom";
     const placement = [

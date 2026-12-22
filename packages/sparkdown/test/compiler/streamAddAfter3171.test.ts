@@ -62,6 +62,7 @@ describe("the `#add` prop on a stream template (I-3171)", () => {
     template.action #add=before { text }
     template.heading #add="after" { text }
     template.title #add={mode} { text }
+    template.note #add=
   }
   cast {
     template.actor #add=after { portrait { image } }
@@ -73,7 +74,8 @@ describe("the `#add` prop on a stream template (I-3171)", () => {
       `4:22: ${VALUE}`,
       `5:20: ${VALUE}`,
       `7:19: ${VALUE}`,
-      "10:19: `#add` only applies to a `template` inside a stream, so it has no effect on a cast's `template`.",
+      `8:18: ${VALUE}`,
+      "11:19: `#add` only applies to a `template` inside a stream, so it has no effect on a cast's `template`.",
     ]);
   });
 });

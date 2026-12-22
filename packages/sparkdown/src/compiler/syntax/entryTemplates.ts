@@ -3,13 +3,17 @@ import type { BodyNode, ElementNode } from "../types/sparkleTypes";
 import { addsAfter, droppedEntries, fromWord, templateKinds, templateKindsOf } from "./layoutStreams";
 import { isStream, isTemplated, type TemplateCaller } from "./layoutTree";
 import { controlFlowBodies, walkLayoutTree } from "./layoutTree";
-import { readStreamProp, STREAM_PROP_NAMES, writtenStreamProp, type StreamPropName } from "./streamProps";
+import {
+  readStreamProp,
+  STREAM_PROP_NAMES,
+  STREAM_TEMPLATE_PROPS,
+  writtenStreamProp,
+  type StreamPropName,
+} from "./streamProps";
 
 type Sparkle = SparkProgram["sparkle"];
 
 export const BUILT_IN_LINE_KINDS: readonly string[] = ["dialogue", "action", "title", "heading", "transitional"];
-
-const STREAM_TEMPLATE_PROPS = ["add", "from"] as const;
 
 const LINE_LIMIT_PROPS = ["variant", "speaker"] as const;
 

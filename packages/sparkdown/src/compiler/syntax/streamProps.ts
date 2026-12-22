@@ -27,6 +27,10 @@ export const STREAM_PROPS = {
 
 export const STREAM_PROP_NAMES = Object.keys(STREAM_PROPS) as StreamPropName[];
 
+export const STREAM_TEMPLATE_PROPS = ["add", "from"] as const;
+
+export const STREAM_CHECKED_PROPS: ReadonlySet<string> = new Set([...STREAM_PROP_NAMES, ...STREAM_TEMPLATE_PROPS]);
+
 export type StreamPropReading<K extends StreamPropName> =
   | { valid: true; setting: StreamSettings[K] }
   | { valid: false };
