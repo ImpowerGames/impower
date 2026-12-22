@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, type UIHarness } from "./harness/uiTestHarness";
+import { globalOf } from "@impower/sparkdown/test/vmReads";
 
 const evalGlobal = (h: UIHarness, name: string): unknown =>
-  (h.game.story as any).variablesState.$(name);
+  globalOf(h.game.vm, name);
 
 const createsNamed = (h: UIHarness, tag: string): any[] =>
   h

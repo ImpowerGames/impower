@@ -60,11 +60,7 @@ export const playFrom = async (
     const started = await h.controller.startGameAndApp();
     await settle(40);
     await h.tick(1000 / 60, 60);
-    const score = h
-      .playing()
-      ?.programStory.variablesState.GetVariableWithName("score") as {
-      value?: unknown;
-    } | null;
+    const score = h.playing()?.vm.global("score");
     const outcome = {
       started,
       state: h.playing()?.state,
@@ -75,7 +71,7 @@ export const playFrom = async (
         .filter((m) => m.method === "game/ended")
         .map((m) => m.params?.kind),
       text: writtenText(h.toRouter.slice(sentBefore)),
-      score: score?.value,
+      score: score?.ok ? score.value : undefined,
     };
     await h.controller.destroyGameAndApp();
     return outcome;

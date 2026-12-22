@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createHarness } from "./harness/uiTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const HUD = `store hp = 100
 view hud {
@@ -26,7 +27,7 @@ describe("reactive content binding (Phase 3 I2)", () => {
     const h = createHarness(HUD, 0, { reactive: true });
     await h.ready;
     h.reset();
-    (h.game.story as any).variablesState.$("hp", 50);
+    setGlobal(h.game.vm, "hp", 50);
     (h.game.module.ui as any).refreshLayouts();
     const update = h
       .snapshotFiltered("ui/update")

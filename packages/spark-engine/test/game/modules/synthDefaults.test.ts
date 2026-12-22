@@ -1,6 +1,6 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { describe, expect, it } from "vitest";
-import { Game } from "../../../src/game/core/classes/Game";
+import type { Game } from "../../../src/game/core/classes/Game";
 import { applyBuiltinDefaults } from "@impower/sparkdown/src/compiler/builtins";
 import { AudioModule } from "../../../src/game/modules/audio/classes/AudioModule";
 import { preludeContext } from "../../harness/compilePrelude";
@@ -9,6 +9,7 @@ import { SynthBuffer } from "../../../src/game/modules/audio/classes/helpers/Syn
 import { renderSynthOneShot } from "../../../src/game/modules/audio/utils/renderSynthOneShot";
 import type { Synth } from "../../../src/game/modules/audio/types/Synth";
 import { synthesizeSound } from "../../../src/game/modules/audio/utils/synthesizeSound";
+import { gameUnderTest } from "../../harness/gameUnderTest";
 
 const PRELUDE_SYNTH = preludeContext()["synth"] as Record<string, any>;
 
@@ -333,7 +334,7 @@ describe("end-to-end: authored voice through the real compiler (#268)", () => {
       const program = compiler.compile({
         textDocument: { uri: MAIN_URI },
       } as any).program;
-      return new Game({
+      return gameUnderTest({
         program,
         now: () => 0,
         setTimeout: (handler: Function) => {

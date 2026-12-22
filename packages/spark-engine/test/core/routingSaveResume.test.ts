@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { Game } from "../../src/game/core/classes/Game";
 import type { GameSave } from "../../src/game/core/types/GameSave";
 import { compileSrc } from "../harness/startingValuesGame";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const SOURCE = `define character.HERO {
   name = "HERO"
@@ -40,7 +40,7 @@ end
 `;
 
 const playGame = (program: unknown) =>
-  new Game({
+  gameUnderTest({
     program: program as any,
     now: () => 0,
     setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {

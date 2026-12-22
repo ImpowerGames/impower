@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { callInStory } from "../harness/gameUnderTest";
 
 const handlerIds = (h: any, event: string): string[] =>
   Object.keys((h.game.module.ui as any)._events?.[event] ?? {});
@@ -67,7 +68,7 @@ end
     h.jumpToFlow("start");
     h.reset();
 
-    (h.game.story as any).EvaluateFunction("hurt", []);
+    callInStory(h.game, "hurt");
 
     for (let i = 0; i < 6; i += 1) {
       const beat = h.nextBeat();

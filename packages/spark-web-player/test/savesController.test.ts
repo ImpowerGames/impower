@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import type { PreviewSave } from "@impower/spark-editor-protocol/src/protocols/preview/ListSavesMessage";
-import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import type { GameSave, SaveSource } from "@impower/spark-engine/src/game/core/types/GameSave";
 import {
   compileSrc,
@@ -12,6 +11,9 @@ import type {
   StartingValueSet,
 } from "@impower/sparkdown/src/program/startingValueLiterals";
 import { SavesController } from "../src/saves/SavesController";
+import { choicesOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
+import { plainText } from "@impower/sparkdown/src/display/storyParts";
 
 const lines = [
   "scene start",
@@ -27,7 +29,7 @@ const lines = [
 
 const playing = (source: string[], line = 2) => {
   const { compiler, program } = compileSrc(source.join("\n"));
-  const game: any = new Game({
+  const game: any = gameUnderTest({
     program,
     saveHistory: 1,
     now: () => 0,
@@ -60,7 +62,7 @@ const advanceTo = (game: any, text: string) => {
 };
 
 const chooseLeave = (game: any) => {
-  const index = game.story.currentChoices.findIndex((c: any) => c.text.includes("Leave."));
+  const index = choicesOf(game.vm).findIndex((choice) => plainText(choice.parts).includes("Leave."));
   expect(index).toBeGreaterThanOrEqual(0);
   game.chosePathToContinue(index);
   advanceTo(game, "Left.");

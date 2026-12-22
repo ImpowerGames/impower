@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { Game } from "../../src/game/core/classes/Game";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { compileSrc } from "../harness/startingValuesGame";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const SOURCE = `define character.HERO {
   name = "Hero"
@@ -76,7 +76,7 @@ const lineOf = (text: string): number => {
 
 const playedBeats = (source = SOURCE): Instructions[] => {
   const { program } = compileSrc(source);
-  const game = new Game({
+  const game = gameUnderTest({
     program: program as any,
     now: () => 0,
     setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {

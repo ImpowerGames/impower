@@ -1,7 +1,7 @@
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { Game } from "../../src/game/core/classes/Game";
 import { HISTORY_REASONS } from "../../src/game/core/constants/HISTORY_REASONS";
 import type { GameHistory } from "../../src/game/core/types/RunHistory";
 import { CreateGameMessage } from "../../src/game/core/classes/messages/CreateGameMessage";
@@ -10,6 +10,8 @@ import { RollForwardGameMessage } from "../../src/game/core/classes/messages/Rol
 import { StepGameMessage } from "../../src/game/core/classes/messages/StepGameMessage";
 import { installGameWorker } from "../../src/worker/installGameWorker";
 import { createHarness, flushMicrotasks } from "../ui/harness/uiTestHarness";
+import { beatText, choiceTexts, choicesOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "file:///local/main.sd";
 
@@ -86,7 +88,7 @@ function compile(source: string): SparkProgram {
 }
 
 function play(source = FIXTURE) {
-  const game = new Game({
+  const game = gameUnderTest({
     now: () => 0,
     setTimeout: (() => 0) as never,
     resolve: (path: string) => path,
@@ -99,7 +101,7 @@ function play(source = FIXTURE) {
     emitted.push(message as unknown as Recorded);
   });
   const of = (method: string) => emitted.filter((m) => m.method === method);
-  const text = () => (game.story.currentText ?? "").trim();
+  const text = () => beatText(game.vm).trim();
   const stoppedAt = () =>
     emitted
       .filter(
@@ -325,7 +327,7 @@ describe("rolling a run back and forward", () => {
     expect(h.text()).toBe("The third beat.");
     expect(history(h).behindLatest).toBe(false);
     h.tap();
-    expect(h.game.story.currentChoices.map((c) => c.text)).toEqual([
+    expect(choiceTexts(h.game.vm)).toEqual([
       "Stay.",
       "Leave.",
     ]);
@@ -352,7 +354,7 @@ describe("rolling a run back and forward", () => {
     const h = play();
     playTo(h, "The third beat.");
     h.tap();
-    expect(h.game.story.currentChoices.map((c) => c.text)).toEqual([
+    expect(choiceTexts(h.game.vm)).toEqual([
       "Stay.",
       "Leave.",
     ]);
@@ -368,7 +370,7 @@ describe("rolling a run back and forward", () => {
     });
     h.game.chosePathToContinue(0);
     await settle();
-    expect(h.text()).toBe("Stayed.");
+    expect(h.of("game/rolled").at(-1)?.params.restored.location?.range.start.line).toBe(lineOf("Stayed."));
     expect(history(h)).toMatchObject({ behindLatest: true });
 
     await h.game.rollBack("choice");
@@ -383,12 +385,12 @@ describe("rolling a run back and forward", () => {
     await h.game.rollBack("beat");
     expect(h.text()).toBe("Left.");
     await h.game.rollBack("beat");
-    expect(h.game.story.currentChoices.map((c) => c.text)).toEqual([
+    expect(choiceTexts(h.game.vm)).toEqual([
       "Stay.",
       "Leave.",
     ]);
     expect((await h.game.rollForward("beat")).moved).toBe(true);
-    expect(h.text()).toBe("Left.");
+    expect(h.of("game/rolled").at(-1)?.params.restored.location?.range.start.line).toBe(lineOf("Left."));
   });
 
   test("Roll back to a choice with no earlier choice beat goes to the run's first beat", async () => {
@@ -538,7 +540,7 @@ describe("the worker game", () => {
       },
       sendNotification() {},
       postMessage() {},
-    } as any);
+    } as any, vmBackendUnderTest);
     const ask = async (message: unknown) => {
       const asked = answers.length;
       for (const listener of listeners) {
@@ -553,7 +555,7 @@ describe("the worker game", () => {
     const game = state.game!;
     game.start();
     game.clickedToContinue();
-    expect((game.story.currentText ?? "").trim()).toBe("The second beat.");
+    expect(beatText(game.vm).trim()).toBe("The second beat.");
     return { game, ask };
   };
 
@@ -743,7 +745,7 @@ describe("the stage of a restored beat", () => {
     await flushMicrotasks(30);
     (h.game as any)._coordinator?.onUpdate({ deltaMS: 1000 });
     await flushMicrotasks(30);
-    expect(h.game.story.currentText?.trim()).toBe("Before the sky.");
+    expect(beatText(h.game.vm).trim()).toBe("Before the sky.");
     expect(h.game.module.ui.state.image?.["backdrop"]).toBeUndefined();
     h.game.clickedToContinue();
     await flushMicrotasks(30);
@@ -790,11 +792,11 @@ describe("the menu a roll leaves", () => {
     await flushMicrotasks(30);
     const clicks = () =>
       Object.keys((h.game.module.ui as any)._events?.click ?? {}).length;
-    expect(h.game.story.currentChoices).toHaveLength(2);
+    expect(choicesOf(h.game.vm)).toHaveLength(2);
     expect(clicks()).toBeGreaterThan(0);
     expect((await h.game.rollBack("beat")).moved).toBe(true);
     await flushMicrotasks(30);
-    expect(h.game.story.currentText?.trim()).toBe("Before the menu.");
+    expect(beatText(h.game.vm).trim()).toBe("Before the menu.");
     expect(clicks()).toBe(0);
   });
 });
@@ -832,7 +834,7 @@ describe("music still loading when its beat is left", () => {
     h.game.start();
     h.game.continue();
     h.game.continue();
-    expect(h.game.story.currentText?.trim()).toBe("Third.");
+    expect(beatText(h.game.vm).trim()).toBe("Third.");
     expect(releases.length).toBeGreaterThan(0);
     expect(musicStarts(0)).toEqual([]);
     const from = h.messages.length;
@@ -895,7 +897,7 @@ describe("a replacement track still loading when its beat is left", () => {
       ).toHaveLength(1);
       h.game.continue();
       h.game.continue();
-      expect(h.game.story.currentText?.trim()).toBe("Third.");
+      expect(beatText(h.game.vm).trim()).toBe("Third.");
       expect(releases.length).toBeGreaterThan(0);
       expect(updates().filter((u: any) => u.control === "stop")).toEqual([]);
       const rolled = await h.game.rollBack("choice");
@@ -950,15 +952,15 @@ describe("a track a queue left to end", () => {
         .flatMap((m) => m.params.updates);
     h.game.start();
     await tick();
-    expect(h.game.story.currentText?.trim()).toBe("First.");
+    expect(beatText(h.game.vm).trim()).toBe("First.");
     h.game.continue();
     await tick();
-    expect(h.game.story.currentText?.trim()).toBe("Second.");
+    expect(beatText(h.game.vm).trim()).toBe("Second.");
     expect(updates().some((u: any) => u.control === "await" && u.loop === false)).toBe(true);
     const from = updates().length;
     const rolled = await h.game.rollBack("beat");
     await tick();
-    expect(h.game.story.currentText?.trim()).toBe("First.");
+    expect(beatText(h.game.vm).trim()).toBe("First.");
     expect(rolled.moved && rolled.restored.loops).toEqual([
       { channel: "music", key: "audio.theme", play: "continue" },
     ]);
@@ -1003,14 +1005,14 @@ describe("a track played once after it looped", () => {
     await tick();
     h.game.continue();
     await tick();
-    expect(h.game.story.currentText?.trim()).toBe("Second.");
+    expect(beatText(h.game.vm).trim()).toBe("Second.");
     expect(
       updates().filter((u: any) => u.control === "start" && u.key === "audio.theme").map((u: any) => u.loop),
     ).toEqual([true, false]);
     const from = updates().length;
     const rolled = await h.game.rollBack("beat");
     await tick();
-    expect(h.game.story.currentText?.trim()).toBe("First.");
+    expect(beatText(h.game.vm).trim()).toBe("First.");
     expect(rolled.moved && rolled.restored.loops).toEqual([
       { channel: "ambient", key: "audio.theme", play: "continue" },
     ]);
@@ -1057,7 +1059,7 @@ describe("the beat-scoped channels of a restored beat", () => {
       expect(keys()).toEqual(["audio.theme"]);
       const rolled = await h.game.rollBack("beat");
       await tick();
-      expect(h.game.story.currentText?.trim()).toBe("First.");
+      expect(beatText(h.game.vm).trim()).toBe("First.");
       expect(keys()).toEqual(["audio.theme"]);
       expect(rolled.moved && rolled.restored.loops).toEqual([
         { channel, key: "audio.theme", play: "continue" },
@@ -1081,7 +1083,7 @@ describe("the beat-scoped channels of a restored beat", () => {
     await tick();
     h.game.continue();
     await tick();
-    expect(h.game.story.currentText?.trim()).toBe("Second.");
+    expect(beatText(h.game.vm).trim()).toBe("Second.");
     const from = h.messages.length;
     const rolled = await h.game.rollBack("beat");
     await tick();
@@ -1139,7 +1141,7 @@ describe("a one-shot still sounding when a roll leaves its beat", () => {
     const from = h.messages.length;
     const rolled = await h.game.rollBack("choice");
     await tick();
-    expect(h.game.story.currentText?.trim()).toBe("Quiet.");
+    expect(beatText(h.game.vm).trim()).toBe("Quiet.");
     expect(rolled.moved && rolled.restored.loops).toEqual([]);
     expect(
       updates(from).filter((u: any) => u.control === "stop" && u.key === "audio.first"),

@@ -1,3 +1,4 @@
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 import { MessageConnection } from "@impower/jsonrpc/src/browser/classes/MessageConnection";
 import { installSparkdownWorker } from "@impower/sparkdown/src/worker/installSparkdownWorker";
 import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
@@ -45,7 +46,7 @@ export class TestWorkspace extends SparkdownLanguageServerWorkspace {
     worker.peer = page;
     this.page = page;
     this._compilerChannelConnection = page as never;
-    this.worker = installSparkdownWorker(worker);
+    this.worker = installSparkdownWorker(worker, { vmBackend: vmBackendUnderTest });
     this._initializedCompiler = true;
   }
 }

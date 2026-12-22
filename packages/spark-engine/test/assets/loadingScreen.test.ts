@@ -2,6 +2,7 @@ import { type File } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, it } from "vitest";
 import { createHarness, flushMicrotasks } from "../ui/harness/uiTestHarness";
 import { UIModule } from "../../src/game/modules/ui/classes/UIModule";
+import { globalOf } from "@impower/sparkdown/test/vmReads";
 
 const ASSETS: File[] = [
   {
@@ -30,13 +31,8 @@ end
 `;
 
 const loadingTable = (game: any): Record<string, unknown> => {
-  const table = game.story.variablesState.GetVariableWithName("game");
-  const loading = table?.value?.get("loading");
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of loading?.value ?? []) {
-    out[key] = value?.value;
-  }
-  return out;
+  const { loading } = globalOf(game.vm, "game") as { loading?: Record<string, unknown> };
+  return { ...loading };
 };
 
 describe("the loading layout", () => {

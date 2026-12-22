@@ -1,7 +1,9 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { compileProgram } from "../../../harness/compileProgram";
-import { Game } from "../../../../src/game/core/classes/Game";
+import type { Game } from "../../../../src/game/core/classes/Game";
 import { RuntimeState } from "../../../../src/game/core/classes/RuntimeState";
+import { beatText } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../../../harness/gameUnderTest";
 
 const SOURCE = [
   "scene start",
@@ -39,7 +41,7 @@ beforeAll(() => {
 });
 
 const startGame = (p = program) => {
-  const game = new Game({
+  const game = gameUnderTest({
     program: p,
     now: () => 0,
     setTimeout: (handler: Function) => {
@@ -109,11 +111,11 @@ describe("Game save/load", () => {
   describe("restored state is usable, not just identical", () => {
     it("restores the current story text", () => {
       const original = advance(startGame(), 2);
-      const expectedText = original.story.currentText;
+      const expectedText = beatText(original.vm);
 
       const restored = startGame();
       restored.load(original.save());
-      expect(restored.story.currentText).toBe(expectedText);
+      expect(beatText(restored.vm)).toBe(expectedText);
     });
 
     it("restores the paths executed this frame", () => {
@@ -150,7 +152,7 @@ describe("Game save/load", () => {
       advance(original, 1);
       advance(restored, 1);
 
-      expect(restored.story.currentText).toBe(original.story.currentText);
+      expect(beatText(restored.vm)).toBe(beatText(original.vm));
       expect(restored.save()).toBe(original.save());
     });
   });
@@ -164,7 +166,7 @@ describe("Game save/load", () => {
       const restored = startGame(choiceProgram);
       restored.load(saved);
       expect(restored.save()).toBe(saved);
-      expect(restored.story.currentText).toBe(game.story.currentText);
+      expect(beatText(restored.vm)).toBe(beatText(game.vm));
     });
 
     it("preserves the recorded choice history", () => {

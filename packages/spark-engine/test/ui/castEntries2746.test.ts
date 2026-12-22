@@ -2,9 +2,11 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
-import { Game } from "../../src/game/core/classes/Game";
+import type { Game } from "../../src/game/core/classes/Game";
 import type { CastEntry } from "../../src/game/modules/ui/types/CastState";
 import { createHarness, flattenMessages, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+import { beatText, setGlobal } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "file:///local/main.sd";
 
@@ -49,7 +51,7 @@ function compile(source: string): SparkProgram {
 }
 
 function play(source: string) {
-  const game = new Game({
+  const game = gameUnderTest({
     now: () => 0,
     setTimeout: (() => 0) as never,
     resolve: (path: string) => path,
@@ -57,7 +59,7 @@ function play(source: string) {
     log: () => {},
     program: compile(source),
   } as never);
-  const text = () => (game.story.currentText ?? "").trim();
+  const text = () => beatText(game.vm).trim();
   const entries = () => game.module.ui.casts.entries("main") as CastEntry[];
   const tapTo = (shown: string) => {
     for (let i = 0; i < 16 && text() !== shown; i += 1) {
@@ -280,7 +282,7 @@ end
       { speaker: "sam", picture: ["sam@calm"] },
     ]);
 
-    const loaded = new Game({
+    const loaded = gameUnderTest({
       now: () => 0,
       setTimeout: (() => 0) as never,
       resolve: (path: string) => path,
@@ -692,11 +694,11 @@ end
     };
     const to = async (text: string) => {
       await settle();
-      for (let i = 0; i < 16 && h.game.story.currentText?.trim() !== text; i += 1) {
+      for (let i = 0; i < 16 && beatText(h.game.vm).trim() !== text; i += 1) {
         h.game.clickedToContinue();
         await settle();
       }
-      expect(h.game.story.currentText?.trim()).toBe(text);
+      expect(beatText(h.game.vm).trim()).toBe(text);
     };
     await to("Three.");
     const [actor] = ui.findElements("actor") as any[];
@@ -804,7 +806,7 @@ end
     const [entry] = ui.findElements("entry") as any[];
     const [before] = ui.findElements("actor") as any[];
     expect(marksOf(entry.id)).toEqual({ "data-speaker": "mia", "data-variant": "left", "data-latest": "" });
-    (h.game.story as any).variablesState.$("swapped", true);
+    setGlobal(h.game.vm, "swapped", true);
     ui.refreshLayouts();
     await flushMicrotasks(60);
     const [after] = ui.findElements("actor") as any[];

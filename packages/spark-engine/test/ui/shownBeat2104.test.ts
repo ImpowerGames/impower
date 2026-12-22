@@ -5,6 +5,7 @@ import {
   createHarness,
   flushMicrotasks,
 } from "./harness/uiTestHarness";
+import { beatText, choicesOf } from "@impower/sparkdown/test/vmReads";
 
 const SLOW = `define typewriter.action {
   letter_pause = 1
@@ -72,14 +73,14 @@ describe("the game reports when a shown beat has finished (#2104)", () => {
     expect(last).toBeGreaterThanOrEqual(4000);
     await g.tick(last + 500);
     expect(g.shown.filter((s) => s.finished)).toEqual([]);
-    expect((g.h.game.story.currentText ?? "").trim()).toBe("Go on");
+    expect(beatText(g.h.game.vm).trim()).toBe("Go on");
     await g.tick(1000);
     const finished = g.shown.filter((s) => s.finished);
     expect(finished).toHaveLength(1);
     expect(finished[0]!.at - started).toBeGreaterThanOrEqual(last + 1000);
     g.click();
     await g.tick(STEP_MS * 2);
-    expect(g.h.game.story.currentChoices).toHaveLength(1);
+    expect(choicesOf(g.h.game.vm)).toHaveLength(1);
     expect(g.shown.map((s) => s.finished)).toEqual([false, true, false, true]);
   });
 
@@ -92,7 +93,7 @@ describe("the game reports when a shown beat has finished (#2104)", () => {
     await g.tick(last + 300);
     g.click();
     await g.tick(STEP_MS * 2);
-    expect((g.h.game.story.currentText ?? "").trim()).toBe("Go on");
+    expect(beatText(g.h.game.vm).trim()).toBe("Go on");
     expect(g.shown.map((s) => s.finished)).toEqual([false, true]);
   });
 

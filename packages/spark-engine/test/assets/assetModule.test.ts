@@ -10,6 +10,7 @@ import {
   flushMicrotasks,
   MAIN_URI,
 } from "../ui/harness/uiTestHarness";
+import { globalOf } from "@impower/sparkdown/test/vmReads";
 
 const asset = (type: string, name: string, ext: string): File => ({
   uri: `inmemory:///${name}.${ext}`,
@@ -68,13 +69,8 @@ const playing = (game: Game) => {
 };
 
 const loadingTable = (game: any): Record<string, unknown> => {
-  const table = game.story.variablesState.GetVariableWithName("game");
-  const loading = table?.value?.get("loading");
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of loading?.value ?? []) {
-    out[key] = value?.value;
-  }
-  return out;
+  const { loading } = globalOf(game.vm, "game") as { loading?: Record<string, unknown> };
+  return { ...loading };
 };
 
 describe("AssetModule", () => {

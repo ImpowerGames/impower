@@ -3,6 +3,7 @@ import { programSession } from "../program/programHarness";
 import { testVm } from "../engineUnderTest";
 import { script } from "./storyVmHarness";
 import { plainText } from "../../src/display/storyParts";
+import { vmBackendUnderTest } from "../vmUnderTest";
 
 const STORY = script("scene start", "  First.", "  Second.", "end");
 
@@ -19,7 +20,7 @@ describe("the story VM's saved position operations over ProgramStory", () => {
     expect(vm.placeSavedInstruction(instruction!)).toBe(at);
     expect(vm.placeSavedStatement(statement!)).toBe(at);
 
-    vm.setProgramRoot(session.edit("  First.", "  Before.\n  First."));
+    vmBackendUnderTest.update(vm, session.edit("  First.", "  Before.\n  First."));
     const moved = vm.placeSavedStatement(statement!);
     expect(moved).not.toBeNull();
     vm.start({ kind: "address", address: moved! });

@@ -1,7 +1,6 @@
 import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
-import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
 import { SymbolKind } from "@impower/sparkdown/src/program/ProgramSymbols";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import {
@@ -11,6 +10,8 @@ import {
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
 import { searchRouteTo } from "../src/main/workers/searchRouteTo";
+import { globalOf, madeByTheFactory, stepsRunSoFar } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -168,7 +169,7 @@ class Session {
     }
     this.kept.push(program);
     if (!this.game) {
-      this.game = new Game({
+      this.game = gameUnderTest({
         program,
         ...GAME_OPTIONS,
       } as never);
@@ -254,7 +255,7 @@ class Session {
 }
 
 function fromTheTop(round: CompiledRound): RouteOutcome {
-  const game = new Game({
+  const game = gameUnderTest({
     program: round.program,
     ...GAME_OPTIONS,
   } as never);
@@ -679,41 +680,9 @@ describe("randomized edit sequences", () => {
 });
 
 const stepsRun = (_session: Session, run: () => CompiledRound) => {
-  const proto = ProgramStory.prototype as unknown as {
-    Step(this: ProgramStory): void;
-    runDeclarations(this: ProgramStory): void;
-  };
-  const step = proto.Step;
-  const declare = proto.runDeclarations;
-  let declaring = 0;
-  let steps = 0;
-  const spies = [
-    vi.spyOn(proto, "Step").mockImplementation(function (this: ProgramStory) {
-      const before = this.stepCount;
-      try {
-        step.call(this);
-      } finally {
-        if (declaring === 0) {
-          steps += this.stepCount - before;
-        }
-      }
-    }),
-    vi
-      .spyOn(proto, "runDeclarations")
-      .mockImplementation(function (this: ProgramStory) {
-        declaring += 1;
-        try {
-          declare.call(this);
-        } finally {
-          declaring -= 1;
-        }
-      }),
-  ];
-  try {
-    return { round: run(), steps };
-  } finally {
-    for (const spy of spies) spy.mockRestore();
-  }
+  const before = stepsRunSoFar();
+  const round = run();
+  return { round, steps: stepsRunSoFar() - before };
 };
 
 describe("on the program engine", () => {
@@ -726,7 +695,7 @@ describe("on the program engine", () => {
     expect(round.stepAddresses.length).toBeGreaterThan(20);
     expect(round.stepAddresses.every((a) => typeof a === "number")).toBe(true);
     expect(round.changes?.chunks).toBeDefined();
-    expect(session.game!.programStory).not.toBeNull();
+    expect(madeByTheFactory(session.game!.vm)).toBe(true);
   });
 
   test("an edit to a display beat below every checkpoint resumes the last one, and runs only the steps after it", () => {
@@ -738,7 +707,7 @@ describe("on the program engine", () => {
     const deepest = deepestCheckpoint(route);
     expect(deepest).toBeGreaterThanOrEqual(0);
     const edited = Math.floor(
-      session.game!.programStory!.root.addressAt(URI, target)! / 2 ** 21,
+      session.game!.program.chunks!.addressAt(URI, target)! / 2 ** 21,
     );
     const beat = route.steps.findIndex(
       (s) => Math.floor((s.address as number) / 2 ** 21) === edited,
@@ -862,7 +831,7 @@ describe("on the program engine", () => {
 
       expect(after.simulation).toBe("success");
       expect(after.changes?.chunks?.initializers).toBe(false);
-      expect(session.game!.story.variablesState.$("score")).toBe(1);
+      expect(globalOf(session.game!.vm, "score")).toBe(1);
       expectSameAnswer(after, fromTheTop(after));
       expect(after.resumption.validSteps).toBeLessThanOrEqual(entered);
     });
@@ -894,7 +863,7 @@ describe("on the program engine", () => {
     const target = at["tail_6"]!;
     session.compile(target);
     const route = session.game!.plannedRoute!;
-    const before = session.game!.programStory!.root;
+    const before = session.game!.program.chunks!;
     const beat = Math.floor(before.addressAt(URI, at["one_2"]!)! / 2 ** 21);
     const lastOfBeat = route.steps.findLastIndex(
       (s) => Math.floor((s.address as number) / 2 ** 21) === beat,
@@ -1086,7 +1055,7 @@ describe("on the program engine, a compile that edits an initializer", () => {
         } else {
           expect(checkpointLines.every((l) => l < declarationLine)).toBe(true);
         }
-        const before = session.game!.programStory!.root;
+        const before = session.game!.program.chunks!;
 
         const replays = watchReplays();
         session.edit(edit.find, edit.replace);
@@ -1113,10 +1082,10 @@ describe("on the program engine, a compile that edits an initializer", () => {
         const expected = edit.name.startsWith("a global's")
           ? { trust: 13, bonus: 3 }
           : { trust: 7, bonus: 7 };
-        const variables = session.game!.story.variablesState;
+        const { vm } = session.game!;
         expect({
-          trust: variables.$("trust"),
-          bonus: variables.$("bonus"),
+          trust: globalOf(vm, "trust"),
+          bonus: globalOf(vm, "bonus"),
         }).toEqual(expected);
         expectSameAnswer(after, fromTheTop(after));
       });

@@ -8,6 +8,9 @@ import {
   TOP_LEVEL_START,
   type ProgramAddress,
 } from "@impower/sparkdown/src/compiler/types";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
+import { storyOf } from "@impower/sparkdown/test/tsVmInternals";
 
 const URI = "inmemory:///main.sd";
 
@@ -49,7 +52,7 @@ function compileSrc(src: string) {
 }
 
 function newGame(program: unknown) {
-  return new Game({
+  return gameUnderTest({
     program: program as any,
     now: () => 0,
     setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {
@@ -60,7 +63,7 @@ function newGame(program: unknown) {
 }
 
 function countGlobalEvaluations(game: Game): () => number {
-  const story = game.story as any;
+  const story = storyOf(game.vm) as any;
   const method = "runDeclarations";
   let count = 0;
   const original = story[method].bind(story);
@@ -123,11 +126,11 @@ describe("route search resets (#650)", () => {
   test("a global written from outside leaves the story not pristine on the program engine (#1692)", () => {
     const program = compileSrc(SRC);
     const game = newGame(program);
-    expect(game.story.stateIsPristine).toBe(true);
+    expect(game.vm.standing().untouched).toBe(true);
 
-    (game.story.variablesState as any)["score"] = 999;
+    setGlobal(game.vm, "score", 999);
 
-    expect(game.story.stateIsPristine).toBe(false);
+    expect(game.vm.standing().untouched).toBe(false);
   });
 
   test("a found route leaves a story the caller can reset straight away", () => {
@@ -137,7 +140,7 @@ describe("route search resets (#650)", () => {
     const route = planTo(game, program, TARGET_LINE);
     expect(route).not.toBeNull();
 
-    expect(() => game.story.ResetState()).not.toThrow();
+    expect(() => game.vm.reset()).not.toThrow();
   });
 
   test("a search that finds no route leaves the story reset", () => {
@@ -160,7 +163,7 @@ describe("route search resets (#650)", () => {
     const game = newGame(program);
     game.setStartFrom({ file: URI, line: TARGET_LINE });
     const target = game.startAddress!;
-    const story = game.story as any;
+    const story = storyOf(game.vm) as any;
     const original = story.ContinueAsync.bind(story);
     let planted = 0;
     story.ContinueAsync = (...args: unknown[]) => {

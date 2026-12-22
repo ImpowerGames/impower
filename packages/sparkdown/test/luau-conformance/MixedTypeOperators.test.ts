@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { RecordingContext } from "../corpus/recordedStory";
 import { runConformanceSource } from "./conformanceTestHarness";
+import { OVER_TYPESCRIPT_VM } from "../vmUnderTest";
 
 const passes = (source: string, context: RecordingContext) => {
   const r = runConformanceSource(source, context);
@@ -125,7 +126,7 @@ check(function() return a < 1 end, "false|attempt to compare table < number")
 done()`, context);
   });
 
-  test("a table and a userdata sharing comparison handlers stay apart", (context) => {
+  test.runIf(OVER_TYPESCRIPT_VM)("a table and a userdata sharing comparison handlers stay apart", (context) => {
     passes(`${CHECK}
 local u = newproxy(true)
 local mt = getmetatable(u)

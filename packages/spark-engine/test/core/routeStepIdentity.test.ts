@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { extendSeq } from "@impower/sparkdown/src/route";
 import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -85,7 +86,7 @@ end
 `;
 
   const newGame = (program: unknown) =>
-    new Game({
+    gameUnderTest({
       program: program as any,
       now: () => 0,
       setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {
@@ -200,7 +201,7 @@ end
   test("a step after a fork differs from the same path on the other branch", () => {
     const program = compileSrc(BRANCHY);
     const seqsFor = (favored: boolean) => {
-      const game = new Game({
+      const game = gameUnderTest({
         program: program as any,
         now: () => 0,
         setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {
@@ -259,7 +260,7 @@ end
 describe("a planned route does not grow quadratically", () => {
   test("total identity size scales with the number of steps, not their depth", () => {
     const program = compileSrc(longScene(400));
-    const game = new Game({
+    const game = gameUnderTest({
       program: program as any,
       now: () => 0,
       setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {

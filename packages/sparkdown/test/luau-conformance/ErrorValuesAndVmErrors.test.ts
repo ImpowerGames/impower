@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { RecordingContext } from "../corpus/recordedStory";
 import { runConformanceSource, runConformanceSourceInternally } from "./conformanceTestHarness";
+import { OVER_TYPESCRIPT_VM } from "../vmUnderTest";
 
 const passesInternally = (source: string, name = "repro.luau") => {
   const r = runConformanceSourceInternally(source, name);
@@ -285,7 +286,7 @@ assert(err == "repro.luau:3: attempt to index nil with 'y'", err)`);
     ]);
   });
 
-  test("a stdlib argument error has no position", (context) => {
+  test.runIf(OVER_TYPESCRIPT_VM)("a stdlib argument error has no position", (context) => {
     passes(`local ok, err = pcall(function() return math.abs() end)
 assert(not ok)
 assert(err == "missing argument #1 to 'abs' (number expected)", err)

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const PROPS = "#advance=auto #pause=0.2s #stack=bottom #carry=1";
 
@@ -145,7 +146,7 @@ async function lateRetirement(setup?: (h: Harness) => void) {
     if ((args[0] as { swap?: boolean } | undefined)?.swap && !swapped) {
       swapped = true;
       queueMicrotask(() => {
-        (h.game.story as any).variablesState.$("swap", true);
+        setGlobal(h.game.vm, "swap", true);
         ui.refreshLayouts();
       });
     }

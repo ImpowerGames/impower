@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const CHARACTERS = `define character.raffles {
   name = "RAFFLES"
@@ -283,7 +284,7 @@ end
     const second = h.nextBeat();
     await displayLive(h, first);
     const element = elementId(h, "dialogue", `data-${prop}`, "raffles");
-    (h.game.story as any).variablesState.$("selected", "bunny");
+    setGlobal(h.game.vm, "selected", "bunny");
     ui.refreshLayouts();
     await flushMicrotasks(10);
     await displayLive(h, second);

@@ -6,6 +6,8 @@ import {
   flushMicrotasks,
   type UIHarness,
 } from "./harness/uiTestHarness";
+import { setGlobal } from "@impower/sparkdown/test/vmReads";
+import { callInStory } from "../harness/gameUnderTest";
 
 const PRESENCE = "data-presence";
 
@@ -79,7 +81,7 @@ async function play(h: UIHarness, beat: Record<string, unknown>) {
 }
 
 async function collapse(h: UIHarness) {
-  (h.game.story as any).variablesState.$("expanded", false);
+  setGlobal(h.game.vm, "expanded", false);
   h.game.module.ui.setMotion(true);
   h.game.module.ui.refreshLayouts();
   await flushMicrotasks(10);
@@ -209,7 +211,7 @@ view main {
     const first = typed().at(-1);
     expect(first?.params.time).toBeGreaterThanOrEqual(400);
     h.reset();
-    (h.game.story as any).EvaluateFunction("toggle", []);
+    callInStory(h.game, "toggle");
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(40);
     const again = typed().at(-1);

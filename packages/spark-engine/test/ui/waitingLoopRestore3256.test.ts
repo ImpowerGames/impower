@@ -10,6 +10,7 @@ import {
   flushMicrotasks,
   MAIN_URI,
 } from "./harness/uiTestHarness";
+import { beatText } from "@impower/sparkdown/test/vmReads";
 
 const SPRITE: File = {
   uri: "inmemory:///sprite.png",
@@ -396,7 +397,7 @@ end
       await flushMicrotasks(20);
       h.game.update(tick(16));
     }
-    expect(h.game.story.currentText?.trim()).toBe("The successor.");
+    expect(beatText(h.game.vm).trim()).toBe("The successor.");
     return h;
   }
 
@@ -463,7 +464,7 @@ end
       h.game.update(tick(16));
     }
     expect(rolled.moved).toBe(true);
-    expect(h.game.story.currentText?.trim().endsWith("The first line.")).toBe(true);
+    expect(beatText(h.game.vm).trim().endsWith("The first line.")).toBe(true);
     expect(musicBatches(h.messages).flat()).toContainEqual([
       "start",
       "audio.theme",
@@ -527,7 +528,7 @@ end
       await flushMicrotasks(20);
       h.game.update(tick(16));
     }
-    expect(h.game.story.currentText?.trim()).toBe("The successor.");
+    expect(beatText(h.game.vm).trim()).toBe("The successor.");
     expect(
       musicBatches(h.messages)
         .flat()

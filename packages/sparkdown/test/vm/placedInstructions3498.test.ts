@@ -4,6 +4,7 @@ import { testVm } from "../engineUnderTest";
 import { script } from "./storyVmHarness";
 import type { ProgramRoot, SequenceRow } from "../../src/program/ProgramRoot";
 import { addressOf, blockCount, chunkId, codeWords } from "../../src/program/ProgramChunk";
+import { vmBackendUnderTest } from "../vmUnderTest";
 
 const STORY = script(
   "store mood = 1",
@@ -89,7 +90,7 @@ describe("placedInstructions gives the addresses a saved instruction places back
     const { vm } = testVm(session.root);
     const before = addressesOf(session.root);
     const placedBefore = vm.placedInstructions(before);
-    vm.setProgramRoot(session.edit("    Calm.", "    Calm and still."));
+    vmBackendUnderTest.update(vm, session.edit("    Calm.", "    Calm and still."));
     const roundTrip = before.filter((address) => {
       const saved = vm.savedInstruction(address);
       return saved !== null && vm.placeSavedInstruction(saved) === address;

@@ -12,12 +12,14 @@ import { UpdateCompilerDocumentMessage } from "../compiler/messages/lifecycleMes
 import { UpdateCompilerFileMessage } from "../compiler/messages/lifecycleMessages";
 import { SparkdownCompiler } from "../compiler/SparkdownCompiler";
 import type { SparkProgram } from "../compiler/types/programTypes";
+import type { ProgramVmBackend } from "../program/ProgramVmBackend";
 import { answerLocateQueries } from "../compiler/workspace/programLocator";
 import { programSummary } from "../compiler/workspace/programSummary";
 import { ProgramTransportEncoder } from "../workspace/utils/programTransport";
 
 export interface SparkdownWorkerOptions {
   summarize?: boolean;
+  vmBackend?: ProgramVmBackend;
 }
 
 export function installSparkdownWorker(
@@ -28,7 +30,7 @@ export function installSparkdownWorker(
 
   const transport = new ProgramTransportEncoder();
   const state = {
-    compiler: new SparkdownCompiler(),
+    compiler: new SparkdownCompiler(options.vmBackend),
     encodeProgram: (program: SparkProgram) => transport.encode(program),
   };
   let producedStory = false;

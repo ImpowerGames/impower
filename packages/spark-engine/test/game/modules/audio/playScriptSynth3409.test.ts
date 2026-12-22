@@ -1,9 +1,9 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { describe, expect, it } from "vitest";
-import { Game } from "../../../../src/game/core/classes/Game";
 import { SynthBuffer } from "../../../../src/game/modules/audio/classes/helpers/SynthBuffer";
 import { LoadAudioPlayerParams } from "../../../../src/game/modules/audio/types/LoadAudioPlayerParams";
 import { renderSynthOneShot } from "../../../../src/game/modules/audio/utils/renderSynthOneShot";
+import { gameUnderTest } from "../../../harness/gameUnderTest";
 
 const SAMPLE_RATE = 44100;
 
@@ -54,7 +54,7 @@ const compile = (script: string) => {
 };
 
 const soundLoadsOf = async (script: string) => {
-  const game = new Game({
+  const game = gameUnderTest({
     program: compile(script),
     now: () => 0,
     setTimeout: (handler: Function) => {

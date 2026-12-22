@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
+import type { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
 import {
   IntValue,
   VariablePointerValue,
 } from "@impower/sparkdown/src/ts-vm/Value";
 import { Game } from "../../src/game/core/classes/Game";
 import type { StackFrame } from "../../src/game/core/types/StackFrame";
+import { beatText, choiceTexts, choicesOf, globalOf } from "@impower/sparkdown/test/vmReads";
+import { callInStory, gameUnderTest } from "../harness/gameUnderTest";
+import { storyOf } from "@impower/sparkdown/test/tsVmInternals";
 
 const MAIN = "file:///local/main.sd";
 
@@ -42,7 +45,7 @@ function debugGame(texts: string | Record<string, string>) {
     typeof texts === "string" ? { [MAIN]: texts } : texts,
   );
   expect(program.chunks).toBeDefined();
-  const game = new Game({
+  const game = gameUnderTest({
     now: () => 0,
     setTimeout: (() => 0) as never,
     resolve: (path: string) => path,
@@ -50,7 +53,6 @@ function debugGame(texts: string | Record<string, string>) {
     log: () => {},
     program: program as SparkProgram,
   } as never);
-  expect(game.story instanceof ProgramStory).toBe(true);
   const emitted: Recorded[] = [];
   game.connection.outgoing.addListener("*", (message) => {
     emitted.push(message as unknown as Recorded);
@@ -144,7 +146,7 @@ describe("the debugger on the program engine", () => {
     h.game.continue();
     expect(h.of("game/hitBreakpoint")).toHaveLength(1);
     expect(h.of("game/awaitingInteraction").at(-1)?.params.location.range.start.line).toBe(14);
-    expect(h.game.story.currentText).toBe("Sub here.\n");
+    expect(beatText(h.game.vm)).toBe("Sub here.\n");
   });
 
   it("stops at each breakpoint in turn, with the globals as they stand", () => {
@@ -231,7 +233,7 @@ describe("the debugger on the program engine", () => {
     const saved = debugGame(NESTED);
     saved.game.start();
     saved.game.continue();
-    expect(saved.game.story.currentText).toBe("Sub here.\n");
+    expect(beatText(saved.game.vm)).toBe("Sub here.\n");
     const save = saved.game.save();
     const h = debugGame(NESTED);
     expect(h.game.load(save)).toBe(true);
@@ -260,24 +262,24 @@ describe("the debugger on the program engine", () => {
       "",
     ].join("\n");
     const advanceTo = (game: Game, text: string) => {
-      for (let i = 0; i < 10 && game.story.currentText !== text; i++) {
-        if (game.story.currentChoices.length > 0) {
+      for (let i = 0; i < 10 && beatText(game.vm) !== text; i++) {
+        if (choicesOf(game.vm).length > 0) {
           game.chosePathToContinue(0);
         } else {
           game.continue();
         }
       }
-      expect(game.story.currentText).toBe(text);
+      expect(beatText(game.vm)).toBe(text);
     };
     const topLine = (h: ReturnType<typeof debugGame>) =>
       h.frames().stackFrames[0]?.location?.range.start.line;
     const inPlace = debugGame(script);
     inPlace.game.start();
-    expect(inPlace.game.story.currentText).toBe("First.\n");
+    expect(beatText(inPlace.game.vm)).toBe("First.\n");
     const checkpoint = inPlace.game.newestCheckpoint()!;
     advanceTo(inPlace.game, "Second.\n");
     expect(inPlace.game.loadCheckpoint(checkpoint)).toBe(true);
-    expect(inPlace.game.story.currentText).toBe("First.\n");
+    expect(beatText(inPlace.game.vm)).toBe("First.\n");
     const fromJson = debugGame(script);
     expect(fromJson.game.load(inPlace.game.checkpointJson(checkpoint)!)).toBe(true);
     expect(topLine(fromJson)).toBe(2);
@@ -404,9 +406,8 @@ describe("the debugger on the program engine", () => {
       ].join("\n"),
     );
     h.game.start();
-    expect(h.game.story.currentText).toBe("Got 7.\n");
-    const variablesState = h.game.story.state.variablesState;
-    expect(variablesState.GlobalVariableExistsWithName("__cell$$thing$get$a")).toBe(true);
+    expect(beatText(h.game.vm)).toBe("Got 7.\n");
+    expect(h.game.vm.global("__cell$$thing$get$a").ok).toBe(true);
     const shown = names(h.game.getVarVariables());
     expect(shown).toContain("health=100");
     expect(shown.filter((entry) => entry.split("=")[0]!.indexOf("$") > 0)).toEqual([]);
@@ -428,7 +429,7 @@ describe("the debugger on the program engine", () => {
   it("fires a global's data breakpoint after loading a save written before the global was assigned", () => {
     const h = debugGame(NESTED);
     h.game.start();
-    expect(h.game.story.currentText).toBe("Main here.\n");
+    expect(beatText(h.game.vm)).toBe("Main here.\n");
     const save = h.game.save();
     expect(h.game.setDataBreakpoints([{ dataId: "health" }])[0]!.verified).toBe(true);
     expect(h.game.load(save)).toBe(true);
@@ -443,20 +444,20 @@ describe("the debugger on the program engine", () => {
     const h = debugGame(NESTED);
     h.game.setBreakpoints([{ file: MAIN, line: 14 }]);
     h.game.start();
-    expect(h.game.story.currentText).toBe("Main here.\n");
+    expect(beatText(h.game.vm)).toBe("Main here.\n");
     h.game.continue();
     expect(h.stoppedAt()).toBe(14);
-    expect(h.game.story.asyncContinueComplete).toBe(false);
+    expect(h.game.vm.standing().status).toBe("paused");
 
     const save = h.game.save();
     const errors = h.emitted.filter((m) => /error/i.test(m.method));
     expect(errors.map((m) => m.params?.message)).toEqual([]);
     expect(JSON.parse(save).story).toBeTruthy();
 
-    expect(h.game.story.asyncContinueComplete).toBe(false);
+    expect(h.game.vm.standing().status).toBe("paused");
     h.game.continue();
     expect(h.of("game/hitBreakpoint")).toHaveLength(1);
-    expect(h.game.story.currentText).toBe("Sub here.\n");
+    expect(beatText(h.game.vm)).toBe("Sub here.\n");
     const health = (g: Game) =>
       g.getVarVariables().find((v) => v.name === "health")?.value;
     expect(health(h.game)).toBe("75");
@@ -465,7 +466,7 @@ describe("the debugger on the program engine", () => {
     expect(loaded.game.load(save)).toBe(true);
     expect(health(loaded.game)).toBe("100");
     loaded.game.continue();
-    expect(loaded.game.story.currentText).toBe("Sub here.\n");
+    expect(beatText(loaded.game.vm)).toBe("Sub here.\n");
     expect(health(loaded.game)).toBe("75");
   });
 
@@ -644,10 +645,8 @@ describe("the debugger on the program engine", () => {
     h.game.start();
     h.game.continue();
     expect(h.of("game/hitBreakpoint")).toHaveLength(0);
-    expect(h.game.story.currentText).toBe("Second 9.\n");
-    const global = (h.game.story as unknown as ProgramStory).state
-      .variablesState.GetGlobalVariableValue("health") as { value?: unknown };
-    expect(global.value).toBe(100);
+    expect(beatText(h.game.vm)).toBe("Second 9.\n");
+    expect(globalOf(h.game.vm, "health")).toBe(100);
     const local = debugGame(SHADOWED);
     local.game.setDataBreakpoints([{ dataId: "main.health" }]);
     local.game.start();
@@ -680,7 +679,7 @@ describe("the debugger on the program engine", () => {
     const free = debugGame(text);
     free.game.start();
     free.game.continue();
-    expect(free.game.story.currentText).toBe("Sorted 1,2,3.\n");
+    expect(beatText(free.game.vm)).toBe("Sorted 1,2,3.\n");
     const ran = free.of("game/executed").at(-1)?.params.executedLines[MAIN]
       .ranges as number[];
     const holds = (line: number) =>
@@ -738,7 +737,7 @@ describe("the debugger on the program engine", () => {
     h.game.start();
     expect(h.game.setDataBreakpoints([{ dataId: "main.health" }])[0]!.verified).toBe(true);
     h.game.continue();
-    expect(h.game.story.currentText).toBe("Inner 99.\n");
+    expect(beatText(h.game.vm)).toBe("Inner 99.\n");
     expect(h.of("game/hitBreakpoint")).toHaveLength(0);
     h.continueToBreakpoint();
     expect(h.of("game/hitBreakpoint")).toHaveLength(1);
@@ -936,7 +935,7 @@ describe("the debugger on the program engine", () => {
     h.game.start();
     h.game.setDataBreakpoints([{ dataId: "main.n" }]);
     h.game.continue();
-    expect(h.game.story.currentText).toBe("Second.\n");
+    expect(beatText(h.game.vm)).toBe("Second.\n");
     expect(h.of("game/hitBreakpoint")).toHaveLength(0);
     h.continueToBreakpoint();
     expect(h.of("game/hitBreakpoint")).toHaveLength(1);
@@ -1109,9 +1108,9 @@ describe("the debugger on the program engine", () => {
     expect(h.game.setDataBreakpoints([{ dataId }])[0]!.verified).toBe(true);
     h.game.setBreakpoints([]);
     h.game.continue();
-    expect(h.game.story.currentText).toBe("First true.\n");
+    expect(beatText(h.game.vm)).toBe("First true.\n");
     h.game.continue();
-    expect(h.game.story.currentText).toBe("Between.\n");
+    expect(beatText(h.game.vm)).toBe("Between.\n");
     expect(h.of("game/hitBreakpoint")).toHaveLength(1);
     h.game.continue();
     expect(h.of("game/hitBreakpoint")).toHaveLength(2);
@@ -1172,14 +1171,14 @@ describe("the debugger on the program engine", () => {
       expect(h.game.setDataBreakpoints([{ dataId }])[0]!.verified).toBe(true);
       h.game.setBreakpoints([]);
       h.game.continue();
-      expect(h.game.story.currentText).toBe("First true.\n");
+      expect(beatText(h.game.vm)).toBe("First true.\n");
       expect(h.of("game/hitBreakpoint")).toHaveLength(1);
       const save = h.game.save();
       expect(h.game.load(save)).toBe(true);
       expect(h.game.load(save)).toBe(true);
-      expect(h.game.story.currentText).toBe("First true.\n");
+      expect(beatText(h.game.vm)).toBe("First true.\n");
       h.game.continue();
-      expect(h.game.story.currentText).toBe("Between.\n");
+      expect(beatText(h.game.vm)).toBe("Between.\n");
       expect(h.of("game/hitBreakpoint")).toHaveLength(1);
       h.game.continue();
       expect(h.of("game/hitBreakpoint")).toHaveLength(2);
@@ -1198,11 +1197,11 @@ describe("the debugger on the program engine", () => {
       ];
       const hits = h.of("game/hitBreakpoint").length;
       expect(h.game.load(JSON.stringify(parsed))).toBe(true);
-      expect(h.game.story.currentText).toBe("First true.\n");
+      expect(beatText(h.game.vm)).toBe("First true.\n");
       h.game.continue();
       h.game.continue();
       expect(h.of("game/hitBreakpoint")).toHaveLength(hits);
-      expect(h.game.story.currentText).toBe("After.\n");
+      expect(beatText(h.game.vm)).toBe("After.\n");
     });
   }
 
@@ -1247,16 +1246,16 @@ describe("the debugger on the program engine", () => {
     expect(h.game.setDataBreakpoints([{ dataId }])[0]!.verified).toBe(true);
     h.game.setBreakpoints([]);
     h.game.continue();
-    expect(h.game.story.currentText).toBe("First true.\n");
+    expect(beatText(h.game.vm)).toBe("First true.\n");
     const save = h.game.save();
     h.game.continue();
-    expect(h.game.story.currentText).toBe("Between.\n");
+    expect(beatText(h.game.vm)).toBe("Between.\n");
     expect(h.of("game/hitBreakpoint")).toHaveLength(1);
     h.continueToBreakpoint();
     expect(h.of("game/hitBreakpoint")).toHaveLength(2);
     const shown = () => {
       try {
-        return h.game.story.currentText;
+        return beatText(h.game.vm);
       } catch {
         return null;
       }
@@ -1264,16 +1263,16 @@ describe("the debugger on the program engine", () => {
     for (let i = 0; i < 8 && shown() !== "Second true.\n"; i += 1) {
       h.game.continue();
     }
-    expect(h.game.story.currentText).toBe("Second true.\n");
+    expect(beatText(h.game.vm)).toBe("Second true.\n");
     const hits = h.of("game/hitBreakpoint").length;
     expect(h.game.load(save)).toBe(true);
-    expect(h.game.story.currentText).toBe("First true.\n");
+    expect(beatText(h.game.vm)).toBe("First true.\n");
     h.game.continue();
     expect(h.of("game/hitBreakpoint")).toHaveLength(hits);
-    expect(h.game.story.currentText).toBe("Between.\n");
+    expect(beatText(h.game.vm)).toBe("Between.\n");
     h.game.continue();
     expect(h.of("game/hitBreakpoint")).toHaveLength(hits);
-    expect(h.game.story.currentText).toBe("After.\n");
+    expect(beatText(h.game.vm)).toBe("After.\n");
   });
 
   it("carries no captured variable's watch to another closure's variable across a load of a save written before the watch", () => {
@@ -1307,11 +1306,11 @@ describe("the debugger on the program engine", () => {
     ].join("\n");
     const h = debugGame(text);
     h.game.start();
-    expect(h.game.story.currentText).toBe("Start.\n");
+    expect(beatText(h.game.vm)).toBe("Start.\n");
     const save = h.game.save();
     expect(JSON.parse(save).watchedCells).toBeUndefined();
     h.game.continue();
-    expect(h.game.story.currentText).toBe("Sorted.\n");
+    expect(beatText(h.game.vm)).toBe("Sorted.\n");
     h.game.setBreakpoints([{ file: MAIN, line: 17 }]);
     h.continueToBreakpoint();
     expect(h.stoppedAt()).toBe(17);
@@ -1321,13 +1320,13 @@ describe("the debugger on the program engine", () => {
     expect(h.game.setDataBreakpoints([{ dataId }])[0]!.verified).toBe(true);
     h.game.setBreakpoints([]);
     h.game.continue();
-    expect(h.game.story.currentText).toBe("First true.\n");
+    expect(beatText(h.game.vm)).toBe("First true.\n");
     expect(h.of("game/hitBreakpoint")).toHaveLength(1);
     expect(h.game.load(save)).toBe(true);
-    expect(h.game.story.currentText).toBe("Start.\n");
+    expect(beatText(h.game.vm)).toBe("Start.\n");
     h.game.continue();
     expect(h.of("game/hitBreakpoint")).toHaveLength(1);
-    expect(h.game.story.currentText).toBe("Sorted.\n");
+    expect(beatText(h.game.vm)).toBe("Sorted.\n");
   });
 
   it("fires a data breakpoint on a captured variable in its closure's frame when a builtin calls the closure again", () => {
@@ -1463,7 +1462,7 @@ describe("the debugger on the program engine", () => {
         expect(h.frames().totalFrames).toBe(3);
       } else {
         h.game.continue();
-        expect(h.game.story.currentText).toBe("Got 0.\n");
+        expect(beatText(h.game.vm)).toBe("Got 0.\n");
         expect(h.of("game/hitBreakpoint")).toHaveLength(0);
       }
     },
@@ -1515,7 +1514,7 @@ describe("the debugger on the program engine", () => {
     const stepped = h.of("game/stepped").length;
     expect(h.game.step("over")).toBe(true);
     expect(h.of("game/stepped")).toHaveLength(stepped + 1);
-    expect(h.game.story.currentText).toBe("Sub here.\n");
+    expect(beatText(h.game.vm)).toBe("Sub here.\n");
   });
 
   it("stops at a breakpoint inside a loop on every pass", () => {
@@ -1541,7 +1540,7 @@ describe("the debugger on the program engine", () => {
       h.game.continue();
     }
     expect(seen).toEqual(["i=1", "i=2", "i=3"]);
-    expect(h.game.story.currentText).toBe("Total 6.\n");
+    expect(beatText(h.game.vm)).toBe("Total 6.\n");
   });
 
   it.each([
@@ -1615,7 +1614,7 @@ describe("the debugger on the program engine", () => {
     expect(h.of("game/hitBreakpoint")).toHaveLength(1);
     expect(h.stoppedAt()).toBe(14);
     h.game.continue();
-    expect(h.game.story.currentText).toBe("Sub here, edited.\n");
+    expect(beatText(h.game.vm)).toBe("Sub here, edited.\n");
   });
 
   it("offers the lines a breakpoint can sit on from the line tables", () => {
@@ -1636,7 +1635,7 @@ describe("the debugger on the program engine", () => {
 
   it("calls no execution hook and builds no string per step while no breakpoint is set", () => {
     const h = debugGame(NESTED);
-    const story = h.game.story as unknown as ProgramStory;
+    const story = storyOf(h.game.vm);
     let hookCalls = 0;
     let installed: ((address: number) => void) | null = story.onExecute;
     Object.defineProperty(story, "onExecute", {
@@ -1682,7 +1681,7 @@ describe("the debugger on the program engine", () => {
     expect(strings).toBeLessThan(steps / 4);
     expect(executed.every((size) => size > 0)).toBe(true);
     const watched = debugGame(NESTED);
-    const watchedStory = watched.game.story as unknown as ProgramStory;
+    const watchedStory = storyOf(watched.game.vm);
     watched.game.setDataBreakpoints([{ dataId: "result" }]);
     watched.game.start();
     const watchedWrites = countWriteWatch(watchedStory);
@@ -1894,8 +1893,7 @@ describe("the variables of a selected frame", () => {
       { id: 0, name: "main" },
       { id: 1, name: "side" },
     ]);
-    const callStack = (h.game.story as unknown as ProgramStory).state
-      .callStack;
+    const { callStack } = storyOf(h.game.vm).state;
     const suspended = callStack.ThreadWithIndex(0)!;
     const running = callStack.currentThread;
     expect(running.threadIndex).toBe(1);
@@ -1932,7 +1930,7 @@ describe("the variables of a selected frame", () => {
       ].join("\n"),
     );
     h.game.start();
-    expect(h.game.story.currentText).toBe("First.\n");
+    expect(beatText(h.game.vm)).toBe("First.\n");
     const vars = names(h.game.getVarVariables());
     expect(vars.filter((v) => v.startsWith("health="))).toEqual([
       "health=100",
@@ -2059,7 +2057,7 @@ describe("a choose block's caption on the program engine", () => {
       const m = message as unknown as Recorded;
       if (m.method === "game/executed") {
         reports.push({
-          text: h.game.story.currentText,
+          text: beatText(h.game.vm),
           lines: m.params.executedLines?.[MAIN],
           follow: m.params.lastLocation?.range?.start?.line,
         });
@@ -2078,7 +2076,7 @@ describe("a choose block's caption on the program engine", () => {
       },
     ]);
     h.game.continue();
-    expect(h.game.story.currentChoices.map((c) => c.text)).toEqual(["One"]);
+    expect(choiceTexts(h.game.vm)).toEqual(["One"]);
   });
 
   it("reports the carried step's lines after a start from the route's checkpoint at the caption", () => {
@@ -2102,7 +2100,7 @@ describe("a choose block's caption on the program engine", () => {
       const m = message as unknown as Recorded;
       if (m.method === "game/executed") {
         reports.push({
-          text: h.game.story.currentText,
+          text: beatText(h.game.vm),
           lines: m.params.executedLines?.[MAIN],
           follow: m.params.lastLocation?.range?.start?.line,
         });
@@ -2129,7 +2127,7 @@ describe("a choose block's caption on the program engine", () => {
     );
     expect(route == null).toBe(false);
     expect(typeof sim.game.patchAndSimulateRoute(route!)).toBe("string");
-    expect(sim.game.story.currentText).toBe("Something shows first.\n");
+    expect(beatText(sim.game.vm)).toBe("Something shows first.\n");
   });
 
   it("reports the carried step's lines after a save at a breakpoint on the carried line", () => {
@@ -2144,7 +2142,7 @@ describe("a choose block's caption on the program engine", () => {
       const m = message as unknown as Recorded;
       if (m.method === "game/executed") {
         reports.push({
-          text: h.game.story.currentText,
+          text: beatText(h.game.vm),
           lines: m.params.executedLines?.[MAIN],
           follow: m.params.lastLocation?.range?.start?.line,
         });
@@ -2176,10 +2174,10 @@ describe("a choose block's caption on the program engine", () => {
       }
     });
     h.game.start();
-    expect(h.game.story.currentText).toBe("Pick.\n");
+    expect(beatText(h.game.vm)).toBe("Pick.\n");
     expect(waits).toEqual([{ line: 2, frame: 2 }]);
     h.game.continue();
-    expect(h.game.story.currentText).toBe("Something shows first.\n");
+    expect(beatText(h.game.vm)).toBe("Something shows first.\n");
     expect(waits.slice(1)).toEqual([{ line: 4, frame: 4 }]);
   });
 
@@ -2188,7 +2186,7 @@ describe("a choose block's caption on the program engine", () => {
     h.game.start();
     expect(h.frames().stackFrames[0]?.location?.range.start.line).toBe(2);
     expect(h.game.load("{not json")).toBe(false);
-    expect(h.game.story.currentText).toBe("Pick.\n");
+    expect(beatText(h.game.vm)).toBe("Pick.\n");
     expect(h.frames().stackFrames[0]?.location?.range.start.line).toBe(2);
   });
 
@@ -2198,8 +2196,8 @@ describe("a choose block's caption on the program engine", () => {
     );
     h.game.start();
     expect(h.frames().stackFrames[0]?.location?.range.start.line).toBe(2);
-    h.game.story.EvaluateFunction("quiet");
-    expect(h.game.story.currentText).toBe("Pick.\n");
+    callInStory(h.game, "quiet");
+    expect(beatText(h.game.vm)).toBe("Pick.\n");
     expect(h.frames().stackFrames[0]?.location?.range.start.line).toBe(2);
   });
 
@@ -2225,21 +2223,21 @@ describe("a choose block's caption on the program engine", () => {
       ].join("\n"),
     );
     h.game.start();
-    expect(h.game.story.currentText).toBe("First.\n");
+    expect(beatText(h.game.vm)).toBe("First.\n");
     expect(h.frames().stackFrames[0]?.location?.range.start.line).toBe(2);
     const first = h.game.newestCheckpoint();
     expect(first == null).toBe(false);
-    for (let i = 0; i < 8 && h.game.story.currentText !== "Second.\n"; i += 1) {
-      if (h.game.story.currentChoices.length > 0) {
+    for (let i = 0; i < 8 && beatText(h.game.vm) !== "Second.\n"; i += 1) {
+      if (choicesOf(h.game.vm).length > 0) {
         h.game.chosePathToContinue(0);
       } else {
         h.game.continue();
       }
     }
-    expect(h.game.story.currentText).toBe("Second.\n");
+    expect(beatText(h.game.vm)).toBe("Second.\n");
     expect(h.frames().stackFrames[0]?.location?.range.start.line).toBe(7);
     expect(h.game.loadCheckpoint(first!)).toBe(true);
-    expect(h.game.story.currentText).toBe("First.\n");
+    expect(beatText(h.game.vm)).toBe("First.\n");
     expect(h.frames().stackFrames[0]?.location?.range.start.line).not.toBe(7);
   });
 

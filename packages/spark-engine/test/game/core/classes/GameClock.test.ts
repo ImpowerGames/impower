@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compileProgram } from "../../../harness/compileProgram";
-import { Game } from "../../../../src/game/core/classes/Game";
+import { gameUnderTest } from "../../../harness/gameUnderTest";
 
 describe("a game's own clock", () => {
   const program = compileProgram(["The line.", ""].join("\n"));
@@ -8,7 +8,7 @@ describe("a game's own clock", () => {
   const build = () => {
     let now = 5_000;
     const frames: (() => void)[] = [];
-    const game = new Game({
+    const game = gameUnderTest({
       program,
       now: () => now,
       setTimeout: (handler: Function) => {

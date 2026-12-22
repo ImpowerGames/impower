@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { Game } from "../../src/game/core/classes/Game";
+import type { Game } from "../../src/game/core/classes/Game";
+import { choicesOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "file:///local/main.sd";
 
@@ -71,7 +73,7 @@ function compile(script = SCRIPT): SparkProgram {
 }
 
 function createGame(program: SparkProgram, config: Record<string, unknown>) {
-  return new Game({
+  return gameUnderTest({
     now: () => 0,
     setTimeout: (handler: Function) => {
       handler();
@@ -143,7 +145,7 @@ describe("a checkpoint's runtime record", () => {
     };
     game.start();
     for (let turn = 0; turn < 20; turn += 1) {
-      if ((game as any).story.currentChoices.length > 0) {
+      if (choicesOf((game as any).vm).length > 0) {
         game.chosePathToContinue(0);
       } else {
         game.clickedToContinue();

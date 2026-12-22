@@ -1,6 +1,7 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
-import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";
+import { globalOf } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
 
@@ -26,7 +27,7 @@ export function compileSrc(src: string) {
 }
 
 const newGame = (program: unknown) =>
-  new Game({
+  gameUnderTest({
     program: program as any,
     now: () => 0,
     setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {
@@ -49,7 +50,7 @@ export function preview(
   game.simulate();
   return {
     reached: game.simulation === "success",
-    value: game.story.variablesState[store],
+    value: globalOf(game.vm, store),
     fellBack: game.plannedRoute?.fallback === true,
   };
 }

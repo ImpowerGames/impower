@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { Game } from "../../src/game/core/classes/Game";
 import type { CastEntry } from "../../src/game/modules/ui/types/CastState";
 import { createHarness, flattenMessages, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+import { beatText } from "@impower/sparkdown/test/vmReads";
+import { gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "file:///local/main.sd";
 
@@ -51,7 +52,7 @@ function compile(source: string): SparkProgram {
 }
 
 function newGame(source: string) {
-  return new Game({
+  return gameUnderTest({
     now: () => 0,
     setTimeout: (() => 0) as never,
     resolve: (path: string) => path,
@@ -65,7 +66,7 @@ function play(header: string, story: string) {
   const source = `${header}\n${story}`;
   const game = newGame(source);
   const ui: any = game.module.ui;
-  const text = () => (game.story.currentText ?? "").trim();
+  const text = () => beatText(game.vm).trim();
   const tapTo = (shown: string) => {
     for (let i = 0; i < 16 && text() !== shown; i += 1) {
       game.clickedToContinue();
@@ -362,18 +363,18 @@ end
     };
     const to = async (text: string) => {
       await settle();
-      for (let i = 0; i < 16 && h.game.story.currentText?.trim() !== text; i += 1) {
+      for (let i = 0; i < 16 && beatText(h.game.vm).trim() !== text; i += 1) {
         h.game.clickedToContinue();
         await settle();
       }
-      expect(h.game.story.currentText?.trim()).toBe(text);
+      expect(beatText(h.game.vm).trim()).toBe(text);
     };
     await to("Three.");
     h.reset();
     const back = await h.game.rollBack("beat");
     await flushMicrotasks(50);
     expect(back.moved).toBe(true);
-    expect(h.game.story.currentText?.trim()).toBe("Two.");
+    expect(beatText(h.game.vm).trim()).toBe("Two.");
     expect(framingsOf(ui)).toEqual({ mia: ui.getFraming("left"), sam: ui.getFraming("right") });
     expect(sentFraming(h.messages, ui, "mia")).toEqual(ui.getFraming("left"));
   });

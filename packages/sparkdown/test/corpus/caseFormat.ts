@@ -481,6 +481,12 @@ export interface UnrecordedTest {
   readonly fate: string;
 }
 
+export interface VmTie {
+  readonly file: string;
+  readonly fate: "deleted" | "rewritten" | "compile-side";
+  readonly reason: string;
+}
+
 export interface Exemption {
   readonly case: string;
   readonly step: number;
