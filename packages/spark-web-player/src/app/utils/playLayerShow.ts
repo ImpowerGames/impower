@@ -32,6 +32,9 @@ export function playLayerShow(
   const own = show.keyframes.length > 0 ? effects.flatMap((effect) => player.add(effect)) : [];
   const { delay = 0, duration = 0 } = getEffectTiming(show.timing);
   const start = () => {
+    for (const animation of earlier) {
+      animation.currentTime ??= 0;
+    }
     const shown = own.map(opacityOf);
     earlier.forEach(takeOpacityFrom);
     own.forEach((animation, i) =>

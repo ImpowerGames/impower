@@ -354,6 +354,20 @@ describe("in Chromium, an element that shows pictures takes its opacity from its
     expect(drawn.at(-1), tell(shows!)).toBeCloseTo(0.6, 5);
   }, 120_000);
 
+  test("a portrait hidden and shown again by one line fades back in from nothing", async () => {
+    const source = story(LAYER, FAINT, [
+      "RAFFLES: [[show portrait raffles]] Follow me.",
+      "[[hide portrait]] [[show portrait over 0.2s]] They blink.",
+    ]);
+    const [shows] = await played(source, 1, 800);
+    const all = showing(shows!, "raffles").map((look) => look.drawn);
+    const drawn = all.slice(all.findIndex((opacity) => opacity < 0.59));
+    expect(drawn[0], tell(shows!)).toBeLessThan(0.3);
+    expect(drawn.filter((opacity) => opacity > 0 && opacity < 0.6).length, tell(shows!)).toBeGreaterThan(2);
+    expectRises(drawn, tell(shows!));
+    expect(drawn.at(-1), tell(shows!)).toBeCloseTo(0.6, 5);
+  }, 120_000);
+
   test("a second picture shown while the portrait's `@initial` animation plays leaves that animation playing", async () => {
     const styles = `define style.portrait {
   (@initial) { animation = "pop" }
