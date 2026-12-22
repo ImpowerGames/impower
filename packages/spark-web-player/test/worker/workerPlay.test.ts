@@ -43,8 +43,8 @@ const framesForStop = (h: { overlay: HTMLElement }) => {
 const recordGameBuilds = () => {
   const builds: { page: boolean; program: unknown }[] = [];
   const proto = Game.prototype as any;
-  const updateProgram = proto.updateProgram;
-  proto.updateProgram = function (this: any, ...args: any[]) {
+  const installProgram = proto.installProgram;
+  proto.installProgram = function (this: any, ...args: any[]) {
     if (!this._connection) {
       const stack = new Error().stack ?? "";
       builds.push({
@@ -52,12 +52,12 @@ const recordGameBuilds = () => {
         program: args[0],
       });
     }
-    return updateProgram.apply(this, args);
+    return installProgram.apply(this, args);
   };
   return {
     builds,
     restore: () => {
-      proto.updateProgram = updateProgram;
+      proto.installProgram = installProgram;
     },
   };
 };
