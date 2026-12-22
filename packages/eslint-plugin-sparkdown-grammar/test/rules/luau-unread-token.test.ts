@@ -138,7 +138,7 @@ LuauLayout:
   });
   assert.deepEqual(findings(source), []);
   assert.match(exemption("LuauSparkdownExplicitDoBlock")!, /story scope/);
-  assert.match(exemption("LuauLayout")!, /layout block/);
+  assert.match(exemption("LuauLayout")!, /interface block/);
   assert.equal(exemption("LuauSparkleHandlerClosure"), undefined);
   assert.equal(exemption("LuauFunctionCallParameters"), undefined);
 });
