@@ -2,6 +2,7 @@ import { addressOf } from "@impower/sparkdown/src/program/ProgramChunk";
 import { describe, expect, it } from "vitest";
 import {
   noteRewrittenChunks,
+  routeExtends,
   sameRouteToBeat,
   type RewrittenSince,
 } from "../../src/game/core/utils/routeToBeat";
@@ -96,5 +97,24 @@ describe("whether two routes run the same steps before the beat (I-3496)", () =>
       { from: 2, to: 5, sharedWords: 8 },
     ]);
     expect(shared.get(5)).toEqual({ from: 2, sharedWords: 8 });
+  });
+});
+
+describe("whether one route runs on past the other's end (I-3620)", () => {
+  const shorter = route([[2, 0], [2, 2]]);
+
+  it("holds both ways while every step of the shorter one is shared", () => {
+    const shared = since([{ from: 1, to: 2, sharedWords: 3 }]);
+    expect(routeExtends(BEFORE, shorter, shared)).toBe(true);
+    expect(routeExtends(route([[1, 0], [1, 2]]), AFTER, shared)).toBe(true);
+    expect(routeExtends(BEFORE, shorter, since([{ from: 1, to: 2, sharedWords: 2 }]))).toBe(false);
+  });
+
+  it("fails for routes of one length, another decision or start, and no steps", () => {
+    const shared = since([{ from: 1, to: 2, sharedWords: 100 }]);
+    expect(routeExtends(BEFORE, AFTER, shared)).toBe(false);
+    expect(routeExtends(BEFORE, route([[2, 0], [2, 2, 0]]), shared)).toBe(false);
+    expect(routeExtends(BEFORE, { ...shorter, from: "other" }, shared)).toBe(false);
+    expect(routeExtends(BEFORE, route([]), shared)).toBe(false);
   });
 });

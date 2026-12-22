@@ -169,6 +169,7 @@ import {
 } from "../utils/routeResume";
 import {
   noteRewrittenChunks,
+  routeExtends,
   sameRouteToBeat,
   type RewrittenSince,
 } from "../utils/routeToBeat";
@@ -318,6 +319,19 @@ const drawsSettled = (beat: Instructions): boolean =>
   Object.entries(beat.audio ?? {}).every(
     ([target, events]) => target === "typewriter" || events.length === 0,
   );
+
+interface ChangesSince {
+  program: SparkProgram;
+  beat?: { uri: string; line: number };
+  scene?: string | null;
+  route?: RoutePlan;
+  targetWrote?: boolean;
+  targetVisits?: string;
+  unrepeatable?: boolean;
+  scenes: Set<string>;
+  rewritten: RewrittenSince;
+  unmeasured: boolean;
+}
 
 interface BeatPlay<G extends Game> {
   id: number;
@@ -487,18 +501,7 @@ export class Game<T extends M = {}> {
 
   protected _declarationsCarried = false;
 
-  protected _changesSince?: {
-    program: SparkProgram;
-    beat?: { uri: string; line: number };
-    scene?: string | null;
-    route?: RoutePlan;
-    targetWrote?: boolean;
-    targetVisits?: string;
-    unrepeatable?: boolean;
-    scenes: Set<string>;
-    rewritten: RewrittenSince;
-    unmeasured: boolean;
-  };
+  protected _changesSince?: ChangesSince;
 
   protected _routeTargetWrote?: boolean;
   protected _routeTargetVisits?: string;
@@ -1779,15 +1782,28 @@ export class Game<T extends M = {}> {
       return "checkpoint";
     }
     if (
-      since.unrepeatable !== false ||
-      this._routeUnrepeatable !== false ||
-      since.targetWrote !== false ||
-      this._routeTargetWrote !== false ||
+      !this.replaysWithoutWrites(since) ||
       since.targetVisits === undefined ||
       since.targetVisits !== this._routeTargetVisits
     ) {
       return "checkpoint";
     }
+    return this.editRefusal(since, cursor);
+  }
+
+  protected replaysWithoutWrites(since: ChangesSince): boolean {
+    return (
+      since.unrepeatable === false &&
+      this._routeUnrepeatable === false &&
+      since.targetWrote === false &&
+      this._routeTargetWrote === false
+    );
+  }
+
+  protected editRefusal(
+    since: ChangesSince,
+    cursor: ProgramAddress | null | undefined,
+  ): string | null {
     const cursorScene = this.sceneOf(cursor) ?? "";
     if (
       since.unmeasured ||
@@ -1806,12 +1822,23 @@ export class Game<T extends M = {}> {
     const since = this._changesSince;
     return (
       since !== undefined &&
-      since.program === this._program &&
-      this.module.ui.standing?.program === this._program &&
+      this.module.ui.standing?.program === since.program &&
       since.beat !== undefined &&
       cursor != null &&
       since.scene === this.sceneOf(cursor) &&
+      (since.program === this._program || this.editExtendsRoute(since, cursor)) &&
       this.module.ui.standsForLoadedState()
+    );
+  }
+
+  protected editExtendsRoute(since: ChangesSince, cursor: ProgramAddress): boolean {
+    const route = this.routeOfProgram();
+    return (
+      since.route !== undefined &&
+      route !== undefined &&
+      routeExtends(since.route, route, since.rewritten) &&
+      this.replaysWithoutWrites(since) &&
+      this.editRefusal(since, cursor) === null
     );
   }
 
