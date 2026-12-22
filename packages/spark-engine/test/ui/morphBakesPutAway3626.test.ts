@@ -215,8 +215,20 @@ describe("the bakes of draw-ahead pictures that were put away (#3626)", () => {
     expect(t.answered().length).toBe(answered);
     const need = () =>
       t.h.game.connection.receive({ jsonrpc: "2.0", method: "morph/need", params: { key: t.keys.get("look0") } } as any);
-    await t.after(need);
+    expect(await t.after(need)).toEqual([]);
+    expect([...t.running.keys()]).toEqual(["look1", "look2"]);
     expect(t.answered().slice(answered)).toEqual([t.keys.get("look0")]);
+  });
+
+  test("showing a picture again after connecting again answers it at once and stops no draw-ahead bake", async () => {
+    const t = await setup(BACKDROPS);
+    await t.move("Line 0.");
+    expect(await t.finish("look0")).toEqual(["finish look0", "start look1", "start look2"]);
+    t.h.game.load(t.h.game.save());
+    await t.reconnect();
+    expect(await t.move("Line 0.")).toEqual([]);
+    expect([...t.running.keys()]).toEqual(["look1", "look2"]);
+    expect(t.answered()).toEqual([t.keys.get("look0"), t.keys.get("look0")]);
   });
 
   test("settling the same line again stops no bake of the picture on screen", async () => {

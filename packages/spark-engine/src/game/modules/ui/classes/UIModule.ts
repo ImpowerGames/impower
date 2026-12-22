@@ -2235,6 +2235,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override onDestroy(): void {
     this._morphsShown.clear();
+    this._morphAnswered.clear();
     this._morphsAhead = [];
     this.bakeMorphs();
   }
@@ -6051,11 +6052,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return refs;
   }
 
+  protected bakeShownMorph(ref: MorphRef) {
+    this._morphsShown.delete(ref.key);
+    if (!this._morphAnswered.has(ref.key)) {
+      this._morphsShown.set(ref.key, ref);
+    } else if (!this._morphBakes.has(ref.key)) {
+      this.bakeMorph(ref);
+    }
+  }
+
   protected bakeShownMorphs(instructions: WriteImageInstruction[]) {
     for (const ref of this.bakedHere(instructions.map((instruction) => instruction.content))) {
       if (!this._morphSent.has(ref.key)) {
-        this._morphsShown.delete(ref.key);
-        this._morphsShown.set(ref.key, ref);
+        this.bakeShownMorph(ref);
       }
     }
     this.bakeMorphs();
@@ -6072,7 +6081,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     if (this._morphAnswered.has(key) || this._morphsOffered.has(key)) {
-      this._morphsShown.set(key, ref);
+      this.bakeShownMorph(ref);
     } else if (!this._morphsAhead.some((ahead) => ahead.key === key)) {
       this._morphsAhead.unshift(ref);
     }
@@ -6085,14 +6094,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ? [...this._morphsShown.values()].reverse()
         : this._morphsAhead.filter((ref) => !this._morphAnswered.has(ref.key));
     for (const [key, bake] of this._morphBakes) {
-      if (!wanted.some((ref) => ref.key === key)) {
+      if (!this._morphAnswered.has(key) && !wanted.some((ref) => ref.key === key)) {
         this._morphBakes.delete(key);
         bake.abort();
       }
     }
     for (const ref of wanted) {
-      const free = this._morphAnswered.has(ref.key) || this._morphBakes.size < MORPH_CACHE_DEFAULTS.maxConcurrentBakes;
-      if (free && !this._morphBakes.has(ref.key)) {
+      if (this._morphBakes.size < MORPH_CACHE_DEFAULTS.maxConcurrentBakes && !this._morphBakes.has(ref.key)) {
         this.bakeMorph(ref);
       }
     }
