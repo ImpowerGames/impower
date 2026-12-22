@@ -18,7 +18,7 @@ import {
   luauToString,
   luauTypeOf,
 } from "./StdLib";
-import { arrangeArgsFor, callNativeFunction, callValueAsFunction, callVariableTarget, captureParts, captureString, captureTag, extractClosureTarget, indexValue, isFunctionReference, lookupMetamethod, normalizeLuauCallArgs, oneValue, openVariablePointer, packTuple, popLuauCondition, pushStdLibResult, keepLegacyRootBinding, readVariable, rootGlobalPointer, rootSlotPointer, sequenceShuffleIndex, shortCircuitDecides, spreadCallArgs, storeIndex, tableFromPairs, tryInvokeStdLibMarkerValue, unpackTuple, type FunctionTarget } from "./evaluation";
+import { arrangeArgsFor, callNativeFunction, callValueAsFunction, callVariableTarget, captureParts, captureString, captureTag, extractClosureTarget, indexValue, isFunctionReference, readMetamethod, normalizeLuauCallArgs, oneValue, openVariablePointer, packTuple, popLuauCondition, pushStdLibResult, keepLegacyRootBinding, readVariable, rootGlobalPointer, rootSlotPointer, sequenceShuffleIndex, shortCircuitDecides, spreadCallArgs, storeIndex, tableFromPairs, tryInvokeStdLibMarkerValue, unpackTuple, type FunctionTarget } from "./evaluation";
 import { StepLimitExceeded } from "../program/StepLimitExceeded";
 import { StoryException, luauRuntimeError } from "./StoryException";
 import { StringBuilder } from "./StringBuilder";
@@ -1335,7 +1335,7 @@ export class ProgramStory implements StoryEngine {
         target = extractClosureTarget(fnValue, this);
         if (target == null) {
           for (let i = 0; i < callArgs.length; i++) state.PopEvaluationStack();
-          const callHandler = lookupMetamethod(fnValue, "__call");
+          const callHandler = readMetamethod(this, fnValue, "__call");
           if (callHandler != null && !(callHandler instanceof NullValue)) {
             return this.CallMetamethod(callHandler, [fnValue, ...args], counted);
           }
@@ -1447,7 +1447,7 @@ export class ProgramStory implements StoryEngine {
         target = extractClosureTarget(fnValue, this);
         if (target == null) {
           for (let i = 0; i < callArgs.length; i++) state.PopEvaluationStack();
-          const callHandler = lookupMetamethod(fnValue, "__call");
+          const callHandler = readMetamethod(this, fnValue, "__call");
           if (callHandler != null && !(callHandler instanceof NullValue)) {
             return this.CallLuauFunctionProtected(callHandler, [fnValue, ...args], this.countsMetamethods);
           }

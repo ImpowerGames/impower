@@ -301,7 +301,6 @@ export const writeStore = (story: ProgramStory, path: readonly string[], literal
   } else {
     map.set(path.at(-1)!, value);
   }
-  variables.recordReactiveTableChange(map);
 };
 
 export const applyStartPreset = (
