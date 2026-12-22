@@ -1,6 +1,6 @@
 # Sparkdown Runtime Guide
 
-The runtime runs a compiled story. The compiler writes each statement of a script as a statement chunk, an immutable `Int32Array` of two-word instructions, and the program engine, `ProgramStory`, steps through those chunks one instruction at a time. What the instructions do to values (arithmetic, comparison, tables, the standard library, variables and the call stack) is the value layer the engine kept from inkjs, under `packages/sparkdown/src/runtime/`.
+The runtime runs a compiled story. The compiler writes each statement of a script as a statement chunk, an immutable `Int32Array` of two-word instructions, and the program engine, `ProgramStory`, steps through those chunks one instruction at a time. What the instructions do to values (arithmetic, comparison, tables, the standard library, variables and the call stack) is the value layer the engine kept from inkjs, under `packages/sparkdown/src/ts-vm/`.
 
 This guide is the map: where each part lives, how a story runs, and where to look when it does not run as written. The design of record is [`docs/engine/binary-program.md`](../../../../docs/engine/binary-program.md), which this guide links by section rather than repeats; the value layer's own note is [`packages/sparkdown/src/ts-vm/README.md`](../../src/ts-vm/README.md).
 
