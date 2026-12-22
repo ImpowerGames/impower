@@ -2,7 +2,7 @@
 
 Sparkdown began as a modified version of the [inkjs](https://github.com/y-lohse/inkjs/) compiler and engine, a JavaScript port of inkle's [ink](https://github.com/inkle/ink) scripting language.
 
-What stays of that fork in this directory is the parsed hierarchy (`compiler/Parser/ParsedHierarchy/`), whose classes the lowerer builds from the syntax tree and which emit the statement chunks a story runs as (`EmitProgram`), and `compiler/Parser/ErrorType.ts`. The inkjs engine is gone (#705): stories run on the binary program engine, `../program/ProgramStory.ts`, on the value layer kept from the inkjs runtime in `../runtime/` (see [its README](../runtime/README.md)). The [Sparkdown Runtime Guide](../../docs/runtime/RUNTIME.md) describes how a story runs.
+What stays of that fork in this directory is the parsed hierarchy (`compiler/Parser/ParsedHierarchy/`), whose classes the lowerer builds from the syntax tree and which emit the statement chunks a story runs as (`EmitProgram`), and `compiler/Parser/ErrorType.ts`. The inkjs engine is gone (#705): stories run on the binary program engine, `../ts-vm/ProgramStory.ts`, on the value layer kept from the inkjs runtime in `../ts-vm/` (see [its README](../ts-vm/README.md)). `../compiler/diagnostics/DebugMetadata.ts`, `../compiler/types/Error.ts`, `../compiler/types/INamedContent.ts`, `../compiler/types/TypeAssertion.ts` and `../program/StructDefinition.ts` came from that runtime too, under the same MIT license (`LICENSE`). The [Sparkdown Runtime Guide](../../docs/runtime/RUNTIME.md) describes how a story runs.
 
 The sections below record how the fork diverged from standard inkjs. The engine changes are history. The compiler changes describe the fork's ink parser, which the lowerer has since replaced, and much of the syntax they show has changed with it; [`DIVERGENCES.md`](../../docs/runtime/DIVERGENCES.md) describes the language as it is.
 
@@ -14,7 +14,7 @@ Since whitespace is syntactically relevant in sparkdown, the inkjs engine was ch
 
 This way we can continue using the number of spaces to determine things like the length of pauses between words when text is typing out.
 
-The program engine keeps this: a game turns off `collapseWhitespace` and `processEscapes` on its story (`cleanOutputWhitespace` in `../runtime/outputWhitespace.ts`).
+The program engine keeps this: a game turns off `collapseWhitespace` and `processEscapes` on its story (`cleanOutputWhitespace` in `../ts-vm/outputWhitespace.ts`).
 
 ### 2. Story had an onWriteRuntimeObject callback
 

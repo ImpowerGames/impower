@@ -1,5 +1,5 @@
-import { ControlCommand } from "../../src/runtime/ControlCommand";
-import type { InkObject } from "../../src/runtime/Object";
+import { ControlCommand } from "../../src/ts-vm/ControlCommand";
+import type { InkObject } from "../../src/ts-vm/Object";
 import {
   FloatValue,
   MultiValue,
@@ -7,13 +7,13 @@ import {
   ObjectValue,
   StringValue,
   Value,
-} from "../../src/runtime/Value";
-import { Void } from "../../src/runtime/Void";
+} from "../../src/ts-vm/Value";
+import { Void } from "../../src/ts-vm/Void";
 import { ParsedObject } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { describeInstruction } from "../../src/program/BinaryProgramWriter";
 import { ChunkStore } from "../../src/program/ChunkStore";
 import type { ProgramEmitter } from "../../src/program/ProgramEmitter";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import type { ProgramRoot, SequenceRow } from "../../src/program/ProgramRoot";
 import { SymbolKind } from "../../src/program/ProgramSymbols";
 

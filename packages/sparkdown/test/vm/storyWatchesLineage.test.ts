@@ -1,10 +1,10 @@
 import { expect, test, vi } from "vitest";
-import type { ProgramStory } from "../../src/program/ProgramStory";
+import type { ProgramStory } from "../../src/ts-vm/ProgramStory";
 
 const session = async () => {
   vi.resetModules();
-  const { StoryWatches } = await import("../../src/program/storyVm/StoryWatches");
-  const { IntValue, VariablePointerValue } = await import("../../src/runtime/Value");
+  const { StoryWatches } = await import("../../src/ts-vm/storyVm/StoryWatches");
+  const { IntValue, VariablePointerValue } = await import("../../src/ts-vm/Value");
   const cell = new VariablePointerValue("n");
   cell.closedValue = new IntValue(1);
   const scope = new Map([["n", cell]]);

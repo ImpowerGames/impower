@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import type { RecordingContext } from "../corpus/recordedTests";
 import {
   compileScript,

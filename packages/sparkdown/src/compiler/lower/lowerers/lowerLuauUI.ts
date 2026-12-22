@@ -10,7 +10,7 @@ import { TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/layoutTree";
 import { validateSparkleBlocks } from "../validation/validateSparkleStructure";
 import { validateBlockStructure } from "../validation/validateBlockEnds";
 import { makeSource } from "../weave/debugMetadata";
-import { ErrorType } from "../../../runtime/Error";
+import { ErrorType } from "../../types/Error";
 import { entryTemplateWarnings, type TemplateRoot } from "../../syntax/entryTemplates";
 import { propSpan } from "../../syntax/styleSyntax";
 import {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { errorsOf, programCompiler } from "../program/programHarness";
 

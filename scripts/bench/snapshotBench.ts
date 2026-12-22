@@ -3,8 +3,8 @@ import * as fs from "node:fs";
 import { performance } from "node:perf_hooks";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { extendSeq } from "@impower/sparkdown/src/route";
-import { programSnapshotDigest, type ProgramSnapshot } from "../../packages/sparkdown/src/program/ProgramSnapshots";
-import { ProgramStory } from "../../packages/sparkdown/src/program/ProgramStory";
+import { programSnapshotDigest, type ProgramSnapshot } from "../../packages/sparkdown/src/ts-vm/ProgramSnapshots";
+import { ProgramStory } from "../../packages/sparkdown/src/ts-vm/ProgramStory";
 import { MAIN_URI, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats } from "./benchProject";
 
 interface SnapshotBenchConfig {

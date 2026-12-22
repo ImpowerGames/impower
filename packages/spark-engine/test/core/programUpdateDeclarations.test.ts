@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { createPackedStoryVm } from "@impower/sparkdown/src/program/storyVm/StoryVm";
-import { VariablesState } from "@impower/sparkdown/src/runtime/VariablesState";
+import { createPackedStoryVm } from "@impower/sparkdown/src/ts-vm/storyVm/StoryVm";
+import { VariablesState } from "@impower/sparkdown/src/ts-vm/VariablesState";
 import { packedVmBackend } from "@impower/sparkdown/test/packedVmBackend";
 import { Game } from "../../src/game/core/classes/Game";
 

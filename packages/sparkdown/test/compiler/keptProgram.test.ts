@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { describeRoot } from "../program/describeRoot";
 
 const URI = "inmemory:///main.sd";

@@ -11,7 +11,7 @@ import { VariablePointerExpression } from "../../../inkjs/compiler/Parser/Parsed
 import { Function } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/Function";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import { ErrorType } from "../../../runtime/Error";
+import { ErrorType } from "../../types/Error";
 import { makeSource } from "../weave/debugMetadata";
 import {
   AstExprCall,

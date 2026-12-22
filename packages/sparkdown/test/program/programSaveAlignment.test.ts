@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { SaveRefused } from "../../src/program/ProgramSave";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { SaveRefused } from "../../src/ts-vm/ProgramSave";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { countIdOf } from "../../src/program/ProgramSymbols";
 import { chunkOfAddress } from "../../src/program/ProgramChunk";
 import { compileScript, programSession } from "./programHarness";

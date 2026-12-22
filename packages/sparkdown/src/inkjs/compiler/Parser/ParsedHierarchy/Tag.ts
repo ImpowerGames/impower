@@ -32,11 +32,10 @@ export class Tag extends ParsedObject {
   };
 }
 
-import { Tag as RuntimeTag } from "../../../../runtime/Tag";
 import { Wrap } from "./Wrap";
-export class LegacyTag extends Wrap<RuntimeTag> {
-  constructor(tag: RuntimeTag) {
-    super(tag);
+export class LegacyTag extends Wrap {
+  constructor(text: string) {
+    super({ kind: "tag", text });
   }
   override get typeName(): string {
     return "Tag";

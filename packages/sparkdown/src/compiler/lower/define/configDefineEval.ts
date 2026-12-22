@@ -1,6 +1,6 @@
-import { ErrorType } from "../../../runtime/Error";
-import { lookupStdLibConstant } from "../../../runtime/StdLib";
-import { setStructField } from "../../../runtime/StructDefinition";
+import { ErrorType } from "../../types/Error";
+import { lookupStdLibConstant } from "../../../program/stdlib/stdLibConstants";
+import { setStructField } from "../../../program/StructDefinition";
 import type { VariableLookup } from "../../syntax/contextEntries";
 import type { ConfigDefineKind } from "../../syntax/defineSyntax";
 import { processLuauEscapes, stringLiteralValue, stripQuotes } from "../../syntax/literals";

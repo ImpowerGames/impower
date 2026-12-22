@@ -1,5 +1,5 @@
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
-import { setStructField } from "../../runtime/StructDefinition";
+import { setStructField } from "../../program/StructDefinition";
 
 export const isStructMap = (value: unknown): value is Record<string, any> =>
   value != null && typeof value === "object" && !Array.isArray(value);

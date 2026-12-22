@@ -13,7 +13,7 @@ const ENGINE_AND_COMPILER = [
   "packages/sparkdown/src/compiler/",
   "packages/sparkdown/src/program/",
   "packages/sparkdown/src/inkjs/",
-  "packages/sparkdown/src/runtime/",
+  "packages/sparkdown/src/ts-vm/",
   "packages/sparkdown/src/binary/",
   "packages/spark-engine/src/game/",
 ];

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
+import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
 import {
   IntValue,
   VariablePointerValue,
-} from "@impower/sparkdown/src/runtime/Value";
+} from "@impower/sparkdown/src/ts-vm/Value";
 import { Game } from "../../src/game/core/classes/Game";
 import type { StackFrame } from "../../src/game/core/types/StackFrame";
 

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { compileScript, recordedScript, storyBeats, type RecordingContext } from "./programHarness";
 
 const HERE = dirname(fileURLToPath(import.meta.url));

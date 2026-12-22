@@ -1,5 +1,5 @@
 import { hashText } from "../../morph/hash";
-import { setStructField } from "../../runtime/StructDefinition";
+import { setStructField } from "../../program/StructDefinition";
 
 export const CONTEXT_ENTRY_READER = Symbol("contextEntryReader");
 

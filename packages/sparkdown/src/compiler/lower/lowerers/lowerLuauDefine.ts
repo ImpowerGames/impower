@@ -17,7 +17,7 @@ import {
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/DefineCellBinding";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
-import { setStructField } from "../../../runtime/StructDefinition";
+import { setStructField } from "../../../program/StructDefinition";
 import {
   defineBody,
   defineHeader,

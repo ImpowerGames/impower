@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { makeRuntimeStoryFromSource, type RecordingContext } from "../runtime/runtimeRecordingHarness";
-import { ObjectValue } from "../../src/runtime/Value";
+import { ObjectValue } from "../../src/ts-vm/Value";
 
 function compile(source: string) {
   const compiler = testCompiler();

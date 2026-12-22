@@ -1,7 +1,7 @@
 import {
   StructDefinition as RuntimeStructDefinition,
   setStructField,
-} from "../../../../../runtime/StructDefinition";
+} from "../../../../../program/StructDefinition";
 import { StructPropertyDefinition } from "./StructPropertyDefinition";
 import { ParsedObject } from "../Object";
 import { Story } from "../Story";

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { plainText, shownText, type StoryPart } from "../../src/display/storyParts";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { programSession } from "../program/programHarness";
 import { script, vmOf } from "./storyVmHarness";
 

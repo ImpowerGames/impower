@@ -35,7 +35,7 @@ describe("the scan the check is held to", () => {
   test("finds each name, in an import, in code and in a comment, in any package", () => {
     expect(
       withRepo({
-        "packages/sparkdown/src/runtime/A.ts": `import { InkList, InkListItem } from "./InkList";\n// a ListValue\n`,
+        "packages/sparkdown/src/ts-vm/A.ts": `import { InkList, InkListItem } from "./InkList";\n// a ListValue\n`,
         "packages/sparkdown/src/program/B.ts": `const o: ListDefinitionsOrigin | null = null;\nif (x instanceof ListDefinition) {}\n`,
         "packages/spark-engine/src/C.ts": `type T = ListElementDefinition;\n`,
       }),
@@ -43,9 +43,9 @@ describe("the scan the check is held to", () => {
       "packages/spark-engine/src/C.ts names ListElementDefinition",
       "packages/sparkdown/src/program/B.ts names ListDefinition",
       "packages/sparkdown/src/program/B.ts names ListDefinitionsOrigin",
-      "packages/sparkdown/src/runtime/A.ts names InkList",
-      "packages/sparkdown/src/runtime/A.ts names InkListItem",
-      "packages/sparkdown/src/runtime/A.ts names ListValue",
+      "packages/sparkdown/src/ts-vm/A.ts names InkList",
+      "packages/sparkdown/src/ts-vm/A.ts names InkListItem",
+      "packages/sparkdown/src/ts-vm/A.ts names ListValue",
     ]);
   });
 

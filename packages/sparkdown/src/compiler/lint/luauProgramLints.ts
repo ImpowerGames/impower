@@ -1,4 +1,4 @@
-import { STDLIB_CONSTANT_NAMES, STDLIB_SIGNATURES } from "../../runtime/StdLibSignatures";
+import { STDLIB_CONSTANT_NAMES, STDLIB_SIGNATURES } from "../../program/stdlib/StdLibSignatures";
 import { AstExprFunction, AstExprGlobal, AstExprLocal, AstStatBlock, type AstNode } from "../typecheck/luau/Ast";
 import type { LuauProgramNames, NameRange, ProgramGlobalName, ProgramNameReference } from "./luauNames";
 import {

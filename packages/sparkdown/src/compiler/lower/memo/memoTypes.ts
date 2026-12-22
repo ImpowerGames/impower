@@ -7,7 +7,7 @@ import type {
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/MemoizedAssignment";
 import type { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import type { ProgramChunk } from "../../../program/ProgramChunk";
-import type { DiagnosticDetail } from "../../../runtime/Error";
+import type { DiagnosticDetail } from "../../types/Error";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LoweringRead } from "../context";
 import type { CompiledBlock } from "../types";

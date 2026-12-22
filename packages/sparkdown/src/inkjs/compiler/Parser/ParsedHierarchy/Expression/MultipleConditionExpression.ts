@@ -1,5 +1,5 @@
 import { Expression } from "./Expression";
-import { NativeFunctionCall } from "../../../../../runtime/NativeFunctionCall";
+import { NativeOperator } from "../../../../../program/stdlib/nativeFunctions";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op } from "../../../../../program/ProgramInstructions";
 
@@ -22,7 +22,7 @@ export class MultipleConditionExpression extends Expression {
     this.subExpressions.forEach((conditionExpr, i) => {
       emitter.emitObject(conditionExpr);
       if (i > 0) {
-        emitter.emit(Op.Native, emitter.string(NativeFunctionCall.And), 2);
+        emitter.emit(Op.Native, emitter.string(NativeOperator.And), 2);
       }
     });
   }

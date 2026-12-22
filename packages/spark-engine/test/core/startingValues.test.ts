@@ -13,8 +13,8 @@ import {
   SEED_KEY,
   type StartingValues,
 } from "@impower/sparkdown/src/program/startingValueLiterals";
-import { valueOfLiteral } from "@impower/sparkdown/src/program/startingValues";
-import { VmContext } from "@impower/sparkdown/src/runtime/VmContext";
+import { valueOfLiteral } from "@impower/sparkdown/src/ts-vm/startingValues";
+import { VmContext } from "@impower/sparkdown/src/ts-vm/VmContext";
 import {
   URI,
   compileSrc,

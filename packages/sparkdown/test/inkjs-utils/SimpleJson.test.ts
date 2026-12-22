@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { SimpleJson } from "../../src/runtime/SimpleJson";
+import { SimpleJson } from "../../src/ts-vm/SimpleJson";
 
 describe("SimpleJson.Writer", () => {
   let writer: SimpleJson.Writer;

@@ -4,7 +4,7 @@ import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/m
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
-import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
+import { ProgramStory } from "@impower/sparkdown/src/ts-vm/ProgramStory";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { getOffsetSourceLocation } from "../../src/utils/providers/getOffsetSourceLocation";
