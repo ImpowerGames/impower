@@ -23,6 +23,7 @@ import {
   type DOMHarnessGlobalName,
 } from "./domGlobalsRegistry";
 import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 
 const MAIN_URI = "inmemory:///main.sd";
 
@@ -47,7 +48,7 @@ export interface DOMHarness {
 }
 
 export function compile(source: string, files: Record<string, unknown>[] = []) {
-  const compiler = new SparkdownCompiler();
+  const compiler = new SparkdownCompiler(vmBackendUnderTest);
   compiler.configure({
     useBuiltinsPrelude: true,
     seedBuiltinsIntoStory: true,

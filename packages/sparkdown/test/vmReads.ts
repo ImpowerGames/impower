@@ -2,8 +2,14 @@ import { plainText } from "../src/display/storyParts";
 import type { ProgramVmBackend } from "../src/program/ProgramVmBackend";
 import type { Beat, Choice, Host, Literal, RunResult, Value, Vm } from "../src/vm";
 
+interface ShownBeat {
+  readonly kind: "beat";
+  readonly beat: Beat;
+  readonly choices?: readonly Choice[];
+}
+
 type Shown =
-  | { readonly kind: "beat"; readonly beat: Beat }
+  | ShownBeat
   | { readonly kind: "unfinished" }
   | { readonly kind: "placed" };
 
@@ -11,11 +17,14 @@ const NO_BEAT = { kind: "beat", beat: { parts: [], tags: [], display: [] } } as 
 
 const shownBy = new WeakMap<Vm, Shown>();
 
+const hostOf = new WeakMap<Vm, Host>();
+
 const shownAfter = ({ stop }: RunResult, before: Shown): Shown => {
   switch (stop.kind) {
     case "beat":
       return { kind: "beat", beat: stop.beat };
     case "choices":
+      return { ...(stop.caption ? { kind: "beat", beat: stop.caption } : NO_BEAT), choices: stop.choices };
     case "chose":
       return stop.caption ? { kind: "beat", beat: stop.caption } : NO_BEAT;
     case "ended":
@@ -30,8 +39,9 @@ const shownAfter = ({ stop }: RunResult, before: Shown): Shown => {
 
 let steps = 0;
 
-const note = (vm: Vm): void => {
+const note = (vm: Vm, host: Host): void => {
   shownBy.set(vm, NO_BEAT);
+  hostOf.set(vm, host);
   const run = vm.run.bind(vm);
   vm.run = (options) => {
     const result = run(options);
@@ -91,9 +101,9 @@ const note = (vm: Vm): void => {
     return loaded;
   };
   const sibling = vm.sibling.bind(vm);
-  vm.sibling = (host, options) => {
-    const created = sibling(host, options);
-    note(created.vm);
+  vm.sibling = (siblingHost, options) => {
+    const created = sibling(siblingHost, options);
+    note(created.vm, siblingHost);
     return created;
   };
 };
@@ -101,7 +111,7 @@ const note = (vm: Vm): void => {
 export const notingBeats = (backend: ProgramVmBackend): ProgramVmBackend => ({
   create: (root, host, options) => {
     const created = backend.create(root, host, options);
-    note(created.vm);
+    note(created.vm, host);
     return created;
   },
   update: (vm, root) => {
@@ -123,42 +133,78 @@ export const QUIET_HOST: Host = {
   progress: () => {},
 };
 
-const replayedBeat = (vm: Vm): Beat => {
-  const { status, at } = vm.standing();
-  if (status === "choosing") {
-    const { stop } = vm.run();
-    return stop.kind === "choices" && stop.caption ? stop.caption : NO_BEAT.beat;
+const quietly = (host: Host): Host => ({
+  ...QUIET_HOST,
+  unixTime: () => host.unixTime(),
+  clock: () => host.clock(),
+  localOffset: (unixTime) => host.localOffset(unixTime),
+});
+
+const failedReplay = (why: string): Error => new Error(`The story's beat cannot be replayed: ${why}.`);
+
+const copyFrom = (vm: Vm, save: string): Vm => {
+  const { vm: copy } = vm.sibling(quietly(hostOf.get(vm) ?? QUIET_HOST));
+  const loaded = copy.loadSave(save);
+  if (!loaded.ok) {
+    throw failedReplay(loaded.failure.message);
   }
+  return copy;
+};
+
+const replayedMenu = (vm: Vm): ShownBeat => {
+  const began = vm.history().at(-1);
+  const saved = began && vm.toSaveAt(began.snapshot, "", "history");
+  if (!saved?.ok) {
+    throw failedReplay("its history does not hold the point its menu began from");
+  }
+  const menu = shownAfter(copyFrom(vm, saved.save).run(), NO_BEAT);
+  if (menu.kind !== "beat" || !menu.choices) {
+    throw failedReplay("the point before its menu does not lead to it");
+  }
+  return menu;
+};
+
+const replayedBeat = (vm: Vm): ShownBeat => {
   const saved = vm.toSave("");
   if (!saved.ok) {
-    throw new Error(`The story's beat cannot be replayed: ${saved.failure.kind}.`);
+    throw failedReplay(saved.failure.kind);
   }
-  const { vm: copy } = vm.sibling(QUIET_HOST);
-  const loaded = copy.loadSave(saved.save);
-  if (!loaded.ok) {
-    throw new Error(`The story's beat cannot be replayed: ${loaded.failure.message}`);
+  const { at } = vm.standing();
+  const values = JSON.stringify(vm.saveValues());
+  const copy = copyFrom(vm, saved.save);
+  const standsAlike = (): boolean => copy.standing().at === at && JSON.stringify(copy.saveValues()) === values;
+  const records = [...copy.history()];
+  if (!records.at(-1)?.waited) {
+    records.pop();
+    const waiting = records.at(-1);
+    if (!waiting?.waited || !copy.restore(waiting.snapshot).ok || !standsAlike()) {
+      return NO_BEAT;
+    }
   }
-  const [began, ended] = [undefined, ...copy.history()].slice(-2);
-  if (!ended?.waited) {
-    return NO_BEAT.beat;
-  }
+  const began = records.at(-2);
   if (!began) {
     const seed = seedOf(copy);
     copy.reset(typeof seed === "number" ? seed : undefined);
   } else if (!copy.restore(began.snapshot).ok) {
-    throw new Error("The story's beat cannot be replayed: the point it began from cannot be restored.");
+    throw failedReplay("the point it began from cannot be restored");
   }
-  const values = JSON.stringify(vm.saveValues());
   while (canRun(copy)) {
     const shown = shownAfter(copy.run(), NO_BEAT);
-    if (shown.kind === "beat" && copy.standing().at === at && JSON.stringify(copy.saveValues()) === values) {
-      return shown.beat;
+    if (shown.kind === "beat" && standsAlike()) {
+      return shown;
     }
   }
-  throw new Error("The story's beat cannot be replayed: no beat after the point before it ends where the story stands.");
+  throw failedReplay(
+    began
+      ? "no beat after the point before it ends where the story stands"
+      : "its history holds this beat alone, and a story run from its beginning does not reach it",
+  );
 };
 
-export const beatOf = (vm: Vm): Beat => {
+const replayed = (vm: Vm): ShownBeat =>
+  vm.standing().status === "choosing" ? replayedMenu(vm) : replayedBeat(vm);
+
+const shownIn = (vm: Vm): ShownBeat => {
   const shown = shownBy.get(vm);
   if (!shown) {
     throw new Error("This VM was not made by the VM factory, so nothing noted the beats it ran.");
@@ -166,8 +212,10 @@ export const beatOf = (vm: Vm): Beat => {
   if (shown.kind === "unfinished") {
     throw new Error("The story is inside a line, so it has no beat to read.");
   }
-  return shown.kind === "placed" ? replayedBeat(vm) : shown.beat;
+  return shown.kind === "placed" ? replayed(vm) : shown;
 };
+
+export const beatOf = (vm: Vm): Beat => shownIn(vm).beat;
 
 export const beatText = (vm: Vm): string => plainText(beatOf(vm).parts);
 
@@ -176,13 +224,8 @@ export const canRun = (vm: Vm): boolean => {
   return status === "ready" || status === "paused";
 };
 
-export const choicesOf = (vm: Vm): readonly Choice[] => {
-  if (vm.standing().status !== "choosing") {
-    return [];
-  }
-  const { stop } = vm.run();
-  return stop.kind === "choices" ? stop.choices : [];
-};
+export const choicesOf = (vm: Vm): readonly Choice[] =>
+  vm.standing().status === "choosing" ? (shownIn(vm).choices ?? replayed(vm).choices ?? []) : [];
 
 export const choiceTexts = (vm: Vm): string[] => choicesOf(vm).map((choice) => plainText(choice.parts));
 

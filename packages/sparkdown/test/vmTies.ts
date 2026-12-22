@@ -15,6 +15,10 @@ export const EITHER_STORY_READERS: readonly string[] = [
 
 const WHOLE = "*";
 
+const VM_BACKENDS: readonly Imported[] = [
+  { module: "packages/sparkdown/src/program/ProgramVmBackend.ts", name: "STORY_VM_BACKEND" },
+];
+
 const PACKAGES: readonly [name: string, folder: string][] = [
   ["@impower/sparkdown/", "packages/sparkdown/"],
   ["@impower/spark-engine/", "packages/spark-engine/"],
@@ -26,10 +30,16 @@ interface Imported {
   readonly name: string;
 }
 
+interface Declaration {
+  readonly uses: ReadonlySet<string>;
+  readonly loads: readonly string[];
+}
+
 interface TestModule {
   readonly imports: ReadonlyMap<string, Imported>;
+  readonly runs: readonly string[];
   readonly loads: readonly string[];
-  readonly declarations: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly declarations: ReadonlyMap<string, Declaration>;
   readonly exports: ReadonlyMap<string, string | Imported>;
   readonly passedOn: readonly string[];
 }
@@ -56,9 +66,8 @@ const boundNames = (name: ts.BindingName): string[] =>
     ? [name.text]
     : name.elements.flatMap((element) => (ts.isBindingElement(element) ? boundNames(element.name) : []));
 
-const isExported = (node: ts.Node): boolean =>
-  ts.canHaveModifiers(node) &&
-  (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword);
+const hasModifier = (node: ts.Node, kind: ts.SyntaxKind): boolean =>
+  ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === kind);
 
 const declaredBy = (statement: ts.Statement): [name: string, node: ts.Node][] => {
   if (ts.isVariableStatement(statement)) {
@@ -98,12 +107,36 @@ const moduleNamed = (repo: string, specifier: string, from: string): string | nu
 const readModule = (repo: string, path: string): TestModule => {
   const file = parsed(path, readFileSync(join(repo, path), "utf8"));
   const imports = new Map<string, Imported>();
-  const loads: string[] = [];
-  const declarations = new Map<string, Set<string>>();
+  const runs: string[] = [];
+  const declarations = new Map<string, Declaration>();
   const exports = new Map<string, string | Imported>();
   const passedOn: string[] = [];
   const moduleAt = (specifier: ts.Expression): string | null =>
     ts.isStringLiteralLike(specifier) ? moduleNamed(repo, specifier.text, path) : null;
+  const loadsIn = (node: ts.Node): string[] => {
+    const loads: string[] = [];
+    const visit = (child: ts.Node): void => {
+      const named = ts.isCallExpression(child)
+        ? child.arguments[0]
+        : ts.isImportTypeNode(child) && ts.isLiteralTypeNode(child.argument) && ts.isStringLiteral(child.argument.literal)
+          ? child.argument.literal
+          : undefined;
+      const module = named ? moduleAt(named) : null;
+      if (module !== null) {
+        loads.push(module);
+      }
+      ts.forEachChild(child, visit);
+    };
+    visit(node);
+    return loads;
+  };
+  const declare = (name: string, node: ts.Node): void => {
+    const before = declarations.get(name);
+    declarations.set(name, {
+      uses: new Set([...(before?.uses ?? []), ...identifiersIn(node)]),
+      loads: [...(before?.loads ?? []), ...loadsIn(node)],
+    });
+  };
   for (const statement of file.statements) {
     if (ts.isImportDeclaration(statement)) {
       const module = moduleAt(statement.moduleSpecifier);
@@ -112,7 +145,7 @@ const readModule = (repo: string, path: string): TestModule => {
         continue;
       }
       if (!clause) {
-        loads.push(module);
+        runs.push(module);
         continue;
       }
       if (clause.name) {
@@ -152,28 +185,18 @@ const readModule = (repo: string, path: string): TestModule => {
       continue;
     }
     if (ts.isExportAssignment(statement)) {
-      declarations.set("default", identifiersIn(statement.expression));
+      declare("default", statement.expression);
       exports.set("default", "default");
       continue;
     }
     for (const [name, node] of declaredBy(statement)) {
-      declarations.set(name, new Set([...(declarations.get(name) ?? []), ...identifiersIn(node)]));
-      if (isExported(statement)) {
-        exports.set(name, name);
+      declare(name, node);
+      if (hasModifier(statement, ts.SyntaxKind.ExportKeyword)) {
+        exports.set(hasModifier(statement, ts.SyntaxKind.DefaultKeyword) ? "default" : name, name);
       }
     }
   }
-  const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments[0]) {
-      const module = moduleAt(node.arguments[0]);
-      if (module !== null) {
-        loads.push(module);
-      }
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(file);
-  return { imports, loads, declarations, exports, passedOn };
+  return { imports, runs, loads: loadsIn(file), declarations, exports, passedOn };
 };
 
 const isTestSupport = (module: string): boolean => /^packages\/[^/]+\/test\/.+\.tsx?$/.test(module);
@@ -193,6 +216,9 @@ export const tiesTo = (repo: string): ((path: string) => string[]) => {
     if (module.startsWith(VM_FOLDER) || `${module}/` === VM_FOLDER) {
       return true;
     }
+    if (VM_BACKENDS.some((backend) => backend.module === module && (backend.name === name || name === WHOLE))) {
+      return true;
+    }
     if (module === VM_FACTORY || EITHER_STORY_READERS.includes(module) || !isTestSupport(module) || !existsSync(join(repo, module))) {
       return false;
     }
@@ -202,11 +228,14 @@ export const tiesTo = (repo: string): ((path: string) => string[]) => {
       return answer;
     }
     known.set(key, false);
-    const { exports, passedOn, declarations, imports, loads } = moduleOf(module);
+    const { exports, passedOn, declarations, imports, runs, loads } = moduleOf(module);
+    const loadTied = (loaded: readonly string[]): boolean => loaded.some((path) => isTied({ module: path, name: WHOLE }));
     let tied = false;
-    if (name === WHOLE) {
+    if (loadTied(runs)) {
+      tied = true;
+    } else if (name === WHOLE) {
       tied =
-        loads.some((loaded) => isTied({ module: loaded, name: WHOLE })) ||
+        loadTied(loads) ||
         [...exports.keys()].some((exported) => isTied({ module, name: exported })) ||
         passedOn.some((passed) => isTied({ module: passed, name: WHOLE }));
     } else {
@@ -223,7 +252,12 @@ export const tiesTo = (repo: string): ((path: string) => string[]) => {
             tied = true;
             break;
           }
-          for (const next of declarations.get(reachedName) ?? []) {
+          const declared = declarations.get(reachedName);
+          if (declared && loadTied(declared.loads)) {
+            tied = true;
+            break;
+          }
+          for (const next of declared?.uses ?? []) {
             reached.add(next);
           }
         }
@@ -233,10 +267,10 @@ export const tiesTo = (repo: string): ((path: string) => string[]) => {
     return tied;
   };
   return (path) => {
-    const { imports, loads, exports, passedOn } = moduleOf(path);
+    const { imports, runs, loads, exports, passedOn } = moduleOf(path);
     const reached: Imported[] = [
       ...imports.values(),
-      ...loads.map((module) => ({ module, name: WHOLE })),
+      ...[...runs, ...loads].map((module) => ({ module, name: WHOLE })),
       ...[...exports.values()].filter((exported) => typeof exported !== "string"),
       ...passedOn.map((module) => ({ module, name: WHOLE })),
     ];
@@ -268,9 +302,35 @@ const unwrapped = (node: ts.Expression): ts.Expression => {
   return inner;
 };
 
+const declarationIn = (scope: ts.Node, name: string): ts.Node | undefined => {
+  const declares = (declared: ts.VariableDeclaration | ts.ParameterDeclaration): boolean =>
+    boundNames(declared.name).includes(name);
+  if (ts.isFunctionLike(scope)) {
+    return scope.parameters.find((parameter) => ts.isParameter(parameter) && declares(parameter));
+  }
+  if (ts.isForStatement(scope) || ts.isForOfStatement(scope) || ts.isForInStatement(scope)) {
+    const { initializer } = scope;
+    return initializer && ts.isVariableDeclarationList(initializer) ? initializer.declarations.find(declares) : undefined;
+  }
+  return ts.isSourceFile(scope) || ts.isBlock(scope) || ts.isCaseOrDefaultClause(scope)
+    ? scope.statements
+        .flatMap((statement) => (ts.isVariableStatement(statement) ? [...statement.declarationList.declarations] : []))
+        .find(declares)
+    : undefined;
+};
+
+const declarationOf = (use: ts.Identifier): ts.Node | undefined => {
+  for (let scope: ts.Node | undefined = use.parent; scope; scope = scope.parent) {
+    const declared = declarationIn(scope, use.text);
+    if (declared) {
+      return declared;
+    }
+  }
+  return undefined;
+};
+
 export const storyReadsIn = (path: string, text: string): string[] => {
   const file = parsed(path, text);
-  const saves = new Set<string>();
   const readsJson = (node: ts.Node): boolean => {
     let found = false;
     const visit = (child: ts.Node): void => {
@@ -283,20 +343,20 @@ export const storyReadsIn = (path: string, text: string): string[] => {
     visit(node);
     return found;
   };
-  const collect = (node: ts.Node): void => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
-      const initializer = unwrapped(node.initializer);
-      if (ts.isCallExpression(initializer) && (readsJson(initializer.expression) || /^(JSON\.parse|reparse)$/.test(initializer.expression.getText(file)))) {
-        saves.add(node.name.text);
-      }
+  const holdsSave = (declared: ts.Node | undefined): boolean => {
+    if (!declared || !ts.isVariableDeclaration(declared) || !declared.initializer) {
+      return false;
     }
-    ts.forEachChild(node, collect);
+    const initializer = unwrapped(declared.initializer);
+    return (
+      ts.isCallExpression(initializer) &&
+      (readsJson(initializer.expression) || /^(JSON\.parse|reparse)$/.test(initializer.expression.getText(file)))
+    );
   };
-  collect(file);
   const isSave = (node: ts.Expression): boolean => {
     const inner = unwrapped(node);
     return ts.isIdentifier(inner)
-      ? saves.has(inner.text)
+      ? holdsSave(declarationOf(inner))
       : ts.isCallExpression(inner) && inner.expression.getText(file) === "JSON.parse";
   };
   const reads: string[] = [];
@@ -313,6 +373,12 @@ export const storyReadsIn = (path: string, text: string): string[] => {
       !isSave(node.expression)
     ) {
       note(node);
+    } else if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
+      const taken = node.parent.parent;
+      const fromSave = ts.isVariableDeclaration(taken) && taken.initializer !== undefined && isSave(taken.initializer);
+      if (STORY_MEMBERS.includes((node.propertyName ?? node.name).getText(file)) && !fromSave) {
+        note(node);
+      }
     }
     ts.forEachChild(node, visit);
   };
@@ -323,8 +389,14 @@ export const storyReadsIn = (path: string, text: string): string[] => {
 export const gamesMadeIn = (path: string, text: string): string[] => {
   const file = parsed(path, text);
   const made: string[] = [];
+  const names = new Set(["Game"]);
+  const isGame = (type: ts.Expression): boolean =>
+    ts.isIdentifier(type) ? names.has(type.text) : ts.isPropertyAccessExpression(type) && type.name.text === "Game";
   const visit = (node: ts.Node): void => {
-    if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "Game") {
+    if (ts.isImportSpecifier(node) && node.propertyName?.text === "Game") {
+      names.add(node.name.text);
+    }
+    if (ts.isNewExpression(node) && isGame(unwrapped(node.expression))) {
       made.push(`line ${file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1}`);
     }
     ts.forEachChild(node, visit);

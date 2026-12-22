@@ -9,6 +9,7 @@ import { createSynthDefinitionResolver } from "../src/synth/createSynthDefinitio
 import { SynthPreviewController, type SynthPreviewState } from "../src/synth/SynthPreviewController";
 import { waitForVersion } from "../src/inspector/resolveDefinitionAt";
 import { resolveSynthAudition, type SynthAuditionSource } from "../src/synth/resolveSynthAudition";
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 
 export const uri = "file:///main.sd";
 export const story = "scene start\n  A coin.\nend\n";
@@ -17,7 +18,7 @@ export const coin = `define synth.coin {
   delay = { on = true, length = 2 * 0.1 }
 }
 `;
-const resolveSynth = createSynthDefinitionResolver();
+const resolveSynth = createSynthDefinitionResolver(undefined, vmBackendUnderTest);
 
 const offsetAt = (text: string, { line, character }: { line: number; character: number }) => {
   let offset = 0;

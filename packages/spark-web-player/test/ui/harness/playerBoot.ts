@@ -6,6 +6,7 @@ import AssetManager from "../../../src/app/managers/AssetManager";
 import UIManager from "../../../src/app/managers/UIManager";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
+import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 
 const MAIN_URI = "inmemory:///main.sd";
 
@@ -24,7 +25,7 @@ export const flush = async (rounds = 10) => {
 };
 
 function compile(source: string) {
-  const compiler = new SparkdownCompiler();
+  const compiler = new SparkdownCompiler(vmBackendUnderTest);
   compiler.configure({
     useBuiltinsPrelude: true,
     seedBuiltinsIntoStory: true,

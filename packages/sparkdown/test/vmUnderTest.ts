@@ -26,7 +26,7 @@ export const vmNamed = (name: string): VmChoice => {
   return choice;
 };
 
-const chosen = vmNamed(process.env[VM_SETTING] || DEFAULT_VM);
+const chosen = vmNamed(process.env["SPARKDOWN_VM_UNDER_TEST"] || DEFAULT_VM);
 
 export const createVmUnderTest: CreateVm = chosen.createVm;
 

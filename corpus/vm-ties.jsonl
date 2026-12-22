@@ -111,6 +111,7 @@
 {"file":"packages/sparkdown/test/runtime/AlternatorInLuau.test.ts","fate":"rewritten","reason":"It compares stories this VM plays outside the recording harness, or what the compiler produces. It plays them through the surface."}
 {"file":"packages/sparkdown/test/runtime/Bindings.test.ts","fate":"rewritten","reason":"Its tests that read this VM's evaluation stack, its list of globals or the text a function call writes go. The rest stays and plays through the surface."}
 {"file":"packages/sparkdown/test/runtime/Builtins.test.ts","fate":"rewritten","reason":"It compares stories this VM plays outside the recording harness, or what the compiler produces. It plays them through the surface."}
+{"file":"packages/sparkdown/test/runtime/BundledFunctionValueType.test.ts","fate":"deleted","reason":"It checks that this VM's function values keep their type when a bundler renames their class."}
 {"file":"packages/sparkdown/test/runtime/CancelObserverAnnouncements.test.ts","fate":"deleted","reason":"It drives this VM's asynchronous continue and its variable observers, which the surface replaces with runs that stop at a step limit."}
 {"file":"packages/sparkdown/test/runtime/ChooseBlockEnd.test.ts","fate":"rewritten","reason":"It reads the addresses a run executed through an execution hook. It asks a run for them with recordExecuted."}
 {"file":"packages/sparkdown/test/runtime/ChoosePathNoReset.test.ts","fate":"deleted","reason":"It moves the story while keeping its call stack, which the surface does not do."}

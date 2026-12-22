@@ -93,6 +93,56 @@ describe("reading a VM through the surface", () => {
     expect(vm.standing()).toEqual(standing);
   });
 
+  test("replays the beat a choice led to", () => {
+    const vm = started();
+    runLines(vm);
+    expect(vm.choose(1).ok).toBe(true);
+    expect(runLine(vm)).toBe("Went right.\n");
+    const snapshot = vm.capture("keyframe");
+    vm.run();
+    expect(vm.restore(snapshot).ok).toBe(true);
+    expect(beatText(vm)).toBe("Went right.\n");
+    expect(storyOf(vm).currentText).toBe("Went right.\n");
+  });
+
+  test("replays a beat that shows the time with the VM's own clock", () => {
+    const root = rootOf(script("scene start", "  Early.", "  Time {os.time()}.", "end"));
+    const { vm } = testVm(root, {}, fixedHost({ unixTime: () => 1_779_148_800 }));
+    expect(vm.start({ kind: "flow", name: "start" }).ok).toBe(true);
+    runLine(vm);
+    runLine(vm);
+    expect(vm.restore(vm.capture("keyframe")).ok).toBe(true);
+    expect(beatText(vm)).toBe("Time 1779148800.\n");
+    expect(storyOf(vm).currentText).toBe("Time 1779148800.\n");
+  });
+
+  test.each(["stopped at", "restored"])("reads a menu the story %s without taking the choice a script holds for it", (how) => {
+    const vm = started();
+    runLines(vm);
+    const { stop } = vm.run();
+    if (stop.kind !== "choices") {
+      throw new Error(`The story stopped at ${stop.kind}.`);
+    }
+    if (how === "restored") {
+      expect(vm.restore(vm.capture("keyframe")).ok).toBe(true);
+    }
+    vm.setDecisions([{ kind: "choice", site: stop.site, choice: stop.choices[1]!.address }]);
+    expect(choiceTexts(vm)).toEqual(["Left.", "Right."]);
+    expect(vm.standing().status).toBe("choosing");
+    expect(vm.run().stop.kind).toBe("chose");
+  });
+
+  test("refuses the beat of a save whose history does not reach back to where the beat began", () => {
+    const { vm } = testVm(rootOf(STORY), { saveHistory: 1 });
+    expect(vm.start({ kind: "flow", name: "start" }).ok).toBe(true);
+    runLines(vm);
+    expect(vm.choose(1).ok).toBe(true);
+    runLine(vm);
+    const saved = vm.toSave("");
+    expect(saved.ok && vm.loadSave(saved.save).ok).toBe(true);
+    expect(() => beatText(vm)).toThrow("its history holds this beat alone");
+  });
+
   test("replays the beat of a loaded save", () => {
     const vm = started();
     runLine(vm);
@@ -102,6 +152,22 @@ describe("reading a VM through the surface", () => {
     const { vm: other } = testVm(rootOf(STORY));
     expect(saved.ok && other.loadSave(saved.save).ok).toBe(true);
     expect(beatText(other)).toBe("Second 3.\n");
+  });
+
+  test("replays the last beat of a story from a save made there, loaded twice over", () => {
+    const vm = started();
+    runLines(vm);
+    expect(vm.choose(0).ok).toBe(true);
+    const texts = [runLine(vm), runLine(vm)].map((text) => text.trim());
+    expect(texts).toEqual(["Went left.", "Last."]);
+    let from = vm;
+    for (let load = 0; load < 2; load += 1) {
+      const saved = from.toSave("");
+      const { vm: other } = testVm(rootOf(STORY));
+      expect(saved.ok && other.loadSave(saved.save).ok).toBe(true);
+      expect(beatText(other).trim()).toBe("Last.");
+      from = other;
+    }
   });
 
   test("refuses the beat of a VM the factory did not make", () => {

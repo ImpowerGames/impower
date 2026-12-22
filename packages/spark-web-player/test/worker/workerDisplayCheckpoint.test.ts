@@ -1,7 +1,7 @@
 import type { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
-import { type ValueMap, type ValueRef, type Vm } from "@impower/sparkdown/src/vm";
+import { type Value, type ValueMap, type ValueRef, type Vm } from "@impower/sparkdown/src/vm";
 import { seedOf as seedOfVm } from "@impower/sparkdown/test/vmReads";
 import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 
@@ -45,6 +45,13 @@ scene start
   HERO:
     The last beat, with {names.first}.
 end
+
+function titleOfHero()
+  if hero then
+    return hero.title
+  end
+  return nil
+end
 `;
 
 const SOURCE_UNSAVED = SOURCE.replace(
@@ -86,6 +93,14 @@ const tableOf = (refs: readonly { readonly name: string; readonly value: ValueRe
   return ref.table;
 };
 
+const titleOfHero = (vm: Vm): Value => {
+  const called = vm.call("titleOfHero", []);
+  if (!called.ok) {
+    throw new Error(`The hero's title cannot be read: ${called.failure.kind}.`);
+  }
+  return called.values[0] ?? null;
+};
+
 const held = (game: Game) => {
   const { vm } = game;
   const hero = tableIn(vm, "hero");
@@ -103,7 +118,7 @@ const held = (game: Game) => {
     conditions: game.runtimeState.conditionsEncountered,
     beats: vm.history().length,
     heroOwn: hero ? Object.keys(hero).filter((k) => !k.startsWith("__")).sort() : null,
-    heroTitle: hero?.["title"] ?? tableIn(vm, "Hero")?.["title"] ?? null,
+    heroTitle: titleOfHero(vm),
     heroHp: hero?.["hp"] ?? null,
     guideTitle: guide?.["title"] ?? null,
   };
@@ -187,9 +202,12 @@ async function loadedBack(text: string, throughSave: boolean) {
 const countSaves = () => {
   const saves = { written: 0, read: 0 };
   const { create } = vmBackendUnderTest;
-  vi.spyOn(vmBackendUnderTest, "create").mockImplementation((...args) => {
-    const created = create(...args);
-    const { vm } = created;
+  const counted = (vm: Vm): void => {
+    const toSave = vm.toSave.bind(vm);
+    vm.toSave = (...saving) => {
+      saves.written += 1;
+      return toSave(...saving);
+    };
     const toSaveAt = vm.toSaveAt.bind(vm);
     vm.toSaveAt = (...saving) => {
       saves.written += 1;
@@ -200,6 +218,16 @@ const countSaves = () => {
       saves.read += 1;
       return loadSave(...loading);
     };
+    const sibling = vm.sibling.bind(vm);
+    vm.sibling = (...making) => {
+      const created = sibling(...making);
+      counted(created.vm);
+      return created;
+    };
+  };
+  vi.spyOn(vmBackendUnderTest, "create").mockImplementation((...args) => {
+    const created = create(...args);
+    counted(created.vm);
     return created;
   });
   return saves;

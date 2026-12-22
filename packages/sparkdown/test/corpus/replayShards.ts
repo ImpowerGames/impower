@@ -52,6 +52,9 @@ export const replayShardOf = (fileUrl: string): void => {
   const cases = listCases(CORPUS_ROOT);
   const exemptions = readExemptions(CORPUS_ROOT);
   const named = process.env[AREA_SETTING];
+  if (named && !cases.some(({ area }) => area === named)) {
+    throw new Error(`${AREA_SETTING} names no corpus area "${named}"; the areas are ${[...new Set(cases.map(({ area }) => area))].join(", ")}.`);
+  }
   const areas = new Set(named ? [named] : shardAreas(cases, REPLAY_SHARD_COUNT)[index - 1]);
   const read = new Map<string, Map<string, CorpusCase>>();
   const readCase = (ref: CaseRef): CorpusCase => {

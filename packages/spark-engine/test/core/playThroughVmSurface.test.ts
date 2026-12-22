@@ -376,7 +376,11 @@ describe("what the game hears of its story outside the VM's runs", () => {
     atSecond(4, () => game.updateProgram(edited));
     expect(errors.join(" ")).toContain("expired initializer");
     expect(game.program).toBe(edited);
-    expect(game.program.chunks).toBe(edited.chunks);
+    errors.length = 0;
+    atSecond(2, () => game.jumpToFlow("start"));
+    expect(errors).toEqual([]);
+    atSecond(3, () => game.jumpToFlow("start"));
+    expect(errors.join(" ")).toContain("expired initializer");
   });
 
   test("records a condition a function its story runs directly evaluates, as a layout's handler does", () => {

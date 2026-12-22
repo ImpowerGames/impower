@@ -74,6 +74,39 @@ describe("what ties a test file to the TypeScript VM", () => {
     expect(tied["packages/a/test/counts.test.ts"]).toBeUndefined();
   });
 
+  test("a default export, a load inside a helper, a mock, an import type and a helper run for its effects", () => {
+    const tied = tiedIn({
+      ...story,
+      "packages/a/test/default.ts": 'import { Story } from "@impower/sparkdown/src/ts-vm/Story";\nexport default function makeStory() { return new Story(); }\n',
+      "packages/a/test/lazy.ts": 'export const lazy = async () => new (await import("@impower/sparkdown/src/ts-vm/Story")).Story();\nexport const plain = () => 1;\n',
+      "packages/a/test/patches.ts": 'import "./runs";\nexport const patched = 1;\n',
+      "packages/a/test/runs.ts": 'import "@impower/sparkdown/src/ts-vm/Story";\n',
+      "packages/a/test/default.test.ts": 'import make from "./default";\nmake();\n',
+      "packages/a/test/lazy.test.ts": 'import { lazy } from "./lazy";\nlazy();\n',
+      "packages/a/test/plain.test.ts": 'import { plain } from "./lazy";\nplain();\n',
+      "packages/a/test/patched.test.ts": 'import { patched } from "./patches";\npatched;\n',
+      "packages/a/test/mock.test.ts": 'vi.mock("@impower/sparkdown/src/ts-vm/Story");\n',
+      "packages/a/test/importType.test.ts": 'let story: import("@impower/sparkdown/src/ts-vm/Story").Story;\n',
+    });
+    expect(Object.keys(tied).filter((path) => path.endsWith(".test.ts")).sort()).toEqual([
+      "packages/a/test/default.test.ts",
+      "packages/a/test/importType.test.ts",
+      "packages/a/test/lazy.test.ts",
+      "packages/a/test/mock.test.ts",
+      "packages/a/test/patched.test.ts",
+    ]);
+  });
+
+  test("an import of the VM's backend, which src passes on, and not of its type", () => {
+    const tied = tiedIn({
+      ...story,
+      "packages/sparkdown/src/program/ProgramVmBackend.ts": 'import { Story } from "../ts-vm/Story";\nexport type Backend = Story;\nexport const STORY_VM_BACKEND = new Story();\n',
+      "packages/a/test/backend.test.ts": 'import { STORY_VM_BACKEND } from "@impower/sparkdown/src/program/ProgramVmBackend";\nSTORY_VM_BACKEND;\n',
+      "packages/a/test/type.test.ts": 'import type { Backend } from "@impower/sparkdown/src/program/ProgramVmBackend";\nlet backend: Backend;\n',
+    });
+    expect(Object.keys(tied)).toEqual(["packages/a/test/backend.test.ts"]);
+  });
+
   test("not an import of the factory, which is tied itself", () => {
     const tied = tiedIn({
       ...story,
@@ -93,11 +126,31 @@ test("a read of a game's story is found however it is written, and the story of 
     "const save = JSON.parse(text);",
     "save.story;",
     "JSON.parse(text).story;",
+    "const { story } = game;",
+    "const { programStory: held } = game;",
+    "const { story: written } = JSON.parse(text);",
+    "() => { const save = game; save.story; };",
+    "(save) => save.story;",
   ].join("\n");
   expect(storyReadsIn("a.test.ts", text)).toEqual([
     "line 1: game.story",
     "line 2: (game as any).programStory",
     'line 3: game["story"]',
     "line 4: game.hookDirectStoryRuns",
+    "line 8: story",
+    "line 9: programStory: held",
+    "line 11: save.story",
+    "line 12: save.story",
   ]);
+});
+
+test("a game made under another name or through its module is found", () => {
+  const text = [
+    'import { Game as Played } from "./Game";',
+    'import * as games from "./Game";',
+    "new Played({});",
+    "new games.Game({});",
+    "new Other({});",
+  ].join("\n");
+  expect(gamesMadeIn("a.test.ts", text)).toEqual(["line 3", "line 4"]);
 });
