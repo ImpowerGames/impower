@@ -2503,7 +2503,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   readonly scopes = new TemplatedScopes({
     sparkle: () => this._game.program?.sparkle,
     moved: (layout) => this.scopeMoved(layout),
-    waiting: (line) => this._game.module.interpreter.queuedBeats.some((beat) => beat === line),
+    waiting: () => this._game.module.interpreter.queuedBeats,
     tracking: () => Boolean(this._building ?? this._reads),
     resolve: (prop, env) => this.resolveProp(prop, env),
     quietly: (read) => this._quiet.read(read),

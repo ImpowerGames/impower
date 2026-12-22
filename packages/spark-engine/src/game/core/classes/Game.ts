@@ -3178,7 +3178,8 @@ export class Game<T extends M = {}> {
     if (!this.restoreCheckpoint(beat.checkpoint)) {
       throw new Error("This beat can no longer be restored.");
     }
-    const menu = beat.shown.choices?.length ? this.rerunToMenu() : [];
+    const shown = ui.scopes.due(beat.shown);
+    const menu = shown.choices?.length ? this.rerunToMenu() : [];
     this._connection.beginEpoch();
     const roll = ++this._rolls;
     this._ending = null;
@@ -3225,10 +3226,10 @@ export class Game<T extends M = {}> {
       return { moved: false, superseded: true, history };
     }
     this.showStartingDisplayMode();
-    this.noteShownChoices(beat.shown);
-    this._shownBeatOnScreen = beat.shown;
+    this.noteShownChoices(shown);
+    this._shownBeatOnScreen = shown;
     this.dropCoordinator();
-    this._coordinator = new Coordinator(this, beat.shown, {
+    this._coordinator = new Coordinator(this, shown, {
       settled: "restored",
     });
     this.connection.emit(

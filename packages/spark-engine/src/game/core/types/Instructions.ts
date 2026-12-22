@@ -29,6 +29,11 @@ export interface BeatSpeech {
   voiced?: true;
 }
 
+export interface SurroundingReads {
+  branches: (number | null)[];
+  labels: (string | null)[][];
+}
+
 export interface Instructions {
   kind?: BeatKind;
   speaker?: BeatSpeaker;
@@ -61,6 +66,7 @@ export interface Instructions {
    *  it waits for the player whatever it holds, though the beat as it first
    *  ran may have advanced on its own. */
   hold?: boolean;
+  around?: Record<string, SurroundingReads>;
   /** Present on a beat that carries on in the box the beat before it left
    *  (`A .. >` then `.. B`): for each text target, how many of its leading events that
    *  box already shows. They are written at once, and only the rest is

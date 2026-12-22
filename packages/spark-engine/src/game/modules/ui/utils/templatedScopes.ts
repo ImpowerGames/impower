@@ -14,13 +14,14 @@ import type {
   SparkProgram,
   StreamNode,
 } from "@impower/sparkdown/src/compiler/types";
+import type { Instructions, SurroundingReads } from "../../../core/types/Instructions";
 
 export type ScopeEnv = Record<string, unknown>;
 
 export interface ScopeReads {
   sparkle(): SparkProgram["sparkle"] | undefined;
   moved(layout: string): boolean;
-  waiting(line: object): boolean;
+  waiting(): readonly Instructions[];
   tracking(): boolean;
   resolve(prop: PropValue, env: ScopeEnv): unknown;
   quietly<T>(read: () => T): { value: T; failed: boolean };
@@ -82,6 +83,25 @@ const NO_PARAMS: ScopeEnv = Object.freeze({});
 
 const LABELS: readonly TemplateLabel[] = ["variant", "speaker"];
 
+const bindingsOf = (prop: PropValue): Binding[] =>
+  prop.kind === "binding"
+    ? [prop.binding]
+    : prop.kind === "literal"
+      ? []
+      : prop.content.flatMap((part) => (part.kind === "binding" ? [part.binding] : []));
+
+const labelProp = (template: ElementNode, key: TemplateLabel): PropValue | undefined =>
+  Object.hasOwn(template.props ?? {}, key) ? template.props[key] : undefined;
+
+const liveLabels = (owner: StreamNode) =>
+  owner.templates.flatMap((template) =>
+    LABELS.flatMap((key) => {
+      const prop = labelProp(template, key);
+      const names = prop ? bindingsOf(prop).flatMap((binding) => binding.params ?? []) : [];
+      return prop && prop.kind !== "literal" ? [{ template, key, names }] : [];
+    }),
+  );
+
 const hasValues = (env: ScopeEnv): ScopeEnv =>
   Object.fromEntries(Object.entries(env).filter(([, value]) => value != null));
 
@@ -92,13 +112,13 @@ export class TemplatedScopes {
 
   protected _ahead = new Set<LineReads>();
 
-  protected _lines = new WeakMap<object, LineReads>();
+  protected _lines = new WeakMap<Instructions, LineReads>();
 
   protected _loaded = false;
 
   constructor(protected _reads: ScopeReads) {}
 
-  forLine<T>(line: object, work: () => T): T {
+  forLine<T>(line: Instructions, work: () => T): T {
     const outer = this._now;
     this._now = this.readsOf(line);
     try {
@@ -108,39 +128,49 @@ export class TemplatedScopes {
     }
   }
 
-  sameLine(copy: object, line: object): void {
+  sameLine(copy: Instructions, line: Instructions): void {
     const known = this._lines.get(line);
     if (known) {
       this._lines.set(copy, known);
     }
   }
 
-  readAhead(line: object, layouts: readonly string[]): void {
+  readAhead(line: Instructions, layouts: readonly string[]): void {
     this.forLine(line, () => {
       const reads = this.now;
       if (reads.read) {
         return;
       }
       reads.read = true;
-      this._reads.quietly(() => layouts.forEach((layout) => this.readAll(layout)));
+      const around = this._reads.quietly(() =>
+        Object.fromEntries(
+          layouts.flatMap((layout) => {
+            const read = this.readAll(layout);
+            return read ? [[layout, read]] : [];
+          }),
+        ),
+      ).value;
+      if (this._ahead.has(reads) && Object.keys(around).length > 0) {
+        line.around = around;
+      }
     });
   }
 
-  due<T extends object>(line: T | undefined): T | undefined {
-    const known = line && this._lines.get(line);
+  due<T extends Instructions | undefined>(line: T): T {
+    const known = line && this.readsOf(line, line.around !== undefined);
     this.drop(this._shown);
     this._shown = known && this._ahead.delete(known) ? known : noReads();
     return line;
   }
 
   forgetAhead(): void {
-    this._ahead.forEach((reads) => this.drop(reads));
-    this._ahead.clear();
+    this.dropAhead();
+    this._reads.waiting().forEach((line) => delete line.around);
   }
 
   release(): void {
     this.drop(this._shown);
-    this.forgetAhead();
+    this.dropAhead();
     this._lines = new WeakMap();
     this._shown = noReads();
   }
@@ -169,18 +199,14 @@ export class TemplatedScopes {
   }
 
   labelOf(template: ElementNode, key: TemplateLabel, envOf: () => ScopeEnv): string | undefined {
-    const prop = Object.hasOwn(template.props ?? {}, key) ? template.props[key] : undefined;
+    const prop = labelProp(template, key);
     if (!prop) {
       return undefined;
     }
     if (prop.kind === "literal") {
       return prop.value == null || prop.value === "" ? undefined : String(prop.value);
     }
-    const bindings =
-      prop.kind === "binding"
-        ? [prop.binding]
-        : prop.content.flatMap((part) => (part.kind === "binding" ? [part.binding] : []));
-    const names = bindings.flatMap((binding: Binding) => binding.params ?? []);
+    const names = bindingsOf(prop).flatMap((binding) => binding.params ?? []);
     const env = names.length > 0 ? envOf() : NO_PARAMS;
     if (!names.every((name) => name in env)) {
       return undefined;
@@ -224,37 +250,73 @@ export class TemplatedScopes {
     return this._now ?? this._shown;
   }
 
-  protected readsOf(line: object): LineReads {
+  protected dropAhead(): void {
+    this._ahead.forEach((reads) => this.drop(reads));
+    this._ahead.clear();
+  }
+
+  protected readsOf(line: Instructions, waiting = this._reads.waiting().includes(line)): LineReads {
     const known = this._lines.get(line);
     if (known && this._ahead.has(known)) {
       return known;
     }
-    if (!this._reads.waiting(line)) {
+    if (!waiting) {
       return this._shown;
     }
     const reads = noReads();
+    Object.entries(line.around ?? {}).forEach(([layout, around]) => this.bringBack(reads, layout, around));
     this._ahead.add(reads);
     this._lines.set(line, reads);
     return reads;
   }
 
-  protected readAll(layout: string): void {
+  protected readAll(layout: string): SurroundingReads | undefined {
     const { owners, regions } = templatedPaths(this._reads.sparkle(), layout);
     this.now.moved.set(layout, true);
-    regions.forEach((_paths, node) =>
-      this.branchOf(layout, node as IfNode | MatchNode | ForNode, () => undefined),
+    const branches = [...regions.keys()].map(
+      (node) => this.branchOf(layout, node as IfNode | MatchNode | ForNode, () => undefined) ?? null,
     );
-    owners.forEach((_paths, node) => {
+    const labels = [...owners.keys()].map((node) => {
       const owner = node as StreamNode;
       const envOf = () => this.envOf(layout, owner, undefined);
-      owner.templates.forEach((template) =>
-        LABELS.forEach((key) => {
-          const known = this.now.labels.get(template) ?? [];
-          if (this._reads.quietly(() => this.labelOf(template, key, envOf)).failed) {
-            this.now.labels.set(template, known);
-          }
-        }),
-      );
+      return liveLabels(owner).map(({ template, key }) => {
+        const known = this.now.labels.get(template) ?? [];
+        const { value, failed } = this._reads.quietly(() => this.labelOf(template, key, envOf));
+        if (failed) {
+          this.now.labels.set(template, known);
+        }
+        return value ?? null;
+      });
+    });
+    return branches.length > 0 || labels.some((of) => of.length > 0) ? { branches, labels } : undefined;
+  }
+
+  protected bringBack(reads: LineReads, layout: string, around: SurroundingReads): void {
+    const { owners, regions } = templatedPaths(this._reads.sparkle(), layout);
+    const nodes = [...regions.keys()];
+    const live = [...owners.keys()].map((node) => ({ node: node as StreamNode, labels: liveLabels(node as StreamNode) }));
+    if (
+      nodes.length !== around.branches.length ||
+      live.length !== around.labels.length ||
+      live.some(({ labels }, index) => labels.length !== around.labels[index]!.length)
+    ) {
+      return;
+    }
+    reads.read = true;
+    reads.moved.set(layout, true);
+    reads.branches.set(
+      layout,
+      new Map(nodes.map((node, index) => [node, { chosen: around.branches[index] ?? undefined, failed: false }])),
+    );
+    const envs = new Map<StreamNode, { env: ScopeEnv; failed: boolean }>();
+    reads.envs.set(layout, envs);
+    live.forEach(({ node, labels }, owner) => {
+      const env = Object.fromEntries(labels.flatMap(({ names }) => names.map((name) => [name, undefined])));
+      envs.set(node, { env, failed: false });
+      labels.forEach(({ template, key, names }, index) => {
+        const read = { key, env: names.length > 0 ? env : NO_PARAMS, value: around.labels[owner]![index] ?? undefined };
+        reads.labels.set(template, [...(reads.labels.get(template) ?? []), read]);
+      });
     });
   }
 

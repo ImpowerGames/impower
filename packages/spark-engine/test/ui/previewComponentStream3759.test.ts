@@ -531,6 +531,66 @@ MIA [${variant}]: three
     expect(held(h, "phone")).toEqual(["one", "two"]);
   });
 
+  test.each([
+    ["`view dialogue`", "dialogue", "", "{which}"],
+    ["`view dialogue` whose label is a story variable", "dialogue", "", "{side}"],
+    ["a stream that goes on by itself", "phone", " #advance=auto", "{which}"],
+  ])("a save taken while lines wait keeps what they read, in %s", async (_name, name, settings, label) => {
+    const source = script(
+      `${thread(label).replace("stream.lines", `stream.lines${settings}`)}${view("thread(side)", name)}`,
+      `
+MIA [receive]: one
+MIA [receive]: two
+side = "send"
+MIA [send]: three
+side = "other"
+MIA [other]: four
+`,
+      name === "phone" ? "[[open phone]]\n" : "",
+    );
+    const saved = (await playTo(source, "one")).game.save();
+    const h = await playTo(source, "one");
+    expect(h.game.load(saved)).toBe(true);
+    await h.game.restore();
+    for (let beat = 0; beat < 6 && shown(h) !== "four"; beat += 1) {
+      await finishThenPress(h);
+      for (let i = 0; i < 5; i += 1) {
+        await tick(h, 0);
+      }
+    }
+    expect(errorsShown(h)).toEqual([]);
+    expect(held(h, name)).toEqual(["one", "two", "three", "four"]);
+  });
+
+  test.each(["{which}", "{side}"])("going back in `view dialogue` keeps the lines a label of %s took", async (label) => {
+    const source = script(
+      `${thread(label)}${view("thread(side)", "dialogue")}`,
+      `
+MIA [receive]: one
+MIA [receive]: two
+side = "send"
+MIA [send]: three
+`,
+      "",
+    );
+    const h = await playTo(source, "three");
+    for (const words of ["two", "one"]) {
+      expect((await h.game.rollBack("beat")).moved).toBe(true);
+      await flushMicrotasks(10);
+      expect(shown(h)).toBe(words);
+      expect(held(h, "dialogue")).toEqual(["one", "two", "three"]);
+    }
+    for (const words of ["two", "three"]) {
+      await finishThenPress(h);
+      for (let i = 0; i < 5; i += 1) {
+        await tick(h, 0);
+      }
+      expect(shown(h)).toBe(words);
+      expect(held(h, "dialogue")).toEqual(["one", "two", "three"]);
+    }
+    expect(errorsShown(h)).toEqual([]);
+  });
+
   test("an argument that raises an error reports it once, in play and in the preview", async () => {
     const source = script(`${THREAD}${view("thread(pick(side))")}`, SWITCHED);
     for (const h of [await playTo(source, "two"), await previewLines(source, ["four"])]) {
