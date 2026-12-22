@@ -19,12 +19,19 @@ import type {
 
 const INSTRUCTION_WORDS = 2;
 
-const CALLS_BACK: ReadonlySet<number> = new Set([
-  Op.CallStd,
-  Op.Index,
-  Op.Native,
-  Op.Out,
-  Op.StoreIndex,
+const GOES_ELSEWHERE: ReadonlySet<number> = new Set([
+  Op.Call,
+  Op.Done,
+  Op.End,
+  Op.EnterBlock,
+  Op.Jump,
+  Op.JumpIfFalse,
+  Op.JumpIfKeep,
+  Op.JumpSym,
+  Op.JumpVar,
+  Op.Leave,
+  Op.Return,
+  Op.TunnelReturn,
 ]);
 
 const CALLS_BACK_OR_ENTERS: ReadonlySet<number> = new Set([
@@ -88,7 +95,7 @@ const resumedAt = (
   const at = root.position(chunkOfAddress(address));
   const chunk = at?.sequence.arrays.chunks[at.entry];
   const op = chunk && opOf(chunk[HEADER_WORDS + offsetOfAddress(address)]!);
-  if (op === undefined || !(CALLS_BACK.has(op) || CALLS_BACK_OR_ENTERS.has(op))) {
+  if (op === undefined || GOES_ELSEWHERE.has(op)) {
     return start + 1;
   }
   const after = instructionAt(root, address + INSTRUCTION_WORDS);

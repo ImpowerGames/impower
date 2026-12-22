@@ -126,7 +126,7 @@ A batch leaves the same records as running its instructions one at a time. What 
 | Entering a scene, announced and saved after the scene's first instruction | Every address where another scene can be entered is a stop (`SceneObserver.arrivals`): its symbols, its default choices, the frames that return to it, and the next instruction. A replay announces no scene, so it has none of these stops. |
 | A breakpoint of the author's | Its address is a stop. A replay does not stop at one, so a replay leaves them out. |
 | A watched variable that is written | `watches: "check"`, as in a single step. |
-| The step budget | `steps` is what is left. A library function that calls the script back and passes the budget ends the story, as in a single step, though the batch notices when the call returns. |
+| The step budget | `steps` is what is left. One case differs: when the budget ends while a library function is calling the script back, a single step stops that call at the last instruction of the budget, and a batch lets it run on by at most the instructions the batch ran before the call. The story then ends with the same error at the same place. |
 | The call depth limit | `callDepth`. |
 | The beat's addresses, conditions, choices and diagnostics | The result lists them in the order they happened. |
 | The line the story stood on before the last instruction | The end of the step before it (`stepStarts`). An instruction and what it called back are one step. |

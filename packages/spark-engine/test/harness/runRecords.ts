@@ -1,5 +1,5 @@
 import type { ProgramVmBackend } from "@impower/sparkdown/src/program/ProgramVmBackend";
-import type { RunOptions, Vm } from "@impower/sparkdown/src/vm";
+import type { RunOptions, RunResult, Vm } from "@impower/sparkdown/src/vm";
 import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 import { compileProgram, requireChunks } from "./compileProgram";
 import { gameUnderTest } from "./gameUnderTest";
@@ -22,16 +22,19 @@ export interface Played {
   readonly game: RecordedGame;
   readonly records: unknown[];
   readonly runs: RunOptions[];
+  readonly results: RunResult[];
   readonly note: (label: string) => void;
 }
 
 const watchedBackend = (
   stepping: Stepping,
   runs: RunOptions[],
+  results: RunResult[],
 ): ProgramVmBackend => ({
   create: (root, host, options) => {
     const created = vmBackendUnderTest.create(root, host, options);
-    const vm: Pick<Vm, "reset" | "run"> = created.vm;
+    const vm: Pick<Vm, "reseed" | "reset" | "run"> = created.vm;
+    vm.reseed(SEED);
     const reset = vm.reset.bind(vm);
     vm.reset = (seed = SEED) => reset(seed);
     const run = vm.run.bind(vm);
@@ -40,7 +43,11 @@ const watchedBackend = (
         return run(asked);
       }
       runs.push(asked);
-      return run(stepping === "single" ? { ...asked, steps: 1 } : asked);
+      const result = run(
+        stepping === "single" ? { ...asked, steps: 1 } : asked,
+      );
+      results.push(result);
+      return result;
     };
     return created;
   },
@@ -108,12 +115,13 @@ const stateOf = (game: RecordedGame) => ({
 
 export const recordGame = (source: string, options: PlayOptions = {}): Played => {
   const runs: RunOptions[] = [];
+  const results: RunResult[] = [];
   const game = gameUnderTest({
     program: programOf(source),
     now: () => 0,
     executionStepLimit: options.executionStepLimit,
     savesSceneEntries: true,
-    vmBackend: watchedBackend(options.stepping ?? "batched", runs),
+    vmBackend: watchedBackend(options.stepping ?? "batched", runs, results),
     setTimeout: (handler: Function) => {
       handler();
       return 0;
@@ -144,7 +152,7 @@ export const recordGame = (source: string, options: PlayOptions = {}): Played =>
   const note = (label: string) => {
     records.push(plain({ label, state: stateOf(game) }));
   };
-  return { game, records, runs, note };
+  return { game, records, runs, results, note };
 };
 
 export const playThrough = (

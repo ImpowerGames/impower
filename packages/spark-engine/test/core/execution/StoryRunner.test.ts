@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Vm } from "@impower/sparkdown/src/vm";
 import { ErrorType } from "../../../src/game/core/enums/ErrorType";
+import { stepStarts } from "../../../src/game/core/utils/programSteps";
 import {
   MAIN_URI,
   firstDifference,
@@ -370,6 +371,34 @@ describe("the step budget", () => {
       ranOut += sent(batched, "game/runtimeError").length;
     }
     expect(ranOut).toBeGreaterThan(0);
+  });
+});
+
+describe("a step budget that ends inside a library function's callback", () => {
+  it("ends the story with the same error at the same place, after at most the instructions the batch ran before the call", () => {
+    const { batched, single } = playedBothWays(CALLBACKS, playThrough, {
+      executionStepLimit: 37,
+    });
+    const errors = sent(batched, "game/runtimeError");
+    expect(errors).toHaveLength(1);
+    expect(errors).toEqual(sent(single, "game/runtimeError"));
+    expect(batched.game.ending).toEqual(single.game.ending);
+    expect(batched.game.ending?.kind).toBe("error");
+    const batch = batched.results.at(-1)!;
+    const starts = stepStarts(
+      batched.game.program.chunks!,
+      batch.executed,
+      batch.standing.at,
+    );
+    const before = starts.at(-1)!;
+    const beats = batched.results.length - 1;
+    const beatSteps = batched.results
+      .slice(0, beats)
+      .reduce((sum, { steps }) => sum + steps, 0);
+    const singleSteps =
+      single.results.reduce((sum, { steps }) => sum + steps, 0) - beatSteps;
+    expect(batch.steps).toBeGreaterThan(singleSteps);
+    expect(batch.steps - singleSteps).toBeLessThanOrEqual(before);
   });
 });
 
