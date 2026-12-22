@@ -16,7 +16,7 @@ define character.raffles {
   name = "RAFFLES"
 }
 
-layout main {
+view main {
   stage {
     backdrop { image "black" }
   }
@@ -28,12 +28,12 @@ screen textbox {
   }
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout action in textbox {
+view action in textbox {
   action #clear { text }
 }
 
@@ -47,7 +47,7 @@ const PICTURE_STORY = `define image.HERO {
   src = "https://example.com/hero.png"
 }
 
-layout main {
+view main {
   portrait #clear { image }
   action #clear { text }
 }
@@ -71,7 +71,7 @@ const BOXED_STORY = `screen textbox {
   }
 }
 
-layout action in textbox {
+view action in textbox {
   action #clear { text }
 }
 
