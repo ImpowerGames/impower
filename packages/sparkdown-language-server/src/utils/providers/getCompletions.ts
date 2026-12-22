@@ -193,6 +193,7 @@ const LOGICAL_KEYWORDS =
 const MODULE_KEYWORDS = GRAMMAR_DEFINITION.variables.LUAU_MODULE_KEYWORDS || [];
 const GLOBAL_DECLARATION_KEYWORDS =
   GRAMMAR_DEFINITION.variables.LUAU_GLOBAL_DECLARATION_KEYWORDS || [];
+const INTERFACE_DECLARATION_KEYWORDS = ["view"];
 const LOCAL_DECLARATION_KEYWORDS =
   GRAMMAR_DEFINITION.variables.LUAU_LOCAL_DECLARATION_KEYWORDS || [];
 
@@ -3772,6 +3773,13 @@ const completionsAt = (
             completions,
             "declare",
             GLOBAL_DECLARATION_KEYWORDS,
+            contentNode,
+            read,
+          );
+          addTriggeredKeywordCompletions(
+            completions,
+            "declare",
+            INTERFACE_DECLARATION_KEYWORDS,
             contentNode,
             read,
           );

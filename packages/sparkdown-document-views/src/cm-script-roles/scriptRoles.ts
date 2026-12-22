@@ -8,11 +8,13 @@ import {
   ViewUpdate,
 } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
+import { getStyleTags, tags, type Tag } from "@lezer/highlight";
 
 interface ScriptRole {
   readonly className: string;
   readonly nodes: readonly string[];
   readonly within?: readonly string[];
+  readonly except?: { readonly node: string; readonly tag: Tag };
 }
 
 export const SPEAKER_ROLE: ScriptRole = {
@@ -24,6 +26,7 @@ export const DIALOGUE_ROLE: ScriptRole = {
   className: "cm-role-dialogue",
   nodes: ["TextChunk"],
   within: ["BlockDialogue", "InlineDialogue"],
+  except: { node: "TextDirective", tag: tags.escape },
 };
 
 export const DECLARED_NAME_ROLE: ScriptRole = {
@@ -46,6 +49,26 @@ export const isWithin = (node: SyntaxNode, names: readonly string[]) => {
     }
   }
   return false;
+};
+
+const roleRanges = (node: SyntaxNode, except: ScriptRole["except"]) => {
+  const ranges: { from: number; to: number }[] = [];
+  let from = node.from;
+  if (except) {
+    node.cursor().iterate((ref) => {
+      if (
+        ref.name === except.node &&
+        getStyleTags(ref)?.tags.includes(except.tag)
+      ) {
+        ranges.push({ from, to: ref.from });
+        from = ref.to;
+        return false;
+      }
+      return undefined;
+    });
+  }
+  ranges.push({ from, to: node.to });
+  return ranges;
 };
 
 const buildRoleMarks = (view: EditorView): DecorationSet => {
@@ -73,14 +96,16 @@ const buildRoleMarks = (view: EditorView): DecorationSet => {
         if (!entries) {
           return;
         }
-        const start = Math.max(ref.from, from);
-        const end = Math.min(ref.to, to);
-        if (start >= end) {
-          return;
-        }
         for (const { role, mark } of entries) {
-          if (!role.within || isWithin(ref.node, role.within)) {
-            marks.push(mark.range(start, end));
+          if (role.within && !isWithin(ref.node, role.within)) {
+            continue;
+          }
+          for (const range of roleRanges(ref.node, role.except)) {
+            const start = Math.max(range.from, from);
+            const end = Math.min(range.to, to);
+            if (start < end) {
+              marks.push(mark.range(start, end));
+            }
           }
         }
       },
