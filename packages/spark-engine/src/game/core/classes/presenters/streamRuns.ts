@@ -110,16 +110,19 @@ const anyWaits = (taking: readonly StreamGathering[]): boolean =>
 const pending = (beat: Instructions): boolean =>
   !beat.text && !beat.load && !beat.cutscene && !(beat.choices?.length ?? 0);
 
+const waitsAtLimit = (taking: readonly StreamGathering[], positions: readonly number[]): boolean =>
+  anyWaits(taking) && positions.some((position) => position % RUN_LINE_LIMIT === 0);
+
 const endsRun = (
   beat: Instructions,
   { opened, settings }: StreamGathering,
   taking: readonly StreamGathering[],
+  limited: boolean,
 ): boolean =>
   Boolean(beat.hold) ||
   (beat.choices?.length ?? 0) > 0 ||
-  (!beat.onward &&
-    (!opened || settings.replace === "run") &&
-    (Boolean(beat.waits) || anyWaits(taking)));
+  ((!opened || settings.replace === "run") &&
+    (limited || (!beat.onward && (Boolean(beat.waits) || anyWaits(taking)))));
 
 const restarts = (own: LayoutInstruction[], layout: string): boolean =>
   own.some(
@@ -144,14 +147,17 @@ export function streamRun(
   const gatherings = gatheringsOf(game, routedFirst, events);
   for (const [layout, streams] of gatherings) {
     const taking = streams.filter((stream) => takesLine(game, stream, routedFirst));
-    for (const gathering of streams) {
-      const { index } = gathering.at;
-      const key = streamKey(layout, index);
-      const position = restarts(events, layout)
+    const reached = streams.map(({ at }) =>
+      restarts(events, layout)
         ? 1
-        : Math.max(game.module.ui.streams.runLines(layout, index) + (firstCounted ? 0 : 1), 1);
+        : Math.max(game.module.ui.streams.runLines(layout, at.index) + (firstCounted ? 0 : 1), 1),
+    );
+    const limited = waitsAtLimit(taking, reached);
+    for (const [index, gathering] of streams.entries()) {
+      const key = streamKey(layout, index);
+      const position = reached[index]!;
       const ends =
-        endsRun(first, gathering, taking) || (anyWaits(taking) && position % RUN_LINE_LIMIT === 0);
+        endsRun(first, gathering, taking, limited) || (limited && position % RUN_LINE_LIMIT === 0);
       lanes.set(key, { gathering, takes: taking.includes(gathering), ahead: [], follows: false, ends });
       if (!ends) {
         positions.set(key, position);
@@ -174,6 +180,13 @@ export function streamRun(
         open.includes(layout) && !restarts(own, layout)
           ? streams.filter((stream) => takesLine(game, stream, routed))
           : [];
+      const limited = waitsAtLimit(
+        taking,
+        streams.flatMap(({ at }) => {
+          const position = positions.get(streamKey(layout, at.index));
+          return position === undefined ? [] : [position + 1];
+        }),
+      );
       for (const gathering of streams) {
         const key = streamKey(layout, gathering.at.index);
         const position = positions.get(key);
@@ -191,7 +204,7 @@ export function streamRun(
           continue;
         }
         lane.ahead.push(routed);
-        if (endsRun(beat, gathering, taking) || (position + 1) % RUN_LINE_LIMIT === 0) {
+        if (endsRun(beat, gathering, taking, limited) || (position + 1) % RUN_LINE_LIMIT === 0) {
           positions.delete(key);
         } else {
           positions.set(key, position + 1);
@@ -203,14 +216,11 @@ export function streamRun(
   return { lanes, open: positions.size > 0 };
 }
 
-const takingLanes = ({ lanes }: StreamRun): StreamLane[] =>
-  [...lanes.values()].filter((lane) => lane.takes);
-
 const advancesBy = (lanes: readonly StreamLane[], beat: Instructions): boolean =>
   lanes.length > 0 &&
   lanes.every(
     (lane) =>
-      lane.gathering.settings.advance === "auto" && !lane.ends && lane.follows,
+      (!lane.takes || lane.gathering.settings.advance === "auto") && !lane.ends && lane.follows,
   ) &&
   !beat.waits &&
   !beat.hold &&
@@ -222,7 +232,7 @@ export function advancesInStream(
   queued: readonly Instructions[],
 ): boolean {
   const { auto: _auto, pause: _pause, gatherEnds: _gatherEnds, ...plain } = beat;
-  return advancesBy(takingLanes(streamRun(game, [plain, ...queued], true)), plain);
+  return advancesBy([...streamRun(game, [plain, ...queued], true).lanes.values()], plain);
 }
 
 export function markRun(
@@ -232,12 +242,14 @@ export function markRun(
   firstCounted = false,
 ): Instructions {
   const { auto: _auto, pause: _pause, gatherEnds: _gatherEnds, ...plain } = beat;
-  const lanes = takingLanes(streamRun(game, [plain, ...queued], firstCounted));
+  const lanes = [...streamRun(game, [plain, ...queued], firstCounted).lanes.values()];
   if (advancesBy(lanes, plain)) {
     return {
       ...plain,
       auto: true,
-      pause: plain.onward ? 0 : Math.max(...lanes.map((lane) => lane.gathering.settings.pause)),
+      pause: plain.onward
+        ? 0
+        : Math.max(...lanes.filter((lane) => lane.takes).map((lane) => lane.gathering.settings.pause)),
       ...(lanes.some((lane) => lane.ahead.length === 0) ? { gatherEnds: true as const } : {}),
     };
   }

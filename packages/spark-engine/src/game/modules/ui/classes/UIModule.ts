@@ -13236,17 +13236,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return;
         }
         const plan = new Map<Element, { target: string; events: TextInstruction[] }>();
-        const aheads = new Map<string, StreamAheadLine[]>();
-        for (const [key, ahead] of Object.entries($._state.streamAhead ?? {})) {
-          const { layout } = streamAt(key);
-          if (ahead.length > (aheads.get(layout)?.length ?? 0)) {
-            aheads.set(layout, ahead);
-          }
-        }
-        for (const [layout, ahead] of aheads) {
-          const mounted = $._mountedLayouts.get(layout);
-          const root = mounted?.element;
-          if (!root || !$.partTargetLive(root)) {
+        const sparkle = $._game.program?.sparkle;
+        for (const [layout, mounted] of $._mountedLayouts) {
+          const root = mounted.element;
+          const ahead = layoutStreams(sparkle, layout)
+            .map((_, index) => ownEntry($._state.streamAhead, streamKey(layout, index)) ?? [])
+            .reduce((longest, lines) => (lines.length > longest.length ? lines : longest), []);
+          if (ahead.length === 0 || !root || !$.partTargetLive(root)) {
             continue;
           }
           const host = mounted.screen ? $._mountedScreens.get(mounted.screen)?.element : undefined;

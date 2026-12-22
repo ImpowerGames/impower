@@ -427,6 +427,98 @@ describe("where a run ends (I-3753)", () => {
     expect(entries(h)).toEqual(["three", "four"]);
   });
 
+  const numbered = (from: number, to: number, mark = "") =>
+    Array.from({ length: to - from + 1 }, (_, i) => `RAFFLES: <speed=0>l${from + i}${mark}`).join("\n");
+
+  const apart = `layout phone {
+  stream #advance=auto #pause=0.6s #replace=run {
+    template.phone { text }
+    template.dialogue { text }
+  }
+  stream #advance=auto #pause=0.6s {
+    template.action { text }
+  }
+}
+`;
+
+  test("a click stops at the end of the part gathered for a stream that does not take the line there", async () => {
+    const h = await play(
+      selfOpened(
+        `${apart}\n${NOTE}`,
+        `@phone: <speed=0>l1\n${numbered(2, 48)}\nRAFFLES: <speed=0>l49 >\n${numbered(50, 100)}\nact101\nRAFFLES: l102 >\n@note: end`,
+      ),
+    );
+    await press(h);
+    expect(shown(h)).toBe("l49");
+    await clickTo(h, "l50");
+    expect(positions(h)).toEqual([1, 50]);
+    await finishThenPress(h);
+    expect(shown(h)).toBe("l100");
+    expect(positions(h)).toEqual([51, 100]);
+    expect(entries(h, 1)).toEqual([]);
+  });
+
+  test("a click in an endless loop of alternating lines stops at the end of a gathered part", async () => {
+    const h = await play(
+      `${selfOpened(apart, `@phone: <speed=0>l1\n${numbered(2, 48)}\nRAFFLES: <speed=0>l49 >\n-> loop`)}
+scene loop
+  RAFFLES: tick
+  tock
+  -> loop
+end
+`,
+    );
+    await press(h);
+    await clickTo(h, "tick");
+    (h.game as any)._executionStepLimit = 3000;
+    await finishThenPress(h);
+    expect(h.game.ending).toBeNull();
+    expect(h.errors).toEqual([]);
+    expect(positions(h)).toEqual([51, 100]);
+  });
+
+  test("the wait at the hundredth line of a stream that waits for a click ends the run of the stream beside it", async () => {
+    const h = await play(
+      selfOpened(
+        `${phone("#advance=auto #replace=run", "#advance=click")}\n${NOTE}`,
+        `@phone: <speed=0>l1 >>\n${numbered(2, 49, " >>")}\nRAFFLES: <speed=0>l50 >\n${numbered(51, 100, " >>")}\nRAFFLES: l101 >\n@note: end`,
+      ),
+    );
+    await followsTo(h, "l50");
+    await clickTo(h, "l100");
+    expect(entries(h, 0)).toHaveLength(50);
+    expect(pacing(h)).toEqual({ auto: false });
+    expect((h.game.module.ui as any)._state.streamRuns).toEqual({
+      "phone/0": { lines: 50, ends: true },
+      "phone/1": { lines: 100, ends: true },
+    });
+    await clickTo(h, "l101");
+    expect(entries(h, 0)).toEqual(["l101"]);
+  });
+
+  test("the lines read ahead in a save from before streams kept their own runs hold no room in any layout", async () => {
+    const source = story(
+      `${phone("#advance=auto")}
+layout phon {
+  compose {
+    dialogue.draft #variant=send { text }
+  }
+}
+`,
+      "[[open phon]]\nRAFFLES: one >\nRAFFLES: two >",
+    );
+    const h = await play(source);
+    await typed(h);
+    const data = JSON.parse(h.game.saveHere()!.data);
+    data.modules.ui.streamAhead = { phone: [{ text: { dialogue: [{ text: "two" }] }, variant: "send" }] };
+    data.modules.ui.streamRuns = { phone: { lines: 1 } };
+    const loaded = await load(source);
+    expect(loaded.game.load(JSON.stringify(data))).toBe(true);
+    await loaded.game.module.ui.onRestore();
+    expect([...(loaded.game.module.ui as any)._heldRoom.values()]).toEqual([]);
+    expect(positions(loaded)[0]).toBe(0);
+  });
+
   test("a click that shows a run at once leaves each stream on its own page", async () => {
     const h = await play(
       story(phone("#advance=auto #replace=run", "#advance=auto"), "RAFFLES: one\nRAFFLES: two >\nRAFFLES: three\nRAFFLES: four >"),
