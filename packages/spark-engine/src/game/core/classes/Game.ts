@@ -56,8 +56,10 @@ import {
   type LevelZeroStore,
   type LevelZeroWork,
   type PinnedOptions,
+  type RouteOverride,
   type RoutePin,
   type RoutePlan,
+  type RouteStep,
   type RouteResumePoint,
   type RouteStart,
   type RunAhead,
@@ -220,6 +222,47 @@ import { RunRecord } from "./RunRecord";
 import { RuntimeState } from "./RuntimeState";
 
 const CHECKPOINT_BYTE_BUDGET = 64 * 1024 * 1024;
+
+interface RouteError {
+  at: number;
+  error: SimulationError;
+}
+
+interface RouteCheckpointMark {
+  cursor: number | undefined;
+  shown: Instructions | undefined;
+  taken: number | undefined;
+  errors: RouteError[];
+}
+
+interface KeptRoute {
+  steps: RouteStep[];
+  decisions: readonly RouteOverride[];
+}
+
+const sameDecision = (a: RouteOverride, b: RouteOverride): boolean =>
+  a.kind === b.kind && a.site === b.site && a.value === b.value;
+
+const followsKeptRoute = (
+  kept: KeptRoute,
+  route: { steps: readonly RouteStep[]; decisions: readonly RouteOverride[] },
+  at: number,
+  taken: number,
+): boolean => {
+  const step = kept.steps[at];
+  const other = route.steps[at];
+  return (
+    step != null &&
+    other != null &&
+    step.seq === other.seq &&
+    step.address === other.address &&
+    kept.decisions.length >= taken &&
+    route.decisions.length >= taken &&
+    kept.decisions
+      .slice(0, taken)
+      .every((d, j) => sameDecision(d, route.decisions[j]!))
+  );
+};
 
 const CARRY_LIMIT = 100;
 
@@ -620,7 +663,7 @@ export class Game<T extends M = {}> {
     return this._replaying;
   }
 
-  protected _routeErrors: { at: number; error: SimulationError }[] = [];
+  protected _routeErrors: RouteError[] = [];
 
   protected _searchErrors?: SimulationError[];
 
@@ -787,7 +830,7 @@ export class Game<T extends M = {}> {
     return this._routeTargetEnding;
   }
 
-  protected _checkpoints!: CheckpointStore;
+  protected _checkpoints!: CheckpointStore<RouteCheckpointMark, KeptRoute>;
   get checkpoints() {
     return this._checkpoints;
   }
@@ -2111,7 +2154,7 @@ export class Game<T extends M = {}> {
     const fromCheckpoint = fromCheckpointOverride ?? startStep?.checkpoint ?? -1;
     const fromDecision =
       this._checkpointDecisionsTaken[fromCheckpoint] ?? startStep?.decision ?? 0;
-    this._checkpoints.truncate(fromCheckpoint + 1);
+    this.putCheckpointsAside(route, fromCheckpoint + 1);
     this._checkpointStepCursors.length = fromCheckpoint + 1;
     this._checkpointShownBeats.length = fromCheckpoint + 1;
     this._checkpointDecisionsTaken.length = fromCheckpoint + 1;
@@ -2169,6 +2212,142 @@ export class Game<T extends M = {}> {
         this._modules[k]?.onReplayEnd();
       }
     }
+  }
+
+  protected keepsRouteCheckpoints(route: RoutePlan): boolean {
+    const planned = this._plannedRoute;
+    const changes = this._program.changes;
+    const chunks = changes?.chunks;
+    return (
+      planned != null &&
+      changes != null &&
+      this._plannedRouteRoot === this.root &&
+      (this._plannedRouteChangeId === changes.id ||
+        (this._plannedRouteChangeId != null &&
+          changes.since === this._plannedRouteChangeId &&
+          chunks != null &&
+          !chunks.initializers &&
+          chunks.dropped.length === 0 &&
+          chunks.emitted.length === 0 &&
+          chunks.rewritten.length === 0 &&
+          chunks.moved.length === 0)) &&
+      (planned.pins ?? "") === (route.pins ?? "") &&
+      this.plannedRouteStartsAs(route.from)
+    );
+  }
+
+  protected putCheckpointsAside(route: RoutePlan, count: number): void {
+    const planned = this._plannedRoute;
+    if (!planned || !this.keepsRouteCheckpoints(route)) {
+      this._checkpoints.dropKept();
+      this._checkpoints.truncate(count);
+      return;
+    }
+    const kept = this._checkpoints.kept;
+    if (kept && this._checkpoints.length > Math.max(count, kept.from)) {
+      const deepest = planned.steps.findLastIndex(
+        (step) => step.checkpoint != null,
+      );
+      if (
+        deepest >= 0 &&
+        !followsKeptRoute(
+          kept.route,
+          planned,
+          deepest,
+          Math.max(
+            planned.steps[deepest]!.decision + 1,
+            this._checkpointDecisionsTaken[planned.steps[deepest]!.checkpoint!] ??
+              0,
+          ),
+        )
+      ) {
+        this._checkpoints.dropKept();
+      }
+    }
+    const errors = new Map<number, RouteError[]>();
+    for (const e of this._routeErrors) {
+      if (e.at >= count) {
+        const at = errors.get(e.at);
+        if (at) {
+          at.push(e);
+        } else {
+          errors.set(e.at, [e]);
+        }
+      }
+    }
+    this._checkpoints.keep(
+      count,
+      () => ({
+        steps: planned.steps.map((step) => ({ ...step })),
+        decisions: planned.decisions,
+      }),
+      (index) => ({
+        cursor: this._checkpointStepCursors[index],
+        shown: this._checkpointShownBeats[index],
+        taken: this._checkpointDecisionsTaken[index],
+        errors: errors.get(index) ?? [],
+      }),
+    );
+  }
+
+  protected replayKeptRoute(
+    newRoute: RoutePlan,
+    deeperThan: number,
+  ): StoredCheckpoint | null | undefined {
+    const kept = this._checkpoints.kept;
+    if (!kept || !this.keepsRouteCheckpoints(newRoute)) {
+      return undefined;
+    }
+    const steps = kept.route.steps;
+    const end = kept.from + kept.length;
+    for (
+      let i = Math.min(steps.length, newRoute.steps.length) - 1;
+      i > deeperThan;
+      i -= 1
+    ) {
+      const step = steps[i]!;
+      const checkpoint = step.checkpoint;
+      if (checkpoint == null || checkpoint >= end) {
+        continue;
+      }
+      if (checkpoint < kept.from) {
+        return undefined;
+      }
+      const taken = Math.max(
+        step.decision + 1,
+        this._checkpoints.keptMarkOf(checkpoint)?.taken ?? 0,
+      );
+      if (!followsKeptRoute(kept.route, newRoute, i, taken)) {
+        continue;
+      }
+      const snapshot = this._checkpoints.keptSnapshotOf(checkpoint);
+      if (snapshot === undefined || !this._vm.canSaveAt(snapshot)) {
+        continue;
+      }
+      const from = kept.from;
+      const marks = this._checkpoints.restoreKept(checkpoint);
+      if (!marks) {
+        return undefined;
+      }
+      this._checkpointStepCursors.length = from;
+      this._checkpointShownBeats.length = from;
+      this._checkpointDecisionsTaken.length = from;
+      const errors = this._routeErrors.filter((e) => e.at < from);
+      for (const mark of marks) {
+        this._checkpointStepCursors.push(mark.cursor);
+        this._checkpointShownBeats.push(mark.shown);
+        this._checkpointDecisionsTaken.push(mark.taken);
+        errors.push(...mark.errors);
+      }
+      this._routeErrors = errors;
+      const patchedSteps = steps.slice(0, i + 1).map((s) => ({ ...s }));
+      for (let j = i + 1; j < newRoute.steps.length; j += 1) {
+        patchedSteps.push(newRoute.steps[j]!);
+      }
+      this.simulateRoute({ ...newRoute, steps: patchedSteps }, i);
+      return this.newestCheckpoint();
+    }
+    return undefined;
   }
 
   protected noteRouteTarget(): void {
@@ -2657,6 +2836,13 @@ export class Game<T extends M = {}> {
       valid -= 1;
     }
 
+    if (limits?.steps !== 0) {
+      const resumed = this.replayKeptRoute(newRoute, valid - 1);
+      if (resumed !== undefined) {
+        return resumed;
+      }
+    }
+
     if (lastValidOldRouteCheckpoint === null) {
       this._runtimeState = new RuntimeState();
       this.simulateRoute(newRoute);
@@ -2676,6 +2862,7 @@ export class Game<T extends M = {}> {
 
   start(save: string = ""): void {
     this.cancelPreview();
+    this._checkpoints.dropKept();
     this._run.clear();
     this._state = "running";
     this._ending = null;
