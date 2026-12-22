@@ -6,6 +6,7 @@ import {
 export interface PictureRun {
   target: string;
   assets: string[];
+  speaker?: string;
   distance: number;
   scope: Scope;
   framings: string[];

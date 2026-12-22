@@ -256,7 +256,7 @@ end
     const structure = readFileSync(resolve(GUIDE, "Structure.md"), "utf8");
     const joining = readFileSync(resolve(GUIDE, "JoiningLines.md"), "utf8");
     const morphs = readFileSync(resolve(GUIDE, "PortraitMorphs.md"), "utf8");
-    const screens = readFileSync(resolve(GUIDE, "Screens.md"), "utf8");
+    const views = readFileSync(resolve(GUIDE, "Views.md"), "utf8");
 
     expect(writingText).toContain("Bare parentheses");
     expect(writingText).toContain('prefix = "<color=blue><i>("');
@@ -265,7 +265,7 @@ end
     expect(structure).toContain("parenthetical");
     expect(joining).toContain("bare `(text)`");
     expect(morphs).toContain("bare `(text)`");
-    expect(screens).toContain("bare `(text)`");
+    expect(views).toContain("bare `(text)`");
 
     const blocks = sparkdownBlocks(writingText);
     expect(blocks.length).toBeGreaterThanOrEqual(8);

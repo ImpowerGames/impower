@@ -11,18 +11,18 @@ An element is on screen while it has content: text a line wrote into it, or a pi
 How long content lasts is up to [`#clear`](./Structure.md#clear-content-that-lasts-one-line):
 
 ```sparkdown
-layout dialogue in textbox {
+view dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout heading {
+view heading {
   heading { text }
 }
 ```
 
 - With `#clear`, content lasts as long as the line that wrote it is on screen. The speaker's name empties at the next line that writes no name, so a line of narration never shows the last speaker's name.
-- Without `#clear`, content stays until a line replaces it or the script hides it, for as long as its layout is open. The heading here has no `#clear`, but its layout opened by itself for the heading, so the layout closes at the next line that belongs in another layout and the heading leaves with it.
+- Without `#clear`, content stays until a line replaces it or the script hides it, for as long as its view is open. The heading here has no `#clear`, but its view opened by itself for the heading, so the view closes at the next line that belongs in another view and the heading leaves with it.
 - A line that writes to the element again replaces its content, so the element stays on screen.
 
 ## 22.2 How an element appears and leaves
@@ -57,7 +57,7 @@ One click during the wait finishes the motion and shows the whole line.
 
 ## 22.3 Reacting to what is showing
 
-`@showing(name)` holds while a layout or an element named `name` is on screen, anywhere in the game ([What is on screen](./StyleProps.md#what-is-on-screen)). The sample's box turns dark for a line of action:
+`@showing(name)` holds while a view or an element named `name` is on screen, anywhere in the game ([What is on screen](./StyleProps.md#what-is-on-screen)). The sample's box turns dark for a line of action:
 
 ```sparkdown
 define style.frame {
@@ -91,9 +91,9 @@ define style.frame {
 
 The easing of the last two overshoots and settles, so the box bounces a little as it grows and as it leans.
 
-## 22.5 A layout for each kind of text
+## 22.5 A view for each kind of text
 
-A line goes to every open layout that holds its kind, and when none does, the layout named after the kind opens by itself and closes at the next line that belongs elsewhere ([A layout for each kind of text](./Screens.md#a-layout-for-each-kind-of-text)). A screen's body holds the elements its layouts share, and `slot` says where the open layout goes ([The screen's own elements and `slot`](./Screens.md#the-screens-own-elements-and-slot)):
+A line goes to every open view that holds its kind, and when none does, the view named after the kind opens by itself and closes at the next line that belongs elsewhere ([A view for each kind of text](./Views.md#a-view-for-each-kind-of-text)). A screen's body holds the elements its views share, and `slot` says where the open view goes ([The screen's own elements and `slot`](./Views.md#the-screens-own-elements-and-slot)):
 
 ```sparkdown
 screen textbox {
@@ -102,32 +102,32 @@ screen textbox {
   }
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout action in textbox {
+view action in textbox {
   action #clear { text }
 }
 
-layout heading {
+view heading {
   heading { text }
 }
 ```
 
-The frame is the screen's own element, so it stays on screen while `dialogue` and `action` take turns inside it, and it plays its `@hide` only when a line goes to a layout outside the screen, such as `heading`. Its `@initial` plays when the first line of either kind opens the screen.
+The frame is the screen's own element, so it stays on screen while `dialogue` and `action` take turns inside it, and it plays its `@hide` only when a line goes to a view outside the screen, such as `heading`. Its `@initial` plays when the first line of either kind opens the screen.
 
-A menu's options go to the `choices` layout, which opens by itself when a menu comes up and closes when an option is picked ([Menus](./Screens.md#menus-the-choices-layout)). It is outside the `textbox` screen, so the question stays in its box while the options show.
+A menu's options go to the `choices` view, which opens by itself when a menu comes up and closes when an option is picked ([Menus](./Views.md#menus-the-choices-view)). It is outside the `textbox` screen, so the question stays in its box while the options show.
 
-To keep the box off screen for a stretch, write `[[close textbox]]`. Lines whose layout is in the screen are then not shown and do not open it, until `[[open textbox]]`.
+To keep the box off screen for a stretch, write `[[close textbox]]`. Lines whose view is in the screen are then not shown and do not open it, until `[[open textbox]]`.
 
 ## 22.6 Variants and speakers
 
 A word in a cue's brackets is the line's variant: `MIA [left]:`, `SAM [send]:` ([Variants](./Variants.md)). `[<]` is short for `[left]` and `[>]` for `[right]`.
 
-- In a layout, `#variant=left` limits an element to lines of that variant, and `#speaker=mia` to Mia's lines ([An element for one variant or one speaker](./Variants.md#an-element-for-one-variant-or-one-speaker)). `#speaker` takes the character's define name, the word after the dot in `define character.NAME`, never a word from a cue's brackets: `#speaker=left` matches no character, so the element it is on takes no lines at all.
-- A labelled line opens the layout that holds an element of its kind limited to its variant ([A layout that opens for a variant](./Variants.md#a-layout-that-opens-for-a-variant)).
+- In a view, `#variant=left` limits an element to lines of that variant, and `#speaker=mia` to Mia's lines ([An element for one variant or one speaker](./Variants.md#an-element-for-one-variant-or-one-speaker)). `#speaker` takes the character's define name, the word after the dot in `define character.NAME`, never a word from a cue's brackets: `#speaker=left` matches no character, so the element it is on takes no lines at all.
+- A labelled line opens the view that holds an element of its kind limited to its variant ([A view that opens for a variant](./Variants.md#a-view-that-opens-for-a-variant)).
 - In a style, `(#variant=left) { … }` selects the elements that carry that prop, and `@variant(left)` and `@speaker(mia)` hold while the newest line showing has that variant or speaker ([Styling by variant and speaker](./Variants.md#styling-by-variant-and-speaker)).
 - A typewriter named after a variant types that variant's lines ([Typing a variant's lines](./Variants.md#typing-a-variants-lines)).
 
@@ -146,7 +146,7 @@ Every typewriter — `dialogue`, `action`, `speakername`, `speakerparen` and any
 A `text` element holds one line. A `stream` adds a copy of one of the `template` elements written inside it for each line that goes to it, and each copy is an entry ([Streams and Casts](./Streams.md)). Props on the `stream` set how it shows its lines ([A stream that advances by itself](./Streams.md#a-stream-that-advances-by-itself)):
 
 ```sparkdown
-layout phone {
+view phone {
   handset {
     stream.thread #advance=auto #pause=0.6s #replace=run #carry=1 {
       template.dialogue.bubble.outgoing #variant=send { text }
@@ -164,10 +164,10 @@ layout phone {
 
 ## 22.8 An exchange, step by step
 
-Two speakers trade lines in one box, each on their own side. Start with a layout that holds dialogue limited to `left` and `right`, inside the `textbox` screen so it shares the frame:
+Two speakers trade lines in one box, each on their own side. Start with a view that holds dialogue limited to `left` and `right`, inside the `textbox` screen so it shares the frame:
 
 ```sparkdown
-layout exchange in textbox {
+view exchange in textbox {
   names {
     speakername #variant=left { text }
     speakername #variant=right { text }
@@ -180,7 +180,7 @@ layout exchange in textbox {
 
 ```
 
-`exchange` is the built-in layout's name, so this layout takes its place. A `[left]` or `[right]` line opens it, and the first line that belongs elsewhere closes it. The lines are a stream that advances by itself, so the whole exchange is one run: the box is sized for every line before the first one types, and does not grow as lines land. The names have no `#clear`, so each stays from its side's first line to the end of the exchange, and the right name appears with the right side's first line, because until then it has no content.
+`exchange` is the built-in view's name, so this view takes its place. A `[left]` or `[right]` line opens it, and the first line that belongs elsewhere closes it. The lines are a stream that advances by itself, so the whole exchange is one run: the box is sized for every line before the first one types, and does not grow as lines land. The names have no `#clear`, so each stays from its side's first line to the end of the exchange, and the right name appears with the right side's first line, because until then it has no content.
 
 Then style the lines so each slides in from its own side and the older ones step back:
 
@@ -259,7 +259,7 @@ end
 A phone thread is the same parts with other names. Received messages are `[receive]` lines and sent ones `[send]` lines, and the thread opens by itself at the first of them:
 
 ```sparkdown
-layout phone {
+view phone {
   handset {
     stream.thread #advance=auto #pause=0.6s #replace=run #carry=1 {
       template.dialogue.bubble.incoming.typing #variant=receive {
@@ -337,14 +337,14 @@ end
 - At `maybe`, a new run starts and replaces the page: the older messages fade out over 220ms, Sam's last question is carried and moves to the top by its `layout` transition, and then the dots for `maybe` appear.
 - `You know how to pick lo--` is cut off: it ends with `>>`, so Mia's answer follows it at once, with no pause and no click.
 
-The thread fills from the top, as a stream does without `#stack`. Each run's room is made before its first message shows, so every message appears in its own place below the ones before it. For a thread where each new message lands at the bottom and the older ones move up, add `#stack=bottom` to the stream ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)). The built-in `chat` layout is a finished thread of this kind, with avatars, typing dots and a reply strip ([The built-in chat](./Streams.md#the-built-in-chat)).
+The thread fills from the top, as a stream does without `#stack`. Each run's room is made before its first message shows, so every message appears in its own place below the ones before it. For a thread where each new message lands at the bottom and the older ones move up, add `#stack=bottom` to the stream ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)). The built-in `chat` view is a finished thread of this kind, with avatars, typing dots and a reply strip ([The built-in chat](./Streams.md#the-built-in-chat)).
 
 ## 22.10 Casts
 
 A `cast` keeps one entry per character, so a character's picture is one element that moves between spots ([A cast keeps one entry per character](./Streams.md#a-cast-keeps-one-entry-per-character)):
 
 ```sparkdown
-layout main {
+view main {
   stage {
     cast {
       template.actor {
@@ -409,10 +409,10 @@ The sample rebuilds a prototype drawn by hand in HTML. A few of the prototype's 
 
 The second sample, in `packages/sparkdown/docs/samples/phone-thread`, builds a phone thread like a chat app's: each message arrives at the bottom and the earlier ones move up, received messages show typing dots first, and the reader's reply types in a strip under the thread and rises into it when it is sent. Every part is one an earlier chapter documents, linked from each step below, and the sample adds no code of its own.
 
-### The layout
+### The view
 
 ```sparkdown
-layout phone {
+view phone {
   handset {
     contact {
       contact_name {
@@ -477,7 +477,7 @@ define style.handset {
 }
 ```
 
-The `phone` layout's own element fills the screen and holds the handset at its bottom centre, 76px in the `1920×1080` reference frame (about 7% of its height) above the edge, so a handset that grows or shrinks keeps its bottom where it is. The handset sets no height. Each page's run is gathered before its first message shows, so the thread already has the page's height and the handset fits it from the start ([Runs are gathered](./Streams.md#runs-are-gathered)). At a send, the handset keeps the old page's height while those messages leave, then takes the new page's height in one move by its `layout` transition. The handset slides up from below the screen when the thread opens and drops away when it closes ([How an element appears and leaves](#222-how-an-element-appears-and-leaves)).
+The `phone` view's own element fills the screen and holds the handset at its bottom centre, 76px in the `1920×1080` reference frame (about 7% of its height) above the edge, so a handset that grows or shrinks keeps its bottom where it is. The handset sets no height. Each page's run is gathered before its first message shows, so the thread already has the page's height and the handset fits it from the start ([Runs are gathered](./Streams.md#runs-are-gathered)). At a send, the handset keeps the old page's height while those messages leave, then takes the new page's height in one move by its `layout` transition. The handset slides up from below the screen when the thread opens and drops away when it closes ([How an element appears and leaves](#222-how-an-element-appears-and-leaves)).
 
 The handset sets `font_size = "38px"` in `1920×1080` reference pixels, and the header, the bubbles, the strip and the spacing between them are sized in `em`, so the whole phone scales uniformly with `config.ui`'s screen scaling across small preview panes, desktop windows and phones.
 
@@ -663,7 +663,7 @@ scene start
 end
 ```
 
-The phone layout opens by itself at the first `[receive]` line and closes at the next line of action ([A layout that opens for a variant](./Variants.md#a-layout-that-opens-for-a-variant)). The second conversation ends on Mia's message, so its last page keeps the empty strip with the arrow, and the click on it closes the phone.
+The phone view opens by itself at the first `[receive]` line and closes at the next line of action ([A view that opens for a variant](./Variants.md#a-view-that-opens-for-a-variant)). The second conversation ends on Mia's message, so its last page keeps the empty strip with the arrow, and the click on it closes the phone.
 
 ### How the sample differs from the prototype
 

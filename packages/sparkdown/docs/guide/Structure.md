@@ -4,10 +4,10 @@
 
 ## Sparkle at a glance
 
-Here's a quick example of what a Sparkle layout looks like:
+Here's a quick example of what a Sparkle view looks like:
 
 ```sparkdown
-layout main { -- a layout named main
+view main { -- a view named main
   column #child_gap=24 { -- an element with a prop, and a block of children
     text "Welcome, {player.name}!" -- an element with an interpolated {value}
     button.start "Begin" @click=start_game -- an element with a class and a bound event
@@ -21,7 +21,7 @@ scene start_game()
 end
 ```
 
-- **Layouts** hold your UI.
+- **Views** hold your UI.
 - **Elements** create the visible or interactive parts.
 - **Blocks** (`{ … }`) hold an element's children.
 - **Classes** (written with a dot, like `.start`) let styles target an element.
@@ -31,14 +31,14 @@ end
 
 ---
 
-## 2.1 Layouts
+## 2.1 Views
 
-A **layout** is a tree of UI — a menu, a HUD, a dialog, an inventory panel.
+A **view** is a tree of UI — a menu, a HUD, a dialog, an inventory panel.
 
-You create one with the `layout` keyword, and everything inside its `{ … }` is what it displays:
+You create one with the `view` keyword, and everything inside its `{ … }` is what it displays:
 
 ```sparkdown
-layout main {
+view main {
   column #child_gap=24 #child_align=center {
     text "Feature Creeper"
     button "Start" @click=start_game
@@ -54,11 +54,11 @@ function open_settings() end
 function quit_game() end
 ```
 
-- **The layout's name** (like `main`) identifies it.
-- **A layout named `main` shows automatically** when the game starts. Other layouts are shown on demand — see [Screens & Navigation](./Screens.md). A layout named `loading` is the loading screen the `load` arrow shows — see [Loading & Preloading](./Loading.md).
+- **The view's name** (like `main`) identifies it.
+- **A view named `main` shows automatically** when the game starts. Other views are shown on demand — see [Views & Navigation](./Views.md). A view named `loading` is the loading screen the `load` arrow shows — see [Loading & Preloading](./Loading.md).
 - **Everything between `{` and `}`** is the element tree.
 
-Every declaration takes a brace body. A data or config kind is declared with `define KIND.NAME { … }`, such as `define character.hero { … }` or `define style.card { … }`, and `layout`, `component` and `screen` are declared with their own keyword, as in `layout main { … }`. The story's `scene` and `branch` close with `end`, and a Luau block inside a function or a handler keeps Luau's own openers, such as `then` and `do`, and closes with `end`.
+Every declaration takes a brace body. A data or config kind is declared with `define KIND.NAME { … }`, such as `define character.hero { … }` or `define style.card { … }`, and `view`, `component` and `screen` are declared with their own keyword, as in `view main { … }`. The story's `scene` and `branch` close with `end`, and a Luau block inside a function or a handler keeps Luau's own openers, such as `then` and `do`, and closes with `end`.
 
 The story never falls into a scene or a branch, or out of one. A scene runs its own lines from top to bottom and skips every `branch` written in it, including what the branch holds up to its `end`; the scene's lines after that `end` run next. A branch runs only when the story goes to it, and reaching its `end` does not return to the scene. A scene that starts with a branch does not enter it, so write `-> name` where the branch should run:
 
@@ -79,13 +79,13 @@ What a scene's or a branch's `end` does depends on how the story got there. Reac
 
 The editor marks lines the story can never run with the hint "Unreachable statement detected.", which VS Code draws faded and the web editor underlines with dots. It marks a branch that no divert, tunnel, thread or choice goes to, from its `branch` line to its `end`, and the lines after a `done`, a `fin` or a divert that leaves (`-> name`, `-> a -> b`, `->->`, or a line of text ending in one, such as `You leave. -> outside`), up to the next `label`, `branch`, choice, arm, `else`, `elseif` or `end` of the body that holds them. A tunnel that returns (`-> name ->`) and a thread (`<- name`) leave nothing marked. The mark is a hint: the script still compiles and plays. A scene is where a story can start, so a scene nothing goes to is never marked.
 
-> Layouts belong to _screens_ (navigation groups). You rarely need to think about screens until you have more than one full-screen view — [Screens & Navigation](./Screens.md) covers that.
+> Views belong to _screens_ (navigation groups). You rarely need to think about screens until you have more than one full-screen view — [Views & Navigation](./Views.md) covers that.
 
 ---
 
 ## 2.2 Elements
 
-**Elements** are the building blocks of a layout.
+**Elements** are the building blocks of a view.
 
 They're things you can **see** (like `text` and `image`) or **interact with** (like `button` and `field`). You add one just by writing its name:
 
@@ -103,14 +103,14 @@ Common built-in elements:
 | `button`, `link`                                    | Clickable controls                                            |
 | `field` / `input`, `slider`, `checkbox`, `dropdown` | Interactive widgets (see [Interactive Widgets](./Widgets.md)) |
 
-Story image directives such as `[[mia]]` can also select a layered portrait's expression, clothes, or props: `[[mia:happy:hat]]`. See [Character Portraits](./Portraits.md) for naming SVG layers, using image-file folders, and defining reusable looks. These directives belong to the story; an `image` element belongs to a UI layout.
+Story image directives such as `[[mia]]` can also select a layered portrait's expression, clothes, or props: `[[mia:happy:hat]]`. See [Character Portraits](./Portraits.md) for naming SVG layers, using image-file folders, and defining reusable looks. These directives belong to the story; an `image` element belongs to a UI view.
 
 ### Names and plain containers
 
 The first word of an element names it. A built-in element (`text`, `button`, …) or one of your own [components](./Components.md) does what it always does. Any other name makes a **plain container**: an element that holds its children and is named after what it is.
 
 ```sparkdown
-layout hud {
+view hud {
   stage {
     toolbar {
       button "Map" @click=open_map
@@ -198,7 +198,7 @@ text "Battle cry: {{shout}}"
 text "HP bar: {{render_hp(player.hp)}}"
 ```
 
-In layouts, story text, choices and tags, an interpolated value is written as Luau's `tostring` writes it: `nil`, `true` or `false`, a number in Luau's form, a function as `function: name`, a table with a `__tostring` metamethod as the string the metamethod returns, and any other table as its identity, such as `table: 0x00000001`. A `__tostring` that returns neither a string nor a number raises `'__tostring' must return a string`. A layout shows a table with `__tostring` again when anything the metamethod read changes, and shows nothing for a value whose expression raised.
+In views, story text, choices and tags, an interpolated value is written as Luau's `tostring` writes it: `nil`, `true` or `false`, a number in Luau's form, a function as `function: name`, a table with a `__tostring` metamethod as the string the metamethod returns, and any other table as its identity, such as `table: 0x00000001`. A `__tostring` that returns neither a string nor a number raises `'__tostring' must return a string`. A view shows a table with `__tostring` again when anything the metamethod read changes, and shows nothing for a value whose expression raised.
 
 For `image`, the quoted content is the image source. You can also set it with the `#src` prop — handy when the source is dynamic: `image #src={item.icon}`.
 
@@ -266,7 +266,7 @@ row #background_color={team_color} {
 A prop written with no value, such as `#clear`, is switched on. `#clear` decides how long the content the story writes into an element lasts:
 
 ```sparkdown
-layout main {
+view main {
   stage {
     backdrop { image }
     portrait #clear { image }
@@ -290,15 +290,15 @@ layout main {
 
 An ordinary element marked `#clear` beside a stream lasts one line, whether or not that line's entry stays in the stream. To keep a speaker's picture up for as long as their message, put it in a cast.
 
-A text part that a line can leave out, such as the speaker's name, a cue parenthetical (`speakerparen`) or a layout's own `parenthetical` element ([Writing Text to the Screen](./WritingText.md#bare-parentheses-text-and-the-text-fallback)), needs `#clear`, or it keeps showing the last one. The built-in text box marks each of its parts `#clear`. Leaving it off gives a heading or a caption that stays until the next one.
+A text part that a line can leave out, such as the speaker's name, a cue parenthetical (`speakerparen`) or a view's own `parenthetical` element ([Writing Text to the Screen](./WritingText.md#bare-parentheses-text-and-the-text-fallback)), needs `#clear`, or it keeps showing the last one. The built-in text box marks each of its parts `#clear`. Leaving it off gives a heading or a caption that stays until the next one.
 
-In the editor, typing `#` after an element in a layout offers `clear`, and hovering over `#clear` describes it.
+In the editor, typing `#` after an element in a view offers `clear`, and hovering over `#clear` describes it.
 
 ---
 
 ## 2.6 Events
 
-Pretty layouts are nice — but without events, nothing happens.
+Pretty views are nice — but without events, nothing happens.
 
 **Events** let an element **do something** when the player interacts with it. You attach one with `@event=handler`:
 
@@ -336,7 +336,7 @@ An element doesn't have to fit on one line. A line that starts with a `.class`, 
 ```sparkdown
 store difficulty = "easy"
 
-layout options {
+view options {
   dropdown
     .wide
     #value={difficulty}
@@ -356,7 +356,7 @@ An inline handler can span lines too. Its statements go between its braces, one 
 store score = 0
 store combo = 0
 
-layout arcade {
+view arcade {
   button "Hit" @click={
     score = score + 10
     combo = combo + 1
@@ -370,7 +370,7 @@ A prop's braced value can span lines in the same way, and its `}` closes it howe
 store score = 0
 store best = 0
 
-layout arcade {
+view arcade {
   field #value={
     score > best and "New best!" or "Keep going"
   }
@@ -417,9 +417,9 @@ end
 
 A project with no `start` scene is an error on the first line of `main.sd`: _no scene named start; the story starts in a scene named start_. The story enters `start` with no arguments, so a `start` that declares parameters is an error on its header: _scene start cannot take parameters; the story starts there with none_. Otherwise `start` is an ordinary scene: it can be diverted to, it ends at its `end`, and it is counted and saved like any other. Two scenes named `start` are the duplicate any two scenes of one name are.
 
-**A script's top level holds declarations.** In every script, `main.sd` included, the top level holds `scene`, `function`, `define`, `layout`, `component`, `screen`, `const`, `store`, `type` and `run` lines, a `---` title page and comments; a `branch` belongs inside a `scene` block. A display line, a choice, a divert, an assignment, a call, an `if`, `for`, `while` or `do` block, or a marked line that runs (`& x = 1`, `& f()`) at the top level is an error: _statement must be inside a scene or branch; the top level holds declarations only_. Move it into a scene, `start` or another. An `include` line is an error too, since the script it would name is already part of the story: _Scripts in the project folder are part of the story. Delete this line._
+**A script's top level holds declarations.** In every script, `main.sd` included, the top level holds `scene`, `function`, `define`, `view`, `component`, `screen`, `const`, `store`, `type` and `run` lines, a `---` title page and comments; a `branch` belongs inside a `scene` block. A display line, a choice, a divert, an assignment, a call, an `if`, `for`, `while` or `do` block, or a marked line that runs (`& x = 1`, `& f()`) at the top level is an error: _statement must be inside a scene or branch; the top level holds declarations only_. Move it into a scene, `start` or another. An `include` line is an error too, since the script it would name is already part of the story: _Scripts in the project folder are part of the story. Delete this line._
 
-**Declarations go at the top level; locals go inside a flow.** A `store`, `const`, `define`, `layout`, `component`, `screen`, `function` or `type` takes effect when the story starts, wherever it is written, so it is written at a script's top level. Inside a scene or a branch, at any depth, each one is an error, such as _store declaration must be at the top level; assign it here with & name = value instead_. A scene changes a store where it runs by assigning it, and the editor's quick fix _Change to an assignment_ turns `store visited = true` into `& visited = true`:
+**Declarations go at the top level; locals go inside a flow.** A `store`, `const`, `define`, `view`, `component`, `screen`, `function` or `type` takes effect when the story starts, wherever it is written, so it is written at a script's top level. Inside a scene or a branch, at any depth, each one is an error, such as _store declaration must be at the top level; assign it here with & name = value instead_. A scene changes a store where it runs by assigning it, and the editor's quick fix _Change to an assignment_ turns `store visited = true` into `& visited = true`:
 
 ```sparkdown
 store visited = false
