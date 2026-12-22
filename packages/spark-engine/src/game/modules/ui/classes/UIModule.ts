@@ -3733,6 +3733,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
+  protected noteStyleDisplay(element: Element, style: Record<string, string | null> | null): void {
+    if (style === null || "display" in style) {
+      if (style?.["display"] === "none") {
+        this._keptHidden.add(element);
+      } else {
+        this._keptHidden.delete(element);
+      }
+    }
+  }
+
   protected noteElementShowing(
     element: Element,
     state: ElementState | undefined,
@@ -12396,6 +12406,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ) {
         for (const targetEl of $.findElements(target)) {
           if (targetEl && (!within || within(targetEl)) && (!waiting || $.streams.waits(targetEl))) {
+            $.noteStyleDisplay(targetEl, style);
             $.updateElementUncounted(targetEl, { style });
           }
         }
@@ -13519,6 +13530,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 continue;
               }
               if (field === "styles") {
+                $.noteStyleDisplay(el, patch);
                 $.updateElement(el, { style: patch });
               } else {
                 $.updateElementUncounted(el, { attributes: patch });

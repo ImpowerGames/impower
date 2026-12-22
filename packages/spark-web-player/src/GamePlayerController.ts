@@ -804,9 +804,7 @@ export class GamePlayerController {
     this._selecting = 0;
     this._selectingUi?.releaseDrawingAhead();
     this._selectingUi = undefined;
-    this.releaseGames()
-      .then(() => getSharedAssetCache().releaseHandedOffPins())
-      .catch(console.error);
+    this.releaseGames().catch(console.error);
     window.removeEventListener("contextmenu", this.handleContextMenu);
     window.removeEventListener("dragstart", this.handleDragStart);
     window.removeEventListener("resize", this.handleResize);
@@ -3649,13 +3647,15 @@ export class GamePlayerController {
     if (app && plays === this._plays) {
       await app.initializing;
       if (plays === this._plays) {
-        if (!app.destroyed) {
-          app.destroy(true);
-        }
+        const destroying = app.destroy(true);
         if (this._app === app) {
           this._app = undefined;
         }
+        await destroying;
       }
+    }
+    if (this._disposed) {
+      getSharedAssetCache().releaseHandedOffPins();
     }
   }
 

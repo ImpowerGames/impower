@@ -115,7 +115,13 @@ const writesText = (batch: any, text: string) =>
     );
 
 const connect = async (
-  options: { simulation?: "success" | "fail"; holdForFirstBeat?: boolean; source?: string; assets?: any[] } = {},
+  options: {
+    simulation?: "success" | "fail";
+    holdForFirstBeat?: boolean;
+    source?: string;
+    assets?: any[];
+    beforeConnect?: (game: Game) => void;
+  } = {},
 ) => {
   const source = options.source ?? STORY;
   const h = createHarness(source, 0, {
@@ -127,6 +133,7 @@ const connect = async (
       if (options.simulation) {
         game.simulation = options.simulation;
       }
+      options.beforeConnect?.(game);
     },
   });
   await h.ready;
@@ -215,12 +222,24 @@ describe("Play builds the screen in one frame (#3748)", () => {
     expect(reconciles(shown)).toBe(true);
   });
 
-  test("a held Play's first batch names no settled picture for a holder the script hid", async () => {
-    const settledHolders = async (hide: boolean) => {
-      const h = await connect({ simulation: "success", source: BOXED_STORY, assets: BOX_ASSETS });
-      const box = (h.game.module.ui as any).findElements("box", true)[0];
-      if (hide) {
-        h.game.module.ui.hide("box");
+  test("a held Play's first batch names no settled picture for a holder the script hid, restyled hidden or restored hidden", async () => {
+    const settledHolders = async (hiding: "none" | "hide" | "style" | "restored") => {
+      const h = await connect({
+        simulation: "success",
+        source: BOXED_STORY,
+        assets: BOX_ASSETS,
+        beforeConnect: (game) => {
+          if (hiding === "restored") {
+            void game.module.ui.style.update("box", { display: "none" });
+          }
+        },
+      });
+      const ui = h.game.module.ui;
+      const box = (ui as any).findElements("box", true)[0];
+      if (hiding === "hide") {
+        ui.hide("box");
+      } else if (hiding === "style") {
+        await ui.style.update("box", { display: "none" });
       }
       h.game.start();
       await settle(h);
@@ -232,10 +251,12 @@ describe("Play builds the screen in one frame (#3748)", () => {
       };
     };
 
-    const shown = await settledHolders(false);
+    const shown = await settledHolders("none");
     expect(shown.holders).toContain(shown.box);
-    const hidden = await settledHolders(true);
-    expect(hidden.holders).not.toContain(hidden.box);
+    for (const hiding of ["hide", "style", "restored"] as const) {
+      const hidden = await settledHolders(hiding);
+      expect(hidden.holders, hiding).not.toContain(hidden.box);
+    }
   });
 
   test("a stream ending before the first beat shows the held connect once its screen is realized", async () => {
