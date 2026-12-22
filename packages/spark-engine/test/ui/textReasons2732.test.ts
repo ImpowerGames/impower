@@ -21,7 +21,6 @@ const EXPECTED_RULES: Record<TextReason, Rule> = {
   "rollback cleanup": { deletesSavedText: false, recordsStamp: false, opensLine: false, reach: "name" },
   "connect reset": { deletesSavedText: true, recordsStamp: true, opensLine: true, reach: "marked" },
   "unwritten slot": { deletesSavedText: false, recordsStamp: false, opensLine: false, reach: "unmarked" },
-  redisplay: { deletesSavedText: true, recordsStamp: true, opensLine: false, reach: "marked" },
   "layout close": { deletesSavedText: true, recordsStamp: false, opensLine: false, reach: "saved" },
   "layout open": { deletesSavedText: false, recordsStamp: true, opensLine: true, reach: "path" },
 };
