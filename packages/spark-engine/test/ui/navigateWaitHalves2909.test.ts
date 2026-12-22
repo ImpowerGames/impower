@@ -131,7 +131,7 @@ describe("in play, a screen line's `wait` holds until the motion it plays has en
     expect(requested > 0 || line.startsWith("[[show")).toBe(true);
     expect(continuedAt).not.toBeNull();
     expect(continuedAt!).toBeGreaterThanOrEqual(at);
-    expect(continuedAt!).toBeLessThanOrEqual(at + 300);
+    expect(continuedAt!).toBeLessThanOrEqual(at + 4 * STEP);
   });
 
   test.each([
