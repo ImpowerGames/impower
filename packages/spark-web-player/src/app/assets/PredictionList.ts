@@ -22,6 +22,9 @@ export interface HeldFile {
   shown: boolean;
 }
 
+export const isLayer = (item: AssetItem): boolean =>
+  item.kind === "image" && item.layer === true;
+
 export const fileOf = (item: AssetItem): string => {
   const src = item.kind === "audio" ? (item.params.src ?? "") : item.src;
   return src.split("?")[0] ?? "";
@@ -33,6 +36,12 @@ export class PredictionList {
   protected _nearestFirst?: PredictedItem[];
 
   protected _dropped = new Map<string, { file: string; bytes: number }>();
+
+  protected _incomplete = false;
+
+  get incomplete(): boolean {
+    return this._incomplete;
+  }
 
   get items(): PredictedItem[] {
     return [...this._items.values()];
@@ -48,6 +57,7 @@ export class PredictionList {
   clear(): void {
     this._items.clear();
     this._nearestFirst = undefined;
+    this._incomplete = false;
   }
 
   add(
@@ -55,10 +65,12 @@ export class PredictionList {
     priority: 1 | 2 | 3,
     replace: boolean,
     lines?: readonly number[],
+    more = false,
   ): void {
     if (replace) {
       this.clear();
     }
+    this._incomplete = more;
     items.forEach((item, index) => {
       const key = assetItemKey(item);
       const line =
@@ -66,6 +78,9 @@ export class PredictionList {
       const listed = this._items.get(key);
       if (listed) {
         listed.line = Math.min(listed.line, line);
+        if (isLayer(item)) {
+          listed.item = item;
+        }
       } else {
         this._items.set(key, { key, item, priority, line });
       }

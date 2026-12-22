@@ -36,7 +36,8 @@ const makeCache = (files: number) => {
         decoded.push(params.key.replace("audio.", ""));
         peak = Math.max(peak, cache.bytes);
         await Promise.resolve();
-        return { length: SAMPLES, numberOfChannels: 2 } as AudioBuffer;
+        const length = params.key.startsWith("audio.big") ? 3 * SAMPLES : SAMPLES;
+        return { length, numberOfChannels: 2 } as AudioBuffer;
       },
     },
     { predictBytes: files * FILE_BYTES },
@@ -161,7 +162,7 @@ describe("a prediction larger than predict_cache_size", () => {
     expect([...h.held()].sort()).toEqual(["a", "b", "c", "d"]);
   });
 
-  it("keeps a changed file out until it is predicted again, with its old size forgotten", async () => {
+  it("keeps a changed file out until it is predicted again", async () => {
     const h = makeCache(2);
     h.predict([["a"], ["b"], ["c"]]);
     await h.idle();
@@ -174,5 +175,66 @@ describe("a prediction larger than predict_cache_size", () => {
     h.cache.predict([sound("c", 2)], 1, true, [0]);
     await h.idle();
     expect(h.cache.getAudio(key("c"), "/file:/c.wav?v=2")).toBeDefined();
+  });
+
+  it.each([
+    ["while a line ahead uses it", [["a"], ["big"]]],
+    ["while no line ahead uses it", [["a"]]],
+  ])("tries a dropped file again once it has changed %s, though its old size had no room", async (_, meanwhile) => {
+    const h = makeCache(2);
+    const story = [["a"], ["big"]];
+    h.predict(story);
+    await h.idle();
+    h.predict(story);
+    await h.idle();
+    expect(h.decoded).toEqual(["a", "big"]);
+    h.predict(meanwhile);
+    h.cache.evictFile("/file:/big.wav");
+    h.predict(story);
+    await h.idle();
+    expect(h.decoded).toEqual(["a", "big", "big"]);
+  });
+
+  it("drops nothing between the messages of one prediction for a file a later message names", async () => {
+    const h = makeCache(3);
+    h.predict([["a"], ["b"], ["c"], ["d"]]);
+    await h.idle();
+    expect([...h.held()].sort()).toEqual(["a", "b", "c"]);
+    const before = h.decoded.length;
+    h.cache.predict([sound("a"), sound("e")], 1, true, [0, 0], true);
+    await settle();
+    await settle();
+    expect(h.cache.isResident(key("e"))).toBe(true);
+    h.cache.predict([sound("b"), sound("c")], 2, false, [1, 2]);
+    await h.idle();
+    expect([...h.held()].sort()).toEqual(["a", "b", "e"]);
+    expect(h.decoded.slice(before)).toEqual(["e"]);
+  });
+
+  it("reads the traits of a layer whose file an earlier message of the prediction names as a plain picture", async () => {
+    const inspected: string[] = [];
+    const cache = new AssetCache(
+      {
+        createImage: () => {
+          const image: any = { naturalWidth: 10, naturalHeight: 10, onload: null, onerror: null };
+          Object.defineProperty(image, "src", {
+            set: () => queueMicrotask(() => image.onload?.({})),
+          });
+          return image;
+        },
+        inspectImage: async (src) => {
+          inspected.push(src);
+          return undefined;
+        },
+      },
+      { predictBytes: 1_000_000 },
+    );
+    const src = "/file:/hero.png?v=1";
+    cache.predict([{ kind: "image", src }], 1, true, [0], true);
+    await settle();
+    expect(inspected).toEqual([]);
+    cache.predict([{ kind: "image", src, layer: true }], 2, false, [1]);
+    await settle();
+    expect(inspected).toEqual([src]);
   });
 });

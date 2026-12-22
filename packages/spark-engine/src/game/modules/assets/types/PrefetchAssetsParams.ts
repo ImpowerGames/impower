@@ -5,4 +5,5 @@ export interface PrefetchAssetsParams {
   priority: 1 | 2 | 3;
   replace?: boolean;
   lines?: number[];
+  more?: boolean;
 }

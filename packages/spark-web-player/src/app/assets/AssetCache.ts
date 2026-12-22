@@ -17,7 +17,7 @@ import {
   type ResidentPicture,
   type WarmHandle,
 } from "./assetCacheTypes";
-import { fileOf, PredictionList } from "./PredictionList";
+import { fileOf, isLayer, PredictionList } from "./PredictionList";
 
 export type * from "./assetCacheTypes";
 
@@ -232,8 +232,7 @@ export class AssetCache {
     }
     if (options.predictBytes != null && Number.isFinite(options.predictBytes)) {
       this._predictBytes = Math.max(0, options.predictBytes);
-      this.maybeEvict();
-      this.admitPredicted();
+      this.admitPredicted(this.maybeEvict());
       this.pump();
     }
   }
@@ -518,9 +517,11 @@ export class AssetCache {
     priority: 1 | 2 | 3,
     replace: boolean,
     lines?: readonly number[],
+    more = false,
   ): void {
     this.tick();
-    this._prediction.add(items, priority, replace, lines);
+    const completes = this._prediction.incomplete && !more;
+    this._prediction.add(items, priority, replace, lines, more);
     const passed = replace
       ? [...this._entries.values()].filter((e) => e.predicted)
       : [];
@@ -528,7 +529,7 @@ export class AssetCache {
       e.predicted = false;
       e.express = false;
     }
-    this.admitPredicted();
+    this.admitPredicted(completes ? this.maybeEvict() : undefined);
     for (const e of passed) {
       if (e.state === "queued" && e.priority === 1 && !e.express && e.pins.size === 0) {
         this.demote(e);
@@ -539,8 +540,8 @@ export class AssetCache {
     this.pump();
   }
 
-  protected admitPredicted(): void {
-    const without = this.predictedWithoutRoom();
+  protected admitPredicted(derived?: ReadonlySet<string>): void {
+    const without = this.predictedWithoutRoom(derived);
     for (const { key, item, priority } of this._prediction.items) {
       const held = this._entries.get(key);
       const withheld = without.has(key) && (!held || held.state === "queued");
@@ -549,7 +550,8 @@ export class AssetCache {
         held.express = false;
         this.discardUnwanted(held);
       }
-      if (withheld || held?.predicted) {
+      const listedAsLayer = isLayer(item) && held && !isLayer(held.item);
+      if (withheld || (held?.predicted && !listedAsLayer)) {
         continue;
       }
       const entry = this.ensure(item, priority);
@@ -567,18 +569,18 @@ export class AssetCache {
     }
   }
 
-  protected predictedWithoutRoom(): Set<string> {
-    const withoutRoom = (derived?: ReadonlySet<string>) =>
+  protected predictedWithoutRoom(derived?: ReadonlySet<string>): Set<string> {
+    const withoutRoom = (shown?: ReadonlySet<string>) =>
       this._prediction.withoutRoom(this._predictBytes, (key) => {
         const entry = this._entries.get(key);
         return entry && {
           bytes: entry.state === "resident" ? entry.bytes : undefined,
           pinned: entry.pins.size > 0,
-          shown: derived?.has(key) === true,
+          shown: shown?.has(key) === true,
         };
       });
-    const without = withoutRoom();
-    return without.size > 0 ? withoutRoom(new Set(this._derivedPins())) : without;
+    const without = withoutRoom(derived);
+    return derived || without.size === 0 ? without : withoutRoom(new Set(this._derivedPins()));
   }
 
   hint(items: AssetItem[]): void {
@@ -1175,8 +1177,7 @@ export class AssetCache {
         for (const w of entry.waiters.splice(0)) {
           w();
         }
-        this.maybeEvict();
-        this.admitPredicted();
+        this.admitPredicted(this.maybeEvict());
       } else {
         entry.attempts++;
         this.releasePlatform(entry);
@@ -1447,9 +1448,9 @@ export class AssetCache {
     return blob.size;
   }
 
-  protected maybeEvict(): void {
-    if (this._predictBytes <= 0) {
-      return;
+  protected maybeEvict(): ReadonlySet<string> | undefined {
+    if (this._predictBytes <= 0 || this._prediction.incomplete) {
+      return undefined;
     }
     const resident = [...this._entries.values()].filter(
       (e) => e.state === "resident" && e.pins.size === 0,
@@ -1459,7 +1460,7 @@ export class AssetCache {
       poolBytes += e.bytes;
     }
     if (poolBytes <= this._predictBytes) {
-      return;
+      return undefined;
     }
     const derived = new Set(this._derivedPins());
     const pool = resident.filter((e) => !derived.has(e.key));
@@ -1468,9 +1469,9 @@ export class AssetCache {
       poolBytes += e.bytes;
     }
     if (poolBytes <= this._predictBytes) {
-      return;
+      return derived;
     }
-    const without = this.predictedWithoutRoom();
+    const without = this.predictedWithoutRoom(derived);
     for (const e of this._prediction.dropOrder(pool, without, this._tick)) {
       if (poolBytes <= this._predictBytes) {
         break;
@@ -1479,5 +1480,6 @@ export class AssetCache {
       this._prediction.noteDropped(e.key, e.file, e.bytes);
       this.remove(e);
     }
+    return derived;
   }
 }

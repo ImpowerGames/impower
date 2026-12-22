@@ -96,14 +96,14 @@ type AssetItem =
 // assets/configure  notification  { predictBytes: number; loadBytes: number }
 // assets/load       request       { items: AssetItem[]; priority: 0 | 1; pin: string; pinBudget?: number }
 //                                 -> { loaded: string[]; failed: string[]; pinned: string[] }
-// assets/prefetch   notification  { items: AssetItem[]; priority: 1 | 2 | 3; replace?: boolean; lines?: number[] }
+// assets/prefetch   notification  { items: AssetItem[]; priority: 1 | 2 | 3; replace?: boolean; lines?: number[]; more?: boolean }
 // assets/release    notification  { pins: string[]; drop: boolean }
 // assets/progress   notification  (page -> engine) { pin: string; loaded: number; failed: number; total: number }
 ```
 
 `assets/load` resolves when every item is resident or has failed; a failed item counts as settled so a gate never waits for ever. The page pins the loaded items in order while the bytes held by the `load:` pins stay under `pinBudget`, or under its configured load cap when the request carries none, and reports which ones it pinned; the rest stay resident but unpinned. A gate pin is never capped. `assets/release` with `drop` evicts what is left unpinned immediately, unless a derived pin still holds it. A queued item that a drop leaves unpinned is cancelled rather than loaded for nothing.
 
-`replace` says which list an `assets/prefetch` belongs to: `true` starts a new prediction in place of the last, `false` continues the one that just started, and a message without it names files that are wanted whatever is predicted, such as files that changed. An empty prediction is sent as one message with no items, so it still replaces the last. `lines` gives each item of a prediction its line for [eviction](#eviction), and counts on from one message to the next; without it, items at priority 1 are line 0 and the others are the furthest.
+`replace` says which list an `assets/prefetch` belongs to: `true` starts a new prediction in place of the last, `false` continues the one that just started, and a message without it names files that are wanted whatever is predicted, such as files that changed. An empty prediction is sent as one message with no items, so it still replaces the last. `lines` gives each item of a prediction its line for [eviction](#eviction), and counts on from one message to the next; without it, items at priority 1 are line 0 and the others are the furthest. `more` marks every message of a prediction but its last: the page drops nothing until the last one has arrived, so a file a later message names is not taken for one no line uses.
 
 The page answers every `assets/load`, including one with no items. Every engine emit path checks `silent` (the game is destroyed, or it is simulating a route) so the never-connected route-simulation game emits nothing.
 

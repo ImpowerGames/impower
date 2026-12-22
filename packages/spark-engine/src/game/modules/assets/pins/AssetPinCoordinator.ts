@@ -181,6 +181,7 @@ export class AssetPinCoordinator {
           priority,
           replace: index === 0,
           ...(lines ? { lines } : {}),
+          ...(index < predicted.length - 1 ? { more: true } : {}),
         }),
       );
     });
