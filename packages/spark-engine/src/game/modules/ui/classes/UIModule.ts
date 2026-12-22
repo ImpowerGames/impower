@@ -33,12 +33,13 @@ import { linePick } from "@impower/sparkdown/src/compiler/syntax";
 import { default_morph } from "../constructors/default_morph";
 import { pageKey } from "../../../core/utils/pageKey";
 import { streamSettings, type StreamRun } from "../../../core/classes/presenters/streamRuns";
+import { endsLinesIn } from "../../../core/classes/presenters/textLayouts";
 import {
   finalBeatWritePhase,
   splitBeatWritePhases,
 } from "../../../core/classes/presenters/beatWrites";
 import { isLayeredImage, isPictureFile, isVectorFile } from "../utils/imageFiles";
-import { holdsWords, lineLabelled, streamAt, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
+import { holdsWords, lineEntry, lineLabelled, streamAt, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 import {
   BOOLEAN_ATTRIBUTES,
@@ -49,6 +50,7 @@ import {
   HELD_ROOM_ATTRIBUTE,
   isAttributeProp,
   isReservedAttribute,
+  marksClear,
   PRESENCE_ATTRIBUTE,
   STREAM_FROM_ATTRIBUTE,
   STREAM_ORIGIN_ATTRIBUTE,
@@ -192,6 +194,7 @@ import { collectLayerNames } from "@impower/sparkdown/src/compiler/validators";
 import { sameShownParts, shownText } from "@impower/sparkdown/src/display/storyParts";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { bodyChildLists } from "../utils/bodyChildren";
+import { EmptiedPictures } from "../utils/EmptiedPictures";
 import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
 import { getVarName } from "../utils/getVarName";
@@ -339,11 +342,6 @@ function pictureFileName(file: { src: string; uri?: string; name?: string }): st
   } catch {
     return leaf || name;
   }
-}
-
-function marksClear(node: ElementNode): boolean {
-  const clear = node.props["clear"];
-  return clear?.kind === "literal" && clear.value === true;
 }
 
 function nodeShape(
@@ -1236,6 +1234,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _overwritten: Record<ContentKind, WeakSet<Element>> = { text: new WeakSet(), image: new WeakSet() };
 
+  protected _emptiedPictures = new EmptiedPictures();
+
   protected _lineWatched: ReadonlySet<string> = new Set();
 
   protected _lineSent?: string;
@@ -1880,9 +1880,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     }
     const changed = this.changedContent(shown);
+    const ownEmptied = this._emptiedPictures.notRedrawn(
+      this.getOrCreateRootLayoutElement(),
+      this._ownPaths.image,
+      this._state,
+      (el) => this.elementPath(el),
+      (target) => this.textElements(target),
+    );
     const checked = {
       text: new Set([...changed.text, ...ownHeld.text]),
-      image: new Set([...changed.image, ...ownHeld.image]),
+      image: new Set([...changed.image, ...ownHeld.image, ...ownEmptied]),
     };
     if (checked.text.size === 0 && checked.image.size === 0) {
       return true;
@@ -1905,10 +1912,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const own = this._ownPaths[kind].has(path);
         const restores =
           kind === "text" ? texts.has(el) : (own ? pictured : imaged).has(el) && !cleared.has(path);
+        const settled = this._clearMarked.has(el) || restores || emptied[kind].has(el);
         if (own) {
-          return !ownHeld[kind].has(el) || (!this._clearMarked.has(el) && restores);
+          const pictureGone = kind === "image" && ownEmptied.has(el) && !settled;
+          return !pictureGone && (!ownHeld[kind].has(el) || (!this._clearMarked.has(el) && restores));
         }
-        return this._clearMarked.has(el) || restores || emptied[kind].has(el);
+        return settled;
       }),
     );
   }
@@ -11739,8 +11748,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         await this.applyChanges(target, state, true, undefined, undefined, false, [element], false, false, undefined, false);
       }
 
-      predict(assets: string[]): WriteImageInstruction["content"] | undefined {
-        return this.resolve([{ control: "show", assets }], true)[0]?.content;
+      predict(assets: string[], speaker?: string): WriteImageInstruction["content"] | undefined {
+        return this.resolve([{ control: "show", assets, speaker }], true)[0]?.content;
       }
 
       effectScale(event: ImageInstruction): number {
@@ -12026,6 +12035,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         if (!sequence && $.knownEmpty("image", targetEls)) {
           return;
+        }
+        if (!sequence) {
+          $._emptiedPictures.add(targetEls);
         }
         const moving = !instant && $.moving();
         const arriving: Element[] = [];
@@ -12876,13 +12888,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             const joins = pending !== undefined && !this.continuesEntry(node, line, pending, at);
             const adds =
               joins || (line !== undefined && !addsAfter(this.resolvedTemplate(node, line, at)));
-            return { node, id, at, line, adds };
+            return { node, id, at, line, joins, adds };
           });
           const adds = lines.some((stream) => stream.adds);
           const entered = lines.some((stream) => stream.line !== undefined);
           const repeated =
             Boolean(instructions.hold) || lines.some(({ id }) => states[id]?.beat === beat);
-          for (const { node, id, at, line } of lines) {
+          for (const { node, id, at, line, joins } of lines) {
             const lane = run?.lanes.get(id);
             const stream = states[id] ?? { entries: [], current: 0 };
             const repeat = stream.beat === beat || Boolean(instructions.hold);
@@ -12891,8 +12903,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             const turns =
               settings.replace === "run" &&
               (!previous || Boolean(previous.ends) || Boolean(previous.unturned) || !entered);
-            const clears = restarted || (turns && adds);
-            const carry = clears ? settings.carry : undefined;
+            const empties =
+              settings.clear && !repeated && !line && !joins &&
+              stream.entries.length > (stream.reserved ?? 0) && endsLinesIn($._game, instructions, layout);
+            const clears = restarted || (turns && adds) || empties;
+            const carry = empties ? 0 : clears ? settings.carry : undefined;
             const kept = repeated ? ownEntry($._state.streamAhead, id) : lane?.ahead.map(aheadLine);
             if (kept && kept.length > 0) {
               aheads.set(id, kept);
@@ -14691,12 +14706,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected linesShowing(opened: readonly string[]): CastLine[] {
-        const lines: CastLine[] = Object.entries($._state.streams ?? {}).flatMap(
-          ([key, stream]) =>
-            stream.entries.length > stream.current
-              ? [{ key, index: stream.current, entry: stream.entries[stream.current]!.id }]
-              : [],
-        );
+        const lines: CastLine[] = Object.entries($._state.streams ?? {})
+          .map(([key, stream]) => ({ key, index: stream.current, entry: lineEntry(stream)?.id }))
+          .filter((line) => line.entry !== undefined);
         const page = $._state.page;
         if (page && opened.includes(PAGE_SCROLLER)) {
           page.entries.forEach((entry, index) => {
@@ -14732,7 +14744,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             return false;
           }
           return line.entry !== undefined
-            ? stream.entries.some((entry) => entry.id === line.entry)
+            ? stream.after?.id === line.entry || stream.entries.some((entry) => entry.id === line.entry)
             : (stream.cleared ?? 0) === line.cleared && stream.entries.length > line.index;
         });
       }

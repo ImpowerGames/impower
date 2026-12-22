@@ -1,6 +1,7 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import {
   layoutStreams,
+  marksClear,
   streamSettingOf,
   writtenStreamProp,
   type StreamPropName,
@@ -64,6 +65,7 @@ export function streamSettings(game: Game, node: ElementNode, { layout }: Stream
     replace: setting("replace", block?.clear),
     carry: setting("carry", block?.carry),
     stack: setting("stack", block?.stack),
+    clear: marksClear(node),
   };
 }
 

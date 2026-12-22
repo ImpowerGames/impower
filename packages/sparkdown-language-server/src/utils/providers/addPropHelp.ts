@@ -14,6 +14,7 @@ import {
   type Position,
   type Range,
 } from "vscode-languageserver";
+import { STREAM_PROP_VALUE_DOCS } from "./streamPropDocs";
 
 const STREAMS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Streams.md#adding-an-entry-when-its-line-ends";
@@ -26,7 +27,7 @@ export const ADD_PROP_DOCUMENTATION = [
 
 export const ADD_VALUE_DOCUMENTATION = "The entry is added when its line ends.";
 
-export type AddPropPlace = "stream-template" | "cast-template" | "elsewhere";
+export type AddPropPlace = "stream" | "stream-template" | "cast-template" | "elsewhere";
 
 export const addPropPlace = (
   stack: readonly { name: string }[],
@@ -38,13 +39,16 @@ export const addPropPlace = (
       const name = sparkleElementParts(node as SyntaxNode).name;
       return name ? read(name.from, name.to).trim() : "";
     });
+  if (own === "stream") {
+    return "stream";
+  }
   if (own !== TEMPLATE_TAG) {
     return "elsewhere";
   }
   return owner === "stream" ? "stream-template" : owner === "cast" ? "cast-template" : "elsewhere";
 };
 
-const VALUE_AFTER_PROP = /#add\s*=\s*"?([A-Za-z]*)$/;
+const VALUE_AFTER_PROP = /#([A-Za-z_]+)\s*=\s*"?([A-Za-z]*)$/;
 
 export const STREAM_BODIES = new Set(["LuauLayout", "LuauScreen", "LuauComponent"]);
 
@@ -52,7 +56,14 @@ export const outsideString = (text: string) => (text.match(/"/g)?.length ?? 0) %
 
 const VALUE_AFTER_CURSOR = /^[A-Za-z]*/;
 
-export const getAddValueCompletions = (
+type ValueDocs = Readonly<Record<string, Readonly<Record<string, string>>>>;
+
+const PLACE_VALUES: Readonly<Partial<Record<AddPropPlace, ValueDocs>>> = {
+  stream: STREAM_PROP_VALUE_DOCS,
+  "stream-template": { add: { [ADD_AFTER]: ADD_VALUE_DOCUMENTATION } },
+};
+
+export const getPropValueCompletions = (
   place: AddPropPlace,
   lineBeforeCursor: string,
   lineAfterCursor: string,
@@ -60,26 +71,28 @@ export const getAddValueCompletions = (
   range: (from: number, to: number) => Range,
 ): CompletionItem[] => {
   const match = VALUE_AFTER_PROP.exec(lineBeforeCursor);
-  const typed = match?.[1];
+  const prop = match?.[1];
+  const typed = match?.[2];
+  const values = PLACE_VALUES[place] ?? {};
   if (
     !match ||
+    prop == null ||
     typed == null ||
-    place !== "stream-template" ||
-    !ADD_AFTER.startsWith(typed) ||
+    !Object.hasOwn(values, prop) ||
     !outsideString(lineBeforeCursor.slice(0, match.index))
   ) {
     return [];
   }
   const rest = VALUE_AFTER_CURSOR.exec(lineAfterCursor)![0];
-  return [
-    {
-      label: ADD_AFTER,
+  return Object.entries(values[prop]!)
+    .filter(([value]) => value.startsWith(typed))
+    .map(([value, documentation]) => ({
+      label: value,
       kind: CompletionItemKind.EnumMember,
-      labelDetails: { description: "#add" },
-      documentation: { kind: MarkupKind.Markdown, value: ADD_VALUE_DOCUMENTATION },
-      textEdit: { newText: ADD_AFTER, range: range(cursor - typed.length, cursor + rest.length) },
-    },
-  ];
+      labelDetails: { description: `#${prop}` },
+      documentation: { kind: MarkupKind.Markdown, value: documentation },
+      textEdit: { newText: value, range: range(cursor - typed.length, cursor + rest.length) },
+    }));
 };
 
 export const streamTemplatePropHover = (

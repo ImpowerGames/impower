@@ -158,7 +158,7 @@ In a stream that advances by itself (see [A stream that advances by itself](./St
 A line that takes no time to type, such as a line at `<speed=0>`, finishes the moment it shows, so lines written at `<speed=0>` and ending with `>>` all show at once. Messages that are already in a thread when it opens are written that way:
 
 ```sparkdown
-layout phone {
+view phone {
   thread {
     stream #advance=auto {
       template.dialogue.bubble { text }

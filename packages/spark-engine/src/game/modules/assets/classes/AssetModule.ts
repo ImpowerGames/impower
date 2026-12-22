@@ -119,7 +119,7 @@ export class AssetModule extends Module<
       stylePictures: () => self._game.module.ui.stylePictures(),
       getFraming: (name) => self._game.module.ui.getFraming(name),
       effectScale: (event) => self._game.module.ui.image.effectScale(event),
-      predictPicture: (assets) => self._game.module.ui.image.predict(assets),
+      predictPicture: (assets, speaker) => self._game.module.ui.image.predict(assets, speaker),
     };
   }
 

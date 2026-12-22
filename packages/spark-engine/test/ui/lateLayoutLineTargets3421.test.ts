@@ -30,7 +30,7 @@ define character.SAM {
 
 view phone {
   handset {
-    stream.thread {
+    stream.thread #advance=auto #pause=0.2s {
       template.dialogue.bubble #variant=receive { text }
     }
     compose {
@@ -48,11 +48,6 @@ view notification {
 
 define style.notification_slab {
   font_family = "Fancy"
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.2s"
 }
 
 scene start

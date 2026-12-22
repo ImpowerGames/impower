@@ -1,6 +1,7 @@
 import type { ElementNode, StreamNode } from "@impower/sparkdown/src/compiler/types";
 import { chooseTemplate, type ChooseTemplateOptions } from "@impower/sparkdown/src/compiler/syntax";
 import type { Instructions } from "../../../core/types/Instructions";
+import type { StreamEntry, StreamState } from "../types/StreamState";
 import { isSpeakerTarget } from "../../../core/classes/presenters/InteractiveFictionPresenter";
 
 export interface StreamAt {
@@ -14,6 +15,9 @@ export const streamAt = (key: string): StreamAt => {
   const split = key.lastIndexOf("/");
   return { layout: key.slice(0, split), index: Number(key.slice(split + 1)) };
 };
+
+export const lineEntry = (stream: StreamState): StreamEntry | undefined =>
+  stream.after ?? stream.entries.slice(0, stream.entries.length - (stream.reserved ?? 0))[stream.current];
 
 export const holdsWords = (events: readonly { text?: string }[] | undefined): boolean =>
   (events ?? []).some((event) => Boolean(event.text?.trim()));

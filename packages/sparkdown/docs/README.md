@@ -6,7 +6,7 @@ Documentation for the `@impower/sparkdown` package. The `guide/` is written for
 
 ## Guide — [`guide/`](./guide/)
 
-The user-facing authoring guide: how to write Sparkle UI (layouts, elements,
+The user-facing authoring guide: how to write Sparkle UI (views, elements,
 control flow, components, widgets, screens, styling, animation). Start at
 [`guide/README.md`](./guide/README.md).
 

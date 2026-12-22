@@ -12,7 +12,7 @@ export const BRACE_CHAPTERS = [
   "ControlFlow.md",
   "Components.md",
   "Widgets.md",
-  "Screens.md",
+  "Views.md",
   "StyleProps.md",
   "AnimationTheme.md",
   "Loading.md",

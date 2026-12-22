@@ -3,7 +3,7 @@
 To put text into a named element on screen without stopping for a click, write **`(write TARGET text)`** in your story text, and **`(erase TARGET)`** to clear it:
 
 ```sparkdown
-layout hud {
+view hud {
   location { text }
   day { text }
 }
@@ -21,11 +21,11 @@ scene Beach
 end
 ```
 
-`TARGET` names a declared layout element that holds text. The text after `TARGET` is story text: it can hold styling marks (`*bold*`, `/italic/`), `<tags>`, `{values}` and nested parentheses.
+`TARGET` names a declared view element that holds text. The text after `TARGET` is story text: it can hold styling marks (`*bold*`, `/italic/`), `<tags>`, `{values}` and nested parentheses.
 
 ## No click, and no box change
 
-Unlike `@location: Beach` (which is a story line of its own and waits for a click), `(write location Beach)` and `(erase day)` never spend a click and never open or close a layout:
+Unlike `@location: Beach` (which is a story line of its own and waits for a click), `(write location Beach)` and `(erase day)` never spend a click and never open or close a view:
 
 - Written on lines of their own, they ride on the next line of story text. In the scene above, `location` shows `Beach` and `day` shows `Saturday` while `We're at the beach!` waits for a click.
 - Written in the middle of a line, `(write TARGET text)` runs when the line reaches it, using `TARGET`'s own typewriter (`define typewriter.TARGET { ... }`), including its `letter_pause`, `prefix` and `suffix`. The rest of the line waits until the write finishes, and the write never plays the speaker's voice or moves a portrait's mouth.
@@ -41,7 +41,7 @@ define typewriter.location {
   suffix = "]"
 }
 
-layout hud {
+view hud {
   location { text }
 }
 
@@ -56,7 +56,7 @@ end
 By default, an element keeps whatever was written to it until another `(write ...)` replaces it or `(erase ...)` clears it. Mark the element **`#clear`** if you want its text to last only for the line that writes to it:
 
 ```sparkdown
-layout hud {
+view hud {
   location { text }
   hint #clear { text }
 }
@@ -72,12 +72,12 @@ end
 
 Here `location` keeps `Harbor` on the second line, while `hint` clears when the second line does not write to it.
 
-## Writing before a layout opens
+## Writing before a view opens
 
-Writing to an element inside a closed layout does not open that layout. The engine remembers the text, and it appears as soon as the layout opens with `[[open ...]]`:
+Writing to an element inside a closed view does not open that view. The engine remembers the text, and it appears as soon as the view opens with `[[open ...]]`:
 
 ```sparkdown
-layout hud {
+view hud {
   location { text }
 }
 
@@ -93,15 +93,15 @@ Written text and erasures are saved with checkpoints and saves, and step back cl
 
 ## Binding a variable vs. writing once
 
-You have two ways to put a changing value in a layout element:
+You have two ways to put a changing value in a view element:
 
-1. **Bind the element to a variable** with `text "{current_location}"` inside the layout. The element always follows `current_location`: whenever your script changes the variable, the element updates automatically.
+1. **Bind the element to a variable** with `text "{current_location}"` inside the view. The element always follows `current_location`: whenever your script changes the variable, the element updates automatically.
 2. **Write with `(write location {current_location})`** from a scene. A write evaluates `{current_location}` once and copies that result into `location`; later changes to the variable do not alter what was already written until you write again.
 
 ```sparkdown
 store current_location = "Harbor"
 
-layout hud {
+view hud {
   bound_location { text "{current_location}" }
   stamped_location { text }
 }
@@ -130,12 +130,12 @@ scene start
 end
 ```
 
-Where a bare `(text)` goes depends on whether any layout in your project declares an element named `T`:
+Where a bare `(text)` goes depends on whether any view in your project declares an element named `T`:
 
-1. **Typed where written (default):** No built-in layout declares a `parenthetical` element, so by default a bare `(text)` is typed right inside its line's box, under the line's click, by the `parenthetical` typewriter (which has the `dialogue` pace and `prefix = "("`, `suffix = ")"`). It sits inside the line's own typewriter pair wherever it sits in the box, and it does not sound the speaker's voice or move a portrait's mouth.
-2. **Written to an element:** When any layout declares an element named `T` (for example `parenthetical #clear { text }` in `layout dialogue`, or setting `text = "speakerparen"`), a bare `(text)` writes to that element instead of adding text to the line's box, with `T`'s typewriter pair typed round it. A dialogue box whose only line is `(sighs)` then writes to `parenthetical` and types no dialogue pair. If a bare `(text)` sits on a line whose layout does not hold `T` while another layout declares it, the editor warns that it is written off screen.
+1. **Typed where written (default):** No built-in view declares a `parenthetical` element, so by default a bare `(text)` is typed right inside its line's box, under the line's click, by the `parenthetical` typewriter (which has the `dialogue` pace and `prefix = "("`, `suffix = ")"`). It sits inside the line's own typewriter pair wherever it sits in the box, and it does not sound the speaker's voice or move a portrait's mouth.
+2. **Written to an element:** When any view declares an element named `T` (for example `parenthetical #clear { text }` in `view dialogue`, or setting `text = "speakerparen"`), a bare `(text)` writes to that element instead of adding text to the line's box, with `T`'s typewriter pair typed round it. A dialogue box whose only line is `(sighs)` then writes to `parenthetical` and types no dialogue pair. If a bare `(text)` sits on a line whose view does not hold `T` while another view declares it, the editor warns that it is written off screen.
 
-A longhand `(write X ...)` or `(erase X)` whose target `X` no layout declares also falls back to a bare `(text)` and warns (`write-target`), so a thought such as `(write this down.)` still shows as typed. A bare `(text)` after `<!>` shows and writes nothing in the game, while screenplay export prints it as a parenthetical when alone on a dialogue line.
+A longhand `(write X ...)` or `(erase X)` whose target `X` no view declares also falls back to a bare `(text)` and warns (`write-target`), so a thought such as `(write this down.)` still shows as typed. A bare `(text)` after `<!>` shows and writes nothing in the game, while screenplay export prints it as a parenthetical when alone on a dialogue line.
 
 ### Literal parentheses
 
@@ -190,7 +190,7 @@ end
 
 ### Sending body parentheticals to their own element
 
-Point `fallbacks.text` at an element your layout declares, such as `speakerparen` or a dedicated `parenthetical #clear { text }` element:
+Point `fallbacks.text` at an element your view declares, such as `speakerparen` or a dedicated `parenthetical #clear { text }` element:
 
 ```sparkdown
 define character.MC {
@@ -259,7 +259,7 @@ define typewriter.aside {
   suffix = ")"
 }
 
-layout hud {
+view hud {
   aside #clear { text }
 }
 
@@ -269,7 +269,7 @@ scene start
 end
 ```
 
-- **Undeclared `text_cue`:** When no layout declares the element `text_cue` names, the cue's parenthetical is typed at the start of the dialogue box, inside the dialogue typewriter's pair, using `text_cue`'s typewriter and without sounding the speaker's voice or moving a portrait's mouth.
+- **Undeclared `text_cue`:** When no view declares the element `text_cue` names, the cue's parenthetical is typed at the start of the dialogue box, inside the dialogue typewriter's pair, using `text_cue`'s typewriter and without sounding the speaker's voice or moving a portrait's mouth.
 - **Sharing one element with body parentheticals:** When `fallbacks.text` and `fallbacks.text_cue` both name `speakerparen`, a body `(beat)` replaces the cue's `(whispering)` in `speakerparen` when the line's typing reaches it, and each shows one pair of brackets from `typewriter.speakerparen`.
 - **Carried boxes:** A box carried on with `.. > ..` under the same cue does not re-type the cue's parenthetical; a continuation under a cue with a different parenthetical replaces it.
 - **Screenplay export:** The screenplay prints a cue's parenthetical as written, never using a typewriter's `prefix` or `suffix`.
@@ -278,7 +278,7 @@ end
 
 Both the web editor and VS Code assist while writing text directives and typewriter pairs:
 
-- **Element completion:** After `(write ` or `(erase `, the editor offers every element name declared by your project's layouts, screens and components, together with the layout that declares it. Names that belong only to a style class are omitted, and no element list is offered after `\(` or inside a backtick span.
-- **Directive and target hover:** Hovering `write` or `erase` explains that the directive adds no click and uses the typewriter named after its target. Hovering a target element name shows the layout that declares it.
+- **Element completion:** After `(write ` or `(erase `, the editor offers every element name declared by your project's views, screens and components, together with the view that declares it. Names that belong only to a style class are omitted, and no element list is offered after `\(` or inside a backtick span.
+- **Directive and target hover:** Hovering `write` or `erase` explains that the directive adds no click and uses the typewriter named after its target. Hovering a target element name shows the view that declares it.
 - **Bare and cue parenthetical hover:** Hovering a bare `(text)` shows which `fallbacks.text` target it uses and whether that target is written to a declared element or typed where written. Hovering a speaker cue's `(text)` shows the same for `fallbacks.text_cue`.
 - **Fallback and typewriter field hover:** Hovering `text` or `text_cue` inside `define config.interpreter { fallbacks = { ... } }`, or `prefix` or `suffix` inside a `define typewriter...` block, explains what each field sets.

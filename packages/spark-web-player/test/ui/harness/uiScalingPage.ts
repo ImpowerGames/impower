@@ -16,18 +16,20 @@ async function measureScaling(options: {
   height: number;
   theme: SetThemeParams;
   resizeTo?: { width: number; height: number };
+  nextTheme?: SetThemeParams;
 }) {
   document.body.innerHTML = STAGE;
   const game = document.getElementById("game") as HTMLElement;
   const overlay = document.getElementById("game-ui") as HTMLElement;
   game.style.width = `${options.width}px`;
   game.style.height = `${options.height}px`;
-  const ui = new UIManager({
+  const createManager = () => new UIManager({
     overlay,
     answer() {},
     emit() {},
     audioClock: { reading: { outputLatency: 0 }, toDocumentTime: (time: number) => time },
   } as never);
+  const ui = createManager();
   await ui.onReceiveRequest(request("ui/theme", options.theme));
   await ui.onReceiveRequest(
     request("ui/create", {
@@ -80,13 +82,23 @@ async function measureScaling(options: {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     resized = read();
   }
-  ui.onDispose();
-  const afterDispose = {
+  const readScale = () => ({
     width: overlay.style.width,
     height: overlay.style.height,
     transform: overlay.style.transform,
-  };
-  return { initial, resized, afterDispose };
+    transformOrigin: overlay.style.transformOrigin,
+  });
+  const beforeDispose = readScale();
+  ui.onDispose();
+  const afterDispose = readScale();
+  let afterNext: ReturnType<typeof readScale> | null = null;
+  if (options.nextTheme) {
+    const next = createManager();
+    await next.onReceiveRequest(request("ui/theme", options.nextTheme));
+    afterNext = readScale();
+    next.onDispose();
+  }
+  return { initial, resized, beforeDispose, afterDispose, afterNext };
 }
 
 async function measureBatchThemeContainer(options: {
