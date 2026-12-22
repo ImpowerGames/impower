@@ -188,8 +188,6 @@ export class SparkdownCompiler {
     if (frontMatter) program.frontMatter = frontMatter;
     const assembly = this._story.assemble(uri, program, {
       commit,
-      lastCanonicalUri: this._session.lastCanonicalUri,
-      lastCanonicalFilesEpoch: this._session.lastCanonicalFilesEpoch,
       passWork: this._runner.work,
     });
     if (commit) this._session.noteChangeHazard(assembly.changeHazard);

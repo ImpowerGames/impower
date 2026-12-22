@@ -34,14 +34,6 @@ export class CompileSessionTracker {
     return this._editedFrom;
   }
 
-  get lastCanonicalUri(): string | undefined {
-    return this._lastCompileResult?.uri;
-  }
-
-  get lastCanonicalFilesEpoch(): number | undefined {
-    return this._lastCompileResult?.filesEpoch;
-  }
-
   get changeHazard(): boolean {
     return this._changeHazard;
   }

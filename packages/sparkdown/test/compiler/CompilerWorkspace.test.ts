@@ -126,8 +126,6 @@ describe("StoryAssembler", () => {
         const p = makeProgram();
         const result = story.assemble(MAIN, p, {
           commit: false,
-          lastCanonicalUri: MAIN,
-          lastCanonicalFilesEpoch: workspace.filesEpoch,
           passWork,
         });
         expect(result.produced).toBe(true);
@@ -145,8 +143,6 @@ describe("StoryAssembler", () => {
     const afterProgram = makeProgram();
     const second = story.assemble(MAIN, afterProgram, {
       commit: true,
-      lastCanonicalUri: MAIN,
-      lastCanonicalFilesEpoch: workspace.filesEpoch,
       passWork,
     });
     expect(second.produced).toBe(true);

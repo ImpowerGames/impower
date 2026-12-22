@@ -40,6 +40,7 @@ const isClosedFunctionChunk = (block: any): boolean =>
 
 export class FlowRunCache {
   protected _prevFlowRuns?: Map<object, FlowRun>;
+  protected _prevRoot?: { uri: string; filesEpoch: number };
   protected _chunkStampOffset = new WeakMap<object, number>();
   protected _disableNextCompile = false;
   protected _chunkReuseScan?: WeakMap<object, ChunkReuseScan>;
@@ -56,14 +57,12 @@ export class FlowRunCache {
     uri: string,
     filesEpoch: number,
     commit: boolean,
-    lastCanonicalUri: string | undefined,
-    lastCanonicalFilesEpoch: number | undefined,
   ): { disableReuse: boolean; flowReuseDisabled: boolean } {
     const disableReuse = this._disableNextCompile;
     const flowReuseDisabled =
       disableReuse ||
-      lastCanonicalUri !== uri ||
-      lastCanonicalFilesEpoch !== filesEpoch;
+      this._prevRoot?.uri !== uri ||
+      this._prevRoot.filesEpoch !== filesEpoch;
     if (commit) {
       this._disableNextCompile = false;
     }
@@ -79,12 +78,14 @@ export class FlowRunCache {
   resetOnCompileError(commit: boolean): void {
     if (commit) {
       this._prevFlowRuns = undefined;
+      this._prevRoot = undefined;
       this._disableNextCompile = true;
     }
   }
 
-  commitRuns(nextFlowRuns: Map<object, FlowRun>): void {
+  commitRuns(nextFlowRuns: Map<object, FlowRun>, uri: string, filesEpoch: number): void {
     this._prevFlowRuns = nextFlowRuns;
+    this._prevRoot = { uri, filesEpoch };
   }
 
   stampOffsetOf(block: object): number | undefined {

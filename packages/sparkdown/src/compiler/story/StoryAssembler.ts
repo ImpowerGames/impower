@@ -17,7 +17,7 @@ import type { DebugMetadata } from "../../runtime/DebugMetadata";
 import type { SourceMetadata } from "../../runtime/Error";
 import type { PreludeProvider } from "../builtins/preludeTypes";
 import { stampOrigin } from "../diagnostics/compilerDiagnostics";
-import { FLOW_RUNS, type PassWorkCounter } from "../diagnostics/passWork";
+import { BLOCK_WALK, FLOW_RUNS, type PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
 import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";
 import type { SparkdownDocument } from "../documents/SparkdownDocument";
@@ -30,6 +30,7 @@ import type { DeferredStoryDiagnostic, DiagnosticOrigin } from "../types/diagnos
 import type { File, SceneAssetCapture, SparkProgram } from "../types/programTypes";
 import { DefineScopeRecord, type DefineScopeStats } from "./DefineScopeRecord";
 import { FlowRunCache, type ChunkRecord, type FlowRun } from "./FlowRunCache";
+import { IncludedWalkCache, type WalkOutput, type WalkSource } from "./IncludedWalkCache";
 import { autoTerminateFlow, collectChunkRecords, processChunkRecord, type ChunkPassContext } from "./parseStoryWeave";
 import { scopeDefineInstances } from "./scopeDefineInstances";
 import { StatementMemoCoordinator } from "./StatementMemoCoordinator";
@@ -63,8 +64,6 @@ export interface StoryWorkspaceHost {
 
 export interface StoryAssembleOptions {
   readonly commit: boolean;
-  readonly lastCanonicalUri?: string;
-  readonly lastCanonicalFilesEpoch?: number;
   readonly passWork: PassWorkCounter;
 }
 
@@ -134,6 +133,7 @@ export class StoryAssembler {
     { line: number; from: number }
   >();
   protected _flowRuns = new FlowRunCache();
+  protected _includedWalks = new IncludedWalkCache();
   protected _chunks = new StoryChunkBuilder();
   protected _memos = new StatementMemoCoordinator(() => this._chunks.chunkStore);
   protected _syntheticNames = new SyntheticNameCanonicalizer();
@@ -287,9 +287,8 @@ export class StoryAssembler {
       uri,
       this._workspace.filesEpoch,
       options.commit,
-      options.lastCanonicalUri,
-      options.lastCanonicalFilesEpoch,
     );
+    if (options.commit && flowReuseDisabled) this._includedWalks.clear();
     const ctx: AttemptContext = {
       commit: options.commit,
       passWork: options.passWork,
@@ -376,7 +375,7 @@ export class StoryAssembler {
       );
       if (ctx.commit) {
         this._prevCompilationIds = ctx.compilationIds;
-        this._flowRuns.commitRuns(ctx.nextFlowRuns);
+        this._flowRuns.commitRuns(ctx.nextFlowRuns, uri, this._workspace.filesEpoch);
       }
       stampOrigin(program, phase);
       return {
@@ -404,6 +403,7 @@ export class StoryAssembler {
         story,
         ctx,
         disableReuse,
+        failedPhase: phase,
       });
     }
   }
@@ -416,8 +416,9 @@ export class StoryAssembler {
     story: boolean;
     ctx: AttemptContext;
     disableReuse: boolean;
+    failedPhase: DiagnosticOrigin;
   }): AttemptOutcome {
-    const { error, uri, program, state, story, ctx, disableReuse } = params;
+    const { error, uri, program, state, story, ctx, disableReuse, failedPhase } = params;
     for (const p of [
       "ink/parse",
       "scopeDefineInstances",
@@ -453,7 +454,11 @@ export class StoryAssembler {
       return { result, memoRetry };
     }
     console.error(error instanceof StatementFailure ? error.error : error);
-    this._flowRuns.resetOnCompileError(ctx.commit);
+    if (failedPhase === "chunks" && !ctx.flowReuseDisabled) {
+      this._flowRuns.restoreDisableFlag(disableReuse, ctx.commit);
+    } else {
+      this._flowRuns.resetOnCompileError(ctx.commit);
+    }
     return { result };
   }
 
@@ -743,6 +748,7 @@ export class StoryAssembler {
       contextContributions: ctx.contextContributions,
       reuseSkipBlocks: new Set<object>(),
       runsByFlow: new Map<ParsedObject, FlowRun>(),
+      blockWalk: ctx.passWork.pass(BLOCK_WALK, "statements"),
       flowRunsWork: ctx.passWork.pass(FLOW_RUNS, "flow runs"),
       topLevelIncludedFileObjs: [],
       topLevelFlowBaseObjs: [],
@@ -781,6 +787,18 @@ export class StoryAssembler {
         new IncludedFile(this.ensurePreludeStory(fileHandler, state, program, ctx)),
       );
     }
+    const source = isInclude && !ctx.injectingPrelude ? this.includedWalkSource(uri, declarationOnly) : undefined;
+    const output: WalkOutput = { ...ctx, uri, program };
+    const reused =
+      source && !ctx.flowReuseDisabled
+        ? this._includedWalks.reuse(output, source, (block) => this.isCarriedBlock(block))
+        : undefined;
+    if (reused) {
+      ctx.passWork.pass(BLOCK_WALK, "statements").reused += reused.records;
+      ctx.passWork.pass(FLOW_RUNS, "flow runs").reused += reused.flowRuns;
+      return reused.story;
+    }
+    const start = this._includedWalks.begin(output);
     const chunkRecords = collectChunkRecords(
       this._workspace.documents.annotations(uri),
     );
@@ -823,7 +841,7 @@ export class StoryAssembler {
         ? passCtx.topLevelFlowBaseObjs.filter((flow) => !passCtx.supersededEvaluators.has(flow))
         : passCtx.topLevelFlowBaseObjs;
     for (const flow of topLevelFlows) autoTerminateFlow(flow);
-    return new Story(
+    const parsedStory = new Story(
       [
         ...passCtx.topLevelIncludedFileObjs,
         ...passCtx.topLevelWeaveObjs.flatMap((w) => w.content),
@@ -832,6 +850,25 @@ export class StoryAssembler {
       ],
       isInclude,
     );
+    if (source && ctx.commit) {
+      this._includedWalks.keep(output, start, source, chunkRecords, parsedStory, this._flowRuns);
+    }
+    return parsedStory;
+  }
+
+  protected includedWalkSource(uri: string, declarationOnly: boolean): WalkSource {
+    const { documents, config } = this._workspace;
+    return {
+      compilations: documents.annotations(uri).compilations,
+      tree: documents.tree(uri),
+      version: documents.get(uri)?.version,
+      declarationOnly,
+      skipValidation: !!config.skipValidation,
+    };
+  }
+
+  protected isCarriedBlock(block: object): boolean {
+    return !!this._prevCompilationIds?.has(block) && this._chunks.isUnchangedBlock(block);
   }
 
   protected ensurePreludeStory(

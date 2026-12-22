@@ -3,6 +3,7 @@ import { topLevelNodes } from "../syntax/cstTraversal";
 import type { PassWork, PassWorkReading, PassWorkRecorder, PassWorkUnit } from "../types/diagnosticTypes";
 
 export const FLOW_RUNS = "flowRuns";
+export const BLOCK_WALK = "blockWalk";
 
 export const topLevelNodeCount = (tree: Tree): number =>
   topLevelNodes(tree).length;

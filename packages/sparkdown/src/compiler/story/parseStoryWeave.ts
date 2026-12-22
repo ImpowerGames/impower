@@ -452,6 +452,7 @@ export interface ChunkPassContext {
   readonly contextContributions: Record<string, any>[];
   readonly reuseSkipBlocks: Set<object>;
   readonly runsByFlow: Map<ParsedObject, FlowRun>;
+  readonly blockWalk: ReturnType<PassWorkCounter["pass"]>;
   readonly flowRunsWork: ReturnType<PassWorkCounter["pass"]>;
   readonly topLevelIncludedFileObjs: IncludedFile[];
   readonly topLevelFlowBaseObjs: FlowBase[];
@@ -467,6 +468,34 @@ export interface ChunkPassContext {
   readonly isUnchangedChunkBlock: (block: object) => boolean;
   readonly invalidateResolver: () => void;
   readonly parseVirtualDocument: (virtualUri: string) => Story;
+}
+
+const statementRecordsOf = (ctx: ChunkPassContext): Map<object, StatementRecord> =>
+  ctx.uri === ctx.preludeUri ? ctx.memos.preludeStatementRecords : ctx.statementRecords;
+
+function carryPlacedRecord(ctx: ChunkPassContext, { block, from, to }: ChunkRecord): boolean {
+  if (
+    !ctx.reuseSkipBlocks.has(block) ||
+    block.hoistedKnots ||
+    block.sparkle ||
+    block.context ||
+    block.defaultDefinitions ||
+    block.diagnostics ||
+    !ctx.isUnchangedChunkBlock(block)
+  ) {
+    return false;
+  }
+  const record = ctx.memos.unmovedRecord(block, from, to, ctx.document?.lineAt(from) ?? 0, ctx.previewUndo);
+  if (!record) {
+    return false;
+  }
+  ctx.compilationIds.add(block);
+  ctx.defineScopeBlocks.push(block);
+  statementRecordsOf(ctx).set(block, record);
+  if (block.memoized?.length) {
+    ctx.memoBlocks.add(block);
+  }
+  return true;
 }
 
 function recordBlockMetadata(
@@ -498,10 +527,7 @@ function recordBlockMetadata(
     documents: ctx.documents,
     previewUndo: ctx.previewUndo,
   });
-  (ctx.uri === ctx.preludeUri
-    ? ctx.memos.preludeStatementRecords
-    : ctx.statementRecords
-  ).set(compiledBlock, record);
+  statementRecordsOf(ctx).set(compiledBlock, record);
   ctx.memos.noteMemos(
     rec.block as CompiledBlock,
     record,
@@ -643,6 +669,11 @@ export function processChunkRecord(
   rec: ChunkRecord,
   chunkIdx: number,
 ): void {
+  if (carryPlacedRecord(ctx, rec)) {
+    ctx.blockWalk.reused += 1;
+    return;
+  }
+  evaluatedIn(ctx.blockWalk, ctx.uri);
   const { context, sparkle, defaultDefinitions, hoistedKnots } = rec.block;
   const lineNumberOffset = ctx.document?.lineAt(rec.from) ?? 0;
   if (ctx.refused(rec)) {

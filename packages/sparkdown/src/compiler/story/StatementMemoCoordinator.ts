@@ -114,6 +114,30 @@ export class StatementMemoCoordinator {
     }
   }
 
+  unmovedRecord(
+    block: object,
+    from: number,
+    to: number,
+    line: number,
+    previewUndo?: (() => void)[],
+  ): StatementRecord | undefined {
+    const kept = this._blockRecords.get(block);
+    if (!kept || kept.record.line !== line) {
+      return undefined;
+    }
+    const { record, place } = kept;
+    if (place.from !== from || place.to !== to) {
+      const { from: prevFrom, to: prevTo } = place;
+      previewUndo?.push(() => {
+        place.from = prevFrom;
+        place.to = prevTo;
+      });
+      place.from = from;
+      place.to = to;
+    }
+    return record;
+  }
+
   statementRecord(params: {
     block: CompiledBlock;
     from: number;

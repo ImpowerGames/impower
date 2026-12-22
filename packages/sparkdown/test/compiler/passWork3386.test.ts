@@ -4,7 +4,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { FastTier } from "../../src/compiler/documents/FastTier";
 import { FAST_TIER_COPY } from "../../src/compiler/validators/FastTierCopy";
 import { SCRIPT_LINTS } from "../../src/compiler/lint/scriptLints";
-import { FLOW_RUNS } from "../../src/compiler/diagnostics/passWork";
+import { BLOCK_WALK, FLOW_RUNS } from "../../src/compiler/diagnostics/passWork";
 import type { PassWork, PassWorkUnit } from "../../src/compiler/types/diagnosticTypes";
 import { PICTURE_CYCLES } from "../../src/compiler/validators/statement/pictureLooks";
 import { GROUP_VALIDATORS, PROJECT_CHECKS, SCRIPT_RULES, STATEMENT_VALIDATORS } from "../../src/compiler/validators/registry";
@@ -84,6 +84,7 @@ const OPAQUE_PASS_CEILINGS: Record<string, Partial<Record<EditName, number>>> = 
   validateSynthFields: { "story word": 12, "unread definition": 11, "scene heading": 11, function: 11, "portrait look": 11 },
   uiSpans: { "unread definition": 3, "scene heading": 4, function: 4 },
   morphSources: { "unread definition": 3, "scene heading": 4, function: 4 },
+  blockWalk: { "story word": 417, "unread definition": 10, "scene heading": 418, function: 417, "portrait look": 417 },
 };
 
 const SCENE_KEYED: ReadonlySet<string> = new Set(["sceneAssetCaptures", "populateSceneAssets"]);
@@ -129,6 +130,7 @@ const COUNTED_PASSES = [
   "topLevelStatements",
   "sceneStatementsAfterBranches",
   FLOW_RUNS,
+  BLOCK_WALK,
 ];
 
 const quiet = <T>(fn: () => T): T => {
