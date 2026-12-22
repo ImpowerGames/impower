@@ -11,9 +11,10 @@ import {
   type Range,
 } from "vscode-languageserver";
 import { STYLE_TRANSFORMERS } from "../../../../sparkle-style-transformer/src/constants/STYLE_TRANSFORMERS";
-import { ADD_PROP_DOCUMENTATION, type AddPropPlace } from "./addPropHelp";
+import { ADD_PROP_DOCUMENTATION, addPropPlace, STREAM_BODIES, type AddPropPlace } from "./addPropHelp";
 import { FROM_PROP_DOCUMENTATION } from "./fromPropHelp";
 import { SELECTABLE_PROPS } from "./selectorAttributeHelp";
+import { STREAM_PROP_DOCS } from "./streamPropDocs";
 import { STYLE_IMAGE_DOCUMENTATION, STYLE_IMAGE_SLICE_DOCUMENTATION } from "./styleImageHelp";
 
 const PROPS_GUIDE =
@@ -29,17 +30,25 @@ const PROP_AFTER_HEAD = /[^\s{;]\s+#([A-Za-z0-9_-]*)$/;
 
 const NAME_AFTER_CURSOR = /^[A-Za-z0-9_-]*/;
 
-const SPARKLE_BODIES = new Set(["LuauLayout", "LuauScreen", "LuauComponent"]);
-
 const VALUE_CONTEXT = /Closure|Interpolat|CallArguments|Parens|Expression|String/;
 
 const VARIANTS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Variants.md";
 
-const LAYOUT_PROPS: { name: string; documentation: string; anyBody?: true; streamTemplate?: true }[] = [
-  { name: "clear", documentation: CLEAR_PROP_DOCUMENTATION },
-  { name: "add", documentation: ADD_PROP_DOCUMENTATION, anyBody: true, streamTemplate: true },
-  { name: "from", documentation: FROM_PROP_DOCUMENTATION, anyBody: true, streamTemplate: true },
+const LAYOUT_PROPS: { name: string; documentation: string; anyBody?: true; places?: readonly AddPropPlace[] }[] = [
+  ...Object.entries(STREAM_PROP_DOCS).map(([name, documentation]) => ({
+    name,
+    documentation,
+    anyBody: true as const,
+    places: ["stream"] as const,
+  })),
+  {
+    name: "clear",
+    documentation: CLEAR_PROP_DOCUMENTATION,
+    places: ["stream-template", "cast-template", "elsewhere"],
+  },
+  { name: "add", documentation: ADD_PROP_DOCUMENTATION, anyBody: true, places: ["stream-template"] },
+  { name: "from", documentation: FROM_PROP_DOCUMENTATION, anyBody: true, places: ["stream-template"] },
   {
     name: "variant",
     documentation: [
@@ -80,7 +89,7 @@ export const getLayoutPropCompletions = (
   const inLayout = leftStack.some((node) => node.name === "LuauLayout");
   if (
     typed == null ||
-    !leftStack.some((node) => SPARKLE_BODIES.has(node.name)) ||
+    !leftStack.some((node) => STREAM_BODIES.has(node.name)) ||
     leftStack.some((node) => VALUE_CONTEXT.test(node.name))
   ) {
     return [];
@@ -90,7 +99,7 @@ export const getLayoutPropCompletions = (
   const layoutProps: CompletionItem[] = LAYOUT_PROPS.filter(
     (prop) =>
       (prop.anyBody || inLayout) &&
-      (!prop.streamTemplate || place === "stream-template") &&
+      (!prop.places || prop.places.includes(place)) &&
       prop.name.startsWith(typed),
   ).map((prop) => ({
     label: prop.name,
@@ -116,16 +125,17 @@ export const getClearPropHover = (
   const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
   const name = stack.find((node) => node.name === "StyleAttributeName");
   const attribute = stack.find((node) => node.name === "LuauSparklePropAttribute");
-  if (
-    !name ||
-    !attribute ||
-    !stack.some((node) => node.name === "LuauLayout") ||
-    document.read(name.from, name.to) !== "clear"
-  ) {
+  if (!name || !attribute || document.read(name.from, name.to) !== "clear") {
+    return null;
+  }
+  const onStream =
+    addPropPlace(stack, (from, to) => document.read(from, to)) === "stream" &&
+    stack.some((node) => STREAM_BODIES.has(node.name));
+  if (!onStream && !stack.some((node) => node.name === "LuauLayout")) {
     return null;
   }
   return {
-    contents: { kind: MarkupKind.Markdown, value: CLEAR_PROP_DOCUMENTATION },
+    contents: { kind: MarkupKind.Markdown, value: onStream ? STREAM_PROP_DOCS.clear : CLEAR_PROP_DOCUMENTATION },
     range: document.range(attribute.from, name.to),
   };
 };
