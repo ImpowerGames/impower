@@ -56,7 +56,7 @@ describe("a game the worker creates", () => {
     const game = state.game as any;
     expect(game).toBeDefined();
     expect(game.context.system.debugging).toBe(true);
-    const stops = [...(game._lineBreakAddresses as Set<number>)].map(
+    const stops = (game._breakpoints.addresses as number[]).map(
       (address) => game.locator.locationOf(address)?.startLine,
     );
     expect(stops).toContain(line);

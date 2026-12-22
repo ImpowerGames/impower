@@ -24,7 +24,7 @@ const FIRST = lineOf("The first line.");
 const displayingGame = (h: any) => h.workerState.gameState.game;
 
 const stopsAt = (game: any, line: number): boolean =>
-  (game._lineBreakAddresses as Set<number>).has(game.locator.addressAt(MAIN_URI, line));
+  (game._breakpoints.addresses as number[]).includes(game.locator.addressAt(MAIN_URI, line));
 
 describe("debugger settings", () => {
   it("gives the game it builds the debugger settings made before it existed", async () => {
