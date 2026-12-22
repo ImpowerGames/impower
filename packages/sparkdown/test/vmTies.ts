@@ -15,6 +15,10 @@ export const EITHER_STORY_READERS: readonly string[] = [
 
 const EXTERNAL_BINDER = "BindExternalFunction";
 
+const EXTERNAL_DECLARED = /^external[ \t]+[A-Za-z_]\w*[ \t]*\(/m;
+
+const ONLY_OVER_THIS_VM = "OVER_TYPESCRIPT_VM";
+
 const WHOLE = "*";
 
 const VM_BACKENDS: readonly Imported[] = [
@@ -52,6 +56,7 @@ interface TestModule {
   readonly loads: readonly string[];
   readonly effects: ReadonlySet<string>;
   readonly bindsExternals: boolean;
+  readonly declaresExternals: boolean;
   readonly declarations: ReadonlyMap<string, Declaration>;
   readonly exports: ReadonlyMap<string, string | Imported>;
   readonly passedOn: readonly string[];
@@ -73,6 +78,10 @@ const identifiersIn = (node: ts.Node): Set<string> => {
   visit(node);
   return names;
 };
+
+const declaresExternalIn = (node: ts.Node): boolean =>
+  ((ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) && EXTERNAL_DECLARED.test(node.text)) ||
+  (ts.forEachChild(node, (child) => declaresExternalIn(child) || undefined) ?? false);
 
 const boundNames = (name: ts.BindingName): string[] =>
   ts.isIdentifier(name)
@@ -225,7 +234,8 @@ const readModule = (repo: string, path: string): TestModule => {
     }
   }
   const bindsExternals = identifiersIn(file).has(EXTERNAL_BINDER);
-  return { imports, runs, loads: loadsIn(file), effects, bindsExternals, declarations, exports, passedOn };
+  const declaresExternals = declaresExternalIn(file);
+  return { imports, runs, loads: loadsIn(file), effects, bindsExternals, declaresExternals, declarations, exports, passedOn };
 };
 
 const isTestSupport = (module: string): boolean => /^packages\/[^/]+\/test\/.+\.tsx?$/.test(module);
@@ -241,17 +251,18 @@ export const tiesTo = (repo: string): ((path: string) => string[]) => {
     return module;
   };
   const known = new Map<string, boolean>();
+  let followsExternals = false;
   const isTied = ({ module, name }: Imported): boolean => {
     if (module.startsWith(VM_FOLDER) || `${module}/` === VM_FOLDER) {
       return true;
     }
-    if (names(VM_BACKENDS, { module, name })) {
+    if (names(VM_BACKENDS, { module, name }) || (module === VM_FACTORY && name === ONLY_OVER_THIS_VM)) {
       return true;
     }
     if (
       module === VM_FACTORY ||
       EITHER_STORY_READERS.includes(module) ||
-      (name !== WHOLE && names(TIED_ONLY_BY_EXTERNALS, { module, name })) ||
+      (!followsExternals && name !== WHOLE && names(TIED_ONLY_BY_EXTERNALS, { module, name })) ||
       !isTestSupport(module) ||
       !existsSync(join(repo, module))
     ) {
@@ -301,7 +312,7 @@ export const tiesTo = (repo: string): ((path: string) => string[]) => {
     return tied;
   };
   return (path) => {
-    const { imports, runs, loads, bindsExternals, exports, passedOn } = moduleOf(path);
+    const { imports, runs, loads, bindsExternals, declaresExternals, exports, passedOn } = moduleOf(path);
     const reached: Imported[] = [
       ...imports.values(),
       ...[...runs, ...loads].map((module) => ({ module, name: WHOLE })),
@@ -313,6 +324,7 @@ export const tiesTo = (repo: string): ((path: string) => string[]) => {
         reached
           .filter((imported) => {
             known.clear();
+            followsExternals = declaresExternals && imported.name !== WHOLE;
             return isTied(imported);
           })
           .map(({ module, name }) => `${name} from ${module}`),

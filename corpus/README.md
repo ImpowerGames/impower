@@ -376,7 +376,7 @@ Each line of `unrecorded.jsonl` is one object, which `schema/unrecorded.schema.j
 
 The tests build their VMs and games over one factory, `packages/sparkdown/test/vmUnderTest.ts`. `SPARKDOWN_VM_UNDER_TEST` names the VM it makes; `typescript`, the adapter over the TypeScript VM, is the default and the only one. A test of a story reads it through the surface, with the readers of `packages/sparkdown/test/vmReads.ts`, so it runs on whichever VM the factory makes.
 
-`vm-ties.jsonl` lists every test file, a test's support included, that still reaches a module of `packages/sparkdown/src/ts-vm/`, by its own import or through a helper it uses, or that binds a JavaScript function its script calls, which only the TypeScript VM runs. Each line is one object, which `schema/vm-tie.schema.json` checks, and the lines are in the order of their files:
+`vm-ties.jsonl` lists every test file, a test's support included, that still reaches a module of `packages/sparkdown/src/ts-vm/`, by its own import or through a helper it uses, that binds a JavaScript function its script calls, or declares one as `external` in a script it gives the tests' own compiler, which only the TypeScript VM runs, or that has tests it runs only over the TypeScript VM, by `OVER_TYPESCRIPT_VM` of the factory. A test that expects what only the TypeScript VM gives, such as a difference from Luau, is one of those. Each line is one object, which `schema/vm-tie.schema.json` checks, and the lines are in the order of their files:
 
 | Field | Holds |
 | --- | --- |

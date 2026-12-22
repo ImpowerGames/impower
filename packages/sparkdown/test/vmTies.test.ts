@@ -127,6 +127,27 @@ describe("what ties a test file to the TypeScript VM", () => {
     });
   });
 
+  test("a script that declares a function bound from JavaScript, compiled by what gives it a body", () => {
+    const tied = tiedIn({
+      ...story,
+      "packages/sparkdown/test/engineUnderTest.ts": 'import { Story } from "../src/ts-vm/Story";\nexport const testCompiler = () => new Story();\n',
+      "packages/a/test/compiles.ts": 'import { testCompiler } from "@impower/sparkdown/test/engineUnderTest";\nexport const compiled = (text: string) => testCompiler();\n',
+      "packages/a/test/declares.test.ts": 'import { compiled } from "./compiles";\nconst body = "";\ncompiled(`external f(v)\n${body}`);\n',
+      "packages/a/test/plain.test.ts": 'import { compiled } from "./compiles";\ncompiled("scene external_one\\nend");\n',
+      "packages/a/test/unread.test.ts": 'export const text = "external f(v)";\n',
+    });
+    expect(Object.keys(tied).filter((path) => path.startsWith("packages/a/"))).toEqual(["packages/a/test/declares.test.ts"]);
+  });
+
+  test("a test it runs only over the TypeScript VM", () => {
+    const tied = tiedIn({
+      [VM_FACTORY]: 'export const OVER_TYPESCRIPT_VM = true;\nexport const VM_UNDER_TEST = "typescript";\n',
+      "packages/a/test/only.test.ts": 'import { OVER_TYPESCRIPT_VM } from "@impower/sparkdown/test/vmUnderTest";\ntest.runIf(OVER_TYPESCRIPT_VM)("a", () => {});\n',
+      "packages/a/test/any.test.ts": 'import { VM_UNDER_TEST } from "@impower/sparkdown/test/vmUnderTest";\nVM_UNDER_TEST;\n',
+    });
+    expect(Object.keys(tied)).toEqual(["packages/a/test/only.test.ts"]);
+  });
+
   test("an import of the VM's backend, which src passes on, and not of its type", () => {
     const tied = tiedIn({
       ...story,
