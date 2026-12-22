@@ -158,6 +158,45 @@ describe("the story VM's snapshot operations over ProgramStory", () => {
       expect(runToStop(afterPay).texts).toEqual(["Pay", "Paid."]);
     });
 
+    for (const kind of ["delta", "keyframe"] as const) {
+      test(`every snapshot is saved as reached with the same text whatever is played after it (${kind})`, () => {
+        const { vm } = vmOf(STORY);
+        const kept: { at: string; snapshot: number; save: string }[] = [];
+        const reached = (snapshot: number) => saved(vm.toSaveAt(snapshot, "", "reached"));
+        const take = (at: string) => {
+          for (const snapshot of [vm.capture(kind), vm.captureBeat(kind)]) {
+            expect(vm.canSaveAt(snapshot)).toBe(true);
+            kept.push({ at, snapshot, save: reached(snapshot) });
+          }
+        };
+        const check = () => {
+          expect(kept.filter(({ snapshot, save }) => reached(snapshot) !== save).map(({ at }) => at)).toEqual([]);
+        };
+        take("the start");
+        while (vm.standing().status !== "choosing") {
+          vm.run();
+          take(vm.standing().status);
+          check();
+        }
+        vm.choose(0);
+        take("the choice");
+        runToStop(vm);
+        check();
+        for (const { snapshot } of [...kept].reverse()) {
+          for (const placement of ["exact", "translated"] as const) {
+            expect(vm.restore(snapshot, placement)).toEqual({ ok: true });
+            runToStop(vm);
+            check();
+            if (vm.standing().status === "choosing") {
+              vm.choose(1);
+              runToStop(vm);
+              check();
+            }
+          }
+        }
+      });
+    }
+
     test("is saved in play with the choice its beat records", () => {
       const { vm, menu } = pastTheChoice();
       expect(decided(saved(vm.toSaveAt(menu, "", "beat")))).toEqual([0]);

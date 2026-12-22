@@ -657,6 +657,10 @@ export class ProgramStory implements StoryEngine {
     }
   }
 
+  noteReachedFlags(snapshot: ProgramSnapshot): void {
+    snapshot.reachedFlags ??= (snapshot.beat ?? this.currentBeat())?.flags ?? 0;
+  }
+
   protected currentBeat(): BeatRecord | null {
     return this._currentBeat && this._currentAtStep === this.stepCount ? this._currentBeat : null;
   }
@@ -737,7 +741,8 @@ export class ProgramStory implements StoryEngine {
     const record = this.history.recordOf(beat) ?? this.recordFor(beat, chosen);
     if (reached) {
       const decisions = chosen === undefined ? [] : [chosen];
-      return this.saveOf([{ ...record, decisions }], chosen, gameVersion);
+      const flags = beat.reachedFlags ?? record.flags;
+      return this.saveOf([{ ...record, flags, decisions }], chosen, gameVersion);
     }
     return this.saveOf(withHistory ? (this.history.upTo(beat) ?? [record]) : [record], chosen, gameVersion);
   }

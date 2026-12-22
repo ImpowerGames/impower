@@ -428,7 +428,8 @@ describe("a checkpoint saved in PLAY after a preview", () => {
     const game = preview.game!;
     const checkpoint = game.newestCheckpoint()!;
     const decisions = () =>
-      JSON.parse(game.checkpointJson(checkpoint)!).story.beats[0].decisions;
+      JSON.parse(JSON.parse(game.checkpointJson(checkpoint)!).story).beats[0]
+        .decisions;
     const story = game.programStory;
     while (story.canContinue) story.Continue();
     story.ChooseChoiceIndex(1);

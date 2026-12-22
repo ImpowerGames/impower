@@ -656,7 +656,9 @@ export class StoryVm implements Vm {
 
   capture(kind: SnapshotKind): SnapshotId {
     return this.operate(() => {
-      return this._snapshots.own(this._story.capture(kind === "keyframe"), this.status() === "paused");
+      const programSnapshot = this._story.capture(kind === "keyframe");
+      this._story.noteReachedFlags(programSnapshot);
+      return this._snapshots.own(programSnapshot, this.status() === "paused");
     });
   }
 
@@ -669,6 +671,7 @@ export class StoryVm implements Vm {
         story.state.beatSnapshot === null && this._snapshots.knowsOtherwise(beat, paused)
           ? story.capture(kind === "keyframe")
           : beat;
+      story.noteReachedFlags(programSnapshot);
       return this._snapshots.own(programSnapshot, paused);
     });
   }
