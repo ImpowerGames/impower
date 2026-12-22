@@ -206,7 +206,7 @@ describe("runtime diagnostics", () => {
       expect(lastReported(h.toEditor)).toEqual([
         [lineOf(".. B"), 2, CONTINUES_WARNING, "runtime"],
       ]);
-      const script = (h.playing() as any)._scripts.indexOf(MAIN_URI);
+      const script = (h.playing() as any).scripts.indexOf(MAIN_URI);
       (h.playing() as any).Error("boom", ErrorType.Error, [
         script,
         raisedAt.range.start.line,

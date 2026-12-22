@@ -529,6 +529,25 @@ const UI_RECORD_SYNTAX = importFormSyntax(
   "UIStateStore.ts and LayoutCatalog.ts hold records and program facts only: import neither Connection, message classes nor Element there.",
 );
 
+const GAME_COLLABORATOR_FILES = [
+  "packages/spark-engine/src/game/core/{program,route,saves,debug}/**",
+];
+
+const GAME_PURE_FILES = [
+  "packages/spark-engine/src/game/core/route/PreviewRoutePresenter.ts",
+  "packages/spark-engine/src/game/core/saves/SaveValueEditor.ts",
+];
+
+const GAME_UPWARD_SYNTAX = importFormSyntax(
+  "/(^|[\\\\/])Game(\\.[cm]?[jt]s)?$/",
+  "Collaborators under packages/spark-engine/src/game/core/{program,route,saves,debug} hold no reference back to the game that owns them: import Game nowhere there; take the Vm, the ProgramView or a narrow structural port instead.",
+);
+
+const GAME_PURE_SYNTAX = importFormSyntax(
+  "/^@impower\\/jsonrpc([\\\\/].*)?$|(^|[\\\\/])(Connection|DEFAULT_MODULES|[A-Za-z]*Module|[A-Za-z0-9_]+Message)(\\.[cm]?[jt]s)?$|(^|[\\\\/])messages([\\\\/]|$)/",
+  "PreviewRoutePresenter.ts and SaveValueEditor.ts under packages/spark-engine/src/game/core compute plain data from the program and the story VM: import neither Connection, Module classes nor message classes there.",
+);
+
 const FORM_CONTROL_MESSAGE =
   "Render form controls only inside packages/impower-ui; use its Switch, Select, TextField or ChoiceGroup instead of a bare <input>, <select> or <textarea>.";
 
@@ -1045,6 +1064,31 @@ export default withVitestRetryRules([
         ...COMPILER_BARREL_SYNTAX,
         ...UI_FOUNDATION_SYNTAX,
         ...UI_RECORD_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: GAME_COLLABORATOR_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+        ...GAME_UPWARD_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: GAME_PURE_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+        ...GAME_UPWARD_SYNTAX,
+        ...GAME_PURE_SYNTAX,
       ],
     },
   },

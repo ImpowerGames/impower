@@ -2347,6 +2347,86 @@ test("compiler/typecheck/bridge refuses SparkdownCompiler, documents, lower, lin
   }
 });
 
+const GAME_CORE = "packages/spark-engine/src/game/core";
+
+const GAME_COLLABORATORS = [
+  "program/ProgramView.ts",
+  "program/probe.ts",
+  "route/PreviewRoutePresenter.ts",
+  "route/nested/probe.ts",
+  "saves/SaveValueEditor.ts",
+  "saves/probe.ts",
+  "debug/BreakpointRegistry.ts",
+];
+
+const GAME_PURE_COLLABORATORS = ["route/PreviewRoutePresenter.ts", "saves/SaveValueEditor.ts"];
+
+test("game collaborators cannot import Game in any import form", async () => {
+  for (const name of GAME_COLLABORATORS) {
+    const file = `${GAME_CORE}/${name}`;
+    for (const spec of [
+      "../classes/Game",
+      "../classes/Game.ts",
+      "@impower/spark-engine/src/game/core/classes/Game",
+    ]) {
+      for (const code of [
+        ...IMPORT_FORMS(spec),
+        `// eslint-disable-next-line no-restricted-syntax\nimport type { Game } from "${spec}";\nexport type G = Game;\n`,
+      ]) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file} (${spec}): ${messages.join("; ")}`);
+        assert.match(messages[0], /^no-restricted-syntax: .*core\/\{program,route,saves,debug\}/);
+      }
+    }
+    await assertRefused(file, PROBE, "no-restricted-syntax");
+    assert.deepEqual(
+      await lint(
+        file,
+        'import type { Vm } from "@impower/sparkdown/src/vm";\nimport type { GameContext } from "../types/GameContext";\nimport type { ProgramView } from "../program/ProgramView";\nexport type P = [Vm, GameContext, ProgramView];\n',
+      ),
+      [],
+    );
+  }
+});
+
+test("the preview route presenter and the save value editor cannot import Connection, Module or message classes", async () => {
+  const specs = [
+    "../classes/Connection",
+    "../classes/Connection.ts",
+    "../classes/Module",
+    "../../modules/DEFAULT_MODULES",
+    "../../modules/ui/classes/UIModule",
+    "../../modules/ui/classes/messages/BeatMessage",
+    "../../modules/ui/classes/messages/BeatMessage.ts",
+    "../classes/messages/GameExecutedMessage",
+    "@impower/spark-engine/src/game/core/classes/Connection",
+    "@impower/jsonrpc/src/common/types/Message",
+  ];
+  for (const name of GAME_PURE_COLLABORATORS) {
+    const file = `${GAME_CORE}/${name}`;
+    for (const spec of specs) {
+      for (const code of IMPORT_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file} (${spec}): ${messages.join("; ")}`);
+        assert.match(messages[0], /^no-restricted-syntax: PreviewRoutePresenter\.ts and SaveValueEditor\.ts/);
+      }
+    }
+  }
+});
+
+test("the game's collaborators hold to their boundaries and need no size limits baseline entry", async () => {
+  const results = await eslint().lintFiles([`${GAME_CORE}/{program,route,saves,debug}/**/*.ts`]);
+  const violations = results.flatMap((result) =>
+    result.messages.map((m) => `${path.relative(ROOT, result.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`),
+  );
+  assert.ok(results.length >= 6, `only ${results.length} game collaborator files linted`);
+  assert.deepEqual(violations, []);
+  const listed = Object.keys(readBaseline()).filter((file) =>
+    ["program", "route", "saves", "debug"].some((folder) => file.startsWith(`${GAME_CORE}/${folder}/`)),
+  );
+  assert.deepEqual(listed, []);
+});
+
 const VITEST_RETRY_TEST_FILES = [
   "packages/sparkdown/test/compiler/probe.test.ts",
   "packages/sparkdown/test/compiler/probe.spec.tsx",
