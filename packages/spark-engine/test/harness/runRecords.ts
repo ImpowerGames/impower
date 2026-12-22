@@ -26,8 +26,44 @@ export interface Played {
   readonly note: (label: string) => void;
 }
 
+const runsOneInstruction = (game: RecordedGame): void => {
+  const runner = (game as any)._runner;
+  runner.runBatch = (): boolean | undefined => {
+    const host = runner._host;
+    const budget = runner._executionStepsRemaining;
+    const run: RunResult = runner._vm.run({
+      steps: 1,
+      callbackSteps: budget,
+      callDepth: runner._callDepthLimit,
+      tunnelAtBase: runner.tunnelAtBase,
+      recordBeatAddresses: true,
+      recordExecuted: host.recordsExecuted,
+      breakpoints: runner._breakpoints.addresses,
+      watches: runner._breakpoints.watches.length > 0 ? "check" : "ignore",
+    });
+    runner._executionStepsRemaining -= Math.max(0, run.steps - 1);
+    const overran = run.steps - 1 > budget;
+    runner.noteRun(run, overran);
+    runner._executedSince = run.executed;
+    if (run.stop.kind === "chose") {
+      runner.noteChoiceTaken(run.stop.choices, run.stop.index);
+    }
+    if (overran) {
+      return undefined;
+    }
+    if (run.stop.kind === "depthLimit") {
+      return runner.stopAtDepthLimit();
+    }
+    runner.queueShown(run.stop, runner.standAt(run.standing.previous));
+    if (!host.simulating && run.breaks.length > 0) {
+      host.notifyHitBreakpoint();
+      return true;
+    }
+    return false;
+  };
+};
+
 const watchedBackend = (
-  stepping: Stepping,
   runs: RunOptions[],
   results: RunResult[],
 ): ProgramVmBackend => ({
@@ -43,9 +79,7 @@ const watchedBackend = (
         return run(asked);
       }
       runs.push(asked);
-      const result = run(
-        stepping === "single" ? { ...asked, steps: 1 } : asked,
-      );
+      const result = run(asked);
       results.push(result);
       return result;
     };
@@ -121,12 +155,15 @@ export const recordGame = (source: string, options: PlayOptions = {}): Played =>
     now: () => 0,
     executionStepLimit: options.executionStepLimit,
     savesSceneEntries: true,
-    vmBackend: watchedBackend(options.stepping ?? "batched", runs, results),
+    vmBackend: watchedBackend(runs, results),
     setTimeout: (handler: Function) => {
       handler();
       return 0;
     },
   } as never);
+  if (options.stepping === "single") {
+    runsOneInstruction(game);
+  }
   const records: unknown[] = [];
   game.connection.outgoing.addListener("*", (message) => {
     const { method, params } = message as { method?: string; params?: unknown };

@@ -11,7 +11,7 @@ import type {
   StartPreset,
   Vm,
 } from "@impower/sparkdown/src/vm";
-import { instructionAfterChunk, instructionAt } from "./programSteps";
+import { instructionAfterChunk, instructionAt } from "./instructionPlaces";
 
 export type PositionedVm = Pick<Vm, "standing" | "stack" | "start" | "applySaveValues">;
 

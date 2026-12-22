@@ -29,7 +29,6 @@ import type { ProgramView } from "../program/ProgramView";
 import type { DocumentLocation } from "../types/DocumentLocation";
 import type { ScriptLocation } from "../types/ScriptLocation";
 import { drawsSettled } from "../utils/drawsSettled";
-import { stepStarts } from "../utils/programSteps";
 import { storyPositions, type StoryPositions } from "../utils/storyPositions";
 import { storyRuns } from "../utils/storyRuns";
 import type { BeatPresenter } from "./BeatPresenter";
@@ -622,13 +621,7 @@ export class StoryRunner {
     this._executionStepsRemaining -= Math.max(0, run.steps - 1);
     const overran = run.steps > budget;
     const last = this.passEarlierSteps(run);
-    const ownDiagnostics =
-      run.diagnostics.findLastIndex(
-        ({ severity, address }) =>
-          severity === "warning" &&
-          !(address !== null && last.includes(address)),
-      ) + 1;
-    this.noteRun(run, overran, ownDiagnostics);
+    this.noteRun(run, overran, run.instructionStarts.diagnostics.at(-1));
     if (overran) {
       return undefined;
     }
@@ -676,10 +669,10 @@ export class StoryRunner {
 
   protected passEarlierSteps({
     executed,
-    standing,
+    instructionStarts,
   }: RunResult): readonly ProgramAddress[] {
     const host = this._host;
-    const starts = stepStarts(this._view.root, executed, standing.at);
+    const starts = instructionStarts.executed;
     const start = starts.at(-1) ?? 0;
     const last = executed.slice(start);
     const before = executed[start - 1];
@@ -690,7 +683,7 @@ export class StoryRunner {
     if (host.awaitsRouteStep) {
       const passed = host.recordsExecuted
         ? executed.slice(0, start)
-        : starts.slice(1).map((next) => executed[next - 1]!);
+        : starts.slice(1).flatMap((next) => executed[next - 1] ?? []);
       for (const address of passed) {
         host.passed(address);
       }

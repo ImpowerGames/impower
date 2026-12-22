@@ -130,7 +130,8 @@ A batch leaves the same records as running its instructions one at a time. What 
 | The step budget | `steps` is what is left. One case differs: when the budget ends while a library function is calling the script back, a single step stops that call at the last instruction of the budget, and a batch lets it run on by at most the instructions the batch ran before the call. The story then ends with the same error at the same place. |
 | The call depth limit | `callDepth`. |
 | The beat's addresses, conditions, choices and diagnostics | The result lists them in the order they happened. |
-| The line the story stood on before the last instruction | The end of the step before it (`stepStarts`). An instruction and what it called back are one step. |
+| The line the story stood on before the last instruction | The last address before the last entry of `instructionStarts.executed`. An instruction and what it called back are one entry. |
+| The last instruction's error, reported before its own warnings and after earlier instructions' warnings | The last entry of `instructionStarts.diagnostics` says where its diagnostics begin. |
 
 A stop the author did not ask for is never reported: the runner notes what it stopped for and runs on.
 

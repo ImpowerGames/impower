@@ -173,6 +173,180 @@ scene start
 end
 `;
 
+export const RECURSIVE_CALLBACKS = `store n = 0
+store v = nil
+
+function sorted(k)
+  if k == 0 then
+    return 0
+  end
+  local t = {2, 3, 1}
+  table.sort(t, function(a, b)
+    sorted(k - 1)
+    n = n + 1
+    return a < b
+  end)
+  n = n + 100
+  return n
+end
+
+function guarded(k)
+  local ok = pcall(function()
+    if k > 0 then
+      guarded(k - 1)
+    end
+    local t = {2, 1}
+    table.sort(t, function(a, b)
+      local missing = nil
+      return missing.name
+    end)
+    n = n + 1000
+  end)
+  n = n + 1
+  return ok
+end
+
+function added(a, b)
+  if b > 0 then
+    n = n + 1
+    return v + (b - 1)
+  end
+  return b
+end
+
+scene start
+  First.
+  & sorted(2)
+  & n = n + 1
+  Sorted {n}.
+  & guarded(2)
+  & n = n + 1
+  Guarded {n}.
+  & v = setmetatable({}, { __add = added })
+  & n = v + 3
+  Added {n}.
+end
+`;
+
+export const HELD_CALLBACKS = `store n = 0
+store sorts = nil
+store tries = nil
+store again = nil
+
+function count(k)
+  n = n + k
+  return n
+end
+
+scene start
+  First.
+  & sorts = table.sort
+  & tries = pcall
+  & again = function(k)
+    if k > 0 then
+      return again(k - 1)
+    end
+    return count(k)
+  end
+  & sorts({3, 1, 2}, function(a, b)
+    count(1)
+    again(2)
+    return a < b
+  end)
+  & n = n + 1
+  Sorted {n}.
+  & tries(function()
+    count(5)
+    local missing = nil
+    return missing.name
+  end)
+  & n = n + 1
+  Tried {n}.
+  & again(3)
+  Again {n}.
+end
+`;
+
+export const REPEATED_WARNING = `store n = 0
+store t = {2, 1}
+
+function compare(a, b)
+  n = n + 1
+  local joined = __unjoined()
+  if n >= 2 then
+    local missing = nil
+    return missing.name
+  end
+  return a < b
+end
+
+scene start
+  First.
+  & table.sort(t, compare)
+  & table.sort(t, compare)
+  Never.
+end
+`;
+
+export const RECURSIVE_WARNING = `store n = 0
+
+function recur(k)
+  if k == 0 then
+    return 0
+  end
+  local t = {2, 1}
+  table.sort(t, function(a, b)
+    if k == 2 then
+      local joined = __unjoined()
+      recur(1)
+      local missing = nil
+      return missing.name
+    end
+    return a < b
+  end)
+  n = n + 100
+  return n
+end
+
+scene start
+  First.
+  & recur(2)
+  Never.
+end
+`;
+
+const endlessCallback = (sort: string): string => `store n = 0
+store sorts = nil
+
+function recur(k)
+  if k == 0 then
+    return 0
+  end
+  local t = {2, 1}
+  ${sort}(t, function(a, b)
+    if k == 2 then
+      recur(1)
+      while true do
+        n = n + 1
+      end
+    end
+    return a < b
+  end)
+  return n
+end
+
+scene start
+  First.
+  & sorts = table.sort
+  & recur(2)
+  Never.
+end
+`;
+
+export const ENDLESS_CALLBACK = endlessCallback("table.sort");
+
+export const ENDLESS_HELD_CALLBACK = endlessCallback("sorts");
+
 export const CALLBACK_ERROR = `store t = {3, 1, 2}
 store n = 0
 

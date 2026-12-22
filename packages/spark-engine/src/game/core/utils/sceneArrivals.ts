@@ -13,7 +13,7 @@ import {
   opOf,
 } from "@impower/sparkdown/src/program/ProgramInstructions";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
-import { instructionAt } from "./programSteps";
+import { instructionAt } from "./instructionPlaces";
 
 const defaultChoiceEntries = (chunk: ProgramChunk): ProgramAddress[] => {
   const entries: ProgramAddress[] = [];

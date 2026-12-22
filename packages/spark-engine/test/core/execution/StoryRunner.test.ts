@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Vm } from "@impower/sparkdown/src/vm";
 import { ErrorType } from "../../../src/game/core/enums/ErrorType";
-import { stepStarts } from "../../../src/game/core/utils/programSteps";
 import {
   MAIN_URI,
   firstDifference,
@@ -18,10 +17,16 @@ import {
   CALLBACK_ERROR,
   CLOSURES,
   DEFAULT_CHOICE,
+  ENDLESS_CALLBACK,
+  ENDLESS_HELD_CALLBACK,
+  HELD_CALLBACKS,
   LOOP,
   MENUS,
   PLAIN_ERROR,
   RECURSION,
+  RECURSIVE_CALLBACKS,
+  RECURSIVE_WARNING,
+  REPEATED_WARNING,
   SCENES,
   STREAM_HURRIES,
   STREAM_SLOWS,
@@ -78,10 +83,14 @@ const PLAYS: Record<string, string> = {
   CALLBACK_ERROR,
   CLOSURES,
   DEFAULT_CHOICE,
+  HELD_CALLBACKS,
   LOOP,
   MENUS,
   PLAIN_ERROR,
   RECURSION,
+  RECURSIVE_CALLBACKS,
+  RECURSIVE_WARNING,
+  REPEATED_WARNING,
   SCENES,
   STREAM_HURRIES,
   STREAM_SLOWS,
@@ -168,6 +177,27 @@ describe("what a beat reports", () => {
     ]);
   });
 
+  it.each([
+    [
+      "an instruction that warned before",
+      REPEATED_WARNING,
+      [ErrorType.Warning, ErrorType.Error, ErrorType.Warning],
+    ],
+    [
+      "a library call inside itself",
+      RECURSIVE_WARNING,
+      [ErrorType.Error, ErrorType.Warning],
+    ],
+  ])(
+    "comes as one instruction at a time reports it, for %s",
+    (_, source, types) => {
+      const { batched } = inBothWays(source, playThrough);
+      expect(
+        sent(batched, "game/runtimeError").map(({ type }) => type),
+      ).toEqual(types);
+    },
+  );
+
   it("keeps earlier instructions' warnings first, and the last one's error before its own warnings", () => {
     const played = recordGame(MENUS);
     const { vm } = played.game as { vm: Pick<Vm, "run"> };
@@ -181,8 +211,13 @@ describe("what a beat reports", () => {
       ) => ({ severity, message, address });
       const first = result.executed[0]!;
       const last = result.executed.at(-1)!;
+      const starts = result.instructionStarts;
       return {
         ...result,
+        instructionStarts: {
+          executed: starts.executed,
+          diagnostics: starts.diagnostics.with(-1, 1),
+        },
         diagnostics: [
           said("warning", "earlier", first),
           said("warning", "its warning", last),
@@ -407,12 +442,7 @@ describe("a step budget that ends inside a library function's callback", () => {
     expect(batched.game.ending).toEqual(single.game.ending);
     expect(batched.game.ending?.kind).toBe("error");
     const batch = batched.results.at(-1)!;
-    const starts = stepStarts(
-      batched.game.program.chunks!,
-      batch.executed,
-      batch.standing.at,
-    );
-    const before = starts.at(-1)!;
+    const before = batch.instructionStarts.executed.at(-1)!;
     const beats = batched.results.length - 1;
     const beatSteps = batched.results
       .slice(0, beats)
@@ -422,6 +452,26 @@ describe("a step budget that ends inside a library function's callback", () => {
     expect(batch.steps).toBeGreaterThan(singleSteps);
     expect(batch.steps - singleSteps).toBeLessThanOrEqual(before);
   });
+});
+
+describe("a callback that never ends", () => {
+  it.each([
+    ["called by name", ENDLESS_CALLBACK],
+    ["called through a variable", ENDLESS_HELD_CALLBACK],
+  ])(
+    "is reported where the story stood before the library function %s",
+    (_, source) => {
+      const { batched, single } = playedBothWays(source, playThrough, {
+        executionStepLimit: 400,
+      });
+      const errors = sent(batched, "game/runtimeError");
+      expect(errors).toHaveLength(1);
+      expect(errors).toEqual(sent(single, "game/runtimeError"));
+      expect(errors[0].location.range.start.line).toBe(
+        lineOf(source, "local t = {2, 1}") + 1,
+      );
+    },
+  );
 });
 
 describe("the call depth limit", () => {
