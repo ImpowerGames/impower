@@ -2242,6 +2242,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   override async onConnected() {
     this._morphSent.clear();
     this._morphWritten.clear();
+    this._morphsOffered.clear();
     this.discardCompose();
     this._showingSent = undefined;
     this._lineSent = undefined;
@@ -6037,6 +6038,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _morphsAhead: MorphRef[] = [];
 
+  protected _morphsOffered = new Set<string>();
+
   protected bakedHere(contents: (WriteImageInstruction["content"] | undefined)[]): MorphRef[] {
     const plays = contents.flatMap((content) => content?.morph?.plays ?? []);
     const refs = [...plays, ...plays.flatMap((play) => play.picture?.files.flatMap((file) => file.plays ?? []) ?? [])]
@@ -6068,7 +6071,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!ref || this._morphsShown.has(key)) {
       return;
     }
-    if (this._morphAnswered.has(key)) {
+    if (this._morphAnswered.has(key) || this._morphsOffered.has(key)) {
       this._morphsShown.set(key, ref);
     } else if (!this._morphsAhead.some((ahead) => ahead.key === key)) {
       this._morphsAhead.unshift(ref);
@@ -12361,7 +12364,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       styleInstructions(element: Element, picture: string, before: ImageState[], instant: boolean): WriteImageInstruction[] {
         const instructions = this.draft([{ control: "show", assets: [picture], speaker: "" }], instant, this.viewAfter(before), element.name, false);
-        $.bakedHere(instructions.map((instruction) => instruction.content));
+        $.bakedHere(instructions.map((instruction) => instruction.content)).forEach((ref) => $._morphsOffered.add(ref.key));
         return instructions;
       }
 

@@ -289,7 +289,7 @@ describe("the bakes of draw-ahead pictures that were put away (#3626)", () => {
       expect([...t.running.keys()]).toEqual(["look7", "look0"]);
     });
 
-    test("offering it to the page bakes nothing until the page asks", async () => {
+    test("offering it to the page bakes nothing until the page shows it and asks, and then nothing stops the bake", async () => {
       const t = await styled();
       let writes: any[] = [];
       const offer = () => {
@@ -297,9 +297,13 @@ describe("the bakes of draw-ahead pictures that were put away (#3626)", () => {
       };
       expect(await t.after(offer)).toEqual([]);
       const key = writes[0].params.instructions[0].content.morph.plays[0].ref.key;
-      expect(await t.after(t.need(key))).toEqual([]);
-      expect(await t.finish("look7")).toEqual(["finish look7", "start look0"]);
+      expect(await t.after(t.need(key))).toEqual(["start look0"]);
       expect(t.keys.get("look0")).toBe(key);
+      expect(await t.after(t.settle)).toEqual([]);
+      expect(await t.finish("look7")).toEqual(["finish look7"]);
+      expect(await t.after(t.settle)).toEqual([]);
+      expect(await t.finish("look0")).toEqual(["finish look0"]);
+      expect(t.answered()).toEqual([t.keys.get("look7"), key]);
     });
   });
 
