@@ -25,8 +25,6 @@ function coordinatorOf(looks: Record<string, unknown>) {
   return { morphs, emit, warn, content };
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-
 describe("MorphCoordinator", () => {
   test("places each layer's morph after the pictures written before it", () => {
     const { content } = coordinatorOf({
@@ -61,23 +59,28 @@ describe("MorphCoordinator", () => {
 
   test("sends an artifact once, again when it is asked for, and again after the page connects", async () => {
     const { morphs, emit, content } = coordinatorOf({ late: { layers: [layerOf(REF)], refs: [REF] } });
-    const sent = async () => {
-      await settle();
-      return emit.mock.calls.map(([message]) => message.params.key);
-    };
+    const resolve = vi.fn(() => Promise.resolve({ artifact: {}, release: () => {} }));
+    (morphs as any)._host = { resolve };
+    const sent = (count: number) =>
+      vi.waitFor(() =>
+        expect(emit.mock.calls.map(([message]) => message.params.key)).toEqual(Array(count).fill("blink-key")),
+      );
     content("late");
     content("late");
-    expect(await sent()).toEqual(["blink-key"]);
+    expect(resolve).toHaveBeenCalledTimes(1);
+    await sent(1);
     content("late");
-    expect(await sent()).toHaveLength(1);
+    expect(resolve).toHaveBeenCalledTimes(1);
     morphs.redeliver("blink-key");
     morphs.redeliver("unknown");
-    expect(await sent()).toHaveLength(2);
+    expect(resolve).toHaveBeenCalledTimes(2);
+    await sent(2);
     morphs.forgetDeliveries();
     morphs.redeliver("blink-key");
-    expect(await sent()).toHaveLength(2);
+    expect(resolve).toHaveBeenCalledTimes(2);
     content("late");
-    expect(await sent()).toHaveLength(3);
+    expect(resolve).toHaveBeenCalledTimes(3);
+    await sent(3);
   });
 
   test("two morphs on one layer that overlap stay still, with one warning", () => {

@@ -907,9 +907,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _screenEdits = 0;
 
-  protected _destructions = 0;
+  protected _departures = 0;
 
-  protected readonly _destroyed = new WeakSet<Element>();
+  protected readonly _departed = new WeakSet<Element>();
 
   protected _displayTargetsChanged = false;
 
@@ -3925,9 +3925,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     };
     collect(element);
-    this._destructions += 1;
+    this._departures += 1;
     for (const el of destroyed) {
-      this._destroyed.add(el);
+      this._departed.add(el);
       this.regions.ownerGone(el);
     }
     if (this._exits.size > 0) {
@@ -7059,13 +7059,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected sweepScope(scope: ReactiveScope): void {
-    if (scope.swept === this._destructions) {
+    if (scope.swept === this._departures) {
       return;
     }
-    scope.swept = this._destructions;
+    scope.swept = this._departures;
     const { texts, attrs, styles, sliderFills, streams, casts } = scope;
     for (const entries of [texts, attrs, styles, sliderFills, streams, casts]) {
-      keepOnly(entries as { element: Element }[], ({ element }) => !this._destroyed.has(element));
+      keepOnly(entries as { element: Element }[], ({ element }) => !this._departed.has(element));
     }
     keepOnly(scope.regions, isLive);
   }
@@ -7348,6 +7348,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.regions.end(this.regionsIn(group));
   }
 
+  protected stopWithin(root: Element): void {
+    this._departed.add(root);
+    this.regions.stopIn(root);
+    for (const child of root.children) {
+      this.stopWithin(child);
+    }
+  }
+
   protected endRegionsWithin(root: Element): void {
     this.regions.ownerGone(root);
     for (const child of root.children) {
@@ -7364,6 +7372,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const regions = this.regionsIn(group);
     regions.forEach((region) => this.regions.stop(region));
+    this._departures += 1;
+    roots.forEach((root) => this.stopWithin(root));
     this.regions.onceGone(roots, () => {
       this.regions.end(regions);
       gone();

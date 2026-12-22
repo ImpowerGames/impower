@@ -23,6 +23,10 @@ export class RegionLifetimes<Owner extends object, Region extends LivedRegion<Ow
     region.ended = true;
   }
 
+  stopIn(owner: Owner): void {
+    this._regions.get(owner)?.forEach((region) => this.stop(region));
+  }
+
   end(regions: Iterable<Region>): void {
     for (const region of regions) {
       this.stop(region);
@@ -32,6 +36,10 @@ export class RegionLifetimes<Owner extends object, Region extends LivedRegion<Ow
   }
 
   onceGone(owners: readonly Owner[], then: () => void): void {
+    if (owners.length === 0) {
+      then();
+      return;
+    }
     let left = owners.length;
     const gone = () => {
       left -= 1;

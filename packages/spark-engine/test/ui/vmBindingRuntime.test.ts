@@ -242,6 +242,13 @@ describe("RegionLifetimes", () => {
     expect(released).toEqual(["loop"]);
   });
 
+  test("work waiting for no owner runs at once", () => {
+    const { regions } = lifetimes();
+    const done = vi.fn();
+    regions.onceGone([], done);
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
   test("work waiting for several owners runs when the last one has gone", () => {
     const { regions } = lifetimes();
     const [a, b] = [{ name: "a" }, { name: "b" }];

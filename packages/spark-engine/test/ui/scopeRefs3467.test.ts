@@ -74,8 +74,8 @@ const runtimeErrors = (h: UIHarness): string[] =>
     .filter((m: any) => m.method === "game/runtimeError")
     .map((m: any) => String(m.params?.message));
 
-async function connected(source: string, opts: Parameters<typeof createHarness>[2] = {}) {
-  const h = createHarness(STORES + source + START, 0, { reactive: true, connect: false, ...opts });
+async function connected(source: string, opts: Parameters<typeof createHarness>[2] = {}, stores = STORES) {
+  const h = createHarness(stores + source + START, 0, { reactive: true, connect: false, ...opts });
   expect(h.errors).toEqual([]);
   const refs = watchHeldRefs(h.game.vm);
   await h.reconnect();
@@ -238,6 +238,40 @@ describe("everything written between a component's braces stops while its slot i
     expect(refs.refused()).toBe(0);
   });
 
+  test.each([
+    [
+      "an element around the slot",
+      STORES.replace('    text "panel: {who.name}"\n    slot', '    box {\n      text "panel: {who.name}"\n      slot\n    }'),
+      FILLED,
+    ],
+    [
+      "an element inside the braces",
+      STORES,
+      FILLED.replace("panel(hero) {", "panel(hero) {\n    box {").replace(/\n  \}\n\}\n$/, "\n    }\n  }\n}\n"),
+    ],
+  ])("with %s, everything in it stops while it leaves", async (_name, stores, source) => {
+    expect(stores + source).toContain("box {");
+    const { h, refs, ui, run } = await connected(source, { holdPresence: true }, stores);
+    h.releasePresence();
+    await flushMicrotasks(10);
+    ui.moving = () => true;
+    ui.styled = () => true;
+    await run("hide");
+    expect(refs.count()).toBe(4);
+    h.messages.length = 0;
+    await run("other_items");
+    await run("other_hero");
+    const written = flattenMessages(h.messages).map((message) => message.params?.content?.text);
+    expect(written.filter((text) => typeof text === "string")).toEqual([]);
+    expect(refs.count()).toBe(4);
+    await run("show");
+    h.releasePresence();
+    await flushMicrotasks(10);
+    expect(refs.count()).toBe(6);
+    expect(ui.bindings.refs.held).toBe(6);
+    expect(refs.refused()).toBe(0);
+  });
+
   test("a save made while the slot is closed loads closed, and opens on the list it saved", async () => {
     const { h, refs, run } = await connected(FILLED);
     await run("hide");
@@ -360,6 +394,7 @@ describe("a rebuilt screen holds what the first one held", () => {
     const { h, refs, ui } = await connected(SHOWN);
     h.game.reset();
     expect(refs.count()).toBe(0);
+    expect(ui.bindings.refs.held).toBe(0);
     ui.refreshLayouts();
     expect(refs.count()).toBe(0);
     await h.reconnect();
@@ -572,8 +607,9 @@ describe("a line read before it is shown", () => {
   });
 
   test("gives them back when the game resets before it is shown", async () => {
-    const { h, refs } = await playing();
+    const { h, refs, ui } = await playing();
     h.game.reset();
     expect(refs.count()).toBe(0);
+    expect(ui.bindings.refs.held).toBe(0);
   });
 });
