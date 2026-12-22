@@ -8,6 +8,7 @@ import {
   STREAM_PROP_NAMES,
   STREAM_PROPS,
   STREAM_TEMPLATE_PROPS,
+  streamPropOf,
   writtenStreamProp,
   type StreamPropName,
 } from "./streamProps";
@@ -155,14 +156,11 @@ export interface TemplateRoot {
 
 const checkedPropProblems = (node: ElementNode): { key: string; message: string }[] => {
   const problems = STREAM_PROP_NAMES.flatMap((key) => {
-    const written = writtenStreamProp(node, key);
-    if (written === undefined) {
-      return [];
-    }
     if (!isStream(node)) {
-      return [{ key, message: onlyOnStream(key) }];
+      return streamPropOf(node, key) ? [{ key, message: onlyOnStream(key) }] : [];
     }
-    return readStreamProp(key, written).valid ? [] : [{ key, message: STREAM_PROP_VALUES[key] }];
+    const written = writtenStreamProp(node, key);
+    return written === undefined || readStreamProp(key, written).valid ? [] : [{ key, message: STREAM_PROP_VALUES[key] }];
   });
   const clear = Object.hasOwn(node.props ?? {}, "clear") ? node.props["clear"] : undefined;
   return clear?.kind === "literal" && typeof clear.value !== "boolean"

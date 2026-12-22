@@ -450,6 +450,25 @@ describe("a live value that is not valid is reported and the stream uses the bui
     expect(stack(h)).toBe("top");
   });
 
+  test("a value written inside quotes sets the prop, and is reported there when it is not valid", async () => {
+    const source = story(
+      phone('#advance="{mode}" #pause="{keep}s"'),
+      'keep = 1.5\nMIA: one\nMIA: two >\nkeep = -2\nMIA: three\nMIA: four >',
+    );
+    const h = await start(source);
+    expect(pacing(h)).toEqual({ auto: true, pause: 1.5 });
+    expect(notices(h)).toEqual([]);
+    await playTo(h, "three");
+    expect(pacing(h)).toEqual({ auto: true, pause: 0.4 });
+    const found = notices(h);
+    expect(found.map(({ message }) => message.split(". ")[0])).toEqual(["`#pause` got `-2s`"]);
+    const row = source.split("\n").findIndex((line) => line.includes("#pause="));
+    const column = source.split("\n")[row]!.indexOf('"{keep}s"');
+    expect(found[0].location.range.start.line).toBe(row);
+    expect(found[0].location.range.start.character).toBeGreaterThanOrEqual(column);
+    expect(found[0].location.range.start.character).toBeLessThanOrEqual(column + 2);
+  });
+
   test("a preview reports it once for a line before the previewed one", async () => {
     const h = await previewed(story(phone("#advance={mode}"), `mode = "fast"\n${LINES}`), "two", "three");
     expect(h.game.routeErrors.map(({ message }) => message.split(".")[0])).toEqual(["`#advance` got `fast`"]);

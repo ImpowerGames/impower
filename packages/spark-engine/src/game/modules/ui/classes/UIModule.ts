@@ -26,19 +26,13 @@ import { MorphNeedMessage } from "./messages/MorphNeedMessage";
 import { MorphStillMessage } from "./messages/MorphStillMessage";
 import { hashText } from "@impower/sparkdown/src/morph/hash";
 import { pageKey } from "../../../core/utils/pageKey";
-import {
-  liveSettingLayouts,
-  readSettings,
-  type RefusedSetting,
-  type StreamReading,
-  type StreamRun,
-} from "../../../core/classes/presenters/streamRuns";
+import type { StreamRun } from "../../../core/classes/presenters/streamRuns";
 import { endsLinesIn } from "../../../core/classes/presenters/textLayouts";
 import {
   finalBeatWritePhase,
   splitBeatWritePhases,
 } from "../../../core/classes/presenters/beatWrites";
-import { holdsWords, lineEntry, lineLabelled, streamAt, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
+import { aheadLine, holdsWords, lineEntry, lineLabelled, numberEntries, streamAt, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
 import { TemplatedScopes } from "../utils/templatedScopes";
 import { mountedBranch } from "../utils/mountedBranch";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
@@ -85,13 +79,7 @@ import {
   fromWord,
   isCast,
   isStream,
-  liveStreamProps,
-  readStreamProp,
-  refusedStreamProp,
-  streamPropOf,
-  streamSettingOf,
   type StreamSettings,
-  writtenStreamProp,
   viewCasts,
   viewStreamCallers,
   viewStreams,
@@ -184,7 +172,9 @@ import { bodyChildLists } from "../utils/bodyChildren";
 import { EmptiedPictures } from "../utils/EmptiedPictures";
 import { losesOwnContent, replacedPictures } from "../utils/losesOwnContent";
 import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
-import { diagnosticsAtBinding, flowStart } from "../utils/diagnosticsAtBinding";
+import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
+import { LiveStreamSettings } from "../utils/liveStreamSettings";
+import type { Presented, PresentedText } from "../types/Presented";
 import { placeWritten, startHeld, type PlayedTimes } from "../utils/heldStart";
 import { nextPictureView, pictureHide, pictureParts, type PictureView } from "../utils/pictureSequence";
 import { isSpeakerTarget } from "../../../core/classes/presenters/InteractiveFictionPresenter";
@@ -498,13 +488,6 @@ export interface StandingScreen {
 const sameLabels = (a: LineLabels | undefined, b: LineLabels | undefined): boolean =>
   a?.variant === b?.variant && a?.speaker === b?.speaker;
 
-const aheadLine = (beat: Instructions): StreamAheadLine => {
-  const line: StreamAheadLine = { text: beat.text ?? {} };
-  if (beat.variant) line.variant = beat.variant;
-  if (beat.speaker?.character) line.speaker = beat.speaker.character;
-  return line;
-};
-
 interface StyleImageSubject {
   subject: StyleSubject;
   conditions: StyleImageConditions;
@@ -669,22 +652,6 @@ interface StreamEntryView {
   carried?: boolean;
   repeated?: boolean;
   avatar?: string;
-}
-
-interface Presented {
-  time?: number;
-  cueTime?: number;
-  lag?: number;
-  complete: boolean;
-  held?: true;
-}
-
-interface PresentedText extends Presented {
-  sequence: TextInstruction[];
-  shown: number;
-  current: TextInstruction[];
-  currentShown: number;
-  line?: LineLabels;
 }
 
 interface CastEntryView {
@@ -998,7 +965,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override onProgramUpdate(): void {
     this.scopes.release();
-    this.streams.forgetRefused();
+    this.streamSettings.forgetRefused();
     this.catalog.rebuild();
   }
 
@@ -1020,7 +987,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override onReset() {
     this.bindings.refs.releaseAll();
-    this.streams.forgetRefused();
+    this.streamSettings.forgetRefused();
     this._carriedStylePictures = undefined;
     this._carriedStyleConditions = undefined;
     this.stateStore.forgetPassing();
@@ -1058,7 +1025,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override onReplay(): void {
     this.scopes.release();
-    this.streams.forgetRefused();
+    this.streamSettings.forgetRefused();
     this._returnMounts = this.setMountsAside();
   }
 
@@ -2019,6 +1986,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     bindLoop: (node, env, key, value) => this.bindLoopVars(node.bindings, env, key, value),
     holdEntries: (entries) => this.bindings.refs.hold(entries.flat()),
     releaseEnv: (env) => this.bindings.refs.releaseScope(env),
+  });
+
+  readonly streamSettings = new LiveStreamSettings({
+    game: () => this._game,
+    scopes: () => this.scopes,
+    quietly: (read) => this.bindings.quietly(read),
+    envAt: (node, at) => this.streams.scopeEnv(node, at),
   });
 
   protected attachedMount<M extends { element: Element }>(mounts: readonly M[] | undefined): M | undefined {
@@ -5828,7 +5802,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (templated) {
       const { key, layout, index } = templated;
       const at = { layout, index };
-      const bottom = this.streams.stackAtMount(node, at, scope.env) === "bottom";
+      const bottom = this.streamSettings.stackAtMount(node, at, scope.env) === "bottom";
       if (bottom) {
         this.updateElement(el, { attributes: { [STREAM_STACK_ATTRIBUTE]: "bottom" } });
       }
@@ -6413,16 +6387,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.mountEvent(el, ev, scope);
     }
     return el;
-  }
-
-  protected locationOfProp(prop: PropValue | undefined): ScriptLocation | undefined {
-    const binding =
-      prop?.kind === "binding"
-        ? prop.binding
-        : prop?.kind === "content"
-          ? prop.content.flatMap((part) => (part.kind === "binding" ? [part.binding] : []))[0]
-          : undefined;
-    return binding && this._game.scriptLocationOf(flowStart(this._game.program.chunks, binding.exprId));
   }
 
   protected resolveShown(propValue: PropValue, env: ReactiveEnv): unknown {
@@ -11055,10 +11019,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected _closing = new Map<string, StreamState>();
 
-      protected _stacks = new Map<string, StreamSettings["stack"]>();
-
-      protected _refused = new Set<string>();
-
       protected _loaded = false;
 
       protected _resumed = false;
@@ -11080,21 +11040,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._loaded = true;
         this._reveals.clear();
         this._closing.clear();
-        this._stacks.clear();
+        $.streamSettings.keepStacksOf([]);
         this._typing.clear();
         this._beat = undefined;
         for (const stream of Object.values($._state.streams ?? {})) {
-          if (stream.next !== undefined) {
-            continue;
-          }
-          stream.entries = stream.entries.map((entry, index) => ({ ...entry, id: index }));
-          if (stream.absorbed) {
-            stream.absorbed = stream.absorbed.map((entry, index) => ({
-              ...entry,
-              id: (stream.restart ? 0 : stream.current) + index,
-            }));
-          }
-          stream.next = stream.entries.length - (stream.reserved ?? 0);
+          numberEntries(stream);
         }
       }
 
@@ -11137,8 +11087,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         for (const layout of $.openedLayoutsAfter(events)) {
           const own = events.filter((event) => event.name === layout);
           const closed = own.some((event) => event.control === ViewVerb.close);
-          const restarted =
-            closed || own.some((event) => event.control === ViewVerb.clear);
           const lines = viewStreams(sparkle, layout).map((node, index) => {
             const id = streamKey(layout, index);
             const at = { layout, index };
@@ -11153,27 +11101,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const entered = lines.some((stream) => stream.line !== undefined);
           const repeated =
             Boolean(instructions.hold) || lines.some(({ id }) => states[id]?.beat === beat);
-          for (const [index, { node, id, at, line, joins }] of lines.entries()) {
+          for (const { node, id, at, line, joins } of lines) {
             const lane = run?.lanes.get(id);
             const stream = states[id] ?? { entries: [], current: 0 };
             const repeat = stream.beat === beat || Boolean(instructions.hold);
             const previous = this.runOf(id);
-            const { settings, refused } = lane?.gathering ?? this.readingAt(node, at, instructions);
-            const cleared = own.findLast((event) => event.control === ViewVerb.clear && event.carry);
-            const clearing = this.carryAt(cleared, index) ?? { carry: settings.carry, refused };
-            const ended = !previous || Boolean(previous.ends) || (settings.replace === "run" && Boolean(previous.waited));
-            const turns = settings.replace === "run" && (ended || Boolean(previous?.unturned) || !entered);
+            const takes = line !== undefined || joins;
             const empties =
-              settings.clear && !repeated && !line && !joins &&
+              marksClear(node) && !repeated && !takes &&
               stream.entries.length > (stream.reserved ?? 0) && endsLinesIn($._game, instructions, layout);
-            const clears = restarted || (turns && adds) || empties;
-            const turnCarry = turns && adds ? settings.carry : Infinity;
-            const carry = empties ? 0 : clears ? Math.min(restarted ? clearing.carry : Infinity, turnCarry) : undefined;
-            this.warnRefused(node, id, [
-              ...(line || joins ? refused : []),
-              ...(restarted && !closed ? clearing.refused.filter(({ name }) => name === "carry") : []),
-            ]);
-            this.restack(id, line || joins || !this._stacks.has(id) ? settings.stack : this._stacks.get(id)!);
+            const { stack, turns, clears, carry, run: counted } = $.streamSettings.turnOf(instructions, {
+              node, at, lane, previous, events: own, takes, entered, adds, empties,
+            });
+            this.restack(id, stack);
             const kept = repeated ? ownEntry($._state.streamAhead, id) : lane?.ahead.map(aheadLine);
             if (kept && kept.length > 0) {
               aheads.set(id, kept);
@@ -11183,12 +11123,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 runs.set(id, previous);
               }
             } else if (adds || entered) {
-              runs.set(id, {
-                lines: (restarted || ended ? 0 : (previous?.lines ?? 0)) + 1,
-                ...(!lane || lane.ends ? { ends: true as const } : {}),
-                ...(lane?.waits && !lane.ends && liveStreamProps(node).includes("replace") ? { waited: true as const } : {}),
-                ...(turns && !clears ? { unturned: true as const } : {}),
-              });
+              runs.set(id, counted);
             }
             const reserves = lane !== undefined && !(turns && !clears);
             const endsAfter = (position: number, from: StreamEntry | undefined) => {
@@ -11240,11 +11175,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             this._closing.set(id, stream);
           }
         }
-        for (const id of [...this._stacks.keys()]) {
-          if (!live[id]) {
-            this._stacks.delete(id);
-          }
-        }
+        $.streamSettings.keepStacksOf(Object.keys(live));
         if (Object.keys(live).length > 0) {
           $._state.streams = live;
         } else {
@@ -11262,29 +11193,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
-      readingOf(node: StreamNode, at: StreamAt): StreamReading {
-        const envOf = () => this.scopeEnv(node, at);
-        return readSettings(node, (name) => $.scopes.valueOf(node, name, envOf));
-      }
-
-      protected readingAt(node: StreamNode, at: StreamAt, instructions: Instructions): StreamReading {
-        return $.scopes.forLine(instructions, () => this.readingOf(node, at));
-      }
-
-      stackAtMount(node: StreamNode, at: StreamAt, env: ReactiveEnv): StreamSettings["stack"] {
-        const known = this._stacks.get(streamKey(at.layout, at.index));
-        if (known) {
-          return known;
-        }
-        const envOf = () => $.scopes.envOf(at.layout, node, env);
-        const { value } = $.bindings.quietly(() =>
-          readSettings(node, (name) => (name === "stack" ? $.scopes.valueOf(node, name, envOf) : undefined)),
-        );
-        return value.settings.stack;
-      }
-
       protected restack(id: string, stack: StreamSettings["stack"]): void {
-        this._stacks.set(id, stack);
+        $.streamSettings.keepStack(id, stack);
         const bottom = stack === "bottom";
         for (const mount of this._mounted.get(id) ?? []) {
           if (mount.bottom === bottom) {
@@ -11298,52 +11208,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             }
           }
         }
-      }
-
-      noteClears(beats: readonly Instructions[]): void {
-        const layouts = liveSettingLayouts($._game);
-        const events = layouts.length > 0 ? beats.flatMap((beat) => Object.values(beat.layout ?? {}).flat()) : [];
-        for (const event of events) {
-          if (event.control !== ViewVerb.clear || event.carry || !layouts.includes(event.name)) {
-            continue;
-          }
-          const nodes = viewStreams($._game.program?.sparkle, event.name);
-          if (nodes.some((node) => liveStreamProps(node).includes("carry"))) {
-            event.carry = $.scopes.apart(() =>
-              nodes.map((node, index) => {
-                const envOf = () => this.scopeEnv(node, { layout: event.name, index });
-                const written = writtenStreamProp(node, "carry");
-                return (typeof written === "number" ? written : $.scopes.valueOf(node, "carry", envOf)) ?? null;
-              }),
-            );
-          }
-        }
-      }
-
-      protected carryAt(
-        cleared: LayoutInstruction | undefined,
-        index: number,
-      ): { carry: number; refused: RefusedSetting[] } | undefined {
-        const got = cleared?.carry?.[index];
-        if (got === undefined) {
-          return undefined;
-        }
-        const refused = got !== null && !readStreamProp("carry", got).valid;
-        return { carry: streamSettingOf("carry", got), refused: refused ? [{ name: "carry", got }] : [] };
-      }
-
-      protected warnRefused(node: StreamNode, id: string, refused: readonly RefusedSetting[]): void {
-        for (const { name, got } of refused) {
-          const key = JSON.stringify([id, name, got]);
-          if (!this._refused.has(key)) {
-            this._refused.add(key);
-            $._game.warnOnRoute(refusedStreamProp(name, got), $.locationOfProp(streamPropOf(node, name)));
-          }
-        }
-      }
-
-      forgetRefused(): void {
-        this._refused.clear();
       }
 
       protected recordStream(
@@ -11508,7 +11372,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return index < 0 ? {} : this.scopeEnv(nodes[index]!, { layout, index });
       }
 
-      protected scopeEnv(node: StreamNode, at: StreamAt): ReactiveEnv {
+      scopeEnv(node: StreamNode, at: StreamAt): ReactiveEnv {
         return $.scopes.envOf(at.layout, node, $.attachedMount(this._mounted.get(streamKey(at.layout, at.index)))?.scope.env);
       }
 
@@ -11852,8 +11716,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._closing.clear();
         for (const [id, mounts] of this._mounted) {
           const mount = $.attachedMount(mounts);
-          if (mount && !this._stacks.has(id)) {
-            this.restack(id, this.stackAtMount(mount.node, mount.at, mount.scope.env));
+          if (mount && !$.streamSettings.stacked(id)) {
+            this.restack(id, $.streamSettings.stackAtMount(mount.node, mount.at, mount.scope.env));
           }
         }
         this._presented = { instant: true };

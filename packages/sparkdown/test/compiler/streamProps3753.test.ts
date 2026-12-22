@@ -176,10 +176,12 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
     ]);
   });
 
-  test("a bound value gets neither warning", () => {
-    const bound = NAMES.map((name) => `#${name}={setting}`).join(" ");
-    expect(warnings(`store setting = "auto"\n${view(bound)}`)).toEqual([]);
-    expect(warnings(`store setting = "auto"\nview phone {\n  thread ${bound} { text }\n}\n`)).toEqual([]);
+  test.each(["{setting}", '"{setting}"'])("a live value %s gets the placement warning away from a stream, and none on one", (value) => {
+    const live = NAMES.map((name) => `#${name}=${value}`).join(" ");
+    expect(warnings(`store setting = "auto"\n${view(live)}`)).toEqual([]);
+    expect(warnings(`store setting = "auto"\nview phone {\n  thread ${live} { text }\n}\n`)).toEqual(
+      NAMES.map((name) => `2 #${name}=${value} | \`#${name}\` only applies to a \`stream\`.`),
+    );
   });
 });
 

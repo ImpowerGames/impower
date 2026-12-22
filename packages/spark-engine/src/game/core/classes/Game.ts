@@ -143,7 +143,8 @@ import {
   menuLeavesWithItsLayout,
   openInitialLayouts,
 } from "./presenters/textLayouts";
-import { gatheredLines, liveSettingLayouts, markRun, streamRun } from "./presenters/streamRuns";
+import { isOnLineAfter, isScreenLine } from "./presenters/screenLine";
+import { gathersAhead, linesGathered, markRun } from "./presenters/streamRuns";
 import { GameAutoAdvancedToContinueMessage } from "./messages/GameAutoAdvancedToContinueMessage";
 import { GameAwaitingInteractionMessage } from "./messages/GameAwaitingInteractionMessage";
 import { GameChosePathToContinueMessage } from "./messages/GameChosePathToContinueMessage";
@@ -1961,11 +1962,7 @@ export class Game<T extends M = {}> {
   }
 
   protected reachTargetStoppedByEngine(): void {
-    if (
-      this._simulation !== "simulating" ||
-      this._startAddress == null ||
-      !this._runtimeState.pathsExecutedThisFrame.has(this._startAddress)
-    ) {
+    if (!this.simulatedToTarget()) {
       return;
     }
     this._vm.end();
@@ -2934,22 +2931,12 @@ export class Game<T extends M = {}> {
       }
 
       const status = this._vm.standing().status;
-      if (status !== "paused") {
-        if (this.simulatedToTarget()) {
-          if (this._linesBeforeTarget === 0) {
-            this.showSimulatedScreenLine();
-            this.endTargetWatch();
-            this.checkpoint();
-            this._simulation = "success";
-            return true;
-          }
-          this.endTargetWatch();
-          if (!Game.runs(status) || !this.readsAhead(traversal)) {
-            this._linesBeforeTarget -= 1;
-            this.showBeat(this.flushBeat() ?? null, "playing");
-            continue;
-          }
-        }
+      const atTarget = this.stopAtTarget(status, traversal);
+      if (atTarget === "reached") {
+        return true;
+      }
+      if (atTarget === "showed") {
+        continue;
       }
 
       if (
@@ -3009,10 +2996,6 @@ export class Game<T extends M = {}> {
             this.module.interpreter.state,
           );
         }
-        if (this._simulation === "simulating" && !this.simulatedToTarget()) {
-          this._linesBeforeTarget =
-            liveSettingLayouts(this).length > 0 ? gatheredLines(this.module.interpreter.queuedBeats) : 0;
-        }
         const budget = this._executionStepsRemaining;
         const run = this._vm.run({
           steps: 1,
@@ -3063,11 +3046,9 @@ export class Game<T extends M = {}> {
             shown.choices.map((choice) => choice.parts),
             shown.parts,
             location,
-            this._simulation === "simulating" &&
-              this._startAddress != null &&
-              this._runtimeState.pathsExecutedThisFrame.has(this._startAddress),
+            this.simulatedToTarget(),
           );
-          this.module.ui.streams.noteClears(this.module.interpreter.queuedBeats);
+          this.module.ui.streamSettings.noteClears(this.module.interpreter.queuedBeats);
           if (screenLine) {
             this.placeSimulatedScreenLine(screenLine);
           }
@@ -3244,17 +3225,35 @@ export class Game<T extends M = {}> {
   }
 
   protected readsAhead(traversal: "in" | "out" | "over" | "continue"): boolean {
-    if (traversal !== "continue") {
-      return false;
+    const { status } = this._vm.standing();
+    return traversal === "continue" && gathersAhead(this, status, this._simulation, this._saves.resumeRequeued);
+  }
+
+  protected stopAtTarget(
+    status: Standing["status"],
+    traversal: "in" | "out" | "over" | "continue",
+  ): "reached" | "showed" | null {
+    if (!this.simulatedToTarget()) {
+      this._linesBeforeTarget = this._simulation === "simulating" ? linesGathered(this) : 0;
+      return null;
     }
-    const live = liveSettingLayouts(this).length > 0;
-    if (live && this._vm.standing().status === "paused") {
-      return true;
+    if (status === "paused") {
+      return null;
     }
-    if (this._simulation === "simulating" && !live) {
-      return false;
+    if (this._linesBeforeTarget === 0) {
+      this.showSimulatedScreenLine();
+      this.endTargetWatch();
+      this.checkpoint();
+      this._simulation = "success";
+      return "reached";
     }
-    return streamRun(this, this.module.interpreter.queuedBeats, this._saves.resumeRequeued).open;
+    this.endTargetWatch();
+    if (Game.runs(status) && this.readsAhead(traversal)) {
+      return null;
+    }
+    this._linesBeforeTarget -= 1;
+    this.showBeat(this.flushBeat() ?? null, "playing");
+    return "showed";
   }
 
   protected simulatedToTarget(): boolean {
@@ -3266,39 +3265,16 @@ export class Game<T extends M = {}> {
   }
 
   protected simulationCarriesScreenLine(): boolean {
-    if (this._simulation !== "simulating") {
-      return false;
-    }
-    const queued = this.module.interpreter.queuedBeats;
-    const beat = queued[0];
-    return (
-      queued.length === 1 &&
-      beat?.layout != null &&
-      !beat.text &&
-      !beat.load?.length &&
-      !beat.cutscene?.length &&
-      !beat.choices?.length
-    );
+    return this._simulation === "simulating" && isScreenLine(this.module.interpreter.queuedBeats);
   }
 
   protected _simulatedScreenLine: Instructions | null = null;
 
   protected placeSimulatedScreenLine(screenLine: Instructions): void {
     const interpreter = this.module.interpreter;
-    const queued = interpreter.queuedBeats;
-    const beat = queued[0];
-    const above = screenLine.source;
-    const below = beat?.source;
+    const beat = interpreter.queuedBeats[0];
     const joined =
-      beat?.text &&
-      !beat.load?.length &&
-      !beat.cutscene?.length &&
-      above != null &&
-      below != null &&
-      above[0] === below[0] &&
-      above[3] + 1 === below[1] &&
-      this._startAddress != null &&
-      this._runtimeState.pathsExecutedThisFrame.has(this._startAddress)
+      isOnLineAfter(screenLine, beat) && this.simulatedToTarget()
         ? interpreter.joinLayoutBefore(beat, screenLine)
         : undefined;
     if (joined) {
@@ -3930,18 +3906,6 @@ export class Game<T extends M = {}> {
 
   warn(message: string, location?: ScriptLocation) {
     this.Error(message, ErrorType.Warning, location);
-  }
-
-  warnOnRoute(message: string, location?: ScriptLocation) {
-    const at = JSON.stringify(this.getDocumentLocation(location));
-    const kept =
-      this._replaying &&
-      this._routeErrors.some(
-        ({ error }) => error.message === message && JSON.stringify(error.location) === at,
-      );
-    if (!kept) {
-      this.warn(message, location);
-    }
   }
 
   log(message: unknown, severity: "info" | "warning" | "error" = "info") {

@@ -10,6 +10,7 @@ import {
   type StreamPropName,
   type StreamSettings,
 } from "@impower/sparkdown/src/compiler/syntax";
+import type { Standing } from "@impower/sparkdown/src/vm";
 import type { ElementNode, StreamNode } from "@impower/sparkdown/src/compiler/types";
 import type { LayoutInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
@@ -150,8 +151,27 @@ const stopsAfter = (beat: Instructions): boolean => Boolean(beat.hold) || (beat.
 const pending = (beat: Instructions): boolean =>
   !beat.text && !beat.load && !beat.cutscene && !(beat.choices?.length ?? 0);
 
-export const gatheredLines = (beats: readonly Instructions[]): number =>
-  beats.length - (beats.length > 0 && pending(beats.at(-1)!) ? 1 : 0);
+export function linesGathered(game: Game): number {
+  const beats = game.module.interpreter.queuedBeats;
+  const last = beats.at(-1);
+  return last && liveSettingLayouts(game).length > 0 ? beats.length - (pending(last) ? 1 : 0) : 0;
+}
+
+export function gathersAhead(
+  game: Game,
+  status: Standing["status"],
+  simulation: Game["simulation"],
+  firstCounted: boolean,
+): boolean {
+  const live = liveSettingLayouts(game).length > 0;
+  if (live && status === "paused") {
+    return true;
+  }
+  return (
+    (live || simulation !== "simulating") &&
+    streamRun(game, game.module.interpreter.queuedBeats, firstCounted).open
+  );
+}
 
 function runLines(game: Game, beats: readonly Instructions[]): (index: number) => RunLine {
   const lines: RunLine[] = [];
@@ -190,7 +210,7 @@ function gatheringOf(
         takesLine(game, stream, line(index).routed),
     ));
   const readings: StreamReading[][] = [];
-  const readNow = () => nodes.map(({ node, at }) => ui.streams.readingOf(node, at));
+  const readNow = () => nodes.map(({ node, at }) => ui.streamSettings.readingOf(node, at));
   const read = (index: number): StreamReading[] =>
     (readings[index] ??= unfinished(index)
       ? ui.scopes.apart(readNow)
@@ -251,6 +271,36 @@ const restarts = (own: LayoutInstruction[], layout: string): boolean =>
       (event.control === ViewVerb.clear || event.control === ViewVerb.close),
   );
 
+function openingLanes(
+  game: Game,
+  first: Instructions,
+  restarted: boolean,
+  { streams, taking }: GatheredLine,
+  firstCounted: boolean,
+): { waits: boolean; opened: { key: string; lane: StreamLane; position: number }[] } {
+  const reached = streams.map(({ at, settings }) =>
+    restarted
+      ? 1
+      : Math.max(
+          game.module.ui.streams.runLines(at.layout, at.index, settings.replace === "run") +
+            (firstCounted ? 0 : 1),
+          1,
+        ),
+  );
+  const limited = waitsAtLimit(taking, ({ at }) => reached[at.index]);
+  const waits = limited || waitsAfter(first, taking);
+  const opened = streams.map((gathering, index) => {
+    const position = reached[index]!;
+    const ends = endsRun(first, gathering, taking, limited) || (limited && position % RUN_LINE_LIMIT === 0);
+    return {
+      key: streamKey(gathering.at.layout, index),
+      lane: { gathering, takes: taking.includes(gathering), ahead: [], follows: false, ends, waits },
+      position,
+    };
+  });
+  return { waits, opened };
+}
+
 export function streamRun(
   game: Game,
   beats: readonly Instructions[],
@@ -270,28 +320,13 @@ export function streamRun(
       .filter(([, gathered]) => gathered(0).taking.length > 0),
   );
   for (const [layout, gathered] of gatherings) {
-    const { streams, taking } = gathered(0);
-    const reached = streams.map(({ at }) =>
-      restarts(line(0).own, layout)
-        ? 1
-        : Math.max(
-            game.module.ui.streams.runLines(layout, at.index, streams[at.index]!.settings.replace === "run") +
-              (firstCounted ? 0 : 1),
-            1,
-          ),
-    );
-    const limited = waitsAtLimit(taking, ({ at }) => reached[at.index]);
-    const waits = limited || waitsAfter(first, taking);
+    const { waits, opened } = openingLanes(game, first, restarts(line(0).own, layout), gathered(0), firstCounted);
     if (waits) {
       waited.add(layout);
     }
-    for (const [index, gathering] of streams.entries()) {
-      const key = streamKey(layout, index);
-      const position = reached[index]!;
-      const ends =
-        endsRun(first, gathering, taking, limited) || (limited && position % RUN_LINE_LIMIT === 0);
-      lanes.set(key, { gathering, takes: taking.includes(gathering), ahead: [], follows: false, ends, waits });
-      if (!ends) {
+    for (const { key, lane, position } of opened) {
+      lanes.set(key, lane);
+      if (!lane.ends) {
         positions.set(key, position);
       }
     }
