@@ -1,7 +1,20 @@
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
-import type { StartingDisplayMode } from "../../../core/classes/messages/SetStartingDisplayModeMessage";
+import type { StartingDisplayMode } from "../../../core/types/StartingDisplayMode";
+import type { RecursiveReadonly } from "../../../core/types/RecursiveReadonly";
+import {
+  UIStateStore,
+  type ContentRecords,
+  type OpenLayout,
+  type ImageRecords,
+  type LineLabels,
+  type LineText,
+  type ScreenState,
+  type StyleImageRecord,
+  type StyleImageRecords,
+  type UIState,
+} from "../state/UIStateStore";
 import {
   LAYOUT_VERBS,
   LayoutVerb,
@@ -548,7 +561,20 @@ interface UITree {
 
 type ShownValues = ReadonlyMap<string, string | number | boolean | null>;
 
-type ScreenState = Omit<UIState, ContentStateKey | "page"> & { page: Omit<PageState, "shown" | "beat" | "key"> };
+export {
+  pickImageRecords,
+  pickStyleImageRecords,
+  writeImageRecords,
+  writeStyleImageRecords,
+  type ImageRecords,
+  type LineLabels,
+  type LineText,
+  type OpenLayout,
+  type StyleImageNameState,
+  type StyleImageRecord,
+  type StyleImageRecords,
+  type UIState,
+} from "../state/UIStateStore";
 
 export interface StandingScreen {
   build: number;
@@ -556,11 +582,6 @@ export interface StandingScreen {
   contentOnly: boolean;
   pictures: string[];
   movable?: { values: ShownValues; state: ScreenState; content: ContentRecords };
-}
-
-export interface LineLabels {
-  variant?: string;
-  speaker?: string;
 }
 
 const sameLabels = (a: LineLabels | undefined, b: LineLabels | undefined): boolean =>
@@ -572,29 +593,6 @@ const aheadLine = (beat: Instructions): StreamAheadLine => {
   if (beat.speaker?.character) line.speaker = beat.speaker.character;
   return line;
 };
-
-export interface LineText extends LineLabels {
-  text: TextState[];
-}
-
-export interface OpenLayout {
-  name: string;
-  screen?: string;
-  auto?: true;
-}
-
-export interface StyleImageRecord {
-  at?: string;
-  wrote?: string;
-  shows?: ImageState[];
-  held?: true;
-  due?: true;
-  passing?: true;
-}
-
-export interface StyleImageNameState {
-  holds: Record<string, string[]>;
-}
 
 interface StyleImageSubject {
   subject: StyleSubject;
@@ -610,107 +608,9 @@ const ELEMENT_SUBJECT_TREE: StyleSubjectTree<Element> = {
   },
 };
 
-export interface UIState {
-  text?: Record<string, TextState[]>;
-  writtenTexts?: Record<string, true>;
-  lineText?: Record<string, LineText[]>;
-  line?: LineLabels;
-  textLine?: number;
-  textWritten?: Record<string, number>;
-  textCleared?: Record<string, number>;
-  pictureCleared?: string[];
-  image?: Record<string, ImageState[]>;
-  styleImage?: Record<string, StyleImageRecord>;
-  styleImageNames?: Record<string, StyleImageNameState>;
-  styleConditions?: Record<string, boolean>;
-  style?: Record<string, Record<string, string | null>>;
-  attributes?: Record<string, Record<string, string | null>>;
-  layout?: OpenLayout[];
-  screensClosed?: string[];
-  displayMode?: StartingDisplayMode;
-  page?: PageState;
-  streams?: Record<string, StreamState>;
-  streamRuns?: Record<string, StreamRunState>;
-  streamAhead?: Record<string, StreamAheadLine[]>;
-  casts?: Record<string, CastState>;
-}
-
-type ContentStateKey =
-  | "text"
-  | "writtenTexts"
-  | "lineText"
-  | "line"
-  | "textLine"
-  | "textWritten"
-  | "textCleared"
-  | "pictureCleared"
-  | "image";
-
-const screenStateOf = (state: UIState): ScreenState => {
-  const { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, image, page, ...screen } = state;
-  const { shown, beat, key, ...entries } = page ?? { entries: [], current: 0 };
-  return { ...screen, page: entries };
-};
-
-type ContentRecords = Pick<UIState, ContentStateKey>;
-
-const contentRecordsOf = (state: UIState): ContentRecords => {
-  const { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, image } = state;
-  return { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, image };
-};
-
 const READS_ONLY_GLOBALS = /^{?[\w\s.+\-*/%<>=~]+}?$/;
 
 const STRING_LITERALS = /"[^"\\\n]*"|'[^'\\\n]*'/g;
-
-export type ImageRecords = Pick<UIState, "image" | "pictureCleared">;
-
-export type StyleImageRecords = Pick<UIState, "styleImage" | "styleImageNames" | "styleConditions">;
-
-export function pickImageRecords(state: UIState): ImageRecords {
-  return { image: state.image, pictureCleared: state.pictureCleared };
-}
-
-export function pickStyleImageRecords(state: UIState): StyleImageRecords {
-  return {
-    styleImage: state.styleImage,
-    styleImageNames: state.styleImageNames,
-    styleConditions: state.styleConditions,
-  };
-}
-
-export function writeImageRecords(state: UIState, records: ImageRecords): void {
-  const { image, pictureCleared } = structuredClone(records);
-  if (image) {
-    state.image = image;
-  } else {
-    delete state.image;
-  }
-  if (pictureCleared) {
-    state.pictureCleared = pictureCleared;
-  } else {
-    delete state.pictureCleared;
-  }
-}
-
-export function writeStyleImageRecords(state: UIState, records: StyleImageRecords): void {
-  const { styleImage, styleImageNames, styleConditions } = structuredClone(records);
-  if (styleImage) {
-    state.styleImage = styleImage;
-  } else {
-    delete state.styleImage;
-  }
-  if (styleImageNames) {
-    state.styleImageNames = styleImageNames;
-  } else {
-    delete state.styleImageNames;
-  }
-  if (styleConditions) {
-    state.styleConditions = styleConditions;
-  } else {
-    delete state.styleConditions;
-  }
-}
 
 const PAGE_COLUMN = "textstreamcolumn";
 
@@ -1449,7 +1349,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   override onReset() {
     this._carriedStylePictures = undefined;
     this._carriedStyleConditions = undefined;
-    this._transientStyleImages?.clear();
+    this.stateStore.forgetPassing();
     this.settleBeat();
     this._exits.clear();
     this._inlineLayout = false;
@@ -1465,7 +1365,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   override async onLoad() {
     this._carriedStylePictures = undefined;
     this._carriedStyleConditions = undefined;
-    this._transientStyleImages?.clear();
+    this.stateStore.forgetPassing();
     this._morphEpoch += 1;
     this._clearedPictures = undefined;
     this._clearedStyleShows = undefined;
@@ -1565,11 +1465,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   imageRecords(): ImageRecords {
-    return structuredClone(pickImageRecords(this._state));
+    return this.stateStore.imageRecords();
   }
 
   restoreImageRecords(records: ImageRecords): void {
-    writeImageRecords(this._state, records);
+    this.stateStore.restoreImageRecords(records);
   }
 
   trackStyleReports(): void {
@@ -1657,7 +1557,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   styleImageRecords(): StyleImageRecords {
-    return structuredClone(pickStyleImageRecords(this.state as UIState));
+    return this.stateStore.styleImageRecords();
   }
 
   noteImageRecordsBeforeWrite(): void {
@@ -1815,8 +1715,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     return {
       values,
-      state: structuredClone(screenStateOf(this._state)),
-      content: structuredClone(contentRecordsOf(this._state)),
+      state: structuredClone(this.stateStore.screenState()),
+      content: structuredClone(this.stateStore.contentRecords()),
     };
   }
 
@@ -1836,7 +1736,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected changedContent(shown: ContentRecords): Record<ContentKind, Set<Element>> {
-    const loaded = contentRecordsOf(this._state);
+    const loaded = this.stateStore.contentRecords();
     const relabeled = sameValue(shown.line, loaded.line)
       ? []
       : [...Object.keys(shown.lineText ?? {}), ...Object.keys(loaded.lineText ?? {})];
@@ -1959,7 +1859,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return (
       values !== undefined &&
       sameEntries(values, movable.values) &&
-      sameValue(movable.state, screenStateOf(this._state)) &&
+      sameValue(movable.state, this.stateStore.screenState()) &&
       this.layoutsInOpenOrder() &&
       this.restoresContent(movable.content)
     );
@@ -2205,7 +2105,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._styleImageSeen = new WeakSet();
     this._styleImageRestored = new WeakSet();
     this._bends.clear();
-    this.revertPassingStyleImages();
+    this.stateStore.revertPassing();
     this._tree = undefined;
     this._building = {
       build: ++this._treeBuilds,
@@ -2610,38 +2510,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _bends = new Set<StyleBend>();
 
-  protected _transientStyleImages = new Map<string, StyleImageRecord | undefined>();
 
-  protected revertPassingStyleImages(): void {
-    const records = this._state.styleImage;
-    for (const [id, prior] of this._transientStyleImages) {
-      if (!records) {
-        break;
-      }
-      if (prior) {
-        records[id] = prior;
-      } else {
-        delete records[id];
-      }
-    }
-    this._transientStyleImages?.clear();
+  protected readonly stateStore = new UIStateStore();
+
+  protected override get _state(): UIState {
+    return this.stateStore.state;
+  }
+
+  protected override set _state(state: UIState) {
+    this.stateStore.state = state;
   }
 
   override get state() {
-    const base = super.state;
-    const records = this._state.styleImage;
-    if (!this._transientStyleImages?.size || !records) {
-      return base;
-    }
-    const styleImage = { ...records };
-    for (const [id, prior] of this._transientStyleImages) {
-      if (prior) {
-        styleImage[id] = prior;
-      } else {
-        delete styleImage[id];
-      }
-    }
-    return { ...base, styleImage } as typeof base;
+    return this.stateStore.saved() as RecursiveReadonly<UIState>;
   }
 
   protected _styleSubjects?: { program: unknown; subjects: StyleImageSubject[] };
@@ -3012,7 +2893,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const element of elements) {
       if (this.holdsStyleImage(element)) {
         const record = this.styleImageRecord(element);
-        this._transientStyleImages.delete(element.id);
+        this.stateStore.keepPassing(element.id);
         record.held = true;
         delete record.due;
         record.shows = structuredClone(state ?? []);
@@ -3046,7 +2927,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   keepStyleImageRecords(kept: StyleImageRecords): void {
     const { styleImage, styleImageNames, styleConditions } = structuredClone(kept);
-    writeStyleImageRecords(this._state, { styleImage: this._state.styleImage, styleImageNames, styleConditions });
+    this.stateStore.restoreStyleImageNames({ styleImageNames, styleConditions });
     for (const [id, record] of Object.entries(styleImage ?? {})) {
       const element = this.findElementById(id);
       if (!element) {
@@ -3102,7 +2983,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected pruneStyleImageRecords(): void {
     const records = this._state.styleImage;
-    if ((!records && !this._transientStyleImages.size) || !this._root || this._game.replaying || this.context?.system?.simulating) {
+    if ((!records && !this.stateStore.passing) || !this._root || this._game.replaying || this.context?.system?.simulating) {
       return;
     }
     const live = new Map(
@@ -3110,11 +2991,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         .filter((element) => !this.inside(element, this._leavingRoots))
         .map((element) => [element.id, element]),
     );
-    for (const key of [...this._transientStyleImages.keys()]) {
-      if (!live.has(key)) {
-        this._transientStyleImages.delete(key);
-      }
-    }
+    this.stateStore.keepPassingIn(live);
     if (!records) {
       return;
     }
@@ -3289,9 +3166,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     beat?: number,
   ): Promise<void> | undefined {
     if (!transient) {
-      this._transientStyleImages.delete(element.id);
-    } else if (!this._transientStyleImages.has(element.id)) {
-      this._transientStyleImages.set(element.id, structuredClone(this._state.styleImage?.[element.id]));
+      this.stateStore.keepPassing(element.id);
+    } else {
+      this.stateStore.markPassing(element.id);
     }
     this.noteStyleConditions();
     const first = !this._styleImageSeen.has(element);

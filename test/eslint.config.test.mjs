@@ -1175,6 +1175,73 @@ test("modules/assets enforces max-lines 900, max-lines-per-function 100, complex
   assert.deepEqual(violations, []);
 });
 
+const UI_FOUNDATION_PROBES = ["state", "inspect", "media", "reactive"].map(
+  (folder) => `packages/spark-engine/src/game/modules/ui/${folder}/probe.ts`,
+);
+
+const UI_RECORD_FILES = [
+  "packages/spark-engine/src/game/modules/ui/state/UIStateStore.ts",
+  "packages/spark-engine/src/game/modules/ui/inspect/LayoutCatalog.ts",
+];
+
+test("UI foundation collaborators cannot import UIModule, sibling Modules, Game or the story VM's own modules", async () => {
+  for (const file of [...UI_FOUNDATION_PROBES, ...UI_RECORD_FILES]) {
+    for (const spec of [
+      "../classes/UIModule",
+      "../classes/UIModule.ts",
+      "@impower/spark-engine/src/game/modules/ui/classes/UIModule",
+      "../../assets/classes/AssetModule",
+      "../../../core/classes/Module",
+      "../../../core/classes/Game",
+      "@impower/sparkdown/src/ts-vm/ProgramStory",
+      "@impower/sparkdown/src/program/ProgramVmBackend",
+      "../../../../../../sparkdown/src/ts-vm/ProgramStory",
+    ]) {
+      for (const code of IMPORT_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file} (${spec}): ${messages.join("; ")}`);
+        assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      }
+    }
+    assert.deepEqual(
+      await lint(file, 'import type { Vm } from "@impower/sparkdown/src/vm";\nexport type V = Vm;\n'),
+      [],
+    );
+  }
+});
+
+test("UIStateStore.ts and LayoutCatalog.ts cannot import Connection, message classes or Element", async () => {
+  for (const file of UI_RECORD_FILES) {
+    for (const spec of [
+      "../../../core/classes/Connection",
+      "../../../core/classes/messages/SetStartingDisplayModeMessage",
+      "../classes/messages/WriteImageMessage",
+      "../classes/helpers/Element",
+      "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage.ts",
+      "@impower/jsonrpc/src/common/types/IMessage",
+    ]) {
+      for (const code of IMPORT_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file} (${spec}): ${messages.join("; ")}`);
+        assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      }
+    }
+  }
+});
+
+test("UI foundation collaborators stay inside the size limits with no baseline entry", async () => {
+  const probe = UI_FOUNDATION_PROBES[0];
+  const long = Array.from({ length: 905 }, (_, i) => `export const v${i} = ${i};`).join("\n") + "\n";
+  assert.ok((await lint(probe, long)).some((m) => m.startsWith("max-lines: ")));
+  const many = "export const many = (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => a + b + c + d + e + f + g + h;\n";
+  assert.ok((await lint(probe, `// eslint-disable-next-line max-params\n${many}`)).some((m) => m.startsWith("max-params: ")));
+  const results = await eslint().lintFiles(["packages/spark-engine/src/game/modules/ui/{state,inspect,media,reactive}/**/*.ts"]);
+  const violations = results.flatMap((result) =>
+    result.messages.map((m) => `${path.relative(ROOT, result.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`),
+  );
+  assert.deepEqual(violations, []);
+});
+
 const AUDIO_COLLABORATOR_PROBES = [
   "packages/spark-engine/src/game/modules/audio/catalog/probe.ts",
   "packages/spark-engine/src/game/modules/audio/plan/probe.ts",
