@@ -109,7 +109,7 @@ end
     );
     expect(errorsOf(program)).toEqual([]);
     expect(play(program)).toEqual({
-      output: "G 1 0\nC 2 rgb(220,38,38) rgb(1,2,3)\nK 3 layouts\n",
+      output: "G 1 0\nC 2 rgb(220,38,38) rgb(1,2,3)\nK 3 views\n",
       errors: [],
     });
   });

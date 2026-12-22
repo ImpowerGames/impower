@@ -47,7 +47,7 @@ async function play(source: string) {
 const warnings = (source: string) =>
   Object.values((compileUI(source).program as any).diagnostics ?? {})
     .flat()
-    .filter((d: any) => String(d.message?.value ?? d.message).includes("belongs in a layout")) as any[];
+    .filter((d: any) => String(d.message?.value ?? d.message).includes("belongs in a view")) as any[];
 
 const messages = (source: string) => warnings(source).map((d) => String(d.message?.value ?? d.message));
 

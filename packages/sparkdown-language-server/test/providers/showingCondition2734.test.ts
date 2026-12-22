@@ -192,7 +192,7 @@ define style.frame {
     const program = compile(source.replace("@1", "hud"));
     const { items, labels } = complete(source, { program });
     expect(labels).toEqual(expect.arrayContaining(["hud", "panel", "frame", "nameplate", "text", "action", "textbox"]));
-    expect(items.find((item) => item.label === "hud")?.labelDetails?.description).toBe("layout");
+    expect(items.find((item) => item.label === "hud")?.labelDetails?.description).toBe("view");
     expect(items.find((item) => item.label === "frame")?.labelDetails?.description).toBe("element");
   });
 

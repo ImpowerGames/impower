@@ -209,7 +209,7 @@ describe("an unclosed brace body", () => {
   test("is an error on its header line that says where the block runs to", () => {
     const sparkle = missing(`view list {\n  row {\n    text "a"\n  }\n${SCENE}`);
     expect(sparkle.map((e) => [e.startLine, e.endLine, e.endCharacter, e.message])).toEqual([
-      [0, 0, "view list {".length, MESSAGE("layout")],
+      [0, 0, "view list {".length, MESSAGE("view")],
     ]);
   });
 
@@ -225,7 +225,7 @@ describe("an unclosed brace body", () => {
       SCENE,
     ].join("\n");
     const { program, diags } = compile(source);
-    expect(messages(diags)).toEqual([`1 0 ${MESSAGE("layout")}`]);
+    expect(messages(diags)).toEqual([`1 0 ${MESSAGE("view")}`]);
     expect((program.context as any)?.layout?.after).toBeUndefined();
   });
 

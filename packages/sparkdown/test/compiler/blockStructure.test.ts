@@ -60,7 +60,7 @@ describe("a block without its `}`", () => {
         (d) => d.severity === 1 && d.message.includes(MISSING_CLOSE),
       );
       expect(missing).toHaveLength(1);
-      expect(missing[0]!.message).toContain(`this ${form.kind}`);
+      expect(missing[0]!.message).toContain(`this ${form.keyword}`);
       expect(missing[0]).toMatchObject({
         startLine: 0,
         startCharacter: 0,
