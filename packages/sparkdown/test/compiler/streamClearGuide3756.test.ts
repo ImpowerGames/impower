@@ -35,6 +35,28 @@ test("the guide's example of `#clear` on an element compiles with no diagnostics
   }
 });
 
+test.each([
+  ["a stream", "stream.thread PROP { template.dialogue.bubble { text } }"],
+  ["a template", "stream.thread { template.dialogue.bubble PROP { text } }"],
+  ["an element", "title PROP { text }"],
+])("a value `#clear` does not take is warned about on %s (I-3756)", (_place, body) => {
+  const messages = (prop: string) =>
+    diagnosticsOf(`view phone {\n  ${body.replace("PROP", prop)}\n}\n`)
+      .map((diagnostic) => JSON.stringify(diagnostic))
+      .filter((diagnostic) => diagnostic.includes("should be written with no value"));
+  for (const prop of ["#clear=run", '#clear="run"', "#clear=1", "#clear={}"]) {
+    expect(messages(prop), prop).toHaveLength(1);
+  }
+  for (const prop of ["#clear", "#clear=true", "#clear=false", "#clear={shown}"]) {
+    expect(messages(prop), prop).toEqual([]);
+  }
+});
+
+test("a `#clear=` with nothing after it is warned about (I-3756)", () => {
+  const messages = JSON.stringify(diagnosticsOf("view phone {\n  portrait #clear=\n}\n"));
+  expect(messages).toContain("should be written with no value");
+});
+
 test.each(["#clear", "#clear=true", "#clear=false"])("`%s` on a stream's own head has no warning, and on an element inside its template keeps its warning (I-3756)", (prop) => {
   const view = (head: string, inner: string) =>
     `view phone {\n  stream.thread ${head} {\n    template.bubble { dialogue ${inner} { text } }\n  }\n}\n`;

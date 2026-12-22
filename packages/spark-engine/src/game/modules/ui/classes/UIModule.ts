@@ -14666,12 +14666,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected linesShowing(opened: readonly string[]): CastLine[] {
-        const lines: CastLine[] = Object.entries($._state.streams ?? {}).flatMap(
-          ([key, stream]) => {
-            const entry = lineEntry(stream);
-            return entry ? [{ key, index: stream.current, entry: entry.id }] : [];
-          },
-        );
+        const lines: CastLine[] = Object.entries($._state.streams ?? {})
+          .map(([key, stream]) => ({ key, index: stream.current, entry: lineEntry(stream)?.id }))
+          .filter((line) => line.entry !== undefined);
         const page = $._state.page;
         if (page && opened.includes(PAGE_SCROLLER)) {
           page.entries.forEach((entry, index) => {
