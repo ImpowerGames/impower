@@ -26,7 +26,7 @@ const installTransitions = (win: any) => {
 };
 
 const FADING_BOX = `define config.ui {
-  layouts_initial = { }
+  views_initial = { }
 }
 
 define style.dialogue {
@@ -296,7 +296,7 @@ describe("the player plays an element's @initial, @show and @hide (#2733)", () =
 
   test("a click that shows the whole line removes a branch still leaving", async () => {
     const h = await playing(`define config.ui {
-  layouts_initial = { }
+  views_initial = { }
 }
 
 store shown = true
@@ -352,7 +352,7 @@ view main {
 
   test("a picture replacing a leaving line clears the line and keeps the target", async () => {
     const h = await playing(`define config.ui {
-  layouts_initial = { }
+  views_initial = { }
 }
 
 define image.SPRITE {

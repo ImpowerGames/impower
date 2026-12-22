@@ -24,7 +24,7 @@ end
 `;
 
 const LAYOUT = `define config.ui {
-  layouts_initial = { "main" }
+  views_initial = { "main" }
 }
 
 view main {
@@ -187,7 +187,7 @@ describe("a line written to a target named after an Object member is written (#2
   test.each(["constructor", "toString", "__proto__"])("@%s: is read and shown", async (name) => {
     const h = await start(`${CHARACTERS}
 define config.ui {
-  layouts_initial = { "main" }
+  views_initial = { "main" }
 }
 
 view main {
@@ -260,7 +260,7 @@ describe("a bound #variant or #speaker limits the element by its current value (
 store selected = "raffles"
 
 define config.ui {
-  layouts_initial = { "main" }
+  views_initial = { "main" }
 }
 
 view main {

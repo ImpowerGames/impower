@@ -52,9 +52,9 @@ const warnings = (source: string) =>
 const messages = (source: string) => warnings(source).map((d) => String(d.message?.value ?? d.message));
 
 const STREAM_WARNING =
-  "A stream belongs in a layout. A screen's body is shared by its layouts, so a stream here shows no lines.";
+  "A stream belongs in a view. A screen's body is shared by its views, so a stream here shows no lines.";
 const CAST_WARNING =
-  "A cast belongs in a layout. A screen's body is shared by its layouts, so a cast here shows no pictures or names.";
+  "A cast belongs in a view. A screen's body is shared by its views, so a cast here shows no pictures or names.";
 
 describe("a stream written in a screen's body (#2900)", () => {
   test("a stream inside the layout makes an entry for the line, and no box opens beside it", async () => {
@@ -71,7 +71,7 @@ describe("a stream written in a screen's body (#2900)", () => {
     expect(h.shown("dialogue")).toBe("hello");
   });
 
-  test("the editor reports that a stream belongs in a layout, at the stream's name", () => {
+  test("the editor reports that a stream belongs in a view, at the stream's name", () => {
     const found = warnings(SCREEN_BODY);
     expect(messages(SCREEN_BODY)).toEqual([STREAM_WARNING]);
     const line = SCREEN_BODY.split("\n").findIndex((l) => l.includes("stream {"));

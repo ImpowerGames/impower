@@ -1,0 +1,99 @@
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { describe, expect, it } from "vitest";
+import { getHover } from "../../src/utils/providers/getHover";
+import { compileProject, complete } from "./completionHarness";
+
+const STORY = `screen menu {
+  slot
+}
+
+view settings in menu {
+  text "Settings"
+}
+
+view aside {
+  aside #clear { text }
+}
+
+scene start
+  [[open settings]]
+  @aside: Hello.
+end
+`;
+
+const wordsOf = (item: { labelDetails?: { description?: string }; documentation?: unknown }) => {
+  const documentation = item.documentation as { value?: string } | string | undefined;
+  return `${item.labelDetails?.description ?? ""} ${typeof documentation === "string" ? documentation : (documentation?.value ?? "")}`;
+};
+
+const NAMES_A_PIECE = /\b(?:a|the|open|no|any|only one|different|other|\w+'s) layouts?\b|^layout\b|\[\[\w+ LAYOUT\]\]|`layout /;
+
+const completed = (source: string) => {
+  const program = compileProject(source.replace("@0", ""));
+  return complete(source, { program }).items;
+};
+
+let version = 0;
+
+const hoverAt = async (text: string, word: string) => {
+  const uri = `file:///viewWording${++version}.sd`;
+  const documents = new SparkdownDocumentRegistry(["references"]);
+  documents.set({ textDocument: { uri, text, version, languageId: "sparkdown" } });
+  const document = documents.get(uri)!;
+  const hover = await getHover(
+    document,
+    documents.tree(uri),
+    documents.annotations(uri),
+    compileProject(text),
+    undefined,
+    document.positionAt(text.indexOf(word) + 1),
+  );
+  return (hover?.contents as { value: string } | undefined)?.value;
+};
+
+describe("the language server calls a piece of interface a view (I-3770)", { timeout: 60_000 }, () => {
+  it("offers views and screens after `[[open `, each with its own word", () => {
+    const items = completed(STORY.replace("[[open settings]]", "[[open @0]]"));
+    const detail = (label: string) => items.find((item) => item.label === label)?.labelDetails?.description;
+    expect(detail("settings")).toBe("view");
+    expect(detail("dialogue")).toBe("view");
+    expect(detail("menu")).toBe("screen");
+  });
+
+  it("names the view that declares a write target", () => {
+    const item = completed(STORY.replace("@aside: Hello.", "(write asi@0")).find(({ label }) => label === "aside");
+    expect(wordsOf(item!)).toContain("view aside");
+    expect(wordsOf(item!)).toContain("View element `aside`, declared in `view aside`.");
+  });
+
+  it("offers neither block's word as a kind of define", () => {
+    const labels = completed(`define @0\n\n${STORY}`).map(({ label }) => label);
+    expect(labels).toContain("style");
+    expect(labels).not.toContain("layout");
+    expect(labels).not.toContain("screen");
+    expect(labels).not.toContain("view");
+  });
+
+  it.each([
+    ["the verbs after `[[`", STORY.replace("[[open settings]]", "[[@0]]")],
+    ["an element of a view", STORY.replace("  aside #clear", "  @0\n  aside #clear")],
+    ["an element of a screen", STORY.replace("  slot", "  @0\n  slot")],
+    ["a prop", STORY.replace("aside #clear", "aside #@0")],
+    ["a name in `@showing`", `define style.box {\n  (@showing(@0)) {\n    opacity = 1\n  }\n}\n\n${STORY}`],
+    ["a block at the top level", `s@0\n\n${STORY}`],
+  ])("completion of %s calls no piece a layout", (_label, source) => {
+    const items = completed(source);
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) expect(wordsOf(item).trim(), item.label).not.toMatch(NAMES_A_PIECE);
+  });
+
+  it.each([
+    ["screen", "`view settings in menu { … }` puts a view in the `menu` screen"],
+    ["open", "Shows the view on screen"],
+    ["aside", "goes to every open view that does"],
+  ])("hover on `%s` calls it a view", async (word, prose) => {
+    const value = await hoverAt(STORY, word);
+    expect(value).toContain(prose);
+    expect(value).not.toMatch(NAMES_A_PIECE);
+  });
+});

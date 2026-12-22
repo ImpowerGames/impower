@@ -53,7 +53,7 @@ const showingWarnings = (text: string) =>
 describe("@showing(name) names a layout or an element (#2734)", () => {
   it("warns on a name that is no layout and no element", () => {
     expect(showingWarnings(styled("nmae"))).toEqual([
-      { message: "No layout or element is named `nmae`.", line: 13, from: 12, to: 16 },
+      { message: "No view or element is named `nmae`.", line: 13, from: 12, to: 16 },
     ]);
   });
 
@@ -209,7 +209,7 @@ define style.frame {
       { line: 13, character: 6 },
     );
     expect((hover?.contents as { value: string }).value).toContain(
-      "`@showing(name)` applies while a layout or an element named `name` is on screen",
+      "`@showing(name)` applies while a view or an element named `name` is on screen",
     );
   });
 });

@@ -6,7 +6,7 @@ import { coordinator, press, tick } from "./harness/reactiveDrivers";
 import { wire } from "./harness/wireMessages";
 
 const BASE_SOURCE = `define config.ui {
-  layouts_initial = { "textbox" }
+  views_initial = { "textbox" }
 }
 
 screen textbox {
@@ -31,7 +31,7 @@ end
 `;
 
 const HIDE_MOTION_SOURCE = `define config.ui {
-  layouts_initial = { "textbox" }
+  views_initial = { "textbox" }
 }
 
 screen textbox {
@@ -65,7 +65,7 @@ end
 `;
 
 const AUTO_AND_END_SOURCE = `define config.ui {
-  layouts_initial = { "textbox" }
+  views_initial = { "textbox" }
 }
 
 screen textbox {

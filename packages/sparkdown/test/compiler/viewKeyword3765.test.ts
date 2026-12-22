@@ -1,24 +1,16 @@
 import { describe, expect, test } from "vitest";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
 
-const SPELLINGS = { layout: "layout", view: "view  " };
+const compile = (files: Record<string, string>) => programCompiler(files).compile().program as any;
 
-type Spelling = keyof typeof SPELLINGS;
-
-const compile = (source: string) => programCompiler({ [MAIN_URI]: source }).compile().program as any;
-
-const written = (template: string, spelling: Spelling) => template.replaceAll("PIECE", SPELLINGS[spelling]);
-
-const reported = (source: string): string[] =>
-  Object.values<any[]>(compile(source).diagnostics ?? {})
+const reported = (files: Record<string, string>): string[] =>
+  Object.values<any[]>(compile(files).diagnostics ?? {})
     .flat()
-    .map((d) => `${d.severity} ${JSON.stringify(d.range)} ${d.message.value ?? d.message}`);
+    .map((d) => `${d.severity} ${d.range.start.line}:${d.range.start.character} ${d.message.value ?? d.message}`);
 
-const saved = (program: any) => {
-  const { contextRevision, ...rest } = JSON.parse(JSON.stringify(program));
-  expect(contextRevision).toBeDefined();
-  return rest;
-};
+const messages = (source: string) => reported({ [MAIN_URI]: source }).map((line) => line.replace(/^\d+ \d+:\d+ /, ""));
+
+const written = (template: string, keyword: string) => template.replaceAll("PIECE", keyword);
 
 const STORY = `
 screen menu {
@@ -27,84 +19,106 @@ screen menu {
   }
 }
 
-PIECE base {
+view base {
   column { text "Base" }
 }
 
 DECLARATION
 
 scene start
-  [[open hud]]
   Hello.
 end
 `;
 
 const FORMS = [
-  ["a plain declaration", 'PIECE hud {\n  text "Hi"\n}'],
-  ["a declaration with `in`", 'PIECE hud in menu {\n  text "Hi"\n}'],
-  ["a declaration with `as`", 'PIECE hud as base {\n  text "Hi"\n}'],
-  ["a declaration with `in` and `as`", 'PIECE hud in menu as base {\n  text "Hi"\n}'],
-  ["a declaration on one line", 'PIECE hud { text "Hi" }'],
+  ["a plain declaration", 'PIECE hud {\n  text "Hi"\n}', {}],
+  ["a declaration with `in`", 'PIECE hud in menu {\n  text "Hi"\n}', { screen: "menu" }],
+  ["a declaration with `as`", 'PIECE hud as base {\n  text "Hi"\n}', { extends: "base" }],
+  ["a declaration with `in` and `as`", 'PIECE hud in menu as base {\n  text "Hi"\n}', { screen: "menu", extends: "base" }],
+  ["a declaration on one line", 'PIECE hud { text "Hi" }', {}],
 ] as const;
 
-describe("a piece of interface written with `view` (I-3765)", () => {
-  test.each(FORMS)("%s compiles to the program `layout` gives", (_label, declaration) => {
+describe("a piece of interface is declared with `view` alone (I-3765, I-3770)", () => {
+  test.each(FORMS)("%s written with `view` declares it, and written with `layout` declares nothing", (_label, declaration, parts) => {
     const template = STORY.replace("DECLARATION", () => declaration);
-    const layout = compile(written(template, "layout"));
-    const view = compile(written(template, "view"));
-    expect(view.sparkle.layouts.hud).toMatchObject({ kind: "layout", name: "hud" });
-    expect(view.context.layout.hud.$type).toBe("layout");
+    const view = compile({ [MAIN_URI]: written(template, "view") });
+    expect(view.sparkle.layouts.hud).toMatchObject({ name: "hud", ...parts });
+    expect(view.context.layout.hud).toBeDefined();
     expect(view.uiSpans).toBeDefined();
-    expect(saved(view)).toEqual(saved(layout));
+    expect(reported({ [MAIN_URI]: written(template, "view") })).toEqual([]);
+
+    const layout = compile({ [MAIN_URI]: written(template, "layout") });
+    expect(Object.keys(layout.sparkle.layouts)).toContain("base");
+    expect(Object.keys(layout.sparkle.layouts)).not.toContain("hud");
+    expect(layout.context.layout.hud).toBeUndefined();
   });
 
+  test("`layout` is no kind of define", () => {
+    const source = "define layout.hud {\n  color = 1\n}\n";
+    expect(messages(source)).toContain("`layout` is not a builtin kind or a type declared with `define layout { … }`.");
+  });
+
+  test("a line of prose, a store and a prop may use the word `layout`", () => {
+    const source =
+      'store layout_name = "a"\n\ndefine style.box {\n  transition_property = "layout"\n}\n\nscene start\n  layout the room as it was.\nend\n';
+    expect(reported({ [MAIN_URI]: source })).toEqual([]);
+  });
+});
+
+describe("messages about a piece of interface call it a view (I-3770)", () => {
   test.each([
     [
       "inside a function",
-      'function f()\n  PIECE hud {\n    text "Hi"\n  }\nend\n',
-      "is a top-level declaration and cannot be written inside a function",
+      'function f()\n  view hud {\n    text "Hi"\n  }\nend\n',
+      "'view' is a top-level declaration and cannot be written inside a function",
     ],
-    ["inside a scene", 'scene start\n  Hi.\n  PIECE hud {\n    text "Hi"\n  }\nend\n', "must be at the top level"],
-    ["with no body", "PIECE hud\n\nscene start\n  Hi.\nend\n", "body goes in braces"],
-    ["with a header that cannot be read", 'PIECE hud: {\n  text "Hi"\n}\n', "cannot be read past"],
-    ["with its `{` on the next line", 'PIECE hud\n{\n  text "Hi"\n}\n', "goes at the end of its header line"],
-    ["with no `}`", 'PIECE hud {\n  text "Hi"\n', "missing its closing"],
-  ])("%s reports what `layout` reports", (_label, template, message) => {
-    const layout = reported(written(template, "layout"));
-    expect(layout.some((line) => line.includes(message))).toBe(true);
-    const keywordEnd = (line: string) =>
-      line.includes("'layout' is a top-level") ? line.replace('"end":{"line":1,"character":8}', '"end":{"line":1,"character":6}') : line;
-    expect(reported(written(template, "view"))).toEqual(
-      layout.map((line) => keywordEnd(line).replaceAll("past `layout hud`", "past `view   hud`")),
-    );
+    ["inside a scene", 'scene start\n  Hi.\n  view hud {\n    text "Hi"\n  }\nend\n', "view must be at the top level"],
+    ["with no body", "view hud\n\nscene start\n  Hi.\nend\n", "A view body goes in braces: `view NAME { … }`."],
+    [
+      "with a header that cannot be read",
+      'view hud: {\n  text "Hi"\n}\n',
+      "This view header cannot be read past `view hud`. A view header is `view NAME [in SCREEN] [as PARENT] {`",
+    ],
+    [
+      "with its `{` on the next line",
+      'view hud\n{\n  text "Hi"\n}\n',
+      "A view's `{` goes at the end of its header line: `view NAME [in SCREEN] [as PARENT] {`.",
+    ],
+    ["with no `}`", 'view hud {\n  text "Hi"\n', "This view is missing its closing `}`"],
+    ["as a define's kind", "define view.box {\n  color = 1\n}\n", "A view is declared with its own keyword: `view NAME { … }`."],
+    ["that `[[open]]` cannot find", "scene start\n  [[open attic]]\n  Hi.\nend\n", "Cannot find view named `attic`"],
+    [
+      "that `[[navigate]]` cannot find",
+      "screen menu {\n  slot\n}\n\nscene start\n  [[navigate menu to attic]]\n  Hi.\nend\n",
+      "Cannot find view named `attic`",
+    ],
+    ["left out of `[[clear]]`", "scene start\n  [[clear]]\n  Hi.\nend\n", "Incomplete `clear`: name the view to clear"],
+    [
+      "cleared with a transition",
+      "scene start\n  [[clear textstream using fade]]\n  Hi.\nend\n",
+      "`using` names how a view arrives or leaves, and `clear` opens and closes none",
+    ],
+    ["that `define stream` names", 'define stream.attic {\n  pause = "1s"\n}\n', "No view is named `attic`."],
+    [
+      "whose `#clear` is bound",
+      "store wipes = true\n\nview hud {\n  hud #clear={wipes} {\n    text\n  }\n}\n",
+      "the mark is read once when the view is built",
+    ],
+    [
+      "that `@showing` names",
+      "define style.box {\n  (@showing(attic)) {\n    opacity = 1\n  }\n}\n",
+      "No view or element is named `attic`.",
+    ],
+  ])("one %s", (_label, source, message) => {
+    expect(messages(source)).toContainEqual(expect.stringContaining(message));
+    expect(messages(source).join("\n")).not.toMatch(/\blayouts?\b/i);
   });
 
-  test("ends an unfinished list on the line before it as `layout` does", () => {
-    const messages = (spelling: Spelling) =>
-      reported(
-        written(
-          'store a = 1\nstore b = 1\nfunction f()\n  a, b = 1,\n  PIECE hud {\n    text "Hi"\n  }\nend\n\nscene start\n  {f()}\nend\n',
-          spelling,
-        ),
-      ).map((line) => line.replace(/^\d+ \{.*?\}\} /, ""));
-    expect(messages("layout")).toContain("Expected identifier when parsing expression, got 'layout'");
-    expect(messages("view")).toEqual(
-      messages("layout").map((message) => message.replace("got 'layout'", "got 'view'")),
-    );
-  });
-
-  test.each([
-    ["a kind", (kind: string) => `define ${kind}.box {\n  color = 1\n}\n`],
-    ["an `as` parent", (kind: string) => `define character.X as ${kind} {\n  name = "X"\n}\n`],
-  ])("%s of a define is refused as `layout` is", (_label, source) => {
-    const refusals = (kind: string) =>
-      Object.values<any[]>(compile(source(kind)).diagnostics ?? {})
-        .flat()
-        .map((d) => `${d.severity} ${d.range.start.line}:${d.range.start.character} ${d.message.value ?? d.message}`);
-    const layout = refusals("layout");
-    expect(layout).toContainEqual(
-      expect.stringContaining("A layout is declared with its own keyword: `layout NAME { … }`."),
-    );
-    expect(refusals("view")).toEqual(layout.map((line) => line.replaceAll("layout", "view")));
+  test("one declared in two scripts", () => {
+    const lines = reported({
+      [MAIN_URI]: 'view hud {\n  text "One"\n}\n',
+      [MAIN_URI.replace("main.sd", "other.sd")]: 'view hud {\n  text "Two"\n}\n',
+    });
+    expect(lines).toContainEqual(expect.stringContaining("View `hud` is declared in"));
   });
 });

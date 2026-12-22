@@ -17,7 +17,7 @@ sparkdown [0..370]
  │   │   │       │       │   │   └─ LuauDefineKindName [7..12]: "style"
  │   │   │       │       │   └─ LuauDefineKindPrefix_c2 [12..13]
  │   │   │       │       │       └─ LuauAccessorOperator [12..13]: "."
- │   │   │       │       └─ LuauDefineName [13..20]: "layouts"
+ │   │   │       │       └─ LuauDefineName [13..18]: "views"
  │   │   │       ├─ LuauDefineNameAndInheritance_content [20..21]
  │   │   │       │   └─ ExtraWhitespace [20..21]: " "
  │   │   │       └─ LuauDefineNameAndInheritance_end 21

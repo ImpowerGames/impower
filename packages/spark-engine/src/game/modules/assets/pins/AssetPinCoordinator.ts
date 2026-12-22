@@ -384,7 +384,7 @@ export class AssetPinCoordinator {
     return this.waitWithinUpdate(
       items,
       `layout:${name}`,
-      `layout "${name}" fonts`,
+      `view "${name}" fonts`,
     );
   }
 

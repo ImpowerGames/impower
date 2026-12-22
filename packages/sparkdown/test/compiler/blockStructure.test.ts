@@ -102,7 +102,7 @@ describe("a block without its `}`", () => {
       "",
     ].join("\n");
     const layout = errors(source).filter((e) =>
-      e.message.startsWith("This layout is missing its closing `}`"),
+      e.message.startsWith("This view is missing its closing `}`"),
     );
     expect(layout).toHaveLength(1);
     expect(layout[0]!.message).toContain("line that starts with `end`, `else`, `elseif` or `case`");

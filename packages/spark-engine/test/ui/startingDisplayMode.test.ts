@@ -17,7 +17,7 @@ const HUD = `view hud {
 `;
 
 const WITH_HUD = `define config.ui {
-  layouts_initial = { "textbox", "hud" }
+  views_initial = { "textbox", "hud" }
 }
 `;
 
@@ -40,7 +40,7 @@ end
 `;
 
 const WITH_BOTH = `define config.ui {
-  layouts_initial = { "textbox", "textstream" }
+  views_initial = { "textbox", "textstream" }
 }
 `;
 
@@ -140,6 +140,22 @@ describe("the starting display mode chooses the text layout a game opens with (#
     const h = play(`${WITH_HUD}\n${HUD}\n${STORY}`, "textstream");
     h.game.start();
     expect(h.open()).toEqual(["main", "textstream", "hud"]);
+    expect(h.textbox()).toBe("closed");
+    h.tapTo("Did you hear that?");
+    expect(h.page().map(words)).toEqual([
+      "The train rattles on.",
+      "Did you hear that?",
+    ]);
+  });
+
+  test("`views_initial` naming textstream starts the run on the text page (I-3770)", () => {
+    const h = play(`define config.ui {
+  views_initial = { "textstream" }
+}
+
+${STORY}`);
+    h.game.start();
+    expect(h.open()).toEqual(["main", "textstream"]);
     expect(h.textbox()).toBe("closed");
     h.tapTo("Did you hear that?");
     expect(h.page().map(words)).toEqual([

@@ -730,7 +730,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
             },
             "content": undefined,
             "element": "e-12",
-            "name": "layoutaction",
+            "name": "viewaction",
             "parent": "e-8",
             "style": {
               "display": "flex",

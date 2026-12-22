@@ -9,7 +9,7 @@ import {
 } from "./harness/uiTestHarness";
 
 const SOURCE = `define config.ui {
-  layouts_initial = { main }
+  views_initial = { main }
 }
 
 store flag = true
@@ -113,7 +113,7 @@ describe("an element rebuilt by an if change in Play (#3623)", () => {
 });
 
 const ENTRY_IF_SOURCE = `define config.ui {
-  layouts_initial = { main }
+  views_initial = { main }
 }
 
 define character.RAFFLES {
@@ -147,7 +147,7 @@ end
 `;
 
 const STREAM_IF_SOURCE = `define config.ui {
-  layouts_initial = { main }
+  views_initial = { main }
 }
 
 define character.RAFFLES {

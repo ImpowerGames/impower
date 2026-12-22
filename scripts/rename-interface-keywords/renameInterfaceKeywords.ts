@@ -26,11 +26,16 @@ function enclosing(node: SyntaxNode, name: string): SyntaxNode | null {
   return at;
 }
 
+function declarationsRead(text: string, pass: RenamePass): string {
+  const { from, to } = PASSES[pass];
+  return pass === "piece" ? text.replace(new RegExp(`\\b${from}(?=\\s)`, "g"), to.padEnd(from.length)) : text;
+}
+
 function keywordsOf(text: string, pass: RenamePass, bodyOnly: boolean): number[] {
   const { node, keyword, from } = PASSES[pass];
   if (!new RegExp(`\\b${from}\\s`).test(text)) return [];
-  return descendants(parser.parse(text).topNode, keyword)
-    .filter((found) => text.slice(found.from, found.to) === from)
+  return descendants(parser.parse(declarationsRead(text, pass)).topNode, keyword)
+    .filter((found) => text.startsWith(from, found.from))
     .filter((found) => {
       const declaration = enclosing(found, node);
       return declaration && (!bodyOnly || descendants(declaration, "LuauSparkleBraceBody").length > 0);

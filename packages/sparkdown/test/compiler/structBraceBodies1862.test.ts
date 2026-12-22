@@ -184,7 +184,7 @@ describe("a brace body opened in the wrong place", () => {
     const source = `view panel\n{\n  box {\n  }\n}\n\ndefine style.after {\n  corner = "4px"\n}\n${SCENE}`;
     const errs = errors(source);
     expect(errs.map((e) => [e.startLine, e.message])).toEqual([
-      [1, "A layout's `{` goes at the end of its header line: `layout NAME [in SCREEN] [as PARENT] {`."],
+      [1, "A view's `{` goes at the end of its header line: `view NAME [in SCREEN] [as PARENT] {`."],
     ]);
     const context = compile(source).program.context as any;
     expect(context?.layout?.panel).toBeDefined();
@@ -196,7 +196,7 @@ describe("a brace body opened in the wrong place", () => {
       e.message.includes("cannot be read past"),
     );
     expect(errs).toHaveLength(1);
-    expect(errs[0]!.message).toContain("`layout NAME [in SCREEN] [as PARENT] {`");
+    expect(errs[0]!.message).toContain("`view NAME [in SCREEN] [as PARENT] {`");
   });
 });
 

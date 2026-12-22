@@ -157,7 +157,7 @@ describe("[[open]] and [[close]] on a screen (I-2740)", () => {
 
   test("a name that is neither a layout nor a screen still warns", () => {
     expect(diagnosticsFor(inStart("[[close textbax]]"))).toEqual([
-      expect.stringContaining("Cannot find layout named `textbax`"),
+      expect.stringContaining("Cannot find view named `textbax`"),
     ]);
   });
 });
@@ -165,7 +165,7 @@ describe("[[open]] and [[close]] on a screen (I-2740)", () => {
 describe("[[clear]] with no layout (#1991)", () => {
   test("warns that clear names no layout", () => {
     expect(diagnosticsFor(inStart("[[clear]]"))).toEqual([
-      "Incomplete `clear`: name the layout to clear\n> e.g. `[[clear textstream]]`",
+      "Incomplete `clear`: name the view to clear\n> e.g. `[[clear textstream]]`",
     ]);
   });
 });

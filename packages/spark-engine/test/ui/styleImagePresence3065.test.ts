@@ -12,7 +12,7 @@ const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width
 const ASSETS = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }] as any[];
 
 const SOURCE = `define config.ui {
-  layouts_initial = { }
+  views_initial = { }
 }
 
 define morph.unfold {

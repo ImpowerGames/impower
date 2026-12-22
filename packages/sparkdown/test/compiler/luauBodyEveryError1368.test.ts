@@ -78,7 +78,7 @@ describe("a Sparkle handler's closure reports every error Luau reports for its b
   const closure = (body: string) =>
     `store a, g, x = 0, 0, 0\nview form {\n  button "Go" @click={\n    ${body}\n  }\n}\n`;
   const LAYOUT_OPEN =
-    "1:0-1:11 This layout is missing its closing `}`. Without it, every line up to the next `scene` or `branch`, line that starts with `end`, `else`, `elseif` or `case`, or the end of the file is read as part of this layout.";
+    "1:0-1:11 This view is missing its closing `}`. Without it, every line up to the next `scene` or `branch`, line that starts with `end`, `else`, `elseif` or `case`, or the end of the file is read as part of this view.";
   const HANDLER_OPEN = "2:21-2:22 This handler is missing its closing `}`.";
   const MISSING_AT_BRACE = "4:2-4:3 Expected identifier when parsing expression, got '}'";
   test.each([

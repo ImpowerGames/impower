@@ -10,7 +10,7 @@ import {
 const PRESENCE = "data-presence";
 
 const SOURCE = `define config.ui {
-  layouts_initial = { }
+  views_initial = { }
 }
 
 store expanded = true

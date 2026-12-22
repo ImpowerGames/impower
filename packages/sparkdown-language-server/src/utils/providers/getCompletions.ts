@@ -56,7 +56,6 @@ import {
   defineKindNode,
   defineWrittenKindNode,
   isConfigDefineKind,
-  OWN_KEYWORD_KINDS,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
 import { type ConfigDefineCursor, configCursorAt, textAfterCursor, valueSpacing, wordAfterCursor } from "./configCursor";
@@ -238,6 +237,8 @@ const STRUCTURAL_DEFINE_TYPE: Partial<Record<SparkdownNodeName, string>> = {
   LuauScreen: "screen",
   LuauComponent: "component",
 };
+
+const STRUCTURAL_DEFINE_TYPES: ReadonlySet<string> = new Set(Object.values(STRUCTURAL_DEFINE_TYPE));
 
 const STRUCT_KEYWORD_HEADER_NAMES = nodeNameSet([
   "LuauDefineNameAndInheritance",
@@ -901,7 +902,7 @@ const addDefineKindCompletions = (
   program: SparkProgram | undefined,
 ) => {
   for (const type of Object.keys(program?.context ?? {}).sort()) {
-    if (type.startsWith("$") || OWN_KEYWORD_KINDS.has(type) || completions.has(type)) continue;
+    if (type.startsWith("$") || STRUCTURAL_DEFINE_TYPES.has(type) || completions.has(type)) continue;
     completions.set(type, {
       label: type,
       labelDetails: { description: "kind" },
@@ -1081,7 +1082,7 @@ const addShowingNameCompletions = (
   const layouts = layoutNames(program);
   const elements = [...showingNames(program)].filter((name) => !layouts.has(name));
   for (const [names, description] of [
-    [[...layouts], "layout"],
+    [[...layouts], "view"],
     [elements, "element"],
   ] as const) {
     for (const name of [...names].sort()) {
@@ -1429,7 +1430,7 @@ const addSparkleBodyCompletions = (
     completions.set("slot", {
       label: "slot",
       kind: CompletionItemKind.Keyword,
-      labelDetails: { description: "where the open layout goes" },
+      labelDetails: { description: "where the open view goes" },
     });
   } else {
     for (const item of templatedElementCompletions()) {
@@ -2753,7 +2754,7 @@ const completionsAt = (
             if (!completions.has(name)) {
               completions.set(name, {
                 label: name,
-                labelDetails: { description: type },
+                labelDetails: { description: type === "layout" ? "view" : type },
                 kind: CompletionItemKind.Constructor,
               });
             }

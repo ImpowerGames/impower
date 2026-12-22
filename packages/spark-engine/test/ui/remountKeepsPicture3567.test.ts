@@ -8,7 +8,7 @@ import {
 } from "./harness/uiTestHarness";
 
 const SOURCE = `define config.ui {
-  layouts_initial = { main }
+  views_initial = { main }
 }
 
 define image.SEAL {
