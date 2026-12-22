@@ -38,8 +38,8 @@ describe("hover on a layout named after a kind of text (I-2740)", () => {
     const hover = await hoverAt(text, "dialogue in");
     expect(hover?.marked).toBe("dialogue");
     expect(hover?.value).toContain("opens by itself");
-    expect(hover?.value).toContain("A dialogue line opens it when no open layout holds an element named `dialogue`");
-    expect(hover?.value).toContain("closes when the next line belongs in a different layout");
+    expect(hover?.value).toContain("A dialogue line opens it when no open view holds an element named `dialogue`");
+    expect(hover?.value).toContain("closes when the next line belongs in a different view");
   });
 
   it("names the @name: line for an author's own kind", async () => {

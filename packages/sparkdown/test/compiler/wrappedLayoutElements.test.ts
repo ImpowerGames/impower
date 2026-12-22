@@ -242,7 +242,7 @@ describe("where a wrapped element ends", () => {
         .map((e) => [e.line, e.text, e.message.split(/[.:]/)[0]])
         .sort((a, b) => (a[0] as number) - (b[0] as number)),
     ).toEqual([
-      [4, "color =", "A line in a layout, component or screen is an element or a control block"],
+      [4, "color =", "A line in a view, component or screen is an element or a control block"],
       [5, ".after", "There is no element for this line to continue"],
     ]);
   });
@@ -268,7 +268,7 @@ describe("where a wrapped element ends", () => {
         .map((e) => [e.line, e.text, e.message.split(/[.:]/)[0]])
         .sort((a, b) => (a[0] as number) - (b[0] as number)),
     ).toEqual([
-      [3, '"color" =', "A line in a layout, component or screen is an element or a control block"],
+      [3, '"color" =', "A line in a view, component or screen is an element or a control block"],
       [4, ".after", "There is no element for this line to continue"],
     ]);
   });

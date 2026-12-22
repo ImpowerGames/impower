@@ -1,4 +1,4 @@
-define style.layouts {
+define style.views {
   (& >> :where(#data_ui_handler)) {
     (&:where(:not(#data_widget_control))) {
       pointer_events = "auto"

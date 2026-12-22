@@ -13,7 +13,7 @@ const scene = (...lines: string[]) =>
 
 const play = (text: string, context: RecordingContext) => {
   const ctx = makeRuntimeStoryFromSource(text, context);
-  const warnings = ctx.warningMessages.filter((m: string) => !m.startsWith("No layout element is named `Bob`"));
+  const warnings = ctx.warningMessages.filter((m: string) => !m.startsWith("No view element is named `Bob`"));
   return { errors: ctx.errorMessages, warnings, out: ctx.story.ContinueMaximally() };
 };
 

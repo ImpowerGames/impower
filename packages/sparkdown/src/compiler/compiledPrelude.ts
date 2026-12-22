@@ -6,6 +6,7 @@ import type { ProgramRoot } from "../program/ProgramRoot";
 import BUILTINS_PRELUDE from "./builtins/builtins.sd?raw";
 import { BUILTINS_PRELUDE_URI, type CompiledPrelude, type PreludeProvider } from "./builtins/preludeTypes";
 import { SparkdownCompiler } from "./SparkdownCompiler";
+import { VIEW_STRUCT_TYPE } from "./syntax/ruleNames";
 import { LANGUAGE_NAME, type ParsedText } from "./types/documentTypes";
 
 interface WeakParsedText {
@@ -120,7 +121,9 @@ export function getPreludeGlobalNames(): Set<string> {
 
 let _preludeTypeNames: Set<string> | undefined;
 export function getPreludeTypeNames(): Set<string> {
-  _preludeTypeNames ??= new Set(Object.keys(getCompiledPrelude().context));
+  _preludeTypeNames ??= new Set(
+    Object.keys(getCompiledPrelude().context).filter((type) => type !== VIEW_STRUCT_TYPE),
+  );
   return _preludeTypeNames;
 }
 

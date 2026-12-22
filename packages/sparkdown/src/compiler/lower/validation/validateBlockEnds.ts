@@ -264,10 +264,10 @@ export function holdsCheckedBlock(node: GrammarSyntaxNode<SparkdownNodeName>): b
   return false;
 }
 
-const BRACE_HEADER_FORMS: Readonly<Partial<Record<SparkdownNodeName, string>>> = {
-  LuauLayout: "`layout NAME [in SCREEN] [as PARENT] {`",
-  LuauScreen: "`screen NAME {`",
-  LuauComponent: "`component NAME[(PARAMETERS)] [as PARENT] {`",
+const BRACE_HEADERS: Readonly<Partial<Record<SparkdownNodeName, { keyword: string; form: string }>>> = {
+  LuauLayout: { keyword: "view", form: "`view NAME [in SCREEN] [as PARENT] {`" },
+  LuauScreen: { keyword: "screen", form: "`screen NAME {`" },
+  LuauComponent: { keyword: "component", form: "`component NAME[(PARAMETERS)] [as PARENT] {`" },
 };
 
 function skippedBefore(node: SyntaxNode, before: number): SyntaxNode | null {
@@ -286,10 +286,10 @@ function structBodyInBracesMessage(keyword: string): string {
 export function validateBlockStructure(
   node: GrammarSyntaxNode<SparkdownNodeName>,
   ctx: LowerContext,
-  keyword: string,
 ): InkDiagnostic[] {
-  const form = BRACE_HEADER_FORMS[node.name];
-  if (!form) return [];
+  const header = BRACE_HEADERS[node.name];
+  if (!header) return [];
+  const { keyword, form } = header;
   const headerLine = lineTextSpan(node.from, node.to, ctx);
   if (!headerLine) return [];
   const error = (message: string): InkDiagnostic => ({

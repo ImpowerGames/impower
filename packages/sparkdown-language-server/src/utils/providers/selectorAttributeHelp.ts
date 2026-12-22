@@ -31,12 +31,12 @@ const PROP_MEANINGS: ReadonlyMap<string, (written: string, value: string) => str
   [
     "variant",
     (written: string, value: string) =>
-      `In a layout, \`#variant=${written}\` limits an element to lines labelled \`${value}\` in their cue's brackets, as \`BUNNY [${value}]:\` is labelled \`${value}\`. \`[<]\` is \`left\` and \`[>]\` is \`right\`.`,
+      `In a view, \`#variant=${written}\` limits an element to lines labelled \`${value}\` in their cue's brackets, as \`BUNNY [${value}]:\` is labelled \`${value}\`. \`[<]\` is \`left\` and \`[>]\` is \`right\`.`,
   ],
   [
     "speaker",
     (written: string, value: string) =>
-      `In a layout, \`#speaker=${written}\` limits an element to lines spoken by the character defined as \`${value}\`.`,
+      `In a view, \`#speaker=${written}\` limits an element to lines spoken by the character defined as \`${value}\`.`,
   ],
   [
     "tooltip",

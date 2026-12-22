@@ -17,7 +17,7 @@ view main {
     await h.preview(0);
     await flushMicrotasks(10);
 
-    const layer = h.overlay.querySelector(".layouts");
+    const layer = h.overlay.querySelector(".views");
     const col = h.overlay.querySelector(".column");
 
     expect(layer?.getAttribute("style")).toContain("opacity: 1");

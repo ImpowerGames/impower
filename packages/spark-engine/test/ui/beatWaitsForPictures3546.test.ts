@@ -4,7 +4,7 @@ import type { Game } from "../../src/game/core/classes/Game";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
 const SOURCE = `define config.ui {
-  layouts_initial = { }
+  views_initial = { }
 }
 
 define image.SPRITE {

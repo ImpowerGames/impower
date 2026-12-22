@@ -22,12 +22,12 @@ const PRESENCE_SUMMARIES: Record<Presence, string> = {
 };
 
 const PRESENCE_RULES = [
-  "An element appears when it gains its content, when its layout opens with no `using` clause, or when its `if`, `for` or `match` branch is added, and leaves on the reverse. The continue indicator (`continuemark`) also uses `@initial`, `@show`, and `@hide` when a line starts typing, finishes, and advances. Whenever an element appears via `@show`, any idle morph (`trigger = \"appear\"`, the default) inside it restarts its timing, including any `delay`. A `using` clause on `open`, `close` or `navigate` plays its transition in place of the blocks for that change, and a `with` clause plays its animation beside them.",
+  "An element appears when it gains its content, when its view opens with no `using` clause, or when its `if`, `for` or `match` branch is added, and leaves on the reverse. The continue indicator (`continuemark`) also uses `@initial`, `@show`, and `@hide` when a line starts typing, finishes, and advances. Whenever an element appears via `@show`, any idle morph (`trigger = \"appear\"`, the default) inside it restarts its timing, including any `delay`. A `using` clause on `open`, `close` or `navigate` plays its transition in place of the blocks for that change, and a `with` clause plays its animation beside them.",
   "An `animation` may be set inside the block, and so may an `image`, so a layered picture bends in as the element arrives and bends out as it leaves. The editor preview on a line, a step back and a loaded save show the settled look with no motion.",
 ];
 
 export const SHOWING_DOCUMENTATION =
-  "`@showing(name)` applies while a layout or an element named `name` is on screen: a layout while it is open, an element while it or an element inside it has content. It holds across the whole game, so any element's style can use it.";
+  "`@showing(name)` applies while a view or an element named `name` is on screen: a view while it is open, an element while it or an element inside it has content. It holds across the whole game, so any element's style can use it.";
 
 export const isPresenceBlock = (name: string): name is Presence =>
   (PRESENCE_STATES as readonly string[]).includes(name);

@@ -22,7 +22,7 @@ export const PRESENTED_TEXT_ELEMENTS: readonly string[] = [
 ];
 
 export const UNSHOWN_TEXT_MESSAGE =
-  "No open layout shows this text. Open textbox or textstream.";
+  "No open view shows this text. Open textbox or textstream.";
 
 const DIALOGUE_BOX_ELEMENTS: readonly string[] = ["textbox", "dialogue"];
 
@@ -61,7 +61,7 @@ function configuredInitialLayouts(
   game: Game,
   mode: StartingDisplayMode,
 ): unknown[] {
-  const configured = game.context?.config?.["ui"]?.layouts_initial;
+  const configured = game.context?.config?.["ui"]?.views_initial;
   return startingLayouts(
     Array.isArray(configured)
       ? configured

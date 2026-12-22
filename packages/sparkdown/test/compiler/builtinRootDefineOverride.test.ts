@@ -99,7 +99,7 @@ define color.mine {
 scene start
   G {game.probe_field} {game.loading.percent}
   C {color.probe_field} {color.red.value} {color.mine.value}
-  K {config.probe_field} {config.ui.layouts_element_name}
+  K {config.probe_field} {config.ui.views_element_name}
   fin
 
 end
@@ -109,7 +109,7 @@ end
     );
     expect(errorsOf(program)).toEqual([]);
     expect(play(program)).toEqual({
-      output: "G 1 0\nC 2 rgb(220,38,38) rgb(1,2,3)\nK 3 layouts\n",
+      output: "G 1 0\nC 2 rgb(220,38,38) rgb(1,2,3)\nK 3 views\n",
       errors: [],
     });
   });
@@ -507,8 +507,8 @@ define game {
   ui = { screen_match_mode = "expand" }
 }
 `,
-      "{config.ui.screen_match_mode} {config.ui.layouts_element_name} {config.ui.probe}",
-      "expand layouts 7",
+      "{config.ui.screen_match_mode} {config.ui.views_element_name} {config.ui.probe}",
+      "expand views 7",
     );
   });
 
@@ -529,8 +529,8 @@ define game {
   ui = { [1] = 99, screen_match_mode = "expand" }
 }
 `,
-      "{config.ui.screen_match_mode} {config.ui.layouts_element_name}",
-      "expand layouts",
+      "{config.ui.screen_match_mode} {config.ui.views_element_name}",
+      "expand views",
     );
   });
 
@@ -596,8 +596,8 @@ define game {
   ui = {}
 }
 `,
-      "{config.ui.layouts_element_name} {config.ui.probe}",
-      "layouts 7",
+      "{config.ui.views_element_name} {config.ui.probe}",
+      "views 7",
     );
   });
 

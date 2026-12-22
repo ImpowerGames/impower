@@ -14,7 +14,7 @@ define image.PLAIN {
 }
 
 define config.ui {
-  layouts_initial = { }
+  views_initial = { }
 }
 `;
 

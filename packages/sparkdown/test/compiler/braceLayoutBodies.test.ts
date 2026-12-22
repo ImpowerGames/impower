@@ -797,7 +797,7 @@ view after {
         .sort((a, b) => (a[1] as number) - (b[1] as number)),
     ).toEqual([
       ["Invalid syntax", 2, "-"],
-      [expect.stringMatching(/^A line in a layout, component or screen is an element or a control block:/), 3, ":"],
+      [expect.stringMatching(/^A line in a view, component or screen is an element or a control block:/), 3, ":"],
       ["Invalid syntax", 4, "{"],
     ]);
   });

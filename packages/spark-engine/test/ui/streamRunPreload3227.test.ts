@@ -16,7 +16,7 @@ const LONG = "The first message has plenty of words to type slowly.";
 const FINAL = "The final message.";
 
 const source = `define config.ui {
-  layouts_initial = { "textbox" }
+  views_initial = { "textbox" }
 }
 
 define character.jo {

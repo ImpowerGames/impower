@@ -50,7 +50,7 @@ describe("labelled input widgets in the page", () => {
 
   test("the tooltip opt-in leaves out exactly the labelled widgets' controls", async () => {
     const { h, css } = await render(LOCKED_BESIDE_AUTHOR);
-    const layouts = ruleBody(css, ".layouts");
+    const layouts = ruleBody(css, ".views");
     expect(layouts).toBeDefined();
     const tooltip = layouts!.slice(layouts!.indexOf("& [data-tooltip] {"));
     const exception = tooltip.match(

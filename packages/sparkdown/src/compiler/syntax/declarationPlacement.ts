@@ -41,7 +41,7 @@ export interface MisplacedDeclaration {
 
 const DEFINES = new Map<string, string>([
   ["LuauDefine", "define"],
-  ["LuauLayout", "layout"],
+  ["LuauLayout", "view"],
   ["LuauScreen", "screen"],
   ["LuauComponent", "component"],
 ]);

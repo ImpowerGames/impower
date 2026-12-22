@@ -115,7 +115,7 @@ export const LINE_LAYOUT_HOLDS_ELEMENT: DerivedTable<readonly [lineTarget: strin
   name: "lineLayoutHoldsElement",
   compute: ([lineTarget, element], read) => {
     if (layoutTreeHoldsElement("main", element, read, true)) return true;
-    const configuredInitial = read.entry("config", "ui")?.layouts_initial;
+    const configuredInitial = read.entry("config", "ui")?.views_initial;
     const initialList: unknown[] = Array.isArray(configuredInitial)
       ? configuredInitial
       : configuredInitial && typeof configuredInitial === "object"
