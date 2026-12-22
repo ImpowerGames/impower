@@ -32,15 +32,10 @@ view main {
 
 view phone {
   thread {
-    stream {
+    stream #advance=auto #pause=0.6s {
       template.dialogue.bubble { text }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
 }
 
 scene start

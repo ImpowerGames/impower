@@ -21,7 +21,7 @@ const ASSETS = [
   },
 ] as never;
 
-const story = (phone: string, lines: string, log = '  advance = "auto"\n  pause = "0s"') => `define character.raffles {
+const story = (phone: string, lines: string, log = "#advance=auto #pause=0s") => `define character.raffles {
   name = "RAFFLES"
 }
 
@@ -30,23 +30,15 @@ view main {
 }
 
 view phone {
-  stream {
+  stream ${phone} {
     template.dialogue.bubble { text }
   }
 }
 
 view log {
-  stream {
+  stream ${log} {
     template.dialogue.line { text }
   }
-}
-
-define stream.phone {
-${phone}
-}
-
-define stream.log {
-${log}
 }
 
 scene start
@@ -56,8 +48,8 @@ ${lines}
 end
 `;
 
-const AUTO_RUN = '  advance = "auto"\n  pause = "0s"\n  clear = "run"\n  carry = 1';
-const AUTO_NEVER = '  advance = "auto"\n  pause = "0s"\n  carry = 1';
+const AUTO_RUN = "#advance=auto #pause=0s #replace=run #carry=1";
+const AUTO_NEVER = "#advance=auto #pause=0s #carry=1";
 
 type Harness = ReturnType<typeof createHarness>;
 
@@ -170,7 +162,7 @@ describe("a clear in each position, beside a second layout receiving the same ru
       story(
         AUTO_RUN,
         "  [[raffles@happy]]\n  RAFFLES: one\n  RAFFLES: two >\n  RAFFLES: three\n  RAFFLES: four >\n  RAFFLES: five >",
-        '  advance = "auto"\n  pause = "0s"\n  clear = "run"',
+        "#advance=auto #pause=0s #replace=run",
       ),
     );
     expect(brief(seen)).toEqual([
@@ -265,7 +257,7 @@ describe("saves, step back and the preview before a clear, on it and after it (I
   const SOURCE = story(
     AUTO_RUN,
     "  [[raffles@happy]]\n  RAFFLES: one\n  RAFFLES: two >\n  RAFFLES: three\n  RAFFLES: four >\n  RAFFLES: five >",
-    '  advance = "auto"\n  pause = "0s"\n  clear = "run"',
+    "#advance=auto #pause=0s #replace=run",
   );
 
   const POSITIONS: [line: string, phone: string[], log: string[], cast: string[]][] = [
@@ -362,13 +354,9 @@ describe("a mounted stream that missed two clears (I-2745)", () => {
 }
 
 view phone {
-  stream {
+  stream #carry=1 {
     template.dialogue.bubble { text }
   }
-}
-
-define stream.phone {
-  carry = 1
 }
 
 scene start

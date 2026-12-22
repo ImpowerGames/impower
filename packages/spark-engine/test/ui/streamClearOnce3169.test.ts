@@ -4,7 +4,7 @@ import { EventMessage } from "../../src/game/core/classes/messages/EventMessage"
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 
-const DEFS = `define character.RAFFLES {
+const DEFS = (props: string) => `define character.RAFFLES {
   name = "RAFFLES"
 }
 
@@ -14,7 +14,7 @@ define character.BUNNY {
 
 view phone {
   thread {
-    stream {
+    stream #advance=auto #pause=0.2s #stack=bottom ${props} {
       template.dialogue.bubble { text }
     }
   }
@@ -27,14 +27,7 @@ define style.bubble {
 }
 `;
 
-const story = (settings: string, lines: string) => `${DEFS}
-define stream.phone {
-  advance = "auto"
-  pause = "0.2s"
-  stack = "bottom"
-${settings}
-}
-
+const story = (props: string, lines: string) => `${DEFS(props)}
 scene start
   [[open phone]]
 ${lines}
@@ -43,12 +36,12 @@ end
 
 const RUNS = (carry: number) =>
   story(
-    `  clear = "run"\n  carry = ${carry}`,
+    `#replace=run #carry=${carry}`,
     "  RAFFLES: one\n  RAFFLES: two >\n  BUNNY: three\n  BUNNY: four >",
   );
 
 const CLEARED = story(
-  "  carry = 1",
+  "#carry=1",
   "  RAFFLES: one\n  RAFFLES: two >\n  [[clear phone]] BUNNY: three\n  BUNNY: four >",
 );
 
@@ -201,10 +194,10 @@ async function clearFrom(source: string) {
   return h;
 }
 
-describe("a clear in a stream with `stack = bottom` (I-3169)", () => {
+describe("a clear in a stream with `#stack=bottom` (I-3169)", () => {
   test.each([
-    ["`clear = run` and `carry = 1`", RUNS(1)],
-    ["`[[clear phone]]` and `carry = 1`", CLEARED],
+    ["`#replace=run` and `#carry=1`", RUNS(1)],
+    ["`[[clear phone]]` and `#carry=1`", CLEARED],
   ])("with %s the swap sent at the click removes the leaving entries, moves the carried entry once to the place above the first line's room and brings the next run in together; the first line starts after the move", async (_, source) => {
     const h = await clearFrom(source);
     const two = idOf(h, "two");
@@ -248,9 +241,9 @@ describe("a clear in a stream with `stack = bottom` (I-3169)", () => {
     expect(placed(h)).toEqual(["two", "three", "four"]);
   });
 
-  test("with `carry = 2` both carried entries sit above the first line's room, in line order", async () => {
+  test("with `#carry=2` both carried entries sit above the first line's room, in line order", async () => {
     const h = await clearFrom(
-      story('  clear = "run"\n  carry = 2', "  RAFFLES: zero\n  RAFFLES: one\n  RAFFLES: two >\n  BUNNY: three\n  BUNNY: four >"),
+      story("#replace=run #carry=2", "  RAFFLES: zero\n  RAFFLES: one\n  RAFFLES: two >\n  BUNNY: three\n  BUNNY: four >"),
     );
     expect(placed(h)).toEqual(["(four)", "one", "two", "three"]);
     h.releasePresence();
@@ -262,12 +255,9 @@ describe("a clear in a stream with `stack = bottom` (I-3169)", () => {
     expect(placed(h)).toEqual(["one", "two", "three", "four"]);
   });
 
-  test("with `stack = top` the next run's entries also enter in the swap that removes the leaving ones", async () => {
+  test("with no `#stack` the next run's entries also enter in the swap that removes the leaving ones", async () => {
     const h = await clearFrom(
-      story('  clear = "run"\n  carry = 1\n  stack = "top"', "  RAFFLES: one\n  RAFFLES: two >\n  BUNNY: three\n  BUNNY: four >").replace(
-        '  stack = "bottom"\n',
-        "",
-      ),
+      story("#replace=run #carry=1", "  RAFFLES: one\n  RAFFLES: two >\n  BUNNY: three\n  BUNNY: four >").replace(" #stack=bottom", ""),
     );
     const [leaving] = motions(h);
     const removed = beatOf(h, (m) => m?.method === "ui/destroy" && m.params?.element === leaving.element);
@@ -281,10 +271,10 @@ describe("a clear in a stream with `stack = bottom` (I-3169)", () => {
   });
 });
 
-describe("a clear whose first line continues the carried entry, in a stream with `stack = bottom` (I-3169)", () => {
+describe("a clear whose first line continues the carried entry, in a stream with `#stack=bottom` (I-3169)", () => {
   test("keeps the carried entry's root through the leave and swaps the continuation into it with the removal of the leaving entries", async () => {
     const h = await start(
-      story("  carry = 1", "  RAFFLES: one\n  RAFFLES: two\n  BUNNY: kept .. >\n  [[clear phone]] BUNNY: .. and more"),
+      story("#carry=1", "  RAFFLES: one\n  RAFFLES: two\n  BUNNY: kept .. >\n  [[clear phone]] BUNNY: .. and more"),
     );
     await reach(h, "kept");
     await waitAtEnd(h);
@@ -316,7 +306,7 @@ describe("a clear whose first line continues the carried entry, in a stream with
 
 describe("a bottom-stacking stream that clears, in saves, a step back and the preview (I-3169)", () => {
   const SOURCE = story(
-    '  clear = "run"\n  carry = 1',
+    "#replace=run #carry=1",
     "  RAFFLES: one\n  RAFFLES: two >\n  BUNNY: three\n  BUNNY: four\n  BUNNY: five >",
   );
 
@@ -423,7 +413,7 @@ component incoming {
 }
 
 view phone {
-  stream {
+  stream #advance=auto #pause=0.2s #stack=bottom #carry=1 {
     template.dialogue { incoming }
   }
 }
@@ -431,13 +421,6 @@ view phone {
 define style.bubble {
   transition = "layout 0.38s"
   (@hide) { opacity = 0, transition_duration = "0.22s" }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.2s"
-  stack = "bottom"
-  carry = 1
 }
 
 scene start
@@ -520,7 +503,7 @@ end
   });
 
   test("an entry carried through two clears keeps its carried mark on its template when the element inside it is replaced during the second leave", async () => {
-    const source = BOUNDARIES.replace("carry = 1", "carry = 2")
+    const source = BOUNDARIES.replace("#carry=1", "#carry=2")
       .replace("BUNNY: kept .. >", "BUNNY: kept >")
       .replace("BUNNY: .. and more", "BUNNY: last >\n  [[clear phone]] RAFFLES: next");
     const h = await clearAfter(source, "kept");

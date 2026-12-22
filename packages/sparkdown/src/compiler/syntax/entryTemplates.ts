@@ -64,6 +64,9 @@ export const STREAM_PROP_VALUES: Readonly<Record<StreamPropName, string>> = {
     "`#stack` should be `top`, where lines fill the stream from its top, or `bottom`, where each line arrives at the bottom and the entries before it move up\n> e.g. `#stack=bottom`",
 };
 
+export const CLEAR_VALUE =
+  "`#clear` should be written with no value, or as `#clear=true` or `#clear=false`; any other value is ignored\n> e.g. `#clear`";
+
 export const onlyOnStream = (key: string) => `\`#${key}\` only applies to a \`stream\`.`;
 
 export const fromNamesNothing = (layout: string, word: string) =>
@@ -134,6 +137,23 @@ export interface TemplateRoot {
   children?: readonly BodyNode[];
 }
 
+const checkedPropProblems = (node: ElementNode): { key: string; message: string }[] => {
+  const problems = STREAM_PROP_NAMES.flatMap((key) => {
+    const written = writtenStreamProp(node, key);
+    if (written === undefined) {
+      return [];
+    }
+    if (!isStream(node)) {
+      return [{ key, message: onlyOnStream(key) }];
+    }
+    return readStreamProp(key, written).valid ? [] : [{ key, message: STREAM_PROP_VALUES[key] }];
+  });
+  const clear = Object.hasOwn(node.props ?? {}, "clear") ? node.props["clear"] : undefined;
+  return clear?.kind === "literal" && typeof clear.value !== "boolean"
+    ? [...problems, { key: "clear", message: CLEAR_VALUE }]
+    : problems;
+};
+
 export function entryTemplateWarnings(root: TemplateRoot, project?: TemplateProject): EntryTemplateWarning[] {
   const warnings: EntryTemplateWarning[] = [];
   const components = project?.components ?? {};
@@ -143,23 +163,12 @@ export function entryTemplateWarnings(root: TemplateRoot, project?: TemplateProj
       warnings.push({ at: prop, code: "template-prop", message });
     }
   };
-  const streamProps = (node: ElementNode) => {
-    for (const name of STREAM_PROP_NAMES) {
-      const written = writtenStreamProp(node, name);
-      if (written === undefined) {
-        continue;
-      }
-      if (!isStream(node)) {
-        propWarning(node, name, onlyOnStream(name));
-      } else if (!readStreamProp(name, written).valid) {
-        propWarning(node, name, STREAM_PROP_VALUES[name]);
-      }
-    }
-  };
+  const checkedProps = (node: ElementNode) =>
+    checkedPropProblems(node).forEach(({ key, message }) => propWarning(node, key, message));
   const takesLine = (taken: ReadonlySet<string>) => [...taken].some((name) => project!.takesKind(name));
   const template = (node: ElementNode, owner: string) => {
     if (!project) {
-      streamProps(node);
+      checkedProps(node);
     }
     if (owner === "stream" && project) {
       const taken = templateKindsOf(node, components);
@@ -192,7 +201,7 @@ export function entryTemplateWarnings(root: TemplateRoot, project?: TemplateProj
   };
   const element = (node: ElementNode, inside: boolean) => {
     if (!project) {
-      streamProps(node);
+      checkedProps(node);
       for (const key of STREAM_TEMPLATE_PROPS) {
         propWarning(node, key, onlyOnStreamTemplate(key));
       }

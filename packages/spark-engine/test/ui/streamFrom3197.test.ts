@@ -7,7 +7,7 @@ const FROM = "data-stream-from";
 
 const ORIGIN = "data-stream-origin";
 
-const source = (settings: string, lines: string, styles = "") => `define character.MIA {
+const source = (props: string, lines: string, styles = "") => `define character.MIA {
   name = "MIA"
 }
 
@@ -17,7 +17,7 @@ define character.SAM {
 
 view phone {
   handset {
-    stream.thread {
+    stream.thread #advance=auto #pause=0.2s ${props} {
       template.dialogue.bubble.incoming #variant=receive { text }
       template.dialogue.bubble.outgoing #variant=send #add=after #from=draft { text }
     }
@@ -42,12 +42,6 @@ define style.bubble {
 }
 
 ${styles}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.2s"
-${settings}
-}
 
 scene start
   [[open phone]]
@@ -160,7 +154,7 @@ describe("the order of a `#from` entry's move with a renderer that reports motio
   test("at a clear the draft's place is kept at the click and the entry's travel from the draft goes to the player with the carried entries in the swap sent at the click; the next line starts after the move", async () => {
     const h = await startHeld(
       source(
-        '  clear = "run"\n  carry = 1',
+        "#replace=run #carry=1",
         `
 MIA [receive]: one
 MIA [receive]: two
@@ -194,7 +188,7 @@ MIA [receive]: three >
     expect(entries(h)).toEqual(["two", "reply", "three"]);
   });
 
-  test("with `clear = never` the entry travels from the draft in the beat that empties it", async () => {
+  test("with no `#replace` the entry travels from the draft in the beat that empties it", async () => {
     const h = await startHeld(
       source(
         "",
@@ -221,7 +215,7 @@ MIA [receive]: two >
   test("a reply followed by `[[close phone]]`: the entry travels, and the layout's close starts after the move ends", async () => {
     const h = await startHeld(
       source(
-        '  clear = "run"',
+        "#replace=run",
         `
 MIA [receive]: one
 SAM [send]: reply >
@@ -287,7 +281,7 @@ define image.PLAIN {
 define style.emblem { image = "PLAIN" }
 
 ${source(
-  '  clear = "run"',
+  "#replace=run",
   `
 MIA [receive]: one
 [[show emblem SEAL]]
@@ -320,7 +314,7 @@ view holder { emblem { image } }
 define style.emblem { image = "PLAIN" }
 
 ${source(
-  '  clear = "run"',
+  "#replace=run",
   `
 MIA [receive]: one
 [[show emblem SEAL]]
@@ -362,7 +356,7 @@ view holder { emblem { image } }
 define style.emblem { image = "PLAIN" }
 
 ${source(
-  '  clear = "run"',
+  "#replace=run",
   `
 MIA [receive]: one
 [[show emblem SEAL]]
@@ -409,7 +403,7 @@ MIA [receive]: two >
   test("a close with a styled exit starts its `@hide` after the move, and the next line waits for it", async () => {
     const h = await startHeld(
       source(
-        '  clear = "run"',
+        "#replace=run",
         `
 MIA [receive]: one
 SAM [send]: reply >
@@ -440,7 +434,7 @@ MIA: later
   test("a click while the close's `@hide` plays closes the layout at once", async () => {
     const h = await startHeld(
       source(
-        '  clear = "run"',
+        "#replace=run",
         `
 MIA [receive]: one
 SAM [send]: reply >
@@ -465,7 +459,7 @@ MIA: later
   test("a click during the move before a close closes the layout at once", async () => {
     const h = await startHeld(
       source(
-        '  clear = "run"',
+        "#replace=run",
         `
 MIA [receive]: one
 SAM [send]: reply >
@@ -487,7 +481,7 @@ MIA: later
   test("a click while the old page leaves ends the leave in the player, keeps the line, and the draft's origin mark is lifted once the leave has played", async () => {
     const h = await startHeld(
       source(
-        '  clear = "run"',
+        "#replace=run",
         `
 MIA [receive]: one
 SAM [send]: reply >
@@ -510,7 +504,7 @@ MIA [receive]: two >
 
 describe("a checkpoint, a step back and the preview with a `#from` entry (I-3197)", () => {
   const SOURCE = source(
-    '  clear = "run"',
+    "#replace=run",
     `
 MIA [receive]: slight problem
 SAM [send]: Anything you can do about it? >

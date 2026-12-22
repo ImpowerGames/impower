@@ -676,10 +676,35 @@ export const METHOD_DISPATCH: Record<string, BuiltinMethod> = {
   ipairs: methodIpairs,
 };
 
+const COMPARED_WITH_ARGUMENT: ReadonlySet<string> = new Set([
+  "some",
+  "every",
+  "union",
+  "intersection",
+  "difference",
+]);
+
+function tablesReadBy(methodName: string, params: InkObject[]): ObjectValue[] {
+  const receiver = params[0];
+  if (!(receiver instanceof ObjectValue)) return [];
+  const tables = [receiver];
+  const other = params[1];
+  if (COMPARED_WITH_ARGUMENT.has(methodName) && other instanceof ObjectValue) {
+    tables.push(other);
+  }
+  if (methodName === "sortby") {
+    for (const row of arrayPortion(receiver.value ?? new Map())) {
+      if (row instanceof ObjectValue) tables.push(row);
+    }
+  }
+  return tables;
+}
+
 export function callBuiltinMethod(
   fullName: string,
   params: InkObject[],
   draw: (() => number) | null = null,
+  read: ((table: ObjectValue) => void) | null = null,
 ): InkObject | null {
   if (!fullName.startsWith(METHOD_PREFIX)) return null;
   const methodName = fullName.slice(METHOD_PREFIX.length);
@@ -691,6 +716,9 @@ export function callBuiltinMethod(
     const args = params.slice(1);
     spreadCallArgs(args);
     params = [oneValue(params[0]!), ...args];
+  }
+  if (read) {
+    tablesReadBy(methodName, params).forEach(read);
   }
   if (impl === methodRandom) {
     return methodRandom(params, draw);

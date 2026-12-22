@@ -32,13 +32,12 @@ const actor = `define character.RAFFLES {
   name = "RAFFLES"
 }
 `;
-const layout = (name: string, templates = "template.dialogue { text }") => `view ${name} {
-  thread { stream { ${templates} } }
+const AUTO = "#advance=auto #pause=0.6s";
+const layout = (name: string, props = "", templates = "template.dialogue { text }") => `view ${name} {
+  thread { stream ${props} { ${templates} } }
 }
 `;
-const settings = (name: string) => `define stream.${name} { advance = "auto", pause = "0.6s" }
-`;
-const both = `${actor}${layout("phone")}${layout("log")}${settings("phone")}${settings("log")}
+const both = `${actor}${layout("phone", AUTO)}${layout("log", AUTO)}
 scene start
   [[open phone]]
   [[open log]]
@@ -102,7 +101,7 @@ end
   });
 
   test("a shorter lane stops reservations when its layout is cleared, and its run waits before the clear", async () => {
-    const source = `${actor}${layout("phone")}${layout("log")}${settings("phone")}${settings("log")}
+    const source = `${actor}${layout("phone", AUTO)}${layout("log", AUTO)}
 scene start
   [[open phone]]
   [[open log]]
@@ -122,7 +121,7 @@ end
   });
 
   test("an auto-opened lane keeps its room across a manual primary's wait", async () => {
-    const source = `${actor}${layout("note", "template.note { text }; template.dialogue { text }")}${layout("phone")}${settings("phone")}
+    const source = `${actor}${layout("note", "", "template.note { text }; template.dialogue { text }")}${layout("phone", AUTO)}
 scene start
   [[open phone]]
   @note: one
@@ -141,7 +140,7 @@ end
   });
 
   test("a secondary auto-opened layout does not reset its count at a manual layout's wait", async () => {
-    const source = `${actor}${layout("note", "template.note { text }; template.dialogue { text }")}${layout("phone")}${settings("phone")}${settings("note")}
+    const source = `${actor}${layout("note", AUTO, "template.note { text }; template.dialogue { text }")}${layout("phone", AUTO)}
 scene start
   [[open phone]]
   @note: l1
