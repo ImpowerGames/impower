@@ -32,6 +32,7 @@ export interface CutsceneInstruction extends IInstruction {
 
 export interface TextInstruction extends IInstruction {
   text: string;
+  wordsAfter?: number;
   replace?: true;
   classes?: string[];
   effects?: TextEffectApplication[];
@@ -62,6 +63,7 @@ export interface WithInstruction {
 
 export interface ImageInstruction extends IInstruction {
   control: "show" | "hide" | "animate";
+  startsWithLine?: true;
   assets?: string[];
   with?: WithInstruction[];
   using?: string;

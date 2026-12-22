@@ -124,14 +124,14 @@ describe("in play, a screen line's `wait` holds until the motion it plays has en
     ["[[navigate menu to settings using fade over 2s wait]]", [], 2000],
     ["[[open panel using fade over 2s wait]]", ["pause"], 2000],
     ["[[close pause using fade over 2s wait]]", ["pause"], 2000],
-    ["[[open panel using fade over 2s]] [[show backdrop BG using fade over 2s wait]]", [], 4000],
+    ["[[open panel using fade over 2s]] [[show backdrop BG using fade over 2s wait]]", [], 2000],
     ["[[show backdrop BG using fade over 2s wait]]", [], 2000],
   ] as const)("`%s` with %j showing continues at %ims", async (line, shown, at) => {
     const { requested, continuedAt } = await play(line, [...shown]);
     expect(requested > 0 || line.startsWith("[[show")).toBe(true);
     expect(continuedAt).not.toBeNull();
     expect(continuedAt!).toBeGreaterThanOrEqual(at);
-    expect(continuedAt!).toBeLessThanOrEqual(at + 300);
+    expect(continuedAt!).toBeLessThanOrEqual(at + 4 * STEP);
   });
 
   test.each([

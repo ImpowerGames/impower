@@ -89,8 +89,13 @@ async function tick(coordinator: Coordinator<Game>, times = 10) {
   await flushMicrotasks(30);
 }
 
-async function exiting(opts: { holdPresence?: boolean } = {}) {
-  const h = createHarness(SOURCE, 0, {
+const HIDES_AFTER_WORDS = SOURCE.replace(
+  "[[hide portrait with fadeout over 0.5s]] Bye.",
+  "Bye. [[hide portrait with fadeout over 0.5s]]",
+);
+
+async function exiting(opts: { holdPresence?: boolean } = {}, source = SOURCE) {
+  const h = createHarness(source, 0, {
     reactive: true,
     autoOpenAll: false,
     holdExits: true,
@@ -134,7 +139,7 @@ describe("a picture's exit claim ends however its exit ends (#2777)", () => {
   });
 
   test("a settled line that held the exit's write gives it up and releases its claim", async () => {
-    const { h, coordinator } = await exiting({ holdPresence: true });
+    const { h, coordinator } = await exiting({ holdPresence: true }, HIDES_AFTER_WORDS);
     const ui = h.game.module.ui as any;
     expect(ui._beat?.held.some((m: any) => m.method === "ui/write-image" && m.params.reportsExit)).toBe(true);
     expect(reportedHides(h)).toEqual([]);
@@ -150,7 +155,7 @@ describe("a picture's exit claim ends however its exit ends (#2777)", () => {
   });
 
   test("an abandoned line that held the exit's write gives it up, releases its claim and the next line hides the picture", async () => {
-    const { h } = await exiting({ holdPresence: true });
+    const { h } = await exiting({ holdPresence: true }, HIDES_AFTER_WORDS);
     expect(claims(h)).toBe(1);
     await tick(new Coordinator(h.game, h.nextBeat()!));
     h.releasePresence();
