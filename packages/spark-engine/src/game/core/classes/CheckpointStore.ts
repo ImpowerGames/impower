@@ -58,7 +58,23 @@ const ENTRY_BYTES = 96;
 const SLOT_BYTES = 8;
 const RECORD_BYTES = 32;
 
+const KEPT_LIMIT = 2048;
+
 const NO_RUNTIME: RuntimeCollections = { pe: [], ce: [], cde: [] };
+
+interface KeptTail<Mark, Route> {
+  from: number;
+  entries: CheckpointEntry[];
+  marks: Mark[];
+  route: Route;
+  holders: Map<SnapshotId, number>;
+}
+
+export interface KeptCheckpoints<Route> {
+  readonly from: number;
+  readonly length: number;
+  readonly route: Route;
+}
 
 const FOLDED: CheckpointEntry = {
   keyframe: false,
@@ -72,11 +88,14 @@ const FOLDED: CheckpointEntry = {
   pinnedBy: 0,
 };
 
-export class CheckpointStore {
+export class CheckpointStore<Mark = unknown, Route = unknown> {
   protected _entries: CheckpointEntry[] = [];
 
   protected _host: CheckpointHost;
   protected _baseInterval: number;
+  protected _keptLimit: number;
+
+  protected _kept: KeptTail<Mark, Route> | null = null;
 
   protected _chainEnd: RuntimeChain | null = null;
 
@@ -128,9 +147,166 @@ export class CheckpointStore {
     return { total, keyframes, deltas: total - keyframes - folded, folded };
   }
 
-  constructor(host: CheckpointHost, options?: { baseInterval?: number }) {
+  constructor(
+    host: CheckpointHost,
+    options?: { baseInterval?: number; keptLimit?: number },
+  ) {
     this._host = host;
     this._baseInterval = Math.max(1, options?.baseInterval ?? 50);
+    this._keptLimit = Math.max(0, options?.keptLimit ?? KEPT_LIMIT);
+  }
+
+  get kept(): KeptCheckpoints<Route> | null {
+    const kept = this._kept;
+    return kept
+      ? { from: kept.from, length: kept.entries.length, route: kept.route }
+      : null;
+  }
+
+  keep(
+    count: number,
+    routeOf: () => Route,
+    markAt: (index: number) => Mark,
+  ): void {
+    const n = this._entries.length;
+    const from = Math.max(0, Math.min(count, n));
+    const kept = this._kept;
+    if (kept && from >= kept.from) {
+      this.truncate(from);
+      return;
+    }
+    const until = kept ? kept.from : n;
+    this.truncate(until);
+    if (from === until) {
+      return;
+    }
+    if (!this._entries[from]!.folded) {
+      this.startChainAt(from);
+    }
+    const entries = this._entries.splice(from);
+    const marks: Mark[] = [];
+    const holders = new Map<SnapshotId, number>();
+    for (let i = 0; i < entries.length; i++) {
+      const index = from + i;
+      marks.push(markAt(index));
+      this._bytes -= entries[i]!.bytes;
+      const snapshot = entries[i]!.snapshot;
+      if (this._holders.get(snapshot) === index) {
+        this._holders.delete(snapshot);
+        holders.set(snapshot, index);
+      }
+    }
+    this._chainEnd = null;
+    this._foldExhaustedAt = -1;
+    if (this._chainMemo && this._chainMemo.index >= from) {
+      this._chainMemo = null;
+    }
+    if (kept) {
+      entries.push(...kept.entries);
+      marks.push(...kept.marks);
+      for (const [snapshot, index] of kept.holders) {
+        holders.set(snapshot, index);
+      }
+    }
+    this._kept = {
+      from,
+      entries,
+      marks,
+      route: kept ? kept.route : routeOf(),
+      holders,
+    };
+    this.trimKept(this._keptLimit);
+  }
+
+  keptSnapshotOf(index: number): SnapshotId | undefined {
+    const kept = this._kept;
+    const entry = kept?.entries[index - kept.from];
+    return entry && !entry.folded ? entry.snapshot : undefined;
+  }
+
+  keptMarkOf(index: number): Mark | undefined {
+    const kept = this._kept;
+    return kept?.marks[index - kept.from];
+  }
+
+  restoreKept(through: number): Mark[] | null {
+    const kept = this._kept;
+    if (!kept || through < kept.from || through >= kept.from + kept.entries.length) {
+      return null;
+    }
+    this.truncate(kept.from);
+    const count = through - kept.from + 1;
+    const entries = kept.entries.splice(0, count);
+    const marks = kept.marks.splice(0, count);
+    for (const [snapshot, index] of kept.holders) {
+      if (index <= through) {
+        kept.holders.delete(snapshot);
+        this._holders.set(snapshot, index);
+        this._dropped.delete(snapshot);
+      }
+    }
+    for (const entry of entries) {
+      this._bytes += entry.bytes;
+    }
+    this._entries.push(...entries);
+    this._chainEnd = null;
+    this._foldExhaustedAt = -1;
+    kept.from = through + 1;
+    const next = kept.entries[0];
+    if (!next) {
+      this._kept = null;
+    } else if (!next.folded && !next.chainStart) {
+      const chain = copyChain(this.chainAt(through));
+      applyChanges(chain, next.rt);
+      const was = runtimeBytes(next.rt);
+      next.rt = { pe: Array.from(chain.pe), ce: chain.ce, cde: chain.cde };
+      next.chainStart = true;
+      next.bytes += runtimeBytes(next.rt) - was;
+    }
+    return marks;
+  }
+
+  dropKept(): void {
+    this.trimKept(0);
+  }
+
+  protected trimKept(limit: number): void {
+    const kept = this._kept;
+    if (!kept) {
+      return;
+    }
+    while (kept.entries.length > limit) {
+      this.releaseKept(kept.from + kept.entries.length - 1);
+      kept.entries.pop();
+      kept.marks.pop();
+    }
+    if (kept.entries.length === 0) {
+      this._kept = null;
+    }
+  }
+
+  protected releaseKept(index: number): void {
+    const kept = this._kept!;
+    const entry = kept.entries[index - kept.from]!;
+    for (const at of entry.pins) {
+      const pinned =
+        at < kept.from ? this._entries[at] : kept.entries[at - kept.from];
+      if (pinned) {
+        pinned.pinnedBy -= 1;
+      }
+    }
+    if (kept.holders.get(entry.snapshot) === index) {
+      kept.holders.delete(entry.snapshot);
+      this.releaseSnapshot(entry.snapshot);
+    }
+  }
+
+  protected releaseSnapshot(snapshot: SnapshotId): void {
+    if (this._handedOut.has(snapshot)) {
+      this._dropped.add(snapshot);
+    } else {
+      this._host.releaseSnapshot(snapshot);
+    }
   }
 
   get length(): number {
@@ -164,6 +340,9 @@ export class CheckpointStore {
     }
     this._chainEnd = chain;
     const holder = this._holders.get(snapshot);
+    if (holder === undefined && this._kept?.holders.delete(snapshot)) {
+      this.dropKept();
+    }
     const pins = new Set<number>();
     const bytes = ENTRY_BYTES + body.length * 2 + runtimeBytes(rt);
     if (holder !== undefined) {
@@ -299,11 +478,7 @@ export class CheckpointStore {
     }
     if (this._holders.get(entry.snapshot) === index) {
       this._holders.delete(entry.snapshot);
-      if (this._handedOut.has(entry.snapshot)) {
-        this._dropped.add(entry.snapshot);
-      } else {
-        this._host.releaseSnapshot(entry.snapshot);
-      }
+      this.releaseSnapshot(entry.snapshot);
     }
   }
 
@@ -461,6 +636,9 @@ export class CheckpointStore {
   }
 
   truncate(keepCount: number): void {
+    if (this._kept && keepCount < this._kept.from) {
+      this.dropKept();
+    }
     const kept = Math.max(0, Math.min(keepCount, this._entries.length));
     if (kept < this._entries.length) {
       this._chainEnd = null;

@@ -3,7 +3,7 @@ import type { InkObject } from "../../runtime/Object";
 import { SimpleJson } from "../../runtime/SimpleJson";
 import { luauToString } from "../../runtime/StdLib";
 import { StepLimitExceeded, StoryException } from "../../runtime/StoryException";
-import { VmContext, type VmCounts } from "../../runtime/VmContext";
+import { VmContext } from "../../runtime/VmContext";
 import {
   type AbstractValue,
   NullValue,
@@ -22,6 +22,7 @@ import type {
   ChooseFailure,
   Choice,
   ConditionTaken,
+  CreateVm,
   Beat,
   DecisionCursors,
   Declared,
@@ -88,6 +89,7 @@ import type {
   VariableScope,
   Verdict,
   Vm,
+  VmCounts,
   VmCreated,
   VmOptions,
   Watch,
@@ -106,6 +108,8 @@ import {
 import { programSnapshotDigest, type ProgramSnapshot } from "../ProgramSnapshots";
 import { Op, opOf } from "../ProgramInstructions";
 import type { ProgramRoot } from "../ProgramRoot";
+import { loadProgram, loadProgramUpdate } from "../loadProgram";
+import { readPacked } from "./readPacked";
 import {
   BEAT_DECISIONS_FIXED,
   BEAT_REWIND_FLOOR,
@@ -321,6 +325,15 @@ export const createStoryVm = (
   return { ok: true, vm: new StoryVm(story, context, options, usedRandom), ...declared };
 };
 
+export const createPackedStoryVm: CreateVm = (program, host, options) => {
+  const read = readPacked(() => loadProgram(program));
+  if (read.ok) {
+    return createStoryVm(read.root, host, options);
+  }
+  const { failure } = read;
+  return fail(failure.kind === "wrongBase" ? { kind: "malformed", message: failure.message } : failure);
+};
+
 export class StoryVm implements Vm {
   protected _story: SurfaceStory;
   protected _attached: SurfaceStory["state"] | null = null;
@@ -359,54 +372,47 @@ export class StoryVm implements Vm {
     return this._story;
   }
 
-  get counts(): VmCounts {
-    return this._context.counts;
-  }
-
   programSnapshotOf(snapshot: SnapshotId): ProgramSnapshot | null {
     return this.operate(() => this._snapshots.programSnapshot(snapshot));
   }
 
-  setProgramRoot(
-    root: ProgramRoot,
-    compiled: { readonly initializersChanged: boolean } = { initializersChanged: false },
-  ): ProgramSet {
+  setProgramRoot(root: ProgramRoot): ProgramSet {
+    return this.operate(() => this.replaceRoot(root));
+  }
+
+  setProgram(update: ProgramUpdate): ProgramSet | Failed<UpdateFailure> {
     return this.operate(() => {
-      const previous = this._story;
-      const declarations = compiled.initializersChanged ? null : previous.declarationsFor(root);
-      const { story, usedRandom, ...declared } = constructStory(
-        root,
-        this._context,
-        this._options,
-        previous,
-        declarations,
-        this._decisions,
-      );
-      this._story = story;
-      this._loaded = null;
-      this._untouched = declarations === null;
-      this._declarationsUsedRandom = usedRandom;
-      if (declarations === null) {
-        this.tablesReplaced();
-      } else {
-        carryStoreListing(previous.root, root);
-      }
-      return {
-        ok: true,
-        declarations: declarations === null ? "rerun" : "carried",
-        ...declared,
-      };
+      const previous = this._story.root;
+      const read = readPacked(() => loadProgramUpdate(previous, update));
+      return read.ok ? this.replaceRoot(read.root) : read;
     });
   }
 
-  setProgram(_update: ProgramUpdate): ProgramSet | Failed<UpdateFailure> {
-    return this.operate(() =>
-      fail({
-        kind: "malformed",
-        message:
-          "This VM is handed its program by reference until programs have a packed form; give it the next program with setProgramRoot.",
-      }),
+  protected replaceRoot(root: ProgramRoot): ProgramSet {
+    const previous = this._story;
+    const declarations = previous.declarationsFor(root);
+    const { story, usedRandom, ...declared } = constructStory(
+      root,
+      this._context,
+      this._options,
+      previous,
+      declarations,
+      this._decisions,
     );
+    this._story = story;
+    this._loaded = null;
+    this._untouched = declarations === null;
+    this._declarationsUsedRandom = usedRandom;
+    if (declarations === null) {
+      this.tablesReplaced();
+    } else {
+      carryStoreListing(previous.root, root);
+    }
+    return {
+      ok: true,
+      declarations: declarations === null ? "rerun" : "carried",
+      ...declared,
+    };
   }
 
   sibling(host: Host, options?: VmOptions): StoryVmCreated {
@@ -546,6 +552,10 @@ export class StoryVm implements Vm {
 
   stack(): readonly ProgramAddress[] {
     return this.operate(() => this.stackNow());
+  }
+
+  counts(): VmCounts {
+    return this.operate(() => this._context.counts);
   }
 
   global(name: string): GlobalRead | Failed<GlobalFailure> {

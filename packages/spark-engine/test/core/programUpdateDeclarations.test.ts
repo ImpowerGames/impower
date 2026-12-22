@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { createPackedStoryVm } from "@impower/sparkdown/src/program/storyVm/StoryVm";
 import { VariablesState } from "@impower/sparkdown/src/runtime/VariablesState";
+import { packedVmBackend } from "@impower/sparkdown/test/packedVmBackend";
 import { Game } from "../../src/game/core/classes/Game";
 
 const URI = "file:///main.sd";
@@ -103,7 +105,7 @@ function session(initial: string) {
   };
 }
 
-const makeGame = (program: SparkProgram) =>
+const makeGame = (program: SparkProgram, options: object = {}) =>
   quiet(
     () =>
       new Game({
@@ -116,6 +118,7 @@ const makeGame = (program: SparkProgram) =>
         resolve: (path: string) => path,
         fetch: async () => "",
         log: () => {},
+        ...options,
       } as never),
   );
 
@@ -184,6 +187,29 @@ describe("a game given a program that runs the same declarations (#1759)", () =>
       expect(context(game)["character"]).toBe(defines);
     },
   );
+
+  it("runs no declaration for a program that follows one it never got, when nothing they run changed", () => {
+    const s = session(SOURCE);
+    const game = makeGame(s.compile());
+    s.edit("Last line.", "The last line.");
+    expect(update(game, s.edit("Action line.", "An action line."))).toEqual({ declarations: 0, snapshots: 0, builds: 0 });
+    expect(globalsOf(game)).toEqual({ base_speed: 5, boosted: 2, LIMIT: 3 });
+
+    s.edit("return 2", "return 7");
+    expect(update(game, s.edit("The last line.", "Last line.")).declarations).toBeGreaterThan(0);
+    expect(globalsOf(game)).toEqual({ base_speed: 5, boosted: 7, LIMIT: 3 });
+  });
+
+  it("plays and updates over a backend that hands its VM packed bytes", () => {
+    const s = session(SOURCE);
+    const game = makeGame(s.compile(), { vmBackend: packedVmBackend(createPackedStoryVm) });
+    game.vm.setGlobal("base_speed", 8);
+    expect(update(game, s.edit("Last line.", "The last line.")).declarations).toBe(0);
+    expect(game.vm.global("base_speed")).toEqual({ ok: true, value: 8 });
+    expect(update(game, s.edit("return 2", "return 7")).declarations).toBeGreaterThan(0);
+    expect(game.vm.global("boosted")).toEqual({ ok: true, value: 7 });
+    expect(game.vm.global("base_speed")).toEqual({ ok: true, value: 5 });
+  });
 
   it("keeps its defines although a directive's word moved the context revision", () => {
     const s = session(SOURCE);

@@ -144,6 +144,13 @@ const freshStart = (vm: VmRunning, seed: number): boolean => {
   return vm.start({ kind: "beginning" }).ok;
 };
 
+const drewWhile = (vm: VmRunning, work: () => void): boolean => {
+  const before = vm.counts();
+  work();
+  const { draws, ambientReads } = vm.counts();
+  return draws !== before.draws || ambientReads !== before.ambientReads;
+};
+
 const greet = (vm: VmRunning, name: string): Value => {
   if (!vm.hasFunction("greet") || vm.standing().status === "paused") {
     return null;
@@ -471,7 +478,7 @@ const renderList = (
 const callers = {
   Host: [fixedHost],
   VmProgram: [firstDeclarationDiagnostic, updateProgram],
-  VmRunning: [play, freshStart, greet],
+  VmRunning: [play, freshStart, drewWhile, greet],
   VmValues: [showLoading, definedNames, ownFieldsOf, scoreOf],
   VmSnapshots: [checkpoint, rewindOneBeat],
   VmSaves: [saveAndLoad, headerOf, checkpointSave],

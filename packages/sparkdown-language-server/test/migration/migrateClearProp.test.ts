@@ -12,7 +12,7 @@ import {
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { BUILTINS_PRELUDE_SOURCE as BUILTINS } from "@impower/sparkdown/src/compiler/builtins";
 
-const EXCHANGE_LAYOUT = /^layout exchange [\s\S]*?\n}\n/m;
+const EXCHANGE_LAYOUT = /^view exchange [\s\S]*?\n}\n/m;
 
 const BUILTINS_CLEARED_EACH_LINE = BUILTINS.replace(EXCHANGE_LAYOUT, "");
 
@@ -112,8 +112,8 @@ function clearMarkTargets(layout: Record<string, any>): string[] {
 }
 
 function bodyNames(text: string): ["layout" | "screen", string][] {
-  const names = [...text.matchAll(/^(layout|screen) ([A-Za-z_][A-Za-z0-9_]*)/gm)].map(
-    (m) => [m[1] as "layout" | "screen", m[2]!] as ["layout" | "screen", string],
+  const names = [...text.matchAll(/^(view|layout|screen) ([A-Za-z_][A-Za-z0-9_]*)/gm)].map(
+    (m) => [m[1] === "screen" ? "screen" : "layout", m[2]!] as ["layout" | "screen", string],
   );
   expect(names.length).toBeGreaterThan(0);
   return names;
@@ -305,8 +305,8 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     expect(migrated.migrated).toBe(2);
   });
 
-  test("marks an element in a script literal that holds only a component, by a shared name", () => {
-    const script = "export const CARD = `component card {\n  frame {\n    title { title_background }\n  }\n}\n`;\n";
+  test.each(["component", "view"])("marks an element in a script literal that holds only a %s, by a shared name", (keyword) => {
+    const script = `export const CARD = \`${keyword} card {\n  frame {\n    title { title_background }\n  }\n}\n\`;\n`;
     expect(migrateScriptClearProp(script, ts, "card.ts", new Set(["title"]))).toEqual({
       text: script.replace("title {", "title #clear {"),
       migrated: 1,

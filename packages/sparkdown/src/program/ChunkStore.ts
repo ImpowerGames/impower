@@ -42,8 +42,9 @@ import {
 } from "../compiler/lower/memo";
 import { MemoizedStatementNeeded } from "../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
 import { StatementFailure, UnsupportedConstruct } from "./ProgramEmitter";
-import { createStoryVm, type StoryVm } from "./storyVm/StoryVm";
-import type { DeclarationDiagnostic, Define, Diagnostic, Host } from "../vm";
+import { STORY_VM_BACKEND, type ProgramVmBackend } from "./ProgramVmBackend";
+import { exportsLabel, sameDeclarationCode } from "./declarationCode";
+import type { DeclarationDiagnostic, Define, Diagnostic, Host, Vm } from "../vm";
 import { processHost } from "../runtime/processHost";
 import { StepLimitExceeded } from "../runtime/StoryException";
 import { declaresGlobal } from "./declaresGlobal";
@@ -61,7 +62,6 @@ import {
   type RunFile,
 } from "./ProgramRoot";
 import { identityOf, StatementWatch } from "./StatementWatch";
-import { Op, opOf } from "./ProgramInstructions";
 import { alignParts, recordChunkParts, type HandedOn } from "./chunkParts";
 import {
   anonymousSymbol,
@@ -81,14 +81,12 @@ import {
   BLOCK_FUNCTION,
   B_HEAD_LINES,
   B_SEQUENCE,
-  HEADER_WORDS,
   addressOf,
   blockCount,
   blockField,
   blockFlags,
   chunkId,
   chunkOfAddress,
-  codeWords,
   exportCount,
   exportOffset,
   exportSymbol,
@@ -416,7 +414,6 @@ export class ChunkStore {
   protected _byBlock = new WeakMap<object, ProgramChunk>();
   protected _byDeclaration = new WeakMap<object, ProgramChunk>();
   protected _info = new WeakMap<ProgramChunk, ChunkInfo>();
-  protected _functionChunks: ReadonlySet<ProgramChunk> = new Set();
 
   readonly watch = new StatementWatch();
 
@@ -440,7 +437,10 @@ export class ChunkStore {
   protected _carriedVerdicts = new WeakMap<object, CarriedVerdict>();
   protected _carriedBuild: CarriedBuild | undefined;
 
-  constructor(table: ProgramTable = createProgramTable()) {
+  constructor(
+    table: ProgramTable = createProgramTable(),
+    protected readonly _backend: ProgramVmBackend = STORY_VM_BACKEND,
+  ) {
     this.table = table;
     this._writer = new BinaryProgramWriter(
       table,
@@ -801,7 +801,6 @@ export class ChunkStore {
 
     const declarationChunks: ProgramChunk[] = [];
     const declarationIds = new Map<string, number>();
-    const emittedBeforeDeclarations = this._writer.emitted;
     const byScript = new Map<string, { source: DeclarationSource; chunk: ProgramChunk }[]>();
     const windowed = new Map<string, { source: DeclarationSource; chunk: ProgramChunk }[]>();
     const declarationLines = new Map<ProgramChunk, number>();
@@ -871,8 +870,6 @@ export class ChunkStore {
         );
       }
     });
-    const declarationsEmitted =
-      this._writer.emitted > emittedBeforeDeclarations;
     for (const [uri, list] of byScript) {
       const before = previous?.declarations(uri);
       const id = before?.id ?? this._nextSequenceId++;
@@ -921,28 +918,6 @@ export class ChunkStore {
     if (unsupported) {
       return { unsupported, coverage, declarationsChanged: true };
     }
-    const functionChunks = new Set(this._functionChunks);
-    let functionsChanged = false;
-    for (const chunk of dropped) {
-      functionsChanged = functionChunks.delete(chunk) || functionsChanged;
-    }
-    for (const [chunk, place] of build.placed) {
-      const holds = place.inFunction || exportsFunction(chunk);
-      if (holds !== functionChunks.has(chunk)) {
-        functionsChanged = true;
-        if (holds) {
-          functionChunks.add(chunk);
-        } else {
-          functionChunks.delete(chunk);
-        }
-      }
-    }
-    const declarationsChanged =
-      !previous ||
-      declarationsEmitted ||
-      !sameChunks(oldDeclarations, declarationChunks) ||
-      functionsChanged ||
-      !previous.tables?.luauEntry !== !tables?.luauEntry;
     const definitions = this.definitionArrays(
       flows,
       symbols,
@@ -955,7 +930,7 @@ export class ChunkStore {
       },
     );
     if (unsupported || !definitions) {
-      return { unsupported, coverage, declarationsChanged };
+      return { unsupported, coverage, declarationsChanged: true };
     }
     const root = new ProgramRoot({
       table: snapshotTable(this.table),
@@ -974,6 +949,7 @@ export class ChunkStore {
       symbolRemaps: this._symbolRemaps,
       tables,
     });
+    const declarationsChanged = !previous || !sameDeclarationCode(previous, root);
     this._statementCounts.set(root, build.statements);
     if (ChunkStore.verifyBuilds) {
       this.verifyRoot(
@@ -982,7 +958,6 @@ export class ChunkStore {
         flows,
         symbols,
         build.statements,
-        functionChunks,
         declarations,
         (statement) =>
           build.placedFor?.get(statement) ?? build.chunkOf.get(statement),
@@ -1027,7 +1002,7 @@ export class ChunkStore {
       }
     }
     if (commit) {
-      this.commit(root, build, dropped, facts, functionChunks, everyStatement);
+      this.commit(root, build, dropped, facts, everyStatement);
       this._declarationWarnings = warnings;
     }
     this.lastBuild = {
@@ -1041,18 +1016,16 @@ export class ChunkStore {
     return { root, coverage, declarationsChanged };
   }
 
-  get declarationVm(): StoryVm | undefined {
-    return this._declarationVm;
+  get declarationVm(): Vm | undefined {
+    return this._declared?.vm;
   }
 
   runtimeDefines(root: ProgramRoot): readonly Define[] {
-    const held = this._declarationVm;
-    const reusable = held && (held.story.root === root || (root === this.current && !this._declarationsFailed));
-    if (!reusable) return createStoryVm(root, new DeclarationHost().starting()).vm.defines();
-    if (this._heldDefines?.story !== held.story) {
-      this._heldDefines = { story: held.story, defines: held.defines() };
-    }
-    return this._heldDefines.defines;
+    const held = this._declared;
+    const reusable = held && (held.root === root || (root === this.current && !this._declarationsFailed));
+    if (!reusable) return this._backend.create(root, new DeclarationHost().starting()).vm.defines();
+    held.defines ??= held.vm.defines();
+    return held.defines;
   }
 
   protected declarationDiagnostics(
@@ -1126,14 +1099,17 @@ export class ChunkStore {
   ): readonly DeclarationDiagnostic[] {
     const host = this._declarationHost.starting();
     if (!commit) {
-      return createStoryVm(root, host).diagnostics;
+      return this._backend.create(root, host).diagnostics;
     }
-    const held = this._declarationVm;
-    if (held && held.story.root.generation === root.generation) {
-      return held.setProgramRoot(root, { initializersChanged: true }).diagnostics;
+    const held = this._declared;
+    if (held && held.root.generation === root.generation) {
+      const { vm } = held;
+      const set = this._backend.update(vm, root);
+      this._declared = { vm, root };
+      return set.declarations === "rerun" ? set.diagnostics : vm.reset().diagnostics;
     }
-    const { vm, diagnostics } = createStoryVm(root, host);
-    this._declarationVm = vm;
+    const { vm, diagnostics } = this._backend.create(root, host);
+    this._declared = { vm, root };
     return diagnostics;
   }
 
@@ -1142,14 +1118,12 @@ export class ChunkStore {
     build: SequenceBuild,
     dropped: ReadonlySet<ProgramChunk>,
     facts: ReadonlyMap<number, string>,
-    functionChunks: Set<ProgramChunk>,
     statements: readonly StatementSource[],
   ): void {
     this.current = root;
     if (this._carriedBuild) {
       this._carriedBuild.root = root;
     }
-    this._functionChunks = functionChunks;
     this._committedFacts = new Map(facts);
     this._committedLabels = this._labels;
     for (const [id, inFunction] of build.inFunction) {
@@ -1375,8 +1349,7 @@ export class ChunkStore {
 
   protected readonly _declarationHost = new DeclarationHost();
 
-  protected _declarationVm: StoryVm | undefined;
-  protected _heldDefines: { story: StoryVm["story"]; defines: readonly Define[] } | undefined;
+  protected _declared: { readonly vm: Vm; readonly root: ProgramRoot; defines?: readonly Define[] } | undefined;
 
   protected _declarationWarnings: readonly DeclarationDiagnostic[] = [];
 
@@ -1409,8 +1382,7 @@ export class ChunkStore {
     }
     const remap = reseedProgramTable(this.table, { symbols: live });
     renumberAnonymousSymbols(this.table);
-    this._declarationVm = undefined;
-    this._heldDefines = undefined;
+    this._declared = undefined;
     this._readers = new Map();
     this._committedFacts = new Map();
     this._committedLabels = new Map();
@@ -2599,7 +2571,6 @@ export class ChunkStore {
     flows: readonly FlowSource[],
     symbols: readonly number[],
     statements: number,
-    functionChunks: ReadonlySet<ProgramChunk>,
     declarations: readonly DeclarationSource[],
     chunkOf: (statement: StatementSource) => ProgramChunk | undefined,
   ): void {
@@ -2685,13 +2656,6 @@ export class ChunkStore {
       if (!reached.has(row.id)) {
         fail(`row ${row.id} is reached from no flow`);
       }
-    }
-    const holdingFunctions = functionChunksOf(root);
-    if (
-      holdingFunctions.size !== functionChunks.size ||
-      [...holdingFunctions].some((chunk) => !functionChunks.has(chunk))
-    ) {
-      fail(`the build counts ${functionChunks.size} chunks holding a function's code, the root holds ${holdingFunctions.size}`);
     }
     if (count !== statements) {
       fail(`the root holds ${count} statements, the build counted ${statements}`);
@@ -3765,47 +3729,6 @@ const functionInput = (fn: ParsedObject, symbol: number): FunctionInput => {
     hoisted: functionShapeOf.get(fn)?.hoisted ?? [],
     range: flow.ownDebugMetadata,
   };
-};
-
-const exportsLabel = (chunk: ProgramChunk, r: number): boolean => {
-  const offset = exportOffset(chunk, r);
-  return (
-    offset < codeWords(chunk) &&
-    opOf(chunk[HEADER_WORDS + offset]!) === Op.Visit &&
-    chunk[HEADER_WORDS + offset + 1] === exportSymbol(chunk, r)
-  );
-};
-
-const exportsFunction = (chunk: ProgramChunk): boolean => {
-  for (let r = 0; r < exportCount(chunk); r += 1) {
-    if (!exportsLabel(chunk, r)) {
-      return true;
-    }
-  }
-  return false;
-};
-
-export const functionChunksOf = (root: ProgramRoot): Set<ProgramChunk> => {
-  const holding = new Set<ProgramChunk>();
-  const inFunctions = (row: SequenceRow | undefined, inFunction: boolean) => {
-    for (const chunk of row?.arrays.chunks ?? []) {
-      if (inFunction || exportsFunction(chunk)) {
-        holding.add(chunk);
-      }
-      for (let k = 0; k < blockCount(chunk); k += 1) {
-        inFunctions(
-          root.body(chunk, k),
-          inFunction || !!(blockFlags(chunk, k) & BLOCK_FUNCTION),
-        );
-      }
-    }
-  };
-  for (const row of root.sequences()) {
-    if (row.owner < 0) {
-      inFunctions(row, row.flow >= 0 && row.kind === SymbolKind.Function);
-    }
-  }
-  return holding;
 };
 
 const alternatorsOf = (statement: StatementSource): Sequence[] => {

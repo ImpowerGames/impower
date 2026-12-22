@@ -8,6 +8,7 @@ import {
   caseIdOf,
   type CaseMarks,
   type CorpusCase,
+  type DepsRecord,
   type Exemption,
   type Files,
   type SkippedValueRecord,
@@ -232,6 +233,13 @@ const checkSaveValues = (id: string, expected: readonly StepRecord[]): void => {
   });
 };
 
+const readSetsOf = (record: StepRecord): readonly (DepsRecord | null)[] =>
+  record.op === "takeWriteSummary" || record.op === "takeChanges"
+    ? [record]
+    : record.op === "callTracked" || record.op === "textTracked"
+      ? [record.ok ? record.reads : record.failure.kind === "raised" ? record.failure.reads : null]
+      : [];
+
 const checkSortedSets = (id: string, expected: readonly StepRecord[]): void => {
   const inOrder = (line: number, what: string, names: readonly string[]): void => {
     names.forEach((name, at) => {
@@ -243,13 +251,7 @@ const checkSortedSets = (id: string, expected: readonly StepRecord[]): void => {
   };
   expected.forEach((record, index) => {
     const line = index + 1;
-    const sets =
-      record.op === "takeWriteSummary" || record.op === "takeChanges"
-        ? [record]
-        : record.op === "callTracked"
-          ? [record.ok ? record.reads : record.failure.kind === "raised" ? record.failure.reads : null]
-          : [];
-    for (const set of sets) {
+    for (const set of readSetsOf(record)) {
       if (set) {
         inOrder(line, "global", set.globals);
         inOrder(line, "table", set.tables);
@@ -366,21 +368,14 @@ const checkRefs = (id: string, steps: readonly Step[], expected: readonly StepRe
   const digestSteps = new Set<string>();
   steps.forEach((step, index) => {
     const record = expected[index]!;
-    if (step.op === "callTracked") {
-      for (const argument of step.args) {
-        const name = argument.kind === "table" ? argument.table : argument.kind === "function" ? argument.function : null;
-        if (name !== null && named.get(name) !== argument.kind) {
-          throw new Error(`Step ${index + 1} of ${id} passes the ${argument.kind} ${name}, and no earlier record gave a ${argument.kind} that name.`);
-        }
+    const passed = step.op === "callTracked" ? step.args : step.op === "textTracked" ? [step.value] : [];
+    for (const argument of passed) {
+      const name = argument.kind === "table" ? argument.table : argument.kind === "function" ? argument.function : null;
+      if (name !== null && named.get(name) !== argument.kind) {
+        throw new Error(`Step ${index + 1} of ${id} passes the ${argument.kind} ${name}, and no earlier record gave a ${argument.kind} that name.`);
       }
     }
-    const deps =
-      record.op === "takeWriteSummary" || record.op === "takeChanges"
-        ? [record]
-        : record.op === "callTracked"
-          ? [record.ok ? record.reads : record.failure.kind === "raised" ? record.failure.reads : null]
-          : [];
-    for (const set of deps) {
+    for (const set of readSetsOf(record)) {
       for (const table of set?.tables ?? []) {
         if (named.get(table) !== "table") {
           throw new Error(`Record ${index + 1} of ${id} lists the table ${table}, and no earlier record gave a table that name.`);

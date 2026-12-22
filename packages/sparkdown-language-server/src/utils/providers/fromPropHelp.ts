@@ -21,9 +21,9 @@ const VALUE_AFTER_CURSOR = /^[\w-]*/;
 
 const ELEMENT_HEAD = /^\s*([\w.-]+)/;
 
-const BODY_HEAD = /^\s*(layout|screen|component)\s+([\w-]+)/;
+const BODY_HEAD = /^\s*(view|layout|screen|component)\s+([\w-]+)/;
 
-const BODY_KINDS = { layout: "layouts", screen: "screens", component: "components" } as const;
+const BODY_KINDS = { view: "layouts", layout: "layouts", screen: "screens", component: "components" } as const;
 
 export const layoutWords = (
   sparkle: SparkProgram["sparkle"] | undefined,

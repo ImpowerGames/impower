@@ -1,6 +1,6 @@
-import type { StoryEnding } from "@impower/sparkdown/src/program/ProgramStory";
+import type { Ending } from "@impower/sparkdown/src/vm";
 
-export const endingStatusText = (ending: StoryEnding): string =>
+export const endingStatusText = (ending: Ending): string =>
   ending === "fin"
     ? "End of story"
     : ending === "error"
