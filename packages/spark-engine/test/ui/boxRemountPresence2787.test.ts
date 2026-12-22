@@ -22,7 +22,7 @@ define style.dialogue {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+view main {
   if expanded then
     dialogue.first {
       text
@@ -88,7 +88,7 @@ async function collapse(h: UIHarness) {
 describe("a line redelivered to a layout reopened during its beat (#2787)", () => {
   test("keeps typing from the beat's start time instead of finishing at once", async () => {
     const h = createHarness(
-      `layout panel {
+      `view panel {
   action {
     text
   }
@@ -173,7 +173,7 @@ define style.dialogue {
   (@show) { transition_duration = "280ms" }
 }
 
-layout main {
+view main {
   if expanded then
     dialogue.first {
       text

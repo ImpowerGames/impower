@@ -17,7 +17,7 @@ describe("reactive if/match (Phase 3 I3)", () => {
     const h = createHarness(
       `store dead = false
 store hp = 100
-layout hud {
+view hud {
   if dead then
     text "GAME OVER"
   elseif hp < 10 then
@@ -49,7 +49,7 @@ layout hud {
   test("no churn when the selected branch is unchanged", async () => {
     const h = createHarness(
       `store hp = 100
-layout hud {
+view hud {
   if hp < 10 then
     text "Low"
   else
@@ -70,7 +70,7 @@ layout hud {
   test("match/case/else selects the matching arm and swaps on change", async () => {
     const h = createHarness(
       `store cls = "knight"
-layout sheet {
+view sheet {
   match cls do
   case "knight"
     text "Knight"
@@ -102,7 +102,7 @@ layout sheet {
   test("reactive bindings inside a branch update without a branch swap", async () => {
     const h = createHarness(
       `store hp = 100
-layout hud {
+view hud {
   if hp > 0 then
     text "HP: {hp}"
   else

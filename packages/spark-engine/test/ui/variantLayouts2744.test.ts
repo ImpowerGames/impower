@@ -30,7 +30,7 @@ end
 `;
 
 const PHONE = `${DEFS}
-layout phone {
+view phone {
   thread {
     stream {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -200,7 +200,7 @@ end
 
   test("a labelled line goes to a layout the author opened that holds its kind, and exchange does not open", async () => {
     const h = await play(`${DEFS}
-layout talk {
+view talk {
   panel {
     speakername #clear { text }
     dialogue #clear { text }
@@ -222,7 +222,7 @@ end
 
   test("a project's own layout exchange replaces the built-in, so a [left] line opens it with the project's elements (I-3205)", async () => {
     const h = await play(`${DEFS}
-layout exchange {
+view exchange {
   panel {
     stream.duo_lines {
       template.dialogue.duo_line #variant=left { text }
@@ -286,7 +286,7 @@ screen inbox {
   slot
 }
 
-layout phone in inbox {
+view phone in inbox {
   decoration
 }
 
@@ -310,7 +310,7 @@ screen inbox {
   slot
 }
 
-layout phone in inbox {
+view phone in inbox {
   decoration
 }
 
@@ -328,7 +328,7 @@ component incoming {
   dialogue #variant=receive { text }
 }
 
-layout phone {
+view phone {
   incoming
 }
 
@@ -348,7 +348,7 @@ component incoming {
   dialogue.bubble { text }
 }
 
-layout phone {
+view phone {
   stream {
     template.dialogue #variant=receive { incoming }
   }
@@ -393,7 +393,7 @@ component incoming {
   end
 }
 
-layout phone {
+view phone {
   stream {
     template.dialogue #variant=receive { incoming }
   }
@@ -439,7 +439,7 @@ component thread {
   }
 }
 
-layout phone {
+view phone {
   thread {
     dialogue.bubble { text }
   }
@@ -477,7 +477,7 @@ end
 describe("a limited element without #clear keeps its content through narration (I-2744)", () => {
   test("an open layout's left name stays, with its saved text, through an action line", async () => {
     const h = await play(`${DEFS}
-layout talk {
+view talk {
   speakername.kept #variant=left { text }
   dialogue { text }
   action { text }
@@ -502,7 +502,7 @@ end
 describe("a stream entry rebuilt from saved state (I-2744)", () => {
   test("keeps a visibility its saved styles give it", async () => {
     const h = createHarness(
-      `layout phone {
+      `view phone {
   stream { template.dialogue.bubble { text } }
 }
 
@@ -556,7 +556,7 @@ end
 
 describe("a stream makes each entry from the template for its line's variant (I-2744)", () => {
   const LOG = `${DEFS}
-layout log {
+view log {
   stream {
     template.dialogue.mine #variant=left { text }
     template.dialogue.any { text }
@@ -836,7 +836,7 @@ const boundPhone = (side: string) => `define character.bunny {
 
 store side = "${side}"
 
-layout phone {
+view phone {
   stream {
     template.dialogue.bubble #variant={side} { text }
   }
@@ -884,7 +884,7 @@ component feed(side) {
   }
 }
 
-layout phone {
+view phone {
   feed("receive")
 }
 

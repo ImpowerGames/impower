@@ -11,7 +11,7 @@ define character.VILLAIN {
   name = "VILLAIN"
 }
 
-layout main {
+view main {
   textbox {
     speakerinfo {
       speakername #clear {

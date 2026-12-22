@@ -39,33 +39,33 @@ interface Tree {
 const TREES: Tree[] = [
   {
     name: "an element in the layout",
-    source: `layout phone {
+    source: `view phone {
   dialogue #variant=receive { text }
 }`,
   },
   {
     name: "an unlimited element and an action in the layout",
-    source: `layout phone {
+    source: `view phone {
   dialogue { text }
   action { text }
 }`,
   },
   {
     name: "an element limited to a speaker",
-    source: `layout phone {
+    source: `view phone {
   dialogue #speaker=bunny { text }
 }`,
   },
   {
     name: "an exact-named element limited to another variant beside a class match",
-    source: `layout phone {
+    source: `view phone {
   dialogue #variant=send { text }
   bubble.dialogue #variant=receive { text }
 }`,
   },
   {
     name: "an element matched by its class",
-    source: `layout phone {
+    source: `view phone {
   bubble.dialogue #variant=receive { text }
 }`,
   },
@@ -76,13 +76,13 @@ const TREES: Tree[] = [
   slot
 }
 
-layout phone in inbox {
+view phone in inbox {
   decoration
 }`,
   },
   {
     name: "a stream template",
-    source: `layout phone {
+    source: `view phone {
   stream {
     template.dialogue #variant=receive { text }
   }
@@ -90,7 +90,7 @@ layout phone in inbox {
   },
   {
     name: "limited and unlimited stream templates",
-    source: `layout phone {
+    source: `view phone {
   stream {
     template.dialogue.bubble.incoming #variant=receive { text }
     template.dialogue.bubble { text }
@@ -106,13 +106,13 @@ layout phone in inbox {
   slot
 }
 
-layout phone in inbox {
+view phone in inbox {
   decoration
 }`,
   },
   {
     name: "an element nested inside a stream template",
-    source: `layout phone {
+    source: `view phone {
   stream {
     template.bubble {
       dialogue #variant=receive { text }
@@ -122,7 +122,7 @@ layout phone in inbox {
   },
   {
     name: "a stream nested inside a stream template",
-    source: `layout phone {
+    source: `view phone {
   stream {
     template.bubble {
       stream {
@@ -134,7 +134,7 @@ layout phone in inbox {
   },
   {
     name: "a stream that carries the kind as a class",
-    source: `layout phone {
+    source: `view phone {
   stream.dialogue #variant=receive {
     template.action { text }
   }
@@ -142,7 +142,7 @@ layout phone in inbox {
   },
   {
     name: "a cast template",
-    source: `layout phone {
+    source: `view phone {
   cast {
     template.actor {
       dialogue #variant=receive { text }
@@ -156,7 +156,7 @@ layout phone in inbox {
   box { slot }
 }
 
-layout phone {
+view phone {
   frame {
     dialogue #variant=receive { text }
   }
@@ -168,7 +168,7 @@ layout phone {
   decoration
 }
 
-layout phone {
+view phone {
   frame {
     dialogue #variant=receive { text }
   }
@@ -182,7 +182,7 @@ layout phone {
   }
 }
 
-layout phone {
+view phone {
   frame {
     dialogue #variant=receive { text }
   }
@@ -196,7 +196,7 @@ layout phone {
   }
 }
 
-layout phone {
+view phone {
   frame {
     dialogue #variant=receive { text }
   }
@@ -208,7 +208,7 @@ layout phone {
   decoration
 }
 
-layout phone {
+view phone {
   frame.dialogue #variant=receive
 }`,
   },
@@ -219,7 +219,7 @@ layout phone {
   bottom { slot }
 }
 
-layout phone {
+view phone {
   frame {
     fill.head {
       dialogue #variant=receive { text }
@@ -234,7 +234,7 @@ layout phone {
   bottom { slot }
 }
 
-layout phone {
+view phone {
   frame {
     fill.head {
       dialogue #variant=receive { text }
@@ -248,12 +248,12 @@ layout phone {
   dialogue #variant=receive { text }
 }
 
-layout phone {
+view phone {
   incoming
   incoming
 }
 
-layout radio {
+view radio {
   incoming
 }`,
   },
@@ -263,7 +263,7 @@ layout radio {
   box { slot }
 }
 
-layout phone {
+view phone {
   frame
   frame {
     action { text }
@@ -276,7 +276,7 @@ layout phone {
   box { slot }
 }
 
-layout phone {
+view phone {
   frame {
     frame {
       dialogue #variant=receive { text }
@@ -294,7 +294,7 @@ component outer {
   inner { slot }
 }
 
-layout phone {
+view phone {
   outer {
     dialogue #variant=receive { text }
   }
@@ -310,7 +310,7 @@ component outer {
   inner { slot }
 }
 
-layout phone {
+view phone {
   outer {
     dialogue #variant=receive { text }
   }
@@ -328,7 +328,7 @@ component outer {
   inner { slot }
 }
 
-layout phone {
+view phone {
   outer { text }
 }`,
   },
@@ -338,7 +338,7 @@ layout phone {
   dialogue #variant=receive { text }
 }
 
-layout phone {
+view phone {
   stream {
     template { incoming }
   }
@@ -350,7 +350,7 @@ layout phone {
   dialogue.bubble { text }
 }
 
-layout phone {
+view phone {
   stream {
     template.dialogue #variant=receive { incoming }
   }
@@ -362,7 +362,7 @@ layout phone {
   bubble { text }
 }
 
-layout phone {
+view phone {
   stream {
     template.dialogue #variant=receive { incoming }
   }
@@ -374,7 +374,7 @@ layout phone {
   dialogue.bubble { slot }
 }
 
-layout phone {
+view phone {
   stream {
     template.dialogue #variant=receive { incoming { text } }
   }
@@ -392,7 +392,7 @@ component thread {
   }
 }
 
-layout phone {
+view phone {
   frame {
     thread
   }
@@ -406,7 +406,7 @@ layout phone {
   }
 }
 
-layout phone {
+view phone {
   thread
   thread
 }`,
@@ -419,7 +419,7 @@ layout phone {
   }
 }
 
-layout phone {
+view phone {
   stream {
     template { box }
   }
@@ -437,7 +437,7 @@ component wrap {
   box { frame { slot } }
 }
 
-layout phone {
+view phone {
   wrap { text }
 }`,
   },
@@ -445,7 +445,7 @@ layout phone {
     name: "the element in both branches of an if",
     source: `store alt = false
 
-layout phone {
+view phone {
   if alt then
     dialogue.alt #variant=receive { text }
   else
@@ -458,7 +458,7 @@ layout phone {
     name: "the element in one branch of an if",
     source: `store alt = false
 
-layout phone {
+view phone {
   if alt then
     dialogue #variant=receive { text }
   end
@@ -477,7 +477,7 @@ component frame {
   end
 }
 
-layout phone {
+view phone {
   frame {
     dialogue #variant=receive { text }
   }
@@ -496,7 +496,7 @@ component frame {
   end
 }
 
-layout phone {
+view phone {
   frame {
     dialogue #variant=receive { text }
   }
@@ -507,7 +507,7 @@ layout phone {
     name: "a stream inside an if",
     source: `store alt = false
 
-layout phone {
+view phone {
   if alt then
     stream {
       template.dialogue #variant=receive { text }
@@ -528,7 +528,7 @@ component incoming {
   end
 }
 
-layout phone {
+view phone {
   stream {
     template.dialogue #variant=receive { incoming }
   }
@@ -539,7 +539,7 @@ layout phone {
     name: "the element in every case of a match",
     source: `store alt = false
 
-layout phone {
+view phone {
   match alt do
     case true
       dialogue.alt #variant=receive { text }
@@ -562,7 +562,7 @@ component frame {
   end
 }
 
-layout phone {
+view phone {
   frame {
     dialogue #variant=receive { text }
   }
@@ -581,7 +581,7 @@ component frame(open) {
   end
 }
 
-layout phone {
+view phone {
   frame(alt) {
     dialogue #variant=receive { text }
   }
@@ -600,7 +600,7 @@ component frame(open) {
   end
 }
 
-layout phone {
+view phone {
   frame(alt) {
     dialogue #variant=receive { text }
   }
@@ -615,7 +615,7 @@ layout phone {
     name: "a condition on a for loop's local",
     source: `store alt = false
 
-layout phone {
+view phone {
   for row in (alt and { true } or { false }) do
     if row then
       dialogue #variant=receive { text }
@@ -633,7 +633,7 @@ component frame {
   bottom { slot }
 }
 
-layout phone {
+view phone {
   frame {
     if alt then
       fill.head {
@@ -654,7 +654,7 @@ screen inbox {
   frame { slot }
 }
 
-layout phone in inbox {
+view phone in inbox {
   dialogue #variant=receive { text }
 }`,
   },
@@ -670,7 +670,7 @@ component outer {
   }
 }
 
-layout phone {
+view phone {
   outer {
     fill.a {
       dialogue #variant=receive { text }
@@ -685,7 +685,7 @@ layout phone {
     name: "the element in a for loop over the story's state",
     source: `store alt = false
 
-layout phone {
+view phone {
   for row in (alt and { 1 } or {}) do
     dialogue #variant=receive { text }
   end
@@ -702,7 +702,7 @@ component frame {
   end
 }
 
-layout phone {
+view phone {
   stream {
     template.dialogue #variant=receive {
       frame { text }
@@ -848,7 +848,7 @@ function getCalls()
   return calls
 end
 
-layout main {
+view main {
   if bump() then
     dialogue { text }
   end
@@ -873,7 +873,7 @@ end
     const h = createHarness(
       `store payload = {}
 
-layout phone {
+view phone {
   stream {
     template.action {
       if payload.missing.value then
@@ -903,11 +903,11 @@ describe("a class match beside an element named exactly after the kind in anothe
   test("the line shows in at least one open layout", async () => {
     const h = createHarness(
       `${DEFS}
-layout radio {
+view radio {
   dialogue { text }
 }
 
-layout phone {
+view phone {
   bubble.dialogue #variant=receive { text }
 }
 

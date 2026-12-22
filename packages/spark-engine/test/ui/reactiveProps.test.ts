@@ -12,7 +12,7 @@ const createsNamed = (h: UIHarness, tag: string): any[] =>
 describe("inline props on generic elements", () => {
   test("static #prop becomes an inline style on the create message", async () => {
     const h = createHarness(
-      `layout main {
+      `view main {
   row #gap=20 #background_color=darkred {
     text "A"
   }
@@ -32,7 +32,7 @@ describe("inline props on generic elements", () => {
 
   test("a dotted class and inline props coexist on the same element", async () => {
     const h = createHarness(
-      `layout main {
+      `view main {
   column.panel #gap=16 #background_color=navy {
     text.title "Hi"
   }
@@ -62,7 +62,7 @@ describe("inline props on generic elements", () => {
 function setbg()
   bg = "green"
 end
-layout main {
+view main {
   box #background_color={bg} {
     text "C"
   }

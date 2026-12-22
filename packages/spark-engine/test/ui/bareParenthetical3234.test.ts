@@ -192,7 +192,7 @@ define typewriter.dialogue {
   suffix = "”"
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   speakerinfo {
     speakername #clear { text }
     speakerparen #clear { text }
@@ -233,7 +233,7 @@ define typewriter.dialogue {
   suffix = "”"
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   speakername #clear { text }
   parenthetical #clear { text }
   dialogue #clear { text }
@@ -347,7 +347,7 @@ end
   name = "MC"
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   speakername #clear { text }
   parenthetical #clear { text }
   dialogue #clear { text }

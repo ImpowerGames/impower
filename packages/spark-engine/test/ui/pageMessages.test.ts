@@ -23,7 +23,7 @@ define image.SHADOW {
   src = "https://example.com/shadow.png"
 }
 
-layout main {
+view main {
   stage {
     portrait #clear {
       image
@@ -134,7 +134,7 @@ describe("page messages", () => {
         src: "/file:/proj/fancy.ttf?v=1",
       } as File,
     ];
-    const source = `define style.hud {\n  font_family = "Fancy"\n}\n\nlayout hud {\n  stats {\n    text\n  }\n}\n\n${story("  Hi.")}`;
+    const source = `define style.hud {\n  font_family = "Fancy"\n}\n\nview hud {\n  stats {\n    text\n  }\n}\n\n${story("  Hi.")}`;
     const restoreHud = async (supersede: boolean) => {
       const harness = createHarness(source, 0, {
         assets: fonts,

@@ -11,7 +11,7 @@ describe("reactive dependency primitive (Phase 4 I7)", () => {
     const h = createHarness(
       `store hp = 100
 store player = { hp = 50 }
-layout hud {
+view hud {
   text "{hp}"
   text "{player.hp}"
 }
@@ -39,7 +39,7 @@ layout hud {
   test("a global write registers as a global change", async () => {
     const h = createHarness(
       `store hp = 100
-layout hud {
+view hud {
   text "{hp}"
 }
 `,
@@ -60,7 +60,7 @@ layout hud {
 function hurt()
   player.hp = 10
 end
-layout hud {
+view hud {
   text "{player.hp}"
 }
 `,
@@ -89,7 +89,7 @@ layout hud {
   test("dep tracking is enabled once reactive screens mount", async () => {
     const h = createHarness(
       `store hp = 100
-layout hud {
+view hud {
   text "{hp}"
 }
 `,

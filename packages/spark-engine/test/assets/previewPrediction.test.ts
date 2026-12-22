@@ -495,7 +495,7 @@ describe("preview prediction and gate", () => {
   it("updates a binding the beat changes with the beat's writes, not while it waits", async () => {
     const story = `store hp = 100
 
-layout hud {
+view hud {
   text "HP {hp}"
 }
 
@@ -1009,7 +1009,7 @@ end
 function heal()
   hp = hp + 5
 end
-layout hud {
+view hud {
   text "HP: {hp}"
   button "Heal" @click=heal
 }
@@ -1255,7 +1255,7 @@ store pings = 0
 function ping()
   pings = pings + 1
 end
-layout hud {
+view hud {
   text "HP {hp}"
   text "P {pings}"
   button "Ping" @click=ping

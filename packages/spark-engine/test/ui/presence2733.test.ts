@@ -18,7 +18,7 @@ const NO_BOX = `define config.ui {
 const lines = (style: string) => `${NO_BOX}
 ${style}
 
-layout main {
+view main {
   dialogue #clear {
     text
   }
@@ -275,7 +275,7 @@ define style.portrait {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+view main {
   portrait #clear {
     image
   }
@@ -323,7 +323,7 @@ define style.portrait {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+view main {
   portrait #clear {
     image
   }
@@ -403,7 +403,7 @@ define image.SPRITE {
 
 ${FADING}
 
-layout main {
+view main {
   dialogue #clear {
     text
     image
@@ -436,7 +436,7 @@ define image.SPRITE {
 
 ${FADING}
 
-layout main {
+view main {
   dialogue #clear {
     text
     image
@@ -471,7 +471,7 @@ define image.SPRITE {
 
 ${FADING}
 
-layout main {
+view main {
   dialogue #clear {
     text
     image
@@ -552,7 +552,7 @@ define style.badge {
   (@hide) { opacity = 0 }
 }
 
-layout main {
+view main {
   if shown then
     badge {
       text "!"
@@ -630,7 +630,7 @@ end
 
 ${FADING_ITEM}
 
-layout main {
+view main {
   for n in items do
     item {
       text "{n}"
@@ -665,7 +665,7 @@ store mood = "calm"
 
 ${FADING_ITEM}
 
-layout main {
+view main {
   match mood do
   case "calm"
     item {
@@ -704,7 +704,7 @@ define style.panel {
   (@hide) { opacity = 0 }
 }
 
-layout menu {
+view menu {
   panel {
     text "Menu"
   }
@@ -790,11 +790,11 @@ screen menu {
   slot
 }
 
-layout home in menu {
+view home in menu {
   home_page { text "Home" }
 }
 
-layout options in menu {
+view options in menu {
   options_page { text "Options" }
 }
 `;
@@ -858,7 +858,7 @@ screen stage {
   slot
 }
 
-layout scene_view in stage {
+view scene_view in stage {
   backdrop
 }
 `);

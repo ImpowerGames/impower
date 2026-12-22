@@ -357,7 +357,7 @@ describe("AssetModule", () => {
   font_family = "Fancy"
 }
 
-layout hud {
+view hud {
   text "Score"
 }
 
@@ -417,23 +417,23 @@ define style.menu {
   animation_name = "Fancy, none"
 }
 
-layout hud {
+view hud {
   text "Score"
 }
 
-layout deck {
+view deck {
   text "Cards"
 }
 
-layout badge {
+view badge {
   text "Rank"
 }
 
-layout menu {
+view menu {
   text "Menu"
 }
 
-layout banner {
+view banner {
   text "Banner" #font_family="Fancy, serif"
 }
 
@@ -463,13 +463,13 @@ define style.layouthud {
   font_family = "Fancy"
 }
 
-layout title {
+view title {
   title {
     text "My Game"
   }
 }
 
-layout hud {
+view hud {
   hud {
     text "Score"
   }
@@ -507,23 +507,23 @@ define style.card {
   font_family = "Plain Display"
 }
 
-layout hud {
+view hud {
   text "Score"
 }
 
-layout deck {
+view deck {
   text "Cards"
 }
 
-layout card {
+view card {
   text "Card"
 }
 
-layout banner {
+view banner {
   text "Banner" #animation_name="Fancy"
 }
 
-layout plaque {
+view plaque {
   text "Plaque" #font_family="Fancy"
 }
 
@@ -572,7 +572,7 @@ define font.OConnor {
   font_family = "O'Connor"
 }
 
-layout card {
+view card {
   text "Card"
 }
 
@@ -580,15 +580,15 @@ define style.plaque {
   font_family = "O\\\\'Connor, serif"
 }
 
-layout plaque {
+view plaque {
   text "Plaque"
 }
 
-layout hud {
+view hud {
   text "Score"
 }
 
-layout deck {
+view deck {
   text "Cards"
 }
 
@@ -617,7 +617,7 @@ end
   font_family = "Plain"
 }
 
-layout hud {
+view hud {
   text "Score"
 }
 

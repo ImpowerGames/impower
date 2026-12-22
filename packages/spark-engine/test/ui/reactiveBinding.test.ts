@@ -32,7 +32,7 @@ function findFirstBinding(sparkle: any): any {
 describe("UIModule.evalBinding (Phase 3 I0)", () => {
   test("evaluates a hoisted {expr} binding to its live value", async () => {
     const h = createHarness(`store hp = 100
-layout hud {
+view hud {
   text "HP: {hp}"
 }
 `);
@@ -44,7 +44,7 @@ layout hud {
   });
 
   test("returns undefined for a binding the story never hoisted (HasFunction guard)", () => {
-    const h = createHarness(`layout hud {
+    const h = createHarness(`view hud {
   text "static"
 }
 `);

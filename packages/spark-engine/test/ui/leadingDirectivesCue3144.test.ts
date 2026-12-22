@@ -35,7 +35,7 @@ screen textbox {
   }
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
   dialogue.angry #clear { text }

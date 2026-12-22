@@ -5,7 +5,7 @@ const SOURCE = `define image.BG {
   src = "https://example.com/bg.png"
 }
 
-layout main {
+view main {
   stage {
     backdrop #clear {
       image

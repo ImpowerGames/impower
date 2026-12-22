@@ -74,6 +74,23 @@ const composed = async (page: Page, path: string) => {
   await frames(page);
 };
 
+const drained = async (page: Page) => {
+  await page
+    .waitForFunction(
+      () => {
+        const asked = new Set(window.pictureRequests.map(({ uri }) => uri.slice("file:///p/".length)));
+        return (
+          window.pictureRequests.every(({ ms }) => !Number.isNaN(ms)) &&
+          [...document.querySelectorAll("[data-asset-path]")].every((tile) => asked.has(tile.getAttribute("data-asset-path")!))
+        );
+      },
+      undefined,
+      { timeout: 8_000 },
+    )
+    .catch(() => undefined);
+  await frames(page);
+};
+
 const points = (page: Page, selector: string, at: readonly (readonly [number, number])[]) =>
   page.evaluate(
     ({ selector, at }) => {
@@ -238,7 +255,7 @@ describe("a folder of many stacked pictures", () => {
     const page = await open({ folder: "Assets/Images/Crowd", crowd: 200 });
     await choose(page, "Portrait tiles");
     await composed(page, "Assets/Images/Crowd/person_000.png");
-    await page.waitForTimeout(500);
+    await drained(page);
     const mounted = () => page.evaluate(() => [...document.querySelectorAll("[data-asset-path]")].map((tile) => tile.getAttribute("data-asset-path")!));
     const asked = () => page.evaluate(() => window.pictureRequests.map(({ uri }) => uri.slice("file:///p/".length)));
     const top = await mounted();
@@ -250,9 +267,10 @@ describe("a folder of many stacked pictures", () => {
       list.parentElement!.scrollTop = list.scrollHeight;
     });
     await composed(page, "Assets/Images/Crowd/person_199.png");
-    await page.waitForTimeout(500);
+    await drained(page);
     const bottom = await mounted();
     const all = await asked();
+    expect(bottom.filter((path) => !all.includes(path))).toEqual([]);
     expect(all.every((path) => top.includes(path) || bottom.includes(path))).toBe(true);
     expect(new Set(all).size).toBe(all.length);
     expect(all).not.toContain("Assets/Images/Crowd/person_100.png");

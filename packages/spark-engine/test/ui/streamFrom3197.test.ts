@@ -15,7 +15,7 @@ define character.SAM {
   name = "SAM"
 }
 
-layout phone {
+view phone {
   handset {
     stream.thread {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -315,7 +315,7 @@ define image.PLAIN {
   src = "https://example.com/plain.svg"
 }
 
-layout holder { emblem { image } }
+view holder { emblem { image } }
 
 define style.emblem { image = "PLAIN" }
 
@@ -357,7 +357,7 @@ define image.PLAIN {
   src = "https://example.com/plain.svg"
 }
 
-layout holder { emblem { image } }
+view holder { emblem { image } }
 
 define style.emblem { image = "PLAIN" }
 

@@ -22,7 +22,7 @@ screen textbox {
   }
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   dialogue #clear { text }
 }
 
@@ -91,11 +91,11 @@ screen textbox {
   }
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   dialogue #clear { text }
 }
 
-layout main {
+view main {
   picture { image }
 }
 
@@ -119,7 +119,7 @@ define config.ui {
   layouts_initial = { "textbox" }
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   dialogue #clear { text }
 }
 `;
@@ -129,7 +129,7 @@ screen textbox {
   frame { slot }
 }
 
-layout main {
+view main {
   picture { image }
 }
 
@@ -170,7 +170,7 @@ define config.ui {
   layouts_initial = { "textbox" }
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   dialogue #clear { text }
 }
 `;
@@ -198,7 +198,7 @@ screen textbox {
   frame { slot }
 }
 
-layout main {
+view main {
   picture { image }
 }
 

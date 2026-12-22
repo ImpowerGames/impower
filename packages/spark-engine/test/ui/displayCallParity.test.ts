@@ -6,7 +6,7 @@ const SCREEN = `define character.HERO {
   name = "HERO"
 }
 
-layout main {
+view main {
   title #clear {
     text
   }
@@ -41,7 +41,7 @@ define image.BG {
   src = "https://example.com/bg.png"
 }
 
-layout main {
+view main {
   stage {
     backdrop #clear {
       image

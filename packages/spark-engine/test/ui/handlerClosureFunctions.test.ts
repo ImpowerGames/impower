@@ -23,7 +23,7 @@ const clickSetsG = async (source: string) => {
 };
 
 const layout = (handler: string, after = "") => `store g = 0
-${after}layout form {
+${after}view form {
   text "G: {g}"
   button "Go" @click={ ${handler} }
 }

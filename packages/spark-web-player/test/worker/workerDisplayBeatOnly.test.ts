@@ -74,6 +74,31 @@ const SECOND = lineIn(SOURCE, "The second line.");
 const MENU = lineIn(SOURCE, "if open then");
 const FOURTH = lineIn(SOURCE, "The fourth line.");
 
+const SLOTTED = (mark: string) => `layout main {
+  textbox {
+    speakername${mark} {
+      text
+    }
+    speakerparen${mark} {
+      text
+    }
+    dialogue${mark} {
+      text
+    }
+    action${mark} {
+      text
+    }
+  }
+}
+
+
+
+scene start
+  ^: Before.
+  HERO (low): The rain falls.
+end
+`;
+
 const BOUND = `define image.HAPPY {
   src = "https://example.com/happy.png"
 }
@@ -1173,6 +1198,37 @@ describe("a beat-only display", () => {
     expectBeatOnly(a.second);
     expect(shows(a.second.frame, "Go left!!")).toBe(true);
     expect(shows(a.second.frame, "Go right")).toBe(true);
+  }, 120_000);
+
+  it("shows a menu without the name and the portrait of the line before it, as a full display does", async () => {
+    const { a, full } = await twins(SOURCE, MENU, async (p) => {
+      await p.edit("Go left", "Go left!");
+      return after(p);
+    });
+    expectBeatOnly(a);
+    expect(shows(a.frame, "Go left!")).toBe(true);
+    expect(shows(a.frame, '"image":"SAD"')).toBe(false);
+    expect(shows(a.frame, "HERO")).toBe(false);
+    expect(a.frame).toEqual(full.frame);
+  }, 120_000);
+
+  it.each([
+    { slots: "cleared by each line", mark: " #clear" },
+    { slots: "kept from line to line", mark: "" },
+  ])("empties what the edited beat no longer writes, in slots $slots, as a full display does", async ({ mark }) => {
+    const text = SLOTTED(mark);
+    const { a, full } = await twins(text, lineIn(text, "The rain falls."), async (p) => {
+      await p.edit("HERO (low): The rain falls.", "The rain falls.");
+      const narrated = after(p);
+      await p.edit("  The rain falls.", "  HERO: The rain falls.");
+      return { narrated, spoken: after(p) };
+    });
+    expectBeatOnly(a.narrated);
+    expectBeatOnly(a.spoken);
+    expect(shows(a.narrated.frame, "HERO")).toBe(false);
+    expect(a.narrated.frame).toEqual(full.narrated.frame);
+    expect(shows(a.spoken.frame, "(low)")).toBe(false);
+    expect(a.spoken.frame).toEqual(full.spoken.frame);
   }, 120_000);
 
   it("stays beat-only on the edit after one that took a menu's choices off the page", async () => {
