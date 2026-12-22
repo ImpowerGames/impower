@@ -42,7 +42,7 @@ end
 `;
 
 const chatSettings = (h: DOMHarness) =>
-  streamSettings(h.game, viewStreams(h.game.program?.sparkle, "chat")[0]!, { layout: "chat", index: 0 });
+  streamSettings(viewStreams(h.game.program?.sparkle, "chat")[0]!);
 
 const textsAt = (h: DOMHarness, selector: string) =>
   [...h.overlay.querySelectorAll<HTMLElement>(selector)].map((el) => el.textContent ?? "");

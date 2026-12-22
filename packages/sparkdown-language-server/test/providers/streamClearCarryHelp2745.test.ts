@@ -1,28 +1,16 @@
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { describe, expect, test } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
-import {
-  STREAM_BLOCK_DESCRIPTION,
-  STREAM_ENTRY_STATE_DOCS,
-  STREAM_SETTING_DOCS,
-} from "../../src/utils/providers/streamElementHelp";
+import { STREAM_ENTRY_STATE_DOCS } from "../../src/utils/providers/streamElementHelp";
 import { accept, completeAt } from "./braceCompletionHarness";
-import { compileProject, complete } from "./completionHarness";
+import { compileProject } from "./completionHarness";
 
-const VIEW = `view phone {
+const SOURCE = `view phone {
   thread {
-    stream {
+    stream #replace=run #carry=1 {
       template.dialogue.bubble { text }
     }
   }
-}
-`;
-
-const BLOCK = `${VIEW}
-define stream.phone {
-  advance = "auto"
-  clear = "run"
-  carry = 1
 }
 
 define style.bubble {
@@ -31,7 +19,7 @@ define style.bubble {
 }
 `;
 
-const program = compileProject(`${BLOCK}
+const program = compileProject(`${SOURCE}
 scene start
   [[open phone]]
   Hello.
@@ -60,26 +48,7 @@ const hoverOn = async (text: string, needle: string) => {
 
 const styles = { context: { style: { bubble: { $type: "style", $name: "bubble" } } } } as any;
 
-describe("editor help for `clear`, `carry` and `@carried` (I-2745)", () => {
-  test("completes the two settings inside a stream block", () => {
-    const labels = (source: string) => complete(source, { program }).labels;
-    expect(labels(`${VIEW}\ndefine stream.phone {\n  cl@0\n}\n`)).toContain("clear");
-    expect(labels(`${VIEW}\ndefine stream.phone {\n  clear = "run"\n  ca@0\n}\n`)).toContain("carry");
-  });
-
-  test("describes each setting on hover, and the keyword's help names both", async () => {
-    expect(await hoverOn(BLOCK, "clear =")).toEqual({
-      value: STREAM_SETTING_DOCS["clear"],
-      marked: "clear",
-    });
-    expect(await hoverOn(BLOCK, "carry =")).toEqual({
-      value: STREAM_SETTING_DOCS["carry"],
-      marked: "carry",
-    });
-    expect(STREAM_BLOCK_DESCRIPTION).toContain("- `clear`:");
-    expect(STREAM_BLOCK_DESCRIPTION).toContain("- `carry`:");
-  });
-
+describe("editor help for `@carried` and `@latest` (I-2745)", () => {
   test("typing @ in a style offers `@carried` and `@latest`, written with their braces", () => {
     const source = "define style.bubble {\n  @ca|\n}\n";
     const items = completeAt(source, styles, "@");
@@ -92,20 +61,20 @@ describe("editor help for `clear`, `carry` and `@carried` (I-2745)", () => {
   });
 
   test("hovering `@carried` and `@latest` explains them", async () => {
-    expect(await hoverOn(BLOCK, "@carried")).toEqual({
+    expect(await hoverOn(SOURCE, "@carried")).toEqual({
       value: STREAM_ENTRY_STATE_DOCS["carried"],
       marked: "@carried",
     });
-    expect(await hoverOn(BLOCK, "@latest")).toEqual({
+    expect(await hoverOn(SOURCE, "@latest")).toEqual({
       value: STREAM_ENTRY_STATE_DOCS["latest"],
       marked: "@latest",
     });
   });
 
-  test("the compiled project has no diagnostics for the settings or the states", () => {
+  test("the compiled project has no diagnostics for the states", () => {
     const messages = Object.values(program.diagnostics ?? {})
       .flat()
       .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
-    expect(messages.filter((m) => /carried|latest|clear|carry/.test(m))).toEqual([]);
+    expect(messages.filter((m) => /carried|latest/.test(m))).toEqual([]);
   });
 });

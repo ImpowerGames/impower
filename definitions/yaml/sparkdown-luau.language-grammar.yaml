@@ -755,7 +755,7 @@ variables:
   LUAU_LINE_LEADING_BLOCK_COMMENTS: (?:{{LUAU_PLAIN_BLOCK_COMMENTS}}|{{LUAU_PLAIN_BLOCK_COMMENTS}}?{{WS}}*{{LUAU_LONGER_LEVEL_COMMENT_TO_LAST_CLOSE}}{{LUAU_PLAIN_BLOCK_COMMENTS}}?{{WS}}*)
   LUAU_DEFINE_BRACE_HEADER: (?:{{LUAU_DEFINE_BRACE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*{{LUAU_PLAIN_BLOCK_COMMENTS}}?)
   LUAU_DEFINE_HEADER_NAME: (?:{{LUAU_IDENTIFIER}}(?:[.]{{LUAU_IDENTIFIER}})?)
-  LUAU_CONFIG_DEFINE_KIND: (?:style|animation|theme|framing|morph|stream|texteffect)
+  LUAU_CONFIG_DEFINE_KIND: (?:style|animation|theme|framing|morph|texteffect)
   # lookaround: the body of a define whose header names a config kind opens
   # `LuauConfigDefineBody`; its rival is `LuauDefineBody`, tried after it.
   # The kind is in the header, which `LuauDefine`'s begin has already taken,

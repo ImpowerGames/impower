@@ -61,7 +61,6 @@ const CONFIG_ROWS = [
   ["theme", "define theme.brand {\n  accent = ra|\n}\n"],
   ["animation, in a nested body", "define animation.pop {\n  timing { duration = ra| }\n}\n"],
   ["framing", "define framing.close {\n  zoom = ra|\n}\n"],
-  ["stream", "define stream.log {\n  gap = ra|\n}\n"],
   ["morph", "define morph.blink {\n  duration = ra|\n}\n"],
 ] as const;
 
@@ -162,7 +161,6 @@ const HOVER_ROWS = [
   ["theme", "define theme.brand {\n  accent = tint\n}\n", "tint", 'const tint = "red"'],
   ["animation, in a nested body", "define animation.pop {\n  timing { duration = radius }\n}\n", "radius", 'const radius = "0px"'],
   ["framing", "define framing.close {\n  zoom = radius\n}\n", "radius", 'const radius = "0px"'],
-  ["stream", "define stream.log {\n  gap = pad\n}\n", "pad", 'store pad = "32px"'],
   ["morph", "define morph.blink {\n  duration = radius\n}\n", "radius", 'const radius = "0px"'],
   ["color", "define color.x {\n  value = tint\n}\n", "tint", 'const tint = "red"'],
   ["character", "define character.x {\n  name = hero_name\n}\n", "hero_name", 'const hero_name = "Hero"'],
@@ -197,7 +195,7 @@ describe("hovering a variable in a define value shows its declaration (I-3513)",
   });
 
   it("a key that shares a variable's name shows no declaration", async () => {
-    const value = await hoverAt("const gap = 4\n\ndefine stream.log {\n  gap = 2\n}\n", "gap");
+    const value = await hoverAt("const gap = 4\n\ndefine theme.log {\n  gap = 2\n}\n", "gap");
     expect(value).not.toContain("const gap");
   });
 

@@ -24,10 +24,7 @@ import {
   type SourceSpan,
   type StructSource,
 } from "./structSource";
-import {
-  validateFramingBody,
-  validateStreamBody,
-} from "../validation/validateConfigDefineBody";
+import { validateFramingBody } from "../validation/validateConfigDefineBody";
 import type { ConfigDefineKind } from "../../syntax/defineSyntax";
 import { validateAndLowerTextEffectBody } from "../validation/validateTextEffectBody";
 
@@ -56,9 +53,6 @@ export function lowerStructDeclaration({
 }: StructDeclarationInput): CompiledBlock {
   if (type === "framing") {
     diagnostics.push(...validateFramingBody(body, sources.get(body), nameNode, ctx));
-  }
-  if (type === "stream") {
-    diagnostics.push(...validateStreamBody(body, sources.get(body), nameNode, ctx));
   }
   if ((type === "animation" || type === "texteffect") && KEYFRAMES_KEY in body) {
     body[KEYFRAMES_KEY] = keyframesAsList(body[KEYFRAMES_KEY], type === "texteffect");

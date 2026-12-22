@@ -7100,7 +7100,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (templated) {
       const { key, layout, index } = templated;
       const at = { layout, index };
-      const bottom = streamSettings(this._game, node, at).stack === "bottom";
+      const bottom = streamSettings(node).stack === "bottom";
       if (bottom) {
         this.updateElement(el, { attributes: { [STREAM_STACK_ATTRIBUTE]: "bottom" } });
       }
@@ -12889,7 +12889,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             const stream = states[id] ?? { entries: [], current: 0 };
             const repeat = stream.beat === beat || Boolean(instructions.hold);
             const previous = this.runOf(id);
-            const settings = streamSettings($._game, node, at);
+            const settings = streamSettings(node);
             const turns =
               settings.replace === "run" &&
               (!previous || Boolean(previous.ends) || Boolean(previous.unturned) || !entered);
