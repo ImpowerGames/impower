@@ -58,6 +58,32 @@ scene start
 end
 `;
 
+const BOX_ART = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+<g data-name="rim default"><path data-name="rim" d="M0,0 L100,0 L100,100 L0,100Z" fill="#000"/></g>
+</svg>`;
+
+const BOX_ASSETS = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX_ART }] as any[];
+
+const BOXED_STORY = `screen textbox {
+  frame {
+    box { image }
+    slot
+  }
+}
+
+layout action in textbox {
+  action #clear { text }
+}
+
+define style.box {
+  image = "ui_box"
+}
+
+scene start
+  The doors shut.
+end
+`;
+
 const lineOf = (source: string, text: string) =>
   source.split("\n").findIndex((line) => line.includes(text));
 
@@ -89,11 +115,12 @@ const writesText = (batch: any, text: string) =>
     );
 
 const connect = async (
-  options: { simulation?: "success" | "fail"; holdForFirstBeat?: boolean; source?: string } = {},
+  options: { simulation?: "success" | "fail"; holdForFirstBeat?: boolean; source?: string; assets?: any[] } = {},
 ) => {
   const source = options.source ?? STORY;
   const h = createHarness(source, 0, {
     holdForFirstBeat: options.holdForFirstBeat ?? true,
+    ...(options.assets ? { assets: options.assets } : {}),
     beforeConnect: (game: Game) => {
       game.context.system.composeBeats = true;
       game.context.system.previewing = undefined;
@@ -186,6 +213,29 @@ describe("Play builds the screen in one frame (#3748)", () => {
     const [shown] = uiBatches(h.messages);
     expect(shown?.sweep).toBe(true);
     expect(reconciles(shown)).toBe(true);
+  });
+
+  test("a held Play's first batch names no settled picture for a holder the script hid", async () => {
+    const settledHolders = async (hide: boolean) => {
+      const h = await connect({ simulation: "success", source: BOXED_STORY, assets: BOX_ASSETS });
+      const box = (h.game.module.ui as any).findElements("box", true)[0];
+      if (hide) {
+        h.game.module.ui.hide("box");
+      }
+      h.game.start();
+      await settle(h);
+      const [first] = uiBatches(h.messages);
+      expect(first?.settled).toBe(true);
+      return {
+        box: box.id,
+        holders: flattenMessages(first.settledPictures ?? []).flatMap((m: any) => m.params?.elements ?? []),
+      };
+    };
+
+    const shown = await settledHolders(false);
+    expect(shown.holders).toContain(shown.box);
+    const hidden = await settledHolders(true);
+    expect(hidden.holders).not.toContain(hidden.box);
   });
 
   test("a stream ending before the first beat shows the held connect once its screen is realized", async () => {

@@ -283,30 +283,6 @@ describe("what a batch draws for its settled style pictures lives until the beat
     expect(holderEl.querySelector("span.instance[image='box:header.on']")).not.toBeNull();
   });
 
-  test("a hidden holder that already draws its settled style picture stays hidden (#3748)", async () => {
-    const t = await setup();
-    styledImage(t, (el) =>
-      el.classList.contains("other") && el.closest('[data-showing~="exchange"]') ? '"box:header.on"' : "",
-    );
-    const holderEl = t.h.overlay.querySelector(".other") as HTMLElement;
-    const holder = t.idOf(".other");
-    const boxArt = { id: "art-box:header.on", method: "ui/write-image", params: { ...show("other", "box:header.on", "/src/box-header.svg"), elements: [holder] } };
-    t.h.ui.onReceiveNotification({ jsonrpc: "2.0", ...exchange } as never);
-    t.send(370, [boxChange(t)], undefined, 2, { settles: true, settledPictures: [boxArt] });
-    await until(() => t.rasters.length === 1, "the settled raster");
-    t.rasters[0]!.resolve(raster("/src/box-header.svg", DRAWN.width, DRAWN.height));
-    await until(() => t.events.length === 1, "the first settled batch after drawing");
-    expect(holderEl.querySelector("span.instance[image='box:header.on']")).not.toBeNull();
-
-    const hide = { method: "ui/update", params: { element: holder, style: { display: "none" }, breakpoints: {} } };
-    t.send(380, [hide], undefined, 3, { settles: true, settledPictures: [{ ...boxArt, id: "art-again" }] });
-    await until(() => t.events.length === 2 || t.rasters.length === 2, "the second settled batch");
-    t.rasters[1]?.resolve(raster("/src/box-header.svg", DRAWN.width, DRAWN.height));
-    await until(() => t.events.length === 2, "the second settled batch after drawing");
-
-    expect(holderEl.style.display).toBe("none");
-  });
-
   test("a style-picture holder hidden by settledBy or inside a hidden parent is skipped with no raster", async () => {
     const t = await setup();
     styledImage(t, (el) =>
