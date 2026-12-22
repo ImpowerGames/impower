@@ -838,10 +838,10 @@ text.source.sparkdown [0..1131]
  ├─ Newline [1041..1042]: "\n"
  ├─ punctuation.whitespace.optional.sd [1042..1046]: "    "
  ├─ string.display.text.chunk.sd [1046..1054]
- │   └─ meta.text-directive.sd [1046..1054]
- │       ├─ keyword.operator.expression.begin.text.sd [1046..1047]: "("
+ │   └─ constant.character.escape.sd [1046..1054]
+ │       ├─ meta.brace.round.open.sd [1046..1047]: "("
  │       ├─ markup.raw.text.sd [1047..1053]: "softly"
- │       └─ keyword.operator.expression.end.text.sd [1053..1054]: ")"
+ │       └─ meta.brace.round.close.sd [1053..1054]: ")"
  ├─ meta.break.sd [1054..1057]
  │   └─ keyword.other.break.sd [1054..1057]: " > "
  ├─ string.display.text.chunk.sd [1057..1058]
@@ -849,10 +849,10 @@ text.source.sparkdown [0..1131]
  ├─ Newline [1058..1059]: "\n"
  ├─ punctuation.whitespace.optional.sd [1059..1063]: "    "
  ├─ string.display.text.chunk.sd [1063..1071]
- │   └─ meta.text-directive.sd [1063..1071]
- │       ├─ keyword.operator.expression.begin.text.sd [1063..1064]: "("
+ │   └─ constant.character.escape.sd [1063..1071]
+ │       ├─ meta.brace.round.open.sd [1063..1064]: "("
  │       ├─ markup.raw.text.sd [1064..1070]: "softly"
- │       └─ keyword.operator.expression.end.text.sd [1070..1071]: ")"
+ │       └─ meta.brace.round.close.sd [1070..1071]: ")"
  ├─ meta.break.sd [1071..1072]
  │   └─ keyword.other.break.sd [1071..1072]: ">"
  ├─ string.display.text.chunk.sd [1072..1073]
@@ -860,10 +860,10 @@ text.source.sparkdown [0..1131]
  ├─ Newline [1073..1074]: "\n"
  ├─ punctuation.whitespace.optional.sd [1074..1078]: "    "
  ├─ string.display.text.chunk.sd [1078..1086]
- │   └─ meta.text-directive.sd [1078..1086]
- │       ├─ keyword.operator.expression.begin.text.sd [1078..1079]: "("
+ │   └─ constant.character.escape.sd [1078..1086]
+ │       ├─ meta.brace.round.open.sd [1078..1079]: "("
  │       ├─ markup.raw.text.sd [1079..1085]: "softly"
- │       └─ keyword.operator.expression.end.text.sd [1085..1086]: ")"
+ │       └─ meta.brace.round.close.sd [1085..1086]: ")"
  ├─ meta.break.sd [1086..1088]
  │   └─ keyword.other.break.sd [1086..1088]: " >"
  ├─ string.display.text.chunk.sd [1088..1090]
@@ -872,10 +872,10 @@ text.source.sparkdown [0..1131]
  ├─ Newline [1090..1091]: "\n"
  ├─ punctuation.whitespace.optional.sd [1091..1095]: "    "
  ├─ string.display.text.chunk.sd [1095..1103]
- │   └─ meta.text-directive.sd [1095..1103]
- │       ├─ keyword.operator.expression.begin.text.sd [1095..1096]: "("
+ │   └─ constant.character.escape.sd [1095..1103]
+ │       ├─ meta.brace.round.open.sd [1095..1096]: "("
  │       ├─ markup.raw.text.sd [1096..1102]: "softly"
- │       └─ keyword.operator.expression.end.text.sd [1102..1103]: ")"
+ │       └─ meta.brace.round.close.sd [1102..1103]: ")"
  ├─ meta.break.sd [1103..1107]
  │   ├─ keyword.other.break.sd [1103..1105]: " >"
  │   └─ keyword.other.break.sd [1105..1107]: "> "

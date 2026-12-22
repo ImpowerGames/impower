@@ -40,7 +40,7 @@ function skipReasonAt(
     return "closes an open Luau body";
   }
   for (let n: any = tree.resolveInner(lineStart, 1); n; n = n.parent) {
-    const scope = treeNodeScope(n.name);
+    const scope = treeNodeScope(n.type);
     if (!scope) continue;
     for (const part of scope.split(/\s+/)) {
       if (part.startsWith("meta.front-matter")) return "title page";

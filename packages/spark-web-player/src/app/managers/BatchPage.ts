@@ -11,6 +11,7 @@ import { ShowingMessage, type ShowingParams } from "../../../../spark-engine/src
 import { SweepReconcileMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SweepReconcileMessage";
 import { UpdateElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { COLOR_SCHEME_ATTRIBUTE } from "../../../../spark-dom/src/utils/getStyleContent";
+import { copyUpdatedStyle, noteUpdatedStyle, undoUpdatedStyle } from "../utils/updatedStyle";
 
 type Identified = Element & { __sdId?: string; __sdCreate?: string; __sdAttrs?: string[]; __sdShowing?: Map<string, number> };
 
@@ -209,6 +210,7 @@ export class BatchPage {
         if (showing) {
           el.__sdShowing = new Map(showing);
         }
+        copyUpdatedStyle(from as HTMLElement, el);
       } else {
         const className = from.getAttribute("class");
         if (className != null) {
@@ -326,6 +328,9 @@ export class BatchPage {
         copy.gone.delete(id);
         copy.stale.delete(id);
       }
+      if (this.host.updateStyle) {
+        undoUpdatedStyle(el, params.style, this.host.updateStyle);
+      }
       if (!reused || el.__sdCreate !== signature) {
         el.className = params.name || "";
         const written = params.attributes ? Object.keys(params.attributes) : [];
@@ -414,6 +419,7 @@ export class BatchPage {
           }
         }
         if (msg.params.style !== undefined) {
+          noteUpdatedStyle(el, msg.params.style);
           this.host.updateStyle?.(el, msg.params.style);
         }
         return;

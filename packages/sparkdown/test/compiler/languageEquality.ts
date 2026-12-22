@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
-import { createSparkdownParser } from "../../src/compiler/syntax/parser";
+import { getParser, parseSource } from "./grammarSnapshot";
 import { type EngineOptions } from "./scopeEquality";
 import { createRegistry, LUAU_FILE_SCOPE_NAME } from "./vscodeGrammarSnapshot";
 
@@ -89,21 +89,9 @@ export function documentLanguageOf({
   };
 }
 
-type Parser = ReturnType<typeof createSparkdownParser>;
+type Parser = ReturnType<typeof getParser>;
 
-const parsers = new Map<boolean, Parser>();
 const readers = new WeakMap<Parser, LanguageReader>();
-
-function parserFor(luauFile: boolean): Parser {
-  let parser = parsers.get(luauFile);
-  if (!parser) {
-    parser = createSparkdownParser(
-      luauFile ? "inmemory:///language-equality.luau" : undefined,
-    );
-    parsers.set(luauFile, parser);
-  }
-  return parser;
-}
 
 function readerFor(parser: Parser, luauFile: boolean): LanguageReader {
   let reader = readers.get(parser);
@@ -118,14 +106,14 @@ function readerFor(parser: Parser, luauFile: boolean): LanguageReader {
 }
 
 export function parseFor(source: string, { luauFile = false }: EngineOptions = {}) {
-  return parserFor(luauFile).parse(source);
+  return parseSource(source, luauFile);
 }
 
 export function treeLanguagesPerCharacter(
   source: string,
   { luauFile = false }: EngineOptions = {},
 ): string[] {
-  const parser = parserFor(luauFile);
+  const parser = getParser(luauFile);
   const tree = parser.parse(source);
   const reader = readerFor(parser, luauFile);
   const { language } = documentLanguageOf({ luauFile });
@@ -139,7 +127,7 @@ export function treeLanguagesPerCharacter(
 export function treeLanguagesPerPosition(
   source: string,
   { luauFile = false }: EngineOptions = {},
-  parser: Parser = parserFor(luauFile),
+  parser: Parser = getParser(luauFile),
 ): string[] {
   const tree = parser.parse(source);
   const reader = readerFor(parser, luauFile);

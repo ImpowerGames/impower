@@ -3458,7 +3458,7 @@ define screen {
   ["$recursive"] = true
 }
 
-layout loading {
+view loading {
   loadingbackdrop
   loadingcontent {
     loadingbar {
@@ -3467,13 +3467,13 @@ layout loading {
   }
 }
 
-layout ending {
+view ending {
   endmark {
     text "■"
   }
 }
 
-layout main {
+view main {
   stage {
     animation
     backdrop {
@@ -3500,7 +3500,7 @@ screen textbox {
   }
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   speakerinfo {
     speakername #clear {
       stroke
@@ -3517,35 +3517,35 @@ layout dialogue in textbox {
   }
 }
 
-layout action in textbox {
+view action in textbox {
   action #clear {
     stroke
     text
   }
 }
 
-layout title in textbox {
+view title in textbox {
   title #clear {
     stroke
     text
   }
 }
 
-layout heading in textbox {
+view heading in textbox {
   heading #clear {
     stroke
     text
   }
 }
 
-layout transitional in textbox {
+view transitional in textbox {
   transitional #clear {
     stroke
     text
   }
 }
 
-layout exchange in textbox {
+view exchange in textbox {
   exchangenames {
     speakername.exchangename #variant=left {
       stroke
@@ -3568,7 +3568,7 @@ layout exchange in textbox {
   }
 }
 
-layout chat {
+view chat {
   chatwindow {
     stream.chatthread #advance=auto #stack=bottom {
       template.dialogue.chatmessage {
@@ -3624,7 +3624,7 @@ layout chat {
   }
 }
 
-layout choices {
+view choices {
   choices {
     choice.0 #clear {
       text
@@ -3647,7 +3647,7 @@ layout choices {
   }
 }
 
-layout textstream {
+view textstream {
   textstream.paper.ink {
     textstreamcolumn
   }

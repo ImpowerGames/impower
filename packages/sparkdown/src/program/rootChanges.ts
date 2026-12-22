@@ -2,7 +2,8 @@ import type {
   ChunkChanges,
   RewrittenChunk,
 } from "../compiler/types/programTypes";
-import { functionChunksOf, type BuildRecord } from "./ChunkStore";
+import type { BuildRecord } from "./ChunkStore";
+import { sameDeclarationCode } from "./declarationCode";
 import { CHOICE_ONCE, Op, flagsOf, opOf } from "./ProgramInstructions";
 import type { ChunkPosition, ProgramRoot } from "./ProgramRoot";
 import {
@@ -16,7 +17,6 @@ import {
   codeWords,
   exportCount,
   exportSymbol,
-  sameChunks,
   type ProgramChunk,
 } from "./ProgramChunk";
 
@@ -240,16 +240,6 @@ const wholeRootChanges = (
       emitted.push(id);
     }
   }
-  let initializers =
-    !before ||
-    !sameChunks(before.initialization, after.initialization) ||
-    !before.tables?.luauEntry !== !after.tables?.luauEntry;
-  if (!initializers) {
-    const was = functionChunksOf(before!);
-    const is = functionChunksOf(after);
-    initializers =
-      was.size !== is.size || [...is].some((chunk) => !was.has(chunk));
-  }
   const moved: number[] = [];
   if (before && before.generation === after.generation) {
     const symbols = Math.max(
@@ -261,14 +251,12 @@ const wholeRootChanges = (
         moved.push(symbol);
       }
     }
-  } else if (before) {
-    initializers = true;
   }
   return {
     dropped: dropped.sort(ascending),
     emitted: emitted.sort(ascending),
     rewritten: before ? rewrittenChunks(before, after, dropped, emitted) : [],
     moved,
-    initializers,
+    initializers: !before || !sameDeclarationCode(before, after),
   };
 };

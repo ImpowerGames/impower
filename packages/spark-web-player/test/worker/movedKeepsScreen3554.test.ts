@@ -1122,13 +1122,15 @@ describe("a click that compares the content records (I-3632)", () => {
 
   it("builds the screen again on a click after an edit took off a menu whose choice has words of its own", async () => {
     const beats = ["if open then", "Action before."];
-    const shown = await walk(OWN_CHOICE, beats, false, editing(OWN_CHOICE, "if open then", "if not open then"));
+    const shown = await walksAlike(OWN_CHOICE, beats, editing(OWN_CHOICE, "if open then", "if not open then"));
     expect(pathsOf(shown)).not.toEqual(["beat"]);
+    expect(elementIn(shown[0]!.frame, "0")).toMatchObject({ class: "choice 0" });
+    expect(elementIn(shown[0]!.frame, "0")).not.toHaveProperty("style");
   }, 240_000);
 
   it("builds the screen again on a click after an edit took off a menu whose choice holds a labelled child", async () => {
     const beats = ["if open then", "Action before."];
-    const shown = await walk(LABELLED_CHOICE, beats, false, editing(LABELLED_CHOICE, "if open then", "if not open then"));
+    const shown = await walksAlike(LABELLED_CHOICE, beats, editing(LABELLED_CHOICE, "if open then", "if not open then"));
     expect(LABELLED_CHOICE).toContain("Option A");
     expect(pathsOf(shown)).not.toEqual(["beat"]);
   }, 240_000);

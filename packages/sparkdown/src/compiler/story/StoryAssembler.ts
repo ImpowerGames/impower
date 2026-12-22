@@ -35,7 +35,7 @@ import { scopeDefineInstances } from "./scopeDefineInstances";
 import { StatementMemoCoordinator } from "./StatementMemoCoordinator";
 import { refusedAtTopLevel } from "../lower/weave/storyWeave";
 import { buildDeferredStoryDiagnostics, makeDiagnosticHandler, reportBuiltinGlobalCollisions, reportUnreachableBranches, type StoryDiagnosticCallback } from "./storyDiagnostics";
-import { StoryChunkBuilder } from "./StoryChunkBuilder";
+import type { StoryChunkBuilder } from "./StoryChunkBuilder";
 import { SyntheticNameCanonicalizer } from "./SyntheticNameCanonicalizer";
 import { unreachableBranches } from "./unreachableBranches";
 import type { VariableFields, VariableLiterals } from "./variableLiterals";
@@ -134,11 +134,10 @@ export class StoryAssembler {
     { line: number; from: number }
   >();
   protected _flowRuns = new FlowRunCache();
-  protected _chunks = new StoryChunkBuilder();
   protected _memos = new StatementMemoCoordinator(() => this._chunks.chunkStore);
   protected _syntheticNames = new SyntheticNameCanonicalizer();
 
-  constructor(workspace: StoryWorkspaceHost, prelude: PreludeProvider) {
+  constructor(workspace: StoryWorkspaceHost, prelude: PreludeProvider, protected readonly _chunks: StoryChunkBuilder) {
     this._workspace = workspace;
     this._prelude = prelude;
   }
@@ -151,7 +150,7 @@ export class StoryAssembler {
   set chunkStore(value: ChunkStore | undefined) { this._chunks.chunkStore = value; }
   get _chunkStoreBlocks(): Set<object> | undefined { return this._chunks.chunkStoreBlocks; }
   set _chunkStoreBlocks(value: Set<object> | undefined) { this._chunks.chunkStoreBlocks = value; }
-  get lastProgramBuild(): (ProgramBuild & { declarations: number; functions: number }) | undefined {
+  get lastProgramBuild(): (ProgramBuild & { declarations: number; functions: number; walked: number }) | undefined {
     return this._chunks.lastProgramBuild;
   }
   get binaryTable(): ProgramTable { return this._chunks.binaryTable; }

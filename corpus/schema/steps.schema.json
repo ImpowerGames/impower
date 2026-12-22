@@ -137,42 +137,49 @@
       "properties": {
         "op": { "const": "callTracked" },
         "name": { "type": "string" },
-        "args": {
-          "type": "array",
-          "items": {
-            "oneOf": [
-              {
-                "type": "object",
-                "required": ["kind", "value"],
-                "additionalProperties": false,
-                "properties": { "kind": { "const": "value" }, "value": { "$ref": "value.schema.json#/$defs/plain" } }
-              },
-              {
-                "type": "object",
-                "required": ["kind", "text"],
-                "additionalProperties": false,
-                "properties": {
-                  "kind": { "const": "text" },
-                  "text": { "type": "array", "items": { "$ref": "value.schema.json#/$defs/plain" } }
-                }
-              },
-              {
-                "type": "object",
-                "required": ["kind", "table"],
-                "additionalProperties": false,
-                "properties": { "kind": { "const": "table" }, "table": { "$ref": "#/$defs/name" } }
-              },
-              {
-                "type": "object",
-                "required": ["kind", "function"],
-                "additionalProperties": false,
-                "properties": { "kind": { "const": "function" }, "function": { "$ref": "#/$defs/name" } }
-              }
-            ]
-          }
-        },
+        "args": { "type": "array", "items": { "$ref": "#/$defs/argument" } },
         "as": { "$ref": "#/$defs/name" }
       }
+    },
+    "textTracked": {
+      "type": "object",
+      "required": ["op", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "textTracked" },
+        "value": { "$ref": "#/$defs/argument" }
+      }
+    },
+    "argument": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "value"],
+          "additionalProperties": false,
+          "properties": { "kind": { "const": "value" }, "value": { "$ref": "value.schema.json#/$defs/plain" } }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "text"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "const": "text" },
+            "text": { "type": "array", "items": { "$ref": "value.schema.json#/$defs/plain" } }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "table"],
+          "additionalProperties": false,
+          "properties": { "kind": { "const": "table" }, "table": { "$ref": "#/$defs/name" } }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "function"],
+          "additionalProperties": false,
+          "properties": { "kind": { "const": "function" }, "function": { "$ref": "#/$defs/name" } }
+        }
+      ]
     },
     "takeChanges": {
       "type": "object",
@@ -503,6 +510,7 @@
             "takeWriteSummary",
             "trackChanges",
             "callTracked",
+            "textTracked",
             "takeChanges",
             "restoreChanges"
           ]
@@ -539,6 +547,7 @@
         { "if": { "properties": { "op": { "const": "snapshotDigest" } } }, "then": { "$ref": "#/$defs/snapshotDigest" } },
         { "if": { "properties": { "op": { "enum": ["trackWrites", "trackChanges"] } } }, "then": { "$ref": "#/$defs/tracking" } },
         { "if": { "properties": { "op": { "const": "callTracked" } } }, "then": { "$ref": "#/$defs/callTracked" } },
+        { "if": { "properties": { "op": { "const": "textTracked" } } }, "then": { "$ref": "#/$defs/textTracked" } },
         { "if": { "properties": { "op": { "const": "takeChanges" } } }, "then": { "$ref": "#/$defs/takeChanges" } },
         { "if": { "properties": { "op": { "const": "restoreChanges" } } }, "then": { "$ref": "#/$defs/restoreChanges" } }
       ]
