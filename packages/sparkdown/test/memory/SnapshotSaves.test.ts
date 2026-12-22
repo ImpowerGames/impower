@@ -138,6 +138,21 @@ describe("a save written at a snapshot", () => {
     expect(playOn(story).beats).toEqual(["Paid 11.", "After 11."]);
   });
 
+  test("as reached at a plain capture, before and after a later run", (context) => {
+    const story = memoryStory(TOLL, context);
+    expect(runText(story)).toBe("First 0.");
+    story.perform({ op: "capture", kind: "keyframe", as: "after-first" });
+    saveAt(story, "after-first", "reached", "before-run");
+    expect(runText(story)).toBe("Second 1.");
+    saveAt(story, "after-first", "reached", "after-run");
+    for (const save of ["before-run", "after-run"]) {
+      const { loaded, beats } = load(story, save);
+      expect(loaded).toMatchObject({ report: { exact: true, chosen: null } });
+      expect(beats).toMatchObject([{ waited: save === "after-run", rewindFloor: false, decisionsFixed: false, decisions: [] }]);
+      expect(runText(story)).toBe("Second 1.");
+    }
+  });
+
   test("of a released snapshot is declined as stale", (context) => {
     const story = memoryStory(TOLL, context);
     expect(runText(story)).toBe("First 0.");
