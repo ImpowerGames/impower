@@ -74,7 +74,7 @@ const SECOND = lineIn(SOURCE, "The second line.");
 const MENU = lineIn(SOURCE, "if open then");
 const FOURTH = lineIn(SOURCE, "The fourth line.");
 
-const SLOTTED = (mark: string) => `layout main {
+const SLOTTED = (mark: string) => `view main {
   textbox {
     speakername${mark} {
       text
