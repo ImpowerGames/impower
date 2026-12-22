@@ -7,7 +7,7 @@ const scene = (beats: SceneBeat[]): SceneAssets => ({
   beats,
   image: [],
   audio: [],
-  layouts: [],
+  views: [],
   loads: [],
   successors: [],
   calls: [],

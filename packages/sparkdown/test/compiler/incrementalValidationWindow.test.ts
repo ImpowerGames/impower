@@ -140,14 +140,14 @@ describe("the search for unread tokens reads the bodies an edit touches (I-3493)
       Array.from({ length: members }, (_, n) => `  function ${name}_${n}(a)\n    local b = a + ${n}\n    return b\n  end\n`).join("");
     return `define layer.gun as object {\n${others("before")}  function fire(a)\n    local edited = a + 41\n    return edited\n  end\n${others("after")}}\n`;
   };
-  const layout = (buttons: number) => {
+  const view = (buttons: number) => {
     const others = (name: string) => Array.from({ length: buttons }, (_, n) => `  button "${name} ${n}" @click={ print(${n}) }\n`).join("");
     return `view main {\n${others("before")}  button "Go" @click={ print(1 + 41) }\n${others("after")}}\n`;
   };
 
   it.each([
     ["one method of a define", define],
-    ["one event handler of a layout", layout],
+    ["one event handler of a view", view],
   ] as [string, (others: number) => string][])("%s", (_, build) => {
     const searchedIn = (others: number) => {
       const text = build(others);

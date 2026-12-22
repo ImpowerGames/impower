@@ -57,7 +57,7 @@ const LINES = [
 ];
 
 const TREES = [
-  { kind: "layout", header: "view hud", channel: "layouts", name: "hud" },
+  { kind: "view", header: "view hud", channel: "views", name: "hud" },
   { kind: "component", header: "component card", channel: "components", name: "card" },
   { kind: "screen", header: "screen main", channel: "screens", name: "main" },
 ] as const;
@@ -81,7 +81,7 @@ describe("a tree body reads no `name = value` or `name = { … }` line (I-3310)"
   test("a line with `:` after a name, or a header ending in `:`, reports the same error and adds nothing", () => {
     const valued = compile(`view hud {\n  column {\n    image: black\n    text "a"\n  }\n}\n`);
     expect(valued.errors).toEqual([{ line: 2, endLine: 2, text: "image:", message: TREE_LINE_FORM }]);
-    const column = strip(valued.program.sparkle?.layouts?.["hud"]) as any;
+    const column = strip(valued.program.sparkle?.views?.["hud"]) as any;
     expect(column.children[0].children.map((child: any) => child.tag)).toEqual(["text"]);
     const header = compile(`view hud {\n  row:\n}\n`);
     expect(header.errors).toEqual([{ line: 1, endLine: 1, text: ":", message: TREE_LINE_FORM }]);
@@ -94,7 +94,7 @@ describe("a tree body reads no `name = value` or `name = { … }` line (I-3310)"
       { line: 3, endLine: 3, text: '"stage" =', message: TREE_LINE_FORM },
       { line: 6, endLine: 6, text: '"title":', message: TREE_LINE_FORM },
     ]);
-    expect(strip(withLines.program.sparkle?.layouts?.["hud"])).toEqual(strip(without.program.sparkle?.layouts?.["hud"]));
+    expect(strip(withLines.program.sparkle?.views?.["hud"])).toEqual(strip(without.program.sparkle?.views?.["hud"]));
   });
 
   test("an `=` in an element's head, before its block or anywhere else, reports the same error on the `=`", () => {
@@ -112,7 +112,7 @@ describe("a tree body reads no `name = value` or `name = { … }` line (I-3310)"
     for (const element of blocks) {
       const { program, errors } = compile(`store x = ""\nfunction go() end\nview hud {\n  ${element}\n}\n`);
       expect(errors, element).toEqual([{ line: 5, endLine: 5, text: "=", message: TREE_LINE_FORM }]);
-      const tree = strip(program.sparkle?.layouts?.["hud"]) as any;
+      const tree = strip(program.sparkle?.views?.["hud"]) as any;
       expect(tree.children, element).toHaveLength(1);
       expect(tree.children[0].children.map((child: any) => child.tag), element).toEqual(["text"]);
     }
@@ -129,12 +129,12 @@ describe("a tree body reads no `name = value` or `name = { … }` line (I-3310)"
     for (const element of blocks) {
       const { program, errors } = compile(`store x = ""\nfunction go() end\nview hud {\n  ${element}\n}\n`);
       expect(errors, element).toEqual([{ line: 5, endLine: 5, text: "=", message: TREE_LINE_FORM }]);
-      const tree = strip(program.sparkle?.layouts?.["hud"]) as any;
+      const tree = strip(program.sparkle?.views?.["hud"]) as any;
       expect(tree.children[0].children.map((child: any) => child.tag), element).toEqual(["text"]);
     }
     const trailing = compile(`function go() end\nview hud {\n  button @click={\n    go()\n  } .hero =\n  text "after"\n}\n`);
     expect(trailing.errors).toEqual([{ line: 4, endLine: 4, text: "=", message: TREE_LINE_FORM }]);
-    const tree = strip(trailing.program.sparkle?.layouts?.["hud"]) as any;
+    const tree = strip(trailing.program.sparkle?.views?.["hud"]) as any;
     expect(tree.children.map((child: any) => child.tag)).toEqual(["button", "text"]);
     expect(tree.children[0].content).toBeUndefined();
   });
@@ -143,7 +143,7 @@ describe("a tree body reads no `name = value` or `name = { … }` line (I-3310)"
     const withLine = compile(`view hud {\n  row {\n    a =\n    text "after"\n  }\n}\n`);
     const without = compile(`view hud {\n  row {\n    text "after"\n  }\n}\n`);
     expect(withLine.errors).toEqual([{ line: 2, endLine: 2, text: "a =", message: TREE_LINE_FORM }]);
-    expect(strip(withLine.program.sparkle?.layouts?.["hud"])).toEqual(strip(without.program.sparkle?.layouts?.["hud"]));
+    expect(strip(withLine.program.sparkle?.views?.["hud"])).toEqual(strip(without.program.sparkle?.views?.["hud"]));
   });
 
   test("a value with commas or with a brace inside a string stays in its one line", () => {
@@ -160,7 +160,7 @@ describe("a tree body reads no `name = value` or `name = { … }` line (I-3310)"
       const withLine = compile(`view hud {\n  row {\n    name = ${value}\n    text "after"\n  }\n}\n`);
       const without = compile(`view hud {\n  row {\n    text "after"\n  }\n}\n`);
       expect(withLine.errors, value).toEqual([{ line: 2, endLine: 2, text: "name =", message: TREE_LINE_FORM }]);
-      expect(strip(withLine.program.sparkle?.layouts?.["hud"]), value).toEqual(strip(without.program.sparkle?.layouts?.["hud"]));
+      expect(strip(withLine.program.sparkle?.views?.["hud"]), value).toEqual(strip(without.program.sparkle?.views?.["hud"]));
     }
   });
 
@@ -173,7 +173,7 @@ describe("a tree body reads no `name = value` or `name = { … }` line (I-3310)"
       `store x = ""\nfunction go() end\nview hud {\n  column #child_gap=16 {\n    input #value = {x} @click={ go() }\n  }\n}\n`,
     );
     expect(errors).toEqual([]);
-    const column = strip(program.sparkle?.layouts?.["hud"]) as any;
+    const column = strip(program.sparkle?.views?.["hud"]) as any;
     expect(column.children[0].props.child_gap).toEqual({ kind: "literal", value: 16 });
     expect(column.children[0].children[0].props.value.kind).toBe("binding");
     expect(column.children[0].children[0].events[0].event).toBe("click");

@@ -10,7 +10,7 @@ const BODIES = {
 
 const hud = (body: (line: string) => string, line: string) =>
   compileSource(PRELUDE + body(line)).find((e: any) => e.block?.sparkle)
-    ?.block?.sparkle?.layouts?.["hud"]?.children?.[0] as any;
+    ?.block?.sparkle?.views?.["hud"]?.children?.[0] as any;
 
 describe.each(Object.entries(BODIES))(
   "parts written after a one-line element's content or handler (%s body)",

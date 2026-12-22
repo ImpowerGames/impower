@@ -285,7 +285,7 @@ describe("where an element's #clear identity comes from (I-2732)", () => {
   test("a #clear given a bound value is unmarked whatever the value", async () => {
     const source = PREFIX + layout("textbox", "    title #clear={shown} { text }") + KINDS.text.scene;
     const { program } = compileUI(source);
-    const title = (program as any).sparkle.layouts.textbox.children[0].children[0];
+    const title = (program as any).sparkle.views.textbox.children[0].children[0];
     expect(title.props.clear.kind).toBe("binding");
     const h = await playToSecondLine(source, 1);
     const ui: any = h.game.module.ui;

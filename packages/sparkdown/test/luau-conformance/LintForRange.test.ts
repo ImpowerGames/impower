@@ -118,8 +118,8 @@ describe("ordinary ranges are not reported", () => {
   });
 });
 
-describe("a loop in a Sparkle layout is not checked", () => {
-  test("for i = 8, 1 in a layout", () => {
+describe("a loop in a Sparkle view is not checked", () => {
+  test("for i = 8, 1 in a view", () => {
     expect(
       diagnoseWithLints(
         'view main {\n  for i = 8, 1 do\n    text "n={i}"\n  end\n}\n',

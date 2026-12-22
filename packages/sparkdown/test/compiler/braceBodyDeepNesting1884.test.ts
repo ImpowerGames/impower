@@ -61,8 +61,8 @@ const strip = (value: unknown): any =>
     ),
   );
 
-const layoutTree = (program: SparkProgram, name: string) =>
-  strip((program as any).sparkle?.layouts?.[name]);
+const viewTree = (program: SparkProgram, name: string) =>
+  strip((program as any).sparkle?.views?.[name]);
 
 const twoStructs = (keyword: string, line: string) =>
   [
@@ -86,7 +86,7 @@ const POSITIONS: [string, (depth: number) => string][] = [
 
 describe("a struct brace body closes at its own } however deep a line's parentheses nest", () => {
   for (const keyword of ["view", "component"]) {
-    const node = keyword === "view" ? "LuauLayout" : "LuauComponent";
+    const node = keyword === "view" ? "LuauView" : "LuauComponent";
     for (const [position, head] of POSITIONS) {
       test.each(DEPTHS)(`${keyword}: ${position} nested %i deep`, (depth) => {
         const source = twoStructs(keyword, `row { ${head(depth)} "Over"; text "after" }`);
@@ -98,7 +98,7 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
   test.each(POSITIONS)("an unclosed parenthesis in %s stops before the block's `}`", (_, head) => {
     const line = head(1).replace(/[)]+$/, "");
     const source = twoStructs("view", `row { ${line} "Over"; text "after" }`);
-    expect(topLevelNames(source)).toEqual(["LuauLayout", "LuauLayout"]);
+    expect(topLevelNames(source)).toEqual(["LuauView", "LuauView"]);
   });
 
   test.each(POSITIONS)("an unclosed parenthesis in %s ends at its line", (_, head) => {
@@ -108,10 +108,10 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
         "\n",
       ),
     );
-    const children = layoutTree(program, "first").children;
+    const children = viewTree(program, "first").children;
     expect(children.map((c: any) => c.tag)).toEqual([line.split(/[ (]/)[0], "text"]);
     expect(children[1].content).toEqual([{ kind: "literal", text: "after" }]);
-    expect(layoutTree(program, "second").children.map((c: any) => c.tag)).toEqual([
+    expect(viewTree(program, "second").children.map((c: any) => c.tag)).toEqual([
       "text",
     ]);
   });
@@ -125,7 +125,7 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
       ),
     );
     expect(errors).toEqual([]);
-    const [row] = layoutTree(program, "first").children;
+    const [row] = viewTree(program, "first").children;
     const [call, button, text, after] = row.children;
     expect(call.params).toEqual([
       { kind: "binding", binding: { source: nestedCall(depth - 1) } },
@@ -141,7 +141,7 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
     expect(text.props).toEqual({ x: { kind: "literal", value: deep } });
     expect(text.content).toEqual([{ kind: "literal", text: "C" }]);
     expect(after.content).toEqual([{ kind: "literal", text: "after" }]);
-    expect(layoutTree(program, "second").children.map((c: any) => c.tag)).toEqual([
+    expect(viewTree(program, "second").children.map((c: any) => c.tag)).toEqual([
       "text",
     ]);
   });
@@ -158,7 +158,7 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
       ),
     );
     expect(errors).toEqual([]);
-    const [row] = layoutTree(program, "first").children;
+    const [row] = viewTree(program, "first").children;
     const [button, after] = row.children;
     expect(button.classes).toEqual(["wide"]);
     expect(button.events.map((e: any) => [e.event, e.handler.kind])).toEqual([
@@ -178,12 +178,12 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
       twoStructs("view", `row { text #x=${deep} "Over"; text "after" }`),
     );
     expect(errors).toEqual([]);
-    const [row] = layoutTree(program, "first").children;
+    const [row] = viewTree(program, "first").children;
     const [text, after] = row.children;
     expect(text.props).toEqual({ x: { kind: "literal", value: deep } });
     expect(text.content).toEqual([{ kind: "literal", text: "Over" }]);
     expect(after.content).toEqual([{ kind: "literal", text: "after" }]);
-    expect(layoutTree(program, "second").children.map((c: any) => c.tag)).toEqual([
+    expect(viewTree(program, "second").children.map((c: any) => c.tag)).toEqual([
       "text",
     ]);
   });
@@ -192,8 +192,8 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
     const { program, errors } = compile(
       twoStructs("view", `row { ${head} "Over"; text "after" }`),
     );
-    const [row] = layoutTree(program, "first").children;
-    return { child: row.children[0], errors, second: layoutTree(program, "second") };
+    const [row] = viewTree(program, "first").children;
+    return { child: row.children[0], errors, second: viewTree(program, "second") };
   };
 
   const wrap = (depth: number, inner: string) =>
@@ -281,7 +281,7 @@ describe("a struct brace body closes at its own } however deep a line's parenthe
       ),
     );
     expect(errors).toEqual([]);
-    const [button, after] = layoutTree(program, "first").children;
+    const [button, after] = viewTree(program, "first").children;
     expect(button.content).toEqual([{ kind: "literal", text: "Go" }]);
     expect(button.events).toEqual([
       {

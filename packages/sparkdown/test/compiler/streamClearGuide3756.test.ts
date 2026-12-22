@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { marksClear } from "../../src/compiler/syntax/streamProps";
-import { layoutStreams } from "../../src/compiler/syntax/layoutStreams";
+import { viewStreams } from "../../src/compiler/syntax/viewStreams";
 import { asScript, guideExamples } from "./guideExamples";
 
 const URI = "file:///main.sd";
@@ -24,7 +24,7 @@ test("the guide's example of `#clear` on a stream compiles with no diagnostics a
   expect(examples).toHaveLength(1);
   const example = `define character.MIA {\n  name = "MIA"\n}\n\n${examples[0]!.code}`;
   expect(diagnosticsOf(example)).toEqual([]);
-  expect(layoutStreams(compile(example).sparkle, "phone").map(marksClear)).toEqual([true]);
+  expect(viewStreams(compile(example).sparkle, "phone").map(marksClear)).toEqual([true]);
 });
 
 test("the guide's example of `#clear` on an element compiles with no diagnostics (I-3756)", () => {

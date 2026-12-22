@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
+import { viewStreams } from "@impower/sparkdown/src/compiler/syntax";
 import { streamSettings } from "../../src/game/core/classes/presenters/streamRuns";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
@@ -62,7 +62,7 @@ end
 type Harness = ReturnType<typeof createHarness>;
 
 const settingsOf = (h: Harness, layout: string) =>
-  streamSettings(h.game, layoutStreams(h.game.program?.sparkle, layout)[0]!, { layout, index: 0 });
+  streamSettings(h.game, viewStreams(h.game.program?.sparkle, layout)[0]!, { layout, index: 0 });
 
 const lineText = (beat: Instructions | undefined): string =>
   Object.entries(beat?.text ?? {})

@@ -27,7 +27,7 @@ const sameSuccession = (x: SceneAssets, y: SceneAssets): boolean =>
 const sameLoads = (p: SceneBeat, q: SceneBeat): boolean =>
   sameNames(p.image, q.image) &&
   sameNames(p.audio, q.audio) &&
-  sameNames(p.layouts, q.layouts) &&
+  sameNames(p.views, q.views) &&
   sameNames(p.loads, q.loads);
 
 const sameBeats = (

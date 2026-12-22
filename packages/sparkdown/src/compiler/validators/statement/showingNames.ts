@@ -2,7 +2,7 @@ import { SHOWING_STATE } from "../../syntax/styleConstants";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { inPlainDefineKey, selectorRefusalAt } from "../../syntax/styleSyntax";
 import type { NodeView, StatementValidator } from "../contracts";
-import { SHOWING_NAMED } from "../tables/layoutElements";
+import { SHOWING_NAMED } from "../tables/viewElements";
 import { statementReader } from "../viewReader";
 
 export const SHOWING_NAME_CODE = "showing-name";

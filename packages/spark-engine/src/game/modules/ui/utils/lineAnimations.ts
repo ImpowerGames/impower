@@ -1,4 +1,4 @@
-import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import { ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
 import { PICTURE_ELEMENT_NAME, sameTargetElement } from "@impower/sparkdown/src/compiler/syntax";
 import type { ImageInstruction, WithInstruction } from "../../../core/types/Instruction";
 import { getTimeValue } from "../../../core/utils/getTimeValue";
@@ -433,11 +433,11 @@ export const screenLineEnd = (
   looksFor: (direction: "enter" | "exit") => PresenceLooks,
 ): number => {
   const directions: ("enter" | "exit")[] =
-    control === LayoutVerb.open
+    control === ViewVerb.open
       ? ["enter"]
-      : control === LayoutVerb.close
+      : control === ViewVerb.close
         ? ["exit"]
-        : control === LayoutVerb.navigate
+        : control === ViewVerb.navigate
           ? ["exit", "enter"]
           : [];
   const using = directions.length ? layoutUsing(clauses) : undefined;

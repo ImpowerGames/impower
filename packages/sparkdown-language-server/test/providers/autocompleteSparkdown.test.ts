@@ -121,7 +121,7 @@ describe("autocomplete · sparkdown surfaces", () => {
       expect(labelsAt(source, { program })).toContain("gold");
     });
 
-    test("identifier completion works in a script that declares a layout", () => {
+    test("identifier completion works in a script that declares a view", () => {
       const source =
         'view main {\n  column {\n    text "hi"\n  }\n}\n\nstore hp = 100\nfunction main()\n  return h@1\nend\n';
       expect(labelsAt(source, { program })).toContain("hp");

@@ -8,7 +8,7 @@ import { complete } from "./completionHarness";
 const program = {
   context: {
     image: { hero: { $type: "image", $name: "hero" } },
-    layout: { inventory: { $type: "layout", $name: "inventory" } },
+    view: { inventory: { $type: "view", $name: "inventory" } },
     transition: { fade: { $type: "transition", $name: "fade" } },
     animation: { shake: { $type: "animation", $name: "shake" } },
   },

@@ -22,7 +22,7 @@ import {
 } from "./ProgramChunk";
 
 const mergeBeat = (into: SceneBeat, from: SceneBeat, repeats: boolean): void => {
-  for (const key of ["image", "audio", "layouts", "loads"] as const) {
+  for (const key of ["image", "audio", "views", "loads"] as const) {
     const names = from[key];
     if (!names) {
       continue;

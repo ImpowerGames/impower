@@ -55,7 +55,7 @@ export const OTHER_NAME_NODES: Readonly<Record<string, readonly SparkdownNodeNam
     "LuauDefineKindName",
     "LuauDefineName",
     "LuauDefineParentName",
-    "LuauLayoutScreenName",
+    "LuauViewScreenName",
   ],
   "story text, dialogue and story commands": [
     "AssetCommandAddOperator",

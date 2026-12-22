@@ -49,7 +49,6 @@ function compile(source: string): {
 const DECLARATIONS = [
   {
     keyword: "view",
-    registers: "layout",
     name: "form",
     lines: ["view form {", '  text "G: {g}"', '  button "Go" @click={ g = 1 }', "}"],
   },
@@ -175,7 +174,7 @@ describe("a top-level Sparkle declaration inside a function (I-1405)", () => {
             endCharacter: shape.column + ("offset" in decl ? decl.offset : 0) + decl.keyword.length,
           },
         ]);
-        expect(context["registers" in decl ? decl.registers : decl.keyword]?.[decl.name]).toBeUndefined();
+        expect(context[decl.keyword]?.[decl.name]).toBeUndefined();
       });
     }
 
@@ -183,7 +182,7 @@ describe("a top-level Sparkle declaration inside a function (I-1405)", () => {
       const source = ["store g = 0", ...decl.lines, "function f()", "  return 0", "end", "scene start", "  Go {f()}.", "end", ""].join("\n");
       const { diags, context } = compile(source);
       expect(diags).toEqual([]);
-      expect(context["registers" in decl ? decl.registers : decl.keyword]?.[decl.name]).toBeDefined();
+      expect(context[decl.keyword]?.[decl.name]).toBeDefined();
     });
 
     test(`\`${decl.keyword}\` in a function adds its error and leaves the script's other diagnostics as they were`, () => {
@@ -214,7 +213,7 @@ describe("a top-level Sparkle declaration inside a function (I-1405)", () => {
         expect.arrayContaining([...shifted, expect.objectContaining({ message: message(decl.keyword), startLine: 2 })]),
       );
       expect(diags).toHaveLength(shifted.length + 1);
-      expect(context["registers" in decl ? decl.registers : decl.keyword]?.[decl.name]).toBeUndefined();
+      expect(context[decl.keyword]?.[decl.name]).toBeUndefined();
     });
   }
 });

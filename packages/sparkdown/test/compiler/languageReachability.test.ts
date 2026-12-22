@@ -103,7 +103,7 @@ function violations(grammar: GrammarJson): string[] {
 describe("Luau regions reach no story text", () => {
   test("the grammar marks Luau regions", () => {
     const owners = markedRegions(GRAMMAR).map((r) => r.owner);
-    for (const rule of ["LuauFunctionBody", "LuauDefine", "LuauLayout", "LuauSparkdownExplicitStatement"]) {
+    for (const rule of ["LuauFunctionBody", "LuauDefine", "LuauView", "LuauSparkdownExplicitStatement"]) {
       expect(owners.some((o) => o.startsWith(`${rule} `))).toBe(true);
     }
   });

@@ -53,7 +53,7 @@ describe("the stream block (I-2743)", () => {
       pause: "0.6s",
     });
     expect(found).toEqual([]);
-    expect(program.sparkle?.layouts?.["phone"]).toBeDefined();
+    expect(program.sparkle?.views?.["phone"]).toBeDefined();
   });
 
   test("a stream block carries the built-in values for the settings it leaves out", () => {
@@ -63,7 +63,7 @@ describe("the stream block (I-2743)", () => {
     expect(found).toEqual([]);
   });
 
-  test("a stream block that names no layout is warned at its name", () => {
+  test("a stream block that names no view is warned at its name", () => {
     const source = `${PHONE}\ndefine stream.phnoe {\n  advance = "auto"\n}\n${SCENE}`;
     const line = source.split("\n").findIndex((text) => text.startsWith("define stream.phnoe"));
     expect(compiled(source).found).toEqual([

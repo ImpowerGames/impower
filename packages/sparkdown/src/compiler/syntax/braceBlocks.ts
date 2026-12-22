@@ -6,7 +6,7 @@ import { nodeNameSet } from "./ruleNames";
 export const BRACE_BODY_NAMES = nodeNameSet(["LuauSparkleElementBlock"]);
 
 export const STRUCT_KEYWORD_BLOCK_NAMES = nodeNameSet([
-  "LuauLayout",
+  "LuauView",
   "LuauComponent",
   "LuauScreen",
 ]);

@@ -17,7 +17,7 @@ end
 `;
 
 const element = (program: any, ...path: string[]): any => {
-  let nodes = program.sparkle?.layouts?.main?.children ?? [];
+  let nodes = program.sparkle?.views?.main?.children ?? [];
   let found: any;
   for (const tag of path) {
     found = nodes.find((n: any) => n.kind === "element" && n.tag === tag);
@@ -26,7 +26,7 @@ const element = (program: any, ...path: string[]): any => {
   return found;
 };
 
-describe("a bare prop on a layout element (I-2732)", () => {
+describe("a bare prop on a view element (I-2732)", () => {
   test("compiles with no error", () => {
     const { program } = compileScript(SOURCE);
     expect(errorsOf(program)).toEqual([]);
@@ -44,9 +44,9 @@ describe("a bare prop on a layout element (I-2732)", () => {
     expect(element(program, "stage", "backdrop").props).toEqual({});
   });
 
-  test("marks the element $clear in the compiled layout and keeps its key free of the prop", () => {
+  test("marks the element $clear in the compiled view and keeps its key free of the prop", () => {
     const { program } = compileScript(SOURCE);
-    const stage = (program as any).context?.layout?.main?.stage;
+    const stage = (program as any).context?.view?.main?.stage;
     expect(stage).toEqual({
       backdrop: { image: {} },
       portrait: { image: {}, $clear: true },
@@ -58,7 +58,7 @@ describe("a bare prop on a layout element (I-2732)", () => {
     const { program } = compileScript(
       "view hud {\n  title #clear\n  note\n}\n\nscene start\n  Hello.\nend\n",
     );
-    expect((program as any).context?.layout?.hud).toMatchObject({
+    expect((program as any).context?.view?.hud).toMatchObject({
       title: { $clear: true },
       note: {},
     });
@@ -68,26 +68,26 @@ describe("a bare prop on a layout element (I-2732)", () => {
     const { program } = compileScript(
       "view hud {\n  title #clear=true { text }\n  note #clear=false { text }\n}\n\nscene start\n  Hello.\nend\n",
     );
-    expect((program as any).context?.layout?.hud).toMatchObject({
+    expect((program as any).context?.view?.hud).toMatchObject({
       title: { text: {}, $clear: true },
       note: { text: {} },
     });
-    expect((program as any).context?.layout?.hud?.note).not.toHaveProperty("$clear");
+    expect((program as any).context?.view?.hud?.note).not.toHaveProperty("$clear");
   });
 
   test("the last #clear written on an element decides, on its line or a continuation", () => {
     const { program } = compileScript(
       "view hud {\n  first #clear=true #clear=false { text }\n  second #clear=false #clear { text }\n  third #clear\n    #clear=false { text }\n  fourth #clear=false\n    #clear { text }\n}\n\nscene start\n  Hello.\nend\n",
     );
-    const hud = (program as any).context?.layout?.hud;
+    const hud = (program as any).context?.view?.hud;
     expect(hud.first).not.toHaveProperty("$clear");
     expect(hud.second).toEqual({ text: {}, $clear: true });
     expect(hud.third).not.toHaveProperty("$clear");
     expect(hud.fourth).toEqual({ text: {}, $clear: true });
   });
 
-  const warningsOf = (layout: string) => {
-    const { program } = compileScript(`${layout}\n\nscene start\n  Hello.\nend\n`);
+  const warningsOf = (view: string) => {
+    const { program } = compileScript(`${view}\n\nscene start\n  Hello.\nend\n`);
     return Object.values(program.diagnostics ?? {})
       .flat()
       .filter((d) => d.severity === 2)
@@ -109,7 +109,7 @@ describe("a bare prop on a layout element (I-2732)", () => {
     ["a ; between the two elements", "view main {\n  stage {\n    portrait; clear { image }\n  }\n}"],
     ["clear on a line of its own", "view main {\n  stage {\n    portrait\n    clear { image }\n  }\n}"],
     ["a component body", "component card {\n  portrait clear { image }\n}"],
-  ])("does not warn about an element named clear with %s", (_, layout) => {
-    expect(warningsOf(layout)).toEqual([]);
+  ])("does not warn about an element named clear with %s", (_, view) => {
+    expect(warningsOf(view)).toEqual([]);
   });
 });

@@ -7,7 +7,7 @@ import {
 } from "../../src/utils/providers/streamElementHelp";
 import { compileProject, complete } from "./completionHarness";
 
-const LAYOUT = `view phone {
+const VIEW = `view phone {
   thread {
     stream {
       template.dialogue.bubble { text }
@@ -16,7 +16,7 @@ const LAYOUT = `view phone {
 }
 `;
 
-const BLOCK = `${LAYOUT}
+const BLOCK = `${VIEW}
 define stream.phone {
   advance = "auto"
   stack = "bottom"
@@ -52,13 +52,13 @@ const hoverOn = async (text: string, needle: string) => {
 
 describe("editor help for `stack` (I-3167)", () => {
   test("offers `stack` among a stream block's settings", () => {
-    const labels = complete(`${LAYOUT}\ndefine stream.phone {\n  advance = "auto"\n  st@0\n}\n`, {
+    const labels = complete(`${VIEW}\ndefine stream.phone {\n  advance = "auto"\n  st@0\n}\n`, {
       program,
     }).labels;
     expect(labels).toEqual(expect.arrayContaining(["stack"]));
     for (const setting of ["advance", "pause", "clear", "carry"]) {
       expect(
-        complete(`${LAYOUT}\ndefine stream.phone {\n  stack = "bottom"\n  ${setting.slice(0, 2)}@0\n}\n`, {
+        complete(`${VIEW}\ndefine stream.phone {\n  stack = "bottom"\n  ${setting.slice(0, 2)}@0\n}\n`, {
           program,
         }).labels,
         setting,
@@ -67,16 +67,16 @@ describe("editor help for `stack` (I-3167)", () => {
   });
 
   test("offers `top` and `bottom` after `stack =`", () => {
-    const { items, labels } = complete(`${LAYOUT}\ndefine stream.phone {\n  stack = "@0"\n}\n`, {
+    const { items, labels } = complete(`${VIEW}\ndefine stream.phone {\n  stack = "@0"\n}\n`, {
       program,
     });
     expect(labels).toEqual(expect.arrayContaining(["top", "bottom"]));
     const top = items.find((item) => item.label === "top")!;
     expect(top.documentation).toMatchObject({ value: expect.stringContaining("built-in") });
-    expect(complete(`${LAYOUT}\ndefine stream.phone {\n  stack = "bo@0"\n}\n`, { program }).labels).toContain(
+    expect(complete(`${VIEW}\ndefine stream.phone {\n  stack = "bo@0"\n}\n`, { program }).labels).toContain(
       "bottom",
     );
-    expect(complete(`${LAYOUT}\ndefine stream.phone {\n  clear = "@0"\n}\n`, { program }).labels).not.toContain(
+    expect(complete(`${VIEW}\ndefine stream.phone {\n  clear = "@0"\n}\n`, { program }).labels).not.toContain(
       "bottom",
     );
   });

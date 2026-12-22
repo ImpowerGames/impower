@@ -260,7 +260,7 @@ export type NameSet = Pick<ReadonlySet<string>, "has">;
 
 export const NO_NAMES: NameSet = { has: () => false };
 
-export const VIEW_STRUCT_TYPE = "layout";
+export const VIEW_STRUCT_TYPE = "view";
 
 const typeNameSets = new WeakMap<object, NameSet>();
 

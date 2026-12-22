@@ -37,8 +37,8 @@ describe("lowerer grammar distinctions", () => {
     expect(tree).toContain("InlinePropNumericValue");
     expect(tree).toContain("InlinePropBooleanValue");
     expect(tree).toContain("InlinePropWordValue");
-    const layouts = compileSource(source).find((e) => e.block?.sparkle?.layouts)?.block?.sparkle?.layouts;
-    expect((layouts as any)?.main.children[0].props).toEqual({
+    const views = compileSource(source).find((e) => e.block?.sparkle?.views)?.block?.sparkle?.views;
+    expect((views as any)?.main.children[0].props).toEqual({
       gap: { kind: "literal", value: -1.5 },
       enabled: { kind: "literal", value: true },
       hidden: { kind: "literal", value: false },
@@ -140,8 +140,8 @@ describe("lowerer grammar distinctions", () => {
 
   test("named handlers retain reference semantics", () => {
     const source = "view main {\n  button @click=go\n}\n";
-    const layouts = compileSource(source).find((e) => e.block?.sparkle?.layouts)?.block?.sparkle?.layouts;
-    expect((layouts as any)?.main.children[0].events).toEqual([
+    const views = compileSource(source).find((e) => e.block?.sparkle?.views)?.block?.sparkle?.views;
+    expect((views as any)?.main.children[0].events).toEqual([
       { event: "click", handler: { kind: "ref", name: "go" } },
     ]);
   });

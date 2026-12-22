@@ -30,7 +30,7 @@ define character.sam {
 }
 `;
 
-const layout = (speaker: string) => `
+const view = (speaker: string) => `
 view exchange {
   frame {
     dialogue.line #speaker=${speaker} {
@@ -50,7 +50,7 @@ end
 
 describe("a #speaker value names a defined character (I-3173)", () => {
   test("an unmatched #speaker value is warned on its value", () => {
-    const text = `${CHARACTERS}${layout("left")}`;
+    const text = `${CHARACTERS}${view("left")}`;
     expect(found(text)).toEqual([
       {
         line: text.split("\n").findIndex((l) => l.includes("#speaker=left")),
@@ -63,11 +63,11 @@ describe("a #speaker value names a defined character (I-3173)", () => {
   });
 
   test("a #speaker value naming a defined character reports nothing", () => {
-    expect(found(`${CHARACTERS}${layout("mia")}`)).toEqual([]);
+    expect(found(`${CHARACTERS}${view("mia")}`)).toEqual([]);
   });
 
   test("a project with no characters warns on any #speaker value", () => {
-    const text = layout("mia").replace(/\n  MIA \[left\]: Hello\.\n  SAM \[right\]: Hi\./, "\n  Hello.");
+    const text = view("mia").replace(/\n  MIA \[left\]: Hello\.\n  SAM \[right\]: Hi\./, "\n  Hello.");
     expect(found(text).map((d) => [d.word, d.message])).toEqual([["mia", "No character is named `mia`."]]);
   });
 });
