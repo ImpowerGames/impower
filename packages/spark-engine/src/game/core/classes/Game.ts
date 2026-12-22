@@ -2927,26 +2927,20 @@ export class Game<T extends M = {}> {
           this._resumeRequeued = true;
         }
         this.continue(true);
-        this._firstBeatStill = false;
         this.endResumedEnding();
-      } else if (this._simulation === "success") {
-        this.observeStanding();
-        this.saveFirstScene();
-        this._firstBeatStill = held;
-        this.continue(true);
-      } else if (this._simulation === "fail") {
-        this.module.interpreter.clearQueuedBeats();
-        this.rewindStory();
-        this.clearChoices("leave choices");
-        if (this._startAddress != null) {
-          this.jumpTo(this._startAddress, true);
-        }
-        this.observeScene(this._startAddress);
-        this.saveFirstScene();
-        this._firstBeatStill = held;
-        this.continue();
       } else {
-        if (save) {
+        const simulated = this._simulation === "success";
+        if (simulated) {
+          this.observeStanding();
+        } else if (this._simulation === "fail") {
+          this.module.interpreter.clearQueuedBeats();
+          this.rewindStory();
+          this.clearChoices("leave choices");
+          if (this._startAddress != null) {
+            this.jumpTo(this._startAddress, true);
+          }
+          this.observeScene(this._startAddress);
+        } else if (save) {
           this.load(save);
           this.observeStanding();
         } else if (this._startAddress != null) {
@@ -2955,7 +2949,7 @@ export class Game<T extends M = {}> {
         }
         this.saveFirstScene();
         this._firstBeatStill = held;
-        this.continue();
+        this.continue(simulated);
       }
       started = true;
     } finally {
