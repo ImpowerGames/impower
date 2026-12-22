@@ -1,5 +1,5 @@
-// layout notes {
-store layout_count = 1
+// view notes {
+store view_count = 1
 
 screen menu {
   panel {
@@ -7,15 +7,19 @@ screen menu {
   }
 }
 
-layout home in menu {
-  text "The layout main { is text."
+view home in menu {
+  text "The view main { is text."
 }
 
-layout sheet as home { row { text "One line" } }
+view sheet as home { row { text "One line" } }
 
-layout --[[ why ]] letter in menu as home
+view --[[ why ]] letter in menu as home
 {
   text "A header with a comment, and its brace on the next line"
+}
+
+layout done in menu {
+  text "Written with the new word"
 }
 
 component card(title) {
@@ -27,6 +31,6 @@ define style.sheet {
 }
 
 scene start
-  The layout is calm.
+  The view is calm.
   [[open sheet]]
 end
