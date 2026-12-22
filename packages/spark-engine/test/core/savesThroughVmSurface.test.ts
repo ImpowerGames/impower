@@ -14,20 +14,34 @@ const CORE = join(dirname(fileURLToPath(import.meta.url)), "../../src/game/core"
 
 const GAME = join(CORE, "classes/Game.ts");
 
+const SAVES = join(CORE, "saves/GameSaveStore.ts");
+
 const SAVE_VALUES = [join(CORE, "saves/SaveValueEditor.ts"), join(CORE, "saves/saveRefusal.ts")];
 
 const BREAKPOINTS = join(CORE, "debug/BreakpointRegistry.ts");
 
 const SPARKDOWN = "@impower/sparkdown/src/";
 
-const SAVES_AND_STARTS = [
+const SAVE_STORE = [
+  "storyAt",
   "buildSave",
-  "load",
   "loadProgramSave",
   "loadCheckpoint",
+  "restoreCheckpoint",
   "durableExecuted",
   "placedExecuted",
+  "liveExecuted",
   "formKeyedStoryValues",
+  "saveHere",
+  "saveRefusal",
+];
+
+const SAVES_AND_STARTS = [
+  "save",
+  "load",
+  "loadCheckpoint",
+  "restoreCheckpoint",
+  "saveHost",
   "saveHere",
   "saveRefusal",
   "saveValuesOf",
@@ -66,6 +80,7 @@ const sparkdownImports = (text: string): Map<string, string[]> => {
 describe("saves, save editing and starting values reach the story VM through its surface", () => {
   test("the game's saving, loading, save listing and editing, saved positions and starts reach no story", () => {
     expect(storyReachesIn(readFileSync(GAME, "utf8"), SAVES_AND_STARTS)).toEqual([]);
+    expect(storyReachesIn(readFileSync(SAVES, "utf8"), SAVE_STORE)).toEqual([]);
   });
 
   test("the save value editor names no story", () => {
@@ -75,14 +90,16 @@ describe("saves, save editing and starting values reach the story VM through its
   });
 
   test("the game imports nothing of the VM's save values, saved positions or start plans", () => {
-    const imports = sparkdownImports(readFileSync(GAME, "utf8"));
-    expect(imports.has("ts-vm/saveValues")).toBe(false);
-    expect(imports.has("ts-vm/ProgramSave")).toBe(false);
-    expect(imports.has("ts-vm/startingValues")).toBe(false);
+    for (const file of [GAME, SAVES]) {
+      const imports = sparkdownImports(readFileSync(file, "utf8"));
+      expect(imports.has("ts-vm/saveValues")).toBe(false);
+      expect(imports.has("ts-vm/ProgramSave")).toBe(false);
+      expect(imports.has("ts-vm/startingValues")).toBe(false);
+    }
   });
 
   test("the game follows data breakpoints and carries them across a load only through the surface's watches", () => {
-    for (const file of [GAME, BREAKPOINTS]) {
+    for (const file of [GAME, SAVES, BREAKPOINTS]) {
       const text = readFileSync(file, "utf8");
       expect(
         ["cellsRead", "cellsWritten", "beatSnapshot", "writeWatch", "BindingOf", "BindingThrough"].filter(
@@ -97,7 +114,7 @@ describe("saves, save editing and starting values reach the story VM through its
       "class Game {",
       "  saveHere() { return this.story.toSave(saveData.story); }",
       "  editSave() { const s = new ProgramStory(root); }",
-      "  loadProgramSave() { const { story: live } = this; live.loadSave(saveData.story); }",
+      "  loadCheckpoint() { const { story: live } = this; live.loadSave(saveData.story); }",
       "  saveRefusal() { const vm = this._vm; return vm.story.checkSave(); }",
       "  playableSave() { return this[\"programStory\"]; }",
       "  other() { return this.programStory.state; }",
@@ -106,7 +123,7 @@ describe("saves, save editing and starting values reach the story VM through its
     expect(storyReachesIn(text, SAVES_AND_STARTS)).toEqual([
       "saveHere: this.story",
       "editSave: ProgramStory",
-      "loadProgramSave: { story: live } = this",
+      "loadCheckpoint: { story: live } = this",
       "saveRefusal: vm.story",
       'playableSave: this["programStory"]',
     ]);

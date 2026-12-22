@@ -57,7 +57,8 @@ const answers = (game: Game, addresses: readonly number[]) => {
 };
 
 const roundTrip = (game: Game, addresses: number[]) => {
-  const placed = new Set((game as any).placedExecuted((game as any).durableExecuted(addresses)));
+  const saves = (game as any)._saves;
+  const placed = new Set(saves.placedExecuted(saves.durableExecuted(addresses)));
   return addresses.map((address) => placed.has(address));
 };
 
