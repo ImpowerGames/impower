@@ -267,6 +267,10 @@ describe("play, choices, endings and checkpoints reach the story VM through its 
     "classes/CheckpointStore.ts",
     "classes/Game.ts",
     "classes/RuntimeState.ts",
+    "debug/BreakpointRegistry.ts",
+    "program/ProgramView.ts",
+    "route/PreviewRoutePresenter.ts",
+    "saves/SaveValueEditor.ts",
     "utils/storyPositions.ts",
   ])("%s imports no module of the VM's internals", (file) => {
     expect(internalsImportedBy(sourceOf(file))).toEqual([]);
