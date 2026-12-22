@@ -5959,6 +5959,15 @@ export default class UIManager extends Manager {
     );
   }
 
+  protected clearLeftoverPictures(instructions: WriteImageInstruction[], drawnBefore: HTMLElement[]): boolean {
+    if (instructions.length === 0 || instructions.some((i) => i.content)) {
+      return false;
+    }
+    const leftover = drawnBefore.filter((el) => this.holdsDrawnPicture(el));
+    leftover.forEach((el) => this.clearImageLayers(el));
+    return leftover.length > 0;
+  }
+
   protected keptPictures(
     instruction: WriteImageInstruction,
     contentTargets: { els: HTMLElement[]; property: string }[],
@@ -6010,13 +6019,7 @@ export default class UIManager extends Manager {
     const targetEls = this.writeTargets(target, elements);
     const drawnBefore = targetEls.filter((el) => this._staleImageTargets.delete(el));
     const sig = imageSignature(instructions);
-    const leftover =
-      instructions.length > 0 && instructions.every((i) => !i.content)
-        ? drawnBefore.filter((el) => this.holdsDrawnPicture(el))
-        : [];
-    for (const el of leftover) {
-      this.clearImageLayers(el);
-    }
+    const clearedLeftover = this.clearLeftoverPictures(instructions, drawnBefore);
     const holding =
       this._clearing.size > 0 &&
       targetEls.some((el) =>
@@ -6025,7 +6028,7 @@ export default class UIManager extends Manager {
         ),
       );
     if (
-      (decision === "same" && leftover.length === 0) ||
+      (decision === "same" && !clearedLeftover) ||
       (decision == null &&
         !holding &&
         targetEls.length > 0 &&

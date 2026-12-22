@@ -192,6 +192,7 @@ import { collectLayerNames } from "@impower/sparkdown/src/compiler/validators";
 import { sameShownParts, shownText } from "@impower/sparkdown/src/display/storyParts";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { bodyChildLists } from "../utils/bodyChildren";
+import { EmptiedPictures } from "../utils/EmptiedPictures";
 import { getVarName } from "../utils/getVarName";
 import {
   isPlainRichText,
@@ -1283,7 +1284,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _overwritten: Record<ContentKind, WeakSet<Element>> = { text: new WeakSet(), image: new WeakSet() };
 
-  protected _pictureEmptied = new WeakSet<Element>();
+  protected _emptiedPictures = new EmptiedPictures();
 
   protected _lineWatched: ReadonlySet<string> = new Set();
 
@@ -1907,7 +1908,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     }
     const changed = this.changedContent(shown);
-    const ownEmptied = this.emptiedOwnPictures();
+    const ownEmptied = this._emptiedPictures.notRedrawn(
+      this.getOrCreateRootLayoutElement(),
+      this._ownPaths.image,
+      this._state,
+      (el) => this.elementPath(el),
+      (target) => this.textElements(target),
+    );
     const checked = {
       text: new Set([...changed.text, ...ownHeld.text]),
       image: new Set([...changed.image, ...ownHeld.image, ...ownEmptied]),
@@ -1935,40 +1942,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           kind === "text" ? texts.has(el) : (own ? pictured : imaged).has(el) && !cleared.has(path);
         const settled = this._clearMarked.has(el) || restores || emptied[kind].has(el);
         if (own) {
-          return (
-            (!ownHeld[kind].has(el) || (!this._clearMarked.has(el) && restores)) &&
-            (kind === "text" || !ownEmptied.has(el) || settled)
-          );
+          const pictureGone = kind === "image" && ownEmptied.has(el) && !settled;
+          return !pictureGone && (!ownHeld[kind].has(el) || (!this._clearMarked.has(el) && restores));
         }
         return settled;
       }),
     );
-  }
-
-  protected emptiedOwnPictures(): Set<Element> {
-    const emptied = new Set<Element>();
-    if (this._ownPaths.image.size === 0) {
-      return emptied;
-    }
-    const cleared = new Set(this._state.pictureCleared ?? []);
-    const redrawn = new Set(
-      Object.entries(this._state.image ?? {}).flatMap(([target, events]) =>
-        events?.some((event) => event.assets?.length) ? this.textElements(target) : [],
-      ),
-    );
-    const visit = (el: Element) => {
-      const path = this.elementPath(el) ?? "";
-      if (
-        this._pictureEmptied.has(el) &&
-        this._ownPaths.image.has(path) &&
-        (!redrawn.has(el) || cleared.has(path))
-      ) {
-        emptied.add(el);
-      }
-      el.children.forEach(visit);
-    };
-    visit(this.getOrCreateRootLayoutElement());
-    return emptied;
   }
 
   protected layoutsInOpenOrder(): boolean {
@@ -12046,9 +12025,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return;
         }
         if (!sequence) {
-          for (const el of targetEls) {
-            $._pictureEmptied.add(el);
-          }
+          $._emptiedPictures.add(targetEls);
         }
         const moving = !instant && $.moving();
         const arriving: Element[] = [];
