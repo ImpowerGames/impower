@@ -154,10 +154,10 @@ A declaration diagnostic is a `Diagnostic` with two more fields: `declaration`, 
 
 Replaces the program with its next version. `update` is the packed update that turns the program the VM holds into the new one.
 
-- **Does:** leaves the story as `reset` leaves it, with one difference. When the declarations carry, every global keeps the value it has and the declarations do not run. The VM decides whether they carry and says which happened in its answer. They carry when the update changes no declaration and no constant and nothing else stands in the way, and what else can is for [the corpus](#what-the-corpus-settles).
+- **Does:** leaves the story as `reset` leaves it, with one difference. When the declarations carry, every global keeps the value it has and the declarations do not run. The VM decides whether they carry and says which happened in its answer. They carry when the update changes no declaration, no constant and no code inside a function, since a declaration may call any function, and nothing else stands in the way; what else can is for [the corpus](#what-the-corpus-settles).
 - **Keeps:** the snapshots and the beat history. A position in either that the new program no longer holds as it was is placed by its saved form when it is restored. What else of a snapshot, a record or a count survives into the new program is for the corpus.
 - **Returns:** `declarations`, `"carried"` or `"rerun"`, and `diagnostics` and `conditions`, as `createVm`, from the declarations when they ran again.
-- **Fails:** `malformed` and `unknownFunction`, as `createVm`; `wrongBase`, when the update was not made from the program this VM holds.
+- **Fails:** `malformed` and `unknownFunction`, as `createVm`; `wrongBase`, when the update was not made from the program this VM holds. The VM then holds the program and the story it held before.
 
 #### `sibling(host, options?)`
 
@@ -305,6 +305,17 @@ Where the story stands.
 #### `stack()`
 
 The address at which each frame of each thread resumes, thread by thread and outermost frame first, followed by `standing().at` when there is one. The engine uses it to name the scenes a story is inside.
+
+#### `counts()`
+
+What the VM has counted since it was constructed.
+
+| Field | Holds |
+| --- | --- |
+| `draws` | how many times the script drew from the story's random generator |
+| `ambientReads` | how many times the script read something the story does not hold, as a run's `ambientReads` counts it |
+
+The counts cover everything the script ran on this VM: the declarations, runs, calls and tracked reads. They only grow: `reset`, `setProgram`, a restore and a load keep them, and a sibling counts its own. A caller that reads them before and after a stretch of operations learns whether anything in between could answer differently when it runs again.
 
 ## Values operations
 
@@ -707,7 +718,9 @@ for (;;) {
 
 ## The adapter over the current VM
 
-`packages/sparkdown/src/program/storyVm` implements `Vm` over `ProgramStory` until I-3032 replaces it. The adapter takes its program by reference: `createStoryVm(root, host, options)` constructs a VM over a `ProgramRoot`, and `setProgramRoot(root, compiled?)` replaces the program and answers as `setProgram` does. `compiled.initializersChanged` is the compile's word that the code the declarations run changed, a top-level function they call included, and makes the declarations run again where comparing the two roots cannot tell. `setProgram` declines every packed update as `malformed`, and the adapter exports no `createVm`. A caller that holds a packed program or update loads it with `loadProgram` or `loadProgramUpdate` and hands the adapter the root it returns, which is how the corpus runner plays packed programs (`corpus/README.md`).
+`packages/sparkdown/src/program/storyVm` implements `Vm` over `ProgramStory` until I-3032 replaces it. `createPackedStoryVm` is its `CreateVm`: it loads the packed program into a `ProgramRoot` and checks that every library function its instructions name exists, and `setProgram` does the same with an update. The corpus runner plays every case through these two (`corpus/README.md`). To decide whether the declarations carry, the adapter compares the two roots: their generations, their declarations, their constants' names and the code of every function, statement by statement in order.
+
+The adapter also takes its program by reference: `createStoryVm(root, host, options)` constructs a VM over a `ProgramRoot`, and `setProgramRoot(root)` replaces the program, decides and answers as `setProgram` does. The game, the compiler's declaration run and the definition resolver reach these two only through a `ProgramVmBackend` (`packages/sparkdown/src/program/ProgramVmBackend.ts`), which creates a `Vm` from a root and applies the next root to it. Each takes the backend as an optional argument, and the adapter's is the default.
 
 The game's saves, debugger and interface still drive the story itself until I-3017 to I-3019 move them onto this surface; the route planner and the game's route replay reach the VM only through `Vm`. For them the adapter lends `story`, the `ProgramStory` it holds, and `programSnapshotOf(snapshot)`, the `ProgramSnapshot` behind a snapshot id; neither is part of `Vm`. While a `Vm` operation runs, the adapter sets aside an `onError` handler such a caller left on the story, so the operation's result carries the script's errors, and outside its operations the story hands its errors to that handler.
 
@@ -847,7 +860,7 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 
 ### The by-reference program stays outside the interface
 
-**Decision:** the surface takes the packed program and the packed update. Until I-3032 switches VMs the editor hands the adapter its program root by reference, as I-3011 decides, through functions the adapter offers beside this interface and that go when the adapter does.
+**Decision:** the surface takes the packed program and the packed update. Until I-3032 switches VMs the editor hands the adapter its program root by reference, as I-3011 decides, through a `ProgramVmBackend` whose functions the adapter offers beside this interface and that go when the adapter does.
 
 **Reason:** a reference to a compile-side object is not plain data and cannot cross to the Rust VM.
 
@@ -1137,8 +1150,8 @@ None is on the surface, as I-3011 settles.
 
 | Name | Goes to |
 | --- | --- |
-| `ambientReads` | `ambientReads` of a run and a call. |
-| `storyDraws` | `draws` of a run and a call. |
+| `ambientReads` | `ambientReads` of a run and a call, and `counts` for everything the VM ran. |
+| `storyDraws` | `draws` of a run and a call, and `counts` for everything the VM ran. |
 | `executionWatch.listener` | `Host.progress`. |
 | `programSnapshotDigest` | `snapshotDigest`. |
 | `applyStartValues` | The preset of `start`. |

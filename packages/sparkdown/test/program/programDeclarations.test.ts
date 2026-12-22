@@ -3,6 +3,8 @@ import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { describeInstruction } from "../../src/program/BinaryProgramWriter";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { ProgramStory } from "../../src/program/ProgramStory";
+import type { StoryVm } from "../../src/program/storyVm/StoryVm";
+import type { Vm } from "../../src/vm";
 import { chunkId } from "../../src/program/ProgramChunk";
 import { compileScript, MAIN_URI, programCompiler, programSession, storyBeats } from "./programHarness";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
@@ -498,6 +500,8 @@ const quietly = <T>(run: () => T): T => {
   }
 };
 
+const rootHeldBy = (vm: Vm | undefined): ProgramRoot => (vm as StoryVm).story.root;
+
 const coldReports = (text: string) => reportsOf(quietly(() => compileScript(text)).program);
 
 describe("the declaration VM a chunk store keeps between compiles", () => {
@@ -506,7 +510,7 @@ describe("the declaration VM a chunk store keeps between compiles", () => {
     const store = s.compiler.chunkStore!;
     const vm = store.declarationVm;
     expect(vm).toBeDefined();
-    expect(vm!.story.root).toBe(store.current);
+    expect(rootHeldBy(vm)).toBe(store.current);
     const edits: [string, string][] = [
       ["store a = 1", "store a = 3"],
       ["const K = 2", "const K = 4"],
@@ -520,7 +524,7 @@ describe("the declaration VM a chunk store keeps between compiles", () => {
       expect(s.compiler.lastProgramBuild!.declarationsChanged, find).toBe(true);
       expect(store.initializerRuns, find).toBe(runs + 1);
       expect(store.declarationVm, find).toBe(vm);
-      expect(vm!.story.root, find).toBe(root);
+      expect(rootHeldBy(vm), find).toBe(root);
       expect(vm!.global("g"), find).toEqual(
         expect.objectContaining({ ok: true }),
       );
@@ -542,17 +546,17 @@ describe("the declaration VM a chunk store keeps between compiles", () => {
     s.reseed();
     expect(store.declarationVm).toBeUndefined();
     const root = s.edit("store a = 2", "store a = 7");
-    expect(root.generation).toBe(vm!.story.root.generation + 1);
+    expect(root.generation).toBe(rootHeldBy(vm).generation + 1);
     const rebuilt = store.declarationVm;
     expect(rebuilt).toBeDefined();
     expect(rebuilt).not.toBe(vm);
-    expect(rebuilt!.story.root).toBe(root);
+    expect(rootHeldBy(rebuilt)).toBe(root);
     expect(globalsOf(new ProgramStory(root), ["a", "g"])).toEqual(
       coldGlobals(s.text, ["a", "g"]),
     );
     const next = s.edit("store a = 7", "store a = 8");
     expect(store.declarationVm).toBe(rebuilt);
-    expect(rebuilt!.story.root).toBe(next);
+    expect(rootHeldBy(rebuilt)).toBe(next);
     expect(reportsOf(s.program)).toEqual(coldReports(s.text));
   });
 
@@ -587,7 +591,7 @@ describe("the declaration VM a chunk store keeps between compiles", () => {
       "program, 1 warning",
     ]);
     expect(s.compiler.chunkStore!.declarationVm).toBe(vm);
-    expect(vm!.story.root).toBe(s.compiler.chunkStore!.current);
+    expect(rootHeldBy(vm)).toBe(s.compiler.chunkStore!.current);
   });
 
   it("is left on the committed root by a preview compile that changes a declaration", () => {
@@ -616,10 +620,10 @@ describe("the declaration VM a chunk store keeps between compiles", () => {
     expect(preview.program?.chunks).toBeUndefined();
     expect(store.current).toBe(committed);
     expect(store.declarationVm).toBe(vm);
-    expect(vm!.story.root).toBe(committed);
+    expect(rootHeldBy(vm)).toBe(committed);
     const root = s.edit("store a = 1", "store a = 6");
     expect(store.declarationVm).toBe(vm);
-    expect(vm!.story.root).toBe(root);
+    expect(rootHeldBy(vm)).toBe(root);
     expect(globalsOf(new ProgramStory(root), ["a", "g"])).toEqual(
       coldGlobals(s.text, ["a", "g"]),
     );

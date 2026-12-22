@@ -151,9 +151,9 @@ import {
   exportSymbol,
   lineRowAt,
   lineRowField,
-  sameChunks,
   type ProgramChunk,
 } from "./ProgramChunk";
+import { sameDeclarationCode } from "./declarationCode";
 import type { DebugFrame, StoryEngine, StoryErrorHandler } from "./StoryEngine";
 import {
   cleanParts,
@@ -474,14 +474,10 @@ export class ProgramStory implements StoryEngine {
     const variables = this._state.variablesState;
     if (
       !this._declarationsClean ||
-      root.generation !== before.generation ||
-      !sameChunks(before.initialization, root.initialization) ||
-      !before.tables?.luauEntry !== !root.tables?.luauEntry ||
-      !sameNames(before.tables?.constantNames, root.tables?.constantNames)
+      !variables.ConstantsAsDeclared ||
+      !sameNames(before.tables?.constantNames, root.tables?.constantNames) ||
+      !sameDeclarationCode(before, root)
     ) {
-      return null;
-    }
-    if (!variables.ConstantsAsDeclared) {
       return null;
     }
     return { declared: variables.Declared, globals: variables.globalEntries };

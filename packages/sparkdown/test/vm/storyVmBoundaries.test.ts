@@ -202,7 +202,7 @@ describe("the story VM's surface at its boundaries over ProgramStory", () => {
       if (!saved.ok) throw new Error("no save");
       runToStop(vm);
       expect(titleOf(vm)).toBe("stern");
-      expect(vm.setProgramRoot(session.edit("After.", "After edited."), { initializersChanged: false })).toMatchObject({
+      expect(vm.setProgramRoot(session.edit("After.", "After edited."))).toMatchObject({
         ok: true,
         declarations: "carried",
       });

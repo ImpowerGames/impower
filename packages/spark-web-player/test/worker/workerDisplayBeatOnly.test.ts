@@ -1025,7 +1025,7 @@ describe("a beat-only display", () => {
       expectBeatOnly(a.first);
       expectBeatOnly(a.next);
       expect(shows(a.next.frame, showing)).toBe(true);
-      expectFull(a.closed, "declarations");
+      expectFull(a.closed, "checkpoint");
       for (const step of ["first", "next", "closed"] as const) {
         expect(a[step].frame).toEqual(full[step].frame);
       }
