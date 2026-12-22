@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
@@ -58,6 +59,9 @@ end
 const AUTO = '  advance = "auto"\n  pause = "0.2s"';
 
 type Harness = ReturnType<typeof createHarness>;
+
+const settingsOf = (h: Harness, layout: string) =>
+  streamSettings(h.game, layoutStreams(h.game.program?.sparkle, layout)[0]!, { layout, index: 0 });
 
 const lineText = (beat: Instructions | undefined): string =>
   Object.entries(beat?.text ?? {})
@@ -170,17 +174,17 @@ describe("the stream settings `clear` and `carry` (I-2745)", () => {
     );
     await h.ready;
     expect(h.errors).toEqual([]);
-    expect(streamSettings(h.game, "phone")).toEqual({
+    expect(settingsOf(h, "phone")).toEqual({
       advance: "click",
       pause: 0.4,
-      clear: "run",
+      replace: "run",
       carry: 2,
       stack: "top",
     });
-    expect(streamSettings(h.game, "note")).toEqual({
+    expect(settingsOf(h, "note")).toEqual({
       advance: "click",
       pause: 0.4,
-      clear: "never",
+      replace: undefined,
       carry: 0,
       stack: "top",
     });

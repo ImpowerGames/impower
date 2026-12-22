@@ -83,9 +83,9 @@ An operation that declines does not fail a case. Its record says that it decline
 
 The VM is constructed with a host that gives the same answers on every machine: `unixTime()` returns 1779148800, midnight UTC on 19 May 2026, `clock()` and `localOffset(unixTime)` return 0, and `log` and `progress` do nothing. A VM that derives an unseeded story's seed from `unixTime` as the TypeScript VM does (`VmContext.freshSeed`) starts such a story with seed 76.
 
-A step that produces something only its own VM can read gives it a name in the field `as`, and a later step refers to it by that name. The text of a save is such a thing: the record of the step that wrote it leaves the text out, and the runner keeps the text under the name. No two `toSave` steps of a case take the same name, even when the first declined.
+A step that produces something only its own VM can read gives it a name in the field `as`, and a later step refers to it by that name. The text of a save is such a thing: the record of the step that wrote it leaves the text out, and the runner keeps the text under the name. No two `toSave` and `toSaveAt` steps of a case take the same name, even when the first declined.
 
-A save is named by the `as` of the `toSave` step that wrote it or by the name of a stored save. A `loadSave` or `loadSaveValues` step names a stored save, or the save of an earlier `toSave` step whose record is a success. No `toSave` step takes the name of a stored save.
+A save is named by the `as` of the `toSave` or `toSaveAt` step that wrote it or by the name of a stored save. A `loadSave` or `loadSaveValues` step names a stored save, or the save of an earlier `toSave` or `toSaveAt` step whose record is a success. No `toSave` or `toSaveAt` step takes the name of a stored save.
 
 A snapshot is named the same way, because its id belongs to one VM. The record of a `capture` or `captureBeat` step holds `snapshot`, the snapshot's name: the name an earlier record gave the snapshot the VM returned, or else the step's `as`. A `history` step names each snapshot its record lists that no earlier record named `<as>-<n>`, where `<n>` is the beat's place in the list counted from 1. A later step names a snapshot by a name an earlier record gave it, so two names never stand for one snapshot. No two `capture`, `captureBeat` and `history` steps of a case take the same `as`, and no name a record gives is a name an earlier record gave another snapshot.
 
@@ -121,7 +121,9 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `global` | `name` | `global(name)` |
 | `setGlobal` | `name`, and `value`, a [value](#values) | `setGlobal(name, value)` |
 | `toSave` | `gameVersion`, and `as`, the name the save takes | `toSave(gameVersion)` |
-| `loadSave` | `save`, the name of a stored save or of a save an earlier `toSave` step wrote | `loadSave(save)` with that save's text |
+| `toSaveAt` | `snapshot`, a snapshot's name; `gameVersion`; `history`, `"beat"`, `"history"` or `"reached"`; and `as`, the name the save takes | `toSaveAt(snapshot, gameVersion, history)` |
+| `canSaveAt` | `snapshot` | `canSaveAt(snapshot)` |
+| `loadSave` | `save`, the name of a stored save or of a save an earlier `toSave` or `toSaveAt` step wrote | `loadSave(save)` with that save's text |
 | `capture` | `kind`, `"keyframe"` or `"delta"`, and `as`, the name the snapshot takes | `capture(kind)` |
 | `captureBeat` | `kind` and `as`, as `capture` | `captureBeat(kind)` |
 | `restore` | `snapshot`, a snapshot's name, and `placement`, optional: `"translated"` or `"exact"` | `restore(snapshot, placement)` |
@@ -187,6 +189,8 @@ A case's program and its updates are built from its own sources, so a VM accepts
 | `global` | `ok`; on success `value` | |
 | `setGlobal` | `ok` | |
 | `toSave` | `ok` | `save`, which the runner keeps under the step's name, and `watched` |
+| `toSaveAt` | `ok` | `save`, which the runner keeps under the step's name |
+| `canSaveAt` | `savable`, whether the VM answered that a save can be written | |
 | `loadSave` | `ok`; on success `report`, with `beat`, `beats`, `exact`, `warnings` and `chosen`; `chose`, a menu with the `index` taken, or `null`; and `diagnostics` | `report.header`, which names the VM that wrote the save |
 | `capture`, `captureBeat` | `snapshot`, the snapshot's name | the id |
 | `restore` | `ok` | |

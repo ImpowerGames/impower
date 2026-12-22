@@ -134,6 +134,10 @@ export class CasePlayer {
         return this.setGlobal(step);
       case "toSave":
         return this.toSave(step);
+      case "toSaveAt":
+        return this.toSaveAt(step);
+      case "canSaveAt":
+        return { op: "canSaveAt", savable: this.vm.canSaveAt(this.snapshotNamed(step.snapshot)) };
       case "loadSave":
         return this.loadSave(step);
       case "capture":
@@ -699,16 +703,30 @@ export class CasePlayer {
   }
 
   protected toSave(step: StepOf<"toSave">): RecordOf<"toSave"> {
-    if (this._saveNames.has(step.as) || this._stored.has(step.as)) {
-      throw new Error(`Two saves of the case take the name ${step.as}.`);
-    }
-    this._saveNames.add(step.as);
+    this.proposeSave(step.as);
     const saved = this.vm.toSave(step.gameVersion);
     if (!saved.ok) {
       return { op: "toSave", ok: false, failure: saved.failure };
     }
     this._saves.set(step.as, saved.save);
     return { op: "toSave", ok: true };
+  }
+
+  protected toSaveAt(step: StepOf<"toSaveAt">): RecordOf<"toSaveAt"> {
+    this.proposeSave(step.as);
+    const saved = this.vm.toSaveAt(this.snapshotNamed(step.snapshot), step.gameVersion, step.history);
+    if (!saved.ok) {
+      return { op: "toSaveAt", ok: false, failure: saved.failure };
+    }
+    this._saves.set(step.as, saved.save);
+    return { op: "toSaveAt", ok: true };
+  }
+
+  protected proposeSave(name: string): void {
+    if (this._saveNames.has(name) || this._stored.has(name)) {
+      throw new Error(`Two saves of the case take the name ${name}.`);
+    }
+    this._saveNames.add(name);
   }
 
   protected loadSave(step: StepOf<"loadSave">): RecordOf<"loadSave"> {

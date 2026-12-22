@@ -124,7 +124,7 @@ const checkSaves = (
   const written = new Map<string, boolean>();
   const loaded = new Set<string>();
   steps.forEach((step, index) => {
-    if (step.op === "toSave") {
+    if (step.op === "toSave" || step.op === "toSaveAt") {
       if (written.has(step.as)) {
         throw new Error(`Step ${index + 1} of ${id} names its save ${step.as}, and an earlier step took that name.`);
       }
@@ -178,7 +178,11 @@ const checkSnapshots = (id: string, steps: readonly Step[], expected: readonly S
     } else if (step.op === "history" && record.op === "history") {
       record.beats.forEach((beat, at) => take(index, beat.snapshot, `${step.as}-${at + 1}`));
     } else if (
-      (step.op === "restore" || step.op === "releaseSnapshot" || step.op === "snapshotDigest") &&
+      (step.op === "restore" ||
+        step.op === "releaseSnapshot" ||
+        step.op === "snapshotDigest" ||
+        step.op === "toSaveAt" ||
+        step.op === "canSaveAt") &&
       !named.has(step.snapshot)
     ) {
       throw new Error(`Step ${index + 1} of ${id} names the snapshot ${step.snapshot}, and no earlier record gave that name.`);

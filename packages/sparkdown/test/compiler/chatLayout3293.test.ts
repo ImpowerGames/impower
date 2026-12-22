@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { compileScript, MAIN_URI, scriptFiles } from "../program/programHarness";
+import { streamPropsOf } from "./streamPropsOf";
 
 const NO_END = "Scene is missing its closing";
 
@@ -72,7 +73,7 @@ describe("the built-in chat layout (I-3293)", () => {
 
   test("the chat's stream advances by itself and stacks from the bottom", () => {
     const { program } = compiled(STORY);
-    expect(program.context?.["stream"]?.["chat"]).toMatchObject({ advance: "auto", stack: "bottom" });
+    expect(streamPropsOf(program, "chat")).toEqual({ advance: "auto", stack: "bottom" });
   });
 
   test("the chat's styles and the typing dots' animation are built in", () => {
@@ -116,14 +117,15 @@ ${STORY}`);
   });
 
   test.each([false, true])(
-    "an author's `stream chat` and `stream exchange` blocks change the built-in streams with no diagnostic (builtins seeded: %s)",
+    "the built-in streams set their pacing with props, and an author's own `layout chat` replaces them with no diagnostic (builtins seeded: %s)",
     (seedBuiltinsIntoStory) => {
-      const text = `define stream.chat {
-  advance = "click"
-}
-
-define stream.exchange {
-  pause = "1s"
+      const text = `view chat {
+  chatwindow {
+    stream.chatthread #advance=auto #pause=1s #stack=bottom {
+      template.dialogue.chatmessage { text }
+      template.action.chatnote { text }
+    }
+  }
 }
 
 ${STORY}`;
@@ -133,8 +135,10 @@ ${STORY}`;
         .map((d) => (typeof d.message === "string" ? d.message : d.message.value))
         .filter((message) => !message.startsWith(NO_END));
       expect(found).toEqual([]);
-      expect((program as any).context?.["stream"]?.["chat"]).toMatchObject({ advance: "click", stack: "bottom" });
-      expect((program as any).context?.["stream"]?.["exchange"]).toMatchObject({ advance: "auto", pause: "1s" });
+      expect(streamPropsOf(program, "chat")).toEqual({ advance: "auto", pause: "1s", stack: "bottom" });
+      expect(streamPropsOf(program, "exchange")).toEqual({ advance: "auto" });
+      const { program: plain } = compileScript(STORY, { seedBuiltinsIntoStory } as never);
+      expect(streamPropsOf(plain, "chat")).toEqual({ advance: "auto", stack: "bottom" });
     },
   );
 

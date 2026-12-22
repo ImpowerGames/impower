@@ -45,6 +45,10 @@ describe("the schema of the memory steps", () => {
         { op: "saveValues" },
         { op: "applySaveValues", changes: [{ key: "local:0:x", value: { entries: [{ key: "a", value: 1 }] } }] },
         { op: "loadSaveValues", save: "stored" },
+        { op: "toSaveAt", snapshot: "one", gameVersion: "", history: "beat", as: "at-one" },
+        { op: "toSaveAt", snapshot: "one", gameVersion: "1.2.0", history: "history", as: "up-to-one" },
+        { op: "toSaveAt", snapshot: "one", gameVersion: "", history: "reached", as: "reached-one" },
+        { op: "canSaveAt", snapshot: "one" },
         { op: "savedKey", key: "place:0:1:inmemory:///main.sd", as: "once" },
         { op: "placeSavedKey", form: "once" },
       ],
@@ -52,7 +56,14 @@ describe("the schema of the memory steps", () => {
     );
   });
 
-  test("refuses a snapshot kind, a placement or a change the format does not have", () => {
+  test("refuses a snapshot kind, a save's history, a placement or a change the format does not have", () => {
+    expect(() =>
+      checkedSteps([{ op: "createVm" }, { op: "toSaveAt", snapshot: "one", gameVersion: "", history: "all", as: "at-one" }], "steps"),
+    ).toThrow(/is not the steps/);
+    expect(() => checkedSteps([{ op: "createVm" }, { op: "toSaveAt", snapshot: "one", gameVersion: "", as: "at-one" }], "steps")).toThrow(
+      /is not the steps/,
+    );
+    expect(() => checkedSteps([{ op: "createVm" }, { op: "canSaveAt" }], "steps")).toThrow(/is not the steps/);
     expect(() => checkedSteps([{ op: "createVm" }, { op: "capture", kind: "full", as: "one" }], "steps")).toThrow(/is not the steps/);
     expect(() => checkedSteps([{ op: "createVm" }, { op: "reseed" }], "steps")).toThrow(/is not the steps/);
     expect(() => checkedSteps([{ op: "createVm" }, { op: "restore", snapshot: "one", placement: "nearby" }], "steps")).toThrow(/is not the steps/);
@@ -73,6 +84,10 @@ describe("the schema of the memory steps", () => {
       { op: "restore", ok: false, failure: { kind: "staleSnapshot" } },
       { op: "restore", ok: false, failure: { kind: "unplaced", flow: null } },
       { op: "releaseSnapshot" },
+      { op: "toSaveAt", ok: true },
+      { op: "toSaveAt", ok: false, failure: { kind: "staleSnapshot" } },
+      { op: "toSaveAt", ok: false, failure: { kind: "unrestorable" } },
+      { op: "canSaveAt", savable: false },
       { op: "history", beats: [BEAT("h-1", ["main.sd:2:3"])] },
       {
         op: "saveValues",
@@ -88,6 +103,9 @@ describe("the schema of the memory steps", () => {
       checkedRecord(record, "record");
     }
     expect(() => checkedRecord({ op: "capture", snapshot: "one", id: 4 }, "record")).toThrow(/is not an expected record/);
+    expect(() => checkedRecord({ op: "toSaveAt", ok: true, save: "{}" }, "record")).toThrow(/is not an expected record/);
+    expect(() => checkedRecord({ op: "toSaveAt", ok: false, failure: { kind: "noBeatStart" } }, "record")).toThrow(/is not an expected record/);
+    expect(() => checkedRecord({ op: "canSaveAt", ok: true }, "record")).toThrow(/is not an expected record/);
     expect(() => checkedRecord({ op: "loadSaveValues", ok: false, failure: { kind: "unplaced", flow: null, message: "x" } }, "record")).toThrow(
       /is not an expected record/,
     );
@@ -163,6 +181,34 @@ describe("reading a case with stored saves, snapshots and forms", () => {
     ).toThrow("Step 3 of saves/a-case names its snapshots one, and an earlier step took that name.");
   });
 
+  test("refuses a toSaveAt or canSaveAt step whose snapshot no record named, and a load of a save its toSaveAt step declined", () => {
+    const saveAt = (as: string) => ({ op: "toSaveAt", snapshot: "one", gameVersion: "", history: "beat", as });
+    const captured = [{ op: "createVm" }, { op: "capture", kind: "keyframe", as: "one" }];
+    const capturedRecords = [CREATED, { op: "capture", snapshot: "one" }];
+    const declined = { op: "toSaveAt", ok: false, failure: { kind: "staleSnapshot" } };
+    expect(
+      parseCase(
+        REF,
+        filesOf(
+          [...captured, { op: "canSaveAt", snapshot: "one" }, saveAt("at-one"), { op: "loadSave", save: "at-one" }],
+          [...capturedRecords, { op: "canSaveAt", savable: true }, { op: "toSaveAt", ok: true }, LOADED],
+        ),
+      ).steps,
+    ).toHaveLength(5);
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }, saveAt("at-one")], [CREATED, { op: "toSaveAt", ok: true }]))).toThrow(
+      "Step 2 of saves/a-case names the snapshot one, and no earlier record gave that name.",
+    );
+    expect(() =>
+      parseCase(REF, filesOf([{ op: "createVm" }, { op: "canSaveAt", snapshot: "one" }], [CREATED, { op: "canSaveAt", savable: false }])),
+    ).toThrow("Step 2 of saves/a-case names the snapshot one, and no earlier record gave that name.");
+    expect(() =>
+      parseCase(REF, filesOf([...captured, saveAt("at-one"), { op: "loadSave", save: "at-one" }], [...capturedRecords, declined, LOADED])),
+    ).toThrow("Step 4 of saves/a-case loads the save at-one, and the step that would have written it declined.");
+    expect(() =>
+      parseCase(REF, filesOf([...captured, saveAt("at-one"), saveAt("at-one")], [...capturedRecords, declined, declined])),
+    ).toThrow("Step 4 of saves/a-case names its save at-one, and an earlier step took that name.");
+  });
+
   test("refuses a form named before a savedKey step found it", () => {
     expect(() =>
       parseCase(
@@ -230,13 +276,17 @@ describe("reading a case with stored saves, snapshots and forms", () => {
     expect(() => player.play({ op: "history", as: "h" })).toThrow(/name their snapshots h\./);
   });
 
-  test("refuses a stored save under a name an earlier toSave step took", () => {
+  test("refuses a save under a name an earlier toSave or toSaveAt step took", () => {
     const source = new Map([["main.sd", "scene start\n  Hi.\n  Bye.\nend\n"]]);
     const story = new CorpusStory(new CaseProgram(source), source);
     story.perform({ op: "createVm" });
     story.perform({ op: "run" });
     expect(story.perform({ op: "toSave", gameVersion: "", as: "written" })).toEqual({ op: "toSave", ok: true });
-    expect(() => story.store("written", "{}")).toThrow("The story already stores a save named written, or a toSave step took that name.");
+    expect(() => story.store("written", "{}")).toThrow("The story already stores a save named written, or a toSave or toSaveAt step took that name.");
+    story.perform({ op: "captureBeat", kind: "keyframe", as: "beat" });
+    expect(story.perform({ op: "toSaveAt", snapshot: "beat", gameVersion: "", history: "beat", as: "written-at" })).toEqual({ op: "toSaveAt", ok: true });
+    expect(() => story.store("written-at", "{}")).toThrow("The story already stores a save named written-at, or a toSave or toSaveAt step took that name.");
+    expect(() => story.perform({ op: "toSave", gameVersion: "", as: "written-at" })).toThrow("Two saves of the case take the name written-at.");
   });
 
   test("keeps a literal table's partial mark through the schema", () => {

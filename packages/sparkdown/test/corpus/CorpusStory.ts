@@ -124,8 +124,8 @@ export class CorpusStory {
   }
 
   store(name: string, save: string): string {
-    if (this._stored.has(name) || this._steps.some((step) => step.op === "toSave" && step.as === name)) {
-      throw new Error(`The story already stores a save named ${name}, or a toSave step took that name.`);
+    if (this._stored.has(name) || this._steps.some((step) => (step.op === "toSave" || step.op === "toSaveAt") && step.as === name)) {
+      throw new Error(`The story already stores a save named ${name}, or a toSave or toSaveAt step took that name.`);
     }
     this._stored.set(name, save);
     return name;

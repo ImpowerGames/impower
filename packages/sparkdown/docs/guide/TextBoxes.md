@@ -143,23 +143,24 @@ Every typewriter — `dialogue`, `action`, `speakername`, `speakerparen` and any
 
 ## 22.7 Streams
 
-A `text` element holds one line. A `stream` adds a copy of one of the `template` elements written inside it for each line that goes to it, and each copy is an entry ([Streams and Casts](./Streams.md)). `define stream.NAME { … }` sets the streams in the layout of that name ([A stream that advances by itself](./Streams.md#a-stream-that-advances-by-itself)):
+A `text` element holds one line. A `stream` adds a copy of one of the `template` elements written inside it for each line that goes to it, and each copy is an entry ([Streams and Casts](./Streams.md)). Props on the `stream` set how it shows its lines ([A stream that advances by itself](./Streams.md#a-stream-that-advances-by-itself)):
 
 ```sparkdown
-define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
-  clear = "run"
-  carry = 1
+layout phone {
+  handset {
+    stream.thread #advance=auto #pause=0.6s #replace=run #carry=1 {
+      template.dialogue.bubble.outgoing #variant=send { text }
+    }
+  }
 }
 ```
 
-- With `advance = "auto"`, each line starts `pause` after the one before it finishes, and the stream waits for a click at a line that ends with `>` and at the last line before the story leaves the stream.
-- A run is the lines from one wait to the next. The game reads a run before showing it, and the stream makes room for all of its lines at once ([Runs are gathered](./Streams.md#runs-are-gathered)).
-- A line that ends with `>>` carries on at once, with no click and no `pause` ([Carrying on without a click](./JoiningLines.md#133-carrying-on-without-a-click)). A `<wait=0.6>` before it gives a beat first ([Pacing a line](./JoiningLines.md#134-pacing-a-line-with-speed-and-wait)).
-- `stack` decides where each line lands: with `top`, the built-in value, each entry takes its own place in the room kept for the run; with `bottom`, each line lands under the entries already shown, which move up ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)).
-- With `clear = "run"`, the entries of earlier runs leave when a new run starts, and `carry` keeps that many of the newest through the clear ([Clearing at each run](./Streams.md#clearing-at-each-run)). `[[clear phone]]` clears it by hand.
-- `@latest` holds on the newest entry and `@carried` on an entry kept through a clear. Every entry carries `#variant` and `#speaker` for its own line.
+- With `#advance=auto`, each line starts `#pause` after the one before it finishes, and the stream waits for a click at a line that ends with `>` and at the last line before the story leaves the stream.
+- A run is the lines the stream shows from one wait to the next. The game reads a run before showing it, and the stream makes room for all of its lines at once ([Runs are gathered](./Streams.md#runs-are-gathered)).
+- A line that ends with `>>` carries on at once, with no click and no `#pause` ([Carrying on without a click](./JoiningLines.md#133-carrying-on-without-a-click)). A `<wait=0.6>` before it gives a beat first ([Pacing a line](./JoiningLines.md#134-pacing-a-line-with-speed-and-wait)).
+- `#stack` decides where each line lands: with `top`, as without the prop, each entry takes its own place in the room kept for the run; with `bottom`, each line lands under the entries already shown, which move up ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)).
+- With `#replace=run`, each new run replaces the entries of earlier runs, and `#carry` keeps that many of the newest through the replace ([Replacing at each run](./Streams.md#replacing-at-each-run)). `[[clear phone]]` clears it by hand, and keeps the entries `#carry` names too.
+- `@latest` holds on the newest entry and `@carried` on an entry kept through a replace or a clear. Every entry carries `#variant` and `#speaker` for its own line.
 
 ## 22.8 An exchange, step by step
 
@@ -171,15 +172,12 @@ layout exchange in textbox {
     speakername #variant=left { text }
     speakername #variant=right { text }
   }
-  stream.lines {
+  stream.lines #advance=auto {
     template.dialogue.line #variant=left { text }
     template.dialogue.line #variant=right { text }
   }
 }
 
-define stream.exchange {
-  advance = "auto"
-}
 ```
 
 `exchange` is the built-in layout's name, so this layout takes its place. A `[left]` or `[right]` line opens it, and the first line that belongs elsewhere closes it. The lines are a stream that advances by itself, so the whole exchange is one run: the box is sized for every line before the first one types, and does not grow as lines land. The names have no `#clear`, so each stays from its side's first line to the end of the exchange, and the right name appears with the right side's first line, because until then it has no content.
@@ -263,7 +261,7 @@ A phone thread is the same parts with other names. Received messages are `[recei
 ```sparkdown
 layout phone {
   handset {
-    stream.thread {
+    stream.thread #advance=auto #pause=0.6s #replace=run #carry=1 {
       template.dialogue.bubble.incoming.typing #variant=receive {
         dots "• • •"
         text
@@ -316,7 +314,7 @@ define typewriter.earlier {
 
 A project defines each typewriter once, so keep the `receive` definition from 22.6 rather than writing it again.
 
-With the `define stream.phone` from [22.7](#227-streams) (`advance = "auto"`, `clear = "run"`, `carry = 1`), this story plays a whole conversation:
+With the props on its stream, described in [22.7](#227-streams), this story plays a whole conversation:
 
 ```sparkdown
 scene start
@@ -335,11 +333,11 @@ end
 
 - The `[earlier]` messages are already there when the thread opens. Their variant has a typewriter with `letter_pause = 0`, its template has no typing dots, and its `@initial` is its settled look, so each one is on screen the moment it starts, and `>>` moves straight on to the next.
 - Sam's reply types out and waits for a click, because it ends with `>`.
-- Each received message shows its typing dots, then its text. A message after a line that waits, such as `slight problem` after `Why not? >`, starts when the reader clicks. A message after a line that ends with `>>` starts the moment that line finishes. Any other message starts `pause` after the line before it finishes, so `doors locked` follows `slight problem` 0.6s later.
-- At `maybe`, a new run starts and the thread clears: the older messages fade out over 220ms, Sam's last question is carried and moves to the top by its `layout` transition, and then the dots for `maybe` appear.
+- Each received message shows its typing dots, then its text. A message after a line that waits, such as `slight problem` after `Why not? >`, starts when the reader clicks. A message after a line that ends with `>>` starts the moment that line finishes. Any other message starts `#pause` after the line before it finishes, so `doors locked` follows `slight problem` 0.6s later.
+- At `maybe`, a new run starts and replaces the page: the older messages fade out over 220ms, Sam's last question is carried and moves to the top by its `layout` transition, and then the dots for `maybe` appear.
 - `You know how to pick lo--` is cut off: it ends with `>>`, so Mia's answer follows it at once, with no pause and no click.
 
-The thread fills from the top, the stream's default `stack = "top"`. Each run's room is made before its first message shows, so every message appears in its own place below the ones before it. For a thread where each new message lands at the bottom and the older ones move up, add `stack = "bottom"` to `define stream.phone` ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)). The built-in `chat` layout is a finished thread of this kind, with avatars, typing dots and a reply strip ([The built-in chat](./Streams.md#the-built-in-chat)).
+The thread fills from the top, as a stream does without `#stack`. Each run's room is made before its first message shows, so every message appears in its own place below the ones before it. For a thread where each new message lands at the bottom and the older ones move up, add `#stack=bottom` to the stream ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)). The built-in `chat` layout is a finished thread of this kind, with avatars, typing dots and a reply strip ([The built-in chat](./Streams.md#the-built-in-chat)).
 
 ## 22.10 Casts
 
@@ -423,7 +421,7 @@ layout phone {
       }
       header_rule
     }
-    stream.thread {
+    stream.thread #advance=auto #pause=0.4s #replace=run #stack=bottom {
       template.dialogue.bubble.incoming #variant=receive {
         dots "• • •"
         text
@@ -449,16 +447,7 @@ layout phone {
 
 ### Pages and stacking
 
-```sparkdown
-define stream.phone {
-  advance = "auto"
-  pause = "0.4s"
-  clear = "run"
-  stack = "bottom"
-}
-```
-
-With `advance = "auto"` the messages follow each other `pause` apart, and the thread waits for a click at each reply, which ends with `>` in the story ([A stream that advances by itself](./Streams.md#a-stream-that-advances-by-itself)). `clear = "run"` turns to a fresh page at each run, so each page holds the messages from one reply to the next ([Clearing at each run](./Streams.md#clearing-at-each-run)). With `stack = "bottom"` each message lands at the bottom of the thread and the messages before it move up ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)). No `carry` is needed: the sent reply's bubble joins the next page as its first entry because of `#add=after`.
+The props on `stream.thread` pace the conversation. With `#advance=auto` the messages follow each other `#pause` apart, and the thread waits for a click at each reply, which ends with `>` in the story ([A stream that advances by itself](./Streams.md#a-stream-that-advances-by-itself)). `#replace=run` turns to a fresh page at each run, so each page holds the messages from one reply to the next ([Replacing at each run](./Streams.md#replacing-at-each-run)). With `#stack=bottom` each message lands at the bottom of the thread and the messages before it move up ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)). No `#carry` is needed: the sent reply's bubble joins the next page as its first entry because of `#add=after`.
 
 ### A handset sized to each page
 

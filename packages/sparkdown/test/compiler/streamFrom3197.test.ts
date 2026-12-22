@@ -78,8 +78,8 @@ describe("#from names the element a stream entry starts level with (#3197)", () 
     ]);
   });
 
-  test("#from with no value gets a warning", () => {
-    expect(fromWarnings(phone("template.dialogue.bubble.outgoing #variant=send #from { text }"))).toEqual([
+  test.each(["#from { text }", "#from="])("#from with no value gets a warning: %s", (prop) => {
+    expect(fromWarnings(phone(`template.dialogue.bubble.outgoing #variant=send ${prop}`))).toEqual([
       "5: `#from` names the element the entry starts level with, by its name or one of its classes\n> e.g. `#from=draft`",
     ]);
   });
