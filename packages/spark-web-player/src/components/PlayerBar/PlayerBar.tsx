@@ -1,6 +1,7 @@
 import { Fragment, type Ref } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import {
+  gameStarting,
   playerBarLocation,
   replayBeatState,
   restartShown,
@@ -30,7 +31,6 @@ export interface PlayerBarProps {
   routeButtonRef?: Ref<HTMLDivElement>;
   savesButtonRef?: Ref<HTMLDivElement>;
   runRefusal?: string;
-  starting?: boolean;
   replayShortcut?: string;
   previewAudio?: { beat: boolean; inspector: boolean };
   onPreviewAudio?: (source: "beat" | "inspector", enabled: boolean) => void;
@@ -123,21 +123,28 @@ const RUN_LABELS = {
 
 const RESTART = "Restart";
 
+function LoadingRing() {
+  return (
+    <svg class="loading-ring" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="7" data-part="track" />
+      <circle cx="8" cy="8" r="7" pathLength="4" data-part="turning" />
+    </svg>
+  );
+}
+
 function RestartButton({
   state,
   refusal,
-  starting,
   onRestart,
 }: {
   state: PlayerBarState;
   refusal?: string;
-  starting?: boolean;
   onRestart?: () => void;
 }) {
   if (!restartShown(state)) {
     return null;
   }
-  const reason = starting ? GAME_STARTING_REASON : refusal;
+  const reason = gameStarting(state) ? GAME_STARTING_REASON : refusal;
   const disabled = reason != null;
   return (
     <button
@@ -163,21 +170,20 @@ function RestartButton({
 function RunButton({
   state,
   refusal,
-  starting,
   onRun,
   onStop,
 }: {
   state: PlayerBarState;
   refusal?: string;
-  starting?: boolean;
   onRun?: () => void;
   onStop?: () => void;
 }) {
-  const mode = starting ? "run" : runButtonState(state);
+  const mode = runButtonState(state);
   const label = RUN_LABELS[mode];
   const stopping = mode === "stop";
   const reason = stopping ? undefined : refusal;
-  const disabled = !stopping && (reason != null || !!starting);
+  const disabled = reason != null;
+  const loading = state.awaitingPicture != null;
   return (
     <button
       type="button"
@@ -186,6 +192,7 @@ function RunButton({
       title={reason ?? label}
       aria-disabled={disabled ? "true" : undefined}
       aria-description={reason}
+      data-loading={loading ? "" : undefined}
       onPointerDown={stopPointer}
       onClick={() => {
         if (!disabled) {
@@ -193,7 +200,10 @@ function RunButton({
         }
       }}
     >
-      <span class="transport-icon" data-icon={mode} />
+      <span class="run-icon">
+        <span class="transport-icon" data-icon={mode} />
+        {loading ? <LoadingRing /> : null}
+      </span>
       <span id="run-label">{label}</span>
     </button>
   );
@@ -202,17 +212,15 @@ function RunButton({
 function ReplayBeatButton({
   state,
   refusal,
-  starting,
   shortcut,
   onReplayBeat,
 }: {
   state: PlayerBarState;
   refusal?: string;
-  starting?: boolean;
   shortcut?: string;
   onReplayBeat?: () => void;
 }) {
-  const replay = replayBeatState(state, { starting, runRefusal: refusal });
+  const replay = replayBeatState(state, { runRefusal: refusal });
   if (!replay.shown) {
     return null;
   }
@@ -296,7 +304,6 @@ export default function PlayerBar({
   routeButtonRef,
   savesButtonRef,
   runRefusal,
-  starting,
   replayShortcut,
   previewAudio,
   onPreviewAudio,
@@ -332,7 +339,6 @@ export default function PlayerBar({
         <RunButton
           state={state}
           refusal={runRefusal}
-          starting={starting}
           onRun={onRun}
           onStop={onStop}
         />
@@ -341,7 +347,6 @@ export default function PlayerBar({
         <RestartButton
           state={state}
           refusal={runRefusal}
-          starting={starting}
           onRestart={onRestart}
         />
       ) : null}
@@ -349,7 +354,6 @@ export default function PlayerBar({
         <ReplayBeatButton
           state={state}
           refusal={runRefusal}
-          starting={starting}
           shortcut={replayShortcut}
           onReplayBeat={onReplayBeat}
         />

@@ -33,6 +33,7 @@ export interface PlayerBarState {
   size: GameResizedParams | null;
   runHistory: RunHistoryState;
   beat: GameStateBeat | null;
+  awaitingPicture: "play" | "preview" | null;
 }
 
 export interface RunHistoryState {
@@ -84,12 +85,20 @@ export const initialPlayerBarState: PlayerBarState = {
   size: null,
   runHistory: initialRunHistory,
   beat: null,
+  awaitingPicture: null,
 };
 
 export type RunButtonState = "run" | "stop";
 
-export const runButtonState = (state: PlayerBarState): RunButtonState =>
-  state.launchState === "ended" || state.playing ? "stop" : "run";
+export const runButtonState = (state: PlayerBarState): RunButtonState => {
+  if (state.awaitingPicture) {
+    return state.awaitingPicture === "play" ? "stop" : "run";
+  }
+  return state.launchState === "ended" || state.playing ? "stop" : "run";
+};
+
+export const gameStarting = (state: PlayerBarState): boolean =>
+  state.awaitingPicture === "play";
 
 export const restartShown = (state: PlayerBarState): boolean =>
   state.launchState === "ended";
@@ -102,11 +111,11 @@ export interface ReplayBeatState {
 
 export const replayBeatState = (
   state: PlayerBarState,
-  view: { starting?: boolean; runRefusal?: string },
+  view: { runRefusal?: string },
 ): ReplayBeatState => ({
   shown: !state.playing && state.launchState !== "ended",
   pressed: !!state.beat?.playing,
-  reason: view.starting
+  reason: gameStarting(state)
     ? GAME_STARTING_REASON
     : (view.runRefusal ??
       (state.beat ? (state.beat.refusal ?? undefined) : NO_BEAT_REFUSAL)),
@@ -142,6 +151,7 @@ export const reducePlayerBar = (
       playing: game.run != null,
       statuses: game.statuses ?? NO_STATUSES,
       beat: game.beat ?? null,
+      awaitingPicture: game.awaitingPicture ?? null,
     };
   }
   if (

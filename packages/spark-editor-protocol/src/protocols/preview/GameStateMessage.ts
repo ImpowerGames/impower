@@ -22,6 +22,7 @@ export interface GameState {
   statuses?: GameStatuses;
   beat?: GameStateBeat;
   startRefusal?: string | null;
+  awaitingPicture?: "play" | "preview" | null;
 }
 
 export type ShownBeatKind =

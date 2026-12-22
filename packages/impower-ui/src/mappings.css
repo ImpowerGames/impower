@@ -329,6 +329,7 @@
   to   { opacity: 1; transform: none; }
 }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes loading-turn { to { transform: rotate(1turn); } }
 @keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes toast-in {
   from { opacity: 0; transform: translateY(-5px); }
