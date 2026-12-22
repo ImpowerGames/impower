@@ -29,6 +29,7 @@ export * from "./ruleNames";
 export * from "./scanAssetDirectives";
 export * from "./serialization";
 export * from "./storyBlocks";
+export * from "./streamProps";
 export * from "./styleConstants";
 export * from "./styleSyntax";
 export * from "./treeEdits";

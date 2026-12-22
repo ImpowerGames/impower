@@ -48,19 +48,15 @@ view exchange in textbox {
     speakername #variant=left { text }
     speakername #variant=right { text }
   }
-  stream.lines {
+  stream.lines #advance=auto {
     template.dialogue.line #variant=left { text }
     template.dialogue.line #variant=right { text }
   }
 }
 
-define stream.exchange {
-  advance = "auto"
-}
-
 view phone {
   handset {
-    stream.thread {
+    stream.thread #advance=auto #pause=0.6s #replace=run #carry=1 {
       template.dialogue.bubble.incoming.typing #variant=receive {
         dots "• • •"
         text
@@ -69,13 +65,6 @@ view phone {
       template.dialogue.bubble.outgoing #variant=send { text }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
-  clear = "run"
-  carry = 1
 }
 
 define style.stage {

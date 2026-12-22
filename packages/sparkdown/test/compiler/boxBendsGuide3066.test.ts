@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { streamPropsOf } from "./streamPropsOf";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GUIDE = resolve(HERE, "../../docs/guide");
@@ -72,6 +73,7 @@ describe("the bending box sample and its worked example in Views (#3066)", () =>
     const program = compile(SAMPLE_SCRIPT);
     expect(diagnosticsOf(program)).toEqual([]);
     expect(program.context?.["typewriter"]?.["display"]?.["letter_pause"]).toBe(0.04);
+    expect(streamPropsOf(program, "phone")).toEqual({ advance: "auto" });
     expect(program.styleImages?.["box"]).toEqual({ showing: ["action", "display", "exchange", "phone"], always: true });
     expect(pictures(program.context?.["style"]?.["box"])).toEqual(BOX_PICTURES);
     expect(pictures(program.context?.["style"]?.["menu_button"])).toEqual(BUTTON_PICTURES);

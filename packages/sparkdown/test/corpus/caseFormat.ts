@@ -4,7 +4,9 @@ import type {
   GlobalFailure,
   ReseedFailure,
   RestoreFailure,
+  SaveAtFailure,
   SaveFailure,
+  SaveHistory,
   SaveReadFailure,
   SaveWriteFailure,
   SetGlobalFailure,
@@ -130,6 +132,14 @@ export type Step =
   | { readonly op: "global"; readonly name: string }
   | { readonly op: "setGlobal"; readonly name: string; readonly value: Plain }
   | { readonly op: "toSave"; readonly gameVersion: string; readonly as: string }
+  | {
+      readonly op: "toSaveAt";
+      readonly snapshot: string;
+      readonly gameVersion: string;
+      readonly history: SaveHistory;
+      readonly as: string;
+    }
+  | { readonly op: "canSaveAt"; readonly snapshot: string }
   | { readonly op: "loadSave"; readonly save: string }
   | { readonly op: "capture"; readonly kind: SnapshotKind; readonly as: string }
   | { readonly op: "captureBeat"; readonly kind: SnapshotKind; readonly as: string }
@@ -367,6 +377,9 @@ export type StepRecord =
   | Declined<"setGlobal", SetGlobalFailure>
   | { readonly op: "toSave"; readonly ok: true }
   | Declined<"toSave", SaveWriteFailure>
+  | { readonly op: "toSaveAt"; readonly ok: true }
+  | Declined<"toSaveAt", SaveAtFailure>
+  | { readonly op: "canSaveAt"; readonly savable: boolean }
   | {
       readonly op: "loadSave";
       readonly ok: true;
