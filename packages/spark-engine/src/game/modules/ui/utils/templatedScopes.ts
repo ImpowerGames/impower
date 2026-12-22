@@ -20,7 +20,8 @@ export type ScopeEnv = Record<string, unknown>;
 export interface ScopeReads {
   sparkle(): SparkProgram["sparkle"] | undefined;
   moved(layout: string): boolean;
-  paused(): boolean;
+  waiting(line: object): boolean;
+  tracking(): boolean;
   resolve(prop: PropValue, env: ScopeEnv): unknown;
   quietly<T>(read: () => T): { value: T; failed: boolean };
   bindParams(component: ComponentNode, call: ElementNode, caller: ScopeEnv, env: ScopeEnv): void;
@@ -40,12 +41,13 @@ export class QuietReads {
   protected _failed?: boolean;
 
   read<T>(work: () => T): { value: T; failed: boolean } {
+    const outer = this._failed;
     this._failed = false;
     try {
       const value = work();
       return { value, failed: this._failed };
     } finally {
-      this._failed = undefined;
+      this._failed = outer;
     }
   }
 
@@ -58,38 +60,100 @@ export class QuietReads {
   }
 }
 
+interface LineReads {
+  read: boolean;
+  moved: Map<string, boolean>;
+  envs: Map<string, Map<StreamNode, { env: ScopeEnv; failed: boolean }>>;
+  branches: Map<string, Map<object, { chosen?: number; failed: boolean }>>;
+  labels: Map<ElementNode, { key: TemplateLabel; env: ScopeEnv; value: string }[]>;
+  bound: ScopeEnv[];
+}
+
+const noReads = (): LineReads => ({
+  read: false,
+  moved: new Map(),
+  envs: new Map(),
+  branches: new Map(),
+  labels: new Map(),
+  bound: [],
+});
+
 const NO_PARAMS: ScopeEnv = Object.freeze({});
+
+const LABELS: readonly TemplateLabel[] = ["variant", "speaker"];
 
 const hasValues = (env: ScopeEnv): ScopeEnv =>
   Object.fromEntries(Object.entries(env).filter(([, value]) => value != null));
 
 export class TemplatedScopes {
-  protected _moved = new Map<string, boolean>();
+  protected _shown = noReads();
 
-  protected _envs = new Map<string, Map<StreamNode, { env: ScopeEnv; unmounted: ScopeEnv; failed: boolean }>>();
+  protected _now?: LineReads;
 
-  protected _branches = new Map<string, Map<object, { chosen?: number; failed: boolean }>>();
+  protected _ahead = new Set<LineReads>();
 
-  protected _labels = new Map<ElementNode, { key: TemplateLabel; env: ScopeEnv; value: string }[]>();
-
-  protected _bound: ScopeEnv[] = [];
+  protected _lines = new WeakMap<object, LineReads>();
 
   constructor(protected _reads: ScopeReads) {}
+
+  forLine<T>(line: object, work: () => T): T {
+    const outer = this._now;
+    this._now = this.readsOf(line);
+    try {
+      return work();
+    } finally {
+      this._now = outer;
+    }
+  }
+
+  sameLine(copy: object, line: object): void {
+    const known = this._lines.get(line);
+    if (known) {
+      this._lines.set(copy, known);
+    }
+  }
+
+  readAhead(line: object, layouts: readonly string[]): void {
+    this.forLine(line, () => {
+      const reads = this.now;
+      if (reads.read) {
+        return;
+      }
+      reads.read = true;
+      this._reads.quietly(() => layouts.forEach((layout) => this.readAll(layout)));
+    });
+  }
+
+  due<T extends object>(line: T | undefined): T | undefined {
+    const known = line && this._lines.get(line);
+    this.drop(this._shown);
+    this._shown = known && this._ahead.delete(known) ? known : noReads();
+    return line;
+  }
+
+  forgetAhead(): void {
+    this._ahead.forEach((reads) => this.drop(reads));
+    this._ahead.clear();
+  }
+
+  release(): void {
+    this.drop(this._shown);
+    this.forgetAhead();
+    this._lines = new WeakMap();
+    this._shown = noReads();
+  }
 
   envOf(layout: string, node: StreamNode, mounted: ScopeEnv | undefined): ScopeEnv {
     const loops = this.pathsTo(layout, node).some((path) => path.some((step) => step.kind === "loop"));
     if (!this.moved(layout) && !(mounted && loops)) {
-      return mounted ?? {};
+      return mounted ?? NO_PARAMS;
     }
-    const read = this.kept(this._envs, layout, node, () => {
+    const read = this.kept(this.now.envs, layout, node, () => {
       const { value, failed } = this._reads.quietly(() => this.showingEnv(layout, node));
       const env = value ?? NO_PARAMS;
-      return { env, unmounted: hasValues(env), failed };
+      return { env: mounted ? env : hasValues(env), failed };
     });
-    if (read.failed) {
-      return mounted ?? {};
-    }
-    return mounted ? read.env : read.unmounted;
+    return read.failed ? (mounted ?? NO_PARAMS) : read.env;
   }
 
   labelOf(template: ElementNode, key: TemplateLabel, envOf: () => ScopeEnv): string | undefined {
@@ -109,17 +173,15 @@ export class TemplatedScopes {
     if (!names.every((name) => name in env)) {
       return undefined;
     }
-    const labels = this._labels.get(template) ?? [];
+    const labels = this.now.labels.get(template) ?? [];
     const known = labels.find((label) => label.key === key && label.env === env);
-    if (known && this._reads.paused()) {
+    if (known && !this._reads.tracking()) {
       return known.value;
     }
     const resolved = this._reads.resolve(prop, env);
-    if (resolved == null || resolved === "") {
-      return undefined;
-    }
-    const value = String(resolved);
-    this._labels.set(template, [...labels.filter((label) => label !== known), { key, env, value }]);
+    const value = resolved == null || resolved === "" ? undefined : String(resolved);
+    const others = labels.filter((label) => label !== known);
+    this.now.labels.set(template, value === undefined ? others : [...others, { key, env, value }]);
     return value;
   }
 
@@ -133,7 +195,7 @@ export class TemplatedScopes {
     if (!paths || !this.moved(layout)) {
       return mounted();
     }
-    const read = this.kept(this._branches, layout, node, () => {
+    const read = this.kept(this.now.branches, layout, node, () => {
       const { value, failed } = this._reads.quietly(() => this.showingBranch(paths, node));
       return { chosen: value, failed };
     });
@@ -141,32 +203,54 @@ export class TemplatedScopes {
   }
 
   mounted(layout: string): void {
-    if (!this._moved.has(layout)) {
-      this._moved.set(layout, false);
+    if (!this.now.moved.has(layout)) {
+      this.now.moved.set(layout, false);
     }
   }
 
-  ran(waiting: boolean): void {
-    if (!waiting) {
-      this.release();
-    }
+  protected get now(): LineReads {
+    return this._now ?? this._shown;
   }
 
-  release(): void {
-    this._moved.clear();
-    this._labels.clear();
-    this._envs.clear();
-    this._branches.clear();
-    this._bound.splice(0).forEach((env) => this._reads.releaseEnv(env));
+  protected readsOf(line: object): LineReads {
+    const known = this._lines.get(line);
+    if (known && this._ahead.has(known)) {
+      return known;
+    }
+    if (!this._reads.waiting(line)) {
+      return this._shown;
+    }
+    const reads = noReads();
+    this._ahead.add(reads);
+    this._lines.set(line, reads);
+    return reads;
+  }
+
+  protected readAll(layout: string): void {
+    const { owners, regions } = templatedPaths(this._reads.sparkle(), layout);
+    this.now.moved.set(layout, true);
+    regions.forEach((_paths, node) =>
+      this.branchOf(layout, node as IfNode | MatchNode | ForNode, () => undefined),
+    );
+    owners.forEach((_paths, node) => {
+      const owner = node as StreamNode;
+      const envOf = () => this.envOf(layout, owner, undefined);
+      owner.templates.forEach((template) => LABELS.forEach((key) => this.labelOf(template, key, envOf)));
+    });
+  }
+
+  protected drop(reads: LineReads): void {
+    reads.bound.splice(0).forEach((env) => this._reads.releaseEnv(env));
   }
 
   protected moved(layout: string): boolean {
-    let moved = this._moved.get(layout);
-    if (moved === undefined) {
-      moved = this._reads.moved(layout);
-      this._moved.set(layout, moved);
+    const { moved } = this.now;
+    let known = moved.get(layout);
+    if (known === undefined) {
+      known = this._reads.moved(layout);
+      moved.set(layout, known);
     }
-    return moved;
+    return known;
   }
 
   protected kept<K extends object, V>(
@@ -219,7 +303,7 @@ export class TemplatedScopes {
   }
 
   protected bound(env: ScopeEnv): ScopeEnv {
-    this._bound.push(env);
+    this.now.bound.push(env);
     return env;
   }
 

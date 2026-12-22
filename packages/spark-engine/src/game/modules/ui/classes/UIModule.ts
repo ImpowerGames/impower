@@ -1297,6 +1297,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onProgramUpdate(): void {
+    this.scopes.release();
     this.initLayouts();
   }
 
@@ -1485,6 +1486,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.streams.loaded();
     this.casts.loaded();
     this.scopes.release();
+    this._refreshAll = true;
   }
 
   protected _returnMounts?: () => void;
@@ -2502,7 +2504,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   readonly scopes = new TemplatedScopes({
     sparkle: () => this._game.program?.sparkle,
     moved: (layout) => this.scopeMoved(layout),
-    paused: () => this._game.vm.standing().status === "paused",
+    waiting: (line) => this._game.module.interpreter.queuedBeats.some((beat) => beat === line),
+    tracking: () => Boolean(this._building ?? this._reads),
     resolve: (prop, env) => this.resolveProp(prop, env),
     quietly: (read) => this._quiet.read(read),
     bindParams: (component, call, caller, env) => this.applyComponentParams(component, call, caller, env),
@@ -7729,6 +7732,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           event: { kind: "value", value: eventTable } satisfies Argument,
         });
       }
+      this.scopes.forgetAhead();
       this.refreshLayouts();
     };
     this._events[ev.event] ??= {};
@@ -8383,7 +8387,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     const changes = depsOf(this._game.vm.takeChanges());
-    this.scopes.release();
     this._refreshing = true;
     try {
       for (const [screen, frame] of this._mountedScreens) {
@@ -13173,7 +13176,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (!writesWords(text, cueParenTarget)) {
           return undefined;
         }
-        const template = this.templateFor(node, instructions, at);
+        const template = $.scopes.forLine(instructions, () => this.templateFor(node, instructions, at));
         if (template < 0) {
           return undefined;
         }

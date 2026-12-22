@@ -35,6 +35,10 @@ store hides = false
 store shows = true
 store other = "SAM"
 
+function switch_side()
+  side = "send"
+end
+
 function pick(name)
   if name == "send" then
     error("no such side")
@@ -346,7 +350,7 @@ MIA [send]: three
       ["one", "two", "three"],
     ],
     [
-      "`view dialogue`, with the argument changed after its first line",
+      "`view dialogue`, with the argument changed to what its next line needs",
       script(
         `${THREAD}${view("thread(side)", "dialogue")}`,
         `
@@ -359,6 +363,36 @@ MIA [send]: three
       ),
       "dialogue",
       ["one", "two", "three"],
+    ],
+    [
+      "`view dialogue` whose label is a story variable that changes after its first line",
+      script(
+        `${thread("{side}")}${view("thread(side)", "dialogue")}`,
+        `
+MIA [receive]: one
+side = "send"
+MIA [send]: two
+MIA [send]: three
+`,
+        "",
+      ),
+      "dialogue",
+      ["one", "two", "three"],
+    ],
+    [
+      "`view dialogue`, closed by a line its changed argument does not match,",
+      script(
+        `${THREAD}${view("thread(side)", "dialogue")}`,
+        `
+MIA [receive]: one
+side = "send"
+MIA [receive]: two
+MIA [send]: three
+`,
+        "",
+      ),
+      "dialogue",
+      ["three"],
     ],
     [
       "`view dialogue`, with the argument changed before its first line",
@@ -378,6 +412,86 @@ MIA [send]: three
   ])("%s, opened by the line itself, holds it", async (_name, source, name, expected) => {
     expect(await played(source, "three", name)).toEqual(expected);
     expect(await previewed(source, ["three"], name)).toEqual(expected);
+  });
+
+  test.each([
+    ["an argument the next line needs", THREAD, "thread(side)", 'side = "send"', "send", true],
+    ["an argument the next line does not match", THREAD, "thread(side)", 'side = "send"', "receive", false],
+    [
+      "a condition that turns false",
+      THREAD,
+      `if shows then
+    thread("receive")
+  end`,
+      "shows = false",
+      "receive",
+      false,
+    ],
+  ])("a stream that goes on by itself judges the next line after %s", async (_name, components, body, change, variant, goesOn) => {
+    const source = script(
+      `${components.replace("stream.lines", "stream.lines #advance=auto")}${view(body)}`,
+      `
+MIA [receive]: one
+${change}
+MIA [${variant}]: two
+MIA [${variant}]: three
+`,
+    );
+    const h = await playTo(source, "one");
+    expect(Boolean(coordinator(h)?._instructions?.auto)).toBe(goesOn);
+  });
+
+  test("a line already read ahead goes by what a button changes before it starts", async () => {
+    const source = script(
+      `${THREAD}${view(`thread(side)
+  button "Switch" @click=switch_side`, "dialogue")}`,
+      `
+MIA [receive]: one
+MIA [send]: two
+MIA [send]: three
+`,
+      "",
+    );
+    const h = await playTo(source, "one");
+    for (let i = 0; i < 12; i += 1) {
+      await tick(h, 100);
+    }
+    h.emitEvent("click", h.observedElementIds()[0]!);
+    await finishThenPress(h);
+    for (let i = 0; i < 5; i += 1) {
+      await tick(h, 0);
+    }
+    expect(shown(h)).toBe("two");
+    expect(errorsShown(h)).toEqual([]);
+    expect(held(h, "dialogue")).toEqual(["one", "two", "three"]);
+  });
+
+  test("loading a save reads the argument as it was saved", async () => {
+    const source = script(
+      `${THREAD}${view("thread(side)")}`,
+      `
+MIA [receive]: one
+MIA [receive]: two
+side = "send"
+MIA [send]: three
+`,
+    );
+    const h = await playTo(source, "one");
+    const saved = h.game.save();
+    const next = async () => {
+      await finishThenPress(h);
+      for (let i = 0; i < 5; i += 1) {
+        await tick(h, 0);
+      }
+    };
+    await next();
+    await next();
+    expect(held(h, "phone")).toEqual(["one", "two", "three"]);
+    expect(h.game.load(saved)).toBe(true);
+    await h.game.restore();
+    await next();
+    expect(shown(h)).toBe("two");
+    expect(held(h, "phone")).toEqual(["one", "two"]);
   });
 
   test("an argument that raises an error reports it once, in play and in the preview", async () => {

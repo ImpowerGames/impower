@@ -4108,7 +4108,7 @@ export class Game<T extends M = {}> {
             drawsSettled(next) &&
             this.insideSteppedFrame(traversal, initialCallstackDepth)
           ) {
-            this.module.interpreter.flush();
+            this.module.ui.scopes.due(this.module.interpreter.flush());
             this.showBeat(next, "settled", true);
             this.pause();
             continue;
@@ -4308,7 +4308,6 @@ export class Game<T extends M = {}> {
   }
 
   protected noteRun(run: RunResult, overran: boolean): void {
-    this.module.ui.scopes.ran(this.module.interpreter.nextBeat !== undefined);
     for (const condition of run.conditions) {
       this._runtimeState.recordCondition(condition.value);
     }
@@ -4443,7 +4442,7 @@ export class Game<T extends M = {}> {
 
   protected flushBeat(): Instructions | undefined {
     const interpreter = this.module.interpreter;
-    const beat = interpreter.flush();
+    const beat = this.module.ui.scopes.due(interpreter.flush());
     const counted = this._resumeRequeued;
     this._resumeRequeued = false;
     return beat && markRun(this, beat, interpreter.queuedBeats, counted);
@@ -4539,7 +4538,7 @@ export class Game<T extends M = {}> {
     if (!this.presentsAtStop()) {
       return "none";
     }
-    const beat = this.module.interpreter.flush()!;
+    const beat = this.module.ui.scopes.due(this.module.interpreter.flush())!;
     const settled = drawsSettled(beat);
     this.showBeat(beat, settled ? "settled" : "held");
     this.pause();
