@@ -199,7 +199,7 @@ const TEXTS = lines(
   ...functionOf("m_shown(x)", "return 'shown ' .. (a + 1)"),
   ...functionOf("m_shout(self, t)", "return 'shouted'"),
   ...functionOf("m_broken(x)", "error('no')"),
-  ...functionOf("m_bad(t)", "return {}"),
+  ...functionOf("m_bad(t)", "error('unnamed')"),
   "",
   oneWith("a", "__add", "m_add"),
   oneWith("named", "__tostring", "m_tostring"),
@@ -293,7 +293,7 @@ describe("textTracked gives what a __tostring read, and counts no visit when it 
     expect(story.perform({ op: "textTracked", value: shown })).toMatchObject({ ok: true, text: "shown 1", reads: { globals: ["a"] } });
   });
 
-  test("a __tostring that returns a table", (context) => {
+  test("a __tostring that raises", (context) => {
     const story = memoryStory(TEXTS, context);
     const bad = refOf(story, "bad");
     expect(story.perform({ op: "textTracked", value: bad })).toMatchObject({ ok: false, failure: { kind: "raised" } });
