@@ -20,16 +20,11 @@ import {
   LayoutVerb,
   isLayoutVerb,
 } from "@impower/sparkdown/language/sparkdown.layout-verbs";
-import { resolveImageAttributes } from "@impower/sparkdown/src/compiler/syntax";
 import { PICTURE_ELEMENT_NAME } from "@impower/sparkdown/src/compiler/syntax";
 import type { ImageLayer } from "@impower/sparkdown/src/compiler/syntax";
-import { resolveImageReference } from "@impower/sparkdown/src/compiler/syntax";
 import { sortFilteredName } from "@impower/sparkdown/src/compiler/syntax";
 import type { ChangeShare } from "@impower/sparkdown/src/morph/channel";
-import { resolvePictureLook, shownImageLayers, type PictureLook } from "@impower/sparkdown/src/morph/look";
-import { morphOverlaps, morphPoseAt, morphRestPose, parseMorphRecipe } from "@impower/sparkdown/src/morph/recipe";
-import { MorphTimeline, morphRandom } from "@impower/sparkdown/src/morph/timeline";
-import { readMorphReplay } from "@impower/sparkdown/src/compiler/morph";
+import { morphOverlaps, parseMorphRecipe } from "@impower/sparkdown/src/morph/recipe";
 import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import { buildMorphMotion } from "@impower/sparkdown/src/morph/motion";
 import { createMorphHost, inlineMorphSource, type MorphHost } from "@impower/sparkdown/src/morph/hosts";
@@ -41,9 +36,7 @@ import {
 import { MorphNeedMessage } from "./messages/MorphNeedMessage";
 import { MorphStillMessage, type MorphStillParams } from "./messages/MorphStillMessage";
 import { hashText } from "@impower/sparkdown/src/morph/hash";
-import type { MorphRecipe, MorphRef, MorphTiming } from "@impower/sparkdown/src/morph/types";
-import { linePick } from "@impower/sparkdown/src/compiler/syntax";
-import { default_morph } from "../constructors/default_morph";
+import type { MorphRef } from "@impower/sparkdown/src/morph/types";
 import { pageKey } from "../../../core/utils/pageKey";
 import { streamSettings, type StreamRun } from "../../../core/classes/presenters/streamRuns";
 import { endsLinesIn } from "../../../core/classes/presenters/textLayouts";
@@ -51,7 +44,6 @@ import {
   finalBeatWritePhase,
   splitBeatWritePhases,
 } from "../../../core/classes/presenters/beatWrites";
-import { isLayeredImage, isPictureFile, isVectorFile } from "../utils/imageFiles";
 import { holdsWords, lineEntry, lineLabelled, streamAt, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 import {
@@ -159,18 +151,14 @@ import {
   layoutTransitionParts,
   pictureLineAnimations,
   pictureLineEnd,
-  timingFunction,
   withEntries,
   withTiming,
   type AnimationContext,
   type AnimationEvent,
   type LayoutClauses,
 } from "../utils/lineAnimations";
-import type { AnimationTiming } from "../types/AnimationTiming";
-import type { Ease } from "../types/Ease";
 import type { ElementContent } from "../types/ElementContent";
 import type { ElementState } from "../types/ElementState";
-import type { Image } from "../types/Image";
 import type { ImageState } from "../types/ImageState";
 import {
   PAGE_ENTRY_KINDS,
@@ -189,7 +177,6 @@ import type { CastEntry, CastLine, CastState } from "../types/CastState";
 import type { TextState } from "../types/TextState";
 import type { UIBuiltins } from "../types/UIBuiltins";
 import builtinBreakpoints from "../builtinBreakpoints.json";
-import { escapeCssIdentifier } from "../../../../../../sparkle-style-transformer/src/utils/themeVariableName";
 import { getImageOwner } from "@impower/sparkdown/src/compiler/syntax";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { collectLayerNames } from "@impower/sparkdown/src/compiler/validators";
@@ -199,7 +186,6 @@ import { bodyChildLists } from "../utils/bodyChildren";
 import { EmptiedPictures } from "../utils/EmptiedPictures";
 import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
-import { getVarName } from "../utils/getVarName";
 import {
   isPlainRichText,
   richTextWriter,
@@ -208,6 +194,8 @@ import {
   type RichTextSegment,
 } from "../utils/parseRichText";
 import { callBase, CONTENT_TAGS, LayoutCatalog, MANAGED_LAYOUTS } from "../inspect/LayoutCatalog";
+import { pictureFileName, PictureResolver, type ImagePick, type ShownPicture } from "../media/PictureResolver";
+import { ThemeSettings } from "../media/ThemeSettings";
 import { Element } from "./helpers/Element";
 import {
   AnimateElementsMessage,
@@ -278,16 +266,9 @@ import {
   type PlayCutsceneParams,
 } from "./messages/PlayCutsceneMessage";
 import {
-  SCREEN_MATCH_MODES,
   SetThemeMessage,
-  type ScreenMatchMode,
   type SetThemeMessageMap,
-  type UIReferenceResolution,
 } from "./messages/SetThemeMessage";
-import {
-  COLOR_SCHEME_SETTINGS,
-  type ColorSchemeSetting,
-} from "../../../core/classes/messages/SetSimulatedColorSchemeMessage";
 import {
   ShowingMessage,
   type ShowingMessageMap,
@@ -316,11 +297,9 @@ import {
   type MorphImageContent,
   type MorphLayerPlay,
   type MorphPicture,
-  type LayeredPicture,
   type LineAnimation,
   type MorphPlay,
   type PictureFraming,
-  type PictureTravel,
   type WriteImageInstruction,
   pictureStyleValue,
   WriteImageMessage,
@@ -334,32 +313,14 @@ import {
 } from "./messages/WriteTextMessage";
 import { SpeechMessage, type SpeechMessageMap } from "./messages/SpeechMessage";
 
-function pictureFileName(file: { src: string; uri?: string; name?: string }): string {
-  const path = file.uri ?? file.src;
-  const leaf = path.slice(path.lastIndexOf("/") + 1).split(/[?#]/)[0] ?? "";
-  const name = file.name ?? "";
-  try {
-    return decodeURIComponent(leaf) || name;
-  } catch {
-    return leaf || name;
-  }
-}
-
 const sameEntries = (a: ShownValues, b: ShownValues): boolean =>
   a.size === b.size && [...a].every(([name, value]) => b.has(name) && Object.is(value, b.get(name)));
-
-type ImagePick = string | ((layer: ImageLayer) => string | undefined);
 
 interface PictureView {
   framing?: PictureFraming;
   picture: boolean;
   travelStart?: number;
   show?: ImageInstruction;
-}
-
-interface ShownPicture {
-  asset: string;
-  pick?: ImagePick;
 }
 
 
@@ -886,20 +847,13 @@ const IMPLICIT_LABEL_TAGS: Record<string, { type: string; name: string }> = {
 
 const CUTSCENE_MUSIC_FADE = 0.5;
 
-export const UNKNOWN_COLOR_SCHEME_MESSAGE =
-  "ui.color_scheme must be system, light or dark. Using system.";
-
-export const INVALID_SCALE_WITH_SCREEN_SIZE_MESSAGE =
-  "ui.scale_with_screen_size must be true or false. Using true.";
-
-export const UNKNOWN_SCREEN_MATCH_MODE_MESSAGE =
-  "ui.screen_match_mode must be match, expand or shrink. Using match.";
-
-export const INVALID_SCREEN_MATCH_MESSAGE =
-  "ui.match must be a number between 0 and 1. Clamping to [0, 1].";
-
-export const INVALID_REFERENCE_RESOLUTION_MESSAGE =
-  "ui.reference_resolution width and height must be positive numbers. Using 1920x1080 fallback.";
+export {
+  INVALID_REFERENCE_RESOLUTION_MESSAGE,
+  INVALID_SCALE_WITH_SCREEN_SIZE_MESSAGE,
+  INVALID_SCREEN_MATCH_MESSAGE,
+  UNKNOWN_COLOR_SCHEME_MESSAGE,
+  UNKNOWN_SCREEN_MATCH_MODE_MESSAGE,
+} from "../media/ThemeSettings";
 
 export type UIMessageMap = AnimateElementsMessageMap &
   BatchElementsMessageMap &
@@ -1047,6 +1001,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected _standingOps?: number;
 
   protected _sweptBeforePlay = false;
+
+  readonly pictures = new PictureResolver({
+    context: () => this.context,
+    morphs: () => this._game.program?.morphs,
+    noteSources: (name, srcs) => this._building?.pictures.set(name, JSON.stringify(srcs)),
+  });
+
+  protected readonly themeSettings = new ThemeSettings({
+    settings: () => this.context?.config?.ui as Record<string, unknown> | undefined,
+    warn: (message) => this._game.log(message, "warning"),
+  });
 
   readonly catalog = new LayoutCatalog({
     sparkle: () => this._game.program?.sparkle,
@@ -1812,7 +1777,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return "layouts";
     }
     for (const [name, resolved] of tree.pictures) {
-      if (JSON.stringify(this.getImageSrcsByName(name)) !== resolved) {
+      if (JSON.stringify(this.pictures.getImageSrcsByName(name)) !== resolved) {
         return "layouts";
       }
     }
@@ -1995,7 +1960,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this._exits.clear();
     const epoch = this._game.connection.epoch;
-    const themeVariables = this.getThemeVariables();
+    const themeVariables = this.pictures.themeVariables();
     this.loadTheme(themeVariables);
     this._root = undefined;
     this.page.forget();
@@ -4053,12 +4018,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     property: string,
     state?: ElementState,
   ): Element {
-    const { background, src } = this.withPictureLooks(() => ({
+    const { background, src } = this.pictures.withPictureLooks(() => ({
       background: imageAssets
-        .map((a) => this.getBackgroundImageFromValue(a))
+        .map((a) => this.pictures.getBackgroundImageFromValue(a))
         .reverse()
         .join(", "),
-      src: imageAssets.flatMap((a) => this.getImageSrcsFromValue(a))[0],
+      src: imageAssets.flatMap((a) => this.pictures.getImageSrcsFromValue(a))[0],
     }));
     const el = this.createElement(parent, {
       name: PICTURE_ELEMENT_NAME,
@@ -5414,145 +5379,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  getUrl(src: string) {
-    return `url("${src}")`;
-  }
-
-  getTimingFunction(ease: Ease) {
-    return timingFunction(ease);
-  }
-
-  getAnimationShorthand(name: string, timing: AnimationTiming | undefined) {
-    const time = (value: number | string | undefined) =>
-      typeof value === "number" || (typeof value === "string" && /^-?(?:\d+\.?\d*|\.\d+)$/.test(value))
-        ? `${value}s`
-        : value || "0s";
-    const easing = timing?.easing;
-    const ease = easing ? this.context?.ease?.[easing] : undefined;
-    const iterations = timing?.iterations;
-    const fill = timing?.fill;
-    return [
-      time(timing?.duration),
-      (ease && !easing!.startsWith("$") ? this.getTimingFunction(ease) : easing) || "ease",
-      time(timing?.delay),
-      iterations === Infinity ? "infinite" : (iterations?.toString() ?? "1"),
-      timing?.direction || "normal",
-      !fill || fill === "auto" ? "none" : fill,
-      "running",
-      escapeCssIdentifier(name),
-    ].join(" ");
-  }
-
-  getImageAssets(type: string, name: string, poseOf?: (recipe: MorphRecipe) => Record<string, string>, pick?: ImagePick, from?: ShownPicture): Image[] {
-    const imageName = sortFilteredName(name);
-    const look = this.pictureLook(type, name, pick, from);
-    const layers = !look
-      ? []
-      : !poseOf || poseOf === morphRestPose
-        ? look.rest
-        : shownImageLayers(this.context, this._game.program?.morphs, look.struct, poseOf, pick);
-    return layers.map((layer) => ({ $type: "image", $name: imageName, src: layer.src }));
-  }
-
-  protected _pictureLooks?: Map<string, PictureLook>;
-
-  protected _pictureLookDepth = 0;
-
-  protected _pickFunctions?: Map<ImagePick, number>;
-
-  beginPictureLooks() {
-    if (this._pictureLookDepth++ === 0) {
-      this._pictureLooks = new Map();
-      this._pickFunctions = new Map();
-    }
-  }
-
-  endPictureLooks() {
-    if (this._pictureLookDepth > 0 && --this._pictureLookDepth === 0) {
-      this._pictureLooks = undefined;
-      this._pickFunctions = undefined;
-    }
-  }
-
-  withPictureLooks<T>(resolve: () => T): T {
-    this.beginPictureLooks();
-    try {
-      return resolve();
-    } finally {
-      this.endPictureLooks();
-    }
-  }
-
-  protected pickKey(pick: ImagePick | undefined): string | number | null {
-    if (pick === undefined) {
-      return null;
-    }
-    if (typeof pick === "string") {
-      return pick;
-    }
-    const functions = this._pickFunctions;
-    if (!functions) {
-      return -1;
-    }
-    let id = functions.get(pick);
-    if (id === undefined) {
-      id = functions.size;
-      functions.set(pick, id);
-    }
-    return id;
-  }
-
-  pictureLook(type: string, name: string, pick?: ImagePick, from?: ShownPicture): PictureLook | undefined {
-    const imageName = sortFilteredName(name);
-    const key = JSON.stringify([type, imageName, this.pickKey(pick), from === undefined ? null : [sortFilteredName(from.asset), this.pickKey(from.pick)]]);
-    const cached = this._pictureLooks?.get(key);
-    if (cached) {
-      return cached;
-    }
-    const image = resolveImageReference(this.context, { $type: type, $name: imageName });
-    if (!image) {
-      return undefined;
-    }
-    const before = from === undefined ? undefined : resolveImageReference(this.context, { $type: "", $name: sortFilteredName(from.asset) });
-    const look = resolvePictureLook(this.context, this._game.program?.morphs, image, {
-      ...(pick === undefined ? {} : { pick }),
-      ...(before ? { from: { struct: before, ...(from!.pick === undefined ? {} : { pick: from!.pick }) }, startPose: this.changeStartPose } : {}),
-    });
-    this._pictureLooks?.set(key, look);
-    return look;
-  }
-
-  protected changeStartPose = (recipe: MorphRecipe): Record<string, string> => {
-    const timing = this.morphTiming(recipe.name);
-    if (timing.trigger !== "change") {
-      return morphRestPose(recipe);
-    }
-    const head = new MorphTimeline(timing, morphRandom(recipe.name)).at(0);
-    return morphPoseAt(recipe, "offset" in head ? head.offset : 0);
-  };
-
-  protected morphTiming(morph: string): MorphTiming {
-    const written = this.context.morph?.[morph];
-    return {
-      ...default_morph().timing,
-      ...(written?.timing ?? {}),
-      replay: readMorphReplay(written?.replay),
-    } as MorphTiming;
-  }
-
   protected _morphEpoch = 0;
 
   protected _morphChanges = 0;
-
-  protected _colorSchemeReported = false;
-
-  protected _scaleWithScreenSizeReported = false;
-
-  protected _screenMatchModeReported = false;
-
-  protected _screenMatchReported = false;
-
-  protected _referenceResolutionReported = false;
 
   protected _morphConflicts = new Set<string>();
 
@@ -5597,44 +5426,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  getFraming(name: string | undefined): PictureFraming | undefined {
-    const framing = name ? this.context?.framing?.[name] : undefined;
-    if (!framing) {
-      return undefined;
-    }
-    const fraction = (value: string | number | undefined) => {
-      const parsed = typeof value === "string" && value.trim().endsWith("%") ? Number.parseFloat(value) / 100 : Number.NaN;
-      return Number.isFinite(parsed) ? parsed : 0.5;
-    };
-    const x = fraction(framing.x);
-    const y = fraction(framing.y);
-    const zoom = typeof framing.zoom === "number" && framing.zoom > 0 ? framing.zoom : 1;
-    return x === 0.5 && y === 0.5 && zoom === 1 ? undefined : { x, y, zoom };
-  }
-
-  imagePick(event: ImageInstruction, asset: string): ImagePick | undefined {
-    const context = this.context;
-    if (event.speaker === undefined || !context || (asset.at(0) === '"' && asset.at(-1) === '"')) {
-      return event.morph;
-    }
-    const imageName = sortFilteredName(asset);
-    const speaker = event.speaker || undefined;
-    const decide = (layer: ImageLayer) => linePick(context, imageName, layer, event.morph, speaker);
-    const picks = this.pictureLook("", asset, decide)?.decisions ?? [];
-    if (picks.every((pick) => pick === event.morph)) {
-      return event.morph;
-    }
-    return picks.every((pick) => pick === picks[0]) ? picks[0] : decide;
-  }
-
-  protected pictureRoot(asset: string): unknown {
-    if (asset.at(0) === '"' && asset.at(-1) === '"') {
-      return undefined;
-    }
-    const image = resolveImageReference(this.context, { $type: "", $name: sortFilteredName(asset) });
-    return image ? resolveImageAttributes(this.context, image, { visibility: false }).image : undefined;
-  }
-
   getMorphContent(
     assets: string[],
     pickOf: (asset: string) => ImagePick | undefined,
@@ -5647,12 +5438,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (channel.change && shown.length > 0) {
       this._morphChanges += 1;
     }
-    const froms = this.pairedPictures(assets, shown);
+    const froms = this.pictures.pairedPictures(assets, shown);
     const plays: MorphLayerPlay[] = [];
     const playsOf = (ref: MorphRef, owner: string | undefined): MorphPlay[] => {
       this.deliverMorphArtifact(ref);
       return ref.morphs.map((morph) => {
-        const timing = this.morphTiming(morph);
+        const timing = this.pictures.morphTiming(morph);
         const changed = ref.recipes?.[morph];
         const motion = changed === undefined ? buildMorphMotion(this.context.morph?.[morph]?.keyframes) : undefined;
         const recipe = changed ?? channel.recipes[morph] ?? "";
@@ -5675,13 +5466,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const [index, asset] of assets.entries()) {
       const first = next;
       const pick = pickOf(asset);
-      const count = cssList(this.getBackgroundImageFromString(asset, undefined, pick)).length;
+      const count = cssList(this.pictures.getBackgroundImageFromString(asset, undefined, pick)).length;
       next += count;
       if (asset.at(0) === '"' && asset.at(-1) === '"') {
         continue;
       }
       const imageName = sortFilteredName(asset);
-      const look = this.pictureLook("", asset, pick, froms[index]);
+      const look = this.pictures.pictureLook("", asset, pick, froms[index]);
       if (!look) {
         continue;
       }
@@ -5724,61 +5515,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return undefined;
     }
     return { plays, epoch: this._morphEpoch };
-  }
-
-  layeredImageFiles(name: string, pick?: ImagePick): ImageLayer[] | undefined {
-    const layers = this.pictureLook("", name, pick)?.rest ?? [];
-    return isLayeredImage(layers) ? layers : undefined;
-  }
-
-  vectorImageFiles(name: string, pick?: ImagePick): ImageLayer[] | undefined {
-    const layers = this.pictureLook("", name, pick)?.rest ?? [];
-    return layers.length > 0 && layers.every(isPictureFile) && layers.some(isVectorFile) ? layers : undefined;
-  }
-
-  protected pairedPictures(assets: string[], shown: readonly ShownPicture[]): (ShownPicture | undefined)[] {
-    const unpaired = this._game.program?.morphs?.change ? shown.map((before) => ({ before, root: this.pictureRoot(before.asset) })) : [];
-    return assets.map((asset) => {
-      const root = unpaired.length > 0 ? this.pictureRoot(asset) : undefined;
-      const at = root === undefined ? -1 : unpaired.findIndex((old) => old.root === root);
-      return at < 0 ? undefined : unpaired.splice(at, 1)[0]!.before;
-    });
-  }
-
-  getLayeredPictures(assets: string[], pickOf: (asset: string) => ImagePick | undefined, shown: readonly ShownPicture[] = []): LayeredPicture[] {
-    const pictures: LayeredPicture[] = [];
-    const froms = this.pairedPictures(assets, shown);
-    let next = 0;
-    for (const [index, asset] of assets.entries()) {
-      const first = next;
-      const pick = pickOf(asset);
-      const count = cssList(this.getBackgroundImageFromString(asset, undefined, pick)).length;
-      next += count;
-      if (asset.at(0) === '"' && asset.at(-1) === '"') {
-        continue;
-      }
-      const vector = this.vectorImageFiles(asset, pick);
-      const layers = vector ?? this.layeredImageFiles(asset, pick);
-      if (!layers || layers.length !== count) {
-        continue;
-      }
-      const from = froms[index];
-      const start = vector && from ? this.pictureLook("", asset, pick, from)?.start : undefined;
-      const starts = start?.length === layers.length && start.some((layer, at) => layer.src !== layers[at]!.src);
-      const fileOf = (layer: ImageLayer) => ({
-        src: layer.src,
-        name: pictureFileName({ src: layer.src, ...(layer.uri ? { uri: layer.uri } : {}), name: layer.struct?.$name }),
-      });
-      pictures.push({
-        layer: first,
-        span: count,
-        name: sortFilteredName(asset),
-        files: layers.map(fileOf),
-        ...(vector ? { vector: true as const } : {}),
-        ...(starts ? { start: start.map(fileOf) } : {}),
-      });
-    }
-    return pictures;
   }
 
   protected _morphStills = new Set<string>();
@@ -5909,91 +5645,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  getImageSrcsByName(name: string) {
-    const assets = this.getImageAssets("", name);
-    const srcs = assets.length ? assets.map((asset) => asset.src) : null;
-    this._building?.pictures.set(name, JSON.stringify(srcs));
-    return srcs;
-  }
-
-  getImageSrcsFromValue(value: unknown) {
-    if (value != null && typeof value === "string") {
-      return this.getImageSrcsByName(value);
-    }
-    if (
-      value != null &&
-      typeof value === "object" &&
-      "$name" in value &&
-      typeof value.$name === "string"
-    ) {
-      return this.getImageSrcsByName(value.$name);
-    }
-    return undefined;
-  }
-
-  getVideoSrcByName(name: string): string | undefined {
-    if (this.getImageSrcsByName(name)) {
-      return undefined;
-    }
-    const src = (this.context as Record<string, any>)?.["video"]?.[name]?.src;
-    return typeof src === "string" && src ? src : undefined;
-  }
-
-  getMovieMixer(): { mixer: string; mixerGain: number } {
-    const context = this.context as Record<string, any> | undefined;
-    const named = context?.["channel"]?.["movie"]?.mixer;
-    const mixer =
-      (typeof named === "string" ? named : named?.$name) || "movie";
-    const gain = context?.["mixer"]?.[mixer]?.gain;
-    return { mixer, mixerGain: typeof gain === "number" ? gain : 1 };
-  }
-
-  getBackgroundImageFromLiteral(value: string) {
-    if (value === "none" || value.includes("(")) {
-      return value;
-    }
-    return `linear-gradient(${value})`;
-  }
-
-  getImageUrlsFromBackground(background: string): string[] {
-    return cssList(background).flatMap((layer) => {
-      const url = layer.trim().match(/^url\(\s*(['"]?)(.*?)\1\s*\)$/s)?.[2];
-      return url ? [url] : [];
-    });
-  }
-
-  getBackgroundImageFromString(value: string, poseOf?: (recipe: MorphRecipe) => Record<string, string>, pick?: ImagePick, from?: ShownPicture) {
-    if (value.at(0) === '"' && value.at(-1) === '"') {
-      const literalStringValue = value.slice(1, -1);
-      return this.getBackgroundImageFromLiteral(literalStringValue);
-    }
-    const named = this.pictureLook("", value, pick, from) !== undefined;
-    const posed = named && (poseOf || pick !== undefined) ? this.getImageAssets("", value, poseOf, pick, from).map((asset) => asset.src) : undefined;
-    const srcs = posed ?? this.getImageSrcsByName(value);
-    if (srcs?.length) {
-      return srcs
-        .map((src) => this.getUrl(src))
-        .reverse()
-        .join(", ");
-    }
-    return named ? "none" : this.getBackgroundImageFromLiteral(value);
-  }
-
-  getBackgroundImageFromValue(value: unknown) {
-    if (value != null && typeof value === "string") {
-      return this.getBackgroundImageFromString(value);
-    }
-    if (
-      value != null &&
-      typeof value === "object" &&
-      "$name" in value &&
-      typeof value.$name === "string"
-    ) {
-      return this.getBackgroundImageFromString(value.$name);
-    }
-    return undefined;
-  }
-
   createRootStyle() {
     const style: Record<string, string> = {
       position: "absolute",
@@ -6072,81 +5723,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     }
     return effects;
-  }
-
-  protected getThemeVariables(): Record<string, string> {
-    const variablesStyle: Record<string, string> = {};
-    const images = this.context?.image;
-    if (images) {
-      for (const [name, image] of Object.entries(images)) {
-        if (!name.startsWith("$")) {
-          const varName = getVarName("image", name);
-          const varValue = this.getUrl(image.src);
-          if (varValue) {
-            variablesStyle[varName] = varValue;
-          }
-        }
-      }
-    }
-    for (const name of Object.keys(this.context?.layeredimage ?? {})) {
-      const varName = getVarName("image", name);
-      if (name.startsWith("$") || Object.hasOwn(variablesStyle, varName)) {
-        continue;
-      }
-      const srcs = this.getImageAssets("image", name).map((asset) => asset.src);
-      if (srcs.length) {
-        variablesStyle[varName] = srcs.map((src) => this.getUrl(src)).reverse().join(", ");
-      }
-    }
-    const colors = this.context?.color;
-    if (colors) {
-      for (const [name, color] of Object.entries(colors)) {
-        if (!name.startsWith("$")) {
-          const varName = getVarName("color", name);
-          const varValue = color.value;
-          if (varValue) {
-            variablesStyle[varName] = varValue;
-          }
-        }
-      }
-    }
-    const eases = this.context?.ease;
-    if (eases) {
-      for (const [name, ease] of Object.entries(eases)) {
-        if (!name.startsWith("$")) {
-          const varName = getVarName("ease", name);
-          const varValue = this.getTimingFunction(ease);
-          if (varValue) {
-            variablesStyle[varName] = varValue;
-          }
-        }
-      }
-    }
-    const animations = this.context?.animation;
-    if (animations) {
-      for (const [name, animation] of Object.entries(animations)) {
-        if (!name.startsWith("$")) {
-          variablesStyle[getVarName("animation", name)] =
-            this.getAnimationShorthand(name, animation.timing);
-        }
-      }
-    }
-    const fonts = this.context?.font;
-    if (fonts) {
-      for (const [name, font] of Object.entries(fonts)) {
-        if (!name.startsWith("$")) {
-          const varName = getVarName("font", name);
-          const family = font?.font_family;
-          const varValue = escapeCssIdentifier(
-            typeof family === "string" && family ? family : name,
-          );
-          if (varValue) {
-            variablesStyle[varName] = varValue;
-          }
-        }
-      }
-    }
-    return variablesStyle;
   }
 
   constructStyles(variablesStyle: Record<string, string>): void {
@@ -8266,106 +7842,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   loadTheme(variables: Record<string, string>): void {
     const breakpoints = this.context?.config?.ui?.breakpoints;
-    const scale_with_screen_size = this.scaleWithScreenSizeSetting();
-    const reference_resolution = this.referenceResolutionSetting();
-    const screen_match_mode = this.screenMatchModeSetting();
-    const match = this.screenMatchSetting();
-    const color_scheme = this.colorSchemeSetting();
+    const settings = this.themeSettings.read();
     if (breakpoints) {
       this.enqueueUI(
-        SetThemeMessage.type.request({
-          breakpoints,
-          scale_with_screen_size,
-          reference_resolution,
-          screen_match_mode,
-          match,
-          color_scheme,
-          variables: Object.keys(variables),
-        }),
+        SetThemeMessage.type.request({ breakpoints, ...settings, variables: Object.keys(variables) }),
       );
     }
-  }
-
-  protected scaleWithScreenSizeSetting(): boolean {
-    const setting = this.context?.config?.ui?.scale_with_screen_size;
-    if (typeof setting === "boolean") {
-      return setting;
-    }
-    if (setting != null && !this._scaleWithScreenSizeReported) {
-      this._scaleWithScreenSizeReported = true;
-      this._game.log(INVALID_SCALE_WITH_SCREEN_SIZE_MESSAGE, "warning");
-    }
-    return true;
-  }
-
-  protected referenceResolutionSetting(): UIReferenceResolution {
-    const setting = this.context?.config?.ui?.reference_resolution as
-      | { width?: unknown; height?: unknown }
-      | undefined;
-    const rawWidth = setting && typeof setting === "object" ? setting.width : undefined;
-    const rawHeight = setting && typeof setting === "object" ? setting.height : undefined;
-    const validWidth =
-      typeof rawWidth === "number" && Number.isFinite(rawWidth) && rawWidth > 0;
-    const validHeight =
-      typeof rawHeight === "number" && Number.isFinite(rawHeight) && rawHeight > 0;
-    const invalid =
-      setting != null &&
-      (typeof setting !== "object" ||
-        (rawWidth != null && !validWidth) ||
-        (rawHeight != null && !validHeight));
-    if (invalid && !this._referenceResolutionReported) {
-      this._referenceResolutionReported = true;
-      this._game.log(INVALID_REFERENCE_RESOLUTION_MESSAGE, "warning");
-    }
-    return {
-      width: validWidth ? rawWidth : 1920,
-      height: validHeight ? rawHeight : 1080,
-    };
-  }
-
-  protected screenMatchModeSetting(): ScreenMatchMode {
-    const setting = this.context?.config?.ui?.screen_match_mode;
-    const known = SCREEN_MATCH_MODES.find((m) => m === setting);
-    if (known) {
-      return known;
-    }
-    if (setting != null && !this._screenMatchModeReported) {
-      this._screenMatchModeReported = true;
-      this._game.log(UNKNOWN_SCREEN_MATCH_MODE_MESSAGE, "warning");
-    }
-    return "match";
-  }
-
-  protected screenMatchSetting(): number {
-    const setting = this.context?.config?.ui?.match;
-    if (typeof setting === "number" && Number.isFinite(setting)) {
-      if (setting >= 0 && setting <= 1) {
-        return setting;
-      }
-      if (!this._screenMatchReported) {
-        this._screenMatchReported = true;
-        this._game.log(INVALID_SCREEN_MATCH_MESSAGE, "warning");
-      }
-      return Math.min(1, Math.max(0, setting));
-    }
-    if (setting != null && !this._screenMatchReported) {
-      this._screenMatchReported = true;
-      this._game.log(INVALID_SCREEN_MATCH_MESSAGE, "warning");
-    }
-    return 1;
-  }
-
-  protected colorSchemeSetting(): ColorSchemeSetting {
-    const setting = this.context?.config?.ui?.color_scheme;
-    const known = COLOR_SCHEME_SETTINGS.find((s) => s === setting);
-    if (known) {
-      return known;
-    }
-    if (setting != null && !this._colorSchemeReported) {
-      this._colorSchemeReported = true;
-      this._game.log(UNKNOWN_COLOR_SCHEME_MESSAGE, "warning");
-    }
-    return "system";
   }
 
   hideLayout(...structNames: string[]): void {
@@ -9172,7 +8654,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   runCutscene(cutscene: CutsceneInstruction & { playId?: number }): number {
     const id = this.nextTriggerId();
-    const src = this.getVideoSrcByName(cutscene.name);
+    const src = this.pictures.getVideoSrcByName(cutscene.name);
     if (!src) {
       this.enableTrigger(id);
       return id;
@@ -9195,7 +8677,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       src,
       loop: Boolean(cutscene.loop),
       muted: Boolean(cutscene.mute),
-      ...this.getMovieMixer(),
+      ...this.pictures.getMovieMixer(),
       ...(cutscene.playId != null ? { playId: cutscene.playId } : {}),
     };
     if (cutscene.using) {
@@ -10006,6 +9488,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return [...this.catalog.transientTargets];
   }
 
+  getImageSrcsByName(name: string): string[] | null {
+    return this.pictures.getImageSrcsByName(name);
+  }
+
+  layeredImageFiles(name: string): ImageLayer[] | undefined {
+    return this.pictures.layeredImageFiles(name);
+  }
+
+  getFraming(name: string | undefined): PictureFraming | undefined {
+    return this.pictures.getFraming(name);
+  }
+
   getFontNamesForLayout(layoutName: string): string[] {
     return this.catalog.fontNames(layoutName);
   }
@@ -10195,18 +9689,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     }
     this.streams.hold();
-  }
-
-  getTravelTiming(
-    event: { after?: number; over?: number; ease?: string },
-    instant: boolean,
-  ): PictureTravel["timing"] {
-    const easeDefinition = event.ease ? this.context?.ease?.[event.ease] : null;
-    return {
-      delay: instant ? "0s" : `${event.after ?? 0}s`,
-      duration: instant ? "0s" : `${event.over ?? 0}s`,
-      easing: easeDefinition != null ? this.getTimingFunction(easeDefinition) : "ease",
-    };
   }
 
   getAnimationDefinition(event: AnimationEvent, instant: boolean): Animation | undefined {
@@ -11048,7 +10530,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected nextView(e: ImageInstruction, view: PictureView): PictureView {
         if (e.assets?.length) {
-          return e.control === "show" ? { framing: $.getFraming(e.at), picture: true, show: e } : view;
+          return e.control === "show" ? { framing: $.pictures.getFraming(e.at), picture: true, show: e } : view;
         }
         if (e.control === "hide") {
           return { picture: view.picture };
@@ -11056,7 +10538,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (e.control === "animate" && e.to && view.picture) {
           const start = e.after ?? 0;
           return start >= (view.travelStart ?? -Infinity)
-            ? { picture: true, framing: $.getFraming(e.to), travelStart: start, ...(view.show ? { show: view.show } : {}) }
+            ? { picture: true, framing: $.pictures.getFraming(e.to), travelStart: start, ...(view.show ? { show: view.show } : {}) }
             : view;
         }
         return view;
@@ -11080,47 +10562,47 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const instructions: WriteImageInstruction[] = [];
         for (const e of sequence) {
           const before = instant || e.control !== "show" ? undefined : view.show;
-          const shown = before?.assets?.map((asset) => ({ asset, pick: $.imagePick(before, asset) }));
+          const shown = before?.assets?.map((asset) => ({ asset, pick: $.pictures.imagePick(before, asset) }));
           view = this.nextView(e, view);
           const framing = view.framing;
           const out: WriteImageInstruction = { control: e.control };
           if (e.control === "animate" && e.to && view.picture && !e.assets?.length) {
-            const destination = instant ? framing : $.getFraming(e.to);
+            const destination = instant ? framing : $.pictures.getFraming(e.to);
             out.travel = {
               ...(destination ? { framing: destination } : {}),
-              timing: $.getTravelTiming(e, instant),
+              timing: $.pictures.getTravelTiming(e, instant),
             };
           }
           const plays = pictureLineAnimations($.context as AnimationContext, e, instant, { layerElementName: elementName, revealLayer });
           const targetAnimations: LineAnimation[] = plays.targetAnimations;
           const assets = e.assets;
           if (assets && assets.length > 0) {
-            const content = $.withPictureLooks(() => {
+            const content = $.pictures.withPictureLooks(() => {
               const imageNames = assets.join(" ");
               const videoSrcs = assets
-                .map((a) => $.getVideoSrcByName(a))
+                .map((a) => $.pictures.getVideoSrcByName(a))
                 .filter((s): s is string => Boolean(s));
               const imageAssets = assets.filter(
-                (a) => !$.getVideoSrcByName(a),
+                (a) => !$.pictures.getVideoSrcByName(a),
               );
               const picks = new Map<string, ImagePick | undefined>();
               const pickOf = (a: string) => {
                 if (!picks.has(a)) {
-                  picks.set(a, $.imagePick(e, a));
+                  picks.set(a, $.pictures.imagePick(e, a));
                 }
                 return picks.get(a);
               };
               const background =
                 imageAssets.length > 0
                   ? imageAssets
-                      .map((a) => $.getBackgroundImageFromString(a, undefined, pickOf(a)))
+                      .map((a) => $.pictures.getBackgroundImageFromString(a, undefined, pickOf(a)))
                       .reverse()
                       .join(", ")
                   : "none";
               const srcsOf = (a: string) =>
                 pickOf(a) === undefined
-                  ? $.getImageSrcsFromValue(a)
-                  : $.getImageAssets("", a, undefined, pickOf(a)).map((asset) => asset.src);
+                  ? $.pictures.getImageSrcsFromValue(a)
+                  : $.pictures.getImageAssets("", a, undefined, pickOf(a)).map((asset) => asset.src);
               const src = imageAssets.flatMap((a) => srcsOf(a))[0];
               const srcs = [
                 ...new Set([
@@ -11144,7 +10626,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                     const named = srcsOf(a);
                     return named?.length
                       ? named
-                      : $.getImageUrlsFromBackground($.getBackgroundImageFromString(a, undefined, pickOf(a)));
+                      : $.pictures.getImageUrlsFromBackground($.pictures.getBackgroundImageFromString(a, undefined, pickOf(a)));
                   }),
                 ),
               ];
@@ -11157,7 +10639,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                   src: videoSrc,
                   loop: !e.once,
                   muted: Boolean(e.mute),
-                  ...$.getMovieMixer(),
+                  ...$.pictures.getMovieMixer(),
                   ...($.showsMovieStill() ? { preview: true } : {}),
                 };
               }
@@ -11165,7 +10647,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               if (morph) {
                 content.morph = morph;
               }
-              const pictures = $.getLayeredPictures(imageAssets, pickOf, shown);
+              const pictures = $.pictures.getLayeredPictures(imageAssets, pickOf, shown);
               if (pictures.length > 0) {
                 content.pictures = pictures;
               }

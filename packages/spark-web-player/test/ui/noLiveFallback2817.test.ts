@@ -127,7 +127,7 @@ end
     Object.defineProperty(playback, "placeholders", { configurable: true, get: () => true, set: () => {} });
     await h.ready;
     const ui = (h.game as unknown as { module: { ui: { getLayeredPictures(assets: string[], pick: () => undefined): LayeredPicture[] } } }).module.ui;
-    expect(ui.getLayeredPictures(["kit"], () => undefined)).toMatchObject([
+    expect(ui.pictures.getLayeredPictures(["kit"], () => undefined)).toMatchObject([
       { layer: 0, span: 3, name: "kit", vector: true, files: [{ src: expect.stringContaining("svg") }, { src: "/src/paint.png" }, { src: expect.stringContaining("svg") }] },
     ]);
     await h.preview(source.split("\n").findIndex((line) => line.includes("First line.")));

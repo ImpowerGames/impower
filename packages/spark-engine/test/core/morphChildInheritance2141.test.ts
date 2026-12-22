@@ -42,7 +42,7 @@ describe("the engine plays a child morph with its inherited timing and motion", 
     const harness = createHarness(source);
     await harness.ready;
     const ui: any = harness.game.module.ui;
-    const timing = ui.morphTiming(name);
+    const timing = ui.pictures.morphTiming(name);
     expect(timing.duration).toBe(0.75);
     expect(timing.easing).toBe("linear");
     expect(JSON.stringify(buildMorphMotion(ui.context.morph?.[name]?.keyframes))).toContain("mouth");
