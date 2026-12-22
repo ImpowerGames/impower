@@ -1,11 +1,16 @@
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import { SceneTracker, type SceneTransition } from "../classes/SceneTracker";
 import type { ProgramView } from "../program/ProgramView";
+import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
+import { sceneArrivals } from "../utils/sceneArrivals";
 import type { StoryPositions } from "../utils/storyPositions";
 
 export interface SceneHost {
   readonly observes: boolean;
-  readonly positions: Pick<StoryPositions, "current" | "scene" | "stack">;
+  readonly positions: Pick<
+    StoryPositions,
+    "current" | "next" | "resumes" | "scene" | "stack"
+  >;
   entered(transition: SceneTransition): void;
 }
 
@@ -19,6 +24,11 @@ export class SceneObserver {
     return this._tracker;
   }
 
+  protected _arrivals: {
+    root: ProgramRoot;
+    byScene: ReadonlyMap<string, ReadonlySet<ProgramAddress>>;
+  } | null = null;
+
   constructor(view: ProgramView, host: SceneHost) {
     this._view = view;
     this._host = host;
@@ -31,6 +41,46 @@ export class SceneObserver {
 
   reset(): void {
     this._tracker.reset();
+  }
+
+  arrivals(): readonly ProgramAddress[] {
+    if (!this._host.observes) {
+      return [];
+    }
+    const { positions } = this._host;
+    const next = positions.next();
+    const addresses = positions
+      .resumes()
+      .filter((address) => this.isElsewhere(this._view.sceneOf(address)));
+    if (
+      next !== undefined &&
+      (!this._view.sceneMapSettled ||
+        this.isElsewhere(this._view.sceneOf(next)))
+    ) {
+      addresses.push(next);
+    }
+    for (const [scene, entries] of this.arrivalsByScene()) {
+      if (this.isElsewhere(scene)) {
+        addresses.push(...entries);
+      }
+    }
+    return addresses;
+  }
+
+  protected arrivalsByScene(): ReadonlyMap<string, ReadonlySet<ProgramAddress>> {
+    const root = this._view.root;
+    if (this._arrivals?.root !== root) {
+      this._arrivals = { root, byScene: sceneArrivals(root) };
+    }
+    return this._arrivals.byScene;
+  }
+
+  protected isElsewhere(scene: string | null): boolean {
+    return (
+      scene !== null &&
+      scene !== this._tracker.current &&
+      !this._view.isFunctionFlow(scene)
+    );
   }
 
   observe(address: ProgramAddress | null | undefined): void {

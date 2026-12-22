@@ -82,7 +82,7 @@ flowchart TD
 | `ProgramView` | `packages/spark-engine/src/game/core/program/ProgramView.ts` | `_program`, `_scripts`, `_locator`, `_sceneProgram`, `_definesContextBuilds`, `_definesContextBuilt`, `_declaredStyles`, `_overlaidStyles`, `_storyGlobals`. The loaded program: its root, locations, scenes and the context built from its defines. |
 | `StoryRunner` | `packages/spark-engine/src/game/core/execution/StoryRunner.ts` | `_positions`, `_seed`, `_storyEnded`, `_storyEndedAt`, `_tunnelEndsAtBase`, `_tunnelEndedAt`, `_executingAddress`, `_executingLocation`, `_awaiting`, `_executionStepLimit`, `_executionStepsRemaining`, `_callDepthLimit`, `_executionBudgetExhausted`, `_stepping`, `_steppingInThroughEntry`, `_executedSince`, `_runtimeState`, `_beatStartInterpreter`. The only caller of `vm.run`: continues, steps, jumps and chooses, and keeps the record of what ran. |
 | `BeatPresenter` (beside the ten) | `packages/spark-engine/src/game/core/execution/BeatPresenter.ts` | `_ending`, `_errorEnding`, `_startingDisplayMode`, `_finishingRun`, `_carrying`, `_simulatedScreenLine`. Takes beats out of the interpreter's queue and shows them, and ends the story on the page. `StoryRunner` decides when the VM runs and this decides what the player then sees; one file holding both would exceed the limit. Every beat taken out of the queue passes `ui.scopes.due`. |
-| `SceneObserver` (beside the ten) | `packages/spark-engine/src/game/core/execution/SceneObserver.ts` | `_tracker`. Notes which scene the story stands in and announces an entry. The runner, a connect, a preview and a rewind all observe scenes, so none of them owns it. |
+| `SceneObserver` (beside the ten) | `packages/spark-engine/src/game/core/execution/SceneObserver.ts` | `_arrivals`, `_tracker`. Notes which scene the story stands in, announces an entry, and names the addresses where a batch of instructions can enter another scene. The runner, a connect, a preview and a rewind all observe scenes, so none of them owns it. |
 | `RunReporter` (beside the ten) | `packages/spark-engine/src/game/core/execution/RunReporter.ts` | `_runtimeErrorsReported`. Sends the `game/*` notifications: a beat shown, a stop, the lines that ran, an error. PLAY, the debugger and a preview all report, and only this file imports those message classes. |
 | `PlayerAdvance` (beside the ten) | `packages/spark-engine/src/game/core/execution/PlayerAdvance.ts` | No state. What a click, a tap, a choice or an automatic advance does: ignored after an ending, forward through the history when behind the latest beat, onward otherwise. |
 | `RunHistoryController` | `packages/spark-engine/src/game/core/execution/RunHistoryController.ts` | `_checkpoints`, `_checkpointByteBudget`, `_run`, `_playedMenus`, `_rolls`, `_rollsDrawing`, `_shownChoices`. The beats of the run and their checkpoints, and rolling back and forward through them. |
@@ -107,6 +107,31 @@ The other files in these folders are parts of one collaborator:
 | `packages/spark-engine/src/game/core/route/routeResumePoints.ts` | `RoutePlanner` | Finds the checkpoint a search or a replay can start from after an edit. |
 | `packages/spark-engine/src/game/core/route/routeEnding.ts` | `RoutePlanner` | Reads the ending ahead of a target that shows no beat. |
 | `packages/spark-engine/src/game/core/route/routeSearchFailure.ts` | `RoutePlanner` | Says why a search found no route. |
+
+## Running the story
+
+`StoryRunner` calls `vm.run` in two ways.
+
+| Method | Used for | `steps` |
+| --- | --- | --- |
+| `runToStop()` | `continue`, `step("continue")` and a route's replay | Everything left in the step budget: one call normally runs a whole beat. |
+| `stepInstruction()` | A debugger stepping in, over or out | `1`: the step ends on a line or a frame, which only the runner knows. |
+
+A batch leaves the same records as running its instructions one at a time. What the runner needs between two instructions comes from the options of the run or from its result:
+
+| Between two instructions | In a batch |
+| --- | --- |
+| Which addresses ran, for the route's cursor and its steps' checkpoints | `recordExecuted`. A checkpoint is only taken when a beat is shown, so every address of a batch belongs to the same one. The runner passes them on in order after the run. |
+| The write watch of a route's target, which starts after the step before the target | The address of that step is a stop (`RoutePlanner.watchesAfter`). |
+| Entering a scene, announced and saved after the scene's first instruction | Every address where another scene can be entered is a stop (`SceneObserver.arrivals`): its symbols, its default choices, the frames that return to it, and the next instruction. A replay announces no scene, so it has none of these stops. |
+| A breakpoint of the author's | Its address is a stop. A replay does not stop at one, so a replay leaves them out. |
+| A watched variable that is written | `watches: "check"`, as in a single step. |
+| The step budget | `steps` is what is left. A library function that calls the script back and passes the budget ends the story, as in a single step, though the batch notices when the call returns. |
+| The call depth limit | `callDepth`. |
+| The beat's addresses, conditions, choices and diagnostics | The result lists them in the order they happened. |
+| The line the story stood on before the last instruction | The end of the step before it (`stepStarts`). An instruction and what it called back are one step. |
+
+A stop the author did not ask for is never reported: the runner notes what it stopped for and runs on.
 
 ## Hosts
 

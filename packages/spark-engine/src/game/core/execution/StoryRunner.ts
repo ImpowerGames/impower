@@ -29,6 +29,7 @@ import type { ProgramView } from "../program/ProgramView";
 import type { DocumentLocation } from "../types/DocumentLocation";
 import type { ScriptLocation } from "../types/ScriptLocation";
 import { drawsSettled } from "../utils/drawsSettled";
+import { stepStarts } from "../utils/programSteps";
 import { storyPositions, type StoryPositions } from "../utils/storyPositions";
 import { storyRuns } from "../utils/storyRuns";
 import type { BeatPresenter } from "./BeatPresenter";
@@ -56,6 +57,8 @@ export interface RunnerHost {
   readonly replaying: boolean;
   readonly holdingFlush: boolean;
   readonly recordsExecuted: boolean;
+  readonly awaitsRouteStep: boolean;
+  readonly stopsAfter: ProgramAddress | null;
   readonly reachedTarget: boolean;
   readonly interpreter: Pick<
     InterpreterModule,
@@ -87,7 +90,7 @@ export interface RunnerHost {
 }
 
 interface StepOrigin {
-  readonly traversal: Traversal;
+  readonly traversal: Exclude<Traversal, "continue">;
   readonly depth: number;
   readonly location: ScriptLocation | null;
   returnedAt?: ProgramAddress;
@@ -146,7 +149,7 @@ export class StoryRunner {
     "addresses" | "entryCode" | "watches"
   >;
 
-  protected readonly _scenes: Pick<SceneObserver, "observe">;
+  protected readonly _scenes: Pick<SceneObserver, "arrivals" | "observe">;
 
   protected readonly _beats: Pick<
     BeatPresenter,
@@ -425,7 +428,7 @@ export class StoryRunner {
     this._stepping = true;
     try {
       do {
-        done = this.stepWithinBudget();
+        done = this.runToStop();
       } while (!done);
     } finally {
       if (outer) {
@@ -466,9 +469,12 @@ export class StoryRunner {
     this._stepping = true;
     let done = false;
     try {
-      done = this.stepWithinBudget(traversal, origin);
-      while (!done && traversal !== "continue") {
-        done = this.stepWithinBudget(traversal, origin);
+      if (traversal === "continue") {
+        done = this.runToStop();
+      } else {
+        do {
+          done = this.stepToStop(traversal, origin);
+        } while (!done);
       }
     } finally {
       if (outer) {
@@ -490,15 +496,20 @@ export class StoryRunner {
     this._executionStepsRemaining = this._executionStepLimit;
   }
 
-  protected stepWithinBudget(
-    traversal: Traversal = "continue",
-    origin?: { depth: number; location: ScriptLocation | null },
+  runToStop(): boolean {
+    for (;;) {
+      const done = this.advance(null);
+      if (done !== undefined) {
+        return done;
+      }
+    }
+  }
+
+  protected stepToStop(
+    traversal: StepOrigin["traversal"],
+    origin: { depth: number; location: ScriptLocation | null },
   ): boolean {
-    const step: StepOrigin = {
-      traversal,
-      depth: origin?.depth ?? this._vm.standing().callDepth,
-      location: origin?.location ?? this._executingLocation,
-    };
+    const step: StepOrigin = { traversal, ...origin };
     for (;;) {
       const done = this.advance(step);
       if (done !== undefined) {
@@ -507,7 +518,7 @@ export class StoryRunner {
     }
   }
 
-  protected advance(step: StepOrigin): boolean | undefined {
+  protected advance(step: StepOrigin | null): boolean | undefined {
     if (!this.spendStep()) {
       return true;
     }
@@ -516,10 +527,15 @@ export class StoryRunner {
     if (status !== "paused" && this._host.arriveAtTarget()) {
       return true;
     }
-    if (this.showsQueued(step.traversal) || !storyRuns(status)) {
+    if (this.showsQueued(step) || !storyRuns(status)) {
       return this.showQueued(step, status);
     }
-    return this.runInstruction(step, status);
+    if (status === "ready") {
+      this._beatStartInterpreter = structuredClone(
+        this._host.interpreter.state,
+      );
+    }
+    return step ? this.stepInstruction(step) : this.runBatch();
   }
 
   protected spendStep(): boolean {
@@ -554,19 +570,19 @@ export class StoryRunner {
     }
   }
 
-  protected showsQueued(traversal: Traversal): boolean {
+  protected showsQueued(step: StepOrigin | null): boolean {
     return (
       this._host.interpreter.shouldFlush() &&
-      !(traversal === "continue" && this._beats.readsAhead()) &&
+      !(!step && this._beats.readsAhead()) &&
       !this._beats.simulationCarriesScreenLine()
     );
   }
 
   protected showQueued(
-    step: StepOrigin,
+    step: StepOrigin | null,
     status: Standing["status"],
   ): boolean | undefined {
-    if (step.traversal !== "continue" && this._beats.presentsAtStop()) {
+    if (step && this._beats.presentsAtStop()) {
       const next = this._host.interpreter.nextBeat;
       if (
         storyRuns(status) &&
@@ -583,15 +599,120 @@ export class StoryRunner {
     return this._beats.showQueued() || undefined;
   }
 
-  protected runInstruction(
-    step: StepOrigin,
-    status: Standing["status"],
-  ): boolean | undefined {
-    if (status === "ready") {
-      this._beatStartInterpreter = structuredClone(
-        this._host.interpreter.state,
-      );
+  protected runBatch(): boolean | undefined {
+    const { simulating } = this._host;
+    const budget = this._executionStepsRemaining + 1;
+    const run = this._vm.run({
+      steps: budget,
+      callbackSteps: budget - 1,
+      callDepth: this._callDepthLimit,
+      tunnelAtBase: this.tunnelAtBase,
+      recordBeatAddresses: true,
+      recordExecuted: true,
+      breakpoints: this.batchStops(),
+      watches: this._breakpoints.watches.length > 0 ? "check" : "ignore",
+    });
+    this._executionStepsRemaining -= Math.max(0, run.steps - 1);
+    const overran = run.steps > budget;
+    const last = this.passEarlierSteps(run);
+    const ownDiagnostics =
+      run.diagnostics.findLastIndex(
+        ({ severity, address }) =>
+          severity === "warning" &&
+          !(address !== null && last.includes(address)),
+      ) + 1;
+    this.noteRun(run, overran, ownDiagnostics);
+    if (overran) {
+      return undefined;
     }
+    if (run.stop.kind === "chose") {
+      this.noteChoiceTaken(run.stop.choices, run.stop.index);
+    }
+    const hit = this.hitsBreakpoint(run, last);
+    if (
+      !hit &&
+      (run.stop.kind === "depthLimit" ||
+        (run.stop.kind === "breakpoint" &&
+          run.standing.callDepth > this._callDepthLimit))
+    ) {
+      return this.stopAtDepthLimit();
+    }
+    this.queueShown(run.stop, this.standAt(run.standing.previous));
+    if (hit && !simulating) {
+      this._host.notifyHitBreakpoint();
+      return true;
+    }
+    return run.stop.kind === "breakpoint" ? undefined : false;
+  }
+
+  protected batchStops(): ProgramAddress[] {
+    const { simulating, stopsAfter } = this._host;
+    return [
+      ...(simulating ? [] : this._breakpoints.addresses),
+      ...this._scenes.arrivals(),
+      ...(stopsAfter === null ? [] : [stopsAfter]),
+    ];
+  }
+
+  protected hitsBreakpoint(
+    run: RunResult,
+    last: readonly ProgramAddress[],
+  ): boolean {
+    const asked = this._breakpoints.addresses;
+    return (
+      run.breaks.some(
+        (hit) => hit.kind === "write" || asked.includes(hit.address),
+      ) ||
+      (this._host.simulating && last.some((address) => asked.includes(address)))
+    );
+  }
+
+  protected passEarlierSteps({
+    executed,
+    standing,
+  }: RunResult): readonly ProgramAddress[] {
+    const host = this._host;
+    const starts = stepStarts(this._view.root, executed, standing.at);
+    const start = starts.at(-1) ?? 0;
+    const last = executed.slice(start);
+    const before = executed[start - 1];
+    if (before !== undefined) {
+      this._executingAddress = before;
+      this.standAt(before);
+    }
+    if (host.awaitsRouteStep) {
+      const passed = host.recordsExecuted
+        ? executed.slice(0, start)
+        : starts.slice(1).map((next) => executed[next - 1]!);
+      for (const address of passed) {
+        host.passed(address);
+      }
+    }
+    this._executedSince = host.recordsExecuted ? last : [];
+    return last;
+  }
+
+  protected standAt(
+    address: ProgramAddress | null,
+  ): ScriptLocation | undefined {
+    const location = this._view.scriptLocationOf(address);
+    if (location) {
+      this._executingLocation = location;
+    }
+    return location;
+  }
+
+  protected stopAtDepthLimit(): true {
+    this._vm.end();
+    this._host.report(
+      callDepthExceededMessage(this._callDepthLimit),
+      ErrorType.Error,
+    );
+    this._host.stoppedByEngine();
+    return true;
+  }
+
+  protected stepInstruction(step: StepOrigin): boolean | undefined {
     const budget = this._executionStepsRemaining;
     const run = this._vm.run({
       steps: 1,
@@ -614,20 +735,10 @@ export class StoryRunner {
       return undefined;
     }
     if (run.stop.kind === "depthLimit") {
-      this._vm.end();
-      this._host.report(
-        callDepthExceededMessage(this._callDepthLimit),
-        ErrorType.Error,
-      );
-      this._host.stoppedByEngine();
-      return true;
+      return this.stopAtDepthLimit();
     }
     const executedBefore = this._executingLocation;
-    const location = this._view.scriptLocationOf(run.standing.previous);
-    if (location) {
-      this._executingLocation = location;
-    }
-    this.queueShown(run.stop, location);
+    this.queueShown(run.stop, this.standAt(run.standing.previous));
     if (this._host.simulating) {
       return false;
     }
@@ -635,9 +746,7 @@ export class StoryRunner {
       this._host.notifyHitBreakpoint();
       return true;
     }
-    return step.traversal === "continue"
-      ? false
-      : this.finishStep(step, executedBefore);
+    return this.finishStep(step, executedBefore);
   }
 
   protected queueShown(
@@ -712,7 +821,11 @@ export class StoryRunner {
     return false;
   }
 
-  protected noteRun(run: RunResult, overran: boolean): void {
+  protected noteRun(
+    run: RunResult,
+    overran: boolean,
+    earlierDiagnostics = 0,
+  ): void {
     for (const condition of run.conditions) {
       this._runtimeState.recordCondition(condition.value);
     }
@@ -724,8 +837,16 @@ export class StoryRunner {
         this._tunnelEndedAt = stop.address;
       }
     }
+    const interrupted = stop.kind === "ended" && stop.ending === "error";
+    if (overran && !interrupted) {
+      this.endInError();
+    }
+    this.reportDiagnostics(run.diagnostics.slice(0, earlierDiagnostics));
     this.reportDiagnostics(
-      overran ? run.diagnostics.slice(0, -1) : run.diagnostics,
+      run.diagnostics.slice(
+        earlierDiagnostics,
+        overran && interrupted ? -1 : undefined,
+      ),
     );
     for (const address of run.beatAddresses) {
       this._runtimeState.recordExecution(address);

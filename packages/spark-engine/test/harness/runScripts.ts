@@ -1,0 +1,292 @@
+export const SCENES = `store mood = 0
+store mark = 0
+
+scene start
+  Before.
+  & mood = 1
+  if mood == 1 then
+    & mark = mark + 1
+    -> helper ->
+  end
+  & mark = mark + 10
+  After {mark}.
+  -> later
+end
+
+scene helper
+  & mark = mark + 100
+  & mood = mood + 1
+  Inside {mood}.
+  if mood > 1 then
+    & mark = mark + 1000
+    ->->
+  end
+  ->->
+end
+
+scene later
+  & mark = 0
+  -> later.close
+  branch close
+    & mark = 5
+    Close {mark}.
+    -> start_again
+  end
+end
+
+scene start_again
+  -> END
+end
+`;
+
+export const THREADS = `store seen = 0
+
+scene start
+  Pick.
+  & seen = 1
+  <- offer
+  & seen = seen + 1
+  <- fallback
+  & seen = seen + 1
+  done
+end
+
+scene offer
+  & seen = seen + 10
+  Offered {seen}.
+  choose
+    * [Yes]
+      & seen = seen + 100
+      Yes {seen}.
+      -> last
+    * [No]
+      -> start
+  end
+  done
+end
+
+scene fallback
+  & seen = seen + 1000
+  done
+end
+
+scene last
+  & seen = 0
+  Last {seen}.
+  done
+end
+`;
+
+export const DEFAULT_CHOICE = `store seen = 0
+
+scene start
+  First.
+  <- offer
+  & seen = seen + 1
+  Second {seen}.
+  done
+end
+
+scene offer
+  & seen = seen + 10
+  choose
+    * ->
+      & seen = seen + 100
+      Fell through {seen}.
+      -> last
+  end
+  done
+end
+
+scene last
+  & seen = seen + 1000
+  Last {seen}.
+  done
+end
+`;
+
+export const CLOSURES = `store act = nil
+store total = 0
+
+scene start
+  First.
+  & total = 1
+  -> maker ->
+  & total = total + 1
+  & act(2)
+  & total = total + 1
+  Called {total}.
+  & use(act)
+  Again {total}.
+  -> END
+end
+
+scene maker
+  local step = 10
+  & act = function(n)
+    total = total + n * step
+    return total
+  end
+  & total = total + 1
+  ->->
+end
+
+function use(f)
+  total = total + 1
+  return f(3)
+end
+`;
+
+export const CALLBACKS = `store t = {5, 3, 4, 1, 2}
+store v = nil
+store out = ""
+store ok = true
+store held = nil
+
+function less(a, b)
+  local first = a
+  return first < b
+end
+
+function sum(a, b)
+  if less(1, 2) then
+    return 7
+  end
+  return 8
+end
+
+scene start
+  First.
+  & v = setmetatable({}, { __add = sum, __index = function(t, k) return k end })
+  & table.sort(t, less)
+  & held = table.sort
+  Sorted {t[1]}.
+  & held(t, function(a, b) return b < a end)
+  & out = v.missing
+  & out = v + 1
+  Added {out}.
+  & ok = pcall(function() local x = nil; return x.y end)
+  & ok = pcall(function() return less(1, 2) end)
+  Tried {ok}.
+  & table.sort(t, less)
+  -> END
+end
+`;
+
+export const CALLBACK_ERROR = `store t = {3, 1, 2}
+store n = 0
+
+function less(a, b)
+  n = n + 1
+  return a.x < b.x
+end
+
+scene start
+  First.
+  & n = 1
+  & table.sort(t, less)
+  Never.
+end
+`;
+
+export const PLAIN_ERROR = `store n = 0
+
+function broken()
+  n = n + 1
+  local missing = nil
+  return missing.name
+end
+
+scene start
+  First.
+  & n = 1
+  & n = broken()
+  Never.
+end
+`;
+
+export const RECURSION = `store n = 0
+
+function deeper(k)
+  n = n + 1
+  return deeper(k + 1)
+end
+
+scene start
+  First.
+  & n = 1
+  & deeper(1)
+  Never.
+end
+`;
+
+export const LOOP = `store n = 0
+
+scene start
+  First.
+  for i = 1, 6 do
+    n = n + i
+  end
+  Counted {n}.
+  while true do
+    n = n + 1
+  end
+  Never.
+end
+`;
+
+export const MENUS = `store trust = 0
+
+scene start
+  HERO: Hello.
+  choose
+    * [Ask]
+      & trust = trust + 1
+      HERO: I asked.
+    * [Wait]
+      & trust = trust - 1
+      HERO: I waited.
+  end
+  if trust > 0 then
+    & trust = trust + 1
+    GUARD: Come in.
+  else
+    GUARD: Go away.
+    -> outside
+  end
+  for i = 1, 3 do
+    & trust = trust + i
+    Step {i}.
+  end
+  choose
+    + [Leave] -> outside
+    + [Stay]
+      Stayed {trust}.
+  end
+  -> outside
+end
+
+scene outside
+  & trust = trust * 2
+  Outside {trust}.
+  done
+end
+`;
+
+export const WARNINGS = `store n = 0
+
+function broken()
+  n = n + 1
+  local missing = nil
+  return missing.name
+end
+
+scene start
+  First.
+  & n = 1
+  Second > .. third.
+  & n = 2
+  Fourth > .. fifth {broken()}.
+  Never.
+end
+`;

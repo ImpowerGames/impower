@@ -290,6 +290,18 @@ export class RoutePlanner {
     return this._routeDecisionsFrom !== null;
   }
 
+  get awaitsStep(): boolean {
+    const route = this._plannedRoute;
+    return route !== null && this._plannedRouteStepCursor < route.steps.length;
+  }
+
+  get watchesAfter(): ProgramAddress | null {
+    const steps = this._plannedRoute?.steps;
+    return steps && this._plannedRouteStepCursor <= steps.length - 2
+      ? steps[steps.length - 2]!.address
+      : null;
+  }
+
   get pinnedOptions(): PinnedOptions {
     const root = this._view.root;
     const held = this._pinnedOptions;

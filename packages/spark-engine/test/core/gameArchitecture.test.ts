@@ -197,6 +197,16 @@ describe("the game and its collaborators", () => {
     expect(runs).toEqual(["execution/StoryRunner.ts"]);
   });
 
+  test("only stepInstruction runs the story one instruction at a time", () => {
+    const methods = classOf(parse("execution/StoryRunner.ts"))!.members.filter(ts.isMethodDeclaration);
+    const single = methods.filter((method) => method.body!.getText().includes("steps: 1,"));
+    expect(single.map((method) => method.name.getText())).toEqual(["stepInstruction"]);
+    for (const name of ["runToStop", "stepInstruction"]) {
+      expect(methods.map((method) => method.name.getText())).toContain(name);
+      expect(DOC).toContain(`| \`${name}()\` |`);
+    }
+  });
+
   test("a collaborator's state is declared in one file only", () => {
     const owners = new Map<string, string[]>();
     for (const file of FILES) {

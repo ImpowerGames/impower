@@ -218,6 +218,12 @@ const runnerHost = (
     get recordsExecuted() {
       return parts.planner.recordsExecuted;
     },
+    get awaitsRouteStep() {
+      return parts.planner.awaitsStep;
+    },
+    get stopsAfter() {
+      return parts.planner.watchesAfter;
+    },
     get reachedTarget() {
       return parts.planner.reachedTarget;
     },
