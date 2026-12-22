@@ -24,14 +24,29 @@ end
 
 const BACKDROPS = SOURCE.replace(/show portrait look(\d)/g, (_, i) => `show backdrop look${i}`);
 
-const lineOf = (text: string) => SOURCE.split("\n").findIndex((line) => line.trim() === text);
+const STYLED = `screen textbox {
+  textbox {
+    box { image }
+    textboxcontent {
+      slot
+    }
+  }
+}
+
+define style.box {
+  image = "look0"
+}
+
+${SOURCE}`;
+
+const lineOf = (text: string, source = SOURCE) => source.split("\n").findIndex((line) => line.trim() === text);
 
 const turns = async () => {
   for (let i = 0; i < 100; i += 1) await new Promise((resolve) => setImmediate(resolve));
 };
 
 async function setup(source = SOURCE) {
-  const h = createHarness(source, lineOf("Line start."), { assets: ASSETS });
+  const h = createHarness(source, lineOf("Line start.", source), { assets: ASSETS });
   const ui = h.game.module.ui as any;
   const events: string[] = [];
   const keys = new Map<string, string>();
@@ -65,7 +80,7 @@ async function setup(source = SOURCE) {
     running,
     reconnect: () => h.reconnect(),
     move: async (text: string) => {
-      await h.preview(lineOf(text));
+      await h.preview(lineOf(text, source));
       await turns();
       return events.splice(0);
     },
@@ -143,6 +158,18 @@ describe("the bakes of draw-ahead pictures that were put away (#3626)", () => {
     expect(await t.after(settle)).toEqual([]);
     expect(await t.after(settle)).toEqual([]);
     expect([...t.running.keys()]).toEqual(["look7"]);
+  });
+
+  test("settling a line stops no bake of the picture an element's style shows", async () => {
+    const t = await setup(STYLED);
+    await t.move("Line 7.");
+    const settle = () => (t.h.game.module.assets as any).onBeatSettled();
+    const [box] = (t.h.game.module.ui as any).styleImageElements();
+    const report = () =>
+      t.h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: box.id, image: "look0" } } as any);
+    expect(await t.after(report)).toEqual(["start look0"]);
+    expect(await t.after(settle)).toEqual([]);
+    expect([...t.running.keys()]).toEqual(["look7", "look0"]);
   });
 
   describe("a beat shown from a restored checkpoint", () => {

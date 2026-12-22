@@ -6077,7 +6077,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._morphsAhead = this.bakedHere(contents);
     const listed = new Set(this._morphsAhead.map((ref) => ref.key));
     if (this._morphBakes.size > 0) {
-      const onScreen = new Set(this.bakedHere(this.image.showing().map((shown) => shown.content)).map((ref) => ref.key));
+      const styled = Object.values(this._state.styleImage ?? {}).map(({ shows }) => this.image.shownIn(shows ?? [])?.assets);
+      const contents = [
+        ...this.image.showing().map((shown) => shown.content),
+        ...styled.map((assets) => assets && this.image.predict(assets)),
+      ];
+      const onScreen = new Set(this.bakedHere(contents).map((ref) => ref.key));
       for (const [key, bake] of this._morphBakes) {
         bake.shown = onScreen.has(key);
       }
