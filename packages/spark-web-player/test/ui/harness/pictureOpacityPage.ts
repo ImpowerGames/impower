@@ -18,6 +18,7 @@ export interface Look {
 export interface Frame {
   at: number;
   looks: Look[];
+  playing: boolean;
 }
 
 let game: any;
@@ -95,14 +96,14 @@ async function record(selector: string, ms: number): Promise<Frame[]> {
   while (performance.now() - start < ms) {
     const now = await step(Math.max(1, performance.now() - previous));
     previous = now;
-    frames.push({ at: now - start, looks: looks(selector) });
+    frames.push({ at: now - start, looks: looks(selector), playing: Boolean(coordinator()?.playing) });
   }
   return frames;
 }
 
 async function advance(selector: string, ms: number): Promise<Frame[]> {
   await rest();
-  const before = { at: 0, looks: looks(selector) };
+  const before = { at: 0, looks: looks(selector), playing: false };
   click();
   return [before, ...(await record(selector, ms))];
 }
@@ -136,6 +137,13 @@ async function preview(line: number, selector: string): Promise<Look[]> {
   return looks(selector);
 }
 
+async function replayBeat(from: number, line: number, selector: string, ms: number): Promise<Frame[]> {
+  await preview(from, selector);
+  await game.preview(MAIN_URI, line, undefined, undefined, { playId: 1 });
+  await flush();
+  return record(selector, ms);
+}
+
 async function stepBack(selector: string): Promise<Look[]> {
   await rest();
   await Promise.all([game.rollBack("beat"), rest()]);
@@ -161,6 +169,7 @@ async function loadSave(source: string, css: string, selector: string): Promise<
   advance,
   interrupt,
   preview,
+  replayBeat,
   stepBack,
   loadSave,
   looks,

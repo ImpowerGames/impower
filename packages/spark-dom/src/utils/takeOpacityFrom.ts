@@ -1,7 +1,5 @@
-const KEYFRAME_TIMING = new Set(["offset", "easing", "composite"]);
-
-const neverEnds = (animation: Animation): boolean =>
-  !Number.isFinite(Number(animation.effect?.getComputedTiming?.().endTime ?? 0));
+import { setsProperties } from "../classes/AnimationPlayer";
+import { finite } from "../classes/PresencePlayer";
 
 export const takeOpacityFrom = (animation: Animation): boolean => {
   const effect = animation.effect as KeyframeEffect | null;
@@ -11,10 +9,10 @@ export const takeOpacityFrom = (animation: Animation): boolean => {
   }
   const kept = keyframes.map(({ computedOffset: _, opacity: __, ...keyframe }) => keyframe as Keyframe);
   effect.setKeyframes(kept);
-  if (kept.some((keyframe) => Object.keys(keyframe).some((property) => !KEYFRAME_TIMING.has(property)))) {
+  if (setsProperties(kept)) {
     return false;
   }
-  if (animation.playState === "finished" || (animation.playState !== "idle" && neverEnds(animation))) {
+  if (animation.playState === "finished" || (animation.playState !== "idle" && !finite(animation))) {
     animation.cancel();
     return true;
   }

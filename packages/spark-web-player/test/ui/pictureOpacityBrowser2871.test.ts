@@ -397,6 +397,57 @@ define animation.show {
     expect(drawn.at(-1), tell(shows!)).toBeCloseTo(0.6, 5);
   }, 120_000);
 
+  const wave = async (timing: string) => {
+    const styles = `${FAINT}
+
+define animation.wave {
+  keyframes { { opacity = "0" }, { opacity = "1" } }
+  timing { duration = 0.4, ${timing}, easing = "linear" }
+}`;
+    const source = story(LAYER, styles, [
+      "RAFFLES: [[show portrait raffles]] Follow me.",
+      "[[hide portrait]] They slip out.",
+      "[[show portrait using wave]] Quietly.",
+    ]);
+    const [, shows] = await played(source, 2, 1200);
+    return { values: showing(shows!, "raffles").map(({ opacity }) => opacity), told: tell(shows!) };
+  };
+
+  test.each([
+    'iterations = 1, direction = "reverse"',
+    'iterations = 2, direction = "alternate"',
+  ])("a show with `%s` ends on the portrait's own opacity, with no jump", async (timing) => {
+    const { values, told } = await wave(timing);
+    const last = values.findLastIndex((value) => Math.abs(value - 0.6) > 0.001);
+    expect(last, told).toBeGreaterThan(5);
+    expect(Math.abs(values[last]! - 0.6), told).toBeLessThan(0.08);
+    expect(values.at(-1), told).toBeCloseTo(0.6, 5);
+  }, 120_000);
+
+  test("a show that stops partway through its animation plays it as written, then leaves the portrait at its own opacity", async () => {
+    const { values, told } = await wave("iterations = 1.5");
+    expect(Math.max(...values), told).toBeGreaterThan(0.85);
+    expect(values.at(-1), told).toBeCloseTo(0.6, 5);
+  }, 120_000);
+
+  test("Replay beat goes on until a portrait shown with `after` has faded in", async () => {
+    const source = story(LAYER, FADES.replace("0.6s", "1.5s"), [
+      "RAFFLES: [[show portrait raffles]] Follow me.",
+      "[[hide portrait]] They slip out.",
+      "[[show portrait bunny after 0.3s]] Hi.",
+    ]);
+    const lines = source.split("\n");
+    const line = (text: string) => lines.findIndex((each) => each.includes(text));
+    const frames = await open(source, false, (page) =>
+      call<Frame[]>(page, "replayBeat", line("They slip out."), line("after 0.3s"), ".portrait", 3500),
+    );
+    const last = frames.findLastIndex(({ playing }) => playing);
+    expect(last, tell(frames)).toBeGreaterThan(5);
+    expect(partly(showing(frames.slice(0, last), "bunny")).length, tell(frames)).toBeGreaterThan(5);
+    expect(partly(showing(frames.slice(last + 1), "bunny")), tell(frames)).toEqual([]);
+    expect(frames.at(-1)!.looks[0]!.drawn, tell(frames)).toBe(1);
+  }, 120_000);
+
   test("a write that covers an endless animation with its own show settles", async () => {
     const source = story(LAYER, "", ["RAFFLES: [[show portrait raffles]] Follow me.", "They leave."]);
     const blinks = { control: "animate", with: [{ name: "blink" }] };

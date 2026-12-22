@@ -95,7 +95,11 @@ function installWAAPIStub(win: any) {
         public options?: unknown,
       ) {}
       getKeyframes() {
-        return Array.isArray(this.keyframes) ? this.keyframes : [];
+        const keyframes = Array.isArray(this.keyframes) ? this.keyframes : [];
+        return keyframes.map((keyframe, i) => ({
+          ...keyframe,
+          computedOffset: keyframe.offset ?? (keyframes.length === 1 ? 1 : i / (keyframes.length - 1)),
+        }));
       }
       setKeyframes(keyframes: unknown) {
         this.keyframes = keyframes;

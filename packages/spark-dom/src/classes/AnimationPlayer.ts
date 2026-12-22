@@ -92,7 +92,7 @@ const persisted = new WeakMap<Element, Map<Animation, Set<string>>>();
 
 const moverProps = new WeakMap<Animation, Set<string>>();
 
-const setsProperties = (keyframes: Keyframe[]): boolean =>
+export const setsProperties = (keyframes: Keyframe[]): boolean =>
   keyframes.some((keyframe) =>
     Object.keys(keyframe).some((prop) => !KEYFRAME_TIMING.has(prop)),
   );

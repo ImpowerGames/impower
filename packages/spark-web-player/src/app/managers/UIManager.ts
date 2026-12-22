@@ -837,7 +837,7 @@ export default class UIManager extends Manager {
   protected _motion: { before: WeakSet<globalThis.Animation> } = { before: new WeakSet() };
 
   protected _presenting = 0;
-  protected _presence = new PresencePlayer(this._hold);
+  protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element));
 
   protected _heldAt?: number;
 
@@ -1318,6 +1318,11 @@ export default class UIManager extends Manager {
     }
     this.syncSlicedPictures();
     return values;
+  }
+
+  protected elementAppeared(element: HTMLElement) {
+    this.morphs?.restartIdleWithin(element);
+    this.reportArrivingStyleImages(element);
   }
 
   protected reportArrivingStyleImages(arriving: HTMLElement) {
@@ -4896,16 +4901,7 @@ export default class UIManager extends Manager {
           played.push(effect.element);
           this._hidden.delete(element);
           this._hiding.delete(element);
-          const presence = this._presence.play(
-            element,
-            effect.presence,
-            effect.presence === "show"
-              ? () => {
-                  this.morphs?.restartIdleWithin(element);
-                  this.reportArrivingStyleImages(element);
-                }
-              : undefined,
-          );
+          const presence = this._presence.play(element, effect.presence);
           this._presenceTurn.set(element, presence);
           if (effect.presence === "hide") {
             this._hiding.add(element);
@@ -4959,7 +4955,7 @@ export default class UIManager extends Manager {
     const view = this.app.overlay?.ownerDocument.defaultView ?? globalThis;
     return untilMotionEnds(
       () => this._motion !== motion,
-      () => this._heldAt != null || this.busy() || this._presenting > 0,
+      () => this._heldAt != null || this.busy() || this._presenting > 0 || this._presence.replaying,
       () => this.playedAnimations().filter((animation) => !motion.before.has(animation)),
       () => new Promise((resolve) => view.requestAnimationFrame(resolve)),
     );

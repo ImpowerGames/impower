@@ -16,7 +16,7 @@ interface Motion {
 const styleDriven = (animation: Animation) =>
   "transitionProperty" in animation || "animationName" in animation;
 
-const finite = (animation: Animation) =>
+export const finite = (animation: Animation): boolean =>
   Number.isFinite(Number(animation.effect?.getComputedTiming?.().endTime));
 
 const playStates = (animations: Animation[]) =>
@@ -57,7 +57,16 @@ export default class PresencePlayer {
 
   protected _plays = new WeakMap<Element, object>();
 
-  constructor(protected hold: AnimationHold) {}
+  protected _replays = 0;
+
+  constructor(
+    protected hold: AnimationHold,
+    protected appeared: (element: HTMLElement) => void = () => {},
+  ) {}
+
+  get replaying(): boolean {
+    return this._replays > 0;
+  }
 
   protected animations(element: Element): Animation[] {
     const animated = element as Animated;
@@ -69,7 +78,6 @@ export default class PresencePlayer {
   async play(
     element: HTMLElement,
     presence: Exclude<Presence, "initial">,
-    marked?: () => void,
   ) {
     if (
       presence === "show" &&
@@ -93,7 +101,9 @@ export default class PresencePlayer {
     );
     element.setAttribute(PRESENCE_ATTRIBUTE, presence);
     const after = this.animations(element);
-    marked?.();
+    if (presence === "show") {
+      this.appeared(element);
+    }
     const carried = [...initial]
       .filter(([animation]) => !after.includes(animation))
       .flatMap(([animation, time]) => carry(animation, time));
@@ -220,11 +230,16 @@ export default class PresencePlayer {
     };
   }
 
-  replay(element: HTMLElement): Promise<void> {
+  async replay(element: HTMLElement): Promise<void> {
     const settle = this.enterInitial([element]);
     element.setAttribute(PRESENCE_ATTRIBUTE, "initial");
     settle();
-    return this.play(element, "show");
+    this._replays += 1;
+    try {
+      await this.play(element, "show");
+    } finally {
+      this._replays -= 1;
+    }
   }
 
   change(element: Element, presence: string | null): () => void {

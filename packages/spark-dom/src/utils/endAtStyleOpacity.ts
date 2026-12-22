@@ -7,11 +7,11 @@ export const endAtStyleOpacity = (animation: Animation, from: string): void => {
     return;
   }
   const { direction, iterations = 1 } = effect.getTiming();
-  if (!Number.isFinite(iterations)) {
+  if (!Number.isInteger(iterations)) {
     return;
   }
   const first = playsForward(direction, 0) ? 0 : 1;
-  const last = playsForward(direction, Math.ceil(iterations) - 1) ? 1 : 0;
+  const last = playsForward(direction, iterations - 1) ? 1 : 0;
   const led = keyframes.map(({ computedOffset, opacity, ...keyframe }) => ({
     ...keyframe,
     offset: computedOffset,
