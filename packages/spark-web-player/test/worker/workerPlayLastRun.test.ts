@@ -3,7 +3,7 @@ import { SetRoutePinsMessage } from "@impower/spark-editor-protocol/src/protocol
 import { describe, expect, it } from "vitest";
 import { LAST_RUN_CHANGED } from "../../src/route/routeView";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
-import { choiceTexts, choicesOf, globalOf } from "@impower/sparkdown/test/vmReads";
+import { choiceTexts, choicesOf, globalIfDeclared } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `store trust = 0
 
@@ -100,7 +100,7 @@ const shown = (h: any) => {
       d.kind,
       d.text,
     ]),
-    trust: globalOf(game.vm, "trust"),
+    trust: globalIfDeclared(game.vm, "trust"),
   };
 };
 

@@ -207,6 +207,11 @@ export const globalOf = (vm: Vm, name: string): Value => {
   return read.value;
 };
 
+export const globalIfDeclared = (vm: Vm, name: string): Value | undefined => {
+  const read = vm.global(name);
+  return read.ok ? read.value : undefined;
+};
+
 export const setGlobal = (vm: Vm, name: string, value: Value): void => {
   const set = vm.setGlobal(name, value);
   if (!set.ok) {

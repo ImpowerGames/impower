@@ -5,7 +5,7 @@ import type { RoutePlan } from "@impower/sparkdown/src/route";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
 import { searchRouteTo } from "../src/main/workers/searchRouteTo";
-import { globalOf, runLines } from "@impower/sparkdown/test/vmReads";
+import { globalIfDeclared, globalOf, runLines } from "@impower/sparkdown/test/vmReads";
 import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
@@ -112,8 +112,8 @@ const outcomeOf = (game: Game, checkpoint: string | undefined): Outcome => ({
   shows: game.routeTargetShows,
   ending: game.routeTargetEnding,
   steps: (game.plannedRoute?.steps ?? []).map((s) => s.address),
-  total: globalOf(game.vm, "total"),
-  visits: globalOf(game.vm, "visits"),
+  total: globalIfDeclared(game.vm, "total"),
+  visits: globalIfDeclared(game.vm, "visits"),
 });
 
 class Preview {
