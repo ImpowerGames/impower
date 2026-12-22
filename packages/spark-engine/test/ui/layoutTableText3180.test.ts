@@ -248,6 +248,38 @@ view main {
     expect(reported.join("\n")).toContain("'__tostring' must return a string");
   });
 
+  test.for([
+    ["text", `text "shown: {hero}"`, [0, 6, 15, 6, 21]],
+    ["an attribute", `text "a" #aria_label={hero}`, [0, 6, 23, 6, 29]],
+  ] as const)("a __tostring that returns no string is reported at the value in %s", async ([, element, location]) => {
+    const h = createHarness(
+      `store hero = { name = "Ada" }
+function spoil()
+  hero = setmetatable({}, { __tostring = function() return {} end })
+end
+
+view main {
+  ${element}
+  button "Spoil" @click=spoil
+}
+
+scene start
+  First.
+end
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    await h.display(h.nextBeat()!, true);
+    await flushMicrotasks(10);
+    const report = vi.spyOn(h.game, "reportDiagnostics");
+    h.emitEvent("click", h.observedElementIds().at(-1)!);
+    await flushMicrotasks(10);
+    const reported = report.mock.calls.flatMap(([diagnostics]) => diagnostics.map((d) => [d.message, h.game.scriptLocationOf(d.address)]));
+    expect(reported).toEqual([["'__tostring' must return a string", location]]);
+  });
+
   test("a binding that fails shows nothing", async () => {
     const h = createHarness(
       `store hero = {}
