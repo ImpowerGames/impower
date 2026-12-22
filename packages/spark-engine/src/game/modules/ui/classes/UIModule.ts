@@ -198,7 +198,7 @@ import { EmptiedPictures } from "../utils/EmptiedPictures";
 import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
 import { getVarName } from "../utils/getVarName";
-import { pictureHide, pictureParts } from "../utils/pictureSequence";
+import { nextPictureView, pictureHide, pictureParts, type PictureView } from "../utils/pictureSequence";
 import { isSpeakerTarget } from "../../../core/classes/presenters/InteractiveFictionPresenter";
 import {
   isPlainRichText,
@@ -380,13 +380,6 @@ const sameEntries = (a: ShownValues, b: ShownValues): boolean =>
   a.size === b.size && [...a].every(([name, value]) => b.has(name) && Object.is(value, b.get(name)));
 
 type ImagePick = string | ((layer: ImageLayer) => string | undefined);
-
-interface PictureView {
-  framing?: PictureFraming;
-  picture: boolean;
-  travelStart?: number;
-  show?: ImageInstruction;
-}
 
 interface ShownPicture {
   asset: string;
@@ -11859,19 +11852,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected nextView(e: ImageInstruction, view: PictureView): PictureView {
-        if (e.assets?.length) {
-          return e.control === "show" ? { framing: $.getFraming(e.at), picture: true, show: e } : view;
-        }
-        if (e.control === "hide") {
-          return { picture: view.picture };
-        }
-        if (e.control === "animate" && e.to && view.picture) {
-          const start = e.after ?? 0;
-          return start >= (view.travelStart ?? -Infinity)
-            ? { picture: true, framing: $.getFraming(e.to), travelStart: start, ...(view.show ? { show: view.show } : {}) }
-            : view;
-        }
-        return view;
+        return nextPictureView(e, view, (name) => $.getFraming(name));
       }
 
       viewAfter(events: ImageInstruction[], before: PictureView = { picture: false }): PictureView {
