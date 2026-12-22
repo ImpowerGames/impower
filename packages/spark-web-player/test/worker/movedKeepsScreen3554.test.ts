@@ -1114,16 +1114,16 @@ const editing = (text: string, from: string, to: string) => async (_game: any, h
 };
 
 describe("a click that compares the content records (I-3632)", () => {
-  it("builds the screen again on a click after an edit emptied an element marked #clear whose layout gives it words", async () => {
+  it("keeps the screen on a click after an edit that emptied an element marked #clear and showed its own words again", async () => {
     const beats = ["^: Later.", "Action one."];
     const shown = await walksAlike(OWN_CLEARED, beats, editing(OWN_CLEARED, "^: Later.", "Action two."));
-    expect(pathsOf(shown)).toEqual(["checkpoint"]);
+    expect(pathsOf(shown)).toEqual(["beat"]);
   }, 240_000);
 
-  it("builds the screen again on a click after an edit took off a menu whose choice has words of its own", async () => {
+  it("keeps the screen on a click after an edit that took off a menu and showed its choice's own words again", async () => {
     const beats = ["if open then", "Action before."];
     const shown = await walksAlike(OWN_CHOICE, beats, editing(OWN_CHOICE, "if open then", "if not open then"));
-    expect(pathsOf(shown)).not.toEqual(["beat"]);
+    expect(pathsOf(shown)).toEqual(["beat"]);
     expect(elementIn(shown[0]!.frame, "0")).toMatchObject({ class: "choice 0" });
     expect(elementIn(shown[0]!.frame, "0")).not.toHaveProperty("style");
   }, 240_000);
@@ -1135,11 +1135,11 @@ describe("a click that compares the content records (I-3632)", () => {
     expect(pathsOf(shown)).not.toEqual(["beat"]);
   }, 240_000);
 
-  it("builds the screen again on a click after an edit took a line's picture off an element with a picture of its own", async () => {
+  it("keeps the screen on a click after an edit that took a line's picture off an element and showed its own again", async () => {
     const beats = ["if flag then", "Action one."];
     const shown = await walksAlike(OWN_PICTURE, beats, editing(OWN_PICTURE, "if flag then", "if not flag then"));
     expect(pictureIn(shown[0]!, "illustration")).toBe("box");
-    expect(pathsOf(shown)).not.toEqual(["beat"]);
+    expect(pathsOf(shown)).toEqual(["beat"]);
   }, 240_000);
 
   it("builds the screen again after an element update that no record covers", async () => {

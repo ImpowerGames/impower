@@ -195,6 +195,7 @@ import { sameShownParts, shownText } from "@impower/sparkdown/src/display/storyP
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { EmptiedPictures } from "../utils/EmptiedPictures";
+import { losesOwnContent } from "../utils/losesOwnContent";
 import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
 import { getVarName } from "../utils/getVarName";
@@ -1868,25 +1869,25 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return changed;
   }
 
-  protected restoresContent(shown: ContentRecords): boolean {
-    const ownOf = (elements: Set<Element>, kind: ContentKind) =>
-      new Set([...elements].filter((el) => this._ownPaths[kind].has(this.elementPath(el) ?? "")));
-    const held = this.reachedElements({
+  protected heldContent(shown: ContentRecords): Record<ContentKind, Set<Element>> {
+    return this.reachedElements({
       text: [...Object.keys(shown.text ?? {}), ...Object.keys(shown.lineText ?? {})],
       image: Object.keys(shown.image ?? {}),
     });
+  }
+
+  losesOwnContent(held = this.heldContent(contentRecordsOf(this._state))): boolean {
+    const root = this.getOrCreateRootLayoutElement();
+    return losesOwnContent(root, this._ownPaths, this._overwritten, held, (el) => this.elementPath(el));
+  }
+
+  protected restoresContent(shown: ContentRecords): boolean {
+    const ownOf = (elements: Set<Element>, kind: ContentKind) =>
+      new Set([...elements].filter((el) => this._ownPaths[kind].has(this.elementPath(el) ?? "")));
+    const held = this.heldContent(shown);
     const ownHeld = { text: ownOf(held.text, "text"), image: ownOf(held.image, "image") };
-    if (this._ownPaths.text.size > 0 || this._ownPaths.image.size > 0) {
-      const lost = (el: Element): boolean =>
-        (Object.keys(ownHeld) as ContentKind[]).some(
-          (kind) =>
-            this._overwritten[kind].has(el) &&
-            !ownHeld[kind].has(el) &&
-            this._ownPaths[kind].has(this.elementPath(el) ?? ""),
-        ) || el.children.some(lost);
-      if (lost(this.getOrCreateRootLayoutElement())) {
-        return false;
-      }
+    if (this.losesOwnContent(held)) {
+      return false;
     }
     const changed = this.changedContent(shown);
     const ownEmptied = this._emptiedPictures.notRedrawn(

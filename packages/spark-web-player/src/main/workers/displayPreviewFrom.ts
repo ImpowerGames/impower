@@ -5,7 +5,7 @@ import type { PreviewRoute } from "@impower/spark-engine/src/game/core/types/Pre
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import type { SimulationFailure } from "@impower/sparkdown/src/route";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { resolvePreviewPoint, type PreviewFrom } from "./resolvePreviewPoint";
+import { resolvePreviewPoint, type PreviewFrom, type PreviewPoint } from "./resolvePreviewPoint";
 
 export interface DisplayingGame {
   readonly state: string;
@@ -38,7 +38,13 @@ export interface DisplayingGame {
     address?: ProgramAddress,
     options?: { playId?: number },
   ): Promise<ProgramAddress | null>;
-  module: { ui: { forgetDisplayedImages(): void; sweepReconcile(): void } };
+  module: {
+    ui: {
+      forgetDisplayedImages(): void;
+      sweepReconcile(): void;
+      losesOwnContent?(): boolean;
+    };
+  };
 }
 
 export type DisplayPath =
@@ -69,7 +75,7 @@ export async function displayPreviewFrom(
   game: DisplayingGame,
   request: DisplayRequest,
 ): Promise<boolean> {
-  const { program, programChanged, speculative, send, superseded } = request;
+  const { program, programChanged, superseded } = request;
   const point = resolvePreviewPoint(
     program,
     { file: request.file, line: request.line, address: request.address },
@@ -77,16 +83,12 @@ export async function displayPreviewFrom(
     game,
     request.relocate,
   );
-  const validPreviewFrom = point.from;
-  const resolvedPreviewAddress = point.address;
-  const validPreviewAddress = point.validAddress;
-
   if (point.repeat && request.playId == null) {
     await game.preview(
-      validPreviewFrom.file,
-      validPreviewFrom.line,
+      point.from.file,
+      point.from.line,
       undefined,
-      validPreviewFrom.address,
+      point.from.address,
     );
     if (superseded()) {
       return false;
@@ -94,6 +96,19 @@ export async function displayPreviewFrom(
     game.module.ui.sweepReconcile();
     return true;
   }
+
+  return displayPoint(game, request, point);
+}
+
+async function displayPoint(
+  game: DisplayingGame,
+  request: DisplayRequest,
+  point: PreviewPoint,
+): Promise<boolean> {
+  const { speculative, send, superseded } = request;
+  const validPreviewFrom = point.from;
+  const resolvedPreviewAddress = point.address;
+  const validPreviewAddress = point.validAddress;
 
   let path = classifyPath(game, request, resolvedPreviewAddress);
 
@@ -140,6 +155,9 @@ export async function displayPreviewFrom(
   );
   if (superseded()) {
     return false;
+  }
+  if (path.beatOnly && request.playId == null && game.module.ui.losesOwnContent?.()) {
+    return displayPoint(game, { ...request, beatOnly: "content" }, point);
   }
   game.module.ui.sweepReconcile();
   return true;
