@@ -15,7 +15,7 @@ const ACTOR = `define character.RAFFLES {
 
 const phone = (...streams: string[]) => `layout phone {
   thread {
-${streams.map((props) => `    stream ${props} {\n      template.dialogue.bubble { text }\n    }\n`).join("")}  }
+${streams.map((props) => `    stream ${props} {\n      template.dialogue.bubble { text }\n      template.phone { text }\n    }\n`).join("")}  }
 }
 `;
 
@@ -25,7 +25,6 @@ const NOTE = `layout note {
 `;
 
 const scene = (lines: string) => `scene start
-  [[open phone]]
 ${lines
   .trim()
   .split("\n")
@@ -34,7 +33,9 @@ ${lines
 end
 `;
 
-const story = (layouts: string, lines: string) => `${ACTOR}\n${layouts}\n${scene(lines)}`;
+const selfOpened = (layouts: string, lines: string) => `${ACTOR}\n${layouts}\n${scene(lines)}`;
+
+const story = (layouts: string, lines: string) => selfOpened(layouts, `[[open phone]]\n${lines}`);
 
 const wordsOf = (text: Record<string, { text?: string }[]> | undefined): string =>
   Object.entries(text ?? {})
@@ -252,7 +253,7 @@ describe("two streams in one layout that differ (I-3753)", () => {
   test("a line both take waits for a click when one of them does", async () => {
     const h = await play(story(phone("#advance=auto #pause=0.6s", "#advance=click"), RUNS));
     expect(pacing(h)).toEqual({ auto: false });
-    expect([entries(h, 0), entries(h, 1)]).toEqual([["one", "two"], ["one"]]);
+    expect([entries(h, 0), entries(h, 1)]).toEqual([["one"], ["one"]]);
     await waits(h);
   });
 
@@ -269,37 +270,60 @@ describe("two streams in one layout that differ (I-3753)", () => {
     expect(shown(h)).toBe("two");
   });
 
-  test("a line one of them has no template for goes elsewhere for that one: it ends its run", async () => {
-    const layouts = `layout phone {
-  stream #advance=auto #replace=run {
+  const alternating = (dialogue: string, action: string) => `layout phone {
+  stream ${dialogue} {
     template.dialogue { text }
   }
-  stream #advance=auto {
+  stream ${action} {
     template.action { text }
-    template.dialogue { text }
   }
 }
 `;
-    const h = await play(story(layouts, "RAFFLES: one\nRain.\nRAFFLES: two >"));
-    expect(shown(h)).toBe("one");
+
+  test("lines that alternate between them are one run: with `#replace=run` on both, no page turns until after a wait", async () => {
+    const h = await play(
+      story(
+        alternating("#advance=auto #replace=run", "#advance=auto #replace=run"),
+        "RAFFLES: one\nRain.\nRAFFLES: two\nWind. >\nHail.\nRAFFLES: three >",
+      ),
+    );
+    for (const line of ["one", "Rain.", "two", "Wind."]) {
+      await followsTo(h, line);
+      expect(pacing(h).auto).toBe(line !== "Wind.");
+      expect([entries(h, 0), entries(h, 1)]).toEqual([
+        ["one", "two"],
+        ["Rain.", "Wind."],
+      ]);
+    }
+    await waits(h);
+    await clickTo(h, "Hail.");
+    expect([entries(h, 0), entries(h, 1)]).toEqual([["three"], ["Hail."]]);
+  });
+
+  test("a line only one of them takes is paced by that one alone", async () => {
+    const h = await play(
+      story(
+        alternating("#advance=auto #pause=0.6s", "#advance=click #pause=2s"),
+        "RAFFLES: one\nRain.\nRAFFLES: two >",
+      ),
+    );
+    expect(pacing(h)).toEqual({ auto: true, pause: 0.6 });
+    await followsTo(h, "Rain.");
     expect(pacing(h)).toEqual({ auto: false });
-    expect([entries(h, 0), entries(h, 1)]).toEqual([["one"], ["one", "Rain.", "two"]]);
-    await clickTo(h, "Rain.");
-    expect(pacing(h)).toEqual({ auto: true, pause: 0.4 });
-    expect(entries(h, 0)).toEqual(["one"]);
-    await followsTo(h, "two");
-    expect([entries(h, 0), entries(h, 1)]).toEqual([["two"], ["one", "Rain.", "two"]]);
+    await waits(h);
   });
 
   test("an element beside them holds room for the lines the furthest-gathered one read", async () => {
     const h = await play(
-      story(
+      selfOpened(
         `layout phone {
   handset {
-    stream #advance=click {
+    stream #advance=auto #replace=run {
+      template.phone { text }
       template.dialogue { text }
     }
     stream #advance=auto {
+      template.phone { text }
       template.dialogue { text }
     }
     compose {
@@ -308,7 +332,7 @@ describe("two streams in one layout that differ (I-3753)", () => {
   }
 }
 `,
-        "RAFFLES [receive]: one\nRAFFLES [receive]: two\nRAFFLES [send]: three >",
+        "@phone: one >\nRAFFLES [receive]: two\nRAFFLES [send]: three >",
       ),
     );
     expect(shown(h)).toBe("one");
@@ -319,63 +343,57 @@ describe("two streams in one layout that differ (I-3753)", () => {
   });
 });
 
-const PACES = story(
-  phone("#advance=auto #replace=run", "#advance=click #carry=1"),
-  "RAFFLES: one\nRAFFLES: two\nRAFFLES: three >\nRAFFLES: four\nRAFFLES: five >",
+const PACES = selfOpened(
+  phone("#advance=auto #replace=run", "#advance=auto"),
+  "@phone: one\nRAFFLES: two\nRAFFLES: three >\nRAFFLES: four\nRAFFLES: five >\nRAFFLES: six\nRain.",
 );
+
+const ALL = ["one", "two", "three", "four", "five", "six"];
 
 const positions = (h: Harness): number[] =>
   [0, 1].map((index) => h.game.module.ui.streams.runLines("phone", index));
 
 describe("each stream's run is its own through save, step back and preview (I-3753)", () => {
-  async function toSecondLine() {
+  async function toSecondWait() {
     const h = await play(PACES);
-    await clickTo(h, "two");
+    await followsTo(h, "three");
+    await clickTo(h, "five");
     return h;
   }
 
   test("the saved state holds a run for each stream", async () => {
-    const h = await toSecondLine();
+    const h = await toSecondWait();
     expect((h.game.module.ui as any)._state.streamRuns).toEqual({
-      "phone/0": { lines: 2 },
-      "phone/1": { lines: 1, ends: true },
+      "phone/0": { lines: 2, ends: true },
+      "phone/1": { lines: 5 },
     });
-    expect(positions(h)).toEqual([2, 0]);
+    expect(positions(h)).toEqual([0, 5]);
   });
 
   test("a save loads with each stream at its place in its run", async () => {
-    const h = await toSecondLine();
+    const h = await toSecondWait();
     await typed(h);
     const saved = h.game.saveHere();
     expect(saved).not.toBeNull();
     const loaded = await load(PACES);
     expect(loaded.game.loadToResume(saved!.data)).toBe(true);
     await begin(loaded);
-    expect(shown(loaded)).toBe("two");
-    expect(positions(loaded)).toEqual([2, 0]);
-    expect([entries(loaded, 0), entries(loaded, 1)]).toEqual([
-      ["one", "two", "three"],
-      ["one", "two"],
-    ]);
-    await finishThenPress(loaded);
-    await clickTo(loaded, "four");
-    expect([entries(loaded, 0), entries(loaded, 1)]).toEqual([
-      ["four", "five"],
-      ["one", "two", "three", "four"],
-    ]);
+    expect(shown(loaded)).toBe("five");
+    expect(positions(loaded)).toEqual([0, 5]);
+    expect([entries(loaded, 0), entries(loaded, 1)]).toEqual([["four", "five"], ALL]);
+    await clickTo(loaded, "six");
+    expect([entries(loaded, 0), entries(loaded, 1)]).toEqual([["six"], ALL]);
   });
 
   test("a step back returns each stream to the page it was on", async () => {
-    const h = await toSecondLine();
-    await clickTo(h, "three");
-    await clickTo(h, "four");
+    const h = await toSecondWait();
+    await clickTo(h, "six");
+    expect([entries(h, 0), entries(h, 1)]).toEqual([["six"], ALL]);
     expect((await h.game.rollBack("beat")).moved).toBe(true);
     await flushMicrotasks(10);
-    expect(shown(h)).toBe("three");
-    expect([entries(h, 0), entries(h, 1)]).toEqual([
-      ["one", "two", "three"],
-      ["one", "two", "three"],
-    ]);
+    expect(shown(h)).toBe("five");
+    expect([entries(h, 0), entries(h, 1)]).toEqual([["four", "five"], ALL]);
+    expect(positions(h)).toEqual([0, 5]);
   });
 
   test("the preview on a line of the second run shows each stream as play does", async () => {
@@ -388,11 +406,8 @@ describe("each stream's run is its own through save, step back and preview (I-37
     await flushMicrotasks(10);
     await h.preview(at);
     await flushMicrotasks(30);
-    expect([entries(h, 0), entries(h, 1)]).toEqual([
-      ["four", "five"],
-      ["one", "two", "three", "four"],
-    ]);
-    expect(positions(h)).toEqual([1, 0]);
+    expect([entries(h, 0), entries(h, 1)]).toEqual([["four", "five"], ALL]);
+    expect(positions(h)).toEqual([1, 4]);
   });
 });
 

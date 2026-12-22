@@ -12881,33 +12881,40 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const closed = own.some((event) => event.control === LayoutVerb.close);
           const restarted =
             closed || own.some((event) => event.control === LayoutVerb.clear);
-          layoutStreams(sparkle, layout).forEach((node, index) => {
+          const lines = layoutStreams(sparkle, layout).map((node, index) => {
             const id = streamKey(layout, index);
             const at = { layout, index };
-            const lane = run?.lanes.get(id);
-            const stream = states[id] ?? { entries: [], current: 0 };
-            const repeat = stream.beat === beat || Boolean(instructions.hold);
             const line = this.entryFor(node, instructions, at);
             const pending = ending.get(id);
             const joins = pending !== undefined && !this.continuesEntry(node, line, pending, at);
             const adds =
               joins || (line !== undefined && !addsAfter(this.resolvedTemplate(node, line, at)));
+            return { node, id, at, line, adds };
+          });
+          const adds = lines.some((stream) => stream.adds);
+          const entered = lines.some((stream) => stream.line !== undefined);
+          const repeated =
+            Boolean(instructions.hold) || lines.some(({ id }) => states[id]?.beat === beat);
+          for (const { node, id, at, line } of lines) {
+            const lane = run?.lanes.get(id);
+            const stream = states[id] ?? { entries: [], current: 0 };
+            const repeat = stream.beat === beat || Boolean(instructions.hold);
             const previous = this.runOf(id);
             const settings = streamSettings($._game, node, at);
             const turns =
               settings.replace === "run" &&
-              (!previous || Boolean(previous.ends) || Boolean(previous.unturned) || !line);
+              (!previous || Boolean(previous.ends) || Boolean(previous.unturned) || !entered);
             const clears = restarted || (turns && adds);
             const carry = clears ? settings.carry : undefined;
-            const kept = repeat ? ownEntry($._state.streamAhead, id) : lane?.ahead.map(aheadLine);
+            const kept = repeated ? ownEntry($._state.streamAhead, id) : lane?.ahead.map(aheadLine);
             if (kept && kept.length > 0) {
               aheads.set(id, kept);
             }
-            if (repeat) {
+            if (repeated) {
               if (previous) {
                 runs.set(id, previous);
               }
-            } else if (adds || line) {
+            } else if (adds || entered) {
               runs.set(id, {
                 lines: (restarted || !previous || previous.ends ? 0 : previous.lines) + 1,
                 ...(!lane || lane.ends ? { ends: true as const } : {}),
@@ -12956,7 +12963,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             stream.beat = beat;
             stream.key = key;
             live[id] = stream;
-          });
+          }
         }
         this._closing.clear();
         for (const [id, stream] of before) {
