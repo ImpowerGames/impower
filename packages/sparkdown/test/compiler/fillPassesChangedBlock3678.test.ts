@@ -191,7 +191,7 @@ const SEQUENCES: Record<string, Step[]> = {
     { compile: [{ uri: DEFINITIONS, find: 'define morph.wince as blink {\n  unless = "mouth.teeth"\n}\n', by: "" }] },
   ],
   "a layout opened by an edit and closed by the next": [
-    { compile: [{ uri: DEFINITIONS, find: "define stream.hud {", by: "view extra {\n  note { text }\n}\n\ndefine stream.hud {" }] },
+    { compile: [{ uri: DEFINITIONS, find: "define style.status {", by: "view extra {\n  note { text }\n}\n\ndefine style.status {" }] },
     { compile: [{ uri: DEFINITIONS, find: "view extra {\n", by: "" }] },
   ],
   "a filtered image's picture swapped under its looks": [

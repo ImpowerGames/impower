@@ -12,15 +12,10 @@ define character.BUNNY {
 
 view phone {
   thread {
-    stream {
+    stream #advance=auto #pause=0.6s {
       template.dialogue.bubble { text }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
 }
 
 scene start
@@ -160,7 +155,7 @@ end
 ${frame ? SHELL : ""}
 view phone${frame ? " in shell" : ""} {
   thread {
-    stream {
+    stream #advance=auto #pause=0.6s {
       template.dialogue.bubble {
         if expanded then
           text.first
@@ -170,11 +165,6 @@ view phone${frame ? " in shell" : ""} {
       }
     }
   }
-}
-
-define stream.phone {
-  advance = "auto"
-  pause = "0.6s"
 }
 
 scene start
