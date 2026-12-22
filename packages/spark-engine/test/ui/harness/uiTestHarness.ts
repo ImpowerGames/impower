@@ -104,7 +104,7 @@ export function compileUI(
       "UI fixture failed to compile:\n  " + (errors.join("\n  ") || "(none)"),
     );
   }
-  return { program: result.program, errors };
+  return { program: result.program, errors, compiler };
 }
 
 function resultForMethod(method: string, params?: any): unknown {

@@ -191,7 +191,7 @@ ${children}
     await h.ready;
     expect(h.errors).toEqual([]);
     const ui: any = h.game.module.ui;
-    const roots = [(original.game.module.ui as any)._roots.get("layout:textbox"), ui._roots.get("layout:textbox")];
+    const roots = [(original.game.module.ui as any).catalog._roots.get("layout:textbox"), ui.catalog._roots.get("layout:textbox")];
     expect(roots[0]).not.toBe(roots[1]);
     const [kept, marked] = (ui.textElements(k.tag) as any[]).filter((el) => inLayout(ui.elementPath(el), "textbox"));
     expect(shownOn(h, k, kept.id)).toBe(true);
@@ -214,7 +214,7 @@ describe("a program update during a game (I-2732)", () => {
       marked: ui.clearReach(k.tag, "marked"),
       unmarked: ui.clearReach(k.tag, "unmarked"),
       transient: ui.getTransientTargets(),
-      slots: [...ui._contentSlots],
+      slots: [...ui.catalog.contentSlots],
     };
     expect(before.marked).toContain(marked);
     expect(before.unmarked).toContain(kept);
@@ -226,7 +226,7 @@ describe("a program update during a game (I-2732)", () => {
       marked: ui.clearReach(k.tag, "marked"),
       unmarked: ui.clearReach(k.tag, "unmarked"),
       transient: ui.getTransientTargets(),
-      slots: [...ui._contentSlots],
+      slots: [...ui.catalog.contentSlots],
     }).toEqual(before);
   });
 
@@ -289,7 +289,7 @@ describe("where an element's #clear identity comes from (I-2732)", () => {
     expect(title.props.clear.kind).toBe("binding");
     const h = await playToSecondLine(source, 1);
     const ui: any = h.game.module.ui;
-    expect(ui.markedPaths("title").filter((path: string) => inLayout(path, "textbox"))).toEqual([]);
+    expect(ui.catalog.markedPaths("title").filter((path: string) => inLayout(path, "textbox"))).toEqual([]);
     const [el] = (ui.textElements("title") as any[]).filter((e) => inLayout(ui.elementPath(e), "textbox"));
     expect(shownOn(h, KINDS.text, el.id)).toBe(true);
   });

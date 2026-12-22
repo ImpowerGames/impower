@@ -91,7 +91,7 @@ describe("#clear on an element inside a component (I-2732)", () => {
     let recorded: string[] = [];
     const h = createHarness(source("title", "text", "^: Chapter One", " #clear", 2), 0, {
       beforeConnect: (game) => {
-        recorded = [...((game.module.ui as any)._clearPaths.get("title") ?? [])].filter((path: string) =>
+        recorded = [...((game.module.ui as any).catalog._clearPaths.get("title") ?? [])].filter((path: string) =>
           path.startsWith("layout:textbox@"),
         );
       },
@@ -137,7 +137,7 @@ end
   test("editing a component's body changes the key root of the layout that calls it", () => {
     const rootOf = (mark: string) => {
       const h = createHarness(source("title", "text", "^: Chapter One", mark, 1), 0, { connect: false });
-      return (h.game.module.ui as any)._roots.get("layout:textbox");
+      return (h.game.module.ui as any).catalog._roots.get("layout:textbox");
     };
     expect(rootOf("")).toMatch(/^layout:textbox@[0-9a-f]{16}$/);
     expect(rootOf(" #clear")).not.toBe(rootOf(""));

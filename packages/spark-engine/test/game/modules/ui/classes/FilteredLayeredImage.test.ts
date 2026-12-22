@@ -59,7 +59,7 @@ describe("filtered image over a layered root", () => {
   it("does not preload the unfiltered root as well as its selected variant", () => {
     const ctx = structuredClone(context) as any;
     ctx.filteredimage.portrait = { $type: "filteredimage", $name: "portrait", image: { $type: "layeredimage", $name: "portrait" }, attributes: [] };
-    expect(new ProbeUIModule(ctx).getImageAssets("", "portrait").map(a => a.src)).toEqual([
+    expect(new ProbeUIModule(ctx).pictures.getImageAssets("", "portrait").map(a => a.src)).toEqual([
       "/file:/local/assets/portrait__body.png?v=1",
     ]);
   });

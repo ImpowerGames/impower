@@ -80,7 +80,7 @@ describe("the engine draws a picture's layer files with it (#2201)", () => {
   });
 
   it("gives a style's image.ava the composed picture, top layer first, as a folder portrait's image.mia", () => {
-    const variables = (engine() as any).getThemeVariables() as Record<string, string>;
+    const variables = (engine() as any).pictures.themeVariables() as Record<string, string>;
     expect(variables[getVarName("image", "ava")]).toBe('url("/src/ava 30 mouth.closed default.png"), url("/src/ava.png")');
     expect(variables[getVarName("image", "ava@night")]).toBe('url("/src/ava@night.png")');
     expect(variables[getVarName("image", "mia")]).toBe('url("/src/mia/30 face.neutral default.png"), url("/src/mia/90 body.png")');
@@ -88,7 +88,7 @@ describe("the engine draws a picture's layer files with it (#2201)", () => {
 
   it("keeps image.ava's variable the picture itself when a look of the same name chooses its options", () => {
     const look = `define filteredimage.ava {\n  image = layeredimage.ava\n  attributes = { "face.happy" }\n}\n\n${TEXT}`;
-    const variables = (engine(look) as any).getThemeVariables() as Record<string, string>;
+    const variables = (engine(look) as any).pictures.themeVariables() as Record<string, string>;
     expect(variables[getVarName("image", "ava")]).toBe('url("/src/ava 30 mouth.closed default.png"), url("/src/ava.png")');
   });
 });

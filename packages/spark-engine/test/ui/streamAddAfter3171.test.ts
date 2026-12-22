@@ -1507,7 +1507,7 @@ SAM [send]: Got it. >
       "Got it.",
     );
     const drafts: string[] = draftIds(h);
-    expect(ui(h).fullyMarked("dialogue")).toBe(false);
+    expect(ui(h).catalog.fullyMarked("dialogue")).toBe(false);
     await pressHeld(h);
     expect(h.game.ending).not.toBeNull();
     h.reset();

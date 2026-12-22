@@ -2,11 +2,12 @@ import type { ForNode, IfNode, MatchNode } from "@impower/sparkdown/src/compiler
 
 export type BranchingNode = IfNode | MatchNode | ForNode;
 
-type MountedRegion =
+type MountedRegion = { ended?: true } & (
   | { kind: "cond"; node: IfNode | MatchNode; active: number; scope: MountedScope }
   | { kind: "for"; node: ForNode; iterations: readonly { scope: MountedScope }[]; elseScope?: MountedScope }
   | { kind: "component"; scope: MountedScope }
-  | { kind: "slot" };
+  | { kind: "slot" }
+);
 
 export interface MountedScope {
   regions: readonly MountedRegion[];
@@ -18,6 +19,9 @@ export function mountedBranch(scopes: readonly MountedScope[], node: BranchingNo
   const chosen = new Set<number>();
   const visit = (scope: MountedScope): void => {
     for (const region of scope.regions) {
+      if (region.ended) {
+        continue;
+      }
       if (region.kind === "cond") {
         if (region.node === node) {
           chosen.add(region.active);
