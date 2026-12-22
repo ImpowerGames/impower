@@ -157,7 +157,7 @@ describe("provider · references to a nested key in a brace body", () => {
   });
 
   test("a nested layout element's path comes from its blocks, keyed as the static struct keys it", () => {
-    const layout = `layout hud {
+    const layout = `view hud {
   column.panel {
     row.item.x { text "a" }
     card(1) { b }
@@ -174,12 +174,12 @@ describe("provider · references to a nested key in a brace body", () => {
 });
 
 describe("provider · a dotted class and its style", () => {
-  const source = `layout hud {
+  const source = `view hud {
   column.panel {
     text.panel "a"
   }
 }
-layout menu {
+view menu {
   row.panel { text "b" }
 }
 define style.panel {
@@ -216,7 +216,7 @@ define style.panel {
   });
 
   test("a class on a line that continues an element links to its style", () => {
-    const wrapped = `layout hud {
+    const wrapped = `view hud {
   column {
     button
       .panel
@@ -260,7 +260,7 @@ define style.panel {
     const called = `component card(n) {
   text "{n}"
 }
-layout hud {
+view hud {
   column {
     card(1).panel
   }
@@ -274,7 +274,7 @@ define style.panel {
   });
 
   test("an element's name links to the style of its name too", () => {
-    const named = `layout hud {
+    const named = `view hud {
   backdrop { text "a" }
 }
 define style.backdrop {

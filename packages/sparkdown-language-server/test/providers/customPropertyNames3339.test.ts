@@ -20,7 +20,7 @@ define theme.dusk {
   __tint = "blue"
 }
 
-layout main {
+view main {
   column.card #__gutter=20px {
     text "Score" #padding="var(__gutter, 8px)"
   }
@@ -53,7 +53,7 @@ const hoverAt = async (text: string, needle: string, offsetInNeedle: number) => 
 
 describe("custom property and theme names complete (I-3339)", () => {
   it("after # on a layout element", () => {
-    const found = labels(`layout hud {\n  column #__| {\n  }\n}\n`);
+    const found = labels(`view hud {\n  column #__| {\n  }\n}\n`);
     expect(found).toEqual(expect.arrayContaining(EXPECTED));
     expect(found.every((label) => label.startsWith("__"))).toBe(true);
   });
@@ -65,7 +65,7 @@ describe("custom property and theme names complete (I-3339)", () => {
   });
 
   it("inside var( in an inline prop value", () => {
-    expect(labels(`layout hud {\n  column #padding="var(__|)" {\n  }\n}\n`)).toEqual(expect.arrayContaining(EXPECTED));
+    expect(labels(`view hud {\n  column #padding="var(__|)" {\n  }\n}\n`)).toEqual(expect.arrayContaining(EXPECTED));
   });
 
   it("at the start of a style key", () => {
@@ -116,7 +116,7 @@ describe("custom property and theme names complete (I-3339)", () => {
   });
 
   it("offers no custom property after a plain #", () => {
-    expect(labels(`layout hud {\n  column #| {\n  }\n}\n`)).not.toContain("__accent");
+    expect(labels(`view hud {\n  column #| {\n  }\n}\n`)).not.toContain("__accent");
   });
 });
 
@@ -138,7 +138,7 @@ describe("custom property and theme names hover (I-3339)", () => {
   });
 
   it("names a theme size set after # with its kind and value", async () => {
-    const text = `${PROJECT}layout hud {\n  column #__theme_size_gutter=20px {\n  }\n}\n`;
+    const text = `${PROJECT}view hud {\n  column #__theme_size_gutter=20px {\n  }\n}\n`;
     const value = await hoverAt(text, "#__theme_size_gutter", 4);
     expect(value).toContain("theme");
     expect(value).toContain("size");

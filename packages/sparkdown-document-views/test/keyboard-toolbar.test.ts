@@ -232,7 +232,7 @@ describe("the keyboard toolbar on a phone", () => {
 });
 
 describe("the keyboard toolbar's colour chip on a phone", () => {
-  const DOC = "one\nlayout tint0 { text #ff880080 }\nthree";
+  const DOC = "one\nview tint0 { text #ff880080 }\nthree";
   const FROM = DOC.indexOf("#");
   const TO = FROM + "#ff880080".length;
   const COLOR = { red: 1, green: 136 / 255, blue: 0, alpha: 128 / 255 };

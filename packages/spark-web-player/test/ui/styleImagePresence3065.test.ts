@@ -32,7 +32,7 @@ define style.box {
 ${blocks}
 }
 
-layout talk in textbox {
+view talk in textbox {
   dialogue #clear { text }
 }
 

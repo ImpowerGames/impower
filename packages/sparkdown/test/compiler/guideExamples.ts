@@ -66,7 +66,7 @@ export function isLayoutFragment(code: string): boolean {
   return !/^(\[\[|->|<-|---)/m.test(code);
 }
 
-const WRAP_OPEN = "layout guide_example {\n  box {\n";
+const WRAP_OPEN = "view guide_example {\n  box {\n";
 const WRAP_CLOSE = "  }\n}\n";
 const WRAP_INDENT = "    ";
 

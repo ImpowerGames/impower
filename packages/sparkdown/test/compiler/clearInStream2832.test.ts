@@ -26,7 +26,7 @@ function clearDiagnostics(source: string) {
 describe("#clear inside a stream (#2832)", () => {
   test("a #clear on a stream template warns at the prop", () => {
     expect(
-      clearDiagnostics(`layout phone {
+      clearDiagnostics(`view phone {
   thread {
     stream {
       template.dialogue.bubble #clear { text }
@@ -39,7 +39,7 @@ describe("#clear inside a stream (#2832)", () => {
 
   test("a #clear on an element nested deeper inside a template warns at the prop", () => {
     expect(
-      clearDiagnostics(`layout phone {
+      clearDiagnostics(`view phone {
   stream {
     template.dialogue.bubble {
       box {
@@ -54,7 +54,7 @@ describe("#clear inside a stream (#2832)", () => {
 
   test("a #clear outside any stream compiles without the warning", () => {
     expect(
-      clearDiagnostics(`layout phone {
+      clearDiagnostics(`view phone {
   thread {
     dialogue.bubble #clear { text }
     stream {

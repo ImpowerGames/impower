@@ -434,7 +434,7 @@ Writes a save of the story: the newest `saveHistory` records of the beat history
 
 #### `toSaveAt(snapshot, gameVersion, history)`
 
-Writes a save of the beat a snapshot holds and leaves the story as it stands. `history` is `"beat"` for that beat alone or `"history"` for the beat history up to it. For a snapshot after a choice, the save holds the menu's beat with the choice taken, which `loadSave` takes again.
+Writes a save of the beat a snapshot holds and leaves the story as it stands. `history` is `"beat"` for that beat alone, `"history"` for the beat history up to it, or `"reached"` for that beat alone as it was when the snapshot was taken. A `"reached"` save's decisions are empty, or exactly the choice taken when the snapshot was taken after one; its flags are those the beat had when the snapshot was taken; and nothing the story does after the snapshot changes the save. The snapshot that stands for a choice is the one `captureBeat` takes right after it; when a `capture` was taken at that same point first, `captureBeat` returns that snapshot and it stands for the choice from then on. `"beat"` and `"history"`, in contrast, write the beat's record as it is now, so they keep a choice made from that beat later. For a snapshot after a choice, the save holds the menu's beat with the choice taken, which `loadSave` takes again.
 
 - **Returns:** `save`.
 - **Fails:** `staleSnapshot`; `unrestorable`, when the snapshot cannot be restored in the program the VM holds.
@@ -656,6 +656,15 @@ Runs a function as `call` does, with two differences. Tables and functions cross
 
 - **Returns:** `values`, each a `ValueRef`; `reads`, the names of the globals and the ids of the tables the call read, empty while change tracking is off; `diagnostics`, `conditions`, `draws` and `ambientReads`, as `call`. A reference to a scene or label returned as a value of its own comes back as text, as `call` gives it.
 - **Fails:** `unknownFunction`, `paused` and `raised`, each as `call` fails with it; and `staleArgument`, with the `index` of the first argument whose id is stale. Nothing has run then. A `raised` failure carries `reads` as well, what the call read before the error, so a caller evaluates the binding again when one of them changes.
+
+`reads.globals` follows what each read resolves to while the script runs, so every global whose assignment could change the result is listed:
+
+- A name that resolves to a parameter, a local, a loop variable or a captured local lists nothing, whether or not a global has the same name. The rule is applied to each read, not to the name: a function that reads the global `hp` and then declares a local `hp` lists `hp` for the first read only, and `local hp = hp` lists it.
+- Any other name lists itself, a name no global has yet included, since a later assignment can make that global. A function's or a library's name used as a value is such a name, and so is the name a call finds its function through when that name is a variable.
+- A path lists its first name when that is a global: `bag.coins` lists `bag`. When a global holds the whole path as its own name, the path is listed as that name.
+- A read through `_G`, as `_G.hp`, `_G[key]` or `rawget(_G, key)`, lists the global it names and not `_G`, whatever local has that name.
+- A call of a library function the VM looks for in a global of the library's name first, as `math.floor` in `math`, lists that name.
+- An assignment lists nothing by itself.
 
 A caller that evaluates several bindings for one element makes one tracked call for each and joins their reads.
 

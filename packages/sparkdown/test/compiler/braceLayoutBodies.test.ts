@@ -88,7 +88,7 @@ const errorsOf = (text: string) =>
 
 describe("a brace body lowers as its multiline blocks", () => {
   test("bare words remain separate elements before quoted content", () => {
-    const source = 'layout main {\ncolumn row text "First"\n}\n';
+    const source = 'view main {\ncolumn row text "First"\n}\n';
     const tree = lowered(source, "layout", "main").tree;
     expect(tree.children.map((child: any) => child.tag)).toEqual(["column", "row", "text"]);
     expect(tree.children[2].content).toEqual([{ kind: "literal", text: "First" }]);
@@ -96,7 +96,7 @@ describe("a brace body lowers as its multiline blocks", () => {
   });
 
   test("trailing comments preserve both text children and block ownership", () => {
-    const source = 'layout main {\ncolumn { // ignored }\ntext "First" // ignored }\ntext "Last"\n}\n}\n';
+    const source = 'view main {\ncolumn { // ignored }\ntext "First" // ignored }\ntext "Last"\n}\n}\n';
     const column = lowered(source, "layout", "main").tree.children[0];
     expect(column.children.map((child: any) => child.content)).toEqual([
       [{ kind: "literal", text: "First" }],
@@ -107,7 +107,7 @@ describe("a brace body lowers as its multiline blocks", () => {
 
   test("nested blocks, classes, content and props", () => {
     const indented = lowered(
-      `layout hud {
+      `view hud {
   column.panel #child_gap=8 {
     text.title "Inventory"
     row.item {
@@ -128,7 +128,7 @@ describe("a brace body lowers as its multiline blocks", () => {
       "hud",
     );
     const braced = lowered(
-      `layout hud {
+      `view hud {
   column.panel #child_gap=8 {
     text.title "Inventory"
     row.item {
@@ -149,7 +149,7 @@ describe("a brace body lowers as its multiline blocks", () => {
   });
 
   test("`if`, `for` with `else` and `match` inside a block, with blocks in their branches", () => {
-    const indented = `layout inventory {
+    const indented = `view inventory {
   column.panel {
     if busy then
       text "busy"
@@ -183,7 +183,7 @@ describe("a brace body lowers as its multiline blocks", () => {
   }
 }
 `;
-    const braced = `layout inventory {
+    const braced = `view inventory {
   column.panel {
     if busy then
       text "busy"
@@ -250,7 +250,7 @@ describe("a brace body lowers as its multiline blocks", () => {
   }
 }
 
-layout main {
+view main {
   card("Inventory") {
     text "body"
     fill.footer {
@@ -267,7 +267,7 @@ layout main {
   }
 }
 
-layout main {
+view main {
   card("Inventory") {
     text "body"
     fill.footer { button "Ok" }
@@ -295,8 +295,8 @@ layout main {
 describe("dotted classes", () => {
   test("`button.primary.large` is a button with two classes", () => {
     for (const source of [
-      `layout hud {\n  button.primary.large "Save"\n}\n`,
-      `layout hud {\n  row { button.primary.large "Save" }\n}\n`,
+      `view hud {\n  button.primary.large "Save"\n}\n`,
+      `view hud {\n  row { button.primary.large "Save" }\n}\n`,
     ]) {
       const { tree, struct } = lowered(source, "layout", "hud");
       const button = source.includes("row")
@@ -311,7 +311,7 @@ describe("dotted classes", () => {
 
   test("`choice.0 { text }` is keyed `choice 0` in the static struct", () => {
     const { struct, tree } = lowered(
-      `layout hud {\n  choice.0 { text }\n}\n`,
+      `view hud {\n  choice.0 { text }\n}\n`,
       "layout",
       "hud",
     );
@@ -321,23 +321,23 @@ describe("dotted classes", () => {
   });
 
   test("a class written after a space is keyed as a glued one", () => {
-    const glued = `layout hud {\n  choice.0 { text }\n  mask.shadow_1\n  row.a.b {\n    text\n  }\n}\n`;
-    const spaced = `layout hud {\n  choice .0 { text }\n  mask .shadow_1\n  row .a .b {\n    text\n  }\n}\n`;
+    const glued = `view hud {\n  choice.0 { text }\n  mask.shadow_1\n  row.a.b {\n    text\n  }\n}\n`;
+    const spaced = `view hud {\n  choice .0 { text }\n  mask .shadow_1\n  row .a .b {\n    text\n  }\n}\n`;
     expect(everything(spaced)).toEqual(everything(glued));
     expect(Object.keys(lowered(spaced, "layout", "hud").struct)).toEqual(
       expect.arrayContaining(["choice 0", "mask shadow_1", "row a b"]),
     );
-    const after = `layout hud {\n  column {\n    image @click=go .b\n    text #w=1 --[[ c ]] .h1 "Hi"\n  }\n}\n`;
-    const before = `layout hud {\n  column {\n    image.b @click=go\n    text.h1 #w=1 "Hi"\n  }\n}\n`;
+    const after = `view hud {\n  column {\n    image @click=go .b\n    text #w=1 --[[ c ]] .h1 "Hi"\n  }\n}\n`;
+    const before = `view hud {\n  column {\n    image.b @click=go\n    text.h1 #w=1 "Hi"\n  }\n}\n`;
     expect(lowered(after, "layout", "hud").struct).toEqual(lowered(before, "layout", "hud").struct);
     expect(lowered(after, "layout", "hud").struct.column).toEqual({ "image b": {}, "text h1": "Hi" });
   });
 
   test("a dotted class is no longer warned about", () => {
     for (const source of [
-      `layout main {\n  row.hud #gap=12 {\n    text "x"\n  }\n}\n`,
-      `layout main {\n  text.title "Hi"\n}\n`,
-      `layout main {\n  row.hud #gap=12 { text.title "x" }\n}\n`,
+      `view main {\n  row.hud #gap=12 {\n    text "x"\n  }\n}\n`,
+      `view main {\n  text.title "Hi"\n}\n`,
+      `view main {\n  row.hud #gap=12 { text.title "x" }\n}\n`,
     ]) {
       expect(diagnosticsOf(source)).toEqual([]);
     }
@@ -357,7 +357,7 @@ describe("dotted classes", () => {
 describe("one-line blocks", () => {
   test("`title { stroke; text }` has two children", () => {
     const { tree, struct } = lowered(
-      `layout hud {\n  title { stroke; text }\n}\n`,
+      `view hud {\n  title { stroke; text }\n}\n`,
       "layout",
       "hud",
     );
@@ -370,7 +370,7 @@ describe("one-line blocks", () => {
 
   test("`#value = {x}` is still a binding", () => {
     const { tree } = lowered(
-      `layout hud {\n  row { input #value = {x} }\n}\n`,
+      `view hud {\n  row { input #value = {x} }\n}\n`,
       "layout",
       "hud",
     );
@@ -381,7 +381,7 @@ describe("one-line blocks", () => {
 
   test("an unquoted prop value or handler name ends at whitespace, `;` or `}`", () => {
     const { tree } = lowered(
-      `layout hud {
+      `view hud {
   row { text "a" #width=5; text "b" }
   row { button @click=go; button @click=stop }
   column #gap=4 { text "c" }
@@ -408,7 +408,7 @@ describe("one-line blocks", () => {
   });
 
   test("a brace inside a value's run is part of the value", () => {
-    const text = `layout hud {
+    const text = `view hud {
   text #label=a{b} { stroke }
   row { text #label=a{b}; text "next" }
 }
@@ -422,7 +422,7 @@ describe("one-line blocks", () => {
   });
 
   test("a comma after an unquoted prop value separates two entries", () => {
-    const text = `layout hud {\n  row { text "x" #y=1, text "z"; text #font=a,b }\n}\n`;
+    const text = `view hud {\n  row { text "x" #y=1, text "z"; text #font=a,b }\n}\n`;
     const row = lowered(text, "layout", "hud").tree.children[0];
     expect(row.children.map((c: any) => c.content?.[0]?.text)).toEqual([
       "x",
@@ -435,7 +435,7 @@ describe("one-line blocks", () => {
   });
 
   test("attribute values nest calls three deep and bindings four deep", () => {
-    const text = `layout hud {
+    const text = `view hud {
   row {
     button "Go" @click=use(item, max(1, min(2, x))) .wide
     text #x={ {a = {b = {c = 1}}} } "after"
@@ -456,7 +456,7 @@ describe("one-line blocks", () => {
     const closure = (button: any) => button.events[0].handler.binding.source;
 
     test("a closure with tables nested five deep, on an indented line and in a block", () => {
-      const text = `layout hud {
+      const text = `view hud {
   button "Go" @click={ local t = {a={b={c={}}}} }
   row { button "Go" @click={ local t = {a={b={c={}}}} }; text "after" }
 }
@@ -470,7 +470,7 @@ describe("one-line blocks", () => {
     });
 
     test("a single-quoted attribute value", () => {
-      const text = `layout hud {
+      const text = `view hud {
   text #__label='a{b}c'
   row { text #__label='a{b}c' "q" }
 }
@@ -491,7 +491,7 @@ describe("one-line blocks", () => {
   text "{t}"
 }
 
-layout hud {
+view hud {
   button @click={ print([[a}b]]) }
   button @click={ hp = 1 --[[ } ]] ; hp = 2 }
   card([[a)b{c]])
@@ -509,7 +509,7 @@ layout hud {
     });
 
     test("a long string of any level, on an indented line and in a block", () => {
-      const text = `layout hud {
+      const text = `view hud {
   button @click={ print([====[a}b]====]) }
   row { button @click={ print([=======[a}b]=======]) } "Go"; text "after" }
 }
@@ -533,13 +533,13 @@ function f(x)
 end
 `;
       const braced = `${declarations}
-layout hud {
+view hud {
   card(f(f(f(f(f(1)))))) { text "body" }
   row { button @click={ local t = {a={b={c={d={e={f={}}}}}}} } "Go"; text "after" }
 }
 `;
       const indented = `${declarations}
-layout hud {
+view hud {
   card(f(f(f(f(f(1)))))) {
     text "body"
   }
@@ -568,31 +568,31 @@ function f(x)
   return x
 end
 
-layout a {
+view a {
   column {
     button @click={ t = {a={b={c={d={e={f={g={h={}}}}}}}}} } "Go"; text "after"
   }
 }
 
-layout b {
+view b {
   column {
     card(f(f(f(f(f(f(1))))))) { text "body" }
   }
 }
 
-layout c {
+view c {
   column {
     button @click=f(f(f(f(f(f(f(1))))))) { text "body" }
   }
 }
 
-layout d {
+view d {
   column {
     text #x=f(f(f(f(f(f(f(1))))))) { text "body" }
   }
 }
 
-layout e {
+view e {
   column {
     text #x={ {a={b={c={d={e={f={g={h={i=1}}}}}}}}} } { text "body" }
   }
@@ -621,7 +621,7 @@ layout e {
     });
 
     test("an inline long comment ends at its `]]`", () => {
-      const text = `layout hud {\n  row { text "a" --[[ comment ]] ; text "b" }\n}\n`;
+      const text = `view hud {\n  row { text "a" --[[ comment ]] ; text "b" }\n}\n`;
       const row = lowered(text, "layout", "hud").tree.children[0];
       expect(row.children.map((c: any) => c.content[0].text)).toEqual(["a", "b"]);
       expect(row.children[0].classes).toEqual([]);
@@ -630,7 +630,7 @@ layout e {
   });
 
   test("a second block after an element's block is invalid", () => {
-    const text = `layout hud {\n  row { text "a" } { text "b" }\n}\n`;
+    const text = `view hud {\n  row { text "a" } { text "b" }\n}\n`;
     const row = lowered(text, "layout", "hud").tree.children[0];
     expect(row.children.map((c: any) => c.content[0].text)).toEqual(["a"]);
     expect(errorsOf(text).map((e) => [e.message, e.text])).toEqual([
@@ -640,7 +640,7 @@ layout e {
 
   test("`foldout \"Level {n}\" { … }` binds `{n}`", () => {
     const { tree } = lowered(
-      `layout hud {\n  foldout "Level {n}" { text "x" }\n}\n`,
+      `view hud {\n  foldout "Level {n}" { text "x" }\n}\n`,
       "layout",
       "hud",
     );
@@ -653,11 +653,11 @@ layout e {
   });
 
   test("`text \"a\" \"b\"` in a block is keyed `text`, as on an indented line", () => {
-    const braced = `layout hud {
+    const braced = `view hud {
   row { text "a" "b"; text "c" #x=1 "d"; label "e" @click=go }
 }
 `;
-    const indented = `layout hud {
+    const indented = `view hud {
   row {
     text "a" "b"
     text "c" #x=1 "d"
@@ -686,7 +686,7 @@ describe("indentation inside a brace block", () => {
     "  }",
   ];
   const source = (lines: string[]) =>
-    `layout hud {\n${lines.join("\n")}\n}\n`;
+    `view hud {\n${lines.join("\n")}\n}\n`;
   const reference = lowered(source(BODY), "layout", "hud");
   const referenceDiagnostics = diagnosticsOf(source(BODY));
 
@@ -726,7 +726,7 @@ describe("indentation inside a brace block", () => {
 
 describe("mismatched braces and `end`", () => {
   test("a missing `}` inside a branch is reported and the next declaration compiles", () => {
-    const text = `layout hud {
+    const text = `view hud {
   column {
     if busy then
       row {
@@ -737,7 +737,7 @@ describe("mismatched braces and `end`", () => {
   }
 }
 
-layout after {
+view after {
   text "after"
 }
 `;
@@ -757,7 +757,7 @@ layout after {
   });
 
   test("a missing `end` inside a block is reported and the next declaration compiles", () => {
-    const text = `layout hud {
+    const text = `view hud {
   column {
     for item in bag do
       text "{item}"
@@ -765,7 +765,7 @@ layout after {
   text "after column"
 }
 
-layout after {
+view after {
   text "after"
 }
 `;
@@ -783,7 +783,7 @@ layout after {
   });
 
   test("an indented header, a `-` item and a block with no element are invalid", () => {
-    const text = `layout hud {
+    const text = `view hud {
   column {
     - text
     row:

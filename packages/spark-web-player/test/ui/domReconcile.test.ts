@@ -3,7 +3,7 @@ import { CreateElementMessage } from "../../../spark-engine/src/game/modules/ui/
 import { UpdateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
-const V1 = `layout main {
+const V1 = `view main {
   stage {
     backdrop #clear {
       image
@@ -20,7 +20,7 @@ const V1 = `layout main {
 }
 `;
 
-const V2 = `layout main {
+const V2 = `view main {
   stage {
     backdrop #clear {
       image
@@ -38,7 +38,7 @@ const BTN = `store hp = 100
 function heal()
   hp = hp + 5
 end
-layout main {
+view main {
   button "Heal" @click=heal
 }
 `;
@@ -94,7 +94,7 @@ describe("UIManager reconcile (live-preview DOM patching)", () => {
 
   test("a resent create writes back the content a ui/update replaced on the reused node (#1223)", async () => {
     const SRC = `store mode = false
-layout main {
+view main {
   badge {
     text "{mode}"
   }

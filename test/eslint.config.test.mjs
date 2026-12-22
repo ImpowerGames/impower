@@ -4,6 +4,14 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
+import {
+  SIZE_LIMITS_COMMAND,
+  baselineProblems,
+  measureOverLimit,
+  readBaseline,
+  tightenBaseline,
+  uncoveredCounts,
+} from "../scripts/size-limits.mjs";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PROBE = 'import { Dialog } from "@radix-ui/react-dialog";\nexport const probe = Dialog;\n';
@@ -2404,4 +2412,131 @@ test("valid Vitest timeouts, timers, and domain objects carrying a retry propert
     ),
     [],
   );
+});
+
+const linesOfCode = (count) =>
+  `${Array.from({ length: count }, (_, i) => `export const v${i} = ${i};`).join("\n\n// note\n")}\n`;
+
+const functionOfLines = (count) =>
+  `export function big(): number {\n${Array.from({ length: count - 3 }, (_, i) => `  const x${i} = ${i};`).join("\n\n")}\n  return x0;\n}\n`;
+
+const functionOfComplexity = (count) =>
+  `export function branchy(n: number): number {\n${Array.from({ length: count - 1 }, (_, i) => `  if (n === ${i}) return ${i};`).join("\n")}\n  return -1;\n}\n`;
+
+const functionOfParams = (count) =>
+  `export const many = (${Array.from({ length: count }, (_, i) => `a${i}: number`).join(", ")}) => a0;\n`;
+
+const SIZE_LIMIT_CASES = [
+  ["max-lines", linesOfCode, 900],
+  ["max-lines-per-function", functionOfLines, 100],
+  ["complexity", functionOfComplexity, 25],
+  ["max-params", functionOfParams, 7],
+];
+
+test("a new file in the sparkdown, spark-engine or spark-web-player source is refused over any size limit, and an inline disable cannot lift one", async () => {
+  for (const file of [
+    "packages/sparkdown/src/probe.ts",
+    "packages/sparkdown/src/program/probe.ts",
+    "packages/spark-engine/src/game/core/classes/probe.ts",
+    "packages/spark-engine/src/game/modules/ui/classes/probe.tsx",
+    "packages/spark-web-player/src/app/probe.ts",
+  ]) {
+    for (const [rule, code, limit] of SIZE_LIMIT_CASES) {
+      assert.deepEqual(await lint(file, code(limit)), [], `${file}: ${rule} at ${limit}`);
+      for (const source of [
+        code(limit + 1),
+        `/* eslint-disable */\n${code(limit + 1)}`,
+        `// eslint-disable-next-line ${rule}\n${code(limit + 1)}`,
+      ]) {
+        const messages = await lint(file, source);
+        assert.equal(messages.length, 1, `${file}: ${rule}: ${messages.join("; ")}`);
+        assert.ok(messages[0].startsWith(`${rule}: `), messages[0]);
+      }
+    }
+  }
+});
+
+test("the TypeScript story VM, ported and generated sources, and tests are exempt from the size limits", async () => {
+  for (const file of [
+    "packages/sparkdown/src/ts-vm/probe.ts",
+    "packages/sparkdown/src/ts-vm/nested/probe.ts",
+    "packages/sparkdown/src/inkjs/compiler/probe.ts",
+    "packages/sparkdown/src/compiler/typecheck/luau/probe.ts",
+    "packages/spark-web-player/src/vendor/probe.ts",
+    "packages/spark-engine/src/game/modules/audio/constants/MIDI_POLYPHONIC_OSCILLATORS.ts",
+    "packages/sparkdown/test/probe.test.ts",
+    "packages/spark-engine/test/probe.test.ts",
+  ]) {
+    for (const [rule, code, limit] of SIZE_LIMIT_CASES) {
+      assert.deepEqual(await lint(file, code(limit + 1)), [], `${file}: ${rule}`);
+    }
+  }
+});
+
+test("a file in the size limits baseline is held to its own ceilings", async () => {
+  const baseline = readBaseline();
+  for (const [rule, code] of SIZE_LIMIT_CASES) {
+    const entry = Object.entries(baseline).find(([, limits]) => limits[rule]);
+    if (!entry) {
+      continue;
+    }
+    const [file, limits] = entry;
+    const refused = async (count) =>
+      (await lint(file, code(count))).some((m) => m.startsWith(`${rule}: `));
+    assert.equal(await refused(limits[rule]), false, `${file}: ${rule} at its ceiling`);
+    assert.equal(await refused(limits[rule] + 1), true, `${file}: ${rule} over its ceiling`);
+  }
+});
+
+test("every size limits baseline entry names an existing file that still needs it, with a max-lines ceiling close to its line count", async () => {
+  const measured = await measureOverLimit(ROOT);
+  const problems = baselineProblems(readBaseline(), measured, ROOT);
+  assert.equal(
+    problems.length,
+    0,
+    `scripts/size-limits-baseline.json is out of date:\n${problems.join("\n")}\nRun \`${SIZE_LIMITS_COMMAND}\` and commit the result.`,
+  );
+});
+
+test("a size limits baseline entry is reported for a missing file, a rule now within its limit and a loose max-lines ceiling", () => {
+  const file = "packages/spark-engine/src/game/core/classes/Game.ts";
+  const measured = { [file]: { "max-lines": 1000, complexity: 40 } };
+  const problems = (baseline) => baselineProblems(baseline, measured, ROOT);
+
+  assert.deepEqual(problems({ [file]: { "max-lines": 1030, complexity: 40 } }), []);
+
+  for (const [baseline, message] of [
+    [{ "packages/spark-engine/src/missing.ts": { "max-lines": 1000 } }, "missing.ts does not exist"],
+    [{ [file]: { "max-params": 9 } }, "within the default max-params limit of 7"],
+    [{ "packages/sparkdown/src/ts-vm/CallStack.ts": { complexity: 40 } }, "within the default complexity limit of 25, or exempt"],
+    [{ [file]: { "max-lines": 1031 } }, "ceiling of 1031, more than 30 above its 1000 lines"],
+    [{ [file]: { "max-depth": 9 } }, "max-depth, which is not a size limit"],
+  ]) {
+    const found = problems(baseline);
+    assert.equal(found.length, 1, found.join("; "));
+    assert.ok(found[0].includes(message), found[0]);
+  }
+});
+
+test("updating the size limits baseline lowers and drops ceilings but never raises or adds one", () => {
+  const baseline = {
+    "a.ts": { "max-lines": 2000, complexity: 50 },
+    "b.ts": { "max-lines": 1000, "max-params": 9 },
+    "gone.ts": { "max-lines": 1200 },
+  };
+  const measured = {
+    "a.ts": { "max-lines": 1500, complexity: 60 },
+    "b.ts": { "max-params": 8 },
+    "new.ts": { "max-lines-per-function": 150 },
+  };
+  const tightened = tightenBaseline(baseline, measured);
+  assert.deepEqual(tightened, {
+    "a.ts": { "max-lines": 1515, complexity: 50 },
+    "b.ts": { "max-params": 8 },
+  });
+  assert.deepEqual(uncoveredCounts(tightened, measured), [
+    "a.ts: complexity is 60, limit 50",
+    "new.ts: max-lines-per-function is 150, limit 100",
+  ]);
+  assert.deepEqual(tightenBaseline(tightened, measured), tightened);
 });

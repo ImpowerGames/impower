@@ -14,7 +14,7 @@ define image.PLAIN {
 `;
 
 const REOPENED = `${PICTURES}
-layout holder {
+view holder {
   emblem {
     image
   }
@@ -63,7 +63,7 @@ end
 `;
 
 const SPOKEN = `${PICTURES}
-layout dialogue {
+view dialogue {
   bare {
     image
   }

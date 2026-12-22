@@ -13,7 +13,7 @@ end
 
 function f()
   local a = 1
-  layout form {
+  view form {
     button "Go" @click={ ${handler} }
   }
   return a

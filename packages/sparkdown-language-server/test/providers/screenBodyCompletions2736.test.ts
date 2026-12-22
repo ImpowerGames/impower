@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
 import { compileProject, labelsAt } from "./completionHarness";
 
-const PROJECT = `layout home {
+const PROJECT = `view home {
   home_page { text "Home" }
 }
 
@@ -77,7 +77,7 @@ describe("write targets in a screen's body", () => {
   slot
 }
 
-layout home in menu {
+view home in menu {
   home_page
 }
 
@@ -91,7 +91,7 @@ end
   });
 
   test("an element a layout holds is offered as a write target", () => {
-    const project = `layout home {
+    const project = `view home {
   caption { text }
 }
 

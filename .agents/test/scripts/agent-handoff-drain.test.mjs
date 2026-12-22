@@ -9,6 +9,7 @@ import { once } from "node:events";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { execFileSync } from "node:child_process";
 import { processIdentity } from "../../../scripts/reviewer-slots.mjs";
+import { goneWithin } from "./fixtures/gone-within.mjs";
 import { readRepos } from "../../repos.mjs";
 import { sessionDir } from "../../skills/drive-web-editor/session-dir.mjs";
 import { readJournals, roundState } from "../../skills/orchestrate-issues/review-checkpoint.mjs";
@@ -73,17 +74,23 @@ console.log("PASS: the tree census names a member still running, a child started
 
 const env = { ...process.env, IMPOWER_DRIVER_HOME: path.join(scratch, "driver-home") };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const goneWithin = async (pid, ms = 30000) => {
-  const end = Date.now() + ms;
-  while (processIdentity(pid) !== null) { if (Date.now() > end) throw new Error(`PID ${pid} never disappeared`); await sleep(100); }
-};
+
+await goneWithin({ pid: 4242, start: "1000" }, { ms: 0, identify: () => ({ pid: 4242, start: "2000" }) });
+await goneWithin({ pid: 4242, start: "1000" }, { ms: 0, identify: () => null });
+const exiting = [{ pid: 4242, start: "1000" }, null];
+await goneWithin({ pid: 4242, start: "1000" }, { identify: () => exiting.shift() });
+assert.equal(exiting.length, 0, "a process still exiting is read again");
+const own = processIdentity(process.pid);
+await assert.rejects(goneWithin(own, { ms: 0 }), (error) => error.message.includes(`PID ${own.pid} never disappeared: the process started at ${own.start} still runs`) && error.message.includes(path.basename(fileURLToPath(import.meta.url))), "a process that really survives fails the wait by name");
+await assert.rejects(goneWithin({ pid: 4242 }, { identify: () => null }), /needs the identity read while the process ran/);
+console.log("PASS: the wait for an exited process ends when its PID passes to another process and names a real survivor");
 
 const exitedProcess = async () => {
   const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 3000)"], { stdio: "ignore", windowsHide: true });
   const identity = processIdentity(child.pid);
   const exitedAt = await new Promise((resolve) => child.once("exit", () => resolve(Date.now())));
-  await goneWithin(child.pid);
   assert.ok(identity, "the stand-in process was identified while it ran");
+  await goneWithin(identity);
   return { identity, exitedAt };
 };
 const standIns = await Promise.all([exitedProcess(), exitedProcess(), exitedProcess(), exitedProcess()]);
@@ -232,27 +239,29 @@ console.log("PASS: confirm-drained refuses while any process of the service may 
 
 {
   const helper = pathToFileURL(fileURLToPath(new URL("../../../scripts/detached-launch.mjs", import.meta.url))).href;
+  const slots = new URL("../../../scripts/reviewer-slots.mjs", import.meta.url).href;
   const serve = "require('node:net').createServer((c) => c.end('alive')).listen(0, '127.0.0.1')";
   const lead = `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(serve)}], { stdio: 'ignore', windowsHide: true }).unref(); setTimeout(() => process.exit(0), 500)`;
   const body = process.platform === "win32" ? serve : lead;
-  const launch = `const { spawnDetached } = await import(${JSON.stringify(helper)}); const p = spawnDetached(process.execPath, ['-e', ${JSON.stringify(body)}], { stdio: 'ignore' }); console.log(p.pid); p.unref(); setTimeout(() => process.exit(0), 1500);`;
+  const launch = `const { spawnDetached } = await import(${JSON.stringify(helper)}); const { processIdentity } = await import(${JSON.stringify(slots)}); const p = spawnDetached(process.execPath, ['-e', ${JSON.stringify(body)}], { stdio: 'ignore' }); console.log(JSON.stringify(processIdentity(p.pid))); p.unref(); setTimeout(() => process.exit(0), 1500);`;
   const starter = spawn(process.execPath, ["--input-type=module", "-e", launch], { stdio: ["ignore", "pipe", "inherit"], windowsHide: true });
   const starterIdentity = processIdentity(starter.pid);
   let printed = "";
   starter.stdout.on("data", (data) => { printed += data; });
-  await new Promise((resolve) => starter.once("exit", resolve));
-  const detached = Number(printed.trim());
+  const starterExitedAt = await new Promise((resolve) => starter.once("exit", () => resolve(Date.now())));
+  const detachedIdentity = JSON.parse(printed);
+  const detached = detachedIdentity.pid;
   await sleep(1500);
-  const recorded = process.platform === "win32" ? starterIdentity : { pid: detached, start: "recorded" };
-  await goneWithin(recorded.pid);
+  const recorded = process.platform === "win32" ? starterIdentity : detachedIdentity;
+  await goneWithin(recorded);
   const census = handoff.processCensus();
-  const survivors = census.filter((p) => (process.platform === "win32" ? p.ppid === starterIdentity.pid : p.sessionId === detached));
+  const survivors = census.filter((p) => (process.platform === "win32" ? p.pid === detached && p.ppid === starterIdentity.pid : p.sessionId === detached));
   try {
     assert.ok(survivors.length, `the detached server outlives the recorded launcher ${recorded.pid}`);
-    const orphaned = fixture("launch-detached", { session: false, startedIdentity: recorded, downPids: [recorded.pid], datedAt: new Date() });
-    await refusedUnchanged(orphaned.journal, () => confirm(orphaned.journal), /descended from recorded PID/, "a real detached server whose launcher is gone");
+    const orphaned = fixture("launch-detached", { session: false, startedIdentity: recorded, downPids: [recorded.pid], datedAt: new Date(starterExitedAt - 1000) });
+    await refusedUnchanged(orphaned.journal, () => confirm(orphaned.journal), new RegExp(`PID ${survivors[0].pid} \\(descended from recorded PID ${recorded.pid}\\)`), "a real detached server whose launcher is gone");
   } finally {
-    for (const p of handoff.processCensus().filter((p) => p.ppid === detached || p.pid === detached || p.sessionId === detached || survivors.some((s) => s.pid === p.pid))) {
+    for (const p of handoff.processCensus().filter((p) => p.ppid === detached || p.pid === detached || p.sessionId === detached)) {
       console.log(`Stopping fixture process ${p.pid} under ${scratch}`);
       try { process.kill(p.pid); } catch {}
     }
@@ -327,7 +336,7 @@ if (process.platform === "win32") {
   let printed = "";
   original.stdout.on("data", (data) => { printed += data; });
   await new Promise((resolve) => original.once("exit", resolve));
-  await goneWithin(originalIdentity.pid);
+  await goneWithin(originalIdentity);
   const wrapper = Number(printed.trim());
   try {
     assert.ok(handoff.processCensus().some((p) => p.pid === wrapper && p.ppid === originalIdentity.pid), "the late child outlives the original that started it");

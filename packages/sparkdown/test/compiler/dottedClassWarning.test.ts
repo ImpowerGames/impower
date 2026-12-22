@@ -35,19 +35,19 @@ const warnsDotted = (diags: string[]) =>
 describe("dotted-class warning", () => {
   test("a dotted class on a container element does not warn", () => {
     const diags = diagnosticsFor(
-      `layout main {\n  row.hud #gap=12 {\n    text "x"\n  }\n}\nscene start\nend\n`,
+      `view main {\n  row.hud #gap=12 {\n    text "x"\n  }\n}\nscene start\nend\n`,
     );
     expect(diags).toEqual([]);
   });
 
   test("a dotted class on a content element does not warn", () => {
-    const diags = diagnosticsFor(`layout main {\n  text.title "Hi"\n}\nscene start\nend\n`);
+    const diags = diagnosticsFor(`view main {\n  text.title "Hi"\n}\nscene start\nend\n`);
     expect(diags).toEqual([]);
   });
 
   test("a dotted class in a brace block does not warn", () => {
     const diags = diagnosticsFor(
-      `layout main {\n  row.hud #gap=12 { text.title "Hi" }\n}\nscene start\nend\n`,
+      `view main {\n  row.hud #gap=12 { text.title "Hi" }\n}\nscene start\nend\n`,
     );
     expect(diags).toEqual([]);
   });

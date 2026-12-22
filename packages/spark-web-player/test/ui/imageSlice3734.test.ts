@@ -227,7 +227,7 @@ describe("web player image_slice support (#3734)", () => {
   }
 }
 
-layout dialogue in textbox {
+view dialogue in textbox {
   dialogue #clear { text }
 }
 
@@ -409,7 +409,7 @@ end
   });
 
   test("single-file raster picture mounts no MorphLayer when unsliced and mounts on demand when --image-slice activates", async () => {
-    const source = `layout main {
+    const source = `view main {
   plain { image }
   sliced #image_slice="16" { image }
   styled { image }
@@ -476,7 +476,7 @@ end
     await flushMicrotasks(10);
     expect(plainSpan.__sdMorph).toBeDefined();
 
-    const unslicedSource = `layout main {
+    const unslicedSource = `view main {
   plain { image }
 }
 

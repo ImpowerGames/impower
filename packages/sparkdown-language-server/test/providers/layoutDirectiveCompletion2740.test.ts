@@ -9,11 +9,11 @@ screen menu {
   slot
 }
 
-layout hud {
+view hud {
   meter { text "HP" }
 }
 
-layout pause in menu {
+view pause in menu {
   text "Paused"
 }
 

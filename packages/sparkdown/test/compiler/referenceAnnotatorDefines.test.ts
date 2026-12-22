@@ -115,7 +115,7 @@ hero: Hi.
   });
 
   test("screen: layer names emit layer ids + interdependent style ids", () => {
-    const refs = collectReferences(`layout title_screen {
+    const refs = collectReferences(`view title_screen {
   stage {
     backdrop {
       image = "bg"
@@ -135,7 +135,7 @@ hero: Hi.
   });
 
   test("screen layer interdependency links to a same-named style block", () => {
-    const refs = collectReferences(`layout s {
+    const refs = collectReferences(`view s {
   backdrop {
     image = "bg"
   }

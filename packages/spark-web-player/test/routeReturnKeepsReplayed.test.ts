@@ -359,6 +359,86 @@ describe("returning to a line after a click on an earlier line of the scene", ()
   }, 120_000);
 });
 
+describe("a look-back to the menu of a choice the route went past", () => {
+  const MENU = [
+    "store side = 0",
+    "",
+    "scene start",
+    "  Opening beat.",
+    "  Between.",
+    "  choose",
+    "    + [Left]",
+    "      side = 2",
+    "      Left beat {side}.",
+    "    + [Right]",
+    "      side = 3",
+    "      Right beat {side}.",
+    "  end",
+    "  Tail {side}.",
+    "  choose",
+    "    + [Again]",
+    "      Again beat.",
+    "    + [Enough]",
+    "      Enough beat.",
+    "  end",
+    "  Last {side}.",
+    "end",
+    "",
+  ].join("\n");
+
+  const checkpointsOf = (game: Game) =>
+    Array.from({ length: game.checkpoints.length }, (_, i) =>
+      comparableCheckpoint(game.checkpoints.getJson(i) ?? undefined),
+    );
+
+  const fresh = (preview: Preview, label: string) => {
+    let game: Game | undefined;
+    const outcome = fromTheTop(preview, label, (made) => {
+      game = made;
+    });
+    return { outcome, checkpoints: checkpointsOf(game!) };
+  };
+
+  for (const clicks of [
+    ["Tail {side}.", "choose", "Tail {side}."],
+    ["Tail {side}.", "choose", "Tail {side}.", "choose", "Tail {side}."],
+    ["Left beat {side}.", "choose", "Left beat {side}."],
+    ["Right beat {side}.", "choose", "Tail {side}.", "choose", "Right beat {side}."],
+    ["Tail {side}.", "+ [Left]", "Tail {side}.", "+ [Right]", "Tail {side}."],
+    ["Last {side}.", "choose", "Last {side}.", "Tail {side}.", "Last {side}."],
+    ["Last {side}.", "Between.", "Last {side}.", "choose", "Last {side}."],
+    ["Enough beat.", "choose", "Again beat.", "+ [Again]", "Last {side}."],
+  ]) {
+    test(`every checkpoint is that of a route from the top at each click of ${clicks.join(", ")}`, () => {
+      const preview = new Preview(MENU);
+      for (const label of clicks) {
+        const outcome = preview.click(label);
+        const top = fresh(preview, label);
+        expect(outcome).toEqual(top.outcome);
+        expect(checkpointsOf(preview.game!)).toEqual(top.checkpoints);
+      }
+    }, 120_000);
+  }
+});
+
+describe("a checkpoint saved in PLAY after a preview", () => {
+  test("keeps the choice made at its beat", () => {
+    const preview = new Preview(TEXT);
+    preview.click("After the visits {visits}.");
+    const game = preview.game!;
+    const checkpoint = game.newestCheckpoint()!;
+    const decisions = () =>
+      JSON.parse(JSON.parse(game.checkpointJson(checkpoint)!).story).beats[0]
+        .decisions;
+    const story = game.programStory;
+    while (story.canContinue) story.Continue();
+    story.ChooseChoiceIndex(1);
+    expect(decisions()).toEqual([]);
+    quiet(() => game.start());
+    expect(decisions()).toHaveLength(1);
+  }, 120_000);
+});
+
 describe("what was kept after a click on an earlier line", () => {
   const lookBack = (
     preview: Preview,

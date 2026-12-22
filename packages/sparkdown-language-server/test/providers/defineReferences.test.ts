@@ -219,7 +219,7 @@ describe("provider · references through access paths and bindings (I-1969)", ()
 });
 
 describe("provider · screen/style layer interdependency (D2)", () => {
-  const source = `layout s {
+  const source = `view s {
   backdrop {
     image = "bg"
   }

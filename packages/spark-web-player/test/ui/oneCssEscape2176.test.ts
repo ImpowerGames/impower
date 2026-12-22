@@ -109,7 +109,7 @@ define style.card {
   text_font = "face0"
 }
 
-layout main {
+view main {
   box.card
 }
 `;
