@@ -41,11 +41,9 @@ import {
   CALL_DEPTH_LIMIT,
   callDepthExceededMessage,
   lastSearchStats,
-  pinnedNotOffered,
   pinnedOptionsOf,
   planRoute,
   routeChargeAt,
-  routeDecisions,
   routeVerdicts,
   runAhead,
   showsBeatAhead,
@@ -63,7 +61,6 @@ import {
   type RouteStart,
   type RunAhead,
   type RunAheadOptions,
-  type ScriptStructure,
   type SearchOptions,
   type SimulationError,
 } from "@impower/sparkdown/src/route";
@@ -104,6 +101,12 @@ import {
   type UIState,
 } from "../../modules/ui/classes/UIModule";
 import { ProgramView, documentLocationIn } from "../program/ProgramView";
+import {
+  previewRouteOf,
+  routeMenus,
+  runMeetings,
+  runMenus,
+} from "../route/PreviewRoutePresenter";
 import type { RecursiveReadonly } from "../types/RecursiveReadonly";
 import { ErrorType } from "../enums/ErrorType";
 import type { Breakpoint } from "../types/Breakpoint";
@@ -111,14 +114,11 @@ import type { DocumentLocation } from "../types/DocumentLocation";
 import type { GameEnding } from "../types/GameEnding";
 import type {
   PreviewRoute,
-  PreviewRouteDecision,
-  PreviewRouteOption,
   RunMeeting,
   RunMenu,
   ScriptSource,
 } from "../types/PreviewRoute";
 import type { ShownBeatDescription } from "../types/ShownBeatDescription";
-import { conditionText } from "../utils/conditionText";
 import { describeShownBeat } from "../utils/describeShownBeat";
 import type { ExecutedLines } from "../types/ExecutedLines";
 import type { GameConfiguration } from "../types/GameConfiguration";
@@ -4703,240 +4703,25 @@ export class Game<T extends M = {}> {
   }
 
   previewRouteOf(route: RoutePlan, source?: ScriptSource): PreviewRoute {
-    const lineOf = (address: ProgramAddress) => {
-      const location = this.scriptLocationOf(address);
-      return location ? { script: location[0], line: location[1] } : undefined;
-    };
-    const target =
-      this.documentLocationOf(route.to) ?? this.lineLocation(this.program.uri, 0);
-    const scene = this.flowDocumentLocationOf(route.from);
-    const firstStep = route.steps.find(
-      (step) => this.scriptLocationOf(step.address) !== undefined,
-    );
-    const start = scene
-      ? { scene: route.from, location: scene }
-      : {
-          location:
-            (firstStep && this.documentLocationOf(firstStep.address)) ??
-            this.lineLocation(target.uri, 0),
-        };
-    const structures = new Map<number, ScriptStructure>();
-    const structureOf =
-      source &&
-      ((script: number) => {
-        let found = structures.get(script);
-        if (!found) {
-          found = source.structure(this._programView.scriptUri(script));
-          structures.set(script, found);
-        }
-        return found;
-      });
-    const pinned = this.pinnedOptions;
-    const decisions: PreviewRouteDecision[] = [];
-    const reported = routeDecisions(route, lineOf, structureOf, pinned);
-    const forcedLines = this.forcedLinesOf(
+    return previewRouteOf(
+      this._programView,
       route,
-      reported.find((decision) => decision.kind === "forced")?.override,
+      this.pinnedOptions,
+      route.to === this._plannedRoute?.to && this._routeTargetTunnelEnds,
+      source,
     );
-    for (const decision of reported) {
-      const location = decision.loop
-        ? this.lineLocation(
-            this._programView.scriptUri(decision.loop.script),
-            decision.loop.line,
-          )
-        : this.documentLocationOf(decision.site);
-      if (!location) {
-        continue;
-      }
-      const options: PreviewRouteOption[] = [];
-      for (const option of decision.options ?? []) {
-        const at = this.documentLocationOf(option.site);
-        if (at) {
-          options.push({
-            location: at,
-            text: option.text,
-            offer: option.offer,
-            ...(option.pinned ? { pinned: true as const } : {}),
-          });
-        }
-      }
-      const menu =
-        decision.menu !== undefined
-          ? this.documentLocationOf(decision.menu)
-          : null;
-      const unofferedPins: RoutePin[] = [];
-      for (const { site, offer } of decision.unoffered ?? []) {
-        const at = this.documentLocationOf(site);
-        if (at) {
-          unofferedPins.push({
-            uri: at.uri,
-            line: at.range.start.line,
-            offer,
-          });
-        }
-      }
-      decisions.push({
-        kind: decision.kind,
-        location,
-        text:
-          decision.kind === "auto" || decision.kind === "pinned"
-            ? (decision.option ?? "")
-            : conditionText(
-                source?.lineText(location.uri, location.range.start.line) ??
-                  "",
-              ),
-        ...(decision.meeting !== undefined
-          ? { meeting: decision.meeting }
-          : {}),
-        ...(decision.options ? { options } : {}),
-        ...(menu ? { menu } : {}),
-        ...(decision.notFollowed ? { notFollowed: true as const } : {}),
-        ...(unofferedPins.length > 0 ? { unofferedPins } : {}),
-        ...(decision.verdict !== undefined
-          ? { verdict: decision.verdict }
-          : {}),
-        ...(decision.passes !== undefined ? { passes: decision.passes } : {}),
-      });
-    }
-    return {
-      start,
-      target,
-      decisions,
-      valuesStart: route.from,
-      ...(this.endsAtTunnelReturn(route) ? { tunnelEnds: true as const } : {}),
-      ...(pinned.unresolved.length > 0
-        ? { unresolvedPins: [...pinned.unresolved] }
-        : {}),
-      ...(forcedLines ? { forcedLines } : {}),
-    };
-  }
-
-  protected forcedLinesOf(
-    route: RoutePlan,
-    override: number | undefined,
-  ): Record<string, number[]> | undefined {
-    const decision = override === undefined ? undefined : route.decisions[override];
-    if (override === undefined || !decision) {
-      return undefined;
-    }
-    const lineKeys = (address: ProgramAddress): string[] => {
-      const at = this.scriptLocationOf(address);
-      const keys: string[] = [];
-      for (let line = at?.[1] ?? 0; at && line <= at[3]; line++) {
-        keys.push(`${at[0]}:${line}`);
-      }
-      return keys;
-    };
-    const before = new Set<string>(lineKeys(decision.site));
-    const after = new Set<string>();
-    for (const step of route.steps) {
-      for (const key of lineKeys(step.address)) {
-        (step.decision < override ? before : after).add(key);
-      }
-    }
-    const lines = new Map<number, number[]>();
-    for (const key of after) {
-      if (before.has(key)) {
-        continue;
-      }
-      const [script, line] = key.split(":").map(Number) as [number, number];
-      const list = lines.get(script) ?? [];
-      list.push(line);
-      lines.set(script, list);
-    }
-    if (lines.size === 0) {
-      return undefined;
-    }
-    const ranges: Record<string, number[]> = {};
-    for (const [script, list] of lines) {
-      ranges[this._programView.scriptUri(script)] = lineRanges(list);
-    }
-    return ranges;
-  }
-
-  protected endsAtTunnelReturn(route: RoutePlan): boolean {
-    return route.to === this._plannedRoute?.to && this._routeTargetTunnelEnds;
-  }
-
-  protected lineLocation(uri: string, line: number): DocumentLocation {
-    return {
-      uri,
-      range: {
-        start: { line, character: 0 },
-        end: { line, character: 0 },
-      },
-    };
   }
 
   static routeMenus(route: RoutePlan): RunMenu[] {
-    const menus: RunMenu[] = [];
-    for (const choice of route.choices) {
-      const taken = choice.sources?.[choice.selected];
-      if (choice.sources && taken !== undefined) {
-        menus.push({ sources: [...choice.sources], taken });
-      }
-    }
-    return menus;
+    return routeMenus(route);
   }
 
   runMenus(route: RunMenu[]): RunMenu[] {
-    return [
-      ...route,
-      ...this._playedMenus.map((menu) => ({
-        sources: [...menu.sources],
-        taken: menu.taken,
-      })),
-    ];
+    return runMenus(route, this._playedMenus);
   }
 
   runMeetings(menus: RunMenu[]): RunMeeting[] | null {
-    const pinned = this.pinnedOptions;
-    const counts = new Map<string, number>();
-    const lines = new Map<string, Omit<RoutePin, "offer"> | null>();
-    const lineOf = (source: string) => {
-      let at = lines.get(source);
-      if (at === undefined) {
-        const location = this.documentLocationOf(Number(source));
-        at = location
-          ? { uri: location.uri, line: location.range.start.line }
-          : null;
-        lines.set(source, at);
-      }
-      return at;
-    };
-    const meetings: RunMeeting[] = [];
-    for (const menu of menus) {
-      let pin: RoutePin | undefined;
-      const others: RoutePin[] = [];
-      for (const source of menu.sources) {
-        const at = lineOf(source);
-        if (!at) {
-          return null;
-        }
-        const offer = (counts.get(source) ?? 0) + 1;
-        counts.set(source, offer);
-        if (source === menu.taken) {
-          pin = { ...at, offer };
-        } else {
-          others.push({ ...at, offer });
-        }
-      }
-      for (const { source, offer } of pinnedNotOffered(
-        pinned,
-        menu.sources,
-        counts,
-      )) {
-        const at = lineOf(source);
-        if (at) {
-          others.push({ ...at, offer });
-        }
-      }
-      if (!pin) {
-        return null;
-      }
-      meetings.push({ pin, others });
-    }
-    return meetings;
+    return runMeetings(this._programView, menus, this.pinnedOptions);
   }
 
   protected notifyExecuted(params: GameExecutedParams = this.executedParams()) {
