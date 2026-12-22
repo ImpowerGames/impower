@@ -10,7 +10,11 @@ import { storyReachesIn } from "../harness/storyReaches";
 import { beatText, runLine } from "@impower/sparkdown/test/vmReads";
 import { gameUnderTest } from "../harness/gameUnderTest";
 
-const GAME = join(dirname(fileURLToPath(import.meta.url)), "../../src/game/core/classes/Game.ts");
+const CORE = join(dirname(fileURLToPath(import.meta.url)), "../../src/game/core");
+
+const GAME = join(CORE, "classes/Game.ts");
+
+const SAVE_VALUES = [join(CORE, "saves/SaveValueEditor.ts"), join(CORE, "saves/saveRefusal.ts")];
 
 const SPARKDOWN = "@impower/sparkdown/src/";
 
@@ -24,20 +28,13 @@ const SAVES_AND_STARTS = [
   "placedExecuted",
   "formKeyedStoryValues",
   "saveHere",
-  "scratchVm",
   "saveRefusal",
   "saveValuesOf",
-  "placedValues",
-  "valuesOfSave",
   "saveListing",
   "saveStartingValuesOf",
-  "sameValueKey",
-  "editedData",
   "editSave",
   "playableSave",
   "startPlan",
-  "keptStartPlan",
-  "listedStores",
   "startingValueListing",
   "jumpTo",
   "placeStory",
@@ -68,6 +65,12 @@ const sparkdownImports = (text: string): Map<string, string[]> => {
 describe("saves, save editing and starting values reach the story VM through its surface", () => {
   test("the game's saving, loading, save listing and editing, saved positions and starts reach no story", () => {
     expect(storyReachesIn(readFileSync(GAME, "utf8"), SAVES_AND_STARTS)).toEqual([]);
+  });
+
+  test("the save value editor names no story", () => {
+    for (const file of SAVE_VALUES) {
+      expect(readFileSync(file, "utf8")).not.toMatch(/ProgramStory|programStory|[.]story[.]|ts-vm/);
+    }
   });
 
   test("the game imports nothing of the VM's save values, saved positions or start plans", () => {
