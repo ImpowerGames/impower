@@ -167,6 +167,7 @@ export class BeatTimelineCompiler {
   ): void {
     if (chunk.text == null) return;
     const event = this.buildTextEvent(state, chunk, typewriter, state.hold + state.time);
+    if (state.hold > 0) event.wordsAfter = state.hold;
     if (replace) event.replace = true;
     state.result.writes ??= {};
     ownList(state.result.writes, target);
@@ -208,6 +209,7 @@ export class BeatTimelineCompiler {
       const event: TextInstruction = { control: "erase", text: "" };
       const time = state.hold + state.time;
       if (time) event.after = time;
+      if (state.hold > 0) event.wordsAfter = state.hold;
       state.result.writes ??= {};
       ownList(state.result.writes, target);
       state.result.writes[target]!.push(event);

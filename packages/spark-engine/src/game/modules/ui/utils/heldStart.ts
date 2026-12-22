@@ -10,31 +10,33 @@ interface WrittenRecord {
   current: TextInstruction[];
 }
 
-interface LineTimes {
+interface PlannedTimes {
   time: number;
   hold: number;
 }
 
-interface PlayedTimes {
+export interface PlayedTimes {
+  time: number;
   line: number;
   words: number;
 }
 
-const startWritten = (instructions: TextInstruction[], hold: number, played: PlayedTimes): TextInstruction[] => {
-  const shift = (played.words - hold - played.line) / 1000;
-  return instructions.map((event) =>
-    (event.after ?? 0) * 1000 >= hold ? { ...event, after: (event.after ?? 0) + shift } : event,
+const startWritten = (instructions: TextInstruction[], played: PlayedTimes): TextInstruction[] =>
+  instructions.map(({ wordsAfter, ...event }) =>
+    wordsAfter == null
+      ? event
+      : {
+          ...event,
+          after: (Math.max(0, played.time - played.line + wordsAfter * 1000) + (event.after ?? 0) * 1000 - wordsAfter * 1000) / 1000,
+        },
   );
+
+export const placeWritten = (written: WrittenRecord, played: PlayedTimes): void => {
+  written.sequence = startWritten(written.sequence, played);
+  written.current = startWritten(written.current, played);
 };
 
-export const placeWritten = (written: WrittenRecord, hold: number, played: PlayedTimes, isName: boolean): void => {
-  if (!isName) {
-    written.sequence = startWritten(written.sequence, hold, played);
-    written.current = startWritten(written.current, hold, played);
-  }
-};
-
-export const startHeld = (params: HeldParams | undefined, planned: LineTimes, played: PlayedTimes, isName: boolean): void => {
+export const startHeld = (params: HeldParams | undefined, planned: PlannedTimes, played: PlayedTimes): void => {
   if (typeof params?.time !== "number") {
     return;
   }
@@ -43,7 +45,7 @@ export const startHeld = (params: HeldParams | undefined, planned: LineTimes, pl
     return;
   }
   params.time = played.line;
-  if (!isName && params.instructions) {
-    params.instructions = startWritten(params.instructions, planned.hold, played);
+  if (params.instructions) {
+    params.instructions = startWritten(params.instructions, played);
   }
 };

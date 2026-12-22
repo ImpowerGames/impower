@@ -198,7 +198,7 @@ import { EmptiedPictures } from "../utils/EmptiedPictures";
 import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
 import { getVarName } from "../utils/getVarName";
-import { placeWritten, startHeld } from "../utils/heldStart";
+import { placeWritten, startHeld, type PlayedTimes } from "../utils/heldStart";
 import { nextPictureView, pictureHide, pictureParts, type PictureView } from "../utils/pictureSequence";
 import { isSpeakerTarget } from "../../../core/classes/presenters/InteractiveFictionPresenter";
 import {
@@ -4669,7 +4669,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected startWords(beat: BeatWait, time: number, line = time - beat.hold): void {
     if (time !== beat.time) {
       this.text.retime(beat.time + beat.hold, time);
-      this.text.retime(beat.time, line, (written, isName) => placeWritten(written, beat.hold, { line, words: time }, isName));
+      this.text.retime(beat.time, line, { time: this.replayTime(beat)!, line, words: time });
       this.streams.retime(beat.time, time, line);
       this.page.retime(beat.time, time);
     }
@@ -5008,11 +5008,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const time = anyMoved
       ? this.context.system.now() + BEAT_LEAD_MS
       : beat.time;
-    const earliest = beat.time + beat.hold;
-    const words = beat.hold > 0 ? Math.max(time, this.replayTime({ time: earliest, lag: beat.lag })!) : time;
+    const planned = this.replayTime(beat)!;
+    const words = beat.hold > 0 ? Math.max(time, planned + beat.hold) : time;
     for (const message of beat.held) {
-      const params = (message as RequestMessage<string, { target?: string; time?: unknown }>).params;
-      startHeld(params, beat, { line: time, words }, this.isCueText(params?.target));
+      const params = (message as RequestMessage<string, { time?: unknown }>).params;
+      startHeld(params, beat, { time: planned, line: time, words });
     }
     this.startWords(beat, words, beat.hold > 0 ? time : words);
     if (beat.held.length > 0) {
@@ -11252,11 +11252,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         });
       }
 
-      retime(from: number, to: number, place?: (written: PresentedText, isName: boolean) => void) {
-        for (const [target, presented] of this.#presented) {
+      retime(from: number, to: number, played?: PlayedTimes) {
+        for (const presented of this.#presented.values()) {
           if (presented.time === from) {
             presented.time = to;
-            place?.(presented, $.isCueText(target));
+            if (played) placeWritten(presented, played);
             presented.lag = $._game.settledStoryLag();
           }
         }

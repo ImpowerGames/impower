@@ -2,6 +2,7 @@ import type { TextInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
 
 interface BeatWriteUI {
+  wordsTime(time: number, target: string): number;
   text: {
     change(
       reason: "text write",
@@ -113,8 +114,10 @@ export function prepareBeatWrites(
   }
 }
 
-const countedFromLine = (events: TextInstruction[], wordsAfter = 0): TextInstruction[] =>
-  wordsAfter > 0 ? events.map((event) => ({ ...event, after: (event.after ?? 0) + wordsAfter })) : events;
+const countedFromLine = (events: TextInstruction[], wordsAfter: number): TextInstruction[] =>
+  wordsAfter > 0
+    ? events.map((event) => ({ ...event, after: (event.after ?? 0) + wordsAfter, wordsAfter }))
+    : events;
 
 export function writeBeatWrites(
   ui: BeatWriteUI,
@@ -132,10 +135,11 @@ export function writeBeatWrites(
       initial && (instructions.extended?.[target] ?? 0) > 0
         ? instructions.extended![target]!
         : 0;
+    const wordsAfter = initial && time != null ? (ui.wordsTime(time, target) - time) / 1000 : 0;
     return ui.text.change(
       "text write",
       target,
-      initial ? [...countedFromLine(initial, instructions.wordsAfter), ...events] : events,
+      initial ? [...countedFromLine(initial, wordsAfter), ...events] : events,
       instant,
       time,
       shown,

@@ -322,6 +322,46 @@ describe("a picture written before a line's first word and first pause starts wi
     expect(starts).toContainEqual({ text: expect.stringMatching(/^N/), at: at + start });
   });
 
+  test.each([
+    ["a pause inside text written before the wait", "  (write location <wait=0.5>Beach)\n  [[show backdrop dawn over 0.5s wait]] It is morning.", "location", "Beach", 500, 0],
+    ["a later write to the speaker's name", "  [[show backdrop dawn over 2s wait]] (write speakername Alice) It is morning.", "speakername", "Alice", 0, 2000],
+    ["text written between two waiting pictures", "  [[show backdrop dawn over 1s wait]] (write location Beach) [[show portrait mia over 1s wait]] It is morning.", "location", "Beach", 0, 1000],
+  ])("%s starts on its own clock, whatever the box takes to arrive, and again when it is drawn again", async (_, line, target, text, pause, hold) => {
+    for (const arrival of [400, 3000]) {
+      const { h, clock, play, settle } = await story(line, {
+        before: BEFORE.replace("MIA: Before.", "MIA: Before. (write location Home) (write caption Dawn)"),
+        notes: true,
+      });
+      const starts = (messages: unknown[]) => wire(messages)
+        .filter((m: any) => m?.method === "ui/write-text")
+        .flatMap((m: any) => m.params.instructions.map((i: any) => ({ text: i.text, at: Math.round(m.params.time + (i.after ?? 0) * 1000) })));
+      const { at } = await play();
+      await settle(arrival);
+      const start = { text, at: Math.max(clock.now + LEAD, at + hold) + pause };
+      expect(starts(h.messages)).toContainEqual(start);
+      clock.now += 100;
+      const from = h.messages.length;
+      await h.game.module.ui.text.restore(target);
+      await flushMicrotasks();
+      expect(starts(h.messages.slice(from))).toContainEqual(start);
+    }
+  });
+
+  test("a speaker's name shows when the motion ends though the line writes over it after a waiting picture", async () => {
+    const { h, clock, play, settle } = await story("  MIA: [[open panel]] [[show backdrop dawn over 2s wait]] (write speakername Alice) Hello.", {
+      before: "  [[show backdrop mia]]\n  SAM: Before.\n\n",
+      defines: PANEL_ARRIVES,
+    });
+    const { at } = await play();
+    expect(h.heldPresence().length).toBeGreaterThan(0);
+    await settle(400);
+    const events = wire(h.messages)
+      .filter((m: any) => m?.method === "ui/write-text")
+      .flatMap((m: any) => m.params.instructions.map((i: any) => ({ text: i.text, at: Math.round(m.params.time + (i.after ?? 0) * 1000) })));
+    expect(events).toContainEqual({ text: "MIA", at: clock.now + LEAD });
+    expect(events).toContainEqual({ text: "Alice", at: at + 2000 });
+  });
+
   test("a thread's message drawn again while a waiting picture holds the words keeps its name's start and its words' start", async () => {
     const { h, clock, play, settle } = await story("  MIA: [[open panel]] [[show backdrop dawn over 2s wait]] Hello.", {
       before: "  [[show backdrop mia]]\n  SAM: [[open phone]] Before.\n\n",

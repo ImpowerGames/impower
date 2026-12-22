@@ -23,7 +23,11 @@ const mapLists = <T>(lists: Record<string, T[]> | undefined, map: (event: T) => 
 const delayLineStart = (instructions: Instructions, seconds: number): void => {
   mapLists(instructions.image, (event) => (event.startsWithLine ? laterWithEntries(event, seconds) : event));
   mapLists(instructions.layout, (event) => laterWithEntries(event, seconds));
-  mapLists(instructions.writes, (event) => ({ ...event, after: (event.after ?? 0) + seconds }));
+  mapLists(instructions.writes, (event) => ({
+    ...event,
+    after: (event.after ?? 0) + seconds,
+    wordsAfter: (event.wordsAfter ?? 0) + seconds,
+  }));
 };
 
 export const joinWordHolds = (into: Instructions, first: Instructions, second: Instructions): void => {
