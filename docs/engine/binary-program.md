@@ -531,7 +531,7 @@ The game, the route planner, the compiler and the workers run a program through 
 
 | Caller | Runs the program through |
 | --- | --- |
-| `Game.ts`, with `storyPositions.ts` | the `Vm` its backend created: `run`, `choose`, `start`, snapshots, saves, save values, `defines`, and the debugger's `threads`, `frames`, `variables` and `setWatches` |
+| `Game.ts`, with `storyPositions.ts`, `SaveValueEditor.ts` and `BreakpointRegistry.ts` | the `Vm` its backend created: `run`, `choose`, `start`, snapshots, saves, save values, `defines`, and the debugger's `threads`, `frames`, `variables` and `setWatches` |
 | `UIModule.ts` | the game's `Vm`: `callTracked`, `textTracked`, `takeChanges` and the reads and writes of values and of tables by id |
 | `planRoute.ts` and the rest of `packages/sparkdown/src/route` | a `Vm` it is given: `setDecisions`, `run`, snapshots and `snapshotDigest` |
 | `ChunkStore.ts` | a `Vm` that runs the declarations, for their errors and `defines` |

@@ -10,7 +10,13 @@ import { storyReachesIn } from "../harness/storyReaches";
 import { beatText, runLine } from "@impower/sparkdown/test/vmReads";
 import { gameUnderTest } from "../harness/gameUnderTest";
 
-const GAME = join(dirname(fileURLToPath(import.meta.url)), "../../src/game/core/classes/Game.ts");
+const CORE = join(dirname(fileURLToPath(import.meta.url)), "../../src/game/core");
+
+const GAME = join(CORE, "classes/Game.ts");
+
+const SAVE_VALUES = [join(CORE, "saves/SaveValueEditor.ts"), join(CORE, "saves/saveRefusal.ts")];
+
+const BREAKPOINTS = join(CORE, "debug/BreakpointRegistry.ts");
 
 const SPARKDOWN = "@impower/sparkdown/src/";
 
@@ -18,26 +24,18 @@ const SAVES_AND_STARTS = [
   "buildSave",
   "load",
   "loadProgramSave",
-  "watchedInSave",
   "loadCheckpoint",
   "durableExecuted",
   "placedExecuted",
   "formKeyedStoryValues",
   "saveHere",
-  "scratchVm",
   "saveRefusal",
   "saveValuesOf",
-  "placedValues",
-  "valuesOfSave",
   "saveListing",
   "saveStartingValuesOf",
-  "sameValueKey",
-  "editedData",
   "editSave",
   "playableSave",
   "startPlan",
-  "keptStartPlan",
-  "listedStores",
   "startingValueListing",
   "jumpTo",
   "placeStory",
@@ -70,6 +68,12 @@ describe("saves, save editing and starting values reach the story VM through its
     expect(storyReachesIn(readFileSync(GAME, "utf8"), SAVES_AND_STARTS)).toEqual([]);
   });
 
+  test("the save value editor names no story", () => {
+    for (const file of SAVE_VALUES) {
+      expect(readFileSync(file, "utf8")).not.toMatch(/ProgramStory|programStory|[.]story[.]|ts-vm/);
+    }
+  });
+
   test("the game imports nothing of the VM's save values, saved positions or start plans", () => {
     const imports = sparkdownImports(readFileSync(GAME, "utf8"));
     expect(imports.has("ts-vm/saveValues")).toBe(false);
@@ -78,12 +82,14 @@ describe("saves, save editing and starting values reach the story VM through its
   });
 
   test("the game follows data breakpoints and carries them across a load only through the surface's watches", () => {
-    const text = readFileSync(GAME, "utf8");
-    expect(
-      ["cellsRead", "cellsWritten", "beatSnapshot", "writeWatch", "BindingOf", "BindingThrough"].filter(
-        (member) => text.includes(member),
-      ),
-    ).toEqual([]);
+    for (const file of [GAME, BREAKPOINTS]) {
+      const text = readFileSync(file, "utf8");
+      expect(
+        ["cellsRead", "cellsWritten", "beatSnapshot", "writeWatch", "BindingOf", "BindingThrough"].filter(
+          (member) => text.includes(member),
+        ),
+      ).toEqual([]);
+    }
   });
 
   test("the scan names a story reached inside a listed method and passes one outside them", () => {
