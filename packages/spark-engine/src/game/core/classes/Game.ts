@@ -1740,7 +1740,7 @@ export class Game<T extends M = {}> {
     }
     const shown = this.module.ui.standing?.pictures ?? [];
     await Promise.all([
-      this.module.ui.onRedisplay(moved),
+      this.module.ui.onRedisplay(),
       this.module.assets.onRedisplay(shown),
     ]);
     if (this._connection.epoch !== epoch) {
