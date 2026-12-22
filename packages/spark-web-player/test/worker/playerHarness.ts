@@ -129,14 +129,12 @@ export const runButton = (h: { controller: GamePlayerController }) => {
     mode: string;
     restart: boolean;
     refusal: string | null;
-    starting: boolean;
   };
   h.controller.subscribeBar((state, view) => {
     read = {
       mode: runButtonState(state),
       restart: restartShown(state),
       refusal: view.runRefusal ?? null,
-      starting: view.starting,
     };
   })();
   return read;

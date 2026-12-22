@@ -1721,6 +1721,76 @@ spark-web-player .transport-icon {
   height: var(--swp-toolbar-icon-size);
 }
 
+spark-web-player .run-icon {
+  position: relative;
+  flex: none;
+  width: var(--swp-toolbar-icon-size);
+  height: var(--swp-toolbar-icon-size);
+}
+
+spark-web-player #run-button[data-loading] .transport-icon {
+  animation: swp-loading-icon 0.15s 0.3s linear both;
+}
+
+spark-web-player #run-button[data-loading] .transport-icon[data-icon="run"] {
+  --swp-loading-icon-scale: 0.45;
+}
+
+spark-web-player .loading-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--swp-run-color);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  pointer-events: none;
+  animation:
+    swp-loading-fade 0.15s 0.3s linear both,
+    swp-loading-turn 1s linear infinite;
+}
+
+spark-web-player .transport-icon[data-icon="stop"] + .loading-ring {
+  color: var(--swp-stop-color, var(--swp-error-color));
+}
+
+spark-web-player .loading-ring [data-part="track"] {
+  opacity: 0.25;
+}
+
+spark-web-player .loading-ring [data-part="turning"] {
+  stroke-dasharray: 1 3;
+}
+
+.vscode-reduce-motion spark-web-player .loading-ring {
+  animation: swp-loading-fade 0.15s 0.3s linear both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  spark-web-player .loading-ring {
+    animation: swp-loading-fade 0.15s 0.3s linear both;
+  }
+}
+
+@keyframes swp-loading-icon {
+  to {
+    transform: scale(var(--swp-loading-icon-scale, 0.6));
+  }
+}
+
+@keyframes swp-loading-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes swp-loading-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 spark-web-player .transport-icon[data-icon="skip-back"] {
   mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path d="M3 3h1.5v10H3V3zm10 .5v9L5.75 8 13 3.5z"/></svg>');
 }

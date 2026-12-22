@@ -242,6 +242,24 @@ describe("the app's own shortcuts", () => {
     expect(calls.toggleGameRunning).toBe(1);
   });
 
+  it("stops a Play Again that is still on its way, as the Stop button does", async () => {
+    const before = workspace.current;
+    workspaceShortcuts.record("playFromHere", "Mod+Alt+Enter");
+    workspace.current = {
+      ...before,
+      preview: {
+        ...before.preview,
+        modes: { ...before.preview.modes, game: { running: true, ended: true, loading: true } },
+      },
+    };
+    try {
+      await fire({ key: "Enter", code: "Enter", ctrlKey: true, altKey: true });
+      expect(calls.toggleGameRunning).toBe(1);
+    } finally {
+      workspace.current = before;
+    }
+  });
+
   it("runs only the command the event reaches first, as the editor does, when one press names two recorded combos", async () => {
     workspaceShortcuts.record("format", "Mod+Shift+,");
     workspaceShortcuts.record("search", "Mod+;");

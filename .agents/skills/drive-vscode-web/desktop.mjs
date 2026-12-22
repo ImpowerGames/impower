@@ -167,7 +167,7 @@ export function settledText(read, text) {
   let last = null;
   return async () => {
     const state = await read();
-    const shown = state?.visible && (!state.playing || state.beatFinished) && state.text?.includes(text) ? state.text : null;
+    const shown = state?.visible && !state.loading && (!state.playing || state.beatFinished) && state.text?.includes(text) ? state.text : null;
     const steady = shown !== null && shown === last;
     last = shown;
     return steady ? state : null;
@@ -209,7 +209,8 @@ export function previewRead(step) {
     beatFinished: w.__impowerDesktopDriver.gameState?.shownBeatFinished === true,
     center: hit ? { id: hit.id, tag: hit.tagName.toLowerCase(), inPlayer: !!hit.closest("#game-view, #game-ui") } : null,
     visible: visible(d.querySelector("spark-web-player")), text: leafText,
-    playing: d.querySelector("#run-button")?.textContent === "Stop" && !d.querySelector("#restart-button"),
+    playing: d.querySelector("#run-button:not([data-loading])")?.textContent === "Stop" && !d.querySelector("#restart-button"),
+    loading: !!d.querySelector("#run-button[data-loading]"),
     restart: visible(d.querySelector("#restart-button")),
     runLabel: d.querySelector("#run-button")?.textContent ?? null,
     ending: visible(d.querySelector("#ending-status")) && d.querySelector("#ending-status").getBoundingClientRect().right <= w.innerWidth ? d.querySelector("#ending-status").textContent : null,
@@ -360,7 +361,7 @@ export async function desktop(args) {
       if (!outer) throw new Error("Preview iframe has no visible bounds");
       if (step.selector === "#run-button") await page.screenshot({ path: path.join(evidence, "run-control.png") });
       await page.mouse.click(outer.x + state.target.x, outer.y + state.target.y);
-      if (step.selector === "#run-button" && state.restart) await wait(async () => { const s = await readPreview(); return s && !s.playing && !s.restart && s.runLabel === "Run" ? s : null; }, "Stop on the ended run never returned the preview to editing");
+      if (step.selector === "#run-button" && state.restart) await wait(async () => { const s = await readPreview(); return s && !s.playing && !s.loading && !s.restart && s.runLabel === "Run" ? s : null; }, "Stop on the ended run never returned the preview to editing");
       else if (step.selector === "#run-button") await wait(async () => (await readPreview())?.playing, "RUN never entered playback");
       if (step.selector === "#restart-button") await wait(async () => { const s = await readPreview(); return s?.playing && !s.ending ? s : null; }, "Restart never replayed the run");
       if (step.textButton) await wait(async () => !(await readPreview(step))?.target, "Choice did not advance");
@@ -389,7 +390,7 @@ export async function desktop(args) {
       await command(page, "Impower Driver: Stop After Ending", "impower.driver.endingStop");
       report.ending.stop = await wait(() => readJson(path.join(evidence, "ending-stop-report.json")), "Stop verification timed out");
       report.failed.push(...report.ending.stop.failed);
-      report.ending.stopped = await wait(async () => { const s = await readPreview(); return s && !s.playing && !s.ending ? s : null; }, "Stop never returned the preview to editing");
+      report.ending.stopped = await wait(async () => { const s = await readPreview(); return s && !s.playing && !s.loading && !s.ending ? s : null; }, "Stop never returned the preview to editing");
       await page.screenshot({ path: path.join(evidence, "ending-stopped.png") });
     }
     if (spec.debug) {

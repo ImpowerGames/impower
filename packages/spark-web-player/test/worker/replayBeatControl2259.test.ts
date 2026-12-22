@@ -40,7 +40,6 @@ const replayBar = (state: PlayerBarState, view: PlayerBarView) =>
     state,
     controls: { run: true, replay: true },
     runRefusal: view.runRefusal,
-    starting: view.starting,
     onReplayBeat: requestReplayBeat,
   });
 

@@ -31,9 +31,8 @@ export function useWorkspaceSession(): void {
   useEffect(() => {
     const onKey = async (e: KeyboardEvent) => {
       if (workspaceShortcuts.matches(e, "playFromHere")) {
-        const game = workspace.state.peek().preview?.modes?.game;
         e.preventDefault();
-        if (!playsGame(workspaceSettings.preferences.peek().previewMode) || game?.loading) {
+        if (!playsGame(workspaceSettings.preferences.peek().previewMode)) {
           return;
         }
         const { Workspace } = await import("../../workspace/Workspace");

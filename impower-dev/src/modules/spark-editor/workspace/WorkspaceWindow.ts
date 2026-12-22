@@ -836,6 +836,7 @@ export default class WorkspaceWindow {
     this._disposers = [];
     clearTimeout(this._launchLimit);
     this._launchLimit = undefined;
+    this.clearReplayLimit();
     clearTimeout(this._stopWhenCollapsed);
     this._stopWhenCollapsed = undefined;
     this.debug.end();
@@ -913,6 +914,8 @@ export default class WorkspaceWindow {
 
   protected _launchLimit?: ReturnType<typeof setTimeout>;
 
+  protected _replayLimit?: ReturnType<typeof setTimeout>;
+
   protected _playedFromScript = false;
 
   protected _stopWhenCollapsed?: ReturnType<typeof setTimeout>;
@@ -931,6 +934,9 @@ export default class WorkspaceWindow {
     if (updated !== game) {
       this.updateGame(updated);
     }
+    if (!updated.loading) {
+      this.clearReplayLimit();
+    }
     for (const effect of next.effects) {
       this.runLaunchEffect(effect);
     }
@@ -942,6 +948,7 @@ export default class WorkspaceWindow {
         clearTimeout(this._launchLimit);
         this._launchLimit = setTimeout(() => {
           this._launchLimit = undefined;
+          this.syncAwaitedPicture(null);
           this.launch("limit");
         }, LAUNCH_LIMIT_MS);
         return;
@@ -985,6 +992,7 @@ export default class WorkspaceWindow {
 
   disconnectPlayer() {
     this._playerConnected = false;
+    this.syncAwaitedPicture(null);
     this.launch("lost");
   }
 
@@ -2140,6 +2148,7 @@ export default class WorkspaceWindow {
     if (!inPlay(game) || (!game.ended && !game.loading)) {
       return;
     }
+    this.clearReplayLimit();
     this.update({
       ...this.store,
       preview: {
@@ -2152,11 +2161,25 @@ export default class WorkspaceWindow {
     });
   }
 
+  protected clearReplayLimit() {
+    clearTimeout(this._replayLimit);
+    this._replayLimit = undefined;
+  }
+
   replayGame() {
     const game = this.store.preview.modes.game;
-    if (!game.running || !game.ended || game.loading) {
+    if (
+      !game.running ||
+      !game.ended ||
+      game.loading ||
+      game.awaitingPicture === "play"
+    ) {
       return;
     }
+    this._replayLimit = setTimeout(() => {
+      this.syncAwaitedPicture(null);
+      this.launch("ended");
+    }, LAUNCH_LIMIT_MS);
     this.update({
       ...this.store,
       preview: {
@@ -2297,6 +2320,14 @@ export default class WorkspaceWindow {
   syncStartRefusal(refusal: string | null) {
     this._playerStartRefusal = refusal;
     this.applyStartRefusal();
+  }
+
+  syncAwaitedPicture(picture: "play" | "preview" | null) {
+    const game = this.store.preview.modes.game;
+    const awaitingPicture = picture ?? undefined;
+    if (game.awaitingPicture !== awaitingPicture) {
+      this.updateGame({ ...game, awaitingPicture });
+    }
   }
 
   syncHeldStart(start: { file: string; line: number } | null) {
