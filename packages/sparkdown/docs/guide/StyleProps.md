@@ -240,7 +240,7 @@ Pausing the game holds a motion where it is. The editor preview on a line, a ste
 
 #### Pictures that start with the line
 
-A picture written before a line's first word and first pause changes in the frame the line starts, beside the motion the line causes. That covers `[[show]]`, `[[hide]]` and a picture's name on its own, on any element. An `[[animate]]` or a sound written there still starts with the words. So does a picture written after a view, a sound or an `[[animate]]` that says to `wait`: in `[[open inventory wait]] [[show backdrop dusk]] You look inside.` the background changes once the inventory has opened.
+A picture written before a line's first word and first pause changes in the frame the line starts, beside the motion the line causes. That covers `[[show]]`, `[[hide]]` and a picture's name on its own, on any element. A speaker's name is a word here only while it types letter by letter. An `[[animate]]` or a sound written there still starts with the words. So does a picture written after a view, a sound or an `[[animate]]` that says to `wait`: in `[[open inventory wait]] [[show backdrop dusk]] You look inside.` the background changes once the inventory has opened.
 
 ```sparkdown
 scene start

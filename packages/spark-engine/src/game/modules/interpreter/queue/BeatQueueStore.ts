@@ -23,8 +23,8 @@ import {
   type BoxPair,
 } from "../parse/storyLineTokens";
 import type { BeatTimelineCompiler } from "../timeline/BeatTimelineCompiler";
-import { joinWordHolds, layoutWaits, orderLineStart } from "../utils/lineStart";
-import type { InstructionOptions } from "../types/InstructionOptions";
+import { joinWordHolds, orderLineStart } from "../utils/lineStart";
+import type { InstructionOptions, LineOpening } from "../types/InstructionOptions";
 
 export type { BoxPair };
 
@@ -445,7 +445,9 @@ export class BeatQueueStore {
     const boxContent = box ? withoutDirectiveLineBreaks(carried.boxContent) : carried.boxContent;
     const boxTarget = box?.target ?? "";
     const typedBy = box?.cue ? carried.boxCue : ownCue;
+    const opening: LineOpening = { over: false };
     const boxOptions: InstructionOptions = {
+      opening,
       character: typedBy?.character,
       variant: typedBy?.variant,
       spoken: true,
@@ -455,7 +457,7 @@ export class BeatQueueStore {
     const textTarget = carries ? boxTarget : target || this._contextView.defaultTarget;
     const cue = carries ? carried.boxCue : ownCue;
     return {
-      ...this.buildCueInstructions(cue),
+      ...this.buildCueInstructions(cue, opening, carries ? box?.cue : undefined),
       box,
       carries,
       textTarget,
@@ -515,7 +517,7 @@ export class BeatQueueStore {
     options?: InstructionOptions,
   ): boolean {
     return Boolean(
-      this.parseInstructions(content, target, { ...options, playsDirectives: false }).text,
+      this.parseInstructions(content, target, { ...options, opening: undefined, playsDirectives: false }).text,
     );
   }
 
@@ -608,29 +610,29 @@ export class BeatQueueStore {
 
   protected buildCueInstructions(
     cue: Cue | undefined,
+    opening: LineOpening = { over: false },
+    shown?: Cue,
   ): Pick<
     ResolvedBoxBeat,
     "cueOptions" | "characterNameInstructions" | "characterParentheticalInstructions"
   > {
-    const cueOptions: InstructionOptions = {};
+    const cueOptions: InstructionOptions = { opening };
     let characterNameInstructions: Instructions | undefined;
     let characterParentheticalInstructions: Instructions | undefined;
     if (cue) {
       cueOptions.character = cue.character;
       cueOptions.variant = cue.variant;
+      const boxed = (parts: StoryPart[], target: string, was?: StoryPart[]) =>
+        this.parseBoxedCue(parts, target, {
+          ...cueOptions,
+          cueShown: was != null && sameParts(withoutDirectives(parts), was),
+        });
       if (cue.name.length > 0) {
-        characterNameInstructions = this.parseBoxedCue(cue.name, "speakername", cueOptions);
+        characterNameInstructions = boxed(cue.name, "speakername", shown?.name);
       }
       const cueParenTarget = this.cueParentheticalTarget();
       if (cue.parenthetical.length > 0 && this.isDeclaredCueParentheticalTarget(cueParenTarget)) {
-        characterParentheticalInstructions = this.parseBoxedCue(
-          cue.parenthetical,
-          cueParenTarget,
-          cueOptions,
-        );
-      }
-      if (layoutWaits(characterNameInstructions) || layoutWaits(characterParentheticalInstructions)) {
-        cueOptions.followsOpening = true;
+        characterParentheticalInstructions = boxed(cue.parenthetical, cueParenTarget, shown?.parenthetical);
       }
     }
     return { cueOptions, characterNameInstructions, characterParentheticalInstructions };
@@ -865,7 +867,7 @@ export class BeatQueueStore {
       const choiceInstructions = this.parseInstructions(choices[i]!, `choice ${i}`, {
         ...cueOptions,
         delay: lastTextbox.end,
-        followsOpening: Boolean(lastTextbox.text),
+        opening: { over: Boolean(lastTextbox.text || lastTextbox.end) },
         choice: true,
       });
       this.merge(lastTextbox, choiceInstructions);

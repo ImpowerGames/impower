@@ -13,7 +13,7 @@ import { ownList } from "../../../core/utils/ownEntry";
 import type { InterpreterContextView } from "../context/InterpreterContextView";
 import { isWhitespace } from "../parse/storyLineTokens";
 import type { Chunk } from "../types/Chunk";
-import type { InstructionOptions } from "../types/InstructionOptions";
+import type { InstructionOptions, LineOpening } from "../types/InstructionOptions";
 import type { Phrase } from "../types/Phrase";
 import type { Typewriter } from "../types/Typewriter";
 import { orderLineStart } from "../utils/lineStart";
@@ -36,7 +36,7 @@ interface TimelineState {
   readonly speaker: string | undefined;
   readonly debug: boolean;
   voiced: boolean;
-  opening: boolean;
+  readonly opening: LineOpening;
   hold: number;
   time: number;
 }
@@ -76,18 +76,18 @@ export class BeatTimelineCompiler {
             startsWrite = false;
           } else {
             this.emitTextAndSpeech(state, phraseTarget, chunk, typewriter, isUnvoiced);
-            if (this.isLineWord(chunk, options)) state.opening = false;
+            if (this.isLineWord(chunk, options)) state.opening.over = true;
           }
         }
         if (chunk.tag) {
           this.emitDirectiveInstructions(state, phraseTarget, chunk, fadeDuration);
-          if (this.waitsPastOpening(chunk)) state.opening = false;
+          if (this.waitsPastOpening(chunk)) state.opening.over = true;
         }
         if (chunk.duration) {
           if (!isWrite) {
             if (chunk.text == null) {
               state.result.timed = true;
-              state.opening = false;
+              state.opening.over = true;
             }
             if (!isUnvoiced) this.recordSyllableTone(state, phraseTarget, chunk);
           }
@@ -105,8 +105,8 @@ export class BeatTimelineCompiler {
   }
 
   protected isLineWord(chunk: Chunk, options?: InstructionOptions): boolean {
-    const instantName = options?.inCue && !chunk.duration;
-    return !chunk.shown && !chunk.inPrefix && !instantName && Boolean(chunk.text?.trim());
+    const standingName = options?.cueShown || (options?.inCue && !chunk.duration);
+    return !chunk.shown && !chunk.inPrefix && !standingName && Boolean(chunk.text?.trim());
   }
 
   applyPunctuationAndProsody(allPhrases: Phrase[], options?: InstructionOptions): void {
@@ -276,7 +276,7 @@ export class BeatTimelineCompiler {
       speaker: options?.spoken ? character : undefined,
       debug: this._contextView.isDebugging,
       voiced: false,
-      opening: !options?.delay && !options?.followsOpening,
+      opening: options?.opening ?? { over: false },
       hold: 0,
       time: options?.delay || 0,
     };
@@ -354,7 +354,7 @@ export class BeatTimelineCompiler {
       control: (chunk.control || "show") as ImageInstruction["control"],
       assets: chunk.assets,
     };
-    const startsWithLine = state.opening && event.control !== "animate";
+    const startsWithLine = !state.opening.over && event.control !== "animate";
     if (startsWithLine) event.startsWithLine = true;
     const time = startsWithLine ? state.hold : state.time;
     this.placeInBeat(event, time, chunk.clauses?.after);
