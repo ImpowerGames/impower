@@ -71,7 +71,7 @@ describe("reactive dependency tracking is a setting of the VM", () => {
     const h = createHarness(SOURCE);
     await h.ready;
     setGlobal(h.game.vm, "hp", 42);
-    (h.game as any).rewindStory();
+    (h.game as any)._runner.rewindStory();
     expect(globalOf(h.game.vm, "hp")).toBe(100);
     expect(depsEnabled(h.game)).toBe(true);
   });
@@ -91,7 +91,7 @@ describe("reactive dependency tracking is a setting of the VM", () => {
     const { program } = compileUI(SOURCE);
     (h.game as any).updateProgram(withoutLayouts(program));
     expect(depsEnabled(h.game)).toBe(false);
-    (h.game as any).rewindStory();
+    (h.game as any)._runner.rewindStory();
     expect(depsEnabled(h.game)).toBe(false);
   });
 

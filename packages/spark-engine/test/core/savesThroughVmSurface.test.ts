@@ -16,6 +16,8 @@ const GAME = join(CORE, "classes/Game.ts");
 
 const SAVES = join(CORE, "saves/GameSaveStore.ts");
 
+const RUNNER = join(CORE, "execution/StoryRunner.ts");
+
 const SAVE_VALUES = [join(CORE, "saves/SaveValueEditor.ts"), join(CORE, "saves/saveRefusal.ts")];
 
 const BREAKPOINTS = join(CORE, "debug/BreakpointRegistry.ts");
@@ -52,8 +54,17 @@ const SAVES_AND_STARTS = [
   "startPlan",
   "startingValueListing",
   "jumpTo",
-  "placeStory",
   "jumpToFlow",
+];
+
+const STORY_RUNNER = [
+  "awaitLastExecuted",
+  "discardOpenStoryLine",
+  "jumpTo",
+  "jumpToFlow",
+  "resetStory",
+  "restoreEnding",
+  "rewindStory",
 ];
 
 const sparkdownImports = (text: string): Map<string, string[]> => {
@@ -81,6 +92,7 @@ describe("saves, save editing and starting values reach the story VM through its
   test("the game's saving, loading, save listing and editing, saved positions and starts reach no story", () => {
     expect(storyReachesIn(readFileSync(GAME, "utf8"), SAVES_AND_STARTS)).toEqual([]);
     expect(storyReachesIn(readFileSync(SAVES, "utf8"), SAVE_STORE)).toEqual([]);
+    expect(storyReachesIn(readFileSync(RUNNER, "utf8"), STORY_RUNNER)).toEqual([]);
   });
 
   test("the save value editor names no story", () => {
@@ -90,7 +102,7 @@ describe("saves, save editing and starting values reach the story VM through its
   });
 
   test("the game imports nothing of the VM's save values, saved positions or start plans", () => {
-    for (const file of [GAME, SAVES]) {
+    for (const file of [GAME, SAVES, RUNNER]) {
       const imports = sparkdownImports(readFileSync(file, "utf8"));
       expect(imports.has("ts-vm/saveValues")).toBe(false);
       expect(imports.has("ts-vm/ProgramSave")).toBe(false);
@@ -99,7 +111,7 @@ describe("saves, save editing and starting values reach the story VM through its
   });
 
   test("the game follows data breakpoints and carries them across a load only through the surface's watches", () => {
-    for (const file of [GAME, SAVES, BREAKPOINTS]) {
+    for (const file of [GAME, SAVES, RUNNER, BREAKPOINTS]) {
       const text = readFileSync(file, "utf8");
       expect(
         ["cellsRead", "cellsWritten", "beatSnapshot", "writeWatch", "BindingOf", "BindingThrough"].filter(

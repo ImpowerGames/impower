@@ -228,10 +228,10 @@ end
 
 ${RECURSE}`);
     const game: any = newGame(program);
-    game._callDepthLimit = 50;
+    game._runner._callDepthLimit = 50;
     game.setStartFrom({ file: URI, line: 3 });
     expect(game.searchRoute("start", game.startAddress) === null).toBe(true);
-    game._callDepthLimit = 500;
+    game._runner._callDepthLimit = 500;
     expect(game.searchRoute("start", game.startAddress) === null).toBe(false);
   }, 120_000);
 });

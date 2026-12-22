@@ -73,8 +73,8 @@ const previewLastBeat = (program: unknown, beats: number, limit?: number) => {
     errors,
     simulation: anyGame._simulation as string | undefined,
     advancesUsed:
-      (anyGame._executionStepLimit as number) -
-      (anyGame._executionStepsRemaining as number),
+      (anyGame._runner._executionStepLimit as number) -
+      (anyGame._runner._executionStepsRemaining as number),
   };
 };
 
@@ -141,9 +141,9 @@ describe("the ceiling is calibrated against what the editor compiles", () => {
 
     const perLine = measured.advancesUsed / beats;
     const limit = newGame(program) as unknown as {
-      _executionStepLimit: number;
+      _runner: { _executionStepLimit: number };
     };
-    expect(limit._executionStepLimit).toBeGreaterThan(
+    expect(limit._runner._executionStepLimit).toBeGreaterThan(
       perLine * 20_000 * HEADROOM,
     );
   }, 300_000);

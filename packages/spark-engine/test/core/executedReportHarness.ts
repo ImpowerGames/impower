@@ -95,7 +95,7 @@ const recordReports = (game: Game) => {
   const g = game as any;
   const take = g.executedParams.bind(game);
   g.executedParams = () => {
-    const paths: ProgramAddress[] = g._runtimeState.pathsExecutedThisFrame.toArray();
+    const paths: ProgramAddress[] = g._runner._runtimeState.pathsExecutedThisFrame.toArray();
     const params = take();
     const locate = (p: ProgramAddress) => {
       const location = game.locator.locationOf(p);

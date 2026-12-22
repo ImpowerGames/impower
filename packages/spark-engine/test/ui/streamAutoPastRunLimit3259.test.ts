@@ -128,7 +128,7 @@ end
 `);
     expect(shown(h)).toBe("tick");
     expect(entries(h)).toHaveLength(100);
-    (h.game as any)._executionStepLimit = 3_000;
+    (h.game as any)._runner._executionStepLimit = 3_000;
     await finishThenPress(h);
     expect(h.game.ending).toBeNull();
     expect(entries(h)).toHaveLength(100);

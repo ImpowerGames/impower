@@ -925,7 +925,7 @@ end
 `);
     await settle(h);
     const ui = h.game.module.ui;
-    const report = vi.spyOn(h.game, "reportDiagnostics").mockImplementation(() => {});
+    const report = vi.spyOn((h.game as any)._runner as Pick<typeof h.game, "reportDiagnostics">, "reportDiagnostics").mockImplementation(() => {});
     expect(ui.layoutHoldsLine("phone", "dialogue", { speaker: "mia" })).toBe(true);
     expect(report.mock.calls.flatMap(([diagnostics]) => diagnostics.map((d) => d.message))).toEqual([]);
   });

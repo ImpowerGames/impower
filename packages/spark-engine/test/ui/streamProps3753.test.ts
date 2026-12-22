@@ -470,7 +470,7 @@ end
     );
     await press(h);
     await clickTo(h, "tick");
-    (h.game as any)._executionStepLimit = 3000;
+    (h.game as any)._runner._executionStepLimit = 3000;
     await finishThenPress(h);
     expect(h.game.ending).toBeNull();
     expect(h.errors).toEqual([]);

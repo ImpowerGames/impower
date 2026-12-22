@@ -102,8 +102,8 @@ const probe = (game: Game): Probe => {
 
   let discardCount = 0;
   let discardAdvances = 0;
-  const realDiscard = anyGame.discardOpenStoryLine.bind(anyGame);
-  anyGame.discardOpenStoryLine = () => {
+  const realDiscard = anyGame._runner.discardOpenStoryLine.bind(anyGame._runner);
+  anyGame._runner.discardOpenStoryLine = () => {
     discardCount += 1;
     const before = advances;
     try {
