@@ -20,7 +20,7 @@ component divider_line {
 Then use it anywhere by name, just like a built-in element:
 
 ```sparkdown
-layout main {
+view main {
   text "Above"
   divider_line
   text "Below"
@@ -53,7 +53,7 @@ Call it with arguments in parentheses:
 ```sparkdown
 store player = { str = 14, agi = 12, hp = 8, max_hp = 10 }
 
-layout sheet {
+view sheet {
   column #child_gap=4 {
     stat_row("Strength", player.str)
     stat_row("Agility", player.agi)
@@ -88,7 +88,7 @@ component card(title) {
   }
 }
 
-layout sheet {
+view sheet {
   card("Inventory") {
     text "10 / 20 slots" -- fills the card's slot
   }
@@ -111,7 +111,7 @@ component card(title) {
   }
 }
 
-layout sheet {
+view sheet {
   card("Inventory") {
     text "10 / 20 slots" -- unnamed children fill the default slot
     fill.footer {

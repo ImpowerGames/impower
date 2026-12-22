@@ -33,8 +33,8 @@ function compileAllDiagnostics(code: string): string[] {
 describe("TextEffects guide chapter (#3247)", () => {
   const examples = guideExamples("TextEffects.md");
 
-  test("TextEffects.md is linked from README.md, AnimationTheme.md, Screens.md and TextStyling.md", () => {
-    for (const file of ["README.md", "AnimationTheme.md", "Screens.md", "TextStyling.md"]) {
+  test("TextEffects.md is linked from README.md, AnimationTheme.md, Views.md and TextStyling.md", () => {
+    for (const file of ["README.md", "AnimationTheme.md", "Views.md", "TextStyling.md"]) {
       const content = readFileSync(join(GUIDE_DIR, file), "utf8");
       expect(content, file).toContain("./TextEffects.md");
     }

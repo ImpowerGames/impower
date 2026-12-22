@@ -1,21 +1,19 @@
 # Reactive Sparkle UI — Language & Engine Specification
 
 **Status:** Draft for review · v1 · 2026-06-16
-**Scope:** the `layout` / `component` / `style` / `animation` / `theme` sublanguage of Sparkdown ("Sparkle"), made fully reactive.
+**Scope:** the `view` / `component` / `style` / `animation` / `theme` sublanguage of Sparkdown ("Sparkle"), made fully reactive.
 **Audience of the *language*:** non-technical game authors. **Audience of *this doc*:** us.
 
 > This is a design spec, not yet an implementation. Sections marked **[DECISION]** are
 > genuine forks with a recommendation; please redline. Sections marked **[DIVERGES]**
 > change behaviour that exists in the repo today and imply a migration.
 
-> **Terminology (post-spec rename, commit `cfb300cff`).** This doc originally called the
-> mountable element-tree block `screen`. It is now the **`layout`** keyword
-> (`layout NAME [in SCREEN] { … }`); the AST node is `LayoutNode (kind "layout")`.
-> The word **`screen`** is now a *separate* top-level keyword — an explicit navigation group
-> that layouts join via `in SCREEN`, driven by `[[open]]` / `[[close]]` /
-> `[[navigate SCREEN to LAYOUT]]`. That navigation feature postdates this reactive spec and
-> is not covered here; this doc has been swept so every old "screen" that meant the
-> element-tree block now reads "layout". (Genuine non-keyword uses kept: the
+> **Terminology.** The mountable element-tree block is declared with the **`view`** keyword
+> (`view NAME [in SCREEN] { … }`); its AST node is `LayoutNode (kind "layout")`.
+> The word **`screen`** is a *separate* top-level keyword — an explicit navigation group
+> that views join via `in SCREEN`, driven by `[[open]]` / `[[close]]` /
+> `[[navigate SCREEN to VIEW]]`. That navigation feature postdates this reactive spec and
+> is not covered here. (Other uses of the word "screen" in this doc: the
 > `sparkle-screen-renderer` package (archived at commit `b4a21638d9`), the `screen` structural-overlay builtin style, CSS
 > `@screen_size`/`@container`.)
 
@@ -24,7 +22,7 @@
 > by a newline or `;`, and a class is written with a dot (`button.primary`). A data or
 > config kind, a style or an animation among them, is declared with
 > `define KIND.NAME { … }`, with a style's nested rules and an animation's keyframes as
-> parenthesised keys (`(@hovered) { … }`, `(50%) { … }`), and `layout`, `component` and
+> parenthesised keys (`(@hovered) { … }`, `(50%) { … }`), and `view`, `component` and
 > `screen` are declared with `KIND NAME { … }`. Section 4.1's indentation
 > rule, decision D1 (the trailing `:`) and section 4.2's class rule are marked
 > **SUPERSEDED** where they stand, and the examples are written in the brace form. The
@@ -90,8 +88,8 @@ path and migrates to runtime Luau objects only after reactivity is verified.
 
 | # | Decision | Source |
 |---|----------|--------|
-| L1 | A `layout`, `screen` or `component` header is `KIND NAME [as PARENT] { … }`; a data or config kind, `style`, `animation` and `theme` among them, is `define KIND.NAME [as PARENT] { … }`. `as` = inherits. | current grammar + formatter |
-| L2 | `layout` / `screen` / `component` are top-level keywords. Written inside a function's body, at any depth (a nested function, a block, a define's method), one is a compile error on its keyword, `'layout' is a top-level declaration and cannot be written inside a function`, and registers nothing. | grammar; I-1405 |
+| L1 | A `view`, `screen` or `component` header is `KIND NAME [as PARENT] { … }`; a data or config kind, `style`, `animation` and `theme` among them, is `define KIND.NAME [as PARENT] { … }`. `as` = inherits. | current grammar + formatter |
+| L2 | `view` / `screen` / `component` are top-level keywords. Written inside a function's body, at any depth (a nested function, a block, a define's method), one is a compile error on its keyword, `'view' is a top-level declaration and cannot be written inside a function`, and registers nothing. | grammar; I-1405 |
 | L3 | Reactivity is **engine-side**, emitting the `ElementMessage` protocol. | this session |
 | L4 | Expressions evaluate through **Luau**, not JS. | this session |
 | L5 | Build grammar + lowerer **from scratch**; the `sparkle-screen-renderer` prototype (archived at commit `b4a21638d9`) is **reference only**. | user, this session |
@@ -106,7 +104,7 @@ path and migrates to runtime Luau objects only after reactivity is verified.
 ### 4.1 Block headers
 
 ```
-layout    NAME [in SCREEN] [as PARENT] { … }
+view      NAME [in SCREEN] [as PARENT] { … }
 screen    NAME { … }
 component NAME [as PARENT] { … }
 define    style.NAME [as PARENT] { … }
@@ -116,8 +114,8 @@ define    theme.NAME { … }
 
 - `NAME` is a Luau identifier (snake_case recommended for authors).
 - `as PARENT` makes this block inherit from another block of the same kind, or from a
-  builtin root (`as button`, `as layout`).
-- `layout … in SCREEN` puts the layout in an explicit navigation group (the `screen`); see
+  builtin root (`as button`, `as view`).
+- `view … in SCREEN` puts the view in an explicit navigation group (the `screen`); see
   the terminology note above. The navigation behaviour is out of scope for this reactive spec.
 - ~~Body indentation is significant and preserved by the formatter.~~
   **SUPERSEDED ([#1222](https://github.com/ImpowerGames/impower/issues/1222)):** bodies
@@ -126,7 +124,7 @@ define    theme.NAME { … }
 
 ### 4.2 Elements
 
-The atom of a `layout`/`component` body is an **element**:
+The atom of a `view`/`component` body is an **element**:
 
 ```
 <tag>[.class[.class…]] [ "content {interp}" ] [ #prop=value … ] [ @event=handler … ] [ { children } ]
@@ -166,7 +164,7 @@ The atom of a `layout`/`component` body is an **element**:
 Example:
 
 ```
-layout inventory {
+view inventory {
   column.panel #gap=16 {
     text.headline "Inventory"
     row {
@@ -183,7 +181,7 @@ A leading name turns a generic container into a named, styleable node (this is t
 dialogue/stage pattern the production `ui.sd` uses):
 
 ```
-layout main {
+view main {
   stage {
     backdrop { image "black" }
     portrait #clear {
@@ -321,7 +319,7 @@ component card(title) {
   }
 }
 
-layout sheet {
+view sheet {
   card("Inventory") {
     text "10 / 20 slots" -- fills the default slot
     fill.footer {
@@ -487,7 +485,7 @@ Notes:
 
 Two existing inventories must be reconciled. The **engine** prelude (`builtins.sd`)
 defines structural styles used by the running game; the **prototype** defined widget
-templates. v1 builtins = the union the reactive layouts need.
+templates. v1 builtins = the union the reactive views need.
 
 **Structural / text (exist as engine styles today):** `screen`, `stage`, `backdrop`,
 `portrait`, `choices`, `choice`, `textbox` (+ `textboxbackground`, `textboxcontent`),
@@ -544,7 +542,7 @@ which state it read; on the next change to that state, only that effect re-runs.
 - **The missing primitive:** table-field writes (`player.hp = 5`) fire **no** notification
   today (whole-global reassignment is the only existing signal). v1's hard prerequisite is a
   fine-grained change emitter at those write sites. *(Interim fallback: re-evaluate all
-  bindings of a shown layout on the existing per-turn `onDidContinue` boundary — correct but
+  bindings of a shown view on the existing per-turn `onDidContinue` boundary — correct but
   coarse; upgrade to per-field tracking for performance.)*
 
 > **[DECISION D9] Start coarse or fine?** Recommend shipping P1–P3 on the coarse
@@ -679,7 +677,7 @@ beat (`Instructions { text, image, audio, load }`):
 - **load** = forward `LoadInstruction[]` so the renderer owns preloading (web `<img>`/audio
   buffer warmup vs Unity asset load).
 
-**Boundary — do NOT convert structure to instructions.** The layout/component *element tree*
+**Boundary — do NOT convert structure to instructions.** The view/component *element tree*
 stays on the abstract id-keyed element protocol (`Create/Update/Destroy/Observe/Move/Batch`) —
 that IS the renderer-neutral representation and the protocol's biggest Unity asset. `style`
 blocks become structured style rules (§9.2); `choices` are structural (buttons + events). The
@@ -744,7 +742,7 @@ The lowerer (rewritten from scratch, L5) must:
 
 **HUD (interpolation):**
 ```
-layout hud {
+view hud {
   row.hud #gap=12 {
     text "❤ {player.hp}/{player.max_hp}"
     text "⛀ {player.gold}"
@@ -754,7 +752,7 @@ layout hud {
 
 **Settings (events + form controls, one-way):**
 ```
-layout settings {
+view settings {
   column.menu #gap=16 {
     text.headline "Settings"
     slider "Master Volume" #min=0 #max=100 #value={volume} @input={ volume = event.value }
@@ -769,7 +767,7 @@ layout settings {
 
 **Inventory (control flow + keyed list):**
 ```
-layout inventory {
+view inventory {
   column.panel #gap=8 {
     text.headline "Inventory"
     for item in player.bag do
