@@ -195,6 +195,7 @@ import { sameShownParts, shownText } from "@impower/sparkdown/src/display/storyP
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { EmptiedPictures } from "../utils/EmptiedPictures";
+import { losesOwnContent, replacedPictures } from "../utils/losesOwnContent";
 import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
 import { getVarName } from "../utils/getVarName";
@@ -1868,6 +1869,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return changed;
   }
 
+  losesOwnContent(held?: Record<ContentKind, Set<Element>>): boolean {
+    return losesOwnContent(
+      this.getOrCreateRootLayoutElement(),
+      this._overwritten,
+      held ?? { text: this.heldTextElements(), image: replacedPictures(this._state.image, (name) => this.textElements(name)) },
+      (kind: ContentKind, el) =>
+        this._ownPaths[kind].has(this.elementPath(el) ?? "") ||
+        (!this.isSlotElement(el) && !this._clearMarked.has(el)),
+    );
+  }
+
   protected restoresContent(shown: ContentRecords): boolean {
     const ownOf = (elements: Set<Element>, kind: ContentKind) =>
       new Set([...elements].filter((el) => this._ownPaths[kind].has(this.elementPath(el) ?? "")));
@@ -1876,17 +1888,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       image: Object.keys(shown.image ?? {}),
     });
     const ownHeld = { text: ownOf(held.text, "text"), image: ownOf(held.image, "image") };
-    if (this._ownPaths.text.size > 0 || this._ownPaths.image.size > 0) {
-      const lost = (el: Element): boolean =>
-        (Object.keys(ownHeld) as ContentKind[]).some(
-          (kind) =>
-            this._overwritten[kind].has(el) &&
-            !ownHeld[kind].has(el) &&
-            this._ownPaths[kind].has(this.elementPath(el) ?? ""),
-        ) || el.children.some(lost);
-      if (lost(this.getOrCreateRootLayoutElement())) {
-        return false;
-      }
+    if (this.losesOwnContent(held)) {
+      return false;
     }
     const changed = this.changedContent(shown);
     const ownEmptied = this._emptiedPictures.notRedrawn(
