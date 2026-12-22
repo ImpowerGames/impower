@@ -88,7 +88,7 @@ await check("each part's own change counts as the first visible change", () => {
 });
 
 await check("a motion that was already running at the click is not the line's change, and its end is", () => {
-  const arrow = (top, seen = true) => el(20, 0, [900, top, 20, 20], { kind: "paint", seen });
+  const arrow = (top, parent = 0) => el(20, parent, [900, top, 20, 20], { kind: "paint" });
   const bob = [[20, 0]];
   const base = [...baseRows(), arrow(600)];
   const bobbing = { 0: { rows: [arrow(601)], moving: bob }, 1: { rows: [arrow(602)], moving: bob }, 2: { rows: [arrow(603)], moving: bob } };
@@ -96,6 +96,8 @@ await check("a motion that was already running at the click is not the line's ch
   assert.equal(later.firstChange, at(4) - CLICK);
   const leaving = analyzeLine(recording({ ...bobbing, 3: { gone: [20] }, ...speaking }, { base, baseMoving: [[20, 1]] }));
   assert.equal(leaving.firstChange, at(3) - CLICK);
+  const carried = analyzeLine(recording({ ...bobbing, 3: { rows: [arrow(620, 1)], moving: [[20, 0], [1, 1]] }, ...speaking }, { base: [...baseRows(), arrow(600, 1)], baseMoving: [[20, 1]] }));
+  assert.equal(carried.firstChange, at(3) - CLICK, "a motion the line starts on what holds it");
 });
 
 await check("a new portrait that fades in is seen to, and is timed from the line firing", () => {
@@ -135,6 +137,8 @@ await check("the box's last change of size is read above the line's text, and th
   const line = analyzeLine(recording({ ...speaking, 5: { rows: [frameRow(700)], moving: [[1, 1]] }, 6: { rows: [frameRow(600)], moving: [[1, 1]] } }));
   assert.equal(line.boxLastResize, at(6) - FIRED);
   assert.equal(line.letterAfterBox, at(8) - at(6));
+  const taller = analyzeLine(recording({ ...speaking, 6: { rows: [el(1, 0, [240, 480, 800, 180])], moving: [[1, 1]] } }));
+  assert.equal(taller.boxLastResize, at(6) - FIRED);
   const still = analyzeLine(recording({ ...speaking, 6: { rows: [el(4, 1, [300, 560, 600, 60], { target: "dialogue" })] } }));
   assert.equal(still.boxLastResize, null);
   assert.equal(still.letterAfterBox, null);
@@ -167,6 +171,13 @@ await check("the same move under a transition of its own, or of an element that 
     assert.deepEqual(analyzeLine(recording({ ...speaking, 9: { moving: [[mover, 1]] }, 10: { rows: [badge(894)] } }, withBadge)).jumps, [], "the transition's last step");
   }
   assert.equal(analyzeLine(recording({ ...speaking, 10: { rows: [badge(894)], moving: [[8, 1]] } }, withBadge)).jumps.length, 1, "a transition elsewhere");
+});
+
+await check("an element that moves and grows has moved by its nearer edge, and one that draws nothing has not jumped", () => {
+  const grown = analyzeLine(recording({ ...speaking, 10: { rows: [el(16, 1, [903, 510, 40, 20], { kind: "paint" })] } }, withBadge));
+  assert.deepEqual(grown.jumps.map((jump) => jump.distance), [3]);
+  const empty = (left) => el(16, 1, [left, 510, 30, 20]);
+  assert.deepEqual(analyzeLine(recording({ ...speaking, 10: { rows: [empty(894)] } }, { base: [...baseRows(), empty(900)] })).jumps, []);
 });
 
 await check("a move of 2 pixels, a size change around a fixed middle or edge, and a hidden element are no jumps", () => {
