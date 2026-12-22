@@ -919,8 +919,6 @@ export default class UIManager extends Manager {
 
   protected _staleIds = new Set<string>();
 
-  protected _passRedraws = false;
-
   protected _staleImageTargets = new Set<HTMLElement>();
 
   protected _staleTextTargets = new Set<HTMLElement>();
@@ -969,7 +967,6 @@ export default class UIManager extends Manager {
     this._staleIds.clear();
     this._staleImageTargets.clear();
     this._staleTextTargets.clear();
-    this._passRedraws = !content;
     if (!content) {
       this._placeCursor.clear();
     }
@@ -5954,6 +5951,14 @@ export default class UIManager extends Manager {
     ];
   }
 
+  protected holdsDrawnPicture(el: HTMLElement): boolean {
+    return this.pictureTargets(el).some(({ els }) =>
+      els.some((contentEl) =>
+        Array.from(contentEl.children).some((child) => !(child as any).__sdId || child.classList.contains("framed")),
+      ),
+    );
+  }
+
   protected keptPictures(
     instruction: WriteImageInstruction,
     contentTargets: { els: HTMLElement[]; property: string }[],
@@ -6005,6 +6010,13 @@ export default class UIManager extends Manager {
     const targetEls = this.writeTargets(target, elements);
     const drawnBefore = targetEls.filter((el) => this._staleImageTargets.delete(el));
     const sig = imageSignature(instructions);
+    const leftover =
+      instructions.length > 0 && instructions.every((i) => !i.content)
+        ? drawnBefore.filter((el) => this.holdsDrawnPicture(el))
+        : [];
+    for (const el of leftover) {
+      this.clearImageLayers(el);
+    }
     const holding =
       this._clearing.size > 0 &&
       targetEls.some((el) =>
@@ -6013,7 +6025,7 @@ export default class UIManager extends Manager {
         ),
       );
     if (
-      decision === "same" ||
+      (decision === "same" && leftover.length === 0) ||
       (decision == null &&
         !holding &&
         targetEls.length > 0 &&
@@ -6056,11 +6068,6 @@ export default class UIManager extends Manager {
         }
       }
       return;
-    }
-    if (this._passRedraws && instructions.length > 0 && instructions.every((i) => !i.content)) {
-      for (const el of drawnBefore) {
-        this.clearImageLayers(el);
-      }
     }
     for (const el of targetEls) {
       (el as any).__sdImg = sig;
