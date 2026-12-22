@@ -151,8 +151,7 @@ export function installGameWorker(connection: MessageConnection, vmBackend?: Pro
       ...options,
       vmBackend,
       breakpoints: options.breakpoints ?? pending.breakpoints,
-      functionBreakpoints:
-        options.functionBreakpoints ?? pending.functionBreakpoints,
+      functionBreakpoints: options.functionBreakpoints ?? pending.functionBreakpoints,
       dataBreakpoints: options.dataBreakpoints ?? pending.dataBreakpoints,
       startingValues: options.startingValues ?? pending.startingValues,
       startingDisplayMode:

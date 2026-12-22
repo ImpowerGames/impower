@@ -200,10 +200,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
     }
   });
 
-  const compilerState = installSparkdownWorker(connection, {
-    summarize: true,
-    vmBackend,
-  });
+  const compilerState = installSparkdownWorker(connection, { summarize: true, vmBackend });
   const gameState = installGameWorker(connection, vmBackend);
   const compiler = compilerState.compiler;
 

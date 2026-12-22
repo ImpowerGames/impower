@@ -5,7 +5,7 @@ import type { RoutePlan } from "@impower/sparkdown/src/route";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { RouteSearchLog } from "../src/main/workers/RouteSearchLog";
 import { searchRouteTo } from "../src/main/workers/searchRouteTo";
-import { globalOf } from "@impower/sparkdown/test/vmReads";
+import { globalOf, runLines } from "@impower/sparkdown/test/vmReads";
 import { gameUnderTest } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const URI = "inmemory:///main.sd";
@@ -432,9 +432,8 @@ describe("a checkpoint saved in PLAY after a preview", () => {
     const decisions = () =>
       JSON.parse(JSON.parse(game.checkpointJson(checkpoint)!).story).beats[0]
         .decisions;
-    const story = game.programStory;
-    while (story.canContinue) story.Continue();
-    story.ChooseChoiceIndex(1);
+    runLines(game.vm);
+    expect(game.vm.choose(1).ok).toBe(true);
     expect(decisions()).toEqual([]);
     quiet(() => game.start());
     expect(decisions()).toHaveLength(1);
