@@ -67,7 +67,7 @@ async function played(line: string) {
     .filter((m: any) => m?.method === "ui/write-image" && m.params?.target === target)
     .at(-1)?.params;
   const firstLetter = Object.values(beat.text ?? {}).flat()[0] as { after?: number } | undefined;
-  return { held: firstLetter?.after ?? 0, instruction: write?.instructions.at(-1) };
+  return { held: (beat.wordsAfter ?? 0) + (firstLetter?.after ?? 0), instruction: write?.instructions.at(-1) };
 }
 
 const timing = (animation: any) => ({
@@ -146,7 +146,7 @@ describe("`using` plays its transition in place of a picture line's own show or 
         .filter((m: any) => m?.method === "ui/write-image" && m.params?.target === "portrait")
         .at(-1)?.params.instructions.at(-1);
       const firstLetter = Object.values(beat.text ?? {}).flat()[0] as { after?: number } | undefined;
-      return { held: firstLetter?.after ?? 0, enter: names(instruction.content.enterAnimations) };
+      return { held: (beat.wordsAfter ?? 0) + (firstLetter?.after ?? 0), enter: names(instruction.content.enterAnimations) };
     };
     expect(await write("show portrait hero using fade wait")).toEqual({
       held: 0.5,

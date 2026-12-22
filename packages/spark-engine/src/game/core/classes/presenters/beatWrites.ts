@@ -113,6 +113,9 @@ export function prepareBeatWrites(
   }
 }
 
+const countedFromLine = (events: TextInstruction[], wordsAfter = 0): TextInstruction[] =>
+  wordsAfter > 0 ? events.map((event) => ({ ...event, after: (event.after ?? 0) + wordsAfter })) : events;
+
 export function writeBeatWrites(
   ui: BeatWriteUI,
   instructions: Instructions,
@@ -132,7 +135,7 @@ export function writeBeatWrites(
     return ui.text.change(
       "text write",
       target,
-      initial ? [...initial, ...events] : events,
+      initial ? [...countedFromLine(initial, instructions.wordsAfter), ...events] : events,
       instant,
       time,
       shown,

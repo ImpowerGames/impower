@@ -62,6 +62,7 @@ export interface WithInstruction {
 
 export interface ImageInstruction extends IInstruction {
   control: "show" | "hide" | "animate";
+  startsWithLine?: true;
   assets?: string[];
   with?: WithInstruction[];
   using?: string;

@@ -3544,7 +3544,7 @@ export default class UIManager extends Manager {
     if (!Number.isFinite(now) || shown == null || shown - now > COMMIT_WAIT_LIMIT_MS) {
       return 0;
     }
-    let first: number | undefined;
+    let first = ops.some((op) => (op as RequestMessage<string, WriteImageParams>).params?.startsWithLine) ? 0 : undefined;
     for (const op of ops) {
       const msg = op as RequestMessage;
       if (!WriteTextMessage.type.isRequest(msg)) {

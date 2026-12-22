@@ -359,6 +359,10 @@ scene swap
   [[show portrait OTHER]] A typed line.
 end
 
+scene swapAfterWords
+  A typed line. [[show portrait OTHER]]
+end
+
 scene opening
   [[open menu using fade]] Another typed line.
 end
@@ -420,7 +424,10 @@ describe("everything a line changes waits for its motion (#2739)", () => {
     expect(presenceOf(h, portrait!)).toBeNull();
   });
 
-  test("a picture changed on an element already shown waits for the line's arrival", async () => {
+  test.each([
+    ["before the line's first word changes as the line starts", "swap", 1],
+    ["after its words waits for the line's arrival", "swapAfterWords", 0],
+  ])("a picture changed on an element already shown %s", async (_, scene, atLineStart) => {
     const h = await beside();
     const ui = h.game.module.ui;
     h.jumpToFlow("picture");
@@ -429,10 +436,11 @@ describe("everything a line changes waits for its motion (#2739)", () => {
     h.releasePresence();
     await flushMicrotasks(30);
     h.reset();
-    h.jumpToFlow("swap");
+    h.jumpToFlow(scene);
     await tick(new Coordinator(h.game, h.nextBeat()!));
     expect(h.heldPresence().length).toBeGreaterThan(0);
-    expect(imageWrites(h, "portrait").filter((m: any) => m.params.instructions.length > 0)).toEqual([]);
+    expect(imageWrites(h, "portrait").filter((m: any) => m.params.instructions.length > 0)).toHaveLength(atLineStart);
+    expect(typedOut(h).filter((m: any) => !m.params.held)).toEqual([]);
     h.releasePresence();
     await flushMicrotasks(40);
     expect(imageWrites(h, "portrait").filter((m: any) => m.params.instructions.length > 0)).toHaveLength(1);

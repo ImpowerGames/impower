@@ -2,6 +2,8 @@ import type { StoryPart } from "@impower/sparkdown/src/display/storyParts";
 
 export interface InstructionOptions {
   delay?: number;
+  followsWords?: boolean;
+  inCue?: boolean;
   choice?: boolean;
   character?: string;
   variant?: string;

@@ -195,6 +195,8 @@ import { bodyChildLists } from "../utils/bodyChildren";
 import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
 import { getVarName } from "../utils/getVarName";
+import { pictureHide, pictureParts } from "../utils/pictureSequence";
+import { isSpeakerTarget } from "../../../core/classes/presenters/InteractiveFictionPresenter";
 import {
   isPlainRichText,
   richTextWriter,
@@ -430,21 +432,6 @@ interface PresenceRecord {
 const presenceAttributes = (mark: Record<string, string | null>) =>
   Object.keys(mark).length > 0 ? { attributes: mark } : {};
 
-const pictureHide = (
-  sequence: ImageInstruction[],
-  timed: (e: ImageInstruction) => boolean,
-): "plain" | "timed" | undefined => {
-  let hide: "plain" | "timed" | undefined;
-  for (const e of sequence) {
-    if (e.control === "show" && e.assets?.length) {
-      hide = undefined;
-    } else if (e.control === "hide" && !e.assets?.length) {
-      hide = timed(e) ? "timed" : "plain";
-    }
-  }
-  return hide;
-};
-
 type MotionPhase = "leave" | "move" | "arrive";
 
 interface OwnedMotion {
@@ -468,6 +455,8 @@ interface BeatPicture {
 
 interface BeatWait {
   time: number;
+  hold: number;
+  lag: number;
   number: number;
   presenting: boolean;
   composition?: Composition;
@@ -1196,6 +1185,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected _beat?: BeatWait;
 
   protected _beatSerial = 0;
+
+  protected _lineClock?: { time: number; hold: number };
 
   protected _inlineLayout = false;
 
@@ -3973,7 +3964,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (beat && waits) {
       void this.playOut(beat);
     } else if (beat) {
-      this.endBeat(beat, beat.time);
+      this.startWords(beat, beat.time + beat.hold);
     }
   }
 
@@ -4616,8 +4607,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this._still;
   }
 
-  beginBeat(time: number, number = this.startBeat()): Promise<number | null> | undefined {
+  beginBeat(time: number, number = this.startBeat(), wordsAfter = 0): Promise<number | null> | undefined {
     this.abandonBeat();
+    const hold = wordsAfter * 1000;
+    this._lineClock = { time, hold };
     this._beatPictures = [];
     this._collectingBeatPictures = true;
     if (!this.context?.system?.composeBeats || !this.moving()) {
@@ -4630,6 +4623,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       });
       this._beat = {
         time,
+        hold,
+        lag: this._game.settledStoryLag(),
         number,
         presenting: true,
         held: [],
@@ -4648,8 +4643,25 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       beat.presenting = false;
     }
     if (beat && !beat.composition) {
-      this.endBeat(beat, beat.time);
+      this.startWords(beat, beat.time + beat.hold);
     }
+  }
+
+  wordsTime<T extends number | undefined>(time: T, target = ""): T | number {
+    const clock = this._lineClock;
+    const cueTarget = this.context?.config?.["interpreter"]?.fallbacks?.text_cue;
+    return time != null && time === clock?.time && !isSpeakerTarget(target, cueTarget) ? time + clock.hold : time;
+  }
+
+  protected startWords(beat: BeatWait, time: number): void {
+    const lineTime = time - beat.hold;
+    if (time !== beat.time) {
+      this.text.retime(beat.time + beat.hold, time);
+      this.text.retime(beat.time, lineTime);
+      this.streams.retime(beat.time, time);
+      this.page.retime(beat.time, time);
+    }
+    this.endBeat(beat, time);
   }
 
   protected beatOf(c: Composition): BeatWait | undefined {
@@ -4984,19 +4996,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const time = anyMoved
       ? this.context.system.now() + BEAT_LEAD_MS
       : beat.time;
-    const shift = time - beat.time;
+    const earliest = beat.time + beat.hold;
+    const words = beat.hold > 0 ? Math.max(time, this.replayTime({ time: earliest, lag: beat.lag })!) : time;
+    const shift = words - earliest;
     for (const message of beat.held) {
       const params = (message as { params?: { time?: unknown } }).params;
       if (typeof params?.time === "number") {
         params.time += shift;
       }
     }
-    if (shift !== 0) {
-      this.text.retime(beat.time, time);
-      this.streams.retime(beat.time, time);
-      this.page.retime(beat.time, time);
-    }
-    this.endBeat(beat, time);
+    this.startWords(beat, words);
     if (beat.held.length > 0) {
       this.emitBatch({ messages: beat.held, time }, beat.number);
     }
@@ -6290,7 +6299,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           ...(beeps ? { beeps } : {}),
           ...(voiced ? { voiced: true as const } : {}),
           ...(voiced && instant ? { revealed: true as const } : {}),
-          ...(time != null ? { time } : {}),
+          ...(time != null ? { time: this.wordsTime(time) } : {}),
         }),
         !instant && time != null,
       ),
@@ -11134,6 +11143,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             finalPhase?.kind === "write" ? finalPhase.events : sequence!;
           const presentedShown =
             reason === "text write" && clearsPrior ? 0 : shown;
+          time = reason === "text write" ? time : $.wordsTime(time, targets);
           this.#present(targets, savedSequence, instant, time, presentedShown);
           this.#save(targets, savedSequence);
           if (reason === "text write") {
@@ -11540,6 +11550,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 emittedSequence.slice(shown).some(
                   (e) =>
                     (e.after ?? 0) > 0 ||
+                    (time ?? 0) > ($._beat?.time ?? Infinity) ||
                     e.effects?.some((entry) => {
                       const fx = textEffects?.[entry.name];
                       return (
@@ -11854,12 +11865,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return view;
       }
 
-      viewAfter(events: ImageInstruction[]): PictureView {
-        let view: PictureView = { picture: false };
-        for (const e of events) {
-          view = this.nextView(e, view);
-        }
-        return view;
+      viewAfter(events: ImageInstruction[], before: PictureView = { picture: false }): PictureView {
+        return events.reduce((view, e) => this.nextView(e, view), before);
       }
 
       protected resolve(
@@ -12085,25 +12092,31 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (arriving.length > 0) {
           void $.present(arriving, "show");
         }
-        const request = $.onBeat(
-          WriteImageMessage.type.request({
+        const plays =
+          !instant &&
+          (writing.some((el) => !arriving.includes(el)) ||
+            Boolean(sequence?.some((e) => e.control === "animate" || timed(e))));
+        const parts = pictureParts(sequence ?? [], instant);
+        const exitPart = parts.findLast((part) => pictureHide(part.sequence, timed)) ?? parts.at(-1);
+        let partView = view;
+        const requests = parts.map((part) => {
+          const at = part.startsWithLine ? time : $.wordsTime(time);
+          const request = WriteImageMessage.type.request({
             target,
-            instructions: sequence ? this.resolve(sequence, instant, view, targetEls[0]?.name, revealLayer) : [],
+            instructions: this.resolve(part.sequence, instant, partView, targetEls[0]?.name, revealLayer),
             instant,
-            ...(time != null ? { time } : {}),
+            ...(at != null ? { time: at } : {}),
+            ...(part.startsWithLine ? { startsWithLine: true as const } : {}),
             ...(leaving.length > 0 || departing || $.namesWriteElements(target, writing)
               ? { elements: writing.map((el) => el.id) }
               : {}),
-            ...(exit ? { reportsExit: true } : {}),
+            ...(exit && part === exitPart ? { reportsExit: true } : {}),
             ...(bends && !instant ? { bends: true } : {}),
-          }),
-          !instant &&
-            (writing.some((el) => !arriving.includes(el)) ||
-              Boolean(
-                sequence?.some((e) => e.control === "animate" || timed(e)),
-              )),
-        );
-        if ($._collectingBeatPictures && !$._beatTimed.has(request)) {
+          });
+          partView = this.viewAfter(part.sequence, partView);
+          return $.onBeat(request, plays && !part.startsWithLine);
+        });
+        if ($._collectingBeatPictures && !plays) {
           $.supersedeBeatPictures(targetEls);
         } else if ($._collectingBeatPictures) {
           $._beatPictures?.push({
@@ -12115,14 +12128,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             }),
           });
         }
-        const written = request.params.bends && !$._compose ? $.emitBend(request, beat) : $.emitSettled(request);
-        if (exit) {
-          const report = $._exitReports.get(request);
-          void (report ? $.settled(request.method, report) : written).then(() =>
-            $.endExit(exit),
-          );
-        }
-        await written;
+        await Promise.all(
+          requests.map((request) => {
+            const written = request.params.bends && !$._compose ? $.emitBend(request, beat) : $.emitSettled(request);
+            if (exit && request.params.reportsExit) {
+              const report = $._exitReports.get(request);
+              void (report ? $.settled(request.method, report) : written).then(() => $.endExit(exit));
+            }
+            return written;
+          }),
+        );
       }
 
       writeTo(
@@ -12715,7 +12730,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           buttons.forEach((button, index) => {
             const option = entry.options?.[index];
             if (option) {
-              void $.text.writeElements(button.id, [button], option, instant, time);
+              void $.text.writeElements(button.id, [button], option, instant, $.wordsTime(time));
             }
           });
           return;
@@ -12728,7 +12743,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           [el],
           entry.text,
           instant,
-          time,
+          $.wordsTime(time),
           instant ? 0 : (entry.shown ?? 0),
         );
       }
@@ -14207,7 +14222,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             elements,
             events,
             instant,
-            fresh ? reveal.time : $.replayTime(reveal),
+            $.wordsTime(fresh ? reveal.time : $.replayTime(reveal), target),
             instant ? 0 : (entry.shown?.[target] ?? 0),
             false,
             reveal.held === true,
@@ -14997,7 +15012,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           elements,
           write.text ?? null,
           instant,
-          time,
+          $.wordsTime(time, write.target),
           instant ? 0 : (write.shown ?? 0),
         );
       }

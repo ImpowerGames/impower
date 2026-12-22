@@ -23,6 +23,7 @@ import {
   type BoxPair,
 } from "../parse/storyLineTokens";
 import type { BeatTimelineCompiler } from "../timeline/BeatTimelineCompiler";
+import { joinWordHolds, orderLineStart } from "../utils/lineStart";
 import type { InstructionOptions } from "../types/InstructionOptions";
 
 export type { BoxPair };
@@ -244,6 +245,7 @@ export class BeatQueueStore {
         first?.cutscene ||
         first?.text ||
         first?.layout ||
+        first?.wordsAfter ||
         (Number(first?.end) > 0 && (!first?.writes || first.timed)) ||
         buffer?.some((beat) => beat.load || beat.cutscene),
     );
@@ -278,6 +280,7 @@ export class BeatQueueStore {
   }
 
   merge(a: Instructions, b: Instructions, prefix = false): void {
+    joinWordHolds(a, prefix ? b : a, prefix ? a : b);
     if (a.imageOrder || b.imageOrder) {
       const order = (inst: Instructions) =>
         inst.imageOrder ??
@@ -292,6 +295,7 @@ export class BeatQueueStore {
     if (audio) a.audio = audio;
     const image = mergeRecordLists(a.image, b.image, prefix);
     if (image) a.image = image;
+    orderLineStart(a);
     const layout = mergeRecordLists(a.layout, b.layout, prefix);
     if (layout) a.layout = layout;
     const load = mergeListField(a.load, b.load, prefix);
@@ -521,14 +525,15 @@ export class BeatQueueStore {
     cueOptions: InstructionOptions,
   ): Instructions {
     const pair = this.pairFor(target, cueOptions);
+    const options = { ...cueOptions, inCue: true };
     if ((pair.prefix || pair.suffix) && this.hasVisibleText(parts, target, cueOptions)) {
       return this.parseInstructions(parts, target, {
-        ...cueOptions,
+        ...options,
         prefix: pair.prefix || undefined,
         suffix: pair.suffix || undefined,
       });
     }
-    return this.parseInstructions(parts, target, cueOptions);
+    return this.parseInstructions(parts, target, options);
   }
 
   protected cueParentheticalTarget(): string | undefined {
@@ -857,6 +862,7 @@ export class BeatQueueStore {
       const choiceInstructions = this.parseInstructions(choices[i]!, `choice ${i}`, {
         ...cueOptions,
         delay: lastTextbox.end,
+        followsWords: Boolean(lastTextbox.text),
         choice: true,
       });
       this.merge(lastTextbox, choiceInstructions);
