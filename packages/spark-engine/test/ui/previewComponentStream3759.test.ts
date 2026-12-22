@@ -321,10 +321,21 @@ MIA [send]: three
     expect(await previewed(source, ["three"], "main")).toEqual(["two", "three"]);
   });
 
-  test("an argument that raises an error reports it once", async () => {
+  test("an argument that raises an error reports it once, in play and in the preview", async () => {
     const source = script(`${THREAD}${view("thread(pick(side))")}`, SWITCHED);
-    const h = await playTo(source, "two");
-    expect(errorsShown(h)).toHaveLength(1);
-    expect(errorsShown(h)[0]).toContain("no such side");
+    for (const h of [await playTo(source, "two"), await previewLines(source, ["four"])]) {
+      expect(errorsShown(h)).toHaveLength(1);
+      expect(errorsShown(h)[0]).toContain("no such side");
+    }
+  });
+
+  test("the preview's replay sends nothing to the player", async () => {
+    const source = script(`${THREAD}${view("thread(side)")}`, SWITCHED);
+    const h = await previewLines(source, ["one"]);
+    const sent = h.messages.length;
+    h.game.setStartFrom({ file: MAIN_URI, line: source.split("\n").findIndex((row) => row.endsWith(": four")) });
+    h.game.simulate();
+    expect(h.game.simulation).toBe("success");
+    expect(h.messages.slice(sent)).toEqual([]);
   });
 });
