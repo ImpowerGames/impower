@@ -16,13 +16,14 @@ const GAME = join(CORE, "classes/Game.ts");
 
 const SAVE_VALUES = [join(CORE, "saves/SaveValueEditor.ts"), join(CORE, "saves/saveRefusal.ts")];
 
+const BREAKPOINTS = join(CORE, "debug/BreakpointRegistry.ts");
+
 const SPARKDOWN = "@impower/sparkdown/src/";
 
 const SAVES_AND_STARTS = [
   "buildSave",
   "load",
   "loadProgramSave",
-  "watchedInSave",
   "loadCheckpoint",
   "durableExecuted",
   "placedExecuted",
@@ -81,12 +82,14 @@ describe("saves, save editing and starting values reach the story VM through its
   });
 
   test("the game follows data breakpoints and carries them across a load only through the surface's watches", () => {
-    const text = readFileSync(GAME, "utf8");
-    expect(
-      ["cellsRead", "cellsWritten", "beatSnapshot", "writeWatch", "BindingOf", "BindingThrough"].filter(
-        (member) => text.includes(member),
-      ),
-    ).toEqual([]);
+    for (const file of [GAME, BREAKPOINTS]) {
+      const text = readFileSync(file, "utf8");
+      expect(
+        ["cellsRead", "cellsWritten", "beatSnapshot", "writeWatch", "BindingOf", "BindingThrough"].filter(
+          (member) => text.includes(member),
+        ),
+      ).toEqual([]);
+    }
   });
 
   test("the scan names a story reached inside a listed method and passes one outside them", () => {
