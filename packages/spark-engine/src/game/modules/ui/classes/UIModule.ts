@@ -22,21 +22,9 @@ import {
 } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { PICTURE_ELEMENT_NAME } from "@impower/sparkdown/src/compiler/syntax";
 import type { ImageLayer } from "@impower/sparkdown/src/compiler/syntax";
-import { sortFilteredName } from "@impower/sparkdown/src/compiler/syntax";
-import type { ChangeShare } from "@impower/sparkdown/src/morph/channel";
-import { morphOverlaps, parseMorphRecipe } from "@impower/sparkdown/src/morph/recipe";
-import { cssList } from "@impower/sparkdown/src/morph/cssList";
-import { buildMorphMotion } from "@impower/sparkdown/src/morph/motion";
-import { createMorphHost, inlineMorphSource, type MorphHost } from "@impower/sparkdown/src/morph/hosts";
-import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
-import {
-  MorphArtifactMessage,
-  type MorphArtifactParams,
-} from "./messages/MorphArtifactMessage";
 import { MorphNeedMessage } from "./messages/MorphNeedMessage";
-import { MorphStillMessage, type MorphStillParams } from "./messages/MorphStillMessage";
+import { MorphStillMessage } from "./messages/MorphStillMessage";
 import { hashText } from "@impower/sparkdown/src/morph/hash";
-import type { MorphRef } from "@impower/sparkdown/src/morph/types";
 import { pageKey } from "../../../core/utils/pageKey";
 import { streamSettings, type StreamRun } from "../../../core/classes/presenters/streamRuns";
 import { endsLinesIn } from "../../../core/classes/presenters/textLayouts";
@@ -194,7 +182,8 @@ import {
   type RichTextSegment,
 } from "../utils/parseRichText";
 import { callBase, CONTENT_TAGS, LayoutCatalog, MANAGED_LAYOUTS } from "../inspect/LayoutCatalog";
-import { pictureFileName, PictureResolver, type ImagePick, type ShownPicture } from "../media/PictureResolver";
+import { MorphCoordinator } from "../media/MorphCoordinator";
+import { PictureResolver, type ImagePick } from "../media/PictureResolver";
 import { ThemeSettings } from "../media/ThemeSettings";
 import { Element } from "./helpers/Element";
 import {
@@ -294,11 +283,7 @@ import {
   type UpdateElementMessageMap,
 } from "./messages/UpdateElementMessage";
 import {
-  type MorphImageContent,
-  type MorphLayerPlay,
-  type MorphPicture,
   type LineAnimation,
-  type MorphPlay,
   type PictureFraming,
   type WriteImageInstruction,
   pictureStyleValue,
@@ -1008,6 +993,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     noteSources: (name, srcs) => this._building?.pictures.set(name, JSON.stringify(srcs)),
   });
 
+  readonly morphs = new MorphCoordinator(this.pictures, {
+    context: () => this.context,
+    morphs: () => this._game.program?.morphs,
+    emit: (message) => void this._game.connection.emit(message),
+    warn: (message) => this._game.log(message, "warning"),
+  });
+
   protected readonly themeSettings = new ThemeSettings({
     settings: () => this.context?.config?.ui as Record<string, unknown> | undefined,
     warn: (message) => this._game.log(message, "warning"),
@@ -1186,7 +1178,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._mountedLayouts = new Map();
     this._mountedScreens = new Map();
     this._premounts = new Map();
-    this._morphEpoch += 1;
+    this.morphs.advance();
     this._clearedPictures = undefined;
     this._clearedStyleShows = undefined;
   }
@@ -1195,7 +1187,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._carriedStylePictures = undefined;
     this._carriedStyleConditions = undefined;
     this.stateStore.forgetPassing();
-    this._morphEpoch += 1;
+    this.morphs.advance();
     this._clearedPictures = undefined;
     this._clearedStyleShows = undefined;
     this.page.loaded();
@@ -1290,7 +1282,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onRestart() {
-    this._morphEpoch += 1;
+    this.morphs.advance();
   }
 
   imageRecords(): ImageRecords {
@@ -1921,9 +1913,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override async onConnected() {
-    this._morphSent.clear();
-    this._morphWritten.clear();
-    this._morphBaking = new Set();
+    this.morphs.forgetDeliveries();
     this.discardCompose();
     this._showingSent = undefined;
     this._lineSent = undefined;
@@ -3759,7 +3749,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return [];
     }
     const writes: IMessage[] = [];
-    const changes = this._morphChanges;
     for (const element of elements) {
       const before = this._state.styleImage?.[element.id]?.shows ?? this.nameShownOn(element);
       const shown = instant ? undefined : this.image.shownIn(before)?.assets.join(" ");
@@ -3772,23 +3761,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (!instant && picture === shown) {
           continue;
         }
-        try {
-          writes.push(
-            WriteImageMessage.type.request({
-              target: this.styleImageTarget(element),
-              instructions: this.image.styleInstructions(
-                element,
-                picture,
-                before,
-                instant || !this._styleImageSeen.has(element) || !this.moving(),
-              ),
-              instant,
-              elements: [element.id],
-            }),
-          );
-        } finally {
-          this._morphChanges = changes;
-        }
+        const instructions = this.morphs.withoutChange(() =>
+          this.image.styleInstructions(
+            element,
+            picture,
+            before,
+            instant || !this._styleImageSeen.has(element) || !this.moving(),
+          ),
+        );
+        writes.push(
+          WriteImageMessage.type.request({
+            target: this.styleImageTarget(element),
+            instructions,
+            instant,
+            elements: [element.id],
+          }),
+        );
       }
     }
     return writes;
@@ -5379,178 +5367,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected _morphEpoch = 0;
-
-  protected _morphChanges = 0;
-
-  protected _morphConflicts = new Set<string>();
-
   protected _unknownLayoutVerbs = new Set<string>();
-
-  protected _morphHost?: MorphHost;
-
-  protected _morphSent = new Set<string>();
-
-  protected _morphWritten = new Map<string, MorphRef>();
-
-  protected _morphBaking = new Set<string>();
-
-  protected deliverMorphArtifact(ref: MorphRef, again = false) {
-    if (ref.src) {
-      return;
-    }
-    this._morphWritten.set(ref.key, ref);
-    if (this._morphBaking.has(ref.key) || (this._morphSent.has(ref.key) && !again)) {
-      return;
-    }
-    this._morphSent.add(ref.key);
-    this._morphBaking.add(ref.key);
-    this._morphHost ??= createMorphHost({
-      service: new MorphBakeService(),
-      channel: () => this._game.program?.morphs,
-      readSource: inlineMorphSource(() => this.context as any),
-    });
-    const baking = this._morphBaking;
-    const send = (params: MorphArtifactParams) => {
-      baking.delete(ref.key);
-      return this._game.connection.emit(MorphArtifactMessage.type.notification(params));
-    };
-    this._morphHost.resolve(ref).then(
-      (handle) => {
-        void send({ key: ref.key, artifact: JSON.parse(JSON.stringify(handle.artifact)) });
-        handle.release();
-      },
-      (error) => {
-        void send({ key: ref.key, error: error instanceof Error ? error.message : String(error) });
-      },
-    );
-  }
-
-  getMorphContent(
-    assets: string[],
-    pickOf: (asset: string) => ImagePick | undefined,
-    shown: readonly ShownPicture[] = [],
-  ): MorphImageContent | undefined {
-    const channel = this._game.program?.morphs;
-    if (!channel || !this.context) {
-      return undefined;
-    }
-    if (channel.change && shown.length > 0) {
-      this._morphChanges += 1;
-    }
-    const froms = this.pictures.pairedPictures(assets, shown);
-    const plays: MorphLayerPlay[] = [];
-    const playsOf = (ref: MorphRef, owner: string | undefined): MorphPlay[] => {
-      this.deliverMorphArtifact(ref);
-      return ref.morphs.map((morph) => {
-        const timing = this.pictures.morphTiming(morph);
-        const changed = ref.recipes?.[morph];
-        const motion = changed === undefined ? buildMorphMotion(this.context.morph?.[morph]?.keyframes) : undefined;
-        const recipe = changed ?? channel.recipes[morph] ?? "";
-        return {
-          ref,
-          morph,
-          timing,
-          ...(motion ? { motion } : {}),
-          ...(owner ? { owner } : {}),
-          definition: hashText(
-            `${recipe}\n${JSON.stringify(timing)}${motion ? `\n${JSON.stringify(motion)}` : ""}${changed === undefined ? "" : `\n${this._morphChanges}`}`,
-          ),
-        };
-      });
-    };
-    const play = (ref: MorphRef, layer: number, owner: string | undefined, picture?: MorphPicture) => {
-      for (const each of playsOf(ref, owner)) plays.push({ layer, ...(picture ? { picture } : {}), ...each });
-    };
-    let next = 0;
-    for (const [index, asset] of assets.entries()) {
-      const first = next;
-      const pick = pickOf(asset);
-      const count = cssList(this.pictures.getBackgroundImageFromString(asset, undefined, pick)).length;
-      next += count;
-      if (asset.at(0) === '"' && asset.at(-1) === '"') {
-        continue;
-      }
-      const imageName = sortFilteredName(asset);
-      const look = this.pictures.pictureLook("", asset, pick, froms[index]);
-      if (!look) {
-        continue;
-      }
-      const owner = getImageOwner(this.context, imageName);
-      if (look.conflict === "overlap") {
-        this.reportMorphConflict(imageName, look.refs);
-      }
-      for (const share of look.shared ?? []) {
-        this.reportMorphShare(imageName, share);
-      }
-      if (look.plays) {
-        if (count > 0) {
-          const files = look.artwork!.files.map((file, index) => {
-            const refs = look.files[index]?.refs ?? [];
-            if (refs.length > 1) this.reportMorphConflict(file.struct?.$name ?? pictureFileName(file), refs);
-            const own = refs.length === 1 ? playsOf(refs[0]!, owner ?? getImageOwner(this.context, file.struct?.$name)) : [];
-            const at = own.length && look.rest.length === count ? look.files[index]?.rest : undefined;
-            return { src: file.src, name: pictureFileName(file), ...(own.length ? { plays: own } : {}), ...(at === undefined ? {} : { layer: first + at }) };
-          });
-          play(look.refs[0]!, first, owner ?? getImageOwner(this.context, look.root?.$name), { span: count, files });
-        }
-        continue;
-      }
-      if (look.layers.length !== count) {
-        continue;
-      }
-      for (const [offset, layer] of look.layers.entries()) {
-        const refs = layer.refs;
-        if (refs.length > 1) {
-          this.reportMorphConflict(layer.struct?.$name ?? asset, refs);
-          continue;
-        }
-        const ref = refs[0];
-        if (ref) {
-          play(ref, first + offset, owner ?? getImageOwner(this.context, layer.struct?.$name));
-        }
-      }
-    }
-    if (plays.length === 0) {
-      return undefined;
-    }
-    return { plays, epoch: this._morphEpoch };
-  }
-
-  protected _morphStills = new Set<string>();
-
-  reportMorphStill(params: MorphStillParams) {
-    const key = JSON.stringify([params.image, params.file, params.reason, params.declaration ?? "", params.placeholder ?? false]);
-    if (this._morphStills.has(key)) {
-      return;
-    }
-    this._morphStills.add(key);
-    const why =
-      params.reason === "animated"
-        ? "is animated, so its layers cannot be drawn together faithfully"
-        : params.reason === "profile"
-          ? "carries a colour profile wider than sRGB, so its layers cannot be drawn together faithfully"
-          : params.reason === "unsized"
-            ? "is an SVG with neither a viewBox nor a width and height of its own, so it cannot be fitted to the picture"
-            : params.reason === "undrawn"
-              ? "is an SVG the browser would not draw at the picture's size"
-              : params.reason === "late"
-                ? "was not drawn before the line's wait for it ran out"
-                : params.reason === "styled"
-                  ? `is an SVG whose root is styled with \`${params.declaration ?? "an unknown declaration"}\`, which the player only draws faithfully for colour and stroke properties and a width and height`
-                  : params.reason === "unlisted"
-                    ? "is shown in a picture with a layer that is not an image file, so the player cannot draw the picture on a canvas"
-                    : "could not be read to check that it is a still sRGB image";
-    if (params.placeholder) {
-      this._game.log(`\`${params.image}\` is not drawn: its file \`${params.file}\` ${why}. The previews show a placeholder in its place, and an exported game shows nothing there.`, "warning");
-      return;
-    }
-    if (params.reason === "late") {
-      this._game.log(`\`${params.image}\` was drawn late: its morph's drawing was not ready before the line's wait for it ran out, so the line showed its still picture until it was.`, "warning");
-      return;
-    }
-    this._game.log(`\`${params.image}\` stays still: its layer file \`${params.file}\` ${why}, and no morph plays on it.`, "warning");
-  }
 
   protected _speaking = false;
 
@@ -5599,49 +5416,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }),
         !instant && time != null,
       ),
-    );
-  }
-
-  protected reportMorphConflict(image: string, refs: MorphRef[]) {
-    const names = refs.flatMap((r) => r.morphs).sort();
-    const key = `${image}\n${names.join("\n")}`;
-    if (this._morphConflicts.has(key)) {
-      return;
-    }
-    this._morphConflicts.add(key);
-    const recipes = refs
-      .flatMap((ref) =>
-        ref.morphs.flatMap((name) => {
-          const recipe = parseMorphRecipe(ref.recipes?.[name] ?? this._game.program?.morphs?.recipes[name] ?? "");
-          return recipe ? [recipe] : [];
-        }),
-      )
-      .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-    const quote = (list: string[]) => list.map((n) => `\`${n}\``).join(", ");
-    const shares = morphOverlaps(recipes).map(({ morphs, groups, moved, clips }) => {
-      const what = [
-        ...(groups.length ? [`${groups.length > 1 ? "groups" : "group"} ${quote(groups)}`] : []),
-        ...(moved.length ? [`moved ${moved.length > 1 ? "labels" : "label"} ${quote(moved)}`] : []),
-        ...(clips.length ? [`clip ${clips.length > 1 ? "labels" : "label"} ${quote(clips)}`] : []),
-      ];
-      return `${quote(morphs)} share ${what.join(" and ")}`;
-    });
-    this._game.log(
-      `\`${image}\` stays still: ${quote(names)} play on it, and ${shares.join("; ")}. Morphs play together on one image only where they drive different groups, move different labels and name different clip labels.`,
-      "warning",
-    );
-  }
-
-  protected reportMorphShare(image: string, share: ChangeShare) {
-    const key = JSON.stringify(["share", image, share.morphs, share.groups]);
-    if (this._morphConflicts.has(key)) {
-      return;
-    }
-    this._morphConflicts.add(key);
-    const quote = (list: string[]) => list.map((n) => `\`${n}\``).join(", ");
-    this._game.log(
-      `\`${image}\` cuts ${share.groups.length > 1 ? "groups" : "group"} ${quote(share.groups)} on this change: ${quote(share.morphs)} share ${share.groups.length > 1 ? "groups" : "group"} ${quote(share.groups)}, and none of them names the change more exactly than the others. A change morph plays on a group only when it is the one most specific change morph for that group's change.`,
-      "warning",
     );
   }
 
@@ -10643,7 +10417,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                   ...($.showsMovieStill() ? { preview: true } : {}),
                 };
               }
-              const morph = $.getMorphContent(imageAssets, pickOf, shown);
+              const morph = $.morphs.content(imageAssets, pickOf, shown);
               if (morph) {
                 content.morph = morph;
               }
@@ -13714,14 +13488,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override onReceiveNotification(msg: NotificationMessage): void {
     if (MorphNeedMessage.type.isNotification(msg)) {
-      const ref = this._morphWritten.get(msg.params.key);
-      if (ref) {
-        this.deliverMorphArtifact(ref, true);
-      }
+      this.morphs.redeliver(msg.params.key);
       return;
     }
     if (MorphStillMessage.type.isNotification(msg)) {
-      this.reportMorphStill(msg.params);
+      this.morphs.reportStill(msg.params);
       return;
     }
     if (StyleImageMessage.type.isNotification(msg)) {

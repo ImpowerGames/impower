@@ -61,7 +61,7 @@ async function written(source: string, assets: any[], again?: string) {
   await harness.ready;
   await harness.preview(source.split("\n").findIndex((line) => line.includes("Line one.")));
   await new Promise((resolve) => setTimeout(resolve, 200));
-  const rewritten = again ? (harness.game as any).module.ui.getMorphContent([again], () => undefined) : undefined;
+  const rewritten = again ? (harness.game as any).module.ui.morphs.content([again], () => undefined) : undefined;
   await new Promise((resolve) => setTimeout(resolve, 200));
   const messages = flattenMessages(harness.messages);
   const writes = messages.filter(
@@ -120,7 +120,7 @@ describe("an image write of a picture made of image files (#2629)", () => {
     const pick = (asset: string) => (asset === "cy" ? "none" : undefined);
     expect(ui.pictures.getBackgroundImageFromString("cy").split("url(").length - 1).toBe(2);
     expect(ui.pictures.getBackgroundImageFromString("cy", undefined, "none").split("url(").length - 1).toBe(1);
-    const content = ui.getMorphContent(["cy", "kit"], pick);
+    const content = ui.morphs.content(["cy", "kit"], pick);
     expect(content.plays.map((play: any) => [play.morph, play.layer, play.picture?.span])).toEqual([["lids_blink", 1, 1]]);
   });
 
@@ -229,7 +229,7 @@ describe("an image write of a picture made of image files (#2629)", () => {
       ["img", undefined, "/src/overlay.png"],
     ]);
     expect(ui.pictures.imagePick({ speaker: "HERO" }, "kit")).toBeUndefined();
-    const content = ui.getMorphContent(["kit"], () => undefined);
+    const content = ui.morphs.content(["kit"], () => undefined);
     expect(content.plays.map((play: any) => [play.morph, play.layer, play.picture])).toEqual([
       ["show", 0, { span: 1, files: [{ src: "/src/overlay.png", name: "overlay.png" }] }],
     ]);

@@ -126,7 +126,7 @@ end
     drawPosesOnCanvases(playback, { files });
     Object.defineProperty(playback, "placeholders", { configurable: true, get: () => true, set: () => {} });
     await h.ready;
-    const ui = (h.game as unknown as { module: { ui: { getLayeredPictures(assets: string[], pick: () => undefined): LayeredPicture[] } } }).module.ui;
+    const ui = (h.game as unknown as { module: { ui: { pictures: { getLayeredPictures(assets: string[], pick: () => undefined): LayeredPicture[] } } } }).module.ui;
     expect(ui.pictures.getLayeredPictures(["kit"], () => undefined)).toMatchObject([
       { layer: 0, span: 3, name: "kit", vector: true, files: [{ src: expect.stringContaining("svg") }, { src: "/src/paint.png" }, { src: expect.stringContaining("svg") }] },
     ]);
