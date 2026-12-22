@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { type ProjectStep, projectSession, quiet } from "./incrementalOracleHarness";
-import { MAIN_URI } from "./programHarness";
+import { MAIN_URI, scriptFiles } from "./programHarness";
 
 const SIDE = "inmemory:///scripts/side.sd";
 const DEFS = "inmemory:///scripts/defs.sd";
@@ -54,6 +54,16 @@ const start = (texts: Record<string, string> = project()) => {
   };
   return {
     compileRoot: (uri: string) => quiet(() => void session.c.compile(uri)),
+    relower: () => vi.spyOn((session.c.compiler as any)._story, "relowerMemos"),
+    remove(uri: string) {
+      const [file] = scriptFiles({ [uri]: session.texts[uri]! });
+      session.c.compiler.removeFile({ file } as never);
+      delete session.texts[uri];
+      return () => {
+        session.c.compiler.addFile({ file } as never);
+        session.texts[uri] = file!.text;
+      };
+    },
     apply(step: ProjectStep) {
       const { divergence, inverse } = quiet(() => session.apply(step));
       const walk = (step.preview ? previewed : work.reading())["blockWalk"];
@@ -162,6 +172,16 @@ describe("an incremental compile walks only the block records an edit can change
     }
   });
 
+  it("walks a script edited during a failed compile again until a compile commits", () => {
+    const s = start(project(`store v1 = 1\n\n${scenes("Main", SCENES)}`));
+    s.apply({ uri: MAIN_URI, find: "store v1 = 1", replace: "store v1 = missingFn()" });
+    s.apply({ uri: SIDE, find: "Side 1 says line 4.", replace: "Side 1 tells line 4." });
+    const fixed = s.apply({ uri: MAIN_URI, find: "missingFn()", replace: "8" });
+    expect(fixed.divergence).toBeUndefined();
+    expect(Object.keys(fixed.walkedIn).sort()).toEqual([MAIN_URI, SIDE].sort());
+    expect(Object.keys(s.apply(mainLine(1, 2)).walkedIn)).toEqual([MAIN_URI]);
+  });
+
   it("walks every script again after another script was compiled as the root", () => {
     const s = start();
     s.compileRoot(SIDE);
@@ -169,6 +189,36 @@ describe("an incremental compile walks only the block records an edit can change
     expect(divergence).toBeUndefined();
     expect(Object.keys(walkedIn).sort()).toEqual([MAIN_URI, DEFS, SIDE].sort());
     expect(Object.keys(s.apply(mainLine(1, 3)).walkedIn)).toEqual([MAIN_URI]);
+  });
+
+  for (const preview of [false, true]) {
+    it(`compiles as a cold compile does when ${preview ? "a preview" : "an edit"} declares a name that a reused script's local has`, () => {
+      const quietLines = Array.from({ length: LINES }, (_, i) => `    A quiet line, number ${i}.`);
+      const s = start({
+        ...project(),
+        [SIDE]: ["scene Reader", "  if gold > 0 then", "    Line one.", ...quietLines, "    local here = 2", "    Here {here}.", "  end", "end", ""].join("\n"),
+      });
+      s.apply({ uri: SIDE, find: "Line one.", replace: "Line one!" });
+      s.apply({ uri: SIDE, find: "Line one!", replace: "Line one?" });
+      const relower = s.relower();
+      const declared = s.apply({ uri: DEFS, find: "store gold = 1", replace: "store gold = 1\nstore here = 1", preview });
+      expect(relower).toHaveBeenCalled();
+      expect(declared.divergence).toBeUndefined();
+      expect(s.apply(mainLine(2, 5)).divergence).toBeUndefined();
+    });
+  }
+
+  it("compiles as a cold compile does after a script is removed from the project and after it is restored", () => {
+    const s = start();
+    const restore = s.remove(SIDE);
+    const without = s.apply(mainLine(1, 2));
+    expect(without.divergence).toBeUndefined();
+    expect(Object.keys(without.walkedIn).sort()).toEqual([MAIN_URI, DEFS].sort());
+    restore();
+    const again = s.apply(mainLine(1, 3));
+    expect(again.divergence).toBeUndefined();
+    expect(Object.keys(again.walkedIn).sort()).toEqual([MAIN_URI, DEFS, SIDE].sort());
+    expect(Object.keys(s.apply(mainLine(1, 4)).walkedIn)).toEqual([MAIN_URI]);
   });
 
   it("walks the story of a run statement again only when its file changes", () => {

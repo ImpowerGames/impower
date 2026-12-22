@@ -11,7 +11,7 @@ import { Knot } from "../../inkjs/compiler/Parser/ParsedHierarchy/Knot";
 import type { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { ReturnType as ParsedReturnType } from "../../inkjs/compiler/Parser/ParsedHierarchy/ReturnType";
 import { Stitch } from "../../inkjs/compiler/Parser/ParsedHierarchy/Stitch";
-import type { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";
+import { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import { Tag } from "../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
 import { Text } from "../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { TunnelOnwards } from "../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
@@ -364,7 +364,7 @@ function publishSparkleBlock(params: {
   }
 }
 
-export function autoTerminateFlow(flow: FlowBase): void {
+function autoTerminateFlow(flow: FlowBase): void {
   if (!flow.isFunction) {
     const rootWeave = flow._weave;
     if (rootWeave) {
@@ -746,4 +746,25 @@ export function processChunkRecord(
       ctx.state.defaultDefinitions[type] ??= struct;
     }
   }
+}
+
+export function assembleWalkedStory(
+  ctx: ChunkPassContext,
+  projectFileObjs: readonly IncludedFile[],
+  isInclude: boolean,
+): Story {
+  const topLevelFlows =
+    ctx.supersededEvaluators.size > 0
+      ? ctx.topLevelFlowBaseObjs.filter((flow) => !ctx.supersededEvaluators.has(flow))
+      : ctx.topLevelFlowBaseObjs;
+  for (const flow of topLevelFlows) autoTerminateFlow(flow);
+  return new Story(
+    [
+      ...ctx.topLevelIncludedFileObjs,
+      ...ctx.topLevelWeaveObjs.flatMap((w) => w.content),
+      ...projectFileObjs,
+      ...topLevelFlows,
+    ],
+    isInclude,
+  );
 }

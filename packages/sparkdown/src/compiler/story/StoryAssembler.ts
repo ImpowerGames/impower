@@ -4,7 +4,7 @@ import type { FlowBase } from "../../inkjs/compiler/Parser/ParsedHierarchy/Flow/
 import { IncludedFile } from "../../inkjs/compiler/Parser/ParsedHierarchy/IncludedFile";
 import { MemoizedStatementNeeded, memoOf } from "../../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
 import type { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";
+import type { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import { VariableAssignment as ParsedVariableAssignment } from "../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import type { ChunkStore, DeclarationWarning, ProgramBuild, UnsupportedConstructSite } from "../../program/ChunkStore";
 import { StatementFailure } from "../../program/ProgramEmitter";
@@ -30,8 +30,9 @@ import type { DeferredStoryDiagnostic, DiagnosticOrigin } from "../types/diagnos
 import type { File, SceneAssetCapture, SparkProgram } from "../types/programTypes";
 import { DefineScopeRecord, type DefineScopeStats } from "./DefineScopeRecord";
 import { FlowRunCache, type ChunkRecord, type FlowRun } from "./FlowRunCache";
-import { IncludedWalkCache, type WalkOutput, type WalkSource } from "./IncludedWalkCache";
-import { autoTerminateFlow, collectChunkRecords, processChunkRecord, type ChunkPassContext } from "./parseStoryWeave";
+import { IncludedWalkCache, type WalkedScript } from "./IncludedWalkCache";
+import { mergePreludeSparkle } from "./mergePreludeSparkle";
+import { assembleWalkedStory, collectChunkRecords, processChunkRecord, type ChunkPassContext } from "./parseStoryWeave";
 import { scopeDefineInstances } from "./scopeDefineInstances";
 import { StatementMemoCoordinator } from "./StatementMemoCoordinator";
 import { refusedAtTopLevel } from "../lower/weave/storyWeave";
@@ -133,8 +134,17 @@ export class StoryAssembler {
     { line: number; from: number }
   >();
   protected _flowRuns = new FlowRunCache();
-  protected _includedWalks = new IncludedWalkCache();
   protected _chunks = new StoryChunkBuilder();
+  protected _includedWalks = new IncludedWalkCache({
+    source: (uri) => ({
+      compilations: this._workspace.documents.annotations(uri).compilations,
+      tree: this._workspace.documents.tree(uri),
+      version: this._workspace.documents.get(uri)?.version,
+      skipValidation: !!this._workspace.config.skipValidation,
+    }),
+    holdsRun: (block) => this._flowRuns.holdsRun(block),
+    isCarried: (block) => !!this._prevCompilationIds?.has(block) && this._chunks.isUnchangedBlock(block),
+  });
   protected _memos = new StatementMemoCoordinator(() => this._chunks.chunkStore);
   protected _syntheticNames = new SyntheticNameCanonicalizer();
 
@@ -281,7 +291,9 @@ export class StoryAssembler {
     const onDiagnostic = makeDiagnosticHandler(uri, program);
     const fileHandler = this.createFileHandler(uri, program, state);
     if (this._workspace.config.useBuiltinsPrelude) {
-      this.mergePreludeSparkle(program);
+      profile("start", this._profilerId, "mergePreludeSparkle", uri);
+      mergePreludeSparkle(program, this._prelude.compiled().sparkle, this._preludeSparkle);
+      profile("end", this._profilerId, "mergePreludeSparkle", uri);
     }
     const { disableReuse, flowReuseDisabled } = this._flowRuns.beginAttempt(
       uri,
@@ -777,6 +789,21 @@ export class StoryAssembler {
     ctx: AttemptContext,
     declarationOnly = false,
   ): Story {
+    const walk = () => this.walkScript(uri, fileHandler, isInclude, state, program, ctx, declarationOnly);
+    return isInclude && !ctx.injectingPrelude
+      ? this._includedWalks.walk({ ...ctx, uri, program }, declarationOnly, walk)
+      : walk().story;
+  }
+
+  protected walkScript(
+    uri: string,
+    fileHandler: IFileHandler,
+    isInclude: boolean,
+    state: SparkdownCompilerState,
+    program: SparkProgram,
+    ctx: AttemptContext,
+    declarationOnly: boolean,
+  ): WalkedScript {
     const preludeIncluded: IncludedFile[] = [];
     if (
       !isInclude &&
@@ -787,18 +814,6 @@ export class StoryAssembler {
         new IncludedFile(this.ensurePreludeStory(fileHandler, state, program, ctx)),
       );
     }
-    const source = isInclude && !ctx.injectingPrelude ? this.includedWalkSource(uri, declarationOnly) : undefined;
-    const output: WalkOutput = { ...ctx, uri, program };
-    const reused =
-      source && !ctx.flowReuseDisabled
-        ? this._includedWalks.reuse(output, source, (block) => this.isCarriedBlock(block))
-        : undefined;
-    if (reused) {
-      ctx.passWork.pass(BLOCK_WALK, "statements").reused += reused.records;
-      ctx.passWork.pass(FLOW_RUNS, "flow runs").reused += reused.flowRuns;
-      return reused.story;
-    }
-    const start = this._includedWalks.begin(output);
     const chunkRecords = collectChunkRecords(
       this._workspace.documents.annotations(uri),
     );
@@ -836,39 +851,7 @@ export class StoryAssembler {
         );
       }
     }
-    const topLevelFlows =
-      passCtx.supersededEvaluators.size > 0
-        ? passCtx.topLevelFlowBaseObjs.filter((flow) => !passCtx.supersededEvaluators.has(flow))
-        : passCtx.topLevelFlowBaseObjs;
-    for (const flow of topLevelFlows) autoTerminateFlow(flow);
-    const parsedStory = new Story(
-      [
-        ...passCtx.topLevelIncludedFileObjs,
-        ...passCtx.topLevelWeaveObjs.flatMap((w) => w.content),
-        ...projectFileObjs,
-        ...topLevelFlows,
-      ],
-      isInclude,
-    );
-    if (source && ctx.commit) {
-      this._includedWalks.keep(output, start, source, chunkRecords, parsedStory, this._flowRuns);
-    }
-    return parsedStory;
-  }
-
-  protected includedWalkSource(uri: string, declarationOnly: boolean): WalkSource {
-    const { documents, config } = this._workspace;
-    return {
-      compilations: documents.annotations(uri).compilations,
-      tree: documents.tree(uri),
-      version: documents.get(uri)?.version,
-      declarationOnly,
-      skipValidation: !!config.skipValidation,
-    };
-  }
-
-  protected isCarriedBlock(block: object): boolean {
-    return !!this._prevCompilationIds?.has(block) && this._chunks.isUnchangedBlock(block);
+    return { story: assembleWalkedStory(passCtx, projectFileObjs, isInclude), chunkRecords };
   }
 
   protected ensurePreludeStory(
@@ -917,28 +900,6 @@ export class StoryAssembler {
         obj.isPreludeDeclaration = true;
       }
     }
-  }
-
-  mergePreludeSparkle(program: SparkProgram): void {
-    const uri = program.uri;
-    profile("start", this._profilerId, "mergePreludeSparkle", uri);
-    const { sparkle } = this._prelude.compiled();
-    for (const kind of ["layouts", "screens", "components"] as const) {
-      const trees = sparkle[kind];
-      if (trees) {
-        program.sparkle ??= {};
-        program.sparkle[kind] ??= {};
-        for (const [name, tree] of Object.entries(trees) as [string, object][]) {
-          let clone = this._preludeSparkle.get(tree);
-          if (!clone) {
-            clone = structuredClone(tree);
-            this._preludeSparkle.set(tree, clone);
-          }
-          program.sparkle[kind]![name] = clone as any;
-        }
-      }
-    }
-    profile("end", this._profilerId, "mergePreludeSparkle", uri);
   }
 
   offsetDebugMetadata(

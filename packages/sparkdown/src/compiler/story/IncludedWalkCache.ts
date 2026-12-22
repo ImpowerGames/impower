@@ -2,20 +2,34 @@ import type { Tree } from "@lezer/common";
 import type { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import type { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import type { StatementRecord } from "../../program/programFlows";
+import { BLOCK_WALK, FLOW_RUNS, type PassWorkCounter } from "../diagnostics/passWork";
 import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";
 import type { SparkDiagnostic } from "../types/diagnosticTypes";
 import type { SparkProgram } from "../types/programTypes";
-import type { ChunkRecord, FlowRun, FlowRunCache } from "./FlowRunCache";
+import type { ChunkRecord, FlowRun } from "./FlowRunCache";
 
 export interface WalkSource {
   readonly compilations: object;
   readonly tree: Tree | undefined;
   readonly version: number | undefined;
-  readonly declarationOnly: boolean;
   readonly skipValidation: boolean;
 }
 
+export interface IncludedWalkHost {
+  source(uri: string): WalkSource;
+  holdsRun(block: object): boolean;
+  isCarried(block: object): boolean;
+}
+
+export interface WalkedScript {
+  readonly story: Story;
+  readonly chunkRecords: readonly ChunkRecord[];
+}
+
 export interface WalkOutput {
+  readonly commit: boolean;
+  readonly flowReuseDisabled: boolean;
+  readonly passWork: PassWorkCounter;
   readonly uri: string;
   readonly program: SparkProgram;
   readonly compilationIds: Set<object>;
@@ -28,7 +42,7 @@ export interface WalkOutput {
   readonly previewUndo?: (() => void)[];
 }
 
-export interface WalkStart {
+interface WalkStart {
   readonly blocks: number;
   readonly contexts: number;
   readonly census: number;
@@ -37,6 +51,7 @@ export interface WalkStart {
 
 interface KeptWalk {
   readonly source: WalkSource;
+  readonly declarationOnly: boolean;
   readonly story: Story;
   readonly records: number;
   readonly statements: readonly (readonly [object, StatementRecord])[];
@@ -47,12 +62,6 @@ interface KeptWalk {
   readonly diagnostics: readonly SparkDiagnostic[];
 }
 
-export interface ReusedWalk {
-  readonly story: Story;
-  readonly records: number;
-  readonly flowRuns: number;
-}
-
 const pushAll = <T>(into: T[], from: readonly T[]): void => {
   for (const item of from) into.push(item);
 };
@@ -61,17 +70,28 @@ const sameSource = (a: WalkSource, b: WalkSource): boolean =>
   a.compilations === b.compilations &&
   a.tree === b.tree &&
   a.version === b.version &&
-  a.declarationOnly === b.declarationOnly &&
   a.skipValidation === b.skipValidation;
 
 export class IncludedWalkCache {
   protected _walks = new Map<string, KeptWalk>();
 
+  constructor(protected readonly _host: IncludedWalkHost) {}
+
   clear(): void {
     this._walks.clear();
   }
 
-  begin(out: WalkOutput): WalkStart {
+  walk(out: WalkOutput, declarationOnly: boolean, walkScript: () => WalkedScript): Story {
+    const source = this._host.source(out.uri);
+    const reused = out.flowReuseDisabled ? undefined : this.reuse(out, source, declarationOnly);
+    if (reused) return reused;
+    const start = this.begin(out);
+    const walked = walkScript();
+    if (out.commit) this.keep(out, start, source, declarationOnly, walked);
+    return walked.story;
+  }
+
+  protected begin(out: WalkOutput): WalkStart {
     return {
       blocks: out.defineScopeBlocks.length,
       contexts: out.contextContributions.length,
@@ -80,23 +100,23 @@ export class IncludedWalkCache {
     };
   }
 
-  keep(
+  protected keep(
     out: WalkOutput,
     start: WalkStart,
     source: WalkSource,
-    records: readonly ChunkRecord[],
-    story: Story,
-    flowRuns: FlowRunCache,
+    declarationOnly: boolean,
+    { story, chunkRecords }: WalkedScript,
   ): void {
-    if (records.some(({ block }) => block.sparkle || block.defaultDefinitions || flowRuns.holdsRun(block))) {
+    if (chunkRecords.some(({ block }) => block.sparkle || block.defaultDefinitions || this._host.holdsRun(block))) {
       this._walks.delete(out.uri);
       return;
     }
     const blocks = out.defineScopeBlocks.slice(start.blocks);
     this._walks.set(out.uri, {
       source,
+      declarationOnly,
       story,
-      records: records.length,
+      records: chunkRecords.length,
       statements: blocks.map((block) => [block, out.statementRecords.get(block)!] as const),
       memoBlocks: (blocks as CompiledBlock[]).filter((block) => out.memoBlocks.has(block)),
       flowRuns: blocks.flatMap((block) => {
@@ -109,13 +129,14 @@ export class IncludedWalkCache {
     });
   }
 
-  reuse(
-    out: WalkOutput,
-    source: WalkSource,
-    isCarried: (block: object) => boolean,
-  ): ReusedWalk | undefined {
+  protected reuse(out: WalkOutput, source: WalkSource, declarationOnly: boolean): Story | undefined {
     const kept = this._walks.get(out.uri);
-    if (!kept || !sameSource(kept.source, source) || !kept.statements.every(([block]) => isCarried(block))) {
+    if (
+      !kept ||
+      kept.declarationOnly !== declarationOnly ||
+      !sameSource(kept.source, source) ||
+      !kept.statements.every(([block]) => this._host.isCarried(block))
+    ) {
       return undefined;
     }
     for (const [block, record] of kept.statements) {
@@ -134,7 +155,9 @@ export class IncludedWalkCache {
       );
     }
     this.saveParents(kept.story.content, out.previewUndo);
-    return { story: kept.story, records: kept.records, flowRuns: kept.flowRuns.length };
+    out.passWork.pass(BLOCK_WALK, "statements").reused += kept.records;
+    out.passWork.pass(FLOW_RUNS, "flow runs").reused += kept.flowRuns.length;
+    return kept.story;
   }
 
   protected saveParents(content: readonly ParsedObject[], previewUndo?: (() => void)[]): void {
