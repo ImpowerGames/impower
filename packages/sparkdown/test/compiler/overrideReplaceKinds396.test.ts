@@ -240,6 +240,12 @@ end
     }
   });
 
+  test("a space in place of the dot is a warning that names the dotted form", () => {
+    expect(messagesOf(compile('override style button {\n  color = "red"\n}\n'))).toEqual([
+      "This `override` header cannot be read past `override style`. Write `override style.NAME { … }`, with its body inside the braces.",
+    ]);
+  });
+
   test("a missing brace is a warning that names the word that was written", () => {
     const program = compile(`${LAMP}\noverride ware.lamp {\n  price = 9\n`);
     expect(messagesOf(program).some((message) => message.startsWith("This `override` is missing its closing"))).toBe(true);

@@ -96,10 +96,11 @@ export function amendStructureProblems(
   const form = `\`${mode} ${target} { … }\``;
   const body = defineBody(node);
   if (unread && unread.name !== "LuauDefineBody" && ctx.lineNumber(unread.from) === ctx.lineNumber(headerLine.from)) {
+    const dotted = `\`${mode} ${kind}.${name || "NAME"} { … }\``;
     const readable = lineTextSpan(headerLine.from, unread.from, ctx) ?? headerLine;
     return [
       warning(
-        `This \`${mode}\` header cannot be read past \`${ctx.read(readable.from, readable.to)}\`. Write ${form}, with its body inside the braces.`,
+        `This \`${mode}\` header cannot be read past \`${ctx.read(readable.from, readable.to)}\`. Write ${dotted}, with its body inside the braces.`,
         readable.from,
         readable.to,
         ctx,
