@@ -7,7 +7,7 @@
     "bridge.cpp": "4b0cd92975652977211f2fa13aed7b5dcab7cb364efc0c7caa900ddb4074a4a2",
     "error-kind.cpp": "b92e82404ef6bfa2a50bee3d6edc899cdf0442805877ef6fc187cd8e46150619",
     "sparkdown-types.cpp": "2370686851ceaa4e820dedbf7167e71653b6fc68344469acce6c9dcd9cd47ecc",
-    "unit-ast.cpp": "9d055ac0378a37b47ef4a4c15082849095b8f19e16f34287f93293774d48648f",
+    "unit-ast.cpp": "aa24dc557e93697fc37e7311a5a8a74e68c705162c57ead716b4c18a7e0ea01a",
     "unit-exports.cpp": "656c81794a44c079e52ebea9308429310502b885ce20f0b6c8a05be7ac6cb301",
     "units.cpp": "b086334878f5d3b8d7bc7d73c541af6b0beee4d24caa67f8e3964dfd02cadf7f",
     "error-kind.h": "9c36a17a128b220a4ff9af13953a1673645f9a7216a8f41c1961a56cc144a466",
@@ -21,7 +21,7 @@
   "flags": [
     "-std=c++17",
     "-O2",
-    "-fexceptions",
+    "-fwasm-exceptions",
     "-DNDEBUG",
     "-sMODULARIZE=1",
     "-sEXPORT_ES6=1",
@@ -31,7 +31,6 @@
     "-sMAXIMUM_MEMORY=268435456",
     "-sINITIAL_MEMORY=16777216",
     "-sSTACK_SIZE=2097152",
-    "-sDISABLE_EXCEPTION_CATCHING=0",
     "-sABORTING_MALLOC=0",
     "-sERROR_ON_UNDEFINED_SYMBOLS=1",
     "-sEXPORTED_RUNTIME_METHODS=[\"ccall\",\"writeArrayToMemory\"]"
@@ -49,12 +48,12 @@
   "textNormalization": "LF",
   "artifacts": {
     "backend.js": {
-      "sha256": "2268d2595f6e1109bfecc77d6cc986089a4e628d62442d7b53f23ba3df844bdd",
-      "bytes": 29503
+      "sha256": "5cee6ad29ee7f3e902fe700ca737c9330d9a8b0b69eb781615c2034107c13e18",
+      "bytes": 16991
     },
     "backend.wasm": {
-      "sha256": "c1bb5a13ec66507342e208743dc9cb339933199fc2ddc5dc013a47c813187439",
-      "bytes": 4075633
+      "sha256": "cb2133ff7e5360d8294cfe22ae7ee15ee282666f9e0b47a79ebc13f447a86edd",
+      "bytes": 3263602
     },
     "LICENSE.txt": {
       "sha256": "1597b423ca8f9c76225b498071f03b2b3609c4960b8dc30e63b230490fc82efd",

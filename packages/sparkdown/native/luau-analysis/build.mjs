@@ -35,11 +35,11 @@ for (const target of targets) {
   sources.push(...block[1].trim().split(/\s+/).filter(p => p.endsWith(".cpp")).map(p => join(source, p)));
 }
 mkdirSync(output, { recursive: true });
-const args = ["-std=c++17", "-O2", "-fexceptions", "-DNDEBUG", ...targets.map(t => `-I${join(source, t, "include")}`),
+const args = ["-std=c++17", "-O2", "-fwasm-exceptions", "-DNDEBUG", ...targets.map(t => `-I${join(source, t, "include")}`),
   `-I${join(source, "VM/src")}`, ...NATIVE_SOURCES.map(file => join(root, file)), ...sources,
   "-sMODULARIZE=1", "-sEXPORT_ES6=1", "-sENVIRONMENT=web,worker,node", "-sEXPORT_NAME=createLuauAnalysis",
   "-sALLOW_MEMORY_GROWTH=1", "-sMAXIMUM_MEMORY=268435456", "-sINITIAL_MEMORY=16777216", "-sSTACK_SIZE=2097152",
-  "-sDISABLE_EXCEPTION_CATCHING=0", "-sABORTING_MALLOC=0", "-sERROR_ON_UNDEFINED_SYMBOLS=1",
+  "-sABORTING_MALLOC=0", "-sERROR_ON_UNDEFINED_SYMBOLS=1",
   '-sEXPORTED_RUNTIME_METHODS=["ccall","writeArrayToMemory"]', "-o", join(output, "backend.js")];
 const response = join(mkdtempSync(join(tmpdir(), "luau-analysis-build-")), "compile.rsp");
 writeFileSync(response, args.map(a => JSON.stringify(a.replaceAll("\\", "/"))).join("\n"));

@@ -138,6 +138,19 @@ test.each(Object.keys(SNIPPETS))("a unit checks as upstream checks its text: %s"
   }
 });
 
+test("a string key reads its own characters and nothing after them", async () => {
+  const p = (project ??= await createNodeAnalysisBackend().createProject({ mode: "strict" }, DEADLINE));
+  for (let round = 0; round < 8; round++) {
+    const text = `--!strict\nlocal t = { four = 4 }\nt["four"] += 1\nlocal filler${round} = "${"x".repeat(round)}"\n`;
+    const { tree } = analyzedState(newCompiler({ [FILE]: text }), [FILE]).documents[0]!;
+    version++;
+    const unit = { name: "unit", version, source: FILE, mode: "strict" as const, root: luauFileUnit(text, tree).root };
+    await p.update({ projectVersion: version, units: [unit] }, DEADLINE);
+    await p.checkUnits(DEADLINE);
+    expect((await p.queryUnitType("unit", version, { line: 2, column: 1 }, undefined, DEADLINE)).type).toBe("number");
+  }
+});
+
 test("the snippets hold every Luau node a unit can hold", () => {
   const declarations = ["StatDeclareGlobal", "StatDeclareFunction", "StatDeclareExternType"];
   const sparkdown = ["AnyValue", "StringValue", "StoryTextValue"];

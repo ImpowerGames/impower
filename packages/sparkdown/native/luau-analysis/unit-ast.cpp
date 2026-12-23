@@ -166,7 +166,10 @@ private:
     std::optional<AstName> optionalName() { return flag() ? std::optional<AstName>(name()) : std::nullopt; }
     AstArray<char> characters() {
         std::string_view value = text();
-        return copy(std::vector<char>(value.begin(), value.end()));
+        auto data = static_cast<char*>(source->allocator->allocate(value.size() + 1));
+        std::copy(value.begin(), value.end(), data);
+        data[value.size()] = 0;
+        return {data, value.size()};
     }
 
     template<class T> AstArray<T> copy(const std::vector<T>& values) {

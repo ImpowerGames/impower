@@ -24,7 +24,7 @@ function double(x)
 end
 
 scene alpha
-  & count = count + 1
+  & count = count + 1 -- one visit
   local label: string = greet("Alpha")
   Alpha looks around.
 end
@@ -52,7 +52,7 @@ describe("work an edit causes", () => {
     expect(sameAsFresh(story)).toEqual(expect.arrayContaining([`28:24-28:33 ${TWICE}`]));
     expect(work(story)).toEqual({ checked: 0, reused: 4, sent: 0 });
 
-    const comment = await session.edit("  & count = count + 1\n", "  & count = count + 1 -- one more\n");
+    const comment = await session.edit("-- one visit", "-- one more visit to the room");
     sameAsFresh(comment);
     expect(work(comment)).toEqual({ checked: 0, reused: 4, sent: 0 });
   });
